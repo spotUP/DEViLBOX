@@ -8,15 +8,13 @@
  * A control the engine cannot serve is drawn dim and marked `data-inactive` with its reason.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import * as Tone from 'tone';
-import { getToneEngine } from '@engine/ToneEngine';
-import { useInstrumentStore } from '@stores/useInstrumentStore';
 import {
   D50_NAMES, D50_PAGES, D50_PARAMS, D50_PLAYING, d50NameOf, d50NameWrites, d50ValueAt,
   type D50Name, type D50Param, type D50Section,
 } from '@/engine/d50/d50Params';
 import { D50_VOLUME_DEFAULT, useD50Editing, useD50WavesMissing } from '../controls/useD50Patches';
 import { usePanelRoomWidth } from './usePanelRoom';
+import { isBlackKey, usePanelKeys } from './usePanelKeys';
 
 interface D50HardwareProps {
   config: Record<string, unknown>;
@@ -133,8 +131,7 @@ const STRUCTURES: Array<[string, string, boolean]> = [
   ['S', 'S', false], ['S', 'S', true], ['P', 'S', false], ['P', 'S', true], ['S', 'P', true], ['P', 'P', false], ['P', 'P', true],
 ];
 const [PATCH_NAME, UPPER_NAME, LOWER_NAME] = D50_NAMES;
-const KEY_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const noteName = (midi: number): string => `${KEY_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+
 const FIRST_KEY = 36;
 const LAST_KEY = 96;
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -311,9 +308,8 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
   const [shown, setShown] = useState<D50Param | 'about' | null>(null);
   const [naming, setNaming] = useState<D50Name | null>(null);
   const [keyboard, setKeyboard] = useState(true);
-  const [down, setDown] = useState<ReadonlySet<number>>(new Set());
+  const { down, keyProps } = usePanelKeys(instrumentId);
   const fileRef = useRef<HTMLInputElement>(null);
-  const held = useRef(new Set<number>());
   const drag = useFrameDrag();
 
   const turnOf = (p: D50Param): number => (values[p.key] - p.min) / (p.max - p.min);
@@ -333,23 +329,6 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
   const nameAt = (n: D50Name): string => d50NameOf(n, (position) => values[`b${position}`]);
   const step = (by: number) => { choose((current + by + patches.length) % patches.length); setShown(null); };
   const noPatches = patches.length < 2 ? 'load a patch file with the Patch button to step through its patches' : undefined;
-
-  // ── Keys: through the engine, the way the instrument list and the other drawn panels play ──
-  const play = (midi: number, on: boolean) => {
-    if (on === held.current.has(midi)) return;
-    if (on) held.current.add(midi); else held.current.delete(midi);
-    setDown(new Set(held.current));
-    const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
-    if (!instrument) return;
-    const engine = getToneEngine();
-    if (!on) { engine.triggerNoteRelease(instrument.id, noteName(midi), Tone.now(), instrument); return; }
-    void engine.ensureInstrumentReady(instrument).then(() => {
-      if (held.current.has(midi)) engine.triggerNoteAttack(instrument.id, noteName(midi), Tone.now(), 0.8, instrument);
-    });
-  };
-  const playRef = useRef(play);
-  useEffect(() => { playRef.current = play; });
-  useEffect(() => () => { for (const midi of [...held.current]) playRef.current(midi, false); }, []);
 
   // ── Joystick: left to right is the partial balance of the chosen tone (both when none is), up is the upper tone ──
   const tones = page.startsWith('upper') ? ['upper'] : page.startsWith('lower') ? ['lower'] : ['upper', 'lower'];
@@ -387,16 +366,8 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
   const selects: Array<[x: number, id: string, print: string]> = [[572, 'patch', 'PATCH'], [622, 'lower.common', 'LOWER'], [672, 'upper.common', 'UPPER']];
   const partials: Array<[x: number, toneId: string, n: number]> = [[572, 'lower', 1], [622, 'lower', 2], [672, 'upper', 1], [722, 'upper', 2]];
   const pageLabel = (id: string): string => D50_PAGES.find((p) => p.id === id)?.label ?? id;
-  const whiteKeys = Array.from({ length: LAST_KEY - FIRST_KEY + 1 }, (_, i) => FIRST_KEY + i).filter((m) => !KEY_NAMES[m % 12].includes('#'));
+  const whiteKeys = Array.from({ length: LAST_KEY - FIRST_KEY + 1 }, (_, i) => FIRST_KEY + i).filter((m) => !isBlackKey(m));
   const keyWidth = 893 / whiteKeys.length;
-  const keyProps = (midi: number) => ({
-    role: 'button', 'aria-label': `Key ${noteName(midi)}`, 'aria-pressed': down.has(midi), style: { cursor: 'pointer', touchAction: 'none' as const },
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); play(midi, true); },
-    onPointerUp: () => play(midi, false),
-    onPointerLeave: () => play(midi, false),
-    // A pointer that is already down plays the keys it slides onto
-    onPointerEnter: (e: React.PointerEvent) => { if (e.buttons === 1) play(midi, true); },
-  });
 
   return (
     <div className="w-full p-2 flex flex-col gap-2 [column-span:all]">
@@ -407,7 +378,7 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
       />
       <svg
         ref={svgRef} viewBox={`0 0 ${WIDTH} ${height}`} role="group" aria-label="D-50 front panel"
-        style={{ width: '100%', height: 'auto', maxWidth: Math.min(1400, Math.max(LEAST_FIT_WIDTH, roomWidth ?? 1400)), display: 'block', margin: '0 auto' }}
+        style={{ width: '100%', height: 'auto', maxWidth: roomWidth && Math.max(LEAST_FIT_WIDTH, roomWidth), display: 'block', margin: '0 auto' }}
       >
         <defs>
           <linearGradient id="d50-band" x1="0" y1="0" x2="0" y2="1">
@@ -705,7 +676,7 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({ config, onChange, inst
             {whiteKeys.map((midi, i) => (
               <rect key={midi} x={75 + i * keyWidth} y={PANEL_BOTTOM + 14} width={keyWidth - 1} height={74} rx={1.5} fill={down.has(midi) ? C.whiteDown : C.white} {...keyProps(midi)} />
             ))}
-            {whiteKeys.map((midi, i) => (KEY_NAMES[(midi + 1) % 12].includes('#') && midi < LAST_KEY ? (
+            {whiteKeys.map((midi, i) => (isBlackKey(midi + 1) && midi < LAST_KEY ? (
               <rect key={midi + 1} x={75 + (i + 1) * keyWidth - 7.5} y={PANEL_BOTTOM + 14} width={14} height={46} rx={1} fill={down.has(midi + 1) ? C.blackDown : C.black} {...keyProps(midi + 1)} />
             ) : null))}
           </g>

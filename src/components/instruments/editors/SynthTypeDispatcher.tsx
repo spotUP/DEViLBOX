@@ -54,6 +54,7 @@ import { getChipSynthDef, resolveChipParameters } from '@constants/chipParameter
 import { getChipCapabilities } from '@engine/mame/MAMEMacroTypes';
 import { Radio, MessageSquare, Music, Mic, Cpu, SlidersHorizontal } from 'lucide-react';
 import { HardwareUIWrapper, ConfigHardwareUI, hasHardwareUI } from '../hardware/HardwareUIWrapper';
+import { GenericLayoutHardware, hasGenericPanel, layoutSections } from '../hardware/GenericHardware';
 import { MAME_GENERIC_TYPES } from '../hardware/MAMEGenericHardware';
 import { HardwareUIToggle } from './HardwareUIToggle';
 import { SurgeLookSelect } from './SurgeLookSelect';
@@ -233,6 +234,7 @@ const AmigaHybridControls = lazy(() => import('../controls/AmigaHybridControls')
 const SynTrackerControls = lazy(() => import('../controls/SynTrackerControls').then(m => ({ default: m.SynTrackerControls })));
 const DigMugControls = lazy(() => import('../controls/DigMugControls').then(m => ({ default: m.DigMugControls })));
 const FCControls = lazy(() => import('../controls/FCControls').then(m => ({ default: m.FCControls })));
+const EnvelopeMapEditor = lazy(() => import('./EnvelopeMapEditor').then(m => ({ default: m.EnvelopeMapEditor })));
 const SonixSampledControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixSampledControls })));
 const SoundFactoryControls = lazy(() => import('../controls/SoundFactoryControls').then(m => ({ default: m.SoundFactoryControls })));
 const FredControls = lazy(() => import('../controls/FredControls').then(m => ({ default: m.FredControls })));
@@ -1170,6 +1172,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 instrument={instrument}
                 onChange={handleChange}
               />
+              {instrument.synthType === 'Sampler' && <EnvelopeMapEditor key={instrument.id} instrument={instrument} />}
             </Suspense>
           )}
           {instrument.metadata?.soundFactoryInstrument && (
@@ -2079,12 +2082,14 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           }
         />
         {uiMode === 'hardware' ? (
-          <Suspense fallback={<LoadingControls />}>
-            <HivelyHardware
-              config={hivelyConfig}
-              onChange={handleHivelyHardwareChange}
-            />
-          </Suspense>
+          <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
+            <Suspense fallback={<LoadingControls />}>
+              <HivelyHardware
+                config={hivelyConfig}
+                onChange={handleHivelyHardwareChange}
+              />
+            </Suspense>
+          </div>
         ) : (
           <Suspense fallback={<LoadingControls />}>
             <HivelyControls
@@ -2757,8 +2762,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       });
     };
 
-    // Check if hardware UI is available for this synth type
-    const hasHardware = hasHardwareUI(instrument.synthType);
+    // A chip without a panel of its own gets the shared drawn one: same view, the drawn panel in place of the plain one
+    const genericPanel = hasGenericPanel(instrument.synthType);
+    const hasHardware = hasHardwareUI(instrument.synthType) || genericPanel;
 
     return (
       <div className="synth-editor-container bg-dark-bg">
@@ -2778,8 +2784,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           }
         />
         {/* The chip panel is one wide block: two page columns would give it half the width */}
-        <div className={`synth-editor-content overflow-y-auto p-4 space-y-4${MAME_GENERIC_TYPES.includes(instrument.synthType) ? ' synth-editor-content--no-columns' : ''}`}>
-          {uiMode === 'hardware' && hasHardware ? (
+        <div className={`synth-editor-content overflow-y-auto p-4 space-y-4${genericPanel || MAME_GENERIC_TYPES.includes(instrument.synthType) ? ' synth-editor-content--no-columns' : ''}`}>
+          {uiMode === 'hardware' && hasHardware && !genericPanel ? (
             /* Hardware UI Mode */
             <HardwareUIWrapper
               synthType={instrument.synthType}
@@ -2830,6 +2836,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     onLoadPreset={handleChipPresetLoad}
                     onRomUpload={handleChipRomUpload}
                     onSpeak={handleChipSpeak}
+                    drawn={genericPanel && uiMode === 'hardware'}
                   />
                 )}
               </Suspense>
@@ -3974,9 +3981,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           }
         />
         {uiMode === 'hardware' ? (
-          <Suspense fallback={<LoadingControls />}>
-            <AmsynthHardwareUI instrumentId={instrument.id} />
-          </Suspense>
+          <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
+            <Suspense fallback={<LoadingControls />}>
+              <AmsynthHardwareUI instrumentId={instrument.id} />
+            </Suspense>
+          </div>
         ) : (
           <div className="synth-editor-content overflow-y-auto">
             <Suspense fallback={<LoadingControls />}>
@@ -4844,7 +4853,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         ? { [configKey]: (instrument as unknown as Record<string, unknown>)[configKey] ?? instrument.parameters ?? {} }
         : instrument as unknown as Record<string, unknown>;
       // The drawn panel binds to the same config object the layout panel edits (configKey may be dotted).
-      const hardwareAvailable = (!!configKey || !!layout.hardwareEditsStore) && hasHardwareUI(instrument.synthType);
+      // No panel of its own: the shared drawn panel, bound like the layout panel
+      const genericPanel = !hasHardwareUI(instrument.synthType) && layoutSections(layout).length > 0;
+      const hardwareAvailable = genericPanel || ((!!configKey || !!layout.hardwareEditsStore) && hasHardwareUI(instrument.synthType));
       const showHardware = hardwareAvailable && uiMode === 'hardware';
       const keyPath = configKey ? configKey.split('.') : [];
       const hardwareConfig = (configKey ? deepGet(instrument, configKey) : undefined) ?? instrument.parameters ?? {};
@@ -4873,6 +4884,14 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           {showHardware && instrument.synthType === 'D50' ? (
             // One state with D50Controls: the drawn panel writes the same config through the same helpers
             <D50Hardware
+              config={config}
+              onChange={(updates) => handleChange(updates as Partial<InstrumentConfig>)}
+              instrumentId={instrument.id}
+            />
+          ) : showHardware && genericPanel ? (
+            <GenericLayoutHardware
+              synthType={instrument.synthType}
+              layout={layout}
               config={config}
               onChange={(updates) => handleChange(updates as Partial<InstrumentConfig>)}
               instrumentId={instrument.id}

@@ -1,8 +1,9 @@
 /**
  * HammondConsole.tsx - one drawn console for both tonewheel organs: setBfree (SetBfree) and the JUCE
  * tonewheel organ (TonewheelOrgan). In the manner of a Hammond B-3: drawbars on top, rocker tablets below,
- * and a row of service knobs for what the real console keeps inside the cabinet and the Leslie.
- * Original drawing, not a copy of the maker's artwork. Audits:
+ * and a row of service knobs for what the real console keeps inside the cabinet and the Leslie; one playable manual.
+ * After photographs of a B-3 and a B-2: walnut case, black panels, numbered bars with brown, white and black ends,
+ * cream rockers. No maker's logo. Audits:
  * thoughts/shared/research/setbfree-parameter-audit-2026-12-26.md and tonewheel-organ-parameter-audit-2026-12-26.md.
  */
 import React from 'react';
@@ -10,9 +11,10 @@ import { SETBFREE_LAYOUT } from '@constants/synthLayouts/setbfree';
 import { DEFAULT_SETBFREE } from '@engine/setbfree/SetBfreeSynth';
 import { MODULE_PANEL_HOST, ModulePanel } from './eurorack/ModulePanel';
 import {
-  PanelRow, layoutKnob, rowWidth,
+  KeyBed, PanelRow, layoutKnob, rowWidth,
   type DrawbarControl, type KeyboardPanelProps, type KnobControl, type PanelGroup, type TabletControl,
 } from './keyboardPanelParts';
+import { RealDefs, RealSurface, realKnob } from './realParts';
 
 const BROWN = '#8b4513';
 const WHITE = '#f3f1ec';
@@ -141,20 +143,33 @@ export const consoleControls = (spec: ConsoleSpec) => [...spec.drawbars, ...spec
 
 const WIDTH = 1200;
 const KNOB_STEP = 58;
-const HEIGHT = 560;
+const HEIGHT = 704;
+const KNOB = realKnob();
+const CREAM = '#e9dfc4';
 
-const Console: React.FC<KeyboardPanelProps & { spec: ConsoleSpec }> = ({ spec, parameters, onParamChange }) => {
+const Console: React.FC<KeyboardPanelProps & { spec: ConsoleSpec }> = ({ spec, parameters, onParamChange, instrumentId }) => {
   const row = (groups: PanelGroup[]) => ({ groups, x: (WIDTH - rowWidth(groups, KNOB_STEP)) / 2, knobStep: KNOB_STEP, prefix: spec.prefix, parameters, onParamChange });
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title={spec.title} subtitle={spec.subtitle}>
-        <rect x={20} y={62} width={WIDTH - 40} height={HEIGHT - 78} rx={6} fill="#5a3a22" stroke="#2f1d10" />
-        <rect x={32} y={72} width={WIDTH - 64} height={190} rx={3} className="fill-dark-bg stroke-dark-border" />
-        <rect x={32} y={272} width={WIDTH - 64} height={130} rx={3} fill="#17181a" stroke="#0c0c0e" />
-        <rect x={32} y={412} width={WIDTH - 64} height={122} rx={3} fill="#17181a" stroke="#0c0c0e" />
-        <PanelRow {...row(spec.drawbars)} y={176} titleRise={88} inverse />
-        <PanelRow {...row(spec.tablets)} y={342} inverse />
-        <PanelRow {...row(spec.knobs)} y={478} titleRise={46} inverse />
+      <ModulePanel bare fill width={WIDTH} height={HEIGHT} title={spec.title}>
+        <RealDefs />
+        {/* the walnut case, with the music-desk rail on top and a cheek at each end */}
+        <g data-wood-case>
+          <RealSurface width={WIDTH} height={HEIGHT} rx={8} material="wood" color="#6e3a1c" />
+          <RealSurface width={WIDTH} height={52} rx={8} material="wood" color="#7a4222" />
+        </g>
+        <text x={36} y={36} fontSize={22} fill={CREAM}>{spec.title}</text>
+        <text x={WIDTH - 36} y={34} fontSize={12} textAnchor="end" fill={CREAM} opacity={0.8}>{spec.subtitle}</text>
+        {/* the black control panels of the console */}
+        <RealSurface x={32} y={62} width={WIDTH - 64} height={200} rx={3} material="paint" color="#141415" raised={false} />
+        <RealSurface x={32} y={272} width={WIDTH - 64} height={130} rx={3} material="paint" color="#141415" raised={false} />
+        <RealSurface x={32} y={412} width={WIDTH - 64} height={122} rx={3} material="paint" color="#141415" raised={false} />
+        <PanelRow {...row(spec.drawbars)} y={176} titleRise={96} inverse />
+        <PanelRow {...row(spec.tablets)} y={342} look={KNOB} inverse />
+        <PanelRow {...row(spec.knobs)} y={478} titleRise={46} look={KNOB} inverse />
+        {/* one manual of 61 keys, C2 to C7; it plays this instrument */}
+        <rect x={32} y={544} width={WIDTH - 64} height={132} rx={3} fill="#0a0a0b" />
+        <KeyBed x={40} y={550} width={WIDTH - 80} height={120} firstKey={36} lastKey={96} instrumentId={instrumentId} />
       </ModulePanel>
     </div>
   );

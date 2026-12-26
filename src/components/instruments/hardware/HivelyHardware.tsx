@@ -7,6 +7,7 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { usePanelRoomWidth, wholePixelWidth } from './usePanelRoom';
 import type { HivelyConfig } from '@typedefs/instrument';
 
 /* Parameter IDs must match the InsedParam enum in hvl_insed.h */
@@ -178,6 +179,7 @@ export const HivelyHardware: React.FC<HivelyHardwareProps> = ({ config, onChange
   const moduleRef = useRef<InsEdModule | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const roomWidth = usePanelRoomWidth(containerRef, 800 / 480);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -211,16 +213,15 @@ export const HivelyHardware: React.FC<HivelyHardwareProps> = ({ config, onChange
     async function init() {
       try {
         /* Create canvas for SDL — must have id="canvas" for Emscripten event registration.
-         * CSS size MUST match buffer size (800×480) so that Emscripten's mouse coordinate
-         * calculation (clientX - rect.left) produces buffer-space coords, not scaled CSS
-         * pixels. If canvas.style.width differs from canvas.width, hit detection breaks.
+         * The CSS size may differ from the buffer: SDL maps the mouse by the canvas's CSS size.
          * Start hidden; show after init so the loading placeholder is visible first. */
         const canvas = document.createElement('canvas');
         canvas.id = 'canvas';
         canvas.width = 800;
         canvas.height = 480;
-        canvas.style.width = '800px';
-        canvas.style.height = '480px';
+        canvas.style.width = '100%';
+        canvas.style.height = 'auto';
+        canvas.style.imageRendering = 'pixelated';
         canvas.style.display = 'none';
         canvas.tabIndex = 0; /* allow keyboard focus */
 
@@ -323,19 +324,18 @@ export const HivelyHardware: React.FC<HivelyHardwareProps> = ({ config, onChange
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="hively-hardware-container flex flex-col items-start">
-      {/* Canvas is 800×480 fixed — allow horizontal scroll on narrow panels */}
+    <div className="hively-hardware-container flex flex-col items-center">
       <div
         ref={containerRef}
         className="relative bg-dark-bg overflow-auto"
-        style={{ maxWidth: '100%' }}
+        style={{ width: '100%', maxWidth: wholePixelWidth(roomWidth, 800, 800) }}
         onClick={() => canvasRef.current?.focus()}
         onMouseEnter={() => canvasRef.current?.focus()}
       >
         {!loaded && !error && (
           <div
             className="flex items-center justify-center text-text-secondary"
-            style={{ width: 800, height: 480 }}
+            style={{ aspectRatio: '800 / 480' }}
           >
             Loading instrument editor...
           </div>

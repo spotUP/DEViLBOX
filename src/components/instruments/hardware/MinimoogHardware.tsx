@@ -1,7 +1,8 @@
 /**
  * MinimoogHardware.tsx - drawn front panel for RaffoSynth, the Minimoog Model D clone.
  * The panel follows the Model D: Controllers, Oscillator Bank, Mixer, Modifiers and Output from left to right, black
- * plate with white print between wooden cheeks, section names along the bottom. Original drawing, no maker artwork.
+ * plate with white print in a walnut case, skirted knobs with a metal cap, blue rockers, section names along the bottom.
+ * Drawn with the shared realistic parts (realParts.tsx). Original drawing, no maker artwork.
  * It shows the controls the engine has (32, one per row of thoughts/shared/research/raffo-minimoog-parameter-audit-2026-12-26.md)
  * and none it lacks: Raffo has four oscillators and no noise, modulation mix or contour amount, so those are not drawn.
  * Ranges, options and value print come from RAFFO_LAYOUT, the other view of the same config.
@@ -11,6 +12,7 @@ import { RAFFO_LAYOUT } from '@/constants/synthLayouts/raffo';
 import { DEFAULT_RAFFO, type RaffoSynthConfig } from '@engine/raffo/RaffoSynth';
 import { MODULE_PANEL_HOST, ModulePanel, PanelLabel } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
+import { RealDefs, RealSurface, RealRocker, RealScrew, realKnob, type KnobLook } from './realParts';
 
 interface MinimoogHardwareProps {
   parameters: Record<string, number>;
@@ -29,6 +31,8 @@ function control<T extends 'knob' | 'select'>(key: Key, type: T) {
 const WIDTH = 1190;
 const HEIGHT = 470;
 const PRINT = '#f3f1ec';
+/** The black plate inside the wooden case */
+const PLATE = { x: 34, y: 58, width: WIDTH - 68, height: 392 };
 const SWEEP = 300;
 const OSC_ROWS = [132, 212, 292, 372];
 const CONTOUR_X = [770, 850, 930, 1010];
@@ -40,7 +44,25 @@ const WAVE_MARK: Record<string, string> = {
   Triangle: 'M-7 4 L0 -4 L7 4', Saw: 'M-7 4 L5 -4 V4', Square: 'M-7 4 V-4 H0 V4 H7', Pulse: 'M-7 4 V-4 H-3 V4 H7',
 };
 
-/** A rocker switch of the mixer: role "switch", lit blue half when on. */
+/** The Model D knob: black skirt, metal cap, and the white line on the skirt only. */
+const SKIRTED = realKnob({ skirt: true, cap: 'metal' });
+const KNOB: KnobLook = (radius) => ({
+  body: SKIRTED(radius).body,
+  pointer: <rect x={-1.25} y={-radius + 1} width={2.5} height={radius * 0.34} rx={0.6} fill={PRINT} />,
+});
+
+/** The printed scale round a knob: eleven ticks over the sweep, the ends and the middle longer. */
+const Scale: React.FC<{ cx: number; cy: number; radius: number }> = ({ cx, cy, radius }) => (
+  <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
+    {Array.from({ length: 11 }, (_, i) => {
+      const angle = ((i / 10) * SWEEP - SWEEP / 2) * (Math.PI / 180);
+      const from = radius + 4, to = radius + (i % 5 === 0 ? 9 : 7);
+      return <line key={i} x1={cx + from * Math.sin(angle)} y1={cy - from * Math.cos(angle)} x2={cx + to * Math.sin(angle)} y2={cy - to * Math.cos(angle)} stroke={PRINT} strokeWidth={1.2} />;
+    })}
+  </g>
+);
+
+/** A rocker switch of the mixer: role "switch", the blue rocker lies pressed to the right when on. */
 const Rocker: React.FC<{ cx: number; cy: number; label: string; on: boolean; onClick: () => void }> = ({ cx, cy, label, on, onClick }) => (
   <g
     transform={`translate(${cx} ${cy})`} role="switch" aria-checked={on} aria-label={label} tabIndex={0}
@@ -50,22 +72,23 @@ const Rocker: React.FC<{ cx: number; cy: number; label: string; on: boolean; onC
   >
     <title>{`${label}: ${on ? 'on' : 'off'}`}</title>
     <rect x={-20} y={-13} width={40} height={26} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
-    <rect x={-16} y={-9} width={32} height={18} rx={2} fill="#0c0c0e" stroke="#6d6f75" />
-    <rect x={on ? 1 : -14} y={-7} width={13} height={14} rx={1.5} fill={on ? '#5b9cf0' : '#27456e'} />
+    <g transform="rotate(-90)"><RealRocker x={-9} y={-16} width={18} height={32} on={on} color={on ? '#3f86e8' : '#2a5ea8'} /></g>
   </g>
 );
 
 export const MinimoogHardware: React.FC<MinimoogHardwareProps> = ({ parameters, onParamChange }) => {
   const stored = (key: Key): number => parameters[key] ?? DEFAULT_RAFFO[key] ?? 0;
 
-  const knob = (key: Key, label: string, cx: number, cy: number, radius = 18) => {
+  const knob = (key: Key, label: string, cx: number, cy: number, radius = 20) => {
     const c = control(key, 'knob');
     const min = c.min ?? 0;
     const span = (c.max ?? 1) - min;
     const print = c.formatValue ?? ((v: number) => v.toFixed(2));
     return (
+      <>
+      <Scale cx={cx} cy={cy} radius={radius} />
       <EurorackKnob
-        cx={cx} cy={cy} radius={radius}
+        cx={cx} cy={cy} radius={radius} look={KNOB}
         value={(stored(key) - min) / span}
         onChange={(n) => onParamChange(key, min + n * span)}
         label={label}
@@ -73,6 +96,7 @@ export const MinimoogHardware: React.FC<MinimoogHardwareProps> = ({ parameters, 
         defaultValue={((DEFAULT_RAFFO[key] ?? min) - min) / span}
         formatValue={(n) => print(min + n * span)}
       />
+      </>
     );
   };
 
@@ -87,15 +111,15 @@ export const MinimoogHardware: React.FC<MinimoogHardwareProps> = ({ parameters, 
       <g>
         {options.map((option, i) => {
           const angle = ((i / last) * SWEEP - SWEEP / 2) * (Math.PI / 180);
-          const x = cx + 34 * Math.sin(angle);
-          const y = cy - 34 * Math.cos(angle);
+          const x = cx + 36 * Math.sin(angle);
+          const y = cy - 36 * Math.cos(angle);
           const mark = WAVE_MARK[option.label];
           return mark
             ? <path key={option.value} d={mark} transform={`translate(${x} ${y})`} fill="none" stroke={PRINT} strokeWidth={1.5}><title>{option.label}</title></path>
             : <PanelLabel key={option.value} x={x} y={y + 4} text={option.label} inverse />;
         })}
         <EurorackKnob
-          cx={cx} cy={cy} radius={17}
+          cx={cx} cy={cy} radius={19} look={KNOB}
           value={index / last}
           onChange={(n) => onParamChange(key, Number(at(n).value))}
           label={label}
@@ -114,7 +138,7 @@ export const MinimoogHardware: React.FC<MinimoogHardwareProps> = ({ parameters, 
       {(['Attack Time', 'Decay Time', 'Sustain Level', 'Release'] as const).map((name, i) => (
         <g key={name}>
           {knob(keys[i], `${title} ${name}`, CONTOUR_X[i], y)}
-          <PanelLabel x={CONTOUR_X[i]} y={y + 36} text={name} inverse />
+          <PanelLabel x={CONTOUR_X[i]} y={y + 39} text={name} inverse />
         </g>
       ))}
     </g>
@@ -122,17 +146,26 @@ export const MinimoogHardware: React.FC<MinimoogHardwareProps> = ({ parameters, 
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title="Minimoog" subtitle="Raffo Synth: a Model D clone with four oscillators">
-        <rect x={24} y={66} width={WIDTH - 48} height={380} rx={3} fill="#17181a" stroke="#0c0c0e" />
-        {[24, WIDTH - 46].map((x) => <rect key={x} x={x} y={66} width={22} height={380} rx={3} fill="#6e4a2c" stroke="#3d2917" />)}
+      <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="Minimoog">
+        <RealDefs />
+        {/* walnut case: top rail and two cheeks round the black plate */}
+        <RealSurface width={WIDTH} height={HEIGHT} rx={6} material="wood" />
+        <RealSurface x={PLATE.x - 3} y={PLATE.y - 3} width={PLATE.width + 6} height={PLATE.height + 6} rx={2} material="metal" color="#8d8f92" raised={false} />
+        <RealSurface x={PLATE.x} y={PLATE.y} width={PLATE.width} height={PLATE.height} rx={1} color="#161719" />
+        {[[PLATE.x + 10, PLATE.y + 10], [PLATE.x + PLATE.width - 10, PLATE.y + 10], [PLATE.x + 10, PLATE.y + PLATE.height - 10], [PLATE.x + PLATE.width - 10, PLATE.y + PLATE.height - 10]].map(([cx, cy], i) => (
+          <RealScrew key={i} cx={cx} cy={cy} r={4} turn={20 + i * 40} cross />
+        ))}
+        <line x1={50} x2={1140} y1={414} y2={414} stroke={PRINT} opacity={0.6} />
         {SECTIONS.map(([name, from, to], i) => (
           <g key={name}>
-            {i > 0 && <line x1={from} x2={from} y1={76} y2={438} stroke={PRINT} opacity={0.45} />}
-            <PanelLabel x={(from + to) / 2} y={434} text={name} size="section" inverse />
+            {i > 0 && <line x1={from} x2={from} y1={76} y2={440} stroke={PRINT} opacity={0.6} />}
+            <PanelLabel x={(from + to) / 2} y={433} text={name} size="section" inverse />
           </g>
         ))}
+        <PanelLabel x={103} y={104} text="Minimoog" size="section" inverse />
+        <PanelLabel x={103} y={126} text={'Raffo Synth\nModel D clone\nfour oscillators'} inverse />
 
-        {knob('glide', 'Glide', 103, 250, 22)}
+        {knob('glide', 'Glide', 103, 250, 24)}
         <PanelLabel x={103} y={292} text="Glide" inverse />
 
         {(['Range', 'Frequency', 'Waveform', 'Volume', 'On'] as const).map((name, i) => (
@@ -161,7 +194,7 @@ export const MinimoogHardware: React.FC<MinimoogHardwareProps> = ({ parameters, 
         {contour('Filter Contour', 232, ['filterAttack', 'filterDecay', 'filterSustain', 'filterRelease'])}
         {contour('Loudness Contour', 350, ['attack', 'decay', 'sustain', 'release'])}
 
-        {knob('volume', 'Volume', 1093, 250, 22)}
+        {knob('volume', 'Volume', 1093, 250, 24)}
         <PanelLabel x={1093} y={292} text="Volume" inverse />
       </ModulePanel>
     </div>

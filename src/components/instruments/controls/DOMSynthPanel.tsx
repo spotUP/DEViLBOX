@@ -40,7 +40,8 @@ const SECTION_ACCENTS = [
   '#ef4444', // red
 ];
 
-function getSynthEnclosure(synthName: string): EnclosureColors {
+// eslint-disable-next-line react-refresh/only-export-components
+export function getSynthEnclosure(synthName: string): EnclosureColors {
   const name = synthName.toLowerCase();
   if (name.includes('bass') || name.includes('wobble'))
     return { bg: '#1a0a22', bgEnd: '#100618', accent: '#a855f7', border: 'var(--color-border)' };
@@ -69,12 +70,19 @@ const ENCLOSURE_SHADOW = [
   'inset 0 -1px 0 rgba(0,0,0,0.4)',
 ].join(', ');
 
-export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, onChange, instrumentId }) => {
+/**
+ * How a layout's controls read and write the instrument: the key path, the stored value, the write and the
+ * modulation lane. Shared by this panel and the drawn one (hardware/GenericHardware), so both edit the same state.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useLayoutParams(
+  layout: SynthPanelLayout,
+  config: Record<string, unknown>,
+  onChange: (updates: Record<string, unknown>) => void,
+  instrumentId?: number,
+) {
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; });
-
-  const [activeTab, setActiveTab] = useState(layout.tabs?.[0]?.id ?? '');
-  const enc = getSynthEnclosure(layout.name);
 
   const resolveKey = (key: string): string => {
     if (key.startsWith('~')) return key.slice(1);
@@ -101,6 +109,13 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
   // The lane name of a knob, when macros and modulators can move it: such a knob carries a travel bar.
   const laneAt = useKnobLanes(instrumentId);
   const laneOf = (key: string): ModulationTarget | null => laneAt(resolveKey(key));
+  return { getValue, updateParam, laneOf };
+}
+
+export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, onChange, instrumentId }) => {
+  const { getValue, updateParam, laneOf } = useLayoutParams(layout, config, onChange, instrumentId);
+  const [activeTab, setActiveTab] = useState(layout.tabs?.[0]?.id ?? '');
+  const enc = getSynthEnclosure(layout.name);
 
   // Get sections for current view
   const sections: SectionDescriptor[] = layout.tabs

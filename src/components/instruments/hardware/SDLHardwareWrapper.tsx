@@ -26,6 +26,7 @@
  * is deferred to inside init() if cleanup fires mid-factory.
  */
 
+import { usePanelRoomWidth } from './usePanelRoom';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 
 /* ── Factory Cache ─────────────────────────────────────────────────────── */
@@ -440,10 +441,11 @@ export const SDLHardwareWrapper: React.FC<SDLHardwareWrapperProps> = ({
   }, []);
 
   /* Derive display dimensions: if displayWidth/displayHeight are provided they
-   * define the max CSS size (e.g., logical 480px for a 960px HiDPI buffer).
+   * define the CSS size (e.g., logical 480px for a 960px HiDPI buffer); it grows or shrinks to the height of the editor.
    * Aspect ratio uses display dims when set so the container height is correct. */
   const cssAspectW = displayWidth ?? canvasWidth;
   const cssAspectH = displayHeight ?? canvasHeight;
+  const roomWidth = usePanelRoomWidth(containerRef, cssAspectW / cssAspectH);
 
   return (
     <div className={`sdl-hardware-wrapper ${className ?? ''}`}>
@@ -452,7 +454,7 @@ export const SDLHardwareWrapper: React.FC<SDLHardwareWrapperProps> = ({
         className="relative overflow-hidden"
         style={{
           width: '100%',
-          maxWidth: displayWidth ? `${displayWidth}px` : undefined,
+          maxWidth: roomWidth ? Math.max(cssAspectW / 2, roomWidth) : displayWidth,
           aspectRatio: `${cssAspectW} / ${cssAspectH}`,
           background: loaded ? 'transparent' : '#111',
         }}

@@ -6,6 +6,7 @@
  * Features: 21-voice wavetable synthesis with built-in sequencer and effects
  */
 
+import { PanelFill } from './PanelFill';
 import React from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
 import { VFX_PARAM_DEFAULTS } from '@/engine/vfx/VFXSynth';
@@ -118,6 +119,7 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
 }) => {
 
   return (
+    <PanelFill width={782} height={918}>
     <div
       className="rounded-lg overflow-hidden shadow-2xl"
       style={{
@@ -340,5 +342,6 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
         </div>
       </div>
     </div>
+    </PanelFill>
   );
 };

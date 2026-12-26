@@ -12,6 +12,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { usePanelRoomWidth } from './usePanelRoom';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { AMSYNTH_PARAMS } from '@/lib/presetImport/tables/amsynthParams';
@@ -79,6 +80,7 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const roomWidth = usePanelRoomWidth(containerRef, 600 / 400);
   const moduleRef = useRef<AmsynthUIModule | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,8 +96,6 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
     });
   }, [loaded, amsynthConfig, instrumentId]);
 
-  const fbWidthRef = useRef(600);
-  const fbHeightRef = useRef(400);
 
   const canvasCoords = useCallback(
     (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
@@ -176,9 +176,6 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
         // WASM framebuffer is now at scaled resolution (e.g., 1200×800 at 2x)
         const w = m._amsynth_ui_get_width();
         const h = m._amsynth_ui_get_height();
-        // Native skin size (before DPR scale) for coordinate mapping
-        fbWidthRef.current = Math.round(w / dpr);
-        fbHeightRef.current = Math.round(h / dpr);
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -186,15 +183,6 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
         // Canvas backing = WASM framebuffer size (DPR-scaled)
         canvas.width = w;
         canvas.height = h;
-        // CSS display = native skin size (logical pixels)
-        const nativeW = fbWidthRef.current;
-        const nativeH = fbHeightRef.current;
-
-        // Display at native skin size (1:1 pixels) — no downscaling to avoid blur.
-        // DPR backing ensures crispness on Retina; CSS size = logical native dimensions.
-        canvas.style.width = `${nativeW}px`;
-        canvas.style.height = `${nativeH}px`;
-        canvas.style.imageRendering = 'auto';
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
@@ -309,6 +297,7 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
   return (
     <div
       ref={containerRef}
+      className="[column-span:all]"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -331,6 +320,8 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
         tabIndex={0}
         style={{
           display: loaded ? 'block' : 'none',
+          width: '100%',
+          maxWidth: Math.max(300, roomWidth ?? 600),
           cursor: 'default',
           touchAction: 'none',
           userSelect: 'none',

@@ -7,15 +7,13 @@
  * Controls of the original that the engine has no parameter for are not drawn as controls; the detail inventory and what
  * each one needs is in thoughts/shared/research/zynaddsubfx-real-interface-2026-12-25.md ("Detail round 2").
  */
-import React, { useEffect, useRef, useState } from 'react';
-import * as Tone from 'tone';
-import { getToneEngine } from '@engine/ToneEngine';
-import { useInstrumentStore } from '@stores/useInstrumentStore';
+import React, { useState } from 'react';
 import { DEFAULT_ZYNADDSUBFX, type ZynAddSubFXConfig } from '@engine/zynaddsubfx/ZynAddSubFXSynth';
 import type { CurveDescriptor } from '@/types/synthPanel';
 import { zynAmpEnvelope, zynCurves, zynFilterEnvelope, zynOscillatorPoints, ZYN_BASE_FUNCTIONS, ZYN_FILTER_TYPES } from '../curves/zynCurves';
 import { MODULE_PANEL_HOST, ModulePanel } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
+import { noteName, usePanelKeys } from './usePanelKeys';
 
 interface ZynAddSubFXHardwareProps {
   parameters: Record<string, number>;
@@ -173,9 +171,8 @@ const signed = (v: number): string => `${v > 0 ? '+' : ''}${v}`;
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const MIDDLE_C = 261.63;
 const HARMONIC_AXIS = [150, 3300] as const;
-const KEY_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+
 const WHITE_STEPS = [0, 2, 4, 5, 7, 9, 11] as const;
-const noteName = (midi: number): string => `${KEY_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 interface Box { x: number; y: number; w: number; h: number }
 type Points = ReadonlyArray<readonly [number, number]>;
@@ -286,31 +283,12 @@ export const ZynAddSubFXHardware: React.FC<ZynAddSubFXHardwareProps> = ({ parame
   const [readout, setReadout] = useState<[string, string]>(['ZynAddSubFX', 'Turn a dial to read its value here']);
   const [keyVelocity, setKeyVelocity] = useState(0.8);
   const [keyOctave, setKeyOctave] = useState(0);
-  const [down, setDown] = useState<ReadonlySet<number>>(new Set());
   const [lastKey, setLastKey] = useState('none yet');
-  const held = useRef(new Set<number>());
+  const { down, keyProps } = usePanelKeys(instrumentId, keyVelocity, setLastKey);
 
   const stored = (key: ZynKey): number => parameters[key] ?? DEFAULT_ZYNADDSUBFX[key] ?? 0;
   const get = (key: string): number => stored(key as ZynKey);
   const write = (key: ZynKey, value: number, name: string, shown: string) => { setReadout([name, shown]); onParamChange(key, value); };
-
-  // Keys: through the engine, the way the instrument list and the other drawn panels play (D50Hardware)
-  const play = (midi: number, on: boolean) => {
-    if (on === held.current.has(midi)) return;
-    if (on) held.current.add(midi); else held.current.delete(midi);
-    setDown(new Set(held.current));
-    const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
-    if (!instrument) return;
-    const engine = getToneEngine();
-    if (!on) { engine.triggerNoteRelease(instrument.id, noteName(midi), Tone.now(), instrument); return; }
-    setLastKey(noteName(midi));
-    void engine.ensureInstrumentReady(instrument).then(() => {
-      if (held.current.has(midi)) engine.triggerNoteAttack(instrument.id, noteName(midi), Tone.now(), keyVelocity, instrument);
-    });
-  };
-  const playRef = useRef(play);
-  useEffect(() => { playRef.current = play; });
-  useEffect(() => () => { for (const midi of [...held.current]) playRef.current(midi, false); }, []);
 
   const dial = (d: DialDef, cx: number, cy: number) => {
     const min = d.min ?? 0;
@@ -505,17 +483,10 @@ export const ZynAddSubFXHardware: React.FC<ZynAddSubFXHardwareProps> = ({ parame
   const engines = SECTIONS.flatMap((s) => (s.power ? [{ name: s.name, on: stored(s.power) >= 0.5, level: stored(`${s.view as 'add' | 'sub' | 'pad'}Volume`) }] : []));
   const whiteWidth = KEYBOARD.w / KEYBOARD.whites;
   const midiOfWhite = (i: number): number => 12 * (Math.floor(i / 7) + 1 + keyOctave) + WHITE_STEPS[i % 7];
-  const keyProps = (midi: number) => ({
-    role: 'button', 'aria-label': `Key ${noteName(midi)}`, 'aria-pressed': down.has(midi), style: { cursor: 'pointer', touchAction: 'none' as const },
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); play(midi, true); },
-    onPointerUp: () => play(midi, false),
-    onPointerLeave: () => play(midi, false),
-    onPointerEnter: (e: React.PointerEvent) => { if (e.buttons === 1) play(midi, true); },
-  });
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title="ZynAddSubFX">
+      <ModulePanel fill width={WIDTH} height={HEIGHT} title="ZynAddSubFX">
         <defs>
           <linearGradient id="zynPlate" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#4d4e4e" /><stop offset="1" stopColor="#3f4040" /></linearGradient>
           <linearGradient id="zynKey" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#8f969d" /><stop offset="0.25" stopColor={INK.keys} /><stop offset="1" stopColor="#b9bfc6" /></linearGradient>

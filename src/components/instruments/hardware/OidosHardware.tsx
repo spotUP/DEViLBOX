@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
+import { PanelFill } from './PanelFill';
 
 interface OidosHardwareProps {
   parameters: Record<string, number>;
@@ -78,7 +79,8 @@ export const OidosHardware: React.FC<OidosHardwareProps> = ({ parameters, onPara
   const set = (key: string) => (v: number) => onParamChange(key, v);
 
   return (
-    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg) 0%, var(--color-bg-secondary) 50%, var(--color-bg) 100%)', maxWidth: '580px' }}>
+    <PanelFill width={580} height={637}>
+    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg) 0%, var(--color-bg-secondary) 50%, var(--color-bg) 100%)' }}>
       {/* Header */}
       <div className="px-4 py-2 flex items-center justify-between" style={{ background: 'var(--color-bg)', borderBottom: '2px solid color-mix(in srgb, var(--color-success) 25%, transparent)' }}>
         <div className="text-[10px] text-accent-success/30 tracking-[0.3em] uppercase font-light">Additive</div>
@@ -134,5 +136,6 @@ export const OidosHardware: React.FC<OidosHardwareProps> = ({ parameters, onPara
         <div className="text-[8px] text-accent-success/20 tracking-[0.3em] uppercase">Oidos • Additive Synthesis • 4k/64k Intros</div>
       </div>
     </div>
+    </PanelFill>
   );
 };

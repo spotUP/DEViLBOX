@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
+import { PanelFill } from './PanelFill';
 
 interface TunefishHardwareProps {
   parameters: Record<string, number>;
@@ -79,7 +80,8 @@ export const TunefishHardware: React.FC<TunefishHardwareProps> = ({ parameters, 
   const set = (key: string) => (v: number) => onParamChange(key, v);
 
   return (
-    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg-tertiary) 50%, var(--color-bg-secondary) 100%)', maxWidth: '700px' }}>
+    <PanelFill width={700} height={381}>
+    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg-tertiary) 50%, var(--color-bg-secondary) 100%)' }}>
       {/* Header */}
       <div className="px-4 py-2 flex items-center justify-between" style={{ background: 'var(--color-bg)', borderBottom: '2px solid color-mix(in srgb, var(--color-warning) 25%, transparent)' }}>
         <div className="text-[10px] tracking-[0.3em] uppercase font-light" style={{ color: 'var(--color-warning)' }}>Brain Control</div>
@@ -166,5 +168,6 @@ export const TunefishHardware: React.FC<TunefishHardwareProps> = ({ parameters, 
         <div className="text-[8px] tracking-[0.3em] uppercase" style={{ color: 'color-mix(in srgb, var(--color-warning) 38%, transparent)' }}>Tunefish 4 • Additive Synthesis Engine</div>
       </div>
     </div>
+    </PanelFill>
   );
 };

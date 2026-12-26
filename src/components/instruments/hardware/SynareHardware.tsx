@@ -1,20 +1,22 @@
 /**
  * SynareHardware.tsx - drawn panel for the Synare 3 drum synthesizer (synthType Synare, engine src/engine/SynareSynth).
  * Original drawing in the manner of the Star Instruments Synare 3: the round rubber pad on a black saucer, the knobs in
- * a ring around it. Not a copy of the maker's artwork. The controls are those of the DEViLBOX engine (SynareConfig),
+ * a ring around it, drawn with the shared realistic parts (realParts.tsx): textured black shell, chromed pad rim, rubber
+ * pad, metal-capped knobs. Not a copy of the maker's artwork. The controls are those of the DEViLBOX engine (SynareConfig),
  * every one of them: thoughts/shared/research/synare-parameter-audit-2026-12-26.md.
  *
  * The panel edits the instrument through the store, as the TR-909 panel does: the editor, the pop-out window and the
  * tracker hand a drawn panel instrument.parameters, and the Synare keeps its settings in instrument.synare.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import * as Tone from 'tone';
+import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { DEFAULT_SYNARE } from '@typedefs/instrument/defaults';
 import type { SynareConfig } from '@typedefs/instrument';
 import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, PushButton } from './eurorack/ModulePanel';
 import { PanelControlView, PanelRow, type PanelControl, type PanelGroup } from './keyboardPanelParts';
+import { usePanelKeys } from './usePanelKeys';
+import { RealDefs, RealSurface, realKnob } from './realParts';
 
 type Section = keyof SynareConfig;
 const SECTIONS = Object.keys(DEFAULT_SYNARE) as Section[];
@@ -93,7 +95,9 @@ const CX = 500;
 const CY = 312;
 const RING = 215;
 /** The note the pad plays: the tracker's untransposed note. */
-const PAD_NOTE = 'C4';
+const PAD_NOTE = 60;
+const KNOB = realKnob({ cap: 'metal' });
+const PRINT = '#f3f1ec';
 
 export const SynareHardware: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
   const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.synare);
@@ -101,7 +105,8 @@ export const SynareHardware: React.FC<{ instrumentId?: number }> = ({ instrument
   // The store writes once per frame and keeps the last write only: each write carries the whole config as it stands here.
   const configRef = useRef(config);
   useEffect(() => { configRef.current = whole(stored); }, [stored]);
-  const [struck, setStruck] = useState(false);
+  const { down, play, keyProps } = usePanelKeys(instrumentId, 1);
+  const struck = down.has(PAD_NOTE);
 
   const parameters = Object.fromEntries(ALL.map((s) => [s.control.key, s.get(config)]));
   const onParamChange = (key: string, value: number) => {
@@ -111,21 +116,6 @@ export const SynareHardware: React.FC<{ instrumentId?: number }> = ({ instrument
     useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { synare: configRef.current });
   };
 
-  const instrument = () => useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
-  // Through the engine, the way the instrument list auditions: it makes the voice on first use.
-  const hit = () => {
-    const inst = instrument();
-    if (!inst || struck) return;
-    setStruck(true);
-    const engine = getToneEngine();
-    void engine.ensureInstrumentReady(inst).then(() => engine.triggerNoteAttack(inst.id, PAD_NOTE, Tone.now(), 1, inst));
-  };
-  const lift = () => {
-    const inst = instrument();
-    if (!inst || !struck) return;
-    setStruck(false);
-    getToneEngine().triggerNoteRelease(inst.id, PAD_NOTE, Tone.now(), inst);
-  };
   // The editor's reverb throw: 0.3 is the send the instrument starts with.
   const throwTo = (on: boolean) => {
     if (instrumentId !== undefined) getToneEngine().throwInstrumentToEffect(instrumentId, 'Reverb', on ? 0.9 : 0.3);
@@ -136,39 +126,57 @@ export const SynareHardware: React.FC<{ instrumentId?: number }> = ({ instrument
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title="Synare 3" subtitle="Drum synthesizer: hit the pad">
-        {/* The saucer, its bright rim and the rubber pad. */}
-        <circle cx={CX} cy={CY} r={272} fill="#1b1c1f" stroke="#b9bbc0" strokeWidth={4} />
+      <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="Synare 3">
+        <RealDefs />
+        {/* The board the saucer stands on: it carries the switches, which the engine has and the saucer has no room for. */}
+        <RealSurface width={WIDTH} height={HEIGHT} rx={8} color="#34363b" />
+        <text x={36} y={56} fontSize={26} fontWeight={700} fill={PRINT}>Synare 3</text>
+        <text x={37} y={76} fontSize={11} fill={PRINT} opacity={0.8}>Drum synthesizer: hit the pad</text>
+        {/* The saucer: its shadow on the board, the textured shell with the sloping side, the chromed rim, the rubber pad. */}
+        <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
+          <circle cx={CX + 10} cy={CY + 14} r={292} fill="url(#rp-shadow)" />
+          <circle data-saucer cx={CX} cy={CY} r={272} fill="#17181a" />
+          <circle cx={CX} cy={CY} r={272} fill="url(#rp-grain)" opacity={0.35} />
+          <circle cx={CX} cy={CY} r={272} fill="url(#rp-sheen-soft)" />
+          <circle cx={CX} cy={CY} r={271.5} fill="none" stroke="#000" strokeOpacity={0.7} />
+          <path d={`M${CX - 270 * 0.94} ${CY - 270 * 0.34} A270 270 0 0 1 ${CX + 270 * 0.34} ${CY - 270 * 0.94}`} fill="none" stroke="#fff" strokeOpacity={0.4} strokeWidth={1.5} strokeLinecap="round" />
+          {/* where the flat top meets the sloping side */}
+          <circle cx={CX} cy={CY} r={166} fill="#fff" opacity={0.04} />
+          <circle cx={CX} cy={CY} r={166} fill="none" stroke="#000" strokeOpacity={0.55} strokeWidth={1.5} />
+          <path d={`M${CX - 165 * 0.94} ${CY - 165 * 0.34} A165 165 0 0 1 ${CX + 165 * 0.34} ${CY - 165 * 0.94}`} fill="none" stroke="#fff" strokeOpacity={0.3} strokeLinecap="round" />
+        </g>
         <g
-          role="button" tabIndex={0} aria-label="Play Pad" aria-pressed={struck}
-          onPointerDown={hit} onPointerUp={lift} onPointerLeave={lift}
-          onKeyDown={(e) => { if (isKey(e)) { e.preventDefault(); hit(); } }}
-          onKeyUp={(e) => { if (isKey(e)) lift(); }}
-          className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer' }}
+          {...keyProps(PAD_NOTE)} tabIndex={0} aria-label="Play Pad"
+          onKeyDown={(e) => { if (isKey(e)) { e.preventDefault(); play(PAD_NOTE, true); } }}
+          onKeyUp={(e) => { if (isKey(e)) play(PAD_NOTE, false); }}
+          className="group text-accent-primary focus:outline-none"
         >
           <title>Play Pad</title>
           <circle cx={CX} cy={CY} r={150} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
-          <circle cx={CX} cy={CY} r={144} fill="#b9bbc0" />
+          <circle cx={CX + 3} cy={CY + 4} r={146} fill="#000" opacity={0.5} />
+          <circle cx={CX} cy={CY} r={144} fill="url(#rp-metal)" stroke="#3a3b3e" />
+          <circle cx={CX} cy={CY} r={137} fill="#0a0a0b" />
           <circle cx={CX} cy={CY} r={136} fill={struck ? '#3c3d42' : '#2c2d31'} />
-          <circle cx={CX} cy={CY} r={96} fill="none" stroke="#44464c" />
-          <circle cx={CX} cy={CY} r={52} fill="none" stroke="#44464c" />
+          <circle cx={CX} cy={CY} r={136} fill="url(#rp-grain)" opacity={0.3} />
+          <circle cx={CX} cy={CY} r={136} fill="url(#rp-sheen-soft)" />
+          <circle cx={CX} cy={CY} r={96} fill="none" stroke="#000" strokeOpacity={0.35} />
         </g>
 
         {SYNARE_RING.map((s, i) => {
           const angle = ((i + 0.5) / SYNARE_RING.length) * 2 * Math.PI - Math.PI / 2;
           return (
             <PanelControlView
-              key={s.control.key} control={s.control} prefix="synare" inverse
+              key={s.control.key} control={s.control} prefix="synare" inverse look={KNOB}
               x={Math.round(CX + RING * Math.cos(angle))} y={Math.round(CY + RING * Math.sin(angle)) - 8}
               parameters={parameters} onParamChange={onParamChange}
             />
           );
         })}
 
-        <PanelRow groups={[group('Oscillator', WAVE)]} x={40} y={190} prefix="synare" parameters={parameters} onParamChange={onParamChange} />
-        <PanelRow groups={[group('Sweep', SWEEP_ON), group('Modulation', LFO_ON)]} x={40} y={430} titleRise={58} prefix="synare" parameters={parameters} onParamChange={onParamChange} />
-        <PanelRow groups={[group('Noise', NOISE_ON, NOISE_TYPE)]} x={800} y={190} titleRise={58} prefix="synare" parameters={parameters} onParamChange={onParamChange} />
-        <PanelRow groups={[group('Modulation', LFO_TARGET)]} x={808} y={430} titleRise={58} prefix="synare" parameters={parameters} onParamChange={onParamChange} />
+        <PanelRow groups={[group('Oscillator', WAVE)]} x={40} y={190} prefix="synare" inverse parameters={parameters} onParamChange={onParamChange} />
+        <PanelRow groups={[group('Sweep', SWEEP_ON), group('Modulation', LFO_ON)]} x={40} y={430} titleRise={58} prefix="synare" inverse parameters={parameters} onParamChange={onParamChange} />
+        <PanelRow groups={[group('Noise', NOISE_ON, NOISE_TYPE)]} x={800} y={190} titleRise={58} prefix="synare" inverse parameters={parameters} onParamChange={onParamChange} />
+        <PanelRow groups={[group('Modulation', LFO_TARGET)]} x={808} y={430} titleRise={58} prefix="synare" inverse parameters={parameters} onParamChange={onParamChange} />
 
         {/* Held: the reverb send opens. A key press or click gives a half-second throw. */}
         <PushButton
@@ -180,7 +188,7 @@ export const SynareHardware: React.FC<{ instrumentId?: number }> = ({ instrument
             window.setTimeout(() => throwTo(false), 500);
           }}
         />
-        <PanelLabel x={105} y={596} text="Reverb Throw" />
+        <PanelLabel x={105} y={596} text="Reverb Throw" inverse />
       </ModulePanel>
     </div>
   );

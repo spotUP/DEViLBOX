@@ -56,6 +56,10 @@ describe('Minimoog panel of the Raffo synth', () => {
     const { container } = panel();
     expect(container.querySelectorAll('svg[aria-label$="front panel"]').length).toBe(1);
     expect(container.querySelector('svg[aria-label="Minimoog front panel"]')).toBeTruthy();
+    // Drawn with the realistic parts (wooden case, skirted knobs); static paint only, no filter.
+    expect(container.querySelector('svg[aria-label="Minimoog front panel"] #rp-wood')).toBeTruthy();
+    expect(container.querySelectorAll('svg[aria-label="Minimoog front panel"] [fill="url(#rp-metal)"]').length).toBe(28);
+    expect(container.querySelector('filter, [filter]')).toBeNull();
   });
 
   it('has one control per engine parameter and no other', () => {

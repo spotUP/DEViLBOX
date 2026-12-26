@@ -429,6 +429,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
   return (
     <div
       ref={containerRef}
+      className="[column-span:all]"
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleFileDrop}
       style={{

@@ -20,6 +20,7 @@ import type { SynthType } from '@typedefs/instrument';
 import type JSZipType from 'jszip';
 import { VowelEditor } from './VowelEditor';
 import { MAMEGenericHardware, MAME_GENERIC_TYPES } from '../hardware/MAMEGenericHardware';
+import { GenericChipHardware } from '../hardware/GenericHardware';
 import { Ps1SpuPlots } from '../curves/Ps1SpuPlots';
 import { FzPcmPlots } from '../curves/FzPcmPlots';
 import { RolandGpPlots } from '../curves/RolandGpPlots';
@@ -88,6 +89,8 @@ interface ChipSynthControlsProps {
   onLoadPreset: (program: number) => void;
   onRomUpload?: (bank: number, data: Uint8Array) => void;
   onSpeak?: (text: string) => void;
+  /** Hardware view: the drawn panel (GenericHardware) stands where the plain chip panel or the knob groups are. */
+  drawn?: boolean;
 }
 
 export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
@@ -99,10 +102,11 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
   onLoadPreset,
   onRomUpload,
   onSpeak,
+  drawn = false,
 }) => {
   const chipDef = useMemo(() => getChipSynthDef(synthType), [synthType]);
   const { accent: accentColor, knob: knobColor } = useInstrumentColors(chipDef?.color ?? '#ffcc33');
-  const onChipPanel = MAME_GENERIC_TYPES.includes(synthType);
+  const onChipPanel = drawn || MAME_GENERIC_TYPES.includes(synthType);
   // ROMs load asynchronously after this component first renders. Without subscribing,
   // the ROM Speech list keeps the static labels from chipParameters.ts instead of the
   // names actually parsed out of the ROM.
@@ -535,7 +539,9 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
 
       {onChipPanel && (
         <div className="mb-2">
-          <MAMEGenericHardware synthType={synthType} parameters={parameters as Record<string, number>} onParamChange={onParamChange} />
+          {drawn
+            ? <GenericChipHardware synthType={synthType} parameters={parameters} onParamChange={onParamChange} instrumentId={instrumentId} />
+            : <MAMEGenericHardware synthType={synthType} parameters={parameters as Record<string, number>} onParamChange={onParamChange} />}
         </div>
       )}
 

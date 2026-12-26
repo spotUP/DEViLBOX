@@ -9,6 +9,7 @@
  * survive React Strict Mode remounts).
  */
 
+import { usePanelRoomWidth, wholePixelWidth } from './usePanelRoom';
 import { decodeSampleAtOwnRate } from './decodeSampleAtOwnRate';
 import React, { useRef, useEffect, useState } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -140,6 +141,7 @@ export const PT2Hardware: React.FC<PT2HardwareProps> = ({ instrument, onChange }
   const configRef = useRef(instrument);
   const moduleRef = useRef<PT2Module | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const maxWidth = wholePixelWidth(usePanelRoomWidth(canvasRef, SCREEN_W / SAMPLER_H), SCREEN_W, 640);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onChangeRef = useRef(onChange);
@@ -485,7 +487,7 @@ export const PT2Hardware: React.FC<PT2HardwareProps> = ({ instrument, onChange }
         tabIndex={0}
         style={{
           width: '100%',
-          maxWidth: 640,
+          maxWidth,
           height: 'auto',
           imageRendering: 'pixelated',
           display: 'block',

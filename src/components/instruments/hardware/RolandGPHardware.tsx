@@ -92,7 +92,7 @@ export const RolandGPHardware: React.FC<Props> = ({ parameters, onParamChange })
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel themed width={WIDTH} height={HEIGHT} title="Roland GP" subtitle="28 voices from the JV-880 wave ROMs: the registers of the TC6116">
+      <ModulePanel themed fill width={WIDTH} height={HEIGHT} title="Roland GP" subtitle="28 voices from the JV-880 wave ROMs: the registers of the TC6116">
         {[SAMPLE_Y, ENVELOPE_Y, FILTER_Y, EFFECT_Y].map((cy) => (
           <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} className="fill-dark-bgTertiary stroke-dark-border" />
         ))}

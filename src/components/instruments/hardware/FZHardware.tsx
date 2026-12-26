@@ -75,7 +75,7 @@ export const FZHardware: React.FC<Props> = ({ parameters, onParamChange }) => {
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel themed width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics">
+      <ModulePanel themed fill width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics">
         {[WAVE_Y, VOICE_Y].map((cy) => (
           <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} className="fill-dark-bgTertiary stroke-dark-border" />
         ))}

@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
+import { PanelFill } from './PanelFill';
 
 interface FalconHardwareProps {
   parameters: Record<string, number>;
@@ -76,7 +77,8 @@ export const FalconHardware: React.FC<FalconHardwareProps> = ({ parameters, onPa
   const set = (key: string) => (v: number) => onParamChange(key, v);
 
   return (
-    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg) 0%, var(--color-bg-tertiary) 50%, var(--color-bg) 100%)', maxWidth: '600px' }}>
+    <PanelFill width={600} height={451}>
+    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg) 0%, var(--color-bg-tertiary) 50%, var(--color-bg) 100%)' }}>
       {/* Header */}
       <div className="px-4 py-2 flex items-center justify-between" style={{ background: 'var(--color-bg)', borderBottom: '2px solid color-mix(in srgb, var(--color-accent) 25%, transparent)' }}>
         <div className="text-[10px] text-accent-primary/30 tracking-[0.3em] uppercase font-light">WaveSabre</div>
@@ -140,5 +142,6 @@ export const FalconHardware: React.FC<FalconHardwareProps> = ({ parameters, onPa
         <div className="text-[8px] text-accent-primary/20 tracking-[0.3em] uppercase">WaveSabre Falcon • 2-Op FM Synthesis Engine</div>
       </div>
     </div>
+    </PanelFill>
   );
 };

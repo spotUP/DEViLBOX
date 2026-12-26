@@ -3,16 +3,17 @@
  * and legends. Original drawings (no maker artwork). The colours are panel art, so they are literal, not tokens.
  * A panel is one SVG in module proportions (1 HP = 5.08 mm, 3 U = 128.5 mm). It renders 1:1 (one viewBox
  * unit = one CSS pixel) and in a narrower host shrinks until its smallest print is MIN_PRINT screen pixels; below that
- * the host (MODULE_PANEL_HOST) scrolls.
+ * the host (MODULE_PANEL_HOST) scrolls. The room's height limits the width too, down to half the drawn size.
  */
-import React from 'react';
+import React, { useRef } from 'react';
+import { usePanelRoomWidth } from '../usePanelRoom';
 
 export const PANEL_INK = '#2a2b2f';
 
 /** The panel type scale, in viewBox units = screen pixels at full size. Nothing printed on a panel is smaller than `label`. */
 export const PANEL_TEXT = { title: 24, section: 13, label: 11 } as const;
-/** No print on a panel goes below this many screen pixels (project CLAUDE.md, panel typography). */
-const MIN_PRINT = 10;
+/** No print on a panel goes below this many screen pixels. 8.75 lets a 1200 px panel stand whole in a 1000 px editor. */
+const MIN_PRINT = 8.75;
 /**
  * Classes of the element around a panel. An editor's content flows in two columns (`.synth-editor-content`), which gave a
  * panel half the editor; and it inherits a scrollbar that macOS hides, so the panel looked cut off (owner 2026-12-25).
@@ -42,22 +43,34 @@ export interface ModulePanelProps {
    * the panel is one look in light and dark themes. Legends inside follow through THEMED_INK. Real front panels leave it out.
    */
   themed?: boolean;
+  /** The panel draws its own case, screws and name (realParts): only the sized <svg> and the credit come from here. */
+  bare?: boolean;
+  /** An instrument's front panel fills the editor's width; a module stays at its drawn size. */
+  fill?: boolean;
   children: React.ReactNode;
 }
 
 /** Class of print on a panel: a class outranks the literal `fill` attribute, and only bites inside a themed panel. */
 const THEMED_INK = '[.panel-themed_&]:fill-text-primary';
 
-export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, subtitle, credit, themed = false, children }) => (
+export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, subtitle, credit, themed = false, bare = false, fill = false, children }) => {
+  const ref = useRef<SVGSVGElement>(null);
+  // Owner 2026-12-26: "vertical max has to decide width"
+  const room = usePanelRoomWidth(ref, width / height);
+  const readable = Math.ceil((width * MIN_PRINT) / PANEL_TEXT.label);
+  const widest = room && Math.max(Math.ceil(width / 2), room);
+  return (
   <svg
+    ref={ref}
     viewBox={`0 0 ${width} ${height}`}
     role="group"
     aria-label={`${title} front panel`}
     className={`block shrink-0 select-none font-sans${themed ? ' panel-themed text-accent-primary' : ''}`}
     width={width}
     height={height}
-    style={{ width: '100%', height: 'auto', maxWidth: width, minWidth: Math.ceil((width * MIN_PRINT) / PANEL_TEXT.label) }}
+    style={{ width: '100%', height: 'auto', maxWidth: fill ? widest : Math.min(width, widest ?? width), minWidth: Math.min(readable, widest ?? readable), margin: widest && '0 auto' }}
   >
+    {!bare && <>
     <rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={3} fill="#dcdde0" stroke="#9a9ca2"
       className={themed ? 'fill-dark-bgSecondary stroke-dark-border' : undefined} />
     {[[14, 12], [width - 14, 12], [14, height - 12], [width - 14, height - 12]].map(([x, y]) => (
@@ -68,6 +81,7 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, 
     ))}
     <text x={30} y={40} fontSize={PANEL_TEXT.title} fill={PANEL_INK} className={THEMED_INK}>{title}</text>
     {subtitle && <text x={31} y={56} fontSize={PANEL_TEXT.label} fill={PANEL_INK} className={THEMED_INK} opacity={0.75}>{subtitle}</text>}
+    </>}
     {children}
     {credit && (
       <text x={width / 2} y={height - 10} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={PANEL_INK} className={THEMED_INK} opacity={0.75}>
@@ -75,7 +89,8 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, 
       </text>
     )}
   </svg>
-);
+  );
+};
 
 /** A printed legend; `\n` breaks the line. `size` is a step of PANEL_TEXT, never a number. */
 export const PanelLabel: React.FC<{ x: number; y: number; text: string; size?: PanelTextSize; inverse?: boolean }> = ({ x, y, text, size = 'label', inverse = false }) => (

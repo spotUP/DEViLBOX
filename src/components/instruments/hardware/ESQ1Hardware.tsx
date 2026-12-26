@@ -5,10 +5,14 @@
  * the same way and carries every parameter of the engine (ES5503Synth.setParam): the display shows all of
  * them at all times. The page buttons of the real machine are not drawn: the engine has none of their pages.
  * Inventory: thoughts/shared/research/esq1-parameter-audit-2026-12-26.md.
+ * Look: the charcoal plastic case with pale blue rules, light grey keys, grey slider caps in their slots and the
+ * blue-green fluorescent display behind smoked glass, drawn with the shared realistic parts (realParts.tsx).
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameters';
 import { ModulePanel, PanelLabel, MODULE_PANEL_HOST } from './eurorack/ModulePanel';
+import { usePanelDrag } from './eurorack/usePanelDrag';
+import { RealDefs, RealSurface, RealKey, RealGlass, RealSeam } from './realParts';
 
 export interface ESQ1HardwareProps {
   parameters: Record<string, number>;
@@ -17,7 +21,8 @@ export interface ESQ1HardwareProps {
 
 const WIDTH = 900;
 const HEIGHT = 330;
-const PRINT = '#c9ccd2';
+const PRINT = '#e4e6ea';
+const RULE = '#6fb7e6';
 const GLOW = '#5df2d6';
 const TRACK = 150;
 const CAP = 18;
@@ -50,48 +55,30 @@ const textOf = (p: ChipParameterDef, value: number): string =>
 interface SliderProps { x: number; top: number; name: string; turn: number; text: string; step: number; defaultTurn: number; onTurn: (turn: number) => void }
 // shortcut: no MIDI fast path (useKnobImperative turns a knob, not a cap; same as the D-50 sliders); a controller moves the cap through the store. Add one if that lags.
 const Slider: React.FC<SliderProps> = ({ x, top, name, turn, text, step, defaultTurn, onTurn }) => {
-  const turnRef = useRef(turn);
-  const onTurnRef = useRef(onTurn);
-  useEffect(() => { turnRef.current = turn; onTurnRef.current = onTurn; });
-  const frame = useRef(0);
-  const stopDrag = useRef<(() => void) | null>(null);
-  useEffect(() => () => { stopDrag.current?.(); cancelAnimationFrame(frame.current); }, []);
-  const write = (t: number) => { turnRef.current = clamp01(t); onTurnRef.current(turnRef.current); };
-  const capY = top + (1 - clamp01(turn)) * (TRACK - CAP);
+  const { shown, handlers } = usePanelDrag({
+    turn, onTurn, defaultTurn, keyStep: step,
+    travel: (el) => ((el.getBoundingClientRect().height || TRACK + 12) * (TRACK - CAP)) / (TRACK + 12),
+  });
+  const capY = top + (1 - shown) * (TRACK - CAP);
   return (
     <g
       role="slider" tabIndex={0} aria-label={name} aria-orientation="vertical"
-      aria-valuemin={0} aria-valuemax={1} aria-valuenow={turn} aria-valuetext={text}
+      aria-valuemin={0} aria-valuemax={1} aria-valuenow={shown} aria-valuetext={text}
       className="group text-accent-primary focus:outline-none" style={{ cursor: 'ns-resize', touchAction: 'none' }}
-      onDoubleClick={() => write(defaultTurn)}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        const pixels = ((e.currentTarget.getBoundingClientRect().height || TRACK) * (TRACK - CAP)) / TRACK;
-        const startY = e.clientY;
-        const start = turnRef.current;
-        const move = (ev: PointerEvent) => {
-          turnRef.current = clamp01(start + (startY - ev.clientY) / pixels);
-          if (!frame.current) frame.current = requestAnimationFrame(() => { frame.current = 0; onTurnRef.current(turnRef.current); });
-        };
-        const up = () => { stopDrag.current?.(); };
-        stopDrag.current = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); stopDrag.current = null; };
-        document.addEventListener('pointermove', move);
-        document.addEventListener('pointerup', up);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') write(turnRef.current + step);
-        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') write(turnRef.current - step);
-        else if (e.key === 'Home') write(0);
-        else if (e.key === 'End') write(1);
-        else return;
-        e.preventDefault();
-      }}
+      {...handlers}
     >
       <title>{`${name}: ${text}`}</title>
-      <rect x={x - 16} y={top - 6} width={32} height={TRACK + 12} rx={3} fill="#101113" stroke="currentColor" strokeWidth={2} className="[stroke-opacity:0] group-focus-visible:[stroke-opacity:1]" />
-      <rect x={x - 2} y={top} width={4} height={TRACK} rx={2} fill="#000" />
-      <rect x={x - 13} y={capY} width={26} height={CAP} rx={2} fill="#d9dadd" stroke="#6b6d73" />
-      <rect x={x - 13} y={capY + CAP / 2 - 1} width={26} height={2} fill="#3a3b40" />
+      <rect x={x - 16} y={top - 6} width={32} height={TRACK + 12} rx={3} fill="#1b1c1f" stroke="currentColor" strokeWidth={2} className="[stroke-opacity:0] group-focus-visible:[stroke-opacity:1]" />
+      {/* printed travel marks, the slot going down into the case, then the cap */}
+      {[0, 0.25, 0.5, 0.75, 1].map((f) => <rect key={f} x={x - 15} y={top + CAP / 2 + f * (TRACK - CAP) - 0.5} width={30} height={1} fill={PRINT} opacity={0.55} />)}
+      <rect x={x - 4} y={top - 2} width={8} height={TRACK + 4} rx={2} fill="#050506" />
+      <rect x={x - 4} y={top - 2} width={8} height={TRACK + 4} rx={2} fill="url(#rp-recess)" />
+      <rect x={x - 11} y={capY + 3} width={26} height={CAP} rx={2} fill="#000" opacity={0.5} />
+      <rect x={x - 13} y={capY} width={26} height={CAP} rx={2} fill="#b9bbbf" />
+      <rect x={x - 13} y={capY} width={26} height={CAP} rx={2} fill="url(#rp-sheen)" />
+      <rect x={x - 13} y={capY + CAP / 2 - 1.5} width={26} height={3} fill="#f4f4f1" />
+      <rect x={x - 13} y={capY + CAP / 2 + 1.5} width={26} height={1} fill="#000" opacity={0.45} />
+      <rect x={x - 12.5} y={capY + 0.5} width={25} height={CAP - 1} rx={2} fill="none" stroke="#000" strokeOpacity={0.6} />
     </g>
   );
 };
@@ -105,7 +92,8 @@ const Key: React.FC<{ x: number; y: number; name: string; lit?: boolean; onClick
     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
   >
     <title>{name}</title>
-    <rect x={x - 22} y={y - 9} width={44} height={18} rx={2} fill={lit ? '#9fa3ab' : '#6f7279'} stroke="currentColor" strokeWidth={2} className="[stroke-opacity:0] group-focus-visible:[stroke-opacity:1] group-active:opacity-70" />
+    <rect x={x - 26} y={y - 13} width={52} height={26} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
+    <RealKey x={x - 22} y={y - 9} width={44} height={18} color={lit ? '#f1f1ec' : '#b4b6b9'} well="#0c0c0d" />
     {children}
   </g>
 );
@@ -123,20 +111,32 @@ export const ESQ1Hardware: React.FC<ESQ1HardwareProps> = ({ parameters, onParamC
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title="ESQ-1" subtitle="Digital wave synthesizer: the ES5503 oscillator chip">
-        <rect x={24} y={66} width={WIDTH - 48} height={240} rx={3} fill="#2b2d31" stroke="#0c0c0e" />
+      <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="ESQ-1">
+        <RealDefs />
+        <RealSurface width={WIDTH} height={HEIGHT} rx={6} material="plastic" color="#2a2c30" />
+        {/* the darker end blocks of the case */}
+        <RealSurface width={18} height={HEIGHT} rx={3} material="plastic" color="#17181a" />
+        <RealSurface x={WIDTH - 18} width={18} height={HEIGHT} rx={3} material="plastic" color="#17181a" />
+        <text x={36} y={44} fontSize={26} fontWeight={700} fill={PRINT}>ESQ-1</text>
+        <text x={124} y={44} fontSize={11} fill={PRINT}>Digital wave synthesizer: the ES5503 oscillator chip</text>
+        <rect x={36} y={56} width={WIDTH - 72} height={2} fill={RULE} />
+        <rect x={36} y={61} width={WIDTH - 72} height={1} fill={RULE} opacity={0.7} />
+        <RealSeam x1={300} y1={74} x2={300} y2={300} />
+        <rect x={50} y={302} width={80} height={1.5} fill={RULE} />
+        <rect x={150} y={302} width={140} height={1.5} fill={RULE} />
+        <rect x={330} y={302} width={540} height={1.5} fill={RULE} />
 
         <Slider x={90} top={110} name="Volume" turn={toTurn(volume, valueOf('volume'))} text={textOf(volume, valueOf('volume'))}
           step={0.01} defaultTurn={1} onTurn={(turn) => onParamChange('volume', toValue(volume, turn))} />
-        <PanelLabel x={90} y={288} text="Volume" inverse />
+        <PanelLabel x={90} y={292} text="Volume" inverse />
 
         <Slider x={190} top={110} name="Data Entry" turn={fieldTurn} text={`${fieldName} ${textOf(field, valueOf(selected))}`}
           step={stepOf(field)} defaultTurn={toTurn(field, field.default)} onTurn={setField} />
-        <PanelLabel x={190} y={288} text="Data Entry" inverse />
-        <Key x={262} y={150} name="Increase Value" onClick={() => setField(fieldTurn + stepOf(field))}><path d="M262 145l6 9h-12z" fill="#17181a" /></Key>
-        <Key x={262} y={210} name="Decrease Value" onClick={() => setField(fieldTurn - stepOf(field))}><path d="M262 215l6-9h-12z" fill="#17181a" /></Key>
+        <PanelLabel x={190} y={292} text="Data Entry" inverse />
+        <Key x={262} y={150} name="Increase Value" onClick={() => setField(fieldTurn + stepOf(field))}><path d="M262 146l6 9h-12z" fill="#17181a" style={{ pointerEvents: 'none' }} /></Key>
+        <Key x={262} y={210} name="Decrease Value" onClick={() => setField(fieldTurn - stepOf(field))}><path d="M262 214l6-9h-12z" fill="#17181a" style={{ pointerEvents: 'none' }} /></Key>
 
-        <rect x={330} y={130} width={540} height={74} rx={3} fill="#050807" stroke="#000" strokeWidth={3} />
+        <RealGlass x={330} y={130} width={540} height={74} tint="#04100e" />
         {FIELDS.map(([key, name], i) => {
           const [x, y] = cell(i);
           const lit = key === selected;
@@ -149,7 +149,7 @@ export const ESQ1Hardware: React.FC<ESQ1HardwareProps> = ({ parameters, onParamC
             </g>
           );
         })}
-        <text x={36} y={88} fontSize={11} fill={PRINT}>Soft buttons pick a value; the data entry slider and the two step buttons change it</text>
+        <text x={330} y={292} fontSize={11} fill={PRINT}>Soft buttons pick a value; the data entry slider and the two step buttons change it</text>
       </ModulePanel>
     </div>
   );

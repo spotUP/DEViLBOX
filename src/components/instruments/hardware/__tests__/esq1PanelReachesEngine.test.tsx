@@ -43,6 +43,10 @@ describe('ESQ-1 panel of the Ensoniq DOC synth', () => {
     const { container } = panel();
     expect(container.querySelectorAll('svg[aria-label$="front panel"]').length).toBe(1);
     expect(container.querySelector('svg[aria-label="ESQ-1 front panel"]')).toBeTruthy();
+    // Drawn with the realistic parts: seven soft keys and two step keys in wells, the display behind glass; no filter.
+    expect(container.querySelectorAll('svg[aria-label="ESQ-1 front panel"] [role="button"] [fill="url(#rp-recess)"]').length).toBe(9);
+    expect(container.querySelector('svg[aria-label="ESQ-1 front panel"] [fill="url(#rp-glass)"]')).toBeTruthy();
+    expect(container.querySelector('filter, [filter]')).toBeNull();
   });
 
   it('the volume slider sends its full range to the chip register', () => {

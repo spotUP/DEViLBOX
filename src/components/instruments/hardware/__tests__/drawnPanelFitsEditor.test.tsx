@@ -5,7 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HardwareUIWrapper } from '../HardwareUIWrapper';
+import { DEDICATED_UI_MAP, HardwareUIWrapper } from '../HardwareUIWrapper';
 import { setVibeView } from '../vibeView';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
@@ -14,11 +14,15 @@ vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 afterEach(() => { cleanup(); setVibeView('editor'); vi.unstubAllGlobals(); });
 
 const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'RaffoSynth', 'MAMEDOC', 'TR909', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings',
-  'MdaEPiano', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220'];
+  'MdaEPiano', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'ZynAddSubFX'];
+
+// Regression PANELS-FULL-WIDTH (owner 2026-12-26: "the test rhodes pannel isnt full width"): an instrument's front panel
+// grows with the editor; the modules keep their drawn size.
+const FILLS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'ZynAddSubFX', 'RaffoSynth', 'MAMEDOC', 'MdaEPiano', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'TR909'];
 
 describe('a drawn panel fits the instrument editor', () => {
   for (const synthType of PANELS) {
-    it(`${synthType}: whole at 1440 px, shrinks to 1180 px with print of 10 px or more, then scrolls visibly`, () => {
+    it(`${synthType}: whole at 1440 px, shrinks to 1180 px with print of 8.75 px or more, then scrolls visibly`, () => {
       setVibeView('full');
       useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType } as InstrumentConfig] });
       const { container } = render(
@@ -29,11 +33,12 @@ describe('a drawn panel fits the instrument editor', () => {
       const least = parseFloat(svg.style.minWidth);
       expect(svg.style.width).toBe('100%');
       expect(svg.style.height).toBe('auto');
-      expect(parseFloat(svg.style.maxWidth)).toBe(full);
+      if (FILLS.includes(synthType)) expect(svg.style.maxWidth).toBe('');
+      else expect(parseFloat(svg.style.maxWidth)).toBe(full);
       expect(full).toBeLessThanOrEqual(1358);
-      expect(least).toBeLessThanOrEqual(1098);
+      expect(least).toBeLessThanOrEqual(960); // what a 1000 px editor leaves a panel
       const print = [...svg.querySelectorAll('text')].map((t) => Number(t.getAttribute('font-size')));
-      expect((Math.min(...print) * least) / full).toBeGreaterThanOrEqual(10);
+      expect((Math.min(...print) * least) / full).toBeGreaterThanOrEqual(8.75);
       const host = [...svg.parentElement!.classList];
       expect(host).toEqual(expect.arrayContaining(['overflow-auto', 'scrollbar-always', '[column-span:all]']));
     });
@@ -70,11 +75,82 @@ describe('the drawn D-50 panel fits the height of its room', () => {
     act(() => { for (const fn of resized) fn(); });
     expect(fit(320)).toBeLessThan(700);
     expect(parseFloat(svg.style.maxWidth)).toBe(700);
-    // A tall narrow room: the width decides, up to the panel's largest size
+    // A tall narrow room: the width decides, with no cap of the panel's own
     roomHeight = 4000;
     act(() => { for (const fn of resized) fn(); });
-    expect(parseFloat(svg.style.maxWidth)).toBe(1400);
+    expect(parseFloat(svg.style.maxWidth)).toBe(fit(4000));
     clientHeight.mockRestore();
+  });
+});
+
+// Regression PANELS-FULL-WIDTH-ALL (owner 2026-12-26: "many of the hardware ui's that can be full width are still not").
+// Every panel of the registry takes the whole editor, or stands here with the reason why it does not.
+const KEEPS_DRAWN_SIZE: Partial<Record<SynthType, string>> = {
+  Braids: 'upright module', Plaits: 'upright module', Elements: 'upright module', Rings: 'upright module', Lace: 'upright module',
+};
+// Their editor view has no columns and the picture is fitted to its width and height (or --s of the player panel).
+const FITTED_IN_OWN_VIEW: SynthType[] = ['OBXf', 'Odin2', 'Helm', 'Surge', 'TR808', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303',
+  'Atek303', 'Chordism', 'Fm1Dub', 'KWasub', 'Fm1Amb', 'Monk'];
+
+describe('every hardware panel fills the width of the editor', () => {
+  for (const synthType of Object.keys(DEDICATED_UI_MAP) as SynthType[]) {
+    if (KEEPS_DRAWN_SIZE[synthType]) continue;
+    it(synthType, () => {
+      setVibeView('full');
+      useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType } as InstrumentConfig] });
+      const { container } = render(
+        <HardwareUIWrapper synthType={synthType} parameters={{}} onParamChange={() => undefined} instrumentId={1} />,
+      );
+      const root = container.firstElementChild as HTMLElement;
+      if (!FITTED_IN_OWN_VIEW.includes(synthType)) {
+        expect(root.querySelector('[class*="column-span:all"]') ?? root.closest('[class*="column-span:all"]'), 'spans both columns').not.toBeNull();
+      }
+      // The CMI scales a panel of fixed width by width and height (cmiPanelFit).
+      // Down to the panel itself: a box that is the only child still is the whole panel
+      for (let el: Element | null = root; el; el = el.childElementCount === 1 ? el.firstElementChild : null) {
+        const { maxWidth, width } = (el as HTMLElement).style;
+        expect(maxWidth, 'no width cap').not.toMatch(/px$/);
+        expect(el.getAttribute('class') ?? '').not.toMatch(/(^|\s)max-w-(?!full|none)/);
+        if (synthType !== 'MAMECMI' && !el.closest('[data-panel-fill]')) expect(width, 'no fixed width').not.toMatch(/px$/);
+      }
+    });
+  }
+});
+
+// Regression PANELS-FIT-HEIGHT (owner 2026-12-26: "we made all hw ui's fullwidth but if that makes them not fit vertically
+// thats not good vertical max has to decide width"). happy-dom has no layout, so the room's height is fed in.
+describe('the height of the room decides the width of a panel', () => {
+  const drawInRoom = (synthType: SynthType, roomHeight: number) => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(roomHeight);
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1600);
+    setVibeView('full');
+    useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType } as InstrumentConfig] });
+    const { container } = render(
+      <div data-panel-room>
+        <HardwareUIWrapper synthType={synthType} parameters={{}} onParamChange={() => undefined} instrumentId={1} />
+      </div>,
+    );
+    height.mockRestore();
+    width.mockRestore();
+    return container;
+  };
+
+  it.each([...PANELS, 'MAMETR707', 'Minimoog', 'ESQ1'].filter((t) => t in DEDICATED_UI_MAP) as SynthType[])('%s: a drawn panel', (synthType) => {
+    const svg = drawInRoom(synthType, 460).querySelector<SVGSVGElement>('svg[role="group"]')!;
+    const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+    const widest = parseFloat(svg.style.maxWidth);
+    // whole in the room, or at half its drawn size, where the editor scrolls
+    if (widest > Math.ceil(w / 2)) expect((widest * h) / w).toBeLessThanOrEqual(460);
+    expect(parseFloat(svg.style.minWidth)).toBeLessThanOrEqual(widest);
+    expect(widest).toBeGreaterThan(0);
+  });
+
+  it.each([['VL1', 396], ['CZ101', 845], ['V2', 660]] as Array<[SynthType, number]>)('%s: a panel laid out in HTML', (synthType, drawn) => {
+    const fill = drawInRoom(synthType, 380).querySelector<HTMLElement>('[data-panel-fill]')!;
+    const zoom = Number((fill.firstElementChild as HTMLElement).style.zoom);
+    expect(zoom).toBeGreaterThanOrEqual(0.5);
+    if (zoom > 0.5) expect(zoom * drawn).toBeLessThanOrEqual(380);
   });
 });
 

@@ -10,7 +10,7 @@
  */
 
 import React, { useRef, useEffect } from 'react';
-import { getChipSynthDef, type ChipParameterDef } from '@/constants/chipParameters';
+import { getChipSynthDef, type ChipParameterDef, type ChipSynthDef } from '@/constants/chipParameters';
 import type { SynthType } from '@typedefs/instrument';
 import { Knob } from '@components/controls/Knob';
 
@@ -64,7 +64,8 @@ interface MAMEGenericHardwareProps {
 
 /* ── Format display helper ─────────────────────────────────────────────── */
 
-function makeFormatDisplay(p: ChipParameterDef): (v: number) => string {
+// eslint-disable-next-line react-refresh/only-export-components
+export function makeFormatDisplay(p: ChipParameterDef): (v: number) => string {
   const fmt = p.formatValue;
   if (fmt === 'percent') return (v) => `${Math.round(v * 100)}%`;
   if (fmt === 'int')     return (v) => `${Math.round(v)}`;
@@ -156,6 +157,23 @@ const SelectParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }
   return <KnobParam p={p} value={value} color={color} onChange={onChange} />;
 };
 
+/**
+ * The settings a chip panel shows, by group, operators included. Speech text and the vowel editor stand beside the
+ * panel (ChipSynthControls). One list for the plain chip panel and the drawn one (GenericHardware).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function chipPanelGroups(def: ChipSynthDef): Map<string, ChipParameterDef[]> {
+  const paramsByGroup = new Map<string, ChipParameterDef[]>();
+  const operators = Array.from({ length: def.operatorCount ?? 0 }, (_, i) =>
+    (def.operatorParams ?? []).map((p) => ({ ...p, key: `op${i + 1}_${p.key}`, group: `Operator ${i + 1}` }))).flat();
+  for (const p of [...def.parameters, ...operators]) {
+    if (p.type === 'text' || p.type === 'vowelEditor') continue;
+    const g = p.group || 'General';
+    paramsByGroup.set(g, [...(paramsByGroup.get(g) ?? []), p]);
+  }
+  return paramsByGroup;
+}
+
 /* ── Main component ─────────────────────────────────────────────────────── */
 
 export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
@@ -177,16 +195,7 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
     );
   }
 
-  // Group parameters
-  const paramsByGroup = new Map<string, ChipParameterDef[]>();
-  const operators = Array.from({ length: def.operatorCount ?? 0 }, (_, i) =>
-    (def.operatorParams ?? []).map((p) => ({ ...p, key: `op${i + 1}_${p.key}`, group: `Operator ${i + 1}` }))).flat();
-  for (const p of [...def.parameters, ...operators]) {
-    // Speech text and the vowel editor stand beside this panel (ChipSynthControls)
-    if (p.type === 'text' || p.type === 'vowelEditor') continue;
-    const g = p.group || 'General';
-    paramsByGroup.set(g, [...(paramsByGroup.get(g) ?? []), p]);
-  }
+  const paramsByGroup = chipPanelGroups(def);
 
   return (
     // [column-span:all]: the editor flows its content in two columns; without it the panel got half the width

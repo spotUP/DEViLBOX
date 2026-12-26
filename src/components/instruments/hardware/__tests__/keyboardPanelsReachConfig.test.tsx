@@ -54,6 +54,22 @@ describe.each(PANELS)('$synthType drawn panel', ({ synthType, title, prefix, con
     expect(container.querySelector(`svg[aria-label="${title} front panel"]`)).toBeTruthy();
   });
 
+  // Owner 2026-12-26: the panels look like the real machines. The parts that make the likeness are on the panel,
+  // the keys are the playable ones, and the paint is static (no filter).
+  it('is drawn as the real machine, with static paint only', () => {
+    const { container, getAllByRole } = panel();
+    const parts: Record<string, string[]> = {
+      MdaEPiano: ['[data-harp-cover]', '[data-name-rail]'],
+      OpenWurli: ['[data-speaker-grille]', '[data-control-plate]'],
+      SetBfree: ['[data-wood-case]', '[data-drawbar]'],
+      TonewheelOrgan: ['[data-wood-case]', '[data-drawbar]'],
+    };
+    for (const part of [...parts[synthType], '[data-key-bed]']) expect(container.querySelector(part), part).toBeTruthy();
+    expect(getAllByRole('button', { name: /^Key (?!Click)/ }).length).toBe(synthType === 'MdaEPiano' ? 73 : synthType === 'OpenWurli' ? 64 : 61);
+    expect(container.querySelectorAll('[data-drawbar]').length).toBe(controls.filter((c) => c.kind === 'drawbar').length);
+    expect(container.querySelector('filter, [filter]')).toBeNull();
+  });
+
   it('holds every engine control, once', () => {
     expect(controls.map((c) => c.key).sort()).toEqual([...engineKeys].sort());
   });

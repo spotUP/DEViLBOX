@@ -10,6 +10,7 @@ import React from 'react';
 import { CZ101_PRESET_BANK, CZ101_KNOB_NEUTRAL, cz101PatchParameters } from '@engine/cz101/cz101Presets';
 import { useCz101Patches } from '@components/instruments/controls/CZ101PatchBrowser';
 import { usePatchPicker } from '@components/instruments/controls/usePatchPicker';
+import { PanelFill } from './PanelFill';
 
 interface CZ101HardwareProps {
   parameters: Record<string, number>;
@@ -134,8 +135,9 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
   const windowValue = parameters.window ?? 0;
 
   return (
+    <PanelFill width={672} height={845}>
     <div
-      className="rounded-lg overflow-hidden shadow-2xl max-w-2xl"
+      className="rounded-lg overflow-hidden shadow-2xl"
       style={{
         background: 'linear-gradient(180deg, #4a4a4a 0%, #3a3a3a 50%, #2a2a2a 100%)',
       }}
@@ -251,5 +253,6 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
         </div>
       </div>
     </div>
+    </PanelFill>
   );
 };

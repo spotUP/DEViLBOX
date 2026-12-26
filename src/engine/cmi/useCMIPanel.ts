@@ -299,7 +299,8 @@ export function useCMIPanel(props?: UseCMIPanelProps): CMIPanelState {
   const [libraryLoading, setLibraryLoading] = useState(false);
 
   useEffect(() => {
-    loadManifest().then(setManifest);
+    // Without the list the library browser is empty; the rest of the panel works.
+    loadManifest().then(setManifest, (err) => console.warn('[CMI] The sample list did not load:', err));
   }, []);
 
   const libraryCategories = useMemo(

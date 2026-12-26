@@ -8,6 +8,7 @@
  */
 
 import React, { useCallback, useRef, useEffect, useMemo } from 'react';
+import { PanelFill } from './PanelFill';
 
 interface VL1HardwareProps {
   parameters: Record<string, number>;
@@ -240,12 +241,12 @@ const VL1Hardware: React.FC<VL1HardwareProps> = ({ parameters, onParamChange }) 
   const octaveVal = Math.round((parameters.octave ?? 0.5) * 2);
 
   return (
+    <PanelFill width={640} height={396}>
     <div style={{
       background: `linear-gradient(180deg, ${COLORS.body} 0%, ${COLORS.bodyDark} 100%)`,
       border: `2px solid ${COLORS.bodyBorder}`,
       borderRadius: 8,
       padding: 16,
-      maxWidth: 640,
       fontFamily: '"Helvetica Neue", Arial, sans-serif',
       boxShadow: '0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.4)',
       userSelect: 'none',
@@ -432,6 +433,7 @@ const VL1Hardware: React.FC<VL1HardwareProps> = ({ parameters, onParamChange }) 
         }} />
       </div>
     </div>
+    </PanelFill>
   );
 };
 

@@ -91,7 +91,7 @@ export const HardwareUIPopout: React.FC = () => {
       </div>
 
       {/* Hardware UI canvas — fills remaining space */}
-      <div data-hardware-popout className="flex-1 flex items-center justify-center overflow-hidden bg-dark-bg">
+      <div data-hardware-popout className="flex-1 min-h-0 flex [align-items:safe_center] justify-center overflow-auto bg-dark-bg">
         <HardwareUIWrapper
           synthType={currentInstrument.synthType as SynthType}
           parameters={params}

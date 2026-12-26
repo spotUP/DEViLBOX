@@ -35,6 +35,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Synare 3 drawn panel', () => {
+  it('is drawn with the realistic parts: saucer, chromed pad rim, sixteen metal-capped knobs, static paint only', () => {
+    const { container } = panel();
+    expect(container.querySelector('svg[aria-label="Synare 3 front panel"] [data-saucer]')).toBeTruthy();
+    expect(container.querySelectorAll('circle[fill="url(#rp-metal)"]').length).toBe(SYNARE_RING.length + 1);
+    expect(container.querySelector('filter, [filter]')).toBeNull();
+  });
+
   it('is one drawn front panel and the default view: it carries every control', () => {
     const { container, getAllByRole } = panel();
     expect(container.querySelector('svg[aria-label="Synare 3 front panel"]')).toBeTruthy();

@@ -39,7 +39,7 @@ describe('MOD sample in the tracker synth panel', () => {
     expect(useUIStore.getState().modSampleSimpleUI).toBe(true);
     expect(await screen.findByTestId('sample-editor')).toBeTruthy();
     expect(screen.queryByTestId('pt2-sampler')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Simple UI/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Hardware UI/ }));
     expect(await screen.findByTestId('pt2-sampler')).toBeTruthy();
   });
 });

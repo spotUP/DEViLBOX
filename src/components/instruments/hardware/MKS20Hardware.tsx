@@ -61,7 +61,7 @@ export const MKS20Hardware: React.FC<MKS20HardwareProps> = ({ parameters, onPara
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel width={WIDTH} height={HEIGHT} title="MKS-20" subtitle="Roland SA piano: the voices of the MKS-20 and the MK-80">
+      <ModulePanel fill width={WIDTH} height={HEIGHT} title="MKS-20" subtitle="Roland SA piano: the voices of the MKS-20 and the MK-80">
         <rect x={24} y={70} width={WIDTH - 48} height={154} rx={4} fill="#1b1c1f" stroke="#0c0c0e" />
 
         {VOICE_ROWS.map((row, r) => (

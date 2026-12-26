@@ -77,41 +77,53 @@ describe('the view belongs to one instrument', () => {
 });
 
 // Owner 2026-12-26 on the MSM5232: "they are different but why? we only need one if we dont have a hardware ui".
-describe('a chip without a drawn front panel has one view', () => {
+// Later that day: "build a realistic generic hw ui that all synths without any hw ui can use". So a chip without a
+// panel of its own has two views that differ: the shared drawn panel (default) and the plain chip panel.
+describe('a chip without a drawn front panel of its own', () => {
   const open = (synthType: SynthType) => render(
     <UnifiedInstrumentEditor instrument={{ id: 1, name: 'Chip', synthType, parameters: {} } as unknown as InstrumentConfig} onChange={() => undefined} />,
   );
   const viewSwitch = () => screen.queryByTitle('Switch to Simple Controls') ?? screen.queryByTitle('Switch to Hardware UI');
+  const keys = (container: HTMLElement, attribute: string) => [...container.querySelectorAll(`[${attribute}]`)].map((el) => el.getAttribute(attribute)).sort();
 
-  it.each(MAME_GENERIC_TYPES)('%s: no switch, and everything both views had', async (synthType) => {
+  it.each(MAME_GENERIC_TYPES)('%s: the drawn panel and the plain panel each hold every setting once', async (synthType) => {
     const def = getChipSynthDef(synthType)!;
     const { container } = open(synthType);
-    await waitFor(() => expect(container.querySelector('[data-chip-panel]')).toBeTruthy(), { timeout: 10000 });
-    expect(viewSwitch()).toBeNull();
+    await waitFor(() => expect(container.querySelector('[data-generic-panel]')).toBeTruthy(), { timeout: 10000 });
     expect(hasHardwareUI(synthType)).toBe(false);
     expect(screen.queryByTestId('drawn-editor')).toBeNull();
-    expect(container.querySelectorAll('[data-chip-panel]')).toHaveLength(1);
 
     const operatorKeys = Array.from({ length: def.operatorCount ?? 0 }, (_, i) => def.operatorParams!.map((p) => `op${i + 1}_${p.key}`)).flat();
     const speech = def.parameters.filter((p) => p.type === 'text' || p.type === 'vowelEditor');
-    const onPanel = def.parameters.filter((p) => !speech.includes(p)).map((p) => p.key);
-    // Each once: a second copy would be the old knob list
-    expect([...container.querySelectorAll('[data-chip-param]')].map((el) => el.getAttribute('data-chip-param')).sort())
-      .toEqual([...onPanel, ...operatorKeys].sort());
-    expect(container.querySelectorAll('input[type="text"], textarea').length)
-      .toBeGreaterThanOrEqual(speech.filter((p) => p.type === 'text').length);
-    if (speech.some((p) => p.type === 'text')) expect(screen.getByRole('button', { name: /speak/i })).toBeTruthy();
-    if (speech.some((p) => p.type === 'vowelEditor')) expect(screen.getByText('Vowel Sequence')).toBeTruthy();
+    const onPanel = [...def.parameters.filter((p) => !speech.includes(p)).map((p) => p.key), ...operatorKeys].sort();
+    // Hardware view: the drawn panel alone, no plain copy beside it
+    expect(keys(container, 'data-panel-control')).toEqual(onPanel);
+    expect(container.querySelector('[data-chip-panel]')).toBeNull();
+    const extras = async () => {
+      expect(container.querySelectorAll('input[type="text"], textarea').length)
+        .toBeGreaterThanOrEqual(speech.filter((p) => p.type === 'text').length);
+      if (speech.some((p) => p.type === 'text')) expect(screen.getByRole('button', { name: /speak/i })).toBeTruthy();
+      if (speech.some((p) => p.type === 'vowelEditor')) expect(screen.getByText('Vowel Sequence')).toBeTruthy();
+      expect(await screen.findByTestId('oscilloscope')).toBeTruthy();
+      expect(await screen.findByText('Macros')).toBeTruthy();
+      if (def.romConfig) expect(screen.getByText('ROM Banks')).toBeTruthy();
+      if (getChipCapabilities(synthType.replace('MAME', '')).hasWavetable) expect(screen.getByText('Wavetables')).toBeTruthy();
+      // Two page columns would give the panel half the width
+      expect([...container.querySelector('.synth-editor-content')!.classList]).toContain('synth-editor-content--no-columns');
+    };
+    await extras();
 
-    expect(await screen.findByTestId('oscilloscope')).toBeTruthy();
-    expect(await screen.findByText('Macros')).toBeTruthy();
-    if (def.romConfig) expect(screen.getByText('ROM Banks')).toBeTruthy();
-    if (getChipCapabilities(synthType.replace('MAME', '')).hasWavetable) expect(screen.getByText('Wavetables')).toBeTruthy();
-    // Two page columns would give the panel half the width
-    expect([...container.querySelector('.synth-editor-content')!.classList]).toContain('synth-editor-content--no-columns');
+    // Plain view: the chip panel alone
+    fireEvent.click(screen.getByTitle('Switch to Simple Controls'));
+    expect(container.querySelector('[data-generic-panel]')).toBeNull();
+    expect(container.querySelectorAll('[data-chip-panel]')).toHaveLength(1);
+    expect(keys(container, 'data-chip-param')).toEqual(onPanel);
+    await extras();
+    fireEvent.click(screen.getByTitle('Switch to Hardware UI'));
+    expect(container.querySelector('[data-generic-panel]')).toBeTruthy();
   }, 20000);
 
-  it('the synth strip shows the same panel', async () => {
+  it('the synth strip shows the plain chip panel', async () => {
     const { container } = render(
       <SynthControlsRouter instrument={{ id: 1, name: 'Chip', synthType: 'MAMEMSM5232', parameters: {} } as unknown as InstrumentConfig} onUpdate={() => undefined} fallback={null} />,
     );

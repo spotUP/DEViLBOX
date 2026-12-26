@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
+import { PanelFill } from './PanelFill';
 
 interface V2HardwareProps {
   parameters: Record<string, number>;
@@ -55,7 +56,8 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
   const set = (key: string) => (v: number) => onParamChange(key, v);
 
   return (
-    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg-hover) 50%, var(--color-bg-secondary) 100%)', maxWidth: '680px' }}>
+    <PanelFill width={680} height={660}>
+    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg-hover) 50%, var(--color-bg-secondary) 100%)' }}>
       {/* Header */}
       <div className="px-4 py-2 flex items-center justify-between" style={{ background: 'linear-gradient(90deg, var(--color-bg-secondary) 0%, var(--color-bg-hover) 50%, var(--color-bg-secondary) 100%)', borderBottom: '2px solid color-mix(in srgb, var(--color-accent-highlight) 25%, transparent)' }}>
         <div className="text-[10px] text-accent-highlight tracking-[0.4em] uppercase font-light">farbrausch</div>
@@ -153,5 +155,6 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
         <div className="text-[8px] text-accent-highlight/20 tracking-[0.3em] uppercase">farbrausch Synthesizer System • V2M Engine</div>
       </div>
     </div>
+    </PanelFill>
   );
 };

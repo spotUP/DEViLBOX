@@ -92,7 +92,7 @@ export const PS1SPUHardware: React.FC<Props> = ({ parameters, onParamChange }) =
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel themed width={WIDTH} height={HEIGHT} title="PlayStation SPU" subtitle="24 voices of ADPCM: the sound registers of the console">
+      <ModulePanel themed fill width={WIDTH} height={HEIGHT} title="PlayStation SPU" subtitle="24 voices of ADPCM: the sound registers of the console">
         {[VOICE_Y, ENVELOPE_Y, EXTRA_Y].map((cy) => (
           <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} className="fill-dark-bgTertiary stroke-dark-border" />
         ))}

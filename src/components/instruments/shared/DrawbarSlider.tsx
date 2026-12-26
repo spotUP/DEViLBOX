@@ -31,7 +31,8 @@ export const DrawbarSlider: React.FC<DrawbarSliderProps> = React.memo(({
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     isDraggingRef.current = true;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer has no capture */ }
     updateValue(e.clientY);
   }, [updateValue]);
 
@@ -61,14 +62,16 @@ export const DrawbarSlider: React.FC<DrawbarSliderProps> = React.memo(({
       </div>
       <div
         ref={sliderRef}
-        className="relative w-6 h-28 rounded bg-dark-bgSecondary border border-dark-borderLight cursor-pointer"
+        className="relative w-6 h-28 rounded bg-dark-bgSecondary border border-dark-borderLight cursor-pointer touch-none"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onLostPointerCapture={handlePointerUp}
         {...(name ? { role: 'slider', tabIndex: 0, 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': 8, 'aria-valuenow': Math.round(value), onKeyDown: handleKeyDown } : {})}
       >
         <div
-          className="absolute bottom-0 left-0 right-0 rounded-b transition-all duration-75"
+          className="absolute bottom-0 left-0 right-0 rounded-b"
           style={{ height: `${fillPct}%`, backgroundColor: color, opacity: 0.8 }}
         />
         {[1, 2, 3, 4, 5, 6, 7].map(tick => (
@@ -79,7 +82,7 @@ export const DrawbarSlider: React.FC<DrawbarSliderProps> = React.memo(({
           />
         ))}
         <div
-          className="absolute left-0 right-0 h-2 rounded transition-all duration-75"
+          className="absolute left-0 right-0 h-2 rounded"
           style={{ bottom: `calc(${fillPct}% - 4px)`, backgroundColor: color, boxShadow: `0 0 6px ${color}88` }}
         />
       </div>

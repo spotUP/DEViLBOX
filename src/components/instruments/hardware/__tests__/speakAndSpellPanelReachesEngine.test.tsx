@@ -36,6 +36,10 @@ describe('Speak & Spell drawn panel', () => {
   it('is one drawn front panel, offered beside the editor', () => {
     const { container } = panel();
     expect(container.querySelector('svg[aria-label="Speak & Spell front panel"]')).toBeTruthy();
+    // Drawn with the realistic parts: thirty round keys standing out of the field, moulded knobs; static paint, no filter.
+    expect(container.querySelectorAll('[data-key-cap]').length).toBe(30);
+    expect(container.querySelectorAll('[fill="url(#rp-knob-side)"]').length).toBe(9);
+    expect(container.querySelector('filter, [filter]')).toBeNull();
     expect(hasHardwareUI('MAMETMS5220')).toBe(true);
     // The editor alone has the text field, the vowel sequence, the presets and the ROM upload.
     expect(hardwareUIIsDefault('MAMETMS5220')).toBe(false);

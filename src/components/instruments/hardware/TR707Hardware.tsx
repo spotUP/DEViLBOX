@@ -1,314 +1,356 @@
 /**
- * TR-707 Hardware UI - Roland TR-707 Rhythm Composer
+ * TR707Hardware.tsx - drawn front panel for the TR-707 (synthType MAMETR707, engine src/engine/tr707).
+ * Original drawing in the manner of the Roland TR-707 as the owner's reference picture shows it, built from the shared
+ * realistic parts (realParts.tsx): pale case, cartridge bay and display on the left, the slider mixer on the right,
+ * the legend row, the scale chart, sixteen dark keys over the orange rule with each voice printed under its keys.
+ * Not a copy of the maker's artwork.
  *
- * Hardware-accurate panel layout matching the original TR-707
- * Released: 1985
- * Features: 10-voice PCM drum machine with individual level controls
+ * Every parameter of the engine (CHIP_SYNTH_DEFS.MAMETR707: range and default have one source) has its control:
+ * twelve sliders and the Decay knob. The sixteen keys play their voices, Start / Stop is the app's Play Song, the
+ * display shows the song tempo and the key struck last. What the engine has no counterpart for (pattern keys, menu
+ * keys, scale) is print, not a control.
  */
-
-import React from 'react';
-import { useKnobImperative } from '@components/controls/useKnobImperative';
+import React, { useState } from 'react';
+import * as Tone from 'tone';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useTransportStore } from '@stores/useTransportStore';
+import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
+import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
+import { getToneEngine } from '@engine/ToneEngine';
+import { TR707DrumMap } from '@engine/tr707/TR707Synth';
+import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
+import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, PANEL_INK, PANEL_TEXT } from './eurorack/ModulePanel';
+import { RealDefs, RealSurface, RealSeam, RealKey, RealGlass, RealPrintBar, realKnob } from './realParts';
+import { EurorackKnob } from './eurorack/EurorackKnob';
+import { usePanelDrag } from './eurorack/usePanelDrag';
 
 interface TR707HardwareProps {
   parameters: Record<string, number>;
   onParamChange: (key: string, value: number) => void;
+  instrumentId?: number;
 }
 
-interface DrumVoice {
-  key: string;
-  label: string;
-  shortLabel: string;
-}
+const DEFAULTS = new Map(CHIP_SYNTH_DEFS.MAMETR707.parameters.map((p) => [p.key, p.default ?? 0]));
 
-const DRUM_VOICES: DrumVoice[] = [
-  { key: 'accent', label: 'Accent', shortLabel: 'AC' },
-  { key: 'bass', label: 'Bass Drum', shortLabel: 'BD' },
-  { key: 'snare', label: 'Snare Drum', shortLabel: 'SD' },
-  { key: 'low_tom', label: 'Low Tom', shortLabel: 'LT' },
-  { key: 'mid_tom', label: 'Mid Tom', shortLabel: 'MT' },
-  { key: 'hi_tom', label: 'Hi Tom', shortLabel: 'HT' },
-  { key: 'rimshot', label: 'Rim/Cow', shortLabel: 'RIM/COW' },
-  { key: 'handclap', label: 'HCP/Tamb', shortLabel: 'HCP/TAMB' },
-  { key: 'hihat', label: 'Hi-Hat', shortLabel: 'HH' },
-  { key: 'crash', label: 'Crash', shortLabel: 'CRASH' },
-  { key: 'ride', label: 'Ride', shortLabel: 'RIDE' },
-  { key: 'volume', label: 'Volume', shortLabel: 'VOLUME' },
+/** The mixer, left to right as on the machine: [engine parameter, print under the slider, accessible name]. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const TR707_SLIDERS: Array<[key: string, print: string, name: string]> = [
+  ['accent', 'Accent', 'Accent'],
+  ['bass', 'Bass\nDrum', 'Bass Drum Level'],
+  ['snare', 'Snare\nDrum', 'Snare Drum Level'],
+  ['low_tom', 'Low\nTom', 'Low Tom Level'],
+  ['mid_tom', 'Mid\nTom', 'Mid Tom Level'],
+  ['hi_tom', 'Hi\nTom', 'Hi Tom Level'],
+  ['rimshot', 'Rimshot\nCowbell', 'Rimshot and Cowbell Level'],
+  ['handclap', 'Hand Clap\nTambourine', 'Hand Clap and Tambourine Level'],
+  ['hihat', 'Hi-Hat', 'Hi-Hat Level'],
+  ['crash', 'Crash', 'Crash Cymbal Level'],
+  ['ride', 'Ride', 'Ride Cymbal Level'],
+  ['volume', 'Volume', 'Volume'],
 ];
 
-/**
- * Vertical slider styled like the TR-707 hardware
- */
-const TR707Slider: React.FC<{
-  label: string;
-  shortLabel: string;
-  value: number;
-  onChange: (value: number) => void;
-}> = ({ label, shortLabel, value, onChange }) => {
+/** The sixteen keys: [voice, MIDI note of the engine's drum map, row of the display it shows in]. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const TR707_KEYS: Array<[voice: string, note: number, row: number]> = [
+  ['Bass Drum 1', TR707DrumMap.BASS_1, 7], ['Bass Drum 2', TR707DrumMap.BASS_2, 7],
+  ['Snare Drum 1', TR707DrumMap.SNARE_1, 6], ['Snare Drum 2', TR707DrumMap.SNARE_2, 6],
+  ['Low Tom', TR707DrumMap.LOW_TOM, 5], ['Mid Tom', TR707DrumMap.MID_TOM, 5], ['Hi Tom', TR707DrumMap.HI_TOM, 5],
+  ['Rimshot', TR707DrumMap.RIMSHOT, 4], ['Cowbell', TR707DrumMap.COWBELL, 4],
+  ['Hand Clap', TR707DrumMap.HANDCLAP, 3], ['Tambourine', TR707DrumMap.TAMBOURINE, 3],
+  ['Closed Hi-Hat 1', TR707DrumMap.CLOSED_HIHAT, 2], ['Closed Hi-Hat 2', TR707DrumMap.CLOSED_HIHAT, 2], ['Open Hi-Hat', TR707DrumMap.OPEN_HIHAT, 2],
+  ['Crash Cymbal', TR707DrumMap.CRASH, 1], ['Ride Cymbal', TR707DrumMap.RIDE, 1],
+];
+/** The voice frames under the keys: [print, first key, keys]. */
+const VOICE_FRAMES: Array<[string, number, number]> = [
+  ['Bass Drum', 0, 2], ['Snare Drum', 2, 2], ['Low Tom', 4, 1], ['Mid Tom', 5, 1], ['Hi Tom', 6, 1],
+  ['Rimshot   Cowbell', 7, 2], ['Hand Clap   Tambourine', 9, 2], ['Hi-Hat', 11, 3], ['Cymbal', 14, 2],
+];
+/** Print between the orange rule and the frames: [print, key it is centred on]. */
+const KEY_PRINT: Array<[string, number]> = [['1', 0], ['2', 1], ['1', 2], ['2', 3], ['Closed', 11.5], ['Open', 13], ['Crash', 14], ['Ride', 15]];
+const LCD_ROWS = ['Accent', 'Cymbal', 'Hi-Hat', 'Clap/Tamb', 'Rim/Cowbell', 'L/M/H Tom', 'Snare Drum', 'Bass Drum'];
+/** Keys of the machine with no counterpart in the engine: printed, not controls. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const TR707_LEGENDS = ['Pattern', 'Drag & Drop', 'Sub Out', 'Option', 'Help', 'About', 'Edit', 'Scale'];
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    const track = e.currentTarget;
-    const rect = track.getBoundingClientRect();
+const WIDTH = 1180;
+/** 1.72:1, the case of the machine. */
+const HEIGHT = 686;
+const CASE = '#dddcd7';
+const RULE = '#4c4d4f';
+const ORANGE = '#e0674b';
+const KEY = '#5d5f61';
+const LAMP = '#ff3b2f';
+const LCD = '#a9b3a3';
+const LCD_INK = '#1f2523';
+/** Upper zone: cartridge bay, display, mixer. */
+const TOP = 76;
+const TOP_H = 198;
+const SLOT_Y = 92;
+const SLOT_H = 142;
+/** The cap's centre at Max and at Min. */
+const MAX_Y = 114;
+const MIN_Y = 212;
+const TRAVEL = MIN_Y - MAX_Y;
+const sliderX = (i: number): number => (i === 11 ? 1062 : 566 + i * 43);
+const KEY_STEP = 57.6;
+const keyX = (i: number): number => 200 + i * KEY_STEP;
+const KEY_Y = 536;
+const KEY_W = 42;
+const KEY_H = 58;
+const SCALE_Y = 418;
+const BAR_X = 150;
+const BAR_END = 1105;
+const KNOB = realKnob({ pointer: '#f0863a' });
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const noteName = (midi: number): string => `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+const percent = (n: number): string => `${Math.round(n * 100)}%`;
 
-    const computeValue = (clientY: number) => {
-      const y = clientY - rect.top;
-      const raw = 1 - Math.max(0, Math.min(1, y / rect.height));
-      onChange(Math.round(raw * 100) / 100);
-    };
-    computeValue(e.clientY);
+/** Condensed print, as the narrow type of the machine: the same type size, squeezed sideways. */
+const Print: React.FC<{ x: number; y: number; text: string; squeeze?: number; size?: 'section' | 'label' }> = ({ x, y, text, squeeze = 0.8, size }) => (
+  <g transform={`translate(${x} ${y}) scale(${squeeze} 1)`}><PanelLabel x={0} y={0} text={text} size={size} /></g>
+);
 
-    const handlePointerMove = (moveEvent: PointerEvent) => computeValue(moveEvent.clientY);
-    const handlePointerUp = () => {
-      document.removeEventListener('pointermove', handlePointerMove);
-      document.removeEventListener('pointerup', handlePointerUp);
-    };
-    document.addEventListener('pointermove', handlePointerMove);
-    document.addEventListener('pointerup', handlePointerUp);
-  };
-
+/** A slider of the mixer: its slot in a raised frame, the scale beside it and the ridged cap. */
+// shortcut: no MIDI fast path (useKnobImperative turns a knob, not a cap; same as the ESQ-1 slider); a controller moves the cap through the store. Add one if that lags.
+const Fader: React.FC<{ cx: number; name: string; turn: number; defaultTurn: number; marked: boolean; onTurn: (turn: number) => void }> = ({ cx, name, turn, defaultTurn, marked, onTurn }) => {
+  const { shown, handlers } = usePanelDrag({
+    turn, onTurn, defaultTurn, keyStep: 0.01, shiftStep: 0.1,
+    travel: (el) => ((el.getBoundingClientRect().height || SLOT_H) * TRAVEL) / SLOT_H,
+  });
+  const y = MIN_Y - shown * TRAVEL;
   return (
-    <div className="flex flex-col items-center gap-2 flex-1">
-      {/* Slider track — handles mouse input directly */}
-      <div
-        className="relative h-32 w-8 cursor-pointer select-none touch-none"
-        onPointerDown={handlePointerDown}
-      >
-        <div className={`absolute inset-0 rounded-full ${'bg-dark-bgTertiary'} border ${'border-dark-borderLight'}`}>
-          <div className="absolute left-1/2 top-2 bottom-2 w-1 -translate-x-1/2 bg-dark-bgSecondary rounded-full" />
-        </div>
-
-        {/* Slider cap */}
-        <div
-          className={`absolute left-1/2 w-6 h-3 rounded-sm ${'bg-accent-error'} border border-accent-error/30 shadow-lg pointer-events-none`}
-          style={{
-            top: `${(1 - value) * 100}%`,
-            transform: 'translate(-50%, -50%)',
-          }}
-        />
-      </div>
-
-      {/* Label */}
-      <div className="text-center">
-        <div className={`text-xs font-bold ${'text-text-secondary'} tracking-wider`}>
-          {shortLabel}
-        </div>
-        <div className={`text-[10px] ${'text-text-muted'} uppercase`}>
-          {label}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/**
- * Rotary knob styled like the TR-707 hardware
- */
-const TR707Knob: React.FC<{
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  size?: 'small' | 'medium' | 'large';
-  paramKey?: string;
-}> = ({ label, value, onChange, size = 'medium', paramKey }) => {
-  const indicatorRef = useKnobImperative<HTMLDivElement>({ paramKey });
-
-  const sizeMap = {
-    small: 'w-12 h-12',
-    medium: 'w-16 h-16',
-    large: 'w-20 h-20',
-  };
-
-  const rotation = -135 + (value * 270); // -135deg to +135deg (270 deg total)
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      const angle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX);
-      const degrees = angle * (180 / Math.PI);
-      const normalized = (degrees + 135 + 360) % 360;
-      const newValue = Math.max(0, Math.min(1, normalized / 270));
-      onChange(newValue);
-    };
-
-    const handlePointerUp = () => {
-      document.removeEventListener('pointermove', handlePointerMove);
-      document.removeEventListener('pointerup', handlePointerUp);
-    };
-
-    document.addEventListener('pointermove', handlePointerMove);
-    document.addEventListener('pointerup', handlePointerUp);
-  };
-
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <div
-        className={`${sizeMap[size]} relative cursor-pointer select-none`}
-        onPointerDown={handlePointerDown}
-        title={`${label}: ${Math.round(value * 100)}%`}
-      >
-        {/* Knob body */}
-        <div
-          className={`absolute inset-0 rounded-full ${'bg-dark-bgTertiary'} border-4 ${'border-dark-border'} shadow-lg`}
-          style={{
-            background: 'radial-gradient(circle at 30% 30%, #4b5563, #1f2937)',
-          }}
-        />
-
-        {/* Knob indicator */}
-        <div
-          ref={indicatorRef}
-          className="absolute top-1 left-1/2 w-1 h-4 bg-white rounded-full -translate-x-1/2 shadow-md"
-          style={{
-            transform: `translateX(-50%) rotate(${rotation}deg)`,
-            transformOrigin: `50% ${size === 'large' ? '2.5rem' : size === 'medium' ? '2rem' : '1.5rem'}`,
-          }}
-        />
-
-        {/* Center cap */}
-        <div className={`absolute inset-0 m-auto w-3 h-3 rounded-full ${'bg-dark-bg'} shadow-inner`} />
-      </div>
-
-      <div className={`text-xs font-bold ${'text-text-secondary'} uppercase tracking-wider text-center`}>
-        {label}
-      </div>
-    </div>
-  );
-};
-
-/**
- * TR-707 Hardware Panel
- */
-export const TR707Hardware: React.FC<TR707HardwareProps> = ({
-  parameters,
-  onParamChange,
-}) => {
-
-  return (
-    <div
-      className={`rounded-lg overflow-hidden shadow-2xl ${'bg-gradient-to-b from-dark-bgActive via-dark-bgActive to-dark-bgActive'}`}
-      style={{
-        background: 'linear-gradient(180deg, #d4d4d4 0%, #c0c0c0 50%, #a8a8a8 100%)',
-      }}
+    <g
+      role="slider" tabIndex={0} aria-label={name} aria-orientation="vertical"
+      aria-valuemin={0} aria-valuemax={1} aria-valuenow={shown} aria-valuetext={percent(shown)}
+      className="group text-accent-primary focus:outline-none" style={{ cursor: 'ns-resize', touchAction: 'none' }}
+      {...handlers}
     >
-      {/* Top Panel - Logo & Brand */}
-      <div className="px-4 py-2 bg-gradient-to-r from-accent-warning to-accent-warning border-b-2 border-dark-borderLight flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="text-text-primary font-black text-xl tracking-wider" style={{ fontFamily: 'monospace' }}>
-            ROLAND
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="text-text-muted text-xs font-light tracking-[0.3em] uppercase">Rhythm Composer</div>
-          <div className="text-text-inverse font-black text-3xl tracking-tight">TR-707</div>
-        </div>
-      </div>
+      <title>{`${name}: ${percent(shown)}`}</title>
+      <rect x={cx - 17} y={SLOT_Y - 4} width={34} height={SLOT_H + 8} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
+      {Array.from({ length: 11 }, (_, i) => (
+        <line key={i} x1={cx - 19} x2={cx - (i % 5 === 0 ? 11 : 13)} y1={MAX_Y + (i * TRAVEL) / 10} y2={MAX_Y + (i * TRAVEL) / 10} stroke={RULE} strokeOpacity={0.7} />
+      ))}
+      <rect x={cx - 9} y={SLOT_Y} width={18} height={SLOT_H} rx={2} fill="#efeeea" stroke="#000" strokeOpacity={0.3} />
+      <path d={`M${cx - 8.5} ${SLOT_Y + SLOT_H - 1} V${SLOT_Y + 0.5} H${cx + 8}`} fill="none" stroke="#fff" />
+      <rect x={cx - 3.5} y={SLOT_Y + 7} width={7} height={SLOT_H - 14} rx={1.5} fill="#121213" />
+      <rect x={cx - 3.5} y={SLOT_Y + 7} width={7} height={SLOT_H - 14} rx={1.5} fill="url(#rp-recess)" />
+      {/* the cap, its shadow away from the light */}
+      <rect x={cx - 10} y={y - 11} width={24} height={27} rx={2} fill="#000" opacity={0.3} />
+      <rect x={cx - 12} y={y - 13} width={24} height={26} rx={2} fill="#77797b" stroke="#2b2c2e" strokeWidth={0.75} />
+      <rect x={cx - 12} y={y - 13} width={24} height={26} rx={2} fill="url(#rp-sheen)" />
+      {[-8, -5, 5, 8].map((d) => <line key={d} x1={cx - 10} x2={cx + 10} y1={y + d} y2={y + d} stroke="#000" strokeOpacity={0.35} />)}
+      <rect x={cx - 12} y={y - 1.5} width={24} height={3} fill={marked ? '#f0863a' : '#1b1c1d'} />
+      <rect x={cx - 12} y={y - 13} width={24} height={26} rx={2} fill="#000" className="opacity-0 group-active:opacity-20" />
+    </g>
+  );
+};
 
-      {/* Main Panel - Horizontal Layout */}
-      <div className="flex gap-4 p-4">
-        {/* Left Section - Memory/Pattern (Simplified) */}
-        <div className="flex-shrink-0 w-48 space-y-3">
-          {/* LCD Display Area */}
-          <div className="bg-gradient-to-b from-dark-bgHover to-dark-bgTertiary p-3 rounded border-2 border-dark-borderLight shadow-inner">
-            <div className="bg-accent-success/20 border border-accent-success/30 rounded p-2 min-h-[80px] font-mono text-xs text-accent-success">
-              <div className="opacity-80">MEMORY PATTERN</div>
-              <div className="mt-2 text-[10px]">PTN: 01</div>
-              <div className="text-[10px]">KIT: Standard</div>
-            </div>
-          </div>
+/** A pressable dark key with its focus ring. */
+const PanelKey: React.FC<{ cx: number; y: number; width: number; height: number; name: string; onPress: () => void; pressed?: boolean }> = ({ cx, y, width, height, name, onPress, pressed }) => (
+  <g
+    role="button" tabIndex={0} aria-label={name} aria-pressed={pressed}
+    onPointerDown={onPress}
+    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPress(); } }}
+    className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer' }}
+  >
+    <title>{name}</title>
+    <rect x={cx - width / 2 - 6} y={y - 6} width={width + 12} height={height + 12} rx={6} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
+    <RealKey x={cx - width / 2} y={y} width={width} height={height} color={KEY} well="#a3a4a1" />
+  </g>
+);
 
-          {/* Pattern Buttons */}
-          <div className="grid grid-cols-4 gap-1">
-            {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((btn) => (
-              <button
-                key={btn}
-                className="bg-dark-bgHover hover:bg-dark-bgHover text-text-primary text-xs font-bold py-2 rounded border border-dark-borderLight shadow"
-              >
-                {btn}
-              </button>
+/** A small lamp window beside a printed number. */
+const StepLamp: React.FC<{ x: number; y: number; lit: boolean }> = ({ x, y, lit }) => (
+  <g aria-hidden="true">
+    <rect x={x} y={y} width={15} height={8} rx={1} fill="#2a1a18" />
+    <rect x={x + 1.5} y={y + 1.5} width={12} height={5} rx={0.5} fill={LAMP} opacity={lit ? 1 : 0.22} />
+  </g>
+);
+
+/** A printed note: head and stem. */
+const Note: React.FC<{ x: number; y: number }> = ({ x, y }) => (
+  <g aria-hidden="true">
+    <ellipse cx={x} cy={y + 9} rx={2.6} ry={1.9} fill="#f3f1ec" />
+    <line x1={x + 2.3} y1={y + 9} x2={x + 2.3} y2={y + 2} stroke="#f3f1ec" />
+  </g>
+);
+
+/** The app's Play Song: stops while the song plays, else plays on from the cursor (as the TR-909 panel's Start key). */
+const toggleSong = () => {
+  const toolbar = useFT2ToolbarActions.getState().playSong;
+  if (toolbar) toolbar();
+  else if (useTransportStore.getState().isPlaying) stopPlayback();
+  else playSong();
+};
+
+export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onParamChange, instrumentId }) => {
+  // The key struck last keeps its lamp and its dot in the display.
+  const [lastKey, setLastKey] = useState(-1);
+  const isPlaying = useTransportStore((s) => s.isPlaying);
+  const bpm = useTransportStore((s) => s.bpm);
+  const valueOf = (key: string): number => parameters[key] ?? DEFAULTS.get(key) ?? 0;
+
+  // Through the engine, the way the instrument list auditions: it makes the voice on first use.
+  const play = (key: number) => {
+    setLastKey(key);
+    const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+    if (!instrument) return;
+    const engine = getToneEngine();
+    void engine.ensureInstrumentReady(instrument).then(() => {
+      engine.triggerNoteAttack(instrument.id, noteName(TR707_KEYS[key][1]), Tone.now(), 1, instrument);
+    });
+  };
+
+  const lcdX = 296;
+  const lcdStep = 10.5;
+  const lcdRowY = (row: number): number => 110 + row * 12;
+
+  return (
+    <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
+      <ModulePanel width={WIDTH} height={HEIGHT} title="TR-707" bare fill>
+        <RealDefs />
+        <RealSurface width={WIDTH} height={HEIGHT} rx={6} material="plastic" color={CASE} />
+
+        {/* Name strip */}
+        <text x={40} y={46} fontSize={PANEL_TEXT.label} fill={PANEL_INK} opacity={0.75}>PCM voices from the TR-707 sample memory</text>
+        <text transform="translate(912 52) scale(1.45 1)" fontSize={19} fontWeight={700} textAnchor="end" fill={RULE}>Rhythm Composer</text>
+        <text transform="translate(1124 54) scale(1.4 1)" fontSize={42} fontWeight={800} textAnchor="end" fill={RULE} aria-hidden="true">TR-707</text>
+        <rect x={0} y={63} width={WIDTH} height={3.5} fill={RULE} />
+
+        {/* Cartridge bay with the memory cartridge in it (drawn only: the app saves songs itself) */}
+        <RealSurface x={37} y={TOP} width={131} height={TOP_H} rx={3} color="#e4e3df" />
+        <rect x={74} y={90} width={56} height={150} rx={3} fill="#1a1a1b" />
+        <rect x={74} y={90} width={56} height={150} rx={3} fill="url(#rp-recess)" />
+        <g data-cartridge aria-hidden="true">
+          <rect x={80} y={96} width={48} height={142} rx={3} fill="#000" opacity={0.45} />
+          <RealSurface x={78} y={94} width={48} height={140} rx={3} material="plastic" color="#3a3b3d" />
+          {/* finger grip */}
+          {Array.from({ length: 7 }, (_, i) => (
+            <g key={i}>
+              <line x1={84} x2={120} y1={101 + i * 4} y2={101 + i * 4} stroke="#000" strokeOpacity={0.55} strokeWidth={1.5} />
+              <line x1={84} x2={120} y1={102.5 + i * 4} y2={102.5 + i * 4} stroke="#fff" strokeOpacity={0.16} />
+            </g>
+          ))}
+          <rect x={83} y={134} width={38} height={84} rx={1.5} fill="#d9d7d0" stroke="#000" strokeOpacity={0.4} />
+          <rect x={83} y={134} width={38} height={9} rx={1.5} fill={ORANGE} />
+          <text x={102} y={161} fontSize={PANEL_TEXT.section} fontWeight={700} textAnchor="middle" fill={PANEL_INK}>64K</text>
+          <text x={102} y={176} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={PANEL_INK}>RAM</text>
+          {[188, 198, 208].map((y) => <line key={y} x1={88} x2={116} y1={y} y2={y} stroke={RULE} strokeOpacity={0.5} />)}
+          <path d="M98 222 h8 l-4 6 z" fill="#d9d7d0" />
+        </g>
+        <PanelLabel x={102} y={261} text="Memory Cartridge" />
+
+        {/* Display: the step chart shows the key struck last, the lines under it the song tempo and that voice */}
+        <RealSurface x={172} y={TOP} width={334} height={TOP_H} rx={3} color="#e4e3df" />
+        <g role="img" aria-label={`Display: tempo ${Math.round(bpm)} BPM${lastKey < 0 ? '' : `, ${TR707_KEYS[lastKey][0]}`}`}>
+          <RealGlass x={205} y={84} width={268} height={182} tint={LCD}>
+            <text x={211} y={103} fontSize={PANEL_TEXT.label} fill={LCD_INK}>Step</text>
+            {[0, 4, 8, 12].map((i) => (
+              <text key={i} x={lcdX + i * lcdStep} y={103} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={LCD_INK} className="font-mono">{i + 1}</text>
             ))}
-          </div>
-
-          {/* Menu Buttons */}
-          <div className="space-y-1">
-            <button className="w-full bg-accent-warning hover:bg-accent-warning text-text-inverse text-xs font-bold py-2 rounded border border-accent-warning">
-              EDIT
-            </button>
-            <button className="w-full bg-dark-bgHover hover:bg-dark-bgHover text-text-primary text-xs font-bold py-2 rounded border border-dark-borderLight">
-              OPTION
-            </button>
-          </div>
-        </div>
-
-        {/* Right Section - Mixer Faders */}
-        <div className="flex-1 flex flex-col">
-          <div className="text-xs font-bold text-text-muted uppercase tracking-widest mb-2 text-center">
-            LEVEL
-          </div>
-          <div className="flex gap-2 justify-between items-end flex-1 px-2">
-            <div className="text-[9px] text-text-muted uppercase tracking-tight self-start">MAX</div>
-            {DRUM_VOICES.map((voice) => (
-              <TR707Slider
-                key={voice.key}
-                label={voice.label}
-                shortLabel={voice.shortLabel}
-                value={parameters[voice.key] || 0.8}
-                onChange={(value) => onParamChange(voice.key, value)}
-              />
+            {LCD_ROWS.map((row, i) => (
+              <g key={row}>
+                <text x={211} y={lcdRowY(i) + 8} fontSize={PANEL_TEXT.label} fill={LCD_INK}>{row}</text>
+                <line x1={lcdX - 6} x2={lcdX + 15 * lcdStep + 6} y1={lcdRowY(i) + 4} y2={lcdRowY(i) + 4} stroke={LCD_INK} strokeOpacity={0.55} strokeWidth={0.75} />
+              </g>
             ))}
-            <div className="text-[9px] text-text-muted uppercase tracking-tight self-start">MAX</div>
-          </div>
-          <div className="text-[9px] text-text-muted uppercase tracking-tight text-center mt-1">MIN</div>
-
-          {/* Shuffle Knob */}
-          <div className="flex justify-end mt-3 pr-4">
-            <div className="text-center">
-              <div className="text-[10px] text-text-muted uppercase font-bold mb-1">Shuffle</div>
-              <TR707Knob
-                label=""
-                value={parameters.decay || 0.5}
-                onChange={(value) => onParamChange('decay', value)}
-                size="medium"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Section - Sequencer */}
-      <div className="px-4 pb-3">
-        <div className="bg-gradient-to-b from-dark-bgActive to-dark-bgHover rounded p-2 border border-dark-borderLight">
-          <div className="grid grid-cols-16 gap-0.5 mb-2">
             {Array.from({ length: 16 }, (_, i) => (
-              <div
-                key={i}
-                className="bg-dark-bgTertiary hover:bg-dark-bgHover border border-dark-borderLight h-6 rounded-sm flex items-center justify-center text-[9px] text-text-secondary"
-              >
-                {i + 1}
-              </div>
+              <line key={i} x1={lcdX + i * lcdStep} x2={lcdX + i * lcdStep} y1={106} y2={lcdRowY(7) + 9} stroke={LCD_INK} strokeOpacity={i % 4 === 0 ? 0.7 : 0.35} strokeWidth={0.75} />
             ))}
-          </div>
-          <div className="flex gap-2 text-[9px] text-text-secondary justify-between px-1">
-            <span>Bass Drum</span>
-            <span>Snare Drum</span>
-            <span>Low Tom</span>
-            <span>Mid Tom</span>
-            <span>Hi Tom</span>
-            <span className="text-right">Hi-Hat</span>
-          </div>
-        </div>
-      </div>
+            {lastKey >= 0 && <circle data-lcd-dot cx={lcdX + lastKey * lcdStep} cy={lcdRowY(TR707_KEYS[lastKey][2]) + 4} r={3.4} fill={LCD_INK} />}
+            <rect x={211} y={208} width={256} height={52} rx={2} fill="none" stroke={LCD_INK} strokeOpacity={0.6} />
+            <text x={219} y={229} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Tempo</text>
+            <text x={459} y={229} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK} className="font-mono">{Math.round(bpm)}</text>
+            <text x={219} y={251} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Voice</text>
+            <text x={459} y={251} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK}>{lastKey < 0 ? '' : TR707_KEYS[lastKey][0]}</text>
+          </RealGlass>
+        </g>
+        <rect x={511} y={TOP} width={2} height={70} fill={ORANGE} aria-hidden="true" />
+        <rect x={515} y={TOP} width={2} height={70} fill={ORANGE} aria-hidden="true" />
 
-      {/* Bottom Info */}
-      <div className="px-4 py-1 bg-dark-bgTertiary border-t border-dark-borderLight">
-        <div className="text-[9px] text-text-muted text-center uppercase tracking-widest">
-          PCM Digital Rhythm Composer • 1985
-        </div>
-      </div>
+        {/* Mixer */}
+        <RealSurface x={522} y={TOP} width={602} height={TOP_H} rx={3} color="#e9e8e4" />
+        <PanelLabel x={537} y={MAX_Y + 4} text="Max" />
+        <PanelLabel x={537} y={MIN_Y + 4} text="Min" />
+        <PanelLabel x={1098} y={MAX_Y + 4} text="Max" />
+        <PanelLabel x={1098} y={MIN_Y + 4} text="Min" />
+        {TR707_SLIDERS.map(([key, print, name], i) => (
+          <g key={key}>
+            <Fader cx={sliderX(i)} name={name} turn={valueOf(key)} defaultTurn={DEFAULTS.get(key) ?? 0} marked={key === 'volume'} onTurn={(n) => onParamChange(key, Math.round(n * 100) / 100)} />
+            {key === 'volume'
+              ? <PanelLabel x={sliderX(i)} y={256} text={print} size="section" />
+              : <Print x={sliderX(i)} y={print.includes('\n') ? 249 : 256} text={print} />}
+          </g>
+        ))}
+
+        <RealSeam x1={2} y1={279} x2={WIDTH - 2} y2={279} />
+
+        {/* Legend row: keys of the machine that have nothing to drive here */}
+        <line x1={200} y1={292} x2={312} y2={292} stroke={RULE} /><line x1={382} y1={292} x2={494} y2={292} stroke={RULE} />
+        <PanelLabel x={347} y={296} text="Pattern" size="section" />
+        {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((letter, i) => (
+          <g key={letter}>
+            <rect x={212.5 + (i % 4) * 75} y={314.5 + Math.floor(i / 4) * 40} width={44} height={26} rx={3} fill="none" stroke={RULE} />
+            <PanelLabel x={234.5 + (i % 4) * 75} y={332 + Math.floor(i / 4) * 40} text={letter} size="section" />
+          </g>
+        ))}
+        <line x1={604} y1={292} x2={656} y2={292} stroke={RULE} /><line x1={724} y1={292} x2={776} y2={292} stroke={RULE} />
+        <PanelLabel x={690} y={296} text="Menu" size="section" />
+        <RealPrintBar x={534} y={354} width={60} height={17} color={ORANGE} ink={PANEL_INK} text="Sub Out" size={PANEL_TEXT.label} />
+        {['Option', 'Help', 'About'].map((word, i) => (
+          <RealPrintBar key={word} x={604 + i * 57} y={354} width={58} height={17} color={ORANGE} ink={PANEL_INK} text={word} size={PANEL_TEXT.label} />
+        ))}
+        <RealPrintBar x={534} y={314} width={84} height={17} color={ORANGE} ink={PANEL_INK} text="Drag & Drop" size={PANEL_TEXT.label} />
+        <RealPrintBar x={860} y={314} width={62} height={17} color={ORANGE} ink={PANEL_INK} text="Edit" size={PANEL_TEXT.label} />
+
+        {/* The knob of this corner. The machine prints Shuffle here; the engine has Decay and no shuffle. */}
+        <PanelLabel x={1062} y={298} text="Decay" size="section" />
+        {Array.from({ length: 31 }, (_, i) => (
+          <line key={i} x1={0} y1={-42} x2={0} y2={i % 5 === 0 ? -52 : -48} stroke={RULE} transform={`translate(1062 356) rotate(${-150 + i * 10})`} aria-hidden="true" />
+        ))}
+        <EurorackKnob
+          cx={1062} cy={356} radius={34} variant="trimmer" look={KNOB}
+          value={valueOf('decay')} onChange={(n) => onParamChange('decay', Math.round(n * 100) / 100)}
+          label="Decay" defaultValue={DEFAULTS.get('decay')} formatValue={percent}
+        />
+
+        {/* Scale chart: four printed bars, each a coarser division */}
+        <line x1={37.5} y1={SCALE_Y} x2={37.5} y2={664} stroke={RULE} /><line x1={1123.5} y1={SCALE_Y} x2={1123.5} y2={664} stroke={RULE} />
+        <PanelLabel x={102} y={SCALE_Y + 40} text="Scale" size="section" />
+        {([[6, 2], [3, 1], [8, 8], [4, 4]] as const).map(([split, every], row) => (
+          <g key={row} aria-hidden="true">
+            <rect x={BAR_X} y={SCALE_Y + row * 17} width={BAR_END - BAR_X} height={14} fill={RULE} />
+            <rect x={BAR_X + 8} y={SCALE_Y + row * 17 + 4} width={14} height={6} rx={1} fill="#2a1a18" />
+            {Array.from({ length: Math.ceil(16 / split) - 1 }, (_, i) => (
+              <rect key={i} x={keyX((i + 1) * split) - KEY_STEP / 2 - 0.75} y={SCALE_Y + row * 17} width={1.5} height={14} fill="#f3f1ec" />
+            ))}
+            {Array.from({ length: 16 / every }, (_, i) => <Note key={i} x={keyX(i * every) - 8} y={SCALE_Y + row * 17} />)}
+          </g>
+        ))}
+
+        {/* Start / Stop: the app's Play Song */}
+        <StepLamp x={94.5} y={KEY_Y - 23} lit={isPlaying} />
+        <PanelKey cx={102} y={KEY_Y} width={KEY_W} height={KEY_H} name="Start / Stop" onPress={toggleSong} pressed={isPlaying} />
+        <RealPrintBar x={57} y={KEY_Y + KEY_H + 14} width={90} height={15} color={ORANGE} ink={PANEL_INK} text="Start / Stop" size={PANEL_TEXT.label} />
+
+        {/* The sixteen keys */}
+        <line x1={keyX(0) - 21} y1={KEY_Y - 32} x2={keyX(4) + 21} y2={KEY_Y - 32} stroke={RULE} /><line x1={keyX(8) - 21} y1={KEY_Y - 32} x2={keyX(12) + 21} y2={KEY_Y - 32} stroke={RULE} />
+        {TR707_KEYS.map(([voice], i) => (
+          <g key={voice}>
+            <StepLamp x={keyX(i) - 21} y={KEY_Y - 23} lit={lastKey === i} />
+            <PanelLabel x={keyX(i) + 8} y={KEY_Y - 14} text={String(i + 1)} size="section" />
+            <PanelKey cx={keyX(i)} y={KEY_Y} width={KEY_W} height={KEY_H} name={`Play ${voice}`} onPress={() => play(i)} />
+          </g>
+        ))}
+        <rect x={BAR_X} y={KEY_Y + KEY_H + 14} width={BAR_END - BAR_X} height={15} rx={1} fill={ORANGE} />
+        {KEY_PRINT.map(([print, key]) => <PanelLabel key={`${print}${key}`} x={keyX(key)} y={KEY_Y + KEY_H + 43} text={print} />)}
+        {VOICE_FRAMES.map(([print, first, span]) => (
+          <g key={print}>
+            <rect x={keyX(first) - KEY_STEP / 2 + 2.5} y={KEY_Y + KEY_H + 49.5} width={span * KEY_STEP - 5} height={18} rx={1} fill="none" stroke={RULE} />
+            <Print x={keyX(first + (span - 1) / 2)} y={KEY_Y + KEY_H + 62.5} text={print} squeeze={0.86} />
+          </g>
+        ))}
+      </ModulePanel>
     </div>
   );
 };

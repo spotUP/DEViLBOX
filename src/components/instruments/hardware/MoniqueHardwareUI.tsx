@@ -10,6 +10,7 @@
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
+import { usePanelRoomWidth } from './usePanelRoom';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_MONIQUE, PARAM_INDEX } from '@engine/monique/MoniqueSynth';
 
@@ -76,6 +77,7 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dimensions, setDimensions] = useState({ width: 1465, height: 1210 });
+  const roomWidth = usePanelRoomWidth(canvasRef, dimensions.width / dimensions.height);
   const moniqueConfig = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.monique);
 
   // Mirror the stored config (preset import, song load, simple-editor edits) into the JUCE knobs.
@@ -360,6 +362,8 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
 
   return (
     <div
+      data-panel-room
+      className="[column-span:all]"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -381,8 +385,8 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
         height={dimensions.height}
         tabIndex={0}
         style={{
-          imageRendering: 'pixelated',
-          maxWidth: '100%',
+          width: '100%',
+          maxWidth: roomWidth ?? dimensions.width,
           height: 'auto',
           display: loaded ? 'block' : 'none',
           cursor: 'default',

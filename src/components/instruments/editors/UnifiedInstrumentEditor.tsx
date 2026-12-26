@@ -26,6 +26,7 @@ import { renderAllSections } from './VisualSynthEditorContent';
 
 // Import hardware UI components (lightweight, always needed for detection)
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../hardware/HardwareUIWrapper';
+import { hasGenericPanel } from '../hardware/GenericHardware';
 
 // Extracted sub-modules
 import { SynthTypeDispatcher, type EditorMode } from './SynthTypeDispatcher';
@@ -377,7 +378,10 @@ const UnifiedInstrumentEditorBody: React.FC<UnifiedInstrumentEditorProps> = ({
   const [isBaking, setIsBaking] = useState(false);
   // Default to hardware UI if available, otherwise simple UI
   const [uiMode, setUIMode] = useState<'simple' | 'hardware'>(() =>
-    hardwareUIIsDefault(instrument.synthType) ? 'hardware' : 'simple'
+    hardwareUIIsDefault(instrument.synthType)
+      // The shared drawn panel stands only in the chip editor and the layout editor
+      || (hasGenericPanel(instrument.synthType) && ['mamechip', 'layout'].includes(getEditorMode(instrument)))
+      ? 'hardware' : 'simple'
   );
   // Custom (purpose-built) vs Generic (auto-generated VSTBridge) UI for WASM synths with custom editors
   const [vstUiMode, setVstUiMode] = useState<'custom' | 'generic'>('custom');

@@ -96,7 +96,8 @@ type HWComponentProps = {
  * Map of synth types to their dedicated hardware UI components.
  * These have custom-built UIs for specific synths.
  */
-const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponentProps>>> = {
+// eslint-disable-next-line react-refresh/only-export-components
+export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponentProps>>> = {
   // Drum Machines
   MAMETR707: TR707Hardware,
   // DrumMachine is not mapped: TR808Hardware's io-808 kit keys (kick_tone, ...) do not exist in DrumMachineConfig.
