@@ -35,7 +35,7 @@ describe('the Menu of the side rail', () => {
   it('has every entry of the toolbar Menu, once', async () => {
     useFT2ToolbarActions.setState({ playSong: nothing, playPattern: nothing });
     const { container } = render(<MainMenu />);
-    fireEvent.click(container.querySelector('[data-ui="main-menu"]')!);
+    fireEvent.click(container.querySelector('[data-menu="main-menu"]')!);
     await screen.findByText('Load');
     const entries = [...document.querySelectorAll('[role="menuitem"]')].map((row) => row.querySelector('span.flex-1')?.textContent ?? '');
     cleanup();

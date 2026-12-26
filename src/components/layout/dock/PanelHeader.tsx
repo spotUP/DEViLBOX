@@ -18,24 +18,6 @@ import { DOCK_PANELS, homeButtons, type HomeButtons } from '@/lib/layout/dockPan
 import { PanelControlsContext } from './dockHostContext';
 import { draggedPanel, gripId, homeTargetId, type DockDragData } from './dockDrag';
 
-const Grip: React.FC<{ id: DockPanelId; className: string }> = ({ id, className }) => {
-  const data: DockDragData = { panelId: id };
-  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: gripId(id), data });
-  return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      {...attributes}
-      {...listeners}
-      aria-label={`Move ${DOCK_PANELS[id].title}`}
-      title={`Move ${DOCK_PANELS[id].title} (drag, or Space then arrow keys)`}
-      className={`${className} flex items-center justify-center touch-none cursor-grab text-text-muted hover:text-text-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary ${isDragging ? 'cursor-grabbing text-accent-primary' : ''}`}
-    >
-      <GripVertical size={12} />
-    </button>
-  );
-};
-
 export interface PanelHeaderProps {
   id: DockPanelId;
   /** The panel has a placement (it is not home). */
@@ -53,6 +35,26 @@ export interface PanelHeaderProps {
 
 /** 20 px targets, muted on the panel's surface, primary text on hover (the Button adds the focus ring). */
 const BUTTON = '!p-0 w-5 h-5 shrink-0 rounded-sm flex items-center justify-center text-text-muted hover:text-text-primary';
+
+const Grip: React.FC<{ id: DockPanelId; className: string }> = ({ id, className }) => {
+  const data: DockDragData = { panelId: id };
+  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: gripId(id), data });
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      ref={setNodeRef}
+      type="button"
+      {...attributes}
+      {...listeners}
+      aria-label={`Move ${DOCK_PANELS[id].title}`}
+      title={`Move ${DOCK_PANELS[id].title} (drag, or Space then arrow keys)`}
+      className={`${BUTTON} ${className} touch-none cursor-grab ${isDragging ? 'cursor-grabbing text-accent-primary' : ''}`}
+    >
+      <GripVertical size={12} />
+    </Button>
+  );
+};
 
 const HideButton: React.FC<{ id: DockPanelId; onHide: () => void; className: string }> = ({ id, onHide, className }) => (
   <Button variant="ghost" size="sm" onClick={onHide} title="Hide (show it again from the Panels menu)"

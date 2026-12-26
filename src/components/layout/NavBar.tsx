@@ -337,8 +337,9 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
 
       {/* Tab Bar — hidden in DJ/VJ views and editor fullscreen */}
       {/* Calmer Modern Dark: no strip under the tabs, they stand on the row's bottom line and the active one has the panel's colour. */}
-      {showSongTabs && <div data-song-tabs className={`flex items-center px-3 ${calm ? 'pt-1' : 'py-1'} border-b border-dark-border bg-dark-bgTertiary`}>
-        <div className="flex-shrink-0 mr-2"><MainMenu /></div>
+      {showSongTabs && <div data-song-tabs className={`flex px-3 ${calm ? 'items-end pt-1' : 'items-center py-1'} border-b border-dark-border bg-dark-bgTertiary`}>
+        {/* Calm: the tabs stand on the row's bottom line, the Menu and + do not. */}
+        <div className={`flex-shrink-0 mr-2 ${calm ? 'mb-1' : ''}`}><MainMenu /></div>
         {/* Tabs */}
         {/* scrollbar-hidden: the active tab's -mb-px overflows by 1px, which drew a vertical scrollbar beside the tab */}
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-hidden">
@@ -398,13 +399,16 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
         </div>
 
         {/* Add Tab Button */}
-        <button
+        <Button
+          variant="default"
+          size="md"
           onClick={handleAddTab}
-          className="flex-shrink-0 ml-2 p-1.5 rounded hover:bg-dark-border/50 text-text-muted hover:text-text-primary transition-colors"
+          className={`flex-shrink-0 ml-2 h-7 !px-1.5 ${calm ? 'mb-1' : ''}`}
           title="New project tab"
+          aria-label="New project tab"
         >
-          <Plus size={16} />
-        </button>
+          <Plus size={14} />
+        </Button>
       </div>}
 
       {/* Download Modal */}

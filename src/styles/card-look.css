@@ -92,6 +92,22 @@
   border-style: solid !important;
 }
 /*
+ * A resize handle between panels is a divider like the others in every retro look: var(--ft-border) wide, not
+ * the 6 px slot of the modern looks (the silver look draws its grip in that slot and keeps it), which in the border colour read as a fat near-black bar (owner 2026-12-26). The 6 px grab area
+ * stays, as an unseen margin over the neighbours' edges.
+ */
+[data-format-treatments]:not([data-silver-look]) [data-ui="resize-handle"]:is([class~="w-1.5"], [class~="h-1.5"]) {
+  position: relative;
+  z-index: 1;
+}
+[data-format-treatments]:not([data-silver-look]) [data-ui="resize-handle"][class~="w-1.5"] { width: var(--ft-border);; min-width: 1px; }
+[data-format-treatments]:not([data-silver-look]) [data-ui="resize-handle"][class~="h-1.5"] { height: var(--ft-border);; min-height: 1px; }
+[data-format-treatments]:not([data-silver-look]) [data-ui="resize-handle"]:is([class~="w-1.5"], [class~="h-1.5"])::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+/*
  * The border above lands on controls drawn with no or a hairline gap to their edge (owner 2026-12-16: "the text
  * touches the left border in the gt ultra and sibling themes"): a borderless field (inline rename, channel name)
  * and a chip-sized button (px-0 / px-px / px-0.5). They take the same 4 px side gap a badge has. Wider paddings

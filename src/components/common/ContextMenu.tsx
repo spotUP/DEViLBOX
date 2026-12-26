@@ -494,7 +494,10 @@ interface DropdownButtonProps {
   disabled?: boolean;
   /** Custom z-index for dropdown menu (default: 100) */
   zIndex?: number;
-  /** data-ui hook for skin CSS (hardcore.css), e.g. "select". */
+  /**
+   * "select" or "button": the data-ui hook the looks style. Any other value names the trigger
+   * (data-menu) and it is a button to the looks: a name in data-ui hid it from every button rule.
+   */
   dataUi?: string;
   /** Hover text and accessible name of the trigger. */
   title?: string;
@@ -510,6 +513,7 @@ export const DropdownButton: React.FC<DropdownButtonProps> = ({
   dataUi,
   title,
 }) => {
+  const named = dataUi !== undefined && dataUi !== 'select' && dataUi !== 'button';
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
@@ -540,7 +544,8 @@ export const DropdownButton: React.FC<DropdownButtonProps> = ({
         ref={buttonRef}
         onClick={handleClick}
         disabled={disabled}
-        data-ui={dataUi}
+        data-ui={named ? 'button' : dataUi}
+        data-menu={named ? dataUi : undefined}
         title={title}
         aria-label={title}
         className={`whitespace-nowrap ${className}`}

@@ -33,7 +33,7 @@ const TRACKER_ONLY = ['Play Song', 'Play Pattern', 'Undo', 'Redo', 'Song Cleanup
 const open = async (view: 'tracker' | 'dj' | 'vj' | 'drumpad' | 'launcher'): Promise<void> => {
   useUIStore.setState({ activeView: view });
   const { container } = render(<MainMenu />);
-  const button = container.querySelector<HTMLElement>('[data-ui="main-menu"]');
+  const button = container.querySelector<HTMLElement>('[data-menu="main-menu"]');
   if (!button) throw new Error('no Menu button');
   expect(button.textContent).toContain('Menu');
   expect(button.querySelector('svg.lucide-menu')).not.toBeNull();

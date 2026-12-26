@@ -25,3 +25,17 @@ describe('DropdownButton with an item builder', () => {
     expect(getByText('Alpha')).toBeTruthy();
   });
 });
+
+describe('DropdownButton trigger and the looks', () => {
+  // Every look styles [data-ui="button"]; a name there left Menu, Learn, File and Share flat (2026-12-26).
+  it('a named trigger is a button to the looks and keeps its name in data-menu', () => {
+    const { getByRole } = render(<DropdownButton items={[]} dataUi="main-menu">Menu</DropdownButton>);
+    expect(getByRole('button').getAttribute('data-ui')).toBe('button');
+    expect(getByRole('button').getAttribute('data-menu')).toBe('main-menu');
+  });
+  it('a select trigger stays a select', () => {
+    const { getByRole } = render(<DropdownButton items={[]} dataUi="select">x</DropdownButton>);
+    expect(getByRole('button').getAttribute('data-ui')).toBe('select');
+    expect(getByRole('button').hasAttribute('data-menu')).toBe(false);
+  });
+});

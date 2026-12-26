@@ -63,7 +63,7 @@ describe('the fixed top bar', () => {
     const el = bar(view);
     expect(el.parentElement?.className).toBe('block');
     const left = el.querySelector('nav')!.firstElementChild!;
-    const menus = el.querySelectorAll<HTMLElement>('[data-ui="main-menu"]');
+    const menus = el.querySelectorAll<HTMLElement>('[data-menu="main-menu"]');
     expect(menus).toHaveLength(1);
     const menu = menus[0];
     // Left of the song tabs; DJ and VJ have no song tabs, there it follows the logo in the bar.
@@ -77,7 +77,7 @@ describe('the fixed top bar', () => {
     expect(views.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.title)).toEqual([VIEW_OPTIONS.find((v) => v.value === view)!.label]);
     expect(left.querySelector('[data-settings-button]')?.textContent).toContain('Settings');
     // Order: logo, (Menu,) views, Settings.
-    const order = ['h1', ...(tabs ? [] : ['[data-ui="main-menu"]']), '[data-view-switcher]', '[data-settings-button]'].map((sel) => [...left.querySelectorAll('*')].indexOf(left.querySelector(sel)!));
+    const order = ['h1', ...(tabs ? [] : ['[data-menu="main-menu"]']), '[data-view-switcher]', '[data-settings-button]'].map((sel) => [...left.querySelectorAll('*')].indexOf(left.querySelector(sel)!));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -114,7 +114,7 @@ describe('the fixed top bar', () => {
     fireEvent.click(more);
     expect(hidden.map((h) => h.className)).toEqual(['contents', 'contents']);
     // Menu, views and Settings are never behind More.
-    for (const sel of ['[data-ui="main-menu"]', '[data-view-switcher]', '[data-settings-button]']) expect(el.querySelector(sel)!.closest('[data-more-content]')).toBeNull();
+    for (const sel of ['[data-menu="main-menu"]', '[data-view-switcher]', '[data-settings-button]']) expect(el.querySelector(sel)!.closest('[data-more-content]')).toBeNull();
   });
 });
 
@@ -143,7 +143,7 @@ describe('the Quiet line', () => {
 
     // The three learning entries are no longer buttons of the bar; they are the Learn dropdown, and nothing else is.
     for (const title of ['Tip of the Day', 'Start guided tour (Ctrl+Shift+T)']) expect(el.querySelector(`button[title="${title}"]`)).toBeNull();
-    const learn = el.querySelector<HTMLElement>('[data-ui="learn-menu"]')!;
+    const learn = el.querySelector<HTMLElement>('[data-menu="learn-menu"]')!;
     expect(learn.textContent).toBe('Learn');
     fireEvent.click(learn);
     const menu = await screen.findByRole('menu');
