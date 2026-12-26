@@ -56,7 +56,8 @@ class KWasubProcessor extends AudioWorkletProcessor {
         break;
       case 'setParams':
         if (this.initialized) {
-          for (let i = 0; i < data.values.length; i++) this.module._kwasub_set_param(i, data.values[i]);
+          // A parameter the instrument does not store is undefined (null in a saved song): the engine keeps its default
+          for (let i = 0; i < data.values.length; i++) if (Number.isFinite(data.values[i])) this.module._kwasub_set_param(i, data.values[i]);
           this.sendBend();
         }
         break;

@@ -32,7 +32,7 @@ export interface FirmwareScreenOptions<U extends FirmwareScreenUi> {
   start: () => Promise<U>;
   /** the screen's width and height in pixels */
   size: number;
-  /** the store's parameter values (sparse: undefined = not set) */
+  /** the store's parameter values (sparse: undefined, or null from a saved song = not set) */
   params: ReadonlyArray<number | undefined> | undefined;
   /** write the firmware's own changes to the store */
   writeParams: (changes: Array<[number, number]>) => void;
@@ -60,7 +60,7 @@ export function useFirmwareScreen<U extends FirmwareScreenUi>({ start, size, par
   const pushStore = useCallback((values: ReadonlyArray<number | undefined> | undefined) => {
     const ui = uiRef.current;
     if (!ui || !values) return;
-    values.forEach((v, k) => { if (v !== undefined && k < ui.numParams && ui.parGet(k) !== Math.round(v)) ui.parSet(k, v); });
+    values.forEach((v, k) => { if (v != null && k < ui.numParams && ui.parGet(k) !== Math.round(v)) ui.parSet(k, v); });
   }, []);
 
   useEffect(() => { pushStore(params); }, [params, pushStore]);
