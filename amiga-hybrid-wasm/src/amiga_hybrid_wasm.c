@@ -836,3 +836,5 @@ unsigned long hy_wasm_set_wavetables(unsigned char *f, unsigned long length, con
   put32(f, 0x38, end);
   return hy_validate(f, end) ? 0 : end;
 }
+
+#include "mod_to_hyb.c"

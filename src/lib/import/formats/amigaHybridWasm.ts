@@ -20,6 +20,7 @@ export interface AmigaHybridWasmModule {
   _hy_wasm_set_sample(file: number, length: number, instrument: number, rate: number, sample: number, size: number): number;
   _hy_wasm_wavetables(file: number, length: number, out: number): number;
   _hy_wasm_set_wavetables(file: number, length: number, packed: number, size: number): number;
+  _hy_wasm_from_mod(mod: number, length: number, out: number, reports: number, report: number): number;
   _hy_wasm_load(file: number, length: number, rate: number): number;
   _hy_wasm_render(out: number, frames: number): number;
   _hy_wasm_order(): number;
@@ -200,6 +201,64 @@ export function withHybridShape(m: AmigaHybridWasmModule, file: Uint8Array, { tr
     m.HEAPU8.set(cells, cellsAt);
     return withBytes(m, new Uint8Array(0), m._hy_wasm_reshape(at, shapeAt, cellsAt, 0), (_, out) =>
       m.HEAPU8.slice(out, out + m._hy_wasm_reshape(at, shapeAt, cellsAt, out)));
+  });
+}
+
+/** What a cell of a ProTracker module (or, for MOD_SAMPLE_CUT, a sample) does that the song file cannot say. */
+export interface HybridModReport { kind: number; /** The instrument, from 1, for MOD_SAMPLE_CUT. */ pattern: number; row: number; channel: number; command: number; param: number }
+
+const MOD_SAMPLE_CUT = 13;
+/** By kind, in the order of the enum of amiga-hybrid-wasm/src/mod_to_hyb.c. */
+const MOD_REPORT_TEXTS = [
+  'the player has no such command: left out',
+  'arpeggio notes are up to a few cents off: ProTracker rounds them to its period table',
+  'the arpeggio goes above B-3, where ProTracker reads past its period table',
+  'another instrument without a new note: ProTracker changes the volume now and the sample later, the player changes both now',
+  'the sound comes back after a note cut: the player has ended the note',
+  'the note delay changes the instrument or the volume at once in ProTracker, or the note never plays: the player waits with both',
+  'the sample offset is behind the end of the sample: the player plays nothing',
+  'the note starts inside its sample because of an earlier 9xx: the cell has another command, so it starts at the beginning',
+  'the period is not one of the notes of ProTracker: the nearest note is played',
+  'the player counts a tempo in whole samples: it is off by less than 0.2 percent',
+  'ProTracker holds the last arpeggio or vibrato pitch here: the player goes back to the note',
+  'a pattern loop and a jump in one row: the player takes the jump only',
+  'the cell depends on what played before it, and that differs each time: it is saved as the first time needs it',
+  'the file ends inside this sample: the rest is silence',
+  'the slide can run below period 0, where ProTracker wraps around: the player stops at 113',
+  'the glide follows a cell of this list that already moved the pitch or its target: it starts or ends somewhere else',
+  'ProTracker does not start the vibrato wave again at a note with EDx: the player does, so the wave is in another place',
+];
+
+/** One line for each kind of report and command, with how often and where first. */
+export function hybridModWarnings(reports: readonly HybridModReport[]): string[] {
+  const groups = new Map<string, HybridModReport[]>();
+  for (const r of reports) {
+    const key = `${r.kind} ${r.command === 14 ? 0xE0 | r.param >> 4 : r.command}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.values()].map((group) => {
+    const { kind, command, param } = group[0];
+    if (kind === MOD_SAMPLE_CUT) return `Instrument ${group.map((r) => r.pattern).join(', ')}: ${MOD_REPORT_TEXTS[kind]}`;
+    const places = group.slice(0, 3).map((r) => `pattern ${r.pattern} row ${r.row} channel ${r.channel + 1}`).join(', ');
+    const name = command === 14 ? `E${(param >> 4).toString(16).toUpperCase()}x` : `${command.toString(16).toUpperCase()}xx`;
+    return `${name} in ${group.length} cell(s), ${places}${group.length > 3 ? ' and more' : ''}: ${MOD_REPORT_TEXTS[kind]}`;
+  });
+}
+
+/** A ProTracker module as a song file, with every cell that will not sound the same; null when it is not a module of 4 channels and 31 samples. */
+export function hybridFromMod(m: AmigaHybridWasmModule, mod: Uint8Array): { bytes: Uint8Array; reports: HybridModReport[] } | null {
+  const word = (at: number) => new DataView(m.HEAPU8.buffer).getInt32(at, true);
+  const [size, count] = withBytes(m, mod, 4, (at, n) => [m._hy_wasm_from_mod(at, mod.length, 0, n, 0), word(n)]);
+  if (!size) return null;
+  const listAt = (size + 3) & ~3;
+  return withBytes(m, mod, 4 + listAt + count * 6, (at, n) => {
+    const out = n + 4, list = out + listAt;
+    m._hy_wasm_from_mod(at, mod.length, out, n, list);
+    const reports = Array.from({ length: count }, (_, i) => {
+      const [kind, pattern, row, channel, command, param] = m.HEAPU8.subarray(list + i * 6, list + i * 6 + 6);
+      return { kind, pattern, row, channel, command, param };
+    });
+    return { bytes: m.HEAPU8.slice(out, out + size), reports };
   });
 }
 

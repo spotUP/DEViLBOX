@@ -33,11 +33,12 @@ export const AMIGA_HYBRID_COMMANDS: ReadonlyArray<readonly [number, string, stri
   [0x18, 'ProTracker slide to note and volume slide', 'eff = 0; eff2 = the volume slide as in 0x17; the slide to note goes on as with 0x15 and 0'],
   [0x19, 'ProTracker vibrato and volume slide', 'eff = 0; eff2 = the volume slide as in 0x17; the vibrato goes on as with 0x16 and 0'],
   [0x1a, 'pattern loop', 'eff = 0; eff2 = 0 marks the row where the loop of this track begins, 1 to 15 goes back to it that many times'],
+  [0x1b, 'step sample start', 'eff:eff2 = signed step x 256 bytes from the last sample start of the track, which 0x0A sets; past the end it starts at 0, before the beginning at the last whole step; sample instruments only'],
 ];
 
 /** What the name of a parameter does not say, by its label. */
 const NOTES: Readonly<Record<string, string>> = {
-  Grit: 'a gain of 256^(value/255) into the saturation after the ladder, with a fourth of it (in dB) taken back, so the voice also gets louder. Near 160 the accents sit 7 to 8 dB over the body, as with the Distortion of the 303 songs of the app; above 220 it is fuzz.',
+  Grit: 'a gain of 64^(value/255) into the saturation after the ladder. What the gain adds in loudness is taken back, so the line stays about as loud as without Grit; at the top the accents sit 4 to 5 dB over the body.',
 };
 
 const hex = (n: number): string => n.toString(16).toUpperCase().padStart(2, '0');
@@ -69,6 +70,14 @@ refused by the player: the cell is not saved and the export names it.
 Commands 0x13 to 0x1A do on every tick what effects 1, 2, 3, 4, A, 5, 6 and E6 of ProTracker do. The pitch commands count in
 ProTracker periods and know notes 37 to 72 (C-1 to B-3 of ProTracker). Do not mix them with 0x01 to 0x04 on one note. Bit 2 of the
 song flags gives every note the exact pitch of the ProTracker period table, with Fine Tune in steps of 8 for its finetune.
+
+## From a ProTracker module
+
+\`amiga-hybrid-wasm/src/mod_to_hyb.c\` turns a module of 4 channels and 31 samples into a song file. Notes, instrument numbers, orders and
+sample bytes stay; the commands become: 0xy 0x05, 1xx 0x13, 2xx 0x14, 3xx 0x15, 4xy 0x16, 5xy 0x18, 6xy 0x19, 9xx 0x0A, Axy 0x17, Bxx 0x0B,
+Cxx the volume column, Dxx 0x0C, E6x 0x1A, ECx 0x08, EDx 0x09, Fxx 0x0D or from 0x20 up 0x0E. 7xy, 8xx, and every other Exy that does
+something are left out. Every cell that will not sound as in ProTracker is in the report of the converter (\`MOD_REPORT_TEXTS\` in
+\`src/lib/import/formats/amigaHybridWasm.ts\`), and the export dialog shows it.
 
 ## Parameter numbers of commands 0x10 and 0x11
 
