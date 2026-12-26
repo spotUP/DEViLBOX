@@ -45,6 +45,8 @@ import { parseAhiFile } from '@lib/import/formats/HivelyParser';
 import { exportMusicLineInstrument } from '@lib/export/MusicLineExporter';
 import { parseMusicLineInstrument } from '@lib/import/formats/MusicLineParser';
 import { readStampedInstrument, stampInstrument } from '@/lib/persistence/migrations';
+import { pickFileBytes } from '@utils/pickFileBytes';
+import { loadXIFile } from '@lib/instruments/instrumentEdits';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 /** A KlysSynth entry backed by a slot of the loaded klystrack song (the engine owns its instrument data). */
@@ -62,18 +64,6 @@ function downloadInstrumentFile(bytes: Uint8Array, name: string, ext: string): v
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-}
-
-/** Open a file picker for `accept` and hand the chosen file's bytes to `onBytes`. */
-function pickInstrumentFile(accept: string, onBytes: (buffer: ArrayBuffer) => Promise<void> | void): void {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.onchange = async (ev: Event) => {
-    const file = (ev.target as HTMLInputElement).files?.[0];
-    if (file) await onBytes(await file.arrayBuffer());
-  };
-  input.click();
 }
 
 /** Opens the enclosing row's menu at a screen point. */
@@ -169,7 +159,7 @@ export const InstrumentContextMenu: React.FC<InstrumentContextMenuProps> = ({
       },
       {
         id: 'load-ahi', label: 'Load instrument from .ahi file', icon: <Upload size={14} />,
-        onClick: () => pickInstrumentFile('.ahi', (buffer) => {
+        onClick: () => pickFileBytes('.ahi', (buffer) => {
           try {
             const { config, name } = parseAhiFile(buffer);
             updateInstrument(id, { hively: config, name });
@@ -190,7 +180,7 @@ export const InstrumentContextMenu: React.FC<InstrumentContextMenuProps> = ({
       },
       {
         id: 'load-ki', label: 'Load klystrack instrument file (.ki)', icon: <FolderOpen size={14} />,
-        onClick: () => pickInstrumentFile('.ki', async (buffer) => {
+        onClick: () => pickFileBytes('.ki', async (buffer) => {
           if (!(await loadKlysInstrumentFile(klysInstrumentIndex(id), buffer))) {
             notify.error('Could not load the klystrack instrument file');
           }
@@ -199,12 +189,33 @@ export const InstrumentContextMenu: React.FC<InstrumentContextMenuProps> = ({
     ];
     if (inst.synthType === 'Sampler') return [
       {
+        id: 'save-xi', label: 'Save instrument as .xi file', icon: <Download size={14} />,
+        onClick: () => void (async () => {
+          try {
+            const { writeXI } = await import('@lib/export/XIExporter');
+            downloadInstrumentFile(new Uint8Array(await writeXI(inst)), inst.name, 'xi');
+          } catch (err) {
+            notify.error(err instanceof Error ? err.message : String(err));
+          }
+        })(),
+      },
+      {
+        id: 'load-xi', label: 'Load instrument from .xi file', icon: <Upload size={14} />,
+        onClick: () => pickFileBytes('.xi', (buffer) => {
+          try {
+            loadXIFile(id, buffer);
+          } catch (err) {
+            notify.error(err instanceof Error ? err.message : String(err));
+          }
+        }),
+      },
+      {
         id: 'save-mli', label: 'Save instrument as .mli file', icon: <Download size={14} />,
         onClick: () => downloadInstrumentFile(exportMusicLineInstrument(inst), inst.name, 'mli'),
       },
       {
         id: 'load-mli', label: 'Load instrument from .mli file', icon: <Upload size={14} />,
-        onClick: () => pickInstrumentFile('.mli', (buffer) => {
+        onClick: () => pickFileBytes('.mli', (buffer) => {
           try {
             const result = parseMusicLineInstrument(new Uint8Array(buffer));
             if (result) updateInstrument(id, { ...result, id });

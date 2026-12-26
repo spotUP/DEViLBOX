@@ -501,16 +501,12 @@ function createXMWithInstrument(options: XMInstrumentOptions): ArrayBuffer {
   // offset 33: sampleMap 96 bytes
   // offset 129: vol env points 48 bytes (12 × {uint16 tick, uint16 value})
   // offset 177: pan env points 48 bytes
-  // offset 225: numVolPoints uint8  ← readEnvelope reads offset+48 for this
-  // offset 226: volSustainPoint uint8
-  // offset 227: vibratoType uint8
-  // offset 228: vibratoSweep uint8
-  // offset 229: vibratoDepth uint8
-  // offset 230: vibratoRate uint8
-  // offset 231: fadeout uint16
-  // offset 233: reserved 22 bytes
-  // offset 255: numPanPoints uint8 — NOT USED (parser reads from offset 177+48=225)
-  // offset 256: panSustainPoint uint8
+  // offset 225: numVolPoints uint8, 226: numPanPoints uint8
+  // offset 227: volSustain, 228: volLoopStart, 229: volLoopEnd
+  // offset 230: panSustain, 231: panLoopStart, 232: panLoopEnd
+  // offset 233: volFlags, 234: panFlags (bit 0 on, bit 1 sustain, bit 2 loop)
+  // offset 235: vibratoType, 236: vibratoSweep, 237: vibratoDepth, 238: vibratoRate
+  // offset 239: fadeout uint16, 241: MIDI and reserved, 22 bytes (ft2_replayer.h xmInsHdr_t)
   // Total instrument header = 263 bytes, then 40-byte sample headers follow
 
   const instHeaderSize = sampleCount > 0 ? 263 : 29;
@@ -566,24 +562,19 @@ function createXMWithInstrument(options: XMInstrumentOptions): ArrayBuffer {
         dv.setUint16(envBase + i * 4, volEnv.points[i].tick, true);
         dv.setUint16(envBase + i * 4 + 2, volEnv.points[i].value, true);
       }
-      // numVolPoints is read from instBase+129+48 = instBase+177
-      view[instBase + 177] = volEnv.points.length;
-      view[instBase + 178] = volEnv.sustainPoint ?? 0;
+      view[instBase + 225] = volEnv.points.length;
+      view[instBase + 227] = volEnv.sustainPoint ?? 0;
+      view[instBase + 228] = volEnv.loopStartPoint ?? 0;
+      view[instBase + 229] = volEnv.loopEndPoint ?? 0;
+      view[instBase + 233] = (volEnv.enabled ? 1 : 0) | (volEnv.sustainPoint != null ? 2 : 0) | (volEnv.loopStartPoint != null ? 4 : 0);
     }
 
-    // Pan envelope: instBase+177 (48 bytes). numPanPoints read from instBase+177+48=instBase+225
-    // volumeType read from instBase+225 — bit0=1 enables vol envelope
-    if (volEnv?.enabled) {
-      view[instBase + 225] = 1; // volumeType bit0
-    }
-
-    // Vibrato settings at instBase+227..230
     if (vib) {
       const vibTypes = ['sine', 'square', 'rampDown', 'rampUp'];
-      view[instBase + 227] = vibTypes.indexOf(vib.type);
-      view[instBase + 228] = vib.sweep;
-      view[instBase + 229] = vib.depth;
-      view[instBase + 230] = vib.rate;
+      view[instBase + 235] = vibTypes.indexOf(vib.type);
+      view[instBase + 236] = vib.sweep;
+      view[instBase + 237] = vib.depth;
+      view[instBase + 238] = vib.rate;
     }
 
     // Align to instHeaderSize

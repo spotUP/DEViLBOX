@@ -6,6 +6,8 @@
  * live update of a Player that is already sounding both come here, so a loop edit
  * and a fresh voice cannot disagree.
  */
+import type { EnvelopePoints } from '@typedefs/tracker';
+import { TrackerEnvelope } from '../TrackerEnvelope';
 import * as Tone from 'tone';
 import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
 import { buildPingPongCycle } from '@/utils/audio/sampleLoopView';
@@ -133,6 +135,30 @@ export function setSampleNote(player: Tone.Player | Tone.GrainPlayer, config: Sa
     const fades = sampleFades(config);
     player.fadeIn = fades?.attack ?? 0;
     player.fadeOut = fades?.release ?? 0;
+  }
+}
+
+/** An envelope tick at tempo 125, the tempo FastTracker 2 plays a key at when no song sets another. */
+const KEY_ENVELOPE_TICK_SECONDS = 0.02;
+const KEY_ENVELOPE_TICKS = 500;
+
+/**
+ * Run the instrument's volume envelope over a key's note; call it after setSampleNote, whose next call clears the ramps.
+ * shortcut: ends after 10 seconds and a released key stops at once (no release part); a song plays the whole envelope.
+ */
+export function playKeyEnvelope(player: Tone.Player, points: EnvelopePoints | undefined, time: number): void {
+  if (!points?.enabled || points.points.length === 0) return;
+  const env = new TrackerEnvelope(points);
+  const level = Tone.dbToGain(player.volume.value);
+  let last = -1;
+  for (let i = 0; i < KEY_ENVELOPE_TICKS && !env.isFinished(); i++) {
+    const gain = level * env.tickNext() / 64;
+    const at = time + i * KEY_ENVELOPE_TICK_SECONDS;
+    if (i === 0) player.volume.setValueAtTime(Tone.gainToDb(gain), at);
+    else if (gain !== last) player.volume.linearRampToValueAtTime(Tone.gainToDb(gain), at);
+    // A flat stretch needs its end marked, or the next ramp would start from the last change.
+    else player.volume.setValueAtTime(Tone.gainToDb(gain), at);
+    last = gain;
   }
 }
 

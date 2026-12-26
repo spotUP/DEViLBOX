@@ -204,6 +204,8 @@ export function convertToInstrument(
           finetune: sample.finetune,
           relativeNote: sample.relativeNote,
           defaultVolume: sample.volume,
+          panning: sample.panning,
+          name: sample.name,
         };
       });
     }
@@ -596,6 +598,7 @@ function convertSampleToInstrument(
     autoVibrato: parentInstrument.autoVibrato,
     fadeout: parentInstrument.fadeout,
     sampleMap: parentInstrument.sampleMap,
+    ...(sourceFormat === 'XM' && { xmBodyRead: true }),
     preservedSample: {
       audioBuffer: sampleConfig.audioBuffer!, // Non-null assertion: we just created this
       url: sampleConfig.url,
@@ -851,7 +854,7 @@ function calculateBaseNote(relativeNote: number, sourceFormat: string): string {
 
   // Convert MIDI note number to note name (Tone.js format: "C3", not "C-2")
   const octave = Math.floor(baseNoteNum / 12) - 1;
-  const noteIndex = baseNoteNum % 12;
+  const noteIndex = ((baseNoteNum % 12) + 12) % 12;
   const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
   return `${notes[noteIndex]}${octave}`; // No dash, Tone.js format

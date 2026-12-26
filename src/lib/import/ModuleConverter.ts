@@ -64,7 +64,7 @@ function convertCell(rawCell: RawPatternCell): TrackerCell {
  * Convert XM note to TrackerCell (native XM parser)
  * Direct 1:1 mapping - XM format is now our native format
  */
-function convertXMNote(xmNote: XMNote): TrackerCell {
+export function convertXMNote(xmNote: XMNote): TrackerCell {
   // XM notes are already in the correct format (0 = empty, 1-96 = notes, 97 = note off)
   const note = xmNote.note;
 

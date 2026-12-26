@@ -1,89 +1,41 @@
 /**
- * TrackExport - FT2-style track export/import (.xt format)
+ * FastTracker 2 track files (.xt): one channel of a pattern.
  *
- * Handles exporting and importing single channels (tracks)
+ * Layout from the FastTracker 2 source (ft2_pattern_ed.c, loadTrack and saveTrack): u16 version (1), u16 rows,
+ * then one 5-byte cell a row. Files DEViLBOX wrote before 2026-12-26 were JSON under the same name; those still load.
  */
-
 import type { Pattern, TrackerCell } from '@typedefs';
+import { EMPTY_CELL } from '@typedefs';
+import { downloadFT2File, FT2_CELL_SIZE, FT2_MAX_ROWS, newFT2File, oldJsonFile, readFT2Cell, readFT2Rows, writeFT2Cell } from './PatternExport';
 
-interface XTFileFormat {
-  version: number;      // Format version (1)
-  name: string;         // Track/channel name
-  rows: number;         // Number of rows
-  data: TrackerCell[];  // Single channel data
-}
+const HEADER_SIZE = 4;
 
-/**
- * Export a track (single channel) to .xt format (JSON blob)
- * @param channelIndex - Channel index to export
- * @param pattern - Pattern containing the channel
- * @returns Blob containing JSON data
- */
-export function exportTrack(channelIndex: number, pattern: Pattern): Blob {
+/** The channel as .xt bytes. */
+export function writeXT(channelIndex: number, pattern: Pattern): Uint8Array<ArrayBuffer> {
   const channel = pattern.channels[channelIndex];
-  if (!channel) {
-    throw new Error(`Channel ${channelIndex} not found in pattern`);
-  }
-
-  const xtData: XTFileFormat = {
-    version: 1,
-    name: channel.name,
-    rows: pattern.length,
-    data: channel.rows,
-  };
-
-  const json = JSON.stringify(xtData, null, 2);
-  return new Blob([json], { type: 'application/json' });
+  if (!channel) throw new Error(`Channel ${channelIndex + 1} is not in the pattern.`);
+  const rows = Math.min(pattern.length, FT2_MAX_ROWS);
+  const bytes = newFT2File(rows, rows);
+  for (let row = 0; row < rows; row++) writeFT2Cell(channel.rows[row], bytes, HEADER_SIZE + row * FT2_CELL_SIZE);
+  return bytes;
 }
 
-/**
- * Import a track from .xt format
- * @param file - File object containing .xt data
- * @returns Promise resolving to XTFileFormat
- */
-export async function importTrack(file: File): Promise<XTFileFormat> {
-  const text = await file.text();
-  const data = JSON.parse(text) as XTFileFormat;
-
-  // Validate format
-  if (data.version !== 1) {
-    throw new Error(`Unsupported .xt format version: ${data.version}`);
-  }
-
-  if (!data.data || !Array.isArray(data.data)) {
-    throw new Error('Invalid .xt format: missing or invalid data');
-  }
-
-  if (data.rows !== data.data.length) {
-    throw new Error('Invalid .xt format: row count mismatch');
-  }
-
-  return data;
+/** The cells of an .xt file. */
+export function readXT(buffer: ArrayBuffer): TrackerCell[] {
+  const bytes = new Uint8Array(buffer);
+  const old = oldJsonFile(bytes);
+  if (old) return (old.data as TrackerCell[]).slice(0, old.rows);
+  return Array.from({ length: readFT2Rows(bytes, 1, 'track') }, (_, row) => readFT2Cell(bytes, HEADER_SIZE + row * FT2_CELL_SIZE, 0));
 }
 
-/**
- * Download track as .xt file
- * @param channelIndex - Channel index to download
- * @param pattern - Pattern containing the channel
- * @param filename - Optional filename (defaults to channel name)
- */
-export function downloadTrack(
-  channelIndex: number,
-  pattern: Pattern,
-  filename?: string
-): void {
+/** Put .xt cells into a channel. The pattern keeps its length, as in FastTracker 2: extra rows are dropped, later ones stay. */
+export function placeXT(pattern: Pattern, channelIndex: number, cells: TrackerCell[]): void {
   const channel = pattern.channels[channelIndex];
-  if (!channel) {
-    throw new Error(`Channel ${channelIndex} not found in pattern`);
-  }
+  if (!channel) return;
+  channel.rows = channel.rows.map((cell, row) => (cells[row] ? { ...EMPTY_CELL, ...cells[row] } : cell));
+}
 
-  const blob = exportTrack(channelIndex, pattern);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename || `${channel.name}.xt`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+/** Download the channel as an .xt file. */
+export function downloadTrack(channelIndex: number, pattern: Pattern): void {
+  downloadFT2File(writeXT(channelIndex, pattern), `${pattern.channels[channelIndex]?.name ?? 'Track'}.xt`);
 }

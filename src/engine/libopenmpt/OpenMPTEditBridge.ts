@@ -23,6 +23,7 @@ import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { bcdToRow } from '@/lib/tracker/flowRules';
 import { foldEffectColumnsForXM } from '@/lib/tracker/volumeColumn';
 import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
+import { patchXmInstruments, type XMInstrumentPatch } from '@/lib/import/formats/xmInstrumentBody';
 import { ownFramesWav } from '@/lib/import/formats/AmigaUtils';
 import { capInstrumentName } from '@/lib/formats/songCapabilities';
 import { noteToMidi, xmNoteToToneJS } from '@/lib/xmConversions';
@@ -47,7 +48,7 @@ let _dbmEffects = false;
 /** The format the soundlib module is saved in to play or restore it: everything it holds survives. */
 const liveFormat = (): SaveFormat => (_playXm ? 'xm' : _saveAs);
 /** The bytes the player gets: a MOD turned XM keeps the MOD's channel panning (osl_save_xm_mod_panned). */
-const savePlayable = (osl: Soundlib): Promise<ArrayBuffer | null> => (_playXm ? osl.saveXmModPanned() : osl.saveModule(_saveAs));
+const savePlayable = (osl: Soundlib): Promise<ArrayBuffer | null> => (_playXm ? osl.saveXmModPanned() : osl.saveModule(_saveAs).then(withInstrumentEdits));
 /** The loaded song's Dxx cells are BCD (flowRules); libopenmpt holds the decimal row. */
 let _dxxBcd = true;
 let _hotReloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -75,6 +76,13 @@ let _samplerSlots = new Map<number, ArrayBuffer | string>();
  * unchanged instrument costs no module call and a volume change rewrites it.
  */
 let _samplerSeen = new Map<number, { source: ArrayBuffer | string; volume: number | undefined }>();
+/**
+ * The sample instruments as the editor holds them now. The soundlib has no call that sets an envelope, a
+ * sample map or a vibrato, so withInstrumentEdits writes them into every .xm it serializes.
+ */
+let _bodies = new Map<number, InstrumentConfig>();
+/** The .xm block of an .xi instrument per config: a pattern edit must not encode its samples again. */
+const _xiBlocks = new WeakMap<InstrumentConfig, Uint8Array>();
 /** Every module write runs on this chain, so a structural change and the cell edits after it land in order. */
 let _queue: Promise<unknown> = Promise.resolve();
 /** Module facts the sample slot allocator reads at once (sampleSlots): store and module can differ. */
@@ -154,6 +162,93 @@ function deliver(engine: { hotReload(d: ArrayBuffer): void; updateBuffer(d: Arra
   if (_needsRebuild) engine.hotReload(data);
   else engine.updateBuffer(data);
   _needsRebuild = false;
+}
+
+/**
+ * The serialized .xm with the editor's envelopes, sample maps, vibrato and fadeout, and with the whole
+ * instrument of every loaded .xi (the soundlib cannot hold one). The same buffer when nothing differs.
+ */
+async function withInstrumentEdits(data: ArrayBuffer | null): Promise<ArrayBuffer | null> {
+  if (!data || _playXm || _saveAs !== 'xm' || _bodies.size === 0) return data;
+  const patches: XMInstrumentPatch[] = [];
+  for (const inst of _bodies.values()) {
+    const meta = inst.metadata;
+    if (!meta) continue;
+    if (meta.importedFrom === 'XI') {
+      let block = _xiBlocks.get(inst);
+      if (!block) {
+        try {
+          const [{ toXMInstrument }, { writeXMInstrument }] = await Promise.all([import('@lib/export/XIExporter'), import('@lib/export/XMExporter')]);
+          block = writeXMInstrument(await toXMInstrument(inst, samplerSampleGain(inst)));
+          _xiBlocks.set(inst, block);
+        } catch (err) {
+          console.warn(`[OpenMPTEditBridge] Instrument ${inst.id} is not in the song:`, err);
+          continue;
+        }
+      }
+      patches.push({ id: inst.id, block });
+    } else if (meta.importedFrom !== 'XM' || meta.xmBodyRead) {
+      patches.push({ id: inst.id, body: {
+        volumeEnvelope: meta.originalEnvelope, panningEnvelope: meta.panningEnvelope,
+        autoVibrato: meta.autoVibrato, fadeout: meta.fadeout, sampleMap: meta.sampleMap,
+      } });
+    }
+  }
+  return patchXmInstruments(data, patches);
+}
+
+/** True when the song plays envelope and note map edits: no module of this bridge is loaded, or it is saved as .xm. */
+export const playsInstrumentEdits = (): boolean => !_loaded || (_saveAs === 'xm' && !_playXm);
+
+const isSampler = (inst: InstrumentConfig): boolean => inst.synthType === 'Sampler' || inst.synthType === 'Player';
+
+/** An edit between two configs of one instrument that only withInstrumentEdits brings to the player. */
+function bodyEdited(a: InstrumentConfig, b: InstrumentConfig): boolean {
+  const x = a.metadata, y = b.metadata;
+  return x?.importedFrom !== y?.importedFrom
+    || x?.originalEnvelope !== y?.originalEnvelope || x?.panningEnvelope !== y?.panningEnvelope
+    || x?.autoVibrato !== y?.autoVibrato || x?.fadeout !== y?.fadeout || x?.sampleMap !== y?.sampleMap
+    || (y?.importedFrom === 'XI' && (a.sample !== b.sample || a.volume !== b.volume || a.pan !== b.pan
+      || a.name !== b.name || x?.multiSamples !== y?.multiSamples));
+}
+
+/**
+ * Note the instruments the store holds now; an envelope, map or .xi change goes to the player with the next
+ * hot-reload. `prev` is the store before: an instrument not seen yet is compared with it, and only while it is
+ * the same instrument (they share a sample or playback record), not one of the song that was open before.
+ */
+function trackInstrumentEdits(instruments: readonly InstrumentConfig[], prev: readonly InstrumentConfig[]): void {
+  let edited = false;
+  for (const inst of instruments) {
+    if (!isSampler(inst)) continue;
+    let before = _bodies.get(inst.id);
+    if (before === inst) continue;
+    _bodies.set(inst.id, inst);
+    if (!before) {
+      const old = prev.find((p) => p.id === inst.id);
+      const same = old && ((!!old.sample && old.sample === inst.sample) || (!!old.metadata?.modPlayback && old.metadata.modPlayback === inst.metadata?.modPlayback));
+      before = same ? old : undefined;
+    }
+    if (before ? bodyEdited(before, inst) : inst.metadata?.importedFrom === 'XI') edited = true;
+  }
+  // An .xi removed from its slot must also leave the song.
+  for (const id of [..._bodies.keys()]) {
+    if (instruments.some((i) => i.id === id && isSampler(i))) continue;
+    if (_bodies.get(id)?.metadata?.importedFrom === 'XI') edited = true;
+    _bodies.delete(id);
+  }
+  if (!edited || _playXm || _saveAs !== 'xm') return;
+  _needsRebuild = true;
+  markEdited();
+}
+
+/** Take the instruments of a stored song whose module bytes are `data`: edits the bytes lack reach the player. */
+export async function adoptInstrumentEdits(instruments: readonly InstrumentConfig[], data: ArrayBuffer): Promise<void> {
+  if (!_loaded) return;
+  for (const inst of instruments) if (isSampler(inst)) _bodies.set(inst.id, inst);
+  if (await withInstrumentEdits(data) === data) return;
+  _needsRebuild = true;
+  markEdited();
 }
 
 /** Debounced hot-reload: serialize the soundlib and send to LibopenmptEngine. */
@@ -355,6 +450,7 @@ export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?
   _positionSlots = null; // read by scanModule
   _samplerSlots = new Map();
   _samplerSeen = new Map();
+  _bodies = new Map();
   scanModule();
 }
 
@@ -779,11 +875,11 @@ export async function createModuleForSong(
   if (!foreign) return enqueue(() => buildModule(osl, song, cancelled));
   return enqueue(async () => {
     const saved = _loaded ? await osl.saveModule(liveFormat()) : null;
-    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen };
+    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies };
     try {
       return await buildModule(osl, song, cancelled);
     } finally {
-      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
+      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies } = state);
       // A module that cannot be restored is gone: the bridge must not claim it.
       if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
       else if (_loaded && _playXm) await osl.changeModTypeToXm(); // the XM file drops the MOD's channel panning
@@ -815,8 +911,9 @@ async function buildModule(
   }
   _slotIds = patternIdsOf(song);
   for (const inst of song.instruments ?? []) await writeSamplerInstrument(osl, inst);
+  for (const inst of song.instruments ?? []) if (isSampler(inst)) _bodies.set(inst.id, inst);
   if (cancelled()) return null;
-  const data = await osl.saveModule('xm');
+  const data = await withInstrumentEdits(await osl.saveModule('xm'));
   if (data) _owned.add(data);
   return data;
 }
@@ -930,6 +1027,12 @@ async function samplerPcm(bytes: Uint8Array): Promise<{ pcm: Float32Array; sampl
   }
 }
 
+/** A sample's own mono PCM and rate; null when its bytes cannot be read. */
+export async function samplerSamplePcm(sample: SampleConfig): Promise<{ pcm: Float32Array; sampleRate: number } | null> {
+  const bytes = await samplerWavBytes(sample);
+  return bytes ? samplerPcm(bytes) : null;
+}
+
 /** The WAV bytes of a Sampler sample (its own frames only), read from the URL when the bytes are not in memory. */
 async function samplerWavBytes(sample: SampleConfig): Promise<Uint8Array | null> {
   const source = samplerSource(sample);
@@ -970,8 +1073,9 @@ async function writeSamplerInstrument(osl: Soundlib, inst: InstrumentConfig): Pr
  * Instruments whose sample source is unchanged since the last call cost nothing.
  * Returns whether the module changed (then it hot-reloads).
  */
-export async function syncSamplerInstruments(instruments: readonly InstrumentConfig[]): Promise<boolean> {
+export async function syncSamplerInstruments(instruments: readonly InstrumentConfig[], prev: readonly InstrumentConfig[] = []): Promise<boolean> {
   if (!_loaded) return false;
+  trackInstrumentEdits(instruments, prev);
   const pending = instruments.filter((inst) =>
     (inst.synthType === 'Sampler' || inst.synthType === 'Player')
     && !!inst.sample && samplerSource(inst.sample) !== null
@@ -987,7 +1091,7 @@ export async function syncSamplerInstruments(instruments: readonly InstrumentCon
 
 /** The play-time module sounds this Sampler from a slot the bridge wrote, at the instrument's volume. */
 export function bridgePlaysSampler(instrumentId: number): boolean {
-  return _samplerSlots.has(instrumentId);
+  return _samplerSlots.has(instrumentId) || (_saveAs === 'xm' && !_playXm && _bodies.get(instrumentId)?.metadata?.importedFrom === 'XI');
 }
 
 function sameSeen(seen: { source: ArrayBuffer | string; volume: number | undefined } | undefined,
@@ -1079,7 +1183,7 @@ export async function serialize(): Promise<ArrayBuffer | null> {
   }
 
   const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-  const result = await enqueue(() => osl.saveModule(liveFormat()));
+  const result = await enqueue(() => osl.saveModule(liveFormat()).then(withInstrumentEdits));
   if (result) {
     _dirty = false;
     _owned.add(result);
@@ -1151,6 +1255,7 @@ function clearState(): void {
   _positionSlots = null;
   _samplerSlots = new Map();
   _samplerSeen = new Map();
+  _bodies = new Map();
   _moduleHasInstruments = false;
   _heldAtLoad = new Set();
 }

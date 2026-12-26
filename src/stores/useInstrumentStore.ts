@@ -2810,7 +2810,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 // plays them. The bridge skips instruments whose sample buffer is unchanged.
 useInstrumentStore.subscribe((state, prev) => {
   if (state.instruments === prev.instruments || !OpenMPTEditBridge.isActive()) return;
-  void OpenMPTEditBridge.syncSamplerInstruments(state.instruments);
+  void OpenMPTEditBridge.syncSamplerInstruments(state.instruments, prev.instruments);
 });
 
 // Macros and modulators sound from the first edit, also before the song was ever played.

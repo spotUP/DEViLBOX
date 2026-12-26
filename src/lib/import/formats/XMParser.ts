@@ -10,8 +10,6 @@ import type {
   ParsedInstrument,
   ParsedSample,
   EnvelopePoints,
-  EnvelopePoint,
-  AutoVibrato,
   ImportMetadata,
 } from '../../../types/tracker';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -19,6 +17,7 @@ import type { Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { convertParsedInstruments } from '../InstrumentConverter';
 import { convertXMModule } from '../ModuleConverter';
+import { XM_BODY_OFFSET, readXMInstrumentBody, type XMInstrumentBody } from './xmInstrumentBody';
 import { xmEncoder } from '@/engine/uade/encoders/XMEncoder';
 
 /**
@@ -380,93 +379,53 @@ function readXMInstrument(view: DataView, offset: number): {
   offset += 2;
 
   let sampleHeaderSize = 0;
-  let sampleMap: number[] = [];
-  let volumeEnvelope: EnvelopePoints | undefined;
-  let panningEnvelope: EnvelopePoints | undefined;
-  let autoVibrato: AutoVibrato | undefined;
-  let fadeout = 0;
+  let body: Partial<XMInstrumentBody> = {};
 
   if (sampleCount > 0) {
     // Read sample header size (4 bytes)
     sampleHeaderSize = view.getUint32(offset, true);
-    offset += 4;
-
-    // Read sample map (96 bytes)
-    sampleMap = [];
-    for (let i = 0; i < 96; i++) {
-      sampleMap.push(view.getUint8(offset + i));
-    }
-    offset += 96;
-
-    // Read volume envelope points (48 bytes)
-    volumeEnvelope = readEnvelope(view, offset);
-    offset += 48;
-
-    // Read panning envelope points (48 bytes)
-    panningEnvelope = readEnvelope(view, offset);
-    offset += 48;
-
-    // Read envelope flags
-    const volumeType = view.getUint8(offset);
-    offset += 1;
-
-    const panningType = view.getUint8(offset);
-    offset += 1;
-
-    volumeEnvelope.enabled = (volumeType & 0x01) !== 0;
-    panningEnvelope.enabled = (panningType & 0x01) !== 0;
-
-    // Read vibrato settings (4 bytes)
-    const vibratoType = view.getUint8(offset);
-    offset += 1;
-
-    const vibratoSweep = view.getUint8(offset);
-    offset += 1;
-
-    const vibratoDepth = view.getUint8(offset);
-    offset += 1;
-
-    const vibratoRate = view.getUint8(offset);
-    offset += 1;
-
-    autoVibrato = {
-      type: (['sine', 'square', 'rampDown', 'rampUp'] as const)[vibratoType],
-      sweep: vibratoSweep,
-      depth: vibratoDepth,
-      rate: vibratoRate,
-    };
-
-    // Read volume fadeout (2 bytes)
-    fadeout = view.getUint16(offset, true);
-    offset += 2;
-
-    // Skip reserved bytes (22 bytes in v1.04)
-    offset += 22;
+    body = readXMInstrumentBody(view, startOffset + XM_BODY_OFFSET);
   }
 
   // Align to header size
   offset = startOffset + headerSize;
 
-  // Read sample headers
-  const sampleHeaders: XMSampleHeader[] = [];
-  for (let i = 0; i < sampleCount; i++) {
-    sampleHeaders.push(readXMSampleHeader(view, offset));
-    offset += sampleHeaderSize;
-  }
+  const { samples, end } = readXMSamples(view, offset, sampleCount, sampleHeaderSize);
 
-  // Read sample data
-  const samples: ParsedSample[] = [];
-  for (let i = 0; i < sampleCount; i++) {
-    const header = sampleHeaders[i];
-    const sampleData = readSampleData(view, offset, header);
-    offset += header.length;
+  return {
+    parsed: {
+      id: 0, // Will be set by caller
+      name,
+      samples,
+      ...body,
+      sampleMap: body.sampleMap ?? [],
+      fadeout: body.fadeout ?? 0,
+      volumeType: 'envelope',
+      panningType: 'envelope',
+    },
+    totalSize: end - startOffset,
+  };
+}
 
-    samples.push({
-      id: i,
+/**
+ * Read `count` sample headers and the delta-coded data that follows them, as .xm and .xi store them.
+ * `keep`: samples past it are skipped (FT2 holds 16 for an instrument).
+ */
+export function readXMSamples(view: DataView, offset: number, count: number, headerSize: number, keep = count): { samples: ParsedSample[]; end: number } {
+  const headers = Array.from({ length: Math.min(count, keep) }, (_, i) => readXMSampleHeader(view, offset + i * headerSize));
+  let at = offset + count * headerSize;
+  const samples = headers.map((header, id): ParsedSample => {
+    const frameBytes = header.type & 0x10 ? 2 : 1;
+    // A stereo sample stores the left channel, then the right; FT2 keeps the left one.
+    const channels = header.type & 0x20 ? 2 : 1;
+    const pcmData = readSampleData(view, at, { ...header, length: header.length / channels });
+    at += header.length;
+    return {
+      id,
       name: header.name,
-      pcmData: sampleData,
-      loopStart: header.loopStart / (header.type & 0x10 ? 2 : 1), // Convert bytes to frames
-      loopLength: header.loopLength / (header.type & 0x10 ? 2 : 1),
+      pcmData,
+      loopStart: header.loopStart / frameBytes / channels, // Convert bytes to frames
+      loopLength: header.loopLength / frameBytes / channels,
       loopType: (header.type & 0x03) === 0 ? 'none' : (header.type & 0x03) === 1 ? 'forward' : 'pingpong',
       volume: header.volume,
       finetune: header.finetune,
@@ -474,57 +433,10 @@ function readXMInstrument(view: DataView, offset: number): {
       panning: header.panning,
       bitDepth: (header.type & 0x10) ? 16 : 8,
       sampleRate: 8363, // FT2 C-4 base rate — XM doesn't store sample rate
-      length: header.length / (header.type & 0x10 ? 2 : 1),
-    });
-  }
-
-  return {
-    parsed: {
-      id: 0, // Will be set by caller
-      name,
-      samples,
-      volumeEnvelope,
-      panningEnvelope,
-      autoVibrato,
-      fadeout,
-      sampleMap,
-      volumeType: 'envelope',
-      panningType: 'envelope',
-    },
-    totalSize: offset - startOffset,
-  };
-}
-
-/**
- * Read envelope points
- */
-function readEnvelope(view: DataView, offset: number): EnvelopePoints {
-  const points: EnvelopePoint[] = [];
-
-  // Read 12 points (4 bytes each: 2 bytes X, 2 bytes Y)
-  for (let i = 0; i < 12; i++) {
-    const tick = view.getUint16(offset + i * 4, true);
-    const value = view.getUint16(offset + i * 4 + 2, true);
-    points.push({ tick, value });
-  }
-
-  // Read number of points (1 byte)
-  const numPoints = view.getUint8(offset + 48);
-
-  // Read sustain point (1 byte)
-  const sustainPoint = view.getUint8(offset + 49);
-
-  // Read loop start/end (2 bytes)
-  const loopStartPoint = view.getUint8(offset + 50);
-  const loopEndPoint = view.getUint8(offset + 51);
-
-  return {
-    enabled: false, // Will be set from envelope type flags
-    points: points.slice(0, numPoints),
-    sustainPoint: numPoints > 0 ? sustainPoint : null,
-    loopStartPoint: numPoints > 0 ? loopStartPoint : null,
-    loopEndPoint: numPoints > 0 ? loopEndPoint : null,
-  };
+      length: header.length / frameBytes / channels,
+    };
+  });
+  return { samples, end: at };
 }
 
 /**

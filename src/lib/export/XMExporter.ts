@@ -3,10 +3,11 @@
  * Supports lossless export for imported XM files with preserved metadata
  */
 
-import type { Pattern, TrackerCell, ImportMetadata, EnvelopePoints } from '../../types/tracker';
+import type { Pattern, TrackerCell, ImportMetadata } from '../../types/tracker';
 import type { InstrumentConfig } from '../../types/instrument';
 import { effectToVolumeColumnByte } from '../tracker/volumeColumn';
 import { originalSampleIfUnchanged } from '../import/InstrumentConverter';
+import { XM_BODY_OFFSET, writeXMInstrumentBody, type XMInstrumentBody } from '../import/formats/xmInstrumentBody';
 import { extractPCM8 } from './modExport';
 import { exportLoopPoints } from './exportLoopPoints';
 // EnvelopeConverter import removed - not currently used but available for future envelope export
@@ -124,22 +125,15 @@ export async function exportAsXM(
 /**
  * XM Instrument data structure
  */
-interface XMInstrumentData {
+export interface XMInstrumentData extends Partial<XMInstrumentBody> {
   name: string;
   samples: XMSampleData[];
-  volumeEnvelope?: EnvelopePoints;
-  panningEnvelope?: EnvelopePoints;
-  vibratoType: number;
-  vibratoSweep: number;
-  vibratoDepth: number;
-  vibratoRate: number;
-  volumeFadeout: number;
 }
 
 /**
  * XM Sample data structure
  */
-interface XMSampleData {
+export interface XMSampleData {
   name: string;
   pcmData: ArrayBuffer; // 8-bit or 16-bit PCM
   loopStart: number; // In bytes
@@ -325,14 +319,8 @@ async function convertSamplerToXMInstrument(
       ],
       volumeEnvelope: importMetadata?.envelopes?.[inst.id]?.volumeEnvelope,
       panningEnvelope: importMetadata?.envelopes?.[inst.id]?.panningEnvelope,
-      vibratoType: importMetadata?.envelopes?.[inst.id]?.autoVibrato?.type === 'sine' ? 0 :
-                   importMetadata?.envelopes?.[inst.id]?.autoVibrato?.type === 'square' ? 1 :
-                   importMetadata?.envelopes?.[inst.id]?.autoVibrato?.type === 'rampDown' ? 2 :
-                   importMetadata?.envelopes?.[inst.id]?.autoVibrato?.type === 'rampUp' ? 3 : 0,
-      vibratoSweep: importMetadata?.envelopes?.[inst.id]?.autoVibrato?.sweep || 0,
-      vibratoDepth: importMetadata?.envelopes?.[inst.id]?.autoVibrato?.depth || 0,
-      vibratoRate: importMetadata?.envelopes?.[inst.id]?.autoVibrato?.rate || 0,
-      volumeFadeout: importMetadata?.envelopes?.[inst.id]?.fadeout || 0,
+      autoVibrato: importMetadata?.envelopes?.[inst.id]?.autoVibrato,
+      fadeout: importMetadata?.envelopes?.[inst.id]?.fadeout,
     };
   }
 
@@ -379,14 +367,9 @@ async function convertSamplerToXMInstrument(
       ],
       volumeEnvelope: inst.metadata?.originalEnvelope,
       panningEnvelope: inst.metadata?.panningEnvelope,
-      vibratoType: inst.metadata?.autoVibrato?.type === 'sine' ? 0 :
-                   inst.metadata?.autoVibrato?.type === 'square' ? 1 :
-                   inst.metadata?.autoVibrato?.type === 'rampDown' ? 2 :
-                   inst.metadata?.autoVibrato?.type === 'rampUp' ? 3 : 0,
-      vibratoSweep: inst.metadata?.autoVibrato?.sweep || 0,
-      vibratoDepth: inst.metadata?.autoVibrato?.depth || 0,
-      vibratoRate: inst.metadata?.autoVibrato?.rate || 0,
-      volumeFadeout: inst.metadata?.fadeout || 0,
+      autoVibrato: inst.metadata?.autoVibrato,
+      fadeout: inst.metadata?.fadeout,
+      sampleMap: inst.metadata?.sampleMap,
     };
   }
 
@@ -479,11 +462,6 @@ function createEmptyXMInstrument(name: string): XMInstrumentData {
   return {
     name: name.substring(0, 22),
     samples: [],
-    vibratoType: 0,
-    vibratoSweep: 0,
-    vibratoDepth: 0,
-    vibratoRate: 0,
-    volumeFadeout: 0,
   };
 }
 
@@ -729,7 +707,7 @@ function packPatternData(rows: XMNoteData[][], channelCount: number): Uint8Array
  * For instruments with no samples: only the 29-byte short header is written
  *   (size=29, no sampleHeaderSize, no XMInstrument body).
  */
-function writeXMInstrument(instrument: XMInstrumentData): Uint8Array {
+export function writeXMInstrument(instrument: XMInstrumentData): Uint8Array {
   const numSamples = instrument.samples.length;
 
   if (numSamples === 0) {
@@ -742,11 +720,6 @@ function writeXMInstrument(instrument: XMInstrumentData): Uint8Array {
     view.setUint16(27, 0, true);        // Num samples = 0
     return buf;
   }
-
-  // ---- Build delta-encoded sample data blocks first to know their sizes ----
-  const deltaBlocks: Uint8Array[] = instrument.samples.map(s =>
-    deltaEncodeSampleData(s.pcmData, s.type)
-  );
 
   // ---- Full 263-byte XMInstrumentHeader ----
   const HEADER_SIZE = 263; // XMInstrumentHeader total size
@@ -770,123 +743,39 @@ function writeXMInstrument(instrument: XMInstrumentData): Uint8Array {
   // Bytes 29-32: Sample header size (always 40)
   hView.setUint32(29, SAMPLE_HEADER_SIZE, true);
 
-  // ---- XMInstrument body starts at byte 33 ----
-  // Bytes 33-128: sampleMap[96] — all notes default to sample 0
-  // (header is zero-initialised, nothing to write)
+  // Bytes 33-240: sample map, envelopes, vibrato, fadeout. Bytes 241-262: MIDI and reserved, zero.
+  writeXMInstrumentBody(instrument, hView, XM_BODY_OFFSET);
 
-  // Bytes 129-176: volEnv[24] (12 tick+value pairs × 4 bytes each)
-  const volEnv = instrument.volumeEnvelope;
-  if (volEnv) {
-    const pointCount = Math.min(volEnv.points.length, 12);
-    for (let i = 0; i < pointCount; i++) {
-      hView.setUint16(129 + i * 4,     volEnv.points[i].tick,  true);
-      hView.setUint16(129 + i * 4 + 2, volEnv.points[i].value, true);
-    }
-  }
-
-  // Bytes 177-224: panEnv[24] (12 tick+value pairs × 4 bytes each)
-  const panEnv = instrument.panningEnvelope;
-  if (panEnv) {
-    const pointCount = Math.min(panEnv.points.length, 12);
-    for (let i = 0; i < pointCount; i++) {
-      hView.setUint16(177 + i * 4,     panEnv.points[i].tick,  true);
-      hView.setUint16(177 + i * 4 + 2, panEnv.points[i].value, true);
-    }
-  }
-
-  // Byte 225: volPoints
-  header[225] = volEnv ? Math.min(volEnv.points.length, 12) : 0;
-
-  // Byte 226: panPoints
-  header[226] = panEnv ? Math.min(panEnv.points.length, 12) : 0;
-
-  // Byte 227: volSustain
-  header[227] = (volEnv?.sustainPoint != null) ? volEnv.sustainPoint : 0;
-
-  // Byte 228: volLoopStart
-  header[228] = (volEnv?.loopStartPoint != null) ? volEnv.loopStartPoint : 0;
-
-  // Byte 229: volLoopEnd
-  header[229] = (volEnv?.loopEndPoint != null) ? volEnv.loopEndPoint : 0;
-
-  // Byte 230: panSustain
-  header[230] = (panEnv?.sustainPoint != null) ? panEnv.sustainPoint : 0;
-
-  // Byte 231: panLoopStart
-  header[231] = (panEnv?.loopStartPoint != null) ? panEnv.loopStartPoint : 0;
-
-  // Byte 232: panLoopEnd
-  header[232] = (panEnv?.loopEndPoint != null) ? panEnv.loopEndPoint : 0;
-
-  // Byte 233: volFlags (bit 0=enabled, bit 1=sustain, bit 2=loop)
-  let volFlags = 0;
-  if (volEnv?.enabled)                                   volFlags |= 0x01;
-  if (volEnv?.enabled && volEnv.sustainPoint != null)    volFlags |= 0x02;
-  if (volEnv?.enabled && volEnv.loopStartPoint != null)  volFlags |= 0x04;
-  header[233] = volFlags;
-
-  // Byte 234: panFlags
-  let panFlags = 0;
-  if (panEnv?.enabled)                                   panFlags |= 0x01;
-  if (panEnv?.enabled && panEnv.sustainPoint != null)    panFlags |= 0x02;
-  if (panEnv?.enabled && panEnv.loopStartPoint != null)  panFlags |= 0x04;
-  header[234] = panFlags;
-
-  // Byte 235: vibType
-  header[235] = instrument.vibratoType;
-
-  // Byte 236: vibSweep
-  header[236] = instrument.vibratoSweep;
-
-  // Byte 237: vibDepth
-  header[237] = instrument.vibratoDepth;
-
-  // Byte 238: vibRate
-  header[238] = instrument.vibratoRate;
-
-  // Bytes 239-240: volFade (uint16LE)
-  hView.setUint16(239, Math.min(instrument.volumeFadeout, 0xFFFF), true);
-
-  // Bytes 241-262: MIDI/reserved fields — zeroed (already done by new Uint8Array)
-
-  // ---- N × 40-byte XMSample headers ----
-  const sampleHeaders = new Uint8Array(numSamples * SAMPLE_HEADER_SIZE);
-  const shView = new DataView(sampleHeaders.buffer);
-
-  for (let i = 0; i < numSamples; i++) {
-    const s = instrument.samples[i];
-    const base = i * SAMPLE_HEADER_SIZE;
-
-    shView.setUint32(base + 0,  deltaBlocks[i].byteLength, true); // length in bytes
-    shView.setUint32(base + 4,  s.loopStart,               true); // loopStart in bytes
-    shView.setUint32(base + 8,  s.loopLength,              true); // loopLength in bytes
-    sampleHeaders[base + 12] = Math.max(0, Math.min(64, s.volume));
-    shView.setInt8(base + 13,   Math.max(-128, Math.min(127, s.finetune)));
-    sampleHeaders[base + 14] = s.type;
-    sampleHeaders[base + 15] = Math.max(0, Math.min(255, s.panning));
-    shView.setInt8(base + 16,   Math.max(-96, Math.min(95, s.relativeNote)));
-    sampleHeaders[base + 17] = 0; // reserved
-    writeString(sampleHeaders, base + 18, s.name, 22);
-  }
-
-  // ---- Concatenate: header + sample headers + sample data ----
-  const totalLength =
-    header.length +
-    sampleHeaders.length +
-    deltaBlocks.reduce((sum, b) => sum + b.byteLength, 0);
-
-  const result = new Uint8Array(totalLength);
-  let pos = 0;
-
-  result.set(header, pos);       pos += header.length;
-  result.set(sampleHeaders, pos); pos += sampleHeaders.length;
-
-  for (const block of deltaBlocks) {
-    result.set(block, pos);
-    pos += block.byteLength;
-  }
-
+  const samples = writeXMSamples(instrument.samples);
+  const result = new Uint8Array(header.length + samples.length);
+  result.set(header);
+  result.set(samples, header.length);
   return result;
+}
+
+/** The 40-byte headers of all samples, then their delta-coded data: the tail of an .xm instrument and of an .xi file. */
+export function writeXMSamples(samples: readonly XMSampleData[]): Uint8Array {
+  const SAMPLE_HEADER_SIZE = 40;
+  const deltaBlocks = samples.map((s) => deltaEncodeSampleData(s.pcmData, s.type));
+  const out = new Uint8Array(samples.length * SAMPLE_HEADER_SIZE + deltaBlocks.reduce((sum, b) => sum + b.byteLength, 0));
+  const view = new DataView(out.buffer);
+  let pos = samples.length * SAMPLE_HEADER_SIZE;
+  samples.forEach((s, i) => {
+    const base = i * SAMPLE_HEADER_SIZE;
+    view.setUint32(base + 0, deltaBlocks[i].byteLength, true); // length in bytes
+    view.setUint32(base + 4, s.loopStart, true); // loopStart in bytes
+    view.setUint32(base + 8, s.loopLength, true); // loopLength in bytes
+    out[base + 12] = Math.max(0, Math.min(64, s.volume));
+    view.setInt8(base + 13, Math.max(-128, Math.min(127, s.finetune)));
+    out[base + 14] = s.type;
+    out[base + 15] = Math.max(0, Math.min(255, s.panning));
+    view.setInt8(base + 16, Math.max(-96, Math.min(95, s.relativeNote)));
+    out[base + 17] = 0; // reserved
+    writeString(out, base + 18, s.name, 22);
+    out.set(deltaBlocks[i], pos);
+    pos += deltaBlocks[i].byteLength;
+  });
+  return out;
 }
 
 /**

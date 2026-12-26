@@ -358,6 +358,7 @@ async function adoptStoredLibopenmptModule(song: SongToApply, source: SongSource
   const data = song.engine.libopenmptFileData;
   if (!data || source === 'import') return;
   const { adoptOpenMPTModule } = await import('@/lib/import/wasm/OpenMPTConverter');
+  await rereadXmBodies(data);
   const patterns = useTrackerStore.getState().patterns;
   if (!(await adoptOpenMPTModule({ format: liveSongFormat(), libopenmptFileData: data, patterns }))) return;
   const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
@@ -372,5 +373,31 @@ async function adoptStoredLibopenmptModule(song: SongToApply, source: SongSource
     return edited ? bridge.syncFullPattern(pi, p.channels) : undefined;
   }));
   await bridge.syncEnhancedSamples(song.instruments);
+  await bridge.adoptInstrumentEdits(useInstrumentStore.getState().instruments, data);
+}
+
+/**
+ * Songs saved before 2026-12-26 hold envelopes, vibrato and fadeout the XM reader took from wrong file
+ * offsets. Their module bytes hold the right ones, so those instruments are read again, once.
+ */
+async function rereadXmBodies(data: ArrayBuffer): Promise<void> {
+  const stale = (inst: InstrumentConfig): boolean => inst.metadata?.importedFrom === 'XM' && !inst.metadata.xmBodyRead;
+  if (!useInstrumentStore.getState().instruments.some(stale)) return;
+  const { readXmInstrumentBodies } = await import('@/lib/import/formats/xmInstrumentBody');
+  const bodies = readXmInstrumentBodies(data);
+  useInstrumentStore.setState((state) => {
+    for (const inst of state.instruments) {
+      const body = bodies.get(inst.id);
+      if (!body || !stale(inst)) continue;
+      const meta = inst.metadata!;
+      meta.originalEnvelope = body.volumeEnvelope;
+      meta.panningEnvelope = body.panningEnvelope;
+      meta.autoVibrato = body.autoVibrato;
+      meta.fadeout = body.fadeout;
+      meta.sampleMap = body.sampleMap;
+      if (meta.modPlayback) meta.modPlayback.fadeout = body.fadeout;
+      meta.xmBodyRead = true;
+    }
+  });
 }
 

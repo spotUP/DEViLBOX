@@ -11,7 +11,7 @@ import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, aimWholeSongKeyboard, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { keyOnWholeSongPlayer } from './wholeSongKeyboard';
-import { keyVoiceConfig } from './keyVoiceConfig';
+import { isMappedSampleKey, keyVoiceConfig, mappedSampleConfig, sharedKeyChannel } from './keyVoiceConfig';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
 import { watchSignal, isSounding, subscribeSounding } from './audio/signalPresence';
@@ -36,7 +36,7 @@ import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
 import { installReleaseConstantOnDispose } from './tone/releaseConstantOnDispose';
 import { getChannelFilterManager } from './ChannelFilterManager';
-import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
+import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, playKeyEnvelope, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
@@ -2259,7 +2259,7 @@ export class ToneEngine {
     const isPerChannelNative = isTrackerChannel && isPerChannelNativeSynthType(config.synthType);
     const isSharedType = !isPerChannelNative && (config.synthType === 'Sampler' || config.synthType === 'Player' || config.synthType === 'SunVoxSynth' || isMAME || isFurnace || isBuzzmachine || isWASMSynth || isWAM || isVSTBridge);
     const key = isSharedType
-      ? this.getInstrumentKey(instrumentId, -1)  // Use shared instance
+      ? this.getInstrumentKey(instrumentId, sharedKeyChannel(config))  // Use shared instance
       : this.getInstrumentKey(instrumentId, channelIndex);
     if (config.synthType === 'SuperCollider') {
       console.log('[SC:ToneEngine] getInstrument — id:', instrumentId, 'channelIndex:', channelIndex, 'isSharedType:', isSharedType, 'key:', key, 'hasCached:', this.instruments.has(key));
@@ -3380,7 +3380,7 @@ export class ToneEngine {
     hammer?: boolean,
     sampleOffset?: number // 9xx effect, for the MAME sample chips
   ): void {
-    config = keyVoiceConfig(config);
+    config = mappedSampleConfig(keyVoiceConfig(config), note);
     recordNoteTrigger('triggerNoteAttack', instrumentId, note, channelIndex);
     const keyed = period === undefined; // keyboardPeriod below gives a key a period too
     const givenVelocity = velocity; // a retry after load scales it again, so it gets the unscaled one
@@ -3503,7 +3503,7 @@ export class ToneEngine {
       } else if (config.synthType === 'Sampler') {
         // MOD/XM samples with period-based playback are created as Players
         // Check the stored type to determine actual instrument class
-        const key = this.getInstrumentKey(instrumentId, undefined);
+        const key = this.getInstrumentKey(instrumentId, sharedKeyChannel(config));
         const actualType = this.instrumentSynthTypes.get(key);
 
         if (actualType === 'Player') {
@@ -3551,6 +3551,7 @@ export class ToneEngine {
           }
 
           startPlayerNote(player, safeTime);
+          playKeyEnvelope(player, config.metadata?.originalEnvelope, safeTime);
           // The editor's playhead runs at the speed and from the time the note really plays.
           notifyInstrumentAttack(instrumentId, safeTime, player.playbackRate);
         } else {
@@ -3748,7 +3749,7 @@ export class ToneEngine {
     config: InstrumentConfig,
     channelIndex?: number
   ): void {
-    config = keyVoiceConfig(config);
+    config = mappedSampleConfig(keyVoiceConfig(config), note);
     notifyInstrumentRelease(instrumentId);
 
     // AU bridge instruments — route MIDI noteOff via bridge WebSocket
@@ -3764,7 +3765,7 @@ export class ToneEngine {
       // Special case: Sampler instruments created as Tone.Player (looped waves/wavetables)
       // have no triggerRelease but must be explicitly stopped to prevent infinite looping.
       if (config.synthType === 'Sampler') {
-        const playerKey = this.getInstrumentKey(instrumentId, -1);
+        const playerKey = this.getInstrumentKey(instrumentId, sharedKeyChannel(config));
         const playerActualType = this.instrumentSynthTypes.get(playerKey);
         if (playerActualType === 'Player') {
           const player = instrument as Tone.Player;
@@ -4290,7 +4291,7 @@ export class ToneEngine {
     nnaAction: number = 0,  // IT New Note Action: 0=Cut, 1=Cont, 2=Off, 3=Fade
     hammer?: boolean        // TT-303 hammer: legato without pitch glide
   ): void {
-    config = keyVoiceConfig(config);
+    config = mappedSampleConfig(keyVoiceConfig(config), note);
     recordNoteTrigger('triggerNote', instrumentId, note, channelIndex, time);
     velocity = keyboardVelocity(config.metadata?.modPlayback, velocity, this.amigaPeriodSong, period);
     period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period, config.sample?.detune);
@@ -5152,7 +5153,7 @@ export class ToneEngine {
     const loops = sampleLoops(sample);
     const players: Tone.Player[] = [];
     for (const [key, inst] of this.instruments) {
-      if (instrumentIdFromKey(key) !== instrumentId) continue;
+      if (instrumentIdFromKey(key) !== instrumentId || isMappedSampleKey(key)) continue;
       const type = this.instrumentSynthTypes.get(key);
       if (type === 'Player' && inst instanceof Tone.Player) { players.push(inst); continue; }
       if (type === 'Sampler' && !loops) continue; // a Sampler never looped; still does not

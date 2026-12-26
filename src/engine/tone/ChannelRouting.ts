@@ -534,8 +534,11 @@ export function createVoice(ctx: ChannelRoutingContext, channelIndex: number, in
   const panEnv = new TrackerEnvelope();
   const pitchEnv = new TrackerEnvelope();
 
-  if (envs?.volumeEnvelope) volEnv.init(envs.volumeEnvelope);
-  if (envs?.panningEnvelope) panEnv.init(envs.panningEnvelope);
+  // An XM import and the envelope editor keep the instrument's envelopes on the metadata itself.
+  const volumeEnvelope = envs?.volumeEnvelope ?? config.metadata?.originalEnvelope;
+  const panningEnvelope = envs?.panningEnvelope ?? config.metadata?.panningEnvelope;
+  if (volumeEnvelope) volEnv.init(volumeEnvelope);
+  if (panningEnvelope) panEnv.init(panningEnvelope);
   if (envs?.pitchEnvelope) pitchEnv.init(envs.pitchEnvelope);
 
   return {
@@ -1057,7 +1060,7 @@ export function updateChannelEnvelopes(ctx: ChannelRoutingContext, channelIndex:
 
     // 2. Advance panning envelope (0-64)
     const envPan = voice.panningEnv.tickNext();
-    if (envPan !== 32) {
+    if (voice.panningEnv.isEnabled() && envPan !== 32) { // a disabled envelope answers 64, the full volume
       const envOffset = (envPan - 32) / 32;
       const finalPan = Math.max(-1, Math.min(1, basePan + envOffset));
       voice.nodes.panner.pan.setValueAtTime(finalPan, now);

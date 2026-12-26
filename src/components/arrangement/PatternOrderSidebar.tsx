@@ -7,15 +7,18 @@
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useTrackerStore } from '@stores';
+import type { Pattern } from '@typedefs';
 import { useTransportStore } from '@stores/useTransportStore';
 import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
-import { Copy, Trash2, Plus, ArrowUpDown, Search, FileUp } from 'lucide-react';
+import { Copy, Trash2, Plus, ArrowUpDown, Search, FileDown, FileUp } from 'lucide-react';
 import { useUIStore, type DialogCommand } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { advancedEditFits } from '@lib/formats/songCapabilities';
-import { downloadPattern } from '@lib/export/PatternExport';
-import { downloadTrack } from '@lib/export/TrackExport';
+import { downloadPattern, placeXP, readXP } from '@lib/export/PatternExport';
+import { downloadTrack, placeXT, readXT } from '@lib/export/TrackExport';
+import { pickFileBytes } from '@utils/pickFileBytes';
+import { notify } from '@stores/useNotificationStore';
 
 /** The list scrollTop that brings an item [itemTop, itemTop + itemHeight) into view with the least movement (block 'nearest'). */
 export function nearestScrollTop(scrollTop: number, viewHeight: number, itemTop: number, itemHeight: number): number {
@@ -227,6 +230,33 @@ export const PatternOrderSidebar: React.FC = () => {
   const openOnPosition = (posIdx: number, cmd: DialogCommand) => runOnPosition(posIdx, () => useUIStore.getState().openDialogCommand(cmd));
   const currentPattern = () => { const s = useTrackerStore.getState(); return s.patterns[s.currentPatternIndex]; };
 
+  /** Read a file and put it into the pattern on screen when the menu item ran, as one undo step. */
+  const importInto = (accept: string, label: string, read: (bytes: ArrayBuffer) => (pattern: Pattern) => void) => {
+    const id = currentPattern()?.id;
+    pickFileBytes(accept, (bytes) => {
+      try {
+        const place = read(bytes);
+        useTrackerStore.getState().multiPatternEdit(label, (song) => {
+          const pattern = song.patterns.find((p) => p.id === id);
+          if (pattern) place(pattern);
+        });
+      } catch (err) {
+        notify.error(err instanceof Error ? err.message : String(err));
+      }
+    });
+  };
+  const importPattern = () => importInto('.xp', 'Import pattern', (bytes) => {
+    const cells = readXP(bytes);
+    return (pattern) => placeXP(pattern, cells, caps.formatId === 'mod');
+  });
+  const importTrack = () => {
+    const channel = useCursorStore.getState().cursor.channelIndex;
+    importInto('.xt', 'Import track', (bytes) => {
+      const cells = readXT(bytes);
+      return (pattern) => placeXT(pattern, channel, cells);
+    });
+  };
+
   // Build context menu items
   const ctxMenuItems: MenuItemType[] = ctxMenu ? [
     ...(multiSelected ? [
@@ -309,6 +339,8 @@ export const PatternOrderSidebar: React.FC = () => {
         { item: 'song-cleanup', id: 'song-cleanup', label: 'Song Cleanup...', onClick: () => openOnPosition(ctxMenu.posIdx, 'song-cleanup') },
         { item: 'export-xp-xt', id: 'export-pattern-xp', label: 'Export Pattern (.xp)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadPattern(currentPattern())) },
         { item: 'export-xp-xt', id: 'export-track-xt', label: 'Export Cursor Channel (.xt)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadTrack(useCursorStore.getState().cursor.channelIndex, currentPattern())) },
+        { item: 'export-xp-xt', id: 'import-pattern-xp', label: 'Import Pattern (.xp)', icon: <FileDown size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, importPattern) },
+        { item: 'export-xp-xt', id: 'import-track-xt', label: 'Import into Cursor Channel (.xt)', icon: <FileDown size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, importTrack) },
       ] as const).filter((e) => advancedEditFits(caps, e.item)).map(({ item: _item, ...entry }) => entry),
       ...(caps.has('pattern-edit') ? [{ type: 'divider' as const }] : []),
       {

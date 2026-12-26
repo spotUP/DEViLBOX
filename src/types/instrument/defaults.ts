@@ -130,7 +130,11 @@ export interface InstrumentMetadata {
   protrekkr303Unit?: 0 | 1;
   /** MaxTrax: this instrument's number in the song's sample bank (1 = first). A key on it plays the bank's sound, envelopes and octaves included. */
   maxTraxInstrument?: number;
-  importedFrom?: 'MOD' | 'XM' | 'IT' | 'S3M' | 'FUR' | 'XRNS';
+  importedFrom?: 'MOD' | 'XM' | 'IT' | 'S3M' | 'FUR' | 'XRNS' | 'XI';
+  /** The XM envelopes, map, vibrato and fadeout were read at their right file offsets. Songs saved before 2026-12-26 lack it: their values are wrong and are read again from the module. */
+  xmBodyRead?: boolean;
+  /** Name of the first sample, when the file names it apart from the instrument (.xi). */
+  sampleName?: string;
   originalEnvelope?: EnvelopePoints; // Preserved point-based volume envelope for FT2 processing
   panningEnvelope?: EnvelopePoints; // Preserved panning envelope for FT2 processing
   autoVibrato?: AutoVibrato; // Preserved auto-vibrato settings
@@ -155,7 +159,9 @@ export interface InstrumentMetadata {
     relativeNote: number;
     defaultVolume: number;
     panning?: number;
+    name?: string;
   }>; // All samples for this XM instrument (indexed by sampleMap values)
+  mappedSample?: number; // Engine only, never stored: the multiSamples entry this config plays (mappedSampleConfig)
   preservedSample?: {
     audioBuffer: ArrayBuffer;
     url: string;
