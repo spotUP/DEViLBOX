@@ -14,6 +14,7 @@ import { usePanelRoomWidth } from './usePanelRoom';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_MONIQUE, PARAM_INDEX } from '@engine/monique/MoniqueSynth';
 import { blitDirtyBox } from './blitDirtyBox';
+import { usePluginKeys } from './usePanelKeys';
 
 interface MoniqueUIModule {
   _monique_ui_init: (sampleRate: number) => void;
@@ -47,6 +48,7 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
   // instrumentId may be undefined from caller — fall back to current instrument from store
   const storeInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
   const instrumentId = instrumentIdProp ?? storeInstrumentId ?? 1;
+  usePluginKeys(instrumentId, '_moniqueUIMidiCallback');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const instrumentIdRef = useRef(instrumentId);
   instrumentIdRef.current = instrumentId;
@@ -202,33 +204,6 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // MIDI callback: JUCE UI keyboard → JS → real audio engine
-        // The WASM bridge's MidiForwarder calls window._moniqueUIMidiCallback
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (window as any)._moniqueUIMidiCallback = (type: string, note: number, vel: number) => {
-          if (!instrumentId) return;
-          try {
-            const engine = getToneEngine();
-            // Get the cached VSTBridgeSynth — shared instruments use key = (id << 16) | 0xFFFF
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const instruments = (engine as any).instruments as Map<number, any>;
-            const key = (instrumentIdRef.current! << 16) | 0xFFFF;
-            const synth = instruments?.get(key);
-            if (!synth?._worklet) {
-              console.warn(`[MoniqueHardwareUI] Synth worklet not ready for instrument ${instrumentId}`);
-              return;
-            }
-
-            // Post directly to the worklet — bypasses noteToMidi() which
-            // would misinterpret the raw MIDI number as a frequency in Hz
-            if (type === 'noteOn') {
-              synth._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel });
-            } else if (type === 'noteOff') {
-              synth._worklet.port.postMessage({ type: 'noteOff', note });
-            }
-          } catch { /* engine not ready */ }
-        };
-
         // Parameter change callback: UI knob changes → real audio engine
         // Batch param changes per frame to avoid flooding the audio worklet.
         // C++ bridge fires multiple callbacks per tick — collect and flush once per rAF.
@@ -277,8 +252,6 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
         };
 
         eventCleanups.push(() => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          delete (window as any)._moniqueUIMidiCallback;
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._moniqueUIParamCallback;
         });

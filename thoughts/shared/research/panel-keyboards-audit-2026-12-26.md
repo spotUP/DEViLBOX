@@ -2,7 +2,7 @@
 date: 2026-12-26
 author: spot (agent keys)
 topic: Which hardware panels draw a piano, and whether it plays
-status: all 18 React panels play; plugin views open
+status: all 18 React panels play; the four plugin views that draw a keyboard play (Dexed, Monique, Helm, Surge)
 ledger: PANEL-KEYS-PLAY-ALL, PANEL-KEYS-PLAY (thoughts/spot/todos.md)
 ---
 
@@ -62,22 +62,21 @@ with REC held, and under a question on the screen.
   Drum Kit voice answers MIDI notes 36 to 46 only (`FM1DUB_KIT_NOTES`), so there the keys sound two octaves lower.
 - As before, a key also changes the scale on the firmware's screen; that scale is not written to `instrument.fm1dub.pool`.
 
-## Plugin views drawn by WASM (7) - not edited (PANELS-IDLE-PAINT not committed)
+## Plugin views drawn by WASM (7)
 
-Read from the wrapper `*HardwareUI.tsx` and the bridge `juce-wasm/<name>-ui/*UIBridge.cpp`. Not clicked, not measured.
+Tested in `hardware/__tests__/pluginPianosPlay.test.tsx`: the shipped UI builds run in the real views, a pointer presses the
+drawn key, and the sound engine is a stand-in. Not clicked in a browser, sound not measured.
 
-| Synth type | Own keyboard reaches the engine | Evidence | Exact repair |
+| Synth type | Own keyboard plays | Evidence | Repair |
 |---|---|---|---|
-| DX7 (Dexed) | half: only when the instrument already exists in the engine | DexedUIBridge.cpp:73 `MidiForwarder` -> `window._dexedUIMidiCallback` -> DexedHardwareUI.tsx:306 looks up `engine.instruments`, returns when missing; sends the MIDI number to `triggerAttack` (the FM-1 panels had an octave fault from exactly this: a number is read as Hz by Tone-style synths. Unverified for the DX7 synth class) | In DexedHardwareUI.tsx call `const { play } = usePanelKeys(instrumentId)` and make the callback `play(note, type === 'noteOn')`; drop the lookup |
-| OBXf | half, same reason | OBXfUIBridge.cpp:56 -> `_obxfUIMidiCallback` -> OBXfHardwareUI.tsx:283 posts to `synth._worklet`, returns when missing | Same: `usePanelKeys().play` in the callback |
-| Monique | half, same reason | MoniqueUIBridge.cpp forwarder -> `_moniqueUIMidiCallback` -> MoniqueHardwareUI.tsx:231 posts to `synth._worklet`, warns when missing | Same: `usePanelKeys().play` in the callback |
-| Helm | no | HelmUIBridge.cpp has no keyboard listener and HelmHardwareUI.tsx no note call. The editor always draws one: third-party/helm-master/src/editor_sections/synthesis_interface.cpp:42-43 (`new MidiKeyboard`, `addAndMakeVisible`), place at :199 | Native: add a `MidiKeyboardState::Listener` in HelmUIBridge.cpp as DexedUIBridge.cpp:73 does, calling `window._helmUIMidiCallback`; then the wrapper as above |
-| Surge | no | SurgeUIBridge.cpp forwards computer keys to the editor, no note listener. The virtual keyboard is off at first (`ShowVirtualKeyboard_Plugin` false, third-party/surge-xt/src/surge-xt/gui/SurgeGUIEditor.cpp:3075-3085; our bridge does not set it), but Surge's own menu switches it on (SurgeGUIEditorMenuStructures.cpp:1406-1411) | Same as Helm, `window._surgeUIMidiCallback` |
+| DX7 (Dexed) | yes | DexedUIBridge.cpp:73 `MidiForwarder` -> `window._dexedUIMidiCallback` -> `usePluginKeys`. No octave fault before or after: DX7Synth reads a number as a MIDI note, and the hook sends note names; all 128 numbers come back from `noteToMidi` unchanged | Was silent on an instrument never played; the lookup in `engine.instruments` is gone |
+| OBXf | draws no keyboard | CORRECTED: this row said "half". third-party/OB-Xf-main/src has no keyboard component, and the widget list in assets/binary/VectorTheme/theme.xml holds knobs, buttons, menus, labels and voice lights only. OBXfUIBridge.cpp:56 defines a `MidiForwarder` but never attaches it, so `_obxfUIMidiCallback` could not fire | None. The callback that could not fire is removed from the wrapper; the unused C++ class stays until the next build. Backdrop picture not looked at |
+| Monique | yes | MoniqueUIBridge.cpp forwarder -> `_moniqueUIMidiCallback` -> `usePluginKeys` | Was silent on an instrument never played |
+| Helm | yes | HelmUIBridge.cpp `MidiForwarder` on `getKeyboardState()` -> `_helmUIMidiCallback` -> `usePluginKeys` | Was silent: the bridge had no listener. HelmUI rebuilt |
+| Surge | yes, when shown | SurgeUIBridge.cpp `MidiForwarder` on `midiKeyboardState` -> `_surgeUIMidiCallback` -> `usePluginKeys`. The keyboard is off at first, as in Surge; Menu, Workflow, Virtual Keyboard shows it and the picture grows from 711 to 773 lines (done with mouse and key calls on the built module) | Was silent: the bridge had no listener. SurgeUI rebuilt |
 | Odin2 | no keyboard in the bridge | Odin2UIBridge.cpp: no keyboard or MIDI text at all; `juce-wasm/odin2-ui` has no `MidiKeyboardComponent` | None: no keyboard component and no keyboard drawing in third-party/odin2-master/Source (its backdrop picture was not looked at) |
 | Amsynth | no keyboard in the bridge | AmsynthUIBridge.cpp: MidiController is null, no note call | None: the skin draws no keys (third-party/amsynth-master/data/skins/default/background.png looked at; layout.ini holds knobs and popups only) |
 
-These three wrapper repairs (Dexed, OBXf, Monique) are TypeScript only and need no build; they wait for PANELS-IDLE-PAINT
-because that row rewrites the same files.
 
 ## Panels that draw no piano (28)
 

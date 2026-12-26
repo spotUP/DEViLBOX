@@ -19,6 +19,7 @@ import { dx7SysexFromBase64 as base64ToBytes, dx7SysexToBase64 as bytesToBase64 
 import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { blitDirtyBox } from './blitDirtyBox';
+import { usePluginKeys } from './usePanelKeys';
 
 interface SurgeUIModule {
   _surge_ui_init: () => void;
@@ -69,6 +70,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
   onParamChange,
   instrumentId,
 }) => {
+  usePluginKeys(instrumentId, '_surgeUIMidiCallback');
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const moduleRef = useRef<SurgeUIModule | null>(null);

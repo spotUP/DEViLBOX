@@ -15,24 +15,29 @@ export const isBlackKey = (midi: number): boolean => KEY_NAMES[midi % 12].includ
 
 export function usePanelKeys(instrumentId: number | undefined, velocity = 0.8, onPlay?: (note: string) => void) {
   const [down, setDown] = useState<ReadonlySet<number>>(new Set());
-  const held = useRef(new Set<number>());
+  /** The press that holds each key: a key let go and pressed again while the synth still loads plays once. */
+  const held = useRef(new Map<number, symbol>());
 
-  const play = (midi: number, on: boolean) => {
+  const play = (midi: number, on: boolean, keyVelocity = velocity) => {
     if (on === held.current.has(midi)) return;
-    if (on) held.current.add(midi); else held.current.delete(midi);
-    setDown(new Set(held.current));
-    const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+    const press = Symbol();
+    if (on) held.current.set(midi, press); else held.current.delete(midi);
+    setDown(new Set(held.current.keys()));
+    const { instruments, previewInstrument } = useInstrumentStore.getState();
+    // The dialog for a new instrument plays one that is not in the song yet
+    const instrument = [...instruments, previewInstrument].find((i) => i?.id === instrumentId);
     if (!instrument) return;
     const engine = getToneEngine();
     if (!on) { engine.triggerNoteRelease(instrument.id, noteName(midi), Tone.now(), instrument); return; }
     onPlay?.(noteName(midi));
     void engine.ensureInstrumentReady(instrument).then(() => {
-      if (held.current.has(midi)) engine.triggerNoteAttack(instrument.id, noteName(midi), Tone.now(), velocity, instrument);
+      if (held.current.get(midi) === press) engine.triggerNoteAttack(instrument.id, noteName(midi), Tone.now(), keyVelocity, instrument);
     });
   };
   const playRef = useRef(play);
   useEffect(() => { playRef.current = play; });
-  useEffect(() => () => { for (const midi of [...held.current]) playRef.current(midi, false); }, []);
+  // Also when the panel turns to another instrument: playRef still plays the one that was left
+  useEffect(() => () => { for (const midi of [...held.current.keys()]) playRef.current(midi, false); }, [instrumentId]);
 
   const keyProps = (midi: number) => ({
     role: 'button', 'aria-label': `Key ${noteName(midi)}`, 'aria-pressed': down.has(midi), style: { cursor: 'pointer', touchAction: 'none' as const },
@@ -49,4 +54,17 @@ export function usePanelKeys(instrumentId: number | undefined, velocity = 0.8, o
     onPointerEnter: (e: React.PointerEvent) => { if (e.buttons === 1) play(midi, true); },
   });
   return { down, play, keyProps };
+}
+
+/** The keyboard inside a plugin's own view: its bridge calls `window[callback]` with each key, velocity 0 to 127. */
+export function usePluginKeys(instrumentId: number | undefined, callback: string) {
+  const { play } = usePanelKeys(instrumentId);
+  const playRef = useRef(play);
+  useEffect(() => { playRef.current = play; });
+  useEffect(() => {
+    const page = window as unknown as Record<string, unknown>;
+    // JUCE gives velocity 0 at the very top of a key
+    page[callback] = (type: 'noteOn' | 'noteOff', midi: number, velocity: number) => playRef.current(midi, type === 'noteOn', Math.max(1, velocity) / 127);
+    return () => { delete page[callback]; };
+  }, [callback]);
 }

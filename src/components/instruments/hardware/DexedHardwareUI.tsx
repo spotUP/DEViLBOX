@@ -23,6 +23,7 @@ import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 import { Button } from '@components/ui/Button';
 import { usePatchPicker } from '@components/instruments/controls/usePatchPicker';
 import { blitDirtyBox } from './blitDirtyBox';
+import { usePluginKeys } from './usePanelKeys';
 
 interface DexedUIModule {
   _dexed_ui_init: () => void;
@@ -81,6 +82,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
   onParamChange: _onParamChange,
   instrumentId,
 }) => {
+  usePluginKeys(instrumentId, '_dexedUIMidiCallback');
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const moduleRef = useRef<DexedUIModule | null>(null);
@@ -278,24 +280,6 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // MIDI callback: JUCE on-screen keyboard → JS → audio worklet
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (window as any)._dexedUIMidiCallback = (type: string, note: number, vel: number) => {
-          if (!instrumentId) return;
-          try {
-            const engine = getToneEngine();
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = engine.instruments.get(key) as any;
-            if (!synth) return;
-
-            if (type === 'noteOn') {
-              synth.triggerAttack(note, undefined, vel / 127);
-            } else if (type === 'noteOff') {
-              synth.triggerRelease(note);
-            }
-          } catch { /* engine not ready */ }
-        };
-
         // Cart button callback: JUCE cart button -> the in-app browser at the DX7 sysex folder
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._dexedUICartCallback = () => {
@@ -303,8 +287,6 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         };
 
         eventCleanups.push(() => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          delete (window as any)._dexedUIMidiCallback;
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._dexedUICartCallback;
         });

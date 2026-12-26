@@ -133,6 +133,28 @@ public:
 
 static ParamForwarder* g_paramForwarder = nullptr;
 
+// MidiForwarder: the notes of the drawn keyboard go to JS
+class MidiForwarder : public juce::MidiKeyboardStateListener
+{
+public:
+    void handleNoteOn(juce::MidiKeyboardState*, int, int note, float velocity) override
+    {
+        EM_ASM({
+            if (typeof window !== 'undefined' && window._helmUIMidiCallback)
+                window._helmUIMidiCallback('noteOn', $0, $1);
+        }, note, (int)(velocity * 127.0f));
+    }
+    void handleNoteOff(juce::MidiKeyboardState*, int, int note, float) override
+    {
+        EM_ASM({
+            if (typeof window !== 'undefined' && window._helmUIMidiCallback)
+                window._helmUIMidiCallback('noteOff', $0, 0);
+        }, note);
+    }
+};
+
+static MidiForwarder g_midiForwarder;
+
 extern "C" {
 
 static void helm_ui_init_common(float scale)
@@ -150,6 +172,7 @@ static void helm_ui_init_common(float scale)
     auto& params = g_processor->getParameters();
     for (auto* p : params)
         p->addListener(g_paramForwarder);
+    g_processor->getKeyboardState()->addListener(&g_midiForwarder);
 
     // Emit parameter names to JS
     EM_ASM({ window._helmParamIds = []; });
@@ -317,6 +340,7 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_shutdown()
         for (auto* p : params)
             p->removeListener(g_paramForwarder);
     }
+    if (g_processor) g_processor->getKeyboardState()->removeListener(&g_midiForwarder);
     delete g_paramForwarder; g_paramForwarder = nullptr;
     delete g_editor; g_editor = nullptr;
     delete g_processor; g_processor = nullptr;

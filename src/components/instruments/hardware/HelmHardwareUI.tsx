@@ -15,6 +15,7 @@ import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/table
 import { buildHelmParameterUpdates, HELM_PARAMETER_ORDER, type HelmPresetFile } from '../../../lib/helmPresetLoader';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 import { blitDirtyBox } from './blitDirtyBox';
+import { usePluginKeys } from './usePanelKeys';
 
 interface HelmUIModule {
   _helm_ui_init: () => void;
@@ -54,6 +55,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
   onParamChange,
   instrumentId,
 }) => {
+  usePluginKeys(instrumentId, '_helmUIMidiCallback');
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const moduleRef = useRef<HelmUIModule | null>(null);

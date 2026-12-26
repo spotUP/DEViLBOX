@@ -26,7 +26,7 @@ const PIANOS: Array<[SynthType, number, string, string]> = [
 const FM1_KEYBEDS: SynthType[] = ['Chordism', 'Fm1Amb', 'Monk', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'KWasub', 'Fm1Dub', 'VibeHost'];
 /** A drawn piano that makes no sound yet, each with the reason it is still open. Adding to this list needs the owner's word. */
 const DEAD_PIANOS: Partial<Record<SynthType, string>> = {};
-/** Views drawn by the plugin itself (WASM): its own keyboard, when it has one, is the plugin's. See the inventory. */
+/** Views drawn by the plugin itself (WASM): pluginPianosPlay.test.tsx plays the four that draw a keyboard. */
 const PLUGIN_VIEWS: SynthType[] = ['DX7', 'OBXf', 'Odin2', 'Helm', 'Surge', 'Monique', 'Amsynth'];
 /** Panels that draw no piano: drum machines, rack modules, pads, step keys, letter keys, screens. */
 const NO_PIANO: SynthType[] = [

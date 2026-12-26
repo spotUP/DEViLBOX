@@ -255,26 +255,6 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
           if (current[obxfId] !== normalizedValue) store.updateInstrument(instrumentId, { parameters: { ...current, [obxfId]: normalizedValue } });
         };
 
-        // MIDI callback: JUCE on-screen keyboard → JS → audio worklet
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (window as any)._obxfUIMidiCallback = (type: string, note: number, vel: number) => {
-          if (!instrumentId) return;
-          try {
-            const engine = getToneEngine();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const instruments = (engine as any).instruments as Map<number, any>;
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = instruments?.get(key);
-            if (!synth?._worklet) return;
-
-            if (type === 'noteOn') {
-              synth._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel });
-            } else if (type === 'noteOff') {
-              synth._worklet.port.postMessage({ type: 'noteOff', note });
-            }
-          } catch { /* engine not ready */ }
-        };
-
         // Program/preset change callback: OBXf patch browser → OBXd audio worklet
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._obxfUIProgramCallback = (presetIndex: number) => {
@@ -302,8 +282,6 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
         eventCleanups.push(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._obxfUIParamCallback;
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          delete (window as any)._obxfUIMidiCallback;
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._obxfUIProgramCallback;
           // eslint-disable-next-line @typescript-eslint/no-explicit-any

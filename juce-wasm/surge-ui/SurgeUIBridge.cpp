@@ -79,6 +79,28 @@ public:
 
 static ParamForwarder* g_paramForwarder = nullptr;
 
+// MidiForwarder: the notes of the drawn keyboard go to JS
+class MidiForwarder : public juce::MidiKeyboardStateListener
+{
+public:
+    void handleNoteOn(juce::MidiKeyboardState*, int, int note, float velocity) override
+    {
+        EM_ASM({
+            if (typeof window !== 'undefined' && window._surgeUIMidiCallback)
+                window._surgeUIMidiCallback('noteOn', $0, $1);
+        }, note, (int)(velocity * 127.0f));
+    }
+    void handleNoteOff(juce::MidiKeyboardState*, int, int note, float) override
+    {
+        EM_ASM({
+            if (typeof window !== 'undefined' && window._surgeUIMidiCallback)
+                window._surgeUIMidiCallback('noteOff', $0, 0);
+        }, note);
+    }
+};
+
+static MidiForwarder g_midiForwarder;
+
 #include "../common/DirtyPaint.h"
 
 // Surge opens its menus in windows of their own, which nothing draws here. The linker sends the calls to these
@@ -260,6 +282,7 @@ static void surge_ui_init_common(float scale)
     auto& params = g_processor->getParameters();
     for (auto* p : params)
         p->addListener(g_paramForwarder);
+    g_processor->midiKeyboardState.addListener(&g_midiForwarder);
 
     // The host order is not Surge's own: macros come first and the rest goes by group. Tell the page the engine id
     // (what setParameter of the Surge engine takes) of each; -1 for a macro and the bypass, which have none.
@@ -532,6 +555,7 @@ EMSCRIPTEN_KEEPALIVE void surge_ui_shutdown()
         for (auto* p : params)
             p->removeListener(g_paramForwarder);
     }
+    if (g_processor) g_processor->midiKeyboardState.removeListener(&g_midiForwarder);
     delete g_paramForwarder; g_paramForwarder = nullptr;
     delete g_editor; g_editor = nullptr;
     delete g_processor; g_processor = nullptr;
