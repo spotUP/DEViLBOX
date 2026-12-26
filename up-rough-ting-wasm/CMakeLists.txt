@@ -2,21 +2,44 @@ cmake_minimum_required(VERSION 3.13)
 project(up-rough-ting-wasm C)
 
 # Up Rough Ting in wasm: the portable C of up-rough-ting/core, the same files the Amiga program compiles.
+# The sound comes from amiga-hybrid/core/hy_core.s, the bytes the Amiga runs, on Musashi's 68020. Needs vasmm68k_mot.
 # Page: up-rough-ting/README.md
 #
 #   emcmake cmake -S up-rough-ting-wasm -B up-rough-ting-wasm/build && cmake --build up-rough-ting-wasm/build
 set(CMAKE_C_STANDARD 99)
 set(CORE_DIR ${CMAKE_SOURCE_DIR}/../up-rough-ting/core)
+set(HYBRID_DIR ${CMAKE_SOURCE_DIR}/../amiga-hybrid/core)
+set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
+file(MAKE_DIRECTORY ${GEN_DIR})
+include(${CMAKE_SOURCE_DIR}/../musashi-host/MusashiHost.cmake)
 
-add_executable(UpRoughTing src/up_rough_ting_wasm.c ${CORE_DIR}/ur_pack.c ${CORE_DIR}/tinfl.c)
-target_include_directories(UpRoughTing PRIVATE ${CORE_DIR})
+find_program(VASM vasmm68k_mot PATHS /opt/homebrew/bin NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+# Configures again when the core changes, so the assembled bytes are never old.
+foreach(name hy_core.s hy_waves.s hy_freeze.s hy_mix.s hy_vowel.s hy_vowel_tab.i hy_tables.i hy_correction.i)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${HYBRID_DIR}/${name})
+endforeach()
+execute_process(COMMAND ${VASM} -quiet -m68020 -no-opt -Fbin -o ${GEN_DIR}/hy_core.bin ${HYBRID_DIR}/hy_core.s
+    WORKING_DIRECTORY ${HYBRID_DIR} RESULT_VARIABLE VASM_RESULT)
+if(NOT VASM_RESULT EQUAL 0)
+    message(FATAL_ERROR "vasm did not assemble hy_core.s")
+endif()
+file(READ ${GEN_DIR}/hy_core.bin CORE_HEX HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," CORE_ARRAY ${CORE_HEX})
+file(WRITE ${GEN_DIR}/hy_core_bin.h
+  "/* generated from amiga-hybrid/core/hy_core.s */\nstatic const unsigned char g_hy_core[] = {${CORE_ARRAY}};\n")
+
+add_executable(UpRoughTing src/up_rough_ting_wasm.c src/up_rough_ting_play.c ${CORE_DIR}/ur_kit.c ${CORE_DIR}/ur_pack.c ${CORE_DIR}/tinfl.c)
+target_include_directories(UpRoughTing PRIVATE ${CORE_DIR} ${GEN_DIR})
+musashi_host_add(UpRoughTing)
+# The samples of the kit are in the 68k's memory.
+target_compile_definitions(UpRoughTing PRIVATE AH_RAM_SIZE=0x800000u)
 set_target_properties(UpRoughTing PROPERTIES
     SUFFIX ".js"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/up-rough-ting"
 )
 target_compile_options(UpRoughTing PRIVATE -O2 -Wall)
 
-set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close")
+set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close,_ur_wasm_start,_ur_wasm_set,_ur_wasm_load,_ur_wasm_clear,_ur_wasm_note_on,_ur_wasm_note_off,_ur_wasm_key_on,_ur_wasm_key_off,_ur_wasm_all_off,_ur_wasm_render")
 
 target_link_options(UpRoughTing PRIVATE
     "SHELL:-s MODULARIZE=1"
@@ -24,8 +47,9 @@ target_link_options(UpRoughTing PRIVATE
     "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,print,printErr]"
     "SHELL:-s EXPORT_NAME=createUpRoughTing"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
-    "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,UTF8ToString]"
+    "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPF32,UTF8ToString]"
     "SHELL:-s ALLOW_MEMORY_GROWTH=1"
+    "SHELL:-s INITIAL_MEMORY=33554432"
     "SHELL:-s STACK_SIZE=131072"
     "SHELL:-s ENVIRONMENT=web,worker"
     "SHELL:-s FILESYSTEM=0"

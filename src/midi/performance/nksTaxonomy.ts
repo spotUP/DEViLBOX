@@ -327,6 +327,7 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
 
   // Break choppers
   LoafBreaker:           { type: 'Drums', subType: 'Sliced Drum Loop', characters: ['Sample-based'] },
+  UpRoughTing:           { type: 'Drums', characters: ['Sample-based'] },
 
   // Speech and singing
   Narrator:              { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },

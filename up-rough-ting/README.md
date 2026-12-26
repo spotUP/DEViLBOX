@@ -20,12 +20,12 @@ reads and writes files and 68k memory byte by byte (big or little endian by name
 
 Shared source, never copied, and nothing in `amiga-hybrid/` changes:
 
-- `core/ur_mix.s` includes `amiga-hybrid/core/hy_core.s` and is assembled as one piece, so every routine of the Hybrid is in
-  reach by its label and its jump table stays at offset 0. Our entries stand behind it.
-- **A kit is a Hybrid song that does not play.** `ur_kit.c` writes a song image in memory: 48 pad instruments (kind 0) and 12
-  synth instruments (kind 1), 12 tracks, one empty pattern, playing off. The Hybrid then only answers `hy_note_on`,
-  `hy_note_off` and `hy_set_param`, and gives us its sample voice, the whole subtractive voice, envelopes, filters, unison,
-  sends, delay, reverb, chorus and compressor, without one new line of sound code.
+- `amiga-hybrid/core/hy_core.s` is assembled as it stands and called through its jump table. When our own loops come,
+  `core/ur_mix.s` includes it and stands behind it, so the table stays at offset 0.
+- **A kit is a Hybrid song that does not play.** `ur_kit.c` writes a song image in memory: 12 tracks with 12 instruments,
+  one of each for a voice, playing off. A note writes the pad and its group into the instrument entry of its voice, then calls
+  `hy_note_on`; a moved control reaches a sounding voice through `hy_set_param`. The Hybrid gives its sample voice now, and
+  its subtractive voice, filters, sends, delay, reverb, chorus and compressor when the kit uses them.
 - Trim is the address and length in the instrument entry. Reverse is a turned copy of the sample. Samples are 8 bit there.
 - Group level, pan, pitch, attack, release, velocity and vibrato are sums in the control layer, written to the voice.
 - Missing in the Hybrid, so new loops in `ur_mix.s`: low cut and high cut together per group, drive, filter, phaser and
@@ -40,16 +40,16 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 
 | Call | What |
 |---|---|
-| `ur_size()`, `ur_init(ur, ram, base, call)` | memory for the state; `ram` is the 68k's memory, `base` our part of it, `call` runs a 68k routine |
+| `ur_init(k, ram, base, end, block, call, host)` | `ram` is the 68k's memory, `base` to `end` our part of it, `block` the samples of one render, `call` runs a 68k routine by its jump table entry. 1 = ready |
 | `ur_set(ur, block, index, id, value)`, `ur_get` | one control: block `UR_BLOCK_PAD` 0-47, `GROUP` 0-3, `MASTER` 0, `SYNTH` 0-11. Synth ids 0-47 are the Hybrid's patch bytes, from 48 the `UR_SYNTH` list |
-| `ur_load_sample(ur, sound, pcm, frames, channels, rate, root)` | 16-bit frames to a sound number, turned into 8 bit |
+| `ur_load_sample(k, sound, pcm, frames, channels, rate)`, `ur_clear_samples(k)` | 16-bit frames to a sound number 1-999, turned into 8 bit. The pad's Root Note gives the pitch. 0 = no memory left |
 | `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
 | `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines and Keys |
 | `ur_pressure(ur, pad, value)` | 0-255. The host sends aftertouch, or a ramp while a key or button is held |
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1 |
 | `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. A punch without a source does nothing |
 | `ur_all_off(ur)` | silence |
-| `ur_render(ur, left, right)` | one block; returns its length |
+| `ur_render(k)` | one block; returns the 68k address of four Paula buffers: left and right high bytes (volume 64), right and left low 6 bits (volume 1) |
 
 Order in a block: control changes, notes, voices to their group bus, group cuts and duck gain, main bus and effect send, main
 effect, punch effects, master compressor, volume.
@@ -82,5 +82,9 @@ repository or on the site.
 
 ## State
 
-- Built: the control table, the pack reader.
+- Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
+- The kit plays 19 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
+  Root Note, Mute Group; group Level, Pitch, Attack, Release, Pan, Tune, Velocity; master Volume. It keeps the others and does
+  nothing with them.
+- Not built yet from the table of calls: `ur_pressure`, `ur_sustain`, `ur_modulation`, `ur_punch`.
 - Next: see `thoughts/spot/2026-12-26-up-rough-ting-core.md`.

@@ -110,6 +110,7 @@ import {
   createDfdAcid,
   createMiniTone303,
   createAtek303,
+  createUpRoughTing,
   createChordism,
   createMonk,
   createFm1Dub,
@@ -445,6 +446,9 @@ export class InstrumentFactory {
         break;
       case 'MdaDX10':
         instrument = createMdaDX10(config);
+        break;
+      case 'UpRoughTing':
+        instrument = createUpRoughTing(config);
         break;
       case 'Chordism':
         instrument = createChordism(config);

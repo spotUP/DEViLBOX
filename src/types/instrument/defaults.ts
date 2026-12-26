@@ -361,6 +361,7 @@ export interface InstrumentConfig {
   kwasub?: import('../../engine/kwasub/kwasubParams').KWasubConfig;
   loafbreaker?: import('../../engine/loafbreaker/loafbreakerParams').LoafBreakerConfig;
   fm1amb?: import('../../engine/fm1amb/fm1ambParams').Fm1AmbConfig;
+  upRoughTing?: import('../../engine/upRoughTing/upRoughTingParams').UpRoughTingConfig;
   chordism?: import('../../engine/chordism/chordismParams').ChordismConfig;
   monk?: import('../../engine/monk/monkParams').MonkConfig;
   amsynth?: import('../../engine/amsynth/AMSynthSynth').AMSynthConfig;

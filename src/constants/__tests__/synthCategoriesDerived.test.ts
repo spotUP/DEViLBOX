@@ -37,7 +37,7 @@ const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
 };
 
 /** Left out of the browser on purpose: song-only players, bridge-only, file players. */
-const HIDDEN = ['C64SID', 'EupminiSynth', 'FurnaceC64', 'Kontakt', 'MAMESWP20', 'SF2Synth', 'Sc68Synth', 'SidMon2Synth', 'SunVoxModular'];
+const HIDDEN = ['C64SID', 'EupminiSynth', 'FurnaceC64', 'Kontakt', 'MAMESWP20', 'SF2Synth', 'Sc68Synth', 'SidMon2Synth', 'SunVoxModular', 'UpRoughTing'];
 
 const keyOf = (info: object): string => Object.keys(SYNTH_INFO).find((k) => SYNTH_INFO[k] === info) ?? '?';
 

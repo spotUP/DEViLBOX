@@ -1,0 +1,255 @@
+/* ur_kit.c - pads, groups and voices of Up Rough Ting over the Amiga Hybrid's core (amiga-hybrid/core/hy_core.s).
+ * The kit is a Hybrid song without orders: it has one track and one instrument for each voice, and a note first writes
+ * the instrument of its voice. The core then does all sound work. */
+#include <string.h>
+
+#include "ur_kit.h"
+
+/* hy_core.s: its jump table, the song header, and the first word of a voice record (0 = silent) */
+enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF = 16, HY_SET_PARAM = 20 };
+enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_SIZE = 0x3D0 };
+#define INSTRUMENT_SIZE 24
+#define VOICE_RECORDS 0x834u
+#define VOICE_SIZE 332u
+#define MASTER_LEVEL (0x80 + 16)
+#define BASE_NOTE 49 /* every sound plays at this note; its pitch is all in transpose and fine */
+enum { P_VOLUME, P_PAN, P_TRANSPOSE, P_FINE, P_ATTACK = 8, P_SUSTAIN = 10, P_RELEASE = 11, P_SWITCHES = 12, P_BASE = 13 };
+
+typedef struct { int low, high, start; } range;
+#define RANGE(block, name, low, high, start) {low, high, start},
+static const range pad_range[] = {UR_PAD_PARAMS(RANGE)}, group_range[] = {UR_GROUP_PARAMS(RANGE)}, master_range[] = {UR_MASTER_PARAMS(RANGE)};
+
+static int limit(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
+static void w16(ur_kit *k, ur_u32 at, ur_u32 v) { k->ram[at] = (ur_u8)(v >> 8); k->ram[at + 1] = (ur_u8)v; }
+static void w32(ur_kit *k, ur_u32 at, ur_u32 v) { w16(k, at, v >> 16); w16(k, at + 2, v & 0xffff); }
+
+static ur_u32 core(ur_kit *k, int entry, int d0, int d1, int d2) {
+  ur_u32 a[5] = {0}, d[3];
+  a[0] = k->work;
+  d[0] = (ur_u32)d0; d[1] = (ur_u32)d1; d[2] = (ur_u32)d2;
+  return k->call(k->host, entry, a, d);
+}
+
+static int *values(ur_kit *k, int block, int index, int id, const range **r) {
+  if (index < 0 || id < 0) return 0;
+  if (block == UR_BLOCK_PAD && index < UR_PADS && id < UR_PAD_COUNT) { *r = pad_range + id; return &k->pad[index][id]; }
+  if (block == UR_BLOCK_GROUP && index < UR_GROUPS && id < UR_GROUP_COUNT) { *r = group_range + id; return &k->group[index][id]; }
+  if (block == UR_BLOCK_MASTER && index == 0 && id < UR_MASTER_COUNT) { *r = master_range + id; return &k->master[id]; }
+  return 0;
+}
+
+/* What the controls make of a voice, as patch bytes of the core's sample voice. */
+static void make_patch(const ur_kit *k, const ur_voice *v, ur_u8 *patch) {
+  const int *p = k->pad[v->pad], *g = k->group[v->pad / 12];
+  const int velocity = 127 * (255 - g[UR_GROUP_VELOCITY]) + v->velocity * g[UR_GROUP_VELOCITY]; /* to 127 * 255 */
+  const int cents = p[UR_PAD_PITCH] + g[UR_GROUP_PITCH] + g[UR_GROUP_TUNE] + (v->note - p[UR_PAD_ROOT_NOTE]) * 100;
+  const int pitch = cents * 64 / 100 + 128 * 64; /* 1/64 semitones, positive */
+  int volume = p[UR_PAD_AMPLITUDE] * 128 / 100 * g[UR_GROUP_LEVEL] / 255 * velocity / (127 * 255);
+  memset(patch, 0, UR_PATCH);
+  patch[P_VOLUME] = (ur_u8)(v->silent ? 0 : limit(volume, 0, 255)); /* 128 = the sample as it is, so 200 percent has room */
+  patch[P_PAN] = (ur_u8)limit(128 + p[UR_PAD_PAN] * 8 + g[UR_GROUP_PAN], 0, 255);
+  patch[P_TRANSPOSE] = (ur_u8)limit((pitch + 32) / 64 - 128, -128, 127);
+  patch[P_FINE] = (ur_u8)((pitch + 32) % 64 - 32);
+  patch[P_ATTACK] = (ur_u8)limit(p[UR_PAD_ATTACK] + g[UR_GROUP_ATTACK], 0, 255);
+  patch[P_SUSTAIN] = 255;
+  patch[P_RELEASE] = (ur_u8)limit(p[UR_PAD_RELEASE], 0, g[UR_GROUP_RELEASE]);
+  patch[P_SWITCHES] = 1; /* between two samples a straight line */
+  patch[P_BASE] = BASE_NOTE;
+}
+
+static int sounds_on(const ur_kit *k, int v) {
+  const ur_u32 at = k->work + VOICE_RECORDS + (ur_u32)v * VOICE_SIZE;
+  return k->ram[at] | k->ram[at + 1];
+}
+
+/* Moves the controls of a voice that sounds. */
+static void refresh(ur_kit *k, int v) {
+  static const ur_u8 moved[] = {P_VOLUME, P_PAN, P_TRANSPOSE, P_FINE, P_RELEASE};
+  ur_u8 patch[UR_PATCH];
+  int i;
+  make_patch(k, k->voice + v, patch);
+  for (i = 0; i < (int)sizeof moved; i++) core(k, HY_SET_PARAM, v, moved[i], patch[moved[i]]);
+}
+
+static void cut(ur_kit *k, int v) {
+  core(k, HY_SET_PARAM, v, P_RELEASE, 0);
+  core(k, HY_NOTE_OFF, v, 0, 0);
+  k->voice[v].held = 0;
+}
+
+int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *call, void *host) {
+  ur_u32 a[5] = {0};
+  const ur_u32 d[3] = {0};
+  int i, n;
+  memset(k, 0, sizeof *k);
+  k->ram = ram; k->base = base = (base + 15) & ~15u; k->end = end; k->call = call; k->host = host;
+  k->block = block = limit(block, 32, UR_MAX_BLOCK);
+  for (i = 0; i < UR_PADS; i++) for (n = 0; n < UR_PAD_COUNT; n++) k->pad[i][n] = pad_range[n].start;
+  for (i = 0; i < UR_GROUPS; i++) for (n = 0; n < UR_GROUP_COUNT; n++) k->group[i][n] = group_range[n].start;
+  for (n = 0; n < UR_MASTER_COUNT; n++) k->master[n] = master_range[n].start;
+
+  if (end < base + 0x4000) return 0;
+  memset(ram + base, 0, SONG_SIZE);
+  memcpy(ram + base, "HYB1", 4);
+  w16(k, base + 0x04, 1);
+  w16(k, base + 0x08, 124);          /* Paula period: 28604 Hz */
+  w16(k, base + 0x0A, (ur_u32)block);
+  w16(k, base + 0x0C, 6);
+  ram[base + 0x10] = UR_VOICES;
+  ram[base + 0x11] = UR_VOICES;
+  ram[base + 0x18] = 6;
+  ram[base + 0x19] = 0x10;           /* no effect line, soft limit on */
+  w16(k, base + 0x1A, 572);
+  w32(k, base + 0x20, TRACKS);
+  w32(k, base + 0x2C, INSTRUMENTS);
+  w32(k, base + 0x30, EFFECTS);
+  w32(k, base + 0x38, SONG_SIZE);
+  ram[base + EFFECTS + 16] = 255;    /* level */
+  ram[base + EFFECTS + 17] = 160;    /* the soft limit bends above -3 dB, so one pad alone is not touched */
+  memset(ram + base + TRACKS, 128, UR_VOICES);
+  a[0] = base;
+  k->work = base + 0x400;
+  k->out = k->work + ((call(host, HY_SIZE, a, d) + 15) & ~15u);
+  k->samples = k->free = k->out + 4 * (ur_u32)((block + 15) & ~15);
+  if (k->samples > end) return 0;
+  a[1] = k->work;
+  call(host, HY_INIT, a, d);
+  return 1;
+}
+
+void ur_set(ur_kit *k, int block, int index, int id, int value) {
+  const range *r;
+  int *at = values(k, block, index, id, &r), v;
+  if (!at) return;
+  value = limit(value, r->low, r->high);
+  if (*at == value) return;
+  *at = value;
+  if (block == UR_BLOCK_MASTER) {
+    if (id == UR_MASTER_VOLUME) core(k, HY_SET_PARAM, 0, MASTER_LEVEL, value);
+    return;
+  }
+  for (v = 0; v < UR_VOICES; v++)
+    if (sounds_on(k, v) && (block == UR_BLOCK_PAD ? k->voice[v].pad : k->voice[v].pad / 12) == index) refresh(k, v);
+}
+
+int ur_get(const ur_kit *k, int block, int index, int id) {
+  const range *r;
+  const int *at = values((ur_kit *)k, block, index, id, &r);
+  return at ? *at : 0;
+}
+
+/* shortcut: memory is only given back all at once, by ur_clear_samples; keep a list of holes when single sounds are swapped often */
+int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate) {
+  ur_u32 i, n, step = 1;
+  if (sound < 1 || sound >= UR_SOUNDS || !frames || rate < 1 || channels < 1 || channels > 2) return 0;
+  while (rate > 65535) { rate /= 2; step *= 2; } /* the core holds a rate in 16 bits */
+  n = frames / step;
+  if (!n || n >= k->end - k->free) return 0;
+  for (i = 0; i < n; i++) {
+    int sum = 0;
+    ur_u32 s;
+    for (s = 0; s < step * (ur_u32)channels; s++) sum += pcm[i * step * (ur_u32)channels + s];
+    sum = sum / (int)(step * (ur_u32)channels) + 128;
+    k->ram[k->free + i] = (ur_u8)(limit(sum, -32768, 32767) >> 8);
+  }
+  k->ram[k->free + n] = 0; /* the straight line behind the last sample */
+  k->sound[sound].at = k->free;
+  k->sound[sound].frames = n;
+  k->sound[sound].rate = rate;
+  k->free += (n + 4) & ~3u;
+  if (k->free > k->end) k->free = k->end;
+  return 1;
+}
+
+void ur_clear_samples(ur_kit *k) {
+  int v;
+  for (v = 0; v < UR_VOICES; v++) w16(k, k->work + VOICE_RECORDS + (ur_u32)v * VOICE_SIZE, 0); /* silent now: their sound goes */
+  memset(k->sound, 0, sizeof k->sound);
+  k->free = k->samples;
+}
+
+void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
+  const int *p;
+  const ur_loaded *s;
+  ur_voice *voice;
+  ur_u32 start, length, at;
+  int v, i, mode;
+  if (pad < 0 || pad >= UR_PADS) return;
+  p = k->pad[pad];
+  s = k->sound + p[UR_PAD_SOUND];
+  mode = p[UR_PAD_PLAY_MODE];
+  if (velocity < 1) { ur_key_off(k, pad, note); return; }
+  if (p[UR_PAD_SOURCE] || !s->frames) return;
+  note = limit(note, 0, 127);
+  start = (ur_u32)p[UR_PAD_TRIM_START];
+  if (start >= s->frames) return;
+  length = (ur_u32)p[UR_PAD_TRIM_LENGTH];
+  if (!length || length > s->frames - start) length = s->frames - start;
+
+  if (p[UR_PAD_MUTE_GROUP])
+    for (v = 0; v < UR_VOICES; v++)
+      if (sounds_on(k, v) && k->voice[v].pad != pad && k->voice[v].pad / 12 == pad / 12 && k->pad[k->voice[v].pad][UR_PAD_MUTE_GROUP]) cut(k, v);
+
+  /* the voice: the pad's own one (Key: the one of this note), else a silent one, else the oldest */
+  for (v = 0; v < UR_VOICES; v++)
+    if (sounds_on(k, v) && k->voice[v].pad == pad && (mode != UR_PLAY_KEY || k->voice[v].note == note)) break;
+  if (v < UR_VOICES && (mode == UR_PLAY_LOOP || (mode == UR_PLAY_LEGATO && k->voice[v].held))) {
+    voice = k->voice + v;
+    voice->velocity = limit(velocity, 1, 127);
+    voice->note = note;
+    if (mode == UR_PLAY_LOOP) voice->silent = !voice->silent;
+    refresh(k, v);
+    return;
+  }
+  if (v == UR_VOICES) for (v = 0; v < UR_VOICES && sounds_on(k, v); v++) {}
+  if (v == UR_VOICES) for (v = 0, i = 1; i < UR_VOICES; i++) if (k->notes - k->voice[i].age > k->notes - k->voice[v].age) v = i;
+
+  voice = k->voice + v;
+  voice->pad = pad; voice->note = note; voice->velocity = limit(velocity, 1, 127);
+  voice->held = 1; voice->silent = 0; voice->age = ++k->notes;
+  at = k->base + INSTRUMENTS + (ur_u32)v * INSTRUMENT_SIZE;
+  memset(k->ram + at, 0, INSTRUMENT_SIZE);
+  w16(k, at + 2, (ur_u32)s->rate);
+  w32(k, at + 4, PATCHES + (ur_u32)v * UR_PATCH);
+  w32(k, at + 8, s->at + start - k->base);
+  w32(k, at + 12, length);
+  if (mode == UR_PLAY_LOOP) w32(k, at + 20, length);
+  make_patch(k, voice, k->ram + k->base + PATCHES + v * UR_PATCH);
+  core(k, HY_NOTE_ON, v, v + 1, BASE_NOTE);
+}
+
+void ur_key_off(ur_kit *k, int pad, int note) {
+  int v;
+  if (pad < 0 || pad >= UR_PADS) return;
+  if (k->pad[pad][UR_PAD_PLAY_MODE] != UR_PLAY_KEY && k->pad[pad][UR_PAD_PLAY_MODE] != UR_PLAY_LEGATO) return;
+  for (v = 0; v < UR_VOICES; v++)
+    if (k->voice[v].held && k->voice[v].pad == pad && k->voice[v].note == note) {
+      k->voice[v].held = 0;
+      if (sounds_on(k, v)) core(k, HY_NOTE_OFF, v, 0, 0);
+    }
+}
+
+/* A pad alone plays its sound as it is: at the root note. */
+void ur_note_on(ur_kit *k, int pad, int velocity) {
+  if (pad >= 0 && pad < UR_PADS) ur_key_on(k, pad, k->pad[pad][UR_PAD_ROOT_NOTE], velocity);
+}
+void ur_note_off(ur_kit *k, int pad) {
+  if (pad >= 0 && pad < UR_PADS) ur_key_off(k, pad, k->pad[pad][UR_PAD_ROOT_NOTE]);
+}
+
+void ur_all_off(ur_kit *k) {
+  int v;
+  for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v)) cut(k, v);
+}
+
+/* One block. Its four Paula channels stand behind each other, each on a multiple of 16 bytes: 0 left, 1 right (high bytes,
+ * volume 64), 2 right, 3 left (low six bits, volume 1). */
+ur_u32 ur_render(ur_kit *k) {
+  const ur_u32 line = (ur_u32)((k->block + 15) & ~15), d[3] = {0};
+  ur_u32 a[5];
+  int i;
+  a[0] = k->work;
+  for (i = 0; i < 4; i++) a[i + 1] = k->out + (ur_u32)i * line;
+  k->call(k->host, HY_MIX_BLOCK, a, d);
+  return k->out;
+}

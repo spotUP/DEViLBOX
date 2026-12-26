@@ -299,6 +299,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Music',
     color: 'text-accent-highlight',
   },
+  UpRoughTing: {
+    type: 'UpRoughTing',
+    categories: [], // Out of the browser until its front is connected to the store
+    name: 'Up Rough Ting',
+    shortName: 'Up Rough Ting',
+    description: 'Sampler groovebox: 48 pads in four groups over the Amiga Hybrid core',
+    bestFor: ['Drums', 'Samples', 'Dub'],
+    icon: 'Drum',
+    color: 'text-accent-highlight',
+  },
   Chordism: {
     type: 'Chordism',
     categories: ['open-firmware'],

@@ -95,3 +95,12 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
     row('knobY', 'Knob Y Moves', 0, 53, 32, 'synth control'),
   ],
 };
+
+/** A sound of the kit, by its number (pad control Sound). The frames are little-endian 16 bit in base64, so any save keeps them. */
+export interface UpRoughTingSound { number: number; name: string; rate: number; channels: 1 | 2; pcm: string }
+
+/** What an instrument stores: only the controls that were moved, `config.pad[3].amplitude`. */
+export type UpRoughTingConfig = Partial<Record<UpRoughTingBlock, Record<number, Record<string, number>>>> & { sounds?: UpRoughTingSound[] };
+
+/** The first note of the 48 pads, C-2 in MIDI numbers 36. */
+export const UP_ROUGH_TING_FIRST_NOTE = 36;

@@ -55,6 +55,7 @@ import { Bass303Synth } from '../bass303/Bass303Synth';
 import { DfdAcidSynth } from '../dfd-acid/DfdAcidSynth';
 import { MiniTone303Synth } from '../minitone303/MiniTone303Synth';
 import { Atek303Synth } from '../atek303/Atek303Synth';
+import { UpRoughTingSynth } from '../upRoughTing/UpRoughTingSynth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
@@ -1004,6 +1005,15 @@ export function createMiniTone303(config: InstrumentConfig): Tone.ToneAudioNode 
 export function createAtek303(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new Atek303Synth(config.atek303 || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Atek303', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create Up Rough Ting (48 pads over the Amiga Hybrid's 68k core, WASM; one kit per instrument, shared by the channels)
+ */
+export function createUpRoughTing(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new UpRoughTingSynth(config.upRoughTing || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('UpRoughTing', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

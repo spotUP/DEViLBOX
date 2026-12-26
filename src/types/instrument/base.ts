@@ -219,6 +219,7 @@ export type SynthType =
   | 'LoafBreaker'      // LOAF BREAKER break chopper - Amen loops, slices, rolls and pads (FLEXOR-R/loaf-breaker port, WASM)
   | 'KWasub'           // K-WASUB Bass - wobble, reese, 808, drone bass synth (guizmoh/k-wasub_firmware_for_fm1 port, WASM)
   | 'Dubplate'         // DUBPLATE dub techno engine - pad, bass, acid, pluck, arp, drum kit (KyleWerle/DUBPLATE port, WASM)
+  | 'UpRoughTing'      // Up Rough Ting - sampler groovebox: 48 pads over the Amiga Hybrid's 68k core, WASM
   | 'Chordism'         // Chordism chord synth - four-voice chords, scales, arpeggiator (fm1-chordism port, WASM)
   | 'Monk'             // Monk Vocal Synth - FOF formant singer (MonkSynth by Jonathan Taylor, MIT, WASM)
   // Ported Zynthian Synths

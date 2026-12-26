@@ -1,0 +1,155 @@
+/**
+ * UpRoughTingSynth.ts - Up Rough Ting in DEViLBOX: 48 pads on notes 36 to 83, played by the Amiga Hybrid's 68k core.
+ *
+ * Sound: up-rough-ting/core over amiga-hybrid/core/hy_core.s in up-rough-ting-wasm. Worklet: public/up-rough-ting/UpRoughTing.worklet.js.
+ * Integration pattern: ChordismSynth.
+ */
+
+import type { DevilboxSynth } from '@/types/synth';
+import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
+import { base64ToBytes } from '@/lib/persistence/typedJson';
+import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
+
+const toMidi = (frequency: number | string): number =>
+  typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
+
+/** Block, index, number of the control, value. The order of the blocks is UR_BLOCK_* in ur_core.h; the synth presets wait for their voice. */
+type ControlValue = [block: number, index: number, id: number, value: number];
+const PLAYED: readonly UpRoughTingBlock[] = ['pad', 'group', 'master'];
+
+/** Every control the core has, with what the instrument stores or the start value. */
+export function upRoughTingValues(config: UpRoughTingConfig): ControlValue[] {
+  return PLAYED.flatMap((block, b) => Array.from({ length: UP_ROUGH_TING_BLOCKS[block] }, (_, index) =>
+    UP_ROUGH_TING_PARAMS[block].map((p, id): ControlValue => {
+      const stored = config[block]?.[index]?.[p.key];
+      return [b, index, id, Number.isFinite(stored) ? Math.round(stored as number) : p.def];
+    })).flat());
+}
+
+const sameSounds = (a: readonly UpRoughTingSound[], b: readonly UpRoughTingSound[]): boolean =>
+  a === b || (a.length === b.length && a.every((s, i) => s === b[i] || (s.number === b[i].number && s.rate === b[i].rate && s.channels === b[i].channels && s.pcm === b[i].pcm)));
+
+type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; velocity?: number; time?: number };
+
+export class UpRoughTingSynth implements DevilboxSynth {
+  readonly name = 'UpRoughTingSynth';
+  readonly output: GainNode;
+
+  private worklet: AudioWorkletNode | null = null;
+  private config: UpRoughTingConfig;
+  private values: ControlValue[];
+  private ready = false;
+  private disposed = false;
+  private pendingNotes: NoteMessage[] = [];
+  private initPromise: Promise<void>;
+
+  constructor(config: UpRoughTingConfig = {}) {
+    this.output = getDevilboxAudioContext().createGain();
+    this.config = config;
+    this.values = upRoughTingValues(config);
+    this.initPromise = this.initialize();
+  }
+
+  ensureInitialized(): Promise<void> {
+    return this.initPromise;
+  }
+
+  private async initialize(): Promise<void> {
+    const context = getDevilboxAudioContext();
+    const base = `${import.meta.env.BASE_URL || '/'}up-rough-ting/UpRoughTing`;
+    const load = async (file: string): Promise<Response> => {
+      const response = await fetch(file);
+      if (!response.ok) throw new Error(`Failed to load ${file}: ${response.status}`);
+      return response;
+    };
+    const [, wasmBinary, js] = await Promise.all([
+      addWorkletModuleOnce(context, `${base}.worklet.js`),
+      load(`${base}.wasm`).then((r) => r.arrayBuffer()),
+      load(`${base}.js`).then((r) => r.text()),
+    ]);
+    if (this.disposed) return;
+
+    // The worklet scope has no URL; Emscripten only needs it to exist
+    const jsCode = 'if(typeof URL==="undefined"){globalThis.URL=class{constructor(p,b){this.href=(b||"")+p;this.pathname=p;}};}\n' + js;
+    const worklet = new AudioWorkletNode(context, 'up-rough-ting-processor', { outputChannelCount: [2], numberOfOutputs: 1 });
+    this.worklet = worklet;
+    worklet.port.onmessage = (event) => {
+      if (event.data.type === 'ready') {
+        this.ready = true;
+        worklet.port.postMessage({ type: 'set', values: this.values });
+        this.sendSounds();
+        for (const message of this.pendingNotes) worklet.port.postMessage(message);
+        this.pendingNotes = [];
+      } else if (event.data.type === 'soundsMissing') {
+        console.error('Up Rough Ting: no memory for the sounds', event.data.numbers);
+      } else if (event.data.type === 'error') {
+        console.error('Up Rough Ting error:', event.data.message);
+      }
+    };
+    worklet.port.postMessage({ type: 'init', wasmBinary, jsCode, sampleRate: context.sampleRate });
+    worklet.connect(this.output);
+    try {
+      connectKeepalive(worklet, context);
+    } catch { /* keepalive failed */ }
+  }
+
+  private sendSounds(): void {
+    const sounds = (this.config.sounds ?? []).map(({ number, rate, channels, pcm }) => {
+      const bytes = base64ToBytes(pcm);
+      return { number, rate, channels, pcm: new Int16Array(bytes.buffer, 0, bytes.length >> 1) };
+    });
+    this.worklet?.port.postMessage({ type: 'sounds', sounds }, sounds.map((s) => s.pcm.buffer));
+  }
+
+  applyConfig(config: UpRoughTingConfig): void {
+    const before = this.values, newSounds = !sameSounds(this.config.sounds ?? [], config.sounds ?? []);
+    this.config = config;
+    this.values = upRoughTingValues(config);
+    if (!this.ready || !this.worklet) return;
+    const moved = this.values.filter((v, i) => v[3] !== before[i][3]);
+    if (moved.length) this.worklet.port.postMessage({ type: 'set', values: moved });
+    if (newSounds) this.sendSounds();
+  }
+
+  private send(message: NoteMessage): void {
+    if (this.ready && this.worklet) this.worklet.port.postMessage(message);
+    else this.pendingNotes.push({ ...message, time: undefined });
+  }
+
+  // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
+  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
+    this.send({ type: 'noteOn', note: toMidi(frequency), velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time });
+    return this;
+  }
+
+  triggerRelease(frequency?: number | string, time?: number): this {
+    if (frequency !== undefined) this.send({ type: 'noteOff', note: toMidi(frequency), time });
+    else if (this.ready) this.worklet?.port.postMessage({ type: 'allNotesOff', time });
+    else this.pendingNotes = [];
+    return this;
+  }
+
+  /** `param` is block.index.key, as 'pad.3.amplitude'; the master's index is 0. */
+  set(param: string, value: number): void {
+    const [block, index, key] = param.split('.') as [UpRoughTingBlock, string, string];
+    if (!UP_ROUGH_TING_PARAMS[block]?.some((p) => p.key === key)) return;
+    const at = Number(index);
+    this.applyConfig({ ...this.config, [block]: { ...this.config[block], [at]: { ...this.config[block]?.[at], [key]: value } } });
+  }
+
+  get(param: string): number | undefined {
+    const [block, index, key] = param.split('.') as [UpRoughTingBlock, string, string];
+    const row = UP_ROUGH_TING_PARAMS[block]?.find((p) => p.key === key);
+    return row && (this.config[block]?.[Number(index)]?.[key] ?? row.def);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.worklet) endWorklet(this.worklet);
+    this.worklet = null;
+    this.ready = false;
+  }
+}
