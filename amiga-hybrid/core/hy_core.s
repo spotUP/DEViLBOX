@@ -59,7 +59,7 @@ CMD_DELAY       equ     $09
 CMD_ACID        equ     $12
 CMD_PERIODTO    equ     $15             ; the ProTracker commands, $13 to $1a
 CMD_PERIODTOVOL equ     $18
-CMD_LAST        equ     $1a
+CMD_LAST        equ     $1b
 
 ; effect block, plan section 9.5
 EFFECT_PARAMS   equ     $80             ; number of its first parameter
@@ -267,7 +267,7 @@ hv_tofalls      rs.b    1               ; not 0: the period falls on the way
 hv_wobble       rs.b    1               ; speed and depth of cmd_period_vibrato
 hv_loops        rs.b    1               ; pattern loop: rounds left
 hv_looprow      rs.w    1               ; and its first row
-                rs.w    1               ; free, a record is whole longwords
+hv_start        rs.w    1               ; last sample start, in 256 bytes (commands $0a and $1b)
 hv_sizeof       rs.b    0
 SIDE_PHASES     equ     12
 UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
@@ -1044,6 +1044,7 @@ tab_commands:
         dc.w    cmd_period_to_volume-tab_commands ; 18
         dc.w    cmd_period_vibrato_volume-tab_commands
         dc.w    cmd_loop-tab_commands
+        dc.w    cmd_step-tab_commands      ; 1B
 
 ; Note, instrument and volume of a cell. Registers as in tick; uses d0-d2/a1
 play_cell:
@@ -1446,6 +1447,7 @@ cmd_offset:
         ONCE
         cmp.w   #KIND_SAMPLE,hv_kind(a2)
         bne.s   cmd_exit
+        move.w  d3,hv_start(a2)
         lsl.l   #8,d3
         cmp.l   hv_end(a2),d3
         bls.s   .inside
@@ -1463,6 +1465,37 @@ cmd_break:
         ONCE
         move.w  d4,hs_break(a6)
         rts
+
+; The last start of this track plus a signed step. Past the end it is 0; before
+; the beginning it is the last whole number of steps inside the sample, so both
+; ways visit the same places, also in a sample with twice the bytes.
+cmd_step:
+        tst.w   d5                      ; ONCE, but cmd_exit is too far away
+        bne.s   .exit
+        cmp.w   #KIND_SAMPLE,hv_kind(a2)
+        bne.s   .exit
+        ext.l   d3
+        moveq   #0,d1
+        move.w  hv_start(a2),d1
+        add.l   d3,d1
+        bpl.s   .ahead
+        neg.l   d3
+        move.l  hv_end(a2),d1
+        subq.l  #1,d1
+        bmi.s   .first                  ; no sample
+        lsr.l   #8,d1
+        divu.l  d3,d1
+        mulu.l  d3,d1
+.ahead  move.l  d1,d0
+        lsl.l   #8,d0
+        cmp.l   hv_end(a2),d0
+        blo.s   .start
+.first  moveq   #0,d0
+        moveq   #0,d1
+.start  move.w  d1,hv_start(a2)
+        move.l  d0,hv_pos(a2)
+        clr.l   hv_frac(a2)
+.exit   rts
 
 cmd_speed:
         tst.w   d5

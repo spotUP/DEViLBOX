@@ -1312,6 +1312,17 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
     expect(line(SYNTH_VOICE, [[49, 1, 0, 0x0a0002]], 1)[0].pos).toBe(0);
   });
 
+  it('steps the start of the sample from note to note', () => {
+    const starts = (...commands: number[]) =>
+      line(SAMPLE_VOICE, commands.map((c): Cell => [49, 1, 0, c]), commands.length * 2, { speed: 2 }).filter((_, tick) => tick % 2 === 0).map((v) => v.pos);
+    expect(starts(0x1b0001, 0x1b0001, 0x1b0001, 0x1b0001, 0x1b0001), 'the sample has 4 places').toEqual([256, 512, 768, 0, 256]);
+    expect(starts(0x1bffff, 0x1bffff, 0x1bffff, 0x1bffff, 0x1bffff)).toEqual([768, 512, 256, 0, 768]);
+    expect(starts(0x0a0002, 0x1b0001, 0, 0x1b0000), 'from an offset; a note without the command is at the beginning and does not count').toEqual([512, 768, 0, 768]);
+    expect(starts(0x1b7fff, 0x1b8000)).toEqual([0, 0]);
+    expect(line({ ...SAMPLE_VOICE, loop: 0 }, [[49, 1, 0, 0x1bffff]], 1)[0].pos).toBe(768);
+    expect(line(SYNTH_VOICE, [[49, 1, 0, 0x1b0001]], 1)[0].pos).toBe(0);
+  });
+
   it('sets and slides working patch and effect bytes within their limits, and an instrument brings the patch back', () => {
     const cutoff = SYNTH.wave1 + 8; // byte 21 of the subtractive patch
     const swept = line(SYNTH_VOICE, [[49, 1, 0, 0x100000 | cutoff << 8 | 100], [0, 0, 0, 0x110000 | cutoff << 8 | 0xc0], [0, 1]], 9);
@@ -1890,10 +1901,75 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
   it('rejects cells the player cannot play', () => {
     const cell = (c: Cell) => verdict(file([SAMPLE_VOICE], { patterns: [[[c]]] }));
     expect([[98], [1, 2], [0, 0, 66], [0, 0, 0, 1], [0, 0, 0, 0x0b0001], [0, 0, 0, 0x0d0000], [0, 0, 0, 0x0e0000], [0, 0, 0, 0x0f0000], [0, 0, 0, 0x120004],
-      [0, 0, 0, 0x1b0000], [0, 0, 0, 0x080100],
+      [0, 0, 0, 0x1c0000], [0, 0, 0, 0x080100],
       [0, 0, 0, 0x130101], [0, 0, 0, 0x170101], [0, 0, 0, 0x1a0010]].map((c) => cell(c as Cell)).filter((v) => v === 'ok')).toEqual([]);
     expect(cell([OFF, 1, 65, 0x0b0000])).toBe('ok');
-    expect([0x1300ff, 0x1400ff, 0x150000, 0x1600ff, 0x1700ff, 0x1800ff, 0x1900ff, 0x1a000f].map((c) => cell([0, 0, 0, c]))).toEqual(Array(8).fill('ok'));
+    expect([0x1300ff, 0x1400ff, 0x150000, 0x1600ff, 0x1700ff, 0x1800ff, 0x1900ff, 0x1a000f, 0x1b0000, 0x1bffff].map((c) => cell([0, 0, 0, c]))).toEqual(Array(10).fill('ok'));
+  });
+});
+
+describe.skipIf(!TOOLS || !existsSync('/usr/bin/cc'))('Amiga hybrid samples at twice their rate', () => {
+  let work = '', program = '';
+  beforeAll(() => {
+    work = mkdtempSync(join(tmpdir(), 'hydouble-'));
+    program = join(work, 'double');
+    execFileSync('cc', ['-std=c89', '-pedantic', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', '-DHY_DOUBLE_MAIN', '-o', program,
+      resolve(ROOT, 'amiga-hybrid/core/hy_double.c')]);
+  });
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+  /** The doubled song; the program also runs hy_validate over it. */
+  const doubled = (f: Buffer) => {
+    writeFileSync(join(work, 'in'), f);
+    execFileSync(program, [join(work, 'in'), join(work, 'out')], { stdio: 'pipe' });
+    return readFileSync(join(work, 'out'));
+  };
+  const memory = (f: Buffer) => {
+    const ram = Buffer.alloc(0x200000);
+    core?.copy(ram, 0x1000);
+    f.copy(ram, SONG);
+    return ram;
+  };
+  const RATE = 8287, CYCLES = 128;
+  const sine = Array.from({ length: 1024 }, (_, i) => Math.round(100 * Math.sin((2 * Math.PI * CYCLES * i) / 1024)));
+  /** Everything that is not the sine, in dB below it. */
+  const error = (f: Buffer) => {
+    const blocks = 8, at = (b: number, c: number) => 0x100000 + (b * 4 + c) * BLOCK;
+    const { ram } = run(memory(f), [init(), noteOn(0, 1, BASE), ...Array.from({ length: blocks }, (_, b) => [0x1000 + ENTRY.mixBlock, WORK, at(b, 0), at(b, 1), at(b, 2), at(b, 3)])]);
+    const x = Array.from({ length: blocks * BLOCK }, (_, i) => ram.readInt8(at(Math.floor(i / BLOCK), 0) + i % BLOCK) * 64 + ram[at(Math.floor(i / BLOCK), 3) + i % BLOCK]).slice(BLOCK);
+    const turn = (2 * Math.PI * RATE * CYCLES) / 1024 / MIX_RATE;
+    const [a, b] = [Math.cos, Math.sin].map((g) => (2 / x.length) * x.reduce((sum, v, i) => sum + v * g(turn * i), 0));
+    const rest = x.reduce((sum, v, i) => sum + (v - a * Math.cos(turn * i) - b * Math.sin(turn * i)) ** 2, 0) / x.length;
+    return 10 * Math.log10(rest / ((a * a + b * b) / 2));
+  };
+
+  it('comes closer to the wave with the same plain loop', () => {
+    const tone = (switches: number) => file([{ sample: sine, loop: 1024, rate: RATE, patch: { switches } }], { patterns: [[[[]]]] });
+    const [plain, twice] = [error(tone(0)), error(doubled(tone(1)))];
+    expect(plain).toBeGreaterThan(-20); // the pitch of both is right, or the rest would be the whole sine
+    expect(twice).toBeLessThan(plain - 5);
+  });
+
+  it('keeps every byte, doubles sizes, rate and offsets, and switches interpolation off', () => {
+    const f = file([{ ...SAMPLE_VOICE, loop: 512, rate: RATE, patch: { switches: 1 } }], { patterns: [[[[49, 1, 0, 0x0a0002]], [[49, 1, 0, 0x1bffff]], [[49, 1, 0, 0x0affff]]]] });
+    const g = doubled(f), own = 0x200, patch = g.readUInt32BE(own + 4), data = g.readUInt32BE(own + 8);
+    expect([g.readUInt16BE(own + 2), ...[12, 16, 20].map((at) => g.readUInt32BE(own + at))]).toEqual([RATE * 2, 2048, 1024, 1024]);
+    expect(Array.from({ length: 1024 }, (_, i) => g.readInt8(data + i * 2))).toEqual(saw);
+    expect(g[patch + PATCH.switches]).toBe(0);
+    expect([0, 1, 2].map((row) => g.readUInt16BE(PLACE.cells + row * 6 + 4))).toEqual([4, 0xfffe, 0xffff]);
+    expect(g.length).toBe(g.readUInt32BE(0x38));
+  });
+
+  it('steps through the same places', () => {
+    const steps = file([{ ...SAMPLE_VOICE, rate: RATE }], { patterns: [[3, -1, -1, -1, -1, 2, 2].map((n) => [[49, 1, 0, 0x1b0000 | (n & 0xffff)]])], speed: 1 });
+    const places = (f: Buffer) => play(memory(f), 1, 7, times(16, block())).states.map((s) => s.voices[0].pos);
+    expect(places(steps)).toEqual([768, 512, 256, 0, 768, 0, 512]);
+    expect(places(doubled(steps))).toEqual(places(steps).map((p) => p * 2));
+  });
+
+  it('leaves a sample above 32767 Hz as it is, and refuses it beside sample offsets', () => {
+    const high = (command: number) => file([{ ...SAMPLE_VOICE, rate: 33488 }], { patterns: [[[[49, 1, 0, command]]]] });
+    expect(doubled(high(0)).equals(high(0))).toBe(true);
+    for (const command of [0x0a0001, 0x1b0001]) expect(() => doubled(high(command))).toThrow();
   });
 });
 

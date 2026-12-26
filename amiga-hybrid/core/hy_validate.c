@@ -56,7 +56,7 @@ static const char *bad_cell(const unsigned char *cell, unsigned instruments, uns
   }
   if (command >= 0x13 && command <= 0x1A && first) return "unused parameter byte is not zero";
   if (command == 0x1A && second > 15) return "pattern loop above 15 rounds";
-  return command > 0x1A ? "unknown command" : 0;
+  return command > 0x1B ? "unknown command" : 0;
 }
 
 /* Wavetable block, hy_waves.s: 1 to 8 wavetables of 2 to 64 frames with 2^n levels each, 2048 levels at most. */
