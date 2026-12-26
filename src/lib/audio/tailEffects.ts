@@ -47,7 +47,7 @@ export type ReverbOptions = {
 };
 
 /** Noise under an exponential decay; seeded, so the same settings give the same sound. */
-function reverbImpulse(frames: number, channel: number): Float32Array {
+export function reverbImpulse(frames: number, channel: number): Float32Array {
   let seed = 0x6d2b79f5 + channel; // another seed per channel: a stereo sample gets a wide tail
   return Float32Array.from({ length: Math.max(1, frames) }, (_, i) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

@@ -32,6 +32,12 @@ export type SampleExportFormat = (typeof SAMPLE_EXPORT_FORMATS)[number]['value']
 
 // ─── Types ─────────────────────────────────────────────────────────────
 
+/** An effect on the selection or the whole sample. */
+export type ScopedEffect = (buffer: AudioBuffer, scope: EffectScope) => AudioBuffer;
+
+/** Repeat Last Effect: kept outside the hook, so it carries over to the next sample. */
+let lastEffect: { label: string; effect: ScopedEffect } | null = null;
+
 export type DragTarget = 'loopStart' | 'loopEnd' | 'selection' | null;
 export type { LoopType } from '@/utils/audio/sampleLoopView';
 
@@ -150,10 +156,20 @@ export interface SampleEditorState {
   doReverb: (opts: ReverbOptions) => Promise<void>;
   doConvolution: (impulse: AudioBuffer, opts: ConvolutionOptions) => Promise<void>;
   doDelay: (opts: DelayOptions) => Promise<void>;
+  applyScoped: (label: string, effect: ScopedEffect) => Promise<void>;
+  /** Live listening: put the effect into the playing sample without committing it. */
+  listenScoped: (label: string, effect: ScopedEffect) => Promise<void>;
+  /** Take a listened effect back. */
+  cancelListen: () => void;
+  repeatLastEffect: () => Promise<void>;
+  /** Name of the effect Repeat Last Effect would apply, or null. */
+  lastEffectLabel: string | null;
   /** Fold the selection (or the whole sample) into a forward loop of half its length. */
   doLoopFold: (crossfade: boolean) => Promise<void>;
   /** Replace the sample with the additive envelope synth's render. */
   doAdditive: (opts: AdditiveSampleOptions) => Promise<void>;
+  /** Replace the whole sample with generated mono PCM, with undo (MilkySynth). */
+  replaceWithPcm: (pcm: Float32Array, sampleRate: number, label: string, loop?: Partial<SampleLoopView>) => Promise<void>;
   doUndo: () => void;
   doRedo: () => void;
   doExportSample: (format: SampleExportFormat) => Promise<void>;
@@ -537,19 +553,56 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     await applyOperation('Echo', buf => WaveformProcessor.echo(buf, start, end, delay, feedbackPercent / 100));
   }, [audioBuffer, hasSelection, selectionStart, selectionEnd, applyOperation]);
 
-  /** One effect on the selection or the whole sample, following the active loop. */
-  const applyScoped = useCallback(async (label: string, effect: (buf: AudioBuffer, scope: EffectScope) => AudioBuffer) => {
-    if (!audioBuffer) return;
-    const total = audioBuffer.length;
+  const scopeOf = useCallback((buf: AudioBuffer): EffectScope => {
+    const total = buf.length;
     const [start, end] = hasSelection ? [selectionStart, Math.min(selectionEnd, total)] : [0, total];
     const loop: LoopRegion = {
       start: Math.round(loopView.loopStart * total),
       end: Math.round(loopView.loopEnd * total),
       pingPong: loopView.loopType === 'pingpong',
     };
-    const active = loopView.loopEnabled && loop.end - loop.start > 1;
-    await applyOperation(label, (buf) => effect(buf, { start, end, loop: active ? loop : null }));
-  }, [audioBuffer, hasSelection, selectionStart, selectionEnd, loopView, applyOperation]);
+    return { start, end, loop: loopView.loopEnabled && loop.end - loop.start > 1 ? loop : null };
+  }, [hasSelection, selectionStart, selectionEnd, loopView]);
+
+  /** The sample as it was before live listening began, and what the effect works on. Its undo step is already pushed. */
+  const listenRef = useRef<{ base: AudioBuffer; scope: EffectScope } | null>(null);
+  const [lastEffectLabel, setLastEffectLabel] = useState<string | null>(lastEffect?.label ?? null);
+
+  /** One effect on the selection or the whole sample, following the active loop. Remembered for Repeat Last Effect. */
+  const applyScoped = useCallback(async (label: string, effect: ScopedEffect) => {
+    if (!audioBuffer) return;
+    lastEffect = { label, effect };
+    setLastEffectLabel(label);
+    const listened = listenRef.current;
+    listenRef.current = null;
+    if (!listened) { await applyOperation(label, (buf) => effect(buf, scopeOf(buf))); return; }
+    const result = effect(listened.base, listened.scope);
+    setAudioBuffer(result);
+    await onPersistBuffer(result, label);
+    notify.success(label);
+  }, [audioBuffer, scopeOf, applyOperation, onPersistBuffer]);
+
+  /** Live listening: the effect goes into the playing sample at once; applyScoped keeps it, cancelListen takes it back. */
+  const listenScoped = useCallback(async (label: string, effect: ScopedEffect) => {
+    if (!audioBuffer) return;
+    if (!listenRef.current) {
+      pushUndo(label);
+      listenRef.current = { base: audioBuffer, scope: scopeOf(audioBuffer) };
+    }
+    const result = effect(listenRef.current.base, listenRef.current.scope);
+    setAudioBuffer(result);
+    await onPersistBuffer(result, label);
+  }, [audioBuffer, scopeOf, pushUndo, onPersistBuffer]);
+
+  const cancelListen = useCallback(() => {
+    if (!listenRef.current) return;
+    listenRef.current = null;
+    doUndo();
+  }, [doUndo]);
+
+  const repeatLastEffect = useCallback(async () => {
+    if (lastEffect) await applyScoped(lastEffect.label, lastEffect.effect);
+  }, [applyScoped]);
 
   const doReverb = useCallback((o: ReverbOptions) => applyScoped('Reverb', (buf, scope) => reverbSample(buf, scope, o)), [applyScoped]);
   const doConvolution = useCallback((impulse: AudioBuffer, o: ConvolutionOptions) =>
@@ -696,8 +749,9 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     doCut, doCopy, doPaste, doCrop, doDelete, doSilence,
     doFadeIn, doFadeOut, doVolumeUp, doVolumeDown,
     doReverse, doNormalize, doDcRemoval,
-    doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech, doEcho, doAdditive,
+    doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech, doEcho, doAdditive, replaceWithPcm,
     doReverb, doConvolution, doDelay, doLoopFold,
+    applyScoped, listenScoped, cancelListen, repeatLastEffect, lastEffectLabel,
     doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop, autoCrossfadeMs: autoXfadeMs,
     params, updateParam, updateParams: onUpdateParams,
   };

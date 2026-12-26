@@ -116,7 +116,7 @@ export function applyTailEffect(buffer: AudioBuffer, opts: TailEffectOptions, re
 }
 
 /** Clamp to full scale, on the 8-bit grid when the source is 8-bit. */
-function toGrid(v: number, eightBit: boolean): number {
+export function toGrid(v: number, eightBit: boolean): number {
   return eightBit ? Math.max(-128, Math.min(127, Math.round(v * 128))) / 128 : Math.max(-1, Math.min(1, v));
 }
 

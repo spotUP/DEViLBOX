@@ -49,9 +49,10 @@ import { SampleStretchDialog } from './SampleStretchDialog';
 import { SampleSpeechDialog } from './SampleSpeechDialog';
 import { SampleEchoDialog } from './SampleEchoDialog';
 import { SampleAdditiveDialog } from './SampleAdditiveDialog';
+import { SampleMilkySynth } from './SampleMilkySynthDialog';
 import { SampleEffectDialog } from './SampleEffectDialog';
 import { SampleConvolutionDialog } from './SampleConvolutionDialog';
-import { DELAY_KNOBS, REVERB_KNOBS } from './sampleEffectKnobs';
+import { SAMPLE_EFFECTS, type SampleEffect, type SampleEffectId } from './sampleEffectKnobs';
 import { SampleValueDialog, type SampleValueKind } from './SampleValueDialog';
 import { BeatSyncDialog } from './BeatSyncDialog';
 import { BeatSlicerPanel } from './BeatSlicerPanel';
@@ -107,6 +108,17 @@ const OCTAVE_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 const CANVAS_H = 150;
 const MINIMAP_H = 20;
 const DEFAULT_CANVAS_W = 1120;
+
+/** A named group of toolbar buttons. */
+const ToolGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="flex flex-wrap items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
+    <span className="text-[10px] text-text-muted px-1">{label}</span>
+    {children}
+  </div>
+);
+
+/** Knob values each effect was last applied with: its dialog opens with them. */
+const lastEffectValues: Partial<Record<SampleEffectId, Record<string, number>>> = {};
 
 // ─── Icon button helper ────────────────────────────────────────────────
 
@@ -210,7 +222,17 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   const [showSpeech, setShowSpeech] = React.useState(false);
   const [showEcho, setShowEcho] = React.useState(false);
   const [showAdditive, setShowAdditive] = React.useState(false);
-  const [effectDialog, setEffectDialog] = React.useState<'reverb' | 'convolution' | 'delay' | null>(null);
+  const [effectDialog, setEffectDialog] = React.useState<SampleEffectId | 'convolution' | null>(null);
+  const openEffect: SampleEffect | null = effectDialog && effectDialog !== 'convolution' ? SAMPLE_EFFECTS[effectDialog] : null;
+  const effectButton = (id: SampleEffectId) => {
+    const effect: SampleEffect = SAMPLE_EFFECTS[id];
+    return (
+      <Button key={id} variant="ghost" size="sm" onClick={() => setEffectDialog(id)} disabled={!audioBuffer || (effect.clipboard && !clipboardBuffer)}
+        title={effect.clipboard && !clipboardBuffer ? `${effect.title}. Copy something first` : effect.title}>
+        {effect.label}
+      </Button>
+    );
+  };
 
   // ─── Persist callbacks for the state hook ────────────────────────
   const onPersistBuffer = useCallback(
@@ -326,10 +348,13 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     doSpeech,
     doEcho,
     doAdditive,
-    doReverb,
     doConvolution,
-    doDelay,
     doLoopFold,
+    applyScoped,
+    listenScoped,
+    cancelListen,
+    repeatLastEffect,
+    lastEffectLabel,
     doUndo,
     doRedo,
     doExportSample,
@@ -1779,7 +1804,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             <div className="w-px h-6 bg-dark-border mx-1" />
 
             {/* Clipboard */}
-            <div className="flex flex-wrap items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
+            <ToolGroup label="Clipboard">
               <IconBtn onClick={doCut} title="Cut (Ctrl+X)" disabled={!hasSelection}><Scissors size={13} /></IconBtn>
               <IconBtn onClick={doCopy} title="Copy (Ctrl+C)" disabled={!hasSelection}><Copy size={13} /></IconBtn>
               <IconBtn onClick={doPaste} title="Paste (Ctrl+V)" disabled={!clipboardBuffer}><ClipboardPaste size={13} /></IconBtn>
@@ -1788,20 +1813,52 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               <IconBtn onClick={doSilence} title="Silence selection" disabled={!hasSelection}><VolumeX size={13} /></IconBtn>
               <Button variant="ghost" size="sm" onClick={doPasteReplace} disabled={!clipboardBuffer} title="Paste over existing audio">Paste Replace</Button>
               <Button variant="ghost" size="sm" onClick={doPasteMix} disabled={!clipboardBuffer} title="Paste mixed onto existing audio">Paste Mix</Button>
+            </ToolGroup>
+
+            <ToolGroup label="Length">
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('insertSilence')} title="Insert silence at selection start or the end">Insert Silence</Button>
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('resize')} title="Resize to a frame count">Resize</Button>
-              <Button variant="ghost" size="sm" onClick={() => setValueDialog('amplify')} title="Amplify by a percentage">Amplify</Button>
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('resample')} title="Resample to a new rate">Resample</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowStretch(true)} title="Change speed, optionally keeping the pitch">Speed</Button>
-              <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM or the Amiga Narrator">Text to Speech</Button>
+              {effectButton('grainStretch')}
+            </ToolGroup>
+
+            <ToolGroup label="Level">
+              <Button variant="ghost" size="sm" onClick={() => setValueDialog('amplify')} title="Amplify by a percentage">Amplify</Button>
+              {effectButton('compressor')}
+              {effectButton('saturation')}
+            </ToolGroup>
+
+            <ToolGroup label="Tone">
+              {(['sweptFilter', 'exciter', 'equaliser3', 'equaliser10'] as const).map(effectButton)}
+            </ToolGroup>
+
+            <ToolGroup label="Space">
               <Button variant="ghost" size="sm" onClick={() => setShowEcho(true)} disabled={!audioBuffer} title="Feedback echo into the selection or the whole sample">Echo</Button>
-              <Button variant="ghost" size="sm" onClick={() => setShowAdditive(true)} title="Replace the sample with an additive synth render (harmonics + envelope)">Additive Synth</Button>
-              <Button variant="ghost" size="sm" onClick={() => setEffectDialog('reverb')} disabled={!audioBuffer} title="Reverb on the selection or the whole sample; the tail goes into the loop, or lengthens a sample without one">Reverb</Button>
+              {effectButton('reverb')}
               <Button variant="ghost" size="sm" onClick={() => setEffectDialog('convolution')} disabled={!audioBuffer} title="Convolve with another sample or the clipboard; the tail goes into the loop, or lengthens a sample without one">Convolution</Button>
-              <Button variant="ghost" size="sm" onClick={() => setEffectDialog('delay')} disabled={!audioBuffer} title="Delay with detune, band-pass and saturation; the tail goes into the loop, or lengthens a sample without one">Delay</Button>
+              {effectButton('delay')}
+            </ToolGroup>
+
+            <ToolGroup label="Clipboard as Modulator">
+              {(['amplitudeModulation', 'frequencyModulation', 'phaseModulation', 'flanger', 'vocoder', 'selectiveEqualiser', 'pasteMixStretched', 'pasteMixRepeated'] as const).map(effectButton)}
+            </ToolGroup>
+
+            <ToolGroup label="Loop">
               <Button variant="ghost" size="sm" onClick={() => void doLoopFold(false)} disabled={!audioBuffer} title="Lay the second half of the selection or the sample over the first and loop it">Loop Fold</Button>
               <Button variant="ghost" size="sm" onClick={() => void doLoopFold(true)} disabled={!audioBuffer} title="Cross-fade the second half of the selection or the sample into the first and loop it without a seam">Loop Fold Cross-fade</Button>
-            </div>
+            </ToolGroup>
+
+            <ToolGroup label="Create">
+              <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM or the Amiga Narrator">Text to Speech</Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowAdditive(true)} title="Replace the sample with an additive synth render (harmonics + envelope)">Additive Synth</Button>
+              <SampleMilkySynth name={instrument.name} onRender={(pcm, rate, loop, presetName) => { void s.replaceWithPcm(pcm, rate, 'MilkySynth', loop); if (presetName) updateInstrument(instrument.id, { name: presetName }); }} />
+            </ToolGroup>
+
+            <Button variant="default" size="sm" onClick={() => void repeatLastEffect()} disabled={!audioBuffer || !lastEffectLabel}
+              title={lastEffectLabel ? `Apply ${lastEffectLabel} again with the same settings, to this or any other sample` : 'Applies the last effect again with the same settings; no effect used yet'}>
+              Repeat Last Effect
+            </Button>
 
             <div className="w-px h-6 bg-dark-border mx-1" />
 
@@ -2111,21 +2168,23 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         onApply={(opts) => { setShowAdditive(false); void doAdditive(opts); }}
       />
 
-      <SampleEffectDialog
-        isOpen={effectDialog === 'reverb'}
-        title="Reverb"
-        knobs={REVERB_KNOBS}
-        onClose={() => setEffectDialog(null)}
-        onApply={(opts) => { setEffectDialog(null); void doReverb(opts); }}
-      />
-
-      <SampleEffectDialog
-        isOpen={effectDialog === 'delay'}
-        title="Delay"
-        knobs={DELAY_KNOBS}
-        onClose={() => setEffectDialog(null)}
-        onApply={(opts) => { setEffectDialog(null); void doDelay(opts); }}
-      />
+      {openEffect && effectDialog && effectDialog !== 'convolution' && (
+        <SampleEffectDialog
+          key={effectDialog}
+          isOpen
+          title={openEffect.label}
+          knobs={openEffect.knobs}
+          initial={lastEffectValues[effectDialog]}
+          onClose={() => { cancelListen(); setEffectDialog(null); }}
+          onListen={(values) => void listenScoped(openEffect.label, (buf, scope) => openEffect.run(buf, scope, values, clipboardBuffer))}
+          onListenEnd={cancelListen}
+          onApply={(values) => {
+            lastEffectValues[effectDialog] = values;
+            setEffectDialog(null);
+            void applyScoped(openEffect.label, (buf, scope) => openEffect.run(buf, scope, values, clipboardBuffer));
+          }}
+        />
+      )}
 
       <SampleConvolutionDialog
         isOpen={effectDialog === 'convolution'}
