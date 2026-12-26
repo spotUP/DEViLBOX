@@ -26,6 +26,8 @@ import { BREAKPOINTS } from '@hooks/useBreakpoint';
 
 export interface MenuDivider {
   type: 'divider';
+  /** Name of the group that starts here: a long menu is found by its headings. */
+  label?: string;
 }
 
 export interface MenuItem {
@@ -349,7 +351,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           if (!item) return null;
 
           if (item.type === 'divider') {
-            return (
+            return item.label ? (
+              <div key={`divider-${index}`} role="separator" className="mt-1 mx-2 pt-1.5 pb-0.5 border-t border-dark-border font-sans text-[10px] text-text-muted">
+                {item.label}
+              </div>
+            ) : (
               <div
                 key={`divider-${index}`}
                 className="h-px bg-dark-border my-1 mx-2"

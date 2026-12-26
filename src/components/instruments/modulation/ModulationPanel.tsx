@@ -142,11 +142,10 @@ const SourceCard: React.FC<SourceCardProps> = ({ instrumentId, source, routes, a
           className={`flex-1 min-w-0 px-1 ${FIELD_CLASS} focus:outline-none focus:ring-1 focus:ring-accent-primary`}
           onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== source.name) renameModulationSource(instrumentId, source.id, name); else e.target.value = source.name; }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); e.stopPropagation(); }} />
-        <Button size="sm" className="font-normal" variant={assigning ? 'primary' : 'default'} aria-pressed={assigning}
-          title={assigning ? 'Stop assigning' : `Choose a knob for ${source.name} to move`}
-          onClick={() => (assigning ? stopAssigning() : assign(instrumentId, source.id))}>
-          {assigning ? 'Assigning' : 'Assign'}
-        </Button>
+        {/* A button says what a press does. While this source waits for its knob that is a state, so it is text; the one way to stop is in the bar above. */}
+        {assigning
+          ? <span className="px-1 text-[11px] text-accent-primary">Waiting for a knob</span>
+          : <Button size="sm" className="font-normal" title={`Choose a knob for ${source.name} to move`} onClick={() => assign(instrumentId, source.id)}>Assign</Button>}
         {source.kind !== 'macro' && (
           <Button variant="icon" size="icon" aria-label={`Remove ${source.name}`} title={`Remove ${source.name} and its connections`}
             onClick={() => { if (assigning) stopAssigning(); removeModulator(instrumentId, source.id); }}><X size={14} /></Button>
@@ -155,7 +154,7 @@ const SourceCard: React.FC<SourceCardProps> = ({ instrumentId, source, routes, a
       {source.kind !== 'macro' && <SourceControls instrumentId={instrumentId} source={source} />}
       <ul className="flex flex-col gap-1 border-t border-dark-border pt-1.5">
         {routes.length === 0 && (
-          <li className="text-[11px] text-text-muted">{assigning ? 'Waiting for you to choose a knob.' : 'Moves no knob yet. Press Assign, then click a knob.'}</li>
+          <li className="text-[11px] text-text-muted">{assigning ? 'Moves no knob yet.' : 'Moves no knob yet. Press Assign, then click a knob.'}</li>
         )}
         {routes.map((route) => <RouteRow key={route.parameter} instrumentId={instrumentId} source={source} route={route} target={targetName(route.parameter)} />)}
       </ul>
@@ -220,23 +219,30 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
         </h3>
         {/* Folded, a knob that moves by itself still has its reason on the page. */}
         {!open && routes.length > 0 && <span className="text-[11px] text-text-secondary">{`${routes.length} ${routes.length === 1 ? 'knob' : 'knobs'} connected`}</span>}
-        {open && <>
         {/* Wide enough to stand on a line of its own in a narrow editor, never squeezed beside the buttons. */}
-        <span className="flex-1 basis-72 min-w-0 flex" role="status">
-          {/* The next step while assigning is the one sentence that must not be missed: larger, on a filled bar. */}
-          <span className={assigning ? 'px-2 py-1 rounded bg-accent-primary text-text-inverse text-xs leading-normal' : 'text-[11px] leading-normal text-text-secondary'}>
-            {assigning ? (marked || offScreen.length ? `${nextStep} ${assigning.name} will move it.` : nextStep)
-              : targets.length ? 'A macro or modulator turns knobs for you. Press Assign on one, then click the knob it should move.'
-                : 'This instrument has no knob that a macro or modulator can move yet.'}
+        {open && !assigning && (
+          <span className="flex-1 basis-72 min-w-0 text-[11px] leading-normal text-text-secondary" role="status">
+            {targets.length ? 'A macro or modulator turns knobs for you. Press Assign on one, then click the knob it should move.'
+              : 'This instrument has no knob that a macro or modulator can move yet.'}
           </span>
+        )}
+        {/* Folded too (owner 2026-12-26: "where is the add lfo button?"): the one line the folded panel takes holds them. */}
+        <span className="ml-auto flex flex-wrap gap-2">
+          {KINDS.map(({ kind, label }) => (
+            // A new modulator moves nothing until it has a knob: it unfolds the panel and asks for one at once.
+            <Button key={kind} size="sm" className="font-normal" title={`${label}, then click the knob it should move`}
+              onClick={() => { const id = addModulator(instrumentId, kind); if (id) { setOpen(true); assign(instrumentId, id); } }}>{label}</Button>
+          ))}
         </span>
-        {assigning && <Button size="sm" className="font-normal" title="Stop assigning (Escape)" onClick={stopAssigning}>Cancel</Button>}
-        {KINDS.map(({ kind, label }) => (
-          // A new modulator moves nothing until it has a knob: it asks for one at once.
-          <Button key={kind} size="sm" className="font-normal" title={`${label}, then click the knob it should move`}
-            onClick={() => { const id = addModulator(instrumentId, kind); if (id) assign(instrumentId, id); }}>{label}</Button>
-        ))}
-        </>}
+        {/* The next step while assigning is the one sentence that must not be missed: a filled band across the whole panel, with the one way to stop in it. */}
+        {open && assigning && (
+          <div className="basis-full flex flex-wrap items-center gap-2 px-2 py-1 rounded bg-accent-primary text-text-inverse">
+            <span className="flex-1 min-w-0 text-xs leading-normal" role="status">
+              {marked || offScreen.length ? `${nextStep} ${assigning.name} will move it.` : nextStep}
+            </span>
+            <Button size="sm" className="font-normal" title="Stop without connecting a knob (Escape)" onClick={stopAssigning}>Stop assigning</Button>
+          </div>
+        )}
       </div>
       {open && offScreen.length > 0 && (
         <div className="flex flex-col gap-1">

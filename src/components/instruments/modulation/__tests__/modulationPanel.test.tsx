@@ -84,10 +84,13 @@ it('shows four macros, every knob, and no Add button until a source is chosen', 
 });
 
 it('choose a source, connect a knob, change the amount, remove the connection, undo', () => {
-  const { card, bar, getByLabelText, getByRole, queryByText, queryByLabelText } = open();
+  const { card, bar, getByLabelText, getByRole, getAllByRole, getByText, queryByText, queryByLabelText } = open();
   fireEvent.click(card('macro1').getByText('Assign'));
   expect(getByRole('status').textContent).toBe('Now click a marked knob, or press Add in the list below. Macro 1 will move it.');
-  expect(card('macro1').getByText('Assigning').getAttribute('aria-pressed')).toBe('true');
+  // The state is text, never a button (owner 2026-12-26: a button that says "Assigning" is misleading); one button stops, and it says so.
+  expect(card('macro1').getByText('Waiting for a knob').closest('button')).toBeNull();
+  expect(card('macro1').queryByRole('button', { name: /Assign/ })).toBeNull();
+  expect(getAllByRole('button', { name: /Stop|Cancel|Assigning/ }).map((b) => b.textContent)).toEqual(['Stop assigning']);
   // A macro may not move a macro: its own knobs offer no Add.
   expect(queryByLabelText('Add Macro 2 to Macro 1')).toBeNull();
   // A knob of another page has an Add button in the panel; a knob of this page is clicked itself.
@@ -102,7 +105,8 @@ it('choose a source, connect a knob, change the amount, remove the connection, u
   // A connected knob is not offered a second time.
   fireEvent.click(card('macro1').getByText('Assign'));
   expect(queryByLabelText(`Add ${LEVEL_NAME} to Macro 1`)).toBeNull();
-  fireEvent.click(card('macro1').getByText('Assigning'));
+  fireEvent.click(getByText('Stop assigning'));
+  expect(useModulationAssign.getState().assigning).toBeNull();
   expect(card('macro1').getByText(LEVEL_NAME)).toBeTruthy();
   expect(bar().dataset.modulated).toBe('true');
 
@@ -224,4 +228,22 @@ it('starts folded, opens from its title, and folding ends a pending connection',
   fireEvent.click(title());
   expect(useModulationAssign.getState().assigning).toBeNull();
   expect(container.querySelectorAll('[data-source]').length).toBe(0);
+});
+
+it('folded, the Add buttons are on its one line: a press adds the modulator, unfolds and asks for a knob; Escape stops', () => {
+  useUIStore.setState({ modulationPanelOpen: false });
+  const { container, getByText, getByRole, queryByText } = open();
+  expect(container.querySelectorAll('[data-source]').length).toBe(0);
+  for (const label of ['Add LFO', 'Add Envelope', 'Add Step Sequencer']) expect(getByText(label).closest('button')?.disabled).toBe(false);
+  fireEvent.click(getByText('Add LFO'));
+  expect(useUIStore.getState().modulationPanelOpen).toBe(true);
+  expect(container.querySelector('[data-source="lfo1"]')).not.toBeNull();
+  expect(useModulationAssign.getState().assigning).toEqual({ instrumentId: 1, sourceId: 'lfo1' });
+  // The instruction and the one way to stop stand together in one band across the panel.
+  expect(getByRole('status').parentElement?.contains(getByText('Stop assigning'))).toBe(true);
+  expect(getByRole('status').textContent).toContain('LFO 1 will move it.');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(useModulationAssign.getState().assigning).toBeNull();
+  expect(queryByText('Stop assigning')).toBeNull();
+  expect(getByText('Add LFO')).toBeTruthy();
 });

@@ -105,7 +105,7 @@ const OWN_ROWS: Record<string, true> = { load: true, 'play-pattern': true, share
 const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void }> = ({ items, onPick }) => (
   <>
     {items.map((item) => {
-      if (item.type === 'divider') return null;
+      if (item.type === 'divider') return item.label ? <h3 key={item.label} className="text-xs font-medium text-text-muted mb-2 px-3 mt-6">{item.label}</h3> : null;
       if (item.submenu) {
         return (
           <React.Fragment key={item.id}>
@@ -289,7 +289,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
 
               <SharedRows items={shared.slice(0, firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
 
-              <h3 className="text-xs font-medium text-text-muted mb-2 px-3 mt-6">Song and Tools</h3>
+              {/* The shared Menu names its own groups from here on. */}
               <SharedRows items={shared.slice(firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
 
               {/* View / Panels */}

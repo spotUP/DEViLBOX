@@ -50,7 +50,7 @@ describe('the Menu of the side rail', () => {
   it('keeps the dialog of an entry open after the Menu closes', () => {
     render(<Rail />);
     fireEvent.click(screen.getByText('Clear All Patterns'));
-    expect(screen.queryByText('Song and Tools')).toBeNull();
+    expect(screen.queryByText('Generate and Up Rough')).toBeNull();
     expect(screen.getByText('Clear Project')).toBeTruthy();
   });
 });

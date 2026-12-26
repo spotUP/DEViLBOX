@@ -34,7 +34,7 @@ import {
   CHORD_TYPES, ARP_PRESETS_UNIQUE,
   chordNotes, invertChord, chordLabel, arpLabel,
 } from '@/lib/chordDefinitions';
-import { Layers, SlidersHorizontal } from 'lucide-react';
+import { AudioWaveform, Layers, SlidersHorizontal } from 'lucide-react';
 import { invertValues, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
 import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '@/engine/keyboard/commands/chop';
 import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
@@ -556,6 +556,9 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
       shortcut: 'Del',
       onClick: handleClear,
     },
+    { type: 'divider' },
+    // Its one entry in the app (owner 2026-12-26 looked for it here, not in the main Menu). Records the selection, or the whole pattern.
+    { id: 'render-to-sample', label: 'Render Pattern to Sample...', icon: <AudioWaveform size={14} />, disabled: !!caps.reason('pattern-grid'), title: caps.reason('pattern-grid') ?? undefined, onClick: () => { useUIStore.getState().openDialogCommand('render-to-sample'); onClose(); } },
     { type: 'divider' },
     // Insert/Delete row
     {
