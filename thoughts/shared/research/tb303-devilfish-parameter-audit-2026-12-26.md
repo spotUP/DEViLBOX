@@ -139,3 +139,48 @@ Names in the app are the colour words only. No source gives a paint value: the s
 | Everything (default, also for a song with no stored front) | all 75: Modded out plus Wide Cutoff, Wide Envelope Modulation and the five pages |
 
 Sound: the engine ignores `devilFish.enabled` (`DB303Synth.ts` `enableDevilFish` is empty; the WASM always applies the Devil Fish values). A smaller front can therefore not bypass a hidden mod today without overwriting its value. Either the engine gets a bypass layer (neutral values sent in place of the hidden ones, in the config path and in each live parameter path, stored values untouched), or the smaller fronts say on the panel that hidden controls stay active.
+
+## Round 2 (2026-12-26): the panel is built from the silver theme's 303
+
+Owner on round 1: "does not use the silver theme components we already have the 303 knobs etc cloned" and "it does not look like a 303 at all".
+Round 2 starts from the silver theme's unit (`src/components/mobile-mock/Db303SilverLook.tsx`, casing of `Db303Mock` in `HardwareMocks.tsx`). The panel file holds placement only.
+
+### Part list: round 1 part and the silver part that draws it now
+
+| Visible part (round 1) | Round 1 drew it with | Round 2 draws it with |
+|------------------------|----------------------|-----------------------|
+| Case, flake paint, edge | own gradient in the panel file | `.db303-case` of the silver style sheet (`Db303SilverDefs`) |
+| Top band, middle band, key section | own boxes | `.db303-top`, `.db303-mid`, `.db303-kb` (the three bands of `Db303Mock`) |
+| Name plate | own text | `.db303-plate` (plate with the double underline) |
+| Large main knobs (Tone, Cutoff, Resonance, Envelope Modulation, Decay, Accent, Level) | own svg knob face | `Db303KnobFaceLarge`: the silver knob with the printed scale, same drawing as `Db303KnobFace`, body 64 px (new option of the original, one function draws both) |
+| Small knobs (Waveform, Devil Fish row, page knobs) | own svg knob face | `Db303KnobFace` |
+| On / off switches (Wide Cutoff, Wide Envelope Modulation, Accent Sweep, High Resonance, Korg Filter On, Phaser On and the rest) | design system `Toggle` | `Db303Switch` (lamp over chrome key) |
+| Speed, Muffler, Filter and other short option lists | button rows | `Db303Selector` (rotary dial with printed options; got `value` and `onChange`, its own demo state stays when both are left out) |
+| Page keys (Oscillator, Mojo, LFO, Devil Fish, FX) | own tab buttons | `[role=tab]` paint of the silver style sheet: print block, lamp, chrome key |
+| Engine and Preset menus, long option lists | `CustomSelect` | `CustomSelect` in the silver display window paint (`label button`) |
+| Scope window | own dark glass bar, full width | `.db303-scope` (silver display window), in the head column beside the knobs, 320 px wide |
+| Dimension Mode keys | `Button` row | `Button` in the chrome key paint with the silver lamp colours (`SILVER_LAMP_ON`, `SILVER_LAMP_OFF`) |
+| Step keys and note keys | `AcidStepRow` under the panel, app look | the same `AcidStepRow`, moved into the key section through `AcidStepSlot`; a step is drawn as print block, note print and chrome key from `SILVER_BLOCK`, `SILVER_KEY`, `SILVER_KEY_DOWN` |
+| Case colour | fixed | variables `--db303-case`, `--db303-top`, `--db303-mid`, `--db303-kb` read by the silver style sheet, old value as fallback; one table `TB303_SILVER_CASE` in the panel file |
+
+Parts drawn new, with the reason:
+
+- `AcidStepSlot` (in `AcidStepRow.tsx`): a place holder, draws nothing. The silver unit has no place for the app's step row; the row itself is reused unchanged.
+- Placement rules under `.db303s.tb303hw` in the panel file: sizes and positions only. The silver unit is 775 px wide with 8 knobs; this panel is 1440 px wide with 75 controls.
+- Step key paint (about ten rules): the silver sheet paints its own demo keys by class `.db303-key`; `AcidStepRow` buttons carry other markup, so the same paint values are applied by selector.
+
+### Silver themes unchanged: proof
+
+Editor in `?silver-look` rendered before the first edit and after the last, 1440x900 and 1280x720, compared pixel by pixel.
+The only differing pixels are the live scope trace and the random tip line (3390 and 1038 pixels). Case, knobs, keys and tabs are identical.
+
+### What still differs from a real 303
+
+- The real unit has one row of six knobs and nothing else in the top band; here Level, Waveform (a knob, the unit has a switch) and two switches share it.
+- The key section of the real unit holds a one octave keyboard of 13 keys with function keys left and right. Here it holds the chosen page and the 16 step keys.
+- The real unit has no display window; scope, Engine and Preset stand where the unit has Tempo, Track / Pattern Group and Mode.
+- The Oscillator page has 3 knobs: the key section is half empty on that page.
+- The name plate says DB-303 with an empty logo box.
+- Proportion: the real unit is about 2:1 (300 x 148 mm); the panel is 1440 x 560 (2.6:1) to fit the editor room.
+
+Controls exposed: 75 of 75 (test `tb303DevilFishPanelLosesNothing`).

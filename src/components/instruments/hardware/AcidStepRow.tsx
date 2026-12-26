@@ -2,7 +2,8 @@
  * AcidStepRow.tsx - the step keys under a 303 panel. The steps are the current pattern's notes of this instrument
  * (usePanelSteps.ts): choose a step, then give it a pitch, accent, slide or a rest, as on the machine.
  */
-import React, { useRef, useState } from 'react';
+import React, { createContext, useContext, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@components/ui/Button';
 import { usePhonePortrait } from '@hooks/useBreakpoint';
 import { cellHasTd3Flag, td3FlagToggle, TD3_FLAG_ACCENT, TD3_FLAG_SLIDE } from '@engine/td3Step';
@@ -78,6 +79,18 @@ export const AcidStepRow: React.FC<{ instrumentId?: number }> = ({ instrumentId 
   );
 };
 
+/** Set by WithAcidSteps: a panel that draws its own key section hands over the place for the step keys. */
+const StepSlot = createContext<((place: HTMLElement | null) => void) | null>(null);
+
+/**
+ * The place of the step keys inside a drawn panel (the key section of the TB-303 unit). WithAcidSteps then shows its
+ * one step row here and not under the panel. Outside WithAcidSteps it draws nothing.
+ */
+export const AcidStepSlot: React.FC<{ className?: string }> = ({ className }) => {
+  const take = useContext(StepSlot);
+  return take ? <div ref={take} data-acid-step-slot className={className} /> : null;
+};
+
 /**
  * A 303 panel with its step keys below. The panel's room is the height the keys leave, so the whole panel stays in view
  * and only shrinks. In a very low window the panel keeps a usable height and the two scroll. A phone in portrait has no
@@ -85,10 +98,14 @@ export const AcidStepRow: React.FC<{ instrumentId?: number }> = ({ instrumentId 
  */
 export const WithAcidSteps: React.FC<{ instrumentId?: number; children: React.ReactNode }> = ({ instrumentId, children }) => {
   const onePage = usePhonePortrait();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const row = <AcidStepRow instrumentId={instrumentId} />;
   return (
     <div className="[column-span:all] flex h-full min-h-0 w-full flex-col overflow-y-auto">
-      <div data-panel-room={onePage ? undefined : ''} className={onePage ? 'flex-[1_0_auto]' : 'min-h-40 flex-1 overflow-auto'}>{children}</div>
-      <AcidStepRow instrumentId={instrumentId} />
+      <div data-panel-room={onePage ? undefined : ''} className={onePage ? 'flex-[1_0_auto]' : 'min-h-40 flex-1 overflow-auto'}>
+        <StepSlot.Provider value={setSlot}>{children}</StepSlot.Provider>
+      </div>
+      {slot ? createPortal(row, slot) : row}
     </div>
   );
 };

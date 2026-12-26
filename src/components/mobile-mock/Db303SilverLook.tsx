@@ -65,7 +65,7 @@ export const keyEdge = (ring: string, side: string): string => `0 0 0 1px ${ring
 const KEY_EDGE = keyEdge('#77787a', '#0e0e10');
 const KEY = `border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 0 1px #0e0e10,3px 4px 4px rgba(20,18,26,.5)`;
 const KEY_DOWN = `background-image:linear-gradient(180deg,#e9e9ec 0%,#dcdce0 50%,#c9c9cd 100%);box-shadow:inset 1px 1px 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 3px rgba(20,18,26,.4);transform:translate(1px,1px)`;
-export { KEY as SILVER_KEY, KEY_DOWN as SILVER_KEY_DOWN, LAMP_ON as SILVER_LAMP_ON, LAMP_OFF as SILVER_LAMP_OFF };
+export { KEY as SILVER_KEY, KEY_DOWN as SILVER_KEY_DOWN, LAMP_ON as SILVER_LAMP_ON, LAMP_OFF as SILVER_LAMP_OFF, BLOCK as SILVER_BLOCK };
 const LAMP_OFF = 'background:radial-gradient(circle at 36% 30%,#b06a80 0%,#6b1a3b 38%,#3a0a1c 100%);box-shadow:0 0 0 1px #2a1820,0 1px 0 1px rgba(255,255,255,.5)';
 const LAMP_ON = 'background:radial-gradient(circle at 42% 38%,#fff 0%,#ffd2c8 22%,#f4554f 55%,#c2271f 100%);box-shadow:0 0 0 1px #7a1a16,0 0 7px 3px rgba(244,85,79,.6),0 0 2px 1px rgba(255,190,170,.9)';
 const INK = '#121214';
@@ -75,21 +75,21 @@ const DB303_SILVER_CSS = `
 .db303s{padding:10px 8px 20px;background-color:#35343a;background-image:radial-gradient(140% 100% at 20% 0%,#5d5b64 0%,#3b3a41 50%,#232227 100%)}
 .db303s *{scrollbar-width:thin;scrollbar-color:#8f8c93 transparent}
 .db303s .db303-case{flex:0 1 auto;position:relative;padding:2px 2px 14px;border-radius:5px 5px 4px 4px;
-background:${RIDGE} top/100% 2px no-repeat,linear-gradient(180deg,#e3e6eb 0,#c5c3ce 1px,#b9b6c2 4px,#a7a3af 7px,#aca9b6 10px,#c6c3cc 11px,#cbccd6 13px,#877b7e 13px) bottom/100% 14px no-repeat,linear-gradient(90deg,#f0eff4 0,#dcdae1 1px,rgba(220,218,225,0) 2px,rgba(120,116,134,0) calc(100% - 2px),#8f8c98 100%),${FLAKE},${SHADE},#b4b1be;
+background:${RIDGE} top/100% 2px no-repeat,linear-gradient(180deg,#e3e6eb 0,#c5c3ce 1px,#b9b6c2 4px,#a7a3af 7px,#aca9b6 10px,#c6c3cc 11px,#cbccd6 13px,#877b7e 13px) bottom/100% 14px no-repeat,linear-gradient(90deg,#f0eff4 0,#dcdae1 1px,rgba(220,218,225,0) 2px,rgba(120,116,134,0) calc(100% - 2px),#8f8c98 100%),${FLAKE},${SHADE},var(--db303-case,#b4b1be);
 box-shadow:0 0 0 1px #0b0a0d,1px 3px 3px 1px rgba(0,0,0,.6),7px 14px 18px rgba(0,0,0,.55)}
 .db303s .db303-top{position:relative;padding:8px 8px 9px;border-bottom:2px solid #9a94a1;border-radius:3px 3px 0 0;
-background:${RIDGE} top/100% 1px no-repeat,${UNDER} bottom/100% 7px no-repeat,${FLAKE},${POOL},${SHADE},#cbc9d4;
+background:${RIDGE} top/100% 1px no-repeat,${UNDER} bottom/100% 7px no-repeat,${FLAKE},${POOL},${SHADE},var(--db303-top,#cbc9d4);
 box-shadow:inset 1px 0 0 rgba(255,255,255,.7),inset -1px 0 0 rgba(60,52,96,.25)}
 .db303s .db303-mid{position:relative;margin:0;padding:15px 6px 10px;border:0;border-bottom:2px solid #938b94;border-radius:0;
-background:${RIDGE} 0 1px/100% 1.5px no-repeat,linear-gradient(180deg,#aaa6b4 0,#aaa6b4 1px,rgba(240,244,246,.9) 2.5px,rgba(226,225,233,.5) 4px,rgba(226,225,233,0) 9px) top/100% 9px no-repeat,${UNDER} bottom/100% 12px no-repeat,${FLAKE},${POOL},${SHADE},#bbb8c5;
+background:${RIDGE} 0 1px/100% 1.5px no-repeat,linear-gradient(180deg,#aaa6b4 0,#aaa6b4 1px,rgba(240,244,246,.9) 2.5px,rgba(226,225,233,.5) 4px,rgba(226,225,233,0) 9px) top/100% 9px no-repeat,${UNDER} bottom/100% 12px no-repeat,${FLAKE},${POOL},${SHADE},var(--db303-mid,#bbb8c5);
 box-shadow:inset 1px 0 0 rgba(255,255,255,.6),inset -1px 0 0 rgba(60,52,96,.25),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0}
 .db303s .db303-mid.db303-side{border-bottom:0;border-right:2px solid #938b94;box-shadow:inset 1px 0 0 rgba(255,255,255,.6),2px 0 0 #a39fac,4px 0 0 #a9a3ae,5.5px 0 0 #d9d8e0}
-.db303s .db303-kb{flex:0 1 auto;margin:11px 6px 6px;padding:5px;border:1px solid #85787d;border-radius:2px;background:${FLAKE},${POOL},${SHADE},#c6c6d2;
+.db303s .db303-kb{flex:0 1 auto;margin:11px 6px 6px;padding:5px;border:1px solid #85787d;border-radius:2px;background:${FLAKE},${POOL},${SHADE},var(--db303-kb,#c6c6d2);
 box-shadow:0 0 0 1px #a19da9,0 -1px 0 1px #8e8995,0 1px 0 1px #dfdee6,inset 1px 1px 0 rgba(255,255,255,.8),inset -1px -1px 0 rgba(60,52,96,.22)}
 .db303s .db303-side+.db303-kb{margin:6px 6px 6px 12px}
 /* Paint scrolls with the controls: every scroll area positions its layers on the scrolled content. */
 .db303s .db303-mid.db303-side,.db303s .db303-kb{background-attachment:local}
-.db303s .db303-scroll{background:${FLAKE},${POOL},${SHADE},#c6c6d2;background-attachment:local}
+.db303s .db303-scroll{background:${FLAKE},${POOL},${SHADE},var(--db303-kb,#c6c6d2);background-attachment:local}
 .db303s .db303-groove{background:${POOL};border:0;border-radius:1px;box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(60,52,96,.2),inset -2px -2px 0 rgba(255,255,255,.5),0 0 0 1px #a39fac,0 -1px 0 1px #8e8995,0 1px 0 1px #e6e5ec}
 .db303s .db303-groove h2{margin:1.5px 1.5px 0;padding:6px 10px;background:${BLOCK};color:#f4f4f6}
 .db303s .db303-plate{height:44px;gap:7px;padding-right:8px;border-right:1px solid #232126}
@@ -239,21 +239,21 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
   );
 };
 
-/** Drawing units of the small knob that fall on the Knob body: the md Knob (56 px) shows it at mock size. */
-const FACE_BODY = 56;
+/** Drawing units of the knob that fall on the Knob body: the md Knob (56 px) shows the small knob at mock size, the lg Knob (72 px) the large one. */
+const FACE_BODY = { md: 56, lg: 64 };
 /**
  * The same drawn knob as a face for the shared Knob (see controls/knobFace.ts): laid over the Knob body, never a
  * control itself. The Knob stays the pointer, keyboard and MIDI target and turns the cap through `writer` on its
  * imperative fast path. No CSS transition and no filter, so the knob performance invariant holds.
  */
-export const Db303KnobFace: KnobFace = ({ px, norm, writer }) => {
+const drawnFace = (lg: boolean): KnobFace => ({ px, norm, writer }) => {
   const turn = useRef<SVGGElement>(null);
   useLayoutEffect(() => {
     writer.current = (next) => turnCap(turn.current, next * 300 - 150);
     return () => { writer.current = null; };
   }, [writer]);
-  const { half } = knobDims(false);
-  const side = (px * half * 2) / FACE_BODY;
+  const { half } = knobDims(lg);
+  const side = (px * half * 2) / FACE_BODY[lg ? 'lg' : 'md'];
   return (
     <svg
       className="db303-face"
@@ -263,11 +263,14 @@ export const Db303KnobFace: KnobFace = ({ px, norm, writer }) => {
       viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}
       style={{ position: 'absolute', left: (px - side) / 2, top: (px - side) / 2, overflow: 'visible', pointerEvents: 'none' }}
     >
-      <Db303KnobBase lg={false} />
-      <Db303KnobArt lg={false} angle={norm * 300 - 150} turnRef={turn} />
+      <Db303KnobBase lg={lg} />
+      <Db303KnobArt lg={lg} angle={norm * 300 - 150} turnRef={turn} />
     </svg>
   );
 };
+export const Db303KnobFace = drawnFace(false);
+/** The large knob of the reference (21 marks, wider cap) as a face: the main knobs of the drawn TB-303 unit. */
+export const Db303KnobFaceLarge = drawnFace(true);
 
 const DIAL = 29;
 const DIAL_HALF = 33;
@@ -285,8 +288,14 @@ const GRIP_TIP = `M${-GRIP_WIDTH / 2} ${-GRIP * 0.5}L${GRIP_WIDTH / 2} ${-GRIP *
  * A tap steps to the next position and wraps; a drag or the arrow keys turn it (EurorackKnob underneath, stepped).
  * The names are print, not targets: the dial is the one finger target (66 px).
  */
-export const Db303Selector: React.FC<{ label: string; options: readonly string[]; className?: string }> = ({ label, options, className = '' }) => {
-  const [index, setIndex] = useState(0);
+export const Db303Selector: React.FC<{
+  label: string; options: readonly string[]; className?: string;
+  /** the chosen position and its writer, for a real control; left out, the selector keeps demo state */
+  value?: number; onChange?: (index: number) => void;
+}> = ({ label, options, className = '', value, onChange }) => {
+  const [own, setOwn] = useState(0);
+  const index = value ?? own;
+  const setIndex = (next: number): void => { setOwn(next); onChange?.(next); };
   const downY = useRef(0);
   const last = Math.max(1, options.length - 1);
   const step = Math.min(26, 110 / last);
@@ -301,7 +310,7 @@ export const Db303Selector: React.FC<{ label: string; options: readonly string[]
       <div className="db303-dial relative shrink-0" style={{ width: DIAL_HALF * 2 + 12 + legend, height: DIAL_HALF * 2 }}>
         <svg width={DIAL_HALF * 2 + 14} height={DIAL_HALF * 2} viewBox={`${-DIAL_HALF} ${-DIAL_HALF} ${DIAL_HALF * 2 + 14} ${DIAL_HALF * 2}`} className="absolute left-0 top-0 overflow-visible"
           onPointerDown={(e) => { downY.current = e.clientY; }}
-          onClick={(e) => { if (Math.abs(e.clientY - downY.current) < 4) setIndex((i) => (i + 1) % options.length); }}>
+          onClick={(e) => { if (Math.abs(e.clientY - downY.current) < 4) setIndex((index + 1) % options.length); }}>
           {options.map((o, i) => (
             <g key={o}>
               <path d={`M${polar(DIAL + 4.5, angleOf(i))}L${DIAL + 9} ${rowOf(i)}L${DIAL + 14} ${rowOf(i)}`} fill="none" stroke={INK} strokeWidth={0.7} />
@@ -328,7 +337,9 @@ export const Db303Selector: React.FC<{ label: string; options: readonly string[]
           </g>
         </svg>
         {options.map((o, i) => (
-          <span key={o} aria-hidden className="absolute -translate-y-1/2 px-[3px] text-[10px] leading-[12px] whitespace-nowrap rounded-[1px]"
+          // A real control (onChange given): the printed name picks its position. The demo unit keeps plain print.
+          <span key={o} {...(onChange ? { role: 'radio', 'aria-checked': i === index, 'aria-label': o, onClick: () => setIndex(i) } : { 'aria-hidden': true })}
+            className={`absolute -translate-y-1/2 px-[3px] text-[10px] leading-[12px] whitespace-nowrap rounded-[1px] ${onChange ? 'cursor-pointer' : ''}`}
             style={{ left: DIAL_HALF + DIAL + 14, top: DIAL_HALF + rowOf(i), ...(i === index ? { background: BLOCK, color: '#f4f4f6' } : { color: '#232126' }) }}>{o}</span>
         ))}
       </div>

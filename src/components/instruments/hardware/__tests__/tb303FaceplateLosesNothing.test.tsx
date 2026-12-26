@@ -23,13 +23,14 @@ const BEFORE_WAVEFORM = 'waveform';
 
 interface Inventory { params: string[]; sliders: string[]; switches: string[]; buttons: string[]; selects: number }
 function inventory(root: HTMLElement): Inventory {
-  const texts = (selector: string, read: (el: Element) => string) => [...root.querySelectorAll(selector)].map(read).sort();
+  // The step keys in the unit's key section are the tracker's pattern, not a control of the DB303 (panelSteps.test.tsx)
+  const texts = (selector: string, read: (el: Element) => string) => [...root.querySelectorAll(selector)].filter((el) => !el.closest('[data-acid-steps]')).map(read).sort();
   return {
     params: texts('[data-param]', (el) => el.getAttribute('data-param') ?? ''),
     sliders: texts('[role="slider"]', (el) => el.getAttribute('aria-label') ?? ''),
     switches: texts('[role="switch"]', (el) => el.getAttribute('aria-label') ?? ''),
     buttons: texts('button', (el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()),
-    selects: root.querySelectorAll('[role="combobox"],select').length,
+    selects: texts('[role="combobox"],select', () => '').length,
   };
 }
 
@@ -47,7 +48,6 @@ describe('TB-303 faceplate is the DB303 panel', () => {
     // The step keys under the panel are the tracker's pattern, not a control of the DB303 (panelSteps.test.tsx)
     const steps = plate.querySelector('[data-acid-steps]');
     expect(steps).not.toBeNull();
-    steps!.remove();
     const after = inventory(plate);
     expect(editor.sliders.length).toBeGreaterThanOrEqual(8);
     expect(after).toEqual(editor);

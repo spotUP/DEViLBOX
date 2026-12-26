@@ -167,7 +167,7 @@ describe('303 step keys', () => {
   });
 
   // The TB-303 editor mounts the DB303 panel itself, not the faceplate: without its own row the keys were in the pop-out only.
-  it('the TB-303 editor has them, and its panel measures the height above them', async () => {
+  it('the TB-303 editor has them, in the key section of the drawn unit', async () => {
     const instrument = { id: ID, name: 'Acid', type: 'synth', synthType: 'TB303', tb303: { ...DEFAULT_TB303 }, volume: -12, pan: 0 } as unknown as InstrumentConfig;
     useInstrumentStore.setState({ instruments: [instrument] });
     const noop = () => undefined;
@@ -179,8 +179,8 @@ describe('303 step keys', () => {
     await waitFor(() => expect(container.querySelector('[data-panel-fill]')).not.toBeNull(), { timeout: 15000 });
     const keys = container.querySelectorAll('[data-acid-steps]');
     expect(keys.length).toBe(1);
-    const room = container.querySelector('[data-panel-fill]')!.closest('[data-panel-room], .synth-editor-content')!;
-    expect(room.contains(keys[0]), 'the keys stand outside the room').toBe(false);
+    // Round 2: the keys stand in the key section of the drawn unit, as on a real 303
+    expect(container.querySelector('[data-tb303-hardware] [data-acid-step-slot]')!.contains(keys[0]), 'the keys stand in the unit').toBe(true);
   });
 
   // Owner 2026-12-26: "i dont see a step row" - the panel above the pattern drew the 303 without its keys.

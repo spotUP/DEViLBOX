@@ -46,10 +46,12 @@ async function inventory(Host: React.FC) {
     pages.push({
       params: sorted(panel, '[data-param]', (el) => el.getAttribute('data-param')),
       sliders: panel.querySelectorAll('[role="slider"]').length,
-      switches: sorted(panel, '[role="switch"]', (el) => el.getAttribute('aria-label')),
+      // a switch is the silver chrome switch on the drawn unit and the Toggle on the phone panel
+      switches: sorted(panel, '[role="switch"], .toggle-container button', (el) => el.getAttribute('aria-label')),
     });
   }
-  const own = [...container.querySelectorAll('button')].filter((b) => !panel.contains(b)).map((b) => b.textContent);
+  // the step keys stand in the drawn unit on the desktop and under the panel on a phone: not a control of the host
+  const own = [...container.querySelectorAll('button')].filter((b) => !panel.contains(b) && !b.closest('[data-acid-steps]')).map((b) => b.textContent);
   const tune = [...container.querySelectorAll('button')].some((b) => b.textContent === 'Tune To Other Unit');
   const result = { phone: panel.matches('[data-db303-phone]'), tabs, pages, own, tune };
   cleanup();

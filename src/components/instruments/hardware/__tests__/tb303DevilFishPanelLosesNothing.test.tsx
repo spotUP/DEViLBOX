@@ -36,7 +36,9 @@ function walk(PanelUnderTest: Panel, props: Partial<DB303PanelProps> & { config:
     const onPage = [...container.querySelectorAll('[data-param]')].map((el) => el.getAttribute('data-param') ?? '');
     onPage.forEach((key, n) => { if (onPage.indexOf(key) !== n) twice.add(key); params.add(key); });
     for (const el of container.querySelectorAll('[role="switch"]')) { switches.add(label(el)); fireEvent.click(el); }
-    for (const el of container.querySelectorAll('button[aria-pressed]')) { options.add(label(el)); fireEvent.click(el); }
+    // The present panel draws a switch as a pressed button; the drawn unit draws it as a switch and a short list as a
+    // rotary selector with one printed name per position. All of them count as option keys.
+    for (const el of container.querySelectorAll('button[aria-pressed], [role="switch"], [role="radio"]')) { options.add(label(el)); fireEvent.click(el); }
     disabled += container.querySelectorAll('[data-disabled], button:disabled').length;
   }
   cleanup();
@@ -51,10 +53,12 @@ describe('drawn TB-303 unit', () => {
     const drawn = walk(TB303DevilFishPanel, { config: withKorg(true) });
     expect(present.params.length).toBeGreaterThanOrEqual(50);
     expect(drawn.params).toEqual(present.params);
-    expect(drawn.switches).toEqual(present.switches);
+    expect(drawn.switches.length).toBeGreaterThan(0);
+    for (const name of drawn.switches) expect(present.options, name).toContain(name);
     // The option keys carry full words here (the phone panel's table) where the present panel abbreviates them
-    expect(drawn.options.length).toBe(present.options.length);
-    expect(drawn.writes).toEqual(present.writes);
+    // and a short list is a rotary selector with a key per position where the present panel has a menu: more keys, never fewer
+    expect(drawn.options.length).toBeGreaterThanOrEqual(present.options.length);
+    for (const write of present.writes) expect(drawn.writes, write).toContain(write);
     expect(drawn.tabs).toEqual(present.tabs);
     expect(drawn.twice, 'no parameter on two controls').toEqual([]);
     expect(drawn.disabled, 'nothing disabled').toBe(0);
@@ -72,8 +76,8 @@ describe('drawn TB-303 unit', () => {
     const present = walk(JC303StyledKnobPanel, props);
     const drawn = walk(TB303DevilFishPanel, props);
     expect(drawn.tabs).toEqual(present.tabs);
-    expect(drawn.switches).toEqual(present.switches);
-    expect(drawn.writes).toEqual(present.writes);
+    for (const name of drawn.switches) expect(present.options, name).toContain(name);
+    for (const write of present.writes) expect(drawn.writes, write).toContain(write);
     for (const key of present.params) expect(drawn.params, key).toContain(key);
   });
 

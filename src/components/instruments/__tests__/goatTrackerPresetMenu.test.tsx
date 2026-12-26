@@ -71,8 +71,9 @@ it('the SID 303 panel menu loads SID 303 presets and lists no DB303 preset', () 
   useGTUltraStore.setState({ instrumentData: Array.from({ length: 64 }, empty) });
   createSid303(DEFAULT_SID303, 0);
   const { container } = render(<Sid303VoicePanel />);
-  const label = [...container.querySelectorAll('label')].find((l) => l.textContent === 'PRESET')!;
-  fireEvent.click(label.parentElement!.querySelector('button')!);
+  // The drawn unit prints "Preset" inside the label that holds the menu; the silver panel prints it beside the menu
+  const label = [...container.querySelectorAll('label')].find((l) => /^preset/i.test(l.textContent ?? ''))!;
+  fireEvent.click((label.querySelector('button') ?? label.parentElement!.querySelector('button'))!);
   const own = new Set(SID303_PRESETS.map((p) => p.name));
   const db303 = TB303_PRESETS.map((p) => p.name ?? '').filter((n) => n && !own.has(n));
   expect(db303.filter((n) => screen.queryAllByText(n).length)).toEqual([]);
