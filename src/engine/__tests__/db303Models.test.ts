@@ -67,7 +67,8 @@ describe('TB-303 models', () => {
   });
 
   it('names every control as the panel does', () => {
-    const p = new Proxy({ config: DEFAULT_TB303 } as Record<string, unknown>, { get: (o, k) => o[k as string] ?? (() => undefined) });
+    // has: the model without a filter, so the table gives every control it can name.
+    const p = new Proxy({ config: DEFAULT_TB303, has: () => true } as Record<string, unknown>, { get: (o, k) => o[k as string] ?? (() => undefined) });
     const labels = [true, false].flatMap((waveformSwitch) =>
       Object.values(db303PhoneControls(p as never, { waveformSwitch, onChange: () => undefined } as never)).flat().map((c) => c.label));
     const named = [...Object.values(TB303_MODEL_CONTROLS).flatMap((c) => (c === 'all' ? [] : c)), ...Object.keys(TB303_NEUTRAL)];

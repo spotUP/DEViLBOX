@@ -366,7 +366,7 @@ export class AMSynthSynth implements DevilboxSynth {
       const rawContext = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
 
-      await addWorkletModuleOnce(rawContext, `${baseUrl}amsynth/AMSynth.worklet.js`);
+      await addWorkletModuleOnce(rawContext, `${baseUrl}amsynth/Amsynth.worklet.js`);
 
       // Lower-case s, as the files are stored in git: the server tells the two spellings apart.
       const [wasmResponse, jsResponse] = await Promise.all([

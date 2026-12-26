@@ -34,4 +34,17 @@ describe.skipIf(tracked.size === 0)('engine files are asked for by the exact nam
     expect(found).toBeGreaterThan(400);
     expect(wrong).toEqual([]);
   });
+
+  // Amsynth.wasm lay beside AMSynth.worklet.js: one name for both files opened on a Mac and not on Linux.
+  it('the files of an engine share one spelling', () => {
+    const spellings = new Map<string, Set<string>>();
+    for (const file of tracked) {
+      if (file.startsWith('public/data/')) continue;
+      const stem = file.replace(/([^/.]+)\.[^/]*$/, '$1');
+      spellings.set(stem.toLowerCase(), (spellings.get(stem.toLowerCase()) ?? new Set()).add(stem));
+    }
+    // Older engines whose code spells each file as git does; the test above holds them to it.
+    const known = ['public/dectalk/dectalk', 'public/pretracker/pretracker', 'public/pumatracker/pumatracker'];
+    expect([...spellings].filter(([key, names]) => names.size > 1 && !known.includes(key)).map(([, names]) => [...names])).toEqual([]);
+  });
 });
