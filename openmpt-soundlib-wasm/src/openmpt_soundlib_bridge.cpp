@@ -706,6 +706,103 @@ int osl_clear_sample(int32_t sampleIdx) {
     return 1;
 }
 
+static bool sample_has_audio(SAMPLEINDEX smp) {
+    return smp > 0 && smp <= g_sf->GetNumSamples()
+        && (g_sf->GetSample(smp).HasSampleData() || g_sf->GetSample(smp).uFlags[CHN_ADLIB]);
+}
+
+/** Whether instrument idx (XM/IT) or its unmapped file samples hold anything to play. */
+static bool instrument_has_audio(INSTRUMENTINDEX idx) {
+    const ModInstrument *ins = idx <= g_sf->GetNumInstruments() ? g_sf->Instruments[idx] : nullptr;
+    if (!ins) return false;
+    const auto &slots = g_sf->m_xmSampleSlots[idx];
+    return std::any_of(std::begin(ins->Keyboard), std::end(ins->Keyboard), sample_has_audio)
+        || std::any_of(slots.begin(), slots.end(), sample_has_audio);
+}
+
+/** Whether an instrument other than idx maps sample smp, or loaded it from its XM file. */
+static bool sample_used_elsewhere(SAMPLEINDEX smp, INSTRUMENTINDEX idx) {
+    for (INSTRUMENTINDEX i = 1; i <= g_sf->GetNumInstruments(); i++) {
+        if (i == idx) continue;
+        const auto &slots = g_sf->m_xmSampleSlots[i];
+        if (g_sf->IsSampleReferencedByInstrument(smp, i) || std::find(slots.begin(), slots.end(), smp) != slots.end()) return true;
+    }
+    return false;
+}
+
+/** 1 when the editor's instrument idx holds audio in the module (without instruments: sample idx). */
+EMSCRIPTEN_KEEPALIVE
+int osl_instrument_has_audio(int32_t idx) {
+    if (!g_sf || idx < 1 || idx >= static_cast<int32_t>(MAX_INSTRUMENTS)) return 0;
+    if (g_sf->GetNumInstruments() > 0) return instrument_has_audio(static_cast<INSTRUMENTINDEX>(idx)) ? 1 : 0;
+    return idx < static_cast<int32_t>(MAX_SAMPLES) && sample_has_audio(static_cast<SAMPLEINDEX>(idx)) ? 1 : 0;
+}
+
+/**
+ * The sample number that holds the audio of the editor's instrument idx, made
+ * when it does not exist yet; 0 when idx cannot have one.
+ * A module without instruments: sample idx itself (osl_ensure_sample_slot).
+ * A module with instruments: an instrument that plays a sample keeps it. An
+ * empty or missing one becomes a new instrument with the whole keyboard on its
+ * own empty sample, else on a new sample after the last, so no sample of
+ * another instrument is written. The instrument limit is the file format's
+ * (XM 128, IT 99), not OpenMPT's extended one (255).
+ */
+EMSCRIPTEN_KEEPALIVE
+int32_t osl_ensure_instrument(int32_t idx) {
+    if (!g_sf || idx < 1) return 0;
+    if (g_sf->GetNumInstruments() == 0) return osl_ensure_sample_slot(idx) ? idx : 0;
+    const auto &specs = g_sf->GetType() == MOD_TYPE_XM ? ModSpecs::xm
+        : g_sf->GetType() == MOD_TYPE_IT ? ModSpecs::it : g_sf->GetModSpecifications();
+    if (idx > static_cast<int32_t>(std::max(specs.instrumentsMax, g_sf->GetNumInstruments()))) return 0;
+    const INSTRUMENTINDEX ins = static_cast<INSTRUMENTINDEX>(idx);
+    SAMPLEINDEX smp = static_cast<SAMPLEINDEX>(osl_get_instrument_sample(idx));
+    if (instrument_has_audio(ins))
+        return smp && g_sf->GetSample(smp).HasSampleData() && !g_sf->GetSample(smp).uFlags[CHN_ADLIB] ? smp : 0;
+    if (!smp || sample_used_elsewhere(smp, ins)) {
+        smp = g_sf->GetNumSamples() + 1;
+        if (smp > g_sf->GetModSpecifications().samplesMax) return 0;
+        g_sf->GetSample(smp).Initialize(g_sf->GetType());
+        g_sf->m_szNames[smp] = "";
+        g_sf->m_nSamples = smp;
+    }
+    if (!g_sf->AllocateInstrument(ins, smp)) return 0;
+    // The XM writer saves the file samples first: the sample that plays leads, the empty ones (often song text) stay.
+    auto &slots = g_sf->m_xmSampleSlots[ins];
+    if (!slots.empty()) {
+        slots.erase(std::remove(slots.begin(), slots.end(), smp), slots.end());
+        slots.insert(slots.begin(), smp);
+    }
+    return smp;
+}
+
+/**
+ * Empty the editor's instrument idx, which osl_ensure_instrument made. A module
+ * with instruments: the instrument and its sample are removed when they are the
+ * last ones; else both stay, empty and mapped to each other, because the XM
+ * writer gives a sample without an instrument to the instrument before it.
+ */
+EMSCRIPTEN_KEEPALIVE
+int osl_clear_instrument(int32_t idx) {
+    if (!g_sf || idx < 1) return 0;
+    if (g_sf->GetNumInstruments() == 0) return osl_clear_sample(idx);
+    if (idx > static_cast<int32_t>(g_sf->GetNumInstruments())) return 1;
+    const INSTRUMENTINDEX ins = static_cast<INSTRUMENTINDEX>(idx);
+    const SAMPLEINDEX smp = static_cast<SAMPLEINDEX>(osl_get_instrument_sample(idx));
+    if (!smp || sample_used_elsewhere(smp, ins)) return 0;
+    const SAMPLEINDEX numSamples = g_sf->GetNumSamples();
+    osl_clear_sample(smp);
+    if (ins > 1 && ins == g_sf->GetNumInstruments() && smp == numSamples) {
+        g_sf->DestroyInstrument(ins, doNoDeleteAssociatedSamples);
+        g_sf->m_xmSampleSlots[ins].clear();
+        g_sf->m_nInstruments = ins - 1;
+        g_sf->m_nSamples = smp - 1;
+        return 1;
+    }
+    g_sf->m_nSamples = numSamples;  // RemoveSelectedSamples drops a last sample from the count
+    return g_sf->AllocateInstrument(ins, smp) ? 1 : 0;
+}
+
 /** A name as the editor shows it: control bytes out, spaces off both ends. */
 static std::string shown_name(const std::string &name) {
     std::string out;

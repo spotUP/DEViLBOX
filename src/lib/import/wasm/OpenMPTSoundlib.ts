@@ -473,19 +473,25 @@ export async function saveXmModPanned(): Promise<ArrayBuffer | null> {
 }
 
 /**
- * Make sample slot sampleIndex exist (new slots start empty). Only modules
- * without instruments allow it, where instrument n plays sample n; returns
- * false for a module with instruments or an index past the format's limit.
+ * The sample number that holds the audio of the editor's instrument `id`, made when it does not exist
+ * yet (new ones start empty): the id itself in a module without instruments, a sample of its own on the
+ * whole keyboard in an XM/IT with instruments. 0 past the format's limit, or when it plays no plain sample.
  */
-export async function ensureSampleSlot(sampleIndex: number): Promise<boolean> {
+export async function ensureInstrument(id: number): Promise<number> {
   const m = await getModule();
-  return m._osl_ensure_sample_slot(sampleIndex) === 1;
+  return m._osl_ensure_instrument(id);
 }
 
-/** Empty sample slot sampleIndex (data and name), as OpenMPT's Remove Sample does. */
-export async function clearSample(sampleIndex: number): Promise<boolean> {
+/** Whether instrument `id` holds audio in the module, on any key or in an unmapped sample. */
+export async function instrumentHasAudio(id: number): Promise<boolean> {
   const m = await getModule();
-  return m._osl_clear_sample(sampleIndex) === 1;
+  return m._osl_instrument_has_audio(id) === 1;
+}
+
+/** Empty an instrument ensureInstrument made: its sample's data and name, and in an XM/IT the instrument itself. */
+export async function clearInstrument(id: number): Promise<boolean> {
+  const m = await getModule();
+  return m._osl_clear_instrument(id) === 1;
 }
 
 // ─── Save / Export ─────────────────────────────────────────────────────────

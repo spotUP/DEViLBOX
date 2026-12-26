@@ -129,6 +129,9 @@ target_link_options(OpenMPTSoundlib PRIVATE
 '_osl_save_xm_mod_panned',\
 '_osl_ensure_sample_slot',\
 '_osl_clear_sample',\
+'_osl_instrument_has_audio',\
+'_osl_ensure_instrument',\
+'_osl_clear_instrument',\
 '_osl_set_instrument_name',\
 '_osl_save_mod',\
 '_osl_save_xm',\

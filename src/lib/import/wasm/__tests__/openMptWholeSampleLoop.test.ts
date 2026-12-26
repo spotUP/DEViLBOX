@@ -7,7 +7,7 @@ it('a 0/0 forward loop loops the whole sample in libopenmpt', async () => {
   const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
   expect(await osl.createNewModule(1, 4, 1)).toBeTruthy();
   try {
-    expect(await osl.ensureSampleSlot(1)).toBe(true);
+    expect(await osl.ensureInstrument(1)).toBe(1);
     expect(await osl.setSampleData(1, new Int16Array(1000).fill(1000), 8363, false)).toBe(true);
     expect(await osl.setSampleLoop(1, 0, 0, 'forward')).toBe(true);
     const info = await osl.getSampleInfo(1);

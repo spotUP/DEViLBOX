@@ -1,12 +1,11 @@
 /**
  * Which instrument ids a new Sampler instrument may take in the loaded song.
  *
- * A Sampler plays in the pattern only through the OpenMPT module's sample slot
- * of the same id (OpenMPTEditBridge.writeSamplerSlot). The soundlib refuses a
- * slot past the format's SamplesMax and every slot of a module with XM/IT
- * instruments (osl_ensure_sample_slot, openmpt_soundlib_bridge.cpp:610 and
- * :613), so an instrument at such an id exists in the editor but is silent in
- * the song and lost on save.
+ * A Sampler plays in the pattern only through the OpenMPT module's sample or
+ * XM/IT instrument of the same id (OpenMPTEditBridge.writeSamplerSlot). The
+ * soundlib refuses an id past the format's limit (osl_ensure_instrument,
+ * openmpt_soundlib_bridge.cpp), so an instrument at such an id exists in the
+ * editor but is silent in the song and lost on save.
  */
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { loadedFormatLimits } from '@/lib/formatCompatibility';
@@ -17,8 +16,7 @@ import * as OpenMPTEditBridge from './OpenMPTEditBridge';
 
 /**
  * The highest instrument id a new sample may use in the loaded song, or null
- * when the song has no slot limit (a native DEViLBOX song). 0 when no slot can
- * take a new sample (the module keeps its samples inside XM/IT instruments).
+ * when the song has no slot limit (a native DEViLBOX song).
  * The limit of an imported libopenmpt song is its format's instrument limit
  * (formatCompatibility FORMAT_LIMITS: MOD 31, S3M 99, ...).
  */
@@ -28,14 +26,12 @@ export async function sampleSlotLimit(): Promise<number | null> {
 }
 
 /**
- * sampleSlotLimit for the allocators that must answer at once. It reads the module facts the edit
- * bridge scanned at load, so between markLoaded and the end of that queued scan an XM/IT module with
- * instruments still reads as its format limit (the bridge then refuses the slot as before).
+ * sampleSlotLimit for the allocators that must answer at once, before the edit bridge's scan of the
+ * module (moduleKeepsSample) may be done; the bridge refuses a slot that holds audio then.
  */
 export function sampleSlotLimitNow(): number | null {
   const fmt = getFormatStoreRefOrNull()?.getState() as { libopenmptFileData?: ArrayBuffer | null } | undefined;
   if (!fmt?.libopenmptFileData) return null;
-  if (OpenMPTEditBridge.isActive() && OpenMPTEditBridge.moduleHasInstruments()) return 0;
   // Not getActiveFormatLimits: a file load suppresses format checks, but the slot count still holds.
   return loadedFormatLimits()?.maxInstruments ?? null;
 }
@@ -82,7 +78,10 @@ export function isEmptySampleSlot(inst: InstrumentConfig | undefined): boolean {
   return !((inst.sample?.audioBuffer?.byteLength ?? 0) > 0 || inst.sample?.url);
 }
 
-/** The empty slot ids 1..limit, lowest first: empty in the store and in the loaded module. */
+/**
+ * The empty slot ids 1..limit, lowest first: empty in the store and in the loaded module. With XM/IT
+ * instruments the named empty ones (song text) come last: such a song can grow, a MOD's 31 cannot.
+ */
 export function freeSampleSlots(instruments: readonly InstrumentConfig[], limit: number): number[] {
   const byId = new Map(instruments.map((inst) => [inst.id, inst]));
   const free: number[] = [];
@@ -90,7 +89,9 @@ export function freeSampleSlots(instruments: readonly InstrumentConfig[], limit:
     // A store delete leaves the module sample, and the bridge skips writing over it.
     if (isEmptySampleSlot(byId.get(id)) && !OpenMPTEditBridge.moduleKeepsSample(id)) free.push(id);
   }
-  return free;
+  if (!OpenMPTEditBridge.moduleHasInstruments()) return free;
+  const isText = (id: number): boolean => !!byId.get(id)?.name?.trim();
+  return [...free.filter((id) => !isText(id)), ...free.filter(isText)];
 }
 
 /**
@@ -98,8 +99,6 @@ export function freeSampleSlots(instruments: readonly InstrumentConfig[], limit:
  * `wayOut`: a sentence telling the user what to do instead, appended when given.
  */
 export function sampleSlotRefusal(limit: number, free: number, needed: number, wayOut?: string): string {
-  const text = limit === 0
-    ? 'This song keeps its samples inside its instruments, so new sample instruments cannot be added to it. Nothing was created.'
-    : `Not enough empty sample slots: ${free} free of ${limit}, ${needed} needed. Nothing was created.`;
+  const text = `Not enough empty sample slots: ${free} free of ${limit}, ${needed} needed. Nothing was created.`;
   return wayOut ? `${text} ${wayOut}` : text;
 }

@@ -87,7 +87,7 @@ const _xiBlocks = new WeakMap<InstrumentConfig, Uint8Array>();
 let _queue: Promise<unknown> = Promise.resolve();
 /** Module facts the sample slot allocator reads at once (sampleSlots): store and module can differ. */
 let _moduleHasInstruments = false;
-/** Samples that held audio when the module was adopted: a store delete does not clear them. */
+/** Instrument ids that held audio when the module was adopted: a store delete does not clear them. */
 let _heldAtLoad = new Set<number>();
 let _moduleScan: Promise<void> = Promise.resolve();
 
@@ -190,7 +190,9 @@ async function withInstrumentEdits(data: ArrayBuffer | null): Promise<ArrayBuffe
     } else if (meta.importedFrom !== 'XM' || meta.xmBodyRead) {
       patches.push({ id: inst.id, body: {
         volumeEnvelope: meta.originalEnvelope, panningEnvelope: meta.panningEnvelope,
-        autoVibrato: meta.autoVibrato, fadeout: meta.fadeout, sampleMap: meta.sampleMap,
+        autoVibrato: meta.autoVibrato, fadeout: meta.fadeout,
+        // The bridge writes one sample for an instrument of its own: a clone's map would point past it.
+        sampleMap: _samplerSlots.has(inst.id) ? undefined : meta.sampleMap,
       } });
     }
   }
@@ -462,10 +464,7 @@ function scanModule(): void {
     const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
     const info = await osl.getModuleInfo();
     const held = new Set<number>();
-    // With instruments no slot takes a new sample, so the per-sample read is not needed.
-    if (info.numInstruments === 0) {
-      for (let i = 1; i <= info.numSamples; i++) if (((await osl.getSampleInfo(i))?.length ?? 0) > 0) held.add(i);
-    }
+    for (let i = 1; i <= (info.numInstruments || info.numSamples); i++) if (await osl.instrumentHasAudio(i)) held.add(i);
     _moduleHasInstruments = info.numInstruments > 0;
     _heldAtLoad = held;
     _positionSlots = readPositionSlots(await readOrders(osl));
@@ -477,30 +476,30 @@ export function moduleScanned(): Promise<void> {
   return _moduleScan;
 }
 
-/** Whether the loaded module keeps its samples inside XM/IT instruments (no slot takes a new sample). */
+/** Whether the loaded module keeps its samples inside XM/IT instruments (an instrument id is no sample number). */
 export function moduleHasInstruments(): boolean {
   return _loaded && _moduleHasInstruments;
 }
 
-/** Whether module sample `id` still holds audio the bridge did not write, so a new sample would be skipped there. */
+/** Whether module instrument `id` still holds audio the bridge did not write, so a new sample would be skipped there. */
 export function moduleKeepsSample(id: number): boolean {
   return _loaded && _heldAtLoad.has(id) && !_samplerSlots.has(id);
 }
 
 /**
- * Empty module sample `id` after its instrument was deleted, so the slot takes the next sample.
+ * Empty the module's sample for instrument `id` after its delete, so the slot takes the next sample.
  * The slot counts as free at once (moduleKeepsSample); the module clear runs on the queue, before
- * any later write to the slot. A module with XM/IT instruments is left alone (ids are not slots).
+ * any later write to the slot. In a module with XM/IT instruments only one the bridge added is
+ * removed: a loaded one holds envelopes and samples an undo could not bring back.
  */
 export function clearSampleSlot(id: number): void {
-  if (!_loaded) return;
+  if (!_loaded || (_moduleHasInstruments && !_samplerSlots.has(id))) return;
   _heldAtLoad.delete(id);
   _samplerSlots.delete(id);
   _samplerSeen.delete(id);
   void queueWrite(async (osl) => {
-    if (_moduleHasInstruments) return;
-    if (((await osl.getSampleInfo(id))?.length ?? 0) === 0) return;
-    if (await osl.clearSample(id)) { _needsRebuild = true; markEdited(); }
+    if (!(await osl.instrumentHasAudio(id))) return;
+    if (await osl.clearInstrument(id)) { _needsRebuild = true; markEdited(); }
   }).catch(() => undefined);
 }
 
@@ -965,10 +964,9 @@ export function samplerC5Speed(wavRate: number, baseNote: string | undefined, ce
 }
 
 /**
- * Write a Sampler instrument's WAV into the current module's sample slot at its
- * id, at the pitch ToneEngine gives it (samplerC5Speed), growing the sample list
- * when the slot is past the end. A module with XM/IT instruments refuses (its
- * instrument ids are not sample slots). Shared by the play-time module and the
+ * Write a Sampler instrument's WAV into the current module's sample for its id
+ * (ensureInstrument, which adds the instrument when the module has none there),
+ * at the pitch ToneEngine gives it (samplerC5Speed). Shared by the play-time module and the
  * exporter so both carry the same sample; `gain` scales the PCM (the play-time
  * module passes samplerSampleGain). `rateAt61` is the playback rate the exporter
  * worked out for note 61 (its cells are named by the song's format, not the
@@ -978,17 +976,18 @@ export async function writeSamplerSlot(osl: Soundlib, inst: InstrumentConfig, ce
   if (!writesAsModuleSample(inst)) return false;
   const sample = inst.sample;
   if (!sample || !samplerSource(sample)) return false;
-  if (!(await osl.ensureSampleSlot(inst.id))) return false;
   const bytes = await samplerWavBytes(sample);
   if (!bytes) return false;
   const wav = await samplerPcm(bytes);
   if (!wav || wav.pcm.length === 0) return false;
+  const slot = await osl.ensureInstrument(inst.id);
+  if (!slot) return false;
   const pcm = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * gain * 32767))));
   const c5Speed = rateAt61 === undefined ? samplerC5Speed(wav.sampleRate, sample.baseNote, cellFormat) : Math.round(wav.sampleRate * rateAt61);
-  if (!(await osl.setSampleData(inst.id, pcm, c5Speed, false))) return false;
+  if (!(await osl.setSampleData(slot, pcm, c5Speed, false))) return false;
   // The loop is written after the data: replacing the data leaves the old loop flags on the new length.
   const type = sample.loop ? (sample.loopType === 'pingpong' ? 'pingpong' : 'forward') : 'off';
-  await osl.setSampleLoop(inst.id, sample.loopStart || 0, sample.loopEnd || 0, type);
+  await osl.setSampleLoop(slot, sample.loopStart || 0, sample.loopEnd || 0, type);
   return true;
 }
 
@@ -1056,11 +1055,7 @@ async function writeSamplerInstrument(osl: Soundlib, inst: InstrumentConfig): Pr
   const source = inst.sample ? samplerSource(inst.sample) : null;
   if (source === null) return false;
   _samplerSeen.set(inst.id, { source, volume: inst.volume });
-  if (!_samplerSlots.has(inst.id)) {
-    if (!(await osl.ensureSampleSlot(inst.id))) return false;
-    const held = await osl.getSampleInfo(inst.id);
-    if ((held?.length ?? 0) > 0) return false;
-  }
+  if (!_samplerSlots.has(inst.id) && await osl.instrumentHasAudio(inst.id)) return false;
   if (!(await writeSamplerSlot(osl, inst, _format, samplerSampleGain(inst)))) return false;
   _samplerSlots.set(inst.id, source);
   return true;
@@ -1120,8 +1115,8 @@ export async function syncEnhancedSamples(instruments: readonly InstrumentConfig
 /**
  * Forward a sample edit (loop moved, data replaced) to the OpenMPT soundlib, then hot-reload the
  * player: it holds its own copy of the module, so the instrument store's edit reaches it only here.
- * In a MOD / S3M the sample IS the instrument, so the sample number is the instrument id (as
- * parseWithOpenMPT numbered them).
+ * The sample is the one the importer read for the instrument (getInstrumentSample): in an XM / IT
+ * with instruments its number is not the instrument id, which is another instrument's sample there.
  */
 export async function syncSampleEdit(instrumentId: number, sample: SampleConfig, edit: SampleEdit): Promise<void> {
   if (!_loaded) return;
@@ -1136,6 +1131,8 @@ export async function syncSampleEdit(instrumentId: number, sample: SampleConfig,
   _dirty = true;
   _needsRebuild = true;
   return queueWrite(async (osl) => {
+    const slot = await osl.getInstrumentSample(instrumentId);
+    if (!slot) return;
     // Loop frames are at sample.sampleRate (the rate the original plays at its pitch, see
     // sampleLoopView); the edited WAV may run at another rate (persistSampleBuffer writes the
     // processor's rate and keeps sampleRate and the loop), so `scale` maps them onto the new PCM.
@@ -1157,11 +1154,11 @@ export async function syncSampleEdit(instrumentId: number, sample: SampleConfig,
         c5 = origRate;
       }
       scale = c5 / origRate;
-      await osl.setSampleData(instrumentId, pcm, c5, false);
+      await osl.setSampleData(slot, pcm, c5, false);
     }
     // The loop is written after the data: replacing the data leaves the old loop flags on the new length.
     const type = sample.loop ? (sample.loopType === 'pingpong' ? 'pingpong' : 'forward') : 'off';
-    await osl.setSampleLoop(instrumentId, (sample.loopStart || 0) * scale, (sample.loopEnd || 0) * scale, type);
+    await osl.setSampleLoop(slot, (sample.loopStart || 0) * scale, (sample.loopEnd || 0) * scale, type);
     _dirty = true;
     scheduleHotReload();
   });
