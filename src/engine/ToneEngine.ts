@@ -36,7 +36,7 @@ import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
 import { installReleaseConstantOnDispose } from './tone/releaseConstantOnDispose';
 import { getChannelFilterManager } from './ChannelFilterManager';
-import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, playKeyEnvelope, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
+import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, startKeySample, keySampleRingsOut, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
@@ -3477,6 +3477,8 @@ export class ToneEngine {
           accent, slide, hammer, period, channelIndex, config,
         });
         if (handled) {
+          // A song note runs its envelopes in the replayer and reports itself (songInstrumentTriggers).
+          if (keyed) startKeySample(instrumentId, instrument, note, config, safeTime);
           this.recordChannelNote(cachedFrequency(note), safeTime, channelIndex, instrumentId);
           return;
         }
@@ -3551,9 +3553,7 @@ export class ToneEngine {
           }
 
           startPlayerNote(player, safeTime);
-          playKeyEnvelope(player, config.metadata?.originalEnvelope, safeTime);
-          // The editor's playhead runs at the speed and from the time the note really plays.
-          notifyInstrumentAttack(instrumentId, safeTime, player.playbackRate);
+          startKeySample(instrumentId, player, note, config, safeTime);
         } else {
           // Regular Sampler (or empty Sampler with no buffers)
           if (actualType === 'EmptySampler') return; // No sample data, skip silently
@@ -4062,6 +4062,8 @@ export class ToneEngine {
     }
 
     this.liveVoiceAllocation.delete(note);
+
+    if (channelIndex === -1 && keySampleRingsOut(mappedSampleConfig(keyVoiceConfig(config), note))) return;
 
     const immediateTime = config.isLive ? this.getImmediateTime() : 0;
 

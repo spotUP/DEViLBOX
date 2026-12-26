@@ -54,6 +54,8 @@ const EnvelopeEditor: React.FC<EnvelopeEditorProps> = ({ instrumentId, kind, sto
 
   const commit = (label: string, next: EnvelopePoints): void => {
     if (JSON.stringify(next) === JSON.stringify(saved)) return;
+    // Any edit of an envelope that is off switches it on, in the same undo step: a drawn shape must be heard.
+    if (!saved.enabled) next = { ...next, enabled: true };
     commitInstrumentMetadata(instrumentId, label, kind === 'volume' ? { originalEnvelope: next } : { panningEnvelope: next });
   };
 

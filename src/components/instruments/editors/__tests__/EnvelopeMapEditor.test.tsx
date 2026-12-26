@@ -63,6 +63,20 @@ describe('EnvelopeMapEditor', () => {
     expect(stored().metadata?.originalEnvelope).toBeUndefined();
   });
 
+  it.each([['Volume Envelope', 'originalEnvelope'], ['Panning Envelope', 'panningEnvelope']] as const)('an edit of a %s that is off switches it on in the same undo step, and On still switches it off', (name, field) => {
+    const off = { enabled: false, points: [{ tick: 0, value: 32 }, { tick: 324, value: 32 }], sustainPoint: null, loopStartPoint: null, loopEndPoint: null };
+    useInstrumentStore.setState({ instruments: [structuredClone({ ...instrument, metadata: { ...instrument.metadata, [field]: off } } as InstrumentConfig)] });
+    render(<Live />);
+    const panel = within(screen.getByRole('region', { name }));
+    fireEvent.keyDown(panel.getByRole('application'), { key: 'ArrowDown' });
+    expect(stored().metadata?.[field]).toMatchObject({ enabled: true, points: [{ tick: 0, value: 31 }, { tick: 324, value: 32 }] });
+    undo();
+    expect(stored().metadata?.[field]).toEqual(off);
+    fireEvent.keyDown(panel.getByRole('application'), { key: 'ArrowDown' });
+    fireEvent.click(panel.getByRole('button', { name: 'On' }));
+    expect(stored().metadata?.[field]?.enabled).toBe(false);
+  });
+
   it('pastes a shape of one envelope into the other', () => {
     render(<Live />);
     const volume = within(screen.getByRole('region', { name: 'Volume Envelope' }));
