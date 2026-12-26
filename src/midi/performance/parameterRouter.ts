@@ -9,6 +9,7 @@
  * per-parameter as needed.
  */
 
+import type { UpRoughTingBlock, UpRoughTingConfig } from '@/engine/upRoughTing/upRoughTingParams';
 import { hybridFreezeParam, hybridFreezeStart, hybridParam, hybridSongParam, hybridWaveParam, withHybridFreezeValue, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
 import { instrumentIdFromKey } from '@engine/instrumentKey';
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
@@ -368,6 +369,24 @@ function routeDfdAcidKnob(field: string, normalized: number, instrumentId?: numb
     const n = Math.min(1, Math.max(0, normalized));
     const raw = def.lo + n * (def.hi - def.lo);
     scheduleConfigUpdate(id, { dfdAcid: { ...instrument.dfdAcid, ...pending, [field]: def.steps ? Math.round(raw) : raw } });
+  });
+}
+
+/** An Up Rough Ting knob (`upRoughTing.pad.<key>`, `.group.`, `.master.`): it turns the pad chosen on the front, or the group of that pad. */
+function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: number): void {
+  void Promise.all([import('@/engine/upRoughTing/upRoughTingKit'), import('@/stores/useUpRoughTingStore')]).then(([kit, { useUpRoughTingStore }]) => {
+    const [block, key] = field.split('.') as [UpRoughTingBlock, string];
+    // The synth controls belong to a synth preset, and no preset can be chosen before the synth pads play
+    if (block === 'synth') return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (instrument?.synthType !== 'UpRoughTing' || id === null || id === undefined) return;
+    const pad = useUpRoughTingStore.getState().pads[id] ?? 0;
+    const index = block === 'pad' ? pad : block === 'group' ? Math.floor(pad / kit.TING_GROUP_PADS) : 0;
+    const now = (_pendingConfigUpdates.get(id)?.upRoughTing ?? instrument.upRoughTing ?? {}) as UpRoughTingConfig;
+    const next = kit.withTingPosition(now, block, index, key, normalized);
+    if (next !== now) scheduleConfigUpdate(id, { upRoughTing: next });
   });
 }
 
@@ -1575,6 +1594,11 @@ export function routeParameterToEngine(
   // setter the panel calls, on the GT instrument the panel shows.
   if (param.startsWith('sid303.')) {
     routeSid303Parameter(param.slice(7), normalizedValue);
+    return;
+  }
+
+  if (param.startsWith('upRoughTing.')) {
+    routeUpRoughTingKnob(param.slice(12), normalizedValue, instrumentId);
     return;
   }
 

@@ -204,6 +204,7 @@ export function getEditorMode(
   if (synthType === 'DX7') return 'dexed';
   if (synthType === 'Sfizz') return 'sfizz';
   if (synthType === 'Braids') return 'braids';
+  if (synthType === 'UpRoughTing') return 'uproughting';
   if (synthType === 'Plaits') return 'plaits';
   if (synthType === 'Elements') return 'elements';
   if (synthType === 'Rings') return 'rings';

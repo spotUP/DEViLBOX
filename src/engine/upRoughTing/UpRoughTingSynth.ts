@@ -12,6 +12,7 @@ import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
+import { withTingValue } from './upRoughTingKit';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -135,9 +136,8 @@ export class UpRoughTingSynth implements DevilboxSynth {
   /** `param` is block.index.key, as 'pad.3.amplitude'; the master's index is 0. */
   set(param: string, value: number): void {
     const [block, index, key] = param.split('.') as [UpRoughTingBlock, string, string];
-    if (!UP_ROUGH_TING_PARAMS[block]?.some((p) => p.key === key)) return;
-    const at = Number(index);
-    this.applyConfig({ ...this.config, [block]: { ...this.config[block], [at]: { ...this.config[block]?.[at], [key]: value } } });
+    const next = withTingValue(this.config, block, Number(index), key, value);
+    if (next !== this.config) this.applyConfig(next);
   }
 
   get(param: string): number | undefined {

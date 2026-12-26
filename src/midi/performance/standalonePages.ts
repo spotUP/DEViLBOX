@@ -12,6 +12,7 @@ import { NKSParameterType, NKSSection } from './types';
 import { MINITONE303_PARAMS, MINITONE303_WAVES } from '@/engine/minitone303/miniTone303Params';
 import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
+import { UP_ROUGH_TING_PARAMS } from '@/engine/upRoughTing/upRoughTingParams';
 import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayout } from '@/engine/rebirthdrums/rebirthDrumLayout';
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
 import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
@@ -104,6 +105,15 @@ const DFD_ACID_ROWS = tableRows(DFD_ACID_LIVE_PARAMS, [
   [SYNTHESIS, ['wave', 'pw', 'sub', 'noise', 'tune', 'oct', 'glide', 'voice', 'detune', 'pdrop', 'pdec']],
   [EFFECTS, ['drive2', 'tone', 'fold', 'growl', 'vowel', 'width']],
 ], (id) => DFD_ACID_CHOICES[id]);
+
+/** The pad chosen on the front, its group and the master. Trim has a route but no page: its range is the length of the sound. */
+const UP_ROUGH_TING_SECTIONS: Record<string, NKSSection> = { attack: ENVELOPE, release: ENVELOPE, lowPass: FILTER, highPass: FILTER, effectSend: EFFECTS, modulation: MODULATION, level: MIXER, pan: MIXER, amplitude: MIXER, volume: OUTPUT };
+const UP_ROUGH_TING_ROWS: Row[] = (['pad', 'group', 'master'] as const).flatMap((block) => UP_ROUGH_TING_PARAMS[block]
+  .filter((p) => !p.key.startsWith('trim'))
+  .map((p): Row => ({
+    key: `${block}.${p.key}`, name: block === 'master' ? p.label : `${block === 'pad' ? 'Pad' : 'Group'} ${p.label}`,
+    section: UP_ROUGH_TING_SECTIONS[p.key] ?? (block === 'master' ? EFFECTS : SYNTHESIS), def: p.def, min: p.min, max: p.max, whole: true, choices: p.options,
+  })));
 
 const drumRows = (kit: DrumKitLayout): Row[] => kit.groups.flatMap((g) => g.knobs.map((k): Row => ({
   key: drumParamKey(g.id, k.key), name: `${g.label} ${k.label}`, section: /level$/i.test(k.key) ? MIXER : /decay|attack/i.test(k.key) ? ENVELOPE : SYNTHESIS,
@@ -605,6 +615,7 @@ export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
   MiniTone303: page('miniTone303', MINITONE303_ROWS),
   Atek303: page('atek303', ATEK303_ROWS),
   DfdAcid: page('dfdAcid', DFD_ACID_ROWS),
+  UpRoughTing: page('upRoughTing', UP_ROUGH_TING_ROWS),
   Fm1Dub: page('fm1dub', FM1DUB_ROWS),
   Fm1Amb: page('fm1amb', FM1AMB_ROWS),
   KWasub: page('kwasub', KWASUB_ROWS),

@@ -4,7 +4,11 @@ Subject: our own instrument, planned in `thoughts/shared/design/up-rough-ting/de
 `thoughts/shared/research/riddim-box-parameter-audit-2026-12-26.md` ("Box row" is its row number). Nothing of the maker is
 used: no samples, no firmware, no artwork. Names on our front are ours and in full words.
 
-Result: 0 of 182 controls exposed (nothing is built yet). Planned: 136 rows in step one, 46 in step two (the voice section).
+Result, 26 December 2026 evening: 62 of 136 step-one rows exposed (62 of 182 with the voice section). The drawn front is the editor: one place for each control, no second knob panel.
+- Exposed: all 54 stored pad, group and master controls (front and MIDI), rows 1, 2, 5, 6, 7 and 8 (groups, pads, X, Y, minus and plus, display), and rows 134 and 135 (load a sample, a pack or a `.pak`).
+- Of the 54, 19 change the sound. The others are stored, and the display says "no sound yet" beside them.
+- Not exposed: row 3 (pressure), 4 (the light of a loop pad; the loop itself plays), 9 and 10 (vibrato and sustain by MIDI controller), 11 to 22 (punch), the synth pads with their 6 synth controls and the Hybrid patch, 136 (wavetable), and step two (137 to 182).
+- MIDI: `upRoughTing.pad.*` turns the pad chosen on the front, `.group.*` the group of that pad. Trim has a route but no knob page, because its range is the length of the sound.
 The editor and the front count a row as exposed when it has the control named here and its MIDI route, or the reason why not.
 
 Config keys are `upRoughTing.<block>.<key>`. The same tables for code: `src/engine/upRoughTing/upRoughTingParams.ts` (labels

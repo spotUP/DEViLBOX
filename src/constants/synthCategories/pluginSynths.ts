@@ -301,7 +301,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   UpRoughTing: {
     type: 'UpRoughTing',
-    categories: [], // Out of the browser until its front is connected to the store
+    categories: ['drums', 'samples'],
     name: 'Up Rough Ting',
     shortName: 'Up Rough Ting',
     description: 'Sampler groovebox: 48 pads in four groups over the Amiga Hybrid core',

@@ -128,6 +128,9 @@ const RingsControls = lazy(() =>
 const PlaitsControls = lazy(() =>
   import('@components/instruments/controls/PlaitsControls').then(m => ({ default: m.PlaitsControls }))
 );
+const UpRoughTingPanel = lazy(() =>
+  import('@components/instruments/hardware/up-rough-ting/UpRoughTingPanel').then(m => ({ default: m.UpRoughTingPanel }))
+);
 const BraidsControls = lazy(() =>
   import('@components/instruments/controls/BraidsControls').then(m => ({ default: m.BraidsControls }))
 );
@@ -541,6 +544,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       const cfg = { ...DEFAULT_RINGS, ...(instrument.rings || {}) };
       return <RingsControls config={cfg} onChange={(u) => onUpdate({ rings: { ...cfg, ...u } })} />;
     }
+    if (synthType === 'UpRoughTing') return <UpRoughTingPanel key={instrument.id} instrumentId={instrument.id} />;
     if (synthType === 'Braids') {
       const cfg = { ...DEFAULT_BRAIDS, ...(instrument.braids || {}) };
       return <BraidsControls config={cfg} onChange={(u) => onUpdate({ braids: { ...cfg, ...u } })} />;

@@ -96,6 +96,13 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
   ],
 };
 
+/** Stored and shown, but not in the sound yet: up-rough-ting/core/ur_kit.c does not read them. The synth block is left out: no voice reads it. */
+export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set([
+  ...['timeMode', 'sampleTempo', 'bars', 'slices', 'source', 'synthPreset'].map((k) => `pad.${k}`),
+  ...['time', 'lowPass', 'highPass', 'effectSend', 'modulation'].map((k) => `group.${k}`),
+  ...UP_ROUGH_TING_PARAMS.master.filter((p) => p.key !== 'volume').map((p) => `master.${p.key}`),
+]);
+
 /** A sound of the kit, by its number (pad control Sound). The frames are little-endian 16 bit in base64, so any save keeps them. */
 export interface UpRoughTingSound { number: number; name: string; rate: number; channels: 1 | 2; pcm: string }
 

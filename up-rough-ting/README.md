@@ -86,5 +86,6 @@ repository or on the site.
 - The kit plays 19 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
   Root Note, Mute Group; group Level, Pitch, Attack, Release, Pan, Tune, Velocity; master Volume. It keeps the others and does
   nothing with them.
+- The front is connected: `UpRoughTingPanel.tsx` (what each button does) over `upRoughTingKit.ts` (what is stored), 54 of the 60 controls.
 - Not built yet from the table of calls: `ur_pressure`, `ur_sustain`, `ur_modulation`, `ur_punch`.
 - Next: see `thoughts/spot/2026-12-26-up-rough-ting-core.md`.

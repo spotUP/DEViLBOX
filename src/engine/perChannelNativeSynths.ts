@@ -25,7 +25,8 @@
  *   would multiply handle use by channels and exhaust the pool. Shared in phase 1.
  * - Whole-song replayers (`WHOLE_SONG_SYNTH_TYPES`): one instance IS the song.
  * - `OPL3`: hard singleton with `setChannel`. `WAM`: one module per instance,
- *   too costly per channel. MAME / Furnace / Buzzmachine / VST bridge: one chip
+ *   too costly per channel. `UpRoughTing`: one kit; a mute group stops a pad on
+ *   another channel, and each kit is 32 MB of WASM. MAME / Furnace / Buzzmachine / VST bridge: one chip
  *   emulation per instrument; a second instance per channel is unconfirmed.
  *
  * Leaf module: `ToneEngine` and the tests both import it; nothing here may

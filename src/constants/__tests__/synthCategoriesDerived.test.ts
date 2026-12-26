@@ -11,12 +11,12 @@ import type { SynthType } from '../../types/instrument/base';
 const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'bass': ['MonoSynth', 'Sid303', 'TB303', 'WobbleBass'],
   'lead': ['ChipSynth', 'DuoSynth', 'FMSynth', 'FormantSynth', 'ModularSynth', 'PWMSynth', 'PluckSynth', 'SuperSaw', 'Synth', 'ToneAM', 'V2'],
-  'drums': ['DrumKit', 'DrumMachine', 'Geonkick', 'MAMETR707', 'MembraneSynth', 'MetalSynth', 'NoiseSynth', 'Synare', 'TR808', 'TR909', 'UpRoughSoftsynth'],
+  'drums': ['DrumKit', 'DrumMachine', 'Geonkick', 'MAMETR707', 'MembraneSynth', 'MetalSynth', 'NoiseSynth', 'Synare', 'TR808', 'TR909', 'UpRoughSoftsynth', 'UpRoughTing'],
   'speech': ['DECtalk', 'MAMEHC55516', 'MAMEMEA8000', 'MAMES14001A', 'MAMESP0250', 'MAMETMS5220', 'MAMEVLM5030', 'MAMEVotrax', 'Narrator', 'PinkTrombone', 'Sam', 'V2Speech'],
   'pads': ['GranularSynth', 'HarmonicSynth', 'PolySynth', 'StringMachine', 'V2', 'Wavetable'],
   'dub': ['CrushBass', 'DubSiren', 'OscBass', 'RadioRiser', 'SonarPing', 'SpaceLaser', 'SubSwell', 'Synare', 'V2'],
   'vintage': ['DX7', 'MAMEUPD931', 'OpenWurli', 'Organ'],
-  'samples': ['ChiptuneModule', 'MusicLineSynth', 'Player', 'Sampler'],
+  'samples': ['ChiptuneModule', 'MusicLineSynth', 'Player', 'Sampler', 'UpRoughTing'],
   'plugins': ['WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth'],
   'fx': ['DubSiren'],
   'furnace': ['Furnace', 'FurnaceAMIGA', 'FurnaceAY', 'FurnaceAY8930', 'FurnaceBUBBLE', 'FurnaceC140', 'FurnaceDAVE', 'FurnaceES5506', 'FurnaceESFM', 'FurnaceFDS', 'FurnaceGA20', 'FurnaceGB', 'FurnaceGBA', 'FurnaceK007232', 'FurnaceK053260', 'FurnaceLynx', 'FurnaceMMC5', 'FurnaceMSM5232', 'FurnaceMSM6258', 'FurnaceMULTIPCM', 'FurnaceN163', 'FurnaceNAMCO', 'FurnaceNDS', 'FurnaceNES', 'FurnaceOKI', 'FurnaceOPL', 'FurnaceOPL4', 'FurnaceOPLL', 'FurnaceOPM', 'FurnaceOPN', 'FurnaceOPN2203', 'FurnaceOPNA', 'FurnaceOPNB', 'FurnaceOPNBB', 'FurnaceOPZ', 'FurnacePCE', 'FurnacePCMDAC', 'FurnacePCSPKR', 'FurnacePET', 'FurnacePOKEMINI', 'FurnacePOKEY', 'FurnacePONG', 'FurnacePOWERNOISE', 'FurnacePSG', 'FurnacePV1000', 'FurnaceQSOUND', 'FurnaceRF5C68', 'FurnaceSAA', 'FurnaceSCC', 'FurnaceSCVTONE', 'FurnaceSEGAPCM', 'FurnaceSID3', 'FurnaceSID6581', 'FurnaceSID8580', 'FurnaceSM8521', 'FurnaceSNES', 'FurnaceSU', 'FurnaceSUPERVISION', 'FurnaceSWAN', 'FurnaceT6W28', 'FurnaceTED', 'FurnaceTIA', 'FurnaceUPD1771', 'FurnaceVB', 'FurnaceVERA', 'FurnaceVIC', 'FurnaceVRC6', 'FurnaceVRC7', 'FurnaceX1_010', 'FurnaceY8950', 'FurnaceYMZ280B', 'FurnaceZXBEEPER'],
@@ -37,7 +37,7 @@ const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
 };
 
 /** Left out of the browser on purpose: song-only players, bridge-only, file players. */
-const HIDDEN = ['C64SID', 'EupminiSynth', 'FurnaceC64', 'Kontakt', 'MAMESWP20', 'SF2Synth', 'Sc68Synth', 'SidMon2Synth', 'SunVoxModular', 'UpRoughTing'];
+const HIDDEN = ['C64SID', 'EupminiSynth', 'FurnaceC64', 'Kontakt', 'MAMESWP20', 'SF2Synth', 'Sc68Synth', 'SidMon2Synth', 'SunVoxModular'];
 
 const keyOf = (info: object): string => Object.keys(SYNTH_INFO).find((k) => SYNTH_INFO[k] === info) ?? '?';
 
