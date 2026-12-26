@@ -23,11 +23,64 @@ describe('Up Rough Ting kit', () => {
 
   it('puts a pack on the empty pads of the chosen group only', () => {
     const before = withTingValue({}, 'pad', 13, 'sound', 500);
-    const config = loadTingPack(before, 14, numberTingPack(before, pack([{}, {}, {}])));
+    const { config, pad, notices } = loadTingPack(before, 14, numberTingPack(before, pack([{}, {}, {}])));
+    expect([pad, notices]).toEqual([14, []]);
     expect([12, 13, 14, 15, 16].map((p) => tingValue(config, 'pad', p, 'sound'))).toEqual([1, 500, 2, 3, 0]);
     expect(tingValue(config, 'pad', 0, 'sound')).toBe(0);
     expect(tingSoundOf(config, 14)?.name).toBe('s1');
     expect(tingRange(config, 'pad', 14, 'trimStart')).toEqual([0, FRAMES]);
+  });
+
+  /** Pads `from`..`to` hold sound 500, which the instrument stores. */
+  const full = (from: number, to: number, config: UpRoughTingConfig = { sounds: [{ number: 500, name: 'mine', rate: 8000, channels: 1, pcm: '' }] }): UpRoughTingConfig =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i).reduce((c, p) => withTingValue(c, 'pad', p, 'sound', 500), config);
+  const soundsOf = (config: UpRoughTingConfig, from: number, count: number): number[] => Array.from({ length: count }, (_, i) => tingValue(config, 'pad', from + i, 'sound'));
+
+  it('puts a pack on the next all empty group when the chosen group is full, and says so', () => {
+    // group B full, group C holds one sound, group D and A empty: D is the first all empty one after B
+    const before = full(24, 24, full(12, 23));
+    const { config, pad, notices } = loadTingPack(before, 14, numberTingPack(before, pack([{}, {}, {}])));
+    expect(soundsOf(config, 36, 4)).toEqual([1, 2, 3, 0]);
+    expect(soundsOf(config, 12, 12)).toEqual(soundsOf(before, 12, 12));
+    expect(pad).toBe(38);
+    expect(notices).toEqual(['Group Bass is full: the pack is on group Shots.']);
+  });
+
+  it('takes the next group with an empty pad when no group is all empty, wrapping round', () => {
+    const before = full(1, 11, full(12, 47));
+    const { config, pad, notices } = loadTingPack(before, 40, numberTingPack(before, pack([{}, {}])));
+    expect(soundsOf(config, 0, 2)).toEqual([1, 500]);
+    expect(pad).toBe(4);
+    expect(notices).toEqual([
+      'Group Shots is full: the pack is on group Drums.',
+      '1 sound of the pack found no empty pad in group Drums: s1. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.',
+    ]);
+  });
+
+  it('writes over nothing when all 48 pads hold a sound, and says how to go on', () => {
+    const before = full(0, 47);
+    const { config, pad, notices } = loadTingPack(before, 14, numberTingPack(before, pack([{}, {}])));
+    expect(config).toBe(before);
+    expect(pad).toBe(14);
+    expect(notices).toEqual(['All 48 pads hold a sound, so no sound of the pack is on a pad. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
+  });
+
+  it('counts the sounds of a pack that found no pad', () => {
+    const open = numberTingPack({}, pack(Array.from({ length: 13 }, () => ({}))));
+    const thirteen = loadTingPack({}, 0, open);
+    expect(soundsOf(thirteen.config, 0, 12)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(thirteen.notices).toEqual(['1 sound of the pack found no empty pad in group Drums: s12. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
+    expect(listTingSounds(thirteen.config, open).map((s) => s.number)).toContain(13);
+    const before = full(0, 7);
+    expect(loadTingPack(before, 0, numberTingPack(before, pack(Array.from({ length: 13 }, () => ({}))))).notices)
+      .toEqual(['9 sounds of the pack found no empty pad in group Drums. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
+  });
+
+  it('does not store the audio of a pack twice when it is opened again', () => {
+    const first = loadTingPack({}, 0, numberTingPack({}, pack([{}, {}]))).config;
+    const again = loadTingPack(first, 0, numberTingPack(first, pack([{}, {}]))).config;
+    expect(soundsOf(again, 0, 5)).toEqual([1, 2, 1, 2, 0]);
+    expect(again.sounds?.map((s) => s.number)).toEqual([1, 2]);
   });
 
   it('gives a sound the number of its file, or a free one when that is taken', () => {

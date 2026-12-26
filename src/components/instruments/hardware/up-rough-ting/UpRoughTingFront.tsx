@@ -10,6 +10,7 @@ import { MODULE_PANEL_HOST, ModulePanel, PANEL_INK, PANEL_TEXT } from '../eurora
 import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { usePanelDrag } from '../eurorack/usePanelDrag';
 import { RealDefs, RealGlass, RealKey, RealLamp, RealScrew, RealSurface, type KnobLook } from '../realParts';
+import { TING_GROUP_NAMES } from '@/engine/upRoughTing/upRoughTingKit';
 
 /** The box is 176 x 240 mm in the pictures' proportion (0.733); the switch stands above its top edge. */
 // 528 wide: at the label size of the house (11) every full word then fits its key, measured in Chrome
@@ -40,7 +41,7 @@ const inkOn = (color: string): string => (color === DARK || color === ACCENT ? P
 /** The pads are printed as the number pad of the box, row by row. */
 export const TING_PAD_LABELS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Dot', '0', 'Enter'] as const;
 
-export const TING_GROUPS = ['Drums', 'Bass', 'Chords', 'Shots'] as const;
+export const TING_GROUPS = TING_GROUP_NAMES;
 /** What the one fader can move, in pad order: the print above each pad. Hold Fader and press the pad. */
 export const TING_FADER_TARGETS = ['Level', 'Pitch', 'Time', 'Low Pass', 'High Pass', 'Send', 'Attack', 'Release', 'Pan', 'Tune', 'Velocity', 'Modulation'] as const;
 

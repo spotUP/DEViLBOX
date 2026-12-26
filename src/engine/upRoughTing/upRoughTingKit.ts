@@ -156,11 +156,35 @@ export function stepTingSound(config: UpRoughTingConfig, pad: number, direction:
   return next === numbers[now] ? config : withTingSound(config, pad, next, open);
 }
 
-/** One sound goes on the chosen pad. A pack goes on the empty pads of the chosen pad's group, lowest note first: no pad is written over. */
-export function loadTingPack(config: UpRoughTingConfig, pad: number, open: OpenTingPack): UpRoughTingConfig {
+/** What opening a pack did: the kit after it, the pad the front now chooses, and what the user must be told. */
+export interface TingPackLoad { config: UpRoughTingConfig; pad: number; notices: string[] }
+
+/** The four groups, as the front names them. */
+export const TING_GROUP_NAMES = ['Drums', 'Bass', 'Chords', 'Shots'] as const;
+const TO_THE_LIST = 'Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.';
+
+/**
+ * One sound goes on the chosen pad. A pack goes on the empty pads of the chosen pad's group, lowest note first. When that group
+ * is full it goes on the next group that is all empty, or else the next with an empty pad. No pad is written over.
+ */
+export function loadTingPack(config: UpRoughTingConfig, pad: number, open: OpenTingPack): TingPackLoad {
   const numbers = open.numbers.filter((n) => n > 0);
-  if (numbers.length === 1) return withTingSound(config, pad, numbers[0], open);
-  const first = Math.floor(pad / TING_GROUP_PADS) * TING_GROUP_PADS;
-  const empty = Array.from({ length: TING_GROUP_PADS }, (_, i) => first + i).filter((p) => !tingValue(config, 'pad', p, 'sound'));
-  return empty.reduce((c, p, i) => (i < numbers.length ? withTingSound(c, p, numbers[i], open) : c), config);
+  if (numbers.length === 1) return { config: withTingSound(config, pad, numbers[0], open), pad, notices: [] };
+  const groups = UP_ROUGH_TING_BLOCKS.pad / TING_GROUP_PADS, chosen = Math.floor(pad / TING_GROUP_PADS);
+  const emptyOf = (group: number): number[] =>
+    Array.from({ length: TING_GROUP_PADS }, (_, i) => group * TING_GROUP_PADS + i).filter((p) => !tingValue(config, 'pad', p, 'sound'));
+  const order = Array.from({ length: groups }, (_, i) => (chosen + i) % groups);
+  const group = emptyOf(chosen).length ? chosen
+    : order.find((g) => emptyOf(g).length === TING_GROUP_PADS) ?? order.find((g) => emptyOf(g).length);
+  if (group === undefined) return { config, pad, notices: [`All ${UP_ROUGH_TING_BLOCKS.pad} pads hold a sound, so no sound of the pack is on a pad. ${TO_THE_LIST}`] };
+  const empty = emptyOf(group);
+  const notices = group === chosen ? [] : [`Group ${TING_GROUP_NAMES[chosen]} is full: the pack is on group ${TING_GROUP_NAMES[group]}.`];
+  const left = numbers.slice(empty.length).map((n) => open.pack.sounds[open.numbers.indexOf(n)].name);
+  if (left.length) {
+    notices.push(`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no empty pad in group ${TING_GROUP_NAMES[group]}${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`);
+  }
+  return {
+    config: empty.reduce((c, p, i) => (i < numbers.length ? withTingSound(c, p, numbers[i], open) : c), config),
+    pad: group * TING_GROUP_PADS + pad % TING_GROUP_PADS, notices,
+  };
 }

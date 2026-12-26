@@ -150,9 +150,10 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       if (pack.presets.length) notify.warning(`${pack.name || file.name}: ${pack.presets.length} effect presets read. The voice section that plays them is not built yet.`);
       if (!pack.sounds.length) return;
       const chosen = useUpRoughTingStore.getState().pads[instrumentId] ?? 0;
-      const next = loadTingPack(now, chosen, opened);
-      if (next === now) notify.warning('No empty pad in this group. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.');
-      change(() => next);
+      const loaded = loadTingPack(now, chosen, opened);
+      for (const notice of loaded.notices) notify.warning(notice);
+      change(() => loaded.config);
+      if (loaded.pad !== chosen) choosePad(instrumentId, loaded.pad);
       setMode('sound');
     } catch (error) {
       notify.error(error instanceof Error ? error.message : `${file.name} could not be read.`);
