@@ -2,7 +2,7 @@
 date: 2026-12-26
 topic: EP-40 Riddim punch-in effects, pad by pad
 tags: [up-rough-ting, riddim, punch-in, research]
-status: draft
+status: partial
 ---
 
 # EP-40 punch-in effects (hold FX, press a pad)
@@ -56,15 +56,37 @@ It says only pads 7, 8, 9 are pressure sensitive, which disagrees with the maker
 
 EP-1320 Medieval: no public per-pad list found; all twelve unknown.
 
-## Videos worth watching
+## Named for the EP-40, pad not stated
 
-1. Signal Sounds, "Jamming with the Teenage Engineering EP-40 Riddim & Ting": punch-in effects chapter at 17:52
-   (tape stop chapter at 13:23, not said to be a punch-in). Embedded here, direct video link not obtained:
-   https://www.matrixsynth.com/2025/11/jamming-with-teenage-engineering-ep-40.html
-2. "Making a beat with the Riddim & Ting" (contents not checked, no time mark): https://www.youtube.com/watch?v=Uv312ggP8oI
+- High pass and low pass filtering are among the punch-in effects: MusicRadar Tech video review, 5:26,
+  https://www.youtube.com/watch?v=0w-1miiF6uw (spoken, auto transcript). On the EP-133 these sit on 4 and 5;
+  that placement is NOT carried over to the table.
+- A short on punch-ins names a bit crusher and a pitch shifter in its description (no time mark, no pads):
+  https://www.youtube.com/watch?v=8ZFQjMnMgPQ. Agrees with rows 8 and 9, adds nothing to them.
+
+## Pressure
+
+Known only for the set as a whole: the punch-ins are pressure sensitive. No source read says what harder
+pressure changes on any single pad. teenagemanual.com/ep-40/punch-in-fx says "harder = more intense"; that
+page calls itself early and possibly inaccurate, names no pads, and contradicts other material on recording,
+so it is not used.
+
+## Checked, nothing per pad
+
+Transcripts read (auto captions; nothing was played with sound):
+
+| Source | Result |
+|--------|--------|
+| Signal Sounds jam, https://www.youtube.com/watch?v=C6eYpMs4tIc, punch-in chapter 17:52-18:46 | no effect named; music plus a remark on the delay ringing out. One frame at 18:04 shows icons on the box screen, no readable effect names |
+| Same video, comments (95 loaded) | no list |
+| Daddy Long Les tutorial 20, FX deep dive, https://www.youtube.com/watch?v=YgGteCwlsMk | main effects only |
+| Daddy Long Les tutorial 10, https://www.youtube.com/watch?v=DB-Yil_wYPI | filtered lines name no punch-in effect |
+| Loop pads tutorial, https://www.youtube.com/watch?v=inBal-eNYg0 | no punch-in effect named |
+| dbroesch cheat sheet, https://dbroesch.github.io/cheat-sheets/ep40-cheatsheet.html | hold FX + pads, pressure sensitive, combinable; no names |
+| Dubspot review, https://blog.dubspot.com/teenage-engineering-ep-40-riddim-review | 12 punch-ins, no list |
 
 ## Not reached
 
-No video was watched and no transcript or comment thread was read. Gearspace and Sweetwater refused the fetch (403).
-No Reddit thread came up in search. Fastest way to close the nine unknown rows: watch video 1 from 17:52,
-reading the screen animation shown for each pad.
+No video was watched through with sound. Frames of the punch-in chapter were not stepped through pad by pad.
+Gearspace and Sweetwater refused an earlier fetch (403); no Reddit thread came up in search. The nine open rows
+need the box itself (hold FX, press each pad, light and hard) or an owner of one.
