@@ -508,10 +508,33 @@ private:
         }
     }
 
-    /** The keys own the master register: the knob retunes the value they chose, and so every voice */
-    uint8_t tunedMaster(int master) const {
-        const float period = (master + 1) * std::pow(2.0f, (128.0f - m_masterFreq) / 128.0f);
-        return (uint8_t)std::max(0, std::min(255, (int)std::lround(period) - 1));
+    /**
+     * The knob retunes the keys. The master register alone is too coarse (one step is over a semitone at C-4),
+     * so the tone registers fill in; the master stays near its tuned value, which keeps the vibrato depth.
+     */
+    void writeTunedRegisters(int keyMaster, const float (&keyFreqs)[3]) {
+        const float ratio = std::pow(2.0f, (m_masterFreq - 128.0f) / 128.0f);
+        const int centre = std::max(0, std::min(255, (int)std::lround((keyMaster + 1) / ratio) - 1));
+        float bestError = 1e9f;
+        for (int delta : {0, -1, 1, -2, 2}) {
+            const int m = centre + delta;
+            if (m < 0 || m > 255) continue;
+            uint8_t tones[3] = {0, 0, 0};
+            float error = 0;
+            for (int v = 0; v < 3; v++) {
+                if (m_voiceNote[v] < 0) continue;
+                const float freq = keyFreqs[v] * ratio;
+                const int t = (int)((float)m_chipClock / ((m + 1) * 2.0f * freq) + 0.5f) - 1;
+                tones[v] = (uint8_t)std::max(0, std::min(255, t));
+                error += std::abs((float)m_chipClock / ((m + 1) * 2.0f * (tones[v] + 1)) - freq) / freq;
+            }
+            if (error >= bestError) continue;
+            bestError = error;
+            m_reg[0] = (uint8_t)m;
+            for (int v = 0; v < 3; v++) {
+                if (m_voiceNote[v] >= 0) m_reg[1 + v] = tones[v];
+            }
+        }
     }
 
     void updateMasterOscillator() {
@@ -535,8 +558,7 @@ private:
         if (activeCount == 1) {
             for (int v = 0; v < 3; v++) {
                 if (m_voiceNote[v] >= 0) {
-                    m_reg[0] = tunedMaster(m_voiceMaster[v]);
-                    m_reg[1 + v] = m_voiceTone[v];
+                    writeTunedRegisters(m_voiceMaster[v], targetFreqs);
                     return;
                 }
             }
@@ -580,16 +602,7 @@ private:
             }
         }
 
-        // Apply master and compute tone registers
-        m_reg[0] = tunedMaster(bestMaster);
-        for (int v = 0; v < 3; v++) {
-            if (m_voiceNote[v] >= 0) {
-                int t = (int)((float)m_chipClock / ((bestMaster + 1) * 2.0f * targetFreqs[v]) + 0.5f) - 1;
-                if (t < 0) t = 0;
-                if (t > 255) t = 255;
-                m_reg[1 + v] = t;
-            }
-        }
+        writeTunedRegisters(bestMaster, targetFreqs);
     }
 
     // ========================================================================

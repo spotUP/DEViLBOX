@@ -205,6 +205,12 @@ it('Astrocade master oscillator raises and lowers a held key, and its middle is 
   expect(cents(pitch(high), pitch(middle))).toBeGreaterThan(900);
 });
 
+it('Astrocade master oscillator glides on a held key: no step of a semitone between knob values', async () => {
+  const values = [104, 112, 120, 128, 136, 144, 152, 160];
+  const heard = await Promise.all(values.map((value) => held(chipOf('Astrocade'), { _program: 0 }, 'C-4', [{ knob: 'master_freq', value, at: 0.05 }])));
+  values.forEach((value, i) => expect(Math.abs(cents(pitch(heard[i]), 261.63) - ((value - 128) / 128) * 1200), `knob ${value}`).toBeLessThan(20));
+});
+
 it('TIA fine tuning is a semitone either way', async () => {
   const [middle, low, high] = await Promise.all([[], [0], [1]].map((v) => held(chipOf('TIA'), { _program: 4 }, 'C-5', v.map((value) => ({ knob: 'audf_fine', value, at: 0.05 })))));
   expect(Math.abs(cents(pitch(low), pitch(middle)) + 100)).toBeLessThan(25);

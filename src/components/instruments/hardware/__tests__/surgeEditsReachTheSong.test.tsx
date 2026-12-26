@@ -182,6 +182,18 @@ describe('dragging a slider of the Surge editor', () => {
     await wait(50);
   };
 
+  it('moves the slider as far as the mouse', async () => {
+    const canvas = await open();
+    const [x, y] = CUTOFF_SLIDER;
+    const before = shown(CUTOFF);
+    await press(canvas, CUTOFF_SLIDER, [x - 10, y]);
+    const near = shown(CUTOFF);
+    await press(canvas, [x - 10, y], [x - 20, y]);
+    // The handle travels 140 pixels from end to end; the old build moved it about a third of the way.
+    expect(before - near).toBeCloseTo(10 / 140, 2);
+    expect(near - shown(CUTOFF)).toBeCloseTo(10 / 140, 2);
+  }, 60000);
+
   it('stores many moves within one frame once, with the last value, while the button is still down', async () => {
     const canvas = await open();
     const before = shown(CUTOFF);

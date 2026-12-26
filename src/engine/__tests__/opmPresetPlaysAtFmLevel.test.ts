@@ -1,6 +1,7 @@
 /**
  * A new OPM instrument ("OPM Synth Lead") was about 22 dB quieter than the new instruments of the other FM chips: its
- * three carriers sat at total level 40, 35 and 25. "OPZ E.Piano" had the same fault (20 and 45). Real dispatch worklet and WASM, no audio device.
+ * three carriers sat at total level 40, 35 and 25. "OPZ E.Piano" had the same fault (20 and 45).
+ * "ESFM Lead" died away under a held key: no operator held its level, and only the fourth one reaches the output. Real dispatch worklet and WASM, no audio device.
  */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { startWorklet, stereoOutputs } from './workletHarness';
@@ -50,17 +51,17 @@ async function newInstrumentLevel(synthType: SynthType): Promise<{ rms: number; 
   return { rms: 10 * Math.log10(sum / (blocks * 256) + 1e-18), peak: 20 * Math.log10(peak + 1e-9) };
 }
 
-describe('a new OPM or OPZ instrument', () => {
+describe('a new OPM, OPZ or ESFM instrument', () => {
   it('is as loud as the new instruments of the other FM chips', async () => {
     const level: Record<string, number> = {};
-    for (const type of ['FurnaceOPM', 'FurnaceOPZ', 'FurnaceOPN', 'FurnaceOPNA', 'FurnaceOPL'] as const) {
+    for (const type of ['FurnaceOPM', 'FurnaceOPZ', 'FurnaceESFM', 'FurnaceOPN', 'FurnaceOPNA', 'FurnaceOPL'] as const) {
       const { rms, peak } = await newInstrumentLevel(type);
       level[type] = rms;
       expect(peak, type).toBeLessThan(0);
     }
-    const { FurnaceOPM: opm, FurnaceOPZ: opz, ...others } = level;
+    const { FurnaceOPM: opm, FurnaceOPZ: opz, FurnaceESFM: esfm, ...others } = level;
     const middle = Object.values(others).reduce((a, b) => a + b, 0) / 3;
-    for (const [name, rms] of [['OPM', opm], ['OPZ', opz]] as const) {
+    for (const [name, rms] of [['OPM', opm], ['OPZ', opz], ['ESFM', esfm]] as const) {
       expect(Math.abs(rms - middle), `${name} ${rms.toFixed(1)} dB, the others ${middle.toFixed(1)} dB`).toBeLessThan(6);
     }
   }, 60000);

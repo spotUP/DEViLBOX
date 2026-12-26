@@ -1282,10 +1282,10 @@ export const FURNACE_PRESETS: InstrumentPreset['config'][] = [
       algorithm: 5,
       feedback: 5,
       operators: [
-        op({ mult: 1, tl: 15, ar: 15, dr: 4, sl: 2, rr: 6 }),
-        op({ mult: 3, tl: 35, ar: 15, dr: 6, sl: 4, rr: 8, dt: 1 }),
-        op({ mult: 2, tl: 30, ar: 15, dr: 5, sl: 3, rr: 8 }),
-        op({ mult: 1, tl: 20, ar: 15, dr: 8, sl: 5, rr: 10, am: true }),
+        op({ mult: 1, tl: 15, ar: 15, dr: 4, sl: 2, rr: 6, sus: true }),
+        op({ mult: 3, tl: 35, ar: 15, dr: 6, sl: 4, rr: 8, dt: 1, sus: true }),
+        op({ mult: 2, tl: 30, ar: 15, dr: 5, sl: 3, rr: 8, sus: true }),
+        op({ mult: 1, tl: 0, ar: 15, dr: 8, sl: 2, rr: 10, am: true, sus: true }),
       ],
       macros: [], opMacros: [], wavetables: []
     }
