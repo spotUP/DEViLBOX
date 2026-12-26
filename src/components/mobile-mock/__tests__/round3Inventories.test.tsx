@@ -26,8 +26,8 @@ const MAIN: readonly MockPage[] = [{ id: 'main', label: 'Main' }];
 const SCREENS: ReadonlyArray<{ name: string; controls: readonly ViewControl[]; pages: readonly MockPage[]; Mock: React.FC; placed: number; total: number }> = [
   { name: 'dub deck', controls: DUB_DECK_CONTROLS, pages: DUB_PAGES, Mock: DubDeckMock, placed: 148, total: 155 },
   { name: 'piano roll', controls: PIANO_ROLL_CONTROLS, pages: MAIN, Mock: PianoRollMock, placed: 8, total: 8 },
-  { name: 'arrangement', controls: ARRANGEMENT_CONTROLS, pages: ARRANGEMENT_PAGES, Mock: ArrangementMock, placed: 32, total: 32 },
-  { name: 'song information', controls: SONG_INFORMATION_CONTROLS, pages: MAIN, Mock: SongInformationMock, placed: 29, total: 29 },
+  { name: 'arrangement', controls: ARRANGEMENT_CONTROLS, pages: ARRANGEMENT_PAGES, Mock: ArrangementMock, placed: 34, total: 34 },
+  { name: 'song information', controls: SONG_INFORMATION_CONTROLS, pages: MAIN, Mock: SongInformationMock, placed: 30, total: 30 },
   { name: 'help', controls: HELP_CONTROLS, pages: HELP_PAGES, Mock: HelpMock, placed: 14, total: 15 },
   { name: 'save', controls: SAVE_CONTROLS, pages: MAIN, Mock: SaveMock, placed: 22, total: 25 },
 ];

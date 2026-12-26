@@ -175,6 +175,6 @@ describe('Bass303 WASM', () => {
     expect(td3Velocity(0.5, true, 112)).toBe(127);
     expect(td3Velocity(0.5, false, 112)).toBe(63);
     expect(td3Velocity(1, false, 100)).toBe(99);
-    expect(td3StepFlags(4, 2)).toEqual({ accent: false, slide: true, mute: false, hammer: true });
+    expect(td3StepFlags(4, 2)).toEqual({ accent: false, slide: true, mute: false, hammer: true, tie: false });
   });
 });

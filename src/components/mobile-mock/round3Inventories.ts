@@ -226,6 +226,7 @@ export const ORDER_MENU: ReadonlyArray<{ id: string; label: string; danger?: boo
   { id: 'pattern-remap-instrument', label: 'Remap Instrument in Pattern...' }, { id: 'song-remap-instrument', label: 'Remap Instrument in Song...' },
   { id: 'find-replace', label: 'Find and Replace...' }, { id: 'song-cleanup', label: 'Song Cleanup...' },
   { id: 'export-pattern-xp', label: 'Export Pattern (.xp)' }, { id: 'export-track-xt', label: 'Export Cursor Channel (.xt)' },
+  { id: 'import-pattern-xp', label: 'Import Pattern (.xp)' }, { id: 'import-track-xt', label: 'Import into Cursor Channel (.xt)' },
   { id: 'delete', label: 'Remove Position', danger: true },
 ];
 export const MATRIX_MENU: ReadonlyArray<{ id: string; label: string; danger?: boolean }> = [
@@ -269,6 +270,7 @@ const songField = (f: (typeof SONG_FIELDS)[number]): ViewControl =>
   meta(`field:${f.key}`, f.label, f.multiline ? 'area' : 'text', 'main', 'SONG_INFO_FIELDS', { section: f.multiline ? 'Text' : 'Details' });
 export const SONG_INFORMATION_CONTROLS: readonly ViewControl[] = [
   meta('cover-add', 'Add or Replace Cover', 'button', 'main', "'Replace Cover' : 'Add Cover'", { section: 'Cover' }),
+  meta('cover-design', 'Design Cover', 'button', 'main', 'Design Cover', { section: 'Cover' }),
   meta('cover-remove', 'Remove Cover', 'button', 'main', 'Remove Cover', { section: 'Cover' }),
   meta('name', 'Song Name', 'text', 'main', 'value={name}', { section: 'Song' }),
   meta('author', 'Author', 'text', 'main', 'value={author}', { section: 'Song' }),
@@ -342,5 +344,5 @@ export const SAVE_CONTROLS: readonly ViewControl[] = [
 export const REAL_CONTROL_TAGS: Readonly<Record<string, number>> = {
   'dub/DubDeckStrip.tsx': 54, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
   'tracker/PianoRollView.tsx': 1, 'arrangement/PatternMatrix.tsx': 1, 'arrangement/PatternOrderSidebar.tsx': 2,
-  'dialogs/SongMetadataModal.tsx': 10, 'help/HelpModal.tsx': 10, 'help/ManualTab.tsx': 7, 'dialogs/FileBrowser.tsx': 23,
+  'dialogs/SongMetadataModal.tsx': 11, 'help/HelpModal.tsx': 10, 'help/ManualTab.tsx': 7, 'dialogs/FileBrowser.tsx': 23,
 };
