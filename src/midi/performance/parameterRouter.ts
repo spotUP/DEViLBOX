@@ -9,6 +9,7 @@
  * per-parameter as needed.
  */
 
+import type { TingKeysControl } from '@/engine/upRoughTing/upRoughTingKit';
 import type { UpRoughTingBlock, UpRoughTingConfig } from '@/engine/upRoughTing/upRoughTingParams';
 import { hybridFreezeParam, hybridFreezeStart, hybridParam, hybridSongParam, hybridWaveParam, withHybridFreezeValue, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
 import { instrumentIdFromKey } from '@engine/instrumentKey';
@@ -406,7 +407,9 @@ function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: 
     const pad = useUpRoughTingStore.getState().pads[id] ?? 0;
     const index = block === 'pad' ? pad : block === 'group' ? Math.floor(pad / kit.TING_GROUP_PADS) : 0;
     const now = (_pendingConfigUpdates.get(id)?.upRoughTing ?? instrument.upRoughTing ?? {}) as UpRoughTingConfig;
-    const next = kit.withTingPosition(now, block, index, key, normalized);
+    // `keys.<control>`: Keys mode (on, pad, scale, key, octave) is one set per instrument, outside the parameter blocks
+    const next = (block as string) === 'keys' ? (key in kit.TING_KEYS_RANGES ? kit.withTingKeysPosition(now, key as TingKeysControl, normalized) : now)
+      : kit.withTingPosition(now, block, index, key, normalized);
     if (next !== now) scheduleConfigUpdate(id, { upRoughTing: next });
   });
 }

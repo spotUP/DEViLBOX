@@ -3381,7 +3381,8 @@ export class ToneEngine {
     slide?: boolean,
     channelIndex?: number,
     hammer?: boolean,
-    sampleOffset?: number // 9xx effect, for the MAME sample chips
+    sampleOffset?: number, // 9xx effect, for the MAME sample chips
+    keyPitch?: number // Up Rough Ting effect K: the key of a pad note of the song
   ): void {
     config = mappedSampleConfig(keyVoiceConfig(config), note);
     recordNoteTrigger('triggerNoteAttack', instrumentId, note, channelIndex);
@@ -3715,7 +3716,7 @@ export class ToneEngine {
           return;
         }
         // a channel means the note comes from the song, not from a key
-        if (channelIndex !== undefined && (instrument as any).songAttack) (instrument as any).songAttack(note, safeTime, finalVelocity);
+        if (channelIndex !== undefined && (instrument as any).songAttack) (instrument as any).songAttack(note, safeTime, finalVelocity, keyPitch);
         else (instrument as any).triggerAttack(note, safeTime, finalVelocity);
       }
     } catch (error) {
@@ -4296,7 +4297,8 @@ export class ToneEngine {
     period?: number,
     sampleOffset?: number, // 9xx effect: start sample at byte offset
     nnaAction: number = 0,  // IT New Note Action: 0=Cut, 1=Cont, 2=Off, 3=Fade
-    hammer?: boolean        // TT-303 hammer: legato without pitch glide
+    hammer?: boolean,       // TT-303 hammer: legato without pitch glide
+    keyPitch?: number       // Up Rough Ting effect K: the key of a pad note of the song
   ): void {
     config = mappedSampleConfig(keyVoiceConfig(config), note);
     recordNoteTrigger('triggerNote', instrumentId, note, channelIndex, time);
@@ -4503,7 +4505,7 @@ export class ToneEngine {
               voiceNode, targetFreq, safeTime, velocity,
               accent, slide, channelIndex, instrumentId
             );
-            if ((voiceNode as any).songAttack) (voiceNode as any).songAttack(note, safeTime, finalVelocity);
+            if ((voiceNode as any).songAttack) (voiceNode as any).songAttack(note, safeTime, finalVelocity, keyPitch);
             else (voiceNode as any).triggerAttack(note, safeTime, finalVelocity);
           }
         }

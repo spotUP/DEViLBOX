@@ -4,6 +4,7 @@
  * octave selection, and edit step cycling — all behavior-aware per scheme.
  */
 
+import { tingNotePatch } from '@engine/upRoughTing/upRoughTingKit';
 import { isTd3LegatoSynth, liveKeysSlide } from '@engine/td3Step';
 import { sid303FirstSlot } from '@/lib/gtultra/sid303';
 
@@ -224,8 +225,12 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       const tracker = useTrackerStore.getState();
       const cell = tracker.patterns[tracker.currentPatternIndex]?.channels[targetChannel]?.rows[targetRow];
       const newTfmxNote = macro !== undefined && !!cell && !getColumnField(cell, nci, 'note') && !getColumnField(cell, nci, 'volume');
+      // Up Rough Ting in Keys mode: the cell holds the pad as its note and the played key as effect K
+      const playing = instruments.find((i) => i.id === currentInstrumentId);
+      const ting = playing?.synthType === 'UpRoughTing' ? tingNotePatch(playing.upRoughTing ?? {}, xmNote, cell?.effTyp) : null;
+      if (ting) Object.assign(cellUpdate, ting);
       Object.assign(cellUpdate, columnPatchAt(targetChannel, targetRow, nci, {
-        note: xmNote,
+        note: ting?.note ?? xmNote,
         ...(useFormatStore.getState().uadePatternLayout?.instrumentRows ? {} : { instrument: currentInstrumentId !== null ? currentInstrumentId : undefined }),
         ...(newTfmxNote ? { volume: tfmxTypedVolume(useFormatStore.getState().tfmxNative, macro) * 4 } : {}),
       }));

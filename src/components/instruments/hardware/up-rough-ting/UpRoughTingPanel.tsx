@@ -13,7 +13,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
-  withTingPosition, withTingProject, withTingSound, withTingValue, type OpenTingPack,
+  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingKeys, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, type OpenTingPack,
 } from '@engine/upRoughTing/upRoughTingKit';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
@@ -28,6 +28,7 @@ import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_SILENT, t
 import { noteName } from '../usePanelKeys';
 import { UpRoughTingSoundList } from './UpRoughTingSoundList';
 import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
+import { UpRoughTingKeysEditor } from './UpRoughTingKeysEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode } from './UpRoughTingFront';
 
 /** `voice`: a control of the voice section (upRoughTingVoice.ts). */
@@ -70,7 +71,6 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const [mode, setMode] = useState<TingMode>('sound');
   const [page, setPage] = useState(0);
   const [choosingTarget, setChoosingTarget] = useState(false);
-  const [keys, setKeys] = useState(false);
   const [fine, setFine] = useState(false);
   const [lit, setLit] = useState<readonly number[]>([]);
   /** Which pads sound, from the synth: 12 bits a group. */
@@ -91,6 +91,9 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const held = useRef(new Map<number, number>());
 
   const group = Math.floor(pad / TING_GROUP_PADS);
+  const keys = tingKeys(config);
+  /** The pad that Keys plays, named as the display names pads. */
+  const keysPadName = `${TING_GROUPS[Math.floor(keys.pad / TING_GROUP_PADS)]} ${TING_PAD_LABELS[TING_KEY_PLACES.indexOf(keys.pad % TING_GROUP_PADS)]}`;
   const indexOf = (block: UpRoughTingBlock): number => (block === 'pad' ? pad : block === 'group' ? group : 0);
 
   // Knob moves can come faster than renders: every change starts from what the store holds now
@@ -170,6 +173,14 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   }, []);
 
   const onPad = (front: number, down: boolean): void => {
+    if (down && keys.on) {
+      // Keys: the twelve pads are the scale of the Keys pad, so no pad is chosen and the note is the key that sounds
+      const key = tingScaleNote(keys, TING_KEY_PLACES[front]);
+      held.current.set(front, key);
+      note(key, true);
+      setLit((now) => [...now, front]);
+      return;
+    }
     if (down) {
       const next = group * TING_GROUP_PADS + TING_KEY_PLACES[front];
       choosePad(instrumentId, next);
@@ -255,8 +266,17 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     return `${p.label} ${shown}${UP_ROUGH_TING_SILENT.has(`${block}.${key}`) ? ' (no sound yet)' : ''}`;
   };
 
+  /** Keys goes on with the chosen pad. The notes that sound end with the change: a key let go later would no longer find its note. */
+  const onKeys = (on: boolean): void => {
+    synthOf()?.triggerRelease();
+    held.current.clear();
+    setLit([]);
+    change((now) => withTingKeys(now, on ? { on, pad } : { on }));
+  };
+
   const onStep = (direction: -1 | 1): void => {
-    if (mode === 'sound') {
+    if (keys.on) change((now) => withTingKeys(now, { octave: tingKeys(now).octave + direction }));
+    else if (mode === 'sound') {
       // A pack opened on another instrument closes this one: its sounds can no longer be read
       try { change((now) => stepTingSound(now, pad, direction, openPack())); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); }
     }
@@ -272,8 +292,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         : `${TING_MODES[mode].label} has no function here: use the tracker`;
   const screen = [
     `${TING_GROUPS[group]} ${TING_PAD_LABELS[TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)]}  ${sound ? `${sound.number} ${sound.name}` : 'empty'}`,
-    `${TING_MODES[mode].label}${pages && pages.length > 1 ? ` ${page + 1} of ${pages.length}` : ''}${keys ? '  Keys has no function yet' : ''}`,
-    middle,
+    `${TING_MODES[mode].label}${pages && pages.length > 1 ? ` ${page + 1} of ${pages.length}` : ''}`,
+    keys.on ? `Keys ${keysPadName} ${tingKeysRootName(keys)} ${TING_SCALES[keys.scale].name}  X scale  Y key  Minus Plus octave` : middle,
     choosingTarget ? 'Press a pad: what the fader moves' : `Fader ${say(fader)}`,
   ];
   const silent = (c?: Control): boolean => !!c && (c[0] === 'voice' ? TING_VOICE_SILENT.has(c[1]) : UP_ROUGH_TING_SILENT.has(`${c[0]}.${c[1]}`));
@@ -292,19 +312,19 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     <>
       <UpRoughTingHardware
         group={group} mode={mode} faderTarget={tingValue(config, 'group', group, 'faderTarget')} choosingTarget={choosingTarget}
-        keys={keys} fine={fine} recording={recording} playing={playing}
-        volume={position(['master', 'volume'])} x={position(x)} y={position(y)} fader={position(fader)} display={display}
+        keys={keys.on} fine={fine} recording={recording} playing={playing}
+        volume={position(['master', 'volume'])} x={keys.on ? keys.scale / (TING_SCALES.length - 1) : position(x)} y={keys.on ? keys.key / 11 : position(y)} fader={position(fader)} display={display}
         litPads={TING_KEY_PLACES.flatMap((place, front) => (lit.includes(front) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
         chosenPad={TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)}
         onGroup={(next) => choosePad(instrumentId, next * TING_GROUP_PADS + pad % TING_GROUP_PADS)}
         onMode={(next) => { if (next === 'sound' && mode === 'sound') setListed(config); setMode(next); setPage(0); setTold(''); }}
         onPad={onPad}
         onFaderTarget={(target) => { change((now) => withTingValue(now, 'group', group, 'faderTarget', target)); setChoosingTarget(false); }}
-        onChoosingTarget={setChoosingTarget} onKeys={setKeys} onFine={setFine}
+        onChoosingTarget={setChoosingTarget} onKeys={onKeys} onFine={setFine}
         onRecord={() => useEditorStore.getState().toggleRecordMode()}
         onPlay={() => { if (playing) stopPlayback(); else playSong(); }}
         onStep={onStep}
-        onVolume={turn(['master', 'volume'])} onX={turn(x)} onY={turn(y)} onFader={turn(fader)}
+        onVolume={turn(['master', 'volume'])} onX={keys.on ? (v) => change((now) => withTingKeysPosition(now, 'scale', v)) : turn(x)} onY={keys.on ? (v) => change((now) => withTingKeysPosition(now, 'key', v)) : turn(y)} onFader={turn(fader)}
         voice={{
           preset: tingVoiceValue(config, 'preset'), slot: tingVoiceValue(config, 'slot'), playing: voiceNow.playing > 0, microphone: voiceNow.microphone, shaking,
           level: tingVoicePosition(config, 'level'), handle: tingVoicePosition(config, 'handle'),
@@ -317,6 +337,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         }}
       >
         <div className="w-full max-w-3xl"><HybridPlotRow plots={tingPlots(config, pad, PLOT_HUES.map((hue) => resolveColor(`var(--hue-${hue})`)))} /></div>
+        <UpRoughTingKeysEditor config={config} change={change} onKeys={onKeys} padName={keysPadName} />
         <UpRoughTingVoiceEditor config={config} change={change} />
       </UpRoughTingHardware>
       {listed && (

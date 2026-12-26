@@ -2,6 +2,7 @@
  * MIDI Store - MIDI device state and CC mappings
  */
 
+import { tingNotePatch } from '@engine/upRoughTing/upRoughTingKit';
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
@@ -615,9 +616,13 @@ export const useMIDIStore = create<MIDIStore>()(
                       const vol = Math.round((message.velocity / 127) * 64);
                       const volumeCol = vol > 0 ? 0x10 + Math.min(vol, 64) : 0;
 
-                      const cellUpdate = columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, {
-                        note: xmNote, instrument: instrumentId, volume: volumeCol,
-                      });
+                      // Up Rough Ting in Keys mode: the cell holds the pad as its note and the played key as effect K
+                      const row = trackerStore.patterns[trackerStore.currentPatternIndex]?.channels[cursor.channelIndex]?.rows[cursor.rowIndex];
+                      const ting = targetInstrument?.synthType === 'UpRoughTing' ? tingNotePatch(targetInstrument.upRoughTing ?? {}, xmNote, row?.effTyp) : null;
+                      const cellUpdate = {
+                        ...ting,
+                        ...columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, { note: ting?.note ?? xmNote, instrument: instrumentId, volume: volumeCol }),
+                      };
 
                       setCell(cursor.channelIndex, cursor.rowIndex, cellUpdate);
 

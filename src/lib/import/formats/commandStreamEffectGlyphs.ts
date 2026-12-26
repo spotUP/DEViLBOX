@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x534..0x537, 0x538..0x53a, 0x540..0x542, 0x544..0x546, 0x548..0x54a, 0x550..0x554, 0x557..0x55e, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de, 0x5e0..0x5ff and 0x630..0x639
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x534..0x537, 0x538..0x53a, 0x540..0x542, 0x544..0x546, 0x548..0x54a, 0x550..0x554, 0x557..0x55e, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de, 0x5e0..0x5ff 0x630..0x639 and 0x640
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -456,8 +456,15 @@ export const OKT_FX = {
   nothing: OKT_FX_BASE + 9,
 } as const;
 
+export const TING_FX_BASE = 0x640;
+/** Up Rough Ting (our own instrument, no file format): what a pad note carries beside the pad. */
+export const TING_FX = {
+  /** K: the key the pad plays at, a MIDI note number read against the pad's root note. No K: the pad's own pitch. */
+  key: TING_FX_BASE,
+} as const;
+
 export const CS_FX_MIN = RR_FX_BASE;
-export const CS_FX_MAX = OKT_FX.nothing;
+export const CS_FX_MAX = TING_FX.key;
 
 export const CS_EFFECT_GLYPH: Record<number, string> = {
   [RR_FX.setVolume]: 'V', [RR_FX.volumeSlide]: 'S', [RR_FX.volumeSlideRate]: 'R', [RR_FX.masterFade]: 'F',
@@ -500,7 +507,7 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [JT_FX.arpeggio]: 'J', [JT_FX.slideSpeed]: 'S', [JT_FX.slideTarget]: 'T', [JT_FX.legato]: 'L', [JT_FX.vibrato]: 'V',
   [OKT_FX.arpeggio1]: 'X', [OKT_FX.arpeggio2]: 'Y', [OKT_FX.arpeggio3]: 'Z', [OKT_FX.noteDownTick]: 'D', [OKT_FX.noteUpTick]: 'U',
   [OKT_FX.noteDownLine]: 'L', [OKT_FX.noteUpLine]: 'H', [OKT_FX.release]: 'R', [OKT_FX.oldVolume]: 'O', [OKT_FX.nothing]: 'N',
-  [PS_FX.volume]: 'V', [PS_FX.slideSteps]: 'N', [PS_FX.slideStep]: 'P', [PS_FX.slideDelay]: 'W',
+  [PS_FX.volume]: 'V', [PS_FX.slideSteps]: 'N', [PS_FX.slideStep]: 'P', [PS_FX.slideDelay]: 'W',  [TING_FX.key]: 'K',
 };
 
 /** A command of these formats as a 3-char grid token, or null outside the blocks. */

@@ -303,6 +303,12 @@ Formats: oktalyzer.
 - effTyp 1592 (0x638), grid Oxx: old volume. Parameter: 0..0x40 volume, 0x41..0x4F down and 0x51..0x5F up per tick, 0x61..0x6F down and 0x71..0x7F up once per row.
 - effTyp 1593 (0x639), grid Nxx: nothing. Parameter: the stored argument; the player ignores the command.
 
+### Up Rough Ting (our own instrument, any song: the note of the cell is the pad, K is the key the pad plays at)
+
+Formats: upRoughTing.
+
+- effTyp 1600 (0x640), grid Kxx: key. Parameter: MIDI note 0..127 read against the root note of the pad (60 = the sound as it is); written by Keys mode in record.
+
 ## Not verified
 
 - Names are the table's own identifiers; glyphs are what the grid shows. Playback was not checked per command.

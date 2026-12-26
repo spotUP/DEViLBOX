@@ -3,8 +3,11 @@
  * Used by the front, the MIDI routes and the synth. Nothing here makes sound.
  */
 import { bytesToBase64 } from '@/lib/persistence/typedJson';
-import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam, type UpRoughTingSound } from './upRoughTingParams';
+import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam, type UpRoughTingSound } from './upRoughTingParams';
 import type { TingPack, TingPackProject, TingPackSound } from './upRoughTingPacks';
+import { TING_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
+import type { TrackerCell } from '@/types/tracker';
 
 /** Pads in a group: lowest note first, dot 0 ENTER 1 2 3 4 5 6 7 8 9. */
 export const TING_GROUP_PADS = 12;
@@ -189,4 +192,87 @@ export function loadTingPack(config: UpRoughTingConfig, pad: number, open: OpenT
     config: empty.reduce((c, p, i) => (i < numbers.length ? withTingSound(c, p, numbers[i], open) : c), config),
     pad: group * TING_GROUP_PADS + pad % TING_GROUP_PADS, notices,
   };
+}
+
+// ---- Keys: the chosen pad played in pitch. Design: thoughts/spot/ting-keys-design-2026-12-26.md ----
+
+/** Plain music theory, our own table: the semitones of each step above the root. */
+export const TING_SCALES: readonly { name: string; steps: readonly number[] }[] = [
+  { name: 'Major', steps: [0, 2, 4, 5, 7, 9, 11] },
+  { name: 'Minor', steps: [0, 2, 3, 5, 7, 8, 10] },
+  { name: 'Lydian', steps: [0, 2, 4, 6, 7, 9, 11] },
+  { name: 'Minor Pentatonic', steps: [0, 3, 5, 7, 10] },
+  { name: 'Twelve Tone', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+];
+export const TING_KEY_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+/** The note at which a pad with the usual root note (60) sounds as it is: key C, octave 0, pad 1. */
+export const TING_KEYS_MIDDLE = 60;
+const KEYS_OCTAVES = 4;
+/** The place of pad 1, the root: the bottom row (Dot, 0, Enter) holds the three scale steps below it. */
+const ROOT_PLACE = 3;
+
+/** Keys mode of an instrument. `pad` 0..47 is the pad that is played in pitch; `octave` moves the twelve pads only. */
+export interface TingKeys { on: boolean; pad: number; scale: number; key: number; octave: number }
+export type TingKeysControl = keyof TingKeys;
+/** The range of each Keys control: the editor, the front and the MIDI route share it. */
+export const TING_KEYS_RANGES: Readonly<Record<TingKeysControl, readonly [min: number, max: number]>> = {
+  on: [0, 1], pad: [0, UP_ROUGH_TING_BLOCKS.pad - 1], scale: [0, TING_SCALES.length - 1], key: [0, 11], octave: [-KEYS_OCTAVES, KEYS_OCTAVES],
+};
+// shortcut: `keys` is not in the type UpRoughTingConfig (upRoughTingParams.ts, the core lane's file); drop this type and the casts when it is
+type WithKeys = UpRoughTingConfig & { keys?: Partial<Record<TingKeysControl, number>> };
+
+export function tingKeys(config: UpRoughTingConfig): TingKeys {
+  const k = (config as WithKeys).keys ?? {};
+  const at = (c: TingKeysControl): number => Math.min(TING_KEYS_RANGES[c][1], Math.max(TING_KEYS_RANGES[c][0], Math.round(k[c] ?? 0) || 0));
+  return { on: at('on') === 1, pad: at('pad'), scale: at('scale'), key: at('key'), octave: at('octave') };
+}
+
+export function withTingKeys(config: UpRoughTingConfig, change: Partial<TingKeys>): UpRoughTingConfig {
+  const now = tingKeys(config), next = tingKeys({ ...config, keys: { ...now, ...change, on: Number(change.on ?? now.on) } } as WithKeys);
+  if ((Object.keys(now) as TingKeysControl[]).every((c) => now[c] === next[c])) return config;
+  return { ...config, keys: { ...next, on: Number(next.on) } } as WithKeys;
+}
+
+/** `position` 0..1 over the range of a Keys control: the MIDI route. */
+export function withTingKeysPosition(config: UpRoughTingConfig, control: TingKeysControl, position: number): UpRoughTingConfig {
+  const [min, max] = TING_KEYS_RANGES[control], value = Math.round(min + Math.min(1, Math.max(0, position)) * (max - min));
+  return withTingKeys(config, control === 'on' ? { on: value === 1 } : { [control]: value });
+}
+
+/** The root with its octave, named as the pattern grid names notes: C4 is note 60, where a pad with root 60 sounds as it is. */
+export const tingKeysRootName = (keys: TingKeys): string => `${TING_KEY_NAMES[keys.key]}${4 + keys.octave}`;
+
+/**
+ * The note of a pad place in Keys mode (0..11, lowest first: Dot 0 Enter 1 2 3 4 5 6 7 8 9). Pad 1 is the root, 1 to 8
+ * climb the scale (8 is the octave in a scale of seven steps), 9 is the step above, the bottom row the three steps below.
+ */
+export function tingScaleNote(keys: TingKeys, place: number): number {
+  const steps = TING_SCALES[keys.scale].steps, degree = place - ROOT_PLACE, octave = Math.floor(degree / steps.length);
+  const note = TING_KEYS_MIDDLE + keys.key + 12 * keys.octave + 12 * octave + steps[degree - octave * steps.length];
+  return Math.min(127, Math.max(0, note));
+}
+
+/** What a key (MIDI number) of the keyboard, a MIDI keyboard or a front pad plays: in Keys mode the Keys pad at that note, in all twelve tones. Null: Keys is off, the key is a pad. */
+export function tingPlayed(config: UpRoughTingConfig, midi: number): { pad: number; pitch: number } | null {
+  const keys = tingKeys(config);
+  return keys.on ? { pad: keys.pad, pitch: Math.min(127, Math.max(0, Math.round(midi))) } : null;
+}
+
+/**
+ * What record mode writes for a played key (a note value of the grid): in Keys mode the pad as the note and the key as
+ * effect K, so nobody types the pitch. With Keys off the note is the pad, and a K the cell held before goes.
+ * shortcut: K goes into the first effect column and replaces what is there; choose a free column when that is reported
+ */
+export function tingNotePatch(config: UpRoughTingConfig, noteValue: number, effectNow?: number): Pick<TrackerCell, 'note'> & Partial<Pick<TrackerCell, 'effTyp' | 'eff'>> {
+  const midi = noteValueToMidi(noteValue), key = midi === null ? null : tingPlayed(config, midi);
+  if (key) return { note: midiToNoteValue(UP_ROUGH_TING_FIRST_NOTE + key.pad), effTyp: TING_FX.key, eff: key.pitch };
+  return effectNow === TING_FX.key ? { note: noteValue, effTyp: 0, eff: 0 } : { note: noteValue };
+}
+
+/** The key a pattern row gives its pad note: the K effect of any effect column. None: the pad plays at its own pitch. */
+export function tingRowPitch(row: TrackerCell): number | undefined {
+  const columns = [[row.effTyp, row.eff], [row.effTyp2, row.eff2], [row.effTyp3, row.eff3], [row.effTyp4, row.eff4],
+    [row.effTyp5, row.eff5], [row.effTyp6, row.eff6], [row.effTyp7, row.eff7], [row.effTyp8, row.eff8]];
+  const k = columns.find(([typ]) => typ === TING_FX.key);
+  return k ? Math.min(127, k[1] ?? 0) : undefined;
 }

@@ -4,7 +4,7 @@
 // "command-stream-effects" and docs/formats/command-stream-effects.md (kept equal by
 // src/utils/__tests__/commandStreamEffects.test.ts). Gaps: thoughts/spot/2026-11-12_effect-mapping-gaps.md.
 import { type EffectBlock, PARAM_NOT_DOCUMENTED, renderBlocks, rowsFromFx } from './effectBlockDoc';
-import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, DSR_FX, HC_FX, HD_FX, HS_FX, JB_FX, JT_FX, MC_FX, MD_FX, MK2_FX, MM_FX, OKT_FX, PR_FX, PSA_FX, PS_FX, RK_FX, RR_FX, SC_FX, SS_FX, STRC_FX, ST_FX, THM_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
+import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, DSR_FX, HC_FX, HD_FX, HS_FX, JB_FX, JT_FX, MC_FX, MD_FX, MK2_FX, MM_FX, OKT_FX, TING_FX, PR_FX, PSA_FX, PS_FX, RK_FX, RR_FX, SC_FX, SS_FX, STRC_FX, ST_FX, THM_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
 
 export const COMMAND_STREAM_TOPIC = 'command-stream-effects';
 
@@ -159,6 +159,7 @@ export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['ayStructured'], title: 'ZX Spectrum AY, STRC (note played on the AY hardware envelope, effTyp = 0x550 + the envelope shape 7 to 14; read-only)', rows: rowsFromFx(STRC_FX, CS_EFFECT_GLYPH, () => 'envelope period, low byte') },
   { formats: ['jeroenTel'], title: 'Jeroen Tel', rows: rowsFromFx(JT_FX, CS_EFFECT_GLYPH, (id) => JEROEN_TEL_PARAMS[id]) },
   { formats: ['oktalyzer'], title: 'Oktalyzer (volume, speed 1..15, position jump, filter and period slides are standard Cxx, Axy, EAx, EBx, Fxx, Bxx, E0x, 1xx and 2xx)', rows: rowsFromFx(OKT_FX, CS_EFFECT_GLYPH, (id) => OKTALYZER_PARAMS[id]) },
+  { formats: ['upRoughTing'], title: 'Up Rough Ting (our own instrument, any song: the note of the cell is the pad, K is the key the pad plays at)', rows: rowsFromFx(TING_FX, CS_EFFECT_GLYPH, () => 'MIDI note 0..127 read against the root note of the pad (60 = the sound as it is); written by Keys mode in record') },
 ];
 
 export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke, Paul Summers)

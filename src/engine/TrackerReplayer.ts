@@ -188,6 +188,7 @@ export type TrackerFormat =
  */
 export interface ChannelState {
   sampleOffsetMemory?: number;   // Last 9xx parameter, for 900
+  keyPitch?: number;             // Up Rough Ting effect K of the row that is played: the key of the pad note
   // Note state
   note: number;                  // Current note (period for MOD, note number for XM)
   period: number;                // Current period (after effects)
@@ -730,6 +731,7 @@ import { PlaybackCoordinator, type DisplayState } from './PlaybackCoordinator';
 import { cellPeriod, songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
 import { isTrackerScratchCommand } from './dj/DJScratchEngine';
 import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { tingRowPitch } from './upRoughTing/upRoughTingKit';
 import { heldModuleBytes } from './formatFileDataFields';
 import { instrumentChannelUsage } from '@/lib/song/instrumentChannelUsage';
 import { sunVoxPositionToLine } from '@/lib/song/sunvoxTimeline';
@@ -1900,6 +1902,7 @@ export class TrackerReplayer {
     const effect = row.effTyp ?? (row.effect ? parseInt(row.effect[0], 16) : 0);
     const param = row.eff ?? (row.effect ? parseInt(row.effect.substring(1), 16) : 0);
     const sampleOffset = this.rowSampleOffset(ch, row, effect, param);
+    ch.keyPitch = tingRowPitch(row);
 
     // Instrument lookup
     const instNum = row.instrument ?? 0;
@@ -4404,7 +4407,7 @@ export class TrackerReplayer {
       // A tied note sounds past this row: no gate end here, the last held row releases it (processHybridRow).
       if (tie) {
         engine.triggerNoteAttack(ch.instrument.id, noteName, safeTime, velocity, ch.instrument, ch.period,
-          accent, slideActive, channelIndex, hammer, sampleOffset);
+          accent, slideActive, channelIndex, hammer, sampleOffset, ch.keyPitch);
         return;
       }
       const noteDuration = this.synthGateSeconds(ch.instrument, currentRowSlide ?? false);
@@ -4422,7 +4425,8 @@ export class TrackerReplayer {
         ch.period,   // period for MOD playback
         sampleOffset, // 9xx
         0,           // nnaAction
-        hammer       // TT-303 hammer: legato without pitch glide (synth sets slideTime=0)
+        hammer,      // TT-303 hammer: legato without pitch glide (synth sets slideTime=0)
+        ch.keyPitch  // Up Rough Ting effect K
       );
       return;
     }

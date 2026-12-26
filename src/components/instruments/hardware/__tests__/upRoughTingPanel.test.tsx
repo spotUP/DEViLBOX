@@ -19,6 +19,7 @@ import { notify } from '@stores/useNotificationStore';
 import type { TingPack } from '@engine/upRoughTing/upRoughTingPacks';
 import { useUpRoughTingStore } from '@stores/useUpRoughTingStore';
 import { UP_ROUGH_TING_PARAMS } from '@engine/upRoughTing/upRoughTingParams';
+import { TING_SCALES, tingKeys } from '@engine/upRoughTing/upRoughTingKit';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { UpRoughTingPanel } from '../up-rough-ting/UpRoughTingPanel';
@@ -326,5 +327,36 @@ describe('Up Rough Ting panel', () => {
       await waitFor(() => { expect(stored().pad?.[0]?.attack).toBe(255); expect(strokes.length).toBeGreaterThan(0); });
       expect(strokes.some((stroke) => !before.includes(stroke))).toBe(true);
     } finally { spy.mockRestore(); vi.unstubAllGlobals(); }
+  });
+
+  it('Keys spreads the chosen pad over the twelve pads in the scale, Minus and Plus move the octave, and leaving gives the pads back', async () => {
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    const hit = (pad: string): void => { fireEvent.pointerDown(screen.getByRole('button', { name: `Pad ${pad}` })); fireEvent.pointerUp(screen.getByRole('button', { name: `Pad ${pad}` })); };
+    /** A pad held until its note started: a pad let go before the synth is ready plays nothing. */
+    const sounds = async (pad: string, name: string): Promise<void> => {
+      engine.attack.mockClear();
+      fireEvent.pointerDown(screen.getByRole('button', { name: `Pad ${pad}` }));
+      await waitFor(() => expect(engine.attack).toHaveBeenCalledWith(ID, name, expect.anything(), 0.8, expect.anything()));
+      fireEvent.pointerUp(screen.getByRole('button', { name: `Pad ${pad}` }));
+    };
+    hit('4'); // the chosen pad: place 6 of Drums
+    engine.attack.mockClear();
+    // the cap on the front; the editor has a Keys toggle of the same name
+    const keysCap = (): void => { fireEvent.click(screen.getAllByRole('button', { name: 'Keys' })[0]); };
+    keysCap();
+    expect(tingKeys(stored())).toMatchObject({ on: true, pad: 6, octave: 0 });
+    // major, key C: the fifth step, note 67
+    await sounds('5', 'G4');
+    expect(useUpRoughTingStore.getState().pads[ID], 'no pad is chosen in Keys').toBe(6);
+    press('Plus');
+    expect(tingKeys(stored()).octave).toBe(1);
+    await sounds('1', 'C5');
+    fireEvent.keyDown(slider(/^Knob Y/), { key: 'End' });
+    expect(tingKeys(stored()).key).toBe(11);
+    routeParameterToEngine('upRoughTing.keys.scale', 1, ID);
+    await waitFor(() => expect(tingKeys(stored()).scale).toBe(TING_SCALES.length - 1));
+    keysCap();
+    expect(tingKeys(stored()).on).toBe(false);
+    await sounds('5', 'G2'); // the pad itself again: note 36 + place 7
   });
 });
