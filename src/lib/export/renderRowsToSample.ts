@@ -4,7 +4,8 @@
  * current one, or mixed onto the current one).
  *
  * The rows come from the replayer's onRowStart, so every engine that moves the playhead can be
- * recorded; the sound is the master chain's exportTap, before the master volume and mute.
+ * recorded; the sound is what enters the master effects: the channels' own effects are in it, the
+ * master's are not, because they process the sample again when it plays.
  */
 import type { RowStart } from '@engine/PlaybackCoordinator';
 import type { RelayBatch } from '@/lib/audio/loudnessSession';
@@ -112,28 +113,6 @@ export function cutBatches(batches: readonly RelayBatch[], start: number, length
   return [left, right];
 }
 
-/** The look-ahead every DynamicsCompressorNode has: the safety limiter holds the sound back this long. */
-const LIMITER_DELAY_SEC = 0.006;
-/** One sample at -40 dB: too short and quiet to notice, and sent after the take. */
-export const PROBE_LEVEL = 0.01;
-/** The longest delay of the master chain that is looked for. */
-const PROBE_WINDOW_SEC = 0.1;
-
-/**
- * Frames the master chain holds the sound back, read off a one-sample probe sent through it at `probeFrame`:
- * the rows are timed where the sound enters the chain, the take is recorded behind it. The limiter's own
- * look-ahead when the probe does not stand out of what sounded before it.
- */
-export function chainDelayFrames(batches: readonly RelayBatch[], probeFrame: number, sampleRate: number): number {
-  const window = Math.round(PROBE_WINDOW_SEC * sampleRate);
-  const [before] = cutBatches(batches, probeFrame - window, window);
-  const [after] = cutBatches(batches, probeFrame, window);
-  const peak = after.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
-  const floor = before.reduce((max, v) => Math.max(max, Math.abs(v)), PROBE_LEVEL / 100);
-  // Equalizers ring after the probe, now and then higher than its first frame.
-  return peak > 4 * floor ? after.findIndex((v) => Math.abs(v) > peak / 2) : Math.round(LIMITER_DELAY_SEC * sampleRate);
-}
-
 /** Sums the take onto the sample from its start; the longer one sets the length. A sum over full scale is turned down to fit. */
 export function overdubBuffers(base: AudioBuffer, take: AudioBuffer): { buffer: AudioBuffer; gain: number } {
   if (base.sampleRate !== take.sampleRate) throw new Error('Overdub needs both sounds at one sample rate');
@@ -151,6 +130,19 @@ export function overdubBuffers(base: AudioBuffer, take: AudioBuffer): { buffer: 
   const gain = peak > 1 ? 1 / peak : 1;
   if (gain < 1) for (let c = 0; c < channels; c++) buffer.getChannelData(c).forEach((v, i, d) => { d[i] = v * gain; });
   return { buffer, gain };
+}
+
+/** The take turned down to fit a sample where it is over full scale, and the instrument volume (dB) at which a key plays it as loud as it was recorded. */
+function fitTake(take: AudioBuffer, offsetDb: number): { buffer: AudioBuffer; volume: number } {
+  let peak = 1;
+  for (let c = 0; c < take.numberOfChannels; c++) for (const v of take.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+  return { buffer: peak > 1 ? scaled(take, 1 / peak) : take, volume: 20 * Math.log10(peak) - offsetDb };
+}
+
+function scaled(sound: AudioBuffer, gain: number): AudioBuffer {
+  const out = new AudioBuffer({ numberOfChannels: sound.numberOfChannels, length: sound.length, sampleRate: sound.sampleRate });
+  for (let c = 0; c < sound.numberOfChannels; c++) out.getChannelData(c).set(sound.getChannelData(c).map((v) => v * gain));
+  return out;
 }
 
 function toMono(take: AudioBuffer): AudioBuffer {
@@ -190,9 +182,6 @@ export async function currentRenderTarget(): Promise<RenderTarget | string> {
 /** No row at all in this time: the engine that plays the song does not report its rows. */
 const FIRST_ROW_TIMEOUT_MS = 10000;
 const POLL_MS = 20;
-/** Echoes of the take get this long to die away before the probe. */
-const QUIET_TIMEOUT_MS = 3000;
-const QUIET_LEVEL = 0.001;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -214,7 +203,7 @@ export async function recordRows(
     import('@engine/TrackerReplayer'), import('@engine/ToneEngine'), import('@utils/audio-context'),
     import('@/lib/audio/loudnessSession'), import('@engine/audio/endWorklet'), import('./audioExport'),
   ]);
-  const tap = getNativeAudioNode(getToneEngine().exportTap);
+  const tap = getNativeAudioNode(getToneEngine().masterEffectsInput);
   if (!tap) throw new Error('The audio engine is not running.');
   const ctx = tap.context;
   const batches: RelayBatch[] = [];
@@ -231,23 +220,7 @@ export async function recordRows(
   };
   // The engine stops after the transport does, and moves the row until then.
   const engineStopped = (): Promise<void> => until(() => !replayer.isPlaying(), 1000);
-  // Measured after the take: right after a song loads, the master effects can still be on their way in.
-  // shortcut: a master effect routed to single channels delays only those (a compressor: 6 ms) and is not in this; measure per channel if such takes must start tighter.
-  const measureDelay = async (): Promise<number> => {
-    const input = getNativeAudioNode(getToneEngine().masterEffectsInput)!;
-    const window = Math.round(PROBE_WINDOW_SEC * ctx.sampleRate);
-    const now = (): number => Math.round(ctx.currentTime * ctx.sampleRate);
-    const from = now();
-    await until(() => now() > from + 2 * window && cutBatches(batches, now() - 2 * window, window)[0].every((v) => Math.abs(v) < QUIET_LEVEL), QUIET_TIMEOUT_MS, signal);
-    const probe = new AudioBufferSourceNode(ctx, { buffer: new AudioBuffer({ length: 1, sampleRate: ctx.sampleRate }) });
-    probe.buffer!.getChannelData(0)[0] = PROBE_LEVEL;
-    probe.connect(input);
-    const at = now() + window;
-    probe.start(at / ctx.sampleRate);
-    await until(() => now() > at + 2 * window, 2000, signal);
-    probe.disconnect();
-    return chainDelayFrames(batches, at, ctx.sampleRate);
-  };
+  // shortcut: an effect on single channels that delays them (a compressor: 6 ms) is not made up for; measure per channel if such takes must start tighter.
   const muted: number[] = [];
   let anyRow = false;
   let restore: (() => void) | null = null;
@@ -279,7 +252,7 @@ export async function recordRows(
       if (!anyRow && performance.now() > givenUpAt) throw new Error('This song\'s player does not report its rows, so the take cannot be cut on them.');
       if (tracker.times) {
         // The row that ends the take is reported ahead of its sound.
-        const endFrame = Math.round((tracker.times.end + PROBE_WINDOW_SEC) * ctx.sampleRate);
+        const endFrame = Math.round(tracker.times.end * ctx.sampleRate);
         const last = batches[batches.length - 1];
         if ((last && last.frame + last.l.length >= endFrame) || ctx.currentTime * ctx.sampleRate > endFrame + ctx.sampleRate / 4) break;
       }
@@ -288,9 +261,8 @@ export async function recordRows(
     const { start, end } = tracker.times!;
     useTransportStore.getState().stop();
     await engineStopped();
-    const delay = await measureDelay();
     const length = Math.max(1, Math.round((end - start) * ctx.sampleRate));
-    const [left, right] = cutBatches(batches, Math.round(start * ctx.sampleRate) + delay, length);
+    const [left, right] = cutBatches(batches, Math.round(start * ctx.sampleRate), length);
     const take = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: ctx.sampleRate });
     take.getChannelData(0).set(left);
     take.getChannelData(1).set(right);
@@ -330,6 +302,7 @@ export async function storeTake(
 ): Promise<{ id: number; gain: number } | null> {
   const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
+  const { getNormalizedVolume, instrumentOffsetDb } = await import('@engine/factories/volumeNormalization');
   const take = mono ? toMono(recorded) : recorded;
   const store = useInstrumentStore.getState();
   const find = (id: number): InstrumentConfig | undefined => useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
@@ -338,11 +311,12 @@ export async function storeTake(
 
   if (destination === 'new') {
     const { bufferToDataUrl } = await import('@utils/audio/SampleProcessing');
-    const url = await bufferToDataUrl(take);
+    const { buffer, volume } = fitTake(take, instrumentOffsetDb('Sampler'));
+    const url = await bufferToDataUrl(buffer);
     const { useEditorStore } = await import('@/stores/useEditorStore');
     const prior = new Map(store.instruments.map((inst) => [inst.id, inst]));
     const id = store.addInstrument({
-      id: 0, name, type: 'sample', synthType: 'Sampler', effects: [], volume: 0, pan: 0,
+      id: 0, name, type: 'sample', synthType: 'Sampler', effects: [], volume, pan: 0,
       sample: {
         // The Z key plays the take at its recorded speed, whatever octave the song opened the keyboard at.
         url, baseNote: `C${useEditorStore.getState().currentOctave}`, detune: 0, loop: false, loopType: 'off', loopStart: 0, loopEnd: 0,
@@ -365,14 +339,18 @@ export async function storeTake(
   const { persistSampleBuffer } = await import('@/lib/audio/persistSampleBuffer');
   if (destination === 'overdub') {
     // The loop and the rate stay the sample's own: its start does not move, so its loop still falls on the same sound.
-    const { buffer, gain } = overdubBuffers(await decodeAt(before.sample!, take.sampleRate), take);
+    // The instrument's level comes on top of the sum, so the take goes in without it.
+    const level = 10 ** (getNormalizedVolume(before.synthType, before.volume) / 20);
+    const { buffer, gain } = overdubBuffers(await decodeAt(before.sample!, take.sampleRate), scaled(take, 1 / level));
     await persistSampleBuffer(before, buffer, 'Overdub');
     record('Overdub onto sample', before.id, before);
     return { id: before.id, gain };
   }
   // The tuning (rate, base note) stays the instrument's; the old loop means nothing for the take.
   const unlooped = before.sample && { ...before.sample, loop: false, loopType: 'off' as const, loopStart: 0, loopEnd: 0 };
-  await persistSampleBuffer({ ...before, sample: unlooped }, take, 'Render');
+  const { buffer, volume } = fitTake(take, instrumentOffsetDb(before.synthType));
+  await persistSampleBuffer({ ...before, sample: unlooped }, buffer, 'Render');
+  useInstrumentStore.getState().updateInstrument(before.id, { volume });
   record('Render to sample', before.id, before);
   return { id: before.id, gain: 1 };
 }

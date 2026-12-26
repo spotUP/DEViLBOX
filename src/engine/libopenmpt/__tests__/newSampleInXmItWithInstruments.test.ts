@@ -153,6 +153,15 @@ describe('a new sample instrument in an XM/IT song with instruments', () => {
     expect(Math.abs(hz - RATE / PERIOD)).toBeLessThan(6);
   }, 120000);
 
+  it('a rendered take, 10 dB down on the key to undo the Sampler offset, is in the song at its full level', async () => {
+    await import('@engine/registry/builtin'); // the Sampler's normalization offset
+    await open(LEZ_ROK);
+    const id = add({ ...take(), volume: -10 })!;
+    expect(await osl.loadModule(await save())).toBe(true);
+    const { data } = (await osl.getSampleData(await osl.getInstrumentSample(id)))!;
+    expect(Math.max(...data.slice(0, PERIOD)) / 12000).toBeCloseTo(1, 2);
+  }, 60000);
+
   it('an empty instrument the IT already has takes the sample', async () => {
     const before = await open(ABSM);
     const id = add()!;

@@ -98,7 +98,7 @@ export const RenderToSampleDialog: React.FC<RenderToSampleDialogProps> = ({ onCl
         ) : (
           <>
             <p className="text-xs text-text-muted">
-              Plays these rows once and records what you hear, with mutes, solos and master effects. Select a block first to record less than the pattern.
+              Plays these rows once and records them with mutes, solos and channel effects. Master effects are left out, because they play on the sample again. Select a block first to record less than the pattern.
             </p>
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-text-secondary">Save to</span>

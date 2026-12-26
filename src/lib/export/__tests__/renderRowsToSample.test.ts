@@ -18,6 +18,7 @@ beforeAll(async () => {
   // The stores load slowly under a busy machine: here, not inside a test's own time limit.
   await import('@/stores/useTrackerStore');
   await import('@/lib/audio/persistSampleBuffer');
+  await import('@engine/registry/builtin'); // the Sampler's normalization offset
 }, 120000);
 
 const ROW = 0.12;
@@ -73,45 +74,30 @@ describe('RowSpanTracker', () => {
 });
 
 describe('the recording', () => {
-  it('cuts the relayed sound behind the master chain on the exact frame of the row', async () => {
+  it('cuts the relayed sound on the exact frame of the row', async () => {
     const { createFrameRelay } = await import('@/lib/audio/loudnessSession');
     const ctx = new OfflineAudioContext(2, SR, SR);
     // One click on each row start, at frames that are no multiple of the render quantum.
     const rows = [10007, 15767, 21527, 27287];
     const clicks = ctx.createBuffer(2, SR, SR);
     for (const f of rows) { clicks.getChannelData(0)[f] = 0.1; clicks.getChannelData(1)[f] = -0.05; }
-    // The probe goes first; the chain is a master effect that holds the sound back 418 frames, and the limiter.
-    const PROBE = 5003;
-    clicks.getChannelData(0)[PROBE] = mod.PROBE_LEVEL;
     // The buffer is copied when the source gets it (node-web-audio-api), so it is filled first.
     const source = ctx.createBufferSource();
     source.buffer = clicks;
-    const effect = ctx.createDelay();
-    effect.delayTime.value = 418 / SR;
-    const limiter = ctx.createDynamicsCompressor();
     const batches: RelayBatch[] = [];
     const relay = await createFrameRelay(ctx, (b) => { batches.push(b); });
-    source.connect(effect).connect(limiter);
-    limiter.connect(relay);
-    limiter.connect(ctx.destination);
+    source.connect(relay);
+    source.connect(ctx.destination);
     source.start();
     await ctx.startRendering();
     const lastNeeded = rows[3] + 1000;
     await vi.waitFor(() => expect(batches.some((b) => b.frame + b.l.length > lastNeeded)).toBe(true), { timeout: 5000 });
-    const delay = mod.chainDelayFrames(batches, PROBE, SR);
-    // This engine's limiter looks ahead in whole render blocks (384 frames), a browser's exactly 6 ms (288): the probe reads either.
-    expect(delay).toBe(418 + 384);
     // Rows 1 and 2: the take holds their two clicks, on frame 0 and one row later, and not the click that ends it.
-    const [l, r] = mod.cutBatches(batches, rows[1] + delay, rows[3] - rows[1]);
+    const [l, r] = mod.cutBatches(batches, rows[1], rows[3] - rows[1]);
     const loud = Array.from(l.keys()).filter((i) => Math.abs(l[i]) > 0.05);
     expect(l.length).toBe(11520);
     expect(loud).toEqual([0, 5760]);
     expect(r[0] / l[0]).toBeCloseTo(-0.5, 3);
-  });
-
-  it('takes the limiter look-ahead alone when the probe is lost in a loud tail', () => {
-    const loud = Float32Array.from({ length: 48000 }, (_, i) => 0.2 * Math.sin(i / 7));
-    expect(mod.chainDelayFrames([{ l: loud, r: loud, frame: 0 }], 20000, SR)).toBe(288);
   });
 
   it('leaves silence where the relay sent nothing', () => {
@@ -191,6 +177,22 @@ describe('storeTake', () => {
     } finally {
       useEditorStore.getState().setCurrentOctave(before);
     }
+  });
+
+  it.each([['new', 0.3], ['new', 1.8], ['replace', 0.3], ['replace', 1.8], ['overdub', 0.3]] as const)('a key plays a take (%s, peak %f) as loud as it was recorded', async (destination, peak) => {
+    const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
+    const { getNormalizedVolume } = await import('@engine/factories/volumeNormalization');
+    const get = (id: number) => useInstrumentStore.getState().instruments.find((i) => i.id === id)!;
+    let { id } = (await mod.storeTake(tone(5760, destination === 'new' ? peak : 0, 1000, 2), 'new', { name: 'Pattern 0' }))!;
+    if (destination !== 'new') {
+      useInstrumentStore.getState().updateInstrument(id, { volume: -16 });
+      ({ id } = (await mod.storeTake(tone(5760, peak, 1000, 2), destination, { name: '' }))!);
+    }
+    const { sample, synthType, volume } = get(id);
+    const data = sample!.audioBuffer?.byteLength ? sample!.audioBuffer.slice(0) : await (await fetch(sample!.url)).arrayBuffer();
+    const stored = peakOf(await new OfflineAudioContext(1, 1, SR).decodeAudioData(data));
+    expect(stored).toBeLessThanOrEqual(1);
+    expect(stored * 10 ** (getNormalizedVolume(synthType, volume) / 20)).toBeCloseTo(peak, 2);
   });
 
   it('refuses to overdub onto a synthesizer', () => {

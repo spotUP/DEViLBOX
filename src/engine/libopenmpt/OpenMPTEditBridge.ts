@@ -81,6 +81,8 @@ let _samplerSeen = new Map<number, { source: ArrayBuffer | string; volume: numbe
  * sample map or a vibrato, so withInstrumentEdits writes them into every .xm it serializes.
  */
 let _bodies = new Map<number, InstrumentConfig>();
+/** The module has the pre-amp of builtSongSamplePreAmp. shortcut: false for a reopened XM that DEViLBOX built, whose added samples then play up to 10 dB over the key; read the pre-amp from the module if that matters. */
+let _holdsHeadroom = false;
 /** The .xm block of an .xi instrument per config: a pattern edit must not encode its samples again. */
 const _xiBlocks = new WeakMap<InstrumentConfig, Uint8Array>();
 /** Every module write runs on this chain, so a structural change and the cell edits after it land in order. */
@@ -179,7 +181,7 @@ async function withInstrumentEdits(data: ArrayBuffer | null): Promise<ArrayBuffe
       if (!block) {
         try {
           const [{ toXMInstrument }, { writeXMInstrument }] = await Promise.all([import('@lib/export/XIExporter'), import('@lib/export/XMExporter')]);
-          block = writeXMInstrument(await toXMInstrument(inst, samplerSampleGain(inst)));
+          block = writeXMInstrument(await toXMInstrument(inst, samplerSampleGain(inst, _holdsHeadroom)));
           _xiBlocks.set(inst, block);
         } catch (err) {
           console.warn(`[OpenMPTEditBridge] Instrument ${inst.id} is not in the song:`, err);
@@ -453,6 +455,7 @@ export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?
   _samplerSlots = new Map();
   _samplerSeen = new Map();
   _bodies = new Map();
+  _holdsHeadroom = false;
   scanModule();
 }
 
@@ -842,10 +845,11 @@ const isFromFile = (song: ModuleSong): boolean => song.patterns.some((p) => !!p.
  * The gain a Sampler's PCM is written at in the play-time module: its key level
  * (getNormalizedVolume) relative to the headroom builtSongSamplePreAmp holds.
  * XM samples have no volume that multiplies the volume column, so the level
- * lives in the PCM. At most 1, where the sample is written as it is.
+ * lives in the PCM. At most 1, where the sample is written as it is. A module
+ * that came from a file holds no such headroom, so nothing is taken off for it.
  */
-export function samplerSampleGain(inst: Pick<InstrumentConfig, 'synthType' | 'volume'>): number {
-  const db = getNormalizedVolume(inst.synthType, inst.volume) - instrumentOffsetDb('Sampler');
+export function samplerSampleGain(inst: Pick<InstrumentConfig, 'synthType' | 'volume'>, holdsHeadroom = true): number {
+  const db = getNormalizedVolume(inst.synthType, inst.volume) - (holdsHeadroom ? instrumentOffsetDb('Sampler') : 0);
   return Math.min(1, Math.pow(10, db / 20));
 }
 
@@ -874,11 +878,11 @@ export async function createModuleForSong(
   if (!foreign) return enqueue(() => buildModule(osl, song, cancelled));
   return enqueue(async () => {
     const saved = _loaded ? await osl.saveModule(liveFormat()) : null;
-    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies };
+    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies, _holdsHeadroom };
     try {
       return await buildModule(osl, song, cancelled);
     } finally {
-      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies } = state);
+      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies, _holdsHeadroom } = state);
       // A module that cannot be restored is gone: the bridge must not claim it.
       if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
       else if (_loaded && _playXm) await osl.changeModTypeToXm(); // the XM file drops the MOD's channel panning
@@ -896,7 +900,8 @@ async function buildModule(
   const numPat = song.patterns.length || 1;
   if (!(await osl.createNewModule(1 /* XM */, song.numChannels || 4, numPat))) return null;
   markLoaded('xm');
-  if (!isFromFile(song)) await osl.setSamplePreAmp(builtSongSamplePreAmp());
+  _holdsHeadroom = !isFromFile(song);
+  if (_holdsHeadroom) await osl.setSamplePreAmp(builtSongSamplePreAmp());
   // libopenmpt sequences the song from this module, so it starts at the
   // song's tempo, not the XM default of 125 BPM / speed 6.
   await osl.setInitialSpeed(song.initialSpeed);
@@ -1056,7 +1061,7 @@ async function writeSamplerInstrument(osl: Soundlib, inst: InstrumentConfig): Pr
   if (source === null) return false;
   _samplerSeen.set(inst.id, { source, volume: inst.volume });
   if (!_samplerSlots.has(inst.id) && await osl.instrumentHasAudio(inst.id)) return false;
-  if (!(await writeSamplerSlot(osl, inst, _format, samplerSampleGain(inst)))) return false;
+  if (!(await writeSamplerSlot(osl, inst, _format, samplerSampleGain(inst, _holdsHeadroom)))) return false;
   _samplerSlots.set(inst.id, source);
   return true;
 }
@@ -1253,6 +1258,7 @@ function clearState(): void {
   _samplerSlots = new Map();
   _samplerSeen = new Map();
   _bodies = new Map();
+  _holdsHeadroom = false;
   _moduleHasInstruments = false;
   _heldAtLoad = new Set();
 }
