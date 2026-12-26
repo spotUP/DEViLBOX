@@ -3953,7 +3953,8 @@
      "spectrum": 6.18,
      "tries": 75
     }
-   }
+   },
+   "pick": "wave"
   }
  },
  "seconds": 39.9,
