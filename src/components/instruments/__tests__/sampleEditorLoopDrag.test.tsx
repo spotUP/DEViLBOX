@@ -73,10 +73,10 @@ describe('sample editor loop handles', () => {
     const canvas = container.querySelector('canvas') as HTMLCanvasElement;
     expect(canvas).toBeTruthy();
     // wait for the buffer to decode: the loop handle only exists then. The decoded
-    // buffer is what renders the Slicer button, so wait for that, not a fixed delay
+    // buffer is what renders the info line, so wait for that, not a fixed delay
     // (50 ms lost the race on a loaded machine and the drag hit no handle).
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    await waitFor(() => expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent?.includes('Slicer'))).toBe(true), { timeout: 10000 });
+    await waitFor(() => expect(container.querySelector('[data-sample-info="loaded"]')).toBeTruthy(), { timeout: 10000 });
 
     // loopStart handle sits at 2000/8000 = 0.25 -> x 250 of 1000
     fireEvent.pointerDown(canvas, { clientX: 250, clientY: 75, pointerId: 1 });
@@ -109,5 +109,60 @@ describe('sample editor loop handles', () => {
     }
     fireEvent.click(getByText('Loop Fold'));
     await waitFor(() => expect(loop()).toEqual({ start: 0, end: FRAMES / 2, on: true }), { timeout: 10000 });
+  });
+  // Owner 2026-12-26: "cluttered and hard to navigate with everything on the same page". The editor is
+  // split into pages; this proves no group was lost in the move and that a page change keeps the work.
+  it('every group is reachable on its page, and the selection survives a page change', async () => {
+    const { container, getByRole } = render(<Harness id={1} />);
+    await waitFor(() => expect(container.querySelector('[data-sample-info="loaded"]')).toBeTruthy(), { timeout: 10000 });
+    const names = (el: Element) => Array.from(el.querySelectorAll('button')).map((b) => (b.textContent || b.title).trim());
+    const pageOf = (id: string) => container.querySelector(`[data-sample-page="${id}"]`) as HTMLElement | null;
+    const menuText = () => Array.from(document.body.querySelectorAll('[data-context-menu]')).map((m) => m.textContent).join(' ');
+
+    // Always in view, whatever the page.
+    for (const name of ['Replace Sample', 'Play', 'Save to Disk', 'Remove']) expect(names(container)).toContain(name);
+    for (const title of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Shift+Z)', 'Zoom In (+)', 'Zoom Out (-)', 'Zoom to Selection']) expect(container.querySelector(`button[title="${title}"]`)).toBeTruthy();
+
+    // A selection made now must still be there after every page was visited.
+    const canvas = container.querySelector('canvas') as HTMLCanvasElement;
+    fireEvent.pointerDown(canvas, { clientX: 400, clientY: 75, pointerId: 1 });
+    await act(async () => { fireEvent.pointerMove(window, { clientX: 500, clientY: 75, pointerId: 1 }); });
+    await act(async () => { fireEvent.pointerUp(window, { pointerId: 1 }); });
+    const selection = () => container.querySelector('[data-sample-info="loaded"]')!.textContent!.match(/Selection: [^)]+\)/)?.[0];
+    await waitFor(() => expect(selection()).toBeTruthy());
+    const before = selection();
+
+    const groups: Array<[id: string, tab: string, buttons: string[], menus: Record<string, string[]>]> = [
+      ['sample', 'Sample', ['Loop Fold', 'Loop Fold Cross-fade'], {}],
+      ['edit', 'Edit', ['Crop', 'Delete', 'Silence', 'Fade In', 'Fade Out', 'Normalize', 'Amplify', 'Reverse'],
+        { 'Paste Special': ['Paste Replace', 'Paste Mix'], 'More Edits': ['Insert Silence', 'Resize', 'Resample', 'Speed', 'Grain Stretch', 'Beat Sync', 'Volume +3 dB', 'Volume -3 dB', 'Remove DC Offset'] }],
+      ['effects', 'Effects', ['Reverb', 'Delay', 'Echo', 'Convolution', 'Compressor', 'Saturation', 'Repeat Last Effect'],
+        { 'More Effects': ['Swept Filter', 'Exciter', 'Spectrum Filter', 'Vocoder', 'Flanger', 'Enhance', 'AmigaPal 8-Bit', 'Amiga Resampler', 'MPC Resampler'] }],
+      ['generate', 'Generate', ['MilkySynth', 'Additive Synth', 'Waveform Studio', 'Text to Speech', 'Separate Stems', 'Audio to MIDI'], {}],
+      ['envelopes', 'Envelopes', [], {}],
+      ['map', 'Map', [], {}],
+      ['slices', 'Slices', [], {}],
+    ];
+    expect(Array.from(container.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(groups.map((g) => g[1]));
+    for (const [id, tab, buttons, menus] of groups) {
+      fireEvent.click(getByRole('tab', { name: tab }));
+      const shown = Array.from(container.querySelectorAll<HTMLElement>('[data-sample-page]')).filter((p) => !p.hidden);
+      expect(shown.map((p) => p.dataset.samplePage)).toEqual([id]);
+      const page = pageOf(id)!;
+      for (const name of buttons) expect(names(page), `${tab}: ${name}`).toContain(name);
+      for (const [menu, items] of Object.entries(menus)) {
+        fireEvent.click(Array.from(page.querySelectorAll('button')).find((b) => b.textContent?.trim() === menu)!);
+        for (const item of items) expect(menuText(), `${tab} > ${menu}: ${item}`).toContain(item);
+      }
+    }
+    expect(pageOf('slices')!.textContent).toContain('Beat Slicer');
+    fireEvent.click(getByRole('tab', { name: 'Map' }));
+    expect(pageOf('map')!.textContent).toContain('Sample Map');
+    fireEvent.click(getByRole('tab', { name: 'Envelopes' }));
+    expect(pageOf('envelopes')!.querySelectorAll('section').length).toBe(2);
+
+    // One entry point per action.
+    for (const name of ['Reverb', 'Crop', 'MilkySynth', 'Save to Disk', 'Loop Fold']) expect(names(container).filter((n) => n === name).length, name).toBe(1);
+    expect(selection()).toBe(before);
   });
 });

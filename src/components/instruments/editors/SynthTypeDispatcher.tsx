@@ -235,7 +235,6 @@ const AmigaHybridControls = lazy(() => import('../controls/AmigaHybridControls')
 const SynTrackerControls = lazy(() => import('../controls/SynTrackerControls').then(m => ({ default: m.SynTrackerControls })));
 const DigMugControls = lazy(() => import('../controls/DigMugControls').then(m => ({ default: m.DigMugControls })));
 const FCControls = lazy(() => import('../controls/FCControls').then(m => ({ default: m.FCControls })));
-const EnvelopeMapEditor = lazy(() => import('./EnvelopeMapEditor').then(m => ({ default: m.EnvelopeMapEditor })));
 const SonixSampledControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixSampledControls })));
 const SoundFactoryControls = lazy(() => import('../controls/SoundFactoryControls').then(m => ({ default: m.SoundFactoryControls })));
 const FredControls = lazy(() => import('../controls/FredControls').then(m => ({ default: m.FredControls })));
@@ -1175,7 +1174,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 instrument={instrument}
                 onChange={handleChange}
               />
-              {instrument.synthType === 'Sampler' && <EnvelopeMapEditor key={instrument.id} instrument={instrument} />}
             </Suspense>
           )}
           {instrument.metadata?.soundFactoryInstrument && (

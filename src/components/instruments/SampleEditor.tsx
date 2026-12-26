@@ -19,12 +19,7 @@
 import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Upload, Trash2, Music, Play, Square, AlertCircle,
-  ZoomIn, ZoomOut, Sparkles, Wand2, RefreshCcw, Zap,
-  Scissors, Copy, ClipboardPaste, Crop, VolumeX, Volume2, Volume1,
-  Undo2, Redo2, Eye, Download,
-  ArrowLeft, ArrowRight, Maximize2, FlipHorizontal,
-  Activity, Waves, Clock, Filter, Mic, CircleDot, ChevronDown, Layers
+  Upload, Trash2, Music, Play, Square, AlertCircle, ZoomIn, ZoomOut, Sparkles, Scissors, Copy, ClipboardPaste, Crop, VolumeX, Undo2, Redo2, Eye, Download, ArrowLeft, ArrowRight, Waves, Mic, CircleDot, ChevronDown
 } from 'lucide-react';
 import { WavetableEditor } from './editors/WavetableEditor';
 import { STUDIO_LOOP_PARAMS } from './editors/wavetable/waveformOps';
@@ -58,7 +53,7 @@ import { BeatSyncDialog } from './BeatSyncDialog';
 import { BeatSlicerPanel } from './BeatSlicerPanel';
 import { useBeatSlicer, sliceContextMenuItems, sliceHitClassMenuItems, hitClassLabel } from '../../hooks/useBeatSlicer';
 import { deleteKeyAction } from './sliceViewKeys';
-import { ContextMenu } from '@components/common/ContextMenu';
+import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
 import { useGestures } from '../../hooks/useGestures';
 import { SampleSpectrumFilter } from './SampleSpectrumFilter';
 import type { ProcessedResult } from '../../utils/audio/SampleProcessing';
@@ -84,6 +79,8 @@ import { getInstrumentLastAttack, getInstrumentLastAttackRate, isInstrumentRelea
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { Knob } from '@components/controls/Knob';
+import { TabStrip, type TabStripTab } from '@components/ui/TabStrip';
+import { EnvelopeMapEditor } from './editors/EnvelopeMapEditor';
 
 // ─── Props & types ─────────────────────────────────────────────────────
 
@@ -109,13 +106,36 @@ const CANVAS_H = 150;
 const MINIMAP_H = 20;
 const DEFAULT_CANVAS_W = 1120;
 
-/** A named group of toolbar buttons. */
-const ToolGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="flex flex-wrap items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
-    <span className="text-[10px] text-text-muted px-1">{label}</span>
-    {children}
-  </div>
-);
+/** The pages under the waveform: each has one job. Envelopes and Map exist for Sampler instruments only. */
+export type SamplePage = 'sample' | 'edit' | 'effects' | 'generate' | 'envelopes' | 'map' | 'slices';
+const SAMPLE_PAGES: ReadonlyArray<TabStripTab<SamplePage>> = [
+  { id: 'sample', label: 'Sample', title: 'How the instrument plays the sample: tuning, direction, loop' },
+  { id: 'edit', label: 'Edit', title: 'Cut, paste, trim, fade and level the audio' },
+  { id: 'effects', label: 'Effects', title: 'Process the audio: dynamics, tone, space' },
+  { id: 'generate', label: 'Generate', title: 'Record, synthesize or derive a new sample' },
+  { id: 'envelopes', label: 'Envelopes', title: 'Volume and panning over the length of a note' },
+  { id: 'map', label: 'Map', title: 'Which sample each key plays' },
+  { id: 'slices', label: 'Slices', title: 'Cut the sample into slices and make patterns from them' },
+];
+/** One row of controls on a page; every control is 24px high, the CustomSelect trigger height. */
+const PAGE_ROW = 'flex flex-wrap items-center gap-2 [&_button]:h-6 [&_button]:py-0';
+
+const ROW_DIVIDER = <div className="w-px h-6 bg-dark-border" />;
+
+/** A button that opens a menu under itself: the home of a page's rare actions. */
+const MenuButton: React.FC<{ label: string; title: string; items: MenuItemType[]; disabled?: boolean }> = ({ label, title, items, disabled }) => {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <>
+      <Button variant="ghost" size="sm" aria-haspopup="menu" aria-expanded={!!pos} title={title} disabled={disabled}
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos({ x: r.left, y: r.bottom + 4 }); }}>
+        {label}
+        <ChevronDown size={12} className="ml-1" />
+      </Button>
+      {pos && <ContextMenu items={items} position={pos} onClose={() => setPos(null)} />}
+    </>
+  );
+};
 
 /** Knob values each effect was last applied with: its dialog opens with them. */
 const lastEffectValues: Partial<Record<SampleEffectId, Record<string, number>>> = {};
@@ -213,6 +233,12 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   const [selectedSliceId, setSelectedSliceId] = React.useState<string | null>(null);
   // Waveform menu while the slice view is open: every slice action, or the hit class choice of one slice.
   const [sliceMenu, setSliceMenu] = React.useState<{ pos: { x: number; y: number }; kind: 'full' | 'hitClass'; index: number; frame: number } | null>(null);
+
+  const effectMenuItem = (id: SampleEffectId): MenuItemType => {
+    const effect: SampleEffect = SAMPLE_EFFECTS[id];
+    const needsCopy = !!effect.clipboard && !clipboardBuffer;
+    return { id, label: effect.label, title: needsCopy ? `${effect.title}. Copy something first` : effect.title, disabled: needsCopy, onClick: () => setEffectDialog(id) };
+  };
 
   // ─── Waveform Studio modal state ────────────────────────────────
   const [showWaveformStudio, setShowWaveformStudio] = React.useState(false);
@@ -1490,6 +1516,19 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   const zoomLevel = 1 / (viewEnd - viewStart);
   const isZoomed = viewEnd - viewStart < 0.999;
 
+  // ─── Pages ───────────────────────────────────────────────────────
+  // The Slices page is the slice view itself (markers on the waveform, slice keys), so it follows
+  // showBeatSlicer: a key command or the tour that opens the slicer lands on the page.
+  const hasEnvelopes = instrument.synthType === 'Sampler';
+  const pages = hasEnvelopes ? SAMPLE_PAGES : SAMPLE_PAGES.filter((t) => t.id !== 'envelopes' && t.id !== 'map');
+  const [pageChoice, setPageChoice] = useState<SamplePage>('sample');
+  const page: SamplePage = showBeatSlicer ? 'slices' : pages.some((t) => t.id === pageChoice) ? pageChoice : 'sample';
+  const setPage = (id: SamplePage) => {
+    setShowBeatSlicer(id === 'slices');
+    if (id !== 'slices') setPageChoice(id);
+  };
+  const pageProps = (id: SamplePage) => ({ role: 'tabpanel', 'aria-label': SAMPLE_PAGES.find((t) => t.id === id)!.label, hidden: page !== id, 'data-sample-page': id });
+
   // ═══════════════════════════════════════════════════════════════════
   // RENDER
   // ═══════════════════════════════════════════════════════════════════
@@ -1570,10 +1609,6 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         />
       )}
 
-      {/* ─── Beat Slicer: actions and controls under the waveform ─── */}
-      {showBeatSlicer && audioBuffer && (
-        <BeatSlicerPanel slicer={slicer} audioBuffer={audioBuffer} onClose={() => setShowBeatSlicer(false)} />
-      )}
       {sliceMenu && (
         <ContextMenu
           position={sliceMenu.pos}
@@ -1584,120 +1619,111 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         />
       )}
 
-      {/* ─── Header ──────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <h3 className="font-mono text-text-primary text-sm font-bold flex items-center gap-2">
-          {isGranular
-            ? <Sparkles size={16} className="text-accent-secondary" />
-            : <Music size={16} className="text-accent-primary" />}
-          {isGranular ? 'GRANULAR SAMPLE' : 'SAMPLE EDITOR'}
-        </h3>
-        <div className="flex flex-wrap items-center gap-1.5 [&_button]:h-6 [&_button]:py-0">
-          {audioBuffer && (
-            <>
-              <Button variant="ghost" size="sm"
-                aria-pressed={showBeatSlicer}
-                onClick={() => setShowBeatSlicer(!showBeatSlicer)}
-                className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
-                  (showBeatSlicer
-                    ? 'bg-accent-secondary text-text-inverse'
-                    : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
-                }
-              >
-                <Scissors size={11} />
-                Slicer
-              </Button>
-              <Button variant="ghost" size="sm" data-ui="button"
-                onClick={() => setShowBeatSync(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-highlight/10 text-accent-highlight border border-accent-highlight/30 hover:bg-accent-highlight/20"
-              >
-                <Clock size={11} />
-                Beat Sync
-              </Button>
-              <Button variant="primary" size="sm"
-                aria-pressed={showSpectrumFilter}
-                onClick={() => setShowSpectrumFilter(!showSpectrumFilter)}
-                className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
-                  (showSpectrumFilter
-                    ? 'bg-accent-primary text-text-inverse'
-                    : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
-                }
-              >
-                <Filter size={11} />
-                Filter
-              </Button>
-              <Button variant="ghost" size="sm"
-                onClick={() => setShowResampleModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
-              >
-                <RefreshCcw size={11} />
-                Resample
-              </Button>
-              <Button variant="ghost" size="sm"
-                onClick={() => setShowMpcResampleModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
-              >
-                <Zap size={11} />
-                MPC
-              </Button>
-              <Button variant="ghost" size="sm"
-                onClick={() => setShowAudioToMidiModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-success/10 text-accent-success border border-accent-success/30 hover:bg-accent-success/20"
-              >
-                <Music size={11} />
-                To MIDI
-              </Button>
-              <Button variant="ghost" size="sm"
-                aria-pressed={showStemSeparator}
-                onClick={() => setShowStemSeparator(!showStemSeparator)}
-                className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
-                  (showStemSeparator
-                    ? 'bg-accent-secondary text-text-inverse'
-                    : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
-                }
-              >
-                <Layers size={11} />
-                Stems
-              </Button>
-              <Button variant="primary" size="sm"
-                aria-pressed={showEnhancer}
-                onClick={() => setShowEnhancer(!showEnhancer)}
-                className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
-                  (showEnhancer
-                    ? 'bg-accent-primary text-text-inverse'
-                    : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
-                }
-              >
-                <Wand2 size={11} />
-                Enhance
-              </Button>
-            </>
-          )}
-          {sampleInfo && (
-            <span className="text-xs text-text-muted font-mono truncate max-w-[140px]">
-              {sampleInfo.name}
+      {/* ─── Always in view: load, play, undo, view, save ─────────── */}
+      <div className="flex items-center gap-2 flex-wrap [&_button]:h-6 [&_button]:py-0">
+        <Button
+          variant="primary"
+          size="sm"
+          icon={<Upload size={12} />}
+          onClick={() => fileInputRef.current?.click()}
+          title={audioBuffer ? 'Replace the sample with a file from your disk' : 'Load a sample file from your disk'}
+        >
+          {audioBuffer ? 'Replace Sample' : 'Load Sample'}
+        </Button>
+        <Button
+          variant={isPlaying ? 'danger' : 'default'}
+          size="sm"
+          icon={isPlaying ? <Square size={12} /> : <Play size={12} />}
+          onClick={handlePlay}
+          disabled={!audioBuffer}
+          title={isPlaying ? 'Stop (Space)' : 'Play (Space)'}
+        >
+          {isPlaying ? 'Stop' : 'Play'}
+        </Button>
+
+        <div className="w-px h-6 bg-dark-border mx-1" />
+
+        <IconBtn onClick={doUndo} title={'Undo' + (undoLabel ? ': ' + undoLabel : '') + ' (Ctrl+Z)'} disabled={!canUndo}>
+          <Undo2 size={14} />
+        </IconBtn>
+        {undoCount > 0 && <span className="text-[9px] font-mono text-text-muted -ml-1">{undoCount}</span>}
+        <IconBtn onClick={doRedo} title={'Redo' + (redoLabel ? ': ' + redoLabel : '') + ' (Ctrl+Shift+Z)'} disabled={!canRedo}>
+          <Redo2 size={14} />
+        </IconBtn>
+        {redoCount > 0 && <span className="text-[9px] font-mono text-text-muted -ml-1">{redoCount}</span>}
+
+        <div className="w-px h-6 bg-dark-border mx-1" />
+
+        {/* Zoom / scroll */}
+        <IconBtn onClick={() => scrollView(-1)} title="Scroll Left" disabled={viewStart <= 0.001}>
+          <ArrowLeft size={13} />
+        </IconBtn>
+        <IconBtn onClick={() => zoomAtPosition(0.7, 0.5)} title="Zoom In (+)" disabled={zoomLevel >= 100}>
+          <ZoomIn size={13} />
+        </IconBtn>
+        <span className="text-[10px] font-mono text-text-muted w-8 text-center">{zoomLevel.toFixed(1)}x</span>
+        <IconBtn onClick={() => zoomAtPosition(1.4, 0.5)} title="Zoom Out (-)" disabled={zoomLevel <= 1.01}>
+          <ZoomOut size={13} />
+        </IconBtn>
+        <IconBtn onClick={() => scrollView(1)} title="Scroll Right" disabled={viewEnd >= 0.999}>
+          <ArrowRight size={13} />
+        </IconBtn>
+        <IconBtn onClick={showAll} title="Show All (0)" disabled={!isZoomed}><Eye size={13} /></IconBtn>
+        <IconBtn onClick={zoomToSelection} title="Zoom to Selection" disabled={!hasSelection}><Crop size={13} /></IconBtn>
+        <IconBtn onClick={() => setShowSpectrum(!showSpectrum)} title="Show the spectrum in place of the waveform" active={showSpectrum}>
+          <Waves size={14} />
+        </IconBtn>
+
+        <div className="flex-1" />
+
+        <CustomSelect
+          value={exportFormat}
+          onChange={(v) => setExportFormat(v as SampleExportFormat)}
+          options={SAMPLE_EXPORT_FORMATS.map((f) => ({ value: f.value, label: f.label }))}
+          title="File format for Save to Disk"
+        />
+        <Button
+          variant="default"
+          size="sm"
+          onClick={() => void doExportSample(exportFormat)}
+          disabled={!audioBuffer}
+          title="Save the sample to your disk in the chosen format"
+          icon={<Download size={13} />}
+        >
+          Save to Disk
+        </Button>
+        <Button variant="danger" size="sm" onClick={handleClear} disabled={!audioBuffer} title="Remove the sample from this instrument" icon={<Trash2 size={12} />}>
+          Remove
+        </Button>
+      </div>
+
+      {/* ─── Info line: what is loaded, or what to do ─────────────── */}
+      {isLoading ? (
+        <div className="text-[10px] text-text-muted px-1" role="status">Loading the sample...</div>
+      ) : audioBuffer && sampleInfo ? (
+        <div className="flex flex-wrap items-center gap-x-4 text-[10px] font-mono text-text-muted px-1" data-sample-info="loaded">
+          <span className="text-text-secondary truncate max-w-[240px]">{sampleInfo.name}</span>
+          <span>{formatDuration(sampleInfo.duration)} | {formatSize(sampleInfo.size)}</span>
+          <span>
+            {sampleInfo.sampleRate ? (sampleInfo.sampleRate / 1000).toFixed(1) + 'kHz' : ''}
+            {sampleInfo.channels === 1 ? ' Mono' : sampleInfo.channels === 2 ? ' Stereo' : ''}
+            {' | '}{audioBuffer.length.toLocaleString()} samples
+          </span>
+          {hasSelection && (
+            <span className="text-accent-primary">
+              Selection: {formatSamples(selectionLength)} ({((selectionLength / audioBuffer.length) * 100).toFixed(1)}%)
             </span>
           )}
         </div>
-      </div>
-
-      {/* ─── Enhancement Panel ───────────────────────────────────── */}
-      {showEnhancer && audioBuffer && (
-        <SampleEnhancerPanel
-          audioBuffer={audioBuffer}
-          isLoading={isLoading}
-          onBufferProcessed={(r: ProcessedResult) => handleBufferProcessed(r, 'Enhanced')}
-          onWaveView={setEnhancerView}
-        />
+      ) : (
+        <div className="text-[11px] text-text-secondary px-1" role="status">
+          No sample yet. Drop a file on the waveform or press Load Sample; the Generate page records from the microphone or makes a tone.
+        </div>
       )}
 
       {/* ─── Error ───────────────────────────────────────────────── */}
       {error && (
-        <div className="flex items-center gap-2 p-2 bg-accent-error/20 border border-accent-error/40 rounded text-accent-error text-xs select-text cursor-text">
+        <div role="alert" className="flex items-center gap-2 p-2 bg-accent-error/20 border border-accent-error/40 rounded text-accent-error text-xs select-text cursor-text">
           <AlertCircle size={14} className="shrink-0" />
           {error}
         </div>
@@ -1712,343 +1738,242 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         className="hidden"
       />
 
-      {/* ═══════════════ Controls (always shown, disabled when empty) ═══════════════ */}
-      <>
-          {/* ─── Info bar ────────────────────────────────────────── */}
-          {audioBuffer && sampleInfo ? (
-            <div className="flex items-center justify-between text-[10px] font-mono text-text-muted px-1">
-              <span>{formatDuration(sampleInfo.duration)} | {formatSize(sampleInfo.size)}</span>
-              <span>
-                {sampleInfo.sampleRate ? (sampleInfo.sampleRate / 1000).toFixed(1) + 'kHz' : ''}
-                {sampleInfo.channels === 1 ? ' Mono' : sampleInfo.channels === 2 ? ' Stereo' : ''}
-                {' | '}{audioBuffer.length.toLocaleString()} samples
-              </span>
-              {hasSelection && (
-                <span className="text-accent-primary">
-                  Sel: {formatSamples(selectionLength)} ({((selectionLength / audioBuffer.length) * 100).toFixed(1)}%)
-                </span>
-              )}
-              <span>Zoom: {zoomLevel.toFixed(1)}x</span>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center text-[10px] font-mono text-text-muted px-1">
-              <span>No sample — click the waveform, upload a file, or record from mic</span>
-            </div>
-          )}
+      {/* ─── Pages: one job each. Hidden pages stay mounted, so a half-made result survives a page change. ─── */}
+      <TabStrip tabs={pages} active={page} onChange={setPage} ariaLabel="Sample editor pages" />
 
-          {/* ─── Main toolbar ────────────────────────────────────── */}
-          {/* Every control in this row is 24px, the CustomSelect trigger height (h-6). */}
-          <div className="flex items-center gap-2 flex-wrap [&_button]:h-6 [&_button]:py-0">
-            {/* File & playback */}
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Upload size={12} />}
-              onClick={() => fileInputRef.current?.click()}
-              title="Replace sample with a file"
-            >
-              Replace
-            </Button>
-            <Button
-              variant={isPlaying ? 'danger' : 'default'}
-              size="sm"
-              onClick={handlePlay}
-              title={isPlaying ? 'Stop (Space)' : 'Play (Space)'}
-            >
-              {isPlaying ? <Square size={14} /> : <Play size={14} />}
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={handleClear}
-              title="Remove sample"
-            >
-              <Trash2 size={14} />
-            </Button>
-            <RecordButton instrumentId={instrument.id} onRecorded={async (dataUrl, _duration, buffer) => {
-              // Route through handleBufferProcessed so ToneEngine invalidates
-              // its cached Player — otherwise the test keyboard plays the
-              // stale sample while only our local Tone.Player has the new audio.
-              await handleBufferProcessed({ buffer, dataUrl }, 'Recording');
-              // Also update sample.url if the instrument has a sample object
-              if (instrument.sample) {
-                updateInstrument(instrument.id, { sample: { ...instrument.sample, url: dataUrl } });
-              }
-              clearSelection();
-              showAll();
-            }} />
-
-            {/* Open Waveform Studio (chip-style cycle drawing) */}
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Waves size={12} />}
-              onClick={() => setShowWaveformStudio(true)}
-              title="Open Waveform Studio — draw single-cycle chip waveforms (Protracker, AHX, etc.)"
-            >
-              Studio
-            </Button>
-
-            <div className="w-px h-6 bg-dark-border mx-1" />
-
-            {/* Undo / Redo */}
-            <IconBtn onClick={doUndo} title={'Undo' + (undoLabel ? ': ' + undoLabel : '') + ' (Ctrl+Z)'} disabled={!canUndo}>
-              <Undo2 size={14} />
-            </IconBtn>
-            {undoCount > 0 && <span className="text-[9px] font-mono text-text-muted -ml-1">{undoCount}</span>}
-            <IconBtn onClick={doRedo} title={'Redo' + (redoLabel ? ': ' + redoLabel : '') + ' (Ctrl+Shift+Z)'} disabled={!canRedo}>
-              <Redo2 size={14} />
-            </IconBtn>
-            {redoCount > 0 && <span className="text-[9px] font-mono text-text-muted -ml-1">{redoCount}</span>}
-
-            <div className="w-px h-6 bg-dark-border mx-1" />
-
-            {/* Clipboard */}
-            <ToolGroup label="Clipboard">
-              <IconBtn onClick={doCut} title="Cut (Ctrl+X)" disabled={!hasSelection}><Scissors size={13} /></IconBtn>
-              <IconBtn onClick={doCopy} title="Copy (Ctrl+C)" disabled={!hasSelection}><Copy size={13} /></IconBtn>
-              <IconBtn onClick={doPaste} title="Paste (Ctrl+V)" disabled={!clipboardBuffer}><ClipboardPaste size={13} /></IconBtn>
-              <IconBtn onClick={doCrop} title="Crop to selection" disabled={!hasSelection}><Crop size={13} /></IconBtn>
-              <IconBtn onClick={doDelete} title="Delete selection (Del)" disabled={!hasSelection}><Trash2 size={13} /></IconBtn>
-              <IconBtn onClick={doSilence} title="Silence selection" disabled={!hasSelection}><VolumeX size={13} /></IconBtn>
-              <Button variant="ghost" size="sm" onClick={doPasteReplace} disabled={!clipboardBuffer} title="Paste over existing audio">Paste Replace</Button>
-              <Button variant="ghost" size="sm" onClick={doPasteMix} disabled={!clipboardBuffer} title="Paste mixed onto existing audio">Paste Mix</Button>
-            </ToolGroup>
-
-            <ToolGroup label="Length">
-              <Button variant="ghost" size="sm" onClick={() => setValueDialog('insertSilence')} title="Insert silence at selection start or the end">Insert Silence</Button>
-              <Button variant="ghost" size="sm" onClick={() => setValueDialog('resize')} title="Resize to a frame count">Resize</Button>
-              <Button variant="ghost" size="sm" onClick={() => setValueDialog('resample')} title="Resample to a new rate">Resample</Button>
-              <Button variant="ghost" size="sm" onClick={() => setShowStretch(true)} title="Change speed, optionally keeping the pitch">Speed</Button>
-              {effectButton('grainStretch')}
-            </ToolGroup>
-
-            <ToolGroup label="Level">
-              <Button variant="ghost" size="sm" onClick={() => setValueDialog('amplify')} title="Amplify by a percentage">Amplify</Button>
-              {effectButton('compressor')}
-              {effectButton('saturation')}
-            </ToolGroup>
-
-            <ToolGroup label="Tone">
-              {(['sweptFilter', 'exciter', 'equaliser3', 'equaliser10'] as const).map(effectButton)}
-            </ToolGroup>
-
-            <ToolGroup label="Space">
-              <Button variant="ghost" size="sm" onClick={() => setShowEcho(true)} disabled={!audioBuffer} title="Feedback echo into the selection or the whole sample">Echo</Button>
-              {effectButton('reverb')}
-              <Button variant="ghost" size="sm" onClick={() => setEffectDialog('convolution')} disabled={!audioBuffer} title="Convolve with another sample or the clipboard; the tail goes into the loop, or lengthens a sample without one">Convolution</Button>
-              {effectButton('delay')}
-            </ToolGroup>
-
-            <ToolGroup label="Clipboard as Modulator">
-              {(['amplitudeModulation', 'frequencyModulation', 'phaseModulation', 'flanger', 'vocoder', 'selectiveEqualiser', 'pasteMixStretched', 'pasteMixRepeated'] as const).map(effectButton)}
-            </ToolGroup>
-
-            <ToolGroup label="Loop">
-              <Button variant="ghost" size="sm" onClick={() => void doLoopFold(false)} disabled={!audioBuffer} title="Lay the second half of the selection or the sample over the first and loop it">Loop Fold</Button>
-              <Button variant="ghost" size="sm" onClick={() => void doLoopFold(true)} disabled={!audioBuffer} title="Cross-fade the second half of the selection or the sample into the first and loop it without a seam">Loop Fold Cross-fade</Button>
-            </ToolGroup>
-
-            <ToolGroup label="Create">
-              <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM or the Amiga Narrator">Text to Speech</Button>
-              <Button variant="ghost" size="sm" onClick={() => setShowAdditive(true)} title="Replace the sample with an additive synth render (harmonics + envelope)">Additive Synth</Button>
-              <SampleMilkySynth name={instrument.name} onRender={(pcm, rate, loop, presetName) => { void s.replaceWithPcm(pcm, rate, 'MilkySynth', loop); if (presetName) updateInstrument(instrument.id, { name: presetName }); }} />
-            </ToolGroup>
-
-            <Button variant="default" size="sm" onClick={() => void repeatLastEffect()} disabled={!audioBuffer || !lastEffectLabel}
-              title={lastEffectLabel ? `Apply ${lastEffectLabel} again with the same settings, to this or any other sample` : 'Applies the last effect again with the same settings; no effect used yet'}>
-              Repeat Last Effect
-            </Button>
-
-            <div className="w-px h-6 bg-dark-border mx-1" />
-
-            {/* Processing */}
-            <div className="flex flex-wrap items-center gap-0.5 bg-dark-bgSecondary p-0.5 rounded border border-dark-border">
-              <IconBtn onClick={doFadeIn} title="Fade In" disabled={!hasSelection}>
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 14 L14 2" stroke="currentColor" strokeWidth="2" /><path d="M2 14 Q2 2 14 2" stroke="currentColor" strokeWidth="1.5" fill="none" opacity="0.4" /></svg>
-              </IconBtn>
-              <IconBtn onClick={doFadeOut} title="Fade Out" disabled={!hasSelection}>
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 2 L14 14" stroke="currentColor" strokeWidth="2" /><path d="M2 2 Q14 2 14 14" stroke="currentColor" strokeWidth="1.5" fill="none" opacity="0.4" /></svg>
-              </IconBtn>
-              <IconBtn onClick={doVolumeUp} title="Volume +3dB"><Volume2 size={13} /></IconBtn>
-              <IconBtn onClick={doVolumeDown} title="Volume -3dB"><Volume1 size={13} /></IconBtn>
-              <IconBtn onClick={doReverse} title="Reverse"><FlipHorizontal size={13} /></IconBtn>
-              <IconBtn onClick={doNormalize} title="Normalize"><Maximize2 size={13} /></IconBtn>
-              <IconBtn onClick={() => setShowAmigaPal(true)} title="AmigaPal 8-bit (Perfect Amiga samples!)" className="text-accent-warning hover:text-accent-warning"><Waves size={13} /></IconBtn>
-              <IconBtn onClick={doDcRemoval} title="DC Offset Removal"><Activity size={13} /></IconBtn>
-            </div>
-
-            <div className="flex-1" />
-
-            {/* View */}
-            <IconBtn onClick={() => setShowSpectrum(!showSpectrum)} title="Toggle Spectrum View" active={showSpectrum}>
-              <Waves size={14} />
-            </IconBtn>
-
-            <div className="w-px h-6 bg-dark-border mx-1" />
-
-            {/* Zoom / scroll */}
-            <IconBtn onClick={() => scrollView(-1)} title="Scroll Left" disabled={viewStart <= 0.001}>
-              <ArrowLeft size={13} />
-            </IconBtn>
-            <IconBtn onClick={() => zoomAtPosition(0.7, 0.5)} title="Zoom In (+)" disabled={zoomLevel >= 100}>
-              <ZoomIn size={13} />
-            </IconBtn>
-            <span className="text-[10px] font-mono text-text-muted w-8 text-center">{zoomLevel.toFixed(1)}x</span>
-            <IconBtn onClick={() => zoomAtPosition(1.4, 0.5)} title="Zoom Out (-)" disabled={zoomLevel <= 1.01}>
-              <ZoomOut size={13} />
-            </IconBtn>
-            <IconBtn onClick={() => scrollView(1)} title="Scroll Right" disabled={viewEnd >= 0.999}>
-              <ArrowRight size={13} />
-            </IconBtn>
-            {isZoomed && (
-              <IconBtn onClick={showAll} title="Show All (0)"><Eye size={13} /></IconBtn>
-            )}
-            {hasSelection && (
-              <IconBtn onClick={zoomToSelection} title="Zoom to Selection"><Crop size={13} /></IconBtn>
-            )}
-
-            <div className="w-px h-6 bg-dark-border mx-1" />
-
-            {/* Export */}
-            <CustomSelect
-              value={exportFormat}
-              onChange={(v) => setExportFormat(v as SampleExportFormat)}
-              options={SAMPLE_EXPORT_FORMATS.map((f) => ({ value: f.value, label: f.label }))}
-              title="File format for Export"
-            />
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => void doExportSample(exportFormat)}
-              title="Export the sample in the chosen format to your disk"
-              icon={<Download size={13} />}
-            >
-              Export
-            </Button>
-          </div>
-
-          {/* ─── Panels: as many columns as the width allows, so the editor fits one page ─── */}
-          <div className="grid gap-3 items-start grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))]">
-          {/* ─── Parameters Panel ────────────────────────────────── */}
+      {/* Sample: how the instrument plays the sample */}
+      <div {...pageProps('sample')}>
+        <div className="space-y-3">
           <div className="panel p-3 rounded-lg grid gap-x-6 gap-y-3 items-start grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
             <div className="space-y-3">
-            {/* Base Note (Sampler) */}
-            {instrument.synthType === 'Sampler' && (
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-mono text-text-muted text-xs mb-1">BASE NOTE</label>
-                  <div className="flex gap-1">
-                    <CustomSelect
-                      value={baseNote.replace(/\d/, '')}
-                      onChange={(v) => {
-                        const oct = baseNote.match(/\d/)?.[0] || '4';
-                        updateParam('baseNote', v + oct);
-                      }}
-                      className="input flex-1"
-                      options={NOTE_OPTIONS.map((n) => ({ value: n, label: n }))}
-                    />
-                    <CustomSelect
-                      value={baseNote.match(/\d/)?.[0] || '4'}
-                      onChange={(v) => {
-                        const note = baseNote.replace(/\d/, '');
-                        updateParam('baseNote', note + v);
-                      }}
-                      className="input w-14"
-                      options={OCTAVE_OPTIONS.map((o) => ({ value: String(o), label: String(o) }))}
-                    />
+              {instrument.synthType === 'Sampler' && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-text-muted text-[10px] mb-1">Base Note</label>
+                    <div className="flex gap-1">
+                      <CustomSelect
+                        value={baseNote.replace(/\d/, '')}
+                        onChange={(v) => {
+                          const oct = baseNote.match(/\d/)?.[0] || '4';
+                          updateParam('baseNote', v + oct);
+                        }}
+                        className="input flex-1"
+                        title="The note at which the sample plays at its own pitch"
+                        options={NOTE_OPTIONS.map((n) => ({ value: n, label: n }))}
+                      />
+                      <CustomSelect
+                        value={baseNote.match(/\d/)?.[0] || '4'}
+                        onChange={(v) => {
+                          const note = baseNote.replace(/\d/, '');
+                          updateParam('baseNote', note + v);
+                        }}
+                        className="input w-14"
+                        title="Octave of the base note"
+                        options={OCTAVE_OPTIONS.map((o) => ({ value: String(o), label: String(o) }))}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-text-muted text-[10px] mb-1">
+                      {'Playback Rate '}<span className="font-mono text-accent-primary">{playbackRate.toFixed(2)}x</span>
+                    </label>
+                    <Knob value={playbackRate} min={0.25} max={4} step={0.01} onChange={(v) => updateParam('playbackRate', v)} size="sm" hideValue />
                   </div>
                 </div>
-                <div>
-                  <label className="block font-mono text-text-muted text-xs mb-1">
-                    {'PLAYBACK: '}<span className="text-accent-primary">{playbackRate.toFixed(2)}x</span>
-                  </label>
-                  <Knob value={playbackRate} min={0.25} max={4} step={0.01} onChange={(v) => updateParam('playbackRate', v)} size="sm" hideValue />
-                </div>
-              </div>
-            )}
-
-            {/* Reverse */}
-            <div className="flex items-center gap-4">
+              )}
               <label className="flex items-center gap-2 cursor-pointer">
-                <Toggle label="Reverse" value={reverse} onChange={(v) => { updateParam('reverse', v); }} size="sm" hideLabel />
-                <span className="font-mono text-text-secondary text-xs">REVERSE</span>
+                <Toggle label="Play Backwards" value={reverse} onChange={(v) => { updateParam('reverse', v); }} size="sm" hideLabel />
+                <span className="text-text-secondary text-[11px]">Play Backwards</span>
               </label>
-            </div>
+              {!audioBuffer && (
+                <p className="text-[11px] text-text-muted">
+                  {instrument.synthType === 'Sampler' && 'Sampler maps the sample to its base note and pitches it across the keyboard.'}
+                  {instrument.synthType === 'Player' && 'Player plays the full sample as a one-shot or loop.'}
+                  {instrument.synthType === 'GranularSynth' && 'Granular breaks the sample into tiny grains for texture and pads.'}
+                </p>
+              )}
             </div>
 
-            {/* ─── Loop Section ───────────────────────────────────── */}
-            <SampleLoopEditor
-              loopEnabled={loopEnabled}
-              loopStart={loopStart}
-              loopEnd={loopEnd}
-              loopType={loopType}
-              updateParam={updateParam}
-              updateParams={updateParams}
-              doFindLoop={doFindLoop}
-              doSnapLoopToZero={doSnapLoopToZero}
-              // shortcut: 8-bit-only formats (MOD family) are taken as word-addressed loops; add a loop-alignment field to FormatConstraints when a format breaks that.
-              doFitLoop={() => doFitLoop(!!songLimits && !songLimits.sampleBitDepth.includes(16))}
-              doCrossfadeLoop={doCrossfadeLoop}
-              autoCrossfadeMs={autoCrossfadeMs}
-              disabled={isLoading || !audioBuffer}
-            />
+            <div className="space-y-2">
+              <SampleLoopEditor
+                loopEnabled={loopEnabled}
+                loopStart={loopStart}
+                loopEnd={loopEnd}
+                loopType={loopType}
+                updateParam={updateParam}
+                updateParams={updateParams}
+                doFindLoop={doFindLoop}
+                doSnapLoopToZero={doSnapLoopToZero}
+                // shortcut: 8-bit-only formats (MOD family) are taken as word-addressed loops; add a loop-alignment field to FormatConstraints when a format breaks that.
+                doFitLoop={() => doFitLoop(!!songLimits && !songLimits.sampleBitDepth.includes(16))}
+                doCrossfadeLoop={doCrossfadeLoop}
+                autoCrossfadeMs={autoCrossfadeMs}
+                disabled={isLoading || !audioBuffer}
+              />
+              <div className="flex flex-wrap items-center gap-1 [&_button]:h-6 [&_button]:py-0">
+                <Button variant="ghost" size="sm" onClick={() => void doLoopFold(false)} disabled={!audioBuffer} title="Lay the second half of the selection or the sample over the first and loop it">Loop Fold</Button>
+                <Button variant="ghost" size="sm" onClick={() => void doLoopFold(true)} disabled={!audioBuffer} title="Cross-fade the second half of the selection or the sample into the first and loop it without a seam">Loop Fold Cross-fade</Button>
+              </div>
+            </div>
 
-            {/* ─── Granular controls ──────────────────────────────── */}
             {isGranular && granular && (
               <div className="space-y-3">
-                <h4 className="font-mono text-accent-secondary text-xs font-bold flex items-center gap-2">
-                  <Sparkles size={12} />
-                  GRANULAR
+                <h4 className="text-text-secondary text-[11px] flex items-center gap-2">
+                  <Sparkles size={12} className="text-accent-secondary" />
+                  Granular
                 </h4>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'GRAIN: '}<span className="text-accent-secondary">{granular.grainSize}ms</span>
+                    <label className="block text-text-muted text-[10px] mb-1">
+                      {'Grain Size '}<span className="font-mono text-accent-secondary">{granular.grainSize}ms</span>
                     </label>
                     <Knob value={granular.grainSize} min={10} max={500} step={1} onChange={(v) => updateGranular('grainSize', Math.round(v))} size="sm" hideValue />
                   </div>
                   <div>
-                    <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'OVERLAP: '}<span className="text-accent-secondary">{granular.grainOverlap}%</span>
+                    <label className="block text-text-muted text-[10px] mb-1">
+                      {'Overlap '}<span className="font-mono text-accent-secondary">{granular.grainOverlap}%</span>
                     </label>
                     <Knob value={granular.grainOverlap} min={0} max={100} step={1} onChange={(v) => updateGranular('grainOverlap', Math.round(v))} size="sm" hideValue />
                   </div>
                   <div>
-                    <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'DENSITY: '}<span className="text-accent-secondary">{granular.density}</span>
+                    <label className="block text-text-muted text-[10px] mb-1">
+                      {'Density '}<span className="font-mono text-accent-secondary">{granular.density}</span>
                     </label>
                     <Knob value={granular.density} min={1} max={16} step={1} onChange={(v) => updateGranular('density', Math.round(v))} size="sm" hideValue />
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'SCAN: '}<span className="text-accent-secondary">{granular.scanPosition.toFixed(0)}%</span>
+                    <label className="block text-text-muted text-[10px] mb-1">
+                      {'Scan Position '}<span className="font-mono text-accent-secondary">{granular.scanPosition.toFixed(0)}%</span>
                     </label>
                     <Knob value={granular.scanPosition} min={0} max={100} step={0.1} onChange={(v) => updateGranular('scanPosition', v)} size="sm" hideValue />
                   </div>
                   <div>
-                    <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'SPEED: '}<span className="text-accent-secondary">{granular.scanSpeed}%</span>
+                    <label className="block text-text-muted text-[10px] mb-1">
+                      {'Scan Speed '}<span className="font-mono text-accent-secondary">{granular.scanSpeed}%</span>
                     </label>
                     <Knob value={granular.scanSpeed} min={-100} max={100} step={1} onChange={(v) => updateGranular('scanSpeed', Math.round(v))} size="sm" hideValue />
                   </div>
                   <div>
-                    <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'PITCH RND: '}<span className="text-accent-secondary">{granular.randomPitch}%</span>
+                    <label className="block text-text-muted text-[10px] mb-1">
+                      {'Random Pitch '}<span className="font-mono text-accent-secondary">{granular.randomPitch}%</span>
                     </label>
                     <Knob value={granular.randomPitch} min={0} max={100} step={1} onChange={(v) => updateGranular('randomPitch', Math.round(v))} size="sm" hideValue />
                   </div>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Toggle label="Reverse Grains" value={granular.reverse} onChange={(v) => { updateGranular('reverse', v); }} size="sm" hideLabel />
-                  <span className="font-mono text-text-secondary text-xs">REVERSE GRAINS</span>
+                  <span className="text-text-secondary text-[11px]">Reverse Grains</span>
                 </label>
               </div>
             )}
           </div>
-          {/* ─── Spectrum Filter Panel ───────────────────────────────── */}
+
+          {/* UADE Live Params (enhanced-scan instruments only) */}
+          {(instrument.uadeChipRam?.sections?.volume != null ||
+            instrument.uadeChipRam?.sections?.period != null) && (
+            <UADELiveParamsBar instrument={instrument} />
+          )}
+          {/* UADE Paula Debugger (all UADE instruments) */}
+          {instrument.uadeChipRam != null && (
+            <UADEDebuggerPanel instruments={allInstruments} />
+          )}
+
+          <div className="text-[10px] text-text-muted leading-relaxed px-1">
+            <span className="text-text-secondary">Drag handles</span>{' start/end \u2022 '}
+            <span className="text-text-secondary">Click+drag</span>{' select range \u2022 '}
+            <span className="text-text-secondary">Wheel</span>{' zoom \u2022 '}
+            <span className="text-text-secondary">Shift+Wheel</span>{' scroll \u2022 '}
+            <span className="text-text-secondary">Double-click</span>{' select all \u2022 '}
+            <span className="text-text-secondary">Ctrl+Z</span>{' undo'}
+            {loopEnabled && (
+              <>{' \u2022 '}<span className="text-text-secondary">Drag blue handles</span>{' loop'}</>
+            )}
+            {isGranular && (
+              <>{' \u2022 '}<span className="text-text-secondary">Ctrl+Click</span>{' granular position'}</>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Edit: change the audio itself, on the selection where there is one */}
+      <div {...pageProps('edit')}>
+        <div className={PAGE_ROW}>
+          <IconBtn onClick={doCut} title="Cut (Ctrl+X)" disabled={!hasSelection}><Scissors size={13} /></IconBtn>
+          <IconBtn onClick={doCopy} title="Copy (Ctrl+C)" disabled={!hasSelection}><Copy size={13} /></IconBtn>
+          <IconBtn onClick={doPaste} title="Paste (Ctrl+V)" disabled={!clipboardBuffer}><ClipboardPaste size={13} /></IconBtn>
+          <MenuButton label="Paste Special" title="Other ways to paste what you copied" disabled={!audioBuffer} items={[
+            { id: 'pasteReplace', label: 'Paste Replace', title: 'Paste over existing audio', disabled: !clipboardBuffer, onClick: doPasteReplace },
+            { id: 'pasteMix', label: 'Paste Mix', title: 'Paste mixed onto existing audio', disabled: !clipboardBuffer, onClick: doPasteMix },
+          ]} />
+          {ROW_DIVIDER}
+          <Button variant="ghost" size="sm" onClick={doCrop} disabled={!hasSelection} title="Trim: keep the selection, drop the rest" icon={<Crop size={12} />}>Crop</Button>
+          <Button variant="ghost" size="sm" onClick={doDelete} disabled={!hasSelection} title="Delete the selection (Del)" icon={<Trash2 size={12} />}>Delete</Button>
+          <Button variant="ghost" size="sm" onClick={doSilence} disabled={!hasSelection} title="Silence the selection" icon={<VolumeX size={12} />}>Silence</Button>
+          <Button variant="ghost" size="sm" onClick={doFadeIn} disabled={!hasSelection} title="Fade the selection in">Fade In</Button>
+          <Button variant="ghost" size="sm" onClick={doFadeOut} disabled={!hasSelection} title="Fade the selection out">Fade Out</Button>
+          {ROW_DIVIDER}
+          <Button variant="ghost" size="sm" onClick={doNormalize} disabled={!audioBuffer} title="Raise the level until the loudest peak is at full scale">Normalize</Button>
+          <Button variant="ghost" size="sm" onClick={() => setValueDialog('amplify')} disabled={!audioBuffer} title="Amplify by a percentage">Amplify</Button>
+          <Button variant="ghost" size="sm" onClick={doReverse} disabled={!audioBuffer} title="Turn the audio back to front">Reverse</Button>
+          {ROW_DIVIDER}
+          <MenuButton label="More Edits" title="Length, speed, level steps and repair" disabled={!audioBuffer} items={[
+            { type: 'divider', label: 'Length and Speed' },
+            { id: 'insertSilence', label: 'Insert Silence', title: 'Insert silence at selection start or the end', onClick: () => setValueDialog('insertSilence') },
+            { id: 'resize', label: 'Resize', title: 'Resize to a frame count', onClick: () => setValueDialog('resize') },
+            { id: 'resample', label: 'Resample', title: 'Resample to a new rate', onClick: () => setValueDialog('resample') },
+            { id: 'speed', label: 'Speed', title: 'Change speed, optionally keeping the pitch', onClick: () => setShowStretch(true) },
+            effectMenuItem('grainStretch'),
+            { id: 'beatSync', label: 'Beat Sync', title: 'Stretch the sample to fit the song tempo', onClick: () => setShowBeatSync(true) },
+            { type: 'divider', label: 'Level' },
+            { id: 'volumeUp', label: 'Volume +3 dB', onClick: doVolumeUp },
+            { id: 'volumeDown', label: 'Volume -3 dB', onClick: doVolumeDown },
+            { type: 'divider', label: 'Repair' },
+            { id: 'dc', label: 'Remove DC Offset', title: 'Centre the wave on zero', onClick: doDcRemoval },
+          ]} />
+        </div>
+      </div>
+
+      {/* Effects: all processing that colours the sound */}
+      <div {...pageProps('effects')}>
+        <div className="space-y-3">
+          <div className={PAGE_ROW}>
+            {effectButton('reverb')}
+            {effectButton('delay')}
+            <Button variant="ghost" size="sm" onClick={() => setShowEcho(true)} disabled={!audioBuffer} title="Feedback echo into the selection or the whole sample">Echo</Button>
+            <Button variant="ghost" size="sm" onClick={() => setEffectDialog('convolution')} disabled={!audioBuffer} title="Convolve with another sample or the clipboard; the tail goes into the loop, or lengthens a sample without one">Convolution</Button>
+            {ROW_DIVIDER}
+            {(['compressor', 'saturation'] as const).map(effectButton)}
+            {ROW_DIVIDER}
+            {effectButton('equaliser3')}
+            {ROW_DIVIDER}
+            <MenuButton label="More Effects" title="Tone shaping, effects driven by the clipboard, restoring and old sampler sound" disabled={!audioBuffer} items={[
+              { type: 'divider', label: 'Tone' },
+              ...(['equaliser10', 'sweptFilter', 'exciter'] as const).map(effectMenuItem),
+              { id: 'spectrumFilter', label: 'Spectrum Filter', title: 'Draw a filter curve over the spectrum; the panel opens below', checked: showSpectrumFilter, onClick: () => setShowSpectrumFilter(!showSpectrumFilter) },
+              { type: 'divider', label: 'Clipboard as Modulator' },
+              ...(['amplitudeModulation', 'frequencyModulation', 'phaseModulation', 'flanger', 'vocoder', 'selectiveEqualiser', 'pasteMixStretched', 'pasteMixRepeated'] as const).map(effectMenuItem),
+              { type: 'divider', label: 'Restore and Convert' },
+              { id: 'enhance', label: 'Enhance', title: 'Restore highs and remove noise; the panel opens below', checked: showEnhancer, onClick: () => setShowEnhancer(!showEnhancer) },
+              { id: 'amigaPal', label: 'AmigaPal 8-Bit', title: 'Convert to a clean 8-bit Amiga sample', onClick: () => setShowAmigaPal(true) },
+              { id: 'amiResampler', label: 'Amiga Resampler', title: 'Resample the way an Amiga sampler does', onClick: () => setShowResampleModal(true) },
+              { id: 'mpcResampler', label: 'MPC Resampler', title: 'Resample with the sound of an MPC', onClick: () => setShowMpcResampleModal(true) },
+            ]} />
+            <div className="flex-1" />
+            <Button variant="default" size="sm" onClick={() => void repeatLastEffect()} disabled={!audioBuffer || !lastEffectLabel}
+              title={lastEffectLabel ? `Apply ${lastEffectLabel} again with the same settings, to this or any other sample` : 'Applies the last effect again with the same settings; no effect used yet'}>
+              Repeat Last Effect
+            </Button>
+          </div>
+          {showEnhancer && audioBuffer && (
+            <SampleEnhancerPanel
+              audioBuffer={audioBuffer}
+              isLoading={isLoading}
+              onBufferProcessed={(r: ProcessedResult) => handleBufferProcessed(r, 'Enhanced')}
+              onWaveView={setEnhancerView}
+            />
+          )}
           {showSpectrumFilter && (
             <SampleSpectrumFilter
               audioBuffer={audioBuffer}
@@ -2062,8 +1987,37 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               onClose={() => setShowSpectrumFilter(false)}
             />
           )}
+        </div>
+      </div>
 
-          {/* ─── Stem Separator Panel ────────────────────────────────── */}
+      {/* Generate: make a new sample, or new material from this one */}
+      <div {...pageProps('generate')}>
+        <div className="space-y-3">
+          <div className={PAGE_ROW}>
+            <RecordButton instrumentId={instrument.id} onRecorded={async (dataUrl, _duration, buffer) => {
+              // Route through handleBufferProcessed so ToneEngine invalidates
+              // its cached Player — otherwise the test keyboard plays the
+              // stale sample while only our local Tone.Player has the new audio.
+              await handleBufferProcessed({ buffer, dataUrl }, 'Recording');
+              // Also update sample.url if the instrument has a sample object
+              if (instrument.sample) {
+                updateInstrument(instrument.id, { sample: { ...instrument.sample, url: dataUrl } });
+              }
+              clearSelection();
+              showAll();
+            }} />
+            {ROW_DIVIDER}
+              <SampleMilkySynth name={instrument.name} onRender={(pcm, rate, loop, presetName) => { void s.replaceWithPcm(pcm, rate, 'MilkySynth', loop); if (presetName) updateInstrument(instrument.id, { name: presetName }); }} />
+              <Button variant="ghost" size="sm" onClick={() => setShowAdditive(true)} title="Replace the sample with an additive synth render (harmonics + envelope)">Additive Synth</Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowWaveformStudio(true)} title="Draw single-cycle chip waveforms (Protracker, AHX and the like)">Waveform Studio</Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM or the Amiga Narrator">Text to Speech</Button>
+            {ROW_DIVIDER}
+              <Button variant={showStemSeparator ? 'primary' : 'ghost'} size="sm" aria-pressed={showStemSeparator} disabled={!audioBuffer}
+                onClick={() => setShowStemSeparator(!showStemSeparator)} title="Split the sample into drums, bass, vocals and the rest; the panel opens below">
+                Separate Stems
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowAudioToMidiModal(true)} disabled={!audioBuffer} title="Find the notes in the sample and write them as pattern notes">Audio to MIDI</Button>
+          </div>
           {showStemSeparator && audioBuffer && (
             <StemSeparatorPanel
               audioBuffer={audioBuffer}
@@ -2073,42 +2027,22 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               onClose={() => setShowStemSeparator(false)}
             />
           )}
+        </div>
+      </div>
 
-          {/* ─── UADE Live Params (enhanced-scan instruments only) ──── */}
-          {(instrument.uadeChipRam?.sections?.volume != null ||
-            instrument.uadeChipRam?.sections?.period != null) && (
-            <UADELiveParamsBar instrument={instrument} />
-          )}
+      {/* Envelopes and Map: Sampler only; their data lives in the store, so they mount on their page */}
+      {hasEnvelopes && (page === 'envelopes' || page === 'map') && (
+        <div {...pageProps(page)}>
+          <EnvelopeMapEditor key={instrument.id} instrument={instrument} part={page} />
+        </div>
+      )}
 
-          {/* ─── UADE Paula Debugger (all UADE instruments) ──────────── */}
-          {instrument.uadeChipRam != null && (
-            <UADEDebuggerPanel instruments={allInstruments} />
-          )}
-          </div>
-
-          {/* ─── Help text ───────────────────────────────────────── */}
-          <div className="text-[10px] text-text-muted leading-relaxed px-1">
-            <span className="text-text-secondary">Drag handles</span>{' start/end \u2022 '}
-            <span className="text-text-secondary">Click+drag</span>{' select range \u2022 '}
-            <span className="text-text-secondary">Wheel</span>{' zoom \u2022 '}
-            <span className="text-text-secondary">Shift+Wheel</span>{' scroll \u2022 '}
-            <span className="text-text-secondary">Dbl-click</span>{' select all \u2022 '}
-            <span className="text-text-secondary">Ctrl+Z</span>{' undo'}
-            {loopEnabled && (
-              <>{' \u2022 '}<span className="text-text-secondary">Drag blue handles</span>{' loop'}</>
-            )}
-            {isGranular && (
-              <>{' \u2022 '}<span className="text-text-secondary">Ctrl+Click</span>{' granular pos'}</>
-            )}
-          </div>
-      </>
-
-      {/* ─── Empty state ─────────────────────────────────────────── */}
-      {!audioBuffer && (
-        <div className="text-center text-text-muted text-sm py-2">
-          {instrument.synthType === 'Sampler' && 'Sampler maps the sample to C4 and pitches across the keyboard'}
-          {instrument.synthType === 'Player' && 'Player plays the full sample as a one-shot or loop'}
-          {instrument.synthType === 'GranularSynth' && 'Granular breaks the sample into tiny grains for texture and pads'}
+      {/* Slices: the slice markers show on the waveform while this page is open */}
+      {page === 'slices' && (
+        <div {...pageProps('slices')}>
+          {audioBuffer
+            ? <BeatSlicerPanel slicer={slicer} audioBuffer={audioBuffer} />
+            : <p className="text-[11px] text-text-secondary px-1" role="status">Load a sample first, then cut it into slices here.</p>}
         </div>
       )}
 

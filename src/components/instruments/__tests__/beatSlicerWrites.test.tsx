@@ -65,8 +65,8 @@ describe('beat slicer writes reach the editor', () => {
 
   it('a mode click on an instrument with no sample record switches the mode', async () => {
     const view = render(<Harness id={1} />);
-    await waitFor(() => expect(view.getByText('Slicer')).toBeTruthy());
-    fireEvent.click(view.getByText('Slicer'));
+    await waitFor(() => expect(view.getByText('Slices')).toBeTruthy());
+    fireEvent.click(view.getByText('Slices'));
     const grid = await waitFor(() => view.getByText('Grid'));
     fireEvent.click(grid);
     await waitFor(() => expect(useInstrumentStore.getState().instruments[0].sample?.sliceConfig?.mode).toBe('grid'));
@@ -75,8 +75,8 @@ describe('beat slicer writes reach the editor', () => {
   });
   it('a Generate dropdown stays open after the click that opens it', async () => {
     const view = render(<Harness id={1} />);
-    await waitFor(() => expect(view.getByText('Slicer')).toBeTruthy());
-    fireEvent.click(view.getByText('Slicer'));
+    await waitFor(() => expect(view.getByText('Slices')).toBeTruthy());
+    fireEvent.click(view.getByText('Slices'));
     const trigger = await waitFor(() => view.getByText(/Jungle/));
     fireEvent.pointerDown(trigger); fireEvent.mouseDown(trigger); fireEvent.pointerUp(trigger); fireEvent.mouseUp(trigger);
     fireEvent.click(trigger);
@@ -86,8 +86,8 @@ describe('beat slicer writes reach the editor', () => {
   });
   it('a typed seed is applied and invalid text puts the last seed back', async () => {
     const view = render(<Harness id={1} />);
-    await waitFor(() => expect(view.getByText('Slicer')).toBeTruthy());
-    fireEvent.click(view.getByText('Slicer'));
+    await waitFor(() => expect(view.getByText('Slices')).toBeTruthy());
+    fireEvent.click(view.getByText('Slices'));
     const seedInput = () => view.getByTitle(/^Seed number/).querySelector('input') as HTMLInputElement;
     await waitFor(() => expect(seedInput()).toBeTruthy());
     fireEvent.change(seedInput(), { target: { value: '4242' } });

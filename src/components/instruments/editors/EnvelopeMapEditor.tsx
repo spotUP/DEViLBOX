@@ -333,17 +333,20 @@ const KeyMap: React.FC<{ instrument: InstrumentConfig }> = ({ instrument }) => {
   );
 };
 
-export const EnvelopeMapEditor: React.FC<{ instrument: InstrumentConfig }> = ({ instrument }) => (
-  <div className="mt-4 space-y-3">
+/** `part` shows one half (a page of the sample editor); without it both show. */
+export const EnvelopeMapEditor: React.FC<{ instrument: InstrumentConfig; part?: 'envelopes' | 'map' }> = ({ instrument, part }) => (
+  <div className="space-y-3">
     {!playsInstrumentEdits() && (
       <p className="text-[11px] text-accent-warning" role="note">
         This song's format cannot take envelope and sample map edits yet. You hear them on the keyboard and in a saved .xi file, not in the song.
       </p>
     )}
-    <div className="grid gap-3 lg:grid-cols-2">
-      <EnvelopeEditor instrumentId={instrument.id} kind="volume" stored={instrument.metadata?.originalEnvelope} />
-      <EnvelopeEditor instrumentId={instrument.id} kind="panning" stored={instrument.metadata?.panningEnvelope} />
-    </div>
-    <KeyMap instrument={instrument} />
+    {part !== 'map' && (
+      <div className="grid gap-3 lg:grid-cols-2">
+        <EnvelopeEditor instrumentId={instrument.id} kind="volume" stored={instrument.metadata?.originalEnvelope} />
+        <EnvelopeEditor instrumentId={instrument.id} kind="panning" stored={instrument.metadata?.panningEnvelope} />
+      </div>
+    )}
+    {part !== 'envelopes' && <KeyMap instrument={instrument} />}
   </div>
 );
