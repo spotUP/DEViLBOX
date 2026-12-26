@@ -193,11 +193,11 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
   /* the voice: the pad's own one (Key: the one of this note), else a silent one, else the oldest */
   for (v = 0; v < UR_VOICES; v++)
     if (sounds_on(k, v) && k->voice[v].pad == pad && (mode != UR_PLAY_KEY || k->voice[v].note == note)) break;
-  if (v < UR_VOICES && (mode == UR_PLAY_LOOP || (mode == UR_PLAY_LEGATO && k->voice[v].held))) {
+  if (v < UR_VOICES && ((mode == UR_PLAY_LOOP && !k->song) || (mode == UR_PLAY_LEGATO && k->voice[v].held))) {
     voice = k->voice + v;
     voice->velocity = limit(velocity, 1, 127);
     voice->note = note;
-    if (mode == UR_PLAY_LOOP) voice->silent = !voice->silent;
+    if (mode == UR_PLAY_LOOP) { voice->silent = !voice->silent; voice->song = 0; } /* the hand has it now */
     refresh(k, v);
     return;
   }
@@ -206,7 +206,7 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
 
   voice = k->voice + v;
   voice->pad = pad; voice->note = note; voice->velocity = limit(velocity, 1, 127);
-  voice->held = 1; voice->silent = 0; voice->age = ++k->notes;
+  voice->held = 1; voice->silent = 0; voice->song = k->song; voice->age = ++k->notes;
   at = k->base + INSTRUMENTS + (ur_u32)v * INSTRUMENT_SIZE;
   memset(k->ram + at, 0, INSTRUMENT_SIZE);
   w16(k, at + 2, (ur_u32)s->rate);
@@ -221,6 +221,8 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
 void ur_key_off(ur_kit *k, int pad, int note) {
   int v;
   if (pad < 0 || pad >= UR_PADS) return;
+  if (k->pad[pad][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP) /* a loop the song started ends with the song's note; the hand's runs on */
+    for (v = 0; v < UR_VOICES; v++) if (k->voice[v].song && k->voice[v].pad == pad && sounds_on(k, v)) { cut(k, v); k->voice[v].song = 0; }
   if (k->pad[pad][UR_PAD_PLAY_MODE] != UR_PLAY_KEY && k->pad[pad][UR_PAD_PLAY_MODE] != UR_PLAY_LEGATO) return;
   for (v = 0; v < UR_VOICES; v++)
     if (k->voice[v].held && k->voice[v].pad == pad && k->voice[v].note == note) {
@@ -235,6 +237,19 @@ void ur_note_on(ur_kit *k, int pad, int velocity) {
 }
 void ur_note_off(ur_kit *k, int pad) {
   if (pad >= 0 && pad < UR_PADS) ur_key_off(k, pad, k->pad[pad][UR_PAD_ROOT_NOTE]);
+}
+
+void ur_song_on(ur_kit *k, int pad, int velocity) {
+  k->song = 1;
+  ur_note_on(k, pad, velocity);
+  k->song = 0;
+}
+
+int ur_sounding(ur_kit *k, int first) {
+  int v, bits = 0;
+  for (v = 0; v < UR_VOICES; v++)
+    if (sounds_on(k, v) && !k->voice[v].silent && k->voice[v].pad >= first && k->voice[v].pad < first + 12) bits |= 1 << (k->voice[v].pad - first);
+  return bits;
 }
 
 void ur_all_off(ur_kit *k) {

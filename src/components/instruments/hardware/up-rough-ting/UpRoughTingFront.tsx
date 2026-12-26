@@ -97,6 +97,8 @@ export interface UpRoughTingFrontProps {
   fader: number;
   /** pads sounding now, 0..11 */
   litPads?: readonly number[];
+  /** the pad the knobs and the sound list work on, 0..11: a line around it */
+  chosenPad?: number;
   /** up to four lines of text for the display */
   screen: readonly string[];
   onGroup: (group: number) => void;
@@ -339,6 +341,7 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
               {p.choosingTarget
                 ? <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}: fader moves ${target}`} text={face} big={face.length === 1} color={WHITE} pressed={p.faderTarget === i} onPress={() => p.onFaderTarget(i)} />
                 : <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}`} text={face} big={face.length === 1} color={WHITE} onHold={(down) => p.onPad(i, down)} />}
+              {p.chosenPad === i && !p.choosingTarget && <rect data-chosen-pad={name} x={cx - PAD / 2 - 2} y={ROWS[row + 1] - PAD / 2 - 2} width={PAD + 4} height={PAD + 4} rx={4} fill="none" stroke={ACCENT} strokeWidth={2} style={{ pointerEvents: 'none' }} />}
             </g>
           );
         })}
@@ -397,12 +400,13 @@ export const UpRoughTingVoicePlace: React.FC = () => {
 };
 
 /** Box and voice place side by side; they stack where the room is narrow. */
-export const UpRoughTingHardware: React.FC<UpRoughTingFrontProps> = (props) => (
+export const UpRoughTingHardware: React.FC<UpRoughTingFrontProps & { children?: React.ReactNode }> = ({ children, ...props }) => (
   // data-drawn-picture: the print keeps its own face and sizes in the bitmap font themes (as the Devil Fish front)
   <div data-drawn-picture className={`${MODULE_PANEL_HOST} w-full p-2 flex flex-wrap items-start justify-center gap-6`}>
     <div className="contents" style={{ '--theme-font-sans': PRINT_FACE, textTransform: 'none' } as React.CSSProperties}>
       <UpRoughTingFront {...props} />
       <UpRoughTingVoicePlace />
     </div>
+    {children}
   </div>
 );

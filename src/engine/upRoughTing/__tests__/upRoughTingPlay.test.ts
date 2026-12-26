@@ -26,6 +26,7 @@ async function kit(config: UpRoughTingConfig, sounds: Int16Array[] = [tone(1)]) 
     posted, play,
     on: (pad: number, velocity = 127) => send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, velocity }),
     off: (pad: number) => send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE + pad }),
+    song: (pad: number) => send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, velocity: 127, song: true }),
     set: (block: UpRoughTingBlock, index: number, key: string, value: number) =>
       send({ type: 'set', values: [[['pad', 'group', 'master'].indexOf(block), index, UP_ROUGH_TING_PARAMS[block].findIndex((p) => p.key === key), value]] }),
   };
@@ -72,5 +73,31 @@ describe('Up Rough Ting, played', () => {
     const k = await kit({ pad: { 0: { sound: 1, muteGroup: 1 }, 1: { sound: 2, muteGroup: 1 } } }, [tone(2), tone(0.05)]);
     await k.on(0); k.play(0.2); await k.on(1); k.play(0.3);
     expect(rms(k.play(0.2).left)).toBeLessThan(0.002);
+  }, 60000);
+
+  it('a loop pad sounds on every pass of a pattern, from its beginning, and stops with the note off; the hand switches it', async () => {
+    // 0.2 s of tone, then 0.8 s of nothing: only the beginning of the loop is loud
+    const sound = new Int16Array(TONE);
+    sound.set(tone(0.2));
+    const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.loop } } }, [sound]);
+    const lights = () => (k.posted.filter((m) => m.type === 'sounding').at(-1) as { groups?: number[] } | undefined)?.groups;
+    for (let pass = 0; pass < 4; pass++) { // the same row, every half second
+      await k.song(0);
+      expect(rms(k.play(0.1).left), `pass ${pass}`).toBeGreaterThan(0.05);
+      k.play(0.4);
+    }
+    expect(lights()).toEqual([1, 0, 0, 0]);
+    await k.song(0); k.play(0.05); await k.off(0); k.play(0.05);
+    expect(rms(k.play(1).left)).toBeLessThan(0.002); // a whole pass of the loop: it is gone, not switched off
+    expect(lights()).toEqual([0, 0, 0, 0]);
+
+    await k.on(0); await k.off(0);
+    expect(rms(k.play(0.1).left)).toBeGreaterThan(0.05); // the hand's loop runs on after the key is up
+    k.play(0.9);
+    expect(rms(k.play(0.1).left)).toBeGreaterThan(0.05);
+    expect(lights()).toEqual([1, 0, 0, 0]);
+    await k.on(0); k.play(0.9); // the second press: off, through the loud beginning too
+    expect(rms(k.play(0.2).left)).toBeLessThan(0.002);
+    expect(lights()).toEqual([0, 0, 0, 0]);
   }, 60000);
 });

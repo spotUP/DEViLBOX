@@ -65,6 +65,10 @@ typedef struct {
   ur_region region[UR_REGIONS];
 } ur_sound;
 
+/* A project of a .pak: the sound number of each pad, group a first, pad p01 first; 0 = the pad holds no sound of this pack.
+ * Only this is read. Proof and what stays unread: thoughts/shared/research/riddim-ting-packs-and-samples-2026-12-26.md */
+#define UR_PROJECT_PADS 48
+typedef struct { char name[UR_NAME]; int sound[UR_PROJECT_PADS]; int other; /* pads that hold something else */ } ur_project;
 enum { UR_HAS_EFFECTS = 1, UR_HAS_LIST = 2, UR_HAS_SOUNDS = 4, UR_IS_PAK = 8 };
 
 typedef struct ur_pack {
@@ -73,6 +77,8 @@ typedef struct ur_pack {
   ur_preset preset[UR_PRESETS];
   int sounds;
   ur_sound *sound;
+  int projects;
+  ur_project *project;
   char *notices;       /* one a line, ends with 0 */
   int notice_length, notice_room;
   int failed;          /* out of memory */

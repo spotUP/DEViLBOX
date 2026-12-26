@@ -4,7 +4,7 @@
  */
 import { bytesToBase64 } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam, type UpRoughTingSound } from './upRoughTingParams';
-import type { TingPack, TingPackSound } from './upRoughTingPacks';
+import type { TingPack, TingPackProject, TingPackSound } from './upRoughTingPacks';
 
 /** Pads in a group: lowest note first, dot 0 ENTER 1 2 3 4 5 6 7 8 9. */
 export const TING_GROUP_PADS = 12;
@@ -115,6 +115,31 @@ export function withTingSound(config: UpRoughTingConfig, pad: number, number: nu
   const used = new Set(Object.values(pads).map((p) => p.sound));
   sounds = sounds.filter((s) => used.has(s.number) || !open?.numbers.includes(s.number));
   return { ...config, pad: pads, sounds };
+}
+
+/**
+ * A project of a .pak on the pads: each pad gets the sound the project names for it, with the sound's own settings, and the
+ * other pads become empty. The file's p01 goes on the lowest pad of its group: which key the maker's box gives p01 is not known.
+ */
+export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, project: TingPackProject): UpRoughTingConfig {
+  let next = config;
+  for (let pad = 0; pad < UP_ROUGH_TING_BLOCKS.pad; pad++) {
+    const own = project.pads.find((p) => p.pad === pad)?.sound;
+    const at = own ? open.pack.sounds.findIndex((s) => s.number === own) : -1;
+    next = withTingSound(next, pad, at >= 0 ? open.numbers[at] : 0, open);
+  }
+  return next;
+}
+
+/** The sounds a pad can get: those of the instrument and of the open pack, by number. What a file does not say is not there. */
+export interface TingListSound { number: number; name: string; seconds: number; loop?: boolean; tempo?: number }
+export function listTingSounds(config: UpRoughTingConfig, open?: OpenTingPack | null): TingListSound[] {
+  const all = new Map<number, TingListSound>();
+  for (const s of config.sounds ?? []) all.set(s.number, { number: s.number, name: s.name, seconds: framesOf(s) / s.rate });
+  open?.pack.sounds.forEach((s, i) => {
+    if (open.numbers[i]) all.set(open.numbers[i], { number: open.numbers[i], name: s.name, seconds: s.frames / s.rate, loop: s.mode ? s.mode === 'loop' : undefined, tempo: s.tempo });
+  });
+  return [...all.values()].sort((a, b) => a.number - b.number);
 }
 
 /** The next or the last sound for a pad, through the sounds of the instrument and of the open pack; 0 is the empty pad. */

@@ -743,6 +743,36 @@ static int read_meta(ur_pack *p, int entry) {
   return version != 0;
 }
 
+/* A project is a tar of small files. Of pads/<a-d>/p<01-12>, 29 bytes, bytes 1-2 are the sound number and bytes 8-11 a
+ * length that is never longer than that sound; a pad that does not fit both is counted, not read. */
+static void read_project(ur_pack *p, int entry) {
+  const struct ur_entry *e = p->entry + entry;
+  ur_u8 *tar = unpack(e, e->size);
+  ur_project *j = p->project + p->projects;
+  ur_u32 at = 0, size;
+  int i, s;
+  entry_name(e, j->name, UR_NAME, 0);
+  if (!tar) { say(p, j->name, ": damaged, not read.", (char *)0); return; }
+  j->name[strlen(j->name) - 4] = 0; /* .tar */
+  while (at + 512 <= e->size && tar[at]) {
+    const ur_u8 *n = tar + at, *r = n + 512;
+    for (size = 0, i = 124; i < 135 && n[i] >= '0' && n[i] <= '7'; i++) size = size * 8 + n[i] - '0';
+    at += 512;
+    if (size > e->size - at) break;
+    at += (size + 511) & ~511u;
+    if (!same((const char *)n, "pads/", 5) || n[5] < 'a' || n[5] > 'd' || n[6] != '/' || n[7] != 'p' || n[8] < '0' || n[8] > '1' || n[9] < '0' || n[9] > '9' || n[10]) continue;
+    i = (n[8] - '0') * 10 + n[9] - '0';
+    if (i < 1 || i > 12) continue;
+    i += (n[5] - 'a') * 12 - 1;
+    s = p->sounds;
+    if (size == 29) for (s = 0; s < p->sounds && p->sound[s].number != (r[1] | r[2] << 8); s++) {}
+    if (s < p->sounds && le32(r + 8) <= (ur_u32)p->sound[s].frames) j->sound[i] = p->sound[s].number;
+    else j->other++;
+  }
+  free(tar);
+  p->projects++;
+}
+
 ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   ur_pack *p = (ur_pack *)calloc(1, sizeof *p);
   ur_u8 *taken;
@@ -792,10 +822,13 @@ ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
         while (*c >= '0' && *c <= '9' && n < 1000) n = n * 10 + *c++ - '0';
         if (n >= 1 && n <= 999) s->number = n;
       }
-    } else if (p->kind & UR_IS_PAK && ends(p->entry + i, ".tar")) projects++;
+    } else if (p->kind & UR_IS_PAK && ends(p->entry + i, ".tar")) { projects++; taken[i] = 2; }
     else { entry_name(p->entry + i, base, UR_NAME, 0); say(p, base, ": not a sound and not a setting, not read.", (char *)0); }
   }
-  if (projects) say(p, text(projects), " projects are not read: how the maker stores pads, patterns and scenes is not known.", (char *)0);
+  if (projects && (p->project = (ur_project *)calloc((size_t)projects, sizeof *p->project)) != 0) {
+    for (i = 0; i < p->entries; i++) if (taken[i] == 2) read_project(p, i);
+    say(p, text(projects), " projects: only the sound of each pad is read. What a pad changes on its sound, the patterns, scenes and settings are not read: how the maker stores them is not known.", (char *)0);
+  }
   if (p->sounds) p->kind |= UR_HAS_SOUNDS;
   free(taken);
   return p;
@@ -805,6 +838,7 @@ void ur_pack_close(ur_pack *p) {
   if (!p) return;
   free(p->entry);
   free(p->sound);
+  free(p->project);
   free(p->notices);
   free(p);
 }

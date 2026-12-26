@@ -55,7 +55,7 @@ Order in a block: control changes, notes, voices to their group bus, group cuts 
 effect, punch effects, master compressor, volume.
 
 Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
-place; Loop: a press turns the pad on or off while its place runs on. Mute Group: a pad with it on stops the others of its
+place; Loop: a press turns the pad on or off while its place runs on; a note from a song (`ur_song_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
 group that have it on. Voices: 12, then the oldest one is taken. Time: Tempo and Bars change the pitch, or play beat slices
 at their own pitch; no stretch.
 
@@ -75,7 +75,7 @@ A value in use = value + depth x handle + depth x shake + depth x LFO, limited t
 | zip with `config.json` that has `presets`, or that file alone | four effect presets; the samples stay |
 | zip with `config.json` that has `samples` | sounds with voice slot 0-3 and play mode; the effects stay |
 | zip with WAV files only, or one WAV | sounds without a slot: the user puts them on slots or pads |
-| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; its projects are not read |
+| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project only the sound of each pad; patterns, scenes and what a pad changes on its sound are not read |
 
 Everything the reader does not know is a line in `notices`, which the user sees. Nothing of a pack is stored in the
 repository or on the site.

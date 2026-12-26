@@ -1,14 +1,14 @@
 /** What the front and the MIDI knobs store: values stay in range, and a pack never writes over a pad in use. */
 import { describe, expect, it } from 'vitest';
 import {
-  loadTingPack, numberTingPack, stepTingSound, tingPosition, tingRange, tingSoundOf, tingValue, withTingPosition, withTingSound, withTingValue,
+  listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPosition, tingRange, tingSoundOf, tingValue, withTingPosition, withTingProject, withTingSound, withTingValue,
 } from '../upRoughTingKit';
 import type { TingPack, TingPackSound } from '../upRoughTingPacks';
 import type { UpRoughTingConfig } from '../upRoughTingParams';
 
 const FRAMES = 100;
 const pack = (sounds: Partial<TingPackSound>[]): TingPack => ({
-  name: 'ours', pak: false, presets: [], notices: [], close: () => {},
+  name: 'ours', pak: false, presets: [], projects: [], notices: [], close: () => {},
   sounds: sounds.map((s, i) => ({ name: `s${i}`, rate: 22050, channels: 1, bits: 16, frames: FRAMES, ...s })),
   read: (i) => new Int16Array(FRAMES).fill(i + 1),
 });
@@ -44,6 +44,27 @@ describe('Up Rough Ting kit', () => {
     expect(config.pad?.[0]).toEqual({ sound: 2, attack: 20 });
     // The pack can give sound 1 again, so the instrument does not keep it
     expect(config.sounds?.map((s) => s.number)).toEqual([2]);
+  });
+
+  it('opens a project: each pad gets the sound the project names with its own settings, the other pads become empty', () => {
+    const before = withTingValue(withTingValue({}, 'pad', 5, 'sound', 500), 'pad', 5, 'pan', 3);
+    const open = numberTingPack(before, pack([{ number: 824, mode: 'loop', tempo: 85 }, { number: 48 }, { number: 9 }]));
+    const config = withTingProject(before, open, { name: 'P01', other: 1, pads: [{ pad: 0, sound: 824 }, { pad: 18, sound: 48 }] });
+    expect([0, 5, 18].map((p) => tingValue(config, 'pad', p, 'sound'))).toEqual([824, 0, 48]);
+    expect(tingValue(config, 'pad', 0, 'playMode')).toBe(3);
+    expect(tingValue(config, 'pad', 0, 'sampleTempo')).toBe(8500);
+    expect(tingValue(config, 'pad', 5, 'pan')).toBe(3); // what the user turned stays
+    expect(config.sounds?.map((s) => s.number)).toEqual([824, 48]);
+  });
+
+  it('lists the sounds of the instrument and of the open pack by number, with what the file says of them', () => {
+    const before = withTingSound({}, 0, 1, numberTingPack({}, pack([{}])));
+    const open = numberTingPack(before, pack([{ number: 7, name: 'drums', mode: 'loop', tempo: 85, frames: 44100, rate: 22050 }, { number: 3, name: 'kick', mode: 'oneshot' }]));
+    expect(listTingSounds(before, open)).toEqual([
+      { number: 1, name: 's0', seconds: FRAMES / 22050 },
+      { number: 3, name: 'kick', seconds: FRAMES / 22050, loop: false, tempo: undefined },
+      { number: 7, name: 'drums', seconds: 2, loop: true, tempo: 85 },
+    ]);
   });
 
   it('keeps a sound no pad plays when no open pack can give it again', () => {

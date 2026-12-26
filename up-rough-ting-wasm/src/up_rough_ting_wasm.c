@@ -137,6 +137,17 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     close("},");
   }
   close("],");
+  put("\"projects\":[");
+  for (i = 0; i < g_pack->projects; i++) {
+    put("{");
+    string("name", g_pack->project[i].name);
+    number("other", g_pack->project[i].other);
+    put("\"pads\":[");
+    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) { put("{"); number("pad", n); number("sound", g_pack->project[i].sound[n]); close("},"); }
+    close("],");
+    close("},");
+  }
+  close("],");
   string("notices", g_pack->notices ? g_pack->notices : "");
   close("}");
   return g_text;

@@ -15,6 +15,8 @@ export interface DevilboxSynth {
   dispose(): void;
   /** Trigger a note attack */
   triggerAttack?(note: string | number, time?: number, velocity?: number): void;
+  /** A note of the song, where the synth plays it otherwise than a key of the hand (Up Rough Ting: loop pads). Else `triggerAttack`. */
+  songAttack?(note: string | number, time?: number, velocity?: number): void;
   /** Trigger a note release */
   triggerRelease?(note?: string | number, time?: number): void;
   /** Let go of this key only. `triggerRelease` takes (time) on many synths, so it cannot say which key. */

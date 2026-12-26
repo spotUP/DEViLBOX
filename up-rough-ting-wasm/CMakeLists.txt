@@ -39,7 +39,7 @@ set_target_properties(UpRoughTing PROPERTIES
 )
 target_compile_options(UpRoughTing PRIVATE -O2 -Wall)
 
-set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close,_ur_wasm_start,_ur_wasm_set,_ur_wasm_load,_ur_wasm_clear,_ur_wasm_note_on,_ur_wasm_note_off,_ur_wasm_key_on,_ur_wasm_key_off,_ur_wasm_all_off,_ur_wasm_render")
+set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close,_ur_wasm_start,_ur_wasm_set,_ur_wasm_load,_ur_wasm_clear,_ur_wasm_note_on,_ur_wasm_note_off,_ur_wasm_song_on,_ur_wasm_sounding,_ur_wasm_key_on,_ur_wasm_key_off,_ur_wasm_all_off,_ur_wasm_render")
 
 target_link_options(UpRoughTing PRIVATE
     "SHELL:-s MODULARIZE=1"

@@ -4,10 +4,10 @@ Subject: our own instrument, planned in `thoughts/shared/design/up-rough-ting/de
 `thoughts/shared/research/riddim-box-parameter-audit-2026-12-26.md` ("Box row" is its row number). Nothing of the maker is
 used: no samples, no firmware, no artwork. Names on our front are ours and in full words.
 
-Result, 26 December 2026 evening: 62 of 136 step-one rows exposed (62 of 182 with the voice section). The drawn front is the editor: one place for each control, no second knob panel.
-- Exposed: all 54 stored pad, group and master controls (front and MIDI), rows 1, 2, 5, 6, 7 and 8 (groups, pads, X, Y, minus and plus, display), and rows 134 and 135 (load a sample, a pack or a `.pak`).
+Result, 26 December 2026 evening: 63 of 136 step-one rows exposed (63 of 182 with the voice section). The drawn front is the editor: one place for each control, no second knob panel.
+- Exposed: all 54 stored pad, group and master controls (front and MIDI), rows 1, 2, 4, 5, 6, 7 and 8 (groups, pads, the light of a sounding pad, X, Y, minus and plus, display), and rows 134 and 135 (load a sample, a pack or a `.pak`).
 - Of the 54, 19 change the sound. The others are stored, and the display says "no sound yet" beside them.
-- Not exposed: row 3 (pressure), 4 (the light of a loop pad; the loop itself plays), 9 and 10 (vibrato and sustain by MIDI controller), 11 to 22 (punch), the synth pads with their 6 synth controls and the Hybrid patch, 136 (wavetable), and step two (137 to 182).
+- Not exposed: row 3 (pressure), 9 and 10 (vibrato and sustain by MIDI controller), 11 to 22 (punch), the synth pads with their 6 synth controls and the Hybrid patch, 136 (wavetable), and step two (137 to 182).
 - MIDI: `upRoughTing.pad.*` turns the pad chosen on the front, `.group.*` the group of that pad. Trim has a route but no knob page, because its range is the length of the sound.
 The editor and the front count a row as exposed when it has the control named here and its MIDI route, or the reason why not.
 
@@ -31,7 +31,7 @@ These are calls of the core (`ur_note_on`, `ur_pressure`, `ur_punch`), not store
 | 1 | Group buttons A, B, C, D | 1 | choice of the editor and the front | 4 | Select "Group" | four buttons, lit when chosen | notes 36-47, 48-59, 60-71, 72-83 = A, B, C, D | exact | 1 |
 | 2 | Pads, twelve a group | 2, 21 | `ur_note_on`, `ur_note_off` | 48 pads, velocity 0 to 127 | pad grid | twelve pads: 7 8 9 / 4 5 6 / 1 2 3 / dot 0 ENTER, with their lights | notes 36 to 83 | exact; the note order inside a group is unknown, see below | 1 |
 | 3 | Pad pressure | 2, 40c | `ur_pressure` | 0 to 255 | pressure bar on the pad in use | hold a pad: a ramp | aftertouch, channel or per key | own curve | 1 |
-| 4 | Loop pad on or muted | 27, 84 | `ur_note_on` of a pad in Loop mode | on, muted | pad light | pad light | the pad's note | exact: a press turns it over, the loop keeps its place | 1 |
+| 4 | Loop pad on or muted | 27, 84 | `ur_note_on` of a pad in Loop mode | on, muted | pad light | pad light | the pad's note | exact: a press turns it over, the loop keeps its place. A note from the song starts the loop from its beginning and the note off stops it (`ur_song_on`). The light: `ur_sounding`, a line marks the chosen pad | 1 |
 | 5 | Knob X | 7 | the control that the page names | as that control | the control itself | knob X | the control's own route | exact | 1 |
 | 6 | Knob Y | 8 | the control that the page names | as that control | the control itself | knob Y | the control's own route | exact | 1 |
 | 7 | Minus and plus | 3 | the chosen list, one step |  | arrows of each list | two buttons | n/a: the list has its own route | exact | 1 |
@@ -190,12 +190,15 @@ Core block `UR_SYNTH`: the 48 patch bytes of the Hybrid's subtractive voice, the
 | 132 | Knob X Moves | 40 | `synth.knobX` | 0 to 53, 31; synth control | Knob or select "Knob X Moves" | knob X, Synth page | `upRoughTing.synth.knobX` | own: which control the preset puts on X | 1 |
 | 133 | Knob Y Moves | 40 | `synth.knobY` | 0 to 53, 32; synth control | Knob or select "Knob Y Moves" | knob Y, Synth page | `upRoughTing.synth.knobY` | own: which control the preset puts on Y | 1 |
 
+Plots of the chosen pad under the front (`curves/upRoughTingCurves.ts`): the sound with both trim points, and attack and release. The filter, pitch and time controls have no plot: they do not change the sound yet.
+The sound list (Sound pressed twice) is a second way to set row "Sound" of a pad, not a row of its own: find by name or number, Hear, Use this sound, Cancel.
+
 ## F. Files
 
 | # | Control | Box row | Config key, core target | Range, start value; unit | Editor control | Front control | MIDI route | Law | Step |
 |---|---|---|---|---|---|---|---|---|---|
 | 134 | Sample onto a pad | 13, 86 | `ur_load_sample` | WAV: 8, 16, 24 bit or 32 bit float, mono or stereo | Button "Load Sample", drop on a pad | SAMPLE button | n/a: a file | exact | 1 |
-| 135 | Factory content file (.pak) | 24 | `ur_pack_open` | the user's own file | Button "Open Pack" | SAMPLE button, plus | n/a: a file | sounds exact; projects not decoded, named in the notice | 1 |
+| 135 | Factory content file (.pak) | 24 | `ur_pack_open` | the user's own file | Button "Open Pack" | SAMPLE button, plus | n/a: a file | sounds exact; of a project only the sound of each pad is read (Sound twice, "Open project"), the rest is named in the notice and on the display | 1 |
 | 136 | Wavetable for the synth | 40b | `hy_wave_build`, `hy_wave_attach` | 8 | Button "Load Wavetable" | n/a: no such control on the box | n/a: a file | the Hybrid's | 1 |
 
 ## G. Voice section, the microphone part (step two)

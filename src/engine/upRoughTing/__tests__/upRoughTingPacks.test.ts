@@ -26,6 +26,19 @@ function wav(data: number[], bits = 16, channels = 1, format = 1, before: Chunk[
   return new Uint8Array([...bytesOf('RIFF'), ...u32(body.length + 4), ...bytesOf('WAVE'), ...body]);
 }
 
+/** A pad of a project: 29 bytes with the sound number in bytes 1-2 and a length in frames in bytes 8-11. */
+const padOf = (sound: number, frames: number): Uint8Array => { const r = new Uint8Array(29); r.set(u16(sound), 1); r.set(u32(frames), 8); return r; };
+function tar(files: Record<string, Uint8Array>): Uint8Array {
+  const out: number[] = [];
+  for (const [name, body] of Object.entries(files)) {
+    const head = new Uint8Array(512);
+    head.set(bytesOf(name));
+    head.set(bytesOf(body.length.toString(8).padStart(11, '0')), 124);
+    out.push(...head, ...body, ...new Uint8Array((512 - body.length % 512) % 512));
+  }
+  return new Uint8Array([...out, ...new Uint8Array(1024)]);
+}
+
 async function zip(files: Record<string, Uint8Array | string>, compression: 'STORE' | 'DEFLATE' = 'DEFLATE'): Promise<Uint8Array> {
   const z = new JSZip();
   for (const [name, body] of Object.entries(files)) z.file(name, body);
@@ -111,7 +124,7 @@ describe('Up Rough Ting packs', () => {
     expect(() => pack.read(0)).toThrow('closed');
   });
 
-  it('reads the settings of the sounds of a .pak and says that its projects are not read', async () => {
+  it('reads the settings of the sounds of a .pak, and of its projects the sound of each pad and nothing else', async () => {
     const settings = JSON.stringify({
       'sound.playmode': 'legato', 'sound.rootnote': 48, 'sound.pitch': -0.5, 'sound.pan': -3, 'sound.amplitude': 90, 'envelope.attack': 1, 'envelope.release': 255,
       'time.mode': 'bpm', 'sound.bpm': 85.5, 'sample.mode': 'multi', 'sound.new': 1,
@@ -119,15 +132,18 @@ describe('Up Rough Ting packs', () => {
     });
     const info: Chunk = ['LIST', new Uint8Array([...bytesOf('INFO'), ...chunk(['TNGE', settings + '\0\0'])])];
     const pack = await openTingPack(await zip({
-      'x/meta.json': '{"info":"x","pak_version":1}', 'x/sounds/335 ours.wav': wav([0, 0, 1, 0, 2, 0, 3, 0], 16, 1, 1, [info]), 'x/projects/P01.tar': 'x', 'x/projects/P02.tar': 'x',
+      'x/meta.json': '{"info":"x","pak_version":1}', 'x/sounds/335 ours.wav': wav([0, 0, 1, 0, 2, 0, 3, 0], 16, 1, 1, [info]), 'x/projects/P02.tar': 'x',
+      // sound 335 on a p01 and, with a length the sound does not have, on b p02; a number the pack has no sound for; a file that is no pad
+      'x/projects/P01.tar': tar({ 'pads/a/p01': padOf(335, 4), 'pads/b/p02': padOf(335, 5), 'pads/d/p12': padOf(1005, 0), 'pads/d/p11': padOf(335, 3), patterns: new Uint8Array(40), 'pads/a/p13': padOf(335, 4) }),
     }), 'x.pak');
+    expect(pack.projects).toEqual([{ name: 'P02', other: 0, pads: [] }, { name: 'P01', other: 2, pads: [{ pad: 0, sound: 335 }, { pad: 46, sound: 335 }] }]);
     expect(pack.pak).toBe(true);
     expect(pack.sounds).toEqual([{
       name: '335 ours.wav', rate: 22050, channels: 1, bits: 16, frames: 4, number: 335, mode: 'legato', root: 48, pitch: -50, pan: -3, amplitude: 90,
       attack: 1, release: 255, tempo: 85.5, followsTempo: true, zones: [{ start: 0, end: 4, lowKey: 0, highKey: 60, root: 48, loopStart: 1, loopEnd: 3 }, { start: 0, end: 2, lowKey: 60, highKey: 127, root: 72 }],
     }]);
     const said = pack.notices.join('\n');
-    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects are not read']) expect(said).toContain(part);
+    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects: only the sound of each pad is read']) expect(said).toContain(part);
     expect(pack.notices).toHaveLength(3);
   });
 

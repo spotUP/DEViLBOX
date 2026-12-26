@@ -3714,7 +3714,9 @@ export class ToneEngine {
           (instrument as any).triggerAttack(note, safeTime, finalVelocity, accent);
           return;
         }
-        (instrument as any).triggerAttack(note, safeTime, finalVelocity);
+        // a channel means the note comes from the song, not from a key
+        if (channelIndex !== undefined && (instrument as any).songAttack) (instrument as any).songAttack(note, safeTime, finalVelocity);
+        else (instrument as any).triggerAttack(note, safeTime, finalVelocity);
       }
     } catch (error) {
       console.error(`[ToneEngine] Error in triggerNoteAttack for ${config.synthType}:`, error);
@@ -4501,7 +4503,8 @@ export class ToneEngine {
               voiceNode, targetFreq, safeTime, velocity,
               accent, slide, channelIndex, instrumentId
             );
-            (voiceNode as any).triggerAttack(note, safeTime, finalVelocity);
+            if ((voiceNode as any).songAttack) (voiceNode as any).songAttack(note, safeTime, finalVelocity);
+            else (voiceNode as any).triggerAttack(note, safeTime, finalVelocity);
           }
         }
       } catch (e) {

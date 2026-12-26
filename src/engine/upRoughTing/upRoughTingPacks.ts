@@ -69,11 +69,19 @@ export interface TingPackSound {
   zones?: TingPackZone[];
 }
 
+/** A project of a .pak. Only the sound of each pad is read; `other` pads hold no sound of the pack: in the factory file all are synth pads (numbers 1000 to 1009), not built yet. */
+export interface TingPackProject {
+  name: string;
+  other: number;
+  /** `pad` 0 to 47: group a first, the file's p01 first. `sound` is the sound number of the pack. */
+  pads: { pad: number; sound: number }[];
+}
 export interface TingPack {
   name: string;
   pak: boolean;
   presets: TingPreset[];
   sounds: TingPackSound[];
+  projects: TingPackProject[];
   notices: string[];
   /** 16-bit frames, left and right in turn when the sound has two channels. Only while this pack is the one open. */
   read(sound: number): Int16Array;

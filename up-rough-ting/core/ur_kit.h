@@ -15,6 +15,7 @@ typedef struct { ur_u32 at, frames; int rate; } ur_loaded;
 typedef struct {
   int pad, note, velocity, held;
   int silent;   /* a loop that is switched off: its place runs on */
+  int song;     /* started by a note of the song: its note off stops a loop */
   ur_u32 age;
 } ur_voice;
 
@@ -26,6 +27,7 @@ typedef struct {
   void *host;
   int block;
   ur_u32 notes;
+  int song;              /* the note that comes in is one of the song, see ur_song_on */
   int pad[UR_PADS][UR_PAD_COUNT], group[UR_GROUPS][UR_GROUP_COUNT], master[UR_MASTER_COUNT];
   ur_loaded sound[UR_SOUNDS];
   ur_voice voice[UR_VOICES];
@@ -38,6 +40,11 @@ int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int ch
 void ur_clear_samples(ur_kit *k);
 void ur_note_on(ur_kit *k, int pad, int velocity);
 void ur_note_off(ur_kit *k, int pad);
+/* A note of the song. On a Loop pad it starts the loop at its beginning and sounding, every time, and its note off stops
+ * it; a note from the hand (ur_note_on) switches a running loop off and on. The other modes: as ur_note_on. */
+void ur_song_on(ur_kit *k, int pad, int velocity);
+/* Bit n: pad first + n sounds now (a loop that is switched off does not). 12 pads. */
+int ur_sounding(ur_kit *k, int first);
 void ur_key_on(ur_kit *k, int pad, int note, int velocity);
 void ur_key_off(ur_kit *k, int pad, int note);
 void ur_all_off(ur_kit *k);

@@ -1,12 +1,12 @@
 /** The front on a stored instrument: every control reaches the store, by hand and by MIDI, and a pad plays its note. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const engine = vi.hoisted(() => ({ attack: vi.fn(), release: vi.fn() }));
+const engine = vi.hoisted(() => ({ attack: vi.fn(), release: vi.fn(), synth: undefined as unknown }));
 vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => ({
     ensureInstrumentReady: async () => {}, triggerNoteAttack: engine.attack, triggerNoteRelease: engine.release,
-    getInstrument: () => undefined, instruments: new Map(), invalidateInstrument: () => {},
+    getInstrument: () => engine.synth, instruments: new Map(), invalidateInstrument: () => {},
   }),
 }));
 
@@ -28,7 +28,10 @@ beforeEach(() => {
   useInstrumentStore.setState({ instruments: [instrument as unknown as InstrumentConfig], currentInstrumentId: ID });
   useUpRoughTingStore.setState({ pads: {} });
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); engine.synth = undefined; });
+
+/** What the panel uses of the synth. */
+const fakeSynth = () => ({ sounding: [0, 0, 0, 0] as readonly number[], onSounding: null as (() => void) | null, applyConfig: vi.fn(), triggerAttack: vi.fn(), triggerRelease: vi.fn() });
 
 describe('Up Rough Ting panel', () => {
   it('turns all 54 pad, group and master controls from the front', () => {
@@ -87,5 +90,87 @@ describe('Up Rough Ting panel', () => {
       expect(stored().master?.[0]?.volume).toBe(0);
     });
     expect(stored().sounds).toHaveLength(1);
+  });
+
+  it('Sound opens the list: find a sound, hear it on the chosen pad through the synth, and Cancel puts the pad back', async () => {
+    const synth = fakeSynth();
+    engine.synth = synth;
+    const [instrument] = useInstrumentStore.getState().instruments;
+    useInstrumentStore.setState({ instruments: [{ ...instrument, upRoughTing: { ...instrument.upRoughTing, sounds: [SOUND, { ...SOUND, number: 27, name: 'two' }] } }] });
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Sound');
+    expect(screen.getByText('2 of 2 sounds')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Find a sound by name or number'), { target: { value: 'tw' } });
+    expect(screen.getByText('1 of 2 sounds')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Find a sound by name or number'), { target: { value: '2' } });
+    press('Hear 27 two');
+    await waitFor(() => expect(synth.triggerAttack).toHaveBeenCalledWith('C2', undefined, 0.8));
+    // the synth has the sound before the pad plays it
+    expect(synth.applyConfig.mock.invocationCallOrder[0]).toBeLessThan(synth.triggerAttack.mock.invocationCallOrder[0]);
+    expect(synth.applyConfig.mock.calls[0][0].pad[0].sound).toBe(27);
+    expect(stored().pad?.[0]?.sound).toBe(27);
+    press('Cancel');
+    expect(stored().pad?.[0]?.sound).toBe(1);
+    expect(screen.queryByText(/sounds$/)).toBeNull();
+
+    press('Sound');
+    press('Hear 27 two');
+    press('Use this sound');
+    expect(stored().pad?.[0]?.sound).toBe(27);
+  });
+
+  it('marks the chosen pad, and lights the pads the synth says are sounding', async () => {
+    const synth = fakeSynth();
+    engine.synth = synth;
+    const { container } = render(<UpRoughTingPanel instrumentId={ID} />);
+    expect(container.querySelector('[data-chosen-pad]')?.getAttribute('data-chosen-pad')).toBe('Dot');
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Pad 7' }));
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Pad 7' }));
+    expect(container.querySelector('[data-chosen-pad]')?.getAttribute('data-chosen-pad')).toBe('7');
+    await waitFor(() => expect(synth.onSounding).toBeTruthy());
+    const dark = container.querySelector('svg')!.innerHTML;
+    synth.sounding = [1 << 4, 0, 0, 0];
+    act(() => synth.onSounding!());
+    const lit = container.querySelector('svg')!.innerHTML;
+    expect(lit).not.toBe(dark);
+    synth.sounding = [0, 1 << 4, 0, 0]; // a pad of another group: no light in this one
+    act(() => synth.onSounding!());
+    expect(container.querySelector('svg')!.innerHTML).toBe(dark);
+  });
+
+  it('draws the sound and the envelope of the chosen pad, and the envelope moves with Attack', async () => {
+    let strokes: string[] = [], path: number[] = [];
+    const context = new Proxy({} as Record<string, unknown>, {
+      get: (_t, prop: string) => {
+        if (prop === 'beginPath') return () => { path = []; };
+        if (prop === 'moveTo' || prop === 'lineTo') return (x: number, y: number) => { path.push(Math.round(x), Math.round(y)); };
+        if (prop === 'stroke' || prop === 'fill') return () => { if (path.length > 4) strokes.push(path.join()); };
+        return () => {};
+      },
+      set: () => true,
+    });
+    const silent = new Proxy({} as Record<string, unknown>, { get: () => () => {}, set: () => true });
+    // only the plots (full-width canvases) are recorded
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      return (this.style.width === '100%' ? context : silent) as never;
+    });
+    // the test page has no layout: give each plot a width
+    vi.stubGlobal('ResizeObserver', class {
+      cb: (entries: Array<{ contentRect: { width: number; height: number } }>) => void;
+      constructor(cb: (entries: Array<{ contentRect: { width: number; height: number } }>) => void) { this.cb = cb; }
+      observe() { this.cb([{ contentRect: { width: 300, height: 72 } }]); }
+      disconnect() {}
+    });
+    try {
+      render(<UpRoughTingPanel instrumentId={ID} />);
+      expect(screen.getByText('Sound And Trim')).toBeTruthy();
+      expect(screen.getByText('Attack And Release')).toBeTruthy();
+      await waitFor(() => expect(strokes.length).toBeGreaterThan(0));
+      const before = [...strokes];
+      strokes = [];
+      routeParameterToEngine('upRoughTing.pad.attack', 1, ID);
+      await waitFor(() => { expect(stored().pad?.[0]?.attack).toBe(255); expect(strokes.length).toBeGreaterThan(0); });
+      expect(strokes.some((stroke) => !before.includes(stroke))).toBe(true);
+    } finally { spy.mockRestore(); vi.unstubAllGlobals(); }
   });
 });

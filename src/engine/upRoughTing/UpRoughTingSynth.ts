@@ -33,7 +33,7 @@ export function upRoughTingValues(config: UpRoughTingConfig): ControlValue[] {
 const sameSounds = (a: readonly UpRoughTingSound[], b: readonly UpRoughTingSound[]): boolean =>
   a === b || (a.length === b.length && a.every((s, i) => s === b[i] || (s.number === b[i].number && s.rate === b[i].rate && s.channels === b[i].channels && s.pcm === b[i].pcm)));
 
-type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; velocity?: number; time?: number };
+type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; velocity?: number; time?: number; song?: boolean };
 
 export class UpRoughTingSynth implements DevilboxSynth {
   readonly name = 'UpRoughTingSynth';
@@ -46,6 +46,10 @@ export class UpRoughTingSynth implements DevilboxSynth {
   private disposed = false;
   private pendingNotes: NoteMessage[] = [];
   private initPromise: Promise<void>;
+  /** Which pads sound now, 12 bits a group, lowest pad in bit 0. A loop that is switched off does not sound. */
+  sounding: readonly number[] = [0, 0, 0, 0];
+  /** Called when `sounding` changes: the lights of the front. */
+  onSounding: (() => void) | null = null;
 
   constructor(config: UpRoughTingConfig = {}) {
     this.output = getDevilboxAudioContext().createGain();
@@ -84,6 +88,9 @@ export class UpRoughTingSynth implements DevilboxSynth {
         this.sendSounds();
         for (const message of this.pendingNotes) worklet.port.postMessage(message);
         this.pendingNotes = [];
+      } else if (event.data.type === 'sounding') {
+        this.sounding = event.data.groups;
+        this.onSounding?.();
       } else if (event.data.type === 'soundsMissing') {
         console.error('Up Rough Ting: no memory for the sounds', event.data.numbers);
       } else if (event.data.type === 'error') {
@@ -124,6 +131,11 @@ export class UpRoughTingSynth implements DevilboxSynth {
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     this.send({ type: 'noteOn', note: toMidi(frequency), velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time });
     return this;
+  }
+
+  /** A note of the song: a Loop pad starts from its beginning every time and stops with the note off. */
+  songAttack(frequency: number | string, time?: number, velocity?: number): void {
+    this.send({ type: 'noteOn', note: toMidi(frequency), velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time, song: true });
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {

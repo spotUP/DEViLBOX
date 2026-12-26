@@ -50,6 +50,41 @@ Slot numbers disagree. EP-PatchStudio says LOOP 600-699, USER 700-899, SFX 900-9
 
 None of these pages names the twelve punch-in effects.
 
+## Projects of the factory file (measured 2026-12-26, read only)
+
+The file holds 9 projects, `projects/P01.tar` to `P09.tar`. Each tar holds `pads/<a-d>/p<01-12>`, one record of 29 bytes a
+pad: 431 records in all (P09 has 47), byte 0 always 0.
+
+Proof that bytes 1-2 (little endian) are the sound number, against the pack's own sound files and their settings:
+- 248 records name a number the pack has a sound for. For 240 of them bytes 8-11 equal that sound's length in frames
+  exactly; for the other 8 the value is shorter, never longer (a trimmed pad).
+- Byte 23 equals the play mode of that sound for all 248.
+- The float at bytes 12-15 equals `sound.bpm` for all 99 sounds that have a tempo, and is 0 for the other 149.
+- Byte 24 equals the root note for 247 of 248.
+- Byte 16 (amplitude) differs from the sound's for 171 and byte 20 (release) for 45: changes the pad makes to its sound.
+
+183 records hold numbers the pack has no sound for. All 183 lie in 1000 to 1009 (counted 2026-12-26: 1000 20, 1001 45,
+1002 1, 1003 11, 1004 36, 1005 39, 1006 2, 1007 9, 1008 11, 1009 9). They are synth pads: bytes 1-2 hold the synth symbol
+minus 1, so 1000 to 1009 are the box's ten built-in synths 0 to 9, with knob X in byte 27 and knob Y in byte 28 (0 to 254).
+Source: /Users/spot/Code/riddim/reference/ep-series-sysex/docs/ep40.md, section "Supertone synth pads" (MIT, measured on a real unit).
+Synth pads are not built yet, so those pads stay empty and are counted.
+
+| Project | pads with a sound of the pack | other |
+|---|---|---|
+| P01 | 27 | 21 |
+| P02 | 28 | 20 |
+| P03 | 27 | 21 |
+| P04 | 27 | 21 |
+| P05 | 27 | 21 |
+| P06 | 28 | 20 |
+| P07 | 28 | 20 |
+| P08 | 27 | 21 |
+| P09 | 29 | 18 |
+
+Read by `ur_pack.c` `read_project`: the sound number, and only when the pack has that sound and bytes 8-11 are not longer
+than it. Not read: synth pads, the pad's own amplitude, release and trim, patterns, scenes, settings. Not known: which key of the
+maker's box holds p01; ours puts p01 on the lowest pad of its group.
+
 ## Value ranges in the factory file
 
 Read from the validators in the maker's web sample tool (2026-12-26): root note 0 to 127, BPM 60 to 180, pitch -12 to 12,

@@ -151,7 +151,8 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     switch (ev.type) {
-      case 'noteOn': this.module._ur_wasm_note_on(ev.note - FIRST_NOTE, ev.velocity); break;
+      // a note of the song starts a loop pad from its beginning every time; a note from the hand switches it off and on
+      case 'noteOn': (ev.song ? this.module._ur_wasm_song_on : this.module._ur_wasm_note_on)(ev.note - FIRST_NOTE, ev.velocity); break;
       case 'noteOff': this.module._ur_wasm_note_off(ev.note - FIRST_NOTE); break;
       case 'allNotesOff': this.module._ur_wasm_all_off(); break;
     }
@@ -178,6 +179,12 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       const len = off > 0 ? off : numSamples - done;
       this.module._ur_wasm_render(this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
       done += len;
+    }
+    // the lights of the front: which pads sound, 12 bits a group
+    const sounding = [0, 12, 24, 36].map((first) => this.module._ur_wasm_sounding(first));
+    if (sounding.join() !== this.sounding) {
+      this.sounding = sounding.join();
+      this.port.postMessage({ type: 'sounding', groups: sounding });
     }
     // process may grow memory; refresh the views before reading
     this.updateBufferViews();
