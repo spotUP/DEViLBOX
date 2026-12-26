@@ -6,7 +6,8 @@
  * Not a copy of the maker's artwork.
  *
  * Every parameter of the engine (CHIP_SYNTH_DEFS.MAMETR707: range and default have one source) has its control:
- * twelve sliders and the Decay knob. The sixteen keys play their voices, Start / Stop is the app's Play Song, the
+ * twelve sliders, the Decay knob and the Sound Bank lamp list under the cartridge bay (one line per bank of
+ * soundBanks.ts; the display names the chosen one). The sixteen keys play their voices, Start / Stop is the app's Play Song, the
  * display shows the song tempo and the key struck last. Edit turns the sixteen keys into the steps of the current pattern
  * for one voice (Voice, then a key, chooses it; Back and Forward turn the page) and the display charts every voice of the
  * instrument; the pattern is the only sequence (usePanelSteps.ts). What the engine has no counterpart for (pattern keys, menu
@@ -20,6 +21,7 @@ import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import { getToneEngine } from '@engine/ToneEngine';
 import { TR707DrumMap } from '@engine/tr707/TR707Synth';
+import { TR707_SOUND_BANKS } from '@engine/tr707/soundBanks';
 import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
 import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, PANEL_INK, PANEL_TEXT } from './eurorack/ModulePanel';
@@ -163,6 +165,10 @@ const PanelKey: React.FC<{ cx: number; y: number; width: number; height: number;
   </g>
 );
 
+/** Sound Bank list: the free field under the cartridge bay holds eight lines at this pitch. */
+const BANK_Y = 311;
+const BANK_STEP = 12.5;
+
 /** A small lamp window beside a printed number. */
 const StepLamp: React.FC<{ x: number; y: number; lit: boolean | 'half' }> = ({ x, y, lit }) => (
   <g aria-hidden="true">
@@ -219,6 +225,8 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
     { name: 'Back', onPress: () => setPage(page - 1) },
     { name: 'Forward', onPress: () => setPage(page + 1) },
   ];
+  const bank = Math.max(0, Math.min(TR707_SOUND_BANKS.length - 1, Math.round(valueOf('sound_bank'))));
+  const bankName = TR707_SOUND_BANKS[bank].label;
   const shownVoice = stepMode ? voiceName : lastKey < 0 ? '' : TR707_KEYS[lastKey][0];
   const dots = stepMode
     ? [...new Set(chart.flatMap(({ step, note }) => {
@@ -268,7 +276,7 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
 
         {/* Display: the step chart shows the key struck last, the lines under it the song tempo and that voice */}
         <RealSurface x={172} y={TOP} width={334} height={TOP_H} rx={3} color="#e4e3df" />
-        <g role="img" aria-label={`Display: tempo ${Math.round(bpm)} BPM${shownVoice && `, ${shownVoice}`}${stepMode ? `, page ${page + 1} of ${pageCount}` : ''}`}>
+        <g role="img" aria-label={`Display: tempo ${Math.round(bpm)} BPM, sound bank ${bankName}${shownVoice && `, ${shownVoice}`}${stepMode ? `, page ${page + 1} of ${pageCount}` : ''}`}>
           <RealGlass x={205} y={84} width={268} height={182} tint={LCD}>
             <text x={211} y={103} fontSize={PANEL_TEXT.label} fill={LCD_INK}>Step</text>
             {[0, 4, 8, 12].map((i) => (
@@ -285,10 +293,12 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
             ))}
             {dots.map(([step, row]) => <circle key={`${step}:${row}`} data-lcd-dot cx={lcdX + step * lcdStep} cy={lcdRowY(row) + 4} r={3.4} fill={LCD_INK} />)}
             <rect x={211} y={208} width={256} height={52} rx={2} fill="none" stroke={LCD_INK} strokeOpacity={0.6} />
-            <text x={219} y={229} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Tempo</text>
-            <text x={459} y={229} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK} className="font-mono">{Math.round(bpm)}</text>
-            <text x={219} y={251} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Voice</text>
-            <text x={459} y={251} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK}>{shownVoice}</text>
+            <text x={219} y={223} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Tempo</text>
+            <text x={459} y={223} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK} className="font-mono">{Math.round(bpm)}</text>
+            <text x={219} y={239} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Bank</text>
+            <text x={459} y={239} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK}>{bankName}</text>
+            <text x={219} y={255} fontSize={PANEL_TEXT.section} fill={LCD_INK}>Voice</text>
+            <text x={459} y={255} fontSize={PANEL_TEXT.section} textAnchor="end" fill={LCD_INK}>{shownVoice}</text>
           </RealGlass>
         </g>
         <rect x={511} y={TOP} width={2} height={70} fill={ORANGE} aria-hidden="true" />
@@ -310,6 +320,35 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({ parameters, onPara
         ))}
 
         <RealSeam x1={2} y1={279} x2={WIDTH - 2} y2={279} />
+
+        {/* Sound Bank: a lamp beside each bank of the voice memory; a line is pressed to choose it */}
+        <line x1={40} y1={292} x2={60} y2={292} stroke={RULE} /><line x1={144} y1={292} x2={164} y2={292} stroke={RULE} />
+        <PanelLabel x={102} y={296} text="Sound Bank" size="section" />
+        <g role="radiogroup" aria-label="Sound Bank">
+          {TR707_SOUND_BANKS.map(({ label }, i) => {
+            const y = BANK_Y + i * BANK_STEP;
+            const choose = (to: number) => onParamChange('sound_bank', (to + TR707_SOUND_BANKS.length) % TR707_SOUND_BANKS.length);
+            return (
+              <g
+                key={label} role="radio" aria-checked={i === bank} aria-label={label} tabIndex={i === bank ? 0 : -1}
+                onPointerDown={() => choose(i)}
+                onKeyDown={(e) => {
+                  const by = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+                  if (!by) return;
+                  e.preventDefault();
+                  choose(i + by);
+                  (e.currentTarget.parentElement?.children[(i + by + TR707_SOUND_BANKS.length) % TR707_SOUND_BANKS.length] as SVGGElement | undefined)?.focus();
+                }}
+                className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer' }}
+              >
+                <title>{`Sound Bank: ${label}`}</title>
+                <rect x={40} y={y - 6} width={126} height={BANK_STEP} rx={2} fill="transparent" stroke="currentColor" strokeWidth={1.5} className="[stroke-opacity:0] group-focus-visible:[stroke-opacity:1]" />
+                <StepLamp x={45} y={y - 4} lit={i === bank} />
+                <text x={67} y={y + 4} fontSize={PANEL_TEXT.label} fill={PANEL_INK}>{label}</text>
+              </g>
+            );
+          })}
+        </g>
 
         {/* Legend row: keys of the machine that have nothing to drive here */}
         <line x1={200} y1={292} x2={312} y2={292} stroke={RULE} /><line x1={382} y1={292} x2={494} y2={292} stroke={RULE} />

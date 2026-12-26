@@ -19,14 +19,14 @@ vi.mock('@engine/mame/MAMEROMLoader', () => ({ loadTR707ROMs: async () => new Ui
 import { HardwareUIWrapper, hasBuiltInInput } from '../HardwareUIWrapper';
 import { TR707_SLIDERS, TR707_KEYS, TR707_LEGENDS } from '../TR707Hardware';
 import { TR707Synth } from '@engine/tr707/TR707Synth';
+import { TR707_SOUND_BANKS } from '@engine/tr707/soundBanks';
 import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 type Message = { type: string; paramId: number; value: number };
-// Sound Bank has no switch on the drawn panel yet (ledger TR707-EXPANSION); take the filter out when it is drawn.
-const PARAMETERS = CHIP_SYNTH_DEFS.MAMETR707.parameters.filter((p) => p.key !== 'sound_bank');
+const PARAMETERS = CHIP_SYNTH_DEFS.MAMETR707.parameters;
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 /** The panel as the editor mounts it: a change goes to the engine and into the stored parameters, which come back as props. */
@@ -76,10 +76,12 @@ describe('TR-707 drawn panel', () => {
 
   it('has a control for every parameter of the engine, and no control without one', () => {
     const { getAllByRole } = panel();
-    expect([...TR707_SLIDERS.map(([key]) => key), 'decay'].sort()).toEqual(PARAMETERS.map((p) => p.key).sort());
+    expect([...TR707_SLIDERS.map(([key]) => key), 'decay', 'sound_bank'].sort()).toEqual(PARAMETERS.map((p) => p.key).sort());
     expect(getAllByRole('slider').length).toBe(13);
     // Sixteen voice keys, Start / Stop, Edit, Voice, Back and Forward; the rest of the machine's keys are print.
     expect(getAllByRole('button').length).toBe(21);
+    // One lamp line per sound bank, named as soundBanks.ts names it.
+    expect(getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(TR707_SOUND_BANKS.map((b) => b.label));
     expect(hasBuiltInInput('MAMETR707')).toBe(true);
   });
 
@@ -107,6 +109,24 @@ describe('TR-707 drawn panel', () => {
     fireEvent.keyDown(knob, { key: 'Home' });
     expect(stored.decay).toBe(0);
     expect(sent[sent.length - 1]).toEqual({ type: 'setParameter', paramId: 12, value: 0 });
+  });
+
+  it('the Sound Bank list chooses each bank in the engine, lights its lamp and names it in the display', () => {
+    const setSoundBank = vi.spyOn(TR707Synth.prototype, 'setSoundBank').mockImplementation(() => undefined);
+    const { getByRole, getAllByRole, stored } = panel();
+    expect(getByRole('radio', { checked: true }).getAttribute('aria-label')).toBe('TR-707');
+    for (const index of [2, 1, 0]) {
+      const { label } = TR707_SOUND_BANKS[index];
+      fireEvent.pointerDown(getByRole('radio', { name: label }));
+      expect(stored.sound_bank).toBe(index);
+      expect(setSoundBank).toHaveBeenLastCalledWith(index);
+      expect(getAllByRole('radio').map((r) => r.getAttribute('aria-checked') === 'true')).toEqual(TR707_SOUND_BANKS.map((_, i) => i === index));
+      expect(getByRole('img', { name: new RegExp(`sound bank ${label}`) })).toBeTruthy();
+    }
+    // Arrow keys step through the list and wrap.
+    fireEvent.keyDown(getByRole('radio', { name: 'TR-707' }), { key: 'ArrowUp' });
+    expect(stored.sound_bank).toBe(TR707_SOUND_BANKS.length - 1);
+    setSoundBank.mockRestore();
   });
 
   it('each of the sixteen keys plays its voice and shows in the display', async () => {
