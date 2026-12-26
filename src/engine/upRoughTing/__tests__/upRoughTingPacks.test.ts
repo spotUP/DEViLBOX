@@ -1,0 +1,146 @@
+/** The pack reader on small packs made here: no file of a maker is in the repository. */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import JSZip from 'jszip';
+import { openTingPack } from '../upRoughTingPacks';
+
+beforeAll(() => {
+  vi.stubGlobal('fetch', async (url: string) => {
+    const bytes = readFileSync(resolve(__dirname, '../../../../public', url.replace(/^\//, '')));
+    return { text: async () => bytes.toString('utf8'), arrayBuffer: async () => new Uint8Array(bytes).buffer };
+  });
+});
+afterAll(() => { vi.unstubAllGlobals(); });
+
+type Chunk = [id: string, bytes: Uint8Array | string];
+const u16 = (v: number): number[] => [v & 255, v >> 8 & 255];
+const u32 = (v: number): number[] => [...u16(v & 0xffff), ...u16(v >>> 16)];
+const bytesOf = (b: Uint8Array | string): Uint8Array => typeof b === 'string' ? new TextEncoder().encode(b) : b;
+const chunk = ([id, body]: Chunk): number[] => { const b = bytesOf(body); return [...bytesOf(id), ...u32(b.length), ...b, ...(b.length & 1 ? [0] : [])]; };
+
+function wav(data: number[], bits = 16, channels = 1, format = 1, before: Chunk[] = [], after: Chunk[] = []): Uint8Array {
+  const frame = channels * bits / 8;
+  const fmt = new Uint8Array([...u16(format), ...u16(channels), ...u32(22050), ...u32(22050 * frame), ...u16(frame), ...u16(bits)]);
+  const body = [...before, ['fmt ', fmt] as Chunk, ['data', new Uint8Array(data)] as Chunk, ...after].flatMap(chunk);
+  return new Uint8Array([...bytesOf('RIFF'), ...u32(body.length + 4), ...bytesOf('WAVE'), ...body]);
+}
+
+async function zip(files: Record<string, Uint8Array | string>, compression: 'STORE' | 'DEFLATE' = 'DEFLATE'): Promise<Uint8Array> {
+  const z = new JSZip();
+  for (const [name, body] of Object.entries(files)) z.file(name, body);
+  return z.generateAsync({ type: 'uint8array', compression });
+}
+
+const PRESETS = {
+  name: 'ours',
+  presets: [{
+    pos: 2, name: 'One', comment: 'a "line"',
+    list: [{ effect: 'DELAY', time: 0.35, echo: 5e-1, BUS: 1 }, { effect: 'SSB', frequency: -500 }, { effect: 'SAMPLE' }],
+    handle: { row: 0, param: 'echo', depth: -0.4 },
+    shake: { target: 'lfo', param: 'speed', depth: 2 },
+    lfo: { row: 1, param: 'frequency', depth: 50, shape: 'random', speed: 8, phase: 0 },
+    trigger: { row: 2 },
+  }],
+};
+
+describe('Up Rough Ting packs', () => {
+  it('reads an effect pack from a zip, stored or packed, and as a bare config.json', async () => {
+    const text = JSON.stringify(PRESETS);
+    const wanted = {
+      position: 2, name: 'One', comment: 'a "line"',
+      rows: [{ effect: 'DELAY', bus: 1, values: { time: 0.35, echo: 0.5 } }, { effect: 'SSB', values: { frequency: -500 } }, { effect: 'SAMPLE', values: {} }],
+      handle: { row: 0, param: 'echo', depth: -0.4 }, shake: { param: 'speed', depth: 2, target: 'lfo' },
+      lfo: { row: 1, param: 'frequency', depth: 50 }, shape: 'random', speed: 8, phase: 0, trigger: 2,
+    };
+    for (const file of [await zip({ 'pack/config.json': text }, 'STORE'), await zip({ 'pack/config.json': text }), bytesOf(text)]) {
+      const pack = await openTingPack(file, 'x.json');
+      expect(pack.name).toBe('ours');
+      expect(pack.notices).toEqual([]);
+      expect(pack.sounds).toEqual([]);
+      expect(pack.presets).toEqual([wanted]);
+    }
+  });
+
+  it('names what it does not know, leaves it out and keeps the row numbers', async () => {
+    const pack = await openTingPack(bytesOf(JSON.stringify({
+      presets: [{
+        pos: 0, name: 'Odd',
+        list: [{ effect: 'WOBBLER', depth: 1 }, { effect: 'DIST', amount: 99, sparkle: 1 }],
+        handle: { row: 0, param: 'depth', depth: 1 }, shake: { row: 1, param: 'mix', depth: 0.5 },
+        lfo: { row: 1, param: 'mix', depth: 1, shape: 'triangle', speed: 1 }, trigger: { row: 1 },
+      }, { pos: 7, list: [] }],
+    })), 'config.json');
+    expect(pack.presets).toEqual([{
+      position: 0, name: 'Odd', comment: '',
+      rows: [{ effect: '', values: {} }, { effect: 'DIST', values: { amount: 40 } }],
+      shake: { row: 1, param: 'mix', depth: 0.5 },
+    }]);
+    const said = pack.notices.join('\n');
+    for (const part of ['"WOBBLER" is not known', '"sparkle"', 'amount is outside its range', 'handle moves an effect', '"triangle"', 'trigger does not name', 'pos is not a whole number', 'four preset positions'])
+      expect(said).toContain(part);
+  });
+
+  it('puts listed samples on the voice slots and shows the others', async () => {
+    const w = wav([0, 128]);
+    const list = ['a', 'b', 'c', 'd', 'e'].map((n, i) => ({ file: `${n}.wav`, playmode: ['oneshot', 'hold', 'startstop', 'spin', 'hold'][i] }));
+    const pack = await openTingPack(await zip({
+      'p/config.json': JSON.stringify({ samples: [...list, { file: 'gone.wav' }] }),
+      'p/a.wav': w, 'p/b.wav': w, 'p/c.wav': w, 'p/d.wav': w, 'p/e.wav': w, 'p/more.wav': w, '__MACOSX/p/._a.wav': 'x', 'p/readme.txt': 'x',
+    }), 'p.zip');
+    expect(pack.sounds.map((s) => [s.name, s.slot, s.mode])).toEqual([
+      ['a.wav', 0, 'oneshot'], ['b.wav', 1, 'hold'], ['c.wav', 2, 'startstop'], ['d.wav', 3, undefined], ['e.wav', undefined, 'hold'], ['more.wav', undefined, undefined]]);
+    const said = pack.notices.join('\n');
+    for (const part of ['"spin"', '"gone.wav" is not in the pack', 'four voice slots', 'readme.txt']) expect(said).toContain(part);
+  });
+
+  it('walks the chunks of a WAV and reads 8, 16, 24 bit and float', async () => {
+    const odd: Chunk[] = [['JUNK', new Uint8Array(5000)], ['bext', 'abc']];
+    const pack = await openTingPack(await zip({
+      '1.wav': wav([0, 128, 255], 8),
+      '2.wav': wav([0, 128, 255, 127, 1, 0, 0, 0], 16, 2, 1, odd, [['LGWV', 'x']]),
+      '3.wav': wav([1, 0, 128, 255, 255, 127], 24),
+      '4.wav': wav([...new Uint8Array(new Float32Array([-1, 0.5, 2, NaN]).buffer)], 32, 1, 3),
+      '5.wav': wav([0, 0], 16, 1, 2),
+      '6.wav': 'no sound',
+    }), 'loose.zip');
+    expect(pack.sounds.map((s) => [s.name, s.channels, s.bits, s.frames])).toEqual([['1.wav', 1, 8, 3], ['2.wav', 2, 16, 2], ['3.wav', 1, 24, 2], ['4.wav', 1, 32, 4]]);
+    expect([0, 1, 2, 3].map((i) => [...pack.read(i)])).toEqual([[-32768, 0, 32512], [-32768, 32767, 1, 0], [-32768, 32767], [-32768, 16384, 32767, 0]]);
+    expect(pack.notices.join('\n')).toMatch(/5\.wav: a kind of WAV[^]*6\.wav: not a WAV/);
+    pack.close();
+    expect(() => pack.read(0)).toThrow('closed');
+  });
+
+  it('reads the settings of the sounds of a .pak and says that its projects are not read', async () => {
+    const settings = JSON.stringify({
+      'sound.playmode': 'legato', 'sound.rootnote': 48, 'sound.pitch': -0.5, 'sound.pan': -3, 'sound.amplitude': 90, 'envelope.attack': 1, 'envelope.release': 255,
+      'time.mode': 'bpm', 'sound.bpm': 85.5, 'sample.mode': 'multi', 'sound.new': 1,
+      regions: [{ 'sample.start': 0, 'sample.end': 4, 'sample.lokey': 0, 'sample.hikey': 60, 'sound.rootnote': 48, 'sound.loopstart': 1, 'sound.loopend': 3 }, { 'sample.start': 0, 'sample.end': 2, 'sample.lokey': 60, 'sample.hikey': 127, 'sound.rootnote': 72, 'sound.loopstart': -1, 'sound.loopend': -1 }, { 'sample.start': 9 }],
+    });
+    const info: Chunk = ['LIST', new Uint8Array([...bytesOf('INFO'), ...chunk(['TNGE', settings + '\0\0'])])];
+    const pack = await openTingPack(await zip({
+      'x/meta.json': '{"info":"x","pak_version":1}', 'x/sounds/335 ours.wav': wav([0, 0, 1, 0, 2, 0, 3, 0], 16, 1, 1, [info]), 'x/projects/P01.tar': 'x', 'x/projects/P02.tar': 'x',
+    }), 'x.pak');
+    expect(pack.pak).toBe(true);
+    expect(pack.sounds).toEqual([{
+      name: '335 ours.wav', rate: 22050, channels: 1, bits: 16, frames: 4, number: 335, mode: 'legato', root: 48, pitch: -50, pan: -3, amplitude: 90,
+      attack: 1, release: 255, tempo: 85.5, followsTempo: true, zones: [{ start: 0, end: 4, lowKey: 0, highKey: 60, root: 48, loopStart: 1, loopEnd: 3 }, { start: 0, end: 2, lowKey: 60, highKey: 127, root: 72 }],
+    }]);
+    const said = pack.notices.join('\n');
+    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects are not read']) expect(said).toContain(part);
+    expect(pack.notices).toHaveLength(3);
+  });
+
+  it('survives cut and damaged files', async () => {
+    const whole = await zip({ 'config.json': JSON.stringify(PRESETS), 'a.wav': wav([1, 0, 2, 0]) });
+    for (let n = 0; n < whole.length; n += 7) {
+      await openTingPack(whole.slice(0, n), 'cut.zip');
+      const bent = whole.slice();
+      bent[n] ^= 0xff;
+      const pack = await openTingPack(bent, 'bent.zip');
+      pack.sounds.forEach((_, i) => { try { pack.read(i); } catch (e) { expect(String(e)).toContain('damaged'); } });
+    }
+    expect((await openTingPack(bytesOf('{"presets":[{"pos":0,"list":[{"effect":'), 'config.json')).notices.join()).toContain('damaged after');
+    expect((await openTingPack(bytesOf('hello'), 'x.txt')).notices).toHaveLength(1);
+  });
+});

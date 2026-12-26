@@ -83,7 +83,7 @@ typedef struct ur_pack {
   int entries;
 } ur_pack;
 
-/* `name` is the file name, for a single WAV. A pack is always given back unless memory is out (0). */
+/* `name` is the file name, for a single WAV; it must live as long as the file. A pack is always given back unless memory is out (0). */
 ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name);
 void ur_pack_close(ur_pack *pack);
 /* The sound as 16-bit frames, left and right in turn when it has two channels, into out[frames * channels]; 1 when done. */

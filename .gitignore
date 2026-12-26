@@ -343,6 +343,7 @@ third-party/sonix-music-driver/
 third-party/musicline_playback-main/musicline/asm-version/
 third-party/rtosc-build-wasm/
 nuade-wasm/build/
+up-rough-ting-wasm/build/
 !third-party/nuade/docs/
 tools/master-fx-claims-live.json
 

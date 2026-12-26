@@ -1,0 +1,162 @@
+/**
+ * upRoughTingPacks.ts - opens the sound and effect packs a user has on disk.
+ *
+ * The files are read in C (up-rough-ting/core/ur_pack.c, the same file the Amiga program compiles); this only calls it.
+ * What the reader does not know is in `notices`, one sentence each: show them to the user.
+ */
+
+/** An effect of a preset. `effect` is '' where the pack names one we do not know; the row stays so that row numbers fit. */
+export interface TingPresetRow {
+  effect: string;
+  /** 1 or 2; not there = in series. */
+  bus?: number;
+  /** Only the values the pack gives. */
+  values: Record<string, number>;
+}
+
+/** What the handle, a shake or the LFO moves: value + depth x position. */
+export interface TingPresetTarget {
+  /** Not there when `target` is 'lfo'. */
+  row?: number;
+  param: string;
+  depth: number;
+  target?: 'lfo';
+}
+
+export interface TingPreset {
+  /** 0 to 3. */
+  position: number;
+  name: string;
+  comment: string;
+  rows: TingPresetRow[];
+  handle?: TingPresetTarget;
+  shake?: TingPresetTarget;
+  lfo?: TingPresetTarget;
+  shape?: 'sine' | 'square' | 'sawtooth' | 'random';
+  speed?: number;
+  phase?: number;
+  /** Row of the SAMPLE the play button starts. */
+  trigger?: number;
+}
+
+export interface TingPackZone { start: number; end: number; lowKey: number; highKey: number; root: number; loopStart?: number; loopEnd?: number }
+
+/** A sound of a pack. A setting that is not there is not in the file. */
+export interface TingPackSound {
+  name: string;
+  rate: number;
+  channels: 1 | 2;
+  bits: number;
+  frames: number;
+  /** Voice slot 0 to 3 from the pack's own list. */
+  slot?: number;
+  /** Sound number of a .pak. */
+  number?: number;
+  mode?: 'oneshot' | 'hold' | 'startstop' | 'key' | 'legato' | 'loop';
+  root?: number;
+  /** Cents. */
+  pitch?: number;
+  pan?: number;
+  amplitude?: number;
+  attack?: number;
+  release?: number;
+  /** Beats a minute. */
+  tempo?: number;
+  followsTempo?: boolean;
+  loopStart?: number;
+  /** The frame behind the last one of the loop. */
+  loopEnd?: number;
+  zones?: TingPackZone[];
+}
+
+export interface TingPack {
+  name: string;
+  pak: boolean;
+  presets: TingPreset[];
+  sounds: TingPackSound[];
+  notices: string[];
+  /** 16-bit frames, left and right in turn when the sound has two channels. Only while this pack is the one open. */
+  read(sound: number): Int16Array;
+  /** Gives the memory back; `read` is over then. */
+  close(): void;
+}
+
+interface UpRoughTingWasm {
+  _malloc(n: number): number;
+  _free(p: number): void;
+  _ur_wasm_pack_open(file: number, length: number, name: number): number;
+  _ur_wasm_pack_read(sound: number, out: number): number;
+  _ur_wasm_pack_close(): void;
+  UTF8ToString(at: number): string;
+  HEAPU8: Uint8Array;
+}
+
+/** Numbers of a preset come as whole numbers, times this. */
+const ONE = 10000;
+
+let loading: Promise<UpRoughTingWasm> | null = null;
+
+function getUpRoughTingWasm(): Promise<UpRoughTingWasm> {
+  loading ??= (async () => {
+    const base = `${import.meta.env.BASE_URL || '/'}up-rough-ting/UpRoughTing`;
+    const [js, wasmBinary] = await Promise.all([
+      fetch(`${base}.js`).then((r) => r.text()),
+      fetch(`${base}.wasm`).then((r) => r.arrayBuffer()),
+    ]);
+    const factory = new Function(js + '; return createUpRoughTing;')() as (o: Record<string, unknown>) => Promise<UpRoughTingWasm>;
+    return factory({ wasmBinary, print: () => {}, printErr: () => {} });
+  })().catch((err) => { loading = null; throw err; });
+  return loading;
+}
+
+let closeOpenPack: (() => void) | null = null;
+
+/** Opens a zip pack, a bare config.json, a WAV or a .pak. One pack is open at a time: opening the next one closes it. */
+export async function openTingPack(bytes: Uint8Array, fileName: string): Promise<TingPack> {
+  const m = await getUpRoughTingWasm();
+  closeOpenPack?.();
+  const name = new TextEncoder().encode(fileName);
+  const file = m._malloc(bytes.length + name.length + 1);
+  if (!file) throw new Error('Up Rough Ting: not enough memory for this pack');
+  const close = (): void => {
+    if (closeOpenPack !== close) return;
+    closeOpenPack = null;
+    m._ur_wasm_pack_close();
+    m._free(file);
+  };
+  closeOpenPack = close;
+  m.HEAPU8.set(bytes, file);
+  m.HEAPU8.set(name, file + bytes.length);
+  m.HEAPU8[file + bytes.length + name.length] = 0;
+  const text = m._ur_wasm_pack_open(file, bytes.length, file + bytes.length);
+  if (!text) {
+    close();
+    throw new Error('Up Rough Ting: not enough memory for this pack');
+  }
+  const found = JSON.parse(m.UTF8ToString(text)) as Omit<TingPack, 'notices' | 'read' | 'close'> & { notices: string };
+  for (const preset of found.presets) {
+    for (const row of preset.rows) for (const key of Object.keys(row.values)) row.values[key] /= ONE;
+    for (const target of [preset.handle, preset.shake, preset.lfo]) if (target) target.depth /= ONE;
+    if (preset.speed !== undefined) preset.speed /= ONE;
+    if (preset.phase !== undefined) preset.phase /= ONE;
+  }
+  for (const sound of found.sounds) if (sound.tempo !== undefined) sound.tempo /= 100;
+  return {
+    ...found,
+    notices: found.notices.split('\n').filter(Boolean),
+    read(index) {
+      if (closeOpenPack !== close) throw new Error('Up Rough Ting: this pack is closed');
+      const sound = found.sounds[index];
+      const size = sound.frames * sound.channels * 2;
+      const out = m._malloc(size);
+      if (!out) throw new Error(`Up Rough Ting: not enough memory for ${sound.name}`);
+      try {
+        if (!m._ur_wasm_pack_read(index, out)) throw new Error(`Up Rough Ting: ${sound.name} is damaged`);
+        return new Int16Array(m.HEAPU8.slice(out, out + size).buffer);
+      } finally {
+        m._free(out);
+      }
+    },
+    close,
+  };
+}
