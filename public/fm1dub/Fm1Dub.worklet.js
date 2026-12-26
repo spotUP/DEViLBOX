@@ -33,6 +33,7 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.voice = 0;
+    this.kicks = 0;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -60,8 +61,13 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
         break;
       case 'setParams':
         if (this.initialized) {
-          for (let i = 0; i < data.values.length; i++) this.module._fm1dub_set_param(i, data.values[i]);
+          // A parameter the instrument does not store is undefined (null in a saved song): the engine keeps its default
+          for (let i = 0; i < data.values.length; i++) if (Number.isFinite(data.values[i])) this.module._fm1dub_set_param(i, data.values[i]);
         }
+        break;
+      case 'commands':
+        // The panel's Play, Next, mutes, throws, ...: the words its silent screen module posted (fm1dub_relay.h)
+        if (this.initialized) for (const word of data.words) this.module._fm1dub_command(word);
         break;
       case 'setVoice':
         this.voice = data.voice;
@@ -165,14 +171,20 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
     switch (ev.type) {
       case 'noteOn':
         this.module._fm1dub_note_on(this.voice, ev.note, ev.velocity);
-        if (this.voice === VOICE_KICK || (this.voice === VOICE_KIT && ev.note === KIT_KICK_NOTE)) {
-          // The peers render this quantum before or after this one: the duck lands within 128 frames
-          for (const peer of engines) if (peer !== this && peer.initialized) peer.module._fm1dub_duck(1);
-        }
+        if (this.voice === VOICE_KICK || (this.voice === VOICE_KIT && ev.note === KIT_KICK_NOTE)) this.duckPeers();
         break;
       case 'noteOff': this.module._fm1dub_note_off(this.voice, ev.note); break;
-      case 'allNotesOff': this.module._fm1dub_all_notes_off(); break;
+      case 'allNotesOff':
+        // The panel follows: its Play light goes out
+        if (this.module._fm1dub_playing()) this.port.postMessage({ type: 'stopped' });
+        this.module._fm1dub_all_notes_off();
+        break;
     }
+  }
+
+  // The peers render this quantum before or after this one: the duck lands within 128 frames
+  duckPeers() {
+    for (const peer of engines) if (peer !== this && peer.initialized) peer.module._fm1dub_duck(1);
   }
 
   process(inputs, outputs) {
@@ -199,6 +211,10 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
       this.module._fm1dub_process(this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
       done += len;
     }
+    // A kick of the panel's music ducks the other instances as a keyed one does
+    const kicks = this.module._fm1dub_hits(0);
+    if (kicks !== this.kicks && this.module._fm1dub_playing()) this.duckPeers();
+    this.kicks = kicks;
     // process may grow memory; refresh the views before reading
     this.updateBufferViews();
 

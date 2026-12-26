@@ -4,6 +4,9 @@ The DUB-1 hardware UI runs the device's own firmware screen. This module is upst
 (`web/emu/amb_web.c` -> `host/amb_host.c` -> firmware `ui.c`, `project.c`, `gfx.c`, ...) built with master volume 0.
 The sound stays on `../fm1dub-wasm`. `src/fm1dub_ui_shim.c` adds the param mirror exports
 (`fm1dub_ui_par_get/par_set/changed`) that keep `instrument.fm1dub.params` and the firmware's `proj.par` in step.
+`src/fm1dub_ui_engine.c` compiles `amb.c` with a reader of its command queue: `fm1dub_ui_commands` returns the words
+the panel posted (Play, Next, mutes, throws, sirens, ...) and the page hands them to `fm1dub_command` of the sound
+module. `fm1dub_ui_stop` puts the sequencer to rest when the sound was stopped elsewhere.
 
 Source: https://github.com/sbegueria/fm1-dub at d6a40fdb2285069521ea5cda0a9e8c1b08286b55, GPL-3.0-only
 (`upstream/LICENSE`). Files under `upstream/` are copied unchanged, same layout as upstream. `amb.c` is compiled

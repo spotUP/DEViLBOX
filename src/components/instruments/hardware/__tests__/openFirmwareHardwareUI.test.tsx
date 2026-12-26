@@ -9,6 +9,7 @@ vi.mock('@engine/ToneEngine', () => {
   const notes: Array<[on: boolean, note: string]> = [];
   const engine = {
     instruments: new Map(), notes, ensureInstrumentReady: async () => undefined,
+    getInstrumentKey: (id: number) => id,
     triggerNoteAttack: (_id: number, note: string) => { notes.push([true, note]); },
     triggerNoteRelease: (_id: number, note: string) => { notes.push([false, note]); },
   };
@@ -30,6 +31,8 @@ vi.mock('@/engine/fm1dub/fm1dubWasm', async (orig) => {
 });
 // The DUB-1 screen module, from disk; the test keeps the instance to read the firmware's values.
 const uiBox: { ui: import('@/engine/fm1dub/fm1dubUiWasm').Fm1DubUi | null } = { ui: null };
+/** a ready-made set's download: from disk, as slow as a test makes it */
+const setDelay: Record<string, number> = {};
 vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
   const m = await orig<typeof import('@/engine/fm1dub/fm1dubUiWasm')>();
   const dir = path.resolve(__dirname, '../../../../../public/fm1dub-ui');
@@ -38,6 +41,10 @@ vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
     loadFm1DubUi: async () => (uiBox.ui = await m.createFm1DubUi(
       fs.readFileSync(path.join(dir, 'Fm1DubUI.js'), 'utf8'), fs.readFileSync(path.join(dir, 'Fm1DubUI.wasm')))),
     loadFm1DubReadySets: async () => JSON.parse(fs.readFileSync(path.join(dir, 'sets/sets.json'), 'utf8')),
+    fetchFm1DubReadySet: async (file: string) => {
+      await new Promise(done => setTimeout(done, setDelay[file] ?? 0));
+      return new Uint8Array(fs.readFileSync(path.join(dir, 'sets', file)));
+    },
   };
 });
 // The K-WASUB engine data (presets) and screen module, from disk the same way.
@@ -81,10 +88,11 @@ import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismPar
 import { DEFAULT_FM1DUB, FM1DUB_VOICE } from '@/engine/fm1dub/fm1dubParams';
 import { DEFAULT_KWASUB } from '@/engine/kwasub/kwasubParams';
 import { DEFAULT_MONK } from '@/engine/monk/monkParams';
+import { Fm1DubSynth } from '@/engine/fm1dub/Fm1DubSynth';
 import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
-afterEach(() => { cleanup(); setVibeView('editor'); kwBox.ui = null; });
+afterEach(() => { cleanup(); setVibeView('editor'); uiBox.ui = null; kwBox.ui = null; });
 
 const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
   useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType, ...extra } as InstrumentConfig] });
@@ -128,8 +136,8 @@ describe('open-firmware hardware UIs', () => {
     await waitFor(() => expect(uiBox.ui).not.toBeNull());
     const ui = uiBox.ui!;
     const params = () => useInstrumentStore.getState().instruments[0].fm1dub!.params;
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 1' }), { key: 'ArrowUp' });
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 1' }), { key: 'ArrowUp' });
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 2' }), { key: 'ArrowUp' });
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 2' }), { key: 'ArrowUp' });
     await waitFor(() => expect(params().some(v => v !== undefined)).toBe(true));
     const k = params().findIndex(v => v !== undefined);
     expect(params()[k]).toBe(ui.parGet(k));
@@ -221,6 +229,57 @@ describe('open-firmware hardware UIs', () => {
     });
     expect(ui.litKeys()).not.toBe(0);   // the firmware lights the scale's keys at boot: the lit colour is on show unclicked
   });
+
+  // DUB1-PLAY-SILENT: PLAY ran the piece in the silent screen module only
+  it('DUB-1: PLAY reaches the instrument\'s synth, and closing the panel stops it', async () => {
+    const got: number[] = [];
+    const synth = Object.create(Fm1DubSynth.prototype) as Fm1DubSynth;
+    synth.panelCommands = words => { got.push(...words); };
+    const { instruments } = getToneEngine();
+    instruments.set(1, synth);
+    uiBox.ui = null;
+    const { unmount } = mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
+    await waitFor(() => expect(uiBox.ui).not.toBeNull());
+    const plays = () => got.filter(w => w >>> 24 === 2).map(w => (w >>> 16) & 1);
+    const button = screen.getByRole('button', { name: VIBE_BUTTON_NAME.PLAY });
+    fireEvent.pointerDown(button);
+    await waitFor(() => expect(plays()).toEqual([1]));
+    fireEvent.pointerUp(button);
+    expect(uiBox.ui!.playing()).toBe(true);
+    act(() => synth.onPanelStopped?.());                 // the tracker's Stop: the panel follows
+    await waitFor(() => expect(uiBox.ui!.playing()).toBe(false));
+    fireEvent.pointerDown(button);
+    await waitFor(() => expect(plays().filter(Boolean).length).toBe(2));
+    unmount();
+    expect(plays().at(-1)).toBe(0);
+    instruments.delete(1);
+  });
+
+  // DUB1-SET-AUTOLOAD
+  it('DUB-1: a chosen set loads into the pieces at once, of two quick choices only the last', async () => {
+    uiBox.ui = null;
+    mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
+    await waitFor(() => expect(uiBox.ui).not.toBeNull());
+    const ui = uiBox.ui!;
+    const loads = vi.spyOn(ui, 'loadSet');
+    const pick = async (label: RegExp) => {
+      fireEvent.click(await screen.findByText('Ready-made sets'));
+      const option = await screen.findByText(label);
+      fireEvent.mouseDown(option); fireEvent.click(option);
+    };
+    setDelay['winter-set.dub1'] = 300;
+    await pick(/^Winter Set:/);
+    await pick(/^4 to 5 a\.m\.:/);
+    await waitFor(() => expect(loads).toHaveBeenCalledTimes(1));
+    await new Promise(done => setTimeout(done, 500));
+    expect(loads).toHaveBeenCalledTimes(1);
+    expect(Buffer.from(loads.mock.calls[0][0])).toEqual(
+      fs.readFileSync(path.resolve(__dirname, '../../../../../public/fm1dub-ui/sets/four-to-five.dub1')));
+    const params = useInstrumentStore.getState().instruments[0].fm1dub!.params;
+    expect(params.filter(v => v !== undefined).length).toBeGreaterThan(10);
+    params.forEach((v, k) => { if (v !== undefined) expect(v).toBe(ui.parGet(k)); });
+  });
+
   it('DUB-1: the panel carries the DUB-1 name, not the player\'s wordmark', async () => {
     const { container } = mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
     await waitFor(() => expect(uiBox.ui).not.toBeNull());

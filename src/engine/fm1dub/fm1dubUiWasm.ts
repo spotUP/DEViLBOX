@@ -19,6 +19,7 @@ export const FM1DUB_NKEYS = 27;
 interface Fm1DubUiRaw {
   HEAPU8: Uint8Array;
   HEAPU16: Uint16Array;
+  HEAPU32: Uint32Array;
   _fm1dub_ui_num_params(): number;
   _fm1dub_ui_boot(): void;
   _fm1dub_ui_tick(ms: number): void;
@@ -27,6 +28,11 @@ interface Fm1DubUiRaw {
   _fm1dub_ui_changed(): number;
   _fm1dub_ui_changed_buf(): number;
   _fm1dub_ui_key_note(k: number): number;
+  _fm1dub_ui_commands(): number;
+  _fm1dub_ui_commands_buf(): number;
+  _fm1dub_ui_playing(): number;
+  _fm1dub_ui_hits(layer: number): number;
+  _fm1dub_ui_stop(): void;
   _web_buttons(mask: number): void;
   _web_keys(mask: number): void;
   _web_enc(role: number, n: number): void;
@@ -63,6 +69,13 @@ export interface Fm1DubUi {
   cpu(): number;
   /** a SET's .dub1 bytes into the pieces: 0 loaded, 1 loaded but not saved, < 0 refused */
   loadSet(bytes: Uint8Array): number;
+  /** the panel's commands since the last call, as the words Fm1DubSynth.panelCommands takes */
+  commands(): number[];
+  playing(): boolean;
+  /** the notes the silent engine struck so far, by layer (0 to 4, 0 the kick) */
+  hits(layer: number): number;
+  /** put the screen's sequencer to rest: the sound was stopped elsewhere */
+  stop(): void;
 }
 
 const SET_MAX = 16128;   // PLAT_FS_MAX: web_set_load's buffer
@@ -104,6 +117,14 @@ export async function createFm1DubUi(jsCode: string, wasmBinary: ArrayBuffer | U
         out[j + 3] = 255;
       }
     },
+    commands: () => {
+      const n = m._fm1dub_ui_commands();
+      const base = m._fm1dub_ui_commands_buf() >> 2;
+      return Array.from(m.HEAPU32.subarray(base, base + n));
+    },
+    playing: () => m._fm1dub_ui_playing() !== 0,
+    hits: (layer) => m._fm1dub_ui_hits(layer),
+    stop: () => m._fm1dub_ui_stop(),
     litButtons: () => m._web_lit_buttons() >>> 0,
     litKeys: () => m._web_lit_keys() >>> 0,
     cpu: () => m._web_cpu(),
@@ -130,6 +151,10 @@ export async function loadFm1DubReadySets(): Promise<Fm1DubReadySet[]> {
   const baseUrl = import.meta.env.BASE_URL || '/';
   return fetch(`${baseUrl}fm1dub-ui/sets/sets.json`).then(r => r.json() as Promise<Fm1DubReadySet[]>);
 }
+
+/** amb.c's queue words (command << 24) that end the panel's music: PLAY off, the tails ringing on, and then every
+ * voice and siren still held */
+export const FM1DUB_STOP_WORDS = [2 << 24, 6 << 24];
 
 export async function fetchFm1DubReadySet(file: string): Promise<Uint8Array> {
   const baseUrl = import.meta.env.BASE_URL || '/';

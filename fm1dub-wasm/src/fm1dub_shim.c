@@ -4,7 +4,7 @@
  * the bass's state) without a line of amb.c changed.
  *
  * Two uses, one module each (the engine's state is static: one engine per module instance):
- *  - an instrument (the worklet): the sequencer never plays; tracker notes fire one voice (the chord stab, a ping
+ *  - an instrument (the worklet): the sequencer plays only for the panel's PLAY (fm1dub_command); tracker notes fire one voice (the chord stab, a ping
  *    loop, the bass, a drum piece or the whole kit) through the engine's own render, its echo, plate, cloud and duck
  *    included: those are the instrument's effect section.
  *  - the song generator (main thread): a piece plays in Song mode with MIDI out on; en_midi_out is the event tap
@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <math.h>
 #include "amb.c"
+#include "fm1dub_relay.h"
 
 #define FBLK 128
 #define FULL_SCALE 8388608.0f                    /* en_render's int32 at gain_q12 4096 */
@@ -169,6 +170,12 @@ int fm1dub_param_index(int which)                /* the params the host needs by
     return (unsigned)which < 9u ? IDX[which] : -1;
 }
 
+/* the panel's PLAY plays the screen's piece, which the instrument may not store whole: the instrument's own values
+ * (shadow, own_pool) come back before the next tracker note */
+static int16_t panel_sent[P_NPARAMS];            /* the last value the panel sent, per parameter */
+static uint32_t own_pool;
+static int panel_played;
+
 void fm1dub_set_param(int index, int value)
 {
     if ((unsigned)index >= NPARAMS_ALL) return;
@@ -181,13 +188,14 @@ void fm1dub_set_param(int index, int value)
     if (value < en_param_info(index)->lo) value = en_param_info(index)->lo;
     if (value > en_param_info(index)->hi) value = en_param_info(index)->hi;
     shadow[index] = (int16_t)value;
+    if (panel_played && en_playing && panel_sent[index] == value) return;   /* the panel's own word brought it: not a second time */
     post_set(index, value);
 }
 int fm1dub_get_param(int index)
 {
     return (unsigned)index < P_NPARAMS ? shadow[index] : (unsigned)index < NPARAMS_ALL ? sp_val[index - P_NPARAMS] : 0;
 }
-void fm1dub_set_pool(int p) { en_pool((uint32_t)p); drain_now(); }
+void fm1dub_set_pool(int p) { own_pool = (uint32_t)p; en_pool((uint32_t)p); drain_now(); }
 
 /* ---------------------------------------------------------------- the instrument --- */
 int fm1dub_create(float sample_rate)
@@ -196,6 +204,7 @@ int fm1dub_create(float sample_rate)
     if (created) return -1;
     en_init();
     for (i = 0; i < P_NPARAMS; i++) shadow[i] = en_param_info(i)->def;
+    own_pool = pool;
     step = (float)EN_SR / (sample_rate > 8000.0f ? sample_rate : 48000.0f);
     frac = 0.0f;
     memset(wl, 0, sizeof(wl));
@@ -247,12 +256,64 @@ static void drum_restrike(int d, float vel)
         v->mph[2] = 0.5f - sinf(asinf(1.0f - 2.0f * a) / 3.0f);
 }
 
+/* one word of the panel's command stream (fm1dub_relay.h), in the order the screen posted them */
+void fm1dub_command(uint32_t w)
+{
+    static uint32_t state[RL_NSTATE];
+    const uint32_t c = w >> 24;
+    const int a = (int)(w >> 16 & 0xFFu), b = (int)(w & 0xFFFFu);
+    int i;
+    switch (c) {
+    case RL_PING: if (a < EN_PINGS_N) pings_pend[a] = (uint8_t)b; return;
+    case RL_RNG:
+        if (a < 2 * RL_NSTATE)
+            state[a / 2] = a & 1 ? (state[a / 2] & 0xFFFFu) | (uint32_t)b << 16 : (state[a / 2] & 0xFFFF0000u) | (uint32_t)b;
+        return;
+    case RL_BASE:
+        drain_now();
+        for (i = 0; i < RL_NSTATE; i++) rl_put(i, state[i]);
+        return;
+    default: break;
+    }
+    if (q_w - q_r >= QN - 1) drain_now();
+    if (c == C_SET && a < P_NPARAMS) panel_sent[a] = (int16_t)b;
+    post(c, a, b);
+    if (c == C_PINGS && !en_playing) drain_now();   /* (the loops before PLAY: taken, then let go) */
+    if (c == C_PLAY && a) {
+        nz_held = chord_rel = 0;                 /* the sequencer's own noise and stabs from here */
+        nz_left = 0.0f;
+        panel_played = 1;
+    }
+}
+int fm1dub_playing(void) { return en_playing; }
+/* the notes struck so far, by layer (0 the kick: the peers' duck) */
+int fm1dub_hits(int layer) { return (unsigned)layer < 5u ? (int)en_hits[layer] : 0; }
+
+static void panel_restore(void)
+{
+    int p;
+    if (!panel_played || en_playing) return;
+    panel_played = 0;
+    mutes = perf = fxm = 0;
+    en_frozen = 0;
+    lock = 0;
+    for (p = 0; p < EN_NMAC; p++) en_macro(p, 0);
+    for (p = 0; p < P_NPARAMS; p++) if (par[p] != shadow[p]) post_set(p, shadow[p]);
+    en_pool(own_pool);
+    drain_now();
+    song_back();
+    faders_full();
+    arc = arc_tgt = 0.0f;
+    lanes();
+}
+
 /* a tracker note to one voice; vel 0..127 */
 void fm1dub_note_on(int voice, int note, int velocity)
 {
     const float vel = (float)(velocity < 1 ? 1 : velocity > 127 ? 127 : velocity) * (1.0f / 127.0f);
     int i;
     drain_now();                                 /* the params set before this note: in force */
+    panel_restore();
     switch (voice) {
     case VO_CHORD: {                             /* the degree the note is in the key, voiced by the engine, moved to
                                                   * the note's octave */
@@ -319,12 +380,12 @@ void fm1dub_note_off(int voice, int note)
     }
 }
 
-void fm1dub_all_notes_off(void) { nz_held = 0; chord_rel = 0; chord_note = -1; en_panic(); drain_now(); }
+void fm1dub_all_notes_off(void) { nz_held = 0; chord_rel = 0; chord_note = -1; if (en_playing) en_play(0); en_panic(); drain_now(); }
 
 static void refill(void)
 {
     int i, n = FBLK;
-    if (nz_held) {                               /* the noise voice: the sequencer's sixteenth clock, and its gate */
+    if (nz_held && !en_playing) {                /* the noise voice: the sequencer's sixteenth clock, and its gate */
         float k;
         if (nz_left <= 0.0f) {
             if (nz_six && !(nz_six & 127u)) noise_pattern();   /* (a phrase's start: bar & 7 == 0) */
@@ -339,14 +400,14 @@ static void refill(void)
         k = fm_minf((float)n / (0.5f * EN_SR), 1.0f);
         if (k < 1.0f) cr_gate = (cr_gate + (1.0f - cr_gate) * k) / (1.0f - k);
     }
-    if (chord_rel) {                             /* the released stab: its envelope down by REL_S, a short step at a time */
+    if (chord_rel && !en_playing) {              /* the released stab: its envelope down by REL_S, a short step at a time */
         if (n > REL_BLK) n = REL_BLK;
         const float k = fm_expf(-6.9f * (float)n / (REL_S * EN_SR));
         st_env *= k;
         st_amp *= k;                             /* (the smoothed level too: a Pad's slow swell would hold it up) */
         if (st_env < 1e-5f && st_amp < 1e-5f) { st_env = st_amp = 0.0f; chord_rel = 0; }
     }
-    if (sp_set) sp_apply();
+    if (sp_set && !en_playing) sp_apply();       /* (while the panel plays, the song's own) */
     en_render(ibuf, n, 4096);
     for (i = 0; i < n; i++) {
         bl[i] = (float)ibuf[2 * i] * (1.0f / FULL_SCALE);

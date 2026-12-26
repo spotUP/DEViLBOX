@@ -25,8 +25,9 @@ export class Fm1DubSynth implements DevilboxSynth {
   private config: Fm1DubConfig;
   private isInitialized = false;
   private disposed = false;
-  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
-
+  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number } | { type: 'commands'; words: number[] }> = [];
+  /** the engine's music was stopped by something other than the panel: the tracker's Stop, a panic, a disposal */
+  onPanelStopped: (() => void) | null = null;
 
   private _initPromise: Promise<void>;
 
@@ -76,6 +77,8 @@ export class Fm1DubSynth implements DevilboxSynth {
         if (this.config.pool) port?.postMessage({ type: 'setPool', pool: this.config.pool });
         for (const message of this.pendingNotes) port?.postMessage(message);
         this.pendingNotes = [];
+      } else if (event.data.type === 'stopped') {
+        this.onPanelStopped?.();
       } else if (event.data.type === 'error') {
         console.error('DUB-1 error:', event.data.message);
       }
@@ -109,6 +112,14 @@ export class Fm1DubSynth implements DevilboxSynth {
     }
   }
 
+  /** the hardware panel's commands (Play, Next, mutes, throws, sirens, ...): the words Fm1DubUi.commands() read from
+   * the silent screen module, for this sounding engine; before it is ready they wait, as notes do */
+  panelCommands(words: number[]): void {
+    if (!words.length || this.disposed) return;
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'commands', words });
+    else this.pendingNotes.push({ type: 'commands', words });
+  }
+
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     const note = toMidi(frequency);
@@ -123,8 +134,11 @@ export class Fm1DubSynth implements DevilboxSynth {
 
   triggerRelease(frequency?: number | string, time?: number): this {
     if (!this._worklet || !this.isInitialized) {
-      if (frequency === undefined) this.pendingNotes = [];
-      else this.pendingNotes.push({ type: 'noteOff', note: toMidi(frequency) });
+      if (frequency === undefined) {
+        const played = this.pendingNotes.some(m => m.type === 'commands');
+        this.pendingNotes = [];
+        if (played) this.onPanelStopped?.();
+      } else this.pendingNotes.push({ type: 'noteOff', note: toMidi(frequency) });
       return this;
     }
     if (frequency !== undefined) {
@@ -156,6 +170,8 @@ export class Fm1DubSynth implements DevilboxSynth {
 
   dispose(): void {
     this.disposed = true;
+    this.onPanelStopped?.();
+    this.onPanelStopped = null;
     if (this._worklet) {
       endWorklet(this._worklet);
       this._worklet = null;

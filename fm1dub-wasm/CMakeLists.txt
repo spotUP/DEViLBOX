@@ -19,6 +19,7 @@ set_target_properties(Fm1Dub PROPERTIES
 
 set(EXPORTED_FUNCTIONS
   "_fm1dub_all_notes_off"
+  "_fm1dub_command"
   "_fm1dub_create"
   "_fm1dub_destroy"
   "_fm1dub_duck"
@@ -32,6 +33,7 @@ set(EXPORTED_FUNCTIONS
   "_fm1dub_gen_time"
   "_fm1dub_gen_vel"
   "_fm1dub_get_param"
+  "_fm1dub_hits"
   "_fm1dub_note_off"
   "_fm1dub_note_on"
   "_fm1dub_num_params"
@@ -45,6 +47,7 @@ set(EXPORTED_FUNCTIONS
   "_fm1dub_piece_name"
   "_fm1dub_piece_param"
   "_fm1dub_piece_pool"
+  "_fm1dub_playing"
   "_fm1dub_process"
   "_fm1dub_set_param"
   "_fm1dub_set_pool"

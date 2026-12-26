@@ -1,7 +1,7 @@
 /**
  * DUB-1 hardware UI: the device's own firmware screen (sbegueria/fm1-dub, GPL-3.0-only) in the panel of the VIBE FM
  * Mk1 web player's FM-1 view (Apache-2.0, see VibePanel.css), drawn by the shared VibePanel. The screen module (public/fm1dub-ui) runs the firmware pages silent; the sound stays on the fm1dub
- * engine. The instrument store is the single source of truth for the knob values: a firmware change (its own knobs,
+ * engine, which gets every command the panel gives (Play, Next, mutes, throws, sirens, ...) once a frame. The instrument store is the single source of truth for the knob values: a firmware change (its own knobs,
  * a page, a set load) is written to instrument.fm1dub.params, and a store change (knob panel, MIDI) is written to
  * the firmware so its screen shows it. The keys play the engine and reach the firmware, where they set the scale.
  */
@@ -9,9 +9,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_FM1DUB, FM1DUB_VOICE } from '@/engine/fm1dub/fm1dubParams';
 import {
-  FM1DUB_BUTTONS, FM1DUB_ENC, FM1DUB_NKEYS, FM1DUB_SCREEN, fetchFm1DubReadySet, loadFm1DubReadySets, loadFm1DubUi,
+  FM1DUB_BUTTONS, FM1DUB_ENC, FM1DUB_NKEYS, FM1DUB_SCREEN, FM1DUB_STOP_WORDS, fetchFm1DubReadySet, loadFm1DubReadySets, loadFm1DubUi,
   type Fm1DubButton, type Fm1DubReadySet, type Fm1DubUi,
 } from '@/engine/fm1dub/fm1dubUiWasm';
+import { Fm1DubSynth } from '@/engine/fm1dub/Fm1DubSynth';
+import { getToneEngine } from '@engine/ToneEngine';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { notify } from '@stores/useNotificationStore';
@@ -42,17 +44,50 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
 
   const keyNotes = useRef(new Map<number, number>());   // key -> the note it started, so a page change between press and release still releases it
 
+  // One engine plays the panel's music: the instrument's own, not its copies on the tracker's channels
+  const soundRef = useRef<Fm1DubSynth | null>(null);
+  const waitingRef = useRef<number[] | null>(null);   // the words given while the instrument is being made
+  const forward = useCallback((ui: Fm1DubUi) => {
+    const words = ui.commands();
+    if (instrumentId === undefined || !words.length) return;
+    if (waitingRef.current) { for (const w of words) waitingRef.current.push(w); return; }
+    const engine = getToneEngine();
+    const send = (batch: number[]) => {
+      const synth = engine.instruments.get(engine.getInstrumentKey(instrumentId, -1));
+      if (!(synth instanceof Fm1DubSynth)) return false;
+      soundRef.current = synth;
+      synth.onPanelStopped = () => { soundRef.current = null; if (uiRef.current === ui) ui.stop(); };
+      synth.panelCommands(batch);
+      return true;
+    };
+    if (send(words)) return;
+    const instrument = useInstrumentStore.getState().instruments.find(i => i.id === instrumentId);
+    if (!instrument) return;
+    waitingRef.current = words;
+    void engine.ensureInstrumentReady(instrument).catch(() => undefined).then(() => {
+      const batch = waitingRef.current ?? [];
+      waitingRef.current = null;
+      if (uiRef.current === ui && !send(batch)) ui.stop();
+    });
+  }, [instrumentId]);
+  const silence = useCallback(() => {
+    if (soundRef.current) { soundRef.current.onPanelStopped = null; soundRef.current.panelCommands(FM1DUB_STOP_WORDS); }
+    soundRef.current = null;
+  }, []);
+  useEffect(() => silence, [silence, instrumentId]);
+
   const writeStore = useCallback((changes: Array<[number, number]>) => {
+    if (uiRef.current) forward(uiRef.current);   // the words first: a value they bring is not applied twice
     if (instrumentId === undefined || !changes.length) return;
     const params = [...(configRef.current?.params ?? [])];
     for (const [k, v] of changes) params[k] = v;
     updateInstrument(instrumentId, { fm1dub: { ...DEFAULT_FM1DUB, ...configRef.current, params } });
-  }, [instrumentId, updateInstrument]);
+  }, [instrumentId, updateInstrument, forward]);
 
   const { canvasRef, uiRef, lit, held, shift, setShift, buttonDown: down, buttonUp: up, onKey: firmwareKey, error } = useFirmwareScreen<Fm1DubUi>({
     start: () => loadFm1DubUi().then(ui => { ui.boot(); return ui; }),
     size: FM1DUB_SCREEN, params: config?.params, writeParams: writeStore,
-    onFrame: ui => setCpu(ui.cpu()),
+    onFrame: ui => { forward(ui); setCpu(ui.cpu()); },
   });
   const buttonDown = (b: Fm1DubButton, latch: boolean) => down(bit(b), latch);
   const buttonUp = (b: Fm1DubButton) => up(bit(b));
@@ -78,12 +113,25 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     return () => { alive = false; };
   }, []);
 
-  const loadSet = () => {
+  const loadSet = (set: { name: string; bytes: Uint8Array }) => {
     const ui = uiRef.current;
-    if (!ui || !chosen) return;
-    const rc = ui.loadSet(chosen.bytes);
+    if (!ui) return;
+    const rc = ui.loadSet(set.bytes);
     if (rc < 0) notify.error(`Not loaded: not a set this DUB-1 takes (${rc}).`);
-    else notify.success(`Set loaded into the pieces: ${chosen.name}.`);
+    else notify.success(`Set loaded into the pieces: ${set.name}.`);
+  };
+
+  /** a set chosen from the list or from a file goes into the pieces at once; of two quick choices only the last */
+  const choiceRef = useRef(0);
+  useEffect(() => () => { choiceRef.current++; }, []);
+  const choose = (name: string, bytes: Promise<Uint8Array>, failed: string) => {
+    const choice = ++choiceRef.current;
+    bytes.then(b => {
+      if (choice !== choiceRef.current) return;
+      const set = { name, bytes: b };
+      setChosen(set);
+      loadSet(set);
+    }).catch(() => { if (choice === choiceRef.current) notify.error(failed); });
   };
 
   const factoryReset = () => {
@@ -91,6 +139,7 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     setResetArmed(false);
     const ui = uiRef.current;
     if (!ui) return;
+    silence();
     ui.boot();   // shortcut: storage lives in memory per mount, so a re-boot is the factory state; persist it when sets must survive a reload
     writeStore(Array.from({ length: ui.numParams }, (_, k): [number, number] => [k, ui.parGet(k)]));
     ui.changed();
@@ -153,7 +202,7 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
             options={sets.map(s => ({ value: s.file, label: `${s.name}: ${s.pieces.length} pieces` }))}
             onChange={(file: string) => {
               const s = sets.find(x => x.file === file);
-              if (s) fetchFm1DubReadySet(file).then(bytes => setChosen({ name: s.name, bytes })).catch(() => notify.error('That set did not download.'));
+              if (s) choose(s.name, fetchFm1DubReadySet(file), 'That set did not download.');
             }}
           />
           <input
@@ -161,10 +210,10 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
             className="text-text-secondary"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) f.arrayBuffer().then(b => setChosen({ name: f.name, bytes: new Uint8Array(b) }));
+              if (f) choose(f.name, f.arrayBuffer().then(b => new Uint8Array(b)), 'That file could not be read.');
             }}
           />
-          <Button variant="primary" disabled={!chosen} onClick={loadSet}>Load into the Pieces</Button>
+          <Button variant="primary" disabled={!chosen} onClick={() => { if (chosen) loadSet(chosen); }}>Load into the Pieces</Button>
         </section>
 
         <section aria-label="How to play it" className="flex flex-col gap-1 p-3 rounded bg-dark-bgSecondary border border-dark-border flex-1 min-h-0 overflow-y-auto">
