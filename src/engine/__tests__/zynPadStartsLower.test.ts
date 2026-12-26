@@ -9,7 +9,7 @@ import { setDevilboxAudioContext } from '@/utils/audio-context';
 import { getInitialConfig } from '@stores/instrument/presetOps';
 import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { buildInstrumentConfig } from '@stores/useInstrumentStore';
-import { DEFAULT_ZYNADDSUBFX } from '../zynaddsubfx/ZynAddSubFXSynth';
+import { DEFAULT_ZYNADDSUBFX, ZYNADDSUBFX_XML_PRESETS } from '../zynaddsubfx/ZynAddSubFXSynth';
 import { FACTORY_PRESETS } from '@constants/factoryPresets';
 
 beforeAll(() => { installRealWebAudio(); resolveWorkletsFromPublic(); servePublicToFetch(); });
@@ -41,12 +41,13 @@ describe('ZynAddSubFX PAD start volume', () => {
     expect(getInitialConfig('ZynAddSubFX').zynaddsubfx?.padVolume).toBeCloseTo(START, 3);
   });
 
-  it('leaves a missing key, a stored level and the bank presets at their level', () => {
+  it('leaves a missing key, a stored level and the XML bank presets at their level', () => {
     expect(DEFAULT_ZYNADDSUBFX.padVolume).toBe(0.8);
     expect(buildInstrumentConfig(1, { synthType: 'ZynAddSubFX', zynaddsubfx: { padEnable: 1 } }).zynaddsubfx?.padVolume ?? 0.8).toBe(0.8);
     expect(buildInstrumentConfig(1, { synthType: 'ZynAddSubFX', zynaddsubfx: { padVolume: 0.8 } }).zynaddsubfx?.padVolume).toBe(0.8);
-    const bank = FACTORY_PRESETS.filter((p) => p.synthType === 'ZynAddSubFX' && p.name !== 'Init');
-    expect(bank.length).toBeGreaterThan(0);
+    // The bank of that day. DEViLBOX's own later sounds start from the new level and carry a trim (zynPresetLevels.test.ts).
+    const bank = FACTORY_PRESETS.filter((p) => p.synthType === 'ZynAddSubFX' && p.name! in ZYNADDSUBFX_XML_PRESETS);
+    expect(bank.length).toBe(Object.keys(ZYNADDSUBFX_XML_PRESETS).length);
     expect(bank.filter((p) => (p.zynaddsubfx?.padVolume ?? 0.8) !== 0.8).map((p) => p.name)).toEqual([]);
   });
 

@@ -85,7 +85,7 @@ const RIGS: Record<string, Rig> = {
     },
   },
   Amsynth: {
-    folder: 'amsynth', files: 'amsynth/AMSynth', started: 'ready',
+    folder: 'amsynth', files: 'amsynth/Amsynth', started: 'ready',
     connect: (port) => Object.assign(new AMSynthSynth(), { _worklet: { port }, isInitialized: true }),
   },
   RaffoSynth: {

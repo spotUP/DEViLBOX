@@ -49,7 +49,7 @@ it('the ZynAddSubFX effect knobs write the type and preset they show', () => {
   const onChange = vi.fn();
   render(<ZynAddSubFXControls config={DEFAULT_ZYNADDSUBFX} onChange={onChange} />);
   dials.length = 0;
-  fireEvent.click(screen.getByRole('button', { name: 'Effects' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Effects' }));
   const numbered = dials.filter((d) => d.label === 'Type' || d.label === 'Preset');
   expect(numbered.length).toBe(5);
   for (const dial of numbered) {

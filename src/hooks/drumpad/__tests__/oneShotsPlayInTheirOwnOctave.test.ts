@@ -42,7 +42,10 @@ describe('a DJ one-shot on a pad plays in its own octave', () => {
     });
   });
 
-  it('none is set below its key: that switch did nothing when these sounds were made', () => {
-    for (const preset of DJ_ONE_SHOT_PRESETS) expect(preset.oscillator?.octave ?? 0, preset.name).toBeGreaterThanOrEqual(0);
+  it('none is set below its key but the five tuned after the octave switch worked', () => {
+    // The switch did nothing when the others were made, so a negative octave there drops them. These five were
+    // tuned with the working switch in 652938753a; djOneShotLevels.test.ts measures what they sound like.
+    const below = DJ_ONE_SHOT_PRESETS.filter((preset) => (preset.oscillator?.octave ?? 0) < 0).map((preset) => preset.name);
+    expect(below.sort()).toEqual(['Boom', 'Chord Stab', 'Earthquake', 'Rewind Sound', 'Sub Drop']);
   });
 });

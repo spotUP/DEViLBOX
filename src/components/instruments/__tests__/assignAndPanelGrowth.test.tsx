@@ -102,14 +102,24 @@ it('Cancel and Escape end the assignment, and that Escape does not reach the dia
 it.each(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'V2', 'DubSiren', 'Synare', 'SpaceLaser', 'Surge', 'Dexed', 'FurnaceGB', 'Synth', 'Braids', 'WobbleBass'] as SynthType[])(
   '%s: every knob an LFO can move is marked or in the list, once', { timeout: 60_000 }, async (type) => {
     const root = await open(type);
-    // Most panels load on demand; the first knob outside the macro panel says that this one is there.
-    if (type !== 'Surge') await waitFor(() => expect(root.querySelector('.knob-container:not([data-param^="macro."])')).toBeTruthy(), { timeout: 30_000 });
+    const onceEach = () => {
+      const labels = [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.title);
+      for (const { name } of modulationTargets(stored())) {
+        const inList = screen.queryAllByLabelText(`Add ${name} to LFO 1`).filter((e) => e.tagName === 'BUTTON').length;
+        expect(inList > 0, `${name}: marked ${labels.includes(`Add ${name} to LFO 1`)}, in list ${inList}`).toBe(!labels.includes(`Add ${name} to LFO 1`));
+      }
+    };
+    // Most panels load on demand; the first knob outside the macros and modulators says that this one is there.
+    const knobs = () => [...root.querySelectorAll('[role="slider"]')].filter((k) => !k.closest('[data-param^="macro."], [data-source]'));
+    if (type !== 'Surge') await waitFor(() => expect(knobs().length).toBeGreaterThan(0), { timeout: 30_000 });
     assignLfo();
-    const targets = modulationTargets(stored());
-    const labels = [...root.querySelectorAll<HTMLElement>('[data-choosable]')].map((k) => k.title);
-    for (const { name } of targets) {
-      const inList = screen.queryAllByLabelText(`Add ${name} to LFO 1`).filter((e) => e.tagName === 'BUTTON').length;
-      expect(inList > 0, `${name}: marked ${labels.includes(`Add ${name} to LFO 1`)}, in list ${inList}`).toBe(!labels.includes(`Add ${name} to LFO 1`));
+    onceEach();
+    // Synare and Synth open on a drawn panel, whose knobs are not marked: the list has them all. The knob view marks them.
+    const drawn = screen.queryAllByRole('button', { name: /Hardware UI/, pressed: true })[0];
+    if (type !== 'Surge' && drawn && !knobs().some((k) => k.closest('.knob-container'))) {
+      fireEvent.click(drawn);
+      await waitFor(() => expect(knobs().some((k) => k.closest('.knob-container'))).toBe(true), { timeout: 30_000 });
+      onceEach();
     }
     const onPanel = { TB303: 6, DubSiren: 9, Synare: 9, WobbleBass: 32 }[type as string];
     if (onPanel) expect(marked(root)).toHaveLength(onPanel);

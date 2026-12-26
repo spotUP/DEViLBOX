@@ -121,7 +121,7 @@ const BRASS_STAB: InstrumentPreset['config'] = {
     { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 35, parameters: { mode: 4, rate: 300, intensity: 0.25, echoVolume: 0.35, reverbVolume: 0.2, bpmSync: 1 } },
     { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.35, tension: 0.5, mix: 1, drip: 0.45, diffusion: 0.65 } },
   ],
-  volume: 2,
+  volume: -2.5, // a four-note chord peaked at +3.9 dB with 2
   pan: 0,
 };
 
