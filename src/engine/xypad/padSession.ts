@@ -16,6 +16,14 @@ let opening = 0;
 /** Goes up with every new place for the pad, so an attach that was overtaken takes itself out. */
 let aim = 0;
 let attaching: Promise<void> = Promise.resolve();
+/** The open or the slot change under way. */
+let loading: Promise<void> = Promise.resolve();
+
+/** Resolves when the pad that was asked for is built and in its place: a touch after it is heard from its first sample. */
+export async function padLoaded(): Promise<void> {
+  await loading;
+  await attaching;
+}
 let attachPad: typeof attach;
 
 /** The pad aimed at a tracker channel: read by the channel effect rebuild in useMixerStore. */
@@ -204,11 +212,11 @@ export function startPadSession(
   started = true;
   useXyPadStore.subscribe((state, prev) => {
     if (state.open !== prev.open) {
-      if (state.open) void open(makeDeps); else close();
+      if (state.open) loading = open(makeDeps); else close();
       return;
     }
     if (!engine) return;
-    if (state.slots !== prev.slots) void engine.setSlots(state.slots);
+    if (state.slots !== prev.slots) loading = engine.setSlots(state.slots).catch(() => {});
     if (state.space !== prev.space) engine.setSpace(state.space);
     if (state.target !== prev.target) void retarget(state.target);
     // Hold lives in the store: with Hold on, letting go keeps the touch, so no release comes here.

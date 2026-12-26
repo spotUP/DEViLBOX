@@ -282,4 +282,34 @@ describe('X/Y pad session: audio export', () => {
     expect(Math.abs(out[at(0.4)] - 1)).toBeGreaterThan(0.2); // the effect, not the song alone
     expect(out[at(0.9)]).toBe(1); // after the capture: joined directly again
   });
+
+  // "An audio export with a closed pad starts dry until the pad has loaded": the export waits for padLoaded.
+  it('padLoaded waits for slow effects, so a touch right after it is wet from the first sample', async () => {
+    session.resetPadSessionForTest();
+    const ctx = new OfflineAudioContext(1, RATE, RATE);
+    const store = storeModule.useXyPadStore;
+    store.setState({ open: false, hold: false, touch: null, target: 'master', slots: storeModule.DEFAULT_PAD_SLOTS, error: null });
+    const made: Made[] = [];
+    session.startPadSession(async () => {
+      await new Promise((done) => setTimeout(done, 30)); // the effects' code and wasm
+      return fakeDeps(ctx, made);
+    });
+    const song = ctx.createConstantSource();
+    const before = ctx.createGain();
+    const tap = ctx.createGain();
+    song.connect(before).connect(tap).connect(ctx.destination);
+    song.start();
+    const back = session.padIntoExport(before, tap);
+    store.getState().setOpen(true);
+    await settle();
+    expect(made).toHaveLength(0); // still loading: a row played now would be dry
+    await session.padLoaded();
+    expect(made.length).toBeGreaterThan(0);
+    store.getState().touchAt(0.5, 0.5);
+    const out = (await ctx.startRendering()).getChannelData(0);
+    store.getState().setOpen(false);
+    back();
+    expect(store.getState().error).toBeNull();
+    expect(Math.abs(out[at(0.1)] - 1)).toBeGreaterThan(0.2); // the effect, 0.1 s in (the fade in is 0.03 s)
+  });
 });

@@ -473,7 +473,11 @@ export async function captureLiveSong(options: {
     () => useTrackerStore.getState().setCurrentPosition(0),
     useTransportStore.getState,
   );
+  let padBack = (): void => {};
   try {
+    // A song with pad lanes: its pad loads before the first row, or the first effect would be dry.
+    padBack = await (await import('@/engine/automation/padLanePlayback')).loadPadForLanes();
+    signal?.throwIfAborted();
     // Connect the capture tap FIRST (so nothing is missed), then AWAIT play()
     // so the engine is confirmed running before the window elapses. Extend
     // capture by 1 s so the leading-silence trim has headroom.
@@ -485,6 +489,7 @@ export async function captureLiveSong(options: {
     return trimLeadingSilence(buffer);
   } finally {
     restore();
+    padBack();
   }
 }
 

@@ -22,6 +22,8 @@ let lent: { own: PadSetup & { target: string }; given: PadSetup; foreign: boolea
 type Partialize = ReturnType<typeof useXyPadStore.persist.getOptions>['partialize'];
 /** Raised on stop: rows still waiting for their time are dropped. */
 let run = 0;
+/** An export holds the pad it loaded: a stop of the song lifts the pad but does not give it back. */
+let held = false;
 
 export const padHandDown = (pad: PadState): boolean => pad.touch !== null && pad.touch !== laneTouch;
 
@@ -93,11 +95,24 @@ export function playPadLanes(patternId: string, row: number, songRow: number | u
   else play();
 }
 
+/**
+ * Before a recording of the song: the pad its lanes play is opened and loaded now, so the first effect is not
+ * dry while the pad's effects load. Call the result when the recording is over.
+ */
+export async function loadPadForLanes(): Promise<() => void> {
+  const lanes = useAutomationStore.getState().curves.filter((c) => c.enabled && c.points.length > 0 && isPadLane(c.parameter));
+  if (lanes.length === 0 || padHandDown(useXyPadStore.getState())) return () => {};
+  if (!lent) borrowPad(padLaneTarget(lanes[0].channelIndex));
+  held = true;
+  await (await import('@/engine/xypad/padSession')).padLoaded();
+  return () => { held = false; releasePadLanes(); };
+}
+
 /** Playback stopped or another song comes: the pad is up, and the user's own slots and target are back. */
 export function releasePadLanes(): void {
   run++;
   lift();
-  if (!lent) return;
+  if (!lent || held) return;
   const { own, given, foreign, target, partialize } = lent;
   lent = null;
   const now = useXyPadStore.getState();
