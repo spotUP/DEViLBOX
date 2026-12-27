@@ -61,7 +61,9 @@ def kit():
     PAD, GROUP, MASTER = 0, 1, 2
     SOUND, AMPLITUDE, PITCH, MODE, PAN, ROOT_NOTE, SEND = 0, 1, 2, 3, 4, 13, 5  # ur_params.h
     KEY, LOOP = 1, 3
-    controls = [(MASTER, 0, 1, 12502), (GROUP, 0, SEND, 24), (GROUP, 1, SEND, 70), (GROUP, 2, SEND, 0), (GROUP, 3, SEND, 128)]
+    # As loud into the effect as a bank of the browser, or the song hides it (at 24 and 70 five of the seven were 11 to 14 dB under the dry sound). C stays dry: the test voices that are not sent.
+    sent = int(re.search(r"^const SEND_START = (\d+);$", open(os.path.join(ROOT, "src/engine/upRoughTing/upRoughTingKit.ts")).read(), re.M).group(1))
+    controls = [(MASTER, 0, 1, 12502), (GROUP, 0, SEND, sent), (GROUP, 1, SEND, sent), (GROUP, 2, SEND, 0), (GROUP, 3, SEND, sent)]
     for i in range(12):
         controls += [(PAD, i, SOUND, i + 1), (PAD, i, PAN, (0, 0, 5, 5, -4, -7, 7, -8, 8, 6, 0, 0)[i])]
         bass = i < 6
