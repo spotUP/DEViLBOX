@@ -19,7 +19,7 @@ import {
 import { UpRoughTingPackCreator } from './UpRoughTingPackCreator';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
-  TING_VOICE_ONE, TING_VOICE_SILENT, TING_VOICE_SLOTS, tingVoiceParam, tingVoicePosition, tingVoiceRows, tingVoiceValue, withTingVoicePosition,
+  TING_VOICE_ONE, TING_VOICE_SLOTS, tingVoiceParam, tingVoicePosition, tingVoiceRows, tingVoiceValue, withTingVoicePosition,
   withTingVoicePresetNumber, withTingVoiceValue,
 } from '@engine/upRoughTing/upRoughTingVoice';
 import type { UpRoughTingSynth } from '@engine/upRoughTing/UpRoughTingSynth';
@@ -421,7 +421,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   /** Name, value, and whether the sound follows yet. */
   const say = (control: Control): string => {
     const [block, key] = control;
-    if (block === 'voice') return `${tingVoiceParam(key)!.label} ${tingVoiceValue(config, key)}${TING_VOICE_SILENT.has(key) ? ' (no sound yet)' : ''}`;
+    if (block === 'voice') return `${tingVoiceParam(key)!.label} ${tingVoiceValue(config, key)}`;
     const p = tingParam(block, key)!, value = tingValue(config, block, indexOf(block), key);
     const shown = p.options?.[value - p.min] ?? (/^hundredths/.test(p.unit) ? (value / 100).toFixed(2) : String(value));
     return `${p.label} ${shown}${UP_ROUGH_TING_SILENT.has(`${block}.${key}`) ? ' (no sound yet)' : ''}`;
@@ -452,7 +452,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     keys.on ? `Keys ${keysPadName} ${tingKeysRootName(keys)} ${TING_SCALES[keys.scale].name}  X scale  Y key  Minus Plus octave` : middle,
     choosingTarget ? 'Press a pad: what the fader moves' : `Fader ${say(fader)}`,
   ];
-  const silent = (c?: Control): boolean => !!c && (c[0] === 'voice' ? TING_VOICE_SILENT.has(c[1]) : UP_ROUGH_TING_SILENT.has(`${c[0]}.${c[1]}`));
+  const silent = (c?: Control): boolean => !!c && UP_ROUGH_TING_SILENT.has(`${c[0]}.${c[1]}`);
   // every mark from the state above; the instrument has no level meter, so the bars are the Level each group is set to
   const display = {
     lines: screen,

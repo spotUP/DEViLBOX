@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "up_rough_ting_feed.h"
 #include "ur_voice.h"
 
 #define ROW_NUMBERS (2 + UR_VALUES) /* effect, bus, the values */
@@ -82,10 +83,11 @@ void ur_wasm_voice_trigger(int slot, int on) { ur_voice_trigger(&g_voice, slot, 
 /* The slot that plays, 1 to 4; 0 = none. */
 int ur_wasm_voice_playing(void) { return g_voice.playing ? g_voice.slot_now + 1 : 0; }
 
-/* Adds the voice section to out. in_left and in_right: the microphone, or 0. Without a chain the section is off and silent. */
-void ur_wasm_voice_render(const float *in_left, const float *in_right, float *out_left, float *out_right, int frames, float gain, float level) {
+/* Adds the voice section to out. in_left and in_right: the microphone, or 0. Without a chain the section is off and silent.
+ * send, 0 to 1: how much of it goes to the main effect of the kit as well; the voice itself stays as loud. */
+void ur_wasm_voice_render(const float *in_left, const float *in_right, float *out_left, float *out_right, int frames, float gain, float level, float send) {
   static short in[2][CHUNK], out[2][CHUNK];
-  if (!g_memory || !g_voice.rows) return;
+  if (!g_memory || !g_voice.rows) { ur_feed(0, 0, frames, 0); return; }
   if (!in_right) in_right = in_left;
   while (frames > 0) {
     const int n = frames < CHUNK ? frames : CHUNK;
@@ -98,6 +100,7 @@ void ur_wasm_voice_render(const float *in_left, const float *in_right, float *ou
       }
     }
     ur_voice_render(&g_voice, in_left ? in[0] : 0, in_right ? in[1] : 0, out[0], out[1], n);
+    ur_feed(send > 0 ? out[0] : 0, out[1], n, level * send);
     for (i = 0; i < n; i++) {
       out_left[i] += (float)out[0][i] * level / 32768.0f;
       out_right[i] += (float)out[1][i] * level / 32768.0f;

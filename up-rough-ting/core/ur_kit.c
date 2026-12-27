@@ -1229,6 +1229,14 @@ ur_u32 ur_render(ur_kit *k) {
     for (i = 0; i < made; i++) { const int heard = beside(k, solo, i); all[0][i] = (short)(all[0][i] * heard / SOFT); all[1][i] = (short)(all[1][i] * heard / SOFT); }
     pack(out, line, all[0], all[1], made);
   }
+  if (k->in[0] && k->fx.live) {
+    if (!fed) for (i = 0; i < made; i++) left[i] = right[i] = 0;
+    for (i = 0; i < made; i++) {
+      left[i] = (short)limit(left[i] + k->in[0][i], -8192, 8191);
+      right[i] = (short)limit(right[i] + k->in[1][i], -8192, 8191);
+    }
+    fed = 1;
+  }
   i = k->fx.live;
   sounds = ur_fx_render(&k->fx, left, right, made, fed);
   /* the last effect has faded out: from the next block on everything stays in the sound */

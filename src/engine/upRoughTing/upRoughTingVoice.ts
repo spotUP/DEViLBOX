@@ -71,8 +71,6 @@ export const TING_VOICE_PARAMS: readonly UpRoughTingParam[] = [
     row(`duck${i + 1}`, `Duck of Slot ${i + 1}`, 0, U, 0, 'how much of the voice goes away while the sample plays, times 10000'),
   ]).flat(),
 ];
-/** Stored and shown, not in the sound: the main effects it would send to are not built (step one, item 4). */
-export const TING_VOICE_SILENT: ReadonlySet<string> = new Set(['inputSend']);
 /** The slot controls without their number: the front and MIDI turn those of the chosen slot. */
 export const TING_VOICE_SLOT_KEYS: readonly string[] = ['sound', 'playMode', 'loop', 'duck'];
 
@@ -248,8 +246,8 @@ export function tingVoicePosition(config: UpRoughTingConfig, key: string): numbe
 const ROW_NUMBERS = 2 + TING_VOICE_VALUES, T_TARGETS = TING_VOICE_ROWS * ROW_NUMBERS, T_LFO = T_TARGETS + 12;
 const squared = (byte: number, one: number): number => (byte / one) ** 2;
 
-/** The whole state for the worklet: the table of ur_wasm_voice_table (up-rough-ting-wasm/src/up_rough_ting_voice.c), and the two gains. */
-export function tingVoiceState(config: UpRoughTingConfig): { table: Int32Array; rows: number; gain: number; level: number } {
+/** The whole state for the worklet: the table of ur_wasm_voice_table (up-rough-ting-wasm/src/up_rough_ting_voice.c), the two gains, and the part for the main effect. */
+export function tingVoiceState(config: UpRoughTingConfig): { table: Int32Array; rows: number; gain: number; level: number; send: number } {
   const voice = voiceOf(config), rows = rowsOf(config).slice(0, TING_VOICE_ROWS), table = new Int32Array(T_LFO + 6);
   rows.forEach((r, i) => {
     table[i * ROW_NUMBERS] = r.effect;
@@ -262,7 +260,7 @@ export function tingVoiceState(config: UpRoughTingConfig): { table: Int32Array; 
   });
   table.set([tingVoiceValue(config, 'lfoShape'), tingVoiceValue(config, 'lfoSpeed'), tingVoiceValue(config, 'lfoPhase'),
     voice.trigger ?? -1, tingVoiceValue(config, 'handle'), tingVoiceValue(config, 'shake')], T_LFO);
-  return { table, rows: rows.length, gain: squared(tingVoiceValue(config, 'inputGain'), 128), level: squared(tingVoiceValue(config, 'level'), 255) };
+  return { table, rows: rows.length, gain: squared(tingVoiceValue(config, 'inputGain'), 128), level: squared(tingVoiceValue(config, 'level'), 255), send: tingVoiceValue(config, 'inputSend') / 255 };
 }
 
 export interface TingVoiceSlot { slot: number; sound: UpRoughTingSound | undefined; mode: number; loop: number; duck: number }

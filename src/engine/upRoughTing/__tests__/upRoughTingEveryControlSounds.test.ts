@@ -8,7 +8,7 @@ import { startWorklet } from '../../__tests__/workletHarness';
 import { UpRoughTingSynth, upRoughTingValues } from '../UpRoughTingSynth';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_SILENT, type UpRoughTingConfig, type UpRoughTingSound } from '../upRoughTingParams';
 import {
-  TING_VOICE_EFFECTS, TING_VOICE_PARAMS, TING_VOICE_SILENT, tingVoiceSlots, tingVoiceState, tingVoiceValue, withTingVoiceEffect,
+  TING_VOICE_EFFECTS, TING_VOICE_PARAMS, tingVoiceSlots, tingVoiceState, tingVoiceValue, withTingVoiceEffect,
   withTingVoicePresetNumber, withTingVoiceRowValue, withTingVoiceTarget, withTingVoiceValue,
 } from '../upRoughTingVoice';
 import type { TingPreset } from '../upRoughTingPacks';
@@ -377,6 +377,7 @@ const VOICE_SCENES: Record<string, Scene> = {
   slot: [voiced(chain('SAMPLE'), { sound1: 1, sound2: 2 }), sample, [1, 2, 3]],
   level: [OPEN, speak, [100, 180, 255]],
   inputGain: [OPEN, speak, [40, 128, 255]],
+  inputSend: [{ ...OPEN, ...kit({}, {}, { effects: 2 }) }, speak, [0, 128, 255]],
   handle: [moved('handle'), speak, [0, 4000, U]],
   shake: [moved('shake'), speak, [0, 4000, U]],
   lfoShape: [voiced(moved('lfo'), { lfoSpeed: 5 * U }), speak, [0, 1, 2, 3]],
@@ -402,7 +403,7 @@ const ROW_NEEDS: Record<string, Values> = {
 
 describe('Up Rough Ting voice section: every control is heard', () => {
   it('has a situation for each control, and the number of a preset loads its chain', async () => {
-    expect(TING_VOICE_PARAMS.map((p) => p.key).filter((k) => k !== 'preset' && !TING_VOICE_SILENT.has(k) && !VOICE_SCENES[k])).toEqual([]);
+    expect(TING_VOICE_PARAMS.map((p) => p.key).filter((k) => k !== 'preset' && !VOICE_SCENES[k])).toEqual([]);
     const all: number[][] = [];
     for (const n of [0, 1, 2]) all.push(await render(withTingVoicePresetNumber(OPEN, PRESETS, n), speak));
     expect(note('voice.preset', closest(all))).toBeGreaterThan(HEARD);
@@ -415,9 +416,22 @@ describe('Up Rough Ting voice section: every control is heard', () => {
     expect(note(`voice.${name}`, closest(all))).toBeGreaterThan(HEARD);
   }, 60000);
 
-  it.each([...TING_VOICE_SILENT])('%s is on the silent list and changes nothing', async (name) => {
-    const plain = await render(OPEN, speak);
-    expect(note(`voice.${name}`, apart(plain, await render(withTingVoiceValue(OPEN, name, 255), speak)), '\tsilent list')).toBe(-200);
+  it('Input Send feeds the main effect and leaves the voice itself as it is', async () => {
+    const word: Act = async (k) => { k.play(0.2, MIC); k.play(1.8); };
+    const said = (inputSend: number, effects = 1, config = OPEN) => render(voiced({ ...config, ...kit({}, {}, { effects, delayTime: 128, delayRepeats: 128 }) }, { inputSend }), word);
+    const plain = await render(OPEN, word), none = await said(0), half = await said(128), full = await said(255);
+    const part = (x: number[], from: number, to: number) => x.slice(from * 2 * RATE, to * 2 * RATE);
+    expect(rms(part(plain, 0, 0.1))).toBeGreaterThan(0.02);
+    expect(none).toEqual(plain);
+    // the first repeat comes later than this: what sounds here is the voice alone
+    expect(part(half, 0, 0.1)).toEqual(part(plain, 0, 0.1));
+    expect(part(full, 0, 0.1)).toEqual(part(plain, 0, 0.1));
+    expect(rms(part(none, 0.3, 2))).toBeLessThan(1e-4);
+    expect(note('voice.inputSend 128, repeats', 20 * Math.log10(rms(part(half, 0.3, 2)) + 1e-9))).toBeGreaterThan(-50);
+    expect(rms(part(full, 0.3, 2)) / rms(part(half, 0.3, 2))).toBeCloseTo(255 / 128, 1);
+    // no effect on, or no chain: nothing to send to, nothing to send
+    expect(await said(255, 0)).toEqual(plain);
+    expect(rms(await said(255, 1, {}))).toBe(0);
   }, 60000);
 
   it.each(TING_VOICE_EFFECTS.flatMap((e) => e.params.map((p) => [`${e.name}.${p.key}`, e.name, p] as const)))('%s', async (name, effect, p) => {

@@ -9,10 +9,10 @@ import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { RealGlass, RealLamp, type KnobLook } from '../realParts';
 import { KNOB_WHITE } from './upRoughTingKnobs';
 import { UpRoughTingVoiceFront, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
-import { KeyCap, Plate, Ring, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_INK, TING_WELL, clamp01, print, wrap } from './tingParts';
+import { KeyCap, Plate, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_INK, TING_WELL, clamp01, print, wrap } from './tingParts';
 import type { UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import {
-  TING_VOICE_EFFECTS, TING_VOICE_LFO_PARAMS, TING_VOICE_MOVERS, TING_VOICE_ONE, TING_VOICE_ROWS, TING_VOICE_SILENT, TING_VOICE_SLOTS, TING_VOICE_VALUES,
+  TING_VOICE_EFFECTS, TING_VOICE_LFO_PARAMS, TING_VOICE_MOVERS, TING_VOICE_ONE, TING_VOICE_ROWS, TING_VOICE_SLOTS, TING_VOICE_VALUES,
   tingVoiceDepthRange, tingVoiceParam, tingVoiceRows, tingVoiceRowValue, tingVoiceValue, withTingVoiceBus, withTingVoiceEffect, withTingVoiceRowMoved,
   withTingVoiceRowValue, withTingVoiceTarget, withTingVoiceValue, withoutTingVoiceRow, type TingVoiceMover,
 } from '@engine/upRoughTing/upRoughTingVoice';
@@ -49,18 +49,17 @@ interface VoiceDialProps {
   steps?: number;
   say: (value: number) => string;
   /** `upRoughTing.voice.<route>` */
-  route?: string; quiet?: boolean; look?: KnobLook;
+  route?: string; look?: KnobLook;
   onChange: (value: number) => void;
 }
 /** A knob of the voice plates: the knob and print of the desk's Dial, fed with a value instead of a table row of the desk. */
-const VoiceDial: React.FC<VoiceDialProps> = ({ id, cx, cy, r = 10, name, legend, value, min, max, def = min, steps, say, route, quiet, look = KNOB_WHITE, onChange }) => {
+const VoiceDial: React.FC<VoiceDialProps> = ({ id, cx, cy, r = 10, name, legend, value, min, max, def = min, steps, say, route, look = KNOB_WHITE, onChange }) => {
   const span = max - min, at = (v: number) => (span > 0 ? clamp01((v - min) / span) : 0);
   return (
     <g data-voice={id}>
       <EurorackKnob cx={cx} cy={cy} radius={r} value={at(value)} defaultValue={at(def)} label={name} look={look} steps={steps} paramKey={route && `upRoughTing.voice.${route}`}
         formatValue={(n) => say(Math.round(min + n * span))} onChange={(n) => onChange(Math.round(min + n * span))} />
       {wrap(legend).map((line, i) => <React.Fragment key={i}>{print(cx, cy + r + 12 + i * 11, line, { anchor: 'middle' })}</React.Fragment>)}
-      {quiet && <Ring x={cx + r + 3} y={cy - r + 2} />}
     </g>
   );
 };
@@ -92,7 +91,7 @@ export const UpRoughTingVoicePlates: React.FC<UpRoughTingVoicePlatesProps> = ({ 
     const p = tingVoiceParam(key)!;
     return (
       <VoiceDial key={key} id={key} cx={cx} cy={cy} r={r} name={p.label} legend={legend} value={tingVoiceValue(config, key)} min={p.min} max={p.max} def={p.def}
-        steps={p.options?.length} say={(v) => p.options?.[v - p.min] ?? (p.max > 255 ? shown(v) : String(v))} route={route} quiet={TING_VOICE_SILENT.has(key)}
+        steps={p.options?.length} say={(v) => p.options?.[v - p.min] ?? (p.max > 255 ? shown(v) : String(v))} route={route}
         onChange={(v) => change((now) => withTingVoiceValue(now, key, v))} />
     );
   };

@@ -9,7 +9,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
 import type { UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import {
-  TING_VOICE_EFFECTS, TING_VOICE_LFO_PARAMS, TING_VOICE_MOVERS, TING_VOICE_ONE, TING_VOICE_ROWS, TING_VOICE_SILENT, TING_VOICE_SLOT_KEYS,
+  TING_VOICE_EFFECTS, TING_VOICE_LFO_PARAMS, TING_VOICE_MOVERS, TING_VOICE_ONE, TING_VOICE_ROWS, TING_VOICE_SLOT_KEYS,
   tingVoiceDepthRange, tingVoiceParam, tingVoiceRows, tingVoiceRowValue, tingVoiceValue, withTingVoiceBus, withTingVoiceEffect, withTingVoiceRowMoved,
   withTingVoiceRowValue, withTingVoiceTarget, withTingVoiceValue, withoutTingVoiceRow, type TingVoiceMover,
 } from '@engine/upRoughTing/upRoughTingVoice';
@@ -54,7 +54,7 @@ export const UpRoughTingVoiceEditor: React.FC<UpRoughTingVoiceEditorProps> = ({ 
       );
     }
     return (
-      <Knob key={key} size="sm" label={TING_VOICE_SILENT.has(key) ? `${label} (no sound yet)` : label} value={value} min={p.min} max={p.max} defaultValue={p.def}
+      <Knob key={key} size="sm" label={label} value={value} min={p.min} max={p.max} defaultValue={p.def}
         paramKey={`upRoughTing.voice.${route}`} formatValue={p.max > 255 ? shown : undefined} onChange={set} />
     );
   };

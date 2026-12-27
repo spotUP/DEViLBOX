@@ -60,6 +60,8 @@ typedef struct {
   ur_kit_voice voice[UR_VOICES];
   ur_u32 send, send_out; /* a second work memory of the core: the same voices at the level of their send, into the effect */
   ur_fx fx;
+  const short *in[2];    /* a sound from outside for the main effect, left and right: `block` samples of 14 bits, or 0. Set before ur_render,
+                          * which uses the first `made` of them. The sound itself is not in the output, only what the effect makes of it. */
   ur_live_stage live;
   ur_u32 live_age;       /* the last note before the live loop was caught: it and the ones before it are in the loop */
   int live_late; /* the second half of the bar, at the last block */
@@ -115,7 +117,7 @@ void ur_all_off(ur_kit *k);
 void ur_punch(ur_kit *k, int punch, int pressure);
 /* The live loop (ur_live.h): UR_LIVE_ON catches the last bar of the output, UR_LIVE_OFF lets go at once, UR_LIVE_LEAVE on the next bar
  * line. Under it the song runs on unheard, and pads pressed from now on are heard over it. It goes on when the song stops and when the
- * tempo changes; ur_all_off ends it. Within a bar after a loop was let go a catch waits until that bar is full (live.wait). The microphone and voice sample are not in the kit's output, so they are not caught. */
+ * tempo changes; ur_all_off ends it. Within a bar after a loop was let go a catch waits until that bar is full (live.wait). The microphone and voice sample are not in the kit's output, so they are not caught; the main effect on them is. */
 void ur_live(ur_kit *k, int state);
 void ur_live_window(ur_kit *k, int size, int start); /* see ur_live_piece; a catch goes back to the whole bar */
 /* The player's other controls. They keep their value until the next call; ur_all_off lets go pressure and pedal.

@@ -7,6 +7,7 @@
 #include "m68kcpu.h"
 #include "hy_core_bin.h"
 #include "ur_kit.h"
+#include "up_rough_ting_feed.h"
 
 #define RETURN_ADDR 0x400u
 #define CORE 0x1000u
@@ -22,6 +23,13 @@ static ur_kit g_kit;
 static float g_now[BLOCK][2];
 static double g_phase, g_step; /* where in the block, and the way of one output sample */
 static int g_made, g_runs;     /* samples in the block */
+
+/* The voice section on its way to the main effect: made at the rate of the page, one segment behind the kit, which takes whole blocks */
+#define FEED 2048u
+#define SEGMENT 128 /* the longest one the worklet renders */
+static short g_feed[2][FEED];
+static unsigned g_fed, g_taken;
+static double g_part, g_sum[2]; /* the sample that is being filled */
 
 static ur_u32 call68k(void *host, int entry, const ur_u32 a[5], const ur_u32 d[3]) {
   int i;
@@ -50,13 +58,51 @@ int ur_wasm_start(int rate) {
   g_runs = 1;
   g_step = AH_PAULA_HZ / PERIOD / rate;
   g_phase = g_made = 0;
+  memset(g_feed, 0, sizeof g_feed);
+  g_part = g_sum[0] = g_sum[1] = 0;
+  g_taken = 0;
+  g_fed = (unsigned)(SEGMENT * g_step) + BLOCK + 2; /* what the kit can be ahead, so it never runs dry */
   return ur_init(&g_kit, ah_ram, KIT, STACK_TOP - STACK_SIZE, BLOCK, call68k, 0) && g_runs;
 }
 
+/* shortcut: a plain average down to the 28.6 kHz of the kit, so some of what lies above 14 kHz folds back; a filter when it is heard */
+void ur_feed(const short *left, const short *right, int frames, float gain) {
+  int i, c;
+  for (i = 0; i < frames; i++) {
+    double need = g_step;
+    while (need > 1e-9) {
+      const double part = need < 1 - g_part ? need : 1 - g_part;
+      if (left) { g_sum[0] += left[i] * part; g_sum[1] += right[i] * part; }
+      g_part += part;
+      need -= part;
+      if (g_part < 1 - 1e-9) continue;
+      if (g_fed - g_taken < FEED) {
+        for (c = 0; c < 2; c++) {
+          const double v = g_sum[c] * gain / 4; /* 16 to 14 bits */
+          g_feed[c][g_fed % FEED] = (short)(v > 8191 ? 8191 : v < -8192 ? -8192 : v);
+        }
+        g_fed++;
+      }
+      g_part = g_sum[0] = g_sum[1] = 0;
+    }
+  }
+}
+
 static void take_block(void) {
-  int i;
-  const ur_u32 out = ur_render(&g_kit);
+  static short in[2][BLOCK];
+  const int ready = g_fed - g_taken >= BLOCK;
+  int i, sounds = 0;
+  ur_u32 out;
+  for (i = 0; ready && i < BLOCK; i++) {
+    in[0][i] = g_feed[0][(g_taken + (unsigned)i) % FEED];
+    in[1][i] = g_feed[1][(g_taken + (unsigned)i) % FEED];
+    sounds |= in[0][i] | in[1][i];
+  }
+  g_kit.in[0] = sounds ? in[0] : 0; /* silence is no sound: the effect fades out and rests */
+  g_kit.in[1] = in[1];
+  out = ur_render(&g_kit);
   g_made = g_kit.made;
+  if (ready) g_taken += (unsigned)g_made;
   if (!g_runs) { memset(g_now, 0, sizeof g_now); return; }
   for (i = 0; i < g_made; i++) {
     const int8_t *s = (const int8_t *)ah_ram + out + i;

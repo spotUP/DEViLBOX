@@ -207,7 +207,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
   /** The chain and its values when they changed, and the slots whose sound or settings changed. */
   private sendVoice(): void {
     if (!this.ready || !this.worklet) return;
-    const state = tingVoiceState(this.config), text = `${state.rows} ${state.gain} ${state.level} ${state.table.join()}`;
+    const state = tingVoiceState(this.config), text = `${state.rows} ${state.gain} ${state.level} ${state.send} ${state.table.join()}`;
     if (text !== this.voice) {
       this.voice = text;
       this.worklet.port.postMessage({ type: 'voice', ...state });

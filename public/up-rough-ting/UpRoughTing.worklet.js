@@ -28,6 +28,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.inputBuffer = null;
     this.voiceGain = 1;
     this.voiceLevel = 1;
+    this.voiceSend = 0;
     this.voicePlaying = 0;
     this.live = 0;
     this.notes = new Map(); // id of the attack: { pad, key } of the note whose voice it still has
@@ -58,9 +59,10 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       case 'sounds': // the whole set, or with `added` more sounds beside it: { number, rate, channels, pcm: Int16Array }
         this.loadSounds(data.sounds, data.added);
         break;
-      case 'voice': // { table: Int32Array of ur_wasm_voice_table, rows, gain, level }
+      case 'voice': // { table: Int32Array of ur_wasm_voice_table, rows, gain, level, send }
         this.voiceGain = data.gain;
         this.voiceLevel = data.level;
+        this.voiceSend = data.send;
         new Int32Array(this.module.HEAPU8.buffer, this.module._ur_wasm_voice_table(), data.table.length).set(data.table);
         if (!this.module._ur_wasm_voice_apply(data.rows)) this.port.postMessage({ type: 'voiceShort' });
         break;
@@ -275,7 +277,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       const off = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
       const len = off > 0 ? off : numSamples - done;
       this.module._ur_wasm_render(this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
-      this.module._ur_wasm_voice_render(inL && inL + done * 4, inR && inR + done * 4, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len, this.voiceGain, this.voiceLevel);
+      this.module._ur_wasm_voice_render(inL && inL + done * 4, inR && inR + done * 4, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len, this.voiceGain, this.voiceLevel, this.voiceSend);
       done += len;
     }
     // the lights of the front: which pads sound, 12 bits a group
