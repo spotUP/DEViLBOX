@@ -148,7 +148,8 @@ describe('a SNES instrument with no sample chosen', () => {
     const before = level(await play('FurnaceSNES', {}), 0.15, 0.55), after = level(await play('FurnaceSNES', change), 0.15, 0.55);
     console.info(`[snes] ${name}: ${before.toFixed(1)} dB before, ${after.toFixed(1)} dB after`);
     expect(before).toBeGreaterThan(SILENT_DB);
-    expect(after).toBeGreaterThan(SILENT_DB);
+    // The old Use Note Map left a tail at -39.7 dB, 27 dB under the note: a silence limit does not see that.
+    expect(after).toBeGreaterThan(before - 6);
   }, 60_000);
 });
 
