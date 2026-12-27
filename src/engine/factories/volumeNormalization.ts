@@ -72,7 +72,9 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // Measured 2026-12-16 (fm1amb-wasm/test/fm1amb_host_test.c, 48 kHz, velocity 100, seconds 2-20 of each piece): loudest peak -1.9 dBFS
   // (Voices), others -7.6 to -10.8; RMS -12.9 to -27.6 dBFS. 0 keeps the loudest piece's peak near DUB-1's -1.5 dBFS.
   'Fm1Amb': 0,
-  'UpRoughTing': 0,      // The kit's own scale: one pad at 100 % is -6 dBFS
+  // Measured 2026-12-27: the core keeps one pad 6 dB under full scale, so at 0 a loop left at -26 LUFS / -18 dBFS peak,
+  // 15 dB under the same loop in the Sampler. +10 is the Sampler's own offset; the core's soft limit keeps the peak at -2 dBFS.
+  'UpRoughTing': 10,
   'Chordism': 4,         // Estimate, not measured: phase 1a smoke run gave Init -19.4 dBFS RMS (other presets -28 to -39) against Braids' -12.6 - 4
   'Monk': 8,             // Measured (monk host test, Jerry at A3): -20.4 dBFS RMS against Braids' -12.6
   'MdaDX10': 4,          // Initial estimate
