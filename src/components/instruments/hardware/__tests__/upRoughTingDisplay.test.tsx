@@ -89,7 +89,7 @@ describe('Up Rough Ting display', () => {
 
   it('never cuts a long name or a long message, and keeps the two spaces between pad and sound', () => {
     const name = 'Drums 5  471 a very long name of a sound that somebody recorded in a yard in the hills above the town, take 12, final, louder.wav';
-    const message = 'Kingston Night Shift: 37 pads read, 4 synth pads, not built yet. Patterns, scenes, pad changes: not read';
+    const message = 'Kingston Night Shift: 37 pads read, 4 synth pads left empty. Patterns, scenes, pad changes: not read';
     const lines = [name, 'Edit 3 of 6  Keys has no function yet', message, 'Fader Effect Send 90 (no sound yet)'];
     const rows = rowsOf(draw({ lines }));
     expect(words(rows.join(' '))).toBe(words(lines.join(' ')));

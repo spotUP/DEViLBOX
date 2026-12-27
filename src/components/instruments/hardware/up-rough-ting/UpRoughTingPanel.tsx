@@ -8,7 +8,6 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { notify } from '@stores/useNotificationStore';
-import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useUpRoughTingStore } from '@stores/useUpRoughTingStore';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -36,7 +35,7 @@ import { TING_FIRST_SYNTH_NUMBER, TING_SYNTH_NAMES } from '@engine/upRoughTing/u
 import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
 import { UpRoughTingKeysEditor } from './UpRoughTingKeysEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
-import { tingRecord, tingRecordTogether } from './tingRecord';
+import { songHasNoNotes, tingRecord, tingRecordTogether, writeTingStarts } from './tingRecord';
 import { TingViewSwitch, UpRoughTingDesktop, tingPadName, useTingView } from './UpRoughTingDesktop';
 
 /** `voice`: a control of the voice section (upRoughTingVoice.ts). */
@@ -278,7 +277,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const followPack = (tempo?: number): void => {
     const { bpm, setBPM } = useTransportStore.getState();
     if (!tempo || tempo === bpm) return;
-    if (!useTrackerStore.getState().patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.note)))) { setBPM(tempo); return; }
+    if (songHasNoNotes()) { setBPM(tempo); return; }
     const semitones = Math.round(12 * Math.log2(bpm / tempo));
     if (semitones) notify.warning(`The pack is ${tempo} BPM, the song ${bpm} BPM: loops play ${Math.abs(semitones)} semitones ${semitones > 0 ? 'higher' : 'lower'}. At ${tempo} BPM they keep their pitch.`);
   };
@@ -342,7 +341,15 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     if (!opened) return;
     synthOf()?.triggerRelease();
     try { replaceKit(`Open project ${project.name}`, (now) => withTingProject(now, opened, project)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
-    setTold(`${project.name}: ${project.pads.length} pads read${project.other ? `, ${project.other} synth pads, not built yet` : ''}. Patterns, scenes, pad changes: not read`);
+    const { synths = 0, starts = [], other } = project;
+    const written = writeTingStarts(instrumentId, starts);
+    setTold([
+      `${project.name}: ${project.pads.length} pads read`,
+      ...(synths ? [`${synths} synth pads left empty`] : []),
+      ...(other ? [`${other} pads without their sound`] : []),
+      ...(starts.length ? [`${written} of ${starts.length} start loops written on row 0`] : []),
+    ].join(', ') + '. Patterns, scenes, pad changes: not read');
+    if (written < starts.length) notify.warning(`${starts.length - written} loops that start with ${project.name} are not in the pattern: ${written ? 'there is no free channel for them.' : 'the song has notes already, or its format cannot hold them.'}`);
     setListed(null);
   };
 

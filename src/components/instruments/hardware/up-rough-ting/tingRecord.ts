@@ -9,7 +9,7 @@ import { midiToNoteValue } from '@/lib/tracker/noteValue';
 import { cellAt, NOTE_OFF, placeOf, planNow, recordNote, recordsAtPlayhead, windowMayWrite, writeOff, type Place, type Written } from '@/lib/tracker/recordNote';
 import { getToneEngine } from '@engine/ToneEngine';
 import type { UpRoughTingSynth } from '@engine/upRoughTing/UpRoughTingSynth';
-import { TING_GROUP_PADS, TING_PLAY_LOOP, tingNotePatch, tingPlayed, tingValue } from '@engine/upRoughTing/upRoughTingKit';
+import { TING_GROUP_PADS, TING_PLAY_LOOP, tingFilePad, tingNotePatch, tingPlayed, tingValue } from '@engine/upRoughTing/upRoughTingKit';
 import { UP_ROUGH_TING_FIRST_NOTE } from '@engine/upRoughTing/upRoughTingParams';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useEditorStore } from '@stores/useEditorStore';
@@ -119,4 +119,27 @@ export function tingRecordTogether(instrumentId: number, keys: readonly number[]
     moveCursorToRow(rowIndex);
   }
   if (next !== rowIndex) useCursorStore.getState().moveCursorToRow(next);
+}
+
+/** No note stands in the song. */
+export const songHasNoNotes = (): boolean => !useTrackerStore.getState().patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.note)));
+
+/**
+ * The loops that start with a project of a pack (pads as the file counts them), as notes on row 0 of the first pattern: group A
+ * from channel 1, B from 2, C from 3, D from 4. Only into a song without notes. Returns how many were written.
+ */
+export function writeTingStarts(instrumentId: number, starts: readonly number[]): number {
+  const { patterns, patternOrder, setCell } = useTrackerStore.getState();
+  const first = patternOrder[0] ?? 0, channels = patterns[first]?.channels.length ?? 0;
+  if (!windowMayWrite() || !songHasNoNotes()) return 0;
+  const taken = new Set<number>();
+  for (const filePad of starts) {
+    const pad = tingFilePad(filePad), note = midiToNoteValue(UP_ROUGH_TING_FIRST_NOTE + pad);
+    let channel = Math.floor(pad / TING_GROUP_PADS);
+    while (taken.has(channel)) channel++;
+    if (channel >= channels) continue;
+    setCell(channel, 0, { note, instrument: instrumentId }, first);
+    if (cellAt({ pattern: first, row: 0 }, channel)?.note === note) taken.add(channel); // the song format can refuse it
+  }
+  return taken.size;
 }

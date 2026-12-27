@@ -230,6 +230,12 @@ export function withoutTingHeard(config: UpRoughTingConfig, opened: readonly UpR
   return { ...config, pad: pads, sounds: [...opened, ...(config.sounds ?? []).filter((s) => !had.has(s.number) && used.has(s.number))] };
 }
 
+/** The pad of a file's pad: a project counts from key 7, we count from the lowest note. */
+export const tingFilePad = (filePad: number): number => {
+  const key = filePad % TING_GROUP_PADS;
+  return filePad - key + TING_KEY_PLACES[key];
+};
+
 /**
  * A project of a .pak on the pads: each pad gets the sound the project names for it, with the sound's own settings, and the
  * other pads become empty. Keys goes off: each pad plays its own sound.
@@ -238,7 +244,7 @@ export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, p
   let next = withTingKeys(config, { on: false });
   for (let filePad = 0; filePad < UP_ROUGH_TING_BLOCKS.pad; filePad++) {
     const own = project.pads.find((p) => p.pad === filePad)?.sound;
-    const key = filePad % TING_GROUP_PADS, pad = filePad - key + TING_KEY_PLACES[key];
+    const pad = tingFilePad(filePad);
     const at = own ? open.pack.sounds.findIndex((s) => s.number === own) : -1;
     next = withTingSound(next, pad, at >= 0 ? open.numbers[at] : 0, open);
   }

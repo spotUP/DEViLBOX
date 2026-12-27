@@ -27,6 +27,7 @@ import { withTingKeys } from '@engine/upRoughTing/upRoughTingKit';
 import type { UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { UpRoughTingPanel } from '../up-rough-ting/UpRoughTingPanel';
+import { writeTingStarts } from '../up-rough-ting/tingRecord';
 
 const ID = 1, OFF = 97, LOOP = 3, KEY = 1;
 const SOUND = { number: 1, name: 'one', rate: 22050, channels: 1 as const, pcm: btoa('\0'.repeat(300)) };
@@ -385,5 +386,21 @@ describe('Up Rough Ting Note Repeat in record mode', () => {
       act(() => { vi.advanceTimersByTime(1000); });
       expect(written()).toEqual([`0:4:${PAD7}`, `0:6:${PAD7}`, `0:8:${PAD7}`]);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('The loops that start with a project of a pack', () => {
+  it('stand on row 0, each group from its own channel, and never in a song that has notes', () => {
+    // the file counts from key 7: pad 0 is place 9 of group A, pad 9 is its lowest, pad 21 the lowest of group B
+    expect(writeTingStarts(ID, [0, 21])).toBe(2);
+    expect(written()).toEqual([`0:0:${PAD7}`, `1:0:${midiToNoteValue(36 + 12)}`]);
+    expect(cell(0, 0).instrument).toBe(ID);
+    expect(writeTingStarts(ID, [1])).toBe(0);
+    expect(written()).toHaveLength(2);
+  });
+
+  it('two of one group take two channels', () => {
+    expect(writeTingStarts(ID, [0, 1])).toBe(2);
+    expect(written()).toEqual([`0:0:${PAD7}`, `1:0:${PAD8}`]);
   });
 });
