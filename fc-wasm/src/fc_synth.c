@@ -467,7 +467,8 @@ void fc_render(void* ctxPtr, int handle, float* outL, float* outR, int numSample
             c->length = c->loopStart + c->loopLength;
             if (np >= c->length && c->loopLength > 0) { np = c->loopStart + (np - c->loopStart) % c->loopLength; break; }
           }
-          c->pos = (uint64_t)np << 16;
+          /* keep the fraction, or each pass plays long by an amount set by the device rate */
+          c->pos = ((uint64_t)np << 16) | (c->pos & 0xffff);
         } else c->active = 0;
       }
     }

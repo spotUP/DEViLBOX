@@ -479,11 +479,11 @@ int rh_render(void *ctxPtr, int handle, float *outL, float *outR, int numSamples
 
     if (idx >= p->ins.sampleLen) {
       if (p->ins.loopOffset >= 0) {
-        /* Loop: jump back to loopOffset */
+        /* Loop: jump back to loopOffset and keep the fraction, or each pass plays long by an amount set by the device rate */
         while (idx >= p->ins.sampleLen) {
           idx -= (p->ins.sampleLen - (int)p->ins.loopOffset);
         }
-        p->phase = (float)idx;
+        p->phase = (float)idx + (p->phase - floorf(p->phase));
       } else {
         /* No loop: silence */
         p->playing = 0;
