@@ -78,8 +78,8 @@ export interface SynthEffectDeps {
   getChannelCount(): number;
   /** The format store's editor mode: decides whether `volume` is an XM byte (0x10-0x50) or a raw 0-64 level */
   getEditorMode(): string | null;
-  /** Set frequency on a synth channel via ToneEngine */
-  applySynthFrequency(instrumentId: number, frequency: number, channelIndex: number, rampTime?: number): void;
+  /** Set frequency on a synth channel via ToneEngine at the audio time of the tick (rows are reported ahead of their sound) */
+  applySynthFrequency(instrumentId: number, frequency: number, channelIndex: number, rampTime: number | undefined, time: number): void;
   /** The instrument's default volume (0-64): where a note with that instrument starts */
   getInstrumentDefaultVolume(instrumentId: number): number;
   /** Does this instrument's note velocity carry the note's volume (a SoundFont or SFZ player)? */
@@ -270,7 +270,7 @@ export class SynthEffectProcessor {
           // Asked per instrument and kept over stop and seek: the synth holds the bend, not the channel.
           const sent = this.sentPitches.get(pitchKey(ch, instId)) ?? 0;
           if (sent > 0 && sent !== baseFreq) {
-            this.sendFrequency(ch, state, baseFreq);
+            this.sendFrequency(ch, state, baseFreq, time);
           } else {
             state.sentFrequency = baseFreq;
             this.sentPitches.set(pitchKey(ch, instId), baseFreq);
@@ -279,7 +279,7 @@ export class SynthEffectProcessor {
       } else if (state.sentFrequency > 0 && state.sentFrequency !== state.currentFrequency) {
         // Like FT2 and ProTracker, every row starts at the real pitch: a vibrato or arpeggio offset
         // left by the previous row must not stay on the voice once the effect stops.
-        this.sendFrequency(ch, state, state.currentFrequency);
+        this.sendFrequency(ch, state, state.currentFrequency, time);
       }
 
       // FT2: a note with an instrument starts at the instrument's default volume; a note
@@ -395,12 +395,12 @@ export class SynthEffectProcessor {
           case EFX_FINE_PORTA_UP:
             if (subParam !== 0) state.finePortaUpSpeed = subParam;
             state.currentFrequency *= Math.pow(FREQ_RATIO_PER_PERIOD_UNIT, state.finePortaUpSpeed * 4);
-            this.sendFrequency(ch, state, state.currentFrequency, 0.002);
+            this.sendFrequency(ch, state, state.currentFrequency, time, 0.002);
             break;
           case EFX_FINE_PORTA_DOWN:
             if (subParam !== 0) state.finePortaDownSpeed = subParam;
             state.currentFrequency /= Math.pow(FREQ_RATIO_PER_PERIOD_UNIT, state.finePortaDownSpeed * 4);
-            this.sendFrequency(ch, state, state.currentFrequency, 0.002);
+            this.sendFrequency(ch, state, state.currentFrequency, time, 0.002);
             break;
           case EFX_VIBRATO_WAVEFORM:
             state.vibratoWaveform = subParam & 0x03;
@@ -455,27 +455,27 @@ export class SynthEffectProcessor {
       switch (state.effectType) {
         case FX_ARPEGGIO:
           if (state.arpeggioX !== 0 || state.arpeggioY !== 0) {
-            this.processArpeggio(ch, state, tick);
+            this.processArpeggio(ch, state, tick, time);
           }
           break;
         case FX_PORTA_UP:
-          this.processPortaUp(ch, state);
+          this.processPortaUp(ch, state, time);
           break;
         case FX_PORTA_DOWN:
-          this.processPortaDown(ch, state);
+          this.processPortaDown(ch, state, time);
           break;
         case FX_TONE_PORTA:
-          this.processTonePorta(ch, state);
+          this.processTonePorta(ch, state, time);
           break;
         case FX_VIBRATO:
-          this.processVibrato(ch, state);
+          this.processVibrato(ch, state, time);
           break;
         case FX_TONE_PORTA_VOL_SLIDE:
-          this.processTonePorta(ch, state);
+          this.processTonePorta(ch, state, time);
           this.processVolSlide(ch, state, time);
           break;
         case FX_VIBRATO_VOL_SLIDE:
-          this.processVibrato(ch, state);
+          this.processVibrato(ch, state, time);
           this.processVolSlide(ch, state, time);
           break;
         case FX_TREMOLO:
@@ -518,34 +518,34 @@ export class SynthEffectProcessor {
   // Individual effect processors
   // ============================================================
 
-  private processArpeggio(ch: number, state: EffectChannelState, tick: number): void {
+  private processArpeggio(ch: number, state: EffectChannelState, tick: number, time: number): void {
     const phase = tick % 3;
     let freq = state.currentFrequency;
     if (phase === 1) freq *= Math.pow(2, state.arpeggioX / 12);
     else if (phase === 2) freq *= Math.pow(2, state.arpeggioY / 12);
 
-    this.sendFrequency(ch, state, freq);
+    this.sendFrequency(ch, state, freq, time);
   }
 
-  private sendFrequency(ch: number, state: EffectChannelState, freq: number, rampTime?: number): void {
+  private sendFrequency(ch: number, state: EffectChannelState, freq: number, time: number, rampTime?: number): void {
     state.sentFrequency = freq;
     this.sentPitches.set(pitchKey(ch, state.instrumentId), freq);
-    this.deps.applySynthFrequency(state.instrumentId, freq, ch, rampTime);
+    this.deps.applySynthFrequency(state.instrumentId, freq, ch, rampTime, time);
   }
 
-  private processPortaUp(ch: number, state: EffectChannelState): void {
+  private processPortaUp(ch: number, state: EffectChannelState, time: number): void {
     state.currentFrequency *= Math.pow(FREQ_RATIO_PER_PERIOD_UNIT, state.portaSpeed * 4);
     state.currentFrequency = Math.min(state.currentFrequency, 22050);
-    this.sendFrequency(ch, state, state.currentFrequency, 0.002);
+    this.sendFrequency(ch, state, state.currentFrequency, time, 0.002);
   }
 
-  private processPortaDown(ch: number, state: EffectChannelState): void {
+  private processPortaDown(ch: number, state: EffectChannelState, time: number): void {
     state.currentFrequency /= Math.pow(FREQ_RATIO_PER_PERIOD_UNIT, state.portaSpeed * 4);
     state.currentFrequency = Math.max(state.currentFrequency, 1);
-    this.sendFrequency(ch, state, state.currentFrequency, 0.002);
+    this.sendFrequency(ch, state, state.currentFrequency, time, 0.002);
   }
 
-  private processTonePorta(ch: number, state: EffectChannelState): void {
+  private processTonePorta(ch: number, state: EffectChannelState, time: number): void {
     if (!state.portaActive || state.portaTarget <= 0) return;
 
     const slideAmount = Math.pow(FREQ_RATIO_PER_PERIOD_UNIT, state.portaSpeed * 4);
@@ -564,10 +564,10 @@ export class SynthEffectProcessor {
       }
     }
 
-    this.sendFrequency(ch, state, state.currentFrequency, 0.002);
+    this.sendFrequency(ch, state, state.currentFrequency, time, 0.002);
   }
 
-  private processVibrato(ch: number, state: EffectChannelState): void {
+  private processVibrato(ch: number, state: EffectChannelState, time: number): void {
     // Advance phase (XM: speed is multiplied by 4 internally)
     state.vibratoPos = (state.vibratoPos + state.vibratoSpeed * 4) & 0xFF;
 
@@ -594,7 +594,7 @@ export class SynthEffectProcessor {
     const freqMultiplier = Math.pow(FREQ_RATIO_PER_PERIOD_UNIT, sign * periodDelta);
 
     const freq = state.currentFrequency * freqMultiplier;
-    this.sendFrequency(ch, state, freq, 0.002);
+    this.sendFrequency(ch, state, freq, time, 0.002);
   }
 
   private processTremolo(ch: number, state: EffectChannelState, time: number): void {

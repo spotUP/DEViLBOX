@@ -1845,6 +1845,9 @@ const chipVibrato = (vibrato?: Partial<ChipSynthConfig['vibrato']>) => {
   return { frequency: speed, depth: Math.min(1, depth / 100), wet: depth > 0 ? 1 : 0 };
 };
 
+/** A note asked for this close to now is a played key: its arpeggio starts and stops without waiting for the ticker. */
+const ARP_ACTS_NOW_SECONDS = 0.02;
+
 export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const chipConfig = config.chipSynth || DEFAULT_CHIP_SYNTH;
   // Live arpeggio config: presets and the editor change it after build (applyConfig/updateArpeggio).
@@ -1994,13 +1997,24 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   };
   if (arpeggioConfig?.enabled) ensureArpeggioEngine();
 
+  // The tracker asks for notes ahead of their time, and the arpeggio holds one state: starts and stops wait for their
+  // time on the context clock, in the order they were asked, as a PolySynth's own notes do. A key played now acts now.
+  const waiting = new Set<number>();
+  const dropWaiting = (): void => { waiting.forEach((id) => synth.context.clearTimeout(id)); waiting.clear(); };
+  const atTime = (time: number | undefined, act: () => void): void => {
+    const wait = time === undefined ? 0 : time - synth.now();
+    if (wait <= ARP_ACTS_NOW_SECONDS) { act(); return; }
+    const id = synth.context.setTimeout(() => { waiting.delete(id); act(); }, wait);
+    waiting.add(id);
+  };
+
   // A preset or editor edit can turn the arpeggio on after the voice was built: create the
   // engine on demand, and release held arp notes when it is turned off.
   const applyArpeggio = (newConfig: typeof arpeggioConfig): void => {
     if (!newConfig) return;
     arpeggioConfig = newConfig;
     if (newConfig.enabled) ensureArpeggioEngine();
-    else if (arpeggioEngine) { arpeggioEngine.stopAll(); lastArpNote = null; }
+    else if (arpeggioEngine) { dropWaiting(); arpeggioEngine.stopAll(); lastArpNote = null; }
     arpeggioEngine?.updateConfig(newConfig);
   };
 
@@ -2009,16 +2023,14 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
       if (arpeggioEngine && arpeggioConfig?.enabled) {
         // Start arpeggiator instead of direct note
-        pressKey(time, () => arpeggioEngine?.start(note, velocity ?? 1));
+        atTime(time, () => pressKey(time, () => arpeggioEngine?.start(note, velocity ?? 1, time)));
         // Schedule stop after duration
         if (duration && typeof duration === 'number') {
           // Audio-clock timeout, not a Transport event: the Transport is stopped
           // during live preview and would never fire the stop.
           // The synth's own context, never the global one (an offline render may have swapped it).
-          const delay = Math.max(0, (time ?? synth.now()) + duration - synth.now());
-          synth.context.setTimeout(() => {
-            arpeggioEngine?.stop(note);
-          }, delay);
+          const end = (time ?? synth.now()) + duration;
+          atTime(end, () => arpeggioEngine?.stop(note, end));
         }
       } else {
         // Release any existing voice for this note first to prevent voice leak
@@ -2028,7 +2040,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
       if (arpeggioEngine && arpeggioConfig?.enabled) {
-        pressKey(time, () => arpeggioEngine?.start(note, velocity ?? 1));
+        atTime(time, () => pressKey(time, () => arpeggioEngine?.start(note, velocity ?? 1, time)));
       } else {
         // Release any existing voice for this note first to prevent voice leak
         try { synth.triggerRelease(note, time); } catch { /* ignore */ }
@@ -2037,12 +2049,13 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     },
     triggerRelease: (note: string, time?: number) => {
       if (arpeggioEngine && arpeggioConfig?.enabled) {
-        arpeggioEngine.stop(note);
+        atTime(time, () => arpeggioEngine?.stop(note, time));
       } else {
         synth.triggerRelease(note, time);
       }
     },
     releaseAll: () => {
+      dropWaiting();
       if (arpeggioEngine) {
         arpeggioEngine.stopAll();
       }
@@ -2052,6 +2065,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     connect: (dest: Tone.InputNode) => synth.connect(dest),
     disconnect: (dest?: Tone.InputNode) => synth.disconnect(dest),
     dispose: () => {
+      dropWaiting();
       if (arpeggioEngine) {
         arpeggioEngine.dispose();
       }

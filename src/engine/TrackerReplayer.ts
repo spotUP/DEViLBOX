@@ -3522,8 +3522,8 @@ export class TrackerReplayer {
               },
               getChannelCount: () => replayer.channels.length,
               getEditorMode: () => useFormatStore.getState().editorMode ?? null,
-              applySynthFrequency: (instrumentId, frequency, channelIndex, rampTime) => {
-                try { getToneEngine().applySynthFrequency(instrumentId, frequency, channelIndex, rampTime); }
+              applySynthFrequency: (instrumentId, frequency, channelIndex, rampTime, time) => {
+                try { getToneEngine().applySynthFrequency(instrumentId, frequency, channelIndex, rampTime, time); }
                 catch { /* ToneEngine not ready */ }
               },
               noteVolumeIsVelocity: (instrumentId) =>

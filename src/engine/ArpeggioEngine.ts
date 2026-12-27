@@ -266,9 +266,9 @@ export class ArpeggioEngine {
   }
 
   /**
-   * Start the arpeggiator with a base note
+   * Start the arpeggiator with a base note; the first step plays at `time` (default now)
    */
-  public start(note: string, velocity: number = 1): void {
+  public start(note: string, velocity: number = 1, time?: number): void {
     if (this.isPlaying) {
       // If already playing, update base note (allows legato)
       this.baseNote = note;
@@ -294,13 +294,13 @@ export class ArpeggioEngine {
       callback: (time: number) => this.processStep(time),
       frequency: 1 / Tone.Time(interval).toSeconds(),
     });
-    this.loop.start();
+    this.loop.start(time);
   }
 
   /**
-   * Stop the arpeggiator for a specific note
+   * Stop the arpeggiator for a specific note; the sounding step is released at `time` (default now)
    */
-  public stop(note?: string): void {
+  public stop(note?: string, time?: number): void {
     if (note) {
       this.heldNotes.delete(note);
 
@@ -316,7 +316,7 @@ export class ArpeggioEngine {
 
     // Release current note
     if (this.currentPlayingNote && this.onNoteOff) {
-      this.onNoteOff(this.currentPlayingNote);
+      this.onNoteOff(this.currentPlayingNote, time);
       this.currentPlayingNote = null;
     }
 

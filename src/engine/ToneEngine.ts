@@ -39,7 +39,7 @@ import { getChannelFilterManager } from './ChannelFilterManager';
 import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, startKeySample, keySampleRingsOut, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
-import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
+import { soundingToneVoices, trackToneVoices, untrackToneVoices, voiceSourceOf } from './tone/toneVoiceProbe';
 import { cutToneNote, releaseToneNote } from './tone/toneNoteCut';
 import { createToneSynthNode, toneVoiceTypeOf } from './tone/toneSynthKnobs';
 import { createSuperSawMono } from './factories/ToneJSSynthFactory';
@@ -304,6 +304,9 @@ function releaseOneKey(instrument: unknown, note: string | undefined, time?: num
   synth.releaseNote(note, time);
   return true;
 }
+
+/** Context timeouts run on Tone's ticker, up to one update interval (50 ms) late: queue a PolySynth pitch bend this far ahead. */
+const POLY_BEND_LEAD_SECONDS = 0.06;
 
 export class ToneEngine {
   private static instance: ToneEngine | null = null;
@@ -6382,8 +6385,9 @@ export class ToneEngine {
    * @param frequency - Target frequency in Hz
    * @param channelIndex - Channel index for per-channel synths
    * @param rampTime - If provided, ramp to the frequency over this duration
+   * @param time - Audio time the pitch takes effect; the tracker reports rows ahead of their sound. Omitted: now.
    */
-  public applySynthFrequency(instrumentId: number, frequency: number, channelIndex?: number, rampTime?: number): void {
+  public applySynthFrequency(instrumentId: number, frequency: number, channelIndex?: number, rampTime?: number, time?: number): void {
     const key = this.getInstrumentKey(instrumentId, channelIndex);
     let instrument = this.instruments.get(key);
     
@@ -6395,30 +6399,55 @@ export class ToneEngine {
     
     if (!instrument) return;
 
+    // Read now: by the time a waiting bend runs, the next row's note may be recorded already.
+    const noteHz = channelIndex === undefined ? 0 : this.getChannelLastNoteFrequency(channelIndex);
+
     // DevilboxSynth (WASM synths): use setFrequency if available
+    // shortcut: setFrequency takes no time, so the bend acts now; give it one when a WASM synth's bends must meet a row.
     if (isDevilboxSynth(instrument)) {
       if (instrument.setFrequency) {
-        const noteHz = channelIndex === undefined ? 0 : this.getChannelLastNoteFrequency(channelIndex);
         instrument.setFrequency(frequency, rampTime, noteHz || undefined);
       }
       return;
     }
 
-    const safeTime = this.getSafeTime() ?? Tone.now();
-
     const hz = frequency * masterTuningRatio(); // a DevilboxSynth above is tuned on the synth bus instead
+    const ahead = time === undefined ? 0 : time - Tone.now();
+    const at = time !== undefined && ahead > 0 ? time : this.getSafeTime() ?? Tone.now();
+    const sounding: object = instrument;
+    const bent = new Set<object>();
     // Tone synths: the sounding voices behind any factory wrapper (each held PolySynth voice, or the mono synth).
-    for (const voice of soundingToneVoices(instrument)) {
-      const v = voice as { frequency?: unknown; oscillator?: { frequency?: unknown }; voice0?: { oscillator?: { frequency?: unknown } } };
-      const freqParam = (v.frequency ?? v.oscillator?.frequency ?? v.voice0?.oscillator?.frequency) as Tone.Param<'frequency'> | undefined;
-      if (!freqParam || typeof freqParam.setValueAtTime !== 'function') continue;
-      if (rampTime && typeof freqParam.exponentialRampToValueAtTime === 'function') {
-        freqParam.exponentialRampToValueAtTime(Math.max(0.01, hz), safeTime + rampTime);
-      } else {
-        freqParam.setValueAtTime(hz, safeTime);
+    const bend = () => {
+      for (const { voice, midi } of soundingToneVoices(sounding)) {
+        if (bent.has(voice)) continue;
+        bent.add(voice);
+        const v = voice as { frequency?: unknown; oscillator?: { frequency?: unknown }; voice0?: { oscillator?: { frequency?: unknown } } };
+        const freqParam = (v.frequency ?? v.oscillator?.frequency ?? v.voice0?.oscillator?.frequency) as Tone.Param<'frequency'> | undefined;
+        if (!freqParam || typeof freqParam.setValueAtTime !== 'function') continue;
+        // A voice of the synth's own arpeggio plays away from the channel's note: it bends by the same interval.
+        const voiceHz = midi !== undefined && noteHz > 0 ? hz * (440 * Math.pow(2, (midi - 69) / 12)) / noteHz : hz;
+        if (rampTime && typeof freqParam.exponentialRampToValueAtTime === 'function') {
+          // A ramp starts at the event before it: hold the pitch up to `at`, or it would glide there from now on.
+          if (ahead > 0) freqParam.setValueAtTime(freqParam.getValueAtTime(at), at);
+          freqParam.exponentialRampToValueAtTime(Math.max(0.01, voiceHz), at + rampTime);
+        } else {
+          freqParam.setValueAtTime(voiceHz, at);
+        }
       }
+    };
+
+    const poly = voiceSourceOf(instrument) as { _activeVoices?: unknown; context?: Tone.BaseContext };
+    if (ahead <= 0 || !Array.isArray(poly._activeVoices)) {
+      bend();
+      return;
     }
+    // A PolySynth voice exists only from its own start time on. The first pass runs early enough that a late ticker
+    // still meets `at`; the second takes the voices that started in between.
+    const context = poly.context ?? Tone.getContext();
+    context.setTimeout(bend, Math.max(0, ahead - POLY_BEND_LEAD_SECONDS));
+    context.setTimeout(bend, ahead);
   }
+
 
   // ============================================
   // END EFFECT COMMAND SUPPORT

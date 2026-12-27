@@ -129,11 +129,12 @@ export function voiceFilterOf(instrument: object): (FilterLike & { set?: (o: Rec
 /**
  * The Tone voices that sound now: the held (unreleased) voices of a PolySynth, else the wrapped mono instrument itself.
  * Pitch effects bend these (a PolySynth's _activeVoices entries are `{ midi, voice, released }`, not voices).
+ * `midi` is the note a PolySynth voice was started with.
  */
-export function soundingToneVoices(instrument: object): object[] {
+export function soundingToneVoices(instrument: object): Array<{ voice: object; midi?: number }> {
   const source = voiceSourceOf(instrument) as Partial<PolyInternals>;
-  if (!Array.isArray(source._activeVoices)) return [source];
-  return source._activeVoices.filter((e) => !e.released).map((e) => e.voice);
+  if (!Array.isArray(source._activeVoices)) return [{ voice: source }];
+  return source._activeVoices.filter((e) => !e.released).map((e) => ({ voice: e.voice, midi: e.midi }));
 }
 
 /** Tag a factory wrapper with the Tone instrument it hides, so the probe can patch and read it. Returns the wrapper. */
