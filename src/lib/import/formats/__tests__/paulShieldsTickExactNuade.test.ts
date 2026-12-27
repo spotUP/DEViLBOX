@@ -18,7 +18,7 @@ const TICK = RATE / 50;
 const ENVELOPE_END = 0x80;
 /** PshPlayer (third-party/nuade/include/nuade/players/paulshields.h) in wasm32: field offsets of the player state. */
 const AT = {
-  samples: 36, sampleSize: 20, voices: 552, voiceSize: 104, paula: 968, paulaSize: 28, paulaPeriod: 6,
+  samples: 36, sampleSize: 20, voices: 560, voiceSize: 104, paula: 976, paulaSize: 28, paulaPeriod: 6,
   dmaPending: 3, direct: 2, noteOffset: 6, sample: 12, stream: 40, period: 58, periodSlide: 64, pitchRestart: 72, pitchInterval: 80,
 };
 

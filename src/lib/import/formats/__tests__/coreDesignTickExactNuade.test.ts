@@ -13,9 +13,10 @@ import { parseCoreDesignFile, readCoreDesignGrid } from '../CoreDesignParser';
 const RATE = 48000;
 /** Offset of the code hunk in the file: the player's offsets count from it. */
 const CODE = 32;
-/** CdPlayer (third-party/nuade/include/nuade/players/coredesign.h) in wasm32, counted from the end of the state. */
-const TRACK = { size: 44, count: 3, fromEnd: 8 + 3 * 44, patternPos: 8, instrument: 12, noteTicks: 27, active: 28 };
-const VOICE = { size: 64, count: 4, period: 32 };
+/** CdPlayer (third-party/nuade/include/nuade/players/coredesign.h) in wasm32, with the `file_size` patch 0022 adds. Counted from
+ * the start: the state's size is its allocation's, which is rounded up. */
+const TRACK = { at: 340, size: 44, count: 3, patternPos: 8, instrument: 12, noteTicks: 27, active: 28 };
+const VOICE = { at: 84, size: 64, period: 32 };
 
 describe('Core Design: the pattern grid is what the player plays', () => {
   it.each(['dynamite dux.core', 'action fighter.core', 'rick dangerous.core'])('%s', async (name) => {
@@ -35,7 +36,7 @@ describe('Core Design: the pattern grid is what the player plays', () => {
     expect(nu.start(grid.subsong)).not.toBe(false);
     const size = nu.m._nw_state_size();
     const buf = nu.m._malloc(size);
-    const tracks = size - TRACK.fromEnd, voices = tracks - VOICE.count * VOICE.size;
+    const tracks = TRACK.at, voices = VOICE.at;
     const read = () => { nu.m._nw_state_read(0, size, buf); return new DataView(nu.m.HEAPU8.slice(buf, buf + size).buffer); };
     const wrong: string[] = [];
     const shown = [1, 1, 1];
@@ -44,7 +45,7 @@ describe('Core Design: the pattern grid is what the player plays', () => {
       if (!nu.render(240, false).frames) break;
       const s = read();
       let changed = false;
-      for (let i = tracks; i < size - 8; i++) changed ||= s.getUint8(i) !== before.getUint8(i);
+      for (let i = tracks; i < tracks + TRACK.count * TRACK.size; i++) changed ||= s.getUint8(i) !== before.getUint8(i);
       if (!changed) continue;
       tick++;
       for (let c = 0; c < TRACK.count; c++) {
