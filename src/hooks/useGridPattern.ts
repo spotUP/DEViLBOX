@@ -168,6 +168,32 @@ export function gridToTrackerCells(pattern: GridPattern, instrumentId: number = 
   });
 }
 
+export type GridPatternApi = ReturnType<typeof useGridPattern>;
+
+/**
+ * The keys of a step that holds a note, the same in both views of the grid: A accent, S slide, T tie, M mute,
+ * H hammer, O octave (0, +1, -1), V velocity back to 100, + and - velocity by 10. True when `key` was one of them.
+ */
+export function gridStepKey(
+  key: string, stepIndex: number, step: GridStep | undefined,
+  grid: Pick<GridPatternApi, 'toggleAccent' | 'toggleSlide' | 'toggleTie' | 'toggleMute' | 'toggleHammer' | 'setOctaveShift' | 'setVelocity'>,
+): boolean {
+  const octave = step?.octaveShift ?? 0;
+  const velocity = step?.velocity ?? 100;
+  switch (key.toLowerCase()) {
+    case 'a': grid.toggleAccent(stepIndex); return true;
+    case 's': grid.toggleSlide(stepIndex); return true;
+    case 't': grid.toggleTie(stepIndex); return true;
+    case 'm': grid.toggleMute(stepIndex); return true;
+    case 'h': grid.toggleHammer(stepIndex); return true;
+    case 'o': grid.setOctaveShift(stepIndex, octave === 0 ? 1 : octave === 1 ? -1 : 0); return true;
+    case 'v': grid.setVelocity(stepIndex, 100); return true;
+    case '+': case '=': grid.setVelocity(stepIndex, Math.min(127, velocity + 10)); return true;
+    case '-': case '_': grid.setVelocity(stepIndex, Math.max(1, velocity - 10)); return true;
+    default: return false;
+  }
+}
+
 /**
  * Hook to manage grid pattern state
  */

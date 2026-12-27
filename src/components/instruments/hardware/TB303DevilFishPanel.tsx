@@ -428,6 +428,45 @@ const boxStyle = ([x0, y0, x1, y1]: readonly [number, number, number, number], h
 const CLASSIC = new Set(['Tone', 'Cutoff', 'Resonance', 'Envelope Modulation', 'Decay', 'Accent', 'Level']);
 const idle = (): void => {};
 
+/** The keys of a front that do nothing here: drawn, not pressable. */
+const deadKeys = (front: TB303Front, h: number): React.ReactNode => front.deadKeys.map(([x, y, , flags = '']) => {
+  if (flags.includes('h')) return <div key={`${x}${y}`} className="hw-hslide" style={{ left: x * W - 22, top: y * h - 8 }} />;
+  const [kw, kh] = keySize(flags, h);
+  return <div key={`${x}${y}`} className="hw-deadkey" data-lamp={flags.includes('l') ? '' : undefined} style={{ left: x * W - kw / 2, top: y * h - kh / 2, width: kw, height: kh }} />;
+});
+
+/**
+ * Only the key section of the silver unit, for the tracker's grid view: the same case, prints and key places as the
+ * whole panel, cut at the top of the key frame, with the 16 step keys under it. `children` is the step row (StepKeys
+ * with `unit`); the knobs are not drawn a second time, they stay in the instrument's own panel.
+ */
+export const TB303KeySection: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const front = tb303FrontFor(() => false, 'silver');
+  const h = Math.round(W / front.ratio);
+  const [frameX0, frameY0, frameX1, frameY1] = front.keyFrame;
+  const cut = Math.round(frameY0 * h);
+  return (
+    <PanelFill width={TB303_HARDWARE_WIDTH} height={h - cut + STEPS + 9}>
+      <div className="db303-editor db303s tb303hw" data-tb303-hardware data-front={front.id} style={caseVars(TB303_SILVER_CASE)}>
+        <Db303SilverDefs />
+        <style>{CSS}</style>
+        <style>{keyCss(front, h)}</style>
+        <div style={{ height: h - cut + STEPS, overflow: 'hidden' }}>
+          <div className="hw-stack" data-drawn-picture style={{ marginTop: -cut }}>
+            <div className="db303-case hw-unit" data-section="keys" style={{ height: h }}>
+              <div className="db303-kb" style={{ left: frameX0 * W, right: 'auto', top: frameY0 * h, width: (frameX1 - frameX0) * W, height: (frameY1 - frameY0) * h }} />
+              <FrontArt front={front} h={h} colours={TB303_SILVER_CASE} model="DB-303" />
+              {deadKeys(front, h)}
+            </div>
+            <div className="db303-kb hw-steps" />
+            <div data-acid-step-slot>{children}</div>
+          </div>
+        </div>
+      </div>
+    </PanelFill>
+  );
+};
+
 export interface TB303DevilFishPanelProps extends DB303PanelProps {
   /** the case colour; silver when left out */
   colours?: TB303CaseColours;
@@ -530,11 +569,7 @@ export const TB303DevilFishPanel: React.FC<TB303DevilFishPanelProps> = memo(({ c
               {front.deadKnobs.map(([x, y, print]) => (
                 <div key={print} className="hw-at hw-knob" inert style={{ left: x * W, top: y * h, '--z': front.knob } as React.CSSProperties}><Knob value={0.5} min={0} max={1} onChange={idle} label={print} hideValue /></div>
               ))}
-              {front.deadKeys.map(([x, y, , flags = '']) => {
-                if (flags.includes('h')) return <div key={`${x}${y}`} className="hw-hslide" style={{ left: x * W - 22, top: y * h - 8 }} />;
-                const [kw, kh] = keySize(flags, h);
-                return <div key={`${x}${y}`} className="hw-deadkey" data-lamp={flags.includes('l') ? '' : undefined} style={{ left: x * W - kw / 2, top: y * h - kh / 2, width: kw, height: kh }} />;
-              })}
+              {deadKeys(front, h)}
               {placed}
             </div>
             {/* The 16 step keys stand under the unit: no real unit has them. The row's other keys are the unit's own. */}

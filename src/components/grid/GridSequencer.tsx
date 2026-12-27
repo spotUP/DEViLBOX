@@ -15,7 +15,8 @@
 
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import * as Tone from 'tone';
-import { useGridPattern } from '../../hooks/useGridPattern';
+import { useGridPattern, gridStepKey } from '../../hooks/useGridPattern';
+import { GridHardwareView, GridViewSwitch, useGridView } from './GridHardwareView';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { useEffectiveSmoothScrolling } from '../../stores/effectiveSmoothScrolling';
 import { useTrackerStore } from '../../stores/useTrackerStore';
@@ -38,6 +39,8 @@ interface GridSequencerProps {
 }
 
 export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) => {
+  const grid = useGridPattern(channelIndex);
+  const [view, setView] = useGridView();
   const {
     gridPattern,
     baseOctave,
@@ -54,7 +57,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
     setOctaveShift,
     setVelocity,
     clearAll,
-  } = useGridPattern(channelIndex);
+  } = grid;
 
   const smoothScrolling = useEffectiveSmoothScrolling();
   const { currentRow, isPlaying } = useTransportStore(
@@ -144,7 +147,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
     resizeObserver.observe(container);
 
     return () => resizeObserver.disconnect();
-  }, [maxSteps]);
+  }, [maxSteps, view]);
 
   // RAF-based smooth scrolling (only when smooth scrolling enabled)
   useEffect(() => {
@@ -186,7 +189,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
         rafIdRef.current = 0;
       }
     };
-  }, [isPlaying, smoothScrolling, cellSize, currentRow, maxSteps]);
+  }, [isPlaying, smoothScrolling, cellSize, currentRow, maxSteps, view]);
 
   // Playhead line: slides between steps every frame, from the same continuous row as the scroll
   useEffect(() => {
@@ -202,7 +205,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
     };
     raf = requestAnimationFrame(move);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, cellSize, currentRow, maxSteps]);
+  }, [isPlaying, cellSize, currentRow, maxSteps, view]);
 
   // Handle MIDI CC messages for parameter control
   useEffect(() => {
@@ -374,43 +377,8 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
         handleNoteClick(noteIndex, stepIndex);
       }
       // Keyboard shortcuts for note properties (only if cell is active)
-      else if (isActive) {
-        if (e.key === 'a' || e.key === 'A') {
-          e.preventDefault();
-          toggleAccent(stepIndex);
-        } else if (e.key === 's' || e.key === 'S') {
-          e.preventDefault();
-          toggleSlide(stepIndex);
-        } else if (e.key === 't' || e.key === 'T') {
-          e.preventDefault();
-          toggleTie(stepIndex);
-        } else if (e.key === 'm' || e.key === 'M') {
-          e.preventDefault();
-          toggleMute(stepIndex);  // TT-303 mute
-        } else if (e.key === 'h' || e.key === 'H') {
-          e.preventDefault();
-          toggleHammer(stepIndex);  // TT-303 hammer
-        } else if (e.key === 'o' || e.key === 'O') {
-          e.preventDefault();
-          // Cycle octave: 0 -> 1 -> -1 -> 0
-          const currentOctave = step?.octaveShift ?? 0;
-          const newOctave = currentOctave === 0 ? 1 : currentOctave === 1 ? -1 : 0;
-          setOctaveShift(stepIndex, newOctave);
-        } else if (e.key === 'v' || e.key === 'V') {
-          e.preventDefault();
-          // Reset velocity to default
-          setVelocity(stepIndex, 100);
-        } else if (e.key === '+' || e.key === '=') {
-          e.preventDefault();
-          // Increase velocity
-          const currentVel = step?.velocity ?? 100;
-          setVelocity(stepIndex, Math.min(127, currentVel + 10));
-        } else if (e.key === '-' || e.key === '_') {
-          e.preventDefault();
-          // Decrease velocity
-          const currentVel = step?.velocity ?? 100;
-          setVelocity(stepIndex, Math.max(1, currentVel - 10));
-        }
+      else if (isActive && gridStepKey(e.key, stepIndex, step, { toggleAccent, toggleSlide, toggleTie, toggleMute, toggleHammer, setOctaveShift, setVelocity })) {
+        e.preventDefault();
       }
     },
     [focusedCell, handleNoteClick, maxSteps, toggleAccent, toggleSlide, toggleTie, toggleMute, toggleHammer, setOctaveShift, setVelocity]
@@ -418,6 +386,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
 
   return (
     <div className="flex flex-col h-full bg-dark-bg">
+      <GridViewSwitch view={view} onView={setView} />
       {/* Controls */}
       <GridControls
         baseOctave={baseOctave}
@@ -434,7 +403,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
         cellSize={cellSize}
       />
 
-      {/* Grid */}
+      {view === 'hardware' ? <GridHardwareView grid={grid} channelIndex={channelIndex} scaleKey={scaleKey} rootNote={rootNote} /> : (
       <div ref={scrollContainerRef} className="flex-1 overflow-auto p-2">
         <div
           ref={gridRef}
@@ -580,7 +549,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
           </div>
         </div>
       </div>
-
+      )}
     </div>
   );
 };
