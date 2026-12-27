@@ -1083,7 +1083,13 @@ static void add_loud(ur_u8 *high, ur_u8 *low, int wet) {
   *high = (ur_u8)(y >> 6);
   *low = (ur_u8)(y & 63);
 }
+#ifdef UR_FX_ASM /* the loop of add() at full level by hand for the 68060, ../amiga/tg_fx.s: the same bits; it comes here for a loud sum */
+void tg_add(ur_u8 *high, ur_u8 *low, const short *effect, int n, void (*loud)(ur_u8 *high, ur_u8 *low, int wet));
+#endif
 static void add(ur_u8 *high, ur_u8 *low, const short *effect, int level, int n) {
+#ifdef UR_FX_ASM
+  if (level == 256) { tg_add(high, low, effect, n, add_loud); return; }
+#endif
   for (; n > 0; n--, high++, low++) {
     const int wet = level == 256 ? *effect++ : *effect++ * level / 256, sum = read14(high, low) + wet;
     if ((ur_u32)(sum + KNEE) > 2 * KNEE) { add_loud(high, low, wet); continue; }
@@ -1263,6 +1269,9 @@ ur_u32 ur_render(ur_kit *k) {
     add(out, out + 3 * line, left, level, made);
     add(out + line, out + 2 * line, right, level, made);
   }
+#ifdef UR_KIT_NO_TAPE /* a host with no live loop and no punch-in (the Amiga program): nothing listens to the output, so it is not read back */
+  if (!k->live.state && !k->live.loop && !k->punch.runs && !k->fx.drive && !k->fx.mix[UR_FX_OFF]) return k->out;
+#endif
   unpack(out, line, all[0], all[1], made);
   changed = ur_live_render(&k->live, all[0], all[1], made, phase, k->bar, k->step, level);
   caught(k); /* one that waited for its bar */

@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""The 68060 loops of up-rough-ting/amiga/tg_fx.s against the C loops of up-rough-ting/core/ur_fx.c.
+
+  python3.11 tools/up-rough-ting-fx-check.py --work DIR [--seeds N] [--mutant]
+
+Both are compiled for the 68060 and run on Musashi with the same random sound and knobs (tg_fx_check.c): Distortion (its bend,
+not the low pass behind it), Chorus, Compressor, the compressor of the output, Phaser. A hash covers every output sample, what
+the effect keeps and the chorus line. Prints the calculated cycles for a stereo sample (1 an instruction, 2 a multiply, 38 a
+divide; no pairing, no cache: not a hardware figure) and ends with 1 when a hash differs. --mutant: one number in the phaser of
+tg_fx.s is one step off, and the check must end with 1. While ur_fx.c does not call tg_fx.s yet, the patch
+thoughts/spot/patches/ting-fx-asm-core-2026-12-27.patch is applied to a copy. Needs m68k-elf-gcc, vasmm68k_mot, cc.
+"""
+import argparse, math, os, struct, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE, CORE = (os.path.join(ROOT, p) for p in ("up-rough-ting/amiga", "up-rough-ting/core"))
+MUSASHI, HOST, RUNTIME = (os.path.join(ROOT, p) for p in ("third-party/musashi", "musashi-host", "tools/asm68k-to-c/runtime"))
+PATCH = os.path.join(ROOT, "thoughts/spot/patches/ting-fx-asm-core-2026-12-27.patch")
+BASE, TABLES, RAM, RATE = 0x10000, 0x200000, 0x800000, 28604
+KINDS = [("Distortion (bend)", 3), ("Chorus", 4), ("Compressor", 6), ("Output compressor", 0), ("Phaser", 7)]
+
+
+def run(*args, **more):
+    return subprocess.run(args, check=True, **more)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--work", required=True); p.add_argument("--seeds", type=int, default=12); p.add_argument("--mutant", action="store_true")
+    o = p.parse_args()
+    work = os.path.abspath(o.work); gen = os.path.join(work, "gen")
+    os.makedirs(gen, exist_ok=True)
+    source = open(os.path.join(CORE, "ur_fx.c")).read()
+    if "UR_FX_ASM" in source: open(os.path.join(work, "ur_fx.c"), "w").write(source)
+    else: run("patch", "-s", "-o", os.path.join(work, "ur_fx.c"), os.path.join(CORE, "ur_fx.c"), PATCH)
+    run("vasmm68k_mot", "-quiet", "-m68060", "-Felf", *(["-DMUTANT=1"] if o.mutant else []), "-o", os.path.join(work, "tg_fx.o"), os.path.join(HERE, "tg_fx.s"))
+    flags = ["-std=gnu99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
+             "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-Wno-unused-function", "-I" + work, "-I" + HERE, "-I" + CORE, "-c", os.path.join(HERE, "tg_fx_check.c")]
+    names = lambda x: ["-Dur_fx_%s=%s_%s" % (n, x, n) for n in ("init", "set", "render", "master")]
+    run("m68k-elf-gcc", *flags, "-DMAIN", "-o", os.path.join(work, "main.o"))
+    run("m68k-elf-gcc", *flags, "-DRUN=run_c", *names("c"), "-o", os.path.join(work, "c.o"))
+    run("m68k-elf-gcc", *flags, "-DRUN=run_asm", "-DUR_FX_ASM", *names("asm"), "-o", os.path.join(work, "asm.o"))
+    libgcc = run("m68k-elf-gcc", "-m68060", "-msoft-float", "-print-libgcc-file-name", capture_output=True, text=True).stdout.strip()
+    elf = os.path.join(work, "fx.elf")
+    run("m68k-elf-ld", "-Ttext=0x%x" % BASE, "-e", "e_c", "--no-warn-rwx-segments", "-o", elf, "main.o", "c.o", "asm.o", "tg_fx.o", libgcc, cwd=work)
+    run("m68k-elf-objcopy", "-O", "binary", elf, os.path.join(work, "fx.bin"))
+    sym = {n: int(a, 16) for a, _, n in (l.split() for l in run("m68k-elf-nm", elf, capture_output=True, text=True).stdout.splitlines() if len(l.split()) == 3)}
+    # the tables of the voice section, near enough: any table proves the same
+    image = bytearray(RAM); code = open(os.path.join(work, "fx.bin"), "rb").read()
+    image[BASE:BASE + len(code)] = code
+    sine = [round(32767 * math.sin(2 * math.pi * i / 1024)) for i in range(1025)]
+    cutoffs = [round(math.tan(math.pi * min(20 * 2 ** (i / 12.7), RATE * 0.45) / RATE) * (1 << 24)) for i in range(130)]
+    image[TABLES:TABLES + 2050] = struct.pack(">1025h", *sine); image[TABLES + 4096:TABLES + 4096 + 520] = struct.pack(">130i", *cutoffs)
+    ram = os.path.join(work, "ram"); open(ram, "wb").write(image)
+    exe = os.path.join(work, "tg_fx_cost")
+    run("cc", "-O2", "-o", os.path.join(gen, "m68kmake"), os.path.join(MUSASHI, "m68kmake.c"), stderr=subprocess.DEVNULL)
+    run(os.path.join(gen, "m68kmake"), gen, os.path.join(MUSASHI, "m68k_in.c"), stdout=subprocess.DEVNULL)
+    run("cc", "-O2", "-w", "-I" + HERE, '-DMUSASHI_CNF="tg_fx_cost.h"', "-DAH_RAM_SIZE=0x%xu" % RAM, *("-I" + d for d in (gen, MUSASHI, os.path.join(HOST, "src"), RUNTIME)),
+        "-o", exe, os.path.join(HERE, "tg_fx_cost.c"), os.path.join(HOST, "src/amiga_host.c"), os.path.join(RUNTIME, "paula_soft.c"),
+        os.path.join(MUSASHI, "m68kcpu.c"), os.path.join(gen, "m68kops.c"), os.path.join(MUSASHI, "softfloat/softfloat.c"), "-lm")
+    calls = ["%x %x %x %x" % (sym[e], seed, kind, go) for _, kind in KINDS for seed in range(1, o.seeds + 1) for e, go in (("e_c", 0), ("e_c", 1), ("e_asm", 1), ("e_c", 2), ("e_c", 3), ("e_asm", 3))]
+    out = [l.split() for l in run(exe, ram, input="\n".join(calls) + "\n", capture_output=True, text=True).stdout.splitlines()]
+    if len(out) != len(calls): sys.exit("[ERROR] the program stopped: %s" % out[-1:])
+    os.remove(ram)
+    bad = 0
+    print("%-18s %5s %9s %9s %7s   block of 572, percent of 20 ms" % ("effect", "seeds", "C", "68060", "same"))
+    for k, (name, _) in enumerate(KINDS):
+        rows = [out[(k * o.seeds + s) * 6:(k * o.seeds + s) * 6 + 6] for s in range(o.seeds)]
+        samples = sum(int(r[3][1], 16) for r in rows) # the cost: knobs still, full blocks, the making of the sound taken off
+        c, a = (sum(int(r[i][0]) - int(r[3][0]) for r in rows) / samples for i in (4, 5))
+        differ = sum(r[1][1] != r[2][1] or r[4][1] != r[5][1] for r in rows); bad += differ
+        print("%-18s %5d %9.1f %9.1f %7s   %.1f -> %.1f" % (name, o.seeds, c, a, "[OK]" if not differ else "[ERROR] %d" % differ, c * 572 / 1e4, a * 572 / 1e4))
+    sys.exit(1 if bad else 0)
+
+
+main()

@@ -142,7 +142,8 @@ def link(work):
     core = vasm(os.path.join(work, "hy_core.bin"), os.path.join(HYBRID, "hy_core.s"), "-m68020", "-no-opt", "-Fbin")
     vasm(os.path.join(work, "tg_head.o"), os.path.join(HERE, "tg_head.s"), "-m68060", "-Felf", "-I" + work,
          "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-I" + os.path.join(ROOT, "third-party/amiga-adf/amiga"))
-    flags = ["-std=c99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
+    vasm(os.path.join(work, "tg_fx.o"), os.path.join(HERE, "tg_fx.s"), "-m68060", "-Felf")
+    flags = ["-DUR_FX_ASM", "-DUR_KIT_NO_TAPE", "-std=c99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
              "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-DCHIP_BASE=%d" % CHIP_BASE, "-DCHIP_LEN=%d" % CHIP_LEN, "-I" + HERE, "-I" + CORE, *core_offsets(work)]
     objects = []
     for src in [os.path.join(HERE, "tg_main.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES]:
@@ -153,7 +154,7 @@ def link(work):
     libgcc = run("m68k-elf-gcc", "-m68060", "-msoft-float", "-print-libgcc-file-name", capture_output=True, text=True).stdout.strip()
     elf = os.path.join(work, "tg.elf")
     run("m68k-elf-ld", "-T", os.path.join(HERE, "tg.ld"), "--defsym=IMG_BASE=%d" % IMG_BASE, "--defsym=RELOCS_ROOM=%d" % RELOCS_ROOM,
-        "--no-warn-rwx-segments", "--emit-relocs", "-Map", os.path.join(work, "tg.map"), "-o", elf, "tg_head.o", *objects, libgcc, cwd=work)
+        "--no-warn-rwx-segments", "--emit-relocs", "-Map", os.path.join(work, "tg.map"), "-o", elf, "tg_head.o", "tg_fx.o", *objects, libgcc, cwd=work)
     missing = missing_instructions(work, elf, [o[:-1] + "s" for o in objects], libgcc)
     if missing:
         sys.exit("a 68060 does not have:\n" + "\n".join(missing))

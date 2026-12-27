@@ -26,7 +26,17 @@ static int delay_time(int knob, int tempo) {
 #define STILL 23170 /* 32768 / root 2: the sound and its copy, side by side */
 
 static int limit(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
-static int mul(int a, int c) { return (a >> 15) * c + (((a & 32767) * c + 16384) >> 15); } /* a * c / 32768, |c| to 32768 */
+/* a * c / 32768 to the nearest, |c| to 32768. On the 68060 the 8 instructions of ur_voice.c; the compiler takes 12 and more. */
+#if defined(__GNUC__) && (defined(__mc68020__) || defined(__mc68030__) || defined(__mc68040__) || defined(__mc68060__))
+static inline int mul(int a, int c) {
+  int part = a;
+  __asm__("and.l #32767,%1\n\tmuls.l %2,%1\n\tadd.l #16384,%1\n\tasr.l %3,%1\n\tasr.l %3,%0\n\tmuls.l %2,%0\n\tadd.l %1,%0"
+    : "+&d"(a), "+&d"(part) : "dmi"(c), "d"(15) : "cc");
+  return a;
+}
+#else
+static int mul(int a, int c) { return (a >> 15) * c + (((a & 32767) * c + 16384) >> 15); }
+#endif
 
 /* base * 2^(octaves * control / 255); base up to 2^16, the result up to 2^22. A parabola between the octaves, .3 percent off. */
 static int curve(int base, int octaves, int control) {
@@ -50,8 +60,24 @@ static int sine(const ur_voice *v, ur_u32 phase) {
   return s[0] + (((s[1] - s[0]) * (int)((phase >> 7) & 32767)) >> 15);
 }
 
+#ifdef UR_FX_ASM
+/* The loops over the samples by hand for the 68060, ../amiga/tg_fx.s: the same bits, see tools/up-rough-ting-fx-check.py. */
+#include <stddef.h>
+void tg_distortion(ur_fx_part *f, short *left, short *right, int n);
+void tg_chorus(short *lines, int length, int middle, ur_fx_part *f, short *left, short *right, int n);
+int tg_peak(const short *left, const short *right, int n);
+void tg_gain(ur_fx_part *f, short *left, short *right, int n, int steps);
+void tg_phaser(ur_fx_part *f, short *left, short *right, int n);
+typedef char tg_fx_places[offsetof(ur_fx_part, fresh) == 0 && offsetof(ur_fx_part, goal) == 24 && offsetof(ur_fx_part, ramp) == 40
+  && offsetof(ur_fx_part, side) == 96 && offsetof(ur_fx_part, at) == 104 && offsetof(ur_fx_part, stage) == 108
+  && offsetof(ur_fx_part, corner) == 156 && sizeof(ur_ramp) == 12 ? 1 : -1];
+#endif
+
 /* ramp 0: drive x 256, 1: level. A soft bend, 1.5x - .5x^3, the same one as the voice section's, but left and right apart. */
 static void distortion(ur_fx_part *f, short *left, short *right, int n) {
+#ifdef UR_FX_ASM
+  tg_distortion(f, left, right, n);
+#else
   int i, c;
   for (i = 0; i < n; i++) {
     const int drive = next(f->ramp), level = next(f->ramp + 1);
@@ -65,6 +91,7 @@ static void distortion(ur_fx_part *f, short *left, short *right, int n) {
       *out = (short)limit(x, -FULL, FULL);
     }
   }
+#endif
 }
 
 /* ramp 0: feedback, 1: what goes into the line, 2: depth, samples x 4096; goal 3: the lows, below 80 Hz, go past it, for the
@@ -82,6 +109,10 @@ static void chorus(const ur_voice *v, short *lines, ur_fx_part *f, short *left, 
     f->corner[c].goal = away;
     f->corner[c].step = (away - f->corner[c].v) / n;
   }
+#ifdef UR_FX_ASM
+  (void)i; (void)k;
+  tg_chorus(lines, length, middle, f, left, right, n);
+#else
   for (i = 0; i < n; i++) {
     const int back = next(f->ramp), in = next(f->ramp + 1);
     for (c = 0; c < 2; c++) {
@@ -104,6 +135,7 @@ static void chorus(const ur_voice *v, short *lines, ur_fx_part *f, short *left, 
     }
     if (++f->at == length) f->at = 0;
   }
+#endif
 }
 
 /* ramp 0: drive x 256, 1: drive times level x 4096, 2: what the compressor leaves; goal 2 and 3: how fast
@@ -114,11 +146,16 @@ static void chorus(const ur_voice *v, short *lines, ur_fx_part *f, short *left, 
 #define KNEE 8192
 static void compressor(ur_fx_part *f, short *left, short *right, int n, int level) {
   int i, c, peak = 0, loud, gain, way, steps, most = 0, speed;
+#ifdef UR_FX_ASM
+  (void)i; (void)c;
+  peak = tg_peak(left, right, n);
+#else
   for (i = 0; i < n; i++) {
     const int l = left[i] < 0 ? -left[i] : left[i], r = right[i] < 0 ? -right[i] : right[i];
     if (l > peak) peak = l;
     if (r > peak) peak = r;
   }
+#endif
   if (level) {
     peak = limit(peak * 256 / level, 0, 2 * KNEE);
     most = (peak * (f->ramp[1].goal >> 8) >> 8) - KNEE * 16; /* from this loudness on the gain keeps the peak in full scale */
@@ -140,6 +177,9 @@ static void compressor(ur_fx_part *f, short *left, short *right, int n, int leve
   steps = way < 0 && n > 8 ? 8 : n;
   f->ramp[2].goal = f->ramp[2].v + way;
   f->ramp[2].step = way / steps;
+#ifdef UR_FX_ASM
+  tg_gain(f, left, right, n, steps);
+#else
   for (i = 0; i < n; i++) {
     if (i == steps) f->ramp[2].step = 0;
     const int all = ((next(f->ramp + 1) >> 1) * next(f->ramp + 2)) >> 14;
@@ -148,6 +188,7 @@ static void compressor(ur_fx_part *f, short *left, short *right, int n, int leve
       *out = (short)limit((*out * all) >> 12, -FULL, FULL);
     }
   }
+#endif
 }
 
 /* ramp 0: feedback, 1: what goes in. Six all-passes of the first order, so three notches, that go from 120 Hz to 4.4 kHz. */
@@ -164,6 +205,10 @@ static void phaser(const ur_voice *v, ur_fx_part *f, short *left, short *right, 
     f->corner[c].goal = a;
     f->corner[c].step = (a - f->corner[c].v) / n;
   }
+#ifdef UR_FX_ASM
+  (void)i; (void)k;
+  tg_phaser(f, left, right, n);
+#else
   for (i = 0; i < n; i++) {
     const int back = next(f->ramp), in = next(f->ramp + 1);
     for (c = 0; c < 2; c++) {
@@ -179,6 +224,7 @@ static void phaser(const ur_voice *v, ur_fx_part *f, short *left, short *right, 
       *out = (short)limit(((*out + limit((x + 512) >> 10, -FULL, FULL)) * STILL) >> 15, -FULL, FULL);
     }
   }
+#endif
 }
 
 /* ---- the chain ---- */

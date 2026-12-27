@@ -1,0 +1,506 @@
+; tg_fx.s - the loops over the samples of Distortion, Chorus, Compressor and Phaser of ../core/ur_fx.c, by hand for the 68060.
+; Each gives the same bits as the C loop it stands for (tools/up-rough-ting-fx-check.py); ur_fx.c calls them with UR_FX_ASM
+; and keeps what happens once in a block. One side after the other, so that what a side keeps stays in registers; no 64 bit
+; multiply and no divide, which a 68060 does not have or does slowly. n is 1 to UR_VOICE_BLOCK.
+
+        section .text
+
+        xdef    tg_distortion
+        xdef    tg_chorus
+        xdef    tg_peak
+        xdef    tg_gain
+        xdef    tg_phaser
+        xdef    tg_add
+
+; places in ur_fx_part; ur_fx.c refuses to compile when they move
+P_FRESH equ     0
+P_GOAL3 equ     36
+P_R0    equ     40                      ; ramps: v, goal, step
+P_R1    equ     52
+P_R2    equ     64
+P_STEP  equ     8
+P_SIDE  equ     96
+P_AT    equ     104
+P_STAGE equ     108                     ; 6 of the left, 6 of the right
+P_C0    equ     156                     ; corner: v, goal, step
+P_C1    equ     168
+
+ROOM    equ     $8000000                ; 1 << 27
+
+; \1 = \1 * \2 / 32768 to the nearest, mul() of ur_fx.c. \2: data register, memory or #n; \3: a spare data register; d7 = 15
+MUL     macro
+        move.l  \1,\3
+        asr.l   d7,\1
+        and.l   #32767,\3
+        muls.l  \2,\1
+        muls.l  \2,\3
+        add.l   #16384,\3
+        asr.l   d7,\3
+        add.l   \3,\1
+        endm
+
+; \1 held to -\2 .. \2
+CLAMP   macro
+        cmp.l   #\2,\1
+        ble.s   .h\@
+        move.l  #\2,\1
+.h\@    cmp.l   #-\2,\1
+        bge.s   .l\@
+        move.l  #-\2,\1
+.l\@
+        endm
+
+; ---- void tg_distortion(ur_fx_part *f, short *left, short *right, int n) ----
+; d2 drive, a2 its step, d4 level, a3 its step, d6 the still part, d3 = 15
+tg_distortion:
+        movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: f 48, left 52, right 56, n 60
+        move.l  48(sp),a4
+        moveq   #15,d3
+        move.l  P_R0+P_STEP(a4),a2
+        move.l  P_R1+P_STEP(a4),a3
+        move.l  52(sp),a0
+        lea     P_SIDE(a4),a6
+        bsr.s   dist_side
+        move.l  56(sp),a0
+        addq.l  #4,a6
+        bsr.s   dist_side
+        move.l  d2,P_R0(a4)
+        move.l  d4,P_R1(a4)
+        movem.l (sp)+,d2-d7/a2-a6
+        rts
+dist_side:
+        move.l  64(sp),d7
+        move.l  P_R0(a4),d2
+        move.l  P_R1(a4),d4
+        move.l  (a6),d6
+.s      add.l   a2,d2
+        move.l  d2,d0
+        asr.l   #8,d0
+        move.w  (a0),d1
+        ext.l   d1
+        muls.l  d1,d0
+        asr.l   #8,d0
+        CLAMP   d0,16384
+        add.l   d0,d0
+        move.l  d0,d1
+        muls.l  d1,d1
+        asr.l   d3,d1
+        sub.l   #98304,d1
+        neg.l   d1
+        asr.l   #1,d1
+        muls.l  d1,d0
+        asr.l   d3,d0
+        add.l   a3,d4
+        move.l  d4,d1
+        asr.l   #8,d1
+        muls.l  d1,d0
+        swap    d0
+        ext.l   d0                      ; >> 16
+        move.l  d6,d1
+        add.l   #16384,d1
+        asr.l   d3,d1
+        sub.l   d1,d0
+        move.l  d0,d1
+        asl.l   #6,d1
+        add.l   d1,d6
+        CLAMP   d0,32767
+        move.w  d0,(a0)+
+        subq.l  #1,d7
+        bne     .s
+        move.l  d6,(a6)
+        rts
+
+; ---- int tg_peak(const short *left, const short *right, int n): the largest of both sides, 0 to 32768 ----
+tg_peak:
+        move.l  4(sp),a0
+        move.l  8(sp),a1
+        move.l  12(sp),d1
+        move.l  d2,-(sp)
+        moveq   #0,d0
+.p      move.w  (a0)+,d2
+        ext.l   d2
+        bpl.s   .a
+        neg.l   d2
+.a      cmp.l   d0,d2
+        ble.s   .b
+        move.l  d2,d0
+.b      move.w  (a1)+,d2
+        ext.l   d2
+        bpl.s   .c
+        neg.l   d2
+.c      cmp.l   d0,d2
+        ble.s   .d
+        move.l  d2,d0
+.d      subq.l  #1,d1
+        bne.s   .p
+        move.l  (sp)+,d2
+        rts
+
+; ---- void tg_gain(ur_fx_part *f, short *left, short *right, int n, int steps): the last loop of compressor() ----
+; d2 level, d3 its step, d4 gain, d5 its step, which ends after `steps` samples
+tg_gain:
+        movem.l d2-d7/a2,-(sp)          ; 28 bytes: f 32, left 36, right 40, n 44, steps 48
+        move.l  32(sp),a2
+        move.l  36(sp),a0
+        move.l  40(sp),a1
+        move.l  44(sp),d7
+        move.l  48(sp),d6
+        move.l  P_R1(a2),d2
+        move.l  P_R1+P_STEP(a2),d3
+        move.l  P_R2(a2),d4
+        move.l  P_R2+P_STEP(a2),d5
+.g      tst.l   d6
+        bne.s   .k
+        moveq   #0,d5
+        clr.l   P_R2+P_STEP(a2)
+.k      subq.l  #1,d6
+        add.l   d3,d2
+        move.l  d2,d0
+        asr.l   #8,d0
+        asr.l   #1,d0
+        add.l   d5,d4
+        move.l  d4,d1
+        asr.l   #8,d1
+        muls.l  d1,d0
+        asr.l   #8,d0
+        asr.l   #6,d0                   ; level times gain
+        move.w  (a0),d1
+        ext.l   d1
+        muls.l  d0,d1
+        asr.l   #8,d1
+        asr.l   #4,d1
+        CLAMP   d1,32767
+        move.w  d1,(a0)+
+        move.w  (a1),d1
+        ext.l   d1
+        muls.l  d0,d1
+        asr.l   #8,d1
+        asr.l   #4,d1
+        CLAMP   d1,32767
+        move.w  d1,(a1)+
+        subq.l  #1,d7
+        bne     .g
+        move.l  d2,P_R1(a2)
+        move.l  d4,P_R2(a2)
+        movem.l (sp)+,d2-d7/a2
+        rts
+
+; ---- void tg_phaser(ur_fx_part *f, short *left, short *right, int n): the loop of phaser() ----
+; a1-a6 the six stages, d6 the last sound, d5 feedback and then the corner, d3 = ROOM, d7 = 15, d2 and d4 the sound
+F_COUNT equ     0                       ; on the stack
+F_BACK  equ     4
+F_IN    equ     8
+F_A     equ     12
+F_BACKS equ     16
+F_INS   equ     20
+F_AS    equ     24
+F_F     equ     28
+F_SIZE  equ     32
+F_ARGS  equ     F_SIZE+48               ; f, left 4, right 8, n 12
+
+; one all-pass: \1 the sound in, \2 out, \3 what it keeps
+STAGE   macro
+        move.l  \1,\2
+        MUL     \2,d5,d0
+        add.l   \3,\2
+        cmp.l   d3,\2
+        ble.s   .a\@
+        move.l  d3,\2
+.a\@    cmp.l   #-ROOM,\2
+        bge.s   .b\@
+        move.l  #-ROOM,\2
+.b\@    move.l  \2,d1
+        MUL     d1,d5,d0
+        sub.l   d1,\1
+        move.l  \1,\3
+        endm
+
+tg_phaser:
+        movem.l d2-d7/a2-a6,-(sp)
+        lea     -F_SIZE(sp),sp
+        move.l  F_ARGS(sp),a0
+        move.l  a0,F_F(sp)
+        move.l  P_R0+P_STEP(a0),F_BACKS(sp)
+        move.l  P_R1+P_STEP(a0),F_INS(sp)
+        moveq   #15,d7
+        move.l  #ROOM,d3
+        ; left
+        move.l  P_C0(a0),F_A(sp)
+        move.l  P_C0+P_STEP(a0),F_AS(sp)
+        move.l  P_SIDE(a0),d6
+        movem.l P_STAGE(a0),a1-a6
+        move.l  F_ARGS+4(sp),a0
+        bsr     ph_side
+        move.l  F_F(sp),a0
+        move.l  d6,P_SIDE(a0)
+        movem.l a1-a6,P_STAGE(a0)
+        move.l  F_A(sp),P_C0(a0)
+        ; right
+        move.l  P_C1(a0),F_A(sp)
+        move.l  P_C1+P_STEP(a0),F_AS(sp)
+        move.l  P_SIDE+4(a0),d6
+        movem.l P_STAGE+24(a0),a1-a6
+        move.l  F_ARGS+8(sp),a0
+        bsr     ph_side
+        move.l  F_F(sp),a0
+        move.l  d6,P_SIDE+4(a0)
+        movem.l a1-a6,P_STAGE+24(a0)
+        move.l  F_A(sp),P_C1(a0)
+        move.l  F_BACK(sp),P_R0(a0)
+        move.l  F_IN(sp),P_R1(a0)
+        lea     F_SIZE(sp),sp
+        movem.l (sp)+,d2-d7/a2-a6
+        rts
+; a0 = the side; the return address is on the stack, so every place is 4 further
+ph_side:
+        move.l  a0,d1                   ; both sides start the ramps at the same place
+        move.l  4+F_F(sp),a0
+        move.l  P_R0(a0),4+F_BACK(sp)
+        move.l  P_R1(a0),4+F_IN(sp)
+        move.l  d1,a0
+        move.l  4+F_ARGS+12(sp),4+F_COUNT(sp)
+.n      move.l  4+F_BACK(sp),d5
+        add.l   4+F_BACKS(sp),d5
+        move.l  d5,4+F_BACK(sp)
+        asr.l   #8,d5
+        move.l  d6,d2
+        MUL     d2,d5,d0
+        move.l  4+F_IN(sp),d0
+        add.l   4+F_INS(sp),d0
+        move.l  d0,4+F_IN(sp)
+        asr.l   #8,d0
+        move.w  (a0),d1
+        ext.l   d1
+        muls.l  d1,d0
+        bpl.s   .p                      ; / 32 towards zero
+        moveq   #31,d1
+        add.l   d1,d0
+.p      asr.l   #5,d0
+        add.l   d0,d2
+        cmp.l   d3,d2
+        ble.s   .q
+        move.l  d3,d2
+.q      cmp.l   #-ROOM,d2
+        bge.s   .r
+        move.l  #-ROOM,d2
+.r      move.l  4+F_A(sp),d5
+        add.l   4+F_AS(sp),d5
+        move.l  d5,4+F_A(sp)
+        asr.l   #8,d5
+        STAGE   d2,d4,a1
+        STAGE   d4,d2,a2
+        STAGE   d2,d4,a3
+        STAGE   d4,d2,a4
+        STAGE   d2,d4,a5
+        STAGE   d4,d2,a6
+        move.l  d2,d6
+        move.l  d2,d0
+        add.l   #512,d0
+        asr.l   #8,d0
+        asr.l   #2,d0
+        CLAMP   d0,32767
+        move.w  (a0),d1
+        ext.l   d1
+        add.l   d1,d0
+        ifd     MUTANT                  ; for the check of the check: one number one step off
+        muls.l  #23171,d0
+        else
+        muls.l  #23170,d0               ; STILL
+        endc
+        asr.l   d7,d0
+        CLAMP   d0,32767
+        move.w  d0,(a0)+
+        subq.l  #1,4+F_COUNT(sp)
+        bne     .n
+        rts
+
+; ---- void tg_chorus(short *lines, int length, int middle, ur_fx_part *f, short *left, short *right, int n) ----
+; a1 the line of the side, a2 its length, a3 the middle, a4 how far the copies are from it, a5 the place in the line,
+; d6 the lows x 4096, d2 the highs, d3 the lows, d4 and d5 the two copies, d7 = 15
+C_COUNT equ     0
+C_BACK  equ     4
+C_IN    equ     8
+C_BACKS equ     12
+C_INS   equ     16
+C_AWAYS equ     20
+C_G3    equ     24
+C_T     equ     28
+C_F     equ     32
+C_SIZE  equ     36
+C_ARGS  equ     C_SIZE+48               ; lines, length 4, middle 8, f 12, left 16, right 20, n 24
+
+; \2 = the copy at the middle plus or minus (\1) the distance, between two samples of the line
+TAP     macro
+        move.l  a3,d0
+        \1      a4,d0
+        move.l  d0,d1
+        asr.l   #8,d1
+        asr.l   #4,d1
+        neg.l   d1
+        add.l   a5,d1
+        bpl.s   .x\@
+        add.l   a2,d1
+.x\@    move.w  (a1,d1.l*2),\2
+        ext.l   \2
+        subq.l  #1,d1
+        bpl.s   .y\@
+        add.l   a2,d1
+.y\@    move.w  (a1,d1.l*2),d1
+        ext.l   d1
+        sub.l   \2,d1
+        and.l   #4095,d0
+        muls.l  d0,d1
+        asr.l   #8,d1
+        asr.l   #4,d1
+        add.l   d1,\2
+        endm
+
+tg_chorus:
+        movem.l d2-d7/a2-a6,-(sp)
+        lea     -C_SIZE(sp),sp
+        move.l  C_ARGS+12(sp),a0
+        move.l  a0,C_F(sp)
+        move.l  P_R0+P_STEP(a0),C_BACKS(sp)
+        move.l  P_R1+P_STEP(a0),C_INS(sp)
+        move.l  P_GOAL3(a0),C_G3(sp)
+        moveq   #15,d7
+        move.l  C_ARGS(sp),a1
+        move.l  C_ARGS+4(sp),a2
+        move.l  C_ARGS+8(sp),a3
+        ; left
+        move.l  P_C0(a0),a4
+        move.l  P_C0+P_STEP(a0),C_AWAYS(sp)
+        move.l  P_SIDE(a0),d6
+        move.l  C_ARGS+16(sp),a0
+        bsr     ch_side
+        move.l  C_F(sp),a0
+        move.l  d6,P_SIDE(a0)
+        move.l  a4,P_C0(a0)
+        ; right
+        add.l   a2,a1
+        add.l   a2,a1
+        move.l  P_C1(a0),a4
+        move.l  P_C1+P_STEP(a0),C_AWAYS(sp)
+        move.l  P_SIDE+4(a0),d6
+        move.l  C_ARGS+20(sp),a0
+        bsr     ch_side
+        move.l  C_F(sp),a0
+        move.l  d6,P_SIDE+4(a0)
+        move.l  a4,P_C1(a0)
+        move.l  a5,P_AT(a0)
+        move.l  C_BACK(sp),P_R0(a0)
+        move.l  C_IN(sp),P_R1(a0)
+        lea     C_SIZE(sp),sp
+        movem.l (sp)+,d2-d7/a2-a6
+        rts
+; a0 = the side; every place on the stack is 4 further
+ch_side:
+        move.l  4+C_F(sp),a5
+        move.l  P_R0(a5),4+C_BACK(sp)
+        move.l  P_R1(a5),4+C_IN(sp)
+        move.l  4+C_ARGS+24(sp),4+C_COUNT(sp)
+        tst.l   P_FRESH(a5)
+        beq.s   .old
+        move.w  (a0),d6                 ; the lows start at the first sound
+        ext.l   d6
+        asl.l   #8,d6
+        asl.l   #4,d6
+.old    move.l  P_AT(a5),a5
+.n      add.l   4+C_AWAYS(sp),a4
+        move.w  (a0),d2
+        ext.l   d2
+        move.l  d2,d0
+        asl.l   #8,d0
+        asl.l   #4,d0
+        sub.l   d6,d0
+        MUL     d0,4+C_G3(sp),d1
+        add.l   d0,d6
+        move.l  d6,d3
+        bpl.s   .lp                     ; / 4096 towards zero
+        add.l   #4095,d3
+.lp     asr.l   #8,d3
+        asr.l   #4,d3
+        sub.l   d3,d2
+        TAP     add.l,d4
+        TAP     sub.l,d5
+        move.l  4+C_IN(sp),d1
+        add.l   4+C_INS(sp),d1
+        move.l  d1,4+C_IN(sp)
+        asr.l   #8,d1
+        bpl.s   .ip                     ; / 2 towards zero
+        addq.l  #1,d1
+.ip     asr.l   #1,d1
+        move.l  d1,4+C_T(sp)
+        move.l  d2,d0
+        add.l   d0,d0
+        MUL     d0,4+C_T(sp),d1
+        move.l  4+C_BACK(sp),d1
+        add.l   4+C_BACKS(sp),d1
+        move.l  d1,4+C_BACK(sp)
+        asr.l   #8,d1
+        muls.l  d4,d1
+        bpl.s   .bp                     ; / 32768 towards zero
+        add.l   #32767,d1
+.bp     asr.l   d7,d1
+        add.l   d1,d0
+        CLAMP   d0,32767
+        move.w  d0,(a1,a5.l*2)
+        move.l  d2,d0
+        add.l   d4,d0
+        add.l   d5,d0
+        MUL     d0,#18918,d1            ; THIRD
+        add.l   d3,d0
+        CLAMP   d0,32767
+        move.w  d0,(a0)+
+        addq.l  #1,a5
+        cmp.l   a2,a5
+        bne.s   .w
+        sub.l   a5,a5
+.w      subq.l  #1,4+C_COUNT(sp)
+        bne     .n
+        rts
+
+; ---- void tg_add(ur_u8 *high, ur_u8 *low, const short *effect, int n, loud): add() of ../core/ur_kit.c at full level ----
+; The effect onto one side of the 14 bit output. a2 high, a3 low, a4 effect, d3 n, d4 wet, d5 2 * KNEE, d6 the low byte.
+; A loud sum goes to loud(high, low, wet), the C of add_loud, which has a divide; a5. Same bytes: tools/up-rough-ting-amiga.py --check.
+KNEE    equ     5792
+
+tg_add:
+        movem.l d3-d6/a2-a5,-(sp)
+        movem.l 36(sp),a2-a4
+        move.l  52(sp),a5
+        move.l  48(sp),d3
+        ble.s   .out
+        move.l  #2*KNEE,d5
+        moveq   #0,d6
+.next   move.w  (a4)+,d4
+        ext.l   d4
+        move.b  (a2),d0
+        extb.l  d0
+        lsl.l   #6,d0
+        move.b  (a3),d6
+        add.l   d6,d0
+        add.l   d4,d0                   ; the sum
+        move.l  d0,d1
+        add.l   #KNEE,d1
+        cmp.l   d5,d1
+        bhi.s   .loud
+        moveq   #63,d1
+        and.l   d0,d1
+        asr.l   #6,d0
+        move.b  d0,(a2)+
+        move.b  d1,(a3)+
+        subq.l  #1,d3
+        bne.s   .next
+.out    movem.l (sp)+,d3-d6/a2-a5
+        rts
+.loud   move.l  d4,-(sp)
+        move.l  a3,-(sp)
+        move.l  a2,-(sp)
+        jsr     (a5)
+        lea     12(sp),sp
+        addq.l  #1,a2
+        addq.l  #1,a3
+        subq.l  #1,d3
+        bne.s   .next
+        bra.s   .out
