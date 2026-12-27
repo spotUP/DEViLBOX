@@ -185,6 +185,9 @@ export class MameChipProcessor extends AudioWorkletProcessor {
         // Chips without a sample start address have no such call
         if (this.synth && this.synth.setSampleOffset) this.synth.setSampleOffset(data.offset);
         break;
+      case 'setNoteVolume':
+        if (this.synth && this.synth.setNoteVolume) this.synth.setNoteVolume(data.note, data.velocity);
+        break;
       case 'phaseReset':
         if (this.synth && this.synth.phaseReset) this.synth.phaseReset();
         break;

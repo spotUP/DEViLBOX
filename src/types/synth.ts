@@ -25,8 +25,9 @@ export interface DevilboxSynth {
   /**
    * The level of one sounding key, on the 0-1 velocity scale, without a new attack. Only for a synth whose engine
    * has a level per voice: a tracker channel's volume commands reach a shared instance through it.
+   * The key is the MIDI note; on OPL3, where each tracker channel has its own voice, it is the chip channel.
    */
-  setKeyLevel?(midi: number, level: number, time: number): void;
+  setKeyLevel?(key: number, level: number, time: number): void;
   /** Trigger attack then release after duration */
   triggerAttackRelease?(note: string | number, duration: number, time?: number, velocity?: number): void;
   /**

@@ -462,7 +462,7 @@ export class ToneEngine {
   private slicePlayersMap: Map<string, Tone.Player> = new Map();
 
   /** The key each channel plays on a shared synth that can set the level of one key. */
-  private channelKeys?: Map<number, { synth: DevilboxSynth; midi: number; time: number }>;
+  private channelKeys?: Map<number, { synth: DevilboxSynth; key: number; time: number }>;
 
   // Per-channel last note state for slide/portamento effects (non-TB303 synths)
   // Tracks the last triggered note frequency so slides can glide to the new note
@@ -5967,17 +5967,18 @@ export class ToneEngine {
     setChannelSynthLaneLevel(this._laneCtx, channelIndex, channelVolumeDbToGain(volumeDb), t);
     // A shared native synth plays past both. The note already carries the volume of its own row in its velocity.
     const key = this.channelKeys?.get(channelIndex);
-    if (key && t > key.time) key.synth.setKeyLevel?.(key.midi, channelVolumeDbToGain(volumeDb), t);
+    if (key && t > key.time) key.synth.setKeyLevel?.(key.key, channelVolumeDbToGain(volumeDb), t);
   }
   /** Remember the key a channel plays on a synth that can set the level of one key (setKeyLevel). */
   private keepChannelKey(channelIndex: number, instrument: Tone.ToneAudioNode | DevilboxSynth, note: string, time: number): void {
     this.channelKeys?.delete(channelIndex);
     if (!isDevilboxSynth(instrument) || !instrument.setKeyLevel) return;
     const keys = this.channelKeys ??= new Map();
-    const midi = noteToMidi(note);
+    // OPL3 plays each tracker channel on its own chip channel; the others know a voice by its note
+    const key = instrument instanceof OPL3Synth ? channelIndex % 18 : noteToMidi(note);
     // The synth has one voice per key: the newest note took it, so the older channel must not set its level any more.
-    for (const [channel, key] of keys) if (key.synth === instrument && key.midi === midi) keys.delete(channel);
-    keys.set(channelIndex, { synth: instrument, midi, time });
+    for (const [channel, held] of keys) if (held.synth === instrument && held.key === key) keys.delete(channel);
+    keys.set(channelIndex, { synth: instrument, key, time });
   }
   /**
    * Whether setChannelVolume sets the level of this instrument's notes on the channel: a Tone-built synth plays

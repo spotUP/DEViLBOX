@@ -122,6 +122,12 @@ export class C352Synth extends MAMEBaseSynth {
     });
   }
 
+  /** One key's level (the chip has a level per voice), so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    if (!this.workletNode || this._disposed) return;
+    this.workletNode.port.postMessage({ type: 'setNoteVolume', note: midi, velocity: Math.floor(level * 127), time });
+  }
+
   // ===========================================================================
   // C352-Specific Methods
   // ===========================================================================

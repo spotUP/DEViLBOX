@@ -19,7 +19,7 @@ export function makeFakeContext(): unknown {
   return {
     sampleRate: SAMPLE_RATE,
     audioWorklet: { addModule: async () => {} },
-    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),
+    createGain: () => ({ numberOfOutputs: 1, gain: { value: 1, cancelScheduledValues() {} }, connect() {}, disconnect() {} }),
   };
 }
 

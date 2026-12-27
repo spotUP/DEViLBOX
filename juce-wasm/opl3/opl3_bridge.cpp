@@ -45,6 +45,7 @@ struct OplVoice {
     uint64_t age = 0;
     float pitchBend = 0.0f;
     SbiPatch patch{};  // per-voice patch (set at note-on time)
+    SbiPatch struck{}; // the patch of the note in the chip: `patch` may already hold the next note's
 };
 
 // ── Engine ──────────────────────────────────────────────────────────────
@@ -110,11 +111,11 @@ static void noteToFnumBlock(uint8_t note, float semitones, uint16_t& fnum, uint8
  * The patch as the chip must hold it for a note of this velocity: the stored patch with the velocity attenuation added
  * to the carrier's total level (and to the modulator's too in the additive connection, where both slots reach the
  * output). The stored patch itself is never changed: attenuating it in place made every retrigger of a channel
- * quieter than the last until the patch was sent again.
+ * quieter than the last until the patch was sent again. Velocity 0 (only from oplChannelLevel) is the chip's lowest level.
  */
 static SbiPatch patchForVelocity(const SbiPatch& base, uint8_t velocity) {
     SbiPatch p = base;
-    const uint8_t velAtten = static_cast<uint8_t>((127 - velocity) * 32 / 127);
+    const uint8_t velAtten = velocity == 0 ? 63 : static_cast<uint8_t>((127 - velocity) * 32 / 127);
     const uint8_t carTL = static_cast<uint8_t>(std::min(63, (p.carKSLTL & 0x3F) + velAtten));
     p.carKSLTL = static_cast<uint8_t>((p.carKSLTL & 0xC0) | carTL);
     if (p.fbAlg & 1) {
@@ -128,6 +129,7 @@ static void oplKeyOn(uint8_t ch, uint8_t note, float pitchBend, const SbiPatch& 
     uint16_t bank; uint8_t chInBank;
     channelToBank(ch, bank, chInBank);
     applyPatch(ch, patch);
+    g_opl->voices[ch].struck = g_opl->voices[ch].patch;
     uint16_t fnum; uint8_t blk;
     noteToFnumBlock(note, pitchBend, fnum, blk);
     writeReg(bank | (0xA0 + chInBank), static_cast<uint8_t>(fnum & 0xFF));
@@ -276,6 +278,17 @@ void oplChannelNoteOn(uint8_t ch, uint8_t note, uint8_t velocity) {
     v.pitchBend = g_opl->globalPitchBend;
 
     oplKeyOn(ch, note, g_opl->globalPitchBend, patchForVelocity(v.patch, velocity));
+}
+
+/** The level of the note on one channel, as if struck at this velocity, without a new attack. A released note follows too. */
+EMSCRIPTEN_KEEPALIVE
+void oplChannelLevel(uint8_t ch, uint8_t velocity) {
+    if (!g_opl || ch >= NUM_CHANNELS || g_opl->voices[ch].age == 0) return;
+    uint16_t bank; uint8_t chInBank;
+    channelToBank(ch, bank, chInBank);
+    const SbiPatch p = patchForVelocity(g_opl->voices[ch].struck, velocity);
+    writeReg(bank | (0x40 + SLOT_OFFSET[chInBank]), p.modKSLTL);
+    writeReg(bank | (0x40 + SLOT_OFFSET[chInBank] + 3), p.carKSLTL);
 }
 
 EMSCRIPTEN_KEEPALIVE

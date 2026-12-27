@@ -89,6 +89,7 @@ struct C352Voice {
 
     bool default_wave;      // Plays the built-in wave, not the ROM
     int16_t note;           // MIDI note of the last noteOn, -1 for none
+    uint32_t age;           // Note count at that noteOn: the newest has the largest
 };
 
 /**
@@ -269,12 +270,9 @@ public:
                 double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
                 v->freq = static_cast<uint16_t>(std::min(65535.0, std::round(hz * WAVE_SIZE / m_sample_rate * 65536.0)));
 
-                // Set volume from velocity
-                uint8_t vol = static_cast<uint8_t>((velocity / 127.0f) * 255);
-                v->vol_f = (vol << 8) | vol;  // L/R equal
-                v->vol_r = (vol << 8) | vol;
-
+                setVelocity(v, velocity);
                 v->note = note;
+                v->age = ++m_noteCount;
                 keyOn(i);
                 // The position runs to an exact match with wave_end, so it has to start inside the wave
                 const bool reverse = (v->flags & C352_FLG_REVLOOP) == C352_FLG_REVERSE;  // a two-way loop starts forward
@@ -283,6 +281,15 @@ public:
                 return;
             }
         }
+    }
+
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. The chip ramps to it. */
+    void setNoteVolume(int note, int velocity) {
+        C352Voice* newest = nullptr;
+        for (C352Voice& v : m_voices) {
+            if ((v.flags & C352_FLG_BUSY) && v.note == note && (!newest || v.age > newest->age)) newest = &v;
+        }
+        if (newest) setVelocity(newest, clamp_value(velocity, 0, 127));
     }
 
     void noteOff(int note) {
@@ -393,6 +400,12 @@ public:
     }
 
 private:
+    static void setVelocity(C352Voice* v, int velocity) {
+        const uint8_t vol = static_cast<uint8_t>((velocity / 127.0f) * 255);
+        v->vol_f = v->vol_r = (vol << 8) | vol;  // L/R equal
+    }
+
+    uint32_t m_noteCount = 0;
     uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_bend = 1.0;
     int m_sample_rate;
@@ -494,6 +507,7 @@ EMSCRIPTEN_BINDINGS(c352_synth) {
         .function("keyOn", &C352Synth::keyOn)
         .function("keyOff", &C352Synth::keyOff)
         .function("noteOn", &C352Synth::noteOn)
+        .function("setNoteVolume", &C352Synth::setNoteVolume)
         .function("setSampleOffset", &C352Synth::setSampleOffset)
         .function("pitchBend", &C352Synth::pitchBend)
         .function("noteOff", &C352Synth::noteOff)

@@ -88,6 +88,7 @@ struct K054539Channel {
     double gain;        // Channel gain multiplier
     bool default_wave;  // Plays the built-in wave, not the ROM
     int note;           // MIDI note of the last noteOn, -1 for none
+    uint32_t age;       // Note count at that noteOn: the newest has the largest
 };
 
 /**
@@ -266,7 +267,7 @@ public:
                 chan->delta = static_cast<int>(std::lround((chan->default_wave ? freq * WAVE_SIZE / m_sample_rate : freq / 440.0) * 0x10000));
 
                 // Set volume from velocity
-                chan->volume = 0x40 - static_cast<int>((velocity / 127.0) * 0x40);
+                chan->volume = volumeOf(velocity);
 
                 // Start playback
                 chan->pos = startAddress(chan, startOffset);
@@ -275,10 +276,20 @@ public:
                 chan->pval = 0;
                 chan->active = true;
                 chan->note = note;
+                chan->age = ++m_noteCount;
 
                 return;
             }
         }
+    }
+
+    /** The level of the newest channel on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        K054539Channel* newest = nullptr;
+        for (K054539Channel& chan : m_channels) {
+            if (chan.active && chan.note == note && (!newest || chan.age > newest->age)) newest = &chan;
+        }
+        if (newest) newest->volume = volumeOf(clamp_value(velocity, 0, 127));
     }
 
     void noteOff(int note) {
@@ -534,6 +545,12 @@ public:
     }
 
 private:
+    /** Volume register for a velocity. 0x40 is only -36 dB, so velocity 0 takes the end of the table (-143 dB). */
+    static int volumeOf(int velocity) {
+        return velocity == 0 ? 0xff : 0x40 - static_cast<int>((velocity / 127.0) * 0x40);
+    }
+
+    uint32_t m_noteCount = 0;
     uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_bend = 1.0;
     int m_sample_rate;
@@ -611,6 +628,7 @@ EMSCRIPTEN_BINDINGS(k054539_synth) {
         .function("keyOn", &K054539Synth::keyOn)
         .function("keyOff", &K054539Synth::keyOff)
         .function("noteOn", &K054539Synth::noteOn)
+        .function("setNoteVolume", &K054539Synth::setNoteVolume)
         .function("setSampleOffset", &K054539Synth::setSampleOffset)
         .function("pitchBend", &K054539Synth::pitchBend)
         .function("noteOff", &K054539Synth::noteOff)

@@ -127,6 +127,11 @@ export class OPL3Synth implements DevilboxSynth {
     }
   }
 
+  /** One chip channel's level, so the other channels' notes keep theirs. The key is the chip channel, not a note. */
+  setKeyLevel(channel: number, level: number, time: number): void {
+    this.send({ type: 'chLevel', ch: channel, velocity: Math.round(level * 127), time });
+  }
+
   /** Stop: every channel. In tracker mode triggerRelease without a note ends only the channel of setChannel. */
   releaseAll(time?: number) {
     this.send({ type: 'allNotesOff', time });
