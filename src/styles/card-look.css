@@ -129,6 +129,21 @@
   padding-right: 4px;
 }
 /*
+ * A sortable column header (common/SortHeaderCell.tsx: instrument list, file and track browsers) is a bare
+ * `bg-transparent border-0 p-0` button. The border rule above still gives it the 2 px border, so it stood as an
+ * empty frame on the list background with its text on the border, and the gap rule above skips the sorted
+ * column because of its arrow (owner 2026-12-27: "they have no padding and their bg is transparent or black").
+ * It takes the button face of the look and the same 4 px side gap; the arrow alone marks the sorted column.
+ */
+[data-format-treatments~="pixelGrid"] body button[aria-sort] {
+  background: var(--ft-control-bg, var(--color-bg-tertiary));
+  background-origin: border-box;
+  border-color: var(--ft-control-border, var(--color-border-light));
+  color: var(--ft-control-text, var(--color-text-secondary));
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+/*
  * A tab strip (ui/TabStrip.tsx) is a box around its tabs. In a bevel pixel look every tab is a button with the
  * full bevel border, so the box would draw a second bevel around them: 4 px outer edge (owner 2026-12-27, AI
  * panel: "the buttons have too thick borders"). The tabs carry the one line; the box draws none.
@@ -343,6 +358,33 @@
   border: var(--ft-border) solid;
   border-color: var(--ft-input-border);
   box-shadow: var(--ft-input-shadow);
+}
+/*
+ * One line per shared edge (owner 2026-12-27: "the SEQ and + header/button has thicker borders than anything
+ * else in the theme"). The header, the well and the add button each carry a full frame and stand flush against
+ * each other and against the grooves of their neighbours, so every shared edge was drawn twice or three times
+ * (4 and 6 px). Who owns which edge:
+ * - right edge of the column: the three parts, so the list's own divider goes;
+ * - header / well and well / add button: the raised part (same tone on both sides), so the well keeps its sides only;
+ * - left edge: the groove of the panel's button rail. Its light half is the left frame of the parts, so the rail
+ *   keeps the dark half (its inset shadow) alone;
+ * - top edge: the groove of the bar above the editor row. Its light half is the header's top frame.
+ * The last two only where the list stands flush in the editor row: not with a gap around the panels (`panelGap`),
+ * not in a device frame. The tablet side column is outside the editor row (a title stands above the list there).
+ */
+[data-format-treatments~="bevel"] body [data-order-list][class~="border-r"] {
+  border-right-width: 0;
+}
+[data-format-treatments~="bevel"] [data-order-list] > [data-order-rows][data-order-rows] {
+  border-top-width: 0;
+  border-bottom-width: 0;
+}
+[data-format-treatments~="bevel"]:not([data-format-treatments~="panelGap"], [data-format-device]) [data-order-host] [data-dock-buttons="pattern-order"][class~="border-r"] {
+  --ft-etch-w-r: 0px;
+  border-right-width: 0;
+}
+[data-format-treatments~="bevel"]:not([data-format-treatments~="panelGap"], [data-format-device]) [data-order-host] [data-order-list] > div:first-child {
+  border-top-width: 0;
 }
 [data-format-treatments~="bevel"] [data-order-list] [draggable] {
   border-bottom-color: transparent;

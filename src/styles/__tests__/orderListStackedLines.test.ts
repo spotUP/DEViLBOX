@@ -1,0 +1,90 @@
+/**
+ * SEQ-PLUS-HEADER-BORDER-TOO-THICK, second round (owner 2026-12-27: "the seq and + header/button i reported having
+ * thick border still has thick borders"). Measured in the page, bevel look: the header, the row well and the add
+ * button of the order list each carry a full 2 px frame and stand flush against each other and against the 4 px
+ * grooves of the button rail (left) and the editor bar (above). Every shared edge was drawn twice or three times.
+ * The test adds up the lines of both boxes at each shared edge, from the rules that reach them.
+ */
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+
+const look = readFileSync('src/styles/card-look.css', 'utf8');
+const tokens = readFileSync('src/styles/treatment-tokens.css', 'utf8');
+
+type Side = 'top' | 'right' | 'bottom' | 'left';
+const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
+const px = (value: string): number => (/^0(px)?$/.test(value) ? 0 : /^(var\(--ft-border\)|2px)$/.test(value) ? 2 : NaN);
+
+/** Body of the rule with exactly this selector; empty when the rule does not exist (the old source). */
+const block = (css: string, selector: string): string => {
+  const at = css.indexOf(`\n${selector} {`);
+  return at < 0 ? '' : css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+};
+
+/** Border width of one side after the given rules, later rule wins (listed in cascade order). */
+const border = (side: Side, bodies: string[]): number => {
+  let width = 0;
+  for (const body of bodies) {
+    for (const declaration of body.split(';')) {
+      const [property, value] = declaration.split(':').map((piece) => piece.trim());
+      if (!value) continue;
+      if (property === 'border') width = px(value.split(' ')[0]);
+      else if (property === `border-${side}-width`) width = px(value);
+      else if (property === 'border-width') {
+        const parts = value.split(/\s+/);
+        const index = { top: 0, right: 1, bottom: 2, left: 3 }[side];
+        width = px(parts[index] ?? parts[index - 2] ?? parts[0]);
+      }
+    }
+  }
+  return width;
+};
+
+const BEVEL = '[data-format-treatments~="bevel"]';
+const FLUSH = `${BEVEL}:not([data-format-treatments~="panelGap"], [data-format-device])`;
+const hairline = (side: Side): string => block(look, `[data-format-treatments] body .border-${side[0]}`);
+
+// The boxes, each with the rules that reach it, in cascade order.
+const list = [hairline('right'), block(look, `${BEVEL} body [data-order-list][class~="border-r"]`)];
+const framedPart = block(look, `${BEVEL} [data-order-list] > :is(div:first-child, button)`);
+const header = [hairline('bottom'), framedPart, block(look, `${FLUSH} [data-order-host] [data-order-list] > div:first-child`)];
+const addButton = [framedPart];
+const well = [block(look, `${BEVEL} [data-order-list] > [data-order-rows]`), block(look, `${BEVEL} [data-order-list] > [data-order-rows][data-order-rows]`)];
+const rail = [hairline('right'), block(look, `${FLUSH} [data-order-host] [data-dock-buttons="pattern-order"][class~="border-r"]`)];
+
+/** The half a one-sided divider adds as an inset shadow beside its border (treatment-tokens.css). */
+const etchShadow = (side: 'right' | 'bottom'): number => {
+  const selector = side === 'right' ? ':is([class~="border-r"], [class~="border-x"])' : ':is([class~="border-b"], [class~="border-y"])';
+  const body = block(tokens, `:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) ${selector}`);
+  return /inset (0 -2px 0|-2px 0 0)/.test(body) ? 2 : 0;
+};
+
+it('the rules the sums are read from exist', () => {
+  expect(framedPart).toContain('border: var(--ft-border) solid');
+  expect(hairline('right')).toContain('border-right-width: var(--ft-border)');
+  expect(etchShadow('right')).toBe(2);
+  expect(etchShadow('bottom')).toBe(2);
+});
+
+it('no shared edge around the SEQ header and the + button is drawn by both boxes', () => {
+  const frame = 2; // one button edge of the look
+  const groove = 4; // one divider of the look: dark half and light half
+
+  expect(border('right', header) + border('right', list), 'SEQ right: header + list divider').toBe(frame);
+  expect(border('right', addButton) + border('right', list), '+ right: button + list divider').toBe(frame);
+  expect(border('bottom', header) + border('top', well), 'SEQ bottom: header + well').toBe(frame);
+  expect(border('bottom', well) + border('top', addButton), '+ top: well + button').toBe(frame);
+  expect(border('right', rail) + etchShadow('right') + border('left', header), 'SEQ left: rail groove + header').toBe(groove);
+  expect(border('right', rail) + etchShadow('right') + border('left', addButton), '+ left: rail groove + button').toBe(groove);
+  // The bar above the editor row keeps its whole groove (border and inset half); the header adds nothing to it.
+  expect(border('bottom', [hairline('bottom')]) + etchShadow('bottom') + border('top', header), 'SEQ top: bar groove + header').toBe(groove);
+});
+
+it('the parts keep their own frame on every edge they do not share', () => {
+  expect(border('left', header)).toBe(2);
+  expect(border('right', header)).toBe(2);
+  expect(border('bottom', header)).toBe(2);
+  for (const side of SIDES) expect(border(side, addButton), `+ ${side}`).toBe(2);
+  expect(border('left', well)).toBe(2);
+  expect(border('right', well)).toBe(2);
+});
