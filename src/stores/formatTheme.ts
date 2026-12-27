@@ -284,11 +284,18 @@ export function lightenHex(hex: string, add: number): string {
  * THEME-PANEL-FLOOR: each edge sits at least BEVEL_MIN_EDGE per channel from the surface, so both tones show on a dark panel.
  */
 export const BEVEL_MIN_EDGE = 0x30;
+/**
+ * RETRO-THEMES-ROUND-3 (2026-12-27): a surface closer to white than this has no room for a highlight (measured: the light
+ * edge was the face itself, 1.0:1, on the white buttons of OpenMPT, Vortex Tracker II, Aegis Sonix and TFMX 7-voice).
+ * Its light edge is then 12% toward black, above the 30% shadow, as TFMX draws its white buttons (#bbbbbb over #000000).
+ */
+export const BEVEL_NO_HIGHLIGHT_ROOM = BEVEL_MIN_EDGE / 4;
 export function tonalBevel(surface: string): { light: string; dark: string } {
   const toHex = (v: number[]) => `#${v.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
   const c = rgb(surface);
+  const noRoom = 255 - Math.max(...c) < BEVEL_NO_HIGHLIGHT_ROOM;
   return {
-    light: toHex(c.map((x) => Math.min(255, Math.max(x + (255 - x) * 0.12, x + BEVEL_MIN_EDGE)))),
+    light: toHex(c.map((x) => (noRoom ? x * 0.88 : Math.min(255, Math.max(x + (255 - x) * 0.12, x + BEVEL_MIN_EDGE))))),
     dark: toHex(c.map((x) => Math.max(0, Math.min(x * 0.7, x - BEVEL_MIN_EDGE)))),
   };
 }

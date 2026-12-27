@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '@components/ui/controlColor';
-import { BEVEL_MIN_EDGE, brightest, CHROME_FLOOR, formatThemeRegistry, PANEL_FLOOR, resolveTheme, surfaceStep, tonalBevel } from '../formatTheme';
+import { BEVEL_MIN_EDGE, BEVEL_NO_HIGHLIGHT_ROOM, brightest, CHROME_FLOOR, formatThemeRegistry, PANEL_FLOOR, resolveTheme, surfaceStep, tonalBevel } from '../formatTheme';
 import { GRID_ROWS, GRID_TEXT, MUTED_CONTRAST } from '../themeContrast';
 import { modernTheme } from '../useThemeStore';
 
@@ -33,7 +33,9 @@ function flagsOf(slug: string): string[] {
     if (![`${edge.light}|${edge.dark}`, `${edge.dark}|${edge.light}`].includes(`${l}|${d}`)) flags.push(`${name} bevel not tonal`);
     // THEME-PANEL-FLOOR: both edges show, unless the surface is already at white / black.
     const [hi, lo] = [l, d].sort((a, b) => brightest(b) - brightest(a));
-    if (brightest(hi) - brightest(surface) < BEVEL_MIN_EDGE && brightest(hi) < 255) flags.push(`${name} light edge faint`);
+    // A surface with no room to white has its light edge below it (tonalBevel): that edge must still stand off the face.
+    const noRoom = 255 - brightest(surface) < BEVEL_NO_HIGHLIGHT_ROOM;
+    if (noRoom ? contrastRatio(hi, surface) < 1.15 : brightest(hi) - brightest(surface) < BEVEL_MIN_EDGE && brightest(hi) < 255) flags.push(`${name} light edge faint`);
     if (brightest(surface) - brightest(lo) < BEVEL_MIN_EDGE && brightest(lo) > 0) flags.push(`${name} dark edge faint`);
   }
   // THEME-PANEL-FLOOR: chrome above the floor (the pattern grid keeps its own black), buttons and fields a step off the panel.
