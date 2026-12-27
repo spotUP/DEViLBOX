@@ -428,23 +428,27 @@ export function attachFormatKeyboard(getHost: () => FormatKeyHost | null): () =>
     if (!host || !formatKeyIsForUs(e)) return false;
     return !!host.onKey?.(e, host.getCursor(), true) || handleOriginalFormatKey(e, null, true);
   };
+  // The release must reach the arrow that was pressed, even when focus has moved to another editor or this one is gone.
+  let heldArrow: FormatKeyHost['heldArrow'] | null = null;
+  const releaseArrow = () => { if (heldArrow) heldArrow.current = null; };
   const down = (e: KeyboardEvent) => {
     const host = getHost();
     if (!host || !formatKeyIsForUs(e)) return;
     // One owner per key: a key another editor's listener claims (SF2, CheeseCutter) acts there, never here too.
     if (originalKeyOwnerClaims(e, ownClaim)) return;
+    heldArrow = host.heldArrow;
     handleFormatKey(e, host);
   };
   const up = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const host = getHost();
-    if (host) host.heldArrow.current = null;
+    releaseArrow();
   };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
   const unclaim = registerOriginalKeyOwner(ownClaim);
   return () => {
     unclaim();
+    releaseArrow();
     window.removeEventListener('keydown', down);
     window.removeEventListener('keyup', up);
   };

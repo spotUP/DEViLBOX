@@ -32,15 +32,24 @@ export function jumpRow(key: 'PageUp' | 'PageDown' | 'Home' | 'End', row: number
 
 /**
  * The shared held-key repeat loop: `held()` says what is held (null = released), `step` moves once. Returns the
- * requestAnimationFrame id holder so the caller can cancel; one loop at a time per holder.
+ * requestAnimationFrame id holder so the caller can cancel; one loop at a time per holder. Leaving the window or tab
+ * ends the loop: the key's release then goes elsewhere and `held()` would never turn null.
  */
 export function startHeldRepeat(holder: { current: number }, held: () => unknown, step: () => void): void {
   if (holder.current) return;
   const keyDownTime = performance.now();
   let delayPassed = false;
   let lastMove = keyDownTime;
+  const stop = () => {
+    cancelAnimationFrame(holder.current);
+    holder.current = 0;
+    window.removeEventListener('blur', stop);
+    document.removeEventListener('visibilitychange', stop);
+  };
+  window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', stop);
   const tick = (now: number) => {
-    if (!held()) { holder.current = 0; return; }
+    if (!held()) { stop(); return; }
     if (!delayPassed) {
       if (now - keyDownTime >= HELD_REPEAT_DELAY_MS) { delayPassed = true; lastMove = now; step(); }
     } else if (now - lastMove >= HELD_REPEAT_INTERVAL_MS) {
