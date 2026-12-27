@@ -171,8 +171,8 @@ function repeats(g: Pen, w: number, h: number, delay: number, feedback: number, 
   for (let x = step; x < w - wide && level * h >= 1; x += step, level *= feedback) g.fillRect(x, h - level * h, wide, level * h);
 }
 
-// shortcut: RETapeEchoEffect.rateToDelaySec copied (a higher repeat rate is a shorter delay); if the effect's formula changes, change this.
-const tapeEchoDelay = (rate: number): number => clamp((2 - rate * 2.3) * 47, 10, 500) / 1000;
+// shortcut: calcBaseDelay of RE201WASM.cpp copied (a higher repeat rate is a shorter delay); if the effect's formula changes, change this.
+const tapeEchoDelay = (rate: number): number => (700 - 650 * rate) / 1000;
 
 const tapeEcho: PadDrawing = (g, w, h, v, p) => {
   const axis = p.x.param === 'repeatRate' ? p.x : p.y.param === 'repeatRate' ? p.y : undefined;
@@ -541,7 +541,7 @@ const BY_PROGRAM: Record<string, PadDrawing> = { slicePicker: slices, breakLoop,
 export const PAD_DRAWINGS: Record<string, PadDrawing> = {
   loop, tape, grain,
   Filter: filter, BitCrusher: bitCrusher, RingMod: ringModulator, FrequencyShifter: frequencyShifter, TapeDegradation: tapeDirt,
-  RETapeEcho: tapeEcho, SpaceEcho: dubEcho, SpringReverb: springReverb,
+  RE201: tapeEcho, SpaceEcho: dubEcho, SpringReverb: springReverb,
   GranularFreeze: grainCloud, Vocoder: vocoder, Clouds: clouds, Warps: warps,
   EQ3: isolator, AutoFilter: sweep, Flanger: flanger, Phaser: phaser, AutoPanner: autoPan, Pulsator: slicer,
   Chorus: chorus, Leslie: rotary, Overdrive: overdrive, PitchShift: pitchShifter, Compressor: compressor,

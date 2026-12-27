@@ -17,9 +17,11 @@ it('tape echo keeps the music at full level, once, and plays on after it', async
   for (let i = 0, seed = 1; i < s(0.02); i++) { seed = (seed * 16807) % 2147483647; hit[s(1) + i] = (seed / 2147483647 - 0.5) * 0.4; }
   const { out, errors } = await renderPads(SPOTS.map(([x, y]) => ({ slots: [padSlot('tapeEcho')], x, y })), hit, 0.5);
   expect(errors).toEqual([]);
+  // Read on the second difference (the highs): the drum loop's steady 55 Hz adds to or cancels against its own echo by the delay time.
+  const bend = (v: Float32Array, i: number): number => (v[i + 1] ?? 0) - 2 * v[i] + v[i - 1];
   const share = (a: Float32Array, from: number, to: number): number => {
     let ab = 0, bb = 0;
-    for (let i = s(from); i < s(to); i++) { ab += a[i] * hit[i]; bb += hit[i] * hit[i]; }
+    for (let i = s(from); i < s(to); i++) { const h = bend(hit, i); ab += bend(a, i) * h; bb += h * h; }
     return ab / bb;
   };
   for (const [i, a] of out.entries()) {

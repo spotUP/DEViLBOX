@@ -35,7 +35,7 @@ function bridgeToBrowser(Tone: typeof import('tone')): void {
   const load = globalThis.fetch;
   const patched: typeof fetch & { _public?: boolean } = async (input, init) => {
     const response = await load(input, init);
-    return String(input).endsWith('RETapeEcho.js') ? new Response(`var process;\n${await response.text()}`, { status: 200 }) : response;
+    return String(input).endsWith('RE201.js') ? new Response(`var process;\n${await response.text()}`, { status: 200 }) : response;
   };
   patched._public = true; // servePublicToFetch leaves a marked fetch alone
   globalThis.fetch = patched;

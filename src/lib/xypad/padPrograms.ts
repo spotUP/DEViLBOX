@@ -157,10 +157,11 @@ export const PAD_PROGRAMS: PadProgram[] = [
     x: { param: 'frequency', label: 'Shift', min: -500, max: 500, unit: 'Hz' },
     y: { param: 'wet', label: 'Mix', min: 0, max: 100, unit: '%' } },
 
-  // Feedback stops at 0.68 (reTapeEchoIntensity(1) of the dub bus): above it the echo howls louder than the music.
-  { id: 'tapeEcho', label: 'Tape echo', group: 'echo', effectType: 'RETapeEcho', adds: true, space: [0, 0.25], parameters: {},
-    x: { param: 'repeatRate', label: 'Repeat rate', min: 0, max: 1 },
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.68 } },
+  // The RE-201, not RETapeEcho: that one's head stands at 40 ms whatever its Repeat rate says, so its echo is gone before
+  // the hand is off. One head without the spring, 602 to 245 ms; at most 0.9 x 0.85 of a repeat comes back, so it cannot howl.
+  { id: 'tapeEcho', label: 'Tape echo', group: 'echo', effectType: 'RE201', adds: true, space: [0, 0.25], parameters: { delayMode: 1, reverbVolume: 0, echoVolume: 1 },
+    x: { param: 'repeatRate', label: 'Repeat rate', min: 0.15, max: 0.7 },
+    y: { param: 'intensity', label: 'Feedback', min: 0.5, max: 0.9 } },
   { id: 'dubEcho', label: 'Dub echo', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0.25], parameters: {},
     x: { param: 'rate', label: 'Delay time', min: 50, max: 800, unit: 'ms' },
     y: { param: 'intensity', label: 'Feedback', min: 0, max: 1 } },
