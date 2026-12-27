@@ -290,10 +290,18 @@ export const BEVEL_MIN_EDGE = 0x30;
  * Its light edge is then 12% toward black, above the 30% shadow, as TFMX draws its white buttons (#bbbbbb over #000000).
  */
 export const BEVEL_NO_HIGHLIGHT_ROOM = BEVEL_MIN_EDGE / 4;
-export function tonalBevel(surface: string): { light: string; dark: string } {
+export function tonalBevel(surface: string, panel?: string): { light: string; dark: string } {
   const toHex = (v: number[]) => `#${v.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
   const c = rgb(surface);
   const noRoom = 255 - Math.max(...c) < BEVEL_NO_HIGHLIGHT_ROOM;
+  // GREY-LOOKS-TINT-ALL (owner 2026-12-27): the shades of a white face on a coloured panel were neutral grey (Aegis Sonix
+  // #e0e0e0 / #b3b3b3 on #0000aa). They go toward the panel instead of toward black, far enough to count as tinted.
+  if (noRoom && panel && spread(surface) < TINTED && spread(panel) >= TINTED) {
+    const toward = (w: number) => toHex(c.map((x, i) => x + (rgb(panel)[i] - x) * w));
+    // The audit measures an edge on its brightest channel, and toward a blue panel that channel moves least: at 0.55 the
+    // dark edge #7373d0 stood 47 from the face, one under BEVEL_MIN_EDGE. 0.6 gives #6666cc, 51 off.
+    return { light: toward(0.3), dark: toward(0.6) };
+  }
   return {
     light: toHex(c.map((x) => (noRoom ? x * 0.88 : Math.min(255, Math.max(x + (255 - x) * 0.12, x + BEVEL_MIN_EDGE))))),
     dark: toHex(c.map((x) => Math.max(0, Math.min(x * 0.7, x - BEVEL_MIN_EDGE)))),
@@ -412,7 +420,7 @@ function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>, ow
   for (const [name, surface] of Object.entries(surfaces)) {
     const light = v[`--ft-${name}-light`], dark = v[`--ft-${name}-dark`];
     if (!light || !dark || !HEX_COLOR.test(light) || !HEX_COLOR.test(dark) || light.toLowerCase() === dark.toLowerCase()) continue;
-    const edge = tonalBevel(surface);
+    const edge = tonalBevel(surface, name === 'bevel' ? panel : undefined);
     const sunken = lum(light) < lum(dark);
     out[`--ft-${name}-light`] = sunken ? edge.dark : edge.light;
     out[`--ft-${name}-dark`] = sunken ? edge.light : edge.dark;

@@ -29,7 +29,9 @@ function flagsOf(slug: string): string[] {
   for (const [name, surface] of Object.entries(surfaces)) {
     const l = v[`--ft-${name}-light`]?.toLowerCase(), d = v[`--ft-${name}-dark`]?.toLowerCase();
     if (!l || !d || l === d) continue;
-    const edge = tonalBevel(surface);
+    // The product's own call (tonalLayers): only button edges get the panel, and tonalBevel uses it only for a neutral
+    // no-room face on a tinted panel (GREY-LOOKS-TINT-ALL). Every other pair is still the surface's own tone.
+    const edge = tonalBevel(surface, name === 'bevel' ? panel : undefined);
     if (![`${edge.light}|${edge.dark}`, `${edge.dark}|${edge.light}`].includes(`${l}|${d}`)) flags.push(`${name} bevel not tonal`);
     // THEME-PANEL-FLOOR: both edges show, unless the surface is already at white / black.
     const [hi, lo] = [l, d].sort((a, b) => brightest(b) - brightest(a));

@@ -1604,6 +1604,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "panel": "#efcebd",
         "bevelLight": "#efcebd",
         "bevelDark": "#ad8c73"
+      },
+      "colors": {
+        "borderLight": "#ad8c73"
       }
     },
     "face-the-music": {
