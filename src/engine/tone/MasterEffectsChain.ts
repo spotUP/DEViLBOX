@@ -11,7 +11,8 @@ import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedE
 import { SIDECHAIN_KEY_DRUMS, resolveDrumKeyChannel, channelRoleTargets, onSongChange } from './sidechainKey';
 import { tapWhileRead } from '../audio/signalPresence';
 import { SELF_TAPPED_EQ_TYPES } from '../audio/eqSpectrumTap';
-import { setEffectWet } from './EffectParameterEngine';
+import { setEffectWet, syncEffectToTempo } from './EffectParameterEngine';
+import { isEffectBpmSynced } from '../bpmSync';
 import { withAmigaHead } from '@/constants/fxPresets';
 import { isEightBitSongLoaded } from '@/lib/autoFx/loadedSongFamily';
 
@@ -445,6 +446,8 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
     const config = successConfigs[index];
     ctx.masterEffectsNodes.push(node);
     ctx.masterEffectConfigs.set(config.id, { node, config });
+    // The tempo may have changed while the other effects were loading.
+    if (isEffectBpmSynced(config.parameters)) syncEffectToTempo(node, config);
 
     // Sidechain source can be at top-level or in parameters (UI stores it in parameters)
     const scSource = config.sidechainSource ?? Number(config.parameters?.sidechainSource);

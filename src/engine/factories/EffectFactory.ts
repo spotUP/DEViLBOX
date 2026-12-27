@@ -28,7 +28,7 @@ import { LeslieEffect } from '../effects/LeslieEffect';
 import { SpringReverbEffect } from '../effects/SpringReverbEffect';
 import { VinylNoiseEffect } from '../effects/VinylNoiseEffect';
 import { ToneArmEffect } from '../effects/ToneArmEffect';
-import { isEffectBpmSynced, getEffectSyncDivision, computeSyncedValue, SYNCABLE_EFFECT_PARAMS } from '../bpmSync';
+import { isEffectBpmSynced, syncedParameters } from '../bpmSync';
 import { SidechainCompressor } from '../effects/SidechainCompressor';
 import { WAMEffectNode } from '../wam/WAMEffectNode';
 import { WAM_EFFECT_URLS } from '@/constants/wamPlugins';
@@ -171,6 +171,11 @@ export async function createEffectChain(
 export async function createEffect(
   config: EffectConfig
 ): Promise<Tone.ToneAudioNode | DevilboxSynth> {
+  // With Sync on the effect starts at the tempo of the song: setBPM reaches only effects that already exist.
+  if (isEffectBpmSynced(config.parameters)) {
+    const synced = syncedParameters(config.type, config.parameters, Tone.getTransport().bpm.value);
+    config = { ...config, parameters: { ...config.parameters, ...synced } };
+  }
   const wetValue = config.wet / 100;
   // Helper: Tone.js expects specific numeric/string params; our EffectConfig stores them as number|string
   const p = config.parameters as Record<string, number & string>;
@@ -801,49 +806,6 @@ export async function createEffect(
 
   // Attach type metadata for identification in the engine
   (node as Tone.ToneAudioNode & { _fxType?: string })._fxType = config.type;
-
-  // Apply initial BPM-synced values if sync is enabled
-  if (isEffectBpmSynced(config.parameters)) {
-    const syncEntries = SYNCABLE_EFFECT_PARAMS[config.type];
-    if (syncEntries) {
-      const bpm = Tone.getTransport().bpm.value;
-      const division = getEffectSyncDivision(config.parameters);
-      for (const entry of syncEntries) {
-        const value = computeSyncedValue(bpm, division, entry.unit);
-        // Apply directly via the same pattern as ToneEngine.applyBpmSyncedParam
-        switch (config.type) {
-          case 'Delay':
-          case 'FeedbackDelay':
-            if (entry.param === 'time' && node instanceof Tone.FeedbackDelay) node.delayTime.value = value;
-            break;
-          case 'PingPongDelay':
-            if (entry.param === 'time' && node instanceof Tone.PingPongDelay) node.delayTime.value = value;
-            break;
-          case 'SpaceEcho':
-            if (entry.param === 'rate' && node instanceof SpaceEchoEffect) node.setRate(value);
-            break;
-          case 'SpaceyDelayer':
-            if (entry.param === 'firstTap' && node instanceof SpaceyDelayerEffect) node.setFirstTap(value);
-            break;
-          case 'RETapeEcho':
-            if (entry.param === 'repeatRate' && node instanceof RETapeEchoEffect) node.setRepeatRate(value);
-            break;
-          case 'RE201':
-            if (entry.param === 'repeatRate' && node instanceof RE201Effect) node.setRepeatRate(value);
-            break;
-          case 'AnotherDelay':
-            if (entry.param === 'delayTime' && node instanceof AnotherDelayEffect) node.setDelayTime(value);
-            break;
-          case 'Chorus':
-            if (entry.param === 'frequency' && node instanceof Tone.Chorus) node.frequency.value = value;
-            break;
-          case 'BiPhase':
-            if (entry.param === 'rateA' && node instanceof BiPhaseEffect) (node as unknown as { rateA: number }).rateA = value;
-            break;
-        }
-      }
-    }
-  }
 
   // Apply per-effect-type gain compensation to normalize output levels.
   return applyGainCompensation(node);

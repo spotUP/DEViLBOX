@@ -94,9 +94,6 @@ export const SYNCABLE_EFFECT_PARAMS: Record<string, { param: string; unit: 'seco
   AutoPanner:     [{ param: 'frequency', unit: 'hz' }],
   Tremolo:        [{ param: 'frequency', unit: 'hz' }],
   Phaser:         [{ param: 'frequency', unit: 'hz' }],
-  Flanger:        [{ param: 'speed', unit: 'hz' }],
-  Leslie:         [{ param: 'speed', unit: 'hz' }],
-  Pulsator:       [{ param: 'speed', unit: 'hz' }],
 };
 
 /**
@@ -148,13 +145,13 @@ export interface SyncedTime {
 
 /**
  * The note and time Sync really sets on an effect, read back from the value the engine sends
- * (computeSyncedValue), so the screen cannot name a time that does not sound.
+ * (computeSyncedValue, then fitSyncedTime), so the screen cannot name a time that does not sound.
  */
 export function syncedTimeThatSounds(effectType: string, bpm: number, division: SyncDivision): SyncedTime | null {
   const entry = SYNCABLE_EFFECT_PARAMS[effectType]?.[0];
   const toMs = entry && UNIT_TO_MS[entry.unit];
   if (!toMs) return null;
-  const ms = toMs(computeSyncedValue(bpm, division, entry.unit));
+  const ms = toMs(fitSyncedTime(effectType, computeSyncedValue(bpm, division, entry.unit)));
   const label = SYNC_DIVISIONS.find((d) => d.value === division)?.label ?? division;
   const ratio = ms / bpmToMs(bpm, division);
   const steps = Math.round(Math.log2(ratio));
@@ -167,8 +164,8 @@ export function syncedTimeThatSounds(effectType: string, bpm: number, division: 
 }
 
 /** Check if an effect config has BPM sync enabled */
-export function isEffectBpmSynced(params: Record<string, number | string>): boolean {
-  return params.bpmSync === 1;
+export function isEffectBpmSynced(params: Record<string, number | string> | undefined): boolean {
+  return params?.bpmSync === 1;
 }
 
 /** Get the sync division from effect parameters, with fallback */
@@ -176,4 +173,46 @@ export function getEffectSyncDivision(params: Record<string, number | string>): 
   const div = params.syncDivision as string;
   if (div && div in DIVISION_MULTIPLIERS) return div as SyncDivision;
   return '1/8';
+}
+
+/**
+ * The range a delay's setter keeps its time in, in the unit of SYNCABLE_EFFECT_PARAMS. Effects not listed have
+ * no limit to meet (LFO rates), or fit the note while converting it to their own unit.
+ */
+const SYNCED_TIME_RANGE: Record<string, [min: number, max: number]> = {
+  Delay:         [0, 1],
+  FeedbackDelay: [0, 1],
+  PingPongDelay: [0, 1],
+  SpaceEcho:     [10, 1500],
+  SpaceyDelayer: [10, 2000],
+  AnotherDelay:  [1, 2000],
+  VintageDelay:  [10, 2000],
+  ArtisticDelay: [10, 2000],
+  ReverseDelay:  [10, 2000],
+  SlapbackDelay: [10, 120],
+  ZamDelay:      [10, 2000],
+  Della:         [50, 2000],
+  AmbientDelay:  [10, 2000],
+  Masha:         [10, 500],
+};
+
+/** Halve a note too long for the effect, or double one too short, so its repeats stay on the beat. */
+export function fitSyncedTime(effectType: string, value: number): number {
+  const range = SYNCED_TIME_RANGE[effectType];
+  if (!range || !(value > 0) || !Number.isFinite(value)) return value;
+  let fitted = value;
+  while (fitted > range[1]) fitted /= 2;
+  while (fitted < range[0]) fitted *= 2;
+  return fitted;
+}
+
+/** The parameters Sync sets at this tempo, as the effect stores them; none with Sync off. */
+export function syncedParameters(effectType: string, params: Record<string, number | string>, bpm: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isEffectBpmSynced(params)) return out;
+  const division = getEffectSyncDivision(params);
+  for (const { param, unit } of SYNCABLE_EFFECT_PARAMS[effectType] ?? []) {
+    out[param] = fitSyncedTime(effectType, computeSyncedValue(bpm, division, unit));
+  }
+  return out;
 }

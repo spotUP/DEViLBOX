@@ -7,6 +7,7 @@ import { InstrumentFactory } from '../InstrumentFactory';
 import { InstrumentAnalyser } from '../InstrumentAnalyser';
 import { getChannelFilterManager } from '../ChannelFilterManager';
 import { connectAudio } from './connectAudio';
+import { isEffectBpmSynced } from '../bpmSync';
 import { getNativeAudioNode } from '@utils/audio-context';
 import type { VoiceState } from './ChannelRouting';
 import { LIVE_VOICE_BASE_CHANNEL } from '../furnace-dispatch/chipChannel';
@@ -398,6 +399,12 @@ async function buildChainNow(
   enabledEffects.forEach((config, i) => {
     ctx.instrumentEffectNodes.set(instrumentEffectNodeKey(key, config.id), { node: effectNodes[i] as Tone.ToneAudioNode, config });
   });
+  // The tempo may have changed while the other effects were loading.
+  if (enabledEffects.some((config) => isEffectBpmSynced(config.parameters))) {
+    void import('./EffectParameterEngine').then(({ syncEffectToTempo }) => {
+      enabledEffects.forEach((config, i) => syncEffectToTempo(effectNodes[i] as Tone.ToneAudioNode, config));
+    });
+  }
 
   // Everything that makes Chrome render the chain: its output and its scope taps.
   const join = () => {

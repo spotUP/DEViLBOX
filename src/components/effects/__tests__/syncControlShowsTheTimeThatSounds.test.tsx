@@ -34,6 +34,11 @@ describe('Sync control text', () => {
     expect(shown('RETapeEcho', 174, '1/32')).toMatch(/[^ ]47ms limit of the effect$/);
   });
 
+  it('shows the halved note of a delay whose range the note exceeds', () => {
+    // Space Echo holds 1500 ms: 4 s at 60 BPM is halved twice.
+    expect(shown('SpaceEcho', 60, '1/1')).toMatch(/1\/4 1\.00s halved to fit$/);
+  });
+
   it('shows only the time when the note plays as chosen', () => {
     const text = shown('Delay', 120, '1/4');
     expect(text).toMatch(/500ms$/);

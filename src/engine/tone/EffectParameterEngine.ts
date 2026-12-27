@@ -75,6 +75,8 @@ import { SwedishChainsawEffect } from '../effects/SwedishChainsawEffect';
 import { RE201Effect } from '../effects/RE201Effect';
 import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
 import { applyRebirthEffectParams, type RebirthParams } from '@engine/rebirtheffects/rebirthEffects';
+import type { EffectConfig } from '@typedefs/instrument';
+import { fitSyncedTime, syncedParameters } from '../bpmSync';
 
 export const EFFECT_RAMP_TIME = 0.02;
 
@@ -1296,8 +1298,8 @@ export function applyEffectParametersDiff(
 }
 
 /**
- * Apply a single BPM-synced parameter value to an effect node.
- * Routes via the correct setter per effect type.
+ * Apply a single BPM-synced parameter value to an effect node, in the unit of SYNCABLE_EFFECT_PARAMS.
+ * It goes the way a knob move goes, so every effect whose knob works can follow the tempo.
  */
 export function applyBpmSyncedParam(
   rawNode: Tone.ToneAudioNode,
@@ -1305,64 +1307,15 @@ export function applyBpmSyncedParam(
   paramKey: string,
   value: number,
 ): void {
-  // Unwrap gain-compensation wrapper
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const node = ((rawNode as any)._innerEffect as Tone.ToneAudioNode | undefined) ?? rawNode;
   try {
-    switch (effectType) {
-      case 'Delay':
-      case 'FeedbackDelay':
-        if (paramKey === 'time' && node instanceof Tone.FeedbackDelay) {
-          node.delayTime.rampTo(value, 0.02);
-        }
-        break;
-      case 'PingPongDelay':
-        if (paramKey === 'time' && node instanceof Tone.PingPongDelay) {
-          node.delayTime.rampTo(value, 0.02);
-        }
-        break;
-      case 'SpaceEcho':
-        if (paramKey === 'rate' && node instanceof SpaceEchoEffect) {
-          node.setRate(value, true);
-        }
-        break;
-      case 'SpaceyDelayer':
-        if (paramKey === 'firstTap' && node instanceof SpaceyDelayerEffect) {
-          node.setFirstTap(value);
-        }
-        break;
-      case 'RETapeEcho':
-        if (paramKey === 'repeatRate' && node instanceof RETapeEchoEffect) {
-          node.setRepeatRate(value);
-        }
-        break;
-      case 'Chorus':
-        if (paramKey === 'frequency' && node instanceof Tone.Chorus) {
-          node.frequency.rampTo(value, 0.02);
-        }
-        break;
-      case 'BiPhase':
-        if (paramKey === 'rateA' && node instanceof BiPhaseEffect) {
-          node.setRateA(value);
-        }
-        break;
-      case 'RE201':
-        if (paramKey === 'repeatRate' && node instanceof RE201Effect) {
-          node.setRepeatRate(value);
-        }
-        break;
-      case 'AnotherDelay':
-        if (paramKey === 'delayTime' && node instanceof AnotherDelayEffect) {
-          node.setDelayTime(value);
-        }
-        break;
-      case 'AmbientDelay':
-        if (paramKey === 'time' && node instanceof AmbientDelayEffect) {
-          node.time = value;
-        }
-        break;
-    }
+    applyEffectParametersDiff(rawNode, effectType, { [paramKey]: fitSyncedTime(effectType, value) });
   } catch (error) {
     console.warn('[ToneEngine] Failed to apply BPM-synced param:', effectType, paramKey, error);
   }
+}
+
+/** Set an effect with Sync on to the tempo of the song now: a tempo change reaches only effects already in a chain. */
+export function syncEffectToTempo(node: Tone.ToneAudioNode, config: EffectConfig): void {
+  const synced = syncedParameters(config.type, config.parameters, Tone.getTransport().bpm.value);
+  for (const [param, value] of Object.entries(synced)) applyBpmSyncedParam(node, config.type, param, value);
 }
