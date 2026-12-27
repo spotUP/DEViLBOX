@@ -31,7 +31,8 @@ describe('Up Rough Ting front', () => {
     expect(screen.getAllByRole('slider')).toHaveLength(4);
     screen.getByRole('slider', { name: 'Fader: Level' });
     for (const target of TING_FADER_TARGETS) expect(container.textContent).toContain(target);
-    for (const word of ['Up Rough Ting', 'Output', 'Input', 'Sync', 'MIDI', 'USB', 'Power', 'line one', 'line two']) expect(container.textContent).toContain(word);
+    screen.getByRole('img', { name: 'Up Rough Ting' });
+    for (const word of ['Output', 'Input', 'Sync', 'MIDI', 'USB', 'Power', 'line one', 'line two']) expect(container.textContent).toContain(word);
     expect(container.querySelector('[data-speaker]')).not.toBeNull();
   });
 
