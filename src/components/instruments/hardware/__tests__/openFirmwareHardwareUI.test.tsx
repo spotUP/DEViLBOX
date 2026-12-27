@@ -293,6 +293,34 @@ describe('open-firmware hardware UIs', () => {
   });
 
   // DUB1-SET-AUTOLOAD
+  it.each(['KWasub', 'Fm1Dub'] as const)('%s: Stop ends the music while the PLAY lamp is dark, and starts nothing when stopped', async (type) => {
+    // the panel stops by itself when the instrument has no synth to play on
+    const synth = Object.create((type === 'KWasub' ? KWasubSynth : Fm1DubSynth).prototype) as KWasubSynth | Fm1DubSynth;
+    synth.panelCommands = () => undefined;
+    getToneEngine().instruments.set(1, synth);
+    mount(type, type === 'KWasub' ? { kwasub: DEFAULT_KWASUB } : { fm1dub: DEFAULT_FM1DUB });
+    const box = () => (type === 'KWasub' ? kwBox.ui : uiBox.ui);
+    await waitFor(() => expect(box()?.blits()).toBeGreaterThan(0));
+    const ui = box()!;
+    ui.litButtons = () => 0;                             // the dark phase of the blink, held
+    const frames = () => act(() => new Promise<void>(done => {
+      const tick = ui.tick;
+      let left = 60;
+      ui.tick = ms => { tick(ms); left -= ms; if (left <= 0) { ui.tick = tick; done(); } };
+    }));
+    const click = async (name: string) => {
+      const button = screen.getByRole('button', { name });
+      fireEvent.pointerDown(button); await frames(); fireEvent.pointerUp(button); await frames();
+    };
+    for (let i = 0; i < 2 && !ui.playing(); i++) await click(VIBE_BUTTON_NAME.PLAY);   // K-WASUB's start screen takes the first touch
+    expect(ui.playing()).toBe(true);
+    await click('Stop');
+    expect(ui.playing()).toBe(false);
+    await click('Stop');
+    expect(ui.playing()).toBe(false);
+    getToneEngine().instruments.delete(1);
+  });
+
   it('DUB-1: a chosen set loads into the pieces at once, of two quick choices only the last', async () => {
     uiBox.ui = null;
     mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });

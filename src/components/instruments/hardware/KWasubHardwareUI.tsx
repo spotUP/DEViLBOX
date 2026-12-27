@@ -155,8 +155,8 @@ export const KWasubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
           kRow={VIBE_K_ROW.map(({ b, led }) => fm1(b, led))}
           transport={[
             fm1('OCT-'), fm1('OCT+'), fm1('REC', VIBE_REC_LED),
-            // the FM-1 has one PLAY/STOP key: STOP presses it only while the firmware lights PLAY
-            { name: 'Stop', down: !!(held.buttons & bit('PLAY')), onDown: (latch) => { if (lit.buttons & bit('PLAY')) buttonDown('PLAY', latch); }, onUp: () => buttonUp('PLAY') },
+            // the FM-1 has one PLAY/STOP key: STOP presses it only while the firmware plays (its PLAY lamp may blink)
+            { name: 'Stop', down: !!(held.buttons & bit('PLAY')), onDown: (latch) => { if (uiRef.current?.playing()) buttonDown('PLAY', latch); }, onUp: () => buttonUp('PLAY') },
             fm1('PLAY'),
           ]}
           litKeys={lit.keys} onKey={onKey}
