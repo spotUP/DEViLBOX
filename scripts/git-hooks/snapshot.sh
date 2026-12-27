@@ -102,6 +102,8 @@ in_snapshot() { ( cd "$SNAP" && snapshot_env "$@" ); }
 QUEUE=()
 if [ -x "${HOME:-}/.claude/bin/buildq" ] && [ -z "${VITEST:-}" ]; then
   QUEUE=("$HOME/.claude/bin/buildq" --purpose "devilbox: git hook" --)
+  # A waiting commit holds .git/index.lock, so every other commit stands still behind it: it goes ahead of the heavy jobs.
+  case "$0" in *pre-commit*) QUEUE=("$HOME/.claude/bin/buildq" --light --purpose "devilbox: git hook" --) ;; esac
 fi
 
 # Runs test suites in the snapshot, each under the vitest config that includes it:
