@@ -33,6 +33,16 @@ function playUntil({ proc }: Worklet, there: () => boolean): number {
 }
 
 describe('Play after Stop in the middle of an Amiga Hybrid song', () => {
+  it('a song loaded for a start in the middle renders nothing of its top before the seek', async () => {
+    const w = await startWorklet('amiga-hybrid', 'AmigaHybrid');
+    await w.send({ type: 'loadModule', moduleData: songBuffer('public/data/songs/amiga-hybrid/awake.hyb'), held: true });
+    levels(w, 1);
+    await w.send({ type: 'seekToRow', songPos: 13, row: 0 });
+    await w.send({ type: 'play' });
+    levels(w, 1);
+    expect(w.posted.filter((p) => p.type === 'position')[0]).toMatchObject({ songPos: 13, row: 0 });
+  }, 120000);
+
   it.each([['cold-static-halo', 4, 33], ['awake', 8, 5]])('%s: every channel that sounds on Play 1 sounds on Play 3', async (name, order, row) => {
     const song = songBuffer(`public/data/songs/amiga-hybrid/${name}.hyb`);
     const w = await startWorklet('amiga-hybrid', 'AmigaHybrid');

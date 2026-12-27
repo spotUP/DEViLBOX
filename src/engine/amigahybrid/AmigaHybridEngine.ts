@@ -102,7 +102,7 @@ export class AmigaHybridEngine extends WASMSingletonBase {
     this.workletNode.connect(this.output);
   }
 
-  /** Load a .hyb song; it starts at its first position. */
+  /** Load a .hyb song; play() starts it, at its first position unless seekToRow came first. */
   async loadTune(song: ArrayBuffer): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('AmigaHybridEngine not initialized');
@@ -123,7 +123,7 @@ export class AmigaHybridEngine extends WASMSingletonBase {
     const opening: Promise<void> = this.build(moduleData).then((build) => {
       if (load !== this._loads) return this._opening ?? undefined;
       this._opening = null;
-      this.workletNode?.port.postMessage({ type: 'loadModule', moduleData, previewOnly, build });
+      this.workletNode?.port.postMessage({ type: 'loadModule', moduleData, previewOnly, build, held: !previewOnly });
     });
     return (this._opening = opening);
   }
@@ -148,7 +148,10 @@ export class AmigaHybridEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'seekToRow', songPos, row });
   }
 
-  play(): void { /* the song starts on load */ }
+  /** Start the loaded song: held until here, or its first notes sounded before a seek arrived. */
+  play(): void {
+    this.workletNode?.port.postMessage({ type: 'play' });
+  }
 
   /** Bit N set = track N+1 audible - the mixer's solo/mute. */
   setMuteMask(mask: number): void {

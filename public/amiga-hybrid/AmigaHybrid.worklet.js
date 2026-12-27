@@ -138,9 +138,12 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
           this.open(data.moduleData, data.build);
           this.preview = !!data.previewOnly;
           if (this.preview) m._hy_wasm_set_pos(-1, 0);
-          else this.playing = true;
+          else this.playing = !data.held; // held: the player seeks first, then sends play
           this.showTracks();
           this.port.postMessage({ type: 'moduleLoaded' });
+          break;
+        case 'play': // a held song starts
+          this.playing = true;
           break;
         case 'swapModule': // a stopped song takes no swap: the next play loads the edited song; the keyboard's node keeps its song
           if (!this.playing && !this.preview) break;
