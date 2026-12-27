@@ -176,8 +176,7 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
         {/* Track groove — thin vertical line down the center */}
         <div
           data-ui="pitch-groove"
-          className="absolute top-2 bottom-2 left-1/2 w-[3px] -translate-x-px pointer-events-none"
-          style={{ background: 'rgba(0,0,0,0.75)' }}
+          className="absolute top-2 bottom-2 left-1/2 w-[3px] -translate-x-px pointer-events-none bg-dark-border"
         />
 
         {/* Draggable area */}
