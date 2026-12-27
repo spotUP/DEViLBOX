@@ -1,6 +1,7 @@
-/* tg_main.c - Up Rough Ting on the Amiga: the engine test disk. It shows as plain text what the engine costs.
+/* tg_main.c - Up Rough Ting on the Amiga: the engine test, a boot disk or a program in a drawer. It shows as plain text what the engine costs.
  * Built by tools/up-rough-ting-amiga.py for a 68060, no library. The boot block loads the program to chip RAM; tg_boot copies it to
  * fast RAM, reads the kit from the disk and goes on there without the system. The mixer's interrupt is that of amiga-hybrid/amiga/hy_amiga.s.
+ * From a drawer tg_drawer() borrows the machine from the system instead, and Esc gives it back.
  * Page: up-rough-ting/amiga/README.md */
 #include <string.h>
 
@@ -9,9 +10,11 @@
 #define CUSTOM(at) (*(volatile unsigned short *)(0xDFF000 + (at)))
 #define CIA(at) (*(volatile ur_u8 *)(0xBF0000 + (at)))
 #define ALLOC_MEM (-198)
+#define FREE_MEM (-210)
 #define DO_IO (-456)
 #define CACHE_CLEAR (-636)
 #define FAST_CLEARED 0x10004
+#define CHIP_CLEARED 0x10002
 enum { ARENA = 0x200000, WIDTH = 80, QUEUE = 32, SETTLE = 8 };
 enum { SCREEN = 0x2000, COPPER = 0x7000 }; /* behind the audio buffers at CHIP_BASE, see the tool */
 
@@ -23,12 +26,18 @@ extern const ur_u32 tg_relocs[], tg_kit_length, tg_kit_disk, tg_kit_sum;
 ur_u32 tg_exec(int entry, ur_u32 d0, ur_u32 d1, void *a1);
 ur_u32 tg_core(void *host, int entry, const ur_u32 a[5], const ur_u32 d[3]);
 void tg_run(ur_u8 *arena, ur_u8 *file);
+extern ur_u8 *const volatile tg_chip; /* 0: started from the disk */
+const char *tg_visit(ur_u8 *arena, const ur_u8 *file, ur_u8 *chip);
+void tg_leave(const char *text) __attribute__((noreturn));
+void tg_say(const char *text);
 void tg_caches(void);
 void tg_sound(const ur_u8 *header, ur_u8 *chip);
 int tg_quiet(void);         /* no interrupts; gives the state before for tg_loud */
 void tg_loud(int state);
 
 ur_u32 tg_state[32];        /* what hy_amiga.s sees as the state of the core: blocks, missed blocks, the master level in byte 100 */
+ur_u32 tg_vectors[256] __attribute__((aligned(16)));
+ur_u32 tg_lost;             /* interrupts of CIA A that are the system's */
 static tg_play play;
 static volatile ur_u8 queue[QUEUE];
 static volatile unsigned written, taken;
@@ -158,6 +167,7 @@ static void screen_on(ur_u8 *chip) {
 
 static void fail(const char *text) {
   ur_u8 *chip = (ur_u8 *)CHIP_BASE;
+  if (tg_chip) tg_leave(text);
   CUSTOM(0x09A) = 0x7FFF;
   CUSTOM(0x096) = 0x7FFF;
   memset(chip + SCREEN, 0, 256 * WIDTH);
@@ -208,30 +218,61 @@ void tg_boot(request *io) {
   ((void (*)(ur_u8 *, ur_u8 *))(void *)(to + ((ur_u8 *)(void *)tg_run - tg_image)))(arena, file);
 }
 
+/* The system runs, and what it gives goes back to it. The image is moved here too, so the core lies as it does from the disk. */
+void tg_drawer(const ur_u8 *file) {
+  const ur_u32 size = (ur_u32)(tg_end - tg_image) + 16;
+  ur_u8 *room = (ur_u8 *)tg_exec(ALLOC_MEM, size, FAST_CLEARED, 0), *arena = (ur_u8 *)tg_exec(ALLOC_MEM, ARENA, FAST_CLEARED, 0);
+  ur_u8 *chip = (ur_u8 *)tg_exec(ALLOC_MEM, CHIP_LEN, CHIP_CLEARED, 0);
+  const char *text = "NEEDS 4 MB OF FAST MEMORY";
+  if (room && arena && chip) {
+    ur_u8 *to = (ur_u8 *)(((ur_u32)room + 15) & ~15u);
+    tg_move(to);
+    tg_exec(CACHE_CLEAR, 0, 0, 0);
+    text = ((const char *(*)(ur_u8 *, const ur_u8 *, ur_u8 *))(void *)(to + ((ur_u8 *)(void *)tg_visit - tg_image)))(arena, file, chip);
+  }
+  if (text) tg_say(text);
+  if (chip) tg_exec(FREE_MEM, CHIP_LEN, 0, chip);
+  if (arena) tg_exec(FREE_MEM, ARENA, 0, arena);
+  if (room) tg_exec(FREE_MEM, size, 0, room);
+}
+
 /* The keyboard sends a byte and waits until its data line has been held low for 85 us. */
 static void keyboard(void) {
   int raw, i, line;
-  if (!(CIA(0xED01) & 8)) return;
+  const int why = CIA(0xED01); /* reading it clears it */
+  tg_lost |= why & 0x17;
+  if (!(why & 8)) return;
   raw = CIA(0xEC01) ^ 255;
   CIA(0xEE01) |= 0x40;
   for (i = 0; i < 3; i++) { line = CUSTOM(0x006) >> 8; while (CUSTOM(0x006) >> 8 == line) {} }
   CIA(0xEE01) &= (ur_u8)~0x40;
-  tg_press((raw >> 1 | raw << 7) & 255);
+  raw = (raw >> 1 | raw << 7) & 255;
+  if (tg_chip) {
+    if (raw == 0xC5) tg_leave(0); /* Esc goes up, so the system does not see half a key */
+    if ((raw & 127) == 0x46) raw ^= 0x46 ^ 0x45; /* Del is silence here */
+  }
+  tg_press(raw);
 }
 
 /* In fast RAM, in supervisor mode, no system and no interrupts. pcr: the processor's own register, 0 = it has none. */
 void tg_main(ur_u8 *arena, const ur_u8 *file, ur_u32 pcr) {
-  ur_u8 *chip = (ur_u8 *)CHIP_BASE;
+  ur_u8 *chip = tg_chip ? tg_chip : (ur_u8 *)CHIP_BASE;
   ur_u32 shown = 0;
   if (pcr >> 17 != 0x0430 >> 1) fail("NEEDS A 68060"); /* 0430, or 0431 without FPU */
-  tg_caches();
+  if (!tg_chip) tg_caches();
   if (!tg_setup(arena, file, tg_kit_length)) fail("THE KIT DOES NOT FIT IN MEMORY");
   picture(chip);
+  if (tg_chip) {
+    put(chip, 16, 63, "DEL"); /* in place of ESC */
+    put(chip, 17, 2, "ESC BACK TO THE WORKBENCH");
+  }
   put(chip, 1, 50, "68060 REVISION");
   number(chip, 1, 65, pcr >> 8 & 255, 2, 0);
   screen_on(chip);
-  CIA(0xDF00) &= 0x7F; /* start the counter of lines(): a write to the high byte stops it, one to the low byte lets it run */
-  CIA(0xDA00) = CIA(0xD900) = CIA(0xD800) = 0;
+  if (!tg_chip) { /* the system has it running */
+    CIA(0xDF00) &= 0x7F; /* start the counter of lines(): a write to the high byte stops it, one to the low byte lets it run */
+    CIA(0xDA00) = CIA(0xD900) = CIA(0xD800) = 0;
+  }
   tg_sound(play.kit.ram + play.kit.base, chip);
   tg_loud(0x2000);
   for (;;) {

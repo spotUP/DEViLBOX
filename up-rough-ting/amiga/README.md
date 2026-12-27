@@ -11,6 +11,10 @@ unchanged and shows as plain text what each case costs. There are no designed sc
 | `tg.ld`, `string.h` | How the program is linked, and the two library functions it has. |
 | `tg_check.c` | The same player on the browser's 68k host, for the check. |
 
+The same program also starts from any drawer (`--program FILE`: one file, the kit inside, and its icon). There the system is only
+borrowed: Kickstart 2 or better opens a PAL screen, the interrupts, DMA, vectors and the display are saved, the processor's caches stay
+as `68060.library` set them, and Esc gives all of it back. Del is silence there. Do not play other sound meanwhile.
+
 Build the disk: `python3.11 tools/up-rough-ting-amiga.py --work DIR --adf OUT.adf`. Add `--check` (through buildq) to compare every
 byte for Paula with the browser's build of the same sources. The tool makes all sounds itself; none comes from a pack.
 

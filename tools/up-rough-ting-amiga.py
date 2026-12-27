@@ -2,6 +2,7 @@
 """Up Rough Ting on the Amiga (up-rough-ting/amiga): make the test kit, build the engine test disk, and compare its sound with the browser's.
 
   python3.11 tools/up-rough-ting-amiga.py --work DIR --adf OUT.adf     the disk, its sizes, and what the screen shows
+  python3.11 tools/up-rough-ting-amiga.py --work DIR --program FILE    the same as a program for a drawer on a hard disk, and its icon
   python3.11 tools/up-rough-ting-amiga.py --work DIR --check           also the check; compiles Musashi with emcc, so through buildq
   python3.11 tools/up-rough-ting-amiga.py --work DIR --check --break   the check with the pads of the disk's program struck a little softer: must fail
 
@@ -142,7 +143,7 @@ def link(work):
     vasm(os.path.join(work, "tg_head.o"), os.path.join(HERE, "tg_head.s"), "-m68060", "-Felf", "-I" + work,
          "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-I" + os.path.join(ROOT, "third-party/amiga-adf/amiga"))
     flags = ["-std=c99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
-             "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-DCHIP_BASE=%d" % CHIP_BASE, "-I" + HERE, "-I" + CORE, *core_offsets(work)]
+             "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-DCHIP_BASE=%d" % CHIP_BASE, "-DCHIP_LEN=%d" % CHIP_LEN, "-I" + HERE, "-I" + CORE, *core_offsets(work)]
     objects = []
     for src in [os.path.join(HERE, "tg_main.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES]:
         objects.append(os.path.basename(src)[:-2] + ".o")
@@ -175,13 +176,39 @@ def link(work):
     struct.pack_into(">%dI" % (1 + len(places)), image, at["tg_relocs"], len(places), *places)
     sizes = dict(program=len(image), hybrid_core=len(core), c_code=at["tg_code_end"] - at["tg_code"], places=len(places), zeroed=at["tg_end"] - len(image),
                  kit_state=int(next(l.split()[1] for l in run("m68k-elf-nm", "-S", elf, capture_output=True, text=True).stdout.splitlines() if l.endswith(" play")), 16))
-    return image, at, sizes
+    return image, at, sizes, places
 
 
-def build(work, data):
-    image, at, sizes = link(work)
+def program(image, at, places, data):
+    """The same image as an AmigaDOS file for a drawer: a hunk with the image, one with the kit."""
+    code = bytearray(image)
+    for place in places:
+        struct.pack_into(">I", code, place, struct.unpack_from(">I", code, place)[0] - IMG_BASE & 0xFFFFFFFF)
+    assert code[:2] == b"\x60\0" and at["drawer"] < 0x8000 and len(code) % 4 == len(data) % 4 == 0
+    struct.pack_into(">H", code, 2, at["drawer"] - 2)
+    sizes = len(code) // 4, len(data) // 4
+    return b"".join((struct.pack(">7I", 0x3F3, 0, 2, 0, 1, *sizes), struct.pack(">2I", 0x3E9, sizes[0]), code,
+                     struct.pack(">3I", 0x3EC, len(places), 0), struct.pack(">%dI" % len(places), *places), struct.pack(">2I", 0, 0x3F2),
+                     struct.pack(">2I", 0x3EA, sizes[1]), data, struct.pack(">I", 0x3F2)))
+
+
+def icon():
+    """A tool icon: four pads."""
+    width, height = 40, 24
+    rows = [[1 if x in (0, width - 1) or y in (0, height - 1) else 2 if 4 <= x % 18 + 1 < 16 and 3 <= y % 11 + 1 < 10 and x < 37 else 3 for x in range(width)] for y in range(height)]
+    planes = b"".join(sum((row[x] >> bit & 1) << 47 - x for x in range(width)).to_bytes(6, "big") for bit in (0, 1) for row in rows)
+    gadget = struct.pack(">I4h3H5IHI", 0, 0, 0, width, height, 5, 3, 1, 1, 0, 0, 0, 0, 0, 1)
+    return (struct.pack(">2H", 0xE310, 1) + gadget + struct.pack(">BB2I2i3I", 3, 0, 0, 0, -0x80000000, -0x80000000, 0, 0, 16384)
+            + struct.pack(">5HIBBI", 0, 0, width, height, 2, 1, 3, 0, 0) + planes)
+
+
+def build(work, data, exe=None):
+    image, at, sizes, places = link(work)
     image += bytes(-len(image) % 512)
     struct.pack_into(">3I", image, 4, len(data), IMG_DISK + len(image), checksum(data))
+    if exe:
+        open(exe, "wb").write(program(image, at, places, data))
+        open(exe + ".info", "wb").write(icon())
     zeroed = at["tg_end"] + IMG_BASE
     defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(image), IMG_DISK=IMG_DISK, BSS_BASE=IMG_BASE + len(image), BSS_LEN=zeroed - IMG_BASE - len(image) & ~3,
                 CHIP_BASE=CHIP_BASE, CHIP_LEN=CHIP_LEN, ENTRY=IMG_BASE)
@@ -283,7 +310,8 @@ def from_browser(work, gen, data):
     core = open(os.path.join(work, "hy_core.bin"), "rb").read()
     open(os.path.join(work, "hy_core_bin.h"), "w").write("static const unsigned char g_hy_core[] = {%s};\n" % ",".join(map(str, core)))
     js = os.path.join(work, "tg_check.js")
-    run("emcc", "-O2", "-w", "-s", "SUPPORT_LONGJMP=wasm", '-DMUSASHI_CNF="m68kconf_host.h"', "-DAH_RAM_SIZE=0x800000u", *core_offsets(work), "-I" + work, "-I" + CORE, "-I" + HERE, *include(gen),
+    room = re.search(r"^export const TING_ROOM = (\d+);$", open(os.path.join(ROOT, "src/engine/upRoughTing/upRoughTingKit.ts")).read(), re.M).group(1)
+    run("emcc", "-O2", "-w", "-s", "SUPPORT_LONGJMP=wasm", '-DMUSASHI_CNF="m68kconf_host.h"', "-DAH_RAM_SIZE=0x800000u", "-DAH_HEAP_READS", "-DTING_ROOM=%su" % room, *core_offsets(work), "-I" + work, "-I" + CORE, "-I" + HERE, *include(gen),
         os.path.join(HERE, "tg_check.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES, *host_sources(gen),
         "-s", "MODULARIZE=1", "-s", "ENVIRONMENT=node", "-s", "INITIAL_MEMORY=33554432", "-s", "STACK_SIZE=131072", "--no-entry",
         "-s", "EXPORTED_FUNCTIONS=[_malloc,_tg_check_init,_tg_check_key,_tg_check_block,_tg_check_sounding]", "-s", "EXPORTED_RUNTIME_METHODS=[HEAPU8]", "-o", js)
@@ -316,13 +344,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--work", required=True, help="folder for what is built on the way")
     p.add_argument("--adf", help="write the disk here")
+    p.add_argument("--program", help="write the program for a drawer here, with its icon")
     p.add_argument("--check", action="store_true")
     p.add_argument("--break", dest="broken", action="store_true")
     a = p.parse_args()
     a.work = os.path.abspath(a.work)
     os.makedirs(a.work, exist_ok=True)
     data = kit()
-    disk, sizes = build(a.work, data)
+    disk, sizes = build(a.work, data, a.program)
     print(" ".join("%s=%d" % kv for kv in sizes.items()))
     if a.adf:
         open(a.adf, "wb").write(disk)
