@@ -378,6 +378,13 @@ static void io_write8(uint32_t a, uint8_t v) {
 }
 
 unsigned int m68k_read_memory_8(unsigned int a) {
+#ifdef AH_HEAP_READS
+  /* The samples of a wasm host may lie on its heap, behind ah_ram: the 68020 has 32 address bits. The core reads them as bytes. */
+  if (a >= AH_RAM_SIZE) {
+    const uint32_t at = (uint32_t)(uintptr_t)ah_ram + a;
+    return at > a && at < (uint32_t)__builtin_wasm_memory_size(0) << 16 ? *(const uint8_t *)(uintptr_t)at : 0;
+  }
+#endif
   a &= 0xFFFFFFu;
   if (a < AH_RAM_SIZE) return ah_ram[a];
   return io_read8(a);

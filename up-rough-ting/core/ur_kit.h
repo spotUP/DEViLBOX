@@ -51,6 +51,8 @@ typedef struct {
   ur_u32 work, out, samples, free;
   ur_call *call;
   void *host;
+  ur_u32 (*more)(void *host, ur_u32 bytes); /* memory for a sound outside of ours, as an address of the 68k, 0 = none; the host takes it
+                          * back at ur_clear_samples. Set after ur_init; 0 = the sounds lie behind the kit, up to `end` */
   int block;
   ur_u32 notes;
   int song;              /* the note that comes in is one of the song, see ur_song_on */

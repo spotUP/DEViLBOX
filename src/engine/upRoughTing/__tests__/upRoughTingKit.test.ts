@@ -67,9 +67,9 @@ describe('Up Rough Ting kit', () => {
   it('names the sounds that the memory has no room for, with the length that fits', () => {
     const rate = 48000, half = Math.ceil(TING_ROOM / 2);
     expect(tingNoRoom([{ name: 'a', rate, frames: TING_ROOM - 1 }])).toBe('');
-    expect(tingNoRoom([{ name: 'a', rate, frames: TING_ROOM }])).toMatch(/^No memory for a\. It does not play\. .* 321 seconds at 48000 Hz/);
+    expect(tingNoRoom([{ name: 'a', rate, frames: TING_ROOM }])).toMatch(/^No memory for a\. It does not play\. .* 2796 seconds at 48000 Hz/);
     // the second has no room, the short third still has
-    expect(tingNoRoom([{ name: 'a', rate, frames: half }, { name: 'b', rate, frames: half }, { name: 'c', rate, frames: 100 }])).toMatch(/^No memory for b\. It does not play\. .* 160 seconds are left for it/);
+    expect(tingNoRoom([{ name: 'a', rate, frames: half }, { name: 'b', rate, frames: half }, { name: 'c', rate, frames: 100 }])).toMatch(/^No memory for b\. It does not play\. .* 1398 seconds are left for it/);
     expect(tingNoRoom([{ name: 'a', rate, frames: half }, { name: 'b', rate, frames: half }, { name: 'c', rate, frames: half }])).toMatch(/^No memory for b, c\. They do not play\./);
     // the core keeps every second frame of a sound above 65535 Hz
     expect(tingNoRoom([{ name: 'a', rate: 96000, frames: TING_ROOM + 1000 }])).toBe('');

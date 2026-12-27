@@ -7,11 +7,15 @@ vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => ({ ensureInstrumentReady: async () => {}, triggerNoteAttack: vi.fn(), triggerNoteRelease: vi.fn(), getInstrument: () => undefined, instruments: new Map(), invalidateInstrument: () => {} }),
 }));
 // no audio decoder in the test: a made tone stands for the file
-const sample = vi.hoisted(() => ({ frames: 2000 }));
+const sample = vi.hoisted(() => ({ frames: 2000, counts: 1 })); // counts: frames of a real file that one frame here stands for
 vi.mock('@engine/upRoughTing/upRoughTingPackMaker', async (actual) => ({
   ...(await actual<typeof import('@engine/upRoughTing/upRoughTingPackMaker')>()),
   decodeTingSample: async () => ({ rate: 22050, channels: 1 as const, frames: new Int16Array(sample.frames).fill(8000) }),
 }));
+vi.mock('@engine/upRoughTing/upRoughTingKit', async (actual) => {
+  const kit = await actual<typeof import('@engine/upRoughTing/upRoughTingKit')>();
+  return { ...kit, tingNoRoom: (sounds: Parameters<typeof kit.tingNoRoom>[0]) => kit.tingNoRoom(sounds.map((s) => ({ ...s, frames: s.frames * sample.counts }))) };
+});
 const saved = vi.hoisted(() => ({ files: [] as { blob: Blob; name: string }[] }));
 vi.mock('@components/dialogs/coverDesigner/coverExport', () => ({ downloadBlob: (blob: Blob, name: string) => { saved.files.push({ blob, name }); } }));
 
@@ -32,6 +36,7 @@ const addFile = (name: string) => fireEvent.change(screen.getByLabelText('Sample
 
 beforeEach(() => {
   sample.frames = 2000;
+  sample.counts = 1;
   useNotificationStore.getState().clearAll();
   saved.files = [];
   useInstrumentStore.setState({ instruments: [{ id: ID, name: 'Ting', type: 'synth', synthType: 'UpRoughTing', effects: [], volume: 0, pan: 0, upRoughTing: KIT } as unknown as InstrumentConfig], currentInstrumentId: ID });
@@ -82,7 +87,8 @@ describe('Up Rough Ting pack creator', () => {
 
   it('says at once and again at Save Pack that a sample is too long to play, with the length that fits', async () => {
     const told = () => useNotificationStore.getState().notifications.filter((n) => n.type === 'warning').map((n) => n.message);
-    sample.frames = TING_ROOM + 1;
+    sample.counts = TING_ROOM / 1024;
+    sample.frames = 1025;
     render(<UpRoughTingPanel instrumentId={ID} />);
     press('Create Pack');
     press('Pad B Bass 5');

@@ -31,12 +31,20 @@ file(WRITE ${GEN_DIR}/hy_core_bin.h
 add_executable(UpRoughTing src/up_rough_ting_wasm.c src/up_rough_ting_play.c src/up_rough_ting_voice.c ${CORE_DIR}/ur_kit.c ${CORE_DIR}/ur_fx.c ${CORE_DIR}/ur_live.c ${CORE_DIR}/ur_punch.c ${CORE_DIR}/ur_voice.c ${CORE_DIR}/ur_pack.c ${CORE_DIR}/tinfl.c)
 target_include_directories(UpRoughTing PRIVATE ${CORE_DIR} ${GEN_DIR})
 musashi_host_add(UpRoughTing)
-# The samples of the kit are in the 68k's memory: 16 MB, all that the host's 24 bit bus reaches. It hides the custom chips
-# and the CIAs, which this core never touches. TING_ROOM in upRoughTingKit.ts is what this leaves for samples.
-target_compile_definitions(UpRoughTing PRIVATE AH_RAM_SIZE=0x1000000u)
+# The kit is in the 68k's 2 MB, its samples are on the heap behind them, which grows with the kit (AH_HEAP_READS). That hides the
+# custom chips and the CIAs from byte reads; this core never touches them. How much samples can take is written once, in the page.
+set(KIT_TS ${CMAKE_SOURCE_DIR}/../src/engine/upRoughTing/upRoughTingKit.ts)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${KIT_TS})
+file(STRINGS ${KIT_TS} TING_ROOM REGEX "^export const TING_ROOM = [0-9]+;$")
+string(REGEX REPLACE "[^0-9]" "" TING_ROOM "${TING_ROOM}")
+if(NOT TING_ROOM)
+    message(FATAL_ERROR "no TING_ROOM in upRoughTingKit.ts")
+endif()
+target_compile_definitions(UpRoughTing PRIVATE AH_HEAP_READS TING_ROOM=${TING_ROOM}u)
+set(UP_ROUGH_TING_OUT ${CMAKE_SOURCE_DIR}/../public/up-rough-ting CACHE PATH "Where the page's two files go")
 set_target_properties(UpRoughTing PROPERTIES
     SUFFIX ".js"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/up-rough-ting"
+    RUNTIME_OUTPUT_DIRECTORY "${UP_ROUGH_TING_OUT}"
 )
 target_compile_options(UpRoughTing PRIVATE -O2 -Wall)
 
@@ -50,7 +58,7 @@ target_link_options(UpRoughTing PRIVATE
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPF32,UTF8ToString]"
     "SHELL:-s ALLOW_MEMORY_GROWTH=1"
-    "SHELL:-s INITIAL_MEMORY=33554432"
+    "SHELL:-s INITIAL_MEMORY=8388608"
     "SHELL:-s STACK_SIZE=131072"
     "SHELL:-s ENVIRONMENT=web,worker"
     "SHELL:-s FILESYSTEM=0"

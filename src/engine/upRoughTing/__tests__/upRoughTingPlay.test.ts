@@ -37,7 +37,7 @@ async function kit(config: UpRoughTingConfig, sounds: Int16Array[] = [tone(1)]) 
     return { left, right };
   };
   return {
-    posted, play, send,
+    posted, play, send, module: () => proc.module,
     on: (pad: number, velocity = 127) => send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, velocity }),
     off: (pad: number) => send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE + pad }),
     song: (pad: number) => send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, velocity: 127, song: true }),
@@ -81,11 +81,55 @@ describe('Up Rough Ting, played', () => {
       await k.send({ type: 'allNotesOff' });
       k.play(0.5);
     }
-    const load = (length: number) => k.send({ type: 'sounds', sounds: [{ number: 1, rate: TONE, channels: 1, pcm: new Int16Array(length) }] });
-    await load(TING_ROOM - 1);
+    // the whole room in parts, which share one array here: one frame less than what is left fits, all that is left does not
+    const part = 1 << 24, parts = Math.ceil(TING_ROOM / part) - 1, left = TING_ROOM - parts * (part + 4), pcm = new Int16Array(part);
+    const load = (last: number) => k.send({ type: 'sounds', sounds: Array.from({ length: parts + 1 }, (_, i) => ({ number: i + 1, rate: TONE, channels: 1, pcm: i < parts ? pcm : pcm.subarray(0, last) })) });
+    await load(left - 1);
     expect(missing()).toBe(0);
-    await load(TING_ROOM);
+    await load(left);
     expect(missing()).toBe(1);
+  }, 60_000);
+
+  it('plays the last sound of a kit of 21 minutes, more than the 16 MB an Amiga address of 24 bits reaches', async () => {
+    const half = new Int16Array(15_000_000);
+    const k = await kit({ pad: { 0: { sound: 3 } } }, [half, half, tone(1)]);
+    expect(k.posted.filter((m) => m.type === 'soundsMissing')).toEqual([]);
+    await k.on(0);
+    const { left } = k.play(0.5);
+    expect(rms(left)).toBeGreaterThan(0.05);
+    expect(crossings(left) / 0.5).toBeGreaterThan(490);
+    expect(crossings(left) / 0.5).toBeLessThan(510);
+  }, 60_000);
+
+  it('plays a sound of 7 minutes backwards from its end', async () => {
+    const long = new Int16Array(10_000_000);
+    long.set(tone(1), long.length - TONE);
+    const k = await kit({ pad: { 0: { sound: 1, timeMode: 3 } } }, [long]);
+    await k.on(0);
+    expect(rms(k.play(0.5).left)).toBeGreaterThan(0.05);
+  }, 60_000);
+
+  it('keeps the pitch of a loop of 21 minutes that follows the tempo', async () => {
+    const long = new Int16Array(31_000_000);
+    long.set(tone(4));
+    const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.loop, timeMode: 1, sampleTempo: 18000 } } }, [long]);
+    await k.send({ type: 'clock', beat: 0, bpm: 180, beatsPerBar: 4, sure: true });
+    await k.song(0);
+    k.play(0.1);
+    const { left } = k.play(1);
+    expect(crossings(left)).toBeGreaterThan(490);
+    expect(crossings(left)).toBeLessThan(510);
+  }, 60_000);
+
+  it('a small kit takes little memory, and a big one gives its memory back to the next', async () => {
+    const k = await kit({ pad: { 0: { sound: 1 } } });
+    const size = () => (k.module() as { HEAPU8: Uint8Array }).HEAPU8.length;
+    expect(size()).toBeLessThan(16 << 20); // 32 MB before the samples lay on the heap
+    const big = { type: 'sounds', sounds: [{ number: 1, rate: TONE, channels: 1, pcm: new Int16Array(20_000_000) }] };
+    await k.send(big);
+    const once = size();
+    for (let i = 0; i < 3; i++) await k.send(big);
+    expect(size()).toBe(once);
   }, 60_000);
 
   it('tells the user which sounds the memory has no room for', async () => {

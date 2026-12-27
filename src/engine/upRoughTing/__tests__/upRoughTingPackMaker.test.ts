@@ -85,7 +85,9 @@ describe('a pack made in DEViLBOX', () => {
   });
 
   it('counts only the trimmed part of a sample against the memory', () => {
-    const long = withTingMadeSound({}, 0, { name: 'song', rate: 48000, channels: 1, frames: new Int16Array(TING_ROOM + 10) });
+    // 48 pads with the same sound, each counted: a little more than the room
+    const one = withTingMadeSound({}, 0, { name: 'song', rate: 48000, channels: 1, frames: new Int16Array(Math.ceil(TING_ROOM / 48) + 10) });
+    const long = Array.from({ length: 48 }, (_, pad) => pad).reduce((kit, pad) => set(kit, pad, { sound: one.pad![0].sound! }), one);
     expect(tingPackNoRoom(long)).toMatch(/^No memory for song\./);
     expect(tingPackNoRoom(set(long, 0, { trimStart: 5000 }))).toBe('');
   });

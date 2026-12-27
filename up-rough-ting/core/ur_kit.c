@@ -195,7 +195,8 @@ static void fit(ur_kit *k, int v) {
   if (voice->key) return; /* a synth has no length to fit */
   if (mode == UR_TIME_BARS) { voice->span = voice->loop = (ur_beats)p[UR_PAD_BARS] * k->bar; voice->lead = 0; } /* the whole file is its bars */
   else if (mode == UR_TIME_TEMPO || (mode == UR_TIME_REVERSE && loops)) {
-    voice->span = (((ur_beats)voice->frames * (ur_beats)p[UR_PAD_SAMPLE_TEMPO] << 25) / (6000u * (ur_beats)voice->rate)) << 15;
+    const ur_beats beats = (ur_beats)voice->frames * (ur_beats)p[UR_PAD_SAMPLE_TEMPO], one = 6000u * (ur_beats)voice->rate;
+    voice->span = (beats / one << 40) + ((beats % one << 25) / one << 15); /* in one step it is too much for 64 bits from 30 million frames on */
     voice->loop = loop_of(k, voice->span);
     /* Cut to its beats: a late first hit is how it was played. Only a file that is longer by its silence has silence to skip. */
     if (voice->span <= voice->loop || (voice->span - voice->loop) * 2 < voice->span / voice->frames * voice->lead) voice->lead = 0;
@@ -378,27 +379,35 @@ int ur_get(const ur_kit *k, int block, int index, int id) {
   return at ? *at : 0;
 }
 
-/* shortcut: memory is only given back all at once, by ur_clear_samples; keep a list of holes when single sounds are swapped often */
+/* The address for a sound and the 0 behind it, 0 = no memory.
+ * shortcut: memory is only given back all at once, by ur_clear_samples; keep a list of holes when single sounds are swapped often */
+static ur_u32 take(ur_kit *k, ur_u32 frames) {
+  const ur_u32 at = k->free;
+  if (k->more) return k->more(k->host, frames + 1);
+  if (frames >= k->end - at) return 0;
+  k->free += (frames + 4) & ~3u;
+  if (k->free > k->end) k->free = k->end;
+  return at;
+}
+
 int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate) {
-  ur_u32 i, n, step = 1;
+  ur_u32 i, n, at, step = 1;
   if (sound < 1 || sound >= UR_SOUNDS || !frames || rate < 1 || channels < 1 || channels > 2) return 0;
   while (rate > 65535) { rate /= 2; step *= 2; } /* the core holds a rate in 16 bits */
   n = frames / step;
-  if (!n || n >= k->end - k->free) return 0;
+  if (!n || !(at = take(k, n))) return 0;
   for (i = 0; i < n; i++) {
     int sum = 0;
     ur_u32 s;
     for (s = 0; s < step * (ur_u32)channels; s++) sum += pcm[i * step * (ur_u32)channels + s];
     sum = sum / (int)(step * (ur_u32)channels) + 128;
-    k->ram[k->free + i] = (ur_u8)(limit(sum, -32768, 32767) >> 8);
+    k->ram[at + i] = (ur_u8)(limit(sum, -32768, 32767) >> 8);
   }
-  k->ram[k->free + n] = 0; /* the straight line behind the last sample */
-  k->sound[sound].at = k->free;
+  k->ram[at + n] = 0; /* the straight line behind the last sample */
+  k->sound[sound].at = at;
   k->sound[sound].frames = n;
   k->sound[sound].rate = rate;
   k->sound[sound].back = 0;
-  k->free += (n + 4) & ~3u;
-  if (k->free > k->end) k->free = k->end;
   return 1;
 }
 
@@ -420,12 +429,9 @@ void ur_clear_samples(ur_kit *k) {
 /* Where a sound lies backwards; made on the first call. Without the memory for it: 0. */
 static ur_u32 backwards(ur_kit *k, ur_loaded *s) {
   ur_u32 i;
-  if (!s->back && s->frames < k->end - k->free) {
-    s->back = k->free;
+  if (!s->back && (s->back = take(k, s->frames)) != 0) {
     for (i = 0; i < s->frames; i++) k->ram[s->back + i] = k->ram[s->at + s->frames - 1 - i];
     k->ram[s->back + s->frames] = 0;
-    k->free += (s->frames + 4) & ~3u;
-    if (k->free > k->end) k->free = k->end;
   }
   return s->back;
 }
@@ -721,7 +727,8 @@ void ur_all_off(ur_kit *k) {
 
 /* `way` of `span` as a place in `frames`; *part is its fraction, 16 bits. */
 static ur_u32 place_of(ur_beats way, ur_u32 frames, ur_beats span, ur_u32 *part) {
-  const ur_beats whole = span >> 14, at = (way >> 14) * frames;
+  const int less = span >> 55 ? 26 : span >> 49 ? 20 : 14; /* 512 beats and more: `at` must stay in 64 bits */
+  const ur_beats whole = span >> less, at = (way >> less) * frames;
   *part = (ur_u32)(((at % whole) << 16) / whole);
   return (ur_u32)(at / whole);
 }
@@ -738,7 +745,8 @@ static int place(ur_kit *k, ur_kit_voice *voice, ur_u32 record, ur_beats pace, i
   if (voice->start > k->clock) voice->start = loops ? voice->start - ((voice->start - k->clock) / voice->loop + 1) * voice->loop : k->clock;
   way = k->clock - voice->start;
   if (voice->timed == 1) {
-    ur_beats wide = ((pace * voice->frames) << 12) / (voice->span >> 4);
+    const ur_beats far = pace * voice->frames;
+    ur_beats wide = far >> 52 ? far / (voice->span >> 16) : (far << 12) / (voice->span >> 4);
     step = wide < 1 ? 1 : wide > 1024u << 16 ? 1024u << 16 : (ur_u32)wide;
     w32(k, at + 8, step);
     w32(k, at + 20, 0); /* the pitch this step is for, so the core keeps it */

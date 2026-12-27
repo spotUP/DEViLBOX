@@ -61,8 +61,11 @@ function loopStart(config: UpRoughTingConfig, block: UpRoughTingBlock, index: nu
 const bytesIn = (base64: string): number => base64.length / 4 * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
 export const tingFrames = (sound: UpRoughTingSound): number => Math.floor(bytesIn(sound.pcm) / 2 / sound.channels);
 
-/** What the browser build has for samples, in bytes, one a frame: AH_RAM_SIZE of up-rough-ting-wasm less the kit itself. */
-export const TING_ROOM = 15416160;
+/**
+ * What all sounds of a kit can take in the browser, in bytes, one a frame: 50 minutes at 44100 Hz. The wasm build reads this line.
+ * The memory grows with the kit. More would not help: a kit is saved as text of 512 MB at most, 2.7 characters a frame.
+ */
+export const TING_ROOM = 134217728;
 
 /** What the user is told when the memory has no room for some of these sounds, loaded in this order; '' when all fit. Counts as ur_load_sample does. */
 export function tingNoRoom(sounds: readonly { name: string; rate: number; frames: number }[]): string {

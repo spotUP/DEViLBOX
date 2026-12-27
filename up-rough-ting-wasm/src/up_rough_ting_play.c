@@ -1,6 +1,7 @@
 /* up_rough_ting_play.c - plays the kit of up-rough-ting/core in the browser: the 68k core on Musashi, one block at a time,
  * and Paula's two 14-bit channel pairs as one stereo signal. Paula holds each sample until the next one; render averages
  * that staircase over each output sample. */
+#include <stdlib.h>
 #include <string.h>
 
 #include "amiga_host.h"
@@ -49,6 +50,23 @@ static ur_u32 call68k(void *host, int entry, const ur_u32 a[5], const ur_u32 d[3
   return 0;
 }
 
+/* The sounds of the kit: each on the heap, behind the link to the one before. Backwards copies are not counted against TING_ROOM. */
+typedef struct piece { struct piece *next; } piece;
+static piece *g_pieces;
+static ur_u32 g_used;
+static int g_counts;
+
+static ur_u32 more(void *host, ur_u32 bytes) {
+  piece *p;
+  (void)host;
+  if (g_counts && bytes > TING_ROOM - g_used) return 0;
+  if (!(p = malloc(sizeof *p + bytes))) return 0;
+  p->next = g_pieces;
+  g_pieces = p;
+  if (g_counts) g_used += bytes + 3 > TING_ROOM - g_used ? TING_ROOM - g_used : (bytes + 3) & ~3u;
+  return (ur_u32)((uintptr_t)(p + 1) - (uintptr_t)ah_ram); /* the heap lies behind ah_ram */
+}
+
 int ur_wasm_start(int rate) {
   if (rate < 8000) return 0;
   ah_reset(rate);
@@ -62,7 +80,9 @@ int ur_wasm_start(int rate) {
   g_part = g_sum[0] = g_sum[1] = 0;
   g_taken = 0;
   g_fed = (unsigned)(SEGMENT * g_step) + BLOCK + 2; /* what the kit can be ahead, so it never runs dry */
-  return ur_init(&g_kit, ah_ram, KIT, STACK_TOP - STACK_SIZE, BLOCK, call68k, 0) && g_runs;
+  if (!ur_init(&g_kit, ah_ram, KIT, STACK_TOP - STACK_SIZE, BLOCK, call68k, 0) || !g_runs) return 0;
+  g_kit.more = more;
+  return 1;
 }
 
 /* shortcut: a plain average down to the 28.6 kHz of the kit, so some of what lies above 14 kHz folds back; a filter when it is heard */
@@ -133,9 +153,17 @@ void ur_wasm_render(float *left, float *right, int frames) {
 
 void ur_wasm_set(int block, int index, int id, int value) { ur_set(&g_kit, block, index, id, value); }
 int ur_wasm_load(int sound, const short *pcm, int frames, int channels, int rate) {
-  return frames > 0 && ur_load_sample(&g_kit, sound, pcm, (ur_u32)frames, channels, rate);
+  int done;
+  g_counts = 1;
+  done = frames > 0 && ur_load_sample(&g_kit, sound, pcm, (ur_u32)frames, channels, rate);
+  g_counts = 0;
+  return done;
 }
-void ur_wasm_clear(void) { ur_clear_samples(&g_kit); }
+void ur_wasm_clear(void) {
+  ur_clear_samples(&g_kit);
+  while (g_pieces) { piece *p = g_pieces; g_pieces = p->next; free(p); }
+  g_used = 0;
+}
 void ur_wasm_note_on(int pad, int velocity) { ur_note_on(&g_kit, pad, velocity); }
 void ur_wasm_note_off(int pad) { ur_note_off(&g_kit, pad); }
 void ur_wasm_song_on(int pad, int velocity) { ur_song_on(&g_kit, pad, velocity); }
