@@ -6,6 +6,7 @@
  */
 
 import { reTapeEchoMsToRate, reTapeEchoRateToMs } from './effects/reTapeEchoRate';
+import { re201MsToRate, re201RateToMs } from './effects/re201Rate';
 
 // All supported musical subdivisions
 export type SyncDivision =
@@ -69,16 +70,16 @@ export const SYNC_DIVISIONS: { value: SyncDivision; label: string; category: 'St
 
 /**
  * Maps effect types to their syncable parameter(s).
- * unit: 'seconds' | 'ms' | 'hz' | 'normalized' | 'reTapeEchoRate'
+ * unit: 'seconds' | 'ms' | 'hz' | 're201Rate' | 'reTapeEchoRate'
  */
-export const SYNCABLE_EFFECT_PARAMS: Record<string, { param: string; unit: 'seconds' | 'ms' | 'hz' | 'normalized' | 'reTapeEchoRate' }[]> = {
+export const SYNCABLE_EFFECT_PARAMS: Record<string, { param: string; unit: 'seconds' | 'ms' | 'hz' | 're201Rate' | 'reTapeEchoRate' }[]> = {
   Delay:          [{ param: 'time', unit: 'seconds' }],
   FeedbackDelay:  [{ param: 'time', unit: 'seconds' }],
   PingPongDelay:  [{ param: 'time', unit: 'seconds' }],
   SpaceEcho:      [{ param: 'rate', unit: 'ms' }],
   SpaceyDelayer:  [{ param: 'firstTap', unit: 'ms' }],
   RETapeEcho:     [{ param: 'repeatRate', unit: 'reTapeEchoRate' }],
-  RE201:          [{ param: 'repeatRate', unit: 'normalized' }],
+  RE201:          [{ param: 'repeatRate', unit: 're201Rate' }],
   AnotherDelay:   [{ param: 'delayTime', unit: 'ms' }],
   Chorus:         [{ param: 'frequency', unit: 'hz' }],
   BiPhase:        [{ param: 'rateA', unit: 'hz' }],
@@ -103,7 +104,7 @@ export const SYNCABLE_EFFECT_PARAMS: Record<string, { param: string; unit: 'seco
 export function computeSyncedValue(
   bpm: number,
   division: SyncDivision,
-  unit: 'seconds' | 'ms' | 'hz' | 'normalized' | 'reTapeEchoRate',
+  unit: 'seconds' | 'ms' | 'hz' | 're201Rate' | 'reTapeEchoRate',
 ): number {
   switch (unit) {
     case 'seconds':
@@ -112,9 +113,13 @@ export function computeSyncedValue(
       return bpmToMs(bpm, division);
     case 'hz':
       return bpmToHz(bpm, division);
-    case 'normalized':
-      // RE201: ms / 1000, clamped 0-1
-      return Math.min(1, Math.max(0, bpmToMs(bpm, division) / 1000));
+    case 're201Rate': {
+      // Head 1 runs from 50 to 700 ms: halve or double a note outside it, so the repeats stay on the beat.
+      let ms = bpmToMs(bpm, division);
+      while (ms > re201RateToMs(0)) ms /= 2;
+      while (ms < re201RateToMs(1)) ms *= 2;
+      return re201MsToRate(ms);
+    }
     case 'reTapeEchoRate': {
       // The head stops at 155 ms: halve a longer note until it fits, so the repeats stay on the beat.
       let ms = bpmToMs(bpm, division);
@@ -132,6 +137,7 @@ const UNIT_TO_MS: Record<string, (value: number) => number> = {
   ms: (value) => value,
   hz: (value) => 1000 / value,
   reTapeEchoRate: reTapeEchoRateToMs,
+  re201Rate: re201RateToMs,
 };
 
 export interface SyncedTime {

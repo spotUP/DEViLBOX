@@ -39,6 +39,10 @@ describe('Sync control text', () => {
     expect(shown('SpaceEcho', 60, '1/1')).toMatch(/1\/4 1\.00s halved to fit$/);
   });
 
+  it('shows the halved note of the RE-201, whose head 1 holds 700 ms', () => {
+    expect(shown('RE201', 60, '1/1')).toMatch(/1\/8 500ms halved to fit$/);
+  });
+
   it('shows only the time when the note plays as chosen', () => {
     const text = shown('Delay', 120, '1/4');
     expect(text).toMatch(/500ms$/);

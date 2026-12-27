@@ -14,6 +14,7 @@
 import * as Tone from 'tone';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { RE201Effect } from '../effects/RE201Effect';
+import { re201MsToRate } from '../effects/re201Rate';
 import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
 import { reTapeEchoMsToRate } from '../effects/reTapeEchoRate';
@@ -178,9 +179,8 @@ export class RE201Adapter implements DubEchoEngine {
     this.fx.setWetPathGain(trimGain('re201'));
   }
 
-  /** RE-201 repeatRate 0→700ms, 1→50ms. Inverse: ms→rate */
   private msToRepeatRate(ms: number): number {
-    return Math.max(0, Math.min(1, (700 - re201HeadOneMs(ms, this.delayMode)) / 650));
+    return re201MsToRate(re201HeadOneMs(ms, this.delayMode));
   }
 
   setRate(ms: number): void {

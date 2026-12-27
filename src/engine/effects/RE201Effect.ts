@@ -20,6 +20,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { rampDryWet } from './rampParam';
+import { re201RateToMs } from './re201Rate';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
@@ -93,8 +94,7 @@ export class RE201Effect extends Tone.ToneAudioNode {
   }
 
   private rateToDelaySec(): number {
-    const ms = 700 - this._options.repeatRate * 650;
-    return Math.max(0.01, Math.min(ms / 1000, 0.7));
+    return re201RateToMs(this._options.repeatRate) / 1000;
   }
 
   private initFallback(): void {
