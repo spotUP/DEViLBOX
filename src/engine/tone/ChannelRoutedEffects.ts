@@ -1854,6 +1854,11 @@ export class ChannelRoutedEffectsManager {
       (slot?.effectNodes ?? []).filter((_, i) => slot!.effectConfigs[i]?.id === effectId) as Tone.ToneAudioNode[]);
   }
 
+  /** Every effect playing here with its settings, for a tempo change (ToneEngine.updateBpmSyncedEffects). */
+  forEachEffect(visit: (node: Tone.ToneAudioNode, config: EffectConfig) => void): void {
+    for (const slot of this.slots) slot?.effectNodes.forEach((node, i) => visit(node as Tone.ToneAudioNode, slot.effectConfigs[i]));
+  }
+
   private applyEffectUpdate(slot: IsolationSlot, effectIndex: number, config: EffectConfig): void {
     const node = slot.effectNodes[effectIndex];
     if (config.wet !== slot.effectConfigs[effectIndex].wet) setEffectWet(node, config.wet / 100);

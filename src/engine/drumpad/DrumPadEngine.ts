@@ -8,6 +8,7 @@
 import * as Tone from 'tone';
 import type { DrumPad } from '../../types/drumpad';
 import type { DubBusSettings } from '../../types/dub';
+import type { EffectConfig } from '@typedefs/instrument';
 import { createEffectChain } from '../factories/EffectFactory';
 import type { DJMixerEngine } from '../dj/DJMixerEngine';
 import type { DeckId } from '../dj/DeckEngine';
@@ -46,6 +47,7 @@ interface VoiceState {
 interface PadEffectsChain {
   inputGain: GainNode;
   effects: { disconnect(): void; dispose(): void }[];
+  configs: EffectConfig[]; // the settings of each of `effects`, in order
   outputGain: GainNode;
   configHash: string; // detect when effects config changes
 }
@@ -458,16 +460,21 @@ export class DrumPadEngine {
         Tone.connect(last, outputGain);
       }
 
-      const chain: PadEffectsChain = { inputGain, effects: effectNodes as any[], outputGain, configHash: hash };
+      const chain: PadEffectsChain = { inputGain, effects: effectNodes as any[], configs: pad.effects.filter((fx) => fx.enabled), outputGain, configHash: hash };
       this.padEffects.set(pad.id, chain);
       return chain;
     } catch (err) {
       console.warn('[DrumPadEngine] Failed to create effects chain for pad', pad.id, err);
       inputGain.connect(outputGain);
-      const chain: PadEffectsChain = { inputGain, effects: [], outputGain, configHash: hash };
+      const chain: PadEffectsChain = { inputGain, effects: [], configs: [], outputGain, configHash: hash };
       this.padEffects.set(pad.id, chain);
       return chain;
     }
+  }
+
+  /** Every effect playing here with its settings, for a tempo change (ToneEngine.updateBpmSyncedEffects). */
+  forEachEffect(visit: (node: Tone.ToneAudioNode, config: EffectConfig) => void): void {
+    for (const { effects, configs } of this.padEffects.values()) effects.forEach((node, i) => visit(node as Tone.ToneAudioNode, configs[i]));
   }
 
   /**

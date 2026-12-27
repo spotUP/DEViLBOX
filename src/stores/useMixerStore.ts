@@ -1335,6 +1335,9 @@ export const useMixerStore = create<MixerStore>()(
           if (mgr?.hasActiveSlots) mgr.updateEffectParams(t.channel, slotIndex, cloned);
         } catch { /* manager not initialized yet */ }
       }
+      if (cloned.parameters?.bpmSync === 1) {
+        applyToEngine(() => { const engine = getToneEngine(); void engine.updateBpmSyncedEffects(engine.getBPM()); });
+      }
       if (get().delayCompensation) chainChanged(t);
     },
 

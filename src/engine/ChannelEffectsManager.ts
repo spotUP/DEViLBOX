@@ -188,6 +188,11 @@ class ChannelEffectsManager {
       chain.effects.flatMap((fx) => (fx.node && fx.config.id === effectId ? [fx.node] : [])));
   }
 
+  /** Every effect playing here with its settings, for a tempo change (ToneEngine.updateBpmSyncedEffects). */
+  forEachEffect(visit: (node: Tone.ToneAudioNode, config: EffectConfig) => void): void {
+    for (const chain of this.chains.values()) for (const fx of chain.effects) if (fx.node) visit(fx.node, fx.config);
+  }
+
   /**
    * Update parameters for a specific channel insert effect.
    * Mirrors MasterEffectsChain.updateMasterEffectParams() pattern.

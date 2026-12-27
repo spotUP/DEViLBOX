@@ -122,6 +122,8 @@ export class DJMixerEngine {
   // When no FX: masterGain → chainGain → duckGain
   private chainGain: Tone.Gain;
   private masterEffectsNodes: Tone.ToneAudioNode[] = [];
+  /** The settings of the first nodes of masterEffectsNodes, in order; the graph's own nodes follow them. */
+  private masterEffectsConfigs: EffectConfig[] = [];
   private masterEffectsRebuildVersion = 0;
   private crossfadeCleanupTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -524,6 +526,7 @@ export class DJMixerEngine {
     // Update state to point to new chain
     this.chainGain = newChainGain;
     this.masterEffectsNodes = graph ? [...nodes, ...graph.owned] : nodes;
+    this.masterEffectsConfigs = created;
 
     // Compute crossfade duration from BPM (~2 beats)
     let fadeSec = 1.0; // fallback at 120 BPM = 2 beats
@@ -571,6 +574,11 @@ export class DJMixerEngine {
     }, (fadeSec + 0.1) * 1000); // small buffer after fade completes
   }
 
+  /** Every effect playing here with its settings, for a tempo change (ToneEngine.updateBpmSyncedEffects). */
+  forEachEffect(visit: (node: Tone.ToneAudioNode, config: EffectConfig) => void): void {
+    this.masterEffectsConfigs.forEach((config, i) => visit(this.masterEffectsNodes[i], config));
+  }
+
   // ==========================================================================
   // CLEANUP
   // ==========================================================================
@@ -594,6 +602,7 @@ export class DJMixerEngine {
       try { node.disconnect(); node.dispose(); } catch { /* */ }
     }
     this.masterEffectsNodes = [];
+    this.masterEffectsConfigs = [];
 
     this.inputA.dispose();
     this.inputB.dispose();

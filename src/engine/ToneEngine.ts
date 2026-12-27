@@ -193,6 +193,9 @@ import {
   registerSidechainResolver,
 } from './tone/MasterEffectsChain';
 import { getChannelRoutedEffectsManager } from './tone/ChannelRoutedEffects';
+import { getChannelEffectsManager } from './ChannelEffectsManager';
+import { getDrumPadEngine } from './drumpad/drumPadInstance';
+import { getDJEngineIfActive } from './dj/DJPhase';
 import { scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import { captureLiveAudio, mixAndNormalize, MONO_WASM_SYNTHS } from '@/lib/audio/LiveCapture';
 import { notifyInstrumentAttack, notifyInstrumentBuilt, notifyInstrumentRelease } from './instrumentPlaybackTracker';
@@ -5888,17 +5891,19 @@ export class ToneEngine {
   }
 
   public async updateBpmSyncedEffects(bpm: number): Promise<void> {
-    // 1. Master effects
-    this.masterEffectConfigs.forEach(({ node, config }) => {
-      if (!isEffectBpmSynced(config.parameters)) return;
-      const syncEntries = SYNCABLE_EFFECT_PARAMS[config.type];
-      if (!syncEntries) return;
+    const follow = (node: Tone.ToneAudioNode, config: EffectConfig): void => {
+      if (!config.parameters || !isEffectBpmSynced(config.parameters)) return;
       const division = getEffectSyncDivision(config.parameters);
-      for (const entry of syncEntries) {
-        const value = computeSyncedValue(bpm, division, entry.unit);
-        this.applyBpmSyncedParam(node, config.type, entry.param, value);
+      for (const entry of SYNCABLE_EFFECT_PARAMS[config.type] ?? []) {
+        this.applyBpmSyncedParam(node, config.type, entry.param, computeSyncedValue(bpm, division, entry.unit));
       }
-    });
+    };
+
+    // 1. Master effects, and every other place that builds effects of its own
+    this.masterEffectConfigs.forEach(({ node, config }) => follow(node, config));
+    for (const holder of [getChannelRoutedEffectsManager(), getChannelEffectsManager(), getDrumPadEngine(), getDJEngineIfActive()?.mixer]) {
+      holder?.forEachEffect(follow);
+    }
 
     // 2. Per-instrument effects
     try {
@@ -5914,15 +5919,7 @@ export class ToneEngine {
 
         enabledEffects.forEach((config: EffectConfig, idx: number) => {
           if (idx >= chain.effects.length) return;
-          if (!isEffectBpmSynced(config.parameters)) return;
-          const syncEntries = SYNCABLE_EFFECT_PARAMS[config.type];
-          if (!syncEntries) return;
-          const division = getEffectSyncDivision(config.parameters);
-          const node = chain.effects[idx];
-          for (const entry of syncEntries) {
-            const value = computeSyncedValue(bpm, division, entry.unit);
-            this.applyBpmSyncedParam(node, config.type, entry.param, value);
-          }
+          follow(chain.effects[idx], config);
         });
       });
     } catch {
