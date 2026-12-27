@@ -129,7 +129,12 @@ export function render(m, file, seconds, order = 0, row = 0) {
   const rc = m._hy_wasm_load(at, file.length, RATE);
   m._free(at);
   if (rc) throw new Error(`load ${rc}: ${refusal(m, file)}`);
-  if (order || row) m._hy_wasm_seek(order, row);
+  if (order || row) {
+    m._hy_wasm_seek(order, row);
+    // the player runs the song up to the place inside render(), 200 slices a call, silent; calls of 0 frames do that and take nothing off the song
+    // shortcut: a fixed number of calls, ask the player when it can say that it is there
+    for (let i = 0; i < 20000; i++) m._hy_wasm_render(buf, 0);
+  }
   const l = new Float32Array(frames), r = new Float32Array(frames);
   for (let done = 0; done < frames;) {
     const n = Math.min(CH, frames - done), got = m._hy_wasm_render(buf, n);
@@ -221,3 +226,37 @@ export function distance(a, b) {
   la.forEach((x, i) => { c += (x - ma) * (lb[i] - mb); va += (x - ma) ** 2; vb += (lb[i] - mb) ** 2; });
   return { spectrum: count ? sum / count : 0, tone: count ? tone / count : 0, level: dB(eb) - dB(ea), envelope: va && vb ? c / Math.sqrt(va * vb) : 0 };
 }
+
+const LONG = 2048, LAGS = [60, 1300];
+/**
+ * How much a sound repeats itself, 0 to 1: the strongest correlation of 72 ms with itself 2 to 45 ms later, on the slope of the wave
+ * (so that a low hum does not count), the median over up to `most` stretches that sound from end to end; 0 when fewer than 3 do.
+ * Noise and drums stay under 0.5. A wavetable that reads such a sample as one cycle reaches 0.9: the same few ms again and
+ * again, heard as a metallic flutter.
+ */
+export function repetition(x, most = 100) {
+  let top = 0;
+  for (const y of x) top = Math.max(top, Math.abs(y));
+  const places = [];
+  for (let at = 0; top && at + LONG < x.length; at += LONG / 2) {
+    let sounds = true;
+    for (let q = at; q < at + LONG; q += LONG / 4) { let e = 0; for (let i = q; i < q + LONG / 4; i++) e += x[i] * x[i]; sounds &&= Math.sqrt(e / (LONG / 4)) >= top * 0.02; }
+    if (sounds) places.push(at);
+  }
+  if (places.length < 3) return 0;
+  const step = Math.max(1, places.length / most), found = [], d = new Float64Array(LONG), energy = new Float64Array(LONG + 1);
+  for (let k = 0; k < places.length; k += step) {
+    const at = places[Math.floor(k)];
+    for (let i = 0; i < LONG; i++) { d[i] = x[at + i + 1] - x[at + i]; energy[i + 1] = energy[i] + d[i] * d[i]; }
+    let best = 0;
+    for (let lag = LAGS[0]; lag <= LAGS[1]; lag++) {
+      let c = 0;
+      for (let i = lag; i < LONG; i++) c += d[i] * d[i - lag];
+      best = Math.max(best, c / Math.sqrt(energy[LONG - lag] * (energy[LONG] - energy[lag]) + 1e-12));
+    }
+    found.push(best);
+  }
+  return found.sort((a, b) => a - b)[found.length >> 1];
+}
+/** A synth may repeat itself this much more than its sample. The songs the owner passed reach 0.17, the metallic ones start at 0.5. */
+export const FLUTTER = 0.3;
