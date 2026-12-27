@@ -219,6 +219,7 @@ def script():
     then(10, *range(0x50, 0x57))         # all seven
     then(6, *[0x4F] * 4, *[0x4D] * 6)
     then(6, 0x58), then(4, 0x45, 0x59)
+    then(6, 0x20, 0xA0), then(6, 0x20, 0xA0)  # a loop on and off again: main() wants no voice on the screen after it
     return keys, at
 
 
@@ -334,6 +335,8 @@ def main():
     ours, fixed, loaded, screen = from_disk(a.work, cli, disk, data)
     print("memory of the kit without samples=%d, with them=%d" % (fixed, loaded))
     print(screen)
+    if screen.split("\n")[3].split()[-1] != "0":
+        sys.exit("FAIL: a loop that is switched off counts as a sounding voice")
     if not any(ours):
         sys.exit("FAIL: silence")
     if a.check or a.broken:

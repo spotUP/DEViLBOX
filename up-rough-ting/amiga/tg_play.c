@@ -142,6 +142,9 @@ void tg_block(tg_play *t, ur_u8 *out) {
 
 int tg_sounding(const tg_play *t) {
   int v, n = 0;
-  for (v = 0; v < UR_VOICES; v++) n += r16(t->kit.ram + t->kit.work + HS_VOICES + (ur_u32)v * HV_SIZE) != 0;
+  for (v = 0; v < UR_VOICES; v++) { /* a loop that is switched off keeps its place in the core, unheard */
+    const ur_kit_voice *voice = t->kit.voice + v;
+    n += (!voice->silent || voice->leave) && r16(t->kit.ram + t->kit.work + HS_VOICES + (ur_u32)v * HV_SIZE) != 0;
+  }
   return n;
 }
