@@ -12,7 +12,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 
 function encodeQCCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
@@ -29,8 +29,8 @@ function encodeQCCell(cell: TrackerCell): Uint8Array {
   }
 
   // Byte 2: effect type (low nibble)
-  let effTyp = cell.effTyp ?? 0;
-  let eff = cell.eff ?? 0;
+  const { effTyp, eff: gridEff } = fourBitEffect(cell);
+  let eff = gridEff;
 
   // Reverse parser adjustments
   if (effTyp === 0x04 && eff > 0) {
@@ -44,7 +44,7 @@ function encodeQCCell(cell: TrackerCell): Uint8Array {
     eff = Math.floor(eff / 2);
   }
 
-  out[2] = effTyp & 0x0F;
+  out[2] = effTyp;
   out[3] = eff & 0xFF;
 
   // Byte-exact carrier restore. The XM view double-rounds vibrato/offset, masks b2's high

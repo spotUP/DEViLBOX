@@ -14,7 +14,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 
 function encodeKRISCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
@@ -33,10 +33,11 @@ function encodeKRISCell(cell: TrackerCell): Uint8Array {
   out[1] = (cell.instrument ?? 0) & 0xFF;
 
   // Byte 2: effect type (low nibble)
-  out[2] = (cell.effTyp ?? 0) & 0x0F;
+  const { effTyp, eff } = fourBitEffect(cell);
+  out[2] = effTyp;
 
   // Byte 3: effect param
-  out[3] = (cell.eff ?? 0) & 0xFF;
+  out[3] = eff & 0xFF;
 
   return out;
 }

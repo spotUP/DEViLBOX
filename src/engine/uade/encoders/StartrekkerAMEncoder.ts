@@ -19,7 +19,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 
 // ProTracker period table (finetune 0), 36 entries: C-1 to B-3
 const MOD_PERIODS = [
@@ -47,8 +47,7 @@ export function encodeStartrekkerAMCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
   const period = noteToPeriod(cell.note ?? 0);
   const instr = cell.instrument ?? 0;
-  const effTyp = cell.effTyp ?? 0;
-  const eff = cell.eff ?? 0;
+  const { effTyp, eff } = fourBitEffect(cell);
 
   out[0] = (instr & 0xF0) | ((period >> 8) & 0x0F);
   out[1] = period & 0xFF;

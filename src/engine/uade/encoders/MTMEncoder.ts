@@ -16,7 +16,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 
 /** Note byte (rawNote << 2) of an XM note: the inverse of the parser's rawNote + 25 (clamped to 96). */
 function mtmNoteByte(note: number): number {
@@ -32,10 +32,11 @@ function encodeMTMCell(cell: TrackerCell): Uint8Array {
   out[0] = mtmNoteByte(note) | ((instr >> 4) & 0x03);
 
   // Byte 1: (instrLo << 4) | cmd
-  out[1] = ((instr & 0x0F) << 4) | ((cell.effTyp ?? 0) & 0x0F);
+  const { effTyp, eff } = fourBitEffect(cell);
+  out[1] = ((instr & 0x0F) << 4) | effTyp;
 
   // Byte 2: param
-  out[2] = (cell.eff ?? 0) & 0xFF;
+  out[2] = eff & 0xFF;
 
   // Byte-exact carrier restore. The note byte is lossy (decode adds 25 and clamps to
   // 96) and mapMTMEffect is many-to-one, so the derivations above cannot reproduce the

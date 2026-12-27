@@ -29,9 +29,10 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { encodeNRUCell } from '@/engine/uade/encoders/NRUEncoder';
+import { encodeNRUCell, reverseNRUEffect } from '@/engine/uade/encoders/NRUEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
 import { withInstrumentSlots } from './instrumentSlots';
+import { leftOutEffects, modEffectsOnly } from './modEffectsOnly';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -104,25 +105,6 @@ function reverseNRUFinetune(xmFinetune: number): number {
   return -idx * 72;
 }
 
-// ── Reverse effect encoding (same as NRUEncoder) ─────────────────────────────
-
-function reverseNRUEffect(effTyp: number, eff: number): { d0: number; d1: number } {
-  // No effect. The parser reads d0=0 as tone-portamento (modEffect 0x03) and, with
-  // d1=0, still applies it -> effTyp 3. To round-trip an effTyp-0 cell we must emit the
-  // 0x0C arpeggio slot with param 0: the parser maps 0x0C -> modEffect 0 and, because
-  // (modEffect !== 0 || d1 !== 0) is false, applies nothing -> effTyp 0 eff 0.
-  if (effTyp === 0 && eff === 0) return { d0: 0x0C, d1: 0 };
-
-  let d0: number;
-  switch (effTyp) {
-    case 0x03: d0 = 0x00; break;   // tone portamento -> d0=0
-    case 0x00: d0 = 0x0C; break;   // arpeggio -> d0=0x0C
-    default:   d0 = (effTyp << 2) & 0xFC; break;
-  }
-
-  return { d0, d1: eff & 0xFF };
-}
-
 // ── Extract 8-bit signed PCM from instrument ─────────────────────────────────
 
 function extractPCM(inst: TrackerSong['instruments'][0]): Uint8Array | null {
@@ -160,6 +142,7 @@ export async function exportNRU(
   // sample PCM stay verbatim (the rebuild below cannot reproduce them byte for byte).
   const src = song.uadeEditableFileData ?? song.libopenmptFileData;
   const layout = song.uadePatternLayout;
+  const leftOut = leftOutEffects(warnings, 'NoiseRunner');
   if (src && layout && song.numChannels === NUM_CHANNELS) {
     const out = new Uint8Array(src.slice(0));
     const nPat = Math.min(song.patterns.length, Math.floor((out.length - HEADER_SIZE) / BYTES_PER_PATTERN));
@@ -173,13 +156,18 @@ export async function exportNRU(
           const was = layout.decodeCell?.(out.subarray(at, at + BYTES_PER_CELL));
           if (was && was.note === cell.note && was.instrument === cell.instrument
             && was.effTyp === cell.effTyp && was.eff === cell.eff) continue;
-          out.set(encodeNRUCell(cell), at);
+          const bytes = encodeNRUCell(cell);
+          if (was && was.effTyp === cell.effTyp && was.eff === cell.eff) bytes.set(out.subarray(at, at + 2));
+          else if ((cell.effTyp ?? 0) > 0x0F) leftOut(cell, p, row, ch);
+          out.set(bytes, at);
         }
       }
     }
     const name = (song.uadeEditableFileName ?? 'module.nru').split('/').pop() ?? 'module.nru';
     return { data: new Blob([out], { type: 'application/octet-stream' }), filename: name, warnings };
   }
+
+  song = modEffectsOnly(song, warnings, 'NoiseRunner');
 
   // ── Validate channel count ──────────────────────────────────────────────
   if (song.numChannels !== NUM_CHANNELS) {
@@ -337,22 +325,15 @@ export async function exportNRU(
         const cell = pat?.channels[ch]?.rows[row];
 
         if (!cell) {
-          // Empty cell — already zero-filled
-          // But d0=0x00 means tone porta in NRU, so we need it to be an
-          // empty cell. An empty cell should have d0=0 (porta), d1=0 (no param),
-          // which decodes to porta with param 0 = no effect. This is correct
-          // because the parser checks (modEffect !== 0 || d1 !== 0) before
-          // applying the effect, and porta with param 0 does nothing.
+          output[cellOff] = reverseNRUEffect({}).d0; // d0 = 0 would be tone portamento
           continue;
         }
 
         const note = cell.note ?? 0;
         const instrument = cell.instrument ?? 0;
-        const effTyp = cell.effTyp ?? 0;
-        const eff = cell.eff ?? 0;
 
         // Effect encoding
-        const { d0, d1 } = reverseNRUEffect(effTyp, eff);
+        const { d0, d1 } = reverseNRUEffect(cell);
         output[cellOff + 0] = d0;
         output[cellOff + 1] = d1;
 

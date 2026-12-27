@@ -12,7 +12,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 import { noteToImsIndex } from '@/lib/import/formats/IMSNotes';
 
 /**
@@ -23,8 +23,7 @@ function encodeIMSCell(cell: TrackerCell): Uint8Array {
 
   const noteIdx = noteToImsIndex(cell.note ?? 0);
   const instr = cell.instrument ?? 0;
-  const effTyp = cell.effTyp ?? 0;
-  const eff = cell.eff ?? 0;
+  const { effTyp, eff } = fourBitEffect(cell);
 
   // b0 = [instrHi:2 | noteIdx:6]
   // instrHi = bits [5:4] of instrument, shifted left by 2 to fill bits [7:6]

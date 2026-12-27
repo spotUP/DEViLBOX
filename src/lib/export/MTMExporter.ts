@@ -5,6 +5,8 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
+import { nameEditsLeftOut } from './modEffectsOnly';
+import { mtmHoldsEffect } from '@/lib/import/formats/MTMParser';
 import { editedCells } from '@/lib/song/gridBaseline';
 import { getCellFileOffset } from '@/engine/uade/UADEPatternEncoder';
 
@@ -22,6 +24,7 @@ export async function exportMTM(song: TrackerSong): Promise<MTMExportResult> {
   const name = (song.uadeEditableFileName ?? 'module.mtm').split('/').pop() ?? 'module.mtm';
   const r = patchModuleByLayout(src, layout, song.patterns);
   const warnings: string[] = [];
+  nameEditsLeftOut(song.patterns, warnings, 'MultiTracker', mtmHoldsEffect);
   if (r.unplaced.length > 0) warnings.push(`${r.unplaced.length} note(s) typed on rows the module has no place for were not saved`);
   const conflicts = sharedPatternConflicts(song, layout);
   if (conflicts > 0) warnings.push(`${conflicts} cell(s) of a pattern used at several song positions were edited differently at two positions; the later position was saved`);

@@ -318,6 +318,15 @@ export function decodeModCell(bytes: Uint8Array): TrackerCell {
   };
 }
 
+/**
+ * The effect of a cell for a format that stores the ProTracker number in 4 bits. A higher number has no command there and
+ * cut to 4 bits it would be another one (14 33 would play as 04 33), so the cell gets no effect.
+ */
+export function fourBitEffect(cell: Partial<Pick<TrackerCell, 'effTyp' | 'eff'>>): { effTyp: number; eff: number } {
+  const effTyp = cell.effTyp ?? 0;
+  return effTyp > 0x0F ? { effTyp: 0, eff: 0 } : { effTyp, eff: cell.eff ?? 0 };
+}
+
 // ─── Encoder Registry ─────────────────────────────────────────────────────────
 
 type EncoderFactory = () => (cell: TrackerCell) => Uint8Array;

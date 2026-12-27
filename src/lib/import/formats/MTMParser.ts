@@ -74,6 +74,13 @@ function decodeMTMBytes(bytes: Uint8Array): TrackerCell {
   return { note, instrument: instr, volume: 0, effTyp, eff, effTyp2: 0, eff2: 0, period: noteInstr, pan: instrCmd, cutoff: par };
 }
 
+/** False for an effect MultiTracker has no command for: above 0F, and those mapMTMEffect drops on read. */
+export function mtmHoldsEffect(effTyp: number, eff: number): boolean {
+  if (effTyp === 0 && eff === 0) return true;
+  const read = mapMTMEffect(effTyp, eff);
+  return effTyp <= 0x0F && (read.effTyp !== 0 || read.eff !== 0);
+}
+
 /** Write an edited grid cell over its stored bytes: only the fields the edit changed are re-encoded, the rest keep their stored byte. */
 function encodeMTMEdit(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   if (!stored) return encodeMTMCell(cell);
@@ -86,8 +93,9 @@ function encodeMTMEdit(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
     out[1] = (instr & 0x0F) << 4 | (out[1] & 0x0F);
   }
   if ((cell.effTyp ?? 0) !== was.effTyp || (cell.eff ?? 0) !== was.eff) {
-    out[1] = (out[1] & 0xF0) | ((cell.effTyp ?? 0) & 0x0F);
-    out[2] = (cell.eff ?? 0) & 0xFF;
+    const holds = mtmHoldsEffect(cell.effTyp ?? 0, cell.eff ?? 0);
+    out[1] = (out[1] & 0xF0) | (holds ? cell.effTyp ?? 0 : 0);
+    out[2] = holds ? (cell.eff ?? 0) & 0xFF : 0;
   }
   return out;
 }

@@ -11,20 +11,21 @@
  *
  * Effect mapping (reverse of parser):
  *   The parser has a special mapping: d0==0x00 → effTyp 0x03, d0==0x0C → effTyp 0x00
- *   Reverse: effTyp 0x03 → d0=0x00, effTyp 0x00 → d0=0x0C, else d0 = effTyp << 2
+ *   Reverse: effTyp 0x03 → d0=0x00, effTyp 0x00 → d0=0x0C, else d0 = effTyp << 2.
+ *   No effect is d0=0x0C with parameter 0: d0=0 would be tone portamento (OpenMPT Load_nru.cpp).
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 
-function reverseNRUEffect(effTyp: number, eff: number): { d0: number; d1: number } {
-  if (effTyp === 0 && eff === 0) return { d0: 0, d1: 0 };
+export function reverseNRUEffect(cell: Partial<Pick<TrackerCell, 'effTyp' | 'eff'>>): { d0: number; d1: number } {
+  const { effTyp, eff } = fourBitEffect(cell);
 
   let d0: number;
   switch (effTyp) {
     case 0x03: d0 = 0x00; break;   // tone portamento → d0=0
     case 0x00: d0 = 0x0C; break;   // arpeggio → d0=0x0C
-    default:   d0 = (effTyp << 2) & 0xFC; break;
+    default:   d0 = effTyp << 2; break;
   }
 
   return { d0, d1: eff & 0xFF };
@@ -34,7 +35,7 @@ function encodeNRUCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
-  const { d0, d1 } = reverseNRUEffect(cell.effTyp ?? 0, cell.eff ?? 0);
+  const { d0, d1 } = reverseNRUEffect(cell);
   out[0] = d0;
   out[1] = d1;
 

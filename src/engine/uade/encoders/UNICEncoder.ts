@@ -16,7 +16,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 
 const UNIC_NOTE_OFFSET = 12;
 
@@ -37,9 +37,10 @@ function encodeUNICCell(cell: TrackerCell): Uint8Array {
 
   // instrLo: bits 0-3 of instrument → b1 bits 7-4
   const instrLo = (instr & 0x0F) << 4;
-  out[1] = instrLo | ((cell.effTyp ?? 0) & 0x0F);
+  const { effTyp, eff } = fourBitEffect(cell);
+  out[1] = instrLo | effTyp;
 
-  out[2] = (cell.eff ?? 0) & 0xFF;
+  out[2] = eff & 0xFF;
 
   return out;
 }

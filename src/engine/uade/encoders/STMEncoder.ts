@@ -28,6 +28,7 @@
  *   XM 0x03 → STM 0x07 (tone portamento)
  *   XM 0x04 → STM 0x08 (vibrato)
  *   XM 0x1D → STM 0x09 (tremor)
+ *   XM 0x00 → STM 0x0A (arpeggio, parameter not 0)
  */
 
 import type { TrackerCell } from '@/types';
@@ -42,7 +43,9 @@ function reverseEffect(effTyp: number, eff: number): { stmIdx: number; param: nu
   if (effTyp === 0 && eff === 0) return { stmIdx: 0, param: 0 };
 
   switch (effTyp) {
-    case 0x0F: return { stmIdx: 0x01, param: (eff << 4) }; // set speed (pack as high nibble)
+    case 0x00: return { stmIdx: 0x0A, param: eff };         // arpeggio
+    // Set speed, in the high nibble; a tempo (above 0F) does not fit and would become another speed.
+    case 0x0F: return eff > 0x0F ? { stmIdx: 0, param: 0 } : { stmIdx: 0x01, param: eff << 4 };
     case 0x0B: return { stmIdx: 0x02, param: eff };         // position jump
     case 0x0D: {
       // Pattern break: convert from decimal back to BCD
@@ -57,6 +60,11 @@ function reverseEffect(effTyp: number, eff: number): { stmIdx: number; param: nu
     case 0x1D: return { stmIdx: 0x09, param: eff };         // tremor
     default: return { stmIdx: 0, param: 0 };
   }
+}
+
+/** False for an effect Scream Tracker 2 has no command for. */
+export function stmHoldsEffect(effTyp: number, eff: number): boolean {
+  return (effTyp === 0 && eff === 0) || reverseEffect(effTyp, eff).stmIdx !== 0;
 }
 
 /**

@@ -132,6 +132,20 @@ function decodeFARBytes(raw: Uint8Array): TrackerCell {
   };
 }
 
+/** The effect byte that decodes to this effect, null when Farandole Composer has none. */
+function farEffectByte(effTyp: number, eff: number): number | null {
+  for (let b = 0; b < 256; b++) {
+    const fx = convertFAREffect(b);
+    if (!fx.skipEffect && fx.effTyp === effTyp && fx.eff === eff) return b;
+  }
+  return null;
+}
+
+/** False for an effect the format has no byte for. 0D 00 is the pattern header's break, which the parser puts in the grid. */
+export function farHoldsEffect(effTyp: number, eff: number): boolean {
+  return (effTyp === 0x0D && eff === 0) || farEffectByte(effTyp, eff) !== null;
+}
+
 /** Write an edited grid cell over its stored bytes: only the changed fields are re-encoded (each by inverting the parser's own mapping). */
 function encodeFAREdit(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   if (!stored) return encodeFARCell(cell);
@@ -156,11 +170,7 @@ function encodeFAREdit(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   // A pattern break the parser injected from the pattern header (0x0D/0) is not a cell effect.
   const injected = effTyp === 0x0D && eff === 0 && was.effTyp !== 0x0D;
   if (!injected && (effTyp !== was.effTyp || eff !== was.eff)) {
-    out[3] = 0;
-    for (let b = 0; b < 256; b++) {
-      const fx = convertFAREffect(b);
-      if (!fx.skipEffect && fx.effTyp === effTyp && fx.eff === eff) { out[3] = b; break; }
-    }
+    out[3] = farEffectByte(effTyp, eff) ?? 0;
   }
   return out;
 }

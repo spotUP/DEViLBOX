@@ -15,7 +15,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder, decodeModCell } from '../UADEPatternEncoder';
+import { registerPatternEncoder, decodeModCell, fourBitEffect } from '../UADEPatternEncoder';
 import { noteToPeriod, cellPeriod } from '@/lib/amiga/periodNotes';
 
 /**
@@ -36,8 +36,7 @@ export function encodeMODCell(cell: TrackerCell): Uint8Array {
   // finetuned periods survive byte-exact), else the note's.
   const period = cellPeriod(cell);
   const instr = cell.instrument ?? 0;
-  const effTyp = cell.effTyp ?? 0;
-  const eff = cell.eff ?? 0;
+  const { effTyp, eff } = fourBitEffect(cell);
 
   out[0] = (instr & 0xF0) | ((period >> 8) & 0x0F);
   out[1] = period & 0xFF;

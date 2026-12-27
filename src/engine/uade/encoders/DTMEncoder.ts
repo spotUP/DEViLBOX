@@ -18,7 +18,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { registerPatternEncoder, fourBitEffect } from '../UADEPatternEncoder';
 import { encodeMODCell } from './MODEncoder';
 
 /**
@@ -42,10 +42,11 @@ function encodeDTM204Cell(cell: TrackerCell): Uint8Array {
   out[1] = (volField << 2) | ((instr >> 4) & 0x03);
 
   // Byte 2: (instrLo << 4) | effect
-  out[2] = ((instr & 0x0F) << 4) | ((cell.effTyp ?? 0) & 0x0F);
+  const { effTyp, eff } = fourBitEffect(cell);
+  out[2] = ((instr & 0x0F) << 4) | effTyp;
 
   // Byte 3: effect param
-  out[3] = (cell.eff ?? 0) & 0xFF;
+  out[3] = eff & 0xFF;
 
   return out;
 }

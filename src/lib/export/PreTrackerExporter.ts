@@ -12,6 +12,8 @@
 
 import type { Pattern } from '@/types';
 import { PreTrackerEngine } from '@/engine/pretracker/PreTrackerEngine';
+import { fourBitEffect } from '@/engine/uade/UADEPatternEncoder';
+import { leftOutEffects } from './modEffectsOnly';
 import { PRT_NOTE_OFF, PRT_WAVE_NAME_SLOTS, readPrtMeta, readPrtNames } from '@lib/import/formats/PreTrackerParser';
 
 export interface PreTrackerExportResult {
@@ -30,11 +32,12 @@ export function encodePreTrackerCell(
   const pitch = cell.note > 0 ? Math.min(63, Math.max(0, cell.note - 12)) : 0;
   const prtNote = cell.note === 97 ? PRT_NOTE_OFF : pitch === PRT_NOTE_OFF ? 60 : pitch;
   const inst = cell.instrument & 0x1F;
-  const arpFlag = cell.effTyp === 0 && cell.eff !== 0 ? 0x40 : 0;
+  const { effTyp, eff } = fourBitEffect(cell); // pretracker.c reads the command from 4 bits
+  const arpFlag = effTyp === 0 && eff !== 0 ? 0x40 : 0;
   return [
     (prtNote & 0x3F) | arpFlag | ((inst & 0x10) ? 0x80 : 0),
-    ((inst & 0x0F) << 4) | (cell.effTyp & 0x0F),
-    cell.eff & 0xFF,
+    ((inst & 0x0F) << 4) | effTyp,
+    eff & 0xFF,
   ];
 }
 
@@ -80,6 +83,7 @@ export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[],
   const { parsePreTrackerFile } = await import('@lib/import/formats/PreTrackerParser');
   const original = (await parsePreTrackerFile(buf.slice().buffer as ArrayBuffer, 'x.prt')).patterns;
   const dataOffset = readPrtMeta(new DataView(buf.buffer, buf.byteOffset, buf.byteLength)).patternDataOffset;
+  const leftOut = leftOutEffects(warnings, 'PreTracker');
   patterns.forEach((pat, p) => {
     const meta = original[p]?.importMetadata;
     if (!meta) return;
@@ -90,6 +94,7 @@ export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[],
       if (!tracks[c]) { warnings.push(`Pattern ${p} channel ${c}: track 0 is empty, edit at row ${row} not saved`); return; }
       const at = dataOffset + ((tracks[c] - 1) * pat.length + row) * 3;
       if (at + 3 > buf.length) { warnings.push(`Pattern ${p} channel ${c} row ${row}: out of bounds`); return; }
+      if (cell.effTyp > 0x0F) leftOut(cell, p, row, c);
       buf.set(encodePreTrackerCell(cell), at);
     }));
   });
