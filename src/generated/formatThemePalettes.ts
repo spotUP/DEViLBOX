@@ -1146,7 +1146,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#112299",
         "channelHeaderBg": "#4455bb",
         "channelHeaderText": "#ffffff",
-        "rowAltBg2": "#888888"
+        "rowAltBg2": "#000000"
       },
       "chrome": {
         "panel": "#4455bb",
@@ -4656,10 +4656,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#aabbff",
       "#112299"
     ],
-    "btnBg": "#888888",
-    "btnBorder": "#cccccc",
-    "labelText": "#cccccc",
-    "sideBg": "#888888",
+    "btnBg": "#5c6dd3",
+    "btnBorder": "#aabbff",
+    "btnText": "#ffffff",
+    "labelText": "#aabbff",
+    "sideBg": "#5667cd",
     "scope": "#ffffff"
   },
   "sound-fx": {
