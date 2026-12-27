@@ -21,7 +21,7 @@
  *   +23 + v*3   vibTable[v].sustain  ✓ written (uint8)
  *   +36-37      pitchBend            ✓ written (uint16 BE)
  *   +38         isSample             — NOT written (structural)
- *   +39         sampleNum            — NOT written (structural)
+ *   +39         tableDelay           ✓ written (uint8, synth); sample number of a sample — NOT written (structural)
  *   +40-87      table                ✓ written (uint8 per entry)
  */
 
@@ -48,6 +48,8 @@ const OFF_VOL_TABLE = 6;
 const OFF_VIB_TABLE = 21;
 /** Pitch bend: uint16 BE at +36. */
 const OFF_PITCH_BEND = 36;
+/** Ticks between two sound table steps, one byte at +39 (synth instruments). */
+const OFF_TABLE_DELAY = 39;
 /** Wavetable sequence starts at +40; 48 bytes. */
 const OFF_TABLE = 40;
 
@@ -182,6 +184,16 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       if (uadeChipRam) {
         void getEditor().writeU8(uadeChipRam.instrBase + OFF_TABLE + index, value & 0xFF);
       }
+    },
+    [onChange, uadeChipRam, getEditor, instrumentIndex],
+  );
+
+  const updateTableDelay = useCallback(
+    (value: number) => {
+      onChange({ tableDelay: value });
+      // The replayer keeps the delay of a synth in its sample number.
+      if (DeltaMusic2Engine.hasInstance()) DeltaMusic2Engine.getInstance().setInstrumentParam(instrumentIndex, 'sampleNumber', value);
+      if (uadeChipRam) void getEditor().writeU8(uadeChipRam.instrBase + OFF_TABLE_DELAY, value & 0xFF);
     },
     [onChange, uadeChipRam, getEditor, instrumentIndex],
   );
@@ -354,6 +366,18 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
           <div className="mt-2 flex flex-col gap-1 text-[9px]" style={{ color: accent, opacity: 0.6 }}>
             <span>0-254 = waveform index  ·  255 = loop/end marker (LP)</span>
             <span>Click any cell to edit its value</span>
+          </div>
+        </div>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
+          <SectionLabel color={accent} label="Synth Table Delay" />
+          <div className="flex items-center gap-4">
+            <Knob
+              value={config.tableDelay ?? 0} min={0} max={255} step={1}
+              onChange={(v) => updateTableDelay(Math.round(v))}
+              label="Delay" color={knob} size="md"
+              formatValue={(v) => Math.round(v).toString()}
+            />
+            <span className="text-[10px] text-text-muted">ticks between two steps of the sequence</span>
           </div>
         </div>
       </div>

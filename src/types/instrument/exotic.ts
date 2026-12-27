@@ -298,6 +298,8 @@ export interface DeltaMusic2Config {
   waveDrawn?: boolean;
   /** Bytes of the waveform the player loops (synth instruments of a loaded module). */
   waveLength?: number;
+  /** Ticks between two steps of the sound table, 0-255 (synth instruments; the same byte is a sample's number). */
+  tableDelay?: number;
 }
 
 /**

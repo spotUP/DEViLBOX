@@ -304,7 +304,7 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
         pitchBend,
         table: new Uint8Array(table),
         isSample: isSampleByte === 0xff,
-        ...(isSampleByte === 0xff ? {} : { waveLength: sLen }),
+        ...(isSampleByte === 0xff ? {} : { waveLength: sLen, tableDelay: bytes[base + 39] }),
       },
       instrBase: base,
     });

@@ -16,6 +16,8 @@ export function deltaMusic2Params(c: DeltaMusic2Config | undefined): Record<stri
   if (!c) return {};
   return Object.fromEntries([
     ['pitchBend', c.pitchBend],
+    // One byte in the replayer: the table delay of a synth, the sample number of a sample.
+    ...(c.isSample || c.tableDelay === undefined ? [] : [['sampleNumber', c.tableDelay]]),
     ...c.volTable.flatMap((v, i) => [[`volSpeed${i}`, v.speed], [`volLevel${i}`, v.level], [`volSustain${i}`, v.sustain]]),
     ...c.vibTable.flatMap((v, i) => [[`vibSpeed${i}`, v.speed], [`vibDelay${i}`, v.delay], [`vibSustain${i}`, v.sustain]]),
     ...Array.from(c.table ?? [], (v, i) => [`table${i}`, v]),

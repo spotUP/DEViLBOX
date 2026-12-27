@@ -1,0 +1,12 @@
+--- a/players/instereo1/instereo1.c
++++ b/players/instereo1/instereo1.c
+@@ -321,7 +321,8 @@
+ 
+         vi->egc_position++;
+ 
+-        if (vi->egc_position >= instr->egc_table_length) {
++        // The replayer wraps only past the length (0xc50: addq.w #1,12(a4); cmp.w 26(a0),d2; ble).
++        if (vi->egc_position > instr->egc_table_length) {
+             if (vi->egc_mode == IS1_EGC_ONES)
+                 vi->egc_mode = IS1_EGC_OFF;
+             else

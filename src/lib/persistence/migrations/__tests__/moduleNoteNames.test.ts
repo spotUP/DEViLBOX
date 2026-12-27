@@ -226,6 +226,17 @@ describe('Delta Music 2 and Sound Control 3.x', () => {
     expect(s.instruments.map((i) => i.deltaMusic2?.waveLength)).toEqual(s.song.instruments.map((i) => i.deltaMusic2?.waveLength));
   });
 
+  it('Delta Music 2: synth instruments saved without a table delay get the one of the file, an edited one stays', () => {
+    const s = load(['delta-music-2/asperity megademo 3.dm2', (byte) => dm2ByteToNote(byte), DM2[2]]);
+    const delays = s.song.instruments.map((i) => i.deltaMusic2?.tableDelay);
+    expect(delays.slice(0, 5)).toContain(6);
+    s.instruments.forEach((i) => { delete i.deltaMusic2?.tableDelay; });
+    const edited = delays.findIndex((d) => d === 1);
+    s.instruments[edited].deltaMusic2!.tableDelay = 9;
+    migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+    expect(s.instruments.map((i) => i.deltaMusic2?.tableDelay)).toEqual(delays.map((d, n) => (n === edited ? 9 : d)));
+  });
+
   it('Delta Music 1: instruments saved without a wave length get it, with the tuning of their sampler copy', () => {
     const s = load(CASES.find(([file]) => file.endsWith('crusaders1.dm'))!);
     for (const i of s.instruments) { delete i.deltaMusic1?.waveLength; if (i.deltaMusic1 && i.metadata?.modPlayback) i.metadata.modPlayback.relativeNote = 0; }

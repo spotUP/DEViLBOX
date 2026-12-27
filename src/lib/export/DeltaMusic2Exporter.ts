@@ -207,6 +207,7 @@ function writeInstrumentFields(header: Uint8Array, dm2: DeltaMusic2Config): void
   dm2.volTable?.slice(0, 5).forEach((e, v) => header.set([e.speed, e.level, e.sustain], 6 + v * 3));
   dm2.vibTable?.slice(0, 5).forEach((e, v) => header.set([e.speed, e.delay, e.sustain], 21 + v * 3));
   header.set([(dm2.pitchBend ?? 0) >> 8, dm2.pitchBend ?? 0], 36);
+  if (!dm2.isSample && dm2.tableDelay !== undefined) header[39] = dm2.tableDelay;
   if (dm2.table) header.set(dm2.table.slice(0, 48), 40);
 }
 
@@ -390,8 +391,8 @@ export async function exportDeltaMusic2(
     // isSample flag: byte at offset 38 (0xFF = sample, 0x00 = synth)
     header[38] = isSample ? 0xFF : 0x00;
 
-    // sampleNumber: byte at offset 39 (low 3 bits)
-    header[39] = sampleSlotIdx & 0x07;
+    // Byte at offset 39: the sample number (low 3 bits); of a synth the table delay, written above
+    if (isSample) header[39] = sampleSlotIdx & 0x07;
 
     // Waveform sequence table: 0xFF (loop-back / empty) where the instrument has none
     for (let t = dm2?.table?.length ?? 0; t < 48; t++) header[40 + t] = 0xFF;

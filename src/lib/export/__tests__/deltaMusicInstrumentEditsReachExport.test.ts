@@ -35,6 +35,7 @@ describe.each(files(DM2, '.dm2'))('Delta Music 2 export of %s', (path) => {
     volTable: (c) => ({ volTable: c.volTable.map((e) => ({ speed: flip(e.speed), level: flip(e.level), sustain: flip(e.sustain) })) }),
     vibTable: (c) => ({ vibTable: c.vibTable.map((e) => ({ speed: flip(e.speed), delay: flip(e.delay), sustain: flip(e.sustain) })) }),
     pitchBend: () => ({ pitchBend: 0xFEDC }),
+    tableDelay: (c) => ({ tableDelay: flip(c.tableDelay!) }),
     // The first entry stays: it names the wave the parser shows.
     table: (c) => ({ table: Uint8Array.from(c.table, (v, i) => (i === 0 ? v : flip(v))) }),
     waveformPCM: (c) => ({ waveformPCM: c.waveformPCM!.map((_, i) => (i % 251) - 125), waveDrawn: true }),
@@ -65,6 +66,19 @@ describe.each(files(DM2, '.dm2'))('Delta Music 2 export of %s', (path) => {
     song.instruments.forEach((i, n) => { i.deltaMusic2!.volTable[0].level = n + 1; });
     const back = parseDeltaMusic2File(await bytesOf(exportDeltaMusic2(song)), path)!;
     expect(back.instruments.map((i) => i.deltaMusic2!.volTable[0].level)).toEqual(song.instruments.map((_, n) => n + 1));
+  });
+
+  // The player reads byte 39 whole as the ticks between two sound table steps (0x624: move.b 39(a2),22(a0)).
+  it('keeps the 88 header bytes of every synth instrument in a song written without its file', async () => {
+    const song = load();
+    const headers = (bytes: Uint8Array, from: TrackerSong) => from.instruments.filter((i) => i.deltaMusic2?.isSample === false)
+      .map((i) => Array.from(bytes.subarray(i.uadeChipRam!.instrBase, i.uadeChipRam!.instrBase + 88)));
+    const expected = headers(source, song);
+    expect(expected.length).toBeGreaterThan(0);
+    delete song.deltaMusic2FileData;
+    song.uadePatternLayout = undefined;
+    const out = await bytesOf(exportDeltaMusic2(song));
+    expect(headers(out, parseDeltaMusic2File(out, path)!)).toEqual(expected);
   });
 
   it('names an instrument the module has no place for and leaves the file alone', async () => {

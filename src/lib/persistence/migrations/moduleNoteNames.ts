@@ -381,6 +381,10 @@ function renameNotes(
     // Instruments saved before the wave names carry no wave length, which a key needs to match the grid.
     for (const inst of instruments) {
       const fresh = song.instruments.find((i) => i.id === inst.id);
+      // Saved before the table delay was read: the file's own.
+      if (inst.deltaMusic2 && inst.deltaMusic2.tableDelay === undefined && fresh?.deltaMusic2?.tableDelay !== undefined && !inst.deltaMusic2.isSample) {
+        inst.deltaMusic2.tableDelay = fresh.deltaMusic2.tableDelay;
+      }
       if (inst.synthType !== 'DeltaMusic2Synth' || !inst.deltaMusic2 || inst.deltaMusic2.waveLength !== undefined || !fresh?.deltaMusic2?.waveLength) continue;
       inst.deltaMusic2.waveLength = fresh.deltaMusic2.waveLength;
       if (inst.metadata?.modPlayback && fresh.metadata?.modPlayback) inst.metadata.modPlayback = fresh.metadata.modPlayback;
