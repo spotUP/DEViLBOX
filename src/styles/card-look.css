@@ -356,10 +356,14 @@
 }
 /* The rows are part of the list panel, not a field in it (owner 2026-12-27: "the fram around the sq editor is too
  * thick"): no sunken frame and no inset bevel, only the side edges of the header and the add button carried on in
- * the same colours. */
+ * the same width.
+ * Light and shadow (owner 2026-12-27: "not thick but no lightsource like the others"): with the raised colours every
+ * line round the rows was the dark one. The rows are a sunken well like the instrument list, in the same shared pair:
+ * dark at the top (the header's bottom edge) and left (the rail groove), light at the bottom (the add button's top
+ * edge) and on their own edge towards the grid. Colour only, no line added. */
 [data-format-treatments~="bevel"] [data-order-list] > [data-order-rows] {
   border: var(--ft-border) solid;
-  border-color: var(--ft-control-border);
+  border-color: var(--ft-input-border);
 }
 /*
  * One line per shared edge (owner 2026-12-27: "the SEQ and + header/button has thicker borders than anything

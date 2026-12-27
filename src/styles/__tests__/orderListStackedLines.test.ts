@@ -97,14 +97,30 @@ it('the rows of the order list have one edge towards the grid, no field frame an
   expect(border('left', flushWell), 'left: the rail groove is the edge').toBe(0);
   expect(border('left', well), 'with a gap around the panels the rows keep their left edge').toBe(2);
   expect(well.join('')).not.toContain('box-shadow');
-  expect(well.join('')).not.toContain('--ft-input-border');
-  // same edge colours as the header and the add button, so the side lines run through
-  expect(well[0]).toContain('border-color: var(--ft-control-border)');
   expect(framedPart).toContain('border-color: var(--ft-control-border)');
   // sibling: the instrument list keeps its sunken frame, without the extra inset line
   const instruments = block(look, `${BEVEL} [data-instrument-list]`);
   expect(instruments).toContain('border: var(--ft-border) solid');
   expect(instruments).not.toContain('box-shadow');
+});
+
+// SEQ-LIST-FRAME-OWNER-LOOK (owner 2026-12-27: "not thick but no lightsource like the others"). The rows had the raised
+// colours on a box whose only own edge is the right one: every line round them was the dark one.
+it('the rows of the order list are lit like the instrument list: dark at the top and left, light at the bottom and right', () => {
+  /** top, right, bottom, left of a colour token of the plain bevel look, as 'light' / 'dark'. */
+  const edges = (token: string): string[] => {
+    const value = new RegExp(`${token}: ([^;]+);`).exec(block(tokens, BEVEL))?.[1] ?? '';
+    return [...value.matchAll(/--ft-bevel-(light|dark)/g)].map((match) => match[1]);
+  };
+  const colourOf = (body: string): string => /border-color: var\((--ft-[a-z-]+)\)/.exec(body)?.[1] ?? '';
+  const raised = edges(colourOf(framedPart));
+  const sunken = edges(colourOf(well[0]));
+  expect(raised).toEqual(['light', 'dark', 'dark', 'light']);
+  // the four lines round the rows: header bottom, own right, add button top, own left (the rail groove where flush)
+  expect([raised[2], sunken[1], raised[0], sunken[3]]).toEqual(['dark', 'light', 'light', 'dark']);
+  expect(colourOf(well[0])).toBe(colourOf(block(look, `${BEVEL} [data-instrument-list]`)));
+  // no line added for it: the frame is as thick as the owner passed it
+  expect(well.join('')).not.toContain('box-shadow');
 });
 
 // The "+" / row-label cell right of SEQ (head of the row-number column). Measured in the page, bevel look: border-r
