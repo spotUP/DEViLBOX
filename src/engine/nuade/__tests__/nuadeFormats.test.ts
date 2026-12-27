@@ -36,7 +36,8 @@ describe('a fresh user keeps the pre-nuade engine of every format', () => {
       checked++;
       // An EaglePlayer row's old stored default ('uade' for five of the seven) was never read: its route always played
       // on the EaglePlayer runner, which is the row's 'native' (our engine). The legacy engine says what plays.
-      const was = f.eagleRunner ? 'native' : old[f.prefKey];
+      // InStereo! 1 left UADE on 2026-12-27: our own player matches UADE as closely as nuade does, and UADE is the last resort.
+      const was = f.eagleRunner || f.id === 'instereo1' ? 'native' : old[f.prefKey];
       expect(f.legacyEngine, `${f.id}: legacy engine vs the old default`).toBe(was);
       const route = (resolvedFormatEngines({} as never) as unknown as Record<string, string>)[f.prefKey];
       // nuade reads as native in the route (our parser draws the grid, playback is switched afterwards)

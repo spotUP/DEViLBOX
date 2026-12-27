@@ -211,7 +211,6 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Darius Zendeh
   - Dave Lowe
   - David Hanney
-  - DeltaMusic 1
   - Digital Sonix & Chrome
   - Dirk Bialluch
   - EarAche
@@ -220,7 +219,6 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Fashion Tracker
   - Forgotten Worlds
   - Howie Davies
-  - InStereo! 1.0
   - Janko Mrsic-Flogel
   - Jason C. Brooke
   - Jason Page
