@@ -1892,8 +1892,7 @@ control:
         move.b  pb_pan(a5),d2
         add.w   d2,d1
         sub.w   #256,d1                 ; both centre = 0
-        move.w  #128,d2
-        move.w  d2,d3
+        move.w  #128,d2                 ; d3 has its 128 from above
         tst.w   d1
         ble.s   .toleft
         cmp.w   #127,d1
@@ -1977,13 +1976,15 @@ control:
         ext.l   d1
         add.l   d1,d0
         moveq   #0,d1
+        tst.w   d7                      ; LFO at 0 or none: the product is 0,
+        beq.s   .unbent                 ; d0 and d1 as the multiply leaves them
         move.b  pb_lfopitch(a5),d1
         muls.w  d7,d1
         swap    d1
         rol.l   #1,d1                   ; >> 15
         ext.l   d1
         add.l   d1,d0
-        tst.w   d6
+.unbent tst.w   d6
         bne.s   .synth
         cmp.l   hv_pitch(a2),d0
         beq.s   .pitched
