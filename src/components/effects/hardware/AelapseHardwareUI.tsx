@@ -25,6 +25,7 @@ import { AelapseSpringsRenderer, springsCoveredByMenu } from '@/engine/effects/A
 import { AelapseEffect } from '@/engine/effects/AelapseEffect';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { pickFileBytes } from '@/utils/pickFileBytes';
+import { blitDirtyBox } from '@components/instruments/hardware/blitDirtyBox';
 import { loadAelapsePreset, saveAelapsePreset, type AelapsePresetModule } from './aelapsePreset';
 
 // ─── WASM module shape ─────────────────────────────────────────────────────
@@ -96,7 +97,8 @@ class GPUBlitter {
     const gl = canvas.getContext('webgl2', {
       alpha: false, antialias: false, premultipliedAlpha: false,
       preserveDrawingBuffer: true, desynchronized: true,
-    })!;
+    });
+    if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
 
     // Compile shader
@@ -152,6 +154,21 @@ class GPUBlitter {
     gl.deleteProgram(this.program);
     gl.deleteTexture(this.tex);
     gl.deleteVertexArray(this.vao);
+  }
+}
+
+/** Draws the plug-in's picture: with WebGL2, or in 2D when the browser gives none (the canvas is then still free for 2D). */
+function createBlit(m: AelapseUIModule, canvas: HTMLCanvasElement, w: number, h: number): (fbPtr: number) => void {
+  try {
+    const blitter = new GPUBlitter(canvas, w, h);
+    return (fbPtr) => blitter.blit(new Uint8Array(m.HEAPU8.buffer, fbPtr, w * h * 4));
+  } catch (err) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw err;
+    const img = ctx.createImageData(w, h);
+    const box = m._malloc(16); // the whole picture, every frame; freed with the module
+    new Int32Array(m.HEAPU8.buffer, box, 4).set([0, 0, w, h]);
+    return (fbPtr) => blitDirtyBox(m.HEAPU8, fbPtr, box, ctx, img);
   }
 }
 
@@ -211,6 +228,7 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
 
   const [loaded, setLoaded] = useState(false);
   const [error,  setError]  = useState<string | null>(null);
+  const [springsMissing, setSpringsMissing] = useState(false);
 
   // Store callback props in refs so the useEffect doesn't re-run when
   // the parent re-renders with new function references. The JUCE WASM
@@ -333,7 +351,7 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
         if (containerRef.current) ro.observe(containerRef.current);
         eventCleanups.push(() => ro.disconnect());
 
-        const blitter = new GPUBlitter(jcanvas, w, h);
+        const blit = createBlit(m, jcanvas, w, h);
 
         // Mouse event forwarding.
         const onPointerDown = (e: PointerEvent) => {
@@ -419,8 +437,13 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
         // from the JUCE param vector via get_param — keeps the shader in
         // sync with knob movements even when onUpdateParameter isn't wired
         // to anything yet (e.g. during Phase C stand-alone testing).
-        const springs = new AelapseSpringsRenderer(overlay);
-        springsRef.current = springs;
+        // Only this picture needs WebGL: without it the rest of the view goes on.
+        try {
+          springsRef.current = new AelapseSpringsRenderer(overlay);
+        } catch (err) {
+          console.warn('[AelapseHardwareUI] No springs picture:', err);
+          setSpringsMissing(true);
+        }
 
         setLoaded(true);
 
@@ -469,11 +492,11 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
 
           if (modRef.HEAPU8) {
             const fbPtr = modRef._aelapse_ui_get_fb();
-            if (fbPtr) {
-              const src = new Uint8Array(modRef.HEAPU8.buffer, fbPtr, w * h * 4);
-              blitter.blit(src);
-            }
+            if (fbPtr) blit(fbPtr);
           }
+
+          const springs = springsRef.current;
+          if (!springs) return;
 
           // Position springs overlay. Use percentage-based CSS so it
           // works regardless of container scaling. The springs panel is
@@ -543,7 +566,7 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
         try { springsRef.current.dispose(); } catch { /* already disposed */ }
         springsRef.current = null;
       }
-      // GPUBlitter is local to the init closure — no ref needed since
+      // The blit is local to the init closure — no ref needed since
       // the rAF loop is already cancelled above via `cancelled = true`.
       if (moduleRef.current) {
         try { moduleRef.current._aelapse_ui_shutdown(); } catch { /* already shut down */ }
@@ -562,43 +585,50 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
   }
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--color-bg-secondary)',
-        width: '100%',
-        height: '100%',
-        overflow: 'hidden',
-      }}
-    >
-      {!loaded && (
-        <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
-          Loading Ælapse hardware UI…
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
+      {springsMissing && (
+        <div role="status" className="px-2 py-1 text-[11px] text-text-secondary">
+          The springs picture needs WebGL, which this browser does not provide now. The knobs and menus still work.
         </div>
       )}
-      <div style={{ position: 'relative' }}>
-        <canvas
-          ref={jcanvasRef}
-          tabIndex={0}
-          style={{
-            display: loaded ? 'block' : 'none',
-            cursor: 'default',
-            imageRendering: 'pixelated',
-            touchAction: 'none',
-          }}
-        />
-        <canvas
-          ref={overlayRef}
-          style={{
-            display: 'none',
-            position: 'absolute',
-            pointerEvents: 'none',
-          }}
-        />
+      <div
+        ref={containerRef}
+        style={{
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--color-bg-secondary)',
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+        }}
+      >
+        {!loaded && (
+          <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
+            Loading Ælapse hardware UI…
+          </div>
+        )}
+        <div style={{ position: 'relative' }}>
+          <canvas
+            ref={jcanvasRef}
+            tabIndex={0}
+            style={{
+              display: loaded ? 'block' : 'none',
+              cursor: 'default',
+              imageRendering: 'pixelated',
+              touchAction: 'none',
+            }}
+          />
+          <canvas
+            ref={overlayRef}
+            style={{
+              display: 'none',
+              position: 'absolute',
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
       </div>
     </div>
   );
