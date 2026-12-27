@@ -94,7 +94,7 @@ const WaveformCanvas: React.FC<{
     ctx.strokeRect(0, 0, width, height);
   }, [waveform, width, height, size]);
 
-  return <canvas ref={canvasRef} style={{ width, height, borderRadius: 4 }} />;
+  return <canvas ref={canvasRef} style={{ width, maxWidth: '100%', height, borderRadius: 4 }} />;
 };
 
 // ── Canvas: Filter Response ──────────────────────────────────────────────────
@@ -155,7 +155,7 @@ const FilterCanvas: React.FC<{
     ctx.strokeRect(0, 0, width, height);
   }, [cutoff, width, height, size]);
 
-  return <canvas ref={canvasRef} style={{ width, height, borderRadius: 4 }} />;
+  return <canvas ref={canvasRef} style={{ width, maxWidth: '100%', height, borderRadius: 4 }} />;
 };
 
 // ── Canvas: Envelope ─────────────────────────────────────────────────────────
@@ -203,7 +203,7 @@ const EnvelopeCanvas: React.FC<{
     ctx.strokeRect(0, 0, width, height);
   }, [curve, width, height, size]);
 
-  return <canvas ref={canvasRef} style={{ width, height, borderRadius: 4 }} />;
+  return <canvas ref={canvasRef} style={{ width, maxWidth: '100%', height, borderRadius: 4 }} />;
 };
 
 // ── Main Component ──────────────────────────────────────────────────────────
@@ -257,8 +257,8 @@ const CMIControls: React.FC<CMIControlsProps> = ({
         }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between mb-1">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+          <div className="flex flex-wrap items-center gap-x-2">
             <span className="text-xs font-bold tracking-widest" style={{ color: CMI_GREEN }}>
               FAIRLIGHT CMI IIx
             </span>
@@ -293,7 +293,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
 
         {/* Tab bar. The presets are in the preset dropdown of the header. */}
         <div className="flex items-center gap-2 mb-2">
-          <div className="flex gap-1.5 flex-1">
+          <div className="flex flex-wrap gap-1.5 flex-1">
             {CMI_TAB_DEFS.map((tab) => (
               <Button variant="compact" aria-pressed={cmi.activeTab === tab.id}
                 key={tab.id}
@@ -314,8 +314,8 @@ const CMIControls: React.FC<CMIControlsProps> = ({
               <Knob modulationLane="parameters.volume" value={cmi.volume} min={0} max={255} onChange={(v) => cmi.handleParamChange('volume', v)} label="Volume" color={CMI_GREEN} formatValue={fmtInt} />
               <Knob modulationLane="parameters.wave_select" value={cmi.waveSelect} min={0} max={WAVE_NAMES.length - 1} onChange={(v) => cmi.handleParamChange('wave_select', v)} label="Wave" color={CMI_GREEN} formatValue={fmtWave} />
             </div>
-            <div className="flex gap-3">
-              <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap gap-3">
+              <div className="flex flex-col gap-1 min-w-0 max-w-full">
                 <HarmonicBarsCanvas
                   harmonics={cmi.harmonics}
                   count={NUM_HARMONICS}
@@ -330,7 +330,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                   onDragEnd={cmi.endHarmonicDrag}
                 />
                 <WaveformCanvas waveform={cmi.customWaveform} width={VIS_W} height={WAVE_PREVIEW_H} />
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex flex-wrap items-center gap-2 mt-1">
                   <Button variant="compact"
                     onClick={cmi.syncHarmonicsToEngine}
                     className="px-3 py-1 text-[10px] font-mono rounded-sm transition-all"
@@ -369,7 +369,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
             <div className="flex flex-col gap-1">
               <div
                 className="relative cursor-pointer rounded"
-                style={{ border: `1px dashed ${CMI_GREEN_DIM}`, width: VIS_W, height: 80 }}
+                style={{ border: `1px dashed ${CMI_GREEN_DIM}`, width: VIS_W, maxWidth: '100%', height: 80 }}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleFileDrop}
                 onClick={openPicker}
@@ -388,7 +388,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                 )}
               </div>
               {picker}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2">
                 <div className="text-xs font-mono font-bold" style={{ color: CMI_GREEN }}>
                   {cmi.sampleLoaded ? cmi.sampleName : `BANK ${cmi.waveBank}: ${WAVE_NAMES[cmi.waveBank] ?? '?'}`}
                 </div>
@@ -403,7 +403,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                 <div className="text-[9px] font-mono font-bold" style={{ color: CMI_GREEN_DIM }}>
                   FAIRLIGHT SAMPLE LIBRARY ({cmi.libraryCategories.length} categories)
                 </div>
-                <div className="flex gap-2" style={{ maxWidth: VIS_W }}>
+                <div className="flex flex-wrap gap-2" style={{ maxWidth: VIS_W }}>
                   {/* Category selector */}
                   <CustomSelect
                     value={String(cmi.libraryCategoryIndex)}
@@ -464,8 +464,8 @@ const CMIControls: React.FC<CMIControlsProps> = ({
               <Knob modulationLane="parameters.envelope_rate" value={cmi.envRate} min={0} max={255} onChange={(v) => cmi.handleParamChange('envelope_rate', v)} label="Env Rate" color={CMI_GREEN} formatValue={fmtInt} />
               {envModeSelect}
             </div>
-            <div className="flex gap-3">
-              <div className="flex flex-col gap-0.5">
+            <div className="flex flex-wrap gap-3">
+              <div className="flex flex-col gap-0.5 min-w-0 max-w-full">
                 <div className="text-[9px] font-mono font-bold" style={{ color: CMI_GREEN_DIM }}>ENVELOPE</div>
                 <EnvelopeCanvas curve={cmi.envelopeCurve} width={Math.floor(VIS_W / 2)} height={120} />
               </div>

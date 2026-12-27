@@ -119,7 +119,7 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
             </h3>
           </div>
 
-          <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-8 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-3">
             {group.params.map((param) => (
               <Knob
                 key={param.id}

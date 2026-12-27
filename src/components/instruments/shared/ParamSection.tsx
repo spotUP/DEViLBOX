@@ -9,6 +9,11 @@ import React from 'react';
 
 export const PARAM_LABEL = 'text-[10px] text-text-secondary';
 
+/** Grid of cards inside a section: as many across as the section's own width holds, never the window's.
+ *  A plain panel sits in a column of a two-column flow, so a window breakpoint (`sm:grid-cols-3`) puts
+ *  three cards in a column that holds two (Monique: LFO 3 Phase 65 px outside at 1440x900). */
+export const PARAM_CARD_GRID = 'grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))]';
+
 export interface ParamSectionProps {
   title?: string;
   /** Buttons at the right of the title row. */

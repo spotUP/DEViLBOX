@@ -140,6 +140,7 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
         touchAction: 'none',
         borderRadius: 4,
         width: hiDpi ? '100%' : width,
+        maxWidth: '100%',
         height,
       }}
       onPointerDown={hasInteraction ? (e) => {
