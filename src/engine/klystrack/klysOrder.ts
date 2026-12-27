@@ -9,6 +9,7 @@
  */
 import type { KlysNativeData, KlysNativeSeqEntry } from '@/types/tracker';
 import { FX_LOOP_PATTERN, FX_SKIP_PATTERN, klysPlayedRows, klysSequenceSteps, klysWindowAt, walkKlysRows } from '@/components/klystrack/klysAdapter';
+import { mergeValue, sameJson } from '@/lib/tracker/patternMerge';
 
 /** NUM_SEQUENCES of klystrack (mused.h): the most entries of one channel. */
 export const KLYS_MAX_ENTRIES = 2048;
@@ -89,4 +90,58 @@ export function reorderKlysSong(native: KlysNativeData, order: readonly number[]
   const loopOffset = native.loopPoint - steps[loopStep];
   const loopPoint = native.loopPoint < steps[0] ? native.loopPoint : starts[loopAt] + (loopOffset < lengthOf(order[loopAt]) ? loopOffset : 0);
   return { sequences, songLength: row, loopPoint };
+}
+
+/** The entries of one channel that `from` -> `to` changed at their song rows. Where `now` holds something else: `to` with `take`, else null. */
+function mergeEntries(now: KlysNativeSeqEntry[], from: KlysNativeSeqEntry[], to: KlysNativeSeqEntry[], take: boolean): KlysNativeSeqEntry[] | null {
+  const byRow = (list: KlysNativeSeqEntry[]) => new Map(list.map((e) => [e.position, e]));
+  const [n, f, t] = [byRow(now), byRow(from), byRow(to)];
+  const out = new Map(n);
+  for (const row of new Set([...f.keys(), ...t.keys()])) {
+    const target = t.get(row);
+    if (sameJson(f.get(row), target) || sameJson(n.get(row), target)) continue;
+    if (!take && !sameJson(n.get(row), f.get(row))) return null;
+    if (target) out.set(row, target);
+    else out.delete(row);
+  }
+  return [...out.values()].sort((a, b) => a.position - b.position);
+}
+
+/**
+ * `now` with the edit `from` -> `to` applied, and what the other person of a session changed since `from` kept. An edit that
+ * makes the song longer or shorter puts rows in or takes them out; the entries behind them move along. Null when both
+ * changed the same rows, or `now` has another length: the recorded rows no longer fit. With `take`, an entry both changed is the one of `to`.
+ */
+export function mergeKlysOrder(now: KlysReorder, from: KlysReorder, to: KlysReorder, take = false): KlysReorder | null {
+  if (sameJson(now, from)) return to;
+  if (sameJson(now, to)) return now;
+  if (now.songLength !== from.songLength) return null;
+  const channels = now.sequences.map((q, ch) => ({ n: q.entries, f: from.sequences[ch]?.entries ?? [], t: to.sequences[ch]?.entries ?? [] }));
+  const loopPoint = mergeValue(now.loopPoint, from.loopPoint, to.loopPoint);
+  const shift = to.songLength - from.songLength;
+  if (shift === 0) {
+    const merged = channels.map(({ n, f, t }) => mergeEntries(n, f, t, take));
+    if (merged.includes(null)) return null;
+    return { sequences: merged.map((entries) => ({ entries: entries! })), songLength: now.songLength, loopPoint };
+  }
+  // The rows start..end of `from` became the rows start..end + shift of `to`.
+  let start = Math.min(from.songLength, to.songLength);
+  let end = 0;
+  for (const { f, t } of channels) {
+    let i = 0;
+    while (i < f.length && i < t.length && sameJson(f[i], t[i])) i++;
+    start = Math.min(start, f[i]?.position ?? Infinity, t[i]?.position ?? Infinity);
+    let [a, b] = [f.length - 1, t.length - 1];
+    while (a >= 0 && b >= 0 && sameJson({ ...f[a], position: f[a].position + shift }, t[b])) { a--; b--; }
+    end = Math.max(end, (f[a]?.position ?? -1) + 1, (t[b]?.position ?? shift - 1) + 1 - shift);
+  }
+  end = Math.max(end, start, start - shift);
+  const inside = (list: KlysNativeSeqEntry[], last: number) => list.filter((e) => e.position >= start && e.position < last);
+  if (channels.some(({ n, f }) => !sameJson(inside(n, end), inside(f, end)))) return null;
+  const sequences = channels.map(({ n, t }) => ({ entries: [
+    ...n.filter((e) => e.position < start),
+    ...inside(t, end + shift),
+    ...n.filter((e) => e.position >= end).map((e) => ({ ...e, position: e.position + shift })),
+  ] }));
+  return { sequences, songLength: to.songLength, loopPoint };
 }

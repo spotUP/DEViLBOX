@@ -82,6 +82,7 @@ const useEditorStore = {
   get setState() { return getEditorStoreRef().setState as typeof _EditorStoreType.setState; },
 };
 import { useFormatStore } from './useFormatStore';
+import { mergeKlysOrder } from '@/engine/klystrack/klysOrder';
 import { usesRawVolumeColumn } from '@/lib/tracker/volumeColumn';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { limitCellPatch, type LimitedCellField } from '@/lib/formats/songCapabilities';
@@ -782,6 +783,12 @@ function stepLosesPeerEdit(action: HistoryAction, dir: 'undo' | 'redo'): boolean
     const now = to === null && instruments.find((i) => i.id === c.id);
     return now && !sameJson(now, from);
   })) return true;
+  const row = action.nativeOrder?.furnaceRow;
+  if (row && row.inserted === (dir === 'undo')) {
+    const native = useFormatStore.getState().furnaceNative;
+    const now = native?.subsongs[native.activeSubsong]?.orders.map((o) => o[row.position]);
+    if (!sameJson(now, row.values)) return true; // the row to take away is not the one of the step
+  }
   if (action.peerEdited === 'list' && (action.order || action.changes.some((c) => c.before === null))) return true;
   if (action.patternList) {
     const { before, after } = action.patternList;
@@ -795,6 +802,13 @@ function stepLosesPeerEdit(action: HistoryAction, dir: 'undo' | 'redo'): boolean
   });
 }
 
+/** Leave the song as it is: the step goes out of the history, and older steps cannot count on the list they saw. */
+function refuseHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
+  useHistoryStore.setState((s) => { (dir === 'undo' ? s.redoStack : s.undoStack).pop(); });
+  useHistoryStore.getState().markPeerEdit(true);
+  notify.warning(`"${action.description}" was not ${dir === 'undo' ? 'undone' : 'redone'}: the other person has changed the same patterns, the song order or the same instrument since.`);
+}
+
 /**
  * Put one history step's patterns and song order back (undo) or forward (redo).
  * Patterns the step appended (`before: null`) are removed on undo and appended
@@ -803,19 +817,17 @@ function stepLosesPeerEdit(action: HistoryAction, dir: 'undo' | 'redo'): boolean
 function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
   if (action.nativeOrder?.klys) {
     // The grid is drawn from the sequences: the restored ones bring the patterns and the order with them.
-    const fields = action.nativeOrder.klys[dir === 'undo' ? 'before' : 'after'];
+    const { before, after } = action.nativeOrder.klys;
+    const [from, to] = dir === 'undo' ? [after, before] : [before, after];
+    const now = useFormatStore.getState().klysNative;
+    const fields = action.peerEdited && now ? mergeKlysOrder(klysOrderOf(now), from, to) : to;
+    if (!fields) return refuseHistoryStep(action, dir);
     useFormatStore.setState((s) => ({ klysNative: s.klysNative && { ...s.klysNative, ...structuredClone(fields) } }));
     void import('@/components/klystrack/klysEdit').then((m) => m.pushKlysSequences());
     if (action.cursor) restoreCursor(action.cursor);
     return;
   }
-  if (action.peerEdited && stepLosesPeerEdit(action, dir)) {
-    // The step stays as it is in the song, so it leaves the history, and older steps cannot count on the list they saw.
-    useHistoryStore.setState((s) => { (dir === 'undo' ? s.redoStack : s.undoStack).pop(); });
-    useHistoryStore.getState().markPeerEdit(true);
-    notify.warning(`"${action.description}" was not ${dir === 'undo' ? 'undone' : 'redone'}: the other person has changed the same patterns, the song order or the same instrument since.`);
-    return;
-  }
+  if (action.peerEdited && stepLosesPeerEdit(action, dir)) return refuseHistoryStep(action, dir);
   if (action.patternList && action.order) {
     const [source, target] = dir === 'undo' ? (['after', 'before'] as const) : (['before', 'after'] as const);
     const { patterns, currentPositionIndex, currentPatternIndex, slotMutes, patternOrder } = useTrackerStore.getState();

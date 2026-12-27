@@ -1,6 +1,6 @@
 /**
- * The settings of a shared song: tempo, groove, instruments, mixer, automation curves and the effects and
- * settings of an Amiga Hybrid song. SongSyncLayer keeps the settings both sides hold and
+ * The settings of a shared song: tempo, groove, instruments, mixer, automation curves, the effects and settings of an
+ * Amiga Hybrid song and the order data of a format (formatOrders). SongSyncLayer keeps the settings both sides hold and
  * sends what differs from them; the stores replace what they change, so an unchanged reference is an unchanged value.
  */
 import { sameJson } from '@/lib/tracker/patternMerge';
@@ -13,16 +13,17 @@ import { instrumentToSave } from '@/lib/song/snapshotSong';
 import { fromTypedJson, toTypedJson } from '@/lib/persistence/typedJson';
 import type { EffectConfig, InstrumentConfig } from '@/types/instrument';
 import type { MixerChainTarget } from '@/lib/mixer/mixerRouting';
+import { applyFormatOrderChange, formatOrderChanges, readFormatOrders } from './formatOrders';
 import type { DataChannelMsg, MixerMsg, SettleMsg } from './types';
 
-export type SettingsMsg = Extract<DataChannelMsg, { type: 'bpm' | 'speed' | 'instrument' | 'instrument_delete' | 'mixer' | 'groove' | 'automation' | 'hybrid_song' }>;
+export type SettingsMsg = Extract<DataChannelMsg, { type: 'bpm' | 'speed' | 'instrument' | 'instrument_delete' | 'mixer' | 'groove' | 'automation' | 'hybrid_song' | 'klys_song' | 'furnace_orders' | 'track_state' }>;
 
 export function readSettings() {
   const { bpm, speed, grooveTemplateId } = useTransportStore.getState();
   const { curves } = useAutomationStore.getState();
   const { instruments } = useInstrumentStore.getState();
   const { channels, sendBuses, groups, delayCompensation } = useMixerStore.getState();
-  return { bpm, speed, grooveTemplateId, curves, instruments, channels, sendBuses, groups, delayCompensation, hybridSong: loadedHybridSong() };
+  return { bpm, speed, grooveTemplateId, curves, instruments, channels, sendBuses, groups, delayCompensation, hybridSong: loadedHybridSong(), ...readFormatOrders() };
 }
 export type SongSettings = ReturnType<typeof readSettings>;
 
@@ -45,6 +46,7 @@ export function settingsChanges(now: SongSettings, was: SongSettings): SettingsM
   if (now.hybridSong && was.hybridSong && !sameJson(now.hybridSong, was.hybridSong)) {
     out.push({ type: 'hybrid_song', from: was.hybridSong, to: now.hybridSong });
   }
+  out.push(...formatOrderChanges(now, was));
 
   if (now.instruments !== was.instruments) {
     const before = new Map(was.instruments.map((i) => [i.id, i]));
@@ -106,6 +108,7 @@ export function applySettingsChange(msg: SettingsMsg): void {
     });
   } else if (msg.type === 'automation') applyCurves(msg);
   else if (msg.type === 'hybrid_song') void applyHybridSongChange(msg.from, msg.to);
+  else if (msg.type === 'klys_song' || msg.type === 'furnace_orders' || msg.type === 'track_state') applyFormatOrderChange(msg);
   else applyMixer(msg);
 }
 
@@ -152,13 +155,16 @@ export function touchedSettings(msg: SettingsMsg): string[] {
 
 /** The touched parts as they stand here. */
 export function settledSettings(touched: Set<string>): Pick<SettleMsg, 'settings' | 'instruments'> {
-  const { bpm, speed, grooveTemplateId, curves, instruments, hybridSong, ...mixer } = readSettings();
+  const { bpm, speed, grooveTemplateId, curves, instruments, hybridSong, klysSong, furnaceOrders, trackState, ...mixer } = readSettings();
   const settings: SettleMsg['settings'] = {
     ...(touched.has('bpm') ? { bpm } : {}),
     ...(touched.has('speed') ? { speed } : {}),
     ...(touched.has('groove') ? { grooveTemplateId } : {}),
     ...(touched.has('automation') ? { curves } : {}),
     ...(touched.has('hybrid_song') ? { hybridSong } : {}),
+    ...(touched.has('klys_song') ? { klysSong } : {}),
+    ...(touched.has('furnace_orders') ? { furnaceOrders } : {}),
+    ...(touched.has('track_state') ? { trackState } : {}),
     ...(touched.has('mixer') ? mixer : {}),
   };
   const fields = new Map<number, string[]>();

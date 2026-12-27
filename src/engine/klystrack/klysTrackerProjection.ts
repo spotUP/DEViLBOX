@@ -99,10 +99,13 @@ function projectable(): KlysNativeData | null {
   return f.editorMode === 'klystrack' && f.klysNative && f.klysNative.instrumentsFrom !== 'stub' ? f.klysNative : null;
 }
 
+/** Kept: a test with two people in one process must not get the other one's store on a later projection. */
+let trackerModule: Promise<TrackerModule> | null = null;
+
 async function project(): Promise<void> {
   const native = projectable();
   if (!native) return;
-  const { useTrackerStore, refusalNotice } = await import('@/stores/useTrackerStore');
+  const { useTrackerStore, refusalNotice } = await (trackerModule ??= import('@/stores/useTrackerStore'));
   const { patterns, patternOrder } = projectKlysSong(native);
   const steps = klysSequenceSteps(native);
   // Dynamic like klysEdit: a static engine import would join the stores' import cycle.

@@ -73,6 +73,7 @@ function touchedParts(msg: DataChannelMsg): string[] {
     case 'pattern_list':
       return of(...msg.removed, ...msg.added.map((p) => p.id), ...msg.changed.map((c) => c.from.id), ...msg.moved.flatMap((m) => [m.from, m.to]));
     case 'bpm': case 'speed': case 'groove': case 'automation': case 'mixer': case 'instrument': case 'instrument_delete': case 'hybrid_song':
+    case 'klys_song': case 'furnace_orders': case 'track_state':
       return touchedSettings(msg);
     default: return [];
   }
@@ -341,7 +342,8 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
   }
   if (outOfSync || awaitingSong) return;
   const isSetting = msg.type === 'bpm' || msg.type === 'speed' || msg.type === 'instrument' || msg.type === 'instrument_delete' || msg.type === 'mixer'
-    || msg.type === 'groove' || msg.type === 'automation' || msg.type === 'hybrid_song';
+    || msg.type === 'groove' || msg.type === 'automation' || msg.type === 'hybrid_song'
+    || msg.type === 'klys_song' || msg.type === 'furnace_orders' || msg.type === 'track_state';
   if (isSetting || msg.type === 'settle') flushSettings(); // a change made here that still waits goes out before the peer's value replaces it
   noteCrossing(msg);
   seenN = msg.n ?? seenN;
@@ -396,6 +398,7 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
     if (msg.type === 'settle') markPeerEdit(false);
     else if (msg.type === 'automation') markPeerEdit(false, (step) => step.curves !== undefined);
     else if (msg.type === 'hybrid_song') markPeerEdit(false, (step) => step.hybridSong !== undefined);
+    else if (msg.type === 'klys_song' || msg.type === 'furnace_orders') markPeerEdit(false, (step) => step.nativeOrder !== undefined);
     else if (msg.type === 'instrument' || msg.type === 'instrument_delete') {
       markPeerEdit(false, (step) => step.modulators?.instrumentId === msg.id || !!step.instruments?.some((i) => i.id === msg.id));
     }
@@ -586,6 +589,7 @@ export function startSongSync(client: CollaborationClient, awaitSong = false): v
   unsubscribeSettings = [
     useTransportStore.subscribe((s, prev) => { if (s.bpm !== prev.bpm || s.speed !== prev.speed || s.grooveTemplateId !== prev.grooveTemplateId) onSettingsChange(); }),
     useFormatStore.subscribe((s, prev) => {
+      if (s.klysNative !== prev.klysNative || s.furnaceNative !== prev.furnaceNative || s.positionTable !== prev.positionTable) onSettingsChange();
       if (s.amigaHybridFileData === prev.amigaHybridFileData) return;
       void loadHybridReader();
       onSettingsChange();

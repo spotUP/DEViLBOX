@@ -7,8 +7,13 @@ import type { RowMove } from '@/lib/tracker/patternMerge';
 import type { MixerChannelState, SendBusState } from '@/stores/useMixerStore';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { MixerGroupState } from '@/lib/mixer/mixerRouting';
-import type { HybridSongState } from '@/stores/useHistoryStore';
+import type { HybridSongState, KlysOrderFields } from '@/stores/useHistoryStore';
+import type { FurnaceSubsong, KlysNativeData } from '@/types/tracker';
 import type { SongSettings } from './songSettings';
+
+/** The order matrix of one Furnace subsong. */
+export type FurnaceOrders = Pick<FurnaceSubsong, 'orders' | 'ordersLen'>;
+type KlysPattern = KlysNativeData['patterns'][number];
 
 // ─── Signaling messages (WebSocket ↔ server) ──────────────────────────────────
 
@@ -118,6 +123,12 @@ export type DataChannelMsg = MsgNumbers & (
   | { type: 'automation'; curves: AutomationCurve[]; removed: string[] }
   /** The effects and settings of an Amiga Hybrid song before and after a change: only the controls that differ go in. A peer on an older version ignores it. */
   | { type: 'hybrid_song'; from: HybridSongState; to: HybridSongState }
+  /** The sequences of a klystrack song and its changed patterns before and after an edit: only the entries that differ go in. A peer on an older version ignores it and the two below. */
+  | { type: 'klys_song'; from: KlysOrderFields; to: KlysOrderFields; patterns: Array<{ index: number; from: KlysPattern; to: KlysPattern }> }
+  /** The order matrix of one Furnace subsong before and after an edit. */
+  | { type: 'furnace_orders'; subsong: number; from: FurnaceOrders; to: FurnaceOrders }
+  /** The ProTrekkr tracks switched on or off at a song position. */
+  | { type: 'track_state'; cells: Array<{ track: number; position: number; on: boolean }> }
   | { type: 'peer_view'; patternIndex: number }
   | { type: 'peer_cursor'; patternIndex: number; channelIndex: number; rowIndex: number }
   | { type: 'peer_mouse'; nx: number; ny: number }

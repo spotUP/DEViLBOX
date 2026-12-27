@@ -8,6 +8,8 @@
  */
 import { useFormatStore } from '@stores/useFormatStore';
 import type { OnCellChange } from '@/components/shared/format-editor-types';
+import type { KlysNativeData } from '@/types/tracker';
+import { sameJson } from '@/lib/tracker/patternMerge';
 import { klysCellAt, type KlysWindow } from './klysAdapter';
 
 type StepField = 'note' | 'instrument' | 'ctrl' | 'volume' | 'command';
@@ -114,4 +116,17 @@ export function klysSequenceChange(ch: number, songRow: number, field: 'pattern'
     markEdited();
     KlysEngine.getInstance().setSequenceEntry(ch, pos, e.position, e.pattern, e.noteOffset);
   });
+}
+
+/** Write patterns and sequences changed by the other person of a session: the store, then the running engine. */
+export function writeKlysSong(next: Pick<KlysNativeData, 'patterns' | 'sequences' | 'songLength' | 'loopPoint'>): void {
+  const was = useFormatStore.getState().klysNative;
+  if (!was) return;
+  useFormatStore.setState({ klysNative: { ...was, ...next } });
+  markEdited(); // also without an engine: one that starts later must not put the file's song back
+  next.patterns.forEach((p, i) => {
+    if (p === was.patterns[i]) return;
+    p.steps.forEach((step, s) => { if (!sameJson(step, was.patterns[i]?.steps[s])) pushStep(i, s); });
+  });
+  if (next.sequences !== was.sequences) pushKlysSequences();
 }
