@@ -2,7 +2,8 @@
  * IS1-LIVE-EDIT: an InStereo! 1.0 grid edit changes the bytes the playing engine gets, and an unedited song is unchanged.
  *
  * Reachability: the edit is made through the pattern editor's own store action (useTrackerStore.setCell). fantasi8.is plays on
- * nuade (route 'engine-swap', engine Nuade): the edited module is swapped into the running player (sentinel:
+ * nuade, chosen with the format engine setting (our own player leads since dd899d72d7; inStereo1ReplayerEditKeepsSharedTracks
+ * edits on that one) (route 'engine-swap', engine Nuade): the edited module is swapped into the running player (sentinel:
  * NuadeEngine.swapModule ran once, with the module the exporter wrote), and the next play loads those same editedModuleForPlay
  * bytes, which carry the edit in the track line the exporter copied (copy on write: the shared runs of every other position
  * stay as they were).
@@ -32,6 +33,8 @@ const PATH = 'public/data/songs/instereo!/fantasi8.is';
 describe('InStereo! 1.0 grid edit reaches the bytes the engine plays', () => {
   it('a store cell edit reaches the running replayer (sentinel) and the next-play module; unedited is byte-identical', async () => {
     const raw = readFileSync(PATH);
+    const { useSettingsStore } = await import('@/stores/useSettingsStore');
+    useSettingsStore.getState().setFormatEngine('inStereo1', 'nuade');
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const song = await parseModuleToSong(new File([new Uint8Array(raw)], 'fantasi8.is'));
     const { liveEditRoute, playingDescriptor } = await import('@engine/replayer/liveCellEdits');
