@@ -36,6 +36,10 @@ static int g_song_ended = 0;
 static int g_preview = 0;
 #define KLYS_PREVIEW_CHANNEL (CYD_MAX_CHANNELS - 1)
 static Uint32 g_sample_rate = 44100;
+/* The song row a start in the middle is on its way to, -1: none (klys_set_song_position). */
+static int g_seek = -1;
+/* The song's own speeds: its effects write the live ones. */
+static Uint8 g_start_speed, g_start_speed2, g_start_rate;
 
 /* Interleaved stereo int16 mix buffer */
 static Sint16 *g_mixBuf = NULL;
@@ -110,6 +114,39 @@ static void ensure_mix_buffer(Uint32 samples)
 
 extern Uint32 g_mus_note_starts[];
 
+static void keep_start_speed(void)
+{
+    g_start_speed = g_song.song_speed;
+    g_start_speed2 = g_song.song_speed2;
+    g_start_rate = g_song.song_rate;
+}
+
+/* Work in one klys_decode while the song runs to the start row, in steps of cyd_skip_tick (some 10 ns each). */
+#define SEEK_WORK 60000
+
+/*
+ * Run the song unheard towards g_seek, a share in each klys_decode so the audio thread never stalls.
+ * A row the song itself never plays (jumped over by a skip-pattern effect) starts with silent channels.
+ * shortcut: echo and reverb tails from before the start row are not made; render the last rows in full if they are missed.
+ */
+static void run_to_seek(void)
+{
+    Uint32 starts[MUS_MAX_CHANNELS]; /* unheard notes must not flash the meters */
+    memcpy(starts, g_mus_note_starts, sizeof(starts));
+    for (int work = 0; work < SEEK_WORK && g_seek >= 0;) {
+        const int before = g_mus.song_position;
+        const int did = cyd_skip_tick(&g_cyd);
+        work += did;
+        if (!did || g_mus.song_position < before || g_mus.song_position > g_seek) {
+            mus_set_song(&g_mus, &g_song, (Uint16)g_seek);
+            g_seek = -1;
+        } else if (g_mus.song_position == g_seek) {
+            g_seek = -1;
+        }
+    }
+    memcpy(g_mus_note_starts, starts, sizeof(starts));
+}
+
 EMSCRIPTEN_KEEPALIVE
 void klys_init(Uint32 sampleRate)
 {
@@ -131,12 +168,14 @@ void klys_init(Uint32 sampleRate)
     g_playing = 0;
     g_preview = 0;
     g_song_ended = 0;
+    g_seek = -1;
 }
 
 EMSCRIPTEN_KEEPALIVE
 int klys_load_song(const void *buf, Uint32 len)
 {
     if (!g_initialized) return 0;
+    g_seek = -1;
 
     if (g_song_loaded) {
         mus_set_song(&g_mus, NULL, 0);
@@ -158,6 +197,7 @@ int klys_load_song(const void *buf, Uint32 len)
         g_song_ended = 0;
         /* Set up the callback chain: cyd calls mus_advance_tick at song_rate Hz */
         cyd_set_callback(&g_cyd, mus_advance_tick, &g_mus, g_song.song_rate);
+        keep_start_speed();
         mus_set_song(&g_mus, &g_song, 0);
         g_song_attached = 1;
         g_playing = 1;
@@ -169,6 +209,7 @@ int klys_load_song(const void *buf, Uint32 len)
 EMSCRIPTEN_KEEPALIVE
 void klys_free_song(void)
 {
+    g_seek = -1;
     if (g_song_loaded) {
         mus_set_song(&g_mus, NULL, 0);
         g_song_attached = 0;
@@ -204,7 +245,8 @@ int klys_decode(float *outL, float *outR, Uint32 numSamples)
     cyd_tap_channels = nch;
 
     Uint32 lenBytes = numSamples * 2 * sizeof(Sint16);
-    cyd_output_buffer_stereo(&g_cyd, (Uint8 *)g_mixBuf, lenBytes);
+    if (g_seek >= 0 && g_mus.song) run_to_seek();
+    if (g_seek < 0 || !g_mus.song) cyd_output_buffer_stereo(&g_cyd, (Uint8 *)g_mixBuf, lenBytes);
     cyd_tap_buf = NULL;
 
     /* Convert interleaved Sint16 → separate float32 L/R.
@@ -256,6 +298,7 @@ EMSCRIPTEN_KEEPALIVE
 void klys_stop(void)
 {
     if (!g_initialized) return;
+    g_seek = -1;
     mus_set_song(&g_mus, NULL, 0);
     g_song_attached = 0;
     g_playing = 0;
@@ -267,7 +310,7 @@ void klys_stop(void)
 EMSCRIPTEN_KEEPALIVE
 int klys_get_song_position(void)
 {
-    return g_mus.song_position;
+    return g_seek >= 0 ? g_seek : g_mus.song_position;
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -275,6 +318,12 @@ int klys_get_pattern_position(void)
 {
     /* Return the step position within the current pattern for channel 0 */
     if (!g_song_loaded) return 0;
+    if (g_seek >= 0) {
+        int step = 0;
+        for (int s = 0; s < g_song.num_sequences[0] && g_song.sequence[0][s].position <= g_seek; s++)
+            step = g_seek - g_song.sequence[0][s].position;
+        return step;
+    }
     return g_mus.song_track[0].pattern_step;
 }
 
@@ -1260,6 +1309,7 @@ int klys_new_song(void)
     g_song.song_rate = 50;
     g_song.song_speed = 6;
     g_song.song_speed2 = 6;
+    keep_start_speed();
     g_song.master_volume = 128;
     g_song.time_signature = 0x0404;
     g_song.sequence_step = 16;
@@ -1417,14 +1467,21 @@ int klys_set_wavetable_data(int i, const Sint16 *data, int n, int loopBegin, int
 /*
  * Start the song at song row `pos`: klystrack's play(from_cursor) (action.c) calls
  * mus_set_song(&mused.mus, &mused.song, mused.current_sequencepos), which resets the
- * channels and the sequencer and plays on from that row.
+ * channels and the sequencer and plays on from that row, so a note held since an earlier
+ * row is silent. Here the song runs unheard from its start to the row (run_to_seek), and
+ * every channel is as the song has it there.
  */
 EMSCRIPTEN_KEEPALIVE
 void klys_set_song_position(int pos)
 {
     if (!g_initialized || !g_song_loaded) return;
     if (pos < 0) pos = 0;
-    mus_set_song(&g_mus, &g_song, (Uint16)pos);
+    g_song.song_speed = g_start_speed;
+    g_song.song_speed2 = g_start_speed2;
+    g_song.song_rate = g_start_rate;
+    cyd_set_callback_rate(&g_cyd, g_song.song_rate);
+    g_seek = pos > 0 && pos < g_song.song_length ? pos : -1;
+    mus_set_song(&g_mus, &g_song, (Uint16)(g_seek >= 0 ? 0 : pos));
     g_song_attached = 1;
 }
 

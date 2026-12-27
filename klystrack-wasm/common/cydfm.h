@@ -27,6 +27,7 @@ struct CydEngine_t;
 
 void cydfm_init(CydFm *fm);
 void cydfm_cycle(const struct CydEngine_t *cyd, CydFm *fm);
+void cydfm_skip(const struct CydEngine_t *cyd, CydFm *fm, Uint32 n, int *work); /* DEViLBOX */
 void cydfm_cycle_oversample(const struct CydEngine_t *cyd, CydFm *fm);
 void cydfm_set_frequency(const struct CydEngine_t *cyd, CydFm *fm, Uint32 base_frequency);
 Uint32 cydfm_modulate(const struct CydEngine_t *cyd, const CydFm *fm, Uint32 accumulator);

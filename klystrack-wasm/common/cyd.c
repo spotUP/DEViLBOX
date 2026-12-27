@@ -732,6 +732,82 @@ static void cyd_cycle(CydEngine *cyd)
 }
 
 
+/*
+ * DEViLBOX: what `n` calls of cyd_cycle_adsr do to an envelope. A slope is moved along in one step, up to the frame
+ * that ends it; that frame is a real call. Adds the steps taken to *work.
+ */
+Uint32 cyd_skip_adsr(const CydEngine *eng, Uint32 flags, Uint32 ym_env_shape, CydAdsr *adsr, Uint32 n, int *work)
+{
+	while (n)
+	{
+		const Uint32 state = adsr->envelope_state, envelope = adsr->envelope, speed = adsr->env_speed;
+		Uint32 k = 0;
+
+		if (speed)
+		{
+			if (flags & CYD_CHN_ENABLE_YM_ENV)
+			{
+				if (state == ATTACK && envelope < YM_LENGTH) k = (YM_LENGTH - envelope - 1) / speed;
+				else if (state == DECAY) k = envelope / speed;
+			}
+			else
+			{
+				const Uint32 end = state == DECAY ? (Uint32)adsr->s << 19 : 0;
+				if (state == ATTACK && envelope < 0xff0000) k = (0xff0000 - envelope - 1) / speed;
+				else if ((state == DECAY || state == RELEASE) && envelope > end) k = (envelope - end - 1) / speed;
+			}
+		}
+
+		++*work;
+		if (k > n) k = n;
+		if (state == ATTACK) adsr->envelope += k * speed;
+		else adsr->envelope -= k * speed;
+		n -= k;
+		if (!n) break;
+
+		flags = cyd_cycle_adsr(eng, flags, ym_env_shape, adsr);
+		--n;
+		if (!k && adsr->envelope_state == state && adsr->envelope == envelope) break;	/* held, ended or without speed: it stays so */
+	}
+
+	return flags;
+}
+
+
+/*
+ * DEViLBOX: one tick of the song with no sound made: the callback, then what the envelopes, sample positions and FM
+ * operators of every channel do until the next callback. Returns the work done, 0 when the song ended.
+ */
+int cyd_skip_tick(CydEngine *cyd)
+{
+	int work = 50;	/* the callback's own share */
+
+	cyd->callback_counter = cyd->callback_period - 1;	/* as cyd_output_buffer_stereo leaves it: the callback may change the rate */
+	if (!cyd->callback(cyd->callback_parameter)) return 0;
+	const Uint32 frames = cyd->callback_counter + 1;
+
+	for (int i = 0 ; i < cyd->n_channels ; ++i)
+	{
+		CydChannel *chn = &cyd->channel[i];
+
+		chn->flags = cyd_skip_adsr(cyd, chn->flags, chn->ym_env_shape, &chn->adsr, frames, &work);
+
+		if (chn->flags & CYD_CHN_ENABLE_WAVE)
+		{
+			for (int s = 0 ; s < CYD_SUB_OSCS ; ++s)
+				work += cyd_wave_skip(&chn->subosc[s].wave, chn->wave_entry, frames);
+		}
+
+#ifndef CYD_DISABLE_FM
+		if (chn->flags & CYD_CHN_ENABLE_FM) cydfm_skip(cyd, &chn->fm, frames, &work);
+#endif
+	}
+
+	cyd->callback_counter = 0;
+	return work;
+}
+
+
 #ifdef NOSDL_MIXER
 void cyd_output_buffer(void *udata, Uint8 *_stream, int len)
 #else

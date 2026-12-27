@@ -67,6 +67,22 @@ void cydfm_cycle(const CydEngine *cyd, CydFm *fm)
 }
 
 
+/* DEViLBOX: what `n` calls of cydfm_cycle leave behind; the last two are real and refill the feedback, which is
+   the mean of two frames; its older history is dropped. */
+void cydfm_skip(const CydEngine *cyd, CydFm *fm, Uint32 n, int *work)
+{
+	if (n > 2)
+	{
+		cyd_skip_adsr(cyd, 0, 0, &fm->adsr, n - 2, work);
+		*work += cyd_wave_skip(&fm->wave, fm->wave_entry, n - 2);
+		fm->accumulator = (fm->accumulator + (Uint64)fm->period * (n - 2)) % ACC_LENGTH;
+		n = 2;
+	}
+	*work += 4 * n;
+	while (n--) cydfm_cycle(cyd, fm);
+}
+
+
 void cydfm_set_frequency(const CydEngine *cyd, CydFm *fm, Uint32 base_frequency)
 {
 	const int MUL = 2;

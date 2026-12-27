@@ -40,5 +40,6 @@ typedef struct
 
 Sint32 cyd_wave_get_sample(const CydWaveState *state, const CydWavetableEntry *wave_entry, CydWaveAcc acc);
 void cyd_wave_cycle(CydWaveState *wave, const CydWavetableEntry *wave_entry);
+int cyd_wave_skip(CydWaveState *wave, const CydWavetableEntry *wave_entry, Uint32 n); /* DEViLBOX */
 
 #endif

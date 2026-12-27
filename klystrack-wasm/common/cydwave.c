@@ -182,3 +182,44 @@ void cyd_wave_cycle(CydWaveState *wave, const CydWavetableEntry *wave_entry)
 	
 #endif // CYD_DISABLE_WAVETABLE
 }
+
+
+/*
+ * DEViLBOX: what `n` calls of cyd_wave_cycle do to the position. It moves in one step up to the frame that reaches
+ * the end of the loop or sample; that frame is a real call. Returns the steps taken.
+ */
+int cyd_wave_skip(CydWaveState *wave, const CydWavetableEntry *wave_entry, Uint32 n)
+{
+	int steps = 0;
+#ifndef CYD_DISABLE_WAVETABLE
+	while (n && wave_entry && wave->playing && wave->frequency)
+	{
+		const bool loop = (wave_entry->flags & CYD_WAVE_LOOP) && wave_entry->loop_end != wave_entry->loop_begin;
+		Uint64 k = 0;
+
+		if (wave->direction == 0)
+		{
+			const Uint64 end = (Uint64)(loop ? wave_entry->loop_end : wave_entry->samples) * WAVETABLE_RESOLUTION;
+			if (wave->acc < end) k = (end - 1 - wave->acc) / wave->frequency;
+			if (k > n) k = n;
+			wave->acc += k * wave->frequency;
+		}
+		else
+		{
+			const WaveAccSigned begin = loop ? (WaveAccSigned)wave_entry->loop_begin * WAVETABLE_RESOLUTION : 0;
+			if ((WaveAccSigned)wave->acc > begin) k = (Uint64)((WaveAccSigned)wave->acc - begin) / wave->frequency;
+			if (k > n) k = n;
+			wave->acc -= k * wave->frequency;
+		}
+
+		++steps;
+		n -= k;
+		if (n)
+		{
+			cyd_wave_cycle(wave, wave_entry);
+			--n;
+		}
+	}
+#endif
+	return steps;
+}

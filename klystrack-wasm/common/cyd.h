@@ -199,6 +199,8 @@ void cyd_set_filter_coeffs(CydEngine * cyd, CydChannel *chn, Uint16 cutoff, Uint
 void cyd_pause(CydEngine *cyd, Uint8 enable);
 void cyd_set_callback(CydEngine *cyd, int (*callback)(void*), void*param, Uint16 period);
 void cyd_set_callback_rate(CydEngine *cyd, Uint16 period);
+int cyd_skip_tick(CydEngine *cyd); /* DEViLBOX */
+Uint32 cyd_skip_adsr(const CydEngine *eng, Uint32 flags, Uint32 ym_env_shape, CydAdsr *adsr, Uint32 n, int *work); /* DEViLBOX */
 #ifdef NOSDL_MIXER
 int cyd_register(CydEngine * cyd, int buffer_length);
 #else
