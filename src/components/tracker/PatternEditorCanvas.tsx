@@ -83,6 +83,7 @@ import { displayRingTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useDubStore } from '@stores/useDubStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { tingTransposePatch } from '@stores/tracker/tingTranspose';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { partColorAt, songPartTints } from '@lib/dub/partTints';
 import { subscribeDubRouter } from '@/engine/dub/DubRouter';
@@ -2096,9 +2097,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     for (let row = 0; row < pattern.length; row++) {
       const cell = pattern.channels[channelIndex].rows[row];
       if (cell.note && cell.note <= NOTE_HIGHEST) {
-        let newNote = cell.note + semitones;
-        newNote = Math.max(1, Math.min(96, newNote));
-        setCell(channelIndex, row, { ...cell, note: newNote });
+        const newNote = Math.max(1, Math.min(96, cell.note + semitones));
+        const patch = tingTransposePatch(pattern.channels[channelIndex], row, semitones) ?? { ...cell, note: newNote };
+        if (Object.keys(patch).length) setCell(channelIndex, row, patch);
       }
     }
     useUIStore.getState().setStatusMessage(`TRANSPOSE ${semitones > 0 ? '+' : ''}${semitones}`);

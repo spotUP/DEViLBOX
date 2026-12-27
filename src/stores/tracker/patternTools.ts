@@ -15,6 +15,7 @@
 import type { Pattern, TrackerCell, BlockSelection, CursorPosition } from '@typedefs';
 import { EMPTY_CELL } from '@typedefs';
 import { effectToVolumeColumnByte, type EffectSlot } from '@/lib/tracker/volumeColumn';
+import { tingTransposePatch } from './tingTranspose';
 
 export type PatternToolScope = 'block' | 'track' | 'pattern' | 'song';
 
@@ -78,6 +79,8 @@ function transposeRange(r: Range, semitones: number, f: TransposeFilter): void {
       if (!(cell.note >= 1 && cell.note <= 96)) continue;
       if (cell.note < f.noteFirst || cell.note > f.noteLast) continue;
       if (instrument < f.instrumentFirst || instrument > f.instrumentLast) continue;
+      const ting = tingTransposePatch(r.pattern.channels[ch], row, semitones);
+      if (ting) { Object.assign(cell, ting); continue; }
       const next = cell.note + semitones;
       if (next >= 1 && next <= 96) cell.note = next;
     }

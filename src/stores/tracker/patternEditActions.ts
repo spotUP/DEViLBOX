@@ -9,6 +9,7 @@ import { EMPTY_CELL } from '@typedefs';
 import { xmNoteToMidi, midiToXMNote } from '@/lib/xmConversions';
 import { decodeVolumeColumn, usesRawVolumeColumn, VOLUME_COLUMN_MAX } from '@/lib/tracker/volumeColumn';
 import { isPitchedNote } from '@lib/tracker/noteValue';
+import { tingTransposePatch } from './tingTranspose';
 
 // ---------------------------------------------------------------------------
 // Basic cell / row operations
@@ -163,6 +164,8 @@ export function transposeSelectionHelper(
 
       const midiNote = xmNoteToMidi(cell.note);
       if (midiNote === null) continue;
+      const ting = tingTransposePatch(pattern.channels[ch], row, semitones);
+      if (ting) { Object.assign(cell, ting); continue; }
       const newMidiNote = midiNote + semitones;
       // MIDI 0..107: down into the octave below C-0 (c_1 = MIDI 0), up to B-7
       if (newMidiNote >= 0 && newMidiNote <= 107) {

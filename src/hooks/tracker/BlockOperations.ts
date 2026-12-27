@@ -10,7 +10,7 @@
 
 import { useCallback, useState } from 'react';
 import { useTrackerStore, useCursorStore } from '@stores';
-import { xmNoteToMidi, midiToXMNote } from '@/lib/xmConversions';
+import { transposeSelectionHelper } from '@stores/tracker/patternEditActions';
 import { EMPTY_CELL, type TrackerCell } from '@typedefs';
 
 /** Which cell columns block operations should affect */
@@ -139,20 +139,7 @@ export const useBlockOperations = () => {
       useTrackerStore.getState().bulkBlockEdit(
         `Transpose ${semitones > 0 ? '+' : ''}${semitones}`,
         (pattern) => {
-          for (let ch = bounds.startChannel; ch <= bounds.endChannel; ch++) {
-            for (let row = bounds.startRow; row <= bounds.endRow; row++) {
-              const cell = pattern.channels[ch].rows[row];
-              if (cell.note && cell.note !== 0 && cell.note !== 97) {
-                const midiNote = xmNoteToMidi(cell.note);
-                if (midiNote !== null) {
-                  const newMidiNote = midiNote + semitones;
-                  if (newMidiNote >= 0 && newMidiNote <= 107) { // c_1 (MIDI 0) .. B-7
-                    cell.note = midiToXMNote(newMidiNote);
-                  }
-                }
-              }
-            }
-          }
+          transposeSelectionHelper(pattern, { ...bounds, startColumn: 'note', endColumn: 'note', columnTypes: ['note'] }, useCursorStore.getState().cursor, semitones, null);
         },
       );
     },

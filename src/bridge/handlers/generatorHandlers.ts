@@ -6,6 +6,7 @@
  */
 
 import { useTrackerStore } from '../../stores/useTrackerStore';
+import { tingTransposePatch } from '../../stores/tracker/tingTranspose';
 import {
   euclideanRhythm,
   getScaleNotes,
@@ -303,6 +304,11 @@ export function transformPattern(params: Record<string, unknown>): Record<string
         for (let row = 0; row < cells.length; row++) {
           const cell = cells[row];
           if (cell.note >= 1 && cell.note <= 96) {
+            const ting = tingTransposePatch(pattern.channels[channel], row, semitones);
+            if (ting) {
+              if (Object.keys(ting).length) { setCell(channel, row, ting); cellsModified++; }
+              continue;
+            }
             const newNote = Math.max(1, Math.min(96, cell.note + semitones));
             if (newNote !== cell.note) {
               setCell(channel, row, { note: newNote });
