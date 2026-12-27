@@ -656,7 +656,7 @@ int apply_change_track(api68_t * api)
   api->time.rem = 0;
   api->time.rem_ms = 0;
 
-  api->mix.rate = 44100;
+  /* DEViLBOX: api->mix.rate keeps the rate of api68_init. 44100 here made Amiga and STE-only tunes run fast. */
   api->mix.buffer = 0;
   api->mix.buflen = 0;
   api->mix.sample_cnt = 0;
