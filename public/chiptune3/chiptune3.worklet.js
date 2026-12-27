@@ -173,6 +173,27 @@ const silenceModSamples = (buffer, plays) => {
 	return out.buffer
 }
 
+/**
+ * Mute, in one module instance, every instrument `plays` refuses, and unmute the rest. libopenmpt reads the mute
+ * when a note starts, so a note already ringing plays on. False when this build has no instrument mute.
+ */
+const muteInstruments = (extPtr, plays) => {
+	const INTERACTIVE_STRUCT_SIZE = 64
+	const ifacePtr = libopenmpt._malloc(INTERACTIVE_STRUCT_SIZE)
+	libopenmpt.HEAPU8.fill(0, ifacePtr, ifacePtr + INTERACTIVE_STRUCT_SIZE)
+	const stack = libopenmpt.stackSave()
+	const ok = libopenmpt._openmpt_module_ext_get_interface(extPtr, asciiToStack('interactive'), ifacePtr, INTERACTIVE_STRUCT_SIZE)
+	libopenmpt.stackRestore(stack)
+	// set_instrument_mute_status (i32,i32,i32)->i32
+	const func = ok ? new DataView(libopenmpt.HEAPU8.buffer).getUint32(ifacePtr + 48, true) : 0
+	libopenmpt._free(ifacePtr)
+	if (!func) return false
+	const mute = libopenmpt.wasmTable.get(func)
+	// The call answers 0 past the last instrument.
+	for (let id = 1; mute(extPtr, id - 1, plays(id) ? 0 : 1); id++);
+	return true
+}
+
 // Maximum number of isolation slots for per-channel effect routing.
 // Output 0 = main mix, outputs 1..MAX = isolation slots.
 const MAX_ISOLATION_SLOTS = 16
@@ -249,6 +270,8 @@ class MPT extends AudioWorkletProcessor {
 		// Lazy: only populated for channels the UI has toggled on (amount > 0).
 		this.dubSlots = new Array(MAX_DUB_CHANNELS).fill(null)
 		this.moduleBuffer = null  // Cached ArrayBuffer for creating isolation instances
+		// Module instruments a synth replaced: no instance sounds their sample (setSilentInstruments_).
+		this.silentInstruments = []
 		// Dual mute mask tracking: user mute/solo vs isolation exclusion.
 		// The effective main mask = userMuteMask & ~isolatedBits.
 		this.userMuteMask = 0xFFFFFFFF  // all channels active (no user mute)
@@ -636,6 +659,10 @@ class MPT extends AudioWorkletProcessor {
 				if (!this.modulePtr) { this.play(v, true); break }
 				this.hotReload_(v)
 				break
+			case 'setSilentInstruments':
+				// v = number[]: module instruments a synth plays instead of their sample.
+				this.setSilentInstruments_(v)
+				break
 			case 'applyEdits':
 				// Flat Int32 op list written into the running modules (no rebuild).
 				if (!this.modulePtr) break
@@ -840,6 +867,38 @@ class MPT extends AudioWorkletProcessor {
 		if (stack) libopenmpt.stackRestore(stack)
 	}
 
+	/** Which instruments an instance plays, as id => boolean: its slot's own pick, less the replaced ones. Null = all of them. */
+	playsOf_(only, without) {
+		const silent = this.silentInstruments
+		if (!only && !without && !silent.length) return null
+		return (id) => !silent.includes(id) && (only ? only.includes(id) : !without || !without.includes(id))
+	}
+
+	/**
+	 * The instruments whose sample stays silent because a synth plays their notes. The song bytes are not touched, so
+	 * a save keeps the samples and a shorter list brings them back. Every instance gets the same list: the main output
+	 * is the full render minus the slots, and one that differed would leave its notes in the mix.
+	 */
+	setSilentInstruments_(ids) {
+		if (ids.join() === this.silentInstruments.join()) return
+		this.silentInstruments = ids
+		if (!this.modulePtr) return
+		if (!this.extPtr || silenceModSamples(this.moduleBuffer, () => true)) {
+			// A MOD is silenced in its sample data, so it is built again.
+			// shortcut: a cell edit of the last 150 ms is not in moduleBuffer yet and is heard at the next Play; flush the edit bridge first if that is ever noticed.
+			this.hotReload_(this.moduleBuffer)
+			return
+		}
+		const all = () => true
+		muteInstruments(this.extPtr, this.playsOf_() || all)
+		for (const s of this.isolationSlots) if (s) muteInstruments(s.extPtr, this.playsOf_(s.only, s.without) || all)
+		for (const s of this.dubSlots) if (s) muteInstruments(s.extPtr, this.playsOf_() || all)
+		for (const m of this.oscModules || []) {
+			muteInstruments(m.extPtr, this.playsOf_() || all)
+			m.silent = ids.join()
+		}
+	}
+
 	/**
 	 * Write a flat Int32 op list into the main module and every other live
 	 * instance (isolation slots, dub slots, scope instances), so an edit lands
@@ -886,7 +945,9 @@ class MPT extends AudioWorkletProcessor {
 		this.moduleBuffer = buffer.slice ? buffer.slice(0) : new Int8Array(buffer).buffer
 
 		const maxFramesPerChunk = RENDER_QUANTUM
-		const byteArray = new Int8Array(buffer)
+		const plays = this.playsOf_()
+		const silenced = plays && silenceModSamples(this.moduleBuffer, plays)
+		const byteArray = new Int8Array(silenced || buffer)
 		const ptrToFile = libopenmpt._malloc(byteArray.byteLength)
 		libopenmpt.HEAPU8.set(byteArray, ptrToFile)
 
@@ -939,6 +1000,7 @@ class MPT extends AudioWorkletProcessor {
 			return
 		}
 
+		if (plays && !silenced && this.extPtr) muteInstruments(this.extPtr, plays)
 		setAmigaResampler(this.modulePtr)
 		
 		this.paused = paused
@@ -1187,7 +1249,7 @@ class MPT extends AudioWorkletProcessor {
 		// Tear down existing slot if any
 		this.removeIsolationSlot_(slotIndex)
 
-		const plays = only || without ? (id) => (only ? only.includes(id) : !without.includes(id)) : null
+		const plays = this.playsOf_(only, without)
 		const silenced = plays && silenceModSamples(this.moduleBuffer, plays)
 		const byteArray = new Int8Array(silenced || this.moduleBuffer)
 		const ptrToFile = libopenmpt._malloc(byteArray.byteLength)
@@ -1212,7 +1274,6 @@ class MPT extends AudioWorkletProcessor {
 		// Extract mute + volume function pointers from interactive interface
 		let muteFunc = 0
 		let volumeFunc = 0
-		let instrumentMuteFunc = 0
 		if (libopenmpt._openmpt_module_ext_get_interface && libopenmpt.stackSave) {
 			const INTERACTIVE_STRUCT_SIZE = 64
 			const ifacePtr = libopenmpt._malloc(INTERACTIVE_STRUCT_SIZE)
@@ -1231,21 +1292,15 @@ class MPT extends AudioWorkletProcessor {
 						: (off) => new DataView(libopenmpt.HEAPU8.buffer).getUint32(ifacePtr + off, true)
 					volumeFunc = read32(32) // set_channel_volume (i32,i32,f64)->i32
 					muteFunc = read32(40)   // set_channel_mute_status (i32,i32,i32)->i32
-					instrumentMuteFunc = read32(48) // set_instrument_mute_status (i32,i32,i32)->i32
 				}
 				libopenmpt._free(ifacePtr)
 			}
 		}
 
-		if (plays && !silenced) {
-			// Before the first render: muting a playing sample cuts it. The call answers 0 past the last instrument.
-			const muteInstrument = instrumentMuteFunc ? libopenmpt.wasmTable.get(instrumentMuteFunc) : null
-			if (!muteInstrument) {
-				libopenmpt._openmpt_module_ext_destroy(extPtr)
-				this.port.postMessage({ cmd: 'isolationError', slotIndex, error: 'no instrument mute' })
-				return
-			}
-			for (let id = 1; muteInstrument(extPtr, id - 1, plays(id) ? 0 : 1); id++);
+		if (plays && !silenced && !muteInstruments(extPtr, plays)) {
+			libopenmpt._openmpt_module_ext_destroy(extPtr)
+			this.port.postMessage({ cmd: 'isolationError', slotIndex, error: 'no instrument mute' })
+			return
 		}
 
 		// CRITICAL: if mute function extraction failed, abort — otherwise the
@@ -1391,7 +1446,9 @@ class MPT extends AudioWorkletProcessor {
 		if (!this.moduleBuffer || !libopenmpt._openmpt_module_ext_create_from_memory) return
 		if (!this.muteFunc || !libopenmpt.wasmTable) return
 
-		const byteArray = new Int8Array(this.moduleBuffer)
+		const plays = this.playsOf_()
+		const silenced = plays && silenceModSamples(this.moduleBuffer, plays)
+		const byteArray = new Int8Array(silenced || this.moduleBuffer)
 		const ptrToFile = libopenmpt._malloc(byteArray.byteLength)
 		libopenmpt.HEAPU8.set(byteArray, ptrToFile)
 
@@ -1427,6 +1484,7 @@ class MPT extends AudioWorkletProcessor {
 			}
 		}
 		if (!muteFunc) { libopenmpt._openmpt_module_ext_destroy(extPtr); return }
+		if (plays && !silenced) muteInstruments(extPtr, plays)
 
 		// Match main module config + Amiga resampler emulation.
 		libopenmpt._openmpt_module_set_repeat_count(modulePtr, this.config.repeatCount)
@@ -1522,9 +1580,13 @@ class MPT extends AudioWorkletProcessor {
 		}
 	}
 
-	/** One oscilloscope instance playing only channel `ch` (all others muted before its first tick). */
-	createOscInstance_(ch, buffer = this.moduleBuffer, channels = this.channels) {
-		const byteArray = new Int8Array(buffer)
+	/**
+	 * One oscilloscope instance playing only channel `ch` (all others muted before its first tick). `plays` null = every
+	 * instrument: a background build runs before Play has said which ones are replaced.
+	 */
+	createOscInstance_(ch, buffer = this.moduleBuffer, channels = this.channels, plays = this.playsOf_()) {
+		const silenced = plays && silenceModSamples(buffer, plays)
+		const byteArray = new Int8Array(silenced || buffer)
 		const ptrToFile = libopenmpt._malloc(byteArray.byteLength)
 		libopenmpt.HEAPU8.set(byteArray, ptrToFile)
 		const extPtr = libopenmpt._openmpt_module_ext_create_from_memory(
@@ -1553,6 +1615,7 @@ class MPT extends AudioWorkletProcessor {
 			return null
 		}
 
+		if (plays && !silenced) muteInstruments(extPtr, plays)
 		// Solo before anything renders. The mute lives in the channel settings,
 		// so it survives seeks and song loops; it is never changed afterwards.
 		const nc = channels || libopenmpt._openmpt_module_get_num_channels(modulePtr)
@@ -1571,7 +1634,7 @@ class MPT extends AudioWorkletProcessor {
 		const rightPtr = libopenmpt._malloc(4 * 128)
 		this.syncToMain_(modulePtr, leftPtr, rightPtr)
 
-		return { modulePtr, extPtr, leftPtr, rightPtr }
+		return { modulePtr, extPtr, leftPtr, rightPtr, silent: plays ? this.silentInstruments.join() : '' }
 	}
 
 	/**
@@ -1626,19 +1689,20 @@ class MPT extends AudioWorkletProcessor {
 	buildParkedOscStep_() {
 		const parked = this.oscParked
 		if (!parked || parked.done || !libopenmpt.wasmTable || !libopenmpt.stackSave) return
-		const inst = this.createOscInstance_(parked.modules.length, parked.buffer, parked.channels)
+		const inst = this.createOscInstance_(parked.modules.length, parked.buffer, parked.channels, null)
 		if (!inst) { parked.done = true; return }
 		if (!parked.channels) parked.channels = libopenmpt._openmpt_module_get_num_channels(inst.modulePtr)
 		parked.modules.push(inst)
 		if (parked.modules.length >= oscCount_(parked.buffer.byteLength, parked.channels)) parked.done = true
 	}
 
-	/** The parked scope set (complete or not) when the loaded module has the same bytes, rewound to the start; else null. */
+	/** The parked scope set (complete or not) when the loaded module has the same bytes and silent instruments, rewound to the start; else null. */
 	unparkOscModules_() {
 		const parked = this.oscParked
 		this.oscParked = null
 		if (!parked) return null
 		const same = (parked.channels === this.channels || parked.channels === 0) && sameBytes_(parked.buffer, this.moduleBuffer)
+			&& parked.modules.every(m => m.silent === this.silentInstruments.join())
 		if (!same) {
 			this.oscParked = parked
 			this.destroyParkedOsc_()

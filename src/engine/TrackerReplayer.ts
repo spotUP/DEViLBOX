@@ -1443,11 +1443,26 @@ export class TrackerReplayer {
    *  even when libopenmpt handles overall playback (_suppressNotes = true). */
   markInstrumentReplaced(instrumentId: number): void {
     this._replacedInstruments.add(instrumentId);
+    this.silenceReplacedSamples();
   }
 
   /** Unmark an instrument as replaced (revert to libopenmpt playback). */
   unmarkInstrumentReplaced(instrumentId: number): void {
     this._replacedInstruments.delete(instrumentId);
+    this.silenceReplacedSamples();
+  }
+
+  /** A type changed while libopenmpt plays: silence the sample a synth took over, bring back the one it gave up. */
+  private silenceReplacedSamples(): void {
+    if (this.useLibopenmptPlayback) getLibopenmptSync()?.getInstance().setSilentInstruments(this.silentSampleIds());
+  }
+
+  /** The replaced instruments, whose samples libopenmpt leaves silent. A deck's set comes from the tracker's instruments, so there only ids its own song replaced too count. */
+  private silentSampleIds(): number[] {
+    return this.replacedInstrumentIds.filter((id) => {
+      const own = this.instrumentMap.get(id);
+      return !this.isDJDeck || (!!own && isReplacedInstrument(own, false));
+    });
   }
 
   /** Whether any instruments are replaced with synths. */
@@ -1773,9 +1788,8 @@ export class TrackerReplayer {
     // NOTE: We intentionally do NOT call updateWasmMuteMask() here.
     // Muting channels in libopenmpt prevents subsequent non-replaced instrument
     // notes from playing (the unmute arrives too late — the row already rendered
-    // as silence). The synth plays on top of the original sample. This is
-    // acceptable until the OpenMPT core engine migration (Phase 2+) where
-    // libopenmpt becomes the soundlib and we can silence samples directly.
+    // as silence). libopenmpt silences the sample of a replaced instrument by
+    // instrument instead: LibopenmptEngine.setSilentInstruments.
   }
 
   /**
@@ -3455,6 +3469,7 @@ export class TrackerReplayer {
           initialPattPos: this.pattPos,
           startMuted: this._muted,
           positionLeadSec: this._replacedInstruments.size === 0 ? 0 : this.isDJDeck ? DJ_HYBRID_LOOKAHEAD_SEC : HYBRID_LOOKAHEAD_SEC,
+          silentInstruments: this.silentSampleIds(),
           editBridge: !this.isDJDeck,
           // An order-list subsong loops to its own start at song end, inside libopenmpt.
           loopStartOrder: this.isDJDeck ? undefined

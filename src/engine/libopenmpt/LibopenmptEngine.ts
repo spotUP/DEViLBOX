@@ -584,6 +584,11 @@ export class LibopenmptEngine {
     this.workletNode.port.postMessage({ cmd: 'setMuteMask', val: mask });
   }
 
+  /** Module instruments a synth plays instead of their sample: the sample stays silent until a later list leaves it out. */
+  setSilentInstruments(ids: number[]): void {
+    this.workletNode?.port.postMessage({ cmd: 'setSilentInstruments', val: ids });
+  }
+
   /** Seek to a song position and row. */
   seekTo(position: number, row: number): void {
     if (!this.workletNode) return;
@@ -663,6 +668,8 @@ export class LibopenmptEngine {
       editBridge?: boolean;
       /** Order the module loops to at song end (selected order-list subsong); undefined = song restart position. */
       loopStartOrder?: number;
+      /** Module instruments replaced by a synth (see setSilentInstruments); default none. */
+      silentInstruments?: number[];
     },
   ): Promise<{ started: boolean }> {
     await this.ready();
@@ -692,8 +699,9 @@ export class LibopenmptEngine {
     }
 
     await this.loadTune(tuneData);
-    // Per song: a sample-only song after a hybrid one must run without the lead.
+    // Per song: a sample-only song after a hybrid one must run without the lead and with every sample.
     this.workletNode?.port.postMessage({ cmd: 'setLead', val: opts.positionLeadSec ?? 0 });
+    this.setSilentInstruments(opts.silentInstruments ?? []);
 
     // Route output to the destination node (typically the stereo separation
     // chain's input). Reconnect every time — the TrackerReplayer may have been
