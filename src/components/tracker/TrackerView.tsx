@@ -300,6 +300,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       case 'humanize':
         setShowHumanize(true);
         break;
+      case 'strum':
+        setShowStrum(true);
+        break;
       case 'chord-progression':
         setShowChordProgression(true);
         break;

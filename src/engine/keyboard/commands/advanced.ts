@@ -87,6 +87,15 @@ export function interpolateAtCursor(): boolean {
   return true;
 }
 
+/** The cell menu's Legato: slide into each later note of the selection. */
+export function legatoSelection(): boolean {
+  const ui = useUIStore.getState();
+  if (!useCursorStore.getState().selection) { ui.setStatusMessage('Select a range first', false, 1500); return true; }
+  useTrackerStore.getState().legatoSelection();
+  ui.setStatusMessage('LEGATO');
+  return true;
+}
+
 export function interpolateVolume(): boolean {
   useUIStore.getState().openDialogCommand('interpolate-volume');
   return true;

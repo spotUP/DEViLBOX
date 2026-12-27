@@ -35,7 +35,8 @@ import {
   chordNotes, invertChord, chordLabel, arpLabel,
 } from '@/lib/chordDefinitions';
 import { AudioWaveform, Layers, SlidersHorizontal } from 'lucide-react';
-import { invertValues, interpolateAtCursor, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
+import { invertValues, interpolateAtCursor, legatoSelection, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
+import { showHumanizeDialog } from '@/engine/keyboard/commands/misc';
 import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '@/engine/keyboard/commands/chop';
 import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
@@ -50,9 +51,6 @@ interface CellContextMenuProps {
   onClose: () => void;
   rowIndex: number;
   channelIndex: number;
-  onHumanize?: () => void;
-  onStrum?: () => void;
-  onLegato?: () => void;
   onOpenParameterEditor?: (field: 'volume' | 'effect' | 'effectParam') => void;
   // B/D Animation Ops
   onReverseVisual?: () => void;
@@ -76,9 +74,6 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
   onClose,
   rowIndex,
   channelIndex,
-  onHumanize,
-  onStrum,
-  onLegato,
   onOpenParameterEditor,
   onReverseVisual,
   onPolyrhythm,
@@ -606,19 +601,19 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
       label: 'Humanize',
       icon: <Wand2 size={14} />,
       shortcut: 'Ctrl+H',
-      onClick: onHumanize,
+      onClick: () => { showHumanizeDialog(); onClose(); },
     },
     {
       id: 'strum',
       label: 'Strum/Arpeggiate',
       icon: <Music size={14} />,
-      onClick: onStrum,
+      onClick: () => { useUIStore.getState().openDialogCommand('strum'); onClose(); },
     },
     {
       id: 'legato',
       label: 'Legato (Connect Notes)',
       icon: <Link size={14} />,
-      onClick: onLegato,
+      onClick: () => { legatoSelection(); onClose(); },
     },
     { type: 'divider' },
     // Chop: per-hit commands, only in a generated chop pattern
@@ -840,9 +835,6 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     handleClear,
     handleInsertRow,
     handleDeleteRow,
-    onHumanize,
-    onStrum,
-    onLegato,
     onOpenParameterEditor,
     handleSelectColumn,
     handleSelectChannel,
