@@ -28,6 +28,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
 import { withInstrumentSlots } from './instrumentSlots';
+import { modEffectsOnly } from './modEffectsOnly';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -242,8 +243,8 @@ function patchKRIS(song: TrackerSong, src: ArrayBuffer): { data: Uint8Array<Arra
 export async function exportKRIS(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
-  song = withInstrumentSlots(song);
   const warnings: string[] = [];
+  song = modEffectsOnly(withInstrumentSlots(song), warnings, 'KRIS');
 
   const loaded = song.uadeEditableFileData;
   if (loaded && song.uadePatternLayout?.formatId === 'kris') {
@@ -251,7 +252,7 @@ export async function exportKRIS(
     return {
       data: new Blob([patched.data], { type: 'application/octet-stream' }),
       filename: (song.uadeEditableFileName ?? 'untitled.kris').split('/').pop() ?? 'untitled.kris',
-      warnings: patched.warnings,
+      warnings: [...warnings, ...patched.warnings],
     };
   }
 

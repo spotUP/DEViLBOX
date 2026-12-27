@@ -8,6 +8,7 @@ import { patchDigi1Module } from '@/lib/import/formats/DigiBooster1Layout';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { exportLoopPoints } from './exportLoopPoints';
 import { withInstrumentSlots } from './instrumentSlots';
+import { modEffectsOnly } from './modEffectsOnly';
 
 /** Frames of the 16-bit mono WAV a sample's audioBuffer holds (data size at byte 40). */
 const wavFrames = (buf: ArrayBuffer): number => Math.floor(new DataView(buf).getUint32(40, true) / 2);
@@ -49,10 +50,12 @@ export function patchDigiBooster1Module(song: TrackerSong): Uint8Array | null {
   return patchDigi1Module(new Uint8Array(song.uadeEditableFileData), song.patterns);
 }
 
-export function exportDigiBooster(song: TrackerSong): ArrayBuffer {
+/** `warnings` collects what the file cannot hold. */
+export function exportDigiBooster(song: TrackerSong, warnings: string[] = []): ArrayBuffer {
   song = withInstrumentSlots(song);
   const patched = patchDigiBooster1Module(song);
   if (patched) return patched.buffer.slice(patched.byteOffset, patched.byteOffset + patched.byteLength) as ArrayBuffer;
+  song = modEffectsOnly(song, warnings, 'DigiBooster', 0x11);
   const nChannels = song.numChannels;
   const nPatterns = song.patterns.length;
   const nInstrs   = Math.min(255, song.instruments.length);

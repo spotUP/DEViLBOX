@@ -24,6 +24,7 @@ import { SF_FX_ROW_OFFSET } from '@/lib/import/formats/soundFactoryGrid';
 import { sfEncodeEffects } from '@/lib/import/formats/soundFactoryEffects';
 import { BD_FX } from '@/lib/import/formats/benDaglishEffectGlyphs';
 import { exportLoopPoints } from './exportLoopPoints';
+import { SF_FLAG, writeSfInstrParams } from '@/lib/import/formats/soundFactoryInstrumentParams';
 import { writeSoundFactory } from '@/lib/import/formats/soundFactoryEdits';
 import {
   soundFactoryOpcodeFor, SOUND_FACTORY_EMPTY_INSTRUMENT, type SoundFactoryPitchParams,
@@ -42,6 +43,7 @@ const Op = {
   DefineInstrument: 0x84,
   Loop:             0x8D,
   End:              0x8E,
+  StopAndPause:     0x99,
 } as const;
 
 /**
@@ -57,18 +59,18 @@ function xmNoteToPsf(xmNote: number, pitch: SoundFactoryPitchParams): number {
 /**
  * The replayer pitch fields written for an instrument. An instrument imported from
  * a .psf keeps its own (metadata.soundFactoryPitch); any other gets the sampling
- * period from its sample rate at octave 0.
+ * period from its sample rate at octave 0, and its grid notes name the period, not the pitch of the loop: the audible
+ * shift of a long loop puts every note out of range, and each note became a pause.
  */
 function instrumentPitch(
   inst: TrackerSong['instruments'][number] | undefined,
   pcmLength: number,
 ): SoundFactoryPitchParams {
   const sampleLength = Math.floor(pcmLength / 2);
-  const looped = (inst?.sample?.loop ?? false) && sampleLength > 0;
   const stored = inst?.metadata?.soundFactoryPitch;
-  if (stored) return { ...stored, sampleLength, looped };
+  if (stored) return { ...stored, sampleLength, looped: (inst?.sample?.loop ?? false) && sampleLength > 0 };
   const period = freqToPeriod(inst?.sample?.sampleRate ?? 8287);
-  return { samplingPeriod: period, octave: 0, waveCount: 1, sampleLength, looped };
+  return { samplingPeriod: period, octave: 0, waveCount: 1, sampleLength, looped: false };
 }
 
 /** Convert C3 sample rate (Hz) back to Amiga period */
@@ -136,10 +138,10 @@ function buildChannelOpcodes(
     });
     if ((rows.some((c) => cellNoteColumns(c) > 1 && columnNotes(c).slice(1).some((n) => n > 0)))) warnings.push(`Ch${channelIdx + 1}: further note columns are not exported`);
     const patternEnd = rows.length * step;
-    const pushPause = (ticks: number): void => {
+    const pushPause = (ticks: number, op: number = Op.Pause): void => {
       if (ticks <= 0) return;
       const pauseBytes = new Uint8Array(3);
-      pauseBytes[0] = Op.Pause;
+      pauseBytes[0] = op;
       pauseBytes[1] = (ticks >> 8) & 0xFF;
       pauseBytes[2] = ticks & 0xFF;
       chunks.push(pauseBytes);
@@ -209,8 +211,8 @@ function buildChannelOpcodes(
           pushPause(duration);
         }
       } else {
-        // Note off, or a cell with no note: a pause to the next event.
-        pushPause(duration);
+        // A cell with no note: a pause to the next event, the note before it sounds on. Only StopAndPause silences the voice.
+        pushPause(duration, xmNote === 97 ? Op.StopAndPause : Op.Pause);
       }
     }
     pushPause(patternEnd - cursor);
@@ -240,7 +242,7 @@ function buildDefineInstrument(
   slot: number,
   pcm: Int8Array,
   pitch: SoundFactoryPitchParams,
-  inst: { sample?: { loop?: boolean; loopStart?: number; loopEnd?: number } } | undefined,
+  inst: TrackerSong['instruments'][number] | undefined,
 ): Uint8Array | null {
   const sampleLengthWords = Math.floor(pcm.length / 2);
   // Total instrument data = header(34) + sample(sampleLengthWords * 2)
@@ -282,7 +284,7 @@ function buildDefineInstrument(
   const isLoop = inst?.sample?.loop ?? false;
   out[off++] = isLoop ? 0x00 : 0x01; // oneShot if not looping
 
-  // Rest of instrument header: all zeros (default values)
+  // Envelope and modulation: zero here, written by writeSfInstrParams below
   // tremoloSpeed(1) + tremoloStep(1) + tremoloRange(1) = 3
   off += 3;
   // portamentoStep(2) + portamentoSpeed(1) + arpeggioSpeed(1) = 4
@@ -310,6 +312,18 @@ function buildDefineInstrument(
     out[off + 3] = sampleLengthWords & 0xFF;
   }
   off += 4;
+
+  // An imported instrument keeps its own envelope and modulation. Any other one plays as the grid says: full level at once,
+  // held until the next note or stop (the release flag switches the player's fade at half the note off). Sustain level 0,
+  // as written before, is silence in the player (soundfactory.c sf_start_note).
+  const stored = inst?.metadata?.soundFactoryInstrument?.params;
+  const params = stored ?? { attackTime: 0, decayTime: 0, sustainLevel: 64, releaseTime: 30, effectByte: SF_FLAG.release };
+  const oneShot = !isLoop ? SF_FLAG.oneShot : stored?.dasrSustainOffset ? stored.effectByte & SF_FLAG.oneShot : 0;
+  writeSfInstrParams(out, 4, {
+    ...params,
+    effectByte: (params.effectByte & ~SF_FLAG.oneShot) | oneShot,
+    dasrSustainOffset: undefined, dasrReleaseOffset: undefined, // from the sample's loop, above
+  });
 
   // Sample data (signed 8-bit)
   for (let i = 0; i < pcm.length; i++) {

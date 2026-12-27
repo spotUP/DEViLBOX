@@ -189,7 +189,9 @@ export async function exportDeltaMusic1(
     const headerSize = isSample ? 30 : 78;
     const header = new Uint8Array(headerSize);
 
-    header[8] = 64; // full volume without a config
+    // Without a config: full level at once, then held. The level rises by the attack step (byte 0) from 0, so step 0 is silence.
+    header[0] = 64;
+    header[8] = 64;
     if (dm1Cfg) writeInstrumentFields(header, dm1Cfg);
     header[14] = isSample ? 1 : 0;
     // sampleLength in bytes, uint16 BE at 24-25. For a synth the player loops this many BYTES of the pool: one wave.

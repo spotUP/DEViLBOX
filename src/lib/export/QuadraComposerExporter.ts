@@ -18,6 +18,7 @@ import { encodeQCCell } from '@/engine/uade/encoders/QuadraComposerEncoder';
 import { patchModuleByLayout } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
 import { withInstrumentSlots } from './instrumentSlots';
+import { modEffectsOnly } from './modEffectsOnly';
 
 // -- Binary helpers -----------------------------------------------------------
 
@@ -140,8 +141,8 @@ function writeOrderInPlace(bytes: Uint8Array, positions: number[]): boolean {
 export async function exportQuadraComposer(
   song: TrackerSong,
 ): Promise<QuadraComposerExportResult> {
-  song = withInstrumentSlots(song);
   const warnings: string[] = [];
+  song = modEffectsOnly(withInstrumentSlots(song), warnings, 'Quadra Composer');
 
   // A loaded module: its own bytes with each edited cell written where the parser's layout puts it. The rebuild below
   // re-derives the FORM size, the EMIC header and the samples from the grid and loses bytes the grid does not hold

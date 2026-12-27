@@ -23,6 +23,7 @@ import { DEFAULT_STARTREKKER_AM } from '@/types/instrument/defaults';
 import { encodeStartrekkerAMCell } from '@/engine/uade/encoders/StartrekkerAMEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
 import { withInstrumentSlots } from './instrumentSlots';
+import { modEffectsOnly } from './modEffectsOnly';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -213,7 +214,7 @@ export async function exportStartrekkerAM(
   if (fileData && fileData.byteLength > 0) {
     modBuf = new Uint8Array(fileData);
   } else {
-    modBuf = buildMODFile(song);
+    modBuf = buildMODFile(modEffectsOnly(song, warnings, 'StarTrekker AM'));
   }
 
   // Build the .nt companion file

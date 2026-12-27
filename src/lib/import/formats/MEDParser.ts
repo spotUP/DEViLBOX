@@ -764,7 +764,7 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
   };
 }
 
-interface MEDTempoCtx {
+export interface MEDTempoCtx {
   is8Ch: boolean;
   bpmMode: boolean;
   softwareMix: boolean;
@@ -796,7 +796,7 @@ function medTempoToBPM(tempo: number, ctx: MEDTempoCtx): number {
  * flags (tempoCtx), so the general mapping is checked with the song's own reading; a tempo between two parameters takes the nearest.
  * `last`: the highest command the cell has room for (MMD0: 4 bits; 1x masked to 4 bits would be another command).
  */
-function medCommandFor(effTyp: number, eff: number, last: number, ctx: MEDTempoCtx): [number, number] {
+export function medCommandFor(effTyp: number, eff: number, last: number, ctx: MEDTempoCtx): [number, number] {
   const reads = (c: number, p: number): boolean => { const m = mapMEDEffect(c, p, ctx); return m.effTyp === effTyp && m.eff === eff; };
   const [e, p] = mapXMEffectToMED(effTyp, eff);
   if (e <= last && reads(e, p)) return [e, p];
@@ -807,10 +807,11 @@ function medCommandFor(effTyp: number, eff: number, last: number, ctx: MEDTempoC
     for (let q = 4; q <= 0xF0; q++) if (miss(q) < miss(best)) best = q;
     return [0xF, best];
   }
-  return e <= last ? [e, p] : [0, 0];
+  // The nearest value of the same command, never another one (F00 would be a pattern break).
+  return e <= last && mapMEDEffect(e, p, ctx).effTyp === effTyp ? [e, p] : [0, 0];
 }
 
-function mapMEDEffect(cmd: number, param: number, ctx: MEDTempoCtx): { effTyp: number; eff: number } {
+export function mapMEDEffect(cmd: number, param: number, ctx: MEDTempoCtx): { effTyp: number; eff: number } {
   switch (cmd) {
     case 0x0: return { effTyp: 0, eff: param };      // Arpeggio (or empty)
     case 0x1: return { effTyp: 0x01, eff: param };   // Portamento up

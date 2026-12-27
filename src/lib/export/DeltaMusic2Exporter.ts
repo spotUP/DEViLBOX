@@ -360,9 +360,11 @@ export async function exportDeltaMusic2(
     if (isSample && hasSample) {
       // Extract PCM from WAV
       const pcm = extractPCMFromWav(inst.sample!.audioBuffer!);
-      if (pcm && pcm.length > 0) {
-        // Assign a sample slot
-        sampleSlotIdx = nextSampleSlot < 8 ? nextSampleSlot++ : 7;
+      // Two samples in one slot make the player refuse the module (a length past the sample data): the whole song is silent.
+      if (nextSampleSlot >= 8) {
+        warnings.push(`Instrument ${i + 1} was left empty: a Delta Music 2 module holds 8 samples.`);
+      } else if (pcm && pcm.length > 0) {
+        sampleSlotIdx = nextSampleSlot++;
         sampleSlots[sampleSlotIdx] = { pcm };
 
         sampleLenWords = Math.floor(pcm.length / 2);
@@ -389,6 +391,8 @@ export async function exportDeltaMusic2(
     hv.setUint16(4, repeatLenWords, false);
 
     if (dm2) writeInstrumentFields(header, dm2);
+    // Without a config: full level at once (volume table: speed 64, level 64), then held. A table of zeros is silence.
+    else header.set([64, 64], 6);
 
     // isSample flag: byte at offset 38 (0xFF = sample, 0x00 = synth)
     header[38] = isSample ? 0xFF : 0x00;

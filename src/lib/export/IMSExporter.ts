@@ -25,6 +25,7 @@ import { encodeIMSCell } from '@/engine/uade/encoders/IMSEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
 import { dbToVolume64 } from '@/lib/import/formats/AmigaUtils';
 import { withInstrumentSlots } from './instrumentSlots';
+import { modEffectsOnly } from './modEffectsOnly';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -62,7 +63,7 @@ export async function exportIMS(
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break (D00, OpenMPT Load_ims.cpp:130 ConvertModCommand); IMSParser reads it back.
-  const song = withInstrumentSlots(withPatternBreaks(input, warnings));
+  const song = withInstrumentSlots(withPatternBreaks(modEffectsOnly(input, warnings, 'IMS'), warnings));
 
   // ── Validate channel count ────────────────────────────────────────────
   if (song.numChannels > NUM_CHANNELS) {

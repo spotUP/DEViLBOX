@@ -7,10 +7,9 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { MED_NOTE_BASE_TRANSPOSE } from '@/lib/import/formats/MEDParser';
 import { unpackMmdc, repackMmdc } from '@/lib/import/formats/mmdcCodec';
 import { withInstrumentSlots } from './instrumentSlots';
-import { MED_SONG_SIZE, medSamples, medSamplesSize, writeMedSamples, writeMedSong } from './medSong';
+import { MED_SONG_SIZE, medCellWriter, medSamples, medSamplesSize, writeMedSamples, writeMedSong } from './medSong';
 
 function writeU32BE(view: DataView, off: number, val: number): void {
   view.setUint32(off, val, false);
@@ -103,7 +102,8 @@ export function patchMmdcModule(song: TrackerSong): ArrayBuffer | null {
   return repacked.buffer.slice(repacked.byteOffset, repacked.byteOffset + repacked.byteLength) as ArrayBuffer;
 }
 
-export function exportMED(song: TrackerSong): ArrayBuffer {
+/** `warnings` collects what the file cannot hold. */
+export function exportMED(song: TrackerSong, warnings: string[] = []): ArrayBuffer {
   song = withInstrumentSlots(song);
   const patched = patchMmdcModule(song) ?? patchMedModule(song);
   if (patched) return patched;
@@ -151,12 +151,10 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
   }
 
   // ── Write block data ─────────────────────────────────────────────────────
-  // MMD0 note: the grid holds the typed note, MEDParser reads note = rawNote + 12 (MED_NOTE_BASE_TRANSPOSE), so
-  // rawNote = note - 12 (a 1-based 6-bit note index; 0 = no note). A song loaded from MED never gets here: it saves
-  // through patchMedModule / patchMmdcModule, which keep its playtransp and strans bytes.
-  const NOTE_BASE_TRANSPOSE = MED_NOTE_BASE_TRANSPOSE;
+  // A song loaded from MED never gets here: it saves through patchMedModule / patchMmdcModule.
+  const medCell = medCellWriter('MMD0', warnings);
   let bpos = blockDataOff;
-  for (const pattern of song.patterns) {
+  for (const [p, pattern] of song.patterns.entries()) {
     const nLines = pattern.length;
     // MMD0 block header: u8 numtracks, u8 numlines-1; cell data follows at +2.
     view.setUint8(bpos, nChannels);
@@ -165,27 +163,13 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
 
     for (let row = 0; row < nLines; row++) {
       for (let ch = 0; ch < nChannels; ch++) {
-        const cell = pattern.channels[ch]?.rows[row];
-        const noteVal = cell?.note ?? 0;
-        const inst    = (cell?.instrument ?? 0) & 0x3F;
-        const mapped = mapXMEffectToMED(cell?.effTyp ?? 0, cell?.eff ?? 0);
-        // MMD0 has room for commands 0-F only; 1x masked to 4 bits would be another command.
-        const [cmd, param] = mapped[0] > 0x0F ? [0, 0] : mapped;
-
-        // rawNote: 6-bit 1-based note index (0 = no note). note 97 (cut) has no MMD0
-        // encoding — emit no note.
-        let rawNote = 0;
-        if (noteVal > 0 && noteVal < 97) {
-          const r = noteVal - NOTE_BASE_TRANSPOSE;
-          rawNote = (r >= 1 && r <= 0x3F) ? r : 0;
-        }
-
+        const { note, instrument, command, param } = medCell(pattern.channels[ch]?.rows[row], `pattern ${p}, row ${row}, channel ${ch + 1}`);
         // MMD0 cell (3 bytes), inverse of MEDParser:
         //   byte0[5:0] = rawNote; byte0[7] = inst bit4; byte0[6] = inst bit5
         //   byte1[7:4] = inst[3:0]; byte1[3:0] = command; byte2 = param
-        output[bpos]     = (rawNote & 0x3F) | (((inst >> 4) & 1) << 7) | (((inst >> 5) & 1) << 6);
-        output[bpos + 1] = ((inst & 0x0F) << 4) | (cmd & 0x0F);
-        output[bpos + 2] = param & 0xFF;
+        output[bpos]     = note | (((instrument >> 4) & 1) << 7) | (((instrument >> 5) & 1) << 6);
+        output[bpos + 1] = ((instrument & 0x0F) << 4) | command;
+        output[bpos + 2] = param;
         bpos += 3;
       }
     }

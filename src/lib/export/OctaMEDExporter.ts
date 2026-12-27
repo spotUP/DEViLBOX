@@ -36,13 +36,12 @@
  *   4 bytes: blockinfo offset (0)
  *   data: numlines × numtracks × 4 bytes per cell
  *
- * Reference: MEDParser.ts (OctaMED/MED parser), MEDEncoder.ts (cell encoding)
+ * Reference: MEDParser.ts (OctaMED/MED parser), medSong.ts (cell encoding)
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { encodeOctaMEDCell } from '@/engine/uade/encoders/OctaMEDEncoder';
 import { withInstrumentSlots } from './instrumentSlots';
-import { MED_SONG_SIZE, medSamples, medSamplesSize, writeMedSamples, writeMedSong } from './medSong';
+import { MED_SONG_SIZE, medCellWriter, medSamples, medSamplesSize, writeMedSamples, writeMedSong } from './medSong';
 
 // ── Result type ─────────────────────────────────────────────────────────────
 
@@ -121,7 +120,8 @@ export async function exportOctaMED(
 
   // ── Write block data (MMD1 format) ─────────────────────────────────────
   let bpos = blockDataOff;
-  for (const pattern of song.patterns) {
+  const medCell = medCellWriter('MMD1', warnings);
+  for (const [p, pattern] of song.patterns.entries()) {
     const nLines = pattern.length;
     writeU16BE(view, bpos, nChannels);
     writeU16BE(view, bpos + 2, nLines - 1);  // MED stores numlines - 1
@@ -130,11 +130,8 @@ export async function exportOctaMED(
 
     for (let row = 0; row < nLines; row++) {
       for (let ch = 0; ch < nChannels; ch++) {
-        const cell = pattern.channels[ch]?.rows[row];
-        if (cell) {
-          const encoded = encodeOctaMEDCell(cell);
-          output.set(encoded, bpos);
-        }
+        const { note, instrument, command, param } = medCell(pattern.channels[ch]?.rows[row], `pattern ${p}, row ${row}, channel ${ch + 1}`);
+        output.set([note, instrument, command, param], bpos);
         bpos += BYTES_PER_CELL;
       }
     }

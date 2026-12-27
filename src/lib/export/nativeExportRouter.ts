@@ -718,7 +718,7 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   { id: 'pumaTracker', matches: (s) => songIds(s).format === 'PumaTracker' || songIds(s).layoutFormatId === 'pumaTracker',
     run: async (s, baseName) => { const { exportPumaTrackerFile } = await import('./PumaTrackerExporter'); return { data: exportPumaTrackerFile(s), filename: `${baseName}.puma`, warnings: [] }; } },
   { id: 'med', matches: (s) => songIds(s).format === 'MED' || songIds(s).layoutFormatId === 'med_mmd0' || songIds(s).layoutFormatId === 'med_mmd1' || songIds(s).layoutFormatId === 'mmdc',
-    run: async (s, baseName) => { const { exportMED } = await import('./MEDExporter'); return { data: exportMED(s), filename: `${baseName}.${songIds(s).layoutFormatId === 'mmdc' ? 'mmdc' : 'mmd0'}`, warnings: [] }; } },
+    run: async (s, baseName) => { const { exportMED } = await import('./MEDExporter'); const warnings: string[] = []; return { data: exportMED(s, warnings), filename: `${baseName}.${songIds(s).layoutFormatId === 'mmdc' ? 'mmdc' : 'mmd0'}`, warnings }; } },
   { id: 'preTracker', matches: (s) => songIds(s).format === 'PreTracker',
     run: async (s, baseName) => { const { exportAsPreTracker } = await import('./PreTrackerExporter'); return exportAsPreTracker(baseName, s.patterns, s.preTrackerFileData); } },
   { id: 'hively', matches: (s) => { const i = songIds(s); return i.format === 'HVL' || i.format === 'AHX' || i.layoutFormatId === 'hivelyHVL' || i.layoutFormatId === 'hivelyAHX'; },
@@ -730,7 +730,7 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       return exportAsHively(s, { format: hvlFmt, nativeOverride: useFormatStore.getState().hivelyNative });
     } },
   { id: 'digiBooster', matches: (s) => songIds(s).format === 'DIGI' || songIds(s).layoutFormatId === 'digiBooster',
-    run: async (s, baseName) => { const { exportDigiBooster, isDigiBooster1Song } = await import('./DigiBoosterExporter'); return { data: exportDigiBooster(s), filename: `${baseName}.${isDigiBooster1Song(s) ? 'digi' : 'dbm'}`, warnings: [] }; } },
+    run: async (s, baseName) => { const { exportDigiBooster, isDigiBooster1Song } = await import('./DigiBoosterExporter'); const warnings: string[] = []; return { data: exportDigiBooster(s, warnings), filename: `${baseName}.${isDigiBooster1Song(s) ? 'digi' : 'dbm'}`, warnings }; } },
   { id: 'oktalyzer', matches: (s) => songIds(s).format === 'OKT' || songIds(s).layoutFormatId === 'oktalyzer',
     run: async (s, baseName) => { const { exportOktalyzer } = await import('./OktalyzerExporter'); return { data: exportOktalyzer(s), filename: `${baseName}.okt`, warnings: [] }; } },
   { id: 'klystrack', matches: (s) => songIds(s).format === 'KT' || songIds(s).layoutFormatId === 'klystrack',
