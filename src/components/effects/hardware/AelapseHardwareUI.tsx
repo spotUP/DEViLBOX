@@ -21,7 +21,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { AelapseSpringsRenderer } from '@/engine/effects/AelapseSpringsRenderer';
+import { AelapseSpringsRenderer, springsCoveredByMenu } from '@/engine/effects/AelapseSpringsRenderer';
 import { AelapseEffect } from '@/engine/effects/AelapseEffect';
 import { useAudioStore } from '@/stores/useAudioStore';
 
@@ -45,6 +45,8 @@ interface AelapseUIModule {
   _aelapse_ui_get_springs_y: () => number;
   _aelapse_ui_get_springs_w: () => number;
   _aelapse_ui_get_springs_h: () => number;
+  /** 1 while a menu of the plug-in is open. Missing in builds before 2026-12-27. */
+  _aelapse_ui_menu_open?: () => number;
   _aelapse_ui_shutdown: () => void;
   _malloc: (n: number) => number;
   _free: (p: number) => void;
@@ -450,6 +452,11 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
             overlay.style.height = `${Math.round(cw * (132 / 720))}px`;
             if (overlay.style.display === 'none') overlay.style.display = 'block';
           }
+
+          // An open menu is part of the picture below; the springs would lie on top of it.
+          const covered = springsCoveredByMenu(modRef);
+          overlay.style.visibility = covered ? 'hidden' : 'visible';
+          if (covered) return;
 
           // Springs overlay — pull latest RMS snapshot and a handful of
           // knob values straight from the JUCE param vector.

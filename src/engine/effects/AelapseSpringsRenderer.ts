@@ -247,6 +247,14 @@ export interface AelapseSpringsState {
   clip?: { x: number; y: number; w: number; h: number };
 }
 
+/**
+ * True while the plug-in has a menu open. The plug-in draws its menus into its own picture, which lies under the
+ * springs canvas, so the springs must not be drawn then. A build without the export reports no menu.
+ */
+export function springsCoveredByMenu(ui: { _aelapse_ui_menu_open?: () => number }): boolean {
+  return (ui._aelapse_ui_menu_open?.() ?? 0) !== 0;
+}
+
 export class AelapseSpringsRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly program: WebGLProgram;
