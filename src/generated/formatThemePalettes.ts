@@ -4443,7 +4443,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#bfa04d",
       "#90825b"
     ],
-    "btnBg": "#010300",
+    "btnBg": "#beaa6d",
     "btnBorder": "#a59257",
     "labelText": "#f9dc8c",
     "sideBg": "#001000",
@@ -4457,7 +4457,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#a85400"
     ],
     "btnBg": "#a80000",
-    "btnBorder": "#a8a8a8",
+    "btnBorder": "#e8a460",
     "flat": true,
     "labelText": "#00a8a8",
     "sideBg": "#1c1c1c",
@@ -4736,12 +4736,12 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   "pretracker": {
     "font": "topaz",
     "bevel": [
-      "#d5c9c8",
-      "#483c3b"
+      "#d5b0ad",
+      "#63322f"
     ],
     "shadow": "#483c3b",
-    "btnBg": "#624847",
-    "btnBorder": "#483c3b",
+    "btnBg": "#7b4a47",
+    "btnBorder": "#c3928f",
     "btnText": "#ffffff",
     "labelText": "#fafafa",
     "sideBg": "#000000",
@@ -5162,7 +5162,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#003d7d",
       "#003d7d"
     ],
-    "btnBg": "#000000",
+    "btnBg": "#185595",
     "btnBorder": "#003d7d",
     "flat": true,
     "labelText": "#ff0000",
@@ -5200,10 +5200,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "zound-monitor": {
     "btnBg": "#00aaff",
-    "btnBorder": "#dddddd",
+    "btnBorder": "#7799bb",
     "flat": true,
     "labelText": "#00aaff",
-    "sideBg": "#dddddd",
+    "sideBg": "#46688a",
     "scope": "#000000"
   },
   "the-musical-enlightenment": {

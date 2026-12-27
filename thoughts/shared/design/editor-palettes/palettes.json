@@ -6461,8 +6461,9 @@
   },
   {
    "name": "Scream Tracker 3",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
-   "why": "Sampled from the Scream Tracker 3 screenshot (shots/scream-tracker-3.jpg): tan chrome with light yellow labels, black-green info fields with green text (used for the side lists), flat grey pattern text on black, lighter beat rows, dark olive row numbers.",
+   "why": "Sampled from the Scream Tracker 3 screenshot (shots/scream-tracker-3.jpg): tan chrome with light yellow labels, black-green info fields with green text (used for the side lists), flat grey pattern text on black, lighter beat rows, dark olive row numbers. | 2026-12-27 (owner: tint all seven, no grey parts on a coloured panel): button face #beaa6d is the panel #a69255 24 steps lighter (was near black, lifted to neutral grey #383a37).",
    "labelText": "#f9dc8c",
    "textShadow": true,
    "rawBlack": true,
@@ -6480,13 +6481,16 @@
    "num": "#554720",
    "numBeat": "#554720",
    "head": "#594717",
-   "headText": "#f9dc8c"
+   "headText": "#f9dc8c",
+   "btnBg": "#beaa6d",
+   "btnBorder": "#a59257"
   },
   {
    "name": "Scream Tracker 2",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
-   "why": "Source: shots/scream-tracker-2-pattern-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/133068/), sampled per text cell, confidence high. Row numbers and all pattern text are grey on black; the beat row is dark grey, the cursor row cyan with black text. The channel header line is brown with grey text; the title bar is red (#a80000) with yellow (#fcfc54) text.",
+   "why": "Source: shots/scream-tracker-2-pattern-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/133068/), sampled per text cell, confidence high. Row numbers and all pattern text are grey on black; the beat row is dark grey, the cursor row cyan with black text. The channel header line is brown with grey text; the title bar is red (#a80000) with yellow (#fcfc54) text. | 2026-12-27 (owner: tint all seven, no grey parts on a coloured panel): button edge #e8a460 is a lighter tone of the panel #a85400 (was grey #a8a8a8).",
    "chrome": "#a85400",
    "chromeText": "#a8a8a8",
    "labelText": "#00a8a8",
@@ -6505,7 +6509,10 @@
    "head": "#a85400",
    "headText": "#a8a8a8",
    "sideBg": "#1c1c1c",
-   "sideText": "#00a8a8"
+   "sideText": "#00a8a8",
+   "btnBg": "#a80000",
+   "btnBorder": "#e8a460",
+   "flat": true
   },
   {
    "name": "Amiga: SoundTracker Pro II",
@@ -7579,7 +7586,7 @@
    "name": "Amiga: PreTracker",
    "shot": "shots/pretracker-owner.png",
    "plat": "Amiga",
-   "why": "Measured 2026-12-08 by ImageMagick histogram (whole frame and role crops) of the owner capture, raw pixel values. Owner capture 2026-12-08 of PreTracker v1.0 (PC tool by Pink/Abyss, Windows window), main screen with sequence and pattern editor (amiga-hardcore/shots/pretracker-main-pattern.png). The instrument editor capture (amiga-hardcore/shots/pretracker-instrument-editor.png) is from version 1.0, an old release with a similar layout to the current one. Red-brown panel #93625f with light bevel #d5c9c8 (mid step #a98482) and dark bevel #483c3b; white panel titles; buttons #624847 with white text. Pattern grid is black: filled cells #eeeeee, empty cells (--- and 000) #bbbbbb, row numbers #999999 with every fourth row brighter (#d2d2d2). Edit row is a dark grey #282828 band with #bbbbbb text; the cell cursor is a blue-grey #6a989c box with dark text. Sequence editor is #303030 with #282828 alternate rows and #dcdcdc text; status bar #49302f with an orange #ed993d label. The window is drawn scaled with smoothing, so glyph edges carry in-between greys; values are the dominant colour of each crop. Instrument editor (version 1.0 capture) uses a green scheme: panel #1c531a, darker fields #163e13 and #0e290d, white text; the card keeps the main-screen colours. Confidence: medium.",
+   "why": "Measured 2026-12-08 by ImageMagick histogram (whole frame and role crops) of the owner capture, raw pixel values. Owner capture 2026-12-08 of PreTracker v1.0 (PC tool by Pink/Abyss, Windows window), main screen with sequence and pattern editor (amiga-hardcore/shots/pretracker-main-pattern.png). The instrument editor capture (amiga-hardcore/shots/pretracker-instrument-editor.png) is from version 1.0, an old release with a similar layout to the current one. Red-brown panel #93625f with light bevel #d5c9c8 (mid step #a98482) and dark bevel #483c3b; white panel titles; buttons #624847 with white text. Pattern grid is black: filled cells #eeeeee, empty cells (--- and 000) #bbbbbb, row numbers #999999 with every fourth row brighter (#d2d2d2). Edit row is a dark grey #282828 band with #bbbbbb text; the cell cursor is a blue-grey #6a989c box with dark text. Sequence editor is #303030 with #282828 alternate rows and #dcdcdc text; status bar #49302f with an orange #ed993d label. The window is drawn scaled with smoothing, so glyph edges carry in-between greys; values are the dominant colour of each crop. Instrument editor (version 1.0 capture) uses a green scheme: panel #1c531a, darker fields #163e13 and #0e290d, white text; the card keeps the main-screen colours. Confidence: medium. | 2026-12-27 (owner: tint all seven, no grey parts on a coloured panel): button face #7b4a47 is the panel #93625f 24 steps darker (white text reads 7.2:1; a lighter face fails 4.5:1), button edge #c3928f and bevel #d5b0ad / #63322f are panel tones (were grey #483c3b, #d5c9c8).",
    "logo": "logos/commodore-amiga.svg",
    "hud": "amiga",
    "font": "topaz",
@@ -7587,11 +7594,11 @@
    "chromeText": "#ffffff",
    "shadow": "#483c3b",
    "bevel": [
-    "#d5c9c8",
-    "#483c3b"
+    "#d5b0ad",
+    "#63322f"
    ],
-   "btnBg": "#624847",
-   "btnBorder": "#483c3b",
+   "btnBg": "#7b4a47",
+   "btnBorder": "#c3928f",
    "btnText": "#ffffff",
    "bg": "#000000",
    "alt": "#000000",
@@ -7606,7 +7613,9 @@
    "numBeat": "#d2d2d2",
    "head": "#93625f",
    "headText": "#ffffff",
-   "rawBlack": true
+   "rawBlack": true,
+   "labelText": "#fafafa",
+   "sideBg": "#000000"
   },
   {
    "name": "Digital Symphony",
@@ -8332,9 +8341,10 @@
   },
   {
    "name": "FM Tracker",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
-   "why": "Source: shots/fm-tracker-1-1-demozoo.png (FM Tracker V1.1 by Davey W. Taylor, Demozoo lossless shot, https://demozoo.org/productions/400337/), sampled per text cell, confidence medium. Black fields in a blue frame with grey text; some rows are white. The shot does not separate pattern columns, beat rows or a cursor: beat and cur are guesses.",
+   "why": "Source: shots/fm-tracker-1-1-demozoo.png (FM Tracker V1.1 by Davey W. Taylor, Demozoo lossless shot, https://demozoo.org/productions/400337/), sampled per text cell, confidence medium. Black fields in a blue frame with grey text; some rows are white. The shot does not separate pattern columns, beat rows or a cursor: beat and cur are guesses. | 2026-12-27 (owner: tint all seven, no grey parts on a coloured panel): button face #185595 is the panel #003d7d 24 steps lighter (was black, lifted to neutral grey #3a3a3a).",
    "chrome": "#003d7d",
    "chromeText": "#ffffff",
    "labelText": "#ff0000",
@@ -8353,7 +8363,10 @@
    "head": "#003d7d",
    "headText": "#ffffff",
    "sideBg": "#1c1c1c",
-   "sideText": "#7d7d7d"
+   "sideText": "#7d7d7d",
+   "btnBg": "#185595",
+   "btnBorder": "#003d7d",
+   "flat": true
   },
   {
    "name": "Amiga: Sound Factory",
@@ -8420,7 +8433,7 @@
   {
    "name": "Amiga: Zound Monitor",
    "plat": "Amiga",
-   "why": "Sampled from the Zound Monitor screenshot: flat navy screen with cyan labels and black text on light grey pattern and sample panels; no bevels.",
+   "why": "Sampled from the Zound Monitor screenshot: flat navy screen with cyan labels and black text on light grey pattern and sample panels; no bevels. | 2026-12-27 (owner: tint all seven, no grey parts on a coloured panel): list #46688a is the panel #224466 36 steps lighter (text reads 4.8:1, the #224466 bar still shows), button edge #7799bb a lighter panel tone (both were grey #dddddd). The grid keeps its measured #dddddd.",
    "shot": "shots/zoundmon.png",
    "logo": "logos/commodore-amiga.svg",
    "hud": "amiga",
@@ -8440,7 +8453,11 @@
    "num": "#00aaff",
    "numBeat": "#00aaff",
    "head": "#224466",
-   "headText": "#00aaff"
+   "headText": "#00aaff",
+   "btnBg": "#00aaff",
+   "btnBorder": "#7799bb",
+   "labelText": "#00aaff",
+   "sideBg": "#46688a"
   },
   {
    "name": "Amiga: The Musical Enlightenment",
