@@ -14,3 +14,12 @@ it('the bar under the pattern wraps at every width and has no fixed height', () 
   expect(classes).toContain('flex-wrap');
   expect(classes.filter((c) => c.includes('nowrap') || /(^|:)(max-)?h-/.test(c))).toEqual([]);
 });
+
+// FOOTER-TOO-CLOSE-TO-EDGE: min-h only centres a single row; once the bar wraps to two rows the buttons lay on
+// the top and bottom border. The bar needs its own padding on all four sides.
+it('the buttons of the bar under the pattern keep a distance to every edge, also on two rows', () => {
+  const { container } = render(<PatternBottomBar />);
+  const classes = [...container.querySelector('[data-pattern-footer]')!.classList];
+  expect(classes.some((c) => /^(p|px)-[1-9]/.test(c))).toBe(true);
+  expect(classes.some((c) => /^(p|py)-[1-9]/.test(c))).toBe(true);
+});
