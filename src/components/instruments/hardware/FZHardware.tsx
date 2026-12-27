@@ -6,8 +6,9 @@
 import React from 'react';
 import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameters';
 import { FzPcmPlots } from '../curves/FzPcmPlots';
-import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, Led, PushButton } from './eurorack/ModulePanel';
+import { MODULE_PANEL_HOST, ModulePanel, PushButton } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
+import { RACK_KNOB, RealLabel, RealLamp, RealRackCase } from './realParts';
 
 interface Props {
   parameters: Record<string, number>;
@@ -20,8 +21,6 @@ const def = (key: string): ChipParameterDef => {
   if (!d) throw new Error(`Casio FZ panel: no chip parameter "${key}"`);
   return d;
 };
-/** A lit lamp takes the accent of the theme (the panel's `text-accent-primary`) */
-const LED_ON = 'currentColor';
 const WIDTH = 860;
 const HEIGHT = 360;
 const WAVE_Y = 130;
@@ -44,12 +43,13 @@ export const FZHardware: React.FC<Props> = ({ parameters, onParamChange }) => {
           value={(stored(key) - min) / span}
           onChange={(n) => onParamChange(key, toChip(n))}
           label={d.label}
+          look={RACK_KNOB}
           paramKey={`mamefzpcm.${key}`}
           defaultValue={(d.default - min) / span}
           steps={whole ? span : undefined}
           formatValue={(n) => (whole ? String(toChip(n)) : `${(toChip(n) * 1000).toFixed(1)} ms`)}
         />
-        <PanelLabel x={cx} y={VOICE_Y + 38} text={d.label} />
+        <RealLabel x={cx} y={VOICE_Y + 38} text={d.label} />
       </g>
     );
   };
@@ -63,22 +63,20 @@ export const FZHardware: React.FC<Props> = ({ parameters, onParamChange }) => {
       const y = top + Math.floor(i / 6) * 48;
       return (
         <g key={option.value}>
-          <Led cx={cx - 17} cy={y} r={3} color={chosen === option.value ? LED_ON : undefined} />
+          <RealLamp cx={cx - 17} cy={y} r={3} lit={chosen === option.value} />
           <PushButton cx={cx} cy={y} label={`${d.label}: ${option.label}`} onClick={() => onParamChange(key, option.value)} />
-          <PanelLabel x={cx} y={y + 22} text={option.label} />
+          <RealLabel x={cx} y={y + 22} text={option.label} />
         </g>
       );
     });
   };
 
-  const title = (text: string, x: number, cy: number) => <PanelLabel x={x} y={cy - 46} text={text} size="section" />;
+  const title = (text: string, x: number, cy: number) => <RealLabel x={x} y={cy - 46} text={text} head />;
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel themed fill width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics">
-        {[WAVE_Y, VOICE_Y].map((cy) => (
-          <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} className="fill-dark-bgTertiary stroke-dark-border" />
-        ))}
+      <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="Casio FZ PCM">
+        <RealRackCase width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics" wells={[WAVE_Y, VOICE_Y].map((cy) => cy - 66)} wellHeight={128} />
         {title('Wave', WIDTH / 2, WAVE_Y)}
         {choice('wave', 100, WAVE_Y - 16)}
         {title('Envelope', 141, VOICE_Y)}

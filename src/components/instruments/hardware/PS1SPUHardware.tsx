@@ -7,8 +7,9 @@
 import React from 'react';
 import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameters';
 import { Ps1SpuPlots } from '../curves/Ps1SpuPlots';
-import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, Led, PushButton } from './eurorack/ModulePanel';
+import { MODULE_PANEL_HOST, ModulePanel, PushButton } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
+import { RACK_KNOB, RealLabel, RealLamp, RealRackCase } from './realParts';
 
 interface Props {
   parameters: Record<string, number>;
@@ -21,8 +22,6 @@ const def = (key: string): ChipParameterDef => {
   if (!d) throw new Error(`PlayStation SPU panel: no chip parameter "${key}"`);
   return d;
 };
-/** A lit lamp takes the accent of the theme (the panel's `text-accent-primary`) */
-const LED_ON = 'currentColor';
 const WIDTH = 1184;
 const HEIGHT = 500;
 const STEP = 62;
@@ -47,12 +46,13 @@ export const PS1SPUHardware: React.FC<Props> = ({ parameters, onParamChange }) =
           value={(stored(key) - min) / span}
           onChange={(n) => onParamChange(key, toChip(n))}
           label={d.label}
+          look={RACK_KNOB}
           paramKey={`mameps1spu.${key}`}
           defaultValue={(d.default - min) / span}
           steps={whole ? span : undefined}
           formatValue={(n) => (whole ? String(toChip(n)) : `${Math.round(n * 100)}%`)}
         />
-        <PanelLabel x={cx} y={cy + 38} text={legend} />
+        <RealLabel x={cx} y={cy + 38} text={legend} />
       </g>
     );
   };
@@ -64,9 +64,9 @@ export const PS1SPUHardware: React.FC<Props> = ({ parameters, onParamChange }) =
     const state = d.options?.[on ? 1 : 0].label ?? (on ? 'On' : 'Off');
     return (
       <g key={key}>
-        <Led cx={cx} cy={cy - 22} r={3.5} color={on ? LED_ON : undefined} />
+        <RealLamp cx={cx} cy={cy - 22} r={3.5} lit={on} />
         <PushButton cx={cx} cy={cy} label={d.label} detail={`${d.label}: ${state}`} onClick={() => onParamChange(key, on ? 0 : 1)} />
-        <PanelLabel x={cx} y={cy + 38} text={state} />
+        <RealLabel x={cx} y={cy + 38} text={state} />
       </g>
     );
   };
@@ -80,22 +80,20 @@ export const PS1SPUHardware: React.FC<Props> = ({ parameters, onParamChange }) =
       const y = cy - 16 + Math.floor(i / 4) * 48;
       return (
         <g key={option.value}>
-          <Led cx={cx - 17} cy={y} r={3} color={chosen === option.value ? LED_ON : undefined} />
+          <RealLamp cx={cx - 17} cy={y} r={3} lit={chosen === option.value} />
           <PushButton cx={cx} cy={y} label={`${d.label}: ${option.label}`} onClick={() => onParamChange(key, option.value)} />
-          <PanelLabel x={cx} y={y + 22} text={option.label} />
+          <RealLabel x={cx} y={y + 22} text={option.label} />
         </g>
       );
     });
   };
 
-  const title = (text: string, x: number, cy: number) => <PanelLabel x={x} y={cy - 46} text={text} size="section" />;
+  const title = (text: string, x: number, cy: number) => <RealLabel x={x} y={cy - 46} text={text} head />;
 
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
-      <ModulePanel themed fill width={WIDTH} height={HEIGHT} title="PlayStation SPU" subtitle="24 voices of ADPCM: the sound registers of the console">
-        {[VOICE_Y, ENVELOPE_Y, EXTRA_Y].map((cy) => (
-          <rect key={cy} x={24} y={cy - 66} width={WIDTH - 48} height={128} rx={4} className="fill-dark-bgTertiary stroke-dark-border" />
-        ))}
+      <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="PlayStation SPU">
+        <RealRackCase width={WIDTH} height={HEIGHT} title="PlayStation SPU" subtitle="24 voices of ADPCM: the sound registers of the console" wells={[VOICE_Y, ENVELOPE_Y, EXTRA_Y].map((cy) => cy - 66)} wellHeight={128} />
 
         {title('Wave', 163, VOICE_Y)}
         {choice('wave', 70, VOICE_Y)}

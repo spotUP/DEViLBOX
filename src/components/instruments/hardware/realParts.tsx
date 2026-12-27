@@ -241,3 +241,40 @@ export const RealPrintBar: React.FC<{ x: number; y: number; width: number; heigh
     <text x={x + width / 2} y={y + height / 2 + size * 0.36} fontSize={size} fontWeight={500} textAnchor="middle" fill={ink}>{text}</text>
   </g>
 );
+
+/**
+ * A legend printed on a rack unit that copies no real device: light ink, one line. `head` is a section head.
+ * Not ModulePanel's PanelLabel: that one carries a theme-ink class, and nothing inside a drawn unit may name a theme colour.
+ */
+export const RealLabel: React.FC<{ x: number; y: number; text: string; head?: boolean }> = ({ x, y, text, head = false }) => (
+  <text x={x} y={y} fontSize={head ? 13 : 11} fontWeight={head ? 500 : undefined} textAnchor="middle" fill="#f3f1ec" style={{ pointerEvents: 'none' }}>{text}</text>
+);
+
+/** The knob of a rack unit that copies no real device: black body, brushed metal cap. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const RACK_KNOB = realKnob({ cap: 'metal' });
+
+/**
+ * The case of a rack unit that copies no real device (a chip that never had a panel of its own): dark painted steel,
+ * four rack screws, its name, and a sunken well for each row of controls (`wells` = their top edges). Put it first in a
+ * `bare` ModulePanel. The whole unit is drawn hardware, as the other panels are: a plate in theme colours under drawn
+ * knobs and buttons mixed two looks (owner 2026-12-25: "ugly as it mixes light/dark theme").
+ */
+export const RealRackCase: React.FC<{ width: number; height: number; title: string; subtitle?: string; wells: number[]; wellHeight: number }> = ({
+  width, height, title, subtitle, wells, wellHeight,
+}) => (
+  <>
+    <RealDefs />
+    <RealSurface width={width} height={height} rx={6} color="#34363b" />
+    {[[14, 12], [width - 14, 12], [14, height - 12], [width - 14, height - 12]].map(([x, y], i) => <RealScrew key={`${x}-${y}`} cx={x} cy={y} turn={20 + i * 35} />)}
+    <text x={30} y={40} fontSize={24} fill="#f3f1ec">{title}</text>
+    {subtitle && <text x={31} y={56} fontSize={11} fill="#f3f1ec" opacity={0.75}>{subtitle}</text>}
+    {wells.map((y) => (
+      <g key={y} aria-hidden="true" style={{ pointerEvents: 'none' }}>
+        <RealSurface x={24} y={y} width={width - 48} height={wellHeight} color="#222327" raised={false} />
+        <rect x={24} y={y} width={width - 48} height={10} rx={4} fill="url(#rp-recess)" opacity={0.6} />
+        <rect x={24.5} y={y + 0.5} width={width - 49} height={wellHeight - 1} rx={4} fill="none" stroke="#000" strokeOpacity={0.5} />
+      </g>
+    ))}
+  </>
+);
