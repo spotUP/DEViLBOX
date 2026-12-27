@@ -67,7 +67,7 @@ describe.each(leave)('when %s', (_name, go) => {
   });
 
   it('push to talk held with T ends, and push to talk held by a pad stays on', () => {
-    useUIStore.setState({ activeView: 'drumpad' });
+    useUIStore.setState({ activeView: 'launcher' });
     renderHook(() => useGlobalKeyboardHandler());
     fireEvent.keyDown(document.body, { key: 't', code: 'KeyT' });
     expect(useVocoderStore.getState().pttActive).toBe(true);

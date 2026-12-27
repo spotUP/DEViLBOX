@@ -1961,11 +1961,11 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
         return;
       }
 
-      // Global push-to-talk: hold T (any view except tracker)
+      // Global push-to-talk: hold T. Not in the tracker (T is a note) or the drum pads (T plays pad 13).
       {
         const view = useUIStore.getState().activeView;
         const noMods = !e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey;
-        const isPTTKey = e.code === 'KeyT' && noMods && view !== 'tracker';
+        const isPTTKey = e.code === 'KeyT' && noMods && view !== 'tracker' && view !== 'drumpad';
         if (isPTTKey && !e.repeat) {
           console.log('[GlobalPTT]', e.code, 'keydown in', view, '— activating PTT');
           e.preventDefault();
@@ -2070,10 +2070,10 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
         return;
       }
 
-      // Release PTT when the PTT key is released
-      if (e.code === 'KeyT') pttKeyHeldRef.current = false;
-      if (e.code === 'KeyT' && useVocoderStore.getState().pttActive) {
+      // Release PTT when the T key that started it comes up; a talk pad or MIDI button keeps its own
+      if (e.code === 'KeyT' && pttKeyHeldRef.current) {
         e.preventDefault();
+        pttKeyHeldRef.current = false;
         useVocoderStore.getState().setPTT(false);
         return;
       }
