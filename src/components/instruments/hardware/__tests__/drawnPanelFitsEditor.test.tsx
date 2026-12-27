@@ -15,11 +15,11 @@ vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 afterEach(() => { cleanup(); setVibeView('editor'); vi.unstubAllGlobals(); });
 
 const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'TR909', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings',
-  'Aeolus', 'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'ZynAddSubFX'];
+  'Aeolus', 'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'ZynAddSubFX', 'VL1', 'MAMEVFX'];
 
 // Regression PANELS-FULL-WIDTH (owner 2026-12-26: "the test rhodes pannel isnt full width"): an instrument's front panel
 // grows with the editor; the modules keep their drawn size.
-const FILLS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'ZynAddSubFX', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'Aeolus', 'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'TR909'];
+const FILLS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'ZynAddSubFX', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'Aeolus', 'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'TR909', 'VL1', 'MAMEVFX'];
 
 describe('a drawn panel fits the instrument editor', () => {
   for (const synthType of PANELS) {
@@ -147,7 +147,7 @@ describe('the height of the room decides the width of a panel', () => {
     expect(widest).toBeGreaterThan(0);
   });
 
-  it.each([['VL1', 396], ['V2', 660]] as Array<[SynthType, number]>)('%s: a panel laid out in HTML', (synthType, drawn) => {
+  it.each([['V2', 660]] as Array<[SynthType, number]>)('%s: a panel laid out in HTML', (synthType, drawn) => {
     const fill = drawInRoom(synthType, 380).querySelector<HTMLElement>('[data-panel-fill]')!;
     const zoom = Number((fill.firstElementChild as HTMLElement).style.zoom);
     expect(zoom).toBeGreaterThanOrEqual(0.5);

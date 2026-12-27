@@ -38,8 +38,8 @@ describe('VL-1 panel', () => {
   });
 
   it('shows an unset Tune where the engine plays it', () => {
-    const { getByTitle } = render(<VL1Hardware parameters={{}} onParamChange={() => {}} />);
-    expect(getByTitle('TUNE: 9')).toBeTruthy();
+    const { getByLabelText } = render(<VL1Hardware parameters={{}} onParamChange={() => {}} />);
+    expect(getByLabelText('Tune').getAttribute('aria-valuetext')).toBe('9');
   });
 
   it('the knob editor names the same rhythms and sounds', () => {
@@ -54,11 +54,11 @@ describe('VFX panel', () => {
   it('marks every button the engine cannot serve with its reason, and those write nothing', () => {
     const onParamChange = vi.fn();
     const { container } = render(<VFXHardware parameters={{}} onParamChange={onParamChange} />);
-    const buttons = [...container.querySelectorAll('button')];
+    const buttons = [...container.querySelectorAll('[data-inactive]')];
     expect(buttons.length).toBe(16);
     for (const b of buttons) {
       expect(b.getAttribute('aria-disabled')).toBe('true');
-      expect(b.getAttribute('title')).toContain(b.getAttribute('data-inactive'));
+      expect(b.querySelector('title')!.textContent).toContain(b.getAttribute('data-inactive'));
       fireEvent.click(b);
     }
     expect(onParamChange).not.toHaveBeenCalled();
