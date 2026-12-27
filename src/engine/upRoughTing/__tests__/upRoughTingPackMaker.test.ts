@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import JSZip from 'jszip';
 import { openTingPack } from '../upRoughTingPacks';
-import { loadTingPack, tingPackTempo, tingSoundOf, tingValue, withTingValue } from '../upRoughTingKit';
+import { loadTingPack, tingPackTempo, tingSoundOf, tingValue, withTingValue, TING_KEY_PLACES, TING_ROOM } from '../upRoughTingKit';
 import type { UpRoughTingConfig } from '../upRoughTingParams';
-import { makeTingPack, tingKitForPack, tingPackFileName, tingPackNameOf, withoutTingPad, withTingMadeSound, withTingPadMoved, withTingSoundName } from '../upRoughTingPackMaker';
+import { makeTingPack, tingKitForPack, tingPackFileName, tingPackNameOf, tingPackNoRoom, withoutTingPad, withTingMadeSound, withTingPadMoved, withTingSoundName } from '../upRoughTingPackMaker';
 
 beforeAll(() => {
   vi.stubGlobal('fetch', async (url: string) => {
@@ -69,6 +69,25 @@ describe('a pack made in DEViLBOX', () => {
     expect(again.sounds.map((s) => s.name).sort()).toEqual(pack.sounds.map((s) => s.name).sort());
     expect(Object.keys(loadTingPack({}, 0, again).config.pad ?? {}).map(Number).sort((a, b) => a - b)).toEqual(pads);
     again.close();
+  });
+
+  it('with one sound opens on the pad it was made on; the WAV out of it, loaded alone, stays on the chosen pad', async () => {
+    const zip = await makeTingPack(withTingMadeSound({}, TING_KEY_PLACES[0], { name: 'one take', ...tone(300) }), 125);
+    const pack = await openTingPack(zip, 'My Pack 125 BPM.zip');
+    expect(pack.sounds.map((s) => s.name)).toEqual(['A01 one take.wav']);
+    const loaded = loadTingPack({ pad: { 5: { sound: 9 } } }, 5, pack);
+    expect([loaded.pad, loaded.whole, Object.keys(loaded.config.pad!)]).toEqual([TING_KEY_PLACES[0], true, [String(TING_KEY_PLACES[0])]]);
+    pack.close();
+    const wav = await (await JSZip.loadAsync(zip)).file('A01 one take.wav')!.async('uint8array');
+    const alone = await openTingPack(wav, 'A01 one take.wav');
+    expect(loadTingPack({}, 5, alone)).toMatchObject({ pad: 5, whole: false });
+    alone.close();
+  });
+
+  it('counts only the trimmed part of a sample against the memory', () => {
+    const long = withTingMadeSound({}, 0, { name: 'song', rate: 48000, channels: 1, frames: new Int16Array(TING_ROOM + 10) });
+    expect(tingPackNoRoom(long)).toMatch(/^No memory for song\./);
+    expect(tingPackNoRoom(set(long, 0, { trimStart: 5000 }))).toBe('');
   });
 
   it('leaves a numbered zip of plain WAVs on the pads its names say, as before', async () => {

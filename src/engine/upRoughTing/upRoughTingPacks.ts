@@ -168,6 +168,8 @@ export async function openTingPack(bytes: Uint8Array, fileName: string): Promise
   for (const sound of found.sounds) if (sound.tempo !== undefined) sound.tempo /= 100;
   return {
     ...found,
+    // Only a config.json names a pack; any other file goes by its file name
+    name: found.name || fileName,
     notices: found.notices.split('\n').filter(Boolean),
     read(index) {
       if (closeOpenPack !== close) throw new Error('Up Rough Ting: this pack is closed');

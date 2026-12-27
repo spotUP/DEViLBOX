@@ -7,15 +7,18 @@ vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => ({ ensureInstrumentReady: async () => {}, triggerNoteAttack: vi.fn(), triggerNoteRelease: vi.fn(), getInstrument: () => undefined, instruments: new Map(), invalidateInstrument: () => {} }),
 }));
 // no audio decoder in the test: a made tone stands for the file
+const sample = vi.hoisted(() => ({ frames: 2000 }));
 vi.mock('@engine/upRoughTing/upRoughTingPackMaker', async (actual) => ({
   ...(await actual<typeof import('@engine/upRoughTing/upRoughTingPackMaker')>()),
-  decodeTingSample: async () => ({ rate: 22050, channels: 1 as const, frames: new Int16Array(2000).map((_, i) => Math.round(8000 * Math.sin(i / 8))) }),
+  decodeTingSample: async () => ({ rate: 22050, channels: 1 as const, frames: new Int16Array(sample.frames).fill(8000) }),
 }));
 const saved = vi.hoisted(() => ({ files: [] as { blob: Blob; name: string }[] }));
 vi.mock('@components/dialogs/coverDesigner/coverExport', () => ({ downloadBlob: (blob: Blob, name: string) => { saved.files.push({ blob, name }); } }));
 
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUpRoughTingStore } from '@stores/useUpRoughTingStore';
+import { useNotificationStore } from '@stores/useNotificationStore';
+import { TING_ROOM } from '@engine/upRoughTing/upRoughTingKit';
 import { useConfirmStore } from '@stores/useConfirmStore';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { UpRoughTingPanel } from '../up-rough-ting/UpRoughTingPanel';
@@ -28,6 +31,8 @@ const close = () => fireEvent.click(screen.getAllByRole('button', { name: 'Close
 const addFile = (name: string) => fireEvent.change(screen.getByLabelText('Sample file for the pack'), { target: { files: [{ name, arrayBuffer: async () => new ArrayBuffer(8) }] } });
 
 beforeEach(() => {
+  sample.frames = 2000;
+  useNotificationStore.getState().clearAll();
   saved.files = [];
   useInstrumentStore.setState({ instruments: [{ id: ID, name: 'Ting', type: 'synth', synthType: 'UpRoughTing', effects: [], volume: 0, pan: 0, upRoughTing: KIT } as unknown as InstrumentConfig], currentInstrumentId: ID });
   useUpRoughTingStore.setState({ pads: {}, packs: {} });
@@ -74,4 +79,17 @@ describe('Up Rough Ting pack creator', () => {
     useConfirmStore.getState()._confirm();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save Pack' })).toBeNull());
   });
+
+  it('says at once and again at Save Pack that a sample is too long to play, with the length that fits', async () => {
+    const told = () => useNotificationStore.getState().notifications.filter((n) => n.type === 'warning').map((n) => n.message);
+    sample.frames = TING_ROOM + 1;
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Create Pack');
+    press('Pad B Bass 5');
+    addFile('whole song.wav');
+    await waitFor(() => expect(told()).toEqual([expect.stringMatching(/^No memory for whole song\. It does not play\. .*seconds at 22050 Hz/)]), { timeout: 20_000 });
+    press('Save Pack');
+    await waitFor(() => expect(saved.files).toHaveLength(1), { timeout: 20_000 });
+    expect(told()).toHaveLength(2);
+  }, 60_000);
 });

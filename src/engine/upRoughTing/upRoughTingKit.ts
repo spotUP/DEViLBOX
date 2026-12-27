@@ -61,6 +61,26 @@ function loopStart(config: UpRoughTingConfig, block: UpRoughTingBlock, index: nu
 const bytesIn = (base64: string): number => base64.length / 4 * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
 export const tingFrames = (sound: UpRoughTingSound): number => Math.floor(bytesIn(sound.pcm) / 2 / sound.channels);
 
+/** What the browser build has for samples, in bytes, one a frame: AH_RAM_SIZE of up-rough-ting-wasm less the kit itself. */
+export const TING_ROOM = 15416160;
+
+/** What the user is told when the memory has no room for some of these sounds, loaded in this order; '' when all fit. Counts as ur_load_sample does. */
+export function tingNoRoom(sounds: readonly { name: string; rate: number; frames: number }[]): string {
+  let free = TING_ROOM;
+  const refused: { name: string; rate: number; left: number }[] = [];
+  for (const { name, rate, frames } of sounds) {
+    let kept = rate, step = 1;
+    while (kept > 65535) { kept = Math.floor(kept / 2); step *= 2; }
+    const size = Math.floor(frames / step);
+    if (size < free) free = Math.max(0, free - Math.floor((size + 4) / 4) * 4);
+    else refused.push({ name, rate, left: Math.floor(free * step / rate) });
+  }
+  if (!refused.length) return '';
+  const [{ name, rate, left }] = refused, one = refused.length === 1;
+  const all = Math.floor(TING_ROOM * (rate > 65535 ? 2 ** Math.ceil(Math.log2(rate / 65535)) : 1) / rate);
+  return `No memory for ${refused.map((s) => s.name).join(', ')}. ${one ? 'It does' : 'They do'} not play. All sounds of a kit together can be ${all} seconds at ${rate} Hz; ${left} seconds are left for ${one ? 'it' : name}. Make the sounds shorter.`;
+}
+
 export const tingSoundOf = (config: UpRoughTingConfig, pad: number): UpRoughTingSound | undefined =>
   config.sounds?.find((s) => s.number === tingValue(config, 'pad', pad, 'sound'));
 
@@ -302,8 +322,8 @@ export function stepTingSound(config: UpRoughTingConfig, pad: number, direction:
   return next === numbers[now] ? config : withTingSound(config, pad, next, open);
 }
 
-/** What opening a pack did: the kit after it, the pack with its numbers there, the pad the front now chooses, and what the user must be told. */
-export interface TingPackLoad { config: UpRoughTingConfig; open: OpenTingPack; pad: number; notices: string[] }
+/** What opening a pack did: the kit after it, the pack with its numbers there, the pad the front now chooses, and what the user must be told. `whole`: the pack replaced the kit. */
+export interface TingPackLoad { config: UpRoughTingConfig; open: OpenTingPack; pad: number; whole: boolean; notices: string[] }
 
 /** The four groups: the one source of their names. */
 export const TING_GROUP_NAMES = ['Drums', 'Bass', 'Chords', 'Shots'] as const;
@@ -349,21 +369,22 @@ function padsByPrefix(pack: TingPack): number[] | undefined {
     const found = PAD_PREFIX.exec(name);
     return found ? tingFilePad('ABCD'.indexOf(found[1]) * TING_GROUP_PADS + Number(found[2]) - 1) : -1;
   });
-  return pads.length > 1 && !pack.projects.length && pads.every((pad) => pad >= 0) && new Set(pads).size === pads.length ? pads : undefined;
+  return !pack.projects.length && pads.every((pad) => pad >= 0) && new Set(pads).size === pads.length ? pads : undefined;
 }
 
 const TO_THE_LIST = 'Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.';
 
 /**
- * One sound goes on the chosen pad. A pack replaces the whole kit: all pads, their settings and the sounds go, also from the
+ * One sound goes on the chosen pad, unless it is a pack made here, whose name says the pad. A pack replaces the whole kit: all pads, their settings and the sounds go, also from the
  * voice slots, and the pack fills the pads as padsByName says. Keys goes off, or every pad would
  * play the first sound in pitch. Group, master and other voice settings stay.
  * A sound that cannot be read throws, and the given config is as it was.
  */
 export function loadTingPack(config: UpRoughTingConfig, pad: number, pack: TingPack): TingPackLoad {
-  if (pack.sounds.length === 1) {
+  // A WAV loaded alone has the name of its file as the name of the pack: it stays a single sound, whatever it is called
+  if (pack.sounds.length === 1 && (pack.name === pack.sounds[0].name || !padsByPrefix(pack))) {
     const open = numberTingPack(config, pack);
-    return { config: withTingSound(config, pad, open.numbers[0], open), open, pad, notices: [] };
+    return { config: withTingSound(config, pad, open.numbers[0], open), open, pad, whole: false, notices: [] };
   }
   const open = numberTingPack({}, pack), pads = UP_ROUGH_TING_BLOCKS.pad;
   let next: UpRoughTingConfig = { ...withTingKeys(config, { on: false }), pad: {}, sounds: [] };
@@ -374,7 +395,7 @@ export function loadTingPack(config: UpRoughTingConfig, pad: number, pack: TingP
   const left = pack.sounds.filter((_, i) => places[i] === undefined).map((s) => s.name);
   const notices = left.length
     ? [`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no pad, all ${pads} are in use${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`] : [];
-  return { config: next, open, pad: Math.min(pads, ...places.map((place) => place ?? pads)) % pads, notices };
+  return { config: next, open, pad: Math.min(pads, ...places.map((place) => place ?? pads)) % pads, whole: true, notices };
 }
 
 /** The tempo most of the sounds that follow the song were made at, in BPM. */

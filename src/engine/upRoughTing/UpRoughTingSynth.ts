@@ -12,10 +12,11 @@ import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
-import { tingPlayed, tingValue, withTingValue } from './upRoughTingKit';
+import { tingFrames, tingNoRoom, tingPlayed, tingValue, withTingValue } from './upRoughTingKit';
 import { tingSynthValues } from './upRoughTingSynths';
 import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } from './upRoughTingVoice';
 import { getMicStream } from '@/lib/voice/micCapture';
+import { notify } from '@/stores/useNotificationStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { onSongRow } from '../songClock';
 
@@ -165,7 +166,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
       } else if (event.data.type === 'soundsMissing' && event.data.added) {
         this.sendSounds(); // the memory is full of dropped sounds: the whole kit again, which ends what plays
       } else if (event.data.type === 'soundsMissing') {
-        console.error('Up Rough Ting: no memory for the sounds', event.data.numbers);
+        this.tellMissing(event.data.numbers);
       } else if (event.data.type === 'error') {
         console.error('Up Rough Ting error:', event.data.message);
       }
@@ -175,6 +176,15 @@ export class UpRoughTingSynth implements DevilboxSynth {
     try {
       connectKeepalive(worklet, context);
     } catch { /* keepalive failed */ }
+  }
+
+  /** The core refused these sounds: the user is told which, and how much fits. */
+  private tellMissing(numbers: readonly (number | string)[]): void {
+    const sounds = this.config.sounds ?? [];
+    // The count says how much fits; the core has the last word on what is missing
+    const counted = tingNoRoom(sounds.map((s) => ({ name: s.name, rate: s.rate, frames: tingFrames(s) })));
+    const names = numbers.map((n) => sounds.find((s) => s.number === n)?.name ?? String(n));
+    notify.error(typeof numbers[0] === 'number' && counted || `No memory for ${names.join(', ')}. ${names.length === 1 ? 'It does' : 'They do'} not play. Make the sounds shorter.`);
   }
 
   /**

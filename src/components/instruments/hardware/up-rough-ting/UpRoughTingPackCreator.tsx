@@ -19,7 +19,7 @@ import {
   loadTingPack, tingFrames, tingPackTempo, tingParam, tingValue, withTingValue, TING_GROUP_LABELS, TING_GROUP_PADS, TING_KEY_PLACES, TING_PLAY_LOOP, type OpenTingPack,
 } from '@engine/upRoughTing/upRoughTingKit';
 import {
-  decodeTingSample, listenToTingPad, makeTingPack, tingKitForPack, tingLoopTempo, tingPackFileName, tingPackNameOf, tingPadRegion, tingPeaks,
+  decodeTingSample, listenToTingPad, makeTingPack, tingKitForPack, tingLoopTempo, tingPackFileName, tingPackNameOf, tingPackNoRoom, tingPadRegion, tingPeaks,
   withoutTingPad, withTingMadeSound, withTingPadMoved, withTingSoundName,
 } from '@engine/upRoughTing/upRoughTingPackMaker';
 import { TING_PAD_LABELS } from './UpRoughTingFront';
@@ -81,10 +81,12 @@ export const UpRoughTingPackCreator: React.FC<UpRoughTingPackCreatorProps> = ({ 
     }
   };
 
+  const warnNoRoom = (of: UpRoughTingConfig): void => { const text = tingPackNoRoom(of); if (text) notify.warning(text, 12000); };
   const addSample = async (bytes: ArrayBuffer, called: string): Promise<void> => {
     try {
-      const made = await decodeTingSample(bytes);
-      edit((now) => withTingMadeSound(now, pad, { name: called.replace(/\.[^.]+$/, ''), ...made }));
+      const made = { name: called.replace(/\.[^.]+$/, ''), ...await decodeTingSample(bytes) };
+      edit((now) => withTingMadeSound(now, pad, made));
+      warnNoRoom(withTingMadeSound(kit, pad, made));
     } catch {
       notify.error(`${called} is not a sound file this browser reads.`);
     }
@@ -106,6 +108,7 @@ export const UpRoughTingPackCreator: React.FC<UpRoughTingPackCreatorProps> = ({ 
       downloadBlob(new Blob([(await makeTingPack(kit, tempo)).slice()], { type: 'application/zip' }), file);
       setChanged(false);
       notify.success(`Saved ${file}. Load Pack opens it.`);
+      warnNoRoom(kit);
     } catch (error) {
       notify.error(error instanceof Error ? error.message : 'The pack could not be saved.');
     }

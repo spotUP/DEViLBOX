@@ -10,7 +10,7 @@ import JSZip from 'jszip';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { UP_ROUGH_TING_BLOCKS, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
-import { littleEndianBase64, tingFrames, tingPadPrefix, tingSoundOf, tingValue, withoutTingPadPrefix, withTingSound, TING_PLAY_LOOP } from './upRoughTingKit';
+import { littleEndianBase64, tingFrames, tingNoRoom, tingPadPrefix, tingSoundOf, tingValue, withoutTingPadPrefix, withTingSound, TING_PLAY_LOOP } from './upRoughTingKit';
 
 const BEATS_A_BAR = 4;
 const TIME_TEMPO = 1, TIME_BARS = 2;
@@ -114,6 +114,10 @@ export function tingPackNameOf(file: string): { name: string; tempo?: number } {
   const plain = file.replace(/\.(zip|pak)$/i, ''), found = /^(.*?)\s+(\d+(?:\.\d+)?)\s*BPM$/i.exec(plain);
   return found ? { name: found[1], tempo: Number(found[2]) } : { name: plain };
 }
+
+/** What the user is told when the instrument has no memory for some samples of the pack, counted as they are saved: trimmed. '' when all fit. */
+export const tingPackNoRoom = (config: UpRoughTingConfig): string => tingNoRoom(Array.from({ length: UP_ROUGH_TING_BLOCKS.pad }, (_, pad) => tingPadRegion(config, pad))
+  .flatMap((region) => (region ? [{ name: region.sound.name, rate: region.sound.rate, frames: region.to - region.from }] : [])));
 
 /** The pack file of a kit: every sample pad as one WAV. Group, master, voice and synth settings are not in a pack. */
 export async function makeTingPack(config: UpRoughTingConfig, tempo: number): Promise<Uint8Array> {

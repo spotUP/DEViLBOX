@@ -5,6 +5,8 @@ import { startWorklet } from '../../__tests__/workletHarness';
 import { ToneEngine } from '../../ToneEngine';
 import { stopVoice, type VoiceState } from '../../tone/ChannelRouting';
 import { UpRoughTingSynth, upRoughTingValues } from '../UpRoughTingSynth';
+import { useNotificationStore } from '@/stores/useNotificationStore';
+import { TING_ROOM } from '../upRoughTingKit';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig } from '../upRoughTingParams';
 
@@ -63,6 +65,46 @@ const PLAY_MODE = { oneshot: 0, key: 1, legato: 2, loop: 3 };
 const CUT = 3;
 
 describe('Up Rough Ting, played', () => {
+  it('plays a sample of four minutes, also near its end, and holds exactly the length the user is told', async () => {
+    const frames = 11_680_000, late = 11_500_000;
+    const long = new Int16Array(frames);
+    for (const from of [0, late]) for (let i = 0; i < TONE; i++) long[from + i] = Math.round(20000 * Math.sin((2 * Math.PI * 500 * i) / TONE));
+    const k = await kit({ pad: { 0: { sound: 1 }, 1: { sound: 1, trimStart: late } } }, [long]);
+    const missing = () => k.posted.splice(0).filter((m) => m.type === 'soundsMissing').length;
+    expect(missing()).toBe(0);
+    for (const pad of [0, 1]) {
+      await k.on(pad);
+      const { left } = k.play(0.5);
+      expect(rms(left)).toBeGreaterThan(0.05);
+      expect(crossings(left) / 0.5).toBeGreaterThan(490);
+      expect(crossings(left) / 0.5).toBeLessThan(510);
+      await k.send({ type: 'allNotesOff' });
+      k.play(0.5);
+    }
+    const load = (length: number) => k.send({ type: 'sounds', sounds: [{ number: 1, rate: TONE, channels: 1, pcm: new Int16Array(length) }] });
+    await load(TING_ROOM - 1);
+    expect(missing()).toBe(0);
+    await load(TING_ROOM);
+    expect(missing()).toBe(1);
+  }, 60_000);
+
+  it('tells the user which sounds the memory has no room for', async () => {
+    const pcm = btoa('\0'.repeat(400));
+    const told = () => useNotificationStore.getState().notifications.map((n) => n.message);
+    useNotificationStore.getState().clearAll();
+    let answer: ((e: { data: unknown }) => void) | null = null;
+    vi.stubGlobal('AudioWorkletNode', class { port = { set onmessage(f: (e: { data: unknown }) => void) { answer = f; }, postMessage() {} }; connect() {} });
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0), text: async () => '' }));
+    const synth = new UpRoughTingSynth({ sounds: [{ number: 1, name: 'short', rate: TONE, channels: 1, pcm }, { number: 2, name: 'whole song', rate: TONE, channels: 1, pcm }] });
+    try {
+      await synth.ensureInitialized();
+      answer!({ data: { type: 'soundsMissing', numbers: [2], added: false } });
+      expect(told()).toEqual([expect.stringMatching(/^No memory for whole song\. It does not play\./)]);
+      answer!({ data: { type: 'soundsMissing', numbers: ['voice slot 3'] } });
+      expect(told()[1]).toMatch(/^No memory for voice slot 3\. It does not play\./);
+    } finally { synth.dispose(); useNotificationStore.getState().clearAll(); vi.unstubAllGlobals(); }
+  });
+
   it('is silent without a sound, and plays the sound of the pad at its pitch', async () => {
     const k = await kit({ pad: { 0: { sound: 1 } } });
     await k.on(5);

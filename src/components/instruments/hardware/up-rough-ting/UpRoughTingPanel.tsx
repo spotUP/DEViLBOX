@@ -344,10 +344,10 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       const loaded = pack.sounds.length ? loadTingPack(now, chosen, pack) : null;
       if (pack.presets.length) useUpRoughTingStore.getState().setVoicePresets(instrumentId, pack.presets);
       if (!loaded) return;
-      if (pack.sounds.length > 1) synthOf()?.triggerRelease();
+      if (loaded.whole) synthOf()?.triggerRelease();
       useUpRoughTingStore.getState().setPack(instrumentId, loaded.open);
       for (const notice of loaded.notices) notify.warning(notice);
-      replaceKit(`Load ${file.name}`, () => loaded.config, () => { if (pack.sounds.length > 1) followPack(tingPackTempo(pack)); });
+      replaceKit(`Load ${file.name}`, () => loaded.config, () => { if (loaded.whole) followPack(tingPackTempo(pack)); });
       if (loaded.pad !== chosen) choosePad(instrumentId, loaded.pad);
       setMode('sound');
       setTold('');

@@ -31,8 +31,9 @@ file(WRITE ${GEN_DIR}/hy_core_bin.h
 add_executable(UpRoughTing src/up_rough_ting_wasm.c src/up_rough_ting_play.c src/up_rough_ting_voice.c ${CORE_DIR}/ur_kit.c ${CORE_DIR}/ur_fx.c ${CORE_DIR}/ur_live.c ${CORE_DIR}/ur_punch.c ${CORE_DIR}/ur_voice.c ${CORE_DIR}/ur_pack.c ${CORE_DIR}/tinfl.c)
 target_include_directories(UpRoughTing PRIVATE ${CORE_DIR} ${GEN_DIR})
 musashi_host_add(UpRoughTing)
-# The samples of the kit are in the 68k's memory.
-target_compile_definitions(UpRoughTing PRIVATE AH_RAM_SIZE=0x800000u)
+# The samples of the kit are in the 68k's memory: 16 MB, all that the host's 24 bit bus reaches. It hides the custom chips
+# and the CIAs, which this core never touches. TING_ROOM in upRoughTingKit.ts is what this leaves for samples.
+target_compile_definitions(UpRoughTing PRIVATE AH_RAM_SIZE=0x1000000u)
 set_target_properties(UpRoughTing PROPERTIES
     SUFFIX ".js"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/up-rough-ting"

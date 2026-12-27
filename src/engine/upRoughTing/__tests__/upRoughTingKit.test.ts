@@ -1,7 +1,7 @@
 /** What the front and the MIDI knobs store: values stay in range, and a pack replaces the whole kit. */
 import { describe, expect, it } from 'vitest';
 import {
-  listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingKeys, tingPosition, tingRange, tingValue, withTingPosition, withTingProject, withTingSound, withTingValue,
+  listTingSounds, loadTingPack, numberTingPack, tingNoRoom, TING_KEY_PLACES, TING_ROOM, stepTingSound, tingKeys, tingPosition, tingRange, tingValue, withTingPosition, withTingProject, withTingSound, withTingValue,
 } from '../upRoughTingKit';
 import type { TingPack, TingPackSound } from '../upRoughTingPacks';
 import { UP_ROUGH_TING_PARAMS, type UpRoughTingConfig } from '../upRoughTingParams';
@@ -52,6 +52,27 @@ describe('Up Rough Ting kit', () => {
     const before = full(), { config, pad, notices } = loadTingPack(before, 14, pack([{ number: 7 }]));
     expect([pad, notices]).toEqual([14, []]);
     expect(config).toEqual({ ...before, pad: { ...before.pad, 14: { sound: 1, pan: 5 } }, sounds: [...before.sounds!, expect.objectContaining({ number: 1, name: 's0' })] });
+  });
+
+  it('a pack made here with one sound replaces the kit and goes on the pad its name says, not on the chosen one', () => {
+    const { config, pad, whole } = loadTingPack(full(), 14, { ...pack([{ name: 'A01 one take.wav' }]), name: 'My Pack 125 BPM.zip' });
+    expect(pad).toBe(TING_KEY_PLACES[0]);
+    expect(config.pad).toEqual({ [TING_KEY_PLACES[0]]: { sound: 1 } });
+    expect(config.sounds).toHaveLength(1);
+    expect(whole).toBe(true);
+    // a pack of one sound that names no pad is a single sound, as before
+    expect(loadTingPack(full(), 14, pack([{ name: 'kick.wav' }]))).toMatchObject({ pad: 14, whole: false });
+  });
+
+  it('names the sounds that the memory has no room for, with the length that fits', () => {
+    const rate = 48000, half = Math.ceil(TING_ROOM / 2);
+    expect(tingNoRoom([{ name: 'a', rate, frames: TING_ROOM - 1 }])).toBe('');
+    expect(tingNoRoom([{ name: 'a', rate, frames: TING_ROOM }])).toMatch(/^No memory for a\. It does not play\. .* 321 seconds at 48000 Hz/);
+    // the second has no room, the short third still has
+    expect(tingNoRoom([{ name: 'a', rate, frames: half }, { name: 'b', rate, frames: half }, { name: 'c', rate, frames: 100 }])).toMatch(/^No memory for b\. It does not play\. .* 160 seconds are left for it/);
+    expect(tingNoRoom([{ name: 'a', rate, frames: half }, { name: 'b', rate, frames: half }, { name: 'c', rate, frames: half }])).toMatch(/^No memory for b, c\. They do not play\./);
+    // the core keeps every second frame of a sound above 65535 Hz
+    expect(tingNoRoom([{ name: 'a', rate: 96000, frames: TING_ROOM + 1000 }])).toBe('');
   });
 
   it('runs over into the next group after twelve sounds', () => {
