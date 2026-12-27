@@ -337,8 +337,9 @@ const EffectPlate: React.FC<{ width: number }> = ({ width }) => {
 const OutputPlate: React.FC<{ width: number }> = ({ width }) => {
   const d = useDesk();
   const targets = d.get('master.0.duckTargets'), layerOut = d.get('master.0.layerOut'), step = Math.min(64, (width - 64) / 3), x0 = 8 + step / 2;
-  // the logo fills the free middle of the plate, between the dials and Layer Out: it shrinks with the plate and is at most 56 high
-  const free = width - 180 - (8 + 3 * step + 8), logoWidth = Math.max(0, Math.min(56 * UP_ROUGH_TING_LOGO_RATIO, free)), logoHeight = logoWidth / UP_ROUGH_TING_LOGO_RATIO;
+  // the logo takes the bigger of its two free rooms: the whole height between the dials and Layer Out (wide plate), or the band under Layer Out, left of Ducks (narrow plate)
+  const logoLeft = 8 + 3 * step + 12, tall = Math.min(130 * UP_ROUGH_TING_LOGO_RATIO, width - 184 - logoLeft), band = Math.min(58 * UP_ROUGH_TING_LOGO_RATIO, width - 64 - logoLeft), inBand = band >= tall;
+  const logoWidth = Math.max(0, tall, band), logoHeight = logoWidth / UP_ROUGH_TING_LOGO_RATIO, logoRoom = width - (inBand ? 64 : 184) - logoLeft;
   return (
     <Plate width={width} height={150} title="Output">
       <Dial id="master.0.volume" cx={x0} cy={50} look={KNOB_DARK} />
@@ -359,7 +360,7 @@ const OutputPlate: React.FC<{ width: number }> = ({ width }) => {
         <KeyCap key={letter} x={width - 52 + (g % 2) * 24} y={98 + Math.floor(g / 2) * 23} width={20} height={19} text={letter} label={`Sidechain ducks ${TING_GROUPS[g]}`} row="master.duckTargets"
           on={(targets & (1 << g)) !== 0} onPress={() => d.set('master.0.duckTargets', targets ^ (1 << g))} />
       ))}
-      <g data-logo><UpRoughTingLogo x={8 + 3 * step + 8 + (free - logoWidth) / 2} y={75 - logoHeight / 2} width={logoWidth} height={logoHeight} ink={TING_DARK} accent={TING_ACCENT} /></g>
+      <g data-logo><UpRoughTingLogo x={logoLeft + (logoRoom - logoWidth) / 2} y={(inBand ? 115 : 75) - logoHeight / 2} width={logoWidth} height={logoHeight} ink={TING_DARK} accent={TING_ACCENT} /></g>
     </Plate>
   );
 };

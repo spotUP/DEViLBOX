@@ -208,15 +208,35 @@ describe('Up Rough Ting desktop view', () => {
     const plate = logos[0].closest('[role="group"]')!, row = plate.parentElement!;
     expect(plate.getAttribute('aria-label')).toBe('Output');
     expect(row.parentElement!.firstElementChild).toBe(row);
-    // between the dials and Layer Out at every width the desk is drawn at, and never taller than the room above Sidechain allows
-    const logo = logos[0].querySelector('svg')!, width = Number(plate.getAttribute('width'));
-    const x = Number(logo.getAttribute('x')), w = Number(logo.getAttribute('width')), h = Number(logo.getAttribute('height'));
-    expect(width).toBeGreaterThan(400);
-    expect(w).toBeGreaterThan(0);
-    expect(x).toBeGreaterThanOrEqual(208);
-    expect(x + w).toBeLessThanOrEqual(width - 180);
-    expect(h).toBeLessThanOrEqual(56);
+    // unmeasured, the desk is drawn 1300 wide: the logo (it was at most 56 high) stands at full height between the dials and Layer Out
+    const place = (from: ParentNode) => {
+      const logo = from.querySelector('[data-logo] svg')!, n = (name: string) => Number(logo.getAttribute(name));
+      return { width: Number(logo.closest('[role="group"]')!.getAttribute('width')), x: n('x'), y: n('y'), w: n('width'), h: n('height') };
+    };
+    const wide = place(container);
+    expect(wide.width).toBe(618);
+    expect(wide.w).toBeGreaterThan(200);
+    expect(wide.x).toBeGreaterThanOrEqual(208);
+    expect(wide.x + wide.w).toBeLessThanOrEqual(wide.width - 180);
+    expect(wide.y).toBeGreaterThanOrEqual(8);
+    expect(wide.y + wide.h).toBeLessThanOrEqual(146);
     expect(screen.getAllByRole('img', { name: /Up Rough/ }).length).toBe(1);
+  });
+
+  it('at the narrowest desk the logo is big and stands under the Layer Out keys, left of the Ducks keys', () => {
+    // the desk measures itself with a ResizeObserver: here it reports a host narrower than the desk is ever drawn
+    vi.stubGlobal('ResizeObserver', class { report: (entries: { contentRect: { width: number } }[]) => void; constructor(report: (entries: { contentRect: { width: number } }[]) => void) { this.report = report; } observe() { this.report([{ contentRect: { width: 900 } }]); } disconnect() {} unobserve() {} });
+    try {
+      const { container } = render(<Desk start={{ sounds: [SOUND] }} />);
+      const logo = container.querySelector('[data-logo] svg')!, n = (name: string) => Number(logo.getAttribute(name));
+      const width = Number(logo.closest('[role="group"]')!.getAttribute('width'));
+      expect(width).toBe(428);
+      expect(n('width')).toBeGreaterThan(140); // it was 40 wide here
+      expect(n('x')).toBeGreaterThanOrEqual(208);
+      expect(n('x') + n('width')).toBeLessThanOrEqual(width - 60); // the Ducks keys start at width - 52
+      expect(n('y')).toBeGreaterThanOrEqual(84); // the Layer Out keys end at 80
+      expect(n('y') + n('height')).toBeLessThanOrEqual(146);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('plays the drawn keyboard only with Keys on, and then the pads and the bank keys still play the pads', () => {
