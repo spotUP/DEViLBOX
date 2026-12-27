@@ -475,7 +475,6 @@ export function useChannelMenuItems(
         id: 'interpolate',
         label: 'Interpolate',
         icon: <TrendingUp size={14} />,
-        shortcut: 'Ctrl+I',
         onClick: () => onInterpolate(channelIndex),
       },
       // Track-scope ops act on the cursor channel, so move the cursor to this channel first.

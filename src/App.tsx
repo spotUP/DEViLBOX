@@ -689,14 +689,6 @@ function App() {
         return;
       }
 
-      // Ctrl+I: Instrument editor
-      if ((e.ctrlKey || e.metaKey) && e.key === 'i' && !e.shiftKey) {
-        e.preventDefault();
-        const s = useUIStore.getState();
-        if (s.modalOpen === 'instruments') { s.closeModal(); } else { s.openModal('instruments'); }
-        return;
-      }
-
       // Ctrl+Shift+X: Master effects
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'X') {
         e.preventDefault();

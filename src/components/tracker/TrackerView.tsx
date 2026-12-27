@@ -386,13 +386,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
     // Ignore if typing in input
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
-    // Ctrl+I: Interpolate
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i' && !e.shiftKey && !e.altKey) {
-      e.preventDefault();
-      setShowInterpolate(true);
-      return;
-    }
-
     // Ctrl+H: Humanize
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h' && !e.shiftKey && !e.altKey) {
       e.preventDefault();
@@ -438,7 +431,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
   }, [
     setShowImportModule,
-    setShowInterpolate,
     setShowHumanize,
     setShowFindReplace
   ]);

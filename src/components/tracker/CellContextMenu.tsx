@@ -35,7 +35,7 @@ import {
   chordNotes, invertChord, chordLabel, arpLabel,
 } from '@/lib/chordDefinitions';
 import { AudioWaveform, Layers, SlidersHorizontal } from 'lucide-react';
-import { invertValues, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
+import { invertValues, interpolateAtCursor, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
 import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '@/engine/keyboard/commands/chop';
 import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
@@ -50,7 +50,6 @@ interface CellContextMenuProps {
   onClose: () => void;
   rowIndex: number;
   channelIndex: number;
-  onInterpolate?: () => void;
   onHumanize?: () => void;
   onStrum?: () => void;
   onLegato?: () => void;
@@ -77,7 +76,6 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
   onClose,
   rowIndex,
   channelIndex,
-  onInterpolate,
   onHumanize,
   onStrum,
   onLegato,
@@ -451,6 +449,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
             { id: 'interp-cutoff', label: 'Interpolate Cutoff', onClick: () => handleInterpolateBlock('cutoff') },
             { id: 'interp-res', label: 'Interpolate Resonance', onClick: () => handleInterpolateBlock('resonance') },
           ] : []),
+          { id: 'interp-dialog', label: 'Interpolate with Curve...', onClick: () => { useUIStore.getState().openDialogCommand('interpolate-volume'); onClose(); } },
         ]
       },
       {
@@ -600,7 +599,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
       label: 'Interpolate',
       icon: <TrendingUp size={14} />,
       shortcut: 'Ctrl+I',
-      onClick: onInterpolate,
+      onClick: () => { interpolateAtCursor(); onClose(); },
     },
     {
       id: 'humanize',
@@ -841,7 +840,6 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     handleClear,
     handleInsertRow,
     handleDeleteRow,
-    onInterpolate,
     onHumanize,
     onStrum,
     onLegato,

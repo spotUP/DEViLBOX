@@ -64,6 +64,29 @@ export function maximizeChannels(): boolean {
   return true;
 }
 
+/** Ctrl+I and the cell menu's Interpolate: fill the cursor's column between the first and last row of the selection. */
+export function interpolateAtCursor(): boolean {
+  const { selection, cursor } = useCursorStore.getState();
+  const ui = useUIStore.getState();
+  if (!selection) { ui.setStatusMessage('Select a range first', false, 1500); return true; }
+  const column = cursor.columnType;
+  if (column !== 'volume' && column !== 'effParam' && column !== 'effParam2') {
+    ui.setStatusMessage('Interpolate: put the cursor in a volume or effect value column', false, 1500);
+    return true;
+  }
+  const ts = useTrackerStore.getState();
+  const rows = ts.patterns[ts.currentPatternIndex]?.channels[cursor.channelIndex]?.rows;
+  const first = rows?.[Math.min(selection.startRow, selection.endRow)];
+  const last = rows?.[Math.max(selection.startRow, selection.endRow)];
+  if (!first || !last) return true;
+  const field = column === 'volume' ? 'volume' : column === 'effParam' ? 'eff' : 'eff2';
+  const from = first[field] || 0;
+  const to = last[field] || 0;
+  ts.interpolateSelection(column, from, to, 'linear');
+  ui.setStatusMessage(`INTERPOLATE: ${from} → ${to}`);
+  return true;
+}
+
 export function interpolateVolume(): boolean {
   useUIStore.getState().openDialogCommand('interpolate-volume');
   return true;

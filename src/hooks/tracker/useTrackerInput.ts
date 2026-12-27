@@ -17,6 +17,7 @@ import * as Tone from 'tone';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { toggleCentraliseCursor, toggleCurrentRowHighlight } from '@engine/keyboard/commands/misc';
+import { interpolateAtCursor } from '@engine/keyboard/commands/advanced';
 import { playRow } from '@engine/keyboard/commands/playRow';
 import { parseMPTClipboard } from '@lib/import/MPTClipboardParser';
 import { xmNoteToString } from '@lib/xmConversions';
@@ -588,29 +589,10 @@ export const useTrackerInput = () => {
         return;
       }
 
-      // Ctrl+I = interpolate selection (Renoise-style, universal)
+      // Ctrl+I = interpolate selection (Renoise-style, universal); the cell menu's Interpolate runs the same command
       if ((e.ctrlKey || e.metaKey) && keyLower === 'i' && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        const sel = selectionRef.current;
-        if (sel) {
-          const startRow = Math.min(sel.startRow, sel.endRow);
-          const endRow = Math.max(sel.startRow, sel.endRow);
-          const ch = cursorRef.current.channelIndex;
-          const colType = cursorRef.current.columnType;
-          if (colType === 'volume' || colType === 'effParam' || colType === 'effParam2') {
-            const col = colType as 'volume' | 'effParam' | 'effParam2';
-            const fieldMap: Record<string, keyof typeof pattern.channels[0]['rows'][0]> = {
-              volume: 'volume',
-              effParam: 'eff',
-              effParam2: 'eff2',
-            };
-            const field = fieldMap[col];
-            const startVal = (pattern.channels[ch].rows[startRow][field] as number) || 0;
-            const endVal = (pattern.channels[ch].rows[endRow][field] as number) || 0;
-            interpolateSelection(col, startVal, endVal, 'linear');
-            useUIStore.getState().setStatusMessage(`INTERPOLATE: ${startVal} → ${endVal}`);
-          }
-        }
+        interpolateAtCursor();
         return;
       }
 
