@@ -119,6 +119,25 @@
   padding-right: 4px !important;
 }
 /*
+ * The same border lands on a text button that has no padding of its own at all (owner 2026-12-27: status bar
+ * "LUFS", "buttons are missing left/right padding"). Element specificity only, no !important: any padding a
+ * class or an inline style gives still wins. Icon buttons and fixed-width boxes are left alone, as above.
+ */
+:where([data-format-treatments~="pixelGrid"] body) button:where(:not(:has(svg), .switch3way-option, [class^="w-"]:not([class~="w-full"]), [class*=" w-"]:not([class~="w-full"]))),
+:where([data-format-treatments~="pixelGrid"] body [role="button"]:not(:has(svg), [class^="w-"]:not([class~="w-full"]), [class*=" w-"]:not([class~="w-full"]))) {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+/*
+ * A tab strip (ui/TabStrip.tsx) is a box around its tabs. In a bevel pixel look every tab is a button with the
+ * full bevel border, so the box would draw a second bevel around them: 4 px outer edge (owner 2026-12-27, AI
+ * panel: "the buttons have too thick borders"). The tabs carry the one line; the box draws none.
+ */
+[data-format-treatments~="bevel"][data-format-treatments~="pixelGrid"] [role="tablist"][class~="border"] {
+  border-width: 0;
+  box-shadow: none;
+}
+/*
  * One control height for every pixel look (owner 2026-12-13: "all buttons needs to be the same height and have
  * the same borders in the retro themes"): 24 px = a 16 px icon or text row (the largest bitmap cell), 2 px
  * padding and the 2 px border, top and bottom. Every Tailwind h-* / py-* a call site picked gives way to it.
@@ -329,16 +348,23 @@
   border-bottom-color: transparent;
   transition: none;
 }
-[data-format-treatments~="bevel"] [data-order-list] [data-current] {
-  background-color: var(--color-accent);
+/* Selected line of both side lists, one rule (owner 2026-12-27): the pattern edit-row bar and its text
+ * (--ft-row-sel, formatTheme.listSelection), else the accent pair. Every child takes the text colour:
+ * a number left in the accent colour on the accent bar showed only its shadow. */
+[data-format-treatments~="bevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) {
+  background-color: var(--ft-row-sel, var(--color-accent));
 }
-[data-format-treatments~="bevel"] [data-order-list] [data-current],
-[data-format-treatments~="bevel"] [data-order-list] [data-current] div {
-  color: var(--color-text-inverse);
+[data-format-treatments~="bevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
+[data-format-treatments~="bevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) :is(div, span, svg) {
+  color: var(--ft-row-sel-text, var(--color-text-inverse));
+}
+/* chip outlines follow the row text */
+[data-format-treatments~="bevel"] .instrument-list-item.bg-ft2-cursor span {
+  border-color: currentColor;
 }
 /* Play marker: a steady bar that stays visible on the solid row. */
 [data-format-treatments~="bevel"] [data-order-list] [data-current] > [class~="absolute"] {
-  background-color: var(--color-text-inverse);
+  background-color: var(--ft-row-sel-text, var(--color-text-inverse));
   animation: none;
 }
 
