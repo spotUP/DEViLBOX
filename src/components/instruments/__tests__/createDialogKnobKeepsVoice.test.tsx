@@ -1,5 +1,5 @@
 /** A knob step in the create dialog cut the held preview note and loaded Vital and Surge again. */
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
@@ -23,6 +23,7 @@ vi.mock('@components/instruments/shared', async (original) => ({ ...(await origi
 
 import { createTempInstrument, EditInstrumentModal } from '@components/instruments/EditInstrumentModal';
 import { ToneEngine } from '@engine/ToneEngine';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
 
 const change: Change = (updates) => (panel.change as Change)(updates);
 const shown = () => panel.instrument as InstrumentConfig;
@@ -81,4 +82,71 @@ it('an edit right after the panel appears is not dropped', async () => {
   await waitFor(() => expect(panel.change).toBeTruthy());
   await seen;
   await waitFor(() => expect(shown().synthType).toBe('Surge'));
+});
+
+// The reset to Sampler ran on every change of the instrument list, not only when the dialog opened.
+const store = () => useInstrumentStore.getState();
+const settle = () => act(async () => { for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done)); });
+const twoInstruments = () => act(() => {
+  store().loadInstruments([1, 2].map((id) => ({ ...createTempInstrument('TB303'), id, name: `Song ${id}` })), { skipPreload: true });
+  store().setCurrentInstrument(1);
+});
+const openEditor = async () => {
+  cleanup();
+  twoInstruments();
+  const view = render(<EditInstrumentModal isOpen onClose={() => {}} />);
+  await settle();
+  return view;
+};
+const createDialogShown = () => screen.queryByText('CREATE INSTRUMENT') !== null;
+
+it.each(['opened to create', 'opened on a song without instruments'])('%s: the chosen synth and its held note stay when a song instrument changes', async (way) => {
+  if (way === 'opened to create') { twoInstruments(); await settle(); }
+  else {
+    cleanup();
+    act(() => store().loadInstruments([], { skipPreload: true }));
+    render(<EditInstrumentModal isOpen onClose={() => {}} />);
+    await settle();
+    expect(createDialogShown()).toBe(true);
+  }
+  act(() => change({ ...createTempInstrument('Vital') }));
+  await settle();
+  engine.invalidateInstrument.mockClear();
+  if (way !== 'opened to create') { twoInstruments(); await settle(); } // a song arrives
+  act(() => store().updateInstrument(1, { volume: -20 }));
+  act(() => store().setCurrentInstrument(2));
+  await settle();
+  expect(store().instruments.find(({ id }) => id === 1)?.volume).toBe(-20);
+  expect(createDialogShown(), 'the create dialog is still open').toBe(true);
+  expect([shown().id, shown().synthType]).toEqual([-1, 'Vital']);
+  expect(store().previewInstrument?.synthType).toBe('Vital');
+  expect(engine.invalidateInstrument).not.toHaveBeenCalledWith(-1);
+});
+
+it('opening the create dialog again starts at Sampler', async () => {
+  cleanup();
+  twoInstruments();
+  const view = render(<EditInstrumentModal isOpen createMode onClose={() => {}} />);
+  await settle();
+  act(() => change({ ...createTempInstrument('Vital') }));
+  view.rerender(<EditInstrumentModal isOpen={false} createMode onClose={() => {}} />);
+  await settle();
+  view.rerender(<EditInstrumentModal isOpen createMode onClose={() => {}} />);
+  await settle();
+  expect(createDialogShown()).toBe(true);
+  expect([shown().id, shown().synthType]).toEqual([-1, 'Sampler']);
+});
+
+it('the editor follows the chosen instrument, takes the first when it is gone, and offers a new one when none is left', async () => {
+  await openEditor();
+  expect(shown().id).toBe(1);
+  act(() => store().setCurrentInstrument(2));
+  await settle();
+  expect([createDialogShown(), shown().id]).toEqual([false, 2]);
+  act(() => store().deleteInstrument(2));
+  await settle();
+  expect([createDialogShown(), shown().id]).toEqual([false, 1]);
+  act(() => store().loadInstruments([], { skipPreload: true }));
+  await settle();
+  expect([createDialogShown(), shown().id]).toEqual([true, -1]);
 });

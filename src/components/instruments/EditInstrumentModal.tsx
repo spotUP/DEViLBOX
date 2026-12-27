@@ -124,34 +124,38 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // Timing mark: start (useUIStore.openModal) -> first painted frame.
   useEffect(() => { measureInstrumentEditorFirstPaint(); }, []);
 
-  // Reset to create mode when prop changes
+  const handleStartCreate = useCallback(() => {
+    setIsCreating(true);
+    setSelectedSynthType('Sampler');
+    setInstrumentName('Sampler');
+    setTempInstrument(createTempInstrument('Sampler'));
+  }, []);
+
+  // Start fresh when the dialog opens, and only then: a song change must not take the chosen synth away
   useEffect(() => {
-    requestAnimationFrame(() => {
-      if (isOpen && createMode) {
-        setIsCreating(true);
-        setSelectedSynthType('Sampler');
-        setInstrumentName('Sampler');
-        setTempInstrument(createTempInstrument('Sampler'));
-      } else if (isOpen && !createMode) {
-        if (instruments.length === 0) {
-          // No instruments exist - auto-enter create mode
-          setIsCreating(true);
-          setSelectedSynthType('Sampler');
-          setInstrumentName('Sampler');
-          setTempInstrument(createTempInstrument('Sampler'));
-        } else if (!currentInstrument) {
-          // Instruments exist but none selected - select first one
-          setIsCreating(false);
-          setTempInstrument(null);
-          setCurrentInstrument(instruments[0].id);
-        } else {
-          // Instrument already selected - just edit it
-          setIsCreating(false);
-          setTempInstrument(null);
-        }
+    if (!isOpen) return;
+    const frame = requestAnimationFrame(() => {
+      if (createMode) {
+        handleStartCreate();
+      } else {
+        setIsCreating(false);
+        setTempInstrument(null);
       }
     });
-  }, [isOpen, createMode, currentInstrument, instruments, setCurrentInstrument]);
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, createMode, handleStartCreate]);
+
+  // Edit mode always has an instrument: the first when the chosen one is gone, a new one when there is none
+  const firstInstrumentId = instruments[0]?.id;
+  const needsInstrument = isOpen && !createMode && !isCreating && !currentInstrument;
+  useEffect(() => {
+    if (!needsInstrument) return;
+    const frame = requestAnimationFrame(() => {
+      if (firstInstrumentId === undefined) handleStartCreate();
+      else setCurrentInstrument(firstInstrumentId);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [needsInstrument, firstInstrumentId, handleStartCreate, setCurrentInstrument]);
 
   // Set preview instrument for MIDI keyboard in create mode
   useEffect(() => {
@@ -281,14 +285,6 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
     }
     if (!live) engine.invalidateInstrument(-1);
   }, []);
-
-  // Handle switching to create mode
-  const handleStartCreate = () => {
-    setIsCreating(true);
-    setSelectedSynthType('Sampler');
-    setInstrumentName('Sampler');
-    setTempInstrument(createTempInstrument('Sampler'));
-  };
 
   // Handle synth type change from browse tab
   const handleSynthTypeChange = useCallback(() => {
