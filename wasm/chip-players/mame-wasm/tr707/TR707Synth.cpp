@@ -424,14 +424,15 @@ public:
         const DrumHit* hit = getDrumHit(midiNote);
         if (!hit) return;
 
-        float vel = std::max(0, std::min(127, velocity)) / 127.0f;
-        double accent_v = m_accentLevel * (0.5 + 0.5 * vel);
+        const double struck = velocityAccent(velocity);
+        double accent_v = m_accentLevel * struck;
         constexpr double R79 = RES_R(100);
 
         if (hit->is_cymbal) {
             int ci = hit->cymbal_index;
             // Reset counter and trigger EG
             m_cymbalCounter[ci] = 0;
+            m_voiceLevel[NUM_MUX_VOICES + ci] = { midiNote, struck };
             m_cymbalPlaying[ci] = true;
             // Charge pulse is < 1 sample (100Ω × 1μF = 100μs), pre-charge and release
             double target = accent_v * RES_VOLTAGE_DIVIDER(R79, CYMBAL_EG_R[ci]);
@@ -457,6 +458,7 @@ public:
 
             // Reset sample counter
             m_muxCounter[mv] = 0;
+            m_voiceLevel[mv] = { midiNote, struck };
             m_muxPlaying[mv] = true;
 
             // Trigger EG: charge pulse is < 1 sample (100Ω × 47nF = 4.7μs)
@@ -484,6 +486,13 @@ public:
         const DrumHit* hit = getDrumHit(midiNote);
         if (hit && hit->mix_channel == MC_HI_HAT) {
             // Open hi-hat note off could be treated as a choke
+        }
+    }
+
+    /** The level of the drum this key struck last, as the accent of noteOn sets it; 0 is silent. */
+    void setNoteVolume(int midiNote, int velocity) {
+        for (VoiceLevel& level : m_voiceLevel) {
+            if (level.key == midiNote) level.goal = velocity <= 0 ? 0.0 : velocityAccent(velocity) / level.struck;
         }
     }
 
@@ -668,7 +677,7 @@ public:
                 double audio = (128.0 - (double)sample) / 128.0;
 
                 // VCA: multiply by EG (normalized to 0-1 range)
-                double vca_out = audio * (v_eg / VCC);
+                double vca_out = audio * (v_eg / VCC) * m_voiceLevel[i].next();
 
                 // Determine mix channel
                 int mc;
@@ -729,7 +738,7 @@ public:
                 double hpf_out = m_cymbalHPF[i].process(audio);
 
                 // VCA with EG
-                double vca_out = hpf_out * (m_cymbalEG[i].current_v / VCC);
+                double vca_out = hpf_out * (m_cymbalEG[i].current_v / VCC) * m_voiceLevel[NUM_MUX_VOICES + i].next();
 
                 // Mix channel
                 int mc = (i == CV_CRASH) ? MC_CRASH : MC_RIDE;
@@ -787,6 +796,22 @@ private:
     int m_muxVariation[NUM_MUX_VOICES] = {};
     RC_EG m_muxEG[NUM_MUX_VOICES];
 
+    /** What a volume command makes of a drum that already sounds: the MUX voices, then the cymbals. */
+    struct VoiceLevel {
+        int key = -1;
+        double struck = 1.0;  // velocityAccent of the hit
+        double gain = 1.0;
+        double goal = 1.0;
+        /** Moves in steps of 1/128 per sample, against clicks. */
+        double next() {
+            gain = goal > gain ? std::min(goal, gain + 1.0 / 128) : std::max(goal, gain - 1.0 / 128);
+            return gain;
+        }
+    };
+    VoiceLevel m_voiceLevel[NUM_MUX_VOICES + NUM_CYMBAL_VOICES];
+
+    static double velocityAccent(int velocity) { return 0.5 + 0.5 * (std::max(0, std::min(127, velocity)) / 127.0f); }
+
     // Cymbal voice state
     uint16_t m_cymbalCounter[NUM_CYMBAL_VOICES] = {};
     bool m_cymbalPlaying[NUM_CYMBAL_VOICES] = {};
@@ -825,6 +850,7 @@ EMSCRIPTEN_BINDINGS(TR707) {
         .function("loadROM", &TR707Synth::loadROM)
         .function("noteOn", &TR707Synth::noteOn)
         .function("noteOff", &TR707Synth::noteOff)
+        .function("setNoteVolume", &TR707Synth::setNoteVolume)
         .function("allNotesOff", &TR707Synth::allNotesOff)
         .function("setParameter", &TR707Synth::setParameter)
         .function("setVolume", &TR707Synth::setVolume)

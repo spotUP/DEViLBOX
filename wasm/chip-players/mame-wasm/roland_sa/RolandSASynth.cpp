@@ -100,6 +100,11 @@ struct MIDIVoice {
     uint8_t midiNote = 0;
     uint8_t velocity = 0;
     bool releasing = false;
+    uint8_t offset = 0;      // level offset in the registers of its parts
+    uint8_t offsetGoal = 0;  // where a volume command sends it, one step per native sample
+    // A silent voice adds nothing: at the quietest offset the chip still leaves a constant, and the cleared registers of a
+    // voice no note has used yet step through the first wave page (up to 20 of 65536)
+    bool muted = true;
 };
 
 // ============================================================================
@@ -389,6 +394,9 @@ public:
         m_voices[voiceIdx].midiNote = note;
         m_voices[voiceIdx].velocity = velocity;
         m_voices[voiceIdx].releasing = false;
+        m_voices[voiceIdx].offset = m_voices[voiceIdx].offsetGoal = velocityOffset(velocity);
+        m_voices[voiceIdx].muted = false;
+        m_keyVoice[note & 127] = voiceIdx;
 
         // Configure voice registers
         const SAPreset& preset = sa_presets[m_currentPreset % NUM_PRESETS];
@@ -402,6 +410,15 @@ public:
                 releaseVoice(i);
             }
         }
+    }
+
+    /** The level of the newest held note on a key, on the curve of noteOn; 0 is silent. */
+    void setNoteVolume(int note, int velocity) {
+        const int i = m_keyVoice[note & 127];
+        MIDIVoice& voice = m_voices[i];
+        if (!voice.active || voice.releasing || voice.midiNote != note) return;
+        voice.velocity = std::max(0, std::min(127, velocity));
+        voice.offsetGoal = velocity <= 0 ? 0 : velocityOffset(voice.velocity);
     }
 
     /** Starts the wave of every held voice again, as flag bit 1 of a part does to its phase accumulator (IC9). */
@@ -520,6 +537,15 @@ private:
         m_outputAccum = 0;
 
         for (size_t voiceI = 0; voiceI < NUM_VOICES; voiceI++) {
+            MIDIVoice& voice = m_voices[voiceI];
+            if (voice.offset != voice.offsetGoal) {
+                voice.offset += voice.offsetGoal > voice.offset ? 1 : -1;
+                for (size_t p = 0; p < PARTS_PER_VOICE; p++) {
+                    uint8_t* part = &m_ctrl_mem[voiceI * 0x100 + p * 0x10];
+                    if (!BIT(part[6], 1)) part[7] = voice.offset;  // not the parts this sound leaves out
+                }
+                voice.muted = voice.offset == 0;
+            }
             for (size_t partI = 0; partI < PARTS_PER_VOICE; partI++) {
                 SA_Part& part = m_parts[voiceI][partI];
                 size_t mem_offset = voiceI * 0x100 + partI * 0x10;
@@ -635,7 +661,7 @@ private:
                         exp_val2 = exp_val2 - 0x8000;
                     int32_t exp_val = exp_val1 + exp_val2;
 
-                    m_outputAccum += exp_val;
+                    if (!voice.muted) m_outputAccum += exp_val;
                 }
             }
         }
@@ -661,13 +687,15 @@ private:
         }
     }
 
+    static uint8_t velocityOffset(int velocity) { return (uint8_t)(LOUDEST_OFFSET - (127 - velocity) / 2); }
+
     void setupVoice(int voiceIdx, int midiNote, int velocity, const SAPreset& preset) {
         size_t memOff = voiceIdx * 0x100;
 
         writePitch(voiceIdx, midiNote);
 
         // The offset adds to the envelope, and both are levels: higher is louder, 16 steps are 6 dB
-        uint8_t velOffset = (uint8_t)(LOUDEST_OFFSET - (127 - velocity) / 2);
+        uint8_t velOffset = velocityOffset(velocity);
 
         // Configure parts for this voice
         for (int p = 0; p < (int)preset.parts_used && p < (int)PARTS_PER_VOICE; p++) {
@@ -748,6 +776,7 @@ private:
 
     // MIDI voice state
     MIDIVoice m_voices[NUM_VOICES];
+    int m_keyVoice[128] = {0};  // The voice of the newest note on each key
 
     // Audio state
     float m_sampleRate = 44100.0f;
@@ -770,6 +799,7 @@ EMSCRIPTEN_BINDINGS(RolandSA) {
         .function("loadROM", &RolandSASynth::loadROM)
         .function("noteOn", &RolandSASynth::noteOn)
         .function("noteOff", &RolandSASynth::noteOff)
+        .function("setNoteVolume", &RolandSASynth::setNoteVolume)
         .function("allNotesOff", &RolandSASynth::allNotesOff)
         .function("phaseReset", &RolandSASynth::phaseReset)
         .function("setParameter", &RolandSASynth::setParameter)

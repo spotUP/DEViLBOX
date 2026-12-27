@@ -168,6 +168,9 @@ interface VoiceState {
   looping: boolean;
   stage: EnvStage;
   level: number;     // envelope level in the chip's 16-bit log volume space
+  loudness: number;  // velocity the level follows: the struck one until a volume command moves it, -Infinity for silence
+  out: number;       // level the chip was last sent to
+  order: number;     // counts key-ons: the newest note on a key has the highest
 }
 
 // VFX Patch structure
@@ -242,6 +245,9 @@ export class VFXSynth implements DevilboxSynth {
         looping: false,
         stage: 'off',
         level: 0,
+        loudness: 0,
+        out: 0,
+        order: 0,
       });
     }
   }
@@ -381,13 +387,14 @@ export class VFXSynth implements DevilboxSynth {
     const voice = this.voices[voiceIndex];
 
     voice.note = midiNote;
-    voice.velocity = Math.floor(velocity * 127);
+    voice.velocity = voice.loudness = Math.floor(velocity * 127);
+    voice.order = Math.max(...this.voices.map((v) => v.order)) + 1;
     voice.active = true;
 
     // An attack shorter than the first control block starts at full level (no 11 ms fade-in).
     const instant = vfxEnvSeconds(this.params.attack) < 0.002;
     voice.stage = instant ? 'decay' : 'attack';
-    voice.level = instant ? this.peakLevel(voice) : 0;
+    voice.level = voice.out = instant ? this.peakLevel(voice) : 0;
 
     this.setPage(voiceIndex);
     this.writeReg16(ES5506_DISPATCH.CONTROL, ES5506_CTRL.STOP);
@@ -408,6 +415,19 @@ export class VFXSynth implements DevilboxSynth {
     // Low page: run with loop, all-lowpass filter, bank bits 14-15
     this.setPage(voiceIndex);
     this.writeReg16(ES5506_DISPATCH.CONTROL, this.controlWord());
+  }
+
+  /** One key's level, so the other channels' notes keep theirs. The filter stays where the struck velocity put it. */
+  setKeyLevel(key: number, level: number, time: number): void {
+    this.whenLoaded(() => this.mameEngine.scheduleAt(this.handle, time, () => {
+      const held = this.voices.filter((v) => v.active && v.note === key).sort((a, b) => b.order - a.order);
+      if (held.length > 0) held[0].loudness = Math.floor(level * 127) || -Infinity;
+    }));
+  }
+
+  /** Level for the chip: the envelope, moved by a volume command on the velocity curve of peakLevel; 0 is silent. */
+  private outputLevel(voice: VoiceState): number {
+    return Math.max(0, voice.level - ((voice.velocity - voice.loudness) / 127) * 4 * 0x1000);
   }
 
   /** Write a 32-bit register (START/END/ACCUM) by its dispatch offset. */
@@ -474,7 +494,7 @@ export class VFXSynth implements DevilboxSynth {
     for (let i = 0; i < this.voices.length; i++) {
       const voice = this.voices[i];
       if (voice.stage === 'off') continue;
-      const from = voice.level;
+      const from = voice.out;
       const peak = this.peakLevel(voice);
       const sus = this.sustainLevel(peak);
       const span = Math.max(peak, 1);
@@ -501,7 +521,8 @@ export class VFXSynth implements DevilboxSynth {
         this.writeReg16(ES5506_DISPATCH.CONTROL, ES5506_CTRL.STOP);
         continue;
       }
-      const ramp = Math.max(-128, Math.min(127, Math.round((voice.level - from) / n)));
+      voice.out = this.outputLevel(voice);
+      const ramp = Math.max(-128, Math.min(127, Math.round((voice.out - from) / n)));
       this.writeReg16(ES5506_DISPATCH.LVOL, Math.round(from));
       this.writeReg16(ES5506_DISPATCH.RVOL, Math.round(from));
       this.writeReg16(ES5506_DISPATCH.LVRAMP, (ramp & 0xFF) << 8);

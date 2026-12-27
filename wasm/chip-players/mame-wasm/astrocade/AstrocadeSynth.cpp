@@ -268,6 +268,17 @@ public:
         }
     }
 
+    /** The level of the newest held note on a key, on the curve of noteOn; 0 is silent. */
+    void setNoteVolume(int midiNote, int velocity) {
+        int newest = -1;
+        for (int v = 0; v < 3; v++) {
+            if (m_voiceNote[v] == midiNote && (newest < 0 || m_voiceAge[v] > m_voiceAge[newest])) newest = v;
+        }
+        if (newest < 0) return;
+        m_voiceVelocity[newest] = velocity;
+        setVoiceVolume(newest, velocity <= 0 ? 0 : std::max(1, velocity * 15 / 127));
+    }
+
     void allNotesOff() {
         for (int v = 0; v < 3; v++) {
             m_voiceNote[v] = -1;
@@ -661,6 +672,7 @@ EMSCRIPTEN_BINDINGS(AstrocadeModule) {
         .function("process", &AstrocadeSynth::process)
         .function("noteOn", &AstrocadeSynth::noteOn)
         .function("noteOff", &AstrocadeSynth::noteOff)
+        .function("setNoteVolume", &AstrocadeSynth::setNoteVolume)
         .function("allNotesOff", &AstrocadeSynth::allNotesOff)
         .function("setParameter", &AstrocadeSynth::setParameter)
         .function("getParameter", &AstrocadeSynth::getParameter)

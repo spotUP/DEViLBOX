@@ -80,3 +80,43 @@ describe('VFXSynth named parameters', () => {
     expect(k1Closed!).toBeLessThan(k1Open!);
   });
 });
+
+describe('a volume command on one of two held VFX notes', () => {
+  const LVOL = 2, LVRAMP = 3, K1 = 9;
+  /** Two notes, 200 blocks, the command for the second, `blocks` more: the registers written after the command. */
+  async function play(velocity: number, level?: number, blocks = 200) {
+    writes.length = 0;
+    const synth = new VFXSynth();
+    await synth.init();
+    synth.triggerAttack(60, 0, 1);
+    synth.triggerAttack(66, 0, velocity);
+    const run = (count: number) => { for (let i = 0; i < count; i++) beforeBlock?.(512, 48000); };
+    run(200);
+    const before = last(1, LVOL)!;
+    writes.length = 0;
+    if (level !== undefined) synth.setKeyLevel(66, level, 0);
+    run(blocks);
+    const all = registers();
+    const values = (reg: number) => all.filter((r) => r.page === 1 && r.reg === reg).map((r) => r.value);
+    return { before, other: all.filter((r) => r.page === 0), levels: values(LVOL), ramps: values(LVRAMP), filter: values(K1) };
+  }
+
+  it('gives it the level of a note struck at that velocity, slides there, and leaves the other note and the filter', async () => {
+    const loud = await play(1);
+    const commanded = await play(1, 0.5);
+    const struck = await play(0.5);
+    expect(loud.levels.at(-1)! - struck.levels.at(-1)!).toBeGreaterThan(0x1000);
+    expect(Math.abs(commanded.levels.at(-1)! - struck.levels.at(-1)!)).toBeLessThanOrEqual(1);
+    expect(commanded.levels[0]).toBe(commanded.before);
+    expect(commanded.ramps[0]).not.toBe(0);
+    expect(commanded.other).toEqual(loud.other);
+    expect(commanded.filter).toEqual(loud.filter);
+  });
+
+  it('is silent at volume 0', async () => {
+    const silent = await play(1, 0);
+    expect(silent.before).toBeGreaterThan(0);
+    expect(silent.levels.at(-1)).toBe(0);
+    expect(silent.ramps.at(-1)).toBe(0);
+  });
+});

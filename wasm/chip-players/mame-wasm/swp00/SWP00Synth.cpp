@@ -830,6 +830,18 @@ public:
         }
     }
 
+    /** One held note's level, on the curve of noteOn; 0 is silent. The mixer slides there by itself. */
+    void setNoteVolume(int note, int velocity) {
+        for(int i = 0; i < MAX_POLY; i++) {
+            if(m_voice_active[i] && m_voice_midi_note[i] == note && !m_voice_in_release[i]) {
+                m_voice_velocity[i] = std::max(0, std::min(127, velocity)) / 127.0f;
+                m_mixer[i].glo_w((u8)((1.0f - m_voice_velocity[i]) * 0x60));
+                // The register ends just above silence, the level behind it does not
+                if(velocity <= 0) m_mixer[i].m_tglo = 0xfff;
+            }
+        }
+    }
+
     /** Starts the wave of every held voice again, as a key on does: envelope and filter start again too. */
     void phaseReset() {
         for (int i = 0; i < MAX_POLY; i++) {
@@ -1053,6 +1065,7 @@ EMSCRIPTEN_BINDINGS(SWP00Synth) {
         .function("noteOn", &SWP00Synth::noteOn)
         .function("setSampleOffset", &SWP00Synth::setSampleOffset)
         .function("noteOff", &SWP00Synth::noteOff)
+        .function("setNoteVolume", &SWP00Synth::setNoteVolume)
         .function("allNotesOff", &SWP00Synth::allNotesOff)
         .function("phaseReset", &SWP00Synth::phaseReset)
         .function("setParameter", &SWP00Synth::setParameter)

@@ -153,6 +153,11 @@ export class TR707Synth extends MAMEBaseSynth {
     });
   }
 
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.writeKeyLevel(midi, level, time);
+  }
+
   protected writeKeyOff(time: number | undefined, note: number): void {
     if (!this.workletNode || this._disposed) return;
     if (note !== this.currentNote) return; // the chip damps all drums at once: only the newest key does that

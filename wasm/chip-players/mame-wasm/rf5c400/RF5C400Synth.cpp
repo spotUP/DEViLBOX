@@ -115,6 +115,7 @@ public:
         if (ch < 0) ch = 0;
 
         m_channelNote[ch] = note;
+        m_keyChannel[note & 127] = ch;
         Channel& chan = m_channel[ch];
 
         // Calculate frequency from MIDI note
@@ -154,6 +155,15 @@ public:
                 }
             }
         }
+    }
+
+    /** The level of the newest held note on a key, on the curve of noteOn; 0 is silent. */
+    void setNoteVolume(int note, int velocity) {
+        const int ch = m_keyChannel[note & 127];
+        if (note == 0 || m_channelNote[ch] != note) return;
+        // 0xFF is the end of the volume table, where it reaches 0
+        const int attenuation = velocity <= 0 ? 0xFF : 127 - std::min(velocity, 127);
+        m_channel[ch].volume = (m_channel[ch].volume & 0xFF00) | attenuation;
     }
 
     /** Starts the wave of every held voice again, as a key on written to a playing channel does. */
@@ -267,6 +277,7 @@ private:
     // Channels
     Channel m_channel[32];
     int m_channelNote[32] = {0};
+    int m_keyChannel[128] = {0};  // The channel of the newest note on each key
 
     // State
     uint16_t m_status = 0;
@@ -562,6 +573,7 @@ EMSCRIPTEN_BINDINGS(RF5C400Module) {
         .function("setSampleOffset", &RF5C400Synth::setSampleOffset)
         .function("pitchBend", &RF5C400Synth::pitchBend)
         .function("noteOff", &RF5C400Synth::noteOff)
+        .function("setNoteVolume", &RF5C400Synth::setNoteVolume)
         .function("allNotesOff", &RF5C400Synth::allNotesOff)
         .function("phaseReset", &RF5C400Synth::phaseReset)
         .function("setParameter", &RF5C400Synth::setParameter)

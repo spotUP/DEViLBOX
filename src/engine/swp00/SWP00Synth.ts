@@ -57,6 +57,11 @@ export class SWP00Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOn', note, velocity: Math.floor(velocity * 127), time });
   }
 
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.writeKeyLevel(midi, level, time);
+  }
+
   private static readonly PARAM_IDS: Record<string, number> = {
     volume: 0, filter_cutoff: 1, attack: 2, release: 3,
   };

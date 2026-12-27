@@ -135,7 +135,7 @@ describe('the default sound of a MAME chip synth', () => {
     const soft = rms(withoutOffset(render()));
     release(synth);
     render();
-    expect(rms(withoutOffset(render()))).toBeLessThan(idle * 2);
+    expect(rms(withoutOffset(render()))).toBeLessThanOrEqual(idle * 2); // both are 0 when a silent voice adds nothing
     synth.triggerAttack(57, 0, 1);
     const hard = rms(withoutOffset(render()));
     expect(soft).toBeGreaterThan(idle * 5);

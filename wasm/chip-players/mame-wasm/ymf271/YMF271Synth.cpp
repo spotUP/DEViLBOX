@@ -311,7 +311,7 @@ public:
                     slot->fns = static_cast<int>(std::min(4095.0, std::round(fns)));
 
                     // Velocity takes level off the carrier, on top of its Total Level
-                    slot->velocity_tl = op == 3 ? 24 - static_cast<int>((velocity / 127.0f) * 24) : 0;
+                    slot->velocity_tl = op == 3 ? velocityLevel(velocity) : 0;
 
                     // Initialize envelope and LFO
                     init_envelope(slot);
@@ -322,6 +322,9 @@ public:
                     slot->stepptr = 0;
                 }
                 m_group_note[g] = note;
+                m_group_tl_goal[g] = velocityLevel(velocity);
+                m_group_mute[g] = m_group_mute_goal[g] = 0;
+                m_key_group[note & 127] = g;
                 return;
             }
         }
@@ -341,6 +344,14 @@ public:
                 }
             }
         }
+    }
+
+    /** The level of the newest note on a key, on the curve of noteOn; 0 is silent. */
+    void setNoteVolume(int note, int velocity) {
+        const int g = m_key_group[note & 127];
+        if (!m_isInitialized || !m_slots[g].active || m_group_note[g] != note) return;
+        m_group_tl_goal[g] = velocityLevel(std::max(0, std::min(127, velocity)));
+        m_group_mute_goal[g] = velocity <= 0 ? FULL_MUTE : 0;
     }
 
     /** Starts the wave of every held voice again, as a key on written to a playing slot does: the envelope starts again too. */
@@ -566,6 +577,15 @@ private:
     int m_lut_total_level[128];
     int m_lut_env_volume[256];
     int m_group_note[NUM_GROUPS] = {};  // MIDI note each group plays
+    int m_key_group[128] = {};          // The group of the newest note on each key
+
+    // A volume command moves the carrier's velocity level and, to and from silence, a mute in small steps
+    static constexpr int FULL_MUTE = 128;
+    int m_group_tl_goal[NUM_GROUPS] = {};
+    int m_group_mute[NUM_GROUPS] = {};
+    int m_group_mute_goal[NUM_GROUPS] = {};
+
+    static int velocityLevel(int velocity) { return 24 - static_cast<int>((velocity / 127.0f) * 24); }
 
     void reset_slot(YMF271Slot* slot) {
         std::memset(slot, 0, sizeof(YMF271Slot));
@@ -877,8 +897,14 @@ private:
 
     void process_4op_fm(int groupnum, int slot1, int slot2, int slot3, int slot4, int numSamples) {
         YMF271Slot* s1 = &m_slots[slot1];
+        uint8_t& velocity_tl = m_slots[slot4].velocity_tl;
+        const int tl_goal = m_group_tl_goal[groupnum];
+        int& mute = m_group_mute[groupnum];
+        const int mute_goal = m_group_mute_goal[groupnum];
 
         for (int i = 0; i < numSamples; i++) {
+            if (velocity_tl != tl_goal && (i & 3) == 0) velocity_tl += tl_goal > velocity_tl ? 1 : -1;
+            if (mute != mute_goal) mute += mute_goal > mute ? 1 : -1;
             int64_t output1 = 0, output2 = 0, output3 = 0, output4 = 0;
             int64_t phase_mod1, phase_mod2, phase_mod3;
 
@@ -1023,7 +1049,7 @@ private:
             }
 
             // Sum outputs and apply channel volumes
-            int64_t total = output1 + output2 + output3 + output4;
+            int64_t total = (output1 + output2 + output3 + output4) * (FULL_MUTE - mute) / FULL_MUTE;
             int64_t final_volume = calculate_slot_volume(s1);
 
             int64_t ch0_vol = (final_volume * m_lut_attenuation[s1->ch0_level]) >> 16;
@@ -1057,6 +1083,7 @@ EMSCRIPTEN_BINDINGS(ymf271_synth) {
         .function("pitchBend", &YMF271Synth::pitchBend)
         .function("setOperatorParam", &YMF271Synth::setOperatorParam)
         .function("noteOff", &YMF271Synth::noteOff)
+        .function("setNoteVolume", &YMF271Synth::setNoteVolume)
         .function("allNotesOff", &YMF271Synth::allNotesOff)
         .function("phaseReset", &YMF271Synth::phaseReset)
         .function("setParameter", &YMF271Synth::setParameter)
