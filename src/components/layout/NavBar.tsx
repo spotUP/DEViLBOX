@@ -340,17 +340,19 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
       {showSongTabs && <div data-song-tabs className={`flex px-3 ${calm ? 'items-end pt-1' : 'items-center py-1'} border-b border-dark-border bg-dark-bgTertiary`}>
         {/* Calm: the tabs stand on the row's bottom line, the Menu and + do not. */}
         <div className={`flex-shrink-0 mr-2 ${calm ? 'mb-1' : ''}`}><MainMenu /></div>
-        {/* Tabs: h-7, the height of the Menu and the + beside them (owner 2026-12-26). */}
+        {/* Tabs fill the row's height: the top edge of the Menu and the +, down to the row's bottom line (owner 2026-12-27).
+            Where the row centres its buttons that is the height of the Menu and the +. data-ft-free-height: the 24 px
+            control height of the pixel looks (card-look.css) made the tabs shorter than that and left them 4 px low. */}
         {/* scrollbar-hidden: the active tab's -mb-px overflows by 1px, which drew a vertical scrollbar beside the tab */}
-        <div className="flex items-center gap-1 overflow-x-auto scrollbar-hidden">
+        <div className="flex self-stretch gap-1 overflow-x-auto scrollbar-hidden">
           {n.tabs.map((tab) => (
-            <button data-ui="button"
+            <button data-ui="button" data-ft-free-height
               key={tab.id}
               onClick={() => n.setActiveTab(tab.id)}
               title={n.activeTabId === tab.id ? activeSongInfo.tooltip || undefined : undefined}
               onDoubleClick={() => startTabEdit(tab.id, tab.name)}
               className={`
-                group flex items-center gap-2 px-3 h-7 box-border rounded-t-md text-sm font-medium
+                group flex items-center gap-2 px-3 box-border rounded-t-md text-sm font-medium
                 transition-all duration-150 flex-shrink-0
                 ${n.activeTabId === tab.id
                   ? `${calm ? 'bg-dark-bgSecondary' : 'bg-dark-bg'} text-text-primary border-t border-x border-dark-border -mb-px`
