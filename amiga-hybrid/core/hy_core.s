@@ -3846,6 +3846,8 @@ hy_mix_block:
 
 .interpolated
         add.l   d3,ran_directInterpolated(a6)
+        swap    d1                      ; fraction in the low words: the loop needs no swap
+        swap    d5
         move.w  hs_second(a6),d4
         beq.s   .directInterpolated
         tst.w   hv_on(a2,d4.w)
@@ -3855,13 +3857,12 @@ hy_mix_block:
 .directInterpolated
         move.b  (a0,d0.l),d2
         move.b  1(a0,d0.l),d3
-        move.l  d1,d7
-        add.l   d5,d1
+        move.w  d1,d7
+        add.w   d5,d1
         addx.l  d6,d0
         ext.w   d2
         ext.w   d3
         sub.w   d2,d3
-        swap    d7
         lsr.w   #8,d7
         muls.w  d7,d3
         lsl.w   #8,d2
@@ -3873,20 +3874,19 @@ hy_mix_block:
         add.l   d3,(a1)+
         cmpa.l  a4,a1
         bne.s   .directInterpolated
-        bra.w   .ran
+        bra.w   .ranWord
 
 ; the same to the buses of both work memories, d4 apart like the gains
 ; cost table: directBoth
 .directBoth
         move.b  (a0,d0.l),d2
         move.b  1(a0,d0.l),d3
-        move.l  d1,d7
-        add.l   d5,d1
+        move.w  d1,d7
+        add.w   d5,d1
         addx.l  d6,d0
         ext.w   d2
         ext.w   d3
         sub.w   d2,d3
-        swap    d7
         lsr.w   #8,d7
         muls.w  d7,d3
         lsl.w   #8,d2
@@ -3905,7 +3905,7 @@ hy_mix_block:
         addq.l  #8,a1
         cmpa.l  a4,a1
         bne.s   .directBoth
-        bra.w   .ran
+        bra.w   .ranWord
 
 ; the same two to one channel of the four-channel output
 .mono   lea     (a1,d3.l*4),a4
@@ -3928,18 +3928,19 @@ hy_mix_block:
 
 .monoInterpolated
         add.l   d3,ran_directInterpolated(a6)
+        swap    d1                      ; fraction in the low words: the loop needs no swap
+        swap    d5
 
 ; cost table: directInterpolatedMono
 .directInterpolatedMono
         move.b  (a0,d0.l),d2
         move.b  1(a0,d0.l),d3
-        move.l  d1,d7
-        add.l   d5,d1
+        move.w  d1,d7
+        add.w   d5,d1
         addx.l  d6,d0
         ext.w   d2
         ext.w   d3
         sub.w   d2,d3
-        swap    d7
         lsr.w   #8,d7
         muls.w  d7,d3
         lsl.w   #8,d2
@@ -3948,7 +3949,7 @@ hy_mix_block:
         add.l   d2,(a1)+
         cmpa.l  a4,a1
         bne.s   .directInterpolatedMono
-        bra.w   .ran
+        bra.w   .ranWord
 
 .scratch
         lea     (a1,d3.l*2),a4
@@ -3969,18 +3970,19 @@ hy_mix_block:
 
 .scratchInterpolated
         add.l   d3,ran_sourceInterpolated(a6)
+        swap    d1                      ; fraction in the low words: the loop needs no swap
+        swap    d5
 
 ; cost table: sourceInterpolated
 .sourceInterpolated
         move.b  (a0,d0.l),d2
         move.b  1(a0,d0.l),d3
-        move.l  d1,d7
-        add.l   d5,d1
+        move.w  d1,d7
+        add.w   d5,d1
         addx.l  d6,d0
         ext.w   d2
         ext.w   d3
         sub.w   d2,d3
-        swap    d7
         lsr.w   #8,d7
         muls.w  d7,d3
         lsl.w   #8,d2
@@ -3989,6 +3991,8 @@ hy_mix_block:
         cmpa.l  a4,a1
         bne.s   .sourceInterpolated
 
+.ranWord
+        swap    d1                      ; back to the high word, the low word as it was
 .ran    move.l  d0,hv_pos(a2)
         move.l  d1,hv_frac(a2)
         tst.w   hs_todo(a6)

@@ -1015,9 +1015,9 @@ here is measured.
 | Voice | Cycles | Mark | Share at 28604 Hz | Share at 22030 Hz |
 |-------|--------|------|-------------------|-------------------|
 | Sample, plain | 12 | calculated | 0.69 % | 0.53 % |
-| Sample, interpolated | 22 | calculated | 1.26 % | 0.97 % |
+| Sample, interpolated | 21 | calculated | 1.20 % | 0.93 % |
 | Sample, plain, filter | 34 | calculated | 1.95 % | 1.50 % |
-| Sample, interpolated, filter | 44 | calculated | 2.52 % | 1.94 % |
+| Sample, interpolated, filter | 43 | calculated | 2.46 % | 1.90 % |
 | Synth, one oscillator, no filter | 15 | calculated | 0.86 % | 0.66 % |
 | Synth, one oscillator, filter | 34 | calculated | 1.95 % | 1.50 % |
 | Synth, two oscillators, filter | 42 | calculated | 2.40 % | 1.85 % |
@@ -1086,7 +1086,7 @@ toward the first figure.
 | 14-bit, no effects, synth voices (two oscillators, filter) | 27 / 18 | 36 / 24 |
 | 14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice | 26 / 17 | 34 / 22 |
 | 14-bit, no effects, acid voices | 22 / 14 | 30 / 19 |
-| 14-bit, no effects, interpolated sample voices | 59 / 39 | 78 / 51 |
+| 14-bit, no effects, interpolated sample voices | 62 / 40 | 81 / 53 |
 | 14-bit, no effects, plain sample voices | 93 / 60 | 122 / 80 |
 | 14-bit, all four send effects, synth voices each with one send | 23 / 14 | 30 / 19 |
 | Four 8-bit channels, no effects, synth voices | 29 / 19 | 39 / 25 |
@@ -1105,8 +1105,8 @@ Two whole songs, as examples (14-bit, calculated):
 | Song | Cycles | 28604 Hz | 22030 Hz |
 |------|--------|----------|----------|
 | Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 437.25 | 25.0 % (37.5 % times 1.5) | 19.3 % (28.9 %) |
-| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1211.5 | 69.3 % (104.0 % times 1.5) | 53.4 % (80.1 %) |
-| The same competition song, the pitch of all 8 synth voices moves every slice | 1235.5 | 70.7 % (106.0 % times 1.5) | 54.5 % (81.7 %) |
+| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1203.5 | 68.9 % (103.3 % times 1.5) | 53.0 % (79.6 %) |
+| The same competition song, the pitch of all 8 synth voices moves every slice | 1227.5 | 70.2 % (105.3 % times 1.5) | 54.1 % (81.1 %) |
 
 ### 11.5 Other targets
 
@@ -1118,9 +1118,9 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Loop or sum | 68060 | 68040 | 68030 | 68020 |
 |-------------|-------|-------|-------|-------|
 | Sample, plain | 12 | 45 | 96 | 99 |
-| Sample, interpolated | 22 | 75 | 162 | 167 |
+| Sample, interpolated | 21 | 73 | 158 | 163 |
 | Sample, plain, filter | 34 | 129 | 300 | 307 |
-| Sample, interpolated, filter | 44 | 159 | 358 | 365 |
+| Sample, interpolated, filter | 43 | 157 | 354 | 361 |
 | Synth, one oscillator, no filter | 15 | 51 | 124 | 131 |
 | Synth, one oscillator, filter | 34 | 130 | 302 | 309 |
 | Synth, unison 3, stereo, no filter | 44 | 147 | 344 | 354 |
