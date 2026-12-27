@@ -329,7 +329,8 @@ function _parse669(bytes: Uint8Array, filename: string): TrackerSong | null {
       loopEnd   = Math.min(hdr.loopEnd, hdr.length);
     }
 
-    const pcm = bytes.subarray(bytes.byteOffset + startOff, bytes.byteOffset + endOff);
+    // The file holds unsigned bytes (OpenMPT Load_669.cpp: SampleIO::unsignedPCM); createSamplerInstrument takes signed ones.
+    const pcm = bytes.subarray(startOff, endOff).map((b) => b ^ 0x80);
     return createSamplerInstrument(id, name, pcm, 64, SAMPLE_RATE, loopStart, loopEnd, true);
   });
 

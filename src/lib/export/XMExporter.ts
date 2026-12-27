@@ -9,6 +9,7 @@ import { effectToVolumeColumnByte } from '../tracker/volumeColumn';
 import { originalSampleIfUnchanged } from '../import/InstrumentConverter';
 import { XM_BODY_OFFSET, writeXMInstrumentBody, type XMInstrumentBody } from '../import/formats/xmInstrumentBody';
 import { extractPCM8 } from './modExport';
+import { dbToVolume64 } from '@/lib/import/formats/AmigaUtils';
 import { exportLoopPoints } from './exportLoopPoints';
 import { instrumentsBySlot } from './instrumentSlots';
 // EnvelopeConverter import removed - not currently used but available for future envelope export
@@ -331,8 +332,8 @@ async function convertSamplerToXMInstrument(
     // The buffer is a WAV file, as every importer and the sample editor store it.
     const rawPCM = (await extractPCM8(inst)).slice().buffer;
 
-    // Volume: inst.volume is dB (-60..0) → convert to 0-64
-    const volume = dbToXMVolume(inst.volume);
+    // Volume 0-64: an imported sample keeps the file's own volume and plays at 0 dB; else inst.volume in dB
+    const volume = inst.metadata?.modPlayback?.defaultVolume ?? dbToVolume64(inst.volume);
 
     // Finetune from detune (cents, -100..+100) → XM finetune (-128..+127)
     const finetune = Math.round(Math.max(-128, Math.min(127, sampleCfg.detune * 1.27)));
@@ -376,16 +377,6 @@ async function convertSamplerToXMInstrument(
 
   // No audio data available — write empty instrument placeholder
   return createEmptyXMInstrument(inst.name);
-}
-
-/**
- * Convert dB volume (instrument.volume is -60..0 dB) to XM sample volume 0-64
- */
-function dbToXMVolume(db: number): number {
-  if (db <= -60) return 0;
-  if (db >= 0) return 64;
-  // Linear approximation: 0 dB → 64, -60 dB → 0
-  return Math.round(((db + 60) / 60) * 64);
 }
 
 /**

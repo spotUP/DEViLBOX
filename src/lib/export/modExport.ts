@@ -26,7 +26,7 @@ import { droppedRowsWarnings, leftOutInstrumentsWarning } from './moduleSampleIn
 import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { bufferToAmigaPcm8 } from '@lib/audio/amigaPcm8';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
-import { ownFramesWav } from '@lib/import/formats/AmigaUtils';
+import { dbToVolume64, ownFramesWav } from '@lib/import/formats/AmigaUtils';
 import { exportLoopPoints } from './exportLoopPoints';
 import { instrumentUse, outsideModWarning, slotPitch } from './moduleSlotPitch';
 import { buildPSKcChunk } from '@/lib/amiga/pskcColors';
@@ -148,7 +148,7 @@ export async function exportSongToMOD(
     if (typeof defaultVolume === 'number') {
       vol = Math.max(0, Math.min(64, Math.round(defaultVolume)));
     } else if (inst?.volume !== undefined) {
-      vol = inst.volume <= -60 ? 0 : Math.round(Math.min(64, Math.max(0, ((inst.volume + 60) / 60) * 64)));
+      vol = dbToVolume64(inst.volume);
     }
     slots.push({
       name: (inst?.name ?? '').slice(0, 22),

@@ -23,6 +23,7 @@ import type { TrackerCell } from '@/types';
 import { SF_FX_ROW_OFFSET } from '@/lib/import/formats/soundFactoryGrid';
 import { sfEncodeEffects } from '@/lib/import/formats/soundFactoryEffects';
 import { BD_FX } from '@/lib/import/formats/benDaglishEffectGlyphs';
+import { exportLoopPoints } from './exportLoopPoints';
 import { writeSoundFactory } from '@/lib/import/formats/soundFactoryEdits';
 import {
   soundFactoryOpcodeFor, SOUND_FACTORY_EMPTY_INSTRUMENT, type SoundFactoryPitchParams,
@@ -83,7 +84,7 @@ function extractPcm(inst: { sample?: { audioBuffer?: ArrayBuffer; loop?: boolean
 
   const wav = new DataView(buf);
   const dataLen = wav.getUint32(40, true);
-  // A Sound Factory instrument loops its whole sample, so a looped sample ends at its
+  // A Sound Factory loop ends where the sample ends, so a looped sample is cut at its
   // loop end. pcm8ToWAV tiles short looped waves up to 512 frames for the browser;
   // without this cut an 8-word wave was written back as 512 words, which moves the
   // replayer's pitch (the cycle length) and its table-mode period.
@@ -299,7 +300,15 @@ function buildDefineInstrument(
   off += 3;
   // padding(1) = 1
   off += 1;
-  // DASR_SustainOffset(2) + DASR_ReleaseOffset(2) = 4
+  // DASR_SustainOffset(2) + DASR_ReleaseOffset(2), in words: the replayer plays to the release offset and loops from the
+  // sustain offset (soundfactory.c sf_start_note). Sustain offset 0 = the whole sample loops.
+  const loopStartWords = exportLoopPoints(inst?.sample, pcm.length).loopStart >> 1;
+  if (loopStartWords > 0 && loopStartWords < sampleLengthWords) {
+    out[off] = loopStartWords >> 8;
+    out[off + 1] = loopStartWords & 0xFF;
+    out[off + 2] = sampleLengthWords >> 8;
+    out[off + 3] = sampleLengthWords & 0xFF;
+  }
   off += 4;
 
   // Sample data (signed 8-bit)

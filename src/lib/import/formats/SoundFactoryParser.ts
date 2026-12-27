@@ -519,8 +519,13 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
         ? periodToFreq(instr.samplingPeriod)
         : periodToFreq(214);
 
-      const loopStart = isOneShot ? 0 : 0;
-      const loopEnd   = isOneShot ? 0 : rawPcm.length;
+      // With a sustain offset the replayer loops from it to the release offset, one-shot or not (soundfactory.c
+      // sf_start_note); without one it loops the whole sample.
+      const sustain = instr.params.dasrSustainOffset * 2;
+      const release = Math.min(instr.params.dasrReleaseOffset * 2, rawPcm.length);
+      const partLoop = sustain > 0 && release > sustain;
+      const loopStart = partLoop ? sustain : 0;
+      const loopEnd   = partLoop ? release : isOneShot ? 0 : rawPcm.length;
 
       // Period playback at the instrument's own multiplier: grid notes name the audible pitch
       // (soundFactoryPitch.ts), so note N must play the replayer's byte rate, not N's MOD rate.

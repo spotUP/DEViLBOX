@@ -65,6 +65,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument/defaults';
 import { encodeSoundFXCell } from '@/engine/uade/encoders/soundfxCellCodec';
 import { exportLoopPoints } from './exportLoopPoints';
+import { dbToVolume64 } from '@/lib/import/formats/AmigaUtils';
 import { withInstrumentSlots } from './instrumentSlots';
 
 export interface SoundFXExportResult {
@@ -128,12 +129,7 @@ export async function exportSoundFX(
 
         // Volume: instrument volume is in dB (-60 to 0), convert to 0-64
         let vol = 64;
-        if (inst.volume !== undefined && inst.volume <= -60) {
-          vol = 0;
-        } else if (inst.volume !== undefined) {
-          // -60..0 dB → 0..64 linear approximation
-          vol = Math.round(Math.min(64, Math.max(0, ((inst.volume + 60) / 60) * 64)));
-        }
+        if (inst.volume !== undefined) vol = dbToVolume64(inst.volume);
 
         // The parser stores the 0-64 volume as defaultVolume; the dB value rounds (63 -> 64).
         const defVol = inst.metadata?.modPlayback?.defaultVolume;

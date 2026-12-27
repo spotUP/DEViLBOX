@@ -198,6 +198,11 @@ export function createSamplerInstrument(
 /** Paula's PAL rate at period 428, the C-2 an Amiga sampler instrument sounds at unshifted. */
 export const AMIGA_RATE_AT_C2 = 8287;
 
+/** An instrument volume in dB back to a format's 0-64 volume: the inverse of the dB value the importers store (20 log10(v / 64)). */
+export function dbToVolume64(db: number): number {
+  return Math.round(64 * Math.min(1, 10 ** (db / 20)));
+}
+
 /**
  * The instrument shape of createSamplerInstrument for a format whose samples
  * are already a WAV (16-bit or decoded PCM). Every sampler instrument a parser

@@ -351,9 +351,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     const loopS   = hasLoop ? loopStart : 0;
     const loopE   = hasLoop ? loopEnd   : 0;
 
-    // PCM is 8-bit unsigned (SampleIO::unsignedPCM in OpenMPT)
-    // createSamplerInstrument expects unsigned 8-bit — pass directly
-    const rawPcm = bytes.subarray(sampleCursor, sampleCursor + length);
+    // The file holds unsigned bytes (OpenMPT Load_c67.cpp: SampleIO::unsignedPCM); createSamplerInstrument takes signed ones.
+    const rawPcm = bytes.subarray(sampleCursor, sampleCursor + length).map((b) => b ^ 0x80);
     sampleCursor += length;
 
     instruments.push(

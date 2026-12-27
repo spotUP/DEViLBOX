@@ -163,11 +163,18 @@ function extractSample(
   inst: TrackerSong['instruments'][number],
   warnings: string[],
 ): SampleData | null {
-  const name = (inst.name || '').slice(0, 30);
-  if (!name) return null;
+  // The file holds a loop header and data for every sample with a name, and none for one without (Load_ftm.cpp:464).
+  // So a named one without audio gets an empty block, and one with audio but no name cannot be stored. The original
+  // player takes a name of spaces for no name (facethemusic.c has_name).
+  const name = (inst.name || '').slice(0, 30).trimEnd();
+  const silent: SampleData | null = name ? { name, pcm: new Uint8Array(0), loopStartWords: 0, loopLengthWords: 0 } : null;
 
   const sample = inst.sample;
-  if (!sample?.audioBuffer) return null;
+  if (!sample?.audioBuffer) return silent;
+  if (!name) {
+    warnings.push(`Instrument ${inst.id}: its sample is left out, Face The Music stores only samples with a name. Name the instrument to keep it.`);
+    return null;
+  }
 
   // Decode WAV audioBuffer to 8-bit signed PCM
   const wav = new DataView(sample.audioBuffer);
@@ -183,7 +190,7 @@ function extractSample(
   if (dataLen === 0 || dataOffset + dataLen > wav.byteLength) {
     dataLen = wav.byteLength - dataOffset;
   }
-  if (dataLen <= 0) return null;
+  if (dataLen <= 0) return silent;
 
   // Determine bits per sample from WAV header
   let bitsPerSample = 16;
@@ -194,7 +201,7 @@ function extractSample(
   let frames: number;
   const bytesPerFrame = bitsPerSample / 8;
   frames = Math.floor(dataLen / bytesPerFrame);
-  if (frames <= 0) return null;
+  if (frames <= 1) return silent;
 
   // Ensure even length (FTM stores lengths in words)
   if (frames % 2 !== 0) frames--;
@@ -223,12 +230,13 @@ function extractSample(
     warnings.push(`Sample "${name}": loop points clamped to fit PCM length.`);
   }
 
-  return {
-    name,
-    pcm,
-    loopStartWords: Math.floor(clampedLoopStart / 2),
-    loopLengthWords: clampedLoopLength > 0 ? Math.floor(clampedLoopLength / 2) : Math.floor(frames / 2),
-  };
+  // The data length is loop start + loop length (Load_ftm.cpp:469): nothing after the loop end is stored, and a sample
+  // without a loop is all "start" with loop length 0.
+  const loopLengthWords = Math.min(0xFFFF, clampedLoopLength >> 1);
+  const loopStartWords = Math.min(0xFFFF, (loopLengthWords > 0 ? clampedLoopStart : frames) >> 1);
+  if (loopLengthWords === 0 && frames > 0x1FFFE) warnings.push(`Sample "${name}": cut to 131070 bytes, the longest Face The Music holds.`);
+
+  return { name, pcm: pcm.subarray(0, (loopStartWords + loopLengthWords) * 2), loopStartWords, loopLengthWords };
 }
 
 // -- Main exporter -----------------------------------------------------------
@@ -369,7 +377,7 @@ export async function exportFaceTheMusic(
 
   for (let s = 0; s < numSamples; s++) {
     const sd = samples[s];
-    const name = sd?.name || song.instruments[s]?.name || '';
+    const name = sd?.name ?? '';
     writeString(view, pos, name.slice(0, 30), 30);
     pos += 30;
     writeU8(view, pos, 0);                     pos += 1; // unknown

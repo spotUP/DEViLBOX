@@ -23,6 +23,7 @@ import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeIMSCell } from '@/engine/uade/encoders/IMSEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { dbToVolume64 } from '@/lib/import/formats/AmigaUtils';
 import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -107,7 +108,8 @@ export async function exportIMS(
           if (chunkSize & 1) dataOffset++;
         }
         const frames = Math.floor(dataLen / 2);
-        const pcm = new Uint8Array(frames);
+        // The header counts words: an odd sample gets a silent last byte, or every later sample is read one byte early.
+        const pcm = new Uint8Array(frames + (frames & 1));
         for (let j = 0; j < frames; j++) {
           const s16 = wav.getInt16(dataOffset + j * 2, true);
           pcm[j] = (s16 >> 8) & 0xFF; // 16-bit signed -> 8-bit signed (two's complement)
@@ -134,10 +136,7 @@ export async function exportIMS(
         }
 
         // Volume: convert from dB (-60..0) to 0-64
-        const vol = inst?.volume != null
-          ? Math.round(Math.pow(10, inst.volume / 20) * 64)
-          : 64;
-        sampleVolumes.push(Math.max(0, Math.min(64, vol)));
+        sampleVolumes.push(inst.volume != null ? dbToVolume64(inst.volume) : 64);
       } else {
         samplePCMs.push(new Uint8Array(0));
         sampleLengths.push(0);

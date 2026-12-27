@@ -127,11 +127,12 @@ export async function exportSTX(input: TrackerSong): Promise<STXExportResult> {
   const smp = Array.from({ length: numSamples }, (_, s) => {
     const inst = song.instruments[s];
     const oh = origSmpPtr(s);
-    const hasOrig = oh !== 0 && oh + SAMPLE_HDR <= src.length;
+    const frames = wavFrames(inst?.sample?.audioBuffer);
+    // A slot that holds no sample in the module (type 0 = empty) and got one since is written as a new slot.
+    const hasOrig = oh !== 0 && oh + SAMPLE_HDR <= src.length && !(src[oh] !== 1 && frames && frames.length > 0);
     const hdr = hasOrig ? src.slice(oh, oh + SAMPLE_HDR) : new Uint8Array(SAMPLE_HDR);
     const hv = new DataView(hdr.buffer);
     if (!hasOrig) { hdr[0] = 1; hdr.set([0x53, 0x43, 0x52, 0x53], 76); hv.setUint32(32, 8363, true); }
-    const frames = wavFrames(inst?.sample?.audioBuffer);
     const origType = hasOrig ? hdr[0] : 0;
     const dp = (hdr[13] << 16 | hdr[15] << 8 | hdr[14]) * 16;
     const origLen = hv.getUint32(16, true);

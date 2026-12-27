@@ -9,12 +9,9 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { MED_NOTE_BASE_TRANSPOSE } from '@/lib/import/formats/MEDParser';
 import { unpackMmdc, repackMmdc } from '@/lib/import/formats/mmdcCodec';
-import { exportLoopPoints } from './exportLoopPoints';
 import { withInstrumentSlots } from './instrumentSlots';
+import { MED_SONG_SIZE, medSamples, medSamplesSize, writeMedSamples, writeMedSong } from './medSong';
 
-function writeU16BE(view: DataView, off: number, val: number): void {
-  view.setUint16(off, val, false);
-}
 function writeU32BE(view: DataView, off: number, val: number): void {
   view.setUint32(off, val, false);
 }
@@ -112,34 +109,11 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
   if (patched) return patched;
   const nChannels = Math.min(4, song.numChannels);
   const nBlocks   = song.patterns.length;
-  const nInstrs   = Math.min(63, song.instruments.length);
-  const songLen   = Math.min(256, song.songPositions.length);
 
-  // ── Collect sample PCMs ─────────────────────────────────────────────────
-  const samplePCMs: Uint8Array[] = [];
-  for (let i = 0; i < nInstrs; i++) {
-    const inst = song.instruments[i];
-    if (inst?.sample?.audioBuffer) {
-      // Decode WAV 16-bit → 8-bit signed
-      const wav = new DataView(inst.sample.audioBuffer);
-      const dataLen = wav.getUint32(40, true);
-      const frames  = Math.floor(dataLen / 2);
-      const pcm = new Uint8Array(frames);
-      for (let j = 0; j < frames; j++) {
-        const s16 = wav.getInt16(44 + j * 2, true);
-        pcm[j] = ((s16 >> 8) + 128) & 0xFF;
-      }
-      samplePCMs.push(pcm);
-    } else {
-      samplePCMs.push(new Uint8Array(0));
-    }
-  }
+  const samples = medSamples(song.instruments.slice(0, 63));
 
   // ── Calculate offsets ───────────────────────────────────────────────────
   const HEADER_SIZE   = 52;            // MMD0 file header
-  const INSTR_SIZE    = 63 * 8;        // 63 InstrHdr entries
-  const SONG_MISC     = 268;           // Rest of MMD0Song (numblocks + playseq + etc.)
-  const SONG_SIZE     = INSTR_SIZE + SONG_MISC;
   const BLOCK_PTRS    = nBlocks * 4;   // Block pointer array
 
   // Each MMD0 block: 2-byte header (u8 numtracks, u8 numlines-1) + numlines * nChannels * 3
@@ -149,13 +123,12 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
   });
   const totalBlockBytes = blockSizes.reduce((a, b) => a + b, 0);
 
-  const sampleTotalBytes = samplePCMs.reduce((a, p) => a + ((p.length + 1) & ~1), 0);
-
   const songOffset   = HEADER_SIZE;
-  const blockPtrOff  = songOffset + SONG_SIZE;
+  const blockPtrOff  = songOffset + MED_SONG_SIZE;
   const blockDataOff = blockPtrOff + BLOCK_PTRS;
-  const sampleDataOff = blockDataOff + totalBlockBytes;
-  const totalSize    = sampleDataOff + sampleTotalBytes;
+  // The pointers behind it are 32-bit words: keep them on an even place.
+  const sampleArrOff = (blockDataOff + totalBlockBytes + 1) & ~1;
+  const totalSize = sampleArrOff + medSamplesSize(samples);
 
   const output = new Uint8Array(totalSize);
   const view = new DataView(output.buffer);
@@ -165,39 +138,10 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
   writeU32BE(view, 4, totalSize);
   writeU32BE(view, 8, songOffset);      // → MMD0Song
   writeU32BE(view, 16, blockPtrOff);    // → block pointer array
-  // Bytes 12, 20-51: unused (zeros)
+  writeU32BE(view, 24, sampleArrOff);   // → sample pointer array
+  // Bytes 12, 20-23, 28-51: unused (zeros)
 
-  // ── Write MMD0Song ──────────────────────────────────────────────────────
-  let so = songOffset;
-
-  // InstrHdr array (63 × 8 bytes)
-  for (let i = 0; i < 63; i++) {
-    const base = so + i * 8;
-    if (i < nInstrs) {
-      const pcm = samplePCMs[i];
-      writeU32BE(view, base, Math.ceil(pcm.length / 2));  // Length in words
-      view.setUint8(base + 4, 0);                          // type=0 (sample)
-      view.setUint8(base + 5, 64);                         // volume=64
-
-      const inst = song.instruments[i];
-      const { loopStart, loopEnd } = exportLoopPoints(inst?.sample, pcm.length);
-      writeU16BE(view, base + 6, Math.ceil(loopStart / 2));
-      writeU16BE(view, base + 8, Math.ceil(Math.max(0, loopEnd - loopStart) / 2));
-    }
-  }
-  so += INSTR_SIZE;
-
-  // numblocks + songlen + playseq
-  writeU16BE(view, so, nBlocks);
-  writeU16BE(view, so + 2, songLen);
-  for (let i = 0; i < 256; i++) {
-    output[so + 4 + i] = i < songLen ? (song.songPositions[i] ?? 0) : 0;
-  }
-  writeU16BE(view, so + 260, song.initialBPM ?? 125);  // deftempo
-  output[so + 263] = 0;                                  // playtransp
-  output[so + 264] = song.initialSpeed ?? 6;             // tempo2
-  output[so + 265] = nInstrs;                            // numsamples
-  so += SONG_MISC;
+  writeMedSong(view, songOffset, song, samples);
 
   // ── Write block pointer array ────────────────────────────────────────────
   let blockOff = blockDataOff;
@@ -247,13 +191,7 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
     }
   }
 
-  // ── Write sample data ────────────────────────────────────────────────────
-  let spos = sampleDataOff;
-  for (const pcm of samplePCMs) {
-    output.set(pcm, spos);
-    spos += pcm.length;
-    if (pcm.length & 1) spos++; // Word align
-  }
+  writeMedSamples(view, sampleArrOff, samples);
 
   return output.buffer;
 }
