@@ -69,6 +69,9 @@ describe('Up Rough Ting voice section in the desktop view', () => {
     turn(container, 'duck3', 'End');
     press('Loop of Slot 3');
     expect(config.voice?.values).toMatchObject({ sound3: 2, playMode3: 2, duck3: 10000, loop3: 1 });
+    // the sound in a slot brought the Sample row it is heard through
+    expect(config.voice?.rows?.map((r) => r.effect)).toEqual([10]);
+    press('Remove row 1');
 
     press('Add effect Delay');
     press('Add effect Reverb');

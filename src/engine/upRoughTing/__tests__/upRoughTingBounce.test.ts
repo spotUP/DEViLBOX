@@ -89,9 +89,9 @@ describe('Up Rough Ting: Bounce to Pad', () => {
       expect(done.pad).toBe(-1);
       expect(done.config).toBe(kit);
     }
-    // one empty pad, in a group whose send is up
-    const { 5: _empty, ...rest } = full.pad!, sent = { ...full, pad: rest };
-    const refused = withTingBounce(sent, 0, null, made);
+    // one empty pad, in a group that sends another amount than the printed pad's
+    const { 5: _empty, ...rest } = full.pad!, sent = withTingValue(withTingValue({ ...full, pad: rest }, 'group', 1, 'effectSend', 60), 'pad', 5, 'sound', 0);
+    const refused = withTingBounce(sent, 12, null, made);
     expect(refused.problem).toContain('Effect Send');
     expect(refused.config).toBe(sent);
     // with the send at 0 it is taken, and every other pad is as it was
@@ -102,4 +102,14 @@ describe('Up Rough Ting: Bounce to Pad', () => {
     expect(done.config.sounds?.[0]).toBe(open.sounds?.[0]);
     expect(withTingBounce({ sounds: [hit()] }, 0, null, made).problem).toBe('No sound on this pad');
   });
+
+  it('where every bank sends, the new pad gets the print without the effect and sounds as the old one', async () => {
+    const wet = withOnlyTingEffect([1, 2, 3].reduce((kit, bank) => withTingValue(kit, 'group', bank, 'effectSend', 128), KIT), REVERB);
+    const goes = withTingBounce(wet, 0);
+    expect([goes.pad, goes.dry]).toEqual([1, true]);
+    const done = withTingBounce(wet, 0, null, { ...await print(withOnlyTingEffect(wet, 0), 0), name: 'x', dry: true });
+    const off = apart(heard(await print(done.config, 1)), heard(await print(wet, 0)));
+    console.log(`bounce in a kit where every bank sends: ${off.toFixed(1)} dB from the old pad`);
+    expect(off).toBeLessThan(-15);
+  }, 120_000);
 });

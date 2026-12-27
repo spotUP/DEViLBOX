@@ -462,7 +462,7 @@ const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: bool
   const second = Math.max(168, width - 106), name = d.name(d.pad);
   // the same function as the bounce itself: the key says beforehand which pad gets the print, or why none does
   const bounce = withTingBounce(d.config, d.pad);
-  const lands = bounce.problem ?? `The print goes to ${tingPadName(bounce.pad)}`;
+  const lands = bounce.problem ?? `The print goes to ${tingPadName(bounce.pad)}${bounce.dry ? ', without the main effects: its bank adds them' : ''}`;
   // the same function as the chop itself: the plate says beforehand which pads it fills, or why it cannot
   const chop = withTingChop(d.config, d.pad, parts);
   const fills = chop.problem ?? `Fills ${tingPadName(chop.pads[0])} to ${tingPadName(chop.pads[parts - 1])}`;

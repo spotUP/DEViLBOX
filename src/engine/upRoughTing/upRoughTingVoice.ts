@@ -36,6 +36,14 @@ export const TING_VOICE_EFFECTS: readonly TingVoiceEffect[] = [
   effect('SAMPLE', 'Sample', ['speed', 0, 4 * U, U], ['pitch', -24 * U, 24 * U, 0], ['level', 0, U, U / 2], ['balance', 0, U, U / 2]),
   effect('EQUALIZER', 'Equalizer', ['cutoff', 0, U, 0], ['Q', 0, U, 0], ['gain', -U, U, 0]),
 ];
+const SAMPLE_EFFECT = TING_VOICE_EFFECTS.findIndex((e) => e.name === 'SAMPLE');
+/** What a new row holds where the start values of the core change nothing. They go in the row: a saved row without them keeps the core's. */
+const ROW_STARTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  HIGHPASS: { cutoff: 3 * U / 10 },
+  LOWPASS: { cutoff: 4 * U / 10 },
+  HARMONY: { pitch: 3 * U / 2 },
+  EQUALIZER: { cutoff: 4 * U / 10, gain: U / 2 },
+};
 /** What handle or shake move when they aim at the LFO, in the core's order. */
 export const TING_VOICE_LFO_PARAMS: readonly string[] = ['depth', 'speed', 'phase'];
 const SHAPES = ['Sine', 'Square', 'Sawtooth', 'Random'] as const;
@@ -104,7 +112,10 @@ export const tingVoiceValue = (config: UpRoughTingConfig, key: string): number =
 export function withTingVoiceValue(config: UpRoughTingConfig, key: string, value: number): UpRoughTingConfig {
   const p = tingVoiceParam(key);
   if (!p || !Number.isFinite(value)) return config;
-  return withVoice(config, { values: { ...voiceOf(config).values, [key]: clamp(value, p.min, p.max) } });
+  const next = withVoice(config, { values: { ...voiceOf(config).values, [key]: clamp(value, p.min, p.max) } });
+  // a slot is heard through a SAMPLE row: the first sound in a slot brings one
+  return /^sound\d/.test(key) && value >= 1 && !tingVoiceValue(config, key) && !rowsOf(next).some((r) => r.effect === SAMPLE_EFFECT)
+    ? withTingVoiceEffect(next, rowsOf(next).length, SAMPLE_EFFECT) : next;
 }
 
 export const tingVoiceRows = rowsOf;
@@ -133,13 +144,15 @@ function moved(config: UpRoughTingConfig, rows: TingVoiceRow[], to: (row: number
   return { ...config, voice: next };
 }
 
-/** Puts an effect in a row, with its start values; `at` behind the last row adds one. What aimed at the old effect lets go. */
+/** Puts an effect in a row, with values that are heard; `at` behind the last row adds one. What aimed at the old effect lets go. */
 export function withTingVoiceEffect(config: UpRoughTingConfig, at: number, effectNumber: number): UpRoughTingConfig {
   const rows = rowsOf(config);
   if (!(at >= 0 && at <= rows.length && at < TING_VOICE_ROWS) || !TING_VOICE_EFFECTS[effectNumber]) return config;
   if (rows[at]?.effect === effectNumber) return config;
   const next = [...rows];
-  next[at] = { effect: effectNumber, ...(rows[at]?.bus && { bus: rows[at].bus }) };
+  const { name, params } = TING_VOICE_EFFECTS[effectNumber];
+  const values = Object.fromEntries(Object.entries(ROW_STARTS[name] ?? {}).map(([key, value]) => [params.findIndex((p) => p.key === key), value]));
+  next[at] = { effect: effectNumber, ...(rows[at]?.bus && { bus: rows[at].bus }), ...(ROW_STARTS[name] && { values }) };
   return moved(config, next, (r) => (r === at ? undefined : r));
 }
 
@@ -170,7 +183,7 @@ export function tingVoiceDepthRange(config: UpRoughTingConfig, target: Pick<Ting
   return p ? p.high - p.low : 0;
 }
 
-/** Where handle, shake or the LFO goes; no target = nowhere. */
+/** Where handle, shake or the LFO goes; no target = nowhere. A new aim with depth 0 gets half the way, to the side with more room. */
 export function withTingVoiceTarget(config: UpRoughTingConfig, mover: TingVoiceMover, target: TingVoiceTarget | undefined): UpRoughTingConfig {
   const next: UpRoughTingVoice = { ...voiceOf(config) };
   delete next[mover];
@@ -178,7 +191,10 @@ export function withTingVoiceTarget(config: UpRoughTingConfig, mover: TingVoiceM
     const lfo = !!target.lfo && mover !== 'lfo';
     if (lfo ? !TING_VOICE_LFO_PARAMS[target.param] : !tingVoiceRowParam(config, target.row, target.param)) return config;
     const range = tingVoiceDepthRange(config, { ...target, lfo });
-    next[mover] = { row: lfo ? 0 : target.row, param: target.param, depth: clamp(target.depth, -range, range), ...(lfo && { lfo }) };
+    const row = lfo ? 0 : target.row, now = voiceOf(config)[mover], kept = now?.row === row && now.param === target.param && !!now.lfo === lfo;
+    const p = lfo ? undefined : tingVoiceRowParam(config, row, target.param);
+    const start = p && tingVoiceRowValue(config, row, target.param) > (p.low + p.high) / 2 ? -range / 2 : range / 2;
+    next[mover] = { row, param: target.param, depth: clamp(target.depth || (kept ? 0 : start), -range, range), ...(lfo && { lfo }) };
   }
   return { ...config, voice: next };
 }

@@ -211,15 +211,16 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
 
   /** Bounce to Pad: the print takes a moment, so it lands in the kit of that moment. One undo step; no filled pad is taken. */
   const bounce = (): void => {
-    const { problem } = withTingBounce(config, pad, openPack());
+    const { problem, dry } = withTingBounce(config, pad, openPack());
     if (problem) { notify.warning(`Bounce to Pad: ${problem}`); return; }
     const from = tingPadName(pad);
-    void tingOfflineHost().then((host) => printTingPad(host, config, pad)).then((print) => {
+    void tingOfflineHost().then((host) => printTingPad(host, dry ? withOnlyTingEffect(config, 0) : config, pad)).then((print) => {
       if (!print) { notify.warning(`Bounce to Pad: pad ${from} made no sound`); return; }
       let done = withTingBounce(config, pad, openPack());
-      replaceKit(`Bounce pad ${from} to a pad`, (now) => (done = withTingBounce(now, pad, openPack(), { ...print, name: `Bounce of ${from}` })).config);
+      replaceKit(`Bounce pad ${from} to a pad`, (now) => (done = withTingBounce(now, pad, openPack(), { ...print, dry, name: `Bounce of ${from}` })).config);
       if (done.problem) notify.warning(`Bounce to Pad: ${done.problem}`);
-      else notify.success(`Printed pad ${from} with its effects onto pad ${tingPadName(done.pad)}, which plays it dry. Undo takes it away`);
+      else notify.success(dry ? `Printed pad ${from} onto pad ${tingPadName(done.pad)}, whose bank adds the main effects as it plays. Undo takes it away`
+        : `Printed pad ${from} with its effects onto pad ${tingPadName(done.pad)}, which plays it dry. Undo takes it away`);
     }).catch(() => notify.error('Bounce to Pad: the sound could not be printed'));
   };
 

@@ -39,7 +39,7 @@ function oneEffect(config: UpRoughTingConfig, block: UpRoughTingBlock, index: nu
 
 /** `playMode` of a pad that loops. */
 export const TING_PLAY_LOOP = 3;
-const TIME_TEMPO = 1;
+const TIME_TEMPO = 1, TIME_BARS = 2;
 /**
  * The start value of a time control that was never set, on a Loop pad with a sound: it follows the tempo. Without a tempo from its file
  * the sound counts as 1, 2, 4, 8... beats, whichever is nearest to the tempo of the song. The panel shows both, the user corrects them.
@@ -94,11 +94,53 @@ export function tingRange(config: UpRoughTingConfig, block: UpRoughTingBlock, in
   return p ? [p.min, p.max] : [0, 0];
 }
 
-export function withTingValue(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string, value: number): UpRoughTingConfig {
+function stored(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string, value: number): UpRoughTingConfig {
   const p = tingParam(block, key);
   if (!p || !(index >= 0 && index < UP_ROUGH_TING_BLOCKS[block]) || !Number.isFinite(value)) return config;
   const whole = Math.min(p.max, Math.max(p.min, Math.round(value)));
   return { ...config, [block]: { ...config[block], [index]: { ...config[block]?.[index], [key]: whole } } };
+}
+
+/** The Send a bank gets when nobody chose one: half the sound itself, half the effect. */
+const SEND_START = 128;
+const holdsSound = (config: UpRoughTingConfig, pad: number): boolean => tingSynthOf(config, pad) > 0 || !!tingSoundOf(config, pad);
+const filledPads = (config: UpRoughTingConfig): number[] => Array.from({ length: UP_ROUGH_TING_BLOCKS.pad }, (_, pad) => pad).filter((pad) => holdsSound(config, pad));
+
+/** An effect is on and no bank sends to it: the banks that hold sounds do. A Send that was moved, also to 0, stays. */
+function withSends(config: UpRoughTingConfig): UpRoughTingConfig {
+  const banks = Array.from({ length: UP_ROUGH_TING_BLOCKS.group }, (_, bank) => bank);
+  if (!tingEffectBits(config) || banks.some((bank) => tingValue(config, 'group', bank, 'effectSend'))) return config;
+  const filled = new Set(filledPads(config).map((pad) => Math.floor(pad / TING_GROUP_PADS)));
+  return banks.filter((bank) => filled.has(bank) && config.group?.[bank]?.effectSend === undefined)
+    .reduce((next, bank) => stored(next, 'group', bank, 'effectSend', SEND_START), config);
+}
+
+const ALL_BANKS = 15;
+const firstSource = (config: UpRoughTingConfig): number => (filledPads(config)[0] ?? -1) + 1;
+const SIDECHAIN: readonly (readonly [string, (config: UpRoughTingConfig) => number])[] = [['duckSource', firstSource], ['duckTargets', () => ALL_BANKS]];
+const TEMPO_TIME = [['timeMode', () => TIME_TEMPO]] as const;
+/** A control that is silent while another one stands at 0, and what that other one gets when the control is moved; 0 = leave it. */
+const NEEDS: Readonly<Record<string, readonly (readonly [key: string, start: (config: UpRoughTingConfig) => number])[]>> = {
+  masterSpeed: [['masterDrive', () => 128]],
+  duckSource: [['duckTargets', (c) => (tingValue(c, 'master', 0, 'duckSource') ? ALL_BANKS : 0)]],
+  duckTargets: [['duckSource', (c) => (tingValue(c, 'master', 0, 'duckTargets') ? firstSource(c) : 0)]],
+  duckLength: SIDECHAIN, duckShape: SIDECHAIN,
+  sampleTempo: TEMPO_TIME, slices: TEMPO_TIME, bars: [['timeMode', () => TIME_BARS]],
+};
+
+/**
+ * Moves one control. What it needs to be heard comes with it, in the same edit, when nobody chose that yet: the start values
+ * in the table stay, because a saved kit holds only what was moved and would sound different with other ones.
+ */
+export function withTingValue(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string, value: number): UpRoughTingConfig {
+  let next = stored(config, block, index, key, value);
+  if (next === config) return config;
+  for (const [need, start] of (block === 'pad' || block === 'master' ? NEEDS[key] : undefined) ?? []) {
+    const at = next[block]?.[index]?.[need] === undefined && !tingValue(next, block, index, need) ? start(next) : 0;
+    if (at) next = stored(next, block, index, need, at);
+  }
+  // only an effect that comes on: switching one off, or a value beside it, moves no Send
+  return tingEffectBits(next) & ~tingEffectBits(config) ? withSends(next) : next;
 }
 
 /** `position` 0..1 over the range of the control. */
@@ -187,7 +229,13 @@ export function littleEndianBase64(frames: Int16Array): string {
 }
 
 /** Puts a sound on a pad. Its settings come from the pack; what the sound before it brought goes, what the user turned stays. */
-export function withTingSound(config: UpRoughTingConfig, pad: number, number: number, open?: OpenTingPack | null): UpRoughTingConfig {
+export const withTingSound = (config: UpRoughTingConfig, pad: number, number: number, open?: OpenTingPack | null): UpRoughTingConfig =>
+  firstSound(config, soundOnPad(config, pad, number, open));
+
+/** An effect that was switched on in an empty kit is heard with the first sound. */
+const firstSound = (before: UpRoughTingConfig, next: UpRoughTingConfig): UpRoughTingConfig => (tingEffectBits(before) && !filledPads(before).length ? withSends(next) : next);
+
+function soundOnPad(config: UpRoughTingConfig, pad: number, number: number, open?: OpenTingPack | null): UpRoughTingConfig {
   const at = open && number ? open.numbers.indexOf(number) : -1;
   let sounds = config.sounds ?? [];
   if (number && !sounds.some((s) => s.number === number)) {
@@ -234,36 +282,40 @@ export function withTingChop(config: UpRoughTingConfig, pad: number, parts: numb
 /** A printed sound: 16 bit frames, and the Amplitude and Pan at which a pad plays it as the printed pad sounded. */
 export interface TingPrint { rate: number; channels: 1 | 2; frames: Int16Array; amplitude: number; pan: number }
 /** Bounce to Pad: the pad the print goes to (-1: none) and the kit with it, or why nothing changed. */
-export interface TingBounce { config: UpRoughTingConfig; pad: number; problem?: string }
+export interface TingBounce { config: UpRoughTingConfig; pad: number; problem?: string; /** the bank of the new pad adds the effect: print the pad without it */ dry?: boolean }
 
 /**
  * Bounce to Pad: where the print of `pad` goes, and with `print` the kit that holds it as a sound of the kit, as a pack sound is.
  * It goes to the first empty pad by rising number, from the pad's own group on and around, in a group whose Effect Send is 0.
  * The send is a mix from the sound alone (0) to the effect alone (255), ur_kit.c: on such a pad the print plays dry, so the
- * effect that is printed in it is not on it a second time. A pad with a sample or a synth is never taken.
+ * effect that is printed in it is not on it a second time. When every empty pad is in a group that sends, it goes to one whose
+ * Effect Send is that of the printed pad, and the print is made without the effect (`dry`): the group adds it again as it plays.
+ * A pad with a sample or a synth is never taken.
  */
-export function withTingBounce(config: UpRoughTingConfig, pad: number, open?: OpenTingPack | null, print?: TingPrint & { name: string }): TingBounce {
+export function withTingBounce(config: UpRoughTingConfig, pad: number, open?: OpenTingPack | null, print?: TingPrint & { name: string; dry?: boolean }): TingBounce {
   const no = (problem: string): TingBounce => ({ config, pad: -1, problem });
   const value = (p: number, key: string): number => tingValue(config, 'pad', p, key), all = UP_ROUGH_TING_BLOCKS.pad;
   if (value(pad, 'source') !== 1 && !tingSoundOf(config, pad)) return no('No sound on this pad');
   const first = Math.floor(pad / TING_GROUP_PADS) * TING_GROUP_PADS;
   const empty = Array.from({ length: all }, (_, i) => (first + i) % all).filter((p) => !value(p, 'sound') && value(p, 'source') !== 1);
   if (!empty.length) return no('No pad is empty. Nothing was changed');
-  const to = empty.find((p) => !tingValue(config, 'group', Math.floor(p / TING_GROUP_PADS), 'effectSend'));
-  if (to === undefined) return no('Every empty pad is in a group with Effect Send up, where the print would get the effect a second time. Turn the Effect Send of such a group to 0');
+  const send = (p: number): number => tingValue(config, 'group', Math.floor(p / TING_GROUP_PADS), 'effectSend');
+  const silent = print?.dry ? undefined : empty.find((p) => !send(p)), dry = silent === undefined;
+  const to = silent ?? (print && !print.dry ? undefined : empty.find((p) => send(p) === send(pad)));
+  if (to === undefined) return no('Every empty pad is in a group with another Effect Send, where the print would get the effect in another amount. Turn the Effect Send of such a group to 0');
   // a number of the open pack stays the pack's, so the list does not name two sounds with it
   const taken = new Set([...(config.sounds ?? []).map((s) => s.number), ...(open?.numbers ?? [])]);
   let number = 1;
   while (taken.has(number)) number++;
   if (number > MAX_SOUND) return no('No sound number is left');
-  if (!print) return { config, pad: to };
+  if (!print) return { config, pad: to, ...(dry && { dry }) };
   const { name, rate, channels, frames, amplitude, pan } = print;
-  return { config: { ...config, pad: { ...config.pad, [to]: { sound: number, amplitude, ...(pan && { pan }) } }, sounds: [...(config.sounds ?? []), { number, name, rate, channels, pcm: littleEndianBase64(frames) }] }, pad: to };
+  return { config: { ...config, pad: { ...config.pad, [to]: { sound: number, amplitude, ...(pan && { pan }) } }, sounds: [...(config.sounds ?? []), { number, name, rate, channels, pcm: littleEndianBase64(frames) }] }, pad: to, ...(dry && { dry }) };
 }
 
 /** Makes a pad a synth pad that plays `preset` (1 to 12). Its sample and what was turned on the pad stay. */
 export const withTingSynth = (config: UpRoughTingConfig, pad: number, preset: number): UpRoughTingConfig =>
-  withTingValue(withTingValue(config, 'pad', pad, 'source', 1), 'pad', pad, 'synthPreset', preset);
+  firstSound(config, withTingValue(withTingValue(config, 'pad', pad, 'source', 1), 'pad', pad, 'synthPreset', preset));
 
 /** The synth preset (1 to 12) a pad plays, 0 for a sample pad. */
 export const tingSynthOf = (config: UpRoughTingConfig, pad: number): number =>
@@ -296,9 +348,9 @@ export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, p
     const own = project.pads.find((p) => p.pad === filePad)?.sound;
     const pad = tingFilePad(filePad);
     const at = own ? open.pack.sounds.findIndex((s) => s.number === own) : -1;
-    next = withTingSound(next, pad, at >= 0 ? open.numbers[at] : 0, open);
+    next = soundOnPad(next, pad, at >= 0 ? open.numbers[at] : 0, open);
   }
-  return next;
+  return withSends(next);
 }
 
 /** The sounds a pad can get: those of the instrument and of the open pack, by number. What a file does not say is not there. */
@@ -391,11 +443,11 @@ export function loadTingPack(config: UpRoughTingConfig, pad: number, pack: TingP
   // The numbers now name sounds of the pack: a slot that kept its number would play another sound
   for (let slot = 1; slot <= TING_VOICE_SLOTS; slot++) if (tingVoiceValue(next, `sound${slot}`)) next = withTingVoiceValue(next, `sound${slot}`, 0);
   const places = padsByName(pack);
-  places.forEach((place, i) => { if (place !== undefined) next = withTingSound(next, place, open.numbers[i], open); });
+  places.forEach((place, i) => { if (place !== undefined) next = soundOnPad(next, place, open.numbers[i], open); });
   const left = pack.sounds.filter((_, i) => places[i] === undefined).map((s) => s.name);
   const notices = left.length
     ? [`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no pad, all ${pads} are in use${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`] : [];
-  return { config: next, open, pad: Math.min(pads, ...places.map((place) => place ?? pads)) % pads, whole: true, notices };
+  return { config: withSends(next), open, pad: Math.min(pads, ...places.map((place) => place ?? pads)) % pads, whole: true, notices };
 }
 
 /** The tempo most of the sounds that follow the song were made at, in BPM. */
