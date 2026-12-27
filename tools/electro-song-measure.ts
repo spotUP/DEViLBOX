@@ -144,7 +144,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.join(HERE, 'electr
   const own = readSong(OWN), twin = readSong(TWIN);
   const at = (name: string): number => own.patterns.findIndex((p) => p.name === name);
   for (const [label, song, index] of [['Twin Solder (Dirty)', twin, Math.floor(twin.patterns.length / 2)], ['Twin Solder (Dirty)', twin, twin.patterns.length - 4],
-    ['Duty Cycle', own, at('Riff 2')], ['Duty Cycle', own, at('Gallop 2')], ['Duty Cycle', own, at('Return 2')]] as const) {
+    ['Duty Cycle', own, at('Wish 1')], ['Duty Cycle', own, at('Want 1')], ['Duty Cycle', own, at('Go on 1')]] as const) {
     console.log(`\n${(await measured(label, song, index)).lines.join('\n')}`);
   }
   process.exit(0);

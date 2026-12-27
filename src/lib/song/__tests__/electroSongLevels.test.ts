@@ -11,9 +11,9 @@ describe('Duty Cycle.dbx levels', () => {
     const saved = readSong(OWN), twinSong = readSong(TWIN);
     const at = (name: string): number => saved.patterns.findIndex((p) => p.name === name);
     const twin = await measured('Twin Solder (Dirty)', twinSong, Math.floor(twinSong.patterns.length / 2));
-    const groove = await measured('Duty Cycle', saved, at('Riff 2'), 0);
-    const second = await measured('Duty Cycle', saved, at('Gallop 2'), 0);
-    const back = await measured('Duty Cycle', saved, at('Return 2'), 0);
+    const groove = await measured('Duty Cycle', saved, at('Wish 1'), 0);
+    const second = await measured('Duty Cycle', saved, at('Want 1'), 0);
+    const back = await measured('Duty Cycle', saved, at('Go on 1'), 0);
     console.log([twin, groove, second, back].map((m) => m.lines.join('\n')).join('\n'));
     for (const m of [groove, second, back]) {
       expect(Math.abs(m.kitRms - twin.kitRms), 'drum kit RMS against Twin Solder').toBeLessThan(2);

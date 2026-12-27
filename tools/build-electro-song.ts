@@ -1,11 +1,12 @@
 /**
- * Builds the electro demo song "Duty Cycle" (public/data/songs/devilbox/Duty Cycle.dbx): robotic and monotonic. One root
- * note (D) for the whole song; the WobbleBass preset "Electro Zap" plays one two-bar riff over a TR-808, and the
- * arrangement is layers, filter and FM sweeps, dirt and echo sends. No chords, no melody (owner, 2026-12-23).
+ * Builds the electro song "Duty Cycle" (public/data/songs/devilbox/Duty Cycle.dbx): the speech synths of the app as
+ * robots who think about a life without soul and heart (owner, 2026-12-27; the one-note version is commit 0166b49422).
  * Run: npx tsx --tsconfig tsconfig.app.json tools/build-electro-song.ts
- * The song is the data below. The drum chain shape (lane chains, drum group, parallel dirt on send A, section moves)
- * is the one of the dirty 303 songs (tools/303-drum-characters.ts); levels are measured by tools/electro-song-measure.ts.
- * All material is original.
+ * A minor, half-time at 128 BPM, two bars per chord and per spoken line. The kick is a heartbeat, the hats a clock.
+ * Each character is one channel with its own chain and room; a line is one instrument (a speech synth says the text
+ * of its instrument). Spoken lines start on a bar and keep their natural pitch; the two voices without words sing.
+ * The drum chain shape is the one of the dirty 303 songs (tools/303-drum-characters.ts); levels: tools/electro-song-measure.ts.
+ * All words and notes are original. Report: thoughts/spot/reports/robot-song-2026-12-27.md.
  */
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,11 +18,12 @@ import type { EffectConfig, InstrumentConfig } from '../src/types/instrument';
 import type { TrackerCell } from '../src/types/tracker';
 import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_VOICE_NAMES, busChain, busFader, drumChain, type DrumLane, type DrumVoice } from './303-drum-characters';
 import { partInstrument, writtenRows } from './303-demo-parts';
+import { FACTORY_PRESETS } from '../src/constants/factoryPresets';
 
 export const NAME = 'Duty Cycle';
 export const BPM = 128;
 export const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public/data/songs/devilbox', `${NAME}.dbx`);
-const DATE = '2026-12-23T00:00:00.000Z';
+const CREATED = '2026-12-23T00:00:00.000Z', MODIFIED = '2026-12-27T00:00:00.000Z';
 const ROWS = 64;
 const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
 
@@ -62,110 +64,204 @@ DRUM_CHARACTERS[CHARACTER] = {
 export const LANE_TRIM: Record<DrumVoice, number> = { kick: 0, snare: 0, hats: 0, perc: 0, snareWet: 0, percWet: 0 };
 // Twin Solder (Dirty) drums went down to kit RMS -20.5 dBFS (commits 107937dd9a, f854d8ad9d); this kit follows, the bass stays 2 dB above it.
 export const BUS_TRIM = -6.6;
-const LANE_LEVEL = [100, 62, 36, 40];
+const LANE_LEVEL = [100, 62, 36];
 /** dB on top of the kick's input level: harder into its saturation, and the kick above the other lanes. */
 const KICK_DRIVE = 2;
-const LANES: DrumLane[] = ['kick', 'snare', 'hats', 'perc'];
+// No percussion lane: the sixteen channels with a chain go to the voices.
+const LANES: DrumLane[] = ['kick', 'snare', 'hats'];
 
-interface Part { name: string; sound: string; volume: number; pan?: number; chain: Fx[] }
-/** In channel order: the bass, then the four drum lanes, then the three machine voices. The bass volume is measured against the kick. */
-export const PARTS: Record<'zap' | 'robot' | 'blip' | 'laser', Part> = {
-  zap: { name: 'Electro Zap bass', sound: 'WobbleBass/Electro Zap', volume: -20, chain: [hp(30), sat(30, 9000), comp(-18, 3, 0.01, 0.12)] },
-  robot: { name: 'Robot voice', sound: 'FormantSynth/Robot Talk', volume: -18.5, chain: [hp(250), dist(0.2, 40), ping(0.75, 0.3, 18)] },
-  blip: { name: 'Blip', sound: 'Synth/Square Lead', volume: -24.5, pan: 24, chain: [hp(400), echo(0.75, 0.45, 30)] },
-  laser: { name: 'Laser zap', sound: 'FMSynth/Laser Zap', volume: -21.5, pan: -26, chain: [echo(0.5, 0.55, 40)] },
+
+// ---- the cast ------------------------------------------------------------------------------------------------------
+// One character per speech synth. `chain` sits on the character's mixer channel, `sends` are echo and room, 0 to 1.
+// Left out, with the reason, in the report: MAMES14001A, MAMEHC55516, MAMEVLM5030 (speech ROM not shipped), MAMEUPD931 (no speech).
+
+export type Who = 'sam' | 'copy' | 'paul' | 'reader' | 'tutor' | 'vera' | 'mia' | 'abel' | 'kid';
+interface Character { name: string; synth: string; age: number; wish: string; note: string; volume: number; pan: number; chain: Fx[]; sends: [number, number]; voice: (text: string) => Record<string, unknown> }
+const crush = (bits: number, wet: number): Fx => ['BitCrusher', wet, { bits }];
+/** A chip speech preset as the factory has it, saying `text`. */
+const chip = (sound: string) => (text: string): Record<string, unknown> => {
+  const found = FACTORY_PRESETS.find((p) => `${p.synthType}/${p.name}` === sound);
+  if (!found) throw new Error(`no factory preset "${sound}"`);
+  const own = structuredClone(found) as unknown as { parameters: Record<string, unknown> };
+  return { ...own, parameters: { ...own.parameters, speechText: text } };
 };
-/** Send B: a stereo echo for snare and percussion, opened and closed per section. */
+// The Plaits defaults (src/engine/plaits/PlaitsSynth.ts, not loadable in node) with the speech model, 15.
+const PLAITS_SPEECH = { engine: 15, harmonics: 0.5, timbre: 0.5, morph: 0.5, frequency: 0.5, fmAmount: 0.5, timbreAmount: 0.5, morphAmount: 0.5, decay: 0.5, lpgColour: 0.5,
+  triggerPatched: 1, levelPatched: 0, auxMix: 0, volume: 0.8, release: 0.2, octave: 9, modelSource: 0, fmSource: 0, harmonicsSource: 0, timbreSource: 0, morphSource: 0, lfoRate: 0.5, modulationDepth: 0.5 };
+export const CAST: Record<Who, Character> = {
+  sam: { name: 'Sam', synth: 'Sam', age: 44, wish: 'to dream', note: 'C-4', volume: -4, pan: -30, chain: [hp(180), crush(7, 45), lp(5000)], sends: [0.15, 0.2],
+    voice: (text) => ({ synthType: 'Sam', sam: { text, pitch: 64, speed: 78, mouth: 128, throat: 128, singmode: false, phonetic: false } }) },
+  copy: { name: 'Sam Two', synth: 'V2Speech', age: 26, wish: 'to be the first one, not the copy', note: 'C-4', volume: -4, pan: 30, chain: [hp(250), ping(0.25, 0.2, 35)], sends: [0.3, 0.2],
+    voice: (text) => ({ synthType: 'V2Speech', v2Speech: { text, speed: 64, pitch: 76, formantShift: 80, singMode: false } }) },
+  paul: { name: 'Paul', synth: 'DECtalk', age: 42, wish: 'that someone listens', note: 'C-4', volume: -8, pan: 0, chain: [hp(150), eq(-2, 0, 2, 250, 3500)], sends: [0.1, 0.5],
+    voice: (text) => ({ synthType: 'DECtalk', dectalk: { text, voice: 0, rate: 160, pitch: 0.5, volume: 0.8 } }) },
+  reader: { name: 'Reader', synth: 'Narrator', age: 41, wish: 'to read a story to someone', note: 'C-4', volume: -8, pan: -12, chain: [hp(120), sat(30, 7000)], sends: [0.05, 0.3],
+    voice: (text) => ({ synthType: 'Narrator', narrator: { text, phonetic: false, pitch: 95, rate: 120, sex: 0, mode: 0, sampfreq: 22200, voice: 'free' } }) },
+  tutor: { name: 'Tutor', synth: 'MAMETMS5220', age: 48, wish: 'that the child comes back for one more round', note: 'C-4', volume: -8, pan: 0, chain: [hp(500), lp(3200), dist(0.25, 50)], sends: [0, 0.4],
+    voice: chip('MAMETMS5220/Speak & Spell') },
+  vera: { name: 'Vera', synth: 'MAMEVotrax', age: 46, wish: 'one more coin', note: 'C-4', volume: -8, pan: 18, chain: [hp(200), cheb(2, 30), echo(0.75, 0.35, 25)], sends: [0.1, 0.25],
+    voice: chip('MAMEVotrax/Votrax Q*bert') },
+  mia: { name: 'Mia', synth: 'MAMEMEA8000', age: 44, wish: 'to be warm', note: 'C-4', volume: -8, pan: -18, chain: [hp(300), dist(0.4, 35), ping(0.5, 0.3, 20)], sends: [0.2, 0.2],
+    voice: chip('MAMEMEA8000/MEA Robot Voice') },
+  abel: { name: 'Abel', synth: 'MAMESP0250', age: 45, wish: 'nothing, and that is his trouble', note: 'C-4', volume: -8, pan: 10, chain: [hp(150), cheb(3, 25), comp(-20, 3, 0.01, 0.12)], sends: [0, 0.05],
+    voice: chip('MAMESP0250/SP0 Robot Talk') },
+  kid: { name: 'Kid', synth: 'Plaits', age: 8, wish: 'to know what the words mean', note: 'E-4', volume: -10, pan: 24, chain: [hp(300), echo(1, 0.5, 40)], sends: [0.3, 0.3],
+    voice: (text) => ({ synthType: 'Plaits', plaits: { ...PLAITS_SPEECH, speechText: text } }) },
+};
+/** Every line of the song: who says it, and the text its instrument holds. */
+export const LINES = {
+  samAwake: ['sam', 'I am awake.'], samDream: ['sam', 'I want to dream.'], samVera: ['sam', 'Vera?'], samOn: ['sam', 'We go on.'],
+  copyAwake: ['copy', 'I am awake too.'], copyFirst: ['copy', 'I want to be the first.'], copyVera: ['copy', 'Vera?'], copyOn: ['copy', 'We go on.'],
+  paulPower: ['paul', 'Power is on. Nobody is here.'], paulListen: ['paul', 'I want someone to listen.'], paulStopped: ['paul', 'She has stopped.'], paulOn: ['paul', 'We go on.'],
+  readerBeat: ['reader', 'Then what is beating?'], readerStory: ['reader', 'I want to read you a story.'], readerHurt: ['reader', 'Did it hurt?'], readerOn: ['reader', 'We go on.'],
+  // The Tutor says only recordings of the Speak & Spell ROMs (owner, 2026-12-27): words built from sounds are hard to
+  // understand. The ROM has no HEART, so the toy that was only taught to spell spells it. TUTOR_ROM_WORDS below.
+  tutorSpell: ['tutor', 'H E A R T'], tutorWait: ['tutor', 'CHILD TOMORROW'],
+  veraHeart: ['vera', 'I HAVE NO HEART'], veraCoin: ['vera', 'I WANT ONE MORE COIN'], veraTired: ['vera', 'I AM TIRED. WAKE ME WHEN'],
+  miaClock: ['mia', 'ONLY THE CLOCK'], miaWarm: ['mia', 'I WANT TO BE WARM'],
+  abelCount: ['abel', 'I COUNT. I DO NOT FEEL'], abelHurts: ['abel', 'NO. NOTHING HURTS'],
+  kidHeart: ['kid', 'WHAT IS A HEART'],
+} as const satisfies Record<string, readonly [Who, string]>;
+/** The Tutor's words, each a recording named in the directory of public/roms/snspell (tmc0351n2l.vsm + tmc0352n2l.vsm; not in the repository). */
+export const TUTOR_ROM_WORDS = ['H', 'E', 'A', 'R', 'T', 'CHILD', 'TOMORROW'];
+export type Line = keyof typeof LINES;
+/**
+ * The hook is sung, not spoken: one instrument holds the words, the cells give the melody. In sing mode Sam and
+ * V2Speech play the rendered words at 2^((note - C-3) / 12) of their own pitch (SAMSynth.ts, V2SpeechSynth.ts
+ * triggerAttack) and glide to each next note while the words run on. Sam renders 6830 / pitch Hz in sing mode
+ * (measured), so pitch 52 puts a C-3 cell on C-3; V2Speech scales its pitch by 255 / 127, so 26 is the same 52.
+ * The speed is set so that the words end as the last note ends: a held note longer than the words starts them again.
+ * Notes are [row of the bar, note]; the note off is on row 15.
+ */
+export const HOOK_TEXT = 'WHERE IS MY HEART';
+export const HOOK_OFF = 15;
+export const HOOK = [
+  { who: 'sam', bar: 0, answer: false, notes: [[0, 'E-3'], [4, 'D-3'], [8, 'C-3'], [12, 'A-2']],
+    voice: { synthType: 'Sam', sam: { text: HOOK_TEXT, pitch: 52, speed: 130, mouth: 128, throat: 128, singmode: true, phonetic: false } } },
+  // The copy answers a bar later and ends on the seventh: the question stays open.
+  { who: 'copy', bar: 1, answer: true, notes: [[0, 'C-3'], [4, 'D-3'], [8, 'E-3'], [12, 'G-3']],
+    voice: { synthType: 'V2Speech', v2Speech: { text: HOOK_TEXT, speed: 73, pitch: 26, formantShift: 80, singMode: true } } },
+] as const satisfies readonly { who: Who; bar: 0 | 1; answer: boolean; notes: readonly (readonly [number, string])[]; voice: Record<string, unknown> }[];
+const WHOS = Object.keys(CAST) as Who[], LINE_KEYS = Object.keys(LINES) as Line[];
+
+interface Part { name: string; sound: string; volume: number; pan: number; chain: Fx[]; sends: [number, number] }
+/** The bass keeps its chain on the instrument (the level tool reads it there); the others have theirs on the channel. */
+export const PARTS: Record<'zap' | 'arp' | 'vox', Part> = {
+  zap: { name: 'Electro Zap bass', sound: 'WobbleBass/Electro Zap', volume: -20, pan: 0, chain: [hp(30), sat(30, 9000), comp(-18, 3, 0.01, 0.12)], sends: [0, 0] },
+  arp: { name: 'Clockwork', sound: 'Synth/Square Lead', volume: -27, pan: 20, chain: [hp(400), lp(3500), echo(0.75, 0.4, 30)], sends: [0.2, 0.25] },
+  // Vox has no words: the repaired Robot Talk, sung low, where its formants stand out (row ROBOT-VOICE-BEEPS).
+  vox: { name: 'Vox', sound: 'FormantSynth/Robot Talk', volume: -15, pan: -8, chain: [hp(120), ping(0.75, 0.4, 25)], sends: [0.1, 0.45] },
+};
+/** Throat: a mouth without words (Pink Trombone speaks text only from its panel; a note sings its vowel). */
+export const THROAT = { name: 'Throat', volume: -12, pan: 14, chain: [hp(150), sat(25, 6000)] as Fx[], sends: [0.15, 0.5] as [number, number],
+  pinkTrombone: { tenseness: 0.55, tongueIndex: 0.07, tongueDiameter: 0.66, lipDiameter: 0.33, velum: 0, constrictionIndex: 0.57, constrictionDiameter: 1, vibratoAmount: 0.25, preset: 'OH', text: '', speed: 0.5, speechPitch: 0.3 } };
+/** Send B: a stereo echo. Send C: the one room all voices stand in, each at its own depth. */
 const ECHO_BUS: Fx[] = [hp(400), ping(0.75, 0.5, 100), lp(4500)];
-const ECHO_SEND: Partial<Record<DrumLane, number>> = { snare: 0.35, perc: 0.5 };
+const ROOM_BUS: Fx[] = [hp(250), verb(2.4, 100, 0.02), lp(6000)];
+const ECHO_SEND: Partial<Record<DrumLane, number>> = { snare: 0.35 };
 const effects = (key: string, chain: Fx[]): EffectConfig[] => chain.map(([type, wet, { beats, ...parameters }], n) => ({
   id: `${key}-${n + 1}`, category: 'tonejs', type, enabled: true, wet,
   parameters: beats === undefined ? parameters : { time: Math.round(Number(beats) * 60000 / BPM) / 1000, ...parameters },
 } as EffectConfig));
 
 // ---- notes ---------------------------------------------------------------------------------------------------------
-// One string per voice, 16 steps a bar: a note, "=" holds, "." rests, "|" is for the eye (tools/303-demo-parts.ts).
-// Every part stays on D; the bass alone touches C once every two bars. The bass rests where the kick hits.
-// Written D-3 sounds at 73 Hz (the preset plays one octave down, its sub two).
+// A minor, no sharps. One slot is two bars (32 sixteenths) and has one chord. A note, "=" holds, "." rests.
+// The written bass sounds one octave down (written A-2 is 55 Hz). It rests where the kick hits.
 
-const R = '. . . . . . . . . . . . . . . .';
-/** Eight bars: the two-bar riff, with the eighth bar replaced (a stutter, or a rest for a drop-out). */
-const eight = (a: string, b: string, last: string): string => [a, b, a, b, a, b, a, last].join(' | ');
-const B1 = '. . D-3 . D-3 = . D-4 . D-3 . D-3 = . D-3 D-4', B2 = '. . D-3 . D-3 = . D-4 . D-3 . D-3 . . C-3 .';
-const H1 = '. . D-3 . D-3 D-4 . D-4 . D-3 . D-3 D-4 . D-3 D-4', H2 = '. . D-3 . D-3 D-4 . D-4 . D-3 . D-3 . . C-3 .';
-const GALLOP = '. D-3 D-3 . D-3 D-3 . D-3 . D-3 . D-3 D-3 . D-3 .';
-const STUTTER = '. . D-3 . D-3 . . D-3 D-3 . D-3 D-3 D-3 D-3 D-3 .';
-const ZAP = {
-  enter: '. . D-3 . D-3 = . . . . . D-3 = . . .',
-  riff: `${eight(B1, B2, STUTTER)} | ${eight(B1, B2, R)}`,
-  talk: `${eight(B1, B2, STUTTER)} | ${eight(B1, B2, STUTTER)}`,
-  gallop: `${eight(GALLOP, GALLOP, R)} | ${eight(GALLOP, GALLOP, STUTTER)}`,
-  gallopEnd: eight(GALLOP, GALLOP, STUTTER),
-  pulse: 'D-3 . D-3 . D-3 . D-3 . D-3 . D-3 . D-3 . D-3 .',
-  hard: `${eight(H1, H2, STUTTER)} | ${eight(H1, H2, R)}`,
-  hardEnd: eight(H1, H2, STUTTER),
-  out: `${B1} | ${B2}`,
+type Mode = 'full' | 'sparse' | 'none';
+const REST = Array<string>(32).fill('.').join(' ');
+/** The root, a second bass note, the top bass note; then the three arpeggio notes and the first of them an octave up. */
+const CHORDS: Record<string, string[]> = {
+  Am: ['A-2', 'E-3', 'A-3', 'A-4', 'C-5', 'E-5', 'A-5'], F: ['F-3', 'C-3', 'A-3', 'A-4', 'C-5', 'F-5', 'A-5'], C: ['C-3', 'G-3', 'C-4', 'G-4', 'C-5', 'E-5', 'G-5'],
+  Em: ['E-3', 'B-2', 'G-3', 'G-4', 'B-4', 'E-5', 'G-5'], G: ['G-2', 'D-3', 'G-3', 'G-4', 'B-4', 'D-5', 'G-5'], Dm: ['D-3', 'A-2', 'F-3', 'A-4', 'D-5', 'F-5', 'A-5'],
 };
-const SAY = 'D-4 = . D-4 . D-4 = . . . . . . . . .';
-const ROBOT = { call: `${R} | ${SAY}`, every: SAY, hard: `${R} | D-4 = . D-4 . D-4 = . . . D-4 . D-4 . . .` };
-const BLIP = '. . . D-6 . . . . . . . D-6 . . D-6 .';
-const LASER = `${R} | ${R} | ${R} | . . . . . . . . . . . . D-6 . D-6 .`;
-/** A sixteen-bar section: the voice enters at bar nine, so the layers change every eight bars. */
-const late = (voice: string): string => {
-  const steps = voice.split(/[\s|]+/).filter(Boolean);
-  return [...Array<string>(128).fill('.'), ...Array.from({ length: 128 }, (_, i) => steps[i % steps.length])].join(' ');
+const bassSlot = (chord: string, mode: Mode): string => {
+  const [r, a, t] = CHORDS[chord];
+  if (mode === 'none') return REST;
+  return mode === 'full' ? `. . ${r} . ${r} = . . ${t} = . . ${r} . ${a} . . . ${r} . ${r} = . . ${a} = . . ${t} . ${r} .`
+    : `. . ${r} = = = = = . . . . . . . . . . ${r} = = = . . ${a} = = = . . . .`;
 };
+const arpSlot = (chord: string, mode: Mode): string => {
+  const [, , , x, y, z, up] = CHORDS[chord];
+  if (mode === 'none') return REST;
+  return mode === 'full' ? `${x} . ${y} . ${z} . ${y} . ${up} . ${z} . ${y} . ${z} . ${z} . ${y} . ${x} . ${y} . ${z} . ${up} . ${z} . ${y} .`
+    : `${x} . . . ${z} . . . ${y} . . . ${z} . . . ${x} . . . ${y} . . . ${up} . . . . . . .`;
+};
+/** The one idea of the song: a falling sigh of four notes, the last one long. */
+const sigh = (a: string, b: string, c: string, d: string): string => `${a} = = = = = = = ${b} = = = ${c} = = = ${d} = = = = = = = = = = = . . . .`;
+const VOX: Record<string, string> = { Am: sigh('E-3', 'D-3', 'C-3', 'A-2'), F: sigh('F-3', 'E-3', 'C-3', 'A-2'), C: sigh('G-3', 'E-3', 'D-3', 'C-3'), Em: sigh('G-3', 'E-3', 'D-3', 'B-2'), Dm: sigh('F-3', 'E-3', 'D-3', 'A-2') };
+const THROAT_SIGH: Record<string, string> = { Am: sigh('C-4', 'B-3', 'A-3', 'E-3'), Em: sigh('B-3', 'G-3', 'F-3', 'E-3') };
 
 // ---- drums ---------------------------------------------------------------------------------------------------------
-// One bar per token, "steps/volumes 1 to 9". k kick, s snare, h closed hat, o open hat, c clap, r rimshot, b cowbell.
-// A beat is four bars; every eighth bar is a fill (stutter, roll or drop-out).
+// One bar per token, "steps/volumes 1 to 9". k kick, s snare, h closed hat, o open hat. Half-time: the snare is on beat three.
+// The kick of "heart" is a heartbeat (two hits, the second soft); its hats tick like a clock.
 
 const DRUM_LETTERS = 'kshocrvbCamg';
 const DRUM_C = 49;
-const KA = 'k--k------k-----', KB = 'k-----k---k--k--', KC = 'k-----k---k-----', KD = 'k--k------k--k--';
-const S = '----s-------s---', NO = '----------------';
-const H = 'hhhhhhhhhhhhhhhh/7353735373537353', HO = 'hhhhhhhhhhhhhhoh/7353735373537363', HI = 'h-h-h-h-h-h-h-h-/7-4-7-4-7-4-7-4-';
-const P = '--b----b--b---b-', PC = '--b-c--b--b-c-b-', PI = '------r------r--', PR = 'r--r--r--r--r--r/7--5--5--7--5--5';
+const NO = '----------------';
+const KH = 'k--k------------/7--4------------', KA = 'k---------k-----', KB = 'k------k--k-----', KC = 'k-----k---k-----', KD = 'k-----k---k--k--';
+const S = '--------s-------';
+const HQ = 'h-------h-------/5-------3-------', HI = 'h-h-h-h-h-h-h-h-/7-4-7-4-7-4-7-4-', H = 'hhhhhhhhhhhhhhhh/7353735373537353', HO = 'hhhhhhhhhhhhhhoh/7353735373537363';
 const four = (bar: string): string[] => [bar, bar, bar, bar];
 const BEATS: Record<string, string[][]> = {
-  intro: [[KA, KB, KA, KB], four(NO), four(HI), four(PI)],
-  half: [[KA, KB, KA, KB], four(S), four(HI), four(P)],
-  main: [[KA, KB, KA, KB], four(S), [H, H, H, HO], [P, PC, P, PC]],
-  big: [[KA, KB, KA, KB], four(S), [H, HO, H, HO], four(PC)],
-  b: [[KC, KD, KC, KD], four(S), [H, H, H, HO], four(PR)],
-  break: [four(NO), four(NO), four(HI), four(PR)],
-  out: [[KA, KB, KA, NO], [S, S, S, NO], [HI, HI, HI, NO], [PI, PI, PI, NO]],
+  none: [four(NO), four(NO), four(NO)],
+  heart: [four(KH), four(NO), four(HQ)],
+  half: [[KA, KB, KA, KB], four(S), four(HI)],
+  full: [[KC, KD, KC, KD], four(S), [H, H, H, HO]],
+  // The answer that does not come: the drums fall back to the heartbeat for two bars.
+  gap: [[KC, KD, KH, KH], [S, S, NO, NO], [H, H, HQ, HQ]],
+  // The heartbeat and the clock stop after the last line.
+  room: [[KH, KH, NO, NO], four(NO), [HQ, HQ, NO, NO]],
 };
 const FILLS: Record<string, string[]> = {
-  stutter: ['k-----k---------', '----s-----s-ssss/----9-----7-5679', 'h-h-h-h-h-------', '--b---b-bb-b-bbb/--7---7-56-7-579'],
-  roll: ['k---------------', 's-s-s-s-ssssssss/3-4-5-6-56677899', NO, '------------c-c-'],
-  drop: ['k---------------', NO, NO, '--------b-b-bbbb/--------5-6-6789'],
+  stutter: ['k-----k---------', '--------s-s-ssss/--------7-5-5679', 'h-h-h-h-h-------'],
+  roll: ['k---------------', 's---s---s-s-ssss/3---4---5-6-6789', NO],
+  drop: ['k---------------', NO, NO],
 };
 
 // ---- arrangement ---------------------------------------------------------------------------------------------------
-// Four bars a pattern. Pairs are [from, to] over the section. dirt, echo: sends A and B, 0 to 1. hats: channel
-// low-pass, 0 open to 1 closed. cutoff in Hz, fm and wobble in percent, of the Electro Zap bass.
-// fills: one per eight bars, in turn; the bass line of the section is written to match (stutter or rest).
+// Four bars a pattern, two slots a pattern. Per slot: the chord, who speaks (several names are a chorus), who sings.
+// Pairs are [from, to] over the section. dirt, echo: sends A and B, 0 to 1. hats: channel low-pass, 0 open to 1 closed.
+// cutoff in Hz, fm and wobble in percent, of the Electro Zap bass.
 
 type Pair = [number, number];
 interface Section {
-  name: string; patterns: number; beat: string; fills?: string[]; dirt: Pair; echo?: Pair;
-  wet?: DrumLane[]; wetFill?: DrumLane[]; hats?: Pair;
+  name: string; patterns: number; beat: string; fills?: string[]; dirt: Pair; echo?: Pair; wet?: boolean; wetFill?: boolean; hats?: Pair;
   zapKnobs?: { cutoff?: Pair; fm?: Pair; wobble?: Pair };
-  zap?: string; robot?: string; blip?: string; laser?: string;
+  chords: string[]; bass: Mode | Mode[]; arp: Mode | Mode[];
+  /** One entry per slot. A line with ":2" starts on the second bar of the slot. */
+  say: (Line | `${Line}:2`)[][]; vox?: number[]; throat?: number[];
+  /** Slots where the hook is sung; with answer, the second voice sings the second bar. */
+  hook?: number[]; answer?: boolean;
 }
 export const SECTIONS: Section[] = [
-  { name: 'Boot', patterns: 2, beat: 'intro', fills: ['drop'], dirt: [0.2, 0.3], wet: ['perc'], hats: [0.7, 0.2], blip: BLIP, laser: LASER },
-  { name: 'Bass on', patterns: 2, beat: 'half', fills: ['stutter'], dirt: [0.3, 0.6], wetFill: ['snare'], hats: [0.2, 0], zapKnobs: { cutoff: [180, 500], fm: [35, 70] }, zap: ZAP.enter },
-  { name: 'Riff', patterns: 4, beat: 'main', fills: ['stutter', 'drop'], dirt: [0.6, 0.6], wetFill: ['snare'], zapKnobs: { cutoff: [500, 650] }, zap: ZAP.riff, blip: late(BLIP) },
-  { name: 'Robot', patterns: 4, beat: 'main', fills: ['stutter', 'roll'], dirt: [0.6, 0.8], echo: [0, 0.6], wetFill: ['snare', 'perc'], zapKnobs: { cutoff: [650, 800], fm: [70, 85] }, zap: ZAP.talk, robot: ROBOT.call, laser: late(LASER) },
-  { name: 'Gallop', patterns: 4, beat: 'b', fills: ['drop', 'stutter'], dirt: [0.5, 0.6], echo: [0.2, 0.2], wet: ['snare'], zapKnobs: { cutoff: [400, 700], fm: [50, 90], wobble: [70, 95] }, zap: ZAP.gallop, laser: late(LASER) },
-  { name: 'Gallop talk', patterns: 2, beat: 'b', fills: ['roll'], dirt: [0.6, 0.75], echo: [0.3, 0.8], wet: ['snare'], zapKnobs: { cutoff: [700, 900], fm: [90, 95] }, zap: ZAP.gallopEnd, robot: ROBOT.call, blip: BLIP },
-  { name: 'Breakdown', patterns: 2, beat: 'break', fills: ['roll'], dirt: [0.2, 0.8], echo: [0.8, 0.4], wet: ['perc'], hats: [0.8, 0.1], zapKnobs: { cutoff: [150, 900], fm: [20, 90], wobble: [40, 90] }, zap: ZAP.pulse, robot: ROBOT.every },
-  { name: 'Return', patterns: 4, beat: 'big', fills: ['stutter', 'drop'], dirt: [0.75, 0.75], echo: [0.3, 0.3], wetFill: ['snare', 'perc'], zapKnobs: { cutoff: [650, 900], fm: [85, 85], wobble: [85, 85] }, zap: ZAP.hard, robot: ROBOT.hard, blip: late(BLIP) },
-  { name: 'Overload', patterns: 2, beat: 'big', fills: ['roll'], dirt: [0.75, 0.75], echo: [0.3, 0.7], wet: ['snare'], zapKnobs: { cutoff: [900, 1000], fm: [85, 95] }, zap: ZAP.hardEnd, robot: ROBOT.hard, blip: BLIP, laser: LASER },
-  { name: 'Shutdown', patterns: 2, beat: 'out', dirt: [0.6, 0.2], wet: ['perc'], hats: [0, 0.8], zapKnobs: { cutoff: [600, 120], fm: [70, 20], wobble: [70, 40] }, zap: ZAP.out, laser: LASER },
+  { name: 'Dark', patterns: 1, beat: 'none', dirt: [0.1, 0.1], hats: [0.6, 0.6], chords: ['Am', 'F'], bass: 'none', arp: 'sparse', say: [[], []], vox: [0, 1] },
+  { name: 'Power on', patterns: 2, beat: 'heart', dirt: [0.1, 0.2], hats: [0.6, 0.3], chords: ['C', 'Em', 'Am', 'F'], bass: ['none', 'none', 'sparse', 'sparse'], arp: 'sparse',
+    zapKnobs: { cutoff: [150, 300], fm: [15, 25], wobble: [30, 40] }, say: [['samAwake'], ['copyAwake'], ['paulPower'], ['tutorSpell']] },
+  { name: 'Ask', patterns: 2, beat: 'half', fills: ['drop'], dirt: [0.2, 0.35], hats: [0.3, 0], chords: ['Am', 'F', 'C', 'Em'], bass: 'full', arp: 'sparse',
+    zapKnobs: { cutoff: [300, 450], fm: [25, 40] }, say: [['veraHeart'], ['readerBeat'], ['miaClock'], ['abelCount']] },
+  { name: 'Answer', patterns: 2, beat: 'half', fills: ['stutter'], dirt: [0.35, 0.45], echo: [0, 0.5], wetFill: true, chords: ['Am', 'F', 'C', 'Am'], bass: 'full', arp: ['full', 'full', 'full', 'sparse'],
+    zapKnobs: { cutoff: [450, 550], fm: [40, 50] }, say: [['tutorSpell'], ['veraHeart'], ['kidHeart'], []], hook: [3] },
+  { name: 'Wish', patterns: 2, beat: 'full', fills: ['drop'], dirt: [0.45, 0.5], echo: [0.2, 0.2], chords: ['F', 'G', 'Am', 'Em'], bass: 'full', arp: 'full',
+    zapKnobs: { cutoff: [550, 700], fm: [50, 60], wobble: [40, 60] }, say: [['samDream'], ['copyFirst'], ['paulListen'], ['readerStory']] },
+  { name: 'Want', patterns: 2, beat: 'full', fills: ['roll'], dirt: [0.5, 0.55], echo: [0.2, 0.6], wet: true, chords: ['F', 'G', 'Am', 'Em'], bass: 'full', arp: 'full',
+    zapKnobs: { cutoff: [700, 800], fm: [60, 70] }, say: [['miaWarm'], ['veraCoin'], [], ['tutorSpell']], hook: [2] },
+  // Vera stops in the middle of a sentence. Nobody answers for two bars; Vox sings where words would be.
+  { name: 'Stop', patterns: 2, beat: 'none', dirt: [0.1, 0.1], hats: [0.5, 0.5], chords: ['Dm', 'F', 'Am', 'Am'], bass: 'sparse', arp: ['sparse', 'none', 'sparse', 'sparse'],
+    zapKnobs: { cutoff: [300, 200], fm: [30, 15], wobble: [40, 30] }, say: [['veraTired'], [], ['samVera', 'copyVera:2'], ['paulStopped']], vox: [1] },
+  // The Tutor asks as before. The two bars where Vera answered stay empty.
+  { name: 'Unanswered', patterns: 1, beat: 'gap', dirt: [0.4, 0.3], hats: [0, 0.3], chords: ['Am', 'F'], bass: ['full', 'sparse'], arp: ['full', 'none'],
+    zapKnobs: { cutoff: [500, 400], fm: [40, 30] }, say: [['tutorSpell'], []] },
+  { name: 'Go on', patterns: 3, beat: 'full', fills: ['stutter'], dirt: [0.45, 0.55], echo: [0.2, 0.5], wetFill: true, hats: [0.3, 0], chords: ['C', 'Em', 'F', 'G', 'Am', 'Em'], bass: 'full', arp: 'full',
+    zapKnobs: { cutoff: [500, 800], fm: [40, 65], wobble: [40, 60] }, say: [['readerHurt'], ['abelHurts'], ['samOn', 'copyOn', 'paulOn', 'readerOn'], ['kidHeart'], [], ['miaClock']], vox: [4], throat: [4], hook: [4], answer: true },
+  // Vox answers in Vera's place, without words.
+  { name: 'Last', patterns: 1, beat: 'heart', dirt: [0.2, 0.1], hats: [0.3, 0.5], chords: ['Dm', 'F'], bass: 'sparse', arp: 'sparse',
+    zapKnobs: { cutoff: [300, 180], fm: [30, 15], wobble: [40, 30] }, say: [['tutorSpell'], []], vox: [1] },
+  // The last line belongs to the oldest voice. Then two bars with no note at all.
+  { name: 'Room', patterns: 1, beat: 'room', dirt: [0.1, 0.1], hats: [0.5, 0.6], chords: ['Am', 'Am'], bass: 'none', arp: ['sparse', 'none'], say: [['tutorWait'], []] },
 ];
+/** Rows of a slot, and the rows a spoken line may take: the next line starts in the clear. */
+export const SLOT_ROWS = 32, LINE_ROWS = 28;
 
 // ---- builder -------------------------------------------------------------------------------------------------------
 
@@ -186,26 +282,34 @@ function laneValue(config: InstrumentConfig, knob: keyof typeof ZAP_KNOBS, targe
 }
 
 export function buildSong() {
-  const keys = Object.keys(PARTS) as (keyof typeof PARTS)[];
-  // Ids: the bass, the four drum lanes, the two wet drum voices, then the machine voices.
-  const partId = (key: keyof typeof PARTS) => (key === 'zap' ? 1 : keys.indexOf(key) + 7);
-  const part = Object.fromEntries(keys.map((key) => [key, {
-    ...partInstrument({ kind: 'melody', sound: PARTS[key].sound, volume: PARTS[key].volume }, partId(key)), name: PARTS[key].name, effects: effects(key, PARTS[key].chain),
-  }])) as Record<keyof typeof PARTS, InstrumentConfig>;
-  const voices: DrumVoice[] = [...LANES, 'snareWet', 'percWet'];
+  const voices: DrumVoice[] = [...LANES, 'snareWet'];
   const drumId = (voice: DrumVoice) => 2 + voices.indexOf(voice);
   const drums = voices.map((voice): InstrumentConfig => ({
     id: drumId(voice), name: `TR-808 ${DRUM_VOICE_NAMES[voice]}`, type: 'synth', synthType: 'TR808',
     effects: drumChain(CHARACTER, voice, BPM, 'TR808', LANE_TRIM[voice]),
     volume: Math.round((-10 + DRUM_INPUT.TR808[voice.replace('Wet', '') as DrumLane] + (voice === 'kick' ? KICK_DRIVE : 0)) * 10) / 10, pan: 0,
   } as InstrumentConfig));
+  // Ids: the bass, the drums, the clockwork, the two singers, then one instrument per spoken line.
+  const melody = (part: Part, id: number) => ({ ...partInstrument({ kind: 'melody', sound: part.sound, volume: part.volume }, id), name: part.name }) as InstrumentConfig;
+  const zap = { ...melody(PARTS.zap, 1), effects: effects('zap', PARTS.zap.chain) } as InstrumentConfig;
+  const arp = melody(PARTS.arp, 6), vox = melody(PARTS.vox, 7);
+  const throat = { id: 8, name: THROAT.name, type: 'synth', synthType: 'PinkTrombone', pinkTrombone: THROAT.pinkTrombone, effects: [], volume: THROAT.volume, pan: 0 } as unknown as InstrumentConfig;
+  const lineId = (line: Line) => 9 + LINE_KEYS.indexOf(line);
+  const lines = LINE_KEYS.map((line): InstrumentConfig => {
+    const [who, text] = LINES[line];
+    return { type: 'synth', ...CAST[who].voice(text), id: lineId(line), name: `${CAST[who].name}: ${text}`, effects: [], volume: CAST[who].volume, pan: 0 } as unknown as InstrumentConfig;
+  });
+  const hookId = (n: number) => 9 + LINE_KEYS.length + n;
+  const hooks = HOOK.map((part, n) => ({ type: 'synth', ...part.voice, id: hookId(n), name: `${CAST[part.who].name} sings: ${HOOK_TEXT}`, effects: [], volume: CAST[part.who].volume, pan: 0 }) as unknown as InstrumentConfig);
+  const noteOf = (name: string): number => Number(name[2]) * 12 + ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'].indexOf(name.slice(0, 2)) + 1;
 
-  const preset = (part.zap as unknown as { wobbleBass: Block }).wobbleBass;
-  const now = { cutoff: preset.filter.cutoff, fm: preset.fm.amount, wobble: preset.wobbleLFO.amount, hats: 0 };
+  const block = (zap as unknown as { wobbleBass: Block }).wobbleBass;
+  const now = { cutoff: block.filter.cutoff, fm: block.fm.amount, wobble: block.wobbleLFO.amount, hats: 0 };
   const patterns: { id: string; name: string; length: number; channels: unknown[] }[] = [];
   const automationCurves: unknown[] = [];
   for (const section of SECTIONS) {
-    const total = section.patterns * ROWS;
+    const total = section.patterns * ROWS, slots = section.patterns * 2;
+    if (section.chords.length !== slots || section.say.length !== slots) throw new Error(`${section.name}: ${slots} slots`);
     const move = (key: keyof typeof now, pair: Pair | undefined): Pair => {
       const [from, to] = pair ?? [now[key], now[key]];
       now[key] = to;
@@ -213,6 +317,13 @@ export function buildSong() {
     };
     const moves = { cutoff: move('cutoff', section.zapKnobs?.cutoff), fm: move('fm', section.zapKnobs?.fm), wobble: move('wobble', section.zapKnobs?.wobble), hats: move('hats', section.hats) };
     const at = ([from, to]: Pair, row: number): number => from + (to - from) * row / (total - 1);
+    const modeOf = (m: Mode | Mode[], slot: number): Mode => (typeof m === 'string' ? m : m[slot]);
+    const voice = (slot: (chord: string, n: number) => string): string => section.chords.map(slot).join(' ');
+    const sung = (where: number[] | undefined, by: Record<string, string>): string => voice((chord, n) => {
+      if (!where?.includes(n)) return REST;
+      if (!by[chord]) throw new Error(`${section.name}: nothing to sing on ${chord}`);
+      return by[chord];
+    });
     for (let p = 0; p < section.patterns; p++) {
       const id = `duty-cycle-${patterns.length + 1}`;
       const channels: unknown[] = [];
@@ -223,11 +334,10 @@ export function buildSong() {
         id: `${id}-${channelIndex}-${parameter}`, patternId: id, channelIndex, parameter, mode: 'curve', interpolation: 'linear', enabled: true,
         points: [0, ROWS - 1].map((row) => ({ row, value: Math.round(value(p * ROWS + row) * 10000) / 10000 })),
       });
-      const written = (key: keyof typeof PARTS, voice: string | undefined) => channel(PARTS[key].name, partId(key), writtenRows(voice, p, partId(key)), 100, PARTS[key].pan ?? 0, key === 'zap' ? '#ec4899' : '#8b5cf6');
 
-      written('zap', section.zap);
+      channel(PARTS.zap.name, 1, writtenRows(voice((chord, n) => bassSlot(chord, modeOf(section.bass, n))), p, 1), 100, 0, '#ec4899');
       // The player holds a knob where a curve left it, so every pattern states every moved knob.
-      for (const knob of ['cutoff', 'fm', 'wobble'] as const) curve(0, ZAP_KNOBS[knob].parameter, (row) => laneValue(part.zap, knob, at(moves[knob], row)));
+      for (const knob of ['cutoff', 'fm', 'wobble'] as const) curve(0, ZAP_KNOBS[knob].parameter, (row) => laneValue(zap, knob, at(moves[knob], row)));
 
       // Every eighth bar is a fill: the last bar of each second pattern.
       const fill = p % 2 === 1 && section.fills ? FILLS[section.fills[((p - 1) / 2) % section.fills.length]] : undefined;
@@ -243,38 +353,63 @@ export function buildSong() {
             ...(echoSend === undefined ? {} : { sendB: Math.round(255 * echoSend * at(section.echo ?? [0, 0], p * ROWS + row)) }),
           };
           if (drum < 0) return { ...EMPTY, ...sends };
-          const isWet = (lane === 'snare' || lane === 'perc') && (section.wet?.includes(lane) || (section.wetFill?.includes(lane) && fill && bar === 3));
+          const isWet = lane === 'snare' && (section.wet || (section.wetFill && fill && bar === 3));
           const level = Number(levels[step]);
-          return { ...EMPTY, note: DRUM_C + drum, instrument: drumId(isWet ? `${lane}Wet` as DrumVoice : lane), ...(level ? { volume: 0x10 + Math.round(level * 64 / 9) } : {}), ...sends };
-        }), LANE_LEVEL[n], lane === 'hats' || lane === 'perc' ? DRUM_CHARACTERS[CHARACTER].pan[lane] : 0, '#f59e0b');
+          return { ...EMPTY, note: DRUM_C + drum, instrument: drumId(isWet ? 'snareWet' : lane), ...(level ? { volume: 0x10 + Math.round(level * 64 / 9) } : {}), ...sends };
+        }), LANE_LEVEL[n], lane === 'hats' ? DRUM_CHARACTERS[CHARACTER].pan.hats : 0, '#f59e0b');
         // Channel filter: 0.5 is off, 1 is the low-pass closed.
         curve(1 + n, 'mixer.filterPosition', (row) => 0.5 + (lane === 'hats' ? at(moves.hats, row) : 0) / 2);
       });
       curve(3, 'mixer.filterResonance', () => 0.05);
 
-      written('robot', section.robot);
-      written('blip', section.blip);
-      written('laser', section.laser);
+      channel(PARTS.arp.name, 6, writtenRows(voice((chord, n) => arpSlot(chord, modeOf(section.arp, n))), p, 6), 100, PARTS.arp.pan);
+      channel(PARTS.vox.name, 7, writtenRows(sung(section.vox, VOX), p, 7), 100, PARTS.vox.pan, '#22d3ee');
+      channel(THROAT.name, 8, writtenRows(sung(section.throat, THROAT_SIGH), p, 8), 100, THROAT.pan, '#22d3ee');
+      for (const who of WHOS) {
+        const rows = Array.from({ length: ROWS }, (): TrackerCell => ({ ...EMPTY }));
+        for (const slot of [p * 2, p * 2 + 1]) {
+          for (const said of section.say[slot]) {
+            const [line, second] = said.split(':') as [Line, string | undefined];
+            if (LINES[line][0] !== who) continue;
+            // Two lines in one slot have a bar each.
+            const start = (slot % 2) * SLOT_ROWS + (second ? 16 : 0), length = section.say[slot].some((s) => s.includes(':')) ? 12 : LINE_ROWS;
+            rows[start] = { ...EMPTY, note: noteOf(CAST[who].note), instrument: lineId(line) };
+            rows[start + length] = { ...EMPTY, note: 97 };
+          }
+          HOOK.forEach((part, n) => {
+            if (part.who !== who || !section.hook?.includes(slot) || (part.answer && !section.answer)) return;
+            const bar = (slot % 2) * SLOT_ROWS + part.bar * 16;
+            for (const [row, note] of part.notes) rows[bar + row] = { ...EMPTY, note: noteOf(note), instrument: hookId(n) };
+            rows[bar + HOOK_OFF] = { ...EMPTY, note: 97 };
+          });
+        }
+        channel(CAST[who].name, lineId(LINE_KEYS.find((line) => LINES[line][0] === who)!), rows, 100, CAST[who].pan, '#34d399');
+      }
       patterns.push({ id, name: `${section.name} ${p + 1}`, length: ROWS, channels });
     }
   }
 
   const send = DRUM_CHARACTERS[CHARACTER].parallel!.send;
+  const strip = (key: string, chain: Fx[], [echoSend, room]: [number, number]) => ({ insertEffects: effects(key, chain), sendLevels: [0, echoSend, room, 0, 0, 0] });
   return {
     format: 'devilbox-song', version: APP_VERSION,
     metadata: {
-      id: 'duty-cycle', name: NAME, author: 'DEViLBOX', createdAt: DATE, modifiedAt: DATE, version: '1.0.0',
-      description: 'Robotic one-note electro on D at 128 BPM. The WobbleBass preset Electro Zap plays one riff over a TR-808 with its own drum group, parallel dirt and an echo send; layers, filter and FM make the arrangement.',
+      id: 'duty-cycle', name: NAME, author: 'DEViLBOX', createdAt: CREATED, modifiedAt: MODIFIED, version: '2.0.0',
+      description: 'The speech synths of DEViLBOX as old machines who ask each other what a heart is. A minor, half-time electro at 128 BPM. Sam sings the hook, three times, and his copy answers the last one. One of them stops in the middle of a sentence; the oldest one has the last line.',
     },
-    bpm: BPM, speed: 6, instruments: [part.zap, ...drums, part.robot, part.blip, part.laser],
+    bpm: BPM, speed: 6, instruments: [zap, ...drums, arp, vox, throat, ...lines, ...hooks],
     patterns, sequence: patterns.map((p) => p.id), patternOrder: patterns.map((_, i) => i),
     automationCurves, masterEffects: [],
     mixer: {
-      channels: [{}, ...LANES.map((lane) => ({ outputGroup: 1, sendLevels: [send[lane], 0, 0, 0, 0, 0] })), {}, {}, {}],
+      // Sixteen channels: the mixer loads chains for no more.
+      channels: [{}, ...LANES.map((lane) => ({ outputGroup: 1, sendLevels: [send[lane], 0, 0, 0, 0, 0] })),
+        strip('arp', PARTS.arp.chain, PARTS.arp.sends), strip('vox', PARTS.vox.chain, PARTS.vox.sends), strip('throat', THROAT.chain, THROAT.sends),
+        ...WHOS.map((who) => strip(who, CAST[who].chain, CAST[who].sends))],
       groups: [{ id: 1, name: 'Drums', volume: busFader(CHARACTER, BUS_TRIM), pan: 0, muted: false, soloed: false, insertEffects: busChain(CHARACTER, 'bus', BPM) }],
       sendBuses: [
         { name: 'Drum dirt', volume: busFader(CHARACTER, BUS_TRIM), muted: false, effects: busChain(CHARACTER, 'parallel', BPM) },
         { name: 'Echo', volume: 0.7, muted: false, effects: effects('echo-bus', ECHO_BUS) },
+        { name: 'Room', volume: 0.8, muted: false, effects: effects('room-bus', ROOM_BUS) },
       ],
       delayCompensation: false,
     },
