@@ -3,7 +3,8 @@
  */
 
 import { effectDisplayName } from '@constants/unifiedEffects';
-import React from 'react';
+import React, { useContext } from 'react';
+import { ShownEffectContext, ViewActiveContext, useViewActive } from '@hooks/useFrameGate';
 import type { EffectConfig } from '@typedefs/instrument';
 import {
   Zap,
@@ -282,7 +283,10 @@ const EffectEditorDispatch: React.FC<VisualEffectEditorProps & { effectType: str
   ...props
 }) => {
   const Editor = EFFECT_EDITORS[effectType] || GenericEffectEditor;
-  return <Editor {...props} />;
+  // An editor behind another tab stops its scopes: each of their frames renders the whole editor.
+  const shownId = useContext(ShownEffectContext);
+  const active = useViewActive() && (shownId === null || shownId === props.effect.id);
+  return <ViewActiveContext.Provider value={active}><Editor {...props} /></ViewActiveContext.Provider>;
 };
 
 export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps> = ({

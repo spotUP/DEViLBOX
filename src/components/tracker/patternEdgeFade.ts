@@ -16,9 +16,10 @@ export function barrelAlpha(d: number, amount: number): number {
 
 /**
  * Barrel effect for the pattern grid: one overlay gradient over the whole grid height, curved like the side
- * of a cylinder (`barrelAlpha`), in the colour and blend `edgeFade` (themeMode) picks: the grid's
- * own background on a dark grid, a multiplied shadow on a light one (text and
- * row darken together and keep their contrast). An overlay, not a CSS mask:
+ * of a cylinder (`barrelAlpha`), in the colour and strength `edgeFade` (themeMode) picks: the grid's
+ * own background on a dark grid, a black shadow on a light one (text and
+ * row darken together and keep their contrast). Plain opacity, never a blend
+ * mode: that slows every frame of the scroll. An overlay, not a CSS mask:
  * a mask makes the edges transparent and the panel behind the grid shows
  * through (bright on light-chrome themes). Works the same for the WebGL worker
  * canvas and the Canvas2D fallback.
@@ -29,10 +30,9 @@ export function patternEdgeFadeStyle(on: boolean, amount: number, fade: EdgeFade
   if (fullness === 0) return undefined;
   const stops: string[] = [];
   for (let i = -HALF_STOPS; i <= HALF_STOPS; i++) {
-    const alpha = Math.round(barrelAlpha(Math.abs(i) / HALF_STOPS, fullness) * 10000) / 100;
+    const alpha = Math.round(barrelAlpha(Math.abs(i) / HALF_STOPS, fullness) * fade.strength * 10000) / 100;
     const at = Math.round(((i + HALF_STOPS) / (2 * HALF_STOPS)) * 10000) / 100;
     stops.push(`color-mix(in srgb, ${fade.color} ${alpha}%, transparent) ${at}%`);
   }
-  const background = `linear-gradient(to bottom, ${stops.join(', ')})`;
-  return fade.blend === 'multiply' ? { background, mixBlendMode: 'multiply' } : { background };
+  return { background: `linear-gradient(to bottom, ${stops.join(', ')})` };
 }

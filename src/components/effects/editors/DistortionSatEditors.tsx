@@ -12,7 +12,7 @@ import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared'
 import { Button } from '../../ui/Button';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+  <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
     {children}
   </section>
 );

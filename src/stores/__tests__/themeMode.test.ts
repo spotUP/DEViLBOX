@@ -230,16 +230,16 @@ describe('mode derivation', () => {
   });
 });
 
-/** Relative luminance of `color` after the sRGB multiply blend with the grey `shade` (the overlay at full strength). */
-const shadedLuminance = (color: string, shade: string): number => {
-  const k = parseInt(shade.slice(1, 3), 16) / 255;
+/** Relative luminance of `color` under black at opacity `strength` (the overlay at the very edge of a light grid). */
+const shadedLuminance = (color: string, strength: number): number => {
+  const k = 1 - strength;
   const [r, g, b] = parse(color).rgb.map((lin) => {
     const v = (lin <= 0.0031308 ? 12.92 * lin : 1.055 * lin ** (1 / 2.4) - 0.055) * k;
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-const shadedL = (color: string, shade: string) => Math.cbrt(shadedLuminance(color, shade));
+const shadedL = (color: string, strength: number) => Math.cbrt(shadedLuminance(color, strength));
 
 describe('pattern grid edge fade', () => {
   it('shades a light grid darker than both grid and chrome with text contrast kept, in every look and mode, and fades a dark grid to itself', () => {
@@ -251,21 +251,21 @@ describe('pattern grid edge fade', () => {
         const fade = edgeFade(grid, bg);
         if (L(grid) < 0.3) {
           darkGrids++;
-          expect(fade, `${theme.name} ${mode}`).toEqual({ color: grid, blend: 'normal' });
+          expect(fade, `${theme.name} ${mode}`).toEqual({ color: grid, strength: 1 });
         } else if (L(grid) > 0.5) {
           lightGrids++;
-          expect(fade.blend, `${theme.name} ${mode}`).toBe('multiply');
-          const edge = shadedL(grid, fade.color);
+          expect(fade.color, `${theme.name} ${mode}`).toBe('#000000');
+          const edge = shadedL(grid, fade.strength);
           expect(edge, `${theme.name} ${mode}`).toBeLessThan(L(grid) - 0.05);
           if (L(bg) > 0.5) expect(edge, `${theme.name} ${mode} chrome`).toBeLessThan(L(bg) - 0.05);
           expect(edge, `${theme.name} ${mode} white`).toBeLessThan(0.9);
           // Shadow, not fog: the note text keeps its luminance ratio to its row all the way to the edge (fog takes it to 1;
-          // the sRGB curve is no pure power, so a multiply moves it a little).
-          const ratio = (shade: string) => {
-            const [a, b] = [shadedLuminance(cellNote, shade), shadedLuminance(grid, shade)];
+          // the sRGB curve is no pure power, so the shade moves it a little).
+          const ratio = (strength: number) => {
+            const [a, b] = [shadedLuminance(cellNote, strength), shadedLuminance(grid, strength)];
             return Math.min(a, b) / Math.max(a, b);
           };
-          expect(Math.abs(ratio(fade.color) - ratio('#ffffff')), `${theme.name} ${mode} contrast`).toBeLessThan(0.1);
+          expect(Math.abs(ratio(fade.strength) - ratio(0)), `${theme.name} ${mode} contrast`).toBeLessThan(0.1);
         }
       }
     }
@@ -274,7 +274,7 @@ describe('pattern grid edge fade', () => {
   });
 
   it('keeps a light grid on dark chrome a shade of the grid, and passes a non-colour through', () => {
-    expect(shadedL('#ffffff', edgeFade('#ffffff', '#101010').color)).toBeGreaterThan(0.6);
-    expect(edgeFade('transparent', '#ffffff')).toEqual({ color: 'transparent', blend: 'normal' });
+    expect(shadedL('#ffffff', edgeFade('#ffffff', '#101010').strength)).toBeGreaterThan(0.6);
+    expect(edgeFade('transparent', '#ffffff')).toEqual({ color: 'transparent', strength: 1 });
   });
 });

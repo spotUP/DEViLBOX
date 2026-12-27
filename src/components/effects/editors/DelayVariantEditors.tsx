@@ -33,7 +33,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* Delay Controls */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Spacey Delayer" />
         <div className="flex justify-around items-end">
           <Knob
@@ -80,7 +80,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Toggles */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="secondary" title="Options" />
         <div className="flex gap-4">
           <Button variant="default" size="sm"
@@ -148,7 +148,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* Dub Presets */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Presets" />
         <div className="flex flex-wrap gap-1">
           {RE_TAPE_ECHO_PRESETS.map((preset) => (
@@ -166,7 +166,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
       </section>
       {/* Main Controls */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="RE Tape Echo" />
         <div className="flex justify-around items-end">
           <Knob
@@ -213,7 +213,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Tape Imperfections */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Tape Character" />
         <div className="flex justify-around items-end">
           <Knob
@@ -256,7 +256,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Mode + Toggles */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Mode & Options" />
         <div className="mb-3">
           <div className="text-xs text-text-secondary mb-2">Echo Mode</div>
@@ -326,7 +326,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Echo" />
         <div className="flex justify-around items-end">
           <Knob
@@ -365,7 +365,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
         {renderBpmSync(effect, onUpdateParameter)}
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="secondary" title="Levels & EQ" />
         <div className="flex justify-around items-end">
           <Knob
@@ -420,7 +420,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -469,7 +469,7 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent-secondary)" />
 
       {/* RPM selector */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" tone="secondary" title="Record Speed" />
         <div className="flex gap-2">
           {TONEARM_RPM_PRESETS.map((p) => (
@@ -490,7 +490,7 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Cartridge */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" tone="secondary" title="Cartridge" />
         <div className="flex justify-center gap-8 items-end">
           <Knob value={coil}    min={0} max={1} onChange={(v) => onUpdateParameter('coil',    Math.round(v * 100))} label="Coil"    tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
@@ -500,7 +500,7 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Turntable mechanics */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" tone="highlight" title="Turntable" />
         <div className="flex justify-center gap-8 items-end">
           <Knob value={wow}     min={0} max={1} onChange={(v) => onUpdateParameter('wow',     Math.round(v * 100))} label="Wow"     tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
@@ -509,7 +509,7 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Surface noise */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" tone="highlight" title="Surface" />
         <div className="flex justify-center gap-8 items-end">
           <Knob value={hiss}    min={0} max={1} onChange={(v) => onUpdateParameter('hiss',    Math.round(v * 100))} label="Hiss"    tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
@@ -603,7 +603,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* ── Section 1: Source ─────────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Source" />
 
         <div className="flex gap-2 mb-3">
@@ -659,7 +659,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* ── Section 2: Master Controls ────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Controls" />
 
         <div className="flex gap-6 items-start flex-wrap">
@@ -711,7 +711,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* ── Section 3: 5-Band EQ ──────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="EQ" />
 
         <div className="flex gap-4 flex-wrap">

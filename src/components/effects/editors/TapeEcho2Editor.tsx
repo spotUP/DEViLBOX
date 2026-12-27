@@ -47,7 +47,7 @@ export const TapeEcho2Editor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="flex flex-col items-center space-y-4 w-full">
       <EffectOscilloscope pre={pre} post={post} color={COLOR} />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" color={COLOR} title="Tape Echo 2" />
         <div className="grid grid-cols-3 gap-2 items-center">
           <label className="text-[10px] font-mono text-text-secondary">Preset
@@ -61,7 +61,7 @@ export const TapeEcho2Editor: React.FC<VisualEffectEditorProps> = ({
           </label>
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" color={COLOR} title="Echo" />
         <div className="flex flex-wrap justify-center gap-6 items-end">
           {knob('repeatRate', 'Repeat Rate')}
@@ -71,7 +71,7 @@ export const TapeEcho2Editor: React.FC<VisualEffectEditorProps> = ({
           {knob('wowFlutter', 'Wow and Flutter')}
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" color={COLOR} title="Tone and Stereo" />
         <div className="flex flex-wrap justify-center gap-6 items-end">
           {knob('bass', 'Bass', bipolar, -1, 1)}
@@ -82,7 +82,7 @@ export const TapeEcho2Editor: React.FC<VisualEffectEditorProps> = ({
           <Toggle label="Ping Pong" value={p('pingPong') >= 0.5} onChange={(v) => onUpdateParameter('pingPong', v ? 1 : 0)} color={COLOR} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full">
         <SectionHeader size="lg" color={COLOR} title="Levels" />
         <div className="flex flex-wrap justify-center gap-6 items-end">
           {knob('inputGain', 'Input Gain')}

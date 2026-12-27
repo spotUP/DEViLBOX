@@ -17,7 +17,7 @@ import { Button } from '../../ui/Button';
 import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+  <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
     {children}
   </section>
 );

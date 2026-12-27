@@ -1,16 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { barrelAlpha, patternEdgeFadeStyle } from '../patternEdgeFade';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { edgeFade } from '@stores/themeMode';
 
 describe('patternEdgeFadeStyle', () => {
   it('adds no overlay when off or at zero', () => {
-    expect(patternEdgeFadeStyle(false, 0.35, { color: '#000', blend: 'normal' })).toBeUndefined();
-    expect(patternEdgeFadeStyle(true, 0, { color: '#000', blend: 'normal' })).toBeUndefined();
+    expect(patternEdgeFadeStyle(false, 0.35, { color: '#000', strength: 1 })).toBeUndefined();
+    expect(patternEdgeFadeStyle(true, 0, { color: '#000', strength: 1 })).toBeUndefined();
   });
 
   /** The [alpha %, position %] of every stop in the overlay gradient. */
-  const stopsOf = (amount: number, blend: 'normal' | 'multiply' = 'normal'): [number, number][] => {
-    const bg = String(patternEdgeFadeStyle(true, amount, { color: '#123456', blend })?.background);
+  const stopsOf = (amount: number, strength = 1): [number, number][] => {
+    const bg = String(patternEdgeFadeStyle(true, amount, { color: '#123456', strength })?.background);
     return [...bg.matchAll(/color-mix\(in srgb, #123456 ([\d.]+)%, transparent\) ([\d.]+)%/g)].map(m => [Number(m[1]), Number(m[2])]);
   };
 
@@ -37,10 +38,27 @@ describe('patternEdgeFadeStyle', () => {
     expect(barrelAlpha(0.5, 1)).toBeGreaterThan(barrelAlpha(0.5, 0.2)); // a fuller barrel reaches further in
   });
 
-  it('draws the same curve for the multiplied shadow of a light grid', () => {
-    expect(stopsOf(0.58, 'multiply')).toEqual(stopsOf(0.58));
-    expect(patternEdgeFadeStyle(true, 0.58, { color: '#808080', blend: 'multiply' })?.mixBlendMode).toBe('multiply');
-    expect(patternEdgeFadeStyle(true, 0.58, { color: '#808080', blend: 'normal' })).not.toHaveProperty('mixBlendMode');
+  it('draws the same curve, scaled, for the weaker shadow of a light grid', () => {
+    const full = stopsOf(0.58);
+    stopsOf(0.58, 0.6).forEach(([alpha, at], i) => {
+      expect(at).toBe(full[i][1]);
+      expect(alpha).toBeCloseTo(full[i][0] * 0.6, 1);
+    });
+  });
+
+  // INSTEREO-PATTERN-SCROLL-NOT-SMOOTH: a blend mode over the moving grid costs a compositing pass per frame.
+  it('looks like the old multiply blend with a grey, with no blend mode', () => {
+    const fade = edgeFade('#8888bb', '#8888bb');
+    expect(Object.keys(patternEdgeFadeStyle(true, 0.58, fade) ?? {})).toEqual(['background']);
+    expect(fade.color).toBe('#000000');
+    const grey = 0x66 / 255; // the grey the multiply overlay had on this grid
+    for (let d = 0; d <= 1; d += 1 / 16) {
+      const a = barrelAlpha(d, 0.58);
+      for (const row of [0x88, 0xbb, 0xff, 0]) {
+        const multiplied = (1 - a) * row + a * row * grey;
+        expect(Math.abs(row * (1 - a * fade.strength) - multiplied)).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   it('adds no overlay before the grid has drawn a frame', () => {

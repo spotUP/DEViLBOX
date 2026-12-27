@@ -35,7 +35,7 @@ export const TapeDegradationEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
 
       {/* Tape Mechanics */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Tape Mechanics" />
         <div className="flex justify-around items-end">
           <Knob value={wow} min={0} max={100} onChange={(v) => onUpdateParameter('wow', v)}
@@ -46,7 +46,7 @@ export const TapeDegradationEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Degradation */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Degradation" />
         <div className="flex justify-around items-end">
           <Knob value={hiss} min={0} max={100} onChange={(v) => onUpdateParameter('hiss', v)}
@@ -61,7 +61,7 @@ export const TapeDegradationEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
@@ -97,7 +97,7 @@ export const AmbientDelayEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
 
       {/* Time & Feedback */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Delay" />
         {renderBpmSync(effect, onUpdateParameter)}
         <div className="flex justify-around items-end">
@@ -112,7 +112,7 @@ export const AmbientDelayEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Filter */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Filter" />
         <div className="flex justify-around items-end">
           <Knob value={filterFreq} min={100} max={10000} logarithmic onChange={(v) => onUpdateParameter('filterFreq', v)}
@@ -124,7 +124,7 @@ export const AmbientDelayEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Modulation & Stereo */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Modulation" />
         <div className="flex justify-around items-end">
           <Knob value={modRate} min={0} max={100} onChange={(v) => onUpdateParameter('modRate', v)}
@@ -139,7 +139,7 @@ export const AmbientDelayEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
@@ -173,7 +173,7 @@ export const ShimmerReverbEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent-secondary)" />
 
       {/* Reverb Core */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="secondary" title="Reverb" />
         <div className="flex justify-around items-end">
           <Knob value={decay} min={0} max={100} onChange={(v) => onUpdateParameter('decay', v)}
@@ -188,7 +188,7 @@ export const ShimmerReverbEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Shimmer */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="highlight" title="Shimmer" />
         <div className="flex justify-around items-end">
           <Knob value={shimmer} min={0} max={100} onChange={(v) => onUpdateParameter('shimmer', v)}
@@ -199,7 +199,7 @@ export const ShimmerReverbEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Modulation */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="secondary" title="Modulation" />
         <div className="flex justify-around items-end">
           <Knob value={modRate} min={0} max={100} onChange={(v) => onUpdateParameter('modRate', v)}
@@ -210,7 +210,7 @@ export const ShimmerReverbEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
@@ -251,7 +251,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
 
       {/* Freeze Toggle */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Freeze" />
         <div className="flex justify-center gap-4 items-center">
           <Button variant="primary" size="sm"
@@ -278,7 +278,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Grains */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Grains" />
         <div className="flex justify-around items-end">
           <Knob value={grainSize} min={5} max={500} onChange={(v) => onUpdateParameter('grainSize', v)}
@@ -293,7 +293,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Pitch & Character */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Character" />
         <div className="flex justify-around items-end">
           <Knob value={pitch} min={-24} max={24} onChange={(v) => onUpdateParameter('pitch', Math.round(v))}
@@ -308,7 +308,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Capture & Envelope */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Capture" />
         <div className="flex justify-around items-end">
           <Knob value={captureLen} min={50} max={5000} onChange={(v) => onUpdateParameter('captureLen', v)}
@@ -322,7 +322,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />

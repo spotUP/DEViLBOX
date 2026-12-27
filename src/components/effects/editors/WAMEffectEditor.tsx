@@ -54,7 +54,7 @@ export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color={WASM_ACCENT} />
       {/* Parameter knobs grid */}
       {params.length > 0 && (
-        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
           <SectionHeader size="lg" color={WASM_ACCENT} title={effectDisplayName(effect)} />
           <div className="flex flex-wrap justify-around items-end gap-y-4">
             {params.map(([key, value]) => {
@@ -82,7 +82,7 @@ export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
         </section>
       )}
       {/* Mix knob */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -371,7 +371,7 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
       )}
       {/* Mix knob */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="neutral" title="Mix" />
         <div className="flex justify-center">
           <Knob

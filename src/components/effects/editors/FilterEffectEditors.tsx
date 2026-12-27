@@ -34,7 +34,7 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="space-y-4">
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Auto Filter" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
@@ -111,7 +111,7 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <GainReductionMeter pre={pre} post={post} />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Compressor" />
         <div className="flex justify-around items-end">
           <Knob
@@ -166,7 +166,7 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -202,7 +202,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="space-y-4">
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="3-Band EQ" />
         <div className="flex justify-around items-end">
           <Knob
@@ -237,7 +237,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="neutral" title="Crossover" />
         <div className="flex justify-around items-end">
           <Knob
@@ -299,7 +299,7 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="space-y-4">
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Filter" />
         <div className="grid grid-cols-4 gap-1.5 mb-3">
           {FILTER_TYPES.map((t) => (
@@ -348,7 +348,7 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -382,7 +382,7 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="space-y-4">
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Dub Filter" />
         <div className="flex justify-around items-end">
           <Knob
@@ -414,7 +414,7 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -461,7 +461,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <GainReductionMeter pre={pre} post={post} />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Compressor" />
         <div className="flex justify-around items-end">
           <Knob
@@ -493,7 +493,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="secondary" title="Envelope & Sidechain" />
         <div className="mb-3">
           <label className="block text-xs text-text-muted mb-1.5">Sidechain Source</label>
@@ -534,7 +534,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="SC Filter" />
         <div className="flex justify-around items-end">
           <div className="flex flex-col items-center gap-1">
@@ -571,7 +571,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -611,7 +611,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
       {/* Model & Mode */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Model" />
         <div className="grid grid-cols-3 gap-1 mb-3">
           {MOOG_MODEL_NAMES.map((name, i) => (
@@ -650,7 +650,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
         )}
       </section>
       {/* Filter Controls */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Filter" />
         <div className="flex justify-around items-end">
           <Knob
@@ -683,7 +683,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
       </section>
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}

@@ -20,6 +20,9 @@ import { isSounding, subscribeSounding } from '@engine/audio/signalPresence';
 /** False inside a view that is mounted but not on screen. */
 export const ViewActiveContext = createContext(true);
 
+/** The id of the one effect a tabbed pane shows; the pane keeps the other editors mounted, hidden. Null: every effect shows. */
+export const ShownEffectContext = createContext<string | null>(null);
+
 export function useViewActive(): boolean {
   return useContext(ViewActiveContext);
 }

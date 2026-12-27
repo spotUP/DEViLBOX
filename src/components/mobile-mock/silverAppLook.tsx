@@ -434,7 +434,7 @@ ${ROOT} [data-ui=meter]>div:is([style*="--color-success"],[style*="--color-warni
 ${physicalCss}
 ${group4Css}
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */
-${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important}
+${ROOT} .synth-editor-container .backdrop-blur-sm,${ROOT} .synth-editor-container .shadow-inner-dark.bg-dark-bgSecondary{background-color:transparent!important}
 ${silverPanelCss(night)}
 ${silverPopupCss(night)}
 ${editorCss(night, cleanKey, cleanDown)}${worn ? `\n${wearCss(night)}` : ''}`;

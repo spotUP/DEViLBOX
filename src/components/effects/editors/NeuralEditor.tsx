@@ -103,7 +103,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color={ACCENT} />
 
       {/* Model Info */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex items-center justify-between mb-0">
           <SectionHeader size="lg" color={ACCENT} title={model?.fullName ?? 'Neural Effect'} />
           {presets.length > 0 && (
@@ -164,7 +164,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
 
       {/* Drive Section */}
       {driveParams.length > 0 && (
-        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
           <SectionHeader size="sm" color={ACCENT} title="Drive" />
           <div className="flex justify-around items-end">
             {driveParams.map(key => {
@@ -188,7 +188,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
 
       {/* EQ Section */}
       {eqParams.length > 0 && (
-        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
           <SectionHeader size="sm" color={ACCENT} title="Tone" />
           <div className="flex justify-around items-end flex-wrap gap-y-4">
             {eqParams.map(key => {
@@ -211,7 +211,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
       )}
 
       {/* Output + Mix Section */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="sm" color={ACCENT} title="Output" />
         <div className="flex justify-around items-end">
           {outputParams.map(key => {

@@ -85,7 +85,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* Preset + Source */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Voice Preset" />
         <div className="grid grid-cols-4 gap-1 mb-3">
           {VOCODER_EFFECT_PRESETS.map((p) => (
@@ -123,7 +123,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Carrier */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Carrier" />
         <div className="grid grid-cols-4 gap-1 mb-3">
           {CARRIER_LABELS.map((name, i) => (
@@ -163,7 +163,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Filterbank */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Filterbank" />
         <div className="flex justify-around items-end">
           <Knob
@@ -197,7 +197,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -236,7 +236,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
     <div className="space-y-4">
       <EffectOscilloscope pre={atPre} post={atPost} color="var(--color-accent)" />
       {/* Key */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Key" />
         <div className="grid grid-cols-6 gap-1">
           {KEY_NAMES.map((name, i) => (
@@ -256,7 +256,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Scale */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Scale" />
         <div className="grid grid-cols-5 gap-1">
           {SCALE_OPTIONS.map((s) => (
@@ -276,7 +276,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Correction */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Correction" />
         <div className="flex justify-around items-end">
           <Knob
@@ -301,7 +301,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}

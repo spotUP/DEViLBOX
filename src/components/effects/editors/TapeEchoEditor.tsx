@@ -75,7 +75,7 @@ export const TapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color={ACCENT} />
-      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
         <SectionHeader size="lg" color={ACCENT} title="Tape Profile" />
         <div className="flex flex-wrap gap-1">
           {TAPE_ECHO_PRESETS.map((preset) => (
@@ -86,7 +86,7 @@ export const TapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
       </section>
       {SECTIONS.map((section) => (
-        <section key={section.title} className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <section key={section.title} className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
           <SectionHeader size="lg" color={ACCENT} title={section.title} />
           <div className="flex justify-around items-end">
             {section.knobs.map(({ key, label, title, unit }) => {

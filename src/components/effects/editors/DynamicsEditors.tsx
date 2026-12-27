@@ -21,7 +21,7 @@ const DYN_TERTIARY = 'var(--color-accent-highlight)';
 const DYN_ACCENT = 'var(--color-accent)';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+  <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
     {children}
   </section>
 );

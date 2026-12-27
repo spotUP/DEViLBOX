@@ -184,23 +184,24 @@ const EDGE_SHADE_DROP = 0.3;
 /** The sRGB channel (0..255) of the neutral grey at OKLab lightness `L`. */
 const greyChannel = (L: number): number => parseInt((lchToHex(L, 0, 0) ?? '#ffffff').slice(1, 3), 16);
 
-/** How the pattern grid's top and bottom edges fade: `color` laid over the rows (`normal`) or multiplied into them (`multiply`). */
-export interface EdgeFade { color: string; blend: 'normal' | 'multiply' }
+/** How the pattern grid's top and bottom edges fade: `color` laid over the rows, `strength` (0..1) its opacity at the very edge. */
+export interface EdgeFade { color: string; strength: number }
 
 /**
  * The fade of the pattern grid's top and bottom edges, for every render path. A dark grid fades to its own
  * background. On any other grid that reads as fog (the text loses contrast against its row), so it gets a shadow:
- * a neutral grey multiplied into text and background alike. The grey takes the grid to EDGE_SHADE_DROP below
- * itself and at least EDGE_FADE_DROP below the chrome around it (a dark chrome does not count).
+ * text and background alike scaled by one factor `s`, which takes the grid to EDGE_SHADE_DROP below itself and at
+ * least EDGE_FADE_DROP below the chrome around it (a dark chrome does not count). Black at opacity 1 - s is that
+ * scale: B * (1 - a(1 - s)), the same as a multiply blend with grey `s` at opacity `a`, without the blend mode.
+ * A blend mode over the moving grid costs an extra compositing pass on every frame of the scroll.
  */
 export function edgeFade(gridBg: string, chromeBg: string): EdgeFade {
-  if (!COLOR.test(gridBg.trim())) return { color: gridBg, blend: 'normal' };
+  if (!COLOR.test(gridBg.trim())) return { color: gridBg, strength: 1 };
   const grid = lightnessOf(gridBg);
-  if (grid <= DARK_PANEL_MAX) return { color: gridBg, blend: 'normal' };
+  if (grid <= DARK_PANEL_MAX) return { color: gridBg, strength: 1 };
   const chrome = COLOR.test(chromeBg.trim()) ? lightnessOf(chromeBg) : 1;
   const target = Math.max(0, Math.min(grid - EDGE_SHADE_DROP, (chrome > DARK_PANEL_MAX ? chrome : 1) - EDGE_FADE_DROP));
-  const shade = Math.round(255 * greyChannel(target) / greyChannel(grid)).toString(16).padStart(2, '0');
-  return { color: `#${shade}${shade}${shade}`, blend: 'multiply' };
+  return { color: '#000000', strength: 1 - greyChannel(target) / greyChannel(grid) };
 }
 
 /**

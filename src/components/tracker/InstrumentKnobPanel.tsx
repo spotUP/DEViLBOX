@@ -21,6 +21,7 @@ import { JC303_PANEL_HEIGHT } from '@components/instruments/controls/JC303Styled
 import { DB303ResponsivePanel } from '@components/instruments/controls/DB303ResponsivePanel';
 import { WithAcidSteps } from '@components/instruments/hardware/AcidStepRow';
 import { usePhonePortrait } from '@hooks/useBreakpoint';
+import { ShownEffectContext } from '@hooks/useFrameGate';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
 import { resolveParamKey } from '@components/controls/resolveParamKey';
@@ -116,7 +117,7 @@ export const TabbedFxPane: React.FC<{
       </div>}
       {/* Content. Scrolls here: with a 303 the panel has a fixed height and clips. */}
       <div ref={contentRef} data-fx-scroll className="flex-1 min-h-0 overflow-auto">
-        {children}
+        <ShownEffectContext.Provider value={effects[safeIdx]?.id ?? null}>{children}</ShownEffectContext.Provider>
       </div>
     </div>
   );

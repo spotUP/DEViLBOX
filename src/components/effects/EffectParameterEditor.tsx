@@ -204,7 +204,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
 
         {/* Implemented Parameters */}
         {implementedParams.length > 0 && (
-          <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+          <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
             <SectionHeader size="lg" tone="primary" title="Parameters" />
             <div className="flex flex-wrap justify-around gap-4">
               {implementedParams.map((param) => (
@@ -225,7 +225,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
         )}
 
         {/* Mix */}
-        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
           <SectionHeader size="lg" tone="primary" title="Output" />
           <div className="flex justify-center">
             <Knob
