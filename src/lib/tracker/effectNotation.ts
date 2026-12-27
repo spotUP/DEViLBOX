@@ -8,6 +8,10 @@
  *              ("8040", "E580"), 4 characters, exactly as Furnace's pattern editor shows
  *              it. `effTyp` is the raw Furnace effect code (0x00-0xFF, every chip), never
  *              folded into a tracker letter, so no format's glyph block can claim it.
+ *   'named'    one column of words: the name of the command, then its value in the unit of the knob
+ *              ("Cutoff 1.2 kHz", "Vibrato 4 12"), NAMED_EFFECT_CHARS characters. The whole cell is one
+ *              cursor stop; the words come from the format (Amiga Hybrid: lib/tracker/namedEffectColumn.ts),
+ *              which hands them to the renderers as `effectTexts`, so this file stays free of imports.
  *
  * The notation is a property of the cells: the importer that writes Furnace codes into
  * `effTyp` marks the channel (`channelMeta.effectNotation`), and every reader - channel
@@ -17,21 +21,24 @@
  * ZERO imports on purpose - imported by the renderer workers.
  */
 
-export type EffectNotation = 'tracker' | 'furnace';
+export type EffectNotation = 'tracker' | 'furnace' | 'named';
+
+/** Characters of a 'named' effect cell. */
+export const NAMED_EFFECT_CHARS = 28;
 
 /** The notation of a channel, from its channelMeta (or a worker snapshot carrying the same field). */
 export function effectNotationOf(meta: { effectNotation?: EffectNotation } | null | undefined): EffectNotation {
   return meta?.effectNotation ?? 'tracker';
 }
 
-/** Characters (= cursor digits) of the effect TYPE field: 1 glyph, or Furnace's 2 hex digits. */
+/** Characters (= cursor digits) of the effect TYPE field: 1 glyph, or Furnace's 2 hex digits. A 'named' cell is one stop. */
 export function effectTypeDigits(notation: EffectNotation | undefined): number {
   return notation === 'furnace' ? 2 : 1;
 }
 
 /** Characters of one whole effect cell (type + two value digits). */
 export function effectCellChars(notation: EffectNotation | undefined): number {
-  return effectTypeDigits(notation) + 2;
+  return notation === 'named' ? NAMED_EFFECT_CHARS : effectTypeDigits(notation) + 2;
 }
 
 /** Pixel width of one effect cell including its trailing gap (the grid's `cw * 3 + 4` for 'tracker'). */
@@ -41,7 +48,7 @@ export function effectCellWidth(charWidth: number, notation: EffectNotation | un
 
 /** An empty effect cell in the notation, drawn with `dot` ('.' or the 2D renderer's '·'). */
 export function emptyEffectText(notation: EffectNotation | undefined, dot = '.'): string {
-  return dot.repeat(effectCellChars(notation));
+  return dot.repeat(notation === 'named' ? 3 : effectCellChars(notation));
 }
 
 const HEX2: string[] = Array.from({ length: 256 }, (_, i) => i.toString(16).toUpperCase().padStart(2, '0'));

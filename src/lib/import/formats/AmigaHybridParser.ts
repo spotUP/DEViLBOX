@@ -41,7 +41,7 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
         id: `p${p}-ch${c}`,
         name: `Track ${c + 1}`,
         muted: false, solo: false, collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null,
-        channelMeta: { importedFromMOD: false, originalIndex: c, channelType: 'synth' as const, effectNotation: 'furnace' as const },
+        channelMeta: { importedFromMOD: false, originalIndex: c, channelType: 'synth' as const, effectCols: 1, effectNotation: 'named' as const },
         rows: Array.from({ length: rows }, (_, r) => gridCell(cells, (r * h.tracks + c) * HYBRID_CELL)),
       })),
     };
@@ -76,7 +76,8 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
     // A command typed halfway is no cell of the player yet: the stored one stays until it is (AmigaHybridExporter names those left).
     encodeOverStored: true,
     encodeCell: (cell, stored) => {
-      const grid = Uint8Array.of(cell.note, cell.instrument, cell.volume, cell.effTyp, cell.eff, cell.eff2 ?? 0);
+      // The one named column clears its command through effTyp and eff: the second parameter byte goes with them.
+      const grid = Uint8Array.of(cell.note, cell.instrument, cell.volume, cell.effTyp, cell.eff, cell.effTyp || cell.eff ? cell.eff2 ?? 0 : 0);
       const bytes = cell.effTyp2 ? null : encodeHybridCell(m, grid, h.instruments, h.orders.length);
       return bytes ?? stored ?? new Uint8Array(HYBRID_CELL);
     },

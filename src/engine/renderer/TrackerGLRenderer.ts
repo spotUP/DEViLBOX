@@ -1080,14 +1080,17 @@ export class TrackerGLRenderer {
             const colEffTyp = effectTypeAt(cell, ecol);
             const colEff = effectValueAt(cell, ecol);
 
-            const hasEff = colEffTyp !== 0 || colEff !== 0;
+            const namedText = effectNotation === 'named' ? chData.effectTexts?.[cellRow] ?? '' : null;
+            const hasEff = namedText !== null ? namedText !== '' : colEffTyp !== 0 || colEff !== 0;
             if (hasEff) {
               // Commands take the row's instrument colour like the note (letter and parameter alike).
               this.setTmpColor(this.lit(instPair ? instPair[0] : colors.textEffect, glow), cellAlpha);
               this.setTmpColor(this.lit(instPair ? instPair[0] : colors.textEffectParam, glow), cellAlpha, this.tmpColor2);
               // Symphonie DSP effects: effTyp 0x50-0x54 → type letter + value
               let effStr: string;
-              if (effectNotation === 'furnace') {
+              if (namedText !== null) {
+                effStr = namedText;
+              } else if (effectNotation === 'furnace') {
                 // Furnace's own notation: code + value, two hex digits each (effectNotation.ts)
                 effStr = furnaceEffectText(colEffTyp, colEff);
               } else if (colEffTyp >= 0x50 && colEffTyp <= 0x54) {
@@ -1173,7 +1176,7 @@ export class TrackerGLRenderer {
                 effStr = (EFFECT_CHARS[colEffTyp] ?? '?') + HEX_TABLE[colEff & 0xFF];
               }
               // Parameter digits: the last two, one for the OPL native effects
-              const paramDigits = effectNotation !== 'furnace' && colEffTyp >= 0x30 && colEffTyp <= 0x3F ? 1 : 2;
+              const paramDigits = namedText !== null ? 0 : effectNotation !== 'furnace' && colEffTyp >= 0x30 && colEffTyp <= 0x3F ? 1 : 2;
               this.addGlyphString(effStr, px, gy, atlas, this.tmpColor, bold, this.tmpColor2, effStr.length - paramDigits);
             } else if (!ui.blankEmpty) {
               this.setTmpColor(this.lit(instPair ? instPair[0] : colors.textMuted, 0), instPair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);

@@ -41,6 +41,8 @@ import { NonEditableDialog } from '@components/dialogs/NonEditableDialog';
 import { NewSongWizard } from '@components/dialogs/NewSongWizard';
 import { KeyboardShortcutSheet } from './KeyboardShortcutSheet';
 import { EffectPicker } from './EffectPicker';
+import { NamedEffectPicker } from './NamedEffectPicker';
+import { openNamedEffectPicker } from './namedEffectPickerStore';
 import { UndoHistoryPanel } from './UndoHistoryPanel';
 import { FT2Toolbar } from './FT2Toolbar';
 import { InstrumentKnobPanel } from './InstrumentKnobPanel';
@@ -422,6 +424,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
     // Ctrl+E: Effect picker popup
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && !e.shiftKey && !e.altKey) {
       e.preventDefault();
+      if (openNamedEffectPicker()) return; // a cell written by name has its own list
       setShowEffectPicker(prev => !prev);
       return;
     }
@@ -816,6 +819,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       <StrumDialog isOpen={showStrum} onClose={() => setShowStrum(false)} />
       <NonEditableDialog />
       <NewSongWizard />
+      <NamedEffectPicker />
       <EffectPicker
         isOpen={showEffectPicker}
         onSelect={(effTyp, eff) => {

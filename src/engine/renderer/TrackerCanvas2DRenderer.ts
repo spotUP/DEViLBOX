@@ -565,14 +565,15 @@ export class TrackerCanvas2DRenderer {
             drawnEffects++;
             const eff  = cell ? effectTypeAt(cell, k) : 0;
             const effp = cell ? effectValueAt(cell, k) : 0;
-            const empty = eff === 0 && effp === 0;
+            const namedText = chan.effectNotation === 'named' ? chan.effectTexts?.[r] ?? '' : null;
+            const empty = namedText !== null ? namedText === '' : eff === 0 && effp === 0;
             if (isPlayRow) ctx.fillStyle = playText;
             else tint(empty ? theme.textMuted : theme.textEffect, empty);
             const effStr = empty ? emptyEffectText(chan.effectNotation, '·')
-              : chan.effectNotation === 'furnace' ? furnaceEffectText(eff, effp) : effectText2D(eff, effp);
+              : namedText !== null ? namedText : chan.effectNotation === 'furnace' ? furnaceEffectText(eff, effp) : effectText2D(eff, effp);
             // Format-theme parameter colour: the two parameter digits draw apart from the command
-            const digits = chan.effectNotation !== 'furnace' && eff >= 0x30 && eff <= 0x3F ? 1 : 2;
-            if (theme.textEffectParam && !pair && !isPlayRow && !empty) {
+            const digits = namedText !== null ? 0 : chan.effectNotation !== 'furnace' && eff >= 0x30 && eff <= 0x3F ? 1 : 2;
+            if (theme.textEffectParam && digits > 0 && !pair && !isPlayRow && !empty) {
               ctx.fillText(effStr.slice(0, -digits), effX, y);
               ctx.fillStyle = theme.textEffectParam;
               ctx.fillText(effStr.slice(-digits), effX + cw * (effStr.length - digits), y);

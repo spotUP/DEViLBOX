@@ -24,6 +24,7 @@ import { SUNVOX_MAX_VELOCITY } from '@lib/song/sunvoxTimeline';
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
+import { openNamedEffectPicker } from '@components/tracker/namedEffectPickerStore';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { strcTypedEffect } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { voices8TypedEffect } from '@/lib/import/formats/voices8EffectGlyphs';
@@ -82,6 +83,12 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return false;
 
       const currentCell = pattern.channels[cursorRef.current.channelIndex].rows[cursorRef.current.rowIndex];
+
+      // ---------- EFFECT written by name (effectNotation 'named'): a letter or digit opens the command list with it ----------
+      if (key.length === 1 && key !== ' ' && openNamedEffectPicker(key)) {
+        e.preventDefault();
+        return true;
+      }
 
       // ---------- INSTRUMENT COLUMN (hex digits only) ----------
       if (cursorRef.current.columnType === 'instrument' && HEX_DIGITS_ALL.includes(key)) {

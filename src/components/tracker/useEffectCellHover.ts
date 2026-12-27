@@ -19,6 +19,8 @@ export function useEffectCellHover(
   getPatternCell: (channelIndex: number, rowIndex: number) => object | undefined,
   /** Format-specific describer read at hover time; null falls back to the XM/FT2 table. */
   getDescriber?: () => ((cell: object | undefined, slot: number) => EffectCellDescription | null) | null,
+  /** A channel written by name (effectNotation 'named') describes its own cell; null for every other channel. */
+  describeNamed?: (channelIndex: number, rowIndex: number) => EffectCellDescription | null,
 ) {
   const { showAt, hide, tooltip } = useHoverTooltip();
   const keyRef = useRef<string | null>(null);
@@ -47,12 +49,13 @@ export function useEffectCellHover(
     keyRef.current = key;
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      const d = (getDescriber?.() ?? describeEffectSlot)(getPatternCell(hit.channelIndex, hit.rowIndex), slot);
+      const d = describeNamed?.(hit.channelIndex, hit.rowIndex)
+        ?? (getDescriber?.() ?? describeEffectSlot)(getPatternCell(hit.channelIndex, hit.rowIndex), slot);
       if (!d) return;
       const { x: px, y: py } = lastRef.current;
       showAt(`${d.command}  ${d.name}\n${d.meaning}\n${d.value}`, { left: px, width: 0, top: py - 12, bottom: py + 12 });
     }, HOVER_DELAY_MS);
-  }, [getCellFromCoords, getPatternCell, getDescriber, cancel, hide, showAt]);
+  }, [getCellFromCoords, getPatternCell, getDescriber, describeNamed, cancel, hide, showAt]);
 
   /** Wire to the grid's pointer-move; ignored while a button is held (selection, scratch). */
   const onHoverMove = useCallback((e: { clientX: number; clientY: number; buttons: number }) => {

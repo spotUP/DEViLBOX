@@ -16,6 +16,10 @@ describe('voice effects encode per channel notation (VNR-14)', () => {
     expect(set.encode('noteDelay', 3)).toEqual({ effTyp: 0xe, eff: 0xd3 });
   });
 
+  it('writes no command on an Amiga Hybrid channel: tracker numbers mean other commands there', () => {
+    expect(voiceEffectSet('named', 1).commands([{ kind: 'vibrato', param: 0x68, rowOffset: 0 }])).toEqual([]);
+  });
+
   it('furnace notation: raw effect types, retrigger 0C, note delay ED', () => {
     const set = voiceEffectSet('furnace', 4);
     expect(set.encode('tonePorta', 0x20)).toEqual({ effTyp: 0x03, eff: 0x20 });

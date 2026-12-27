@@ -9,6 +9,7 @@
 
 import { isChannelVisible } from '@/lib/tracker/visibleChannels';
 import { effectCellWidth, type EffectNotation } from '@/lib/tracker/effectNotation';
+import { namedEffectTexts } from '@/lib/tracker/namedEffectColumn';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import type { Pattern } from '@/types';
 import { OffscreenBridge, swapWorkerCanvas } from '@engine/renderer/OffscreenBridge';
@@ -105,6 +106,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
         id:         ch.id,
         effectCols: formatEffectColumns(ch.channelMeta?.effectCols, capsRef.current?.ui ?? null),
         effectNotation: ch.channelMeta?.effectNotation,
+        effectTexts: namedEffectTexts(ch),
         volumeHex: ch.channelMeta?.volumeHex,
         instrumentDigits: ch.channelMeta?.instrumentDigits,
         color:      ch.color ?? undefined,

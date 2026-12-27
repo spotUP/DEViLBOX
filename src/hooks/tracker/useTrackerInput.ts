@@ -22,6 +22,7 @@ import { parseMPTClipboard } from '@lib/import/MPTClipboardParser';
 import { xmNoteToString } from '@lib/xmConversions';
 import { playerNoteByte, playerNoteName } from '@lib/tracker/noteValue';
 import { useNoteInput, useEffectInput, useNavigationInput } from './input';
+import { openNamedEffectPicker } from '@components/tracker/namedEffectPickerStore';
 import { amplifySelectionHelper } from '@stores/tracker/patternEditActions';
 import { resolveFt2BlockKey } from '@lib/tracker/blockKeymap';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
@@ -1294,6 +1295,12 @@ export const useTrackerInput = () => {
           }
           return;
         }
+      }
+
+      // A cell written by name (effectNotation 'named'): Enter opens its command list on the value of the command.
+      if (key === 'Enter' && recordMode && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && openNamedEffectPicker()) {
+        e.preventDefault();
+        return;
       }
 
       // ============================================

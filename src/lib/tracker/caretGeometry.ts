@@ -77,6 +77,10 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
   const probOff = acidOff + (input.hasAcid ? td3FlagBlockWidth(cw) : 0);
   const ornOff = probOff + (input.hasProb ? cw * 2 + 4 : 0);
   const d = input.digitIndex;
+  // A named cell is one field: the caret covers its words.
+  if (input.effectNotation === 'named' && (input.columnType === 'effTyp' || input.columnType === 'effTyp2')) {
+    return { offX: effBase + (input.columnType === 'effTyp2' ? effW : 0), width: effW - 4 };
+  }
 
   switch (input.columnType) {
     // The note slot is noteWidth wide, but its last 4px are a spacer after the

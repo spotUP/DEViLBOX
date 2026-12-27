@@ -39,7 +39,8 @@ export interface VoiceEffect {
   midi?: number;
 }
 
-export type VoiceEffectNotation = 'tracker' | 'furnace';
+/** 'named' = Amiga Hybrid command words: a take has no command there, so it writes notes only. */
+export type VoiceEffectNotation = 'tracker' | 'furnace' | 'named';
 
 /** Which effect wins a column when a note carries more than a channel can hold. */
 const PRIORITY: readonly VoiceEffectKind[] = [
@@ -120,6 +121,7 @@ export interface VoiceEffectSet {
 /** The effect set for a channel's notation and column count. */
 export function voiceEffectSet(notation: VoiceEffectNotation, maxEffectCols: number): VoiceEffectSet {
   const maxColumns = Math.max(1, Math.floor(maxEffectCols));
+  if (notation === 'named') return { notation, maxColumns, encode: () => null, commands: () => [] };
   const table = notation === 'furnace' ? furnaceCommand : trackerCommand;
   return {
     notation,

@@ -87,6 +87,8 @@ export interface ChannelSnapshot {
   effectCols: number; // from channelMeta.effectCols, default 2
   /** from channelMeta.effectNotation: 'furnace' draws each effect as 4 hex chars (code + value). */
   effectNotation?: EffectNotation;
+  /** 'named' notation: the words of each row's effect cell ('' = empty), from lib/tracker/namedEffectColumn. */
+  effectTexts?: string[];
   noteCols?: number;  // from channelMeta.noteCols, default 1
   /** from channelMeta.noteColDelay: note columns 2 and up draw their delay where the volume would be. */
   noteColDelay?: boolean;

@@ -36,6 +36,8 @@ import { sunVoxDescribeCell } from '@/lib/song/sunvoxEffectDescription';
 import { sunVoxPatternEdges, sunVoxRowNumbers } from '@/lib/song/sunvoxTimeline';
 import { proTracker4DescribeCell, proTracker4SubEffects } from '@/lib/song/protracker4EffectDescription';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
+import { namedEffectTexts, namedEffectDescription } from '@/lib/tracker/namedEffectColumn';
+import { openNamedEffectPicker } from './namedEffectPickerStore';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
 import { isChannelVisible, phoneChannelScroll } from '@/lib/tracker/visibleChannels';
@@ -1160,6 +1162,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     getCellFromCoords,
     (ch, row) => pattern?.channels[ch]?.rows[row],
     songHoverDescriber,
+    (ch, row) => namedEffectDescription(pattern?.channels[ch], row),
   );
 
   const handleMouseMove = useCallback((e: React.MouseEvent | PointerEvent) => {
@@ -1908,6 +1911,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
           effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
+          effectTexts: namedEffectTexts(ch),
           noteCols: ch.channelMeta?.noteCols,
           noteColDelay: ch.channelMeta?.noteColDelay,
           volumeHex: ch.channelMeta?.volumeHex,
@@ -2803,6 +2807,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
                 effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,
+                effectTexts: namedEffectTexts(ch),
                 noteCols: ch.channelMeta?.noteCols,
                 noteColDelay: ch.channelMeta?.noteColDelay,
                 volumeHex: ch.channelMeta?.volumeHex,
@@ -4000,6 +4005,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
            here made the grid overflow its slot and paint over the deck's top. */
         tabIndex={0}
         onContextMenu={handleContextMenu}
+        onDoubleClick={() => { openNamedEffectPicker(); }} // a named effect cell (the first click put the cursor on it): its command list
         onPointerDown={handleMouseDown as React.PointerEventHandler}
         onPointerMove={handleMouseMove as React.PointerEventHandler}
         onPointerUp={handleMouseUp as React.PointerEventHandler}

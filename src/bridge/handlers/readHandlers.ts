@@ -5,6 +5,7 @@
  * Returns plain JSON-serializable objects.
  */
 
+import { namedEffectText } from '@/lib/tracker/namedEffectColumn';
 import { effectNotationOf, emptyEffectText, furnaceEffectText, type EffectNotation } from '@/lib/tracker/effectNotation';
 import { noteCellsPerPattern } from '@/lib/tracker/patternNoteCells';
 import { noteValueName, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
@@ -76,7 +77,12 @@ function effectToString(effTyp: number, eff: number, notation: EffectNotation = 
   return `${formatHex(effTyp, 1)}${formatHex(eff)}`;
 }
 
-function formatCell(cell: { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number }, notation: EffectNotation = 'tracker') {
+/** `named`: the words of a cell whose channel is written by name (effectNotation 'named'), the same as the grid shows. */
+function formatCell(cell: { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number }, notation: EffectNotation = 'tracker', named = '') {
+  if (notation === 'named') {
+    return { note: cell.note, noteStr: noteToString(cell.note), instrument: cell.instrument, volume: cell.volume,
+      effTyp: cell.effTyp, eff: cell.eff, effStr: named || emptyEffectText(notation), effTyp2: cell.effTyp2 ?? 0, eff2: cell.eff2 ?? 0, effStr2: '' };
+  }
   return {
     note: cell.note,
     noteStr: noteToString(cell.note),
@@ -164,7 +170,7 @@ export function getPattern(params: Record<string, unknown>): Record<string, unkn
       if (channelFilter && !channelFilter.includes(c)) continue;
       const cell = pattern.channels[c]?.rows[r];
       if (cell) {
-        rowCells.push({ channel: c, ...formatCell(cell, effectNotationOf(pattern.channels[c]?.channelMeta)) });
+        rowCells.push({ channel: c, ...formatCell(cell, effectNotationOf(pattern.channels[c]?.channelMeta), namedEffectText(pattern.channels[c], r)) });
       }
     }
     rows.push({ row: r, cells: rowCells });
@@ -213,7 +219,7 @@ export function getCell(params: Record<string, unknown>): Record<string, unknown
     channel,
     row,
     patternIndex,
-    ...formatCell(cell, effectNotationOf(pattern.channels[channel]?.channelMeta)),
+    ...formatCell(cell, effectNotationOf(pattern.channels[channel]?.channelMeta), namedEffectText(pattern.channels[channel], row)),
     flag1: cell.flag1,
     flag2: cell.flag2,
     flag3: cell.flag3,
@@ -649,7 +655,7 @@ export function searchPattern(params: Record<string, unknown>): Record<string, u
       if (instrumentFilter !== undefined && cell.instrument === instrumentFilter) match = true;
       if (effectFilter !== undefined && cell.effTyp === effectFilter) match = true;
       if (match) {
-        results.push({ channel: c, row: r, ...formatCell(cell, effectNotationOf(pattern.channels[c]?.channelMeta)) });
+        results.push({ channel: c, row: r, ...formatCell(cell, effectNotationOf(pattern.channels[c]?.channelMeta), namedEffectText(pattern.channels[c], r)) });
       }
     }
   }
@@ -1725,7 +1731,9 @@ export function renderPatternText(params: Record<string, unknown>): Record<strin
       const notation = effectNotationOf(pattern.channels[c]?.channelMeta);
       const noEff = emptyEffectText(notation);
       if (!cell || (!cell.note && !cell.instrument && !cell.volume && !cell.effTyp && !cell.eff && !cell.effTyp2 && !cell.eff2)) {
-        cellStrs.push(`--- .. .. ${noEff} ${noEff}`);
+        cellStrs.push(notation === 'named' ? `--- .. .. ${noEff}` : `--- .. .. ${noEff} ${noEff}`);
+      } else if (notation === 'named') {
+        cellStrs.push(`${noteToString(cell.note)} ${cell.instrument ? formatHex(cell.instrument) : '..'} ${cell.volume ? formatHex(cell.volume) : '..'} ${namedEffectText(pattern.channels[c], r) || noEff}`);
       } else {
         const n = noteToString(cell.note);
         const i = cell.instrument ? formatHex(cell.instrument) : '..';
