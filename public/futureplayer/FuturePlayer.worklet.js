@@ -29,7 +29,7 @@ class FuturePlayerProcessor extends AudioWorkletProcessor {
 
     // Resampling state
     this.srcRate = 28150;
-    this.dstRate = 48000;
+    this.dstRate = sampleRate; // the AudioContext rate (worklet global)
     this.resamplePos = 0.0;
 
     this.previewActive = false;
