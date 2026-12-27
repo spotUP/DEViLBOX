@@ -338,6 +338,67 @@ export function hybridTypedCode(
  */
 export const HYBRID_EXTRA_FIELDS = [['effTyp3', 'eff3', 'eff4'], ['effTyp5', 'eff5', 'eff6'], ['effTyp7', 'eff7', 'eff8']] as const;
 const UNUSED_FIELDS = ['effTyp2', 'effTyp4', 'effTyp6', 'effTyp8'] as const;
+const FIRST_FIELDS = ['effTyp', 'eff', 'eff2'] as const;
+
+/** Effect columns a track can show: the command of every cell and the three extra ones. */
+export const HYBRID_MAX_COLUMNS = 1 + HYBRID_EXTRA_FIELDS.length;
+
+/** The grid fields of effect column `column` of a cell (0 = the first command); undefined past the last one. */
+export const hybridColumnFields = (column: number): readonly [keyof FlagCell, keyof FlagCell, keyof FlagCell] | undefined =>
+  (column ? HYBRID_EXTRA_FIELDS[column - 1] : FIRST_FIELDS);
+
+/**
+ * Commands that play_cell reads from the first command of a cell only (hy_core.s: Slide to the Note, Note Delay and the
+ * ProTracker commands 0x15 and 0x18). hy_validate refuses them in an extra column, so the grid does not take them there.
+ */
+export const HYBRID_FIRST_COLUMN_ONLY: ReadonlySet<number> = new Set([0x03, 0x09, 0x15, 0x18]);
+
+/** Command, first and second parameter of effect column `column`; zeros for an empty or missing column. */
+export function hybridColumnBytes(cell: FlagCell | undefined, column: number): [number, number, number] {
+  const fields = hybridColumnFields(column);
+  if (!cell || !fields) return [0, 0, 0];
+  const command = cell[fields[0]] ?? 0, p1 = cell[fields[1]] ?? 0;
+  return [command, p1, command || p1 ? cell[fields[2]] ?? 0 : 0];
+}
+
+/** The grid text of effect column `column` of a cell, as hybridCodeText. */
+export const hybridColumnText = (cell: FlagCell | undefined, column: number): string => hybridCodeText(...hybridColumnBytes(cell, column));
+
+/**
+ * hybridTypedCode for effect column `effectColumn`: the fields to write, and whether the code now has four digits.
+ * Null also for a first-column command typed in an extra column.
+ */
+export function hybridTypedColumn(
+  cell: FlagCell, effectColumn: number, column: 'effTyp' | 'effParam' | 'effParam2', digit: number, key: string,
+): { patch: FlagCell; wide: boolean } | null {
+  const fields = hybridColumnFields(effectColumn);
+  if (!fields) return null;
+  const [command, p1, p2] = hybridColumnBytes(cell, effectColumn);
+  const typed = hybridTypedCode({ effTyp: command, eff: p1, eff2: p2 }, column, digit, key);
+  if (!typed || (effectColumn > 0 && HYBRID_FIRST_COLUMN_ONLY.has(typed.effTyp))) return null;
+  return { patch: { [fields[0]]: typed.effTyp, [fields[1]]: typed.eff, [fields[2]]: typed.eff2 }, wide: hybridCodeText(typed.effTyp, typed.eff, typed.eff2).length > 3 };
+}
+
+/** The fields that empty effect column `column` of a cell. */
+export function hybridClearedColumn(column: number): FlagCell {
+  const fields = hybridColumnFields(column);
+  return fields ? { [fields[0]]: 0, [fields[1]]: 0, [fields[2]]: 0 } : {};
+}
+
+/** Effect columns a track must show for this cell: 1, plus the extra commands it holds. */
+export const hybridColumnsOfCell = (cell: FlagCell): number =>
+  1 + Math.max(0, ...HYBRID_EXTRA_FIELDS.map(([command, p1], i) => (cell[command] || cell[p1] ? i + 1 : 0)));
+
+/**
+ * The effect column a further command can take: the first empty one, while the accent and slide marks keep a command of
+ * their own (hybridAcidOfCell). -1 when the cell has no room.
+ */
+export function hybridFreeColumn(cell: FlagCell): number {
+  const acid = hybridAcidOfCell(cell);
+  if (acid === null) return -1;
+  const empty = [FIRST_FIELDS, ...HYBRID_EXTRA_FIELDS].map(([command, p1]) => !cell[command] && !cell[p1]);
+  return empty.filter(Boolean).length > (acid ? 1 : 0) ? empty.indexOf(true) : -1;
+}
 
 type FlagCell = Partial<Record<Td3FlagKey | 'effTyp' | 'eff' | 'eff2' | (typeof HYBRID_EXTRA_FIELDS)[number][number] | (typeof UNUSED_FIELDS)[number], number>>;
 

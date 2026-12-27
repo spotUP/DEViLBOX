@@ -3,6 +3,7 @@
  */
 
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
+import { namedClearPatch } from '@/lib/tracker/namedEffectColumn';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useCursorStore } from '@/stores/useCursorStore';
@@ -20,7 +21,11 @@ export function clearFieldAtCursor(): void {
   const ch = cursor.channelIndex;
   const row = cursor.rowIndex;
   const nci = cursor.noteColumnIndex ?? 0;
-  switch (cursor.columnType) {
+  const { patterns, currentPatternIndex } = useTrackerStore.getState();
+  // A named channel (Amiga Hybrid): the whole command of the effect column the cursor is in.
+  const named = namedClearPatch(patterns[currentPatternIndex]?.channels[ch], cursor.columnType, nci);
+  if (named) setCell(ch, row, named);
+  else switch (cursor.columnType) {
     case 'note': setCell(ch, row, columnPatchAt(ch, row, nci, { note: 0, instrument: 0 })); break;
     case 'instrument': setCell(ch, row, columnPatchAt(ch, row, nci, { instrument: 0 })); break;
     case 'volume': setCell(ch, row, columnPatchAt(ch, row, nci, { volume: 0 })); break;

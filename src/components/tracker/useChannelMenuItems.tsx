@@ -253,7 +253,8 @@ export function useChannelMenuItems(
     const channelCount = useTrackerStore.getState().patterns[useTrackerStore.getState().currentPatternIndex]?.channels.length ?? 0;
     // Column counts the song format can store (caps.ui); a single-column format gets no submenu.
     const maxNoteCols = caps.ui?.noteColumns ?? 4;
-    const maxEffectCols = caps.ui?.effectColumns ?? 8;
+    // A named channel (Amiga Hybrid) has four commands per cell.
+    const maxEffectCols = channel?.channelMeta?.effectNotation === 'named' ? 4 : caps.ui?.effectColumns ?? 8;
     const buildSharedTail = (): MenuItemType[] => [
       { type: 'divider' },
       ...(maxNoteCols > 1 ? [{

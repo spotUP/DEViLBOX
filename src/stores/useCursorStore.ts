@@ -106,6 +106,13 @@ interface CursorStore {
 
 type ChannelColumn = { type: CursorPosition['columnType']; nci: number };
 
+/** The highest index a column of `columnType` has in a channel: its note columns, or the effect columns of a named channel (channelColumns). */
+function maxColumnIndex(channel: { channelMeta?: { effectNotation?: EffectNotation; noteCols?: number; effectCols?: number } | null } | undefined, columnType: string): number {
+  const meta = channel?.channelMeta;
+  const effect = columnType === 'effTyp' || columnType === 'effParam' || columnType === 'effParam2';
+  return (effect && effectNotationOf(meta) === 'named' ? meta?.effectCols ?? 1 : meta?.noteCols ?? 1) - 1;
+}
+
 /** An effect slot's type and parameter are one field: the parameter's index maps back to its type. */
 export function fieldStartIndex(cols: readonly ChannelColumn[], i: number): number {
   const t = cols[i]?.type;
@@ -170,9 +177,11 @@ export function channelColumns(pattern: CursorPattern, channelIndex: number): Ch
   for (let nc = 0; nc < totalNoteCols; nc++) {
     for (const t of noteGroupCols) cols.push({ type: t, nci: nc });
   }
-  if (vis.effect && effectCols >= 1) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
-  // A named effect cell (effectNotation.ts) holds both parameter bytes: effParam2 is its last two digits.
-  if (effectNotationOf(channel?.channelMeta) === 'named') { if (vis.effect && effectCols >= 1) cols.push({ type: 'effParam2', nci: 0 }); }
+  const named = effectNotationOf(channel?.channelMeta) === 'named';
+  if (vis.effect && effectCols >= 1 && !named) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
+  // A named effect cell (effectNotation.ts) holds both parameter bytes: effParam2 is its last two digits. Each further
+  // effect column is such a cell again, and `nci` counts them as it counts the note columns.
+  if (named) { if (vis.effect) for (let k = 0; k < effectCols; k++) cols.push({ type: 'effTyp', nci: k }, { type: 'effParam', nci: k }, { type: 'effParam2', nci: k }); }
   else if (vis.effect2 && effectCols >= 2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
   if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
   if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
@@ -218,10 +227,9 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
     // Get total note columns for the current channel
     // Channels with no data in any pattern are hidden (visibleChannels.ts): left/right skip them.
     const shownChannels = () => shownChannelMask(ts.patterns);
-    const getNoteCols = (ch: number) => pattern.channels[ch]?.channelMeta?.noteCols ?? 1;
 
     // Clamp noteColumnIndex to valid range — prevents stale values after note column changes
-    const maxNci = getNoteCols(channelIndex) - 1;
+    const maxNci = maxColumnIndex(pattern.channels[channelIndex], columnType);
     if (noteColumnIndex > maxNci) noteColumnIndex = maxNci;
 
     switch (direction) {
@@ -410,7 +418,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
     const pattern = ts.patterns[ts.currentPatternIndex];
     if (channel >= 0 && channel < pattern.channels.length) {
       const cur = get().cursor;
-      const maxNci = (pattern.channels[channel]?.channelMeta?.noteCols ?? 1) - 1;
+      const maxNci = maxColumnIndex(pattern.channels[channel], cur.columnType);
       const nci = Math.min(cur.noteColumnIndex ?? 0, maxNci);
       set({ cursor: { ...cur, channelIndex: channel, noteColumnIndex: nci } });
     }
@@ -433,7 +441,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
     const ts = getTrackerState();
     const pattern = ts.patterns[ts.currentPatternIndex];
     if (channel >= 0 && channel < pattern.channels.length) {
-      const maxNci = (pattern.channels[channel]?.channelMeta?.noteCols ?? 1) - 1;
+      const maxNci = maxColumnIndex(pattern.channels[channel], columnType);
       const nci = Math.min(noteColumnIndex ?? 0, maxNci);
       set({ cursor: { ...get().cursor, channelIndex: channel, columnType: shownColumn(pattern, channel, columnType), digitIndex: digitIndex ?? 0, noteColumnIndex: nci } });
     }

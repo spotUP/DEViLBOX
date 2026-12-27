@@ -37,6 +37,10 @@ export function hasHiddenEffect(cell: EffectCells, shown: number, total: number)
   return false;
 }
 
+/** The same for a channel written by name, whose columns are texts ([column][row], lib/tracker/namedEffectColumn). */
+export const hasHiddenText = (texts: readonly (readonly string[])[] | undefined, row: number, shown: number): boolean =>
+  !!texts?.some((column, i) => i >= shown && !!column[row]);
+
 /**
  * Channel widths with the channel open whose opening adds the most. The text size is fitted to these, so it
  * stays the same whichever channel the cursor is in.

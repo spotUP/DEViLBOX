@@ -113,7 +113,13 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
     const effCol = Math.floor(xInParams / effWidth);
     const xInEff = xInParams - effCol * effWidth;
     // A named cell (effectNotation.ts): the command, then the first two digits (effParam) and the last two (effParam2) of the one cell.
-    if (input.effectNotation === 'named' && xInEff >= CW * 3) return { columnType: 'effParam2', noteColumnIndex: 0, digitIndex: nibbleOf(xInEff - CW * 3, 2), effectColumnIndex: effCol };
+    // Each further effect column is such a cell again; noteColumnIndex counts them (useCursorStore channelColumns).
+    if (input.effectNotation === 'named') {
+      if (xInEff >= CW * 3) return { columnType: 'effParam2', noteColumnIndex: effCol, digitIndex: nibbleOf(xInEff - CW * 3, 2), effectColumnIndex: effCol };
+      return xInEff < CW * typDigits
+        ? { columnType: 'effTyp', noteColumnIndex: effCol, digitIndex: nibbleOf(xInEff, typDigits), effectColumnIndex: effCol }
+        : { columnType: 'effParam', noteColumnIndex: effCol, digitIndex: nibbleOf(xInEff - CW * typDigits, 2), effectColumnIndex: effCol };
+    }
     // Glyphs 0..typDigits-1 = the type, the next two = the two param nibbles.
     const onType = xInEff < CW * typDigits;
     const typeDigit = nibbleOf(xInEff, typDigits);

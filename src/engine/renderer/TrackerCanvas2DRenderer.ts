@@ -36,7 +36,7 @@ import { STK_EFFECT_GLYPH } from '@/lib/import/formats/synTrackerEffectGlyphs';
 import { V8_EFFECT_GLYPH } from '@/lib/import/formats/voices8EffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
-import { effectTypeAt, effectValueAt, hasHiddenEffect, HIDDEN_EFFECT_MARK_PX } from '@/lib/tracker/shownEffectColumns';
+import { effectTypeAt, effectValueAt, hasHiddenEffect, hasHiddenText, HIDDEN_EFFECT_MARK_PX } from '@/lib/tracker/shownEffectColumns';
 import { instrumentGlyphs, rowLabel } from './cellText';
 import { DUB_PART_PALETTE } from '@/constants/dubPartColors';
 import { cellContentWidth, gridFrame, lineTop, placeCell, sharedRow, textColumnOfRow, type PlacedCell, type SharedRow } from './cellPlacement';
@@ -565,7 +565,7 @@ export class TrackerCanvas2DRenderer {
             drawnEffects++;
             const eff  = cell ? effectTypeAt(cell, k) : 0;
             const effp = cell ? effectValueAt(cell, k) : 0;
-            const namedText = chan.effectNotation === 'named' ? chan.effectTexts?.[r] ?? '' : null;
+            const namedText = chan.effectNotation === 'named' ? chan.effectTexts?.[k]?.[r] ?? '' : null;
             const empty = namedText !== null ? namedText === '' : eff === 0 && effp === 0;
             if (isPlayRow) ctx.fillStyle = playText;
             else tint(empty ? theme.textMuted : theme.textEffect, empty);
@@ -581,7 +581,7 @@ export class TrackerCanvas2DRenderer {
               put(effStr, effX, empty);
             }
           }
-          if (cell && opts.layout.effectCols && hasHiddenEffect(cell, drawnEffects, box.ownEffectCols)) {
+          if (cell && opts.layout.effectCols && (chan.effectNotation === 'named' ? hasHiddenText(chan.effectTexts, r, drawnEffects) : hasHiddenEffect(cell, drawnEffects, box.ownEffectCols))) {
             if (isPlayRow) ctx.fillStyle = playText;
             else tint(theme.textEffect, false);
             ctx.fillRect(effBaseX + drawnEffects * effW, y - Math.floor(HIDDEN_EFFECT_MARK_PX / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX);

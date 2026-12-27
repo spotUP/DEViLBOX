@@ -78,7 +78,12 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
   const ornOff = probOff + (input.hasProb ? cw * 2 + 4 : 0);
   const d = input.digitIndex;
   // A named cell holds both parameter bytes: effParam2 is its last two digits, not a second cell.
-  if (input.effectNotation === 'named' && input.columnType === 'effParam2') return { offX: effBase + typW + (2 + d) * cw, width: cw };
+  // Each further effect column is such a cell again, counted by noteColumnIndex.
+  if (input.effectNotation === 'named' && (input.columnType === 'effTyp' || input.columnType === 'effParam' || input.columnType === 'effParam2')) {
+    const cell = effBase + Math.max(0, input.noteColumnIndex) * effW;
+    if (input.columnType === 'effTyp') return { offX: cell + (typW > cw ? d * cw : 0), width: cw };
+    return { offX: cell + typW + (input.columnType === 'effParam2' ? 2 + d : d) * cw, width: cw };
+  }
 
   switch (input.columnType) {
     // The note slot is noteWidth wide, but its last 4px are a spacer after the
@@ -125,7 +130,7 @@ export function computeFieldRect(input: CaretGeometryInput): CaretRect {
     case 'effTyp':
     case 'effParam':    return { offX: computeCaretRect({ ...input, columnType: 'effTyp', digitIndex: 0 }).offX, width: effW };
     case 'effTyp2':
-    case 'effParam2':   return { offX: computeCaretRect({ ...input, columnType: 'effTyp2', digitIndex: 0 }).offX, width: effW };
+    case 'effParam2':   return { offX: computeCaretRect({ ...input, columnType: input.effectNotation === 'named' ? 'effTyp' : 'effTyp2', digitIndex: 0 }).offX, width: effW };
     default:            return caret;
   }
 }

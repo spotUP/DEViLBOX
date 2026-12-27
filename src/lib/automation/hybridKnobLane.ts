@@ -10,7 +10,7 @@
  */
 import type { TrackerCell } from '@/types';
 import { interpolateAutomationValue, type AutomationCurve, type AutomationPoint } from '@/types/automation';
-import { HYBRID_SET_PARAMETER, HYBRID_SLIDE_PARAMETER, hybridAcidOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_MAX_COLUMNS, HYBRID_SET_PARAMETER, HYBRID_SLIDE_PARAMETER, hybridClearedColumn, hybridColumnBytes, hybridColumnFields, hybridFreeColumn } from '@/engine/amigahybrid/amigaHybridCommands';
 
 const NOTE_DELAY = 0x09; // the cell plays on the tick of the second byte
 const SET_SPEED = 0x0d;
@@ -40,7 +40,7 @@ export interface HybridLane extends Pick<AutomationCurve, 'mode' | 'interpolatio
   points: HybridLanePoint[];
 }
 
-interface KnobCommand { command: number; p2: number }
+interface KnobCommand { command: number; p2: number; /** The effect column it was read from. */ column?: number }
 
 const signed = (byte: number): number => (byte > 127 ? byte - 256 : byte);
 const held = (value: number, max: number): number => Math.max(0, Math.min(max, value));
@@ -48,14 +48,27 @@ const held = (value: number, max: number): number => Math.max(0, Math.min(max, v
 /** Ticks of each row. `rows` holds the cells of all tracks, `speed` counts until a Set Speed; the last track with one wins. */
 export function hybridRowTicks(rows: readonly (readonly TrackerCell[])[], speed: number): number[] {
   return rows.map((row) => {
-    for (const cell of row) if (cell.effTyp === SET_SPEED && cell.eff2) speed = cell.eff2;
+    for (const cell of row) {
+      for (let column = 0; column < HYBRID_MAX_COLUMNS; column++) {
+        const [command, , p2] = hybridColumnBytes(cell, column);
+        if (command === SET_SPEED && p2) speed = p2;
+      }
+    }
     return speed;
   });
 }
 
+/**
+ * The Set or Slide of this knob in the cell, whichever effect column holds it.
+ * shortcut: the first one only. The player runs every command of a cell, so two commands of one knob typed into one cell
+ * read as one here; upgrade when the lane must show typed doubles.
+ */
 function knobCommand(cell: TrackerCell, knob: HybridKnob): KnobCommand | null {
-  const own = (cell.effTyp === HYBRID_SET_PARAMETER || cell.effTyp === HYBRID_SLIDE_PARAMETER) && cell.eff === knob.parameter;
-  return own ? { command: cell.effTyp, p2: cell.eff2 ?? 0 } : null;
+  for (let column = 0; column < HYBRID_MAX_COLUMNS; column++) {
+    const [command, p1, p2] = hybridColumnBytes(cell, column);
+    if ((command === HYBRID_SET_PARAMETER || command === HYBRID_SLIDE_PARAMETER) && p1 === knob.parameter) return { command, p2, column };
+  }
+  return null;
 }
 
 /** The value of the knob after tick `tick` played the cell, before the command of the row runs. */
@@ -121,14 +134,15 @@ function segmentCommand(lane: HybridLane, p: HybridLanePoint, q: HybridLanePoint
 /**
  * Write a lane into the cells of its track: a straight line as Slides (or Sets where it moves less than one step per tick), every other
  * shape as one Set per row. The Set and Slide commands of this knob that were there go, every other command stays. `refused` are the
- * rows that need a command but have no room: another command, or an accent or slide mark. The next free row brings the knob back.
+ * rows that need a command but have no room: all four effect columns of the cell are taken (the marks count as one). The next free row brings the knob back.
  */
 export function cellsFromLane(lane: HybridLane, knob: HybridKnob, cells: readonly TrackerCell[]): { cells: TrackerCell[]; refused: number[] } {
   const points = [...lane.points].sort((a, b) => a.row - b.row);
   const refused: number[] = [];
   let now = knob.start, next = 0;
   const written = cells.map((stored, row) => {
-    let cell: TrackerCell = knobCommand(stored, knob) ? { ...stored, effTyp: 0, eff: 0, eff2: 0 } : stored;
+    const own = knobCommand(stored, knob);
+    let cell: TrackerCell = own ? { ...stored, ...hybridClearedColumn(own.column ?? 0) } : stored;
     while (next < points.length && points[next].row <= row) next++;
     const p = points[next - 1];
     let wanted: KnobCommand | null = null;
@@ -137,9 +151,10 @@ export function cellsFromLane(lane: HybridLane, knob: HybridKnob, cells: readonl
       else if (p.command !== 'none') wanted = { command: HYBRID_SET_PARAMETER, p2: p.p2 ?? byteOf(p, knob) };
     } else if (p) wanted = segmentCommand(lane, p, points[next], row, afterCell(now, cell, knob, 0), knob);
     if (wanted) {
-      const filled: TrackerCell = { ...cell, effTyp: wanted.command, eff: knob.parameter, eff2: wanted.p2 };
-      if (cell.effTyp || cell.eff || hybridAcidOfCell(cell) !== 0) refused.push(row);
-      else cell = filled;
+      // The first effect column that is empty; the accent and slide marks keep one for themselves.
+      const fields = hybridColumnFields(hybridFreeColumn(cell));
+      if (!fields) refused.push(row);
+      else cell = { ...cell, [fields[0]]: wanted.command, [fields[1]]: knob.parameter, [fields[2]]: wanted.p2 };
     }
     now = playRow(now, cell, knob, knob.ticks[row]).at(-1) ?? now;
     return cell;

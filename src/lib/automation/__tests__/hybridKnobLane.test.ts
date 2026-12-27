@@ -123,14 +123,32 @@ describe('Amiga Hybrid knob lane', () => {
     expect([ticks[5][0], ticks[8][5], ticks[9][0]]).toEqual([40, 40, 255]);
   });
 
-  it('leaves other commands and marks alone, names the rows, and comes back to the line', () => {
+  // The player harness above writes cells of six bytes, so cells with extra commands are checked against the model only.
+  it('leaves other commands and marks alone: its command goes to the first free effect column', () => {
     const cells = track({ 0: { effTyp: 0x0d, eff2: 4 }, 6: { effTyp: 0x04, eff: 3, eff2: 5 }, 8: { note: 40, instrument: 3, flag1: 1 }, 9: { effTyp: 0x0d, eff2: 7 }, 14: { effTyp: SET, eff: 1, eff2: 9 } });
-    const { written, refused, ticks, knob } = through(drawn([{ row: 2, value: 0 }, { row: 14, value: 240 / 255 }]), cells, 6);
+    const knob = knobOf(cells, 6);
     expect(knob.ticks.slice(8, 10)).toEqual([4, 7]);
-    expect(refused).toEqual([6, 8, 9, 14]);
-    for (const row of refused) expect(written[row]).toEqual(cells[row]);
+    const { cells: written, refused } = cellsFromLane(drawn([{ row: 2, value: 0 }, { row: 14, value: 240 / 255 }]), knob, cells);
+    expect(refused).toEqual([]);
+    for (const row of [6, 9, 14]) {
+      expect(written[row]).toMatchObject({ effTyp: cells[row].effTyp, eff: cells[row].eff, eff2: cells[row].eff2, eff3: LEVEL });
+      expect([SET, SLIDE]).toContain(written[row].effTyp3);
+    }
+    expect(written[8]).toMatchObject({ note: 40, instrument: 3, flag1: 1, eff: LEVEL });
+    expect(written[8].effTyp3 ?? 0).toBe(0);
+    const ticks = hybridKnobTicks(written, knob);
     expect(Math.abs(ticks[7][3] - 120)).toBeLessThanOrEqual(2);
     expect(ticks[15][0]).toBe(240);
+    expect(cellsFromLane(laneFromCells(written, knob), knob, written)).toEqual({ cells: written, refused: [] });
+  });
+
+  it('names the row whose four commands are taken, and the row where the marks need the last one', () => {
+    const other = { effTyp: SET, eff: 1, eff2: 9, effTyp3: SET, eff3: 1, eff4: 9, effTyp5: SET, eff5: 1, eff6: 9 };
+    const cells = track({ 5: { ...other, effTyp7: SET, eff7: 1, eff8: 9 }, 7: { ...other, flag1: 1 }, 9: other });
+    const { cells: written, refused } = cellsFromLane(drawn([{ row: 5, value: 0.5 }, { row: 7, value: 0.5 }, { row: 9, value: 0.5 }], { mode: 'steps' }), knobOf(cells, 6), cells);
+    expect(refused).toEqual([5, 7]);
+    for (const row of refused) expect(written[row]).toEqual(cells[row]);
+    expect(written[9]).toMatchObject({ ...other, effTyp7: SET, eff7: LEVEL });
   });
 
   it('gives any cells back as they were', () => {

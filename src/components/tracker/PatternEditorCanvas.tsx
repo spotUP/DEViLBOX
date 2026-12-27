@@ -1162,7 +1162,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     getCellFromCoords,
     (ch, row) => pattern?.channels[ch]?.rows[row],
     songHoverDescriber,
-    (ch, row, columnType) => namedEffectDescription(pattern?.channels[ch], row, columnType),
+    (ch, row, columnType, slot) => namedEffectDescription(pattern?.channels[ch], row, columnType, slot),
   );
 
   const handleMouseMove = useCallback((e: React.MouseEvent | PointerEvent) => {

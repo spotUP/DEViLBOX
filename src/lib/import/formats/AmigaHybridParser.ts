@@ -10,7 +10,7 @@ import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { AmigaHybridConfig, HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
-import { HYBRID_EXTRA_FIELDS, hybridAcidOfBytes, hybridCommandsOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_EXTRA_FIELDS, hybridAcidOfBytes, hybridColumnsOfCell, hybridCommandsOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
 import { TD3_FLAG_ACCENT, TD3_FLAG_SLIDE } from '@/engine/td3Step';
 import { decodeHybridCells, describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, HYBRID_FREEZE, hybridCellSize, readHybridBlock, readHybridNames } from './amigaHybridWasm';
 
@@ -62,6 +62,12 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
       })),
     };
   });
+
+  // A track shows the effect columns its cells use, the same in every pattern: a song without extra commands has one.
+  for (let c = 0; c < h.tracks; c++) {
+    const columns = patterns.reduce((most, p) => p.channels[c].rows.reduce((m, cell) => Math.max(m, hybridColumnsOfCell(cell)), most), 1);
+    for (const p of patterns) p.channels[c].channelMeta = { ...p.channels[c].channelMeta!, effectCols: columns };
+  }
 
   const frozen = (i: number): Pick<AmigaHybridConfig, 'frozen'> => {
     if (h.patches[i].kind !== 3) return {};

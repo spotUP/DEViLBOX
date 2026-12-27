@@ -11,12 +11,12 @@
  * in every kind reads "Unknown Knob <number>" in the hover help.
  * shortcut: the kind is not carried over from the pattern played before, upgrade when songs set knobs before naming an instrument.
  */
-import { hybridAcidWords, hybridCellText, hybridCodeText, hybridCommandWords, type HybridCommandWords, type HybridTrackPatch } from '@/engine/amigahybrid/amigaHybridCommands';
+import { hybridAcidWords, hybridCellText, hybridClearedColumn, hybridColumnBytes, hybridColumnText, hybridCommandWords, HYBRID_MAX_COLUMNS, type HybridCommandWords, type HybridTrackPatch } from '@/engine/amigahybrid/amigaHybridCommands';
 import type { AmigaHybridConfig } from '@/engine/amigahybrid/amigaHybridParams';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 
-interface NamedCell { instrument?: number; effTyp?: number; eff?: number; eff2?: number; flag1?: number; flag2?: number; flag3?: number; flag4?: number }
-interface NamedChannel { channelMeta?: { effectNotation?: string } | null; rows: readonly NamedCell[] }
+interface NamedCell { instrument?: number; effTyp?: number; eff?: number; eff2?: number; effTyp3?: number; eff3?: number; eff4?: number; effTyp5?: number; eff5?: number; eff6?: number; effTyp7?: number; eff7?: number; eff8?: number; flag1?: number; flag2?: number; flag3?: number; flag4?: number }
+interface NamedChannel { channelMeta?: { effectNotation?: string; effectCols?: number } | null; rows: readonly NamedCell[] }
 type Instruments = ReadonlyArray<{ id: number; amigaHybrid?: AmigaHybridConfig }>;
 
 /** The mix period of a song without an instrument: 28604 Hz, the format's first rate. */
@@ -34,41 +34,50 @@ export function namedTrackPatch(channel: NamedChannel, row: number, instruments:
   return { period };
 }
 
-/** The command of a row in words; null for an empty cell or a channel that is not written by name. */
-export function namedEffectWords(channel: NamedChannel | undefined, row: number, instruments: Instruments = storeInstruments()): HybridCommandWords | null {
+/** The command of effect column `column` of a row in words; null for an empty cell or a channel that is not written by name. */
+export function namedEffectWords(channel: NamedChannel | undefined, row: number, instruments: Instruments = storeInstruments(), column = 0): HybridCommandWords | null {
   const cell = channel?.rows[row];
   if (!channel || !cell || channel.channelMeta?.effectNotation !== 'named') return null;
-  return hybridCommandWords(cell.effTyp ?? 0, cell.eff ?? 0, cell.eff2 ?? 0, namedTrackPatch(channel, row, instruments));
+  return hybridCommandWords(...hybridColumnBytes(cell, column), namedTrackPatch(channel, row, instruments));
 }
 
-const isNamed = (channel: NamedChannel | undefined): channel is NamedChannel => channel?.channelMeta?.effectNotation === 'named';
-const codeOf = (cell: NamedCell | undefined): string => hybridCodeText(cell?.effTyp ?? 0, cell?.eff ?? 0, cell?.eff2 ?? 0);
+/** Effect columns a named channel shows: its own count, held to what a cell of the format has. */
+export const namedEffectColumns = (channel: NamedChannel): number => Math.max(1, Math.min(HYBRID_MAX_COLUMNS, channel.channelMeta?.effectCols ?? 1));
+const COLUMNS = Array.from({ length: HYBRID_MAX_COLUMNS }, (_, column) => column);
 
-/** The code of a row as the grid writes it, for text output (MCP cell text); '' for an empty cell or another notation. */
+const isNamed = (channel: NamedChannel | undefined): channel is NamedChannel => channel?.channelMeta?.effectNotation === 'named';
+const codeOf = (cell: NamedCell | undefined, column = 0): string => hybridColumnText(cell, column);
+
+/** The codes of a row as the grid writes them, left to right, for text output (MCP cell text); '' for an empty cell or another notation. */
 export function namedEffectText(channel: NamedChannel | undefined, row: number): string {
-  return isNamed(channel) ? codeOf(channel.rows[row]) : '';
+  return isNamed(channel) ? COLUMNS.map((column) => codeOf(channel.rows[row], column)).filter(Boolean).join(' ') : '';
 }
 
 /** The meaning of a row in words, with its acid marks: "Vibrato 4 12", "Accent and Slide"; '' when the row has neither. */
 export function namedEffectHelp(channel: NamedChannel | undefined, row: number, instruments: Instruments = storeInstruments()): string {
   if (!isNamed(channel)) return '';
-  return [hybridCellText(namedEffectWords(channel, row, instruments), Infinity), hybridAcidWords(channel.rows[row])].filter(Boolean).join(', ');
+  return [...COLUMNS.map((column) => hybridCellText(namedEffectWords(channel, row, instruments, column), Infinity)), hybridAcidWords(channel.rows[row])].filter(Boolean).join(', ');
 }
 
-/** The grid text of every row ('' = empty); undefined for a channel of another notation. */
-export function namedEffectTexts(channel: NamedChannel): string[] | undefined {
-  return isNamed(channel) ? channel.rows.map(codeOf) : undefined;
+/** The fields that empty the command under the cursor of a named channel (`column` = its effect column); null for another notation or column. */
+export function namedClearPatch(channel: NamedChannel | undefined, columnType: string, column: number): ReturnType<typeof hybridClearedColumn> | null {
+  return isNamed(channel) && (columnType === 'effTyp' || columnType === 'effParam' || columnType === 'effParam2') ? hybridClearedColumn(column) : null;
+}
+
+/** The grid text of every effect column, [column][row] ('' = empty); undefined for a channel of another notation. */
+export function namedEffectTexts(channel: NamedChannel): string[][] | undefined {
+  return isNamed(channel) ? COLUMNS.slice(0, namedEffectColumns(channel)).map((column) => channel.rows.map((cell) => codeOf(cell, column))) : undefined;
 }
 
 /** Hover help of a named cell: the words of its command, or on a flag column (`columnType` flag1 to flag4) of its acid marks. */
-export function namedEffectDescription(channel: NamedChannel | undefined, row: number, columnType = 'effTyp'): { command: string; name: string; meaning: string; value: string } | null {
+export function namedEffectDescription(channel: NamedChannel | undefined, row: number, columnType = 'effTyp', column = 0): { command: string; name: string; meaning: string; value: string } | null {
   if (!isNamed(channel)) return null;
   if (columnType.startsWith('flag')) {
     const marks = hybridAcidWords(channel.rows[row]);
     return marks ? { command: 'Acid Note', name: marks, meaning: 'Read when the note of the cell starts.', value: 'Saved as command 12' } : null;
   }
-  const words = namedEffectWords(channel, row);
+  const words = namedEffectWords(channel, row, undefined, column);
   if (!words) return null;
   const labels = words.choice?.fields.map((f) => f.label).join(', ');
-  return { command: codeOf(channel.rows[row]), name: words.name, meaning: labels ?? 'The player does nothing with this number.', value: words.value };
+  return { command: codeOf(channel.rows[row], column), name: words.name, meaning: labels ?? 'The player does nothing with this number.', value: words.value };
 }

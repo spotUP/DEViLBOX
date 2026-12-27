@@ -153,6 +153,7 @@ import {
 } from '@engine/keyboard/commands/trackerScratch';
 
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { namedClearPatch } from '@/lib/tracker/namedEffectColumn';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -180,7 +181,9 @@ function changeEffectColumns(delta: 1 | -1): boolean {
   const cur = patterns[currentPatternIndex]?.channels[cursor.channelIndex]?.channelMeta?.effectCols ?? 2;
   const next = Math.max(1, Math.min(8, cur + delta));
   setChannelEffectCols(cursor.channelIndex, next);
-  useUIStore.getState().setStatusMessage(`Effect columns: ${next}`, false, 1000);
+  // The store holds the count to what the format takes (a named channel has at most four, and keeps the ones in use).
+  const set = useTrackerStore.getState().patterns[currentPatternIndex]?.channels[cursor.channelIndex]?.channelMeta?.effectCols ?? next;
+  useUIStore.getState().setStatusMessage(`Effect columns: ${set}`, false, 1000);
   return true;
 }
 
@@ -1042,7 +1045,10 @@ function initializeRegistry() {
       const { cursor } = useCursorStore.getState();
       const { setCell } = useTrackerStore.getState();
       const col = cursor.columnType;
-      if (col === 'note') setCell(cursor.channelIndex, cursor.rowIndex, { note: 0 });
+      const { patterns, currentPatternIndex } = useTrackerStore.getState();
+      const named = namedClearPatch(patterns[currentPatternIndex]?.channels[cursor.channelIndex], col, cursor.noteColumnIndex ?? 0);
+      if (named) setCell(cursor.channelIndex, cursor.rowIndex, named);
+      else if (col === 'note') setCell(cursor.channelIndex, cursor.rowIndex, { note: 0 });
       else if (col === 'instrument') setCell(cursor.channelIndex, cursor.rowIndex, { instrument: 0 });
       else if (col === 'volume') setCell(cursor.channelIndex, cursor.rowIndex, { volume: 0 });
       else if (col === 'effTyp') setCell(cursor.channelIndex, cursor.rowIndex, { effTyp: 0 });
@@ -1056,7 +1062,10 @@ function initializeRegistry() {
       const { cursor } = useCursorStore.getState();
       const { setCell } = useTrackerStore.getState();
       const col = cursor.columnType;
-      if (col === 'note') setCell(cursor.channelIndex, cursor.rowIndex, { note: 0 });
+      const { patterns, currentPatternIndex } = useTrackerStore.getState();
+      const named = namedClearPatch(patterns[currentPatternIndex]?.channels[cursor.channelIndex], col, cursor.noteColumnIndex ?? 0);
+      if (named) setCell(cursor.channelIndex, cursor.rowIndex, named);
+      else if (col === 'note') setCell(cursor.channelIndex, cursor.rowIndex, { note: 0 });
       else if (col === 'instrument') setCell(cursor.channelIndex, cursor.rowIndex, { instrument: 0 });
       else if (col === 'volume') setCell(cursor.channelIndex, cursor.rowIndex, { volume: 0 });
       else if (col === 'effTyp') setCell(cursor.channelIndex, cursor.rowIndex, { effTyp: 0 });

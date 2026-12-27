@@ -46,7 +46,7 @@ import { editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { textLaneLeft } from '@/lib/tracker/rowHeights';
 import { DEC_TABLE, HEX_TABLE, instrumentGlyphs, rowLabel, rowNumberText } from './cellText';
 import { gridFrame, placeCell, sharedRow, textColumnOfRow, type PlacedCell, type SharedRow } from './cellPlacement';
-import { effectTypeAt, effectValueAt, hasHiddenEffect, HIDDEN_EFFECT_MARK_PX, shownLaneEffectColumns } from '@/lib/tracker/shownEffectColumns';
+import { effectTypeAt, effectValueAt, hasHiddenEffect, hasHiddenText, HIDDEN_EFFECT_MARK_PX, shownLaneEffectColumns } from '@/lib/tracker/shownEffectColumns';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
   PatternSnapshot,
@@ -1067,7 +1067,7 @@ export class TrackerGLRenderer {
             }
           }
 
-          if (layout.effectCols && hasHiddenEffect(cell, effectCols, ownEffectCols)) {
+          if (layout.effectCols && (effectNotation === 'named' ? hasHiddenText(chData.effectTexts, cellRow, effectCols) : hasHiddenEffect(cell, effectCols, ownEffectCols))) {
             const mc = instPair ? instPair[0] : colors.textEffect;
             this.addRect(x + chContentWidth, textY + Math.floor((rowH - HIDDEN_EFFECT_MARK_PX) / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX, [mc[0], mc[1], mc[2], cellAlpha]);
           }
@@ -1080,7 +1080,7 @@ export class TrackerGLRenderer {
             const colEffTyp = effectTypeAt(cell, ecol);
             const colEff = effectValueAt(cell, ecol);
 
-            const namedText = effectNotation === 'named' ? chData.effectTexts?.[cellRow] ?? '' : null;
+            const namedText = effectNotation === 'named' ? chData.effectTexts?.[ecol]?.[cellRow] ?? '' : null;
             const hasEff = namedText !== null ? namedText !== '' : colEffTyp !== 0 || colEff !== 0;
             if (hasEff) {
               // Commands take the row's instrument colour like the note (letter and parameter alike).

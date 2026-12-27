@@ -42,6 +42,7 @@ import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
 import { hybridRenderingKey } from '@/engine/amigahybrid/amigaHybridParams';
+import { HYBRID_MAX_COLUMNS, hybridColumnsOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
 import { modulatorsOf, writeModulators } from './instrumentModulators';
 import { noteVoiceKindError } from '@/engine/furnace-dispatch/noteVoiceKindGuard';
 import { useProjectStore } from './useProjectStore';
@@ -3240,7 +3241,10 @@ export const useTrackerStore = create<TrackerStore>()(
       }),
 
     setChannelEffectCols: (channelIndex, cols) => {
-      const n = Math.max(1, Math.min(8, Math.round(cols)));
+      // A named channel (Amiga Hybrid) has four commands per cell at most, and never hides one that a cell holds.
+      const named = get().patterns[get().currentPatternIndex]?.channels[channelIndex]?.channelMeta?.effectNotation === 'named';
+      const used = named ? get().patterns.reduce((most, p) => (p.channels[channelIndex]?.rows ?? []).reduce((m, cell) => Math.max(m, hybridColumnsOfCell(cell)), most), 1) : 1;
+      const n = Math.max(used, Math.min(named ? HYBRID_MAX_COLUMNS : 8, Math.round(cols)));
       get().setChannelMeta(channelIndex, { effectCols: n });
     },
 

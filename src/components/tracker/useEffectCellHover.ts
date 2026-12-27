@@ -20,7 +20,7 @@ export function useEffectCellHover(
   /** Format-specific describer read at hover time; null falls back to the XM/FT2 table. */
   getDescriber?: () => ((cell: object | undefined, slot: number) => EffectCellDescription | null) | null,
   /** A channel in its format's own code (effectNotation 'named') describes its own cell, the acid marks of its flag columns too; null for every other channel. */
-  describeNamed?: (channelIndex: number, rowIndex: number, columnType: string) => EffectCellDescription | null,
+  describeNamed?: (channelIndex: number, rowIndex: number, columnType: string, slot: number) => EffectCellDescription | null,
 ) {
   const { showAt, hide, tooltip } = useHoverTooltip();
   const keyRef = useRef<string | null>(null);
@@ -50,7 +50,7 @@ export function useEffectCellHover(
     keyRef.current = key;
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      const d = describeNamed?.(hit.channelIndex, hit.rowIndex, hit.columnType)
+      const d = describeNamed?.(hit.channelIndex, hit.rowIndex, hit.columnType, slot)
         ?? (isFlag ? null : (getDescriber?.() ?? describeEffectSlot)(getPatternCell(hit.channelIndex, hit.rowIndex), slot));
       if (!d) return;
       const { x: px, y: py } = lastRef.current;

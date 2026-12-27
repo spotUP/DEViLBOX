@@ -28,6 +28,7 @@ export { MASK_NOTE, MASK_INSTRUMENT, MASK_VOLUME, MASK_EFFECT, MASK_EFFECT2 };
 
 import { isFullCellSelection, isSparseColumnSelection } from '@/lib/tracker/clipboardSelectionScope';
 import { EFFECT_FIELDS, effectTypeAt, effectValueAt } from '@/lib/tracker/shownEffectColumns';
+import { HYBRID_EXTRA_FIELDS } from '@/engine/amigahybrid/amigaHybridCommands';
 
 const hasMaskBit = (mask: number, bit: number): boolean => (mask & bit) !== 0;
 
@@ -35,6 +36,21 @@ const hasMaskBit = (mask: number, bit: number): boolean => (mask & bit) !== 0;
  * Effect columns 3 to 8 of a whole-cell paste (they follow the second effect column's mask bit). They can be out
  * of sight, so an empty source column never erases a command of the target; `keepTarget` keeps every target command.
  */
+/**
+ * A channel written by name (Amiga Hybrid, effectNotation 'named') has commands of three fields, up to four per cell.
+ * shortcut: a selection knows no effect column, so a block that covers an effect column of such a channel carries all
+ * commands of its cells, empty ones too; give the selection the column when single columns must be copied apart.
+ */
+const NAMED_FIELDS = ['effTyp', 'eff', 'eff2', ...HYBRID_EXTRA_FIELDS.flat()] as const;
+const isNamedChannel = (channel: { channelMeta?: { effectNotation?: string } | null } | undefined): boolean => channel?.channelMeta?.effectNotation === 'named';
+const coversEffect = (columnTypes: readonly string[]): boolean => columnTypes.some((t) => t === 'effTyp' || t === 'effParam' || t === 'effParam2');
+function moveNamedCommands(target: TrackerCell, source: TrackerCell, cut = false): void {
+  for (const f of NAMED_FIELDS) {
+    if (source[f] || target[f]) target[f] = source[f] ?? 0;
+    if (cut && source[f]) source[f] = 0;
+  }
+}
+
 function copyFurtherEffects(target: TrackerCell, source: TrackerCell, keepTarget = false): void {
   for (let col = 2; col < EFFECT_FIELDS.length; col++) {
     const typ = effectTypeAt(source, col), val = effectValueAt(source, col);
@@ -115,6 +131,7 @@ export function copySelectionHelper(
           sparseCell.effTyp2 = sourceCell.effTyp2;
           sparseCell.eff2 = sourceCell.eff2;
         }
+        if (isNamedChannel(pattern.channels[ch]) && coversEffect(columnTypes)) moveNamedCommands(sparseCell, sourceCell);
         if (columnTypes.includes('flag1')) sparseCell.flag1 = sourceCell.flag1;
         if (columnTypes.includes('flag2')) sparseCell.flag2 = sourceCell.flag2;
         if (columnTypes.includes('flag3')) sparseCell.flag3 = sourceCell.flag3;
@@ -196,6 +213,7 @@ export function cutSelectionHelper(
           cell.effTyp2 = 0;
           cell.eff2 = 0;
         }
+        if (isNamedChannel(pattern.channels[ch]) && coversEffect(columnTypes)) moveNamedCommands(sparseCell, cell, true);
         if (columnTypes.includes('flag1')) {
           sparseCell.flag1 = cell.flag1;
           cell.flag1 = undefined;
@@ -281,6 +299,7 @@ export function pasteHelper(
         targetCell.eff2 = sourceCell.eff2;
         if (!isSparse) copyFurtherEffects(targetCell, sourceCell);
       }
+      if (hasMaskBit(pasteMask, MASK_EFFECT) && isNamedChannel(pattern.channels[targetChannel]) && (!isSparse || coversEffect(columnTypes!))) moveNamedCommands(targetCell, sourceCell);
 
       // Flags and prob
       if (isSparse) {

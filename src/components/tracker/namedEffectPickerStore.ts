@@ -17,7 +17,8 @@ export const useNamedEffectPicker = create<NamedEffectPickerState>(() => ({ open
 export function openNamedEffectPicker(typed = ''): boolean {
   const { cursor } = useCursorStore.getState();
   const { patterns, currentPatternIndex } = useTrackerStore.getState();
-  if (cursor.columnType !== 'effTyp' || effectNotationOf(patterns[currentPatternIndex]?.channels[cursor.channelIndex]?.channelMeta) !== 'named') return false;
+  // shortcut: the list writes the first command only, so it opens there only; give it the column when extra columns need the list.
+  if (cursor.columnType !== 'effTyp' || (cursor.noteColumnIndex ?? 0) > 0 || effectNotationOf(patterns[currentPatternIndex]?.channels[cursor.channelIndex]?.channelMeta) !== 'named') return false;
   useNamedEffectPicker.setState((s) => ({ open: true, typed, channelIndex: cursor.channelIndex, rowIndex: cursor.rowIndex, opened: s.opened + 1 }));
   return true;
 }
