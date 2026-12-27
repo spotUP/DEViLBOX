@@ -31,6 +31,7 @@ export const ALLOWED_CALLERS: readonly AllowedCaller[] = [
   { file: 'src/lib/song/openSong.ts', fn: 'openDeckSong', callee: 'parseModuleToSong', count: 1, why: `${OPEN_SONG}: the deck target parses on the deck's own UADE engine and applies nothing` },
   { file: 'src/dj-render/renderSong.ts', fn: 'renderSong', callee: 'applySong', count: 1, why: 'DJ song render owner: a hidden page of its own with empty stores, so there is no open song to unload' },
   { file: 'src/engine/dj/DJPipeline.ts', fn: 'doSongRender', callee: 'parseModuleToSong', count: 1, why: 'DJ song render owner: reads the length of a DEViLBOX song whose bytes the deck loader already opened; applies nothing' },
+  { file: 'src/lib/import/parseModuleToSong.ts', fn: 'parseModuleToSong', callee: 'parseModuleToSong', count: 1, why: 'the parser itself: a DEViLBOX song on a DJ deck holds the bytes of its module, which are parsed on the same UADE engine; applies nothing' },
   { file: 'src/lib/song/songBranches.ts', fn: 'importTrackerModuleUnloaded', callee: 'parseModuleToSong', count: 1, why: BRANCH },
   { file: 'src/lib/song/songBranches.ts', fn: 'importTrackerModuleUnloaded', callee: 'applySong', count: 1, why: BRANCH },
   { file: 'src/lib/song/songBranches.ts', fn: 'prepareModuleFile', callee: 'prepareModuleImport', count: 1, why: `${BRANCH}; prepareSong's one scan` },
@@ -64,4 +65,5 @@ export const ALLOWED_CALLERS: readonly AllowedCaller[] = [
   { file: 'src/lib/export/nativeExportRouter.ts', fn: 'run', callee: 'exportWithOpenMPT', count: 1, why: 'native export router owner: the XM/IT/S3M dispatch (6f6b4ad41)' },
   { file: 'src/lib/export/nativeExportRouter.ts', fn: 'run', callee: 'exportSongToMOD', count: 1, why: 'native export router owner: the MOD dispatch' },
   { file: 'src/lib/export/MODExporter.ts', fn: 'exportAsMOD', callee: 'exportSongToMOD', count: 1, why: 'native export router owner: the Cinter4 export transforms the song before the MOD writer' },
+  { file: 'src/lib/export/AmigaHybridExporter.ts', fn: 'exportSongAsHybrid', callee: 'exportSongToMOD', count: 1, why: 'export service owner: moduleExportService saves a song of another format as .hyb, which the wasm converts from the MOD writer\'s module' },
 ];
