@@ -263,8 +263,8 @@ public:
                 // Base pitch delta for middle C (note 60) at native sample rate
                 double freq = 440.0 * std::pow(2.0, (note - 69) / 12.0);
                 // Delta is 16.16 fixed point pitch increment
-                // The default wave is one cycle long; a sample of its own plays at one step per output sample for A-4
-                chan->delta = static_cast<int>(std::lround((chan->default_wave ? freq * WAVE_SIZE / m_sample_rate : freq / 440.0) * 0x10000));
+                // The default wave is one cycle long; a sample of its own plays A-4 at the chip's native 48000 Hz
+                chan->delta = static_cast<int>(std::lround((chan->default_wave ? freq * WAVE_SIZE / m_sample_rate : freq / 440.0 * 48000.0 / m_sample_rate) * 0x10000));
 
                 // Set volume from velocity
                 chan->volume = volumeOf(velocity);

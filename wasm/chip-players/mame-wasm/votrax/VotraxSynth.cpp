@@ -277,6 +277,9 @@ class VotraxSynth {
 public:
     VotraxSynth() = default;
 
+    /** The fade steps below are per sample at 48000 Hz. */
+    float fadeScale() const { return 48000.0f / m_sampleRate; }
+
     void initialize(int sampleRate) {
         m_sampleRate = sampleRate;
         m_sclockRate = SCLOCK;
@@ -311,14 +314,14 @@ public:
 
                 // Update envelope
                 if (voi.releasing) {
-                    voi.envLevel -= 0.0003f;
+                    voi.envLevel -= 0.0003f * fadeScale();
                     if (voi.envLevel <= 0.0f) {
                         voi.envLevel = 0.0f;
                         voi.active = false;
                         continue;
                     }
                 } else if (voi.envLevel < 1.0f) {
-                    voi.envLevel += 0.005f;
+                    voi.envLevel += 0.005f * fadeScale();
                     if (voi.envLevel > 1.0f) voi.envLevel = 1.0f;
                 }
 

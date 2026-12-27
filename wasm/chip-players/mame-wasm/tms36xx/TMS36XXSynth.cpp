@@ -137,6 +137,9 @@ class TMS36XXSynth {
 public:
     TMS36XXSynth() = default;
 
+    /** The fade steps below are per sample at 48000 Hz. */
+    float fadeScale() const { return 48000.0f / m_sampleRate; }
+
     void initialize(int sampleRate) {
         m_sampleRate = sampleRate;
         m_volume = 0.7f;
@@ -172,14 +175,14 @@ public:
 
                 // Update envelope
                 if (voi.releasing) {
-                    voi.envLevel -= 0.001f;
+                    voi.envLevel -= 0.001f * fadeScale();
                     if (voi.envLevel <= 0.0f) {
                         voi.envLevel = 0.0f;
                         voi.active = false;
                         continue;
                     }
                 } else if (voi.envLevel < 1.0f) {
-                    voi.envLevel += 0.01f;
+                    voi.envLevel += 0.01f * fadeScale();
                     if (voi.envLevel > 1.0f) voi.envLevel = 1.0f;
                 }
 

@@ -420,7 +420,8 @@ public:
         // Scale by MIDI note relative to middle C (note 60).
         double semitones = note - 60.0;
         double pitchRatio = pow(2.0, semitones / 12.0) * m_pitchBendFactor;
-        ch.step = static_cast<uint32_t>(std::round(0x10000 * pitchRatio));
+        // The step is per output sample: the original pitch is 48000 sample steps a second at every device rate.
+        ch.step = static_cast<uint32_t>(std::round(0x10000 * pitchRatio * 48000.0 / m_sampleRate));
 
         // Set output gains: left and right
         ch.output_gain[2] = 0x1f; // left max
@@ -563,7 +564,9 @@ public:
                 // === From here: 1:1 MAME sound_stream_update per-channel logic ===
 
                 elem.step_ptr += elem.step;
-                if (elem.step_ptr & 0xffff0000) {
+                // A step above one block (a high note, or a device below 48000 Hz) takes as many blocks as it covers
+                bool ended = false;
+                while (elem.step_ptr & 0xffff0000) {
                     if (++elem.cur_pos >= elem.end_pos) {
                         // Loop sample
                         elem.cur_pos = elem.loop_pos;
@@ -572,16 +575,18 @@ public:
                             elem.vol = 0;
                             elem.status &= ~STATUS_ACTIVE;
                             elem.midi_active = false;
-                            continue;
+                            ended = true;
+                            break;
                         }
                     }
 
                     if (elem.cur_pos == elem.start_pos)
                         elem.emphasis_filter_state = EMPHASIS_INITIAL_BIAS;
 
-                    elem.step_ptr &= 0xffff;
+                    elem.step_ptr -= 0x10000;
                     filter_samples(&elem);
                 }
+                if (ended) continue;
 
                 uint8_t sample_pos = elem.step_ptr >> 14 & 3;
                 int32_t sample = elem.samples[sample_pos];

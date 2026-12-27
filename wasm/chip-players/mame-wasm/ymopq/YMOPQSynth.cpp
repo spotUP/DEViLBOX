@@ -199,9 +199,10 @@ public:
     void initialize(float sampleRate) {
         m_sampleRate = sampleRate;
 
-        // Compute baseclock to match audio sample rate
+        // The chip runs at one rate on every device, so envelopes and LFO keep their speed; process() resamples.
         // OPQ: sample_rate = baseclock / (prescale * operators) = baseclock / 64
-        m_baseClock = (uint32_t)(sampleRate * 64.0f);
+        m_baseClock = (uint32_t)(CHIP_RATE * 64.0);
+        m_phase = 1.0;
 
         m_chip = new ymfm::ym3806(m_interface);
         m_chip->reset();
@@ -224,9 +225,15 @@ public:
         float scale = m_volume / 32768.0f;
 
         for (int i = 0; i < numSamples; i++) {
-            m_chip->generate(&output, 1);
-            outL[i] = (float)output.data[0] * scale;
-            outR[i] = (float)output.data[1] * scale;
+            for (; m_phase >= 1.0; m_phase -= 1.0) {
+                m_chip->generate(&output, 1);
+                m_last[0] = m_next[0]; m_last[1] = m_next[1];
+                m_next[0] = (float)output.data[0]; m_next[1] = (float)output.data[1];
+            }
+            const float at = (float)m_phase;
+            outL[i] = (m_last[0] + (m_next[0] - m_last[0]) * at) * scale;
+            outR[i] = (m_last[1] + (m_next[1] - m_last[1]) * at) * scale;
+            m_phase += CHIP_RATE / m_sampleRate;
         }
     }
 
@@ -375,9 +382,9 @@ private:
         double bendSemitones = (double)m_pitchBend / 8192.0 * 2.0;
         double freq = 440.0 * pow(2.0, ((double)note - 69.0 + bendSemitones) / 12.0);
 
-        // FNUM = freq * 2^(22-Block) / sampleRate
+        // FNUM = freq * 2^(22-Block) / CHIP_RATE
         // Start at block 0, increase until FNUM fits in 12 bits
-        double fnumD = freq * (double)(1 << 22) / (double)m_sampleRate;
+        double fnumD = freq * (double)(1 << 22) / CHIP_RATE;
         block = 0;
         while (fnumD >= 4096.0 && block < 7) {
             fnumD /= 2.0;
@@ -713,7 +720,10 @@ private:
 
     StandaloneInterface m_interface;
     ymfm::ym3806* m_chip;
+    static constexpr double CHIP_RATE = 48000.0;
     float m_sampleRate;
+    double m_phase = 1.0;
+    float m_last[2] = {}, m_next[2] = {};
     uint32_t m_baseClock;
     float m_volume;
     VoiceState m_voices[8];

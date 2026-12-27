@@ -202,3 +202,9 @@ add_custom_target(all_mame_chips
     DEPENDS SCSP_WASM AICA_WASM CEM3394_WASM YMF271_WASM K054539_WASM C352_WASM RF5C400_WASM ICS2115_WASM SN76477_WASM ES5503_WASM YMOPQ_WASM MSM5232_WASM ASTROCADE_WASM SNKWAVE_WASM SP0250_WASM VOTRAX_WASM TMS36XX_WASM MEA8000_WASM TMS5220_WASM UPD933_WASM TIA_WASM UPD931_WASM ASC_WASM VASYNTH_WASM TR707_WASM RolandSA_WASM CMI_WASM ZSG2_WASM KS0164_WASM FZ_WASM PS1SPU_WASM RolandGP_WASM
     COMMENT "Building all MAME sound chip emulators"
 )
+
+# ============================================================================
+# HC55516 (CVSD speech) and S14001A (TSI speech)
+# ============================================================================
+add_subdirectory(hc55516)
+add_subdirectory(s14001a)

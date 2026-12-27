@@ -283,11 +283,16 @@ public:
 
             int32_t sample = 0;
 
+            // The envelope tables count steps at 48000 Hz
+            envSteps_ += 48000.0f / sampleRate_;
+            const int envSteps = static_cast<int>(envSteps_);
+            envSteps_ -= envSteps;
+
             for (int v = 0; v < NUM_VOICES; v++) {
                 Voice& voice = voices_[v];
                 if (!voice.active) continue;
 
-                updateEnv(voice);
+                for (int step = 0; step < envSteps; step++) updateEnv(voice);
                 updateWave(voice);
 
                 // Mix: wave_out * (env_level >> VOLUME_SHIFT)
@@ -436,6 +441,7 @@ public:
 
 private:
     float sampleRate_;
+    float envSteps_ = 0.0f;
     float volume_;
     float pitchBendFactor_;
 

@@ -710,8 +710,8 @@ private:
         }
 
         for (int i = 0; i < 64; i++) {
-            m_lut_ar[i] = (ARTime[i] * 44100.0) / 1000.0;
-            m_lut_dc[i] = (DCTime[i] * 44100.0) / 1000.0;
+            m_lut_ar[i] = (ARTime[i] * m_sample_rate) / 1000.0;
+            m_lut_dc[i] = (DCTime[i] * m_sample_rate) / 1000.0;
         }
     }
 
@@ -799,7 +799,7 @@ private:
         slot->lfo_amplitude = 0;
         slot->lfo_phasemod = 1.0;
 
-        slot->lfo_step = static_cast<int>((static_cast<double>(LFO_LENGTH) * m_lut_lfo[slot->lfoFreq]) / 44100.0 * 256.0);
+        slot->lfo_step = static_cast<int>((static_cast<double>(LFO_LENGTH) * m_lut_lfo[slot->lfoFreq]) / m_sample_rate * 256.0);
     }
 
     bool check_envelope_end(YMF271Slot* slot) {

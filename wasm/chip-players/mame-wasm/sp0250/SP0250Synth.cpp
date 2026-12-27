@@ -192,6 +192,9 @@ class SP0250Synth {
 public:
     SP0250Synth() = default;
 
+    /** The fade steps below are per sample at 48000 Hz. */
+    float fadeScale() const { return 48000.0f / m_sampleRate; }
+
     void initialize(int sampleRate) {
         m_sampleRate = sampleRate;
         m_lpcRate = LPC_RATE;
@@ -221,7 +224,7 @@ public:
 
             // Frame buffer playback (speech TTS path)
             if (m_fbPlaying) {
-                if (m_fbEnvLevel < 1.0f) { m_fbEnvLevel += 0.002f; if (m_fbEnvLevel > 1.0f) m_fbEnvLevel = 1.0f; }
+                if (m_fbEnvLevel < 1.0f) { m_fbEnvLevel += 0.002f * fadeScale(); if (m_fbEnvLevel > 1.0f) m_fbEnvLevel = 1.0f; }
                 m_fbPhase += m_lpcStep;
                 while (m_fbPhase >= 1.0) {
                     m_fbPhase -= 1.0;
@@ -241,14 +244,14 @@ public:
 
                 // Update envelope
                 if (voi.releasing) {
-                    voi.envLevel -= 0.0005f; // ~40ms release
+                    voi.envLevel -= 0.0005f * fadeScale(); // ~40ms release
                     if (voi.envLevel <= 0.0f) {
                         voi.envLevel = 0.0f;
                         voi.active = false;
                         continue;
                     }
                 } else if (voi.envLevel < 1.0f) {
-                    voi.envLevel += 0.002f; // ~10ms attack
+                    voi.envLevel += 0.002f * fadeScale(); // ~10ms attack
                     if (voi.envLevel > 1.0f) voi.envLevel = 1.0f;
                 }
 

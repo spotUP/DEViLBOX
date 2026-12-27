@@ -205,12 +205,12 @@ public:
     static constexpr int MAX_POLY = MAX_VOICES;
 
     FZSynth() {
-        m_sampleRate = 44100.0;
+        m_sampleRate = 48000.0; // the two rates below are steps per sample at 48000 Hz, 9 ms and 276 ms
         m_romData = nullptr;
         m_romSize = 0;
         m_globalVolume = 200;
-        m_globalAttack = 1.0f / (0.01f * 44100.0f);   // 10ms attack
-        m_globalRelease = 1.0f / (0.3f * 44100.0f);   // 300ms release
+        m_globalAttack = 1.0f / (0.01f * 44100.0f);
+        m_globalRelease = 1.0f / (0.3f * 44100.0f);
 
         for (int i = 0; i < MAX_POLY; i++)
             m_voices[i].reset();
@@ -218,6 +218,10 @@ public:
     }
 
     void setSampleRate(int sr) {
+        // The envelope steps are per output sample
+        const float scale = static_cast<float>(m_sampleRate / sr);
+        m_globalAttack *= scale;
+        m_globalRelease *= scale;
         m_sampleRate = static_cast<double>(sr);
     }
 

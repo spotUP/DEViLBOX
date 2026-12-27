@@ -65,8 +65,8 @@ enum SNKWaveParam {
 // ============================================================================
 
 struct SNKVoice {
-    uint32_t frequency;       // 12-bit frequency register
-    uint32_t counter;         // 12-bit counter
+    int32_t  frequency;       // 12-bit frequency register; below 0 for a note lower than the register reaches
+    int32_t  counter;         // 12-bit counter
     int      waveform_position;
     int16_t  waveform[WAVEFORM_LENGTH];
 
@@ -116,6 +116,9 @@ class SNKWaveSynth {
 public:
     SNKWaveSynth() = default;
 
+    /** The fade steps below are per sample at 48000 Hz. */
+    float fadeScale() const { return 48000.0f / m_sampleRate; }
+
     void initialize(int sampleRate) {
         m_sampleRate = sampleRate;
         // Set chip clock so that clock >> CLOCK_SHIFT = sampleRate
@@ -149,14 +152,14 @@ public:
 
                 // Update envelope
                 if (voi.releasing) {
-                    voi.envLevel -= voi.envRelease;
+                    voi.envLevel -= voi.envRelease * fadeScale();
                     if (voi.envLevel <= 0.0f) {
                         voi.envLevel = 0.0f;
                         voi.active = false;
                         continue;
                     }
                 } else if (voi.envLevel < 1.0f) {
-                    voi.envLevel += voi.envAttack;
+                    voi.envLevel += voi.envAttack * fadeScale();
                     if (voi.envLevel > 1.0f) voi.envLevel = 1.0f;
                 }
 
@@ -404,7 +407,6 @@ private:
         // freq = chipClock / (16 * (0x1000 - frequency_reg))
         // frequency_reg = 0x1000 - chipClock / (16 * freq)
         int freqReg = 0x1000 - (int)((float)m_chipClock / (16.0f * freq) + 0.5f);
-        if (freqReg < 0) freqReg = 0;
         if (freqReg > 0xffe) freqReg = 0xffe; // 0xfff = muted
 
         m_voices[voice].frequency = freqReg;

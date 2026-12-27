@@ -173,6 +173,9 @@ class VLM5030Synth {
 public:
     VLM5030Synth() = default;
 
+    /** The fade steps below are per sample at 48000 Hz. */
+    float fadeScale() const { return 48000.0f / m_sampleRate; }
+
     void initialize(int sampleRate) {
         m_sampleRate = sampleRate;
         m_lpcStep = (double)LPC_RATE / (double)sampleRate;
@@ -196,7 +199,7 @@ public:
             float mixL = 0.0f, mixR = 0.0f;
 
             if (m_romPlaying || m_fbPlaying) {
-                if (m_romEnvLevel < 1.0f) { m_romEnvLevel += 0.002f; if (m_romEnvLevel > 1.0f) m_romEnvLevel = 1.0f; }
+                if (m_romEnvLevel < 1.0f) { m_romEnvLevel += 0.002f * fadeScale(); if (m_romEnvLevel > 1.0f) m_romEnvLevel = 1.0f; }
                 m_romPhase += m_lpcStep;
                 while (m_romPhase >= 1.0) { m_romPhase -= 1.0; m_romPrevSample = m_romCurrentSample; m_romCurrentSample = generateROMSample(); }
                 float t = (float)m_romPhase;
@@ -209,10 +212,10 @@ public:
                 if (!voi.active && voi.envLevel <= 0.001f) continue;
 
                 if (voi.releasing) {
-                    voi.envLevel -= 0.0005f;
+                    voi.envLevel -= 0.0005f * fadeScale();
                     if (voi.envLevel <= 0.0f) { voi.envLevel = 0.0f; voi.active = false; continue; }
                 } else if (voi.envLevel < 1.0f) {
-                    voi.envLevel += 0.002f;
+                    voi.envLevel += 0.002f * fadeScale();
                     if (voi.envLevel > 1.0f) voi.envLevel = 1.0f;
                 }
 
