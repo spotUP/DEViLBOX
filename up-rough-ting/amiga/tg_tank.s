@@ -1,0 +1,291 @@
+; tg_tank.s - one sample of the tank of the Reverb, tank() of ../core/ur_voice.c, by hand for the 68060: the 24 stages of the
+; spring, the four all-passes, the four lines and the two sums that go up to the rate of the sound. Gives the same bits as the
+; C (tools/up-rough-ting-fx-check.py --tank); ur_voice.c calls it with UR_FX_ASM. No 64 bit multiply and no divide.
+
+        section .text
+
+        xdef    tg_tank
+        xdef    tg_tank_tone
+
+; places from `count` on in ur_voice_row; ur_voice.c refuses to compile when they move
+T_ALIKE equ     4
+T_SPRING equ    8                       ; 25
+T_DAMP  equ     108
+T_BACK  equ     124
+T_CLEAR equ     140
+T_DIFF  equ     156                     ; 4 lines: start, end, place
+T_LINE  equ     204
+T_UP    equ     252                     ; 2 x 24 words
+T_NEWEST equ    348
+L_START equ     0
+L_END   equ     4
+L_AT    equ     8
+
+ROOM    equ     $8000000
+        ifd     MUTANT
+SPREAD  equ     17368
+        else
+SPREAD  equ     17367
+        endc
+SMEAR   equ     19661
+DEEP    equ     8
+
+; \1 = \1 * \2 / 32768 to the nearest, mul() of ur_voice.c. \2: data register or memory; \3: a spare data register;
+; d7 = 15, d6 = 32767, a5 = 16384
+MUL     macro
+        move.l  \1,\3
+        asr.l   d7,\1
+        and.l   d6,\3
+        muls.l  \2,\1
+        muls.l  \2,\3
+        add.l   a5,\3
+        asr.l   d7,\3
+        add.l   \3,\1
+        endm
+
+; \1 held to \3 .. \2
+CLAMP   macro
+        cmp.l   #\2,\1
+        ble.s   .h\@
+        move.l  #\2,\1
+.h\@    cmp.l   #\3,\1
+        bge.s   .l\@
+        move.l  #\3,\1
+.l\@
+        endm
+
+; small() of ur_voice.c
+SMALL   macro
+        CLAMP   \1,$2000000-1024,-$2000000
+        add.l   #512,\1
+        asr.l   #8,\1
+        asr.l   #2,\1
+        endm
+
+; an all-pass: d0 = what goes in and what comes out, d1 = what its line gives, a0 = place in the line \1; d5 = SMEAR
+PASS    macro
+        move.l  d1,d2
+        MUL     d2,d5,d4
+        add.l   d2,d0
+        CLAMP   d0,ROOM,-ROOM
+        move.l  d0,(a0)+
+        cmp.l   \1+L_END(a4),a0
+        bne.s   .k\@
+        move.l  \1+L_START(a4),a0
+.k\@    move.l  a0,\1+L_AT(a4)
+        MUL     d0,d5,d4
+        sub.l   d0,d1
+        move.l  d1,d0
+        endm
+
+; one of the four lines: what it gives, damped, times its way back, into \2 and the sum d3
+LINE    macro
+        move.l  T_LINE+\1*12+L_AT(a4),a0
+        move.l  (a0),d1
+        move.l  T_DAMP+\1*4(a4),d2
+        sub.l   d2,d1
+        MUL     d1,T_CLEAR+\1*4(a4),d4
+        add.l   d2,d1
+        move.l  d1,T_DAMP+\1*4(a4)
+        MUL     d1,T_BACK+\1*4(a4),d4
+        move.l  d1,\2
+        add.l   d1,d3
+        endm
+
+FEED    macro
+        move.l  \2,d1
+        add.l   d0,d1
+        CLAMP   d1,ROOM,-ROOM
+        move.l  T_LINE+\1*12+L_AT(a4),a0
+        move.l  d1,(a0)+
+        cmp.l   T_LINE+\1*12+L_END(a4),a0
+        bne.s   .k\@
+        move.l  T_LINE+\1*12+L_START(a4),a0
+.k\@    move.l  a0,T_LINE+\1*12+L_AT(a4)
+        endm
+
+; the three tone filters in front of the tank, filter() of ur_voice.c while a filter stands still: d0 = what goes in and what
+; comes out. \1: place of the ur_filter from a2 (low, band, r1, r2); \2: place of the ur_tuning from a3, of which g.m is at
+; 36, g.s 40, k.m 44, k.s 48 (0 or less), d.m 52, d.s 56 (0 or more); \3: 1 = the low pass, 0 = the high pass
+TONE    macro
+        move.l  \1+4(a2),d1
+        MUL     d1,\2+44(a3),d4
+        move.l  \2+48(a3),d2
+        neg.l   d2
+        asl.l   d2,d1
+        sub.l   d1,d0
+        sub.l   \1(a2),d0
+        MUL     d0,\2+52(a3),d4
+        move.l  \2+56(a3),d2
+        beq.s   .even\@
+        moveq   #1,d3
+        subq.l  #1,d2
+        asl.l   d2,d3
+        add.l   d3,d0
+        addq.l  #1,d2
+        asr.l   d2,d0
+.even\@ move.l  d0,d1                   ; d0 = the highs
+        MUL     d1,\2+36(a3),d4
+        move.l  \2+40(a3),d2
+        bgt.s   .down\@
+        neg.l   d2
+        asl.l   d2,d1
+        bra.s   .one\@
+.down\@ add.l   \1+8(a2),d1             ; what is rounded away comes back with the next sample
+        moveq   #1,d3
+        asl.l   d2,d3
+        subq.l  #1,d3
+        and.l   d1,d3
+        move.l  d3,\1+8(a2)
+        asr.l   d2,d1
+.one\@  move.l  \1+4(a2),d3
+        add.l   d1,d3
+        move.l  d3,d5
+        add.l   d1,d5
+        CLAMP   d3,ROOM,-ROOM
+        CLAMP   d5,ROOM,-ROOM
+        move.l  d5,\1+4(a2)
+        MUL     d3,\2+36(a3),d4
+        move.l  \2+40(a3),d2
+        bgt.s   .low\@
+        neg.l   d2
+        asl.l   d2,d3
+        bra.s   .two\@
+.low\@  add.l   \1+12(a2),d3
+        moveq   #1,d1
+        asl.l   d2,d1
+        subq.l  #1,d1
+        and.l   d3,d1
+        move.l  d1,\1+12(a2)
+        asr.l   d2,d3
+.two\@  move.l  \1(a2),d1
+        ifne    \3
+        move.l  d1,d0
+        add.l   d3,d0
+        endc
+        add.l   d3,d1
+        add.l   d3,d1
+        CLAMP   d1,ROOM,-ROOM
+        move.l  d1,\1(a2)
+        CLAMP   d0,ROOM,-ROOM
+        endm
+
+; ---- void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low) ----
+; the same with the three tone filters first: f[0] with the tuning behind `low` (the high pass), f[1] with `low`, f[2] with
+; the one after that; only while none of the three moves
+tg_tank_tone:
+        movem.l d2-d7/a2-a6,-(sp)       ; as below, and f 64, low 68
+        move.l  64(sp),a2
+        move.l  68(sp),a3
+        moveq   #15,d7
+        move.l  #32767,d6
+        move.w  #16384,a5
+        move.l  52(sp),d0
+        TONE    0,84,0
+        TONE    16,0,1
+        TONE    32,168,0
+        move.l  d0,52(sp)
+        bra.s   tank
+
+; ---- void tg_tank(int *t, int x, int spring, int move) ----
+; t: `count` of the row; move: where the moving line is read, samples x 32768
+tg_tank:
+        movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: t 48, x 52, spring 56, move 60
+tank:   move.l  48(sp),a4
+        moveq   #15,d7
+        move.l  #32767,d6
+        move.w  #16384,a5
+        move.l  #SPREAD,d5
+        move.l  52(sp),d0               ; s
+        lea     T_SPRING(a4),a0
+        move.l  (a0),d1                 ; was
+        rept    12                      ; two stages; what goes into one came out of the one before
+        move.l  4(a0),d2
+        move.l  d0,d3
+        sub.l   d2,d3
+        MUL     d3,d5,d4
+        add.l   d1,d3
+        move.l  8(a0),d1
+        move.l  d0,(a0)
+        move.l  d3,4(a0)
+        addq.l  #8,a0
+        move.l  d3,d0
+        sub.l   d1,d0
+        MUL     d0,d5,d4
+        add.l   d2,d0
+        endr
+        move.l  d0,(a0)
+        move.l  52(sp),d1
+        sub.l   d1,d0
+        move.l  56(sp),d2
+        MUL     d0,d2,d4
+        add.l   d1,d0
+        CLAMP   d0,$4000000,-$4000000
+        asr.l   #3,d0
+        move.l  #SMEAR,d5
+        move.l  T_DIFF+L_AT(a4),a0
+        move.l  (a0),d1
+        PASS    T_DIFF
+        move.l  T_DIFF+12+L_AT(a4),a0
+        move.l  (a0),d1
+        PASS    T_DIFF+12
+        move.l  60(sp),d2               ; the third is read between two places that a slow sine moves
+        move.l  d2,d3
+        asr.l   d7,d3
+        and.l   d6,d2
+        move.l  T_DIFF+24+L_AT(a4),a0
+        lea     (DEEP+1)*4(a0),a1
+        asl.l   #2,d3
+        sub.l   d3,a1
+        cmp.l   T_DIFF+24+L_END(a4),a1
+        blo.s   .inside
+        sub.l   T_DIFF+24+L_END(a4),a1
+        add.l   T_DIFF+24+L_START(a4),a1
+.inside move.l  a1,a2
+        cmp.l   T_DIFF+24+L_START(a4),a1
+        bne.s   .before
+        move.l  T_DIFF+24+L_END(a4),a2
+.before move.l  -4(a2),d1
+        move.l  (a1),d3
+        sub.l   d3,d1
+        MUL     d1,d2,d4
+        add.l   d3,d1
+        PASS    T_DIFF+24
+        move.l  T_DIFF+36+L_AT(a4),a0
+        move.l  (a0),d1
+        PASS    T_DIFF+36
+        CLAMP   d0,ROOM,-ROOM
+        moveq   #0,d3
+        LINE    0,a1
+        LINE    1,a2
+        LINE    2,a3
+        LINE    3,a6
+        tst.l   d3                      ; half of it, towards zero
+        bpl.s   .half
+        addq.l  #1,d3
+.half   asr.l   #1,d3
+        sub.l   d3,d0
+        FEED    0,a1
+        FEED    1,a2
+        FEED    2,a3
+        FEED    3,a6
+        move.l  T_NEWEST(a4),d1
+        subq.l  #1,d1
+        bpl.s   .ring
+        moveq   #11,d1
+.ring   move.l  d1,T_NEWEST(a4)
+        lea     T_UP(a4,d1.l*2),a0      ; a ring kept twice in a row
+        move.l  a1,d2
+        add.l   a3,d2
+        move.l  d2,d3
+        SMALL   d3
+        move.w  d3,(a0)
+        move.w  d3,24(a0)
+        MUL     d2,T_ALIKE(a4),d4
+        add.l   a2,d2
+        sub.l   a6,d2
+        SMALL   d2
+        move.w  d2,48(a0)
+        move.w  d2,72(a0)
+        movem.l (sp)+,d2-d7/a2-a6
+        rts

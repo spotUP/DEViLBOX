@@ -138,15 +138,18 @@ def missing_instructions(work, elf, listings, libgcc):
     return found
 
 
-def link(work):
+LOOPS = ["tg_fx", "tg_tank", "tg_delay"]  # the loops by hand for the 68060, behind UR_FX_ASM
+
+
+def link(work, head="tg_head.s", main="tg_main.c", more=()):
     core = vasm(os.path.join(work, "hy_core.bin"), os.path.join(HYBRID, "hy_core.s"), "-m68020", "-no-opt", "-Fbin")
-    vasm(os.path.join(work, "tg_head.o"), os.path.join(HERE, "tg_head.s"), "-m68060", "-Felf", "-I" + work,
+    vasm(os.path.join(work, "tg_head.o"), os.path.join(HERE, head), "-m68060", "-Felf", "-I" + work,
          "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-I" + os.path.join(ROOT, "third-party/amiga-adf/amiga"))
-    vasm(os.path.join(work, "tg_fx.o"), os.path.join(HERE, "tg_fx.s"), "-m68060", "-Felf")
+    for name in LOOPS: vasm(os.path.join(work, name + ".o"), os.path.join(HERE, name + ".s"), "-m68060", "-Felf")
     flags = ["-DUR_FX_ASM", "-DUR_KIT_NO_TAPE", "-std=c99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
-             "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-DCHIP_BASE=%d" % CHIP_BASE, "-DCHIP_LEN=%d" % CHIP_LEN, "-I" + HERE, "-I" + CORE, *core_offsets(work)]
+             "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-DCHIP_BASE=%d" % CHIP_BASE, "-DCHIP_LEN=%d" % CHIP_LEN, "-I" + HERE, "-I" + CORE, *core_offsets(work), *more]
     objects = []
-    for src in [os.path.join(HERE, "tg_main.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES]:
+    for src in [os.path.join(HERE, main), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES]:
         objects.append(os.path.basename(src)[:-2] + ".o")
         listing = os.path.join(work, objects[-1][:-1] + "s")
         run("m68k-elf-gcc", *flags, "-S", src, "-o", listing)
@@ -154,7 +157,7 @@ def link(work):
     libgcc = run("m68k-elf-gcc", "-m68060", "-msoft-float", "-print-libgcc-file-name", capture_output=True, text=True).stdout.strip()
     elf = os.path.join(work, "tg.elf")
     run("m68k-elf-ld", "-T", os.path.join(HERE, "tg.ld"), "--defsym=IMG_BASE=%d" % IMG_BASE, "--defsym=RELOCS_ROOM=%d" % RELOCS_ROOM,
-        "--no-warn-rwx-segments", "--emit-relocs", "-Map", os.path.join(work, "tg.map"), "-o", elf, "tg_head.o", "tg_fx.o", *objects, libgcc, cwd=work)
+        "--no-warn-rwx-segments", "--emit-relocs", "-Map", os.path.join(work, "tg.map"), "-o", elf, "tg_head.o", *(n + ".o" for n in LOOPS), *objects, libgcc, cwd=work)
     missing = missing_instructions(work, elf, [o[:-1] + "s" for o in objects], libgcc)
     if missing:
         sys.exit("a 68060 does not have:\n" + "\n".join(missing))
@@ -201,6 +204,20 @@ def icon():
     gadget = struct.pack(">I4h3H5IHI", 0, 0, 0, width, height, 5, 3, 1, 1, 0, 0, 0, 0, 0, 1)
     return (struct.pack(">2H", 0xE310, 1) + gadget + struct.pack(">BB2I2i3I", 3, 0, 0, 0, -0x80000000, -0x80000000, 0, 0, 16384)
             + struct.pack(">5HIBBI", 0, 0, width, height, 2, 1, 3, 0, 0) + planes)
+
+
+def multitask(work, data, exe):
+    """The program that runs beside the system (tw_head.s, tw_main.c) and its icon. -> the image as from_disk() takes it"""
+    ndk = os.environ.get("NDK_INCLUDE", os.path.expanduser("~/Code/UP-Term-workspace/amiga-gcc15/projects/NDK3.2/Include_H"))
+    if not os.path.exists(os.path.join(ndk, "devices/audio.h")):
+        sys.exit("--multitask needs the C headers of the NDK 3.2: set NDK_INCLUDE to its Include_H folder")
+    os.makedirs(work, exist_ok=True)
+    image, at, _, places = link(work, "tw_head.s", "tw_main.c", ["-I" + ndk])
+    image += bytes(-len(image) % 512)
+    struct.pack_into(">3I", image, 4, len(data), IMG_DISK + len(image), checksum(data))
+    open(exe, "wb").write(program(image, at, places, data))
+    open(exe + ".info", "wb").write(icon())
+    return bytes(IMG_DISK) + image + data
 
 
 def build(work, data, exe=None):
@@ -346,6 +363,7 @@ def main():
     p.add_argument("--work", required=True, help="folder for what is built on the way")
     p.add_argument("--adf", help="write the disk here")
     p.add_argument("--program", help="write the program for a drawer here, with its icon")
+    p.add_argument("--multitask", help="write the program that runs beside the system here, with its icon, and compare its sound with the disk's")
     p.add_argument("--check", action="store_true")
     p.add_argument("--break", dest="broken", action="store_true")
     a = p.parse_args()
@@ -369,6 +387,11 @@ def main():
         sys.exit("FAIL: a loop that is switched off counts as a sounding voice")
     if not any(ours):
         sys.exit("FAIL: silence")
+    if a.multitask:
+        beside = from_disk(a.work, cli, multitask(os.path.join(a.work, "multitask"), data, a.multitask), data)
+        if beside[:3] != (ours, fixed, loaded):
+            sys.exit("FAIL: the program beside the system does not make the bytes of the disk")
+        print("PASS: the program beside the system makes every byte of the disk, %d blocks" % (len(ours) // (4 * BLOCK)))
     if a.check or a.broken:
         theirs, voices = from_browser(a.work, gen, data)
         _, count = script()
