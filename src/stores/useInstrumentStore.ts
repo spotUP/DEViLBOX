@@ -12,6 +12,7 @@ import { talConfigFromNativeValues } from '@engine/tal-noizemaker/TalNoizeMakerS
 import { TAL_NATIVE_FACTORY_PRESETS } from '@engine/tal-noizemaker/talNativePresets';
 import { fromPresetConfig, slotFieldsOf } from '@/lib/presets/presetConfig';
 import { adoptCz101TonesFrom } from './cz101UserPatches';
+import { releaseAllNumbers, releaseNumbers, revokeUrl } from './instrumentNumbers';
 import { classifySampleEdit, propagateSampleEditToSong } from '@/lib/song/sampleEdit';
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
@@ -126,10 +127,10 @@ const BRIDGE_PARAMETER_SYNTHS = new Set(['Helm', 'Sorcer', 'OBXf', 'TonewheelOrg
 function revokeInstrumentSampleUrls(sample: InstrumentConfig['sample']) {
   if (!sample) return;
   if (sample.url) {
-    URL.revokeObjectURL(sample.url);
+    revokeUrl(sample.url);
   }
   if (sample.multiMap) {
-    Object.values(sample.multiMap).forEach(url => URL.revokeObjectURL(url));
+    Object.values(sample.multiMap).forEach(url => revokeUrl(url));
   }
 }
 
@@ -154,6 +155,7 @@ let instrumentOctave: { forced: number; before: number } | null = null;
  * orphaned DX7 worklets starved the audio thread and the song played silent.
  */
 function disposeEngineInstruments(ids: number[]): void {
+  releaseNumbers(ids);
   if (ids.length === 0) return;
   try {
     const engine = getToneEngine();
@@ -2283,6 +2285,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       // during zustand setState — prevents BindingError: "Expected null or instance of Node"
       queueMicrotask(() => {
         set((state) => {
+          releaseAllNumbers();
           state.instruments = migratedInstruments;
           state.currentInstrumentId = migratedInstruments.length > 0 ? migratedInstruments[0].id : null;
           state.instrumentLoadVersion = (state.instrumentLoadVersion ?? 0) + 1;
@@ -2783,6 +2786,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     // Reset to initial state (for new project/tab)
     reset: () => {
+      releaseAllNumbers();
       instrumentOctave = null;
       // First invalidate all existing instruments in the engine
       const engine = getToneEngine();

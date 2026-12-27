@@ -536,13 +536,13 @@ export function pastePushForwardHelper(
 
 export function copyTrackHelper(pattern: Pattern, channelIndex: number): TrackerCell[] | null {
   if (channelIndex < 0 || channelIndex >= pattern.channels.length) return null;
-  return pattern.channels[channelIndex].rows.map((row) => ({ ...row }));
+  return pattern.channels[channelIndex].rows.map((row) => ({ ...row, extraNotes: cloneExtraNotes(row) }));
 }
 
 export function cutTrackHelper(pattern: Pattern, channelIndex: number): TrackerCell[] | null {
   if (channelIndex < 0 || channelIndex >= pattern.channels.length) return null;
   const channel = pattern.channels[channelIndex];
-  const copied = channel.rows.map((row) => ({ ...row }));
+  const copied = channel.rows.map((row) => ({ ...row, extraNotes: cloneExtraNotes(row) }));
   channel.rows = channel.rows.map(() => ({ ...EMPTY_CELL }));
   return copied;
 }
@@ -562,9 +562,18 @@ export function pasteTrackHelper(
     const targetCell = channel.rows[row];
 
     for (const c of MIX_COLUMNS) targetCell[c] = sourceCell[c];
-    if (hasMaskBit(pasteMask, MASK_NOTE)) targetCell.note = sourceCell.note;
-    if (hasMaskBit(pasteMask, MASK_INSTRUMENT)) targetCell.instrument = sourceCell.instrument;
-    if (hasMaskBit(pasteMask, MASK_VOLUME)) targetCell.volume = sourceCell.volume;
+    if (hasMaskBit(pasteMask, MASK_NOTE)) {
+      targetCell.note = sourceCell.note;
+      copyExtraField(targetCell, sourceCell, 'note');
+    }
+    if (hasMaskBit(pasteMask, MASK_INSTRUMENT)) {
+      targetCell.instrument = sourceCell.instrument;
+      copyExtraField(targetCell, sourceCell, 'instrument');
+    }
+    if (hasMaskBit(pasteMask, MASK_VOLUME)) {
+      targetCell.volume = sourceCell.volume;
+      copyExtraField(targetCell, sourceCell, 'volume');
+    }
     if (hasMaskBit(pasteMask, MASK_EFFECT)) {
       targetCell.effTyp = sourceCell.effTyp;
       targetCell.eff = sourceCell.eff;

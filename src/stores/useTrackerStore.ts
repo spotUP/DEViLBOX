@@ -644,6 +644,7 @@ function pushEditAction(
   patternIndex: number,
   before: import('@typedefs').Pattern,
   after: import('@typedefs').Pattern,
+  instruments?: InstrumentChange[],
 ): void {
   const history = useHistoryStore.getState();
   const fmt = useFormatStore.getState();
@@ -666,7 +667,11 @@ function pushEditAction(
     : (fmt.uadePatternLayout ?? fmt.uadeVariableLayout) && !UNLINKED_EDITS.has(type) ? sharedCellEdits((fmt.uadePatternLayout ?? fmt.uadeVariableLayout)!, patternIndex, before, after, useTrackerStore.getState().patterns)
     // SunVox: a cloned pattern shares its events with its parent, row shifts included.
     : sunVoxLinkedEdits(patternIndex, before, after, useTrackerStore.getState().patterns);
-  if (linked.length === 0) { history.pushAction(type, description, patternIndex, before, after); return; }
+  if (linked.length === 0) {
+    if (instruments?.length) history.pushMultiAction(type, description, [{ patternIndex, before, after }], undefined, instruments);
+    else history.pushAction(type, description, patternIndex, before, after);
+    return;
+  }
   const others = [...new Set(linked.map((e) => e.pattern))];
   const befores = new Map(others.map((p) => [p, structuredClone(useTrackerStore.getState().patterns[p])]));
   useTrackerStore.setState((state) => {
@@ -679,7 +684,7 @@ function pushEditAction(
   history.pushMultiAction(type, description, [
     { patternIndex, before, after: patterns[patternIndex] },
     ...others.filter((p) => p !== patternIndex).map((p) => ({ patternIndex: p, before: befores.get(p)!, after: patterns[p] })),
-  ]);
+  ], undefined, instruments);
   sendCellEdits(linked.map((e) => ({ pattern: e.pattern, row: e.row, channel: e.channel, cell: patterns[e.pattern].channels[e.channel].rows[e.row] })));
   debouncedWasmEngineReexport();
 }
@@ -1002,6 +1007,10 @@ import {
   killToEndHelper, killToStartHelper,
   reverseBlockHelper, doubleBlockHelper, halveBlockHelper,
 } from './tracker/clipboardActions';
+import { carryInstruments, planPaste } from './tracker/clipboardInstruments';
+import { usedInstrumentIds } from '@/lib/patternLibrary/patternLibrary';
+import { MASK_NOTE, MASK_INSTRUMENT } from './editorMasks';
+import type { InstrumentConfig } from '@/types/instrument/defaults';
 import {
   type MacroSlot, createEmptyMacroSlot,
   writeMacroSlotHelper, readMacroSlotHelper, findBestChannelHelper,
@@ -1014,6 +1023,9 @@ interface TrackerStore {
   clipboard: ClipboardData | null;
   trackClipboard: TrackerCell[] | null;
   patternClipboard: (TrackerCell[] | null)[] | null;
+  /** The instruments the track and pattern clipboards use, as they were at the copy. */
+  trackClipboardInstruments?: InstrumentConfig[];
+  patternClipboardInstruments?: InstrumentConfig[];
   cmdsClipboard: TrackerCell[] | null; // PT: Commands-only clipboard
   macroSlots: MacroSlot[]; // FT2: 8 quick-entry slots
   // FT2: Pattern Order List (Song Position List)
@@ -1333,6 +1345,43 @@ function makeEmptyChannel(index: number, patternLength: number, color: string, e
     // Shown at once although empty: the pattern views hide unused imported channels (visibleChannels.ts).
     channelMeta: { importedFromMOD: false, addedAfterImport: true, effectCols },
   };
+}
+
+const withInstruments = (clip: ClipboardData): ClipboardData => ({ ...clip, instruments: carryInstruments(clip.data) });
+
+/** Adds the instruments a paste brings; the user's current instrument stays chosen. */
+function addPastedInstruments(changes: InstrumentChange[]): void {
+  if (changes.length === 0) return;
+  const chosen = useInstrumentStore.getState().currentInstrumentId;
+  applyInstrumentChanges(changes, 'redo');
+  if (chosen !== null && useInstrumentStore.getState().getInstrument(chosen)) useInstrumentStore.getState().setCurrentInstrument(chosen);
+}
+
+/** The plan of a paste with the paste mask in force: a mask without notes and instruments brings none. */
+function planMaskedPaste(columns: TrackerCell[][], carried: InstrumentConfig[] | undefined): ReturnType<typeof planPaste> {
+  const plan = planPaste(columns, useEditorStore.getState().pasteMask & (MASK_NOTE | MASK_INSTRUMENT) ? carried : undefined);
+  if (plan.refusal) notify.warning(`${plan.refusal} The notes were pasted without it.`);
+  return plan;
+}
+
+/** One paste into the current pattern as one undo step; the instruments of the copied cells come along. */
+function pasteEdit(
+  type: ActionType, label: string, columns: TrackerCell[][], carried: InstrumentConfig[] | undefined,
+  edit: (pattern: Pattern, columns: TrackerCell[][], pasteMask: number) => void,
+): void {
+  const patternIndex = useTrackerStore.getState().currentPatternIndex;
+  const beforePattern = useTrackerStore.getState().patterns[patternIndex];
+  const plan = planMaskedPaste(columns, carried);
+  useTrackerStore.setState((state) => { edit(state.patterns[patternIndex], plan.columns, useEditorStore.getState().pasteMask); });
+  addPastedInstruments(plan.changes); // before the check: it reads the instrument of each note
+  plan.done();
+  refuseUnstorableCells(patternIndex, beforePattern);
+  const after = useTrackerStore.getState().patterns[patternIndex];
+  // Notes cut off at the pattern end, not written by a mix paste or refused bring no instrument.
+  const landed = usedInstrumentIds(after.channels.map((c) => c.rows));
+  applyInstrumentChanges(plan.changes.filter((c) => !landed.has(c.id)), 'undo');
+  pushEditAction(type, label, patternIndex, beforePattern, after, plan.changes.filter((c) => landed.has(c.id)));
+  syncBulkEdit(patternIndex, useTrackerStore.getState().patterns[patternIndex], beforePattern);
 }
 
 /** A new channel takes the effect column count of the channel before it (2 = native default). */
@@ -1657,7 +1706,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         const pattern = state.patterns[state.currentPatternIndex];
         const { cursor, selection } = useCursorStore.getState();
-        state.clipboard = copySelectionHelper(pattern, selection, cursor);
+        state.clipboard = withInstruments(copySelectionHelper(pattern, selection, cursor));
       }),
 
     cutSelection: () => {
@@ -1666,7 +1715,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         const pattern = state.patterns[state.currentPatternIndex];
         const { cursor, selection } = useCursorStore.getState();
-        state.clipboard = cutSelectionHelper(pattern, selection, cursor);
+        state.clipboard = withInstruments(cutSelectionHelper(pattern, selection, cursor));
       });
       useCursorStore.getState().clearSelection();
       refuseUnstorableCells(patternIndex, beforePattern);
@@ -1680,45 +1729,34 @@ export const useTrackerStore = create<TrackerStore>()(
       }),
 
     paste: () => {
-      if (!get().clipboard) return;
-      const patternIndex = get().currentPatternIndex;
-      const beforePattern = get().patterns[patternIndex];
-      set((state) => {
-        if (!state.clipboard) return;
-        const pattern = state.patterns[state.currentPatternIndex];
-        const cursor = useCursorStore.getState().cursor;
-        pasteHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
-      });
-      refuseUnstorableCells(patternIndex, beforePattern);
-      pushEditAction('PASTE', 'Paste', patternIndex, beforePattern, get().patterns[patternIndex]);
-      syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
+      const clip = get().clipboard;
+      if (!clip) return;
+      const cursor = useCursorStore.getState().cursor;
+      pasteEdit('PASTE', 'Paste', clip.data, clip.instruments, (pattern, data, mask) => pasteHelper(pattern, cursor, { ...clip, data }, mask));
     },
 
     swapSelection: () => {
-      if (!get().clipboard) return;
-      const patternIndex = get().currentPatternIndex;
-      const beforePattern = get().patterns[patternIndex];
-      set((state) => {
-        if (!state.clipboard) return;
-        const pattern = state.patterns[state.currentPatternIndex];
-        const { cursor, selection } = useCursorStore.getState();
-        state.clipboard = swapSelectionHelper(
-          pattern, selection, cursor, state.clipboard,
-          useEditorStore.getState().pasteMask,
-        );
+      const clip = get().clipboard;
+      if (!clip) return;
+      const { cursor, selection } = useCursorStore.getState();
+      const taken = withInstruments(copySelectionHelper(get().patterns[get().currentPatternIndex], selection, cursor));
+      pasteEdit('SWAP_SELECTION', 'Swap selection', clip.data, clip.instruments, (pattern, data, mask) => {
+        swapSelectionHelper(pattern, selection, cursor, { ...clip, data }, mask);
       });
-      refuseUnstorableCells(patternIndex, beforePattern);
-      pushEditAction('SWAP_SELECTION', 'Swap selection', patternIndex, beforePattern, get().patterns[patternIndex]);
-      syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
+      set((state) => { state.clipboard = taken; });
     },
 
     pasteOverflow: () => {
       const clip = get().clipboard;
       if (!clip) return;
       const cursor = useCursorStore.getState().cursor;
+      const plan = planMaskedPaste(clip.data, clip.instruments);
+      const chosen = useInstrumentStore.getState().currentInstrumentId;
       get().multiPatternEdit('Paste overflow', (song) => {
-        pasteOverflowHelper(song.patterns, song.patternOrder, get().currentPositionIndex, cursor, clip, useEditorStore.getState().pasteMask);
-      });
+        pasteOverflowHelper(song.patterns, song.patternOrder, get().currentPositionIndex, cursor, { ...clip, data: plan.columns }, useEditorStore.getState().pasteMask);
+      }, plan.changes);
+      if (chosen !== null && useInstrumentStore.getState().getInstrument(chosen)) useInstrumentStore.getState().setCurrentInstrument(chosen);
+      plan.done();
     },
 
     pasteOpenMpt: (text) => {
@@ -1765,50 +1803,26 @@ export const useTrackerStore = create<TrackerStore>()(
 
     // OpenMPT-style Mix Paste: Only fill empty cells
     pasteMix: () => {
-      if (!get().clipboard) return;
-      const patternIndex = get().currentPatternIndex;
-      const beforePattern = get().patterns[patternIndex];
-      set((state) => {
-        if (!state.clipboard) return;
-        const pattern = state.patterns[state.currentPatternIndex];
-        const cursor = useCursorStore.getState().cursor;
-        pasteMixHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
-      });
-      refuseUnstorableCells(patternIndex, beforePattern);
-      pushEditAction('PASTE_MIX', 'Mix paste', patternIndex, beforePattern, get().patterns[patternIndex]);
-      syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
+      const clip = get().clipboard;
+      if (!clip) return;
+      const cursor = useCursorStore.getState().cursor;
+      pasteEdit('PASTE_MIX', 'Mix paste', clip.data, clip.instruments, (pattern, data, mask) => pasteMixHelper(pattern, cursor, { ...clip, data }, mask));
     },
 
     // OpenMPT-style Flood Paste: Paste repeatedly until pattern end
     pasteFlood: () => {
-      if (!get().clipboard) return;
-      const patternIndex = get().currentPatternIndex;
-      const beforePattern = get().patterns[patternIndex];
-      set((state) => {
-        if (!state.clipboard) return;
-        const pattern = state.patterns[state.currentPatternIndex];
-        const cursor = useCursorStore.getState().cursor;
-        pasteFloodHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
-      });
-      refuseUnstorableCells(patternIndex, beforePattern);
-      pushEditAction('PASTE_FLOOD', 'Flood paste', patternIndex, beforePattern, get().patterns[patternIndex]);
-      syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
+      const clip = get().clipboard;
+      if (!clip) return;
+      const cursor = useCursorStore.getState().cursor;
+      pasteEdit('PASTE_FLOOD', 'Flood paste', clip.data, clip.instruments, (pattern, data, mask) => pasteFloodHelper(pattern, cursor, { ...clip, data }, mask));
     },
 
     // OpenMPT-style Push-Forward Paste: Insert clipboard data and shift existing content down
     pastePushForward: () => {
-      if (!get().clipboard) return;
-      const patternIndex = get().currentPatternIndex;
-      const beforePattern = get().patterns[patternIndex];
-      set((state) => {
-        if (!state.clipboard) return;
-        const pattern = state.patterns[state.currentPatternIndex];
-        const cursor = useCursorStore.getState().cursor;
-        pastePushForwardHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
-      });
-      refuseUnstorableCells(patternIndex, beforePattern);
-      pushEditAction('PASTE_PUSH_FORWARD', 'Push-forward paste', patternIndex, beforePattern, get().patterns[patternIndex]);
-      syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
+      const clip = get().clipboard;
+      if (!clip) return;
+      const cursor = useCursorStore.getState().cursor;
+      pasteEdit('PASTE_PUSH_FORWARD', 'Push-forward paste', clip.data, clip.instruments, (pattern, data, mask) => pastePushForwardHelper(pattern, cursor, { ...clip, data }, mask));
     },
 
     // FT2: Track operations (single-channel copy/paste)
@@ -1816,7 +1830,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         const pattern = state.patterns[state.currentPatternIndex];
         const result = copyTrackHelper(pattern, channelIndex);
-        if (result) state.trackClipboard = result;
+        if (result) { state.trackClipboard = result; state.trackClipboardInstruments = carryInstruments([result]); }
       }),
 
     cutTrack: (channelIndex) => {
@@ -1825,7 +1839,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         const p = state.patterns[state.currentPatternIndex];
         const result = cutTrackHelper(p, channelIndex);
-        if (result) state.trackClipboard = result;
+        if (result) { state.trackClipboard = result; state.trackClipboardInstruments = carryInstruments([result]); }
       });
       refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CUT_TRACK', 'Cut track', patternIndex, beforePattern, get().patterns[patternIndex]);
@@ -1833,17 +1847,9 @@ export const useTrackerStore = create<TrackerStore>()(
     },
 
     pasteTrack: (channelIndex) => {
-      if (!get().trackClipboard) return;
-      const patternIndex = get().currentPatternIndex;
-      const beforePattern = get().patterns[patternIndex];
-      set((state) => {
-        if (!state.trackClipboard) return;
-        const p = state.patterns[state.currentPatternIndex];
-        pasteTrackHelper(p, channelIndex, state.trackClipboard, useEditorStore.getState().pasteMask);
-      });
-      refuseUnstorableCells(patternIndex, beforePattern);
-      pushEditAction('PASTE_TRACK', 'Paste track', patternIndex, beforePattern, get().patterns[patternIndex]);
-      syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
+      const { trackClipboard, trackClipboardInstruments } = get();
+      if (!trackClipboard) return;
+      pasteEdit('PASTE_TRACK', 'Paste track', [trackClipboard], trackClipboardInstruments, (pattern, [track], mask) => pasteTrackHelper(pattern, channelIndex, track, mask));
     },
 
     // PT: Commands-only clipboard operations
@@ -1969,7 +1975,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const pattern = state.patterns[state.currentPatternIndex];
         // Store all tracks as an array of track clipboards
         const allTracks = pattern.channels.map((_, ch) => copyTrackHelper(pattern, ch)).filter(Boolean);
-        if (allTracks.length > 0) state.patternClipboard = allTracks;
+        if (allTracks.length > 0) { state.patternClipboard = allTracks; state.patternClipboardInstruments = carryInstruments(allTracks); }
       }),
 
     cutPattern: () => {
@@ -1978,7 +1984,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         const p = state.patterns[state.currentPatternIndex];
         const allTracks = p.channels.map((_, ch) => cutTrackHelper(p, ch)).filter(Boolean);
-        if (allTracks.length > 0) state.patternClipboard = allTracks;
+        if (allTracks.length > 0) { state.patternClipboard = allTracks; state.patternClipboardInstruments = carryInstruments(allTracks); }
       });
       refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CUT_PATTERN', 'Cut pattern', patternIndex, beforePattern, get().patterns[patternIndex]);
@@ -1986,22 +1992,13 @@ export const useTrackerStore = create<TrackerStore>()(
     },
 
     pastePattern: () => {
-      const clipboard = get().patternClipboard;
-      if (!clipboard || clipboard.length === 0) return;
-      const patternIndex = get().currentPatternIndex;
-      const beforePattern = get().patterns[patternIndex];
-      set((state) => {
-        const p = state.patterns[state.currentPatternIndex];
-        const pasteMask = useEditorStore.getState().pasteMask;
-        clipboard.forEach((trackData, ch) => {
-          if (ch < p.channels.length && trackData) {
-            pasteTrackHelper(p, ch, trackData, pasteMask);
-          }
-        });
+      const { patternClipboard, patternClipboardInstruments } = get();
+      if (!patternClipboard || patternClipboard.length === 0) return;
+      // copyPattern never stores an empty track.
+      const tracks = patternClipboard.map((track) => track ?? []);
+      pasteEdit('PASTE_PATTERN', 'Paste pattern', tracks, patternClipboardInstruments, (pattern, columns, mask) => {
+        columns.forEach((track, ch) => pasteTrackHelper(pattern, ch, track, mask));
       });
-      refuseUnstorableCells(patternIndex, beforePattern);
-      pushEditAction('PASTE_PATTERN', 'Paste pattern', patternIndex, beforePattern, get().patterns[patternIndex]);
-      syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
 
     // FT2: Macro slots (quick-entry)

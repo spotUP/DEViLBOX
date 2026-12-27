@@ -50,6 +50,16 @@ export function filterPatterns(entries: readonly LibraryPattern[], query: string
   return entries.filter((e) => e.name.toLowerCase().includes(text) && (kind === 'all' || (knownKind(e.kind) ?? 'other') === kind));
 }
 
+/** The instrument numbers the cells use, further note columns included. */
+export function usedInstrumentIds(columns: readonly (readonly TrackerCell[] | null)[]): Set<number> {
+  const used = new Set<number>();
+  for (const column of columns) for (const cell of column ?? []) {
+    if (cell.instrument) used.add(cell.instrument);
+    for (const extra of cell.extraNotes ?? []) if (extra.instrument) used.add(extra.instrument);
+  }
+  return used;
+}
+
 /** The whole pattern, or the selected block of it, with the instruments its cells use. */
 export function buildLibraryPattern(
   pattern: Pattern, selection: BlockSelection | null, instruments: readonly InstrumentConfig[],
@@ -63,7 +73,7 @@ export function buildLibraryPattern(
     name: c.name ?? '',
     rows: structuredClone(c.rows.slice(row0, row1 + 1)),
   }));
-  const used = new Set(channels.flatMap((c) => c.rows.map((r) => r.instrument)));
+  const used = usedInstrumentIds(channels.map((c) => c.rows));
   return {
     schema: PATTERN_LIBRARY_SCHEMA, ...info, rows: row1 - row0 + 1, channels,
     instruments: structuredClone(instruments.filter((i) => used.has(i.id))),
@@ -80,16 +90,19 @@ function sameValue(a: unknown, b: unknown): boolean {
   }
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const ka = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
-  const kb = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
-  return ka.length === kb.length && ka.every((k) => sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>;
+  // A sample with audio on both sides: the url is session-only. A reopened tab keeps only the url: then the url decides.
+  const ignored = x.audioBuffer && y.audioBuffer ? 'url' : x.url && x.url === y.url ? 'audioBuffer' : null;
+  const keys = (o: Record<string, unknown>) => Object.keys(o).filter((k) => k !== ignored && o[k] !== undefined);
+  const kx = keys(x);
+  return kx.length === keys(y).length && kx.every((k) => sameValue(x[k], y[k]));
 }
 
-/** Same instrument apart from its slot. A sample is compared by its audio, never by its session-only url. */
+/** Same instrument apart from its slot and the ids of its effects (the store renames those when they clash). */
 export function sameInstrument(a: InstrumentConfig, b: InstrumentConfig): boolean {
   const strip = (i: InstrumentConfig) => ({
     ...i, id: 0,
-    sample: i.sample?.audioBuffer ? { ...i.sample, url: '' } : i.sample,
+    effects: i.effects?.map((e) => ({ ...e, id: '' })),
   });
   return sameValue(strip(a), strip(b));
 }
@@ -107,9 +120,9 @@ export interface InstrumentPlan {
  * `nextId` (the store's allocator). A refusal when one does not fit: nothing is added then.
  */
 export function planInstruments(
-  entry: LibraryPattern, song: readonly InstrumentConfig[],
+  entry: Pick<LibraryPattern, 'instruments'>, song: readonly InstrumentConfig[],
   room: { nextId: (taken: number[]) => number | undefined; freeSampleSlots: number[] | null },
-): InstrumentPlan | { refusal: string } {
+): InstrumentPlan | { refusal: string; refusedId: number } {
   const map = new Map<number, number>();
   const changes: InstrumentChange[] = [];
   const taken = song.map((i) => i.id);
@@ -120,7 +133,7 @@ export function planInstruments(
     const isSample = inst.synthType === 'Sampler' || inst.synthType === 'Player';
     const id = isSample && slots ? slots.shift() : room.nextId(taken);
     if (id === undefined) {
-      return { refusal: isSample && slots
+      return { refusedId: inst.id, refusal: isSample && slots
         ? `The song has no empty sample slot left for "${inst.name}".`
         : `The song has no free instrument number left for "${inst.name}".` };
     }
@@ -133,7 +146,17 @@ export function planInstruments(
 
 /** The entry's cells with their instrument numbers moved to the song's. */
 export function remapCells(entry: LibraryPattern, map: ReadonlyMap<number, number>): TrackerCell[][] {
-  return entry.channels.map((c) => c.rows.map((cell) => ({ ...structuredClone(cell), instrument: map.get(cell.instrument) ?? cell.instrument })));
+  return remapColumns(entry.channels.map((c) => c.rows), map);
+}
+
+/** Copies of the cells with every instrument number (further note columns too) moved through the map. */
+export function remapColumns(columns: readonly (readonly TrackerCell[])[], map: ReadonlyMap<number, number>): TrackerCell[][] {
+  return columns.map((rows) => rows.map((source) => {
+    const cell = structuredClone(source);
+    cell.instrument = map.get(cell.instrument) ?? cell.instrument;
+    for (const extra of cell.extraNotes ?? []) if (extra.instrument) extra.instrument = map.get(extra.instrument) ?? extra.instrument;
+    return cell;
+  }));
 }
 
 export interface InsertTarget {

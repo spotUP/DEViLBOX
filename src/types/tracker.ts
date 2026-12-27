@@ -637,6 +637,8 @@ export interface ClipboardData {
   rows: number;
   data: TrackerCell[][];
   columnTypes?: CursorPosition['columnType'][];
+  /** The instruments the cells use, as they were at the copy (clipboardInstruments). Absent for text from another tracker. */
+  instruments?: import('./instrument').InstrumentConfig[];
 }
 
 export type ColumnVisibility = {
