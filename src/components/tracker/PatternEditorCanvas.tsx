@@ -28,7 +28,6 @@ import { wasmChannelRows, wasmGridPosition } from './wasmGridPosition';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
 import { columnChars, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
-import { NOTE_HIGHEST } from '@/lib/tracker/noteValue';
 import { effectiveColumnVisibility, channelColumns } from '@stores/useCursorStore';
 import { movePaneToRow, paneView, playheadInPane, usePaneView, useSplitPatternStore, type PaneIndex } from '@stores/useSplitPatternStore';
 import { useEffectCellHover } from './useEffectCellHover';
@@ -83,7 +82,7 @@ import { displayRingTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useDubStore } from '@stores/useDubStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { tingTransposePatch } from '@stores/tracker/tingTranspose';
+import { transposeCellPatch } from '@stores/tracker/tingTranspose';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { partColorAt, songPartTints } from '@lib/dub/partTints';
 import { subscribeDubRouter } from '@/engine/dub/DubRouter';
@@ -2095,12 +2094,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
     if (!pattern) return;
     for (let row = 0; row < pattern.length; row++) {
-      const cell = pattern.channels[channelIndex].rows[row];
-      if (cell.note && cell.note <= NOTE_HIGHEST) {
-        const newNote = Math.max(1, Math.min(96, cell.note + semitones));
-        const patch = tingTransposePatch(pattern.channels[channelIndex], row, semitones) ?? { ...cell, note: newNote };
-        if (Object.keys(patch).length) setCell(channelIndex, row, patch);
-      }
+      const patch = transposeCellPatch(pattern.channels[channelIndex], row, semitones);
+      if (Object.keys(patch).length) setCell(channelIndex, row, patch);
     }
     useUIStore.getState().setStatusMessage(`TRANSPOSE ${semitones > 0 ? '+' : ''}${semitones}`);
   }, [pattern, setCell, isFormatMode, formatColumns]);

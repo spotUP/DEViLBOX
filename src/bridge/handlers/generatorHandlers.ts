@@ -6,18 +6,23 @@
  */
 
 import { useTrackerStore } from '../../stores/useTrackerStore';
-import { tingTransposePatch } from '../../stores/tracker/tingTranspose';
+import { instrumentAt, tingKeyPatch, tingTransposePatch, transposeCellPatch } from '../../stores/tracker/tingTranspose';
+import { cloneExtraNotes, columnNotes } from '../../lib/tracker/noteColumns';
+import { isPitchedNote } from '../../lib/tracker/noteValue';
+import { EMPTY_CELL, type TrackerCell } from '../../types/tracker';
 import {
   euclideanRhythm,
   getScaleNotes,
   pickScaleNote,
-  reverseNotes,
   rotateCells,
-  invertNotes,
   detectKey,
   detectScale,
   extractNotes,
 } from '../analysis/MusicAnalysis';
+
+/** setCell on the given pattern; without a pattern it writes to the one on screen. */
+const cellWriter = (patternIndex: number) => (channel: number, row: number, patch: Partial<TrackerCell>): void =>
+  useTrackerStore.getState().setCell(channel, row, patch, patternIndex);
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -95,7 +100,7 @@ export function generatePattern(params: Record<string, unknown>): Record<string,
     if (channel >= pattern.channels.length) return { error: `Channel ${channel} out of range` };
 
     const numRows = pattern.length;
-    const setCell = useTrackerStore.getState().setCell;
+    const setCell = cellWriter(patternIndex);
 
     // Get scale notes in the target octave range
     const scaleNotes = getScaleNotes(rootPc, scaleIntervals, octaveParam - 1, octaveParam + 1);
@@ -238,6 +243,13 @@ export function generatePattern(params: Record<string, unknown>): Record<string,
 
 // ─── Pattern Transformations ─────────────────────────────────────────────────
 
+/** What moving the notes of `from` into the cell `to` writes: every note column, and K of a Ting note. Null: no effect column free for K. */
+function moveNotesPatch(from: TrackerCell, to: TrackerCell): Partial<TrackerCell> | null {
+  const key = tingKeyPatch(from, to);
+  if (!key) return null;
+  return { note: from.note, ...key, ...(from.extraNotes || to.extraNotes ? { extraNotes: cloneExtraNotes(from) ?? [] } : {}) };
+}
+
 /** Apply musical transformations to a channel in a pattern */
 export function transformPattern(params: Record<string, unknown>): Record<string, unknown> {
   try {
@@ -252,137 +264,73 @@ export function transformPattern(params: Record<string, unknown>): Record<string
     if (channel >= pattern.channels.length) return { error: `Channel ${channel} out of range` };
 
     const cells = pattern.channels[channel].rows;
-    const setCell = useTrackerStore.getState().setCell;
+    const setCell = cellWriter(patternIndex);
     let cellsModified = 0;
 
+    const source = pattern.channels[channel];
+    const noteRows = cells.flatMap((cell, row) => (columnNotes(cell).some(isPitchedNote) ? [row] : []));
+    // Collected first and written together, so a move that finds no room for K changes nothing.
+    const patches = new Map<number, Partial<TrackerCell>>();
+    const move = (from: TrackerCell, row: number, more: Partial<TrackerCell> = {}): void => {
+      const patch = moveNotesPatch(from, cells[row]);
+      if (!patch) throw new Error(`row ${row} has no free effect column for the key (K) of the note that moves there; nothing was changed`);
+      patches.set(row, { ...patch, ...more });
+    };
+    /** Take every note out and put note number i on row `target(i)`; a row past the end drops its note. */
+    const spread = (target: (i: number) => number): void => {
+      for (const row of noteRows) move(EMPTY_CELL, row, { instrument: 0 });
+      noteRows.forEach((from, i) => {
+        if (target(i) < cells.length) move(cells[from], target(i), { instrument: cells[from].instrument });
+      });
+    };
+    const step = noteRows.length > 1 ? noteRows[1] - noteRows[0] : 0;
+
     switch (operation) {
-      case 'reverse': {
-        const reversed = reverseNotes(cells);
-        for (let row = 0; row < reversed.length; row++) {
-          if (reversed[row].note !== cells[row].note) {
-            setCell(channel, row, { note: reversed[row].note });
-            cellsModified++;
-          }
-        }
+      // Both put the notes in the opposite order on the same rows, so the rhythm stays
+      case 'reverse':
+      case 'retrograde': {
+        // A pad is a pad on Ting only: beside other instruments its instrument number goes along
+        const tings = noteRows.filter((row) => tingTransposePatch(source, row, 0)).length;
+        const mixed = tings > 0 && tings < noteRows.length;
+        noteRows.forEach((row, i) => {
+          const from = noteRows[noteRows.length - 1 - i];
+          move(cells[from], row, mixed ? { instrument: instrumentAt(source, from) } : {});
+        });
         break;
       }
 
-      case 'rotate': {
-        const amount = transformParams.amount ?? 4;
-        const rotated = rotateCells(cells, amount);
-        for (let row = 0; row < rotated.length; row++) {
-          if (rotated[row].note !== cells[row].note || rotated[row].instrument !== cells[row].instrument) {
-            setCell(channel, row, {
-              note: rotated[row].note,
-              instrument: rotated[row].instrument,
-              volume: rotated[row].volume,
-            });
-            cellsModified++;
-          }
-        }
+      case 'rotate':
+        rotateCells(cells, transformParams.amount ?? 4).forEach((from, row) => move(from, row, { instrument: from.instrument, volume: from.volume }));
         break;
-      }
 
       case 'invert': {
-        // Invert around pivot note (default: average note in channel)
-        const notes = cells.filter(c => c.note >= 1 && c.note <= 96).map(c => c.note);
-        const pivot = transformParams.pivot ?? (notes.length > 0
-          ? Math.round(notes.reduce((s, n) => s + n, 0) / notes.length)
-          : 48);
-        const inverted = invertNotes(cells, pivot);
-        for (let row = 0; row < inverted.length; row++) {
-          if (inverted[row].note !== cells[row].note) {
-            setCell(channel, row, { note: inverted[row].note });
-            cellsModified++;
-          }
+        // Invert around the pivot note (default: the average pitch in the channel). Pitches are MIDI notes, 11 above a grid note.
+        const pitches: number[] = [];
+        for (const row of noteRows) transposeCellPatch(source, row, (pitch) => { pitches.push(pitch); return 0; });
+        const pivot = transformParams.pivot !== undefined
+          ? transformParams.pivot + 11
+          : Math.round(pitches.reduce((s, n) => s + n, 0) / (pitches.length || 1));
+        for (const row of noteRows) {
+          patches.set(row, transposeCellPatch(source, row, (pitch, ting) =>
+            // A note stops at C-0 and B-7; K has its own limits
+            (ting ? 2 * pivot - pitch : Math.max(12, Math.min(107, 2 * pivot - pitch))) - pitch));
         }
         break;
       }
 
-      case 'transpose': {
-        const semitones = transformParams.semitones ?? 0;
-        for (let row = 0; row < cells.length; row++) {
-          const cell = cells[row];
-          if (cell.note >= 1 && cell.note <= 96) {
-            const ting = tingTransposePatch(pattern.channels[channel], row, semitones);
-            if (ting) {
-              if (Object.keys(ting).length) { setCell(channel, row, ting); cellsModified++; }
-              continue;
-            }
-            const newNote = Math.max(1, Math.min(96, cell.note + semitones));
-            if (newNote !== cell.note) {
-              setCell(channel, row, { note: newNote });
-              cellsModified++;
-            }
-          }
-        }
+      case 'transpose':
+        for (const row of noteRows) patches.set(row, transposeCellPatch(source, row, transformParams.semitones ?? 0));
         break;
-      }
 
-      case 'retrograde': {
-        // Reverse note order but keep rhythm (note positions stay the same)
-        const noteValues = cells.filter(c => c.note >= 1 && c.note <= 96).map(c => c.note);
-        noteValues.reverse();
-        let idx = 0;
-        for (let row = 0; row < cells.length; row++) {
-          if (cells[row].note >= 1 && cells[row].note <= 96) {
-            if (noteValues[idx] !== cells[row].note) {
-              setCell(channel, row, { note: noteValues[idx] });
-              cellsModified++;
-            }
-            idx++;
-          }
-        }
-        break;
-      }
-
-      case 'augment': {
+      case 'augment':
         // Double note durations (spread notes apart)
-        const noteRows: Array<{ row: number; note: number; instrument: number }> = [];
-        for (let row = 0; row < cells.length; row++) {
-          if (cells[row].note >= 1 && cells[row].note <= 96) {
-            noteRows.push({ row, note: cells[row].note, instrument: cells[row].instrument });
-          }
-        }
-        // Clear channel first
-        for (let row = 0; row < cells.length; row++) {
-          if (cells[row].note >= 1 && cells[row].note <= 96) {
-            setCell(channel, row, { note: 0, instrument: 0 });
-            cellsModified++;
-          }
-        }
-        // Write at doubled positions
-        for (let i = 0; i < noteRows.length; i++) {
-          const newRow = i * 2 * (noteRows[1]?.row - noteRows[0]?.row || 1);
-          if (newRow < cells.length) {
-            setCell(channel, newRow, { note: noteRows[i].note, instrument: noteRows[i].instrument });
-          }
-        }
+        spread((i) => i * 2 * (step || 1));
         break;
-      }
 
-      case 'diminish': {
+      case 'diminish':
         // Halve note durations (compress notes together)
-        const noteRows2: Array<{ row: number; note: number; instrument: number }> = [];
-        for (let row = 0; row < cells.length; row++) {
-          if (cells[row].note >= 1 && cells[row].note <= 96) {
-            noteRows2.push({ row, note: cells[row].note, instrument: cells[row].instrument });
-          }
-        }
-        for (let row = 0; row < cells.length; row++) {
-          if (cells[row].note >= 1 && cells[row].note <= 96) {
-            setCell(channel, row, { note: 0, instrument: 0 });
-            cellsModified++;
-          }
-        }
-        for (let i = 0; i < noteRows2.length; i++) {
-          const newRow = Math.round(i * 0.5 * (noteRows2[1]?.row - noteRows2[0]?.row || 2));
-          if (newRow < cells.length) {
-            setCell(channel, newRow, { note: noteRows2[i].note, instrument: noteRows2[i].instrument });
-          }
-        }
+        spread((i) => Math.round(i * 0.5 * (step || 2)));
         break;
-      }
 
       case 'humanize': {
         // Random velocity variation
@@ -402,6 +350,12 @@ export function transformPattern(params: Record<string, unknown>): Record<string
 
       default:
         return { error: `Unknown transform: ${operation}` };
+    }
+
+    for (const [row, patch] of patches) {
+      if (!(Object.keys(patch) as Array<keyof TrackerCell>).some((field) => patch[field] !== cells[row][field])) continue;
+      setCell(channel, row, patch);
+      cellsModified++;
     }
 
     return { ok: true, cellsModified, operation, channel, patternIndex };

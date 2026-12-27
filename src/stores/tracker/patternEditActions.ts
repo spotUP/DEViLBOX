@@ -6,10 +6,9 @@
 
 import type { Pattern, TrackerCell, BlockSelection, CursorPosition } from '@typedefs';
 import { EMPTY_CELL } from '@typedefs';
-import { xmNoteToMidi, midiToXMNote } from '@/lib/xmConversions';
 import { decodeVolumeColumn, usesRawVolumeColumn, VOLUME_COLUMN_MAX } from '@/lib/tracker/volumeColumn';
 import { isPitchedNote } from '@lib/tracker/noteValue';
-import { tingTransposePatch } from './tingTranspose';
+import { transposeCellPatch } from './tingTranspose';
 
 // ---------------------------------------------------------------------------
 // Basic cell / row operations
@@ -158,19 +157,8 @@ export function transposeSelectionHelper(
     if (ch >= pattern.channels.length) continue;
     for (let row = minRow; row <= maxRow; row++) {
       if (row >= pattern.length) continue;
-      const cell = pattern.channels[ch].rows[row];
-      if (!cell.note || cell.note === 0 || cell.note === 97) continue;
-      if (targetInstrumentId !== null && cell.instrument !== targetInstrumentId) continue;
-
-      const midiNote = xmNoteToMidi(cell.note);
-      if (midiNote === null) continue;
-      const ting = tingTransposePatch(pattern.channels[ch], row, semitones);
-      if (ting) { Object.assign(cell, ting); continue; }
-      const newMidiNote = midiNote + semitones;
-      // MIDI 0..107: down into the octave below C-0 (c_1 = MIDI 0), up to B-7
-      if (newMidiNote >= 0 && newMidiNote <= 107) {
-        cell.note = midiToXMNote(newMidiNote);
-      }
+      Object.assign(pattern.channels[ch].rows[row], transposeCellPatch(pattern.channels[ch], row, semitones,
+        (_note, instrument) => targetInstrumentId === null || instrument === targetInstrumentId));
     }
   }
 }
