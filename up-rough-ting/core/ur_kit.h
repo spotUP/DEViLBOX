@@ -4,6 +4,7 @@
 
 #include "ur_core.h"
 #include "ur_fx.h"
+#include "ur_live.h"
 #include "ur_punch.h"
 #include "ur_pack.h"
 
@@ -59,6 +60,9 @@ typedef struct {
   ur_kit_voice voice[UR_VOICES];
   ur_u32 send, send_out; /* a second work memory of the core: the same voices at the level of their send, into the effect */
   ur_fx fx;
+  ur_live_stage live;
+  ur_u32 live_age;       /* the last note before the live loop was caught: it and the ones before it are in the loop */
+  int live_late; /* the second half of the bar, at the last block */
   ur_punch_stage punch;
   ur_voice tone;         /* the two filters; the rows of a group are copied in and out, so its tables are there once */
   ur_tone tones[3][UR_GROUPS]; /* the sound, the send, the echo of the layers that left */
@@ -109,6 +113,11 @@ void ur_key_off(ur_kit *k, int pad, int note);
 void ur_all_off(ur_kit *k);
 /* Hold a punch effect: pressure 1 to 255, again with each change of it; 0 lets go. Several can be held. ur_all_off keeps them. */
 void ur_punch(ur_kit *k, int punch, int pressure);
+/* The live loop (ur_live.h): UR_LIVE_ON catches the last bar of the output, UR_LIVE_OFF lets go at once, UR_LIVE_LEAVE on the next bar
+ * line. Under it the song runs on unheard, and pads pressed from now on are heard over it. It goes on when the song stops and when the
+ * tempo changes; ur_all_off ends it. Within a bar after a loop was let go a catch waits until that bar is full (live.wait). The microphone and voice sample are not in the kit's output, so they are not caught. */
+void ur_live(ur_kit *k, int state);
+void ur_live_window(ur_kit *k, int size, int start); /* see ur_live_piece; a catch goes back to the whole bar */
 /* The player's other controls. They keep their value until the next call; ur_all_off lets go pressure and pedal.
  * Pressure 0 to 255 moves what the synth preset of the pad says (Pressure to Pitch, Rate, Cutoff); a pad or a group below 0 means all.
  * Modulation 0 to 255 is vibrato on top of the group's own. Bend -8192 to 8191 is two semitones down to two up. A sample that

@@ -10,6 +10,7 @@
  */
 
 import type { TingKeysControl } from '@/engine/upRoughTing/upRoughTingKit';
+import type { UpRoughTingSynth } from '@/engine/upRoughTing/UpRoughTingSynth';
 import type { UpRoughTingBlock, UpRoughTingConfig } from '@/engine/upRoughTing/upRoughTingParams';
 import { hybridFreezeParam, hybridFreezeStart, hybridParam, hybridSongParam, hybridWaveParam, withHybridFreezeValue, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
 import { instrumentIdFromKey } from '@engine/instrumentKey';
@@ -405,6 +406,16 @@ function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: 
     if ((block as string) === 'punch') { // `punch.<0 to 9>`: the value is the pressure, 0 lets go
       const synth = getToneEngine().getInstrument(id, instrument);
       if (synth && 'punch' in synth) (synth as { punch(punch: number, pressure: number): void }).punch(Number(key), Math.round(normalized * 255));
+      return;
+    }
+    if ((block as string) === 'live') { // the live loop: `loop` catches and lets go at once, `leave` lets go on the next bar line
+      const synth = getToneEngine().getInstrument(id, instrument);
+      if (!synth || !('liveWindow' in synth)) return;
+      const ting = synth as unknown as UpRoughTingSynth;
+      if (key === 'loop') ting.live(normalized >= 0.5 ? 1 : 0);
+      else if (key === 'leave' && normalized >= 0.5) ting.live(2);
+      else if (key === 'size') ting.liveWindow({ size: Math.round(normalized * 4) });
+      else if (key === 'start') ting.liveWindow({ start: Math.round(normalized * 255) });
       return;
     }
     const pad = useUpRoughTingStore.getState().pads[id] ?? 0;

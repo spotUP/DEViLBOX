@@ -117,7 +117,14 @@ const UP_ROUGH_TING_ROWS: Row[] = (['pad', 'group', 'master'] as const).flatMap(
   })))
   // the switch of each main effect (`master.effects.<kind>`) and the punches (`punch.<0 to 9>`, the value is the pressure): routes of parameterRouter.ts with no table row
   .concat(UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'effect')!.options!.slice(1).map((name, i): Row => ({ key: `master.effects.${i + 1}`, name: `${name} On`, section: EFFECTS, def: 0, min: 0, max: 1, whole: true, choices: OFF_ON })))
-  .concat(UP_ROUGH_TING_PUNCHES.map((name, i): Row => ({ key: `punch.${i}`, name: `Punch ${name}`, section: EFFECTS, def: 0, min: 0, max: 255, whole: true })));
+  .concat(UP_ROUGH_TING_PUNCHES.map((name, i): Row => ({ key: `punch.${i}`, name: `Punch ${name}`, section: EFFECTS, def: 0, min: 0, max: 255, whole: true })))
+  // the live loop, a route as well
+  .concat([
+    { key: 'live.loop', name: 'Live Loop', section: EFFECTS, def: 0, min: 0, max: 1, whole: true, choices: OFF_ON },
+    { key: 'live.leave', name: 'Live Loop Leave on Bar', section: EFFECTS, def: 0, min: 0, max: 1, whole: true, choices: OFF_ON },
+    { key: 'live.size', name: 'Live Loop Length', section: EFFECTS, def: 0, min: 0, max: 4, whole: true, choices: ['1 Bar', '1/2 Bar', '1/4 Bar', '1/8 Bar', '1/16 Bar'] },
+    { key: 'live.start', name: 'Live Loop Start', section: EFFECTS, def: 0, min: 0, max: 255, whole: true },
+  ]);
 
 /** The voice section: its own controls, the slot controls of the chosen slot, and the play button. The values of the chain have a route per row (`voice.<row>.<key>`), which no fixed page can name. */
 const UP_ROUGH_TING_VOICE_ROWS: Row[] = [

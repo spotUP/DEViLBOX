@@ -75,6 +75,135 @@ describe('Up Rough Ting, played', () => {
     expect(crossings(left) / 0.5).toBeLessThan(510);
   }, 60000);
 
+  it('the live loop goes on when the song stops, tells its state, and ends when it is let go', async () => {
+    const k = await kit({ pad: { 0: { sound: 1 } } });
+    await k.send({ type: 'clock', beat: 0, bpm: 120, beatsPerBar: 4, sure: true });
+    await k.song(0);
+    k.play(1.9); // the tone is 1 s long: the bar of 2 s holds it once
+    await k.send({ type: 'live', state: 1 });
+    await k.send({ type: 'allNotesOff', loops: true }); // the song's Stop
+    k.play(0.2);
+    expect(rms(k.play(2).left)).toBeGreaterThan(0.03);
+    await k.send({ type: 'live', state: 0 });
+    k.play(0.1);
+    expect(rms(k.play(2).left)).toBeLessThan(0.001);
+    expect((k.posted as { type?: string; state?: number }[]).filter((m) => m.type === 'live').map((m) => m.state)).toEqual([1, 0]);
+  }, 60000);
+
+  describe('the live loop', () => {
+    // the song at 120 BPM: a bar is 2 s
+    const bar = { type: 'clock', beat: 0, bpm: 120, beatsPerBar: 4, sure: true };
+    const states = (posted: unknown[]) => (posted as { type?: string; state?: number }[]).filter((m) => m.type === 'live').map((m) => m.state);
+    const VOLUME = UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'volume')!.max;
+
+    it('follows the master volume, also when it moved before the catch', async () => {
+      const k = await kit({ pad: { 0: { sound: 1 } } }, [tone(8)]);
+      await k.send(bar);
+      await k.song(0);
+      k.play(2);
+      const full = rms(k.play(0.5).left);
+      await k.set('master', 0, 'volume', VOLUME >> 1);
+      k.play(0.05);
+      await k.send({ type: 'live', state: 1 });
+      k.play(0.1);
+      expect(rms(k.play(1).left) / full).toBeCloseTo(0.5, 1);
+      await k.set('master', 0, 'volume', 0);
+      k.play(0.1);
+      expect(rms(k.play(0.5).left)).toBe(0);
+      await k.set('master', 0, 'volume', VOLUME);
+      k.play(0.1);
+      expect(rms(k.play(1).left) / full).toBeCloseTo(1, 1);
+    }, 60000);
+
+    it('caught at volume 0 is silent and comes back with the volume', async () => {
+      const k = await kit({ pad: { 0: { sound: 1 } } }, [tone(8)]);
+      await k.send(bar);
+      await k.song(0);
+      k.play(2);
+      const full = rms(k.play(0.5).left);
+      await k.set('master', 0, 'volume', 0);
+      k.play(0.02);
+      await k.send({ type: 'live', state: 1 });
+      k.play(0.1);
+      expect(rms(k.play(0.5).left)).toBe(0);
+      await k.set('master', 0, 'volume', VOLUME);
+      k.play(0.1);
+      expect(rms(k.play(1).left) / full).toBeCloseTo(1, 1);
+    }, 60000);
+
+    it('gives the bar to a loop pad that is pressed when the song has stopped', async () => {
+      const k = await kit({ pad: { 0: { sound: 1 }, 1: { sound: 1, playMode: PLAY_MODE.loop } } });
+      const waiting = () => (k.posted as { type?: string; groups?: number[] }[]).filter((m) => m.type === 'waiting').at(-1)?.groups?.[0] ?? 0;
+      await k.send(bar);
+      await k.song(0);
+      k.play(2.5);
+      await k.send({ type: 'live', state: 1 });
+      await k.send({ type: 'allNotesOff', loops: true });
+      k.play(0.2);
+      await k.on(1);
+      k.play(0.2);
+      expect(waiting()).toBe(2); // it blinks until the bar line at 4 s
+      k.play(1.3);
+      expect(waiting()).toBe(0);
+    }, 60000);
+
+    /** The loop of pad 0, started by hand, is caught; then `change`. How much louder it is than before. */
+    const louder = async (change: (k: Awaited<ReturnType<typeof kit>>) => Promise<unknown>) => {
+      const loop = { playMode: PLAY_MODE.loop };
+      const k = await kit({ master: { 0: { layerOut: 2 } }, pad: { 0: { sound: 1, ...loop }, 1: { sound: 2, ...loop } } }, [tone(2), tone(2, 750)]);
+      await k.send(bar);
+      await k.on(0);
+      k.play(4.5);
+      await k.send({ type: 'live', state: 1 });
+      k.play(0.2);
+      const before = rms(k.play(0.5).left);
+      await change(k);
+      k.play(0.05);
+      return rms(k.play(0.5).left) / before;
+    };
+    it('a caught loop pad that is switched off fades out unheard', async () => {
+      expect(await louder((k) => k.on(0))).toBeCloseTo(1, 1);
+    }, 60000);
+    it('a loop pad played over it and switched off fades out heard', async () => {
+      expect(await louder(async (k) => { await k.on(1); k.play(2); await k.on(1); })).toBeGreaterThan(1.1);
+    }, 60000);
+    it('a caught loop pad stays under it when its trim changes', async () => {
+      expect(await louder((k) => k.set('pad', 0, 'trimStart', 2400))).toBeCloseTo(1, 1);
+    }, 60000);
+
+    it('caught again soon after it was let go, waits until a full bar was heard', async () => {
+      const k = await kit({ pad: { 0: { sound: 1 } } }, [tone(8)]);
+      await k.send(bar);
+      k.play(2.5);
+      await k.send({ type: 'live', state: 1 });
+      k.play(1);
+      await k.send({ type: 'live', state: 0 });
+      k.play(0.1);
+      await k.on(0);
+      k.play(0.5);
+      await k.send({ type: 'live', state: 1 });
+      k.play(2.1);
+      for (let i = 0; i < 8; i++) expect(rms(k.play(0.25).left)).toBeGreaterThan(0.05); // the old loop was silence
+      expect(states(k.posted)).toEqual([1, 0, 3, 1]);
+    }, 60000);
+
+    it('starts with the whole bar again when it is caught before the worklet has answered', async () => {
+      const { synth, posted } = await silentSynth({});
+      try {
+        synth.live(1);
+        synth.liveState = 1; // the answer to the first catch
+        synth.liveWindow({ size: 3 });
+        synth.live(0);
+        synth.live(1);
+        synth.liveWindow({ start: 40 });
+        expect(posted.at(-1)).toEqual({ type: 'liveWindow', size: 0, start: 40 });
+      } finally {
+        synth.dispose();
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it('a one-shot plays on after the key is up; in Key mode the release ends it', async () => {
     const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.oneshot }, 1: { sound: 1, playMode: PLAY_MODE.key, release: 0 } } });
     await k.on(0); k.play(0.1); await k.off(0);

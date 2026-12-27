@@ -108,6 +108,9 @@ int ur_wasm_waiting(int first) { return ur_waiting(&g_kit, first); }
 void ur_wasm_all_off(void) { ur_all_off(&g_kit); }
 
 void ur_wasm_punch(int punch, int pressure) { ur_punch(&g_kit, punch, pressure); }
+void ur_wasm_live(int state) { ur_live(&g_kit, state); }
+void ur_wasm_live_window(int size, int start) { ur_live_window(&g_kit, size, start); }
+int ur_wasm_live_state(void) { return g_kit.live.wait ? 3 : g_kit.live.state; } /* 3: waits for a full bar */
 void ur_wasm_pressure(int pad, int value) { ur_pressure(&g_kit, pad, value); }
 void ur_wasm_modulation(int group, int value) { ur_modulation(&g_kit, group, value); }
 void ur_wasm_bend(int value) { ur_bend(&g_kit, value); }

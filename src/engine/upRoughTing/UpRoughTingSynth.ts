@@ -79,12 +79,16 @@ export class UpRoughTingSynth implements DevilboxSynth {
   private initPromise: Promise<void>;
   /** Which pads sound now, 12 bits a group, lowest pad in bit 0. A loop that is switched off does not sound. */
   sounding: readonly number[] = [0, 0, 0, 0];
-  /** Called when `sounding`, `waiting`, `voicePlaying` or `microphoneOpen` changes: each open front has its own. */
+  /** Called when `sounding`, `waiting`, `voicePlaying`, `liveState` or `microphoneOpen` changes: each open front has its own. */
   readonly watchers = new Set<() => void>();
   /** Loops pressed by hand that wait for the bar, as `sounding`: these pads blink. */
   waiting: readonly number[] = [0, 0, 0, 0];
   /** The voice slot that plays, 1 to 4; 0 = none. */
   voicePlaying = 0;
+  /** The live loop: 0 = none, 1 = it plays, 2 = it plays until the next bar line, 3 = the catch waits for a full bar. */
+  liveState: 0 | 1 | 2 | 3 = 0;
+  private liveSize = 0;
+  private liveStart = 0;
   private voice = '';
   /** The sounds the core has in its memory; more than the kit when one was dropped. */
   private loaded: UpRoughTingSound[] = [];
@@ -153,6 +157,9 @@ export class UpRoughTingSynth implements DevilboxSynth {
       } else if (event.data.type === 'voicePlaying') {
         this.voicePlaying = event.data.slot;
         this.tellWatchers();
+      } else if (event.data.type === 'live') {
+        this.liveState = event.data.state;
+        this.tellWatchers();
       } else if (event.data.type === 'voiceShort') {
         console.error('Up Rough Ting: no memory for the whole voice chain');
       } else if (event.data.type === 'soundsMissing' && event.data.added) {
@@ -218,6 +225,23 @@ export class UpRoughTingSynth implements DevilboxSynth {
   /** Hold a punch effect, 0 to 9 in the order of the front. Pressure 1 to 255; 0 lets go. */
   punch(punch: number, pressure: number): void {
     if (this.ready) this.worklet?.port.postMessage({ type: 'punch', punch, pressure });
+  }
+
+  /** The live loop: 1 catches the last bar of the output, 0 lets go at once, 2 on the next bar line. A new catch is the whole bar;
+   *  within a bar after another loop it waits until that bar is full. */
+  live(state: 0 | 1 | 2): void {
+    if (!this.ready) return;
+    if (state === 1 && !this.liveState) this.liveSize = this.liveStart = 0;
+    if (state === 0 || !this.liveState) this.liveState = state === 1 ? 1 : 0; // the core's answer comes later and corrects it
+    this.worklet?.port.postMessage({ type: 'live', state });
+  }
+
+  /** The piece of the caught bar that plays. Size 0 to 4 = the bar, 1/2, 1/4, 1/8, 1/16; start 0 to 255 of the bar, not used for a whole bar. */
+  liveWindow({ size = this.liveSize, start = this.liveStart }: { size?: number; start?: number }): void {
+    if (!this.ready) return;
+    this.liveSize = size;
+    this.liveStart = start;
+    this.worklet?.port.postMessage({ type: 'liveWindow', size, start });
   }
 
   /** The pitch wheel, -1 to 1: two semitones each way. Loops that lie on the clock by their pitch do not bend. */

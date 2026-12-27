@@ -97,6 +97,8 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
     // the switch of each main effect, and the punches (the value is the pressure)
     ...UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'effect')!.options!.slice(1).map((_, i) => [`master.effects.${i + 1}`, { min: 0, max: 1, def: 0 }]),
     ...UP_ROUGH_TING_PUNCHES.map((_, i) => [`punch.${i}`, { min: 0, max: 255, def: 0 }]),
+    // the live loop
+    ...[['loop', 1], ['leave', 1], ['size', 4], ['start', 255]].map(([key, max]) => [`live.${key}`, { min: 0, max: max as number, def: 0 }]),
   ]),
   Fm1Dub: () => wasm(readFm1DubWasmData as never, 'fm1dub/Fm1Dub'),
   Fm1Amb: () => wasm(readFm1AmbWasmData as never, 'fm1amb/Fm1Amb'),
@@ -176,7 +178,7 @@ const inStereo = (values: object): Record<string, Known> => {
 const chip = (type: string): Record<string, Known> => Object.fromEntries((CHIP_SYNTH_DEFS[type]?.parameters ?? [])
   .filter((p) => p.type !== 'text' && p.type !== 'vowelEditor').map((p) => [p.key, { min: p.min, max: p.max, def: p.default }]));
 /** Ids the router handles by prefix, before its table. */
-const PREFIX_ROUTED = /^(miniTone303|atek303|dfdAcid|fm1dub|fm1amb|kwasub|dubplate|loafbreaker)\.\w+$|^vibeHost\.p\d+$|^upRoughTing\.(pad|group|master|voice|punch)\.\w+$|^upRoughTing\.master\.effects\.[1-7]$/;
+const PREFIX_ROUTED = /^(miniTone303|atek303|dfdAcid|fm1dub|fm1amb|kwasub|dubplate|loafbreaker)\.\w+$|^vibeHost\.p\d+$|^upRoughTing\.(pad|group|master|voice|punch|live)\.\w+$|^upRoughTing\.master\.effects\.[1-7]$/;
 
 const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
 const volumeOnly = new Set<string>(VOLUME_ONLY_TYPES);

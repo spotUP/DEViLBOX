@@ -68,14 +68,22 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1. The pedal holds Key, Legato and synth notes played by hand, not those of a song; modulation 0-255 is vibrato on top of the group's own, group -1 = all |
 | `ur_bend(ur, value)` | -8192 to 8191: two semitones down to two up. Not for a loop whose tempo is its pitch |
 | `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. 10 and 11 (0 and ENTER) do nothing. A punch without a source does nothing |
-| `ur_all_off(ur)` | silence |
+| `ur_live(ur, state)` | the live loop: 1 catches the last bar of the output, 0 lets go at once, 2 on the next bar line. `live.wait`: it waits for a full bar |
+| `ur_live_window(ur, size, start)` | the piece of it that plays: size 0-4 = the bar, 1/2, 1/4, 1/8, 1/16; start in 1/256 of the bar |
+| `ur_all_off(ur)` | silence, the live loop too |
 | `ur_clock(k, phase, tempo, beats, sure)` | one row of the song, before the block it falls in: beats since the bar began (2^-40 beat), tempo in 1/100 BPM, beats in a bar. `sure` 0: only the tempo counts, the row may be swung |
 | `ur_song_stop(k)` | the song ended: its notes stop, the loops pressed by hand go on, on the clock of the kit |
 | `ur_waiting(k, first)` | as `ur_sounding`: the loops that wait for the bar |
 | `ur_render(k)` | one block of `k->made` samples, shorter when the wrapper asks for less; returns the 68k address of four Paula buffers: left and right high bytes (volume 64), right and left low 6 bits (volume 1) |
 
 Order in a block: control changes, notes, voices to their group bus, group cuts and duck gain, main bus and effect send, main
-effect, punch effects, master compressor, volume.
+effect, live loop, punch effects, master compressor, volume.
+
+Live loop (`ur_live.c`): the output before the punch effects is always recorded, each sample at its place in the bar. A catch stops
+the recording and plays it from that same place, so nothing waits. Nothing is recorded while a loop plays, so a catch soon after
+one waits until a full bar has been heard. The tape holds the sound without the master volume, which works on the loop too. The song runs on unheard under it, and pads pressed after the catch are
+heard over it. It keeps its length when the tempo changes or the song stops. `UR_LIVE_FRAMES` sets its memory: 131072 by default, 512 KB,
+a bar of four from 53 BPM on; build with `-DUR_LIVE_FRAMES=65536` for 256 KB and 105 BPM. A longer bar is halved until it fits.
 
 Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
 place; Loop: a press turns the pad on or off while its place runs on, a press at another key plays on at that key; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its

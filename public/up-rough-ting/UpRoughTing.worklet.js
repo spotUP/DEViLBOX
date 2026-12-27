@@ -29,6 +29,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.voiceGain = 1;
     this.voiceLevel = 1;
     this.voicePlaying = 0;
+    this.live = 0;
     this.notes = new Map(); // id of the attack: { pad, key } of the note whose voice it still has
     this.voiceSettings = []; // [mode, loop, duck] of each voice slot
 
@@ -65,6 +66,13 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
         break;
       case 'voiceSlots': // [{ slot, rate, channels, mode, loop, duck, pcm: Int16Array, or none to keep the sound, or empty to take it away }]
         this.loadVoiceSlots(data.slots);
+        break;
+      case 'live': // { state 0 let go, 1 catch the last bar, 2 let go on the next bar line }
+        if (this.module) this.module._ur_wasm_live(data.state);
+        this.live = -1; // the state is told after each command, also when it stays
+        break;
+      case 'liveWindow': // { size 0 the bar to 4 a sixteenth, start 0 to 255 of the bar }
+        if (this.module) this.module._ur_wasm_live_window(data.size, data.start);
         break;
       case 'punch': // { punch 0 to 9, pressure 0 to 255; 0 lets go }
         this.module._ur_wasm_punch(data.punch, data.pressure);
@@ -281,6 +289,11 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     if (waiting.join() !== this.waiting) {
       this.waiting = waiting.join();
       this.port.postMessage({ type: 'waiting', groups: waiting });
+    }
+    const live = this.module._ur_wasm_live_state();
+    if (live !== this.live) {
+      this.live = live;
+      this.port.postMessage({ type: 'live', state: live });
     }
     const playing = this.module._ur_wasm_voice_playing();
     if (playing !== this.voicePlaying) {

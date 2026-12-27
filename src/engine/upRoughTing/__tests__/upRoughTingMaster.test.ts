@@ -173,7 +173,7 @@ beforeAll(() => {
     join(HOST, 'amiga_host.c'), join(PAULA, 'paula_soft.c')], at('o'));
   run('cc', [...FLAGS, '-Wall', '-Wno-deprecated-declarations', '-fsanitize=address,signed-integer-overflow,bounds,integer-divide-by-zero',
     '-fno-sanitize-recover=all', '-I', dir, '-I', CORE, '-o', at('master'), at('master.c'),
-    ...['ur_kit.c', 'ur_fx.c', 'ur_punch.c', 'ur_voice.c', 'ur_pack.c', 'tinfl.c'].map((name) => join(CORE, name)),
+    ...['ur_kit.c', 'ur_fx.c', 'ur_live.c', 'ur_punch.c', 'ur_voice.c', 'ur_pack.c', 'tinfl.c'].map((name) => join(CORE, name)),
     ...['m68kcpu.o', 'm68kops.o', 'softfloat.o', 'amiga_host.o', 'paula_soft.o'].map((name) => join(dir, 'o', name)), '-lm']);
 }, 300_000);
 afterAll(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
