@@ -47,6 +47,10 @@ static int16_t g_prev_r = 0;
 /* Intermediate buffer: render chunks of OPNA samples, then resample */
 #define OPNA_CHUNK 512
 static int16_t g_opna_buf[OPNA_CHUNK * 2]; /* stereo interleaved S16 */
+/* Unread part of g_opna_buf. It is kept between render calls: samples thrown
+ * away at the end of a call made the song run fast, more so at high rates. */
+static int g_opna_idx  = 0;
+static int g_opna_fill = 0;
 
 static int g_initialized = 0;
 static int g_loaded = 0;
@@ -102,6 +106,7 @@ int fmplayer_wasm_init(int sample_rate) {
   g_resample_pos = 0.0;
   g_prev_l = 0;
   g_prev_r = 0;
+  g_opna_idx = g_opna_fill = 0;
 
   /* Allocate ADPCM RAM once */
   if (!g_adpcm_ram) {
@@ -181,6 +186,7 @@ int fmplayer_wasm_load(const uint8_t *data, int len) {
   g_resample_pos = 0.0;
   g_prev_l = 0;
   g_prev_r = 0;
+  g_opna_idx = g_opna_fill = 0;
 
   /* Parse FMP data */
   memset(&g_fmp, 0, sizeof(g_fmp));
@@ -202,39 +208,39 @@ int fmplayer_wasm_render(float *out_buf, int frames) {
   int out_written = 0;
 
   while (out_written < frames) {
-    /* How many OPNA samples do we need to generate? */
-    /* We need enough so that the resampler can produce at least one output sample */
+    if (g_opna_idx >= g_opna_fill) {
+      /* Enough OPNA samples for the rest of this call */
+      int opna_needed = (int)(g_resample_step * (frames - out_written) - g_resample_pos) + 2;
+      if (opna_needed < 1) opna_needed = 1;
+      if (opna_needed > OPNA_CHUNK) opna_needed = OPNA_CHUNK;
 
-    /* Render a chunk of OPNA samples */
-    int opna_needed = (int)(g_resample_step * (frames - out_written) - g_resample_pos) + 2;
-    if (opna_needed < 1) opna_needed = 1;
-    if (opna_needed > OPNA_CHUNK) opna_needed = OPNA_CHUNK;
-
-    memset(g_opna_buf, 0, opna_needed * 2 * sizeof(int16_t));
-    opna_timer_mix(&g_timer, g_opna_buf, opna_needed);
+      memset(g_opna_buf, 0, opna_needed * 2 * sizeof(int16_t));
+      opna_timer_mix(&g_timer, g_opna_buf, opna_needed);
+      g_opna_idx = 0;
+      g_opna_fill = opna_needed;
+    }
 
     /* Resample from OPNA_RATE to target_rate with linear interpolation */
-    int opna_idx = 0;
-    while (out_written < frames && opna_idx < opna_needed) {
+    while (out_written < frames && g_opna_idx < g_opna_fill) {
       /* Integer part of current position */
       int pos_int = (int)g_resample_pos;
 
       while (pos_int >= 1) {
         /* Advance through OPNA samples */
-        g_prev_l = g_opna_buf[opna_idx * 2];
-        g_prev_r = g_opna_buf[opna_idx * 2 + 1];
-        opna_idx++;
+        g_prev_l = g_opna_buf[g_opna_idx * 2];
+        g_prev_r = g_opna_buf[g_opna_idx * 2 + 1];
+        g_opna_idx++;
         pos_int--;
         g_resample_pos -= 1.0;
-        if (opna_idx >= opna_needed) break;
+        if (g_opna_idx >= g_opna_fill) break;
       }
 
-      if (opna_idx >= opna_needed) break;
+      if (g_opna_idx >= g_opna_fill) break;
 
       /* Fractional interpolation */
       double frac = g_resample_pos;
-      int16_t cur_l = g_opna_buf[opna_idx * 2];
-      int16_t cur_r = g_opna_buf[opna_idx * 2 + 1];
+      int16_t cur_l = g_opna_buf[g_opna_idx * 2];
+      int16_t cur_r = g_opna_buf[g_opna_idx * 2 + 1];
 
       float sample_l = (float)((1.0 - frac) * g_prev_l + frac * cur_l) / 32768.0f;
       float sample_r = (float)((1.0 - frac) * g_prev_r + frac * cur_r) / 32768.0f;

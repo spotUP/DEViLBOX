@@ -151,7 +151,8 @@ void opna_ssg_reset(struct opna_ssg *ssg) {
 }
 
 void opna_ssg_resampler_reset(struct opna_ssg_resampler *resampler) {
-  for (int i = 0; i < OPNA_SSG_SINCTABLELEN; i++) {
+  // DEViLBOX: the whole buffer; upstream cleared an eighth, so a reloaded song began with the last one's samples
+  for (int i = 0; i < OPNA_SSG_SINCTABLELEN*4*2; i++) {
     resampler->buf[i] = 0;
   }
   resampler->index = 0;
