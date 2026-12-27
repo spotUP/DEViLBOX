@@ -8,6 +8,7 @@
 #include "segapcm.h"
 #include "iremga20.h"
 #include "upd933.h"
+#include "es5510.h"
 
 // Implementation of the device code
 #include "es5506.cpp"
@@ -17,6 +18,8 @@
 #include "segapcm.cpp"
 #include "iremga20.cpp"
 #include "upd933.cpp"
+#include "es5510.cpp"
+#include "vfx_effects.h"
 
 // Global banks for stubs to access
 uint8_t* g_rom_banks[ROM_BANK_COUNT] = {};
@@ -115,6 +118,7 @@ struct SynthInstance {
     SynthType type;
     device_t* device;
     sound_stream stream;
+    std::unique_ptr<VfxOutput> vfx; // the VFX's output path: bus pairs, effect chip, rate conversion
     
     ~SynthInstance() {
         if (device) delete device;
@@ -135,10 +139,12 @@ int mame_create_instance(int type, uint32_t clock) {
     
     if (type == TYPE_VFX) {
         auto* dev = new es5506_device_proxy(*(machine_config*)g_mconfig_dummy, "vfx", nullptr, clock);
+        dev->set_channels(4); // Aux, Dry, FX1, FX2: chosen per voice by the CA bits; CA 0 plays as before
         dev->start();
         dev->reset();
         inst->device = dev;
-        inst->stream.m_views.resize(6);
+        inst->stream.m_views.resize(8);
+        inst->vfx = std::make_unique<VfxOutput>(double(clock) / (16 * 32));
     } else if (type == TYPE_DOC) {
         auto* dev = new es5503_device_proxy(*(machine_config*)g_mconfig_dummy, "doc", nullptr, clock);
         dev->start();
@@ -246,6 +252,15 @@ EMSCRIPTEN_KEEPALIVE
 void mame_render(int handle, float* outL, float* outR, uint32_t numSamples) {
     if (g_instances.count(handle)) {
         auto* inst = g_instances[handle];
+        if (inst->type == TYPE_VFX) {
+            auto* dev = (es5506_device_proxy*)inst->device;
+            inst->vfx->render(outL, outR, numSamples, [&](float* pairs) {
+                inst->stream.m_samples = 1;
+                for (int c = 0; c < 8; c++) inst->stream.m_views[c].m_buffer = &pairs[c];
+                dev->update(inst->stream);
+            });
+            return;
+        }
         inst->stream.m_samples = numSamples;
         inst->stream.m_views[0].m_buffer = outL;
         inst->stream.m_views[0].m_samples = numSamples;
@@ -254,8 +269,7 @@ void mame_render(int handle, float* outL, float* outR, uint32_t numSamples) {
             inst->stream.m_views[1].m_samples = numSamples;
         }
 
-        if (inst->type == TYPE_VFX) ((es5506_device_proxy*)inst->device)->update(inst->stream);
-        else if (inst->type == TYPE_DOC) ((es5503_device_proxy*)inst->device)->update(inst->stream);
+        if (inst->type == TYPE_DOC) ((es5503_device_proxy*)inst->device)->update(inst->stream);
         else if (inst->type == TYPE_RSA) ((roland_sa_device_proxy*)inst->device)->update(inst->stream);
         else if (inst->type == TYPE_SWP30) ((swp30_device_proxy*)inst->device)->update(inst->stream);
         else if (inst->type == TYPE_SEGAPCM) ((segapcm_device_proxy*)inst->device)->update(inst->stream);
@@ -266,6 +280,43 @@ void mame_render(int handle, float* outL, float* outR, uint32_t numSamples) {
             for (uint32_t i = 0; i < numSamples; i++) outR[i] = outL[i];
         }
     }
+}
+
+static VfxOutput* vfx_output(int handle) {
+    auto it = g_instances.find(handle);
+    return it == g_instances.end() ? nullptr : it->second->vfx.get();
+}
+
+// VFX effect chip. The programs come from the user's own OS ROM 2.10B (two 64 KB halves); 1 = accepted.
+EMSCRIPTEN_KEEPALIVE
+int mame_vfx_fx_set_firmware(const uint8_t* high, uint32_t highSize, const uint8_t* low, uint32_t lowSize) {
+    return VfxEffects::set_firmware(high, highSize, low, lowSize);
+}
+
+// Effect by its number on the VFX panel, 0-21; any other number turns the chip off. Returns 0 when it loaded.
+EMSCRIPTEN_KEEPALIVE
+int mame_vfx_fx_select(int handle, int effect) {
+    auto* out = vfx_output(handle);
+    return out ? out->select(effect) : -1;
+}
+
+// Effect setting 0-9 as the firmware stores it (one byte). Returns the firmware errors since the effect loaded, 0 when all is well.
+EMSCRIPTEN_KEEPALIVE
+int mame_vfx_fx_set_param(int handle, int index, int value) {
+    auto* out = vfx_output(handle);
+    return out && out->effects ? out->effects->set_param(index, value) : -1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int mame_vfx_fx_get_param(int handle, int index) {
+    auto* out = vfx_output(handle);
+    return out && out->effects ? out->effects->get_param(index) : -1;
+}
+
+// Output rate of a VFX instance. 0 (the default) gives one chip sample per output frame.
+EMSCRIPTEN_KEEPALIVE
+void mame_vfx_set_output_rate(int handle, double rate) {
+    if (auto* out = vfx_output(handle)) out->set_rate(rate);
 }
 
 // Global ROM loading
