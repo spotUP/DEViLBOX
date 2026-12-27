@@ -378,13 +378,21 @@ export function reportEnginePosition(
   if (!_runningEngineKeys.has(key)) return;
   useWasmPositionStore.getState().setPosition(row, songPos, channelRows, channelPositions, channelRowsAt, songPosAt);
   // Own rows per column on one shared pattern (TFMX); with channelPositions each column is in its own pattern, which the row meters do not read.
-  _engineRowListener?.(row, songPos, channelPositions ? undefined : channelRows);
+  _lastEngineRow = [row, songPos, channelPositions ? undefined : channelRows];
+  _engineRowListener?.(..._lastEngineRow);
 }
 
 let _engineRowListener: ((row: number, songPos?: number, channelRows?: readonly number[]) => void) | null = null;
-/** Every position a running engine reports, unthrottled (TrackerReplayer fires the row's meters from it); null clears. */
+/** The last row reported since the engine started; null before the first report. */
+let _lastEngineRow: [row: number, songPos?: number, channelRows?: readonly number[]] | null = null;
+/**
+ * Every position a running engine reports, unthrottled (TrackerReplayer fires the row's meters from it); null clears.
+ * A new listener gets the row the engine stands on at once: an engine that catches up in silence after a start from the
+ * middle reports it once, before play() listens.
+ */
 export function setEngineRowListener(cb: ((row: number, songPos?: number, channelRows?: readonly number[]) => void) | null): void {
   _engineRowListener = cb;
+  if (cb && _lastEngineRow) cb(..._lastEngineRow);
 }
 
 /** The tempo a running engine reports (songs with tempo commands only the engine reads); a stopped engine's late report is dropped. */
@@ -824,6 +832,7 @@ export async function startNativeEngines(
 
       startedEngineKeys.add(desc.key);
       _runningEngineKeys.add(desc.key);
+      _lastEngineRow = null;
 
       desc.setPatternLoop?.(instance, _patternLoop, song);   // a fresh load starts without the Play Pattern loop
 
@@ -1356,6 +1365,7 @@ export function stopNativeEngines(
   if (getPlayingIsolationEngine() !== _loadedSongEngine) setPlayingIsolationEngine(null);
   // Save running keys before clearing (needed for async engine stop below)
   const wasRunning = new Set(_runningEngineKeys);
+  _lastEngineRow = null;
   // Clear the running engine guard so next play() can start fresh
   _runningEngineKeys.clear();
   // The tracker pitch slider stops driving them (and the synth-bus resampler takes the pitch back).
