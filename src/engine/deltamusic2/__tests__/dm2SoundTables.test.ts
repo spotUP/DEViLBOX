@@ -92,6 +92,39 @@ describe('Delta Music 2 tables and samples', () => {
     expect(peak(pcm.subarray(30 * FPT))).toBe(0);
   });
 
+  it('a repeat length of 0 is 65536 words: the sample again, then the samples behind it', async () => {
+    let behind = 0;
+    const pcm = await play(200, ({ data, view, inst, samples }) => {
+      view.setUint16(inst, 500);
+      view.setUint16(inst + 4, 0);
+      data[inst + 38] = 0xff;
+      data.fill(0, samples);
+      data.fill(100, samples, samples + 1000);
+      data.fill(50, data.length - 1000); // the last bytes of the module
+      behind = data.length - samples;
+    });
+    const rate = 3546895 / 856;
+    const start = pcm.findIndex((v) => v !== 0), loud = peak(pcm);
+    const level = (byte: number): number => Math.abs(pcm[start + Math.round((byte / rate) * SR)]) / loud;
+    expect(level(500)).toBeCloseTo(1, 1);
+    expect(level(1500)).toBeCloseTo(1, 1); // second pass, the sample again
+    expect(level(2500)).toBe(0); // on into the file behind it
+    expect(level(1000 + behind - 500)).toBeCloseTo(0.5, 1); // the end of the module
+    expect(level(1000 + behind + 500)).toBe(0); // unknown memory, silent here
+  });
+
+  it('a repeat that goes past the end of its sample reads on into the next one', async () => {
+    const pcm = await play(60, ({ data, view, inst, samples }) => {
+      view.setUint16(inst, 500);
+      view.setUint16(inst + 2, 1000);
+      view.setUint16(inst + 4, 500);
+      data[inst + 38] = 0xff;
+      data.fill(100, samples, samples + 1000);
+      data.fill(50, samples + 1000, samples + 2000);
+    });
+    expect(peak(pcm.subarray(50 * FPT)) / peak(pcm)).toBeCloseTo(0.5, 1);
+  });
+
   it('a track loops to its loop position, given in bytes', async () => {
     const pcm = await play(350, ({ data, view, blocks, inst }) => {
       expect([view.getUint16(TRACKS - 16), view.getUint16(TRACKS - 14)]).toEqual([36, 40]); // entry 18 of 20

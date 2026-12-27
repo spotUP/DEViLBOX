@@ -88,7 +88,7 @@ typedef struct Dm2Instrument {
 
     uint16_t sample_length;
     uint16_t repeat_start;
-    uint16_t repeat_length;
+    uint32_t repeat_length;
     Dm2VolumeInfo volume_table[5];
     Dm2VibratoInfo vibrato_table[5];
     uint16_t pitch_bend;
@@ -96,7 +96,7 @@ typedef struct Dm2Instrument {
     uint8_t sample_number;
     uint8_t table[64]; // the player wraps at 64 (0x66a): 48 bytes of its own, then the 16 that follow in the file
 
-    int8_t* sample_data;
+    int8_t* sample_data; // points into Dm2Module.samples
 } Dm2Instrument;
 
 typedef struct Dm2ChannelInfo {
@@ -251,6 +251,8 @@ struct Dm2Module {
     // Mixer state
     float tick_accumulator;
     float ticks_per_frame;
+
+    int8_t* samples; // the sample block of the file, then silence
 
     // Keyboard preview: the module cut down to one note on voice 0 (dm2_preview_note)
     bool preview;
@@ -550,8 +552,8 @@ static void dm2_process_channel(Dm2Module* m, int channel_number, Dm2ChannelInfo
         channel->sample_started = false;
         if (inst->sample_data != nullptr && inst->sample_length >= 2)
             inst->sample_data[0] = inst->sample_data[1] = 0;
-        bool inside = (uint32_t)inst->repeat_start + inst->repeat_length <= inst->sample_length;
-        ch_set_next_pass(channel, inst->sample_data + (inside ? inst->repeat_start : 0), inside ? inst->repeat_length : 0);
+        // The repeat is not limited to the sample (0x4d0-0x4e4), and Paula takes length 0 as 65536 words.
+        ch_set_next_pass(channel, inst->sample_data + inst->repeat_start, inst->repeat_length != 0 ? inst->repeat_length : 2 * 65536);
     }
 
     if (m->playing_info.tick == 0) {
@@ -822,10 +824,7 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
         inst->number = i;
         inst->sample_length = (uint16_t)(reader_read_b_uint16(&reader) * 2);
         inst->repeat_start = reader_read_b_uint16(&reader);
-        inst->repeat_length = (uint16_t)(reader_read_b_uint16(&reader) * 2);
-
-        if (inst->repeat_start + inst->repeat_length >= inst->sample_length)
-            inst->repeat_length = (uint16_t)(inst->sample_length - inst->repeat_start);
+        inst->repeat_length = (uint32_t)reader_read_b_uint16(&reader) * 2;
 
         for (int j = 0; j < 5; j++) {
             inst->volume_table[j].speed = reader_read_uint8(&reader);
@@ -878,19 +877,23 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
 
     start_offset = reader.pos;
 
-    // Read sample data for sample instruments
+    // The samples stay in one block, as in the original's memory: a repeat may run on into the samples that follow.
+    // What followed the module in memory is unknown; it is silence here.
+    size_t samples_size = size > start_offset ? size - start_offset : 0;
+    m->samples = (int8_t*)calloc(samples_size + 65536 + 2 * 65536, 1); // the furthest repeat start and the longest repeat
+    if (m->samples == nullptr)
+        return false;
+    reader_read(&reader, m->samples, samples_size);
+
     for (int i = 0; i < 128; i++) {
         Dm2Instrument* inst = m->instruments[i];
         if (inst == nullptr) continue;
         if (!inst->is_sample) continue;
 
-        reader_seek(&reader, start_offset + sample_offsets[inst->sample_number & 0x7]);
-
-        inst->sample_data = (int8_t*)malloc(inst->sample_length);
-        size_t read_bytes = reader_read(&reader, inst->sample_data, inst->sample_length);
-
-        if ((int)read_bytes < (int)(inst->sample_length - 256))
+        uint32_t offset = sample_offsets[inst->sample_number & 0x7];
+        if (offset > samples_size || inst->sample_length > samples_size - offset + 256)
             return false;
+        inst->sample_data = m->samples + offset;
     }
 
     return true;
@@ -1037,12 +1040,12 @@ void dm2_destroy(Dm2Module* module) {
     if (module->instruments) {
         for (int i = 0; i < 128; i++) {
             if (module->instruments[i]) {
-                free(module->instruments[i]->sample_data);
                 free(module->instruments[i]);
             }
         }
         free(module->instruments);
     }
+    free(module->samples);
 
     for (int i = 0; i < 4; i++)
         free(module->track_infos[i].track);
