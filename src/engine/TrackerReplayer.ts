@@ -1353,6 +1353,7 @@ export class TrackerReplayer {
     if (this.song?.davidWhittakerClock && DavidWhittakerEngine.hasInstance()) {
       DavidWhittakerEngine.getInstance().setPatternLoop({ start: startPos, end: endPos });   // the worklet wraps on the render position (its reports never reach enforcePatternLoopOnEngine)
     }
+    if (this.useLibopenmptPlayback) getLibopenmptSync()?.getInstance().setPatternLoop({ start: startPos, end: endPos });   // the worklet wraps on the sample; enforcePatternLoopOnEngine only catches what it missed
     setNativePatternLoop({ start: startPos, end: endPos }, this.song ?? undefined);   // registry WASM replayers (FC, MusicLine, Nuade) loop inside the replayer
     if (this.slipEnabled) {
       this.slipSongPos = this.songPos;
@@ -1366,7 +1367,8 @@ export class TrackerReplayer {
    * The TS scheduler honours `patternLoopStartPos/EndPos` itself, but engines
    * that drive their own sequencer (libopenmpt and friends) do not — they walk
    * the module's real order and just report where they are. Seek them back
-   * when they leave the range.
+   * when they leave the range. The seek comes blocks late, so libopenmpt wraps
+   * in its worklet and this only catches a loop change the worklet missed.
    *
    * Only engines that can actually be seeked qualify. For the rest this returns
    * false and playback simply carries on through the song: the displayed
@@ -1402,6 +1404,7 @@ export class TrackerReplayer {
     if (!this.patternLoopActive) return;
     this.patternLoopActive = false;
     if (DavidWhittakerEngine.hasInstance()) DavidWhittakerEngine.getInstance().setPatternLoop(null);
+    if (this.useLibopenmptPlayback) getLibopenmptSync()?.getInstance().setPatternLoop(null);
     setNativePatternLoop(null);
     this.patternLoopStartPos = -1;
     this.patternLoopEndPos = -1;
@@ -3477,6 +3480,7 @@ export class TrackerReplayer {
           // An order-list subsong loops to its own start at song end, inside libopenmpt.
           loopStartOrder: this.isDJDeck ? undefined
             : orderSubsongLoopStart(useFormatStore.getState().orderSubsongs, this.song.songLength),
+          patternLoop: this.patternLoopActive ? { start: this.patternLoopStartPos, end: this.patternLoopEndPos } : null,
         });
         if (!result.started && !this.isDJDeck) releaseLoadedSongEngine();
         if (gen !== this._playGeneration) return;

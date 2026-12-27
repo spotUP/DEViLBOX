@@ -68,6 +68,26 @@ function joinRowAt(modulePtr, order, row, frames, leftPtr, rightPtr) {
 	}
 }
 
+/**
+ * Render one block, held inside the Play Pattern loop (order slots `loop.start`..`loop.end`, null = none).
+ * The first row past the loop starts somewhere in the block: the block is cut there, on that sample, and goes on
+ * with the first row of the loop. The main thread used to seek back when it heard of the wrong row, two or more
+ * blocks late: every pass was that much too long and began with a blip of the next pattern.
+ * `beforeTail` puts back what a seek resets (a slot's channel mask).
+ */
+function renderInLoop(modulePtr, frames, leftPtr, rightPtr, loop, beforeTail) {
+	const got = libopenmpt._openmpt_module_read_float_stereo(modulePtr, sampleRate, frames, leftPtr, rightPtr)
+	if (!loop || got <= 0) return got
+	const order = libopenmpt._openmpt_module_get_current_order(modulePtr)
+	if (order >= loop.start && order <= loop.end) return got
+	const over = Math.min(got, libopenmpt._openmpt_module_get_row_frames(modulePtr))
+	libopenmpt._openmpt_module_set_position_order_row(modulePtr, loop.start, 0)
+	if (over <= 0) return got
+	if (beforeTail) beforeTail()
+	const at = (got - over) * 4
+	return got - over + libopenmpt._openmpt_module_read_float_stereo(modulePtr, sampleRate, over, leftPtr + at, rightPtr + at)
+}
+
 // The selected order-list subsong's start: song end loops there, not to the restart position
 // (-1 = the restart position). Every instance gets it so slots wrap with the main module.
 function setLoopStart(modulePtr, order) {
@@ -259,6 +279,7 @@ class MPT extends AudioWorkletProcessor {
 			tempoFactor: 1,			// play.tempo_factor of every instance
 			pitchFactor: 1,			// play.pitch_factor of every instance
 		}
+		this.patternLoop = null	// Play Pattern: { start, end } order slots, null = play the song
 		this.channels = 0
 		this.lastStateRow = -1
 		this.lastStateOrder = -1
@@ -315,7 +336,7 @@ class MPT extends AudioWorkletProcessor {
 		const left = outputList[0][0]
 		const right = outputList[0][1]
 
-		const actualFramesPerChunk = libopenmpt._openmpt_module_read_float_stereo(this.modulePtr, sampleRate, left.length, this.leftPtr, this.rightPtr)
+		const actualFramesPerChunk = renderInLoop(this.modulePtr, left.length, this.leftPtr, this.rightPtr, this.patternLoop)
 		if (actualFramesPerChunk == 0) {
 			//this.paused = true
 			// modulePtr will be 0 on openmpt: error: openmpt_module_read_float_stereo: ERROR: module * not valid or other openmpt error
@@ -355,8 +376,10 @@ class MPT extends AudioWorkletProcessor {
 			pattern: libopenmpt._openmpt_module_get_current_pattern(this.modulePtr),
 			row: libopenmpt._openmpt_module_get_current_row(this.modulePtr),
 			// When this row's audio reaches the output: the lead rings hold
-			// it back _leadSec after the module rendered it.
-			audioTime: currentTime + this._leadSec,
+			// it back _leadSec after the module rendered it. A row that starts
+			// inside this block is stamped with its own first sample.
+			audioTime: currentTime + this._leadSec
+				+ Math.max(0, actualFramesPerChunk - libopenmpt._openmpt_module_get_row_frames(this.modulePtr)) / sampleRate,
 			// Speed/tempo for tick-level synth effect processing
 			speed: libopenmpt._openmpt_module_get_current_speed(this.modulePtr),
 			tempo: libopenmpt._openmpt_module_get_current_tempo(this.modulePtr),
@@ -411,12 +434,11 @@ class MPT extends AudioWorkletProcessor {
 			if (!outSlot || !outSlot[0] || !outSlot[1]) continue
 
 			// Re-apply mute + volume EVERY render to guard against loop/seek resets
-			this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, slot.channelMask)
+			const mask = () => this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, slot.channelMask)
+			mask()
 
 			const bufLen = left.length // same size as main output
-			const frames = libopenmpt._openmpt_module_read_float_stereo(
-				slot.modulePtr, sampleRate, bufLen, slot.leftPtr, slot.rightPtr
-			)
+			const frames = renderInLoop(slot.modulePtr, bufLen, slot.leftPtr, slot.rightPtr, this.patternLoop, mask)
 			if (frames > 0) {
 				const sl = libopenmpt.HEAPF32.subarray(slot.leftPtr / 4, slot.leftPtr / 4 + frames)
 				const sr = libopenmpt.HEAPF32.subarray(slot.rightPtr / 4, slot.rightPtr / 4 + frames)
@@ -447,12 +469,11 @@ class MPT extends AudioWorkletProcessor {
 			// Solo channel `ch` — all other channels muted in this instance.
 			// Re-apply every render in case a loop/seek reset cleared the mute.
 			const soloMask = (1 << ch) & this.userMuteMask
-			this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, soloMask)
+			const mask = () => this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, soloMask)
+			mask()
 
 			const bufLen = left.length
-			const frames = libopenmpt._openmpt_module_read_float_stereo(
-				slot.modulePtr, sampleRate, bufLen, slot.leftPtr, slot.rightPtr
-			)
+			const frames = renderInLoop(slot.modulePtr, bufLen, slot.leftPtr, slot.rightPtr, this.patternLoop, mask)
 			if (frames > 0) {
 				outSlot[0].set(libopenmpt.HEAPF32.subarray(slot.leftPtr / 4, slot.leftPtr / 4 + frames))
 				outSlot[1].set(libopenmpt.HEAPF32.subarray(slot.rightPtr / 4, slot.rightPtr / 4 + frames))
@@ -643,6 +664,10 @@ class MPT extends AudioWorkletProcessor {
 				this._leadQuanta = v > 0 ? Math.ceil(v * sampleRate / RENDER_QUANTUM) : 0
 				this._leadSec = this._leadQuanta * RENDER_QUANTUM / sampleRate
 				this._leadRings = {}
+				break
+			case 'setPatternLoop':
+				// v = { start, end } order slots, or null.
+				this.patternLoop = v
 				break
 			case 'setOrderRow':
 				if (!this.modulePtr) return
@@ -1765,9 +1790,7 @@ class MPT extends AudioWorkletProcessor {
 
 		for (let ch = 0; ch < mods.length; ch++) {
 			const osc = mods[ch]
-			const frames = libopenmpt._openmpt_module_read_float_stereo(
-				osc.modulePtr, sampleRate, 128, osc.leftPtr, osc.rightPtr
-			)
+			const frames = renderInLoop(osc.modulePtr, 128, osc.leftPtr, osc.rightPtr, this.patternLoop)
 			if (frames <= 0) continue
 			const lBase = osc.leftPtr / 4
 			const rBase = osc.rightPtr / 4

@@ -375,6 +375,7 @@ export class LibopenmptEngine {
     }
     // Stop any current playback before loading new module
     this.stop();
+    this.setPatternLoop(null); // the loop of the song before
     // The actual load happens in play() — we store the data
     this._pendingData = data;
   }
@@ -589,6 +590,12 @@ export class LibopenmptEngine {
     this.workletNode?.port.postMessage({ cmd: 'setSilentInstruments', val: ids });
   }
 
+  /** Hold playback inside a range of song positions (Play Pattern); the worklet wraps on the sample. null = play the song. */
+  setPatternLoop(range: { start: number; end: number } | null): void {
+    const slot = (position: number): number => this._orders?.toSlot(position) ?? position;
+    this.workletNode?.port.postMessage({ cmd: 'setPatternLoop', val: range && { start: slot(range.start), end: slot(range.end) } });
+  }
+
   /** Seek to a song position and row. */
   seekTo(position: number, row: number): void {
     if (!this.workletNode) return;
@@ -668,6 +675,8 @@ export class LibopenmptEngine {
       editBridge?: boolean;
       /** Order the module loops to at song end (selected order-list subsong); undefined = song restart position. */
       loopStartOrder?: number;
+      /** Play Pattern: the song positions playback stays in; default none. */
+      patternLoop?: { start: number; end: number } | null;
       /** Module instruments replaced by a synth (see setSilentInstruments); default none. */
       silentInstruments?: number[];
     },
@@ -747,6 +756,8 @@ export class LibopenmptEngine {
 
     // Sent on every start so a previous subsong's loop order never carries over (-1 clears it).
     this.workletNode?.port.postMessage({ cmd: 'config', val: { loopStartOrder: opts.loopStartOrder === undefined ? -1 : (this._orders?.toSlot(opts.loopStartOrder) ?? opts.loopStartOrder) } });
+
+    this.setPatternLoop(opts.patternLoop ?? null);
 
     // Start playback unless the replayer is muted (paused-on-load case).
     if (!opts.startMuted) {

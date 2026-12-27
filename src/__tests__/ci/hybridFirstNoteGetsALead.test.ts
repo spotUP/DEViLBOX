@@ -42,6 +42,7 @@ const fakeLibopenmpt = {
   _openmpt_module_get_current_order: () => 0,
   _openmpt_module_get_current_pattern: () => 0,
   _openmpt_module_get_current_row: () => renders,
+  _openmpt_module_get_row_frames: () => QUANTUM, // every quantum is a new row, rendered from its first sample to its last
   _openmpt_module_get_current_speed: () => 6,
   _openmpt_module_get_current_tempo: () => 125,
   _openmpt_module_destroy: () => {},
