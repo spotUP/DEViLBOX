@@ -28,6 +28,9 @@ function send(p: Processor, data: unknown): void {
   for (const fn of p.port.listeners) fn({ data });
 }
 
+/** The audio clock every processor reads as `currentFrame`: run() moves it on. */
+let frame = 0;
+
 /** Push `signal` through `p` (mono in, both channels fed); returns the left output. */
 function run(p: Processor, signal: Float32Array, record?: Float32Array): Float32Array {
   const out = new Float32Array(signal.length);
@@ -36,7 +39,9 @@ function run(p: Processor, signal: Float32Array, record?: Float32Array): Float32
     const outputs = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
     const inputs = [[block, block]];
     if (record) { const r = record.subarray(at, at + QUANTUM); inputs.push([r, r]); }
+    (globalThis as unknown as { currentFrame: number }).currentFrame = frame;
     p.process(inputs, outputs);
+    frame += QUANTUM;
     out.set(outputs[0][0], at);
   }
   return out;
@@ -395,6 +400,78 @@ describe('X/Y pad sample banks', () => {
     send(p, { type: 'bank', bank: 2, do: 'record' });
     run(p, silence(Math.ceil((16 * BEAT) / QUANTUM) + 1));
     expect(states()[2]).toBe('playing'); // never ended by hand: it ends itself at 16 beats
+  });
+
+  // The song at 125 beats per minute, four beats in a bar: its second beat lies 1000 samples ahead.
+  const SONG_BEAT = (RATE * 60) / 125;
+  const songAhead = (p: Processor): void => send(p, { type: 'set', bpm: 125, song: { time: (frame + 1000) / RATE, beat: 1, bpm: 125, beatsPerBar: 4 } });
+
+  it('while the song plays, a recording starts on its next beat and a bank starts on its next bar', () => {
+    const { p, states } = banks(20);
+    songAhead(p);
+    run(p, silence(50)); // 6400 samples on: the next beat is 17640 samples away
+    send(p, { type: 'bank', bank: 0, do: 'record' });
+    expect(states()[0]).toBe('waiting');
+    run(p, counter(QUANTUM * 320)); // to the beat, one beat of recording and a little more
+    expect(states()[0]).toBe('recording');
+    send(p, { type: 'bank', bank: 0, do: 'finish' });
+    expect(states()[0]).toBe('playing');
+    const first = indexOf(run(p, silence(20))[1000]) - 1000; // the sample of the input the bank begins with
+    expect(Math.abs(first - (1000 + SONG_BEAT - 6400))).toBeLessThanOrEqual(QUANTUM);
+
+    send(p, { type: 'bank', bank: 0, do: 'stop' });
+    run(p, silence(20)); // 52480 samples on: the next bar (beat 4) is 17640 samples away
+    send(p, { type: 'bank', bank: 0, do: 'play' });
+    expect(states()[0]).toBe('waiting');
+    const out = run(p, silence(200));
+    expect(states()[0]).toBe('playing');
+    expect(Array.from(out.subarray(0, 17000)).every((v) => v === 0)).toBe(true);
+    const began = 19000 - (indexOf(out[19000]) - first);
+    expect(Math.abs(began - (1000 + 3 * SONG_BEAT - 52480))).toBeLessThanOrEqual(QUANTUM);
+  });
+
+  it('while the song is stopped, record and play start at the press', () => {
+    const { p, states } = banks(21);
+    songAhead(p);
+    send(p, { type: 'set', song: null }); // the song stopped
+    run(p, silence(50));
+    send(p, { type: 'bank', bank: 0, do: 'record' });
+    expect(states()[0]).toBe('recording');
+    run(p, counter(QUANTUM * 200));
+    send(p, { type: 'bank', bank: 0, do: 'finish', play: false });
+    send(p, { type: 'bank', bank: 0, do: 'play' });
+    expect(states()[0]).toBe('playing');
+    expect(indexOf(run(p, silence(20))[1000])).toBe(1000);
+    // The pad on a deck: the song's beat is not its beat, so it starts at the press as well.
+    songAhead(p);
+    run(p, silence(50));
+    send(p, { type: 'bank', bank: 1, do: 'record', now: true });
+    expect(states()[1]).toBe('recording');
+  });
+
+  it('a second press while a bank waits calls the start off', () => {
+    const { p, states } = banks(22);
+    songAhead(p);
+    run(p, silence(50));
+    send(p, { type: 'bank', bank: 0, do: 'record' });
+    send(p, { type: 'bank', bank: 1, do: 'record' });
+    expect(states().slice(0, 2)).toEqual(['waiting', 'waiting']);
+    send(p, { type: 'bank', bank: 0, do: 'cancel' });
+    send(p, { type: 'bank', bank: 1, do: 'record' }); // the press came before the bar heard of the wait
+    run(p, counter(QUANTUM * 400)); // two beats on
+    expect(states()).toEqual(['empty', 'empty', 'empty', 'empty']);
+
+    send(p, { type: 'set', song: null });
+    send(p, { type: 'bank', bank: 2, do: 'record' });
+    run(p, counter(QUANTUM * 200));
+    send(p, { type: 'bank', bank: 2, do: 'finish', play: false });
+    songAhead(p);
+    run(p, silence(50));
+    send(p, { type: 'bank', bank: 2, do: 'play' });
+    expect(states()[2]).toBe('waiting');
+    send(p, { type: 'bank', bank: 2, do: 'cancel' });
+    expect(states()[2]).toBe('stopped');
+    expect(Array.from(run(p, silence(800))).every((v) => v === 0)).toBe(true); // more than a bar on: it never started
   });
 
   it('plays once when loop is off, at the level of the bank, and clear empties it', () => {

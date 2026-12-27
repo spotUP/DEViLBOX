@@ -38,7 +38,7 @@ export interface PadBanks {
   node: AudioNode;
   /** Names this pad's bank memory to the bank programs' own nodes. */
   key: number;
-  /** `{ type: 'bank', bank, do: 'record' | 'finish' | 'play' | 'stop' | 'clear' }` or `{ type: 'set', bpm?, levels?, loops? }`. */
+  /** `{ type: 'bank', bank, do: 'record' | 'finish' | 'play' | 'stop' | 'cancel' | 'clear', now? }` or `{ type: 'set', bpm?, levels?, loops?, song? }`. */
   post(message: Record<string, unknown>): void;
   onStates(listener: (states: PadBankState[]) => void): void;
   dispose(): void;

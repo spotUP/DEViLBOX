@@ -36,16 +36,21 @@ describe('sample banks in the bar', () => {
   beforeEach(() => { fresh(); session.pressBank.mockClear(); session.clearBank.mockClear(); });
   afterEach(fresh);
 
-  it('shows each bank as empty, recording, playing or stopped, and one button does the next step', () => {
+  it('the button of a bank says what a press does or what happens: Record, Waiting, Recording, Play, Playing', () => {
     render(<XyPadBar />);
-    expect([0, 1, 2, 3].map((i) => screen.getByTestId(`pad-bank-state-${i}`).textContent)).toEqual(['Empty', 'Empty', 'Empty', 'Empty']);
-    fireEvent.click(screen.getByRole('button', { name: 'Bank 2, Empty. Record' }));
+    const words = () => [0, 1, 2, 3].map((i) => screen.getByTestId(`pad-bank-state-${i}`).textContent);
+    expect(words()).toEqual(['Record', 'Record', 'Record', 'Record']);
+    fireEvent.click(screen.getByRole('button', { name: /^Bank 2, Record\./ }));
     expect(session.pressBank).toHaveBeenCalledWith(1);
-    act(() => state().setBankStates(['empty', 'recording', 'playing', 'stopped']));
-    expect([0, 1, 2, 3].map((i) => screen.getByTestId(`pad-bank-state-${i}`).textContent)).toEqual(['Empty', 'Recording', 'Playing', 'Stopped']);
+    act(() => state().setBankStates(['waiting', 'recording', 'playing', 'stopped']));
+    expect(words()).toEqual(['Waiting', 'Recording', 'Playing', 'Play']);
+    fireEvent.click(screen.getByRole('button', { name: /^Bank 1, Waiting\./ })); // the second press: the session calls the start off
+    expect(session.pressBank).toHaveBeenLastCalledWith(0);
     expect(screen.getByRole('button', { name: 'Bank 2, Recording. End the recording on the beat' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Bank 3, Playing. Stop' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Bank 4, Stopped. Play' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bank 4, Play. Play' })).toBeTruthy();
+    // The words stand in a button of fixed width, so the strip is as wide in every state (it wraps at 360 px as before).
+    for (const i of [0, 1, 2, 3]) expect(screen.getByTestId(`pad-bank-state-${i}`).closest('button')?.className).toContain('w-[136px]');
   });
 
   it('clears only a bank that holds sound, and says the banks are in no song while one does', () => {

@@ -224,6 +224,34 @@ describe('X/Y pad session', () => {
   });
 });
 
+describe('X/Y pad session: sample banks on the beat of the song', () => {
+  it('tells the banks where the song is and when it stops, and a press on a waiting bank calls its start off', async () => {
+    const [{ songRow }, { useTransportStore }] = await Promise.all([import('../../songClock'), import('@/stores/useTransportStore')]);
+    const posted: Record<string, unknown>[] = [];
+    const store = storeModule.useXyPadStore;
+    session.resetPadSessionForTest();
+    store.setState({ open: false, hold: false, touch: null, target: 'master', slots: storeModule.DEFAULT_PAD_SLOTS, error: null });
+    session.startPadSession(async () => {
+      const ctx = new OfflineAudioContext(1, RATE, RATE);
+      return { ...fakeDeps(ctx, []), createBanks: () => ({ node: ctx.createGain(), key: 1, post: (m) => { posted.push(m); }, onStates: () => {}, dispose: () => {} }) };
+    }, async () => () => {});
+    store.getState().setOpen(true);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    useTransportStore.setState({ isPlaying: true, speed: 6, bpm: 125, timeSignature: [4, 4] });
+    posted.length = 0;
+    songRow(0, 2.5); // a row that begins a beat
+    songRow(1, 2.62); // inside the beat: swing may have moved it, so it is not passed on
+    expect(posted).toEqual([{ type: 'set', song: { time: 2.5, beat: 0, sure: true, bpm: 125, beatsPerBar: 4 } }]);
+    store.getState().setBankStates(['waiting', 'empty', 'empty', 'empty']);
+    session.pressBank(0);
+    session.pressBank(1);
+    expect(posted.filter((m) => m.type === 'bank')).toEqual([{ type: 'bank', bank: 0, do: 'cancel', now: false }, { type: 'bank', bank: 1, do: 'record', now: false }]);
+    useTransportStore.setState({ isPlaying: false });
+    expect(posted.at(-1)).toEqual({ type: 'set', song: null });
+    store.setState({ open: false });
+  });
+});
+
 describe('X/Y pad session: quick target changes', () => {
   const settle = async (): Promise<void> => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
 

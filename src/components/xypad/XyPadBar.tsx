@@ -7,7 +7,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Circle, GripVertical, Lock, Play, Repeat, Square, Trash2, X } from 'lucide-react';
+import { Circle, GripVertical, Hourglass, Lock, Play, Repeat, Square, Trash2, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
@@ -350,11 +350,12 @@ function useChannelProblem(target: string): string | null {
   return noSlot ? `All separate outputs are in use, so the pad does nothing on ${name}. Choose Master.` : null;
 }
 
-/** What a bank shows, and what its button does next. */
+/** The word on a bank's button: what a press does (Record, Play) or what happens now. `next` is the press, for the tooltip. */
 const BANK_FACE: Record<PadBankState, { word: string; next: string; Icon: typeof Circle; variant: 'default' | 'primary' | 'danger' }> = {
-  empty: { word: 'Empty', next: 'Record', Icon: Circle, variant: 'default' },
+  empty: { word: 'Record', next: 'Record what the pad plays', Icon: Circle, variant: 'default' },
+  waiting: { word: 'Waiting', next: 'Starts with the song. Press to call it off', Icon: Hourglass, variant: 'primary' },
   recording: { word: 'Recording', next: 'End the recording on the beat', Icon: Square, variant: 'danger' },
-  stopped: { word: 'Stopped', next: 'Play', Icon: Play, variant: 'default' },
+  stopped: { word: 'Play', next: 'Play', Icon: Play, variant: 'default' },
   playing: { word: 'Playing', next: 'Stop', Icon: Square, variant: 'primary' },
 };
 
@@ -363,7 +364,7 @@ const BankStrip: React.FC = () => {
   const banks = useXyPadStore((s) => s.banks);
   const setBank = useXyPadStore((s) => s.setBank);
   const filled = banks.some((b) => b.state !== 'empty');
-  const note = filled ? BANKS_NOT_SAVED : 'A bank records what the pad plays, up to 16 beats. The second press ends it on the beat.';
+  const note = filled ? BANKS_NOT_SAVED : 'A bank records what the pad plays, up to 16 beats. While the song plays it starts on the next beat, and a bank plays from the next bar.';
   return (
     <div data-testid="pad-banks" className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {banks.map((bank, i) => {

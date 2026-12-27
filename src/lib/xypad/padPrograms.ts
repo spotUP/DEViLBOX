@@ -6,7 +6,7 @@
 export type PadGroup = 'loop' | 'filter' | 'motion' | 'dirt' | 'echo' | 'reverb' | 'cloud' | 'bank' | 'synth';
 
 /** A sample bank of the pad: nothing in it, taking sound in, holding sound, or sounding. */
-export type PadBankState = 'empty' | 'recording' | 'stopped' | 'playing';
+export type PadBankState = 'empty' | 'waiting' | 'recording' | 'stopped' | 'playing';
 export const PAD_BANK_COUNT = 4;
 /** Decision 2026-12-26: bank sound is in no song and no saved set. It lives until the page is closed, and the pad says so. */
 export const BANKS_NOT_SAVED = 'The sample banks are kept until the page is closed. They are not saved with a song.';

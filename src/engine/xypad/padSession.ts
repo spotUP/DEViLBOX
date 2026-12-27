@@ -9,6 +9,7 @@ import { notify } from '../../stores/useNotificationStore';
 import { pressedDrumPads } from '../drumpad/drumPadInstance';
 import { XyPadEngine, type XyPadDeps } from './XyPadEngine';
 import { BANKS_NOT_SAVED } from '../../lib/xypad/padPrograms';
+import { onSongRow } from '../songClock';
 
 type Detach = () => void;
 
@@ -161,12 +162,17 @@ function sendBankSettings(): void {
   engine?.banks?.post({ type: 'set', levels: banks.map((b) => b.level), loops: banks.map((b) => b.loop) });
 }
 
-/** The bank's one button: record when empty, end the recording on the next beat, then stop and play. */
+/**
+ * The bank's one button, and every other way to press it: record when empty, end the recording on the
+ * next beat, then stop and play. While the song plays, the banks start a recording on its next beat
+ * and playing on its next bar, and a press while one waits calls that off.
+ */
 export function pressBank(index: number): void {
   const bank = useXyPadStore.getState().banks[index];
   if (!bank) return;
-  const act = bank.state === 'empty' ? 'record' : bank.state === 'recording' ? 'finish' : bank.state === 'playing' ? 'stop' : 'play';
-  engine?.banks?.post({ type: 'bank', bank: index, do: act });
+  const act = bank.state === 'empty' ? 'record' : bank.state === 'waiting' ? 'cancel' : bank.state === 'recording' ? 'finish' : bank.state === 'playing' ? 'stop' : 'play';
+  // shortcut: a deck has no song clock here, so on a deck the banks start at the press; upgrade when the decks tell their beat.
+  engine?.banks?.post({ type: 'bank', bank: index, do: act, now: useXyPadStore.getState().target.startsWith('deck:') });
 }
 
 export function clearBank(index: number): void {
@@ -219,6 +225,8 @@ async function retarget(target: string): Promise<void> {
 }
 
 let started = false;
+/** Ends what startPadSession listens to; only the test reset uses it. */
+let endListening: (() => void)[] = [];
 
 /**
  * Start following the store. Called once by the pad's bar; safe to call again.
@@ -232,7 +240,7 @@ export function startPadSession(
   attachPad = attachTo;
   if (started) return;
   started = true;
-  useXyPadStore.subscribe((state, prev) => {
+  endListening.push(useXyPadStore.subscribe((state, prev) => {
     if (state.open !== prev.open) {
       if (state.open) loading = open(makeDeps); else close();
       return;
@@ -245,27 +253,32 @@ export function startPadSession(
     // Hold lives in the store: with Hold on, letting go keeps the touch, so no release comes here.
     // Release on any change with no touch, so a missed one heals; it does nothing when dry.
     if (state.touch !== prev.touch || !state.touch) followTouch();
-  });
+  }));
   // A tempo change during a loop: the loop length follows.
-  useTransportStore.subscribe((state, prev) => {
+  endListening.push(useTransportStore.subscribe((state, prev) => {
     if (engine && state.bpm !== prev.bpm) void targetBpm(useXyPadStore.getState().target).then((bpm) => engine?.setBpm(bpm));
-  });
+    if (prev.isPlaying && !state.isPlaying) engine?.banks?.post({ type: 'set', song: null });
+  }));
+  // Where the song is, for the banks to start on its beat. Only rows that begin a beat: swing may have moved the others.
+  endListening.push(onSongRow((row) => { if (row.sure) engine?.banks?.post({ type: 'set', song: row }); }));
   // A song load returns to dry.
   // shortcut: seen as a change of the loaded file's name, so loading the same file again keeps a
   // held effect. Upgrade when the loader has one "song loaded" signal.
   void import('../../stores/useFormatStore').then(({ useFormatStore }) => {
-    useFormatStore.subscribe((state, prev) => {
+    endListening.push(useFormatStore.subscribe((state, prev) => {
       if (state.sourceFileName === prev.sourceFileName) return;
       useXyPadStore.getState().endTouch();
       // Another song was opened over banks that hold sound: they stay, and the owner is told they are in no song.
       if (useXyPadStore.getState().banks.some((b) => b.state !== 'empty')) notify.warning(BANKS_NOT_SAVED);
-    });
+    }));
   });
 }
 
 /** For tests: forget the session so the next startPadSession subscribes again. */
 export function resetPadSessionForTest(): void {
   close();
+  for (const end of endListening) end();
+  endListening = [];
   started = false;
 }
 
