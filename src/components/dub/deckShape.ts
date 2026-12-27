@@ -339,6 +339,14 @@ export function deckControlLabel(binding: ControlDeckBinding): string {
   }
 }
 
+/** True when either half of this control names a channel at or above `channelCount`. */
+export function isForMissingChannel(binding: ControlDeckBinding | undefined, channelCount: number): boolean {
+  const missing = (t: DeckTarget | undefined): boolean =>
+    t !== undefined && (t.kind === 'move' || t.kind === 'channelSend')
+    && t.channelId !== undefined && t.channelId >= channelCount;
+  return missing(binding?.turn) || missing(binding?.press);
+}
+
 /** True when nothing on this control is the dub deck's to drive. */
 export function isDeckInert(binding: ControlDeckBinding): boolean {
   const drivable = (t: DeckTarget | undefined): boolean =>
@@ -379,10 +387,16 @@ export function deckControls(
   layout: ControllerLayout,
   layer: 'A' | 'B',
   bindings: Record<string, ControlDeckBinding>,
+  channelCount: number = Infinity,
 ): DeckControlPlacement[] {
   const placed: DeckControlPlacement[] = [];
   for (const control of layout.controls) {
     if (control.layer && control.layer !== layer) continue;
+    // A control for a channel the song does not have is not drawn at all: no
+    // strip, fader, encoder or button (owner 2026-12-27: "it also shows knobs
+    // etc for channels that dont exist"). Its column stays, so the master and
+    // the song-wide controls keep their place.
+    if (isForMissingChannel(bindings[control.id], channelCount)) continue;
     placed.push({
       control,
       binding: bindings[control.id] ?? {},

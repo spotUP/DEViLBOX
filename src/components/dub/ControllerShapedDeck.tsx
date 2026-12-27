@@ -129,6 +129,8 @@ interface ControllerShapedDeckProps {
    * the 9:th for the master slider" (2026-09-23).
    */
   renderChannelStrip?: (channelId: number, widthClass: string) => React.ReactNode;
+  /** The song's channel count; controls for channels past it are not drawn. */
+  channelCount?: number;
   /** The ninth column: the master send. */
   renderMasterStrip?: (widthClass: string) => React.ReactNode;
   api: DubDeckControlApi;
@@ -264,6 +266,7 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
   channelStrip,
   renderChannelStrip,
   renderMasterStrip,
+  channelCount,
   api,
 }) => {
   /** Where a press on a knob started, so a turn is not mistaken for a press. */
@@ -272,7 +275,10 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
   const encoderHold = React.useRef<EncoderHold | null>(null);
 
   const bindings = useDeckBindings(layout, layer, moves);
-  const placements = useMemo(() => deckControls(layout, layer, bindings), [layout, layer, bindings]);
+  const placements = useMemo(
+    () => deckControls(layout, layer, bindings, channelCount),
+    [layout, layer, bindings, channelCount],
+  );
 
   /**
    * The rectangle the fader bank and its select row occupy.
@@ -394,7 +400,9 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
     const where = channelId === undefined ? '' : ` — channel ${channelId + 1}`;
     const title = `${caption} — ${move.title}${where}`;
     const lit = moveButtonStyle(move.color, isActive(target) || isLatched(target), size);
-    const cls = `${lit.className} w-full h-full`;
+    // A caption wider than its column is cut with an ellipsis (the title has
+    // the whole name): it used to run over the next button.
+    const cls = `${lit.className} w-full h-full min-w-0 overflow-hidden text-ellipsis`;
 
     // A latching move is a hold whose next CLICK ends it. Mute is the one
     // nobody wants to keep a finger on: a click mutes for as long as the click
@@ -471,7 +479,11 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
 
     return (
       <div
-        className="flex flex-col items-center justify-start h-full min-h-0"
+        // The knob box is `max-content` wide inline, so a label wider than the
+        // column ran over the next knob. Here the box is its column and the
+        // label breaks between words; justify-end keeps the knobs of a row in
+        // line when one label takes two lines.
+        className="flex flex-col items-center justify-end h-full min-h-0 [&_.knob-container]:!w-full [&_.knob-label]:whitespace-normal [&_.knob-label]:text-center"
         {...(move ? pressGesture(move) : {})}
       >
         {def ? (
@@ -626,7 +638,9 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
       // are eight wide and the master is the ninth column, so there is nothing
       // above it to leave room for — "the master slider can be full height
       // there is nothing above it" (2026-09-23).
-      const cell = isMaster ? { ...place, gridRow: '1 / -1' } : place;
+      // ...down to the fader row, not past it: the select row has a ninth
+      // button under the master, which the strip used to cover.
+      const cell = isMaster ? { ...place, gridRow: `1 / ${(lines.get(control.y) ?? 1) + 1}` } : place;
       return node ? <div key={control.id} style={cell} className="min-h-0">{node}</div> : null;
     }
     if (channelStrip && faderZone?.ids.has(control.id)) return null;

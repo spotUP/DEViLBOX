@@ -929,7 +929,7 @@ export const DubDeckStrip: React.FC = () => {
   const applyCharacterPresetSends = useCallback((presetKey: string) => {
     const preset = DUB_CHARACTER_PRESETS[presetKey as keyof typeof DUB_CHARACTER_PRESETS];
     if (!preset) return;
-    const visible = pattern?.channels.length ?? 8;
+    const visible = dubVisibleChannelCount(pattern);
     const mixerState = useMixerStore.getState();
     for (let i = 0; i < visible; i++) {
       // The classifier first, the name only as a fallback. The classifier is
@@ -1371,7 +1371,7 @@ export const DubDeckStrip: React.FC = () => {
                 // fader's own grid column, where it must fill that column
                 // exactly — a channel is one column on the device, and the
                 // button above it and the mute below it share it.
-                `flex flex-row items-stretch gap-2.5 px-2 py-1.5 rounded border ${widthClass} transition-colors ` +
+                `flex flex-col items-stretch gap-1.5 px-1.5 py-1.5 rounded border ${widthClass} transition-colors ` +
                 (channelFiring || isFlashed
                   ? 'bg-accent-primary/15 border-accent-primary'
                   : isHeld
@@ -1382,7 +1382,10 @@ export const DubDeckStrip: React.FC = () => {
               }
             >
               {/* Left column: label + ops + hold — matches master column */}
-              <div className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
+              {/* One column: selects on top, then knob and sends BESIDE the fader, then Aim.
+                  The selects and Aim take the whole strip width: beside the fader they had
+                  about 30 px in a 9-column controller deck at a 1000 px panel, so a bitmap
+                  font showed only the chevron and "Aim" ran into the readout (2026-12-27). */}
               {/* No name headline: the channel name is the role word, which the
                   role dropdown below already shows (owner 2026-12-05). */}
               {/* Role and filter STACK. They shared a row while the card was
@@ -1423,6 +1426,9 @@ export const DubDeckStrip: React.FC = () => {
               {/* Per-channel sound-shaping slot on the send */}
               <ChannelShapeSelect channel={i} disabled={!busEnabled} />
               </div>
+              <div className="flex flex-row items-stretch gap-1.5 flex-1 min-h-0">
+              {/* !w-full: the knob box is max-content wide inline, which ran its label over the fader. */}
+              <div className="flex flex-col items-center gap-1.5 flex-1 min-w-0 [&_.knob-container]:!w-full">
               {/* Shaping parameter (Amount while Off) + reverb send + sweep */}
               {(() => {
                 const reverbSend = ch?.dubReverbSend ?? 0;
@@ -1435,9 +1441,9 @@ export const DubDeckStrip: React.FC = () => {
                         each became the floor for this row and set the whole
                         channel card to 280px. Every other control in the card
                         is 74px or less. */}
-                    <div className="flex gap-1 w-full">
+                    <div className="flex flex-col gap-1 w-full">
                       <div className="flex flex-col items-center flex-1 min-w-0">
-                        <span className="text-[7px] text-text-muted">Rvb</span>
+                        <span className="text-[9px] text-text-muted">Rvb</span>
                         <input
                           type="range" min={0} max={1} step={0.01}
                           value={reverbSend}
@@ -1448,7 +1454,7 @@ export const DubDeckStrip: React.FC = () => {
                         />
                       </div>
                       <div className="flex flex-col items-center flex-1 min-w-0">
-                        <span className="text-[7px] text-text-muted">Swp</span>
+                        <span className="text-[9px] text-text-muted">Swp</span>
                         <input
                           type="range" min={0} max={1} step={0.01}
                           value={sweepAmt}
@@ -1472,19 +1478,6 @@ export const DubDeckStrip: React.FC = () => {
                   in the shared op panel, and act on the channel your hand is
                   on. HOLD went with them; sustained dubbing is a bus gesture
                   aimed at a target, not a per-channel switch. */}
-              <Button
-                size="sm"
-                fullWidth
-                variant={isTarget || isHeld ? 'primary' : 'default'}
-                aria-pressed={isTarget}
-                onClick={() => (isTarget ? clearOpTarget() : touchOpTarget(i))}
-                title={isTarget
-                  ? `Ch ${i + 1} is what the op panel will act on — click to go back to all channels`
-                  : `Aim the op panel at Ch ${i + 1}. Touching this channel's fader does the same, as it does on a desk.`}
-                disabled={!busEnabled}
-              >
-                Aim
-              </Button>
               </div>
               {/* Right column: fader fills the stack's height, readout under it */}
               <div className="flex flex-col items-center gap-1 shrink-0 min-h-0">
@@ -1515,6 +1508,20 @@ export const DubDeckStrip: React.FC = () => {
                 {Math.round(dubSend * 100)}%
               </span>
               </div>
+              </div>
+              <Button
+                size="sm"
+                fullWidth
+                variant={isTarget || isHeld ? 'primary' : 'default'}
+                aria-pressed={isTarget}
+                onClick={() => (isTarget ? clearOpTarget() : touchOpTarget(i))}
+                title={isTarget
+                  ? `Ch ${i + 1} is what the op panel will act on — click to go back to all channels`
+                  : `Aim the op panel at Ch ${i + 1}. Touching this channel's fader does the same, as it does on a desk.`}
+                disabled={!busEnabled}
+              >
+                Aim
+              </Button>
             </div>
           );
   };
@@ -1554,7 +1561,8 @@ export const DubDeckStrip: React.FC = () => {
           ? `The ops act on ${targetLabel}. Click to act on every channel again.`
           : 'The ops act on every channel. Ride a channel fader, or press its AIM, to aim at one.'}
       >
-        {targetLabel}
+        {/* Short: "All channels" is wider than a ninth of the device in a bitmap font. */}
+        {targetChannels.length === 1 ? `Aim ${targetChannels[0] + 1}` : 'Aim all'}
       </Button>
       <Button
         size="sm"
@@ -2304,6 +2312,7 @@ foldedIntoBar ? 'hidden' : deckHidden
           // The panel has a fader column per hardware channel (8); a column past
           // the song's channels stays empty instead of drawing a dead strip.
           renderChannelStrip={(id, widthClass) => (id < visibleChannelCount ? renderChannelCard(id, widthClass) : null)}
+          channelCount={visibleChannelCount}
           renderMasterStrip={renderMasterStrip}
           api={deckApi}
         />
