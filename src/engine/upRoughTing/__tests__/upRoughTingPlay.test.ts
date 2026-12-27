@@ -341,4 +341,24 @@ describe('Up Rough Ting, played', () => {
     await key('noteOff', 1, 72); k.play(0.1);
     expect(rms(k.play(0.1).left)).toBeLessThan(0.002);
   }, 60000);
+
+  it('the synth sends the Keys pad at the key of the hand, and lets a song note go at the key it began with', async () => {
+    try {
+      const { synth, posted } = await silentSynth({ keys: { on: 1, pad: 5 } });
+      const notes = () => posted.splice(0).filter((m) => m.type.startsWith('note')).map((m) => [m.type, m.note, m.pitch, m.song]);
+      notes();
+      synth.triggerAttack('G4'); synth.triggerRelease('G4');
+      expect(notes()).toEqual([['noteOn', 41, 67, undefined], ['noteOff', 67, undefined, undefined], ['noteOff', 41, 67, undefined]]);
+      synth.applyConfig({});
+      synth.triggerAttack('G4'); synth.triggerRelease('G4');
+      expect(notes()).toEqual([['noteOn', 67, undefined, undefined], ['noteOff', 67, undefined, undefined]]);
+      // two channels hold the same pad at two keys: each release ends one of them
+      synth.songAttack('C2', undefined, 1, 60); synth.songAttack('C2', undefined, 1, 64);
+      synth.triggerRelease('C2'); synth.triggerRelease('C2'); synth.triggerRelease('C2');
+      expect(notes().map((n) => n[2])).toEqual([60, 64, 60, 64, undefined]);
+      synth.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

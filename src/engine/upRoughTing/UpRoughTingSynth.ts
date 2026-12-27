@@ -11,8 +11,8 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
-import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
-import { withTingValue } from './upRoughTingKit';
+import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
+import { tingPlayed, withTingValue } from './upRoughTingKit';
 import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } from './upRoughTingVoice';
 import { getMicStream } from '@/lib/voice/micCapture';
 import { useTransportStore } from '@/stores/useTransportStore';
@@ -48,7 +48,8 @@ const sameSounds = (a: readonly UpRoughTingSound[], b: readonly UpRoughTingSound
 const sameSlots = (a: readonly TingVoiceSlot[], b: readonly TingVoiceSlot[]): boolean =>
   a.every((s, i) => s.mode === b[i].mode && s.loop === b[i].loop && s.duck === b[i].duck && sameSounds(s.sound ? [s.sound] : [], b[i].sound ? [b[i].sound as UpRoughTingSound] : []));
 
-type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; velocity?: number; time?: number; song?: boolean };
+/** `pitch`: the key the pad plays at (a MIDI number read against the pad's root note). None: the pad's own pitch. */
+type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; pitch?: number; velocity?: number; time?: number; song?: boolean };
 
 export class UpRoughTingSynth implements DevilboxSynth {
   readonly name = 'UpRoughTingSynth';
@@ -60,6 +61,11 @@ export class UpRoughTingSynth implements DevilboxSynth {
   private ready = false;
   private disposed = false;
   private pendingNotes: NoteMessage[] = [];
+  /**
+   * The keys of the song notes that sound, by pad note, oldest first: the song lets go a pad note, the core finds the voice by its key.
+   * shortcut: of two keys held on one pad the oldest goes first; give the release its key when a song needs another order
+   */
+  private songPitches = new Map<number, (number | undefined)[]>();
   private initPromise: Promise<void>;
   /** Which pads sound now, 12 bits a group, lowest pad in bit 0. A loop that is switched off does not sound. */
   sounding: readonly number[] = [0, 0, 0, 0];
@@ -221,19 +227,30 @@ export class UpRoughTingSynth implements DevilboxSynth {
 
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
-    this.send({ type: 'noteOn', note: toMidi(frequency), velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time });
+    // Keys: a key played by hand (front, keyboard, MIDI) is the Keys pad at that key, in all twelve tones
+    const midi = toMidi(frequency), key = tingPlayed(this.config, midi);
+    this.send({ type: 'noteOn', note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time });
     return this;
   }
 
-  /** A note of the song: a Loop pad starts from its beginning every time and stops with the note off. */
-  songAttack(frequency: number | string, time?: number, velocity?: number): void {
-    this.send({ type: 'noteOn', note: toMidi(frequency), velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time, song: true });
+  /** A note of the song: a Loop pad starts from its beginning every time and stops with the note off. Its note names the pad, `keyPitch` the key. */
+  songAttack(frequency: number | string, time?: number, velocity?: number, keyPitch?: number): void {
+    const note = toMidi(frequency), held = this.songPitches.get(note) ?? [];
+    this.songPitches.set(note, [...held.filter((pitch) => pitch !== keyPitch), keyPitch]);
+    this.send({ type: 'noteOn', note, pitch: keyPitch, velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time, song: true });
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {
-    if (frequency !== undefined) this.send({ type: 'noteOff', note: toMidi(frequency), time });
-    else if (this.ready) this.worklet?.port.postMessage({ type: 'allNotesOff', time });
-    else this.pendingNotes = [];
+    if (frequency === undefined) {
+      this.songPitches.clear();
+      if (this.ready) this.worklet?.port.postMessage({ type: 'allNotesOff', time });
+      else this.pendingNotes = [];
+      return this;
+    }
+    // Song and hand share this method and it cannot tell them apart: with Keys on it sends both ends
+    const note = toMidi(frequency), key = tingPlayed(this.config, note);
+    this.send({ type: 'noteOff', note, pitch: this.songPitches.get(note)?.shift(), time });
+    if (key) this.send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE + key.pad, pitch: key.pitch, time });
     return this;
   }
 
