@@ -14,7 +14,7 @@
  *   npx tsx tools/tms5220-audit/textPathAudit.ts "I AM A ROBOT"  one text
  *   npx tsx tools/tms5220-audit/textPathAudit.ts --score         held-out score, eSpeak and SAM
  *   npx tsx tools/tms5220-audit/textPathAudit.ts --g2p           symbols the IPA mapping loses, over a dictionary sample
- *   npx tsx tools/tms5220-audit/textPathAudit.ts --wav <dir> <tag>   render the 8 sentences
+ *   npx tsx tools/tms5220-audit/textPathAudit.ts --wav <dir> <tag> [text...]   render the 8 sentences, or the given texts
  */
 import { readFileSync, mkdirSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
@@ -277,11 +277,15 @@ async function main(): Promise<void> {
   if (args[0] === '--wav') {
     const dir = args[1], tag = args[2] ?? 'render';
     mkdirSync(dir, { recursive: true });
-    for (let i = 0; i < AUDIT_SENTENCES.length; i++) {
-      const out = join(dir, `${String(i + 1).padStart(2, '0')} ${tag}.wav`);
+    // Texts after the tag replace the 8 sentences (file name = the text).
+    const own = args.slice(3);
+    const list = own.length > 0 ? own : AUDIT_SENTENCES;
+    for (let i = 0; i < list.length; i++) {
+      const out = join(dir, `${own.length > 0 ? list[i] : String(i + 1).padStart(2, '0')} ${tag}.wav`);
       if (existsSync(out)) throw new Error(`refusing to overwrite ${out}`);
-      await renderUtterance(buildUtterance(AUDIT_SENTENCES[i], romIndex, romWords, library, false), out);
-      console.log('wrote', out);
+      const utterance = buildUtterance(list[i], romIndex, romWords, library, false);
+      await renderUtterance(utterance, out);
+      console.log('wrote', out, utterance.map(r => `${r.path}: ${frameLine(r.frames)}`).join(' | '));
     }
     return;
   }

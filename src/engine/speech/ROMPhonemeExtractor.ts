@@ -843,6 +843,13 @@ export function buildFramesFromROMLibrary(
     // gaps and must stay short.
     if (token.code !== ' ') frames = enforceMinFrames(frames, pClass);
 
+    // After every resample, so the single noise frame is never interpolated away.
+    if (romSourced) {
+      const wordInitial = ti === 0 || collapsed[ti - 1].code === ' ';
+      const wordFinal = ti === collapsed.length - 1 || collapsed[ti + 1].code === ' ';
+      frames = applyVoicedConsonantNoise(token.code, frames, wordInitial, wordFinal, romLibrary);
+    }
+
     if (!romSourced) {
       // Static frames: apply stress boosts and synthetic prosody
       // Step 4: Apply stress energy boost
@@ -888,6 +895,85 @@ export function buildFramesFromROMLibrary(
   // bridge pairs that involve a static-sourced segment — authentic ROM frames
   // already contain the real transition into their neighbours.
   return insertTransitions(segments);
+}
+
+/**
+ * Give the voiced consonants the noise frames the toy's recordings give them.
+ * The chip has one excitation per frame, so a voiced frame through burst
+ * coefficients is a short vowel: a fully voiced d, g, j or final z, v melts
+ * into its neighbours.
+ *
+ * Measured, not chosen: tools/tms5220-audit/voicedConsonantProbe.ts prints every
+ * aligned d g b j z v dh zh of the ROM recordings (frames as energy + v/u):
+ * - word-initial d: 5 of 6 are two murmur frames (voiced, energy 3) and one
+ *   noise frame at energy 6 (DOZEN `3v 3v 6u`, DREAD, DUNGEON, DANGER, D).
+ *   Medial d (0 of 3) and final d (3 of 14) stay voiced.
+ * - initial and medial g: murmur at energy 5, one noise frame at 7-9 (GUIDE
+ *   `5v 5v 8u`, GASOLINE, GREATER, GUESS, AGAINST). The one true final g
+ *   (PLAGUE `3v 3v 3v 9v 9v`) releases voiced, so that place keeps the library run.
+ * - j: noise in 12 of 12. Before a vowel two noise frames at energy 9 (J
+ *   `9u`, MANGER `9u 9u`, RANGER); word-final all noise, 5.5 frames at
+ *   energy 6 (GARAGE `6u 7u 7u 5u`), which is the CH run.
+ * - final z: 4 of 4 end in 2.8 noise frames at energy 4.7 (HEROES `5u 5u 3u`);
+ *   final v: 4 of 4 end in 2.3 noise frames at 2.8 (REMOVE `2u 2u`). Elsewhere
+ *   z (2 of 9) and v (0 of 8) are voiced.
+ * - zh: both recordings (MEASURE, PLEASURE) put one noise frame at energy 9
+ *   in front of the voiced run.
+ * - b (2 of 8) and dh (1 of 5) have no noise frame in most recordings: untouched.
+ *
+ * The murmur of d is the first frame of the mined D*, held twice: K distance 0.142
+ * to the murmur of DANGER, DREAD, DOZEN and DUNGEON (B* 0.136, the first two D*
+ * frames 0.182, as the second is already the release). The mined G* has no
+ * closure murmur (0.249 to GUIDE, GARAGE and GASOLINE), so g takes that of B*
+ * (0.197). Noise frames come from the voiceless partner's mined run. A library
+ * without the partner changes nothing.
+ */
+export function applyVoicedConsonantNoise(
+  code: string,
+  frames: TMS5220Frame[],
+  wordInitial: boolean,
+  wordFinal: boolean,
+  library: Map<string, TMS5220Frame[]>,
+): TMS5220Frame[] {
+  const noiseOf = (src: string): TMS5220Frame[] =>
+    (library.get(src) ?? []).filter(f => f.unvoiced && f.energy > 0);
+  const loudest = (run: TMS5220Frame[]): TMS5220Frame =>
+    run.reduce((a, f) => (f.energy > a.energy ? f : a));
+  const copy = (f: TMS5220Frame, energy = f.energy): TMS5220Frame =>
+    ({ ...f, k: [...f.k], energy, pitch: 0, unvoiced: true });
+
+  switch (code) {
+    case 'D*':
+    case 'G*':
+    case 'GX': {
+      if (code === 'D*' ? !wordInitial : wordFinal) return frames;
+      const burst = noiseOf(code === 'D*' ? 'T*' : 'K*');
+      if (burst.length === 0) return frames;
+      const closure = (library.get(code === 'D*' ? 'D*' : 'B*') ?? [])
+        .find(f => !f.unvoiced && f.energy > 0 && f.energy <= 5);
+      const murmur = closure ? [closure, closure].map(f => ({ ...f, k: [...f.k] })) : [];
+      return [...murmur, copy(loudest(burst))];
+    }
+    case 'J*':
+      // The library J* is the CH noise run; before a vowel only its loud end.
+      return wordFinal || frames.some(f => !f.unvoiced) ? frames : frames.slice(-2);
+    case 'Z*':
+    case 'V*': {
+      const tail = noiseOf(code === 'Z*' ? 'S*' : 'F*');
+      if (!wordFinal || tail.length === 0) return frames;
+      const last = tail[tail.length - 1];
+      const added = code === 'Z*' ? [copy(last, 5), copy(last, 5), copy(last, 5)] : [copy(last, 3), copy(last, 3)];
+      return [...frames, ...added];
+    }
+    case 'ZH': {
+      const hiss = noiseOf('SH');
+      if (hiss.length === 0 || frames.length === 0 || frames[0].unvoiced) return frames;
+      const f = loudest(hiss);
+      return [copy(f, Math.min(f.energy, 9)), ...frames];
+    }
+    default:
+      return frames;
+  }
 }
 
 /**
@@ -1138,12 +1224,12 @@ export function completeLibrary(
     provenance.set('GX', { source: 'derived', words: ['G* allophone'] });
   }
 
-  // J* (voiced affricate) — no recording holds it; derive from mined CH (unvoiced affricate).
+  // J* (voiced affricate) — its mined cluster is mush; take the mined CH run
+  // with the noise left on. The toy codes j as noise in 12 of 12 recordings
+  // (see applyVoicedConsonantNoise); switching CH to voiced made it a vowel.
   if (!library.has('J*') && library.has('CH')) {
-    library.set('J*', library.get('CH')!.map(f => ({
-      ...f, k: [...f.k], pitch: Math.max(1, f.pitch), unvoiced: false, energy: Math.min(14, f.energy + 1),
-    })));
-    provenance.set('J*', { source: 'derived', words: ['voiced CH'] });
+    library.set('J*', cloneRun(library.get('CH')!));
+    provenance.set('J*', { source: 'derived', words: ['noise of CH'] });
   }
 }
 
