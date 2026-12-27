@@ -233,6 +233,9 @@ import { whenBootRestoreDone } from '../lib/startup/bootRestore';
 const WS_URL = RELAY_WS_URL;
 const INITIAL_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 10000;
+const CONTROL_LOCK = 'devilbox-mcp-control';
+/** A reload drops the newer tab's lock for a moment; its agent's next calls must not land in this tab. */
+const TAKE_BACK_DELAY_MS = 10_000;
 // Give up after this many consecutive failed reconnects with no messages ever
 // received. The browser logs an unsuppressible "WebSocket connection failed"
 // on each attempt, and retrying forever pollutes the console when the relay
@@ -582,6 +585,8 @@ let ws: WebSocket | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let backoffMs = INITIAL_BACKOFF_MS;
 let disposed = false;
+/** The notice in a tab that another tab replaced; null while this tab is not replaced. */
+let replacedNotice: string | null = null;
 let connectAttempts = 0;
 
 function send(msg: BridgeResponse): void {
@@ -791,23 +796,43 @@ function connect(): void {
 }
 
 /**
- * Another DEViLBOX tab now holds the relay. Stay off it — reconnecting would
- * evict that tab, and the two would take turns forever — and say so in this
- * tab, with a way to take control back.
+ * Another DEViLBOX tab now holds the relay. Stay off it while that tab lives:
+ * reconnecting would evict it, and the two would take turns forever. Say so in
+ * this tab, with a way to take control back at once.
  */
 function onReplacedByAnotherTab(): void {
-  console.warn('[mcp-bridge] Another DEViLBOX tab took over MCP control; this tab stops reconnecting');
-  useNotificationStore.getState().addNotification({
+  console.warn('[mcp-bridge] Another DEViLBOX tab took over MCP control; this tab stays off while that tab is open');
+  replacedNotice = useNotificationStore.getState().addNotification({
     type: 'warning',
     message: 'Another DEViLBOX tab has taken over MCP control. Commands from Claude now go to that tab, not this one.',
     duration: 0,
-    action: { label: 'Take Control Here', run: takeControl },
+    action: { label: 'Take Control Here', run: () => { claimControl(true); takeControl(); } },
+  });
+}
+
+/**
+ * The tab in control holds a Web Lock, which the browser frees when that tab goes, also in a crash.
+ * The newest tab steals it; the tab it was stolen from queues, and takes the relay back when it is free.
+ * A tab replaced from another browser or origin keeps its own lock, so it stays off and the two never fight.
+ */
+function claimControl(steal: boolean): void {
+  let held = false;
+  let takeBack: ReturnType<typeof setTimeout> | undefined;
+  navigator.locks?.request(CONTROL_LOCK, { steal }, () => {
+    held = true;
+    if (!steal) takeBack = setTimeout(() => { if (replacedNotice) takeControl(); }, TAKE_BACK_DELAY_MS);
+    return new Promise<never>(() => { /* held until the tab goes or another steals it */ });
+  }).catch(() => {
+    clearTimeout(takeBack);
+    if (held) claimControl(false);
   });
 }
 
 /** Reconnect this tab to the relay, which hands it control from any other tab. */
-export function takeControl(): void {
+function takeControl(): void {
   if (disposed || ws) return;
+  if (replacedNotice) useNotificationStore.getState().removeNotification(replacedNotice);
+  replacedNotice = null;
   backoffMs = INITIAL_BACKOFF_MS;
   connectAttempts = 0;
   connect();
@@ -826,6 +851,7 @@ export function initMCPBridge(): void {
   if (ws || disposed) return;
   // The relay serves developers only and refuses hosted pages. The agent link starts with AppLayout (useAgentLink).
   if (!isLocalPage()) return;
+  claimControl(true);
   connect();
 }
 
