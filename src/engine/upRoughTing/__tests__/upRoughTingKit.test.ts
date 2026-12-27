@@ -4,7 +4,8 @@ import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingKeys, tingPosition, tingRange, tingValue, withTingPosition, withTingProject, withTingSound, withTingValue,
 } from '../upRoughTingKit';
 import type { TingPack, TingPackSound } from '../upRoughTingPacks';
-import type { UpRoughTingConfig } from '../upRoughTingParams';
+import { UP_ROUGH_TING_PARAMS, type UpRoughTingConfig } from '../upRoughTingParams';
+import { withTingChop } from '../upRoughTingKit';
 
 const FRAMES = 100;
 const pack = (sounds: Partial<TingPackSound>[]): TingPack => ({
@@ -155,5 +156,60 @@ describe('Up Rough Ting kit', () => {
   it('keeps a sound no pad plays when no open pack can give it again', () => {
     const config = withTingSound(withTingSound({}, 0, 1, numberTingPack({}, pack([{}]))), 0, 0);
     expect(config.sounds).toHaveLength(1);
+  });
+});
+
+describe('Up Rough Ting: Chop to Pads', () => {
+  /** 1000 frames, mono */
+  const sound = { number: 7, name: 'break', rate: 22050, channels: 1 as const, pcm: btoa('\0'.repeat(2000)) };
+  const kit = (pad: Record<number, Record<string, number>>): UpRoughTingConfig => ({ sounds: [sound], pad });
+
+  it('cuts the region of the pad in equal parts onto the pads after it, and the pad keeps the whole sample', () => {
+    const config = kit({ 3: { sound: 7, pan: 5, playMode: 3, timeMode: 1, bars: 2, trimStart: 100, trimLength: 800 }, 5: { sound: 9, pan: 2, attack: 9 } });
+    const { config: made, pads, problem } = withTingChop(config, 3, 8);
+    expect(problem).toBeUndefined();
+    expect(pads).toEqual([4, 5, 6, 7, 8, 9, 10, 11]);
+    // what was turned on the pad goes along; a part is no loop and is not stretched
+    pads.forEach((p, i) => expect(made.pad![p]).toEqual({ sound: 7, pan: 5, trimStart: 100 + i * 100, trimLength: 100 }));
+    expect(made.pad![3]).toBe(config.pad![3]);
+    expect(made.pad![12]).toBeUndefined();
+    expect(made.sounds).toBe(config.sounds);
+  });
+
+  it('runs on into the next group, and the last part takes the frames the division left over', () => {
+    const { config: made, pads } = withTingChop(kit({ 6: { sound: 7, trimStart: 194 } }), 6, 12);
+    expect(pads).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(made.pad![7]).toEqual({ sound: 7, trimStart: 194, trimLength: 67 });
+    expect(made.pad![18]).toEqual({ sound: 7, trimStart: 194 + 11 * 67, trimLength: 806 - 11 * 67 });
+    expect(withTingChop(kit({ 35: { sound: 7 } }), 35, 12).pads).toHaveLength(12);
+  });
+
+  it('changes nothing and says why: an empty pad, a synth pad, too few pads after it, a region shorter than the parts', () => {
+    const cases: [UpRoughTingConfig, number, number, RegExp][] = [
+      [kit({}), 0, 4, /No sample/], [kit({ 0: { sound: 7, source: 1, synthPreset: 2 } }), 0, 4, /synth pad/],
+      [kit({ 40: { sound: 7 } }), 40, 8, /Needs 8 pads/], [kit({ 36: { sound: 7 } }), 36, 12, /Needs 12 pads/],
+      [kit({ 0: { sound: 7, trimStart: 997 } }), 0, 4, /shorter/],
+    ];
+    for (const [config, pad, parts, why] of cases) {
+      const made = withTingChop(config, pad, parts);
+      expect(made.config).toBe(config);
+      expect(made.pads).toEqual([]);
+      expect(made.problem).toMatch(why);
+    }
+  });
+});
+
+describe('Up Rough Ting: output Drive, sidechain and Effect Solo', () => {
+  it('reach the engine as their own controls of the master block, with the value that was set', async () => {
+    const { upRoughTingValues } = await import('../UpRoughTingSynth');
+    const set: Record<string, number> = { masterDrive: 200, masterSpeed: 40, duckSource: 13, duckTargets: 6, duckLength: 90, duckShape: 30, effectSolo: 1 };
+    let config: UpRoughTingConfig = {};
+    for (const [key, value] of Object.entries(set)) config = withTingValue(config, 'master', 0, key, value);
+    const sent = upRoughTingValues(config);
+    for (const [key, value] of Object.entries(set)) {
+      const id = UP_ROUGH_TING_PARAMS.master.findIndex((p) => p.key === key);
+      expect(id, key).toBeGreaterThanOrEqual(0);
+      expect(sent.find((v) => v[0] === 2 && v[1] === 0 && v[2] === id)?.[3], key).toBe(value);
+    }
   });
 });

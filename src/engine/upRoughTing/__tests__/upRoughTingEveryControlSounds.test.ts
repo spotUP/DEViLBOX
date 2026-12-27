@@ -117,6 +117,7 @@ const SCENES: Record<string, Scene> = {
   'pad.rootNote': [kit(), pitched, [48, 60, 67]],
   'pad.muteGroup': [{ ...kit(), pad: { 0: { sound: 1 }, 1: { sound: 2, muteGroup: 1 } } }, twoPads, [0, 1]],
   'pad.source': [kit(), tap, [0, 1]],
+  'pad.synthPreset': [kit({ source: 1 }), tap, [1, 4, 7, 10]],
   'group.level': [kit(), tap, [100, 180, 255]],
   'group.pitch': [kit(), tap, [-700, 0, 300]],
   'group.time': [kit(), tap, [60, 128, 255]],
@@ -227,8 +228,8 @@ const LOOPS: Record<string, UpRoughTingConfig> = {
   'loop, time off': kit({ playMode: 3, timeMode: 0 }, { effectSend: 128 }, { effects: 2 }),
 };
 const LOOP_PARAMS = NAMES.filter((n) => !silent(n) && !/^master\.(delay|dist|chorus|filter|comp|phaser|effect$|layerOut|masterSpeed|duck)|muteGroup/.test(n));
-/** Never heard on a loop pressed at full velocity without a key: a loop ends by Layer Out, not by its release, and plays at its root. */
-const NEVER = ['pad.release', 'pad.rootNote', 'group.release', 'group.velocity'];
+/** Never heard on a loop pressed at full velocity without a key: a loop ends by Layer Out, not by its release, and plays at its root. A sample reads no synth preset. */
+const NEVER = ['pad.synthPreset', 'pad.release', 'pad.rootNote', 'group.release', 'group.velocity'];
 /** A fitted loop without slices has the pitch of its tempo. */
 const NO_PITCH = ['pad.pitch', 'group.pitch', 'group.tune', 'group.modulation'];
 /** The start of a note, over when the control turns. */

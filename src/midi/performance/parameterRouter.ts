@@ -398,8 +398,6 @@ function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: 
   void Promise.all([import('@/engine/upRoughTing/upRoughTingKit'), import('@/stores/useUpRoughTingStore')]).then(([kit, { useUpRoughTingStore }]) => {
     const [block, key] = field.split('.') as [UpRoughTingBlock, string];
     if (field.startsWith('voice.')) { routeUpRoughTingVoiceKnob(field.slice(6), normalized, instrumentId); return; }
-    // The synth controls belong to a synth preset, and no preset can be chosen before the synth pads play
-    if (block === 'synth') return;
     const store = useInstrumentStore.getState();
     const id = instrumentId ?? store.currentInstrumentId;
     const instrument = store.instruments.find(i => i.id === id);
@@ -410,8 +408,11 @@ function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: 
       return;
     }
     const pad = useUpRoughTingStore.getState().pads[id] ?? 0;
-    const index = block === 'pad' ? pad : block === 'group' ? Math.floor(pad / kit.TING_GROUP_PADS) : 0;
     const now = (_pendingConfigUpdates.get(id)?.upRoughTing ?? instrument.upRoughTing ?? {}) as UpRoughTingConfig;
+    // `synth.<key>`: the preset of the chosen pad; a sample pad has none, and a control without use stays as it is
+    const preset = kit.tingSynthOf(now, pad);
+    if (block === 'synth' && (!preset || (kit.tingParam(block, key) as { unused?: string } | undefined)?.unused)) return;
+    const index = block === 'pad' ? pad : block === 'group' ? Math.floor(pad / kit.TING_GROUP_PADS) : block === 'synth' ? preset - 1 : 0;
     // `keys.<control>`: Keys mode (on, pad, scale, key, octave) is one set per instrument, outside the parameter blocks
     const next = (block as string) === 'keys' ? (key in kit.TING_KEYS_RANGES ? kit.withTingKeysPosition(now, key as TingKeysControl, normalized) : now)
       // `master.effects.<kind>`: the switch of one main effect, on from the middle of the control up

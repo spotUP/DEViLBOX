@@ -364,3 +364,26 @@ describe('Up Rough Ting sound list while the synth is not ready', () => {
     expect(late.synth.triggerRelease.mock.calls).toEqual([['C2']]);
   });
 });
+
+describe('Up Rough Ting Note Repeat in record mode', () => {
+  it('writes every repeat of a held pad at the row that sounds, as a pad press', () => {
+    vi.useFakeTimers();
+    try {
+      useTransportStore.setState({ bpm: 120 });
+      render(<UpRoughTingPanel instrumentId={ID} />);
+      fireEvent.click(screen.getByRole('tab', { name: 'Desktop view' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Note repeat/ }));
+      const first = document.querySelector('[role="button"][data-pad="9"]')!;
+      act(() => playAt(4));
+      fireEvent.pointerDown(first);
+      act(() => playAt(6));
+      act(() => { vi.advanceTimersByTime(130); }); // Sixteenth at 120 BPM: every 125 ms
+      act(() => playAt(8));
+      act(() => { vi.advanceTimersByTime(125); });
+      fireEvent.pointerUp(first);
+      act(() => playAt(10));
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(written()).toEqual([`0:4:${PAD7}`, `0:6:${PAD7}`, `0:8:${PAD7}`]);
+    } finally { vi.useRealTimers(); }
+  });
+});

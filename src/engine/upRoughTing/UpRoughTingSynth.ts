@@ -13,6 +13,7 @@ import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
 import { TING_PLAY_LOOP, tingPlayed, tingValue, withTingValue } from './upRoughTingKit';
+import { tingSynthValues } from './upRoughTingSynths';
 import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } from './upRoughTingVoice';
 import { getMicStream } from '@/lib/voice/micCapture';
 import { useTransportStore } from '@/stores/useTransportStore';
@@ -21,17 +22,19 @@ import { onSongRow } from '../songClock';
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
 
-/** Block, index, number of the control, value. The order of the blocks is UR_BLOCK_* in ur_core.h; the synth presets wait for their voice. */
+/** Block, index, number of the control, value. The order of the blocks is UR_BLOCK_* in ur_core.h. */
 type ControlValue = [block: number, index: number, id: number, value: number];
 const PLAYED: readonly UpRoughTingBlock[] = ['pad', 'group', 'master'];
 
 /** Every control the core has, with what the instrument stores or the start value. */
 export function upRoughTingValues(config: UpRoughTingConfig): ControlValue[] {
-  return PLAYED.flatMap((block, b) => Array.from({ length: UP_ROUGH_TING_BLOCKS[block] }, (_, index) =>
+  // The synth presets (block 3) have their own numbers: the patch bytes, upRoughTingSynths.ts
+  const presets = tingSynthValues(config).map(([index, id, value]): ControlValue => [PLAYED.length, index, id, value]);
+  return [...PLAYED.flatMap((block, b) => Array.from({ length: UP_ROUGH_TING_BLOCKS[block] }, (_, index) =>
     UP_ROUGH_TING_PARAMS[block].map((p, id): ControlValue => {
       const stored = config[block]?.[index]?.[p.key];
       return [b, index, id, stored === undefined ? tingValue(config, block, index, p.key) : Number.isFinite(stored) ? Math.round(stored) : p.def];
-    })).flat());
+    })).flat()), ...presets];
 }
 
 const TEMPO = UP_ROUGH_TING_PARAMS.master.findIndex((p) => p.key === 'tempo');

@@ -7,6 +7,7 @@ import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, t
 import type { TingPack, TingPackProject, TingPackSound } from './upRoughTingPacks';
 import { TING_VOICE_SLOTS, tingVoiceValue, withTingVoiceValue } from './upRoughTingVoice';
 import { TING_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { TING_FIRST_SYNTH_NUMBER, TING_SYNTH_NAMES, tingSynthControl, tingSynthValue } from './upRoughTingSynths';
 import { mergeValue } from '@/lib/tracker/patternMerge';
 import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import type { TrackerCell } from '@/types/tracker';
@@ -21,10 +22,12 @@ export const TING_GROUP_PADS = 12;
 export const TING_KEY_PLACES: readonly number[] = [9, 10, 11, 6, 7, 8, 3, 4, 5, 0, 1, 2];
 const MAX_SOUND = 999;
 
+/** A synth preset has more controls than the six of the table: its whole patch (upRoughTingSynths.ts). */
 export const tingParam = (block: UpRoughTingBlock, key: string): UpRoughTingParam | undefined =>
-  UP_ROUGH_TING_PARAMS[block]?.find((p) => p.key === key);
+  block === 'synth' ? tingSynthControl(key) : UP_ROUGH_TING_PARAMS[block]?.find((p) => p.key === key);
 
 export function tingValue(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string): number {
+  if (block === 'synth') return tingSynthValue(config, index, key); // a preset starts as its sound, not as the plain voice
   return config[block]?.[index]?.[key] ?? loopStart(config, block, index, key) ?? oneEffect(config, block, index, key) ?? tingParam(block, key)?.def ?? 0;
 }
 
@@ -173,6 +176,7 @@ export function withTingSound(config: UpRoughTingConfig, pad: number, number: nu
     sounds = [...sounds, { number, name, rate, channels, pcm: littleEndianBase64(open!.pack.read(at)) }];
   }
   const { trimStart: _start, trimLength: _length, ...kept } = config.pad?.[pad] ?? {};
+  if (number) delete kept.source; // a sample on a synth pad makes it a sample pad
   const before = open ? open.numbers.indexOf(kept.sound ?? 0) : -1;
   if (before >= 0) for (const [key, value] of Object.entries(padValuesOf(open!.pack.sounds[before]))) if (kept[key] === value) delete kept[key];
   const pads = { ...config.pad, [pad]: { ...kept, ...(at >= 0 && padValuesOf(open!.pack.sounds[at])), sound: number } };
@@ -181,6 +185,39 @@ export function withTingSound(config: UpRoughTingConfig, pad: number, number: nu
   sounds = sounds.filter((s) => used.has(s.number) || !open?.numbers.includes(s.number));
   return { ...config, pad: pads, sounds };
 }
+
+/** Chop to Pads: what it changed, or why it changed nothing. */
+export interface TingChop { config: UpRoughTingConfig; /** the pads that got a part, in order */ pads: number[]; problem?: string }
+
+/**
+ * Chop to Pads: the region a sample pad plays, cut in `parts` equal parts onto the pads after it (by pad number, so by rising
+ * note; they can run on into the next group). The pad keeps the whole sample. A part is the same sound with its own trim,
+ * so no audio is copied. It keeps what was turned on the pad but plays Oneshot with Time Mode Off: a part is not a loop.
+ * What was on the filled pads goes; their sounds stay in the kit. The panel makes it one undo step.
+ */
+export function withTingChop(config: UpRoughTingConfig, pad: number, parts: number): TingChop {
+  const no = (problem: string): TingChop => ({ config, pads: [], problem });
+  if (tingValue(config, 'pad', pad, 'source') === 1) return no('A synth pad has no sample to chop');
+  const sound = tingSoundOf(config, pad);
+  if (!sound) return no('No sample on this pad');
+  if (!(parts >= 1) || pad + parts >= UP_ROUGH_TING_BLOCKS.pad) return no(`Needs ${parts} pads after this one`);
+  const from = tingValue(config, 'pad', pad, 'trimStart'), left = framesOf(sound) - from;
+  const frames = Math.min(tingValue(config, 'pad', pad, 'trimLength') || left, left), length = Math.floor(frames / parts);
+  if (length < 1) return no('The sample is shorter than the parts');
+  const { trimStart: _start, trimLength: _length, playMode: _mode, timeMode: _time, sampleTempo: _tempo, bars: _bars, slices: _slices, ...kept } = config.pad?.[pad] ?? {};
+  const pads = Array.from({ length: parts }, (_, i) => pad + 1 + i), next = { ...config.pad };
+  // the last part takes the frames the division left over
+  pads.forEach((p, i) => { next[p] = { ...kept, sound: sound.number, trimStart: from + i * length, trimLength: i === parts - 1 ? frames - i * length : length }; });
+  return { config: { ...config, pad: next }, pads };
+}
+
+/** Makes a pad a synth pad that plays `preset` (1 to 12). Its sample and what was turned on the pad stay. */
+export const withTingSynth = (config: UpRoughTingConfig, pad: number, preset: number): UpRoughTingConfig =>
+  withTingValue(withTingValue(config, 'pad', pad, 'source', 1), 'pad', pad, 'synthPreset', preset);
+
+/** The synth preset (1 to 12) a pad plays, 0 for a sample pad. */
+export const tingSynthOf = (config: UpRoughTingConfig, pad: number): number =>
+  (tingValue(config, 'pad', pad, 'source') === 1 ? tingValue(config, 'pad', pad, 'synthPreset') : 0);
 
 /** The values of a pad before and after one Hear in the sound list. */
 export interface TingHeard { pad: number; before: Record<number | string, number>; after: Record<number | string, number> }
@@ -209,7 +246,9 @@ export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, p
 }
 
 /** The sounds a pad can get: those of the instrument and of the open pack, by number. What a file does not say is not there. */
-export interface TingListSound { number: number; name: string; seconds: number; loop?: boolean; tempo?: number }
+export interface TingListSound { number: number; name: string; seconds: number; loop?: boolean; tempo?: number; /** a synth sound: its preset, 1 to 12 */ synth?: number }
+/** The synth sounds of the list, after the samples. */
+export const TING_SYNTH_SOUNDS: readonly TingListSound[] = TING_SYNTH_NAMES.map((name, i) => ({ number: TING_FIRST_SYNTH_NUMBER + i, name, seconds: 0, synth: i + 1 }));
 export function listTingSounds(config: UpRoughTingConfig, open?: OpenTingPack | null): TingListSound[] {
   const all = new Map<number, TingListSound>();
   for (const s of config.sounds ?? []) all.set(s.number, { number: s.number, name: s.name, seconds: framesOf(s) / s.rate });

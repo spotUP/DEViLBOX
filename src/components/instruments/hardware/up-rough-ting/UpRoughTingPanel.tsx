@@ -15,7 +15,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPackTempo, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
-  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
+  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingChop, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
 } from '@engine/upRoughTing/upRoughTingKit';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
@@ -31,11 +31,13 @@ import { tingPlots } from '../../curves/upRoughTingCurves';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_SILENT, type UpRoughTingBlock, type UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import { noteName } from '../usePanelKeys';
 import { UpRoughTingSoundList } from './UpRoughTingSoundList';
+import { withTingSynth, tingSynthOf, TING_SYNTH_SOUNDS } from '@engine/upRoughTing/upRoughTingKit';
+import { TING_FIRST_SYNTH_NUMBER, TING_SYNTH_NAMES } from '@engine/upRoughTing/upRoughTingSynths';
 import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
 import { UpRoughTingKeysEditor } from './UpRoughTingKeysEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
 import { tingRecord, tingRecordTogether } from './tingRecord';
-import { TingViewSwitch, UpRoughTingDesktop, useTingView } from './UpRoughTingDesktop';
+import { TingViewSwitch, UpRoughTingDesktop, tingPadName, useTingView } from './UpRoughTingDesktop';
 
 /** `voice`: a control of the voice section (upRoughTingVoice.ts). */
 type Control = readonly [block: UpRoughTingBlock | 'voice', key: string];
@@ -189,6 +191,14 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     return () => { shown.current = false; watched.current?.watchers.delete(look); };
   }, [instrumentId, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Chop to Pads: it overwrites pads, so it is one undo step, as a pack is. */
+  const chop = (parts: number): void => {
+    const { pads: filled, problem } = withTingChop(config, pad, parts);
+    if (problem) { notify.warning(`Chop to Pads: ${problem}`); return; }
+    replaceKit(`Chop pad ${tingPadName(pad)} to ${parts} pads`, (now) => withTingChop(now, pad, parts).config);
+    notify.success(`Chopped pad ${tingPadName(pad)} onto ${tingPadName(filled[0])} to ${tingPadName(filled[parts - 1])}. Undo brings the pads back`);
+  };
+
   const note = (key: number, down: boolean): void => {
     tingRecord(`front:${instrumentId}:${key}`, instrumentId, key, down); // first: a Loop pad is switched by what sounds until now
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
@@ -301,7 +311,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const hear = (number: number): void => {
     try {
       change((now) => {
-        const next = withTingSound(now, pad, number, openPack());
+        const next = number >= TING_FIRST_SYNTH_NUMBER ? withTingSynth(now, pad, number - TING_FIRST_SYNTH_NUMBER + 1) : withTingSound(now, pad, number, openPack());
         heard.current.push({ pad, before: now.pad?.[pad] ?? {}, after: next.pad?.[pad] ?? {} });
         return next;
       });
@@ -373,13 +383,13 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     else if (pages && pages.length > 1) setPage((page + direction + pages.length) % pages.length);
   };
 
-  const sound = tingSoundOf(config, pad);
+  const sound = tingSoundOf(config, pad), preset = tingSynthOf(config, pad);
   const middle = told ? told : mode === 'sample' ? 'Plus: open a sample for this pad, or a pack for all pads'
     : mode === 'effect' && !x ? 'Effect Off. Plus: next effect'
       : x ? [mode === 'effect' && tingParam('master', 'effect')!.options![effect], `X ${say(x)}`, y && `Y ${say(y)}`, mode === 'sound' && 'Sound again: list'].filter(Boolean).join('  ')
         : `${TING_MODES[mode].label} has no function here: use the tracker`;
   const screen = [
-    `${TING_GROUPS[group]} ${TING_PAD_LABELS[TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)]}  ${sound ? `${sound.number} ${sound.name}` : 'empty'}`,
+    `${TING_GROUPS[group]} ${TING_PAD_LABELS[TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)]}  ${preset ? `Synth ${preset} ${TING_SYNTH_NAMES[preset - 1]}` : sound ? `${sound.number} ${sound.name}` : 'empty'}`,
     `${TING_MODES[mode].label}${pages && pages.length > 1 ? ` ${page + 1} of ${pages.length}` : ''}`,
     keys.on ? `Keys ${keysPadName} ${tingKeysRootName(keys)} ${TING_SCALES[keys.scale].name}  X scale  Y key  Minus Plus octave` : middle,
     choosingTarget ? 'Press a pad: what the fader moves' : `Fader ${say(fader)}`,
@@ -388,12 +398,12 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   // every mark from the state above; the instrument has no level meter, so the bars are the Level each group is set to
   const display = {
     lines: screen,
-    readout: mode === 'tempo' ? (tingValue(config, 'master', 0, 'tempo') / 100).toFixed(1) : mode === 'effect' ? String(effect) : sound ? String(sound.number) : '--',
+    readout: mode === 'tempo' ? (tingValue(config, 'master', 0, 'tempo') / 100).toFixed(1) : mode === 'effect' ? String(effect) : preset ? String(preset) : sound ? String(sound.number) : '--',
     readoutKind: mode === 'tempo' ? 'BPM' as const : mode === 'effect' ? 'Effect' as const : 'Sound' as const,
     page: pages ? page % pages.length : 0, pages: pages?.length ?? 1,
     groupLevels: TING_GROUPS.map((_, g) => tingPosition(config, 'group', g, 'level')),
     groupSounding: TING_GROUPS.map((_, g) => !!sounding[g]),
-    loaded: !!sound, noSoundYet: [x, y, fader].some(silent),
+    loaded: !!sound || preset > 0, noSoundYet: [x, y, fader].some(silent),
   };
 
   const voice: UpRoughTingVoiceFrontProps = {
@@ -432,6 +442,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
           onSoundList={openList} onLoad={() => fileInput.current?.click()}
           display={display} playing={playing} recording={recording} voice={voice}
           onPunch={(punch, pressure) => { const synth = synthOf(); if (synth) synth.punch(punch, pressure); else if (pressure) withSynth((made) => made.punch(punch, pressure)); }}
+          onChop={chop}
         />
       ) : (
       <UpRoughTingHardware
@@ -458,7 +469,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       )}
       {listed && (
         <UpRoughTingSoundList
-          padName={screen[0].split('  ')[0]} sounds={listTingSounds(config, openPack())} current={tingValue(config, 'pad', pad, 'sound')}
+          padName={screen[0].split('  ')[0]} sounds={[...listTingSounds(config, openPack()), ...TING_SYNTH_SOUNDS]} current={preset ? TING_FIRST_SYNTH_NUMBER + preset - 1 : tingValue(config, 'pad', pad, 'sound')}
           projects={[]} onHear={hear} onProject={openProject} onClose={closeList}
         />
       )}

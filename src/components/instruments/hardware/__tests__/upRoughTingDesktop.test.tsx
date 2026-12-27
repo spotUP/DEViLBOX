@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_SILENT, type UpRoughTingBlock, type UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import { tingEffectOn, tingKeys, tingValue, withTingKeys } from '@engine/upRoughTing/upRoughTingKit';
+import { TING_SYNTH_CONTROLS, TING_SYNTH_NAMES, tingSynthValues } from '@engine/upRoughTing/upRoughTingSynths';
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
+import { useTransportStore } from '@stores/useTransportStore';
+import { tingRepeatWait } from '../up-rough-ting/useTingRepeat';
 import { TING_DESKTOP_FROM, UpRoughTingDesktop, useTingView, type UpRoughTingDesktopProps } from '../up-rough-ting/UpRoughTingDesktop';
 
 const SOUND = { number: 1, name: 'one', rate: 22050, channels: 1 as const, pcm: btoa('\0'.repeat(300)) };
@@ -15,7 +18,7 @@ const BLOCKS: readonly UpRoughTingBlock[] = ['pad', 'group', 'master', 'synth'];
 const ROWS = BLOCKS.flatMap((block) => UP_ROUGH_TING_PARAMS[block].map((p) => `${block}.${p.key}`)).filter((row) => row !== 'master.tempo');
 
 let config: UpRoughTingConfig = {};
-const calls = { choose: vi.fn(), pad: vi.fn(), tap: vi.fn(), note: vi.fn(), keys: vi.fn(), list: vi.fn(), load: vi.fn() };
+const calls = { choose: vi.fn(), pad: vi.fn(), tap: vi.fn(), note: vi.fn(), keys: vi.fn(), list: vi.fn(), load: vi.fn(), chop: vi.fn() };
 const voice: UpRoughTingDesktopProps['voice'] = {
   preset: 0, slot: 1, playing: false, microphone: false, shaking: false, level: 0.5, handle: 0,
   onPreset: () => {}, onSlot: () => {}, onPlay: () => {}, onMicrophone: () => {}, onShake: () => {}, onLevel: () => {}, onHandle: () => {},
@@ -28,7 +31,7 @@ const Desk: React.FC<{ start: UpRoughTingConfig; sounding?: readonly number[]; w
   const [pad, setPad] = useState(0);
   useEffect(() => { config = now; }, [now]);
   return <UpRoughTingDesktop config={now} change={(edit) => setNow(edit)} pad={pad} onChoosePad={(p) => { calls.choose(p); setPad(p); }} sounding={sounding} waiting={waiting} onTapPads={calls.tap}
-    onPad={calls.pad} onNote={calls.note} onKeys={calls.keys} onSoundList={calls.list} onLoad={calls.load} display={display} playing={false} recording={false} voice={voice} />;
+    onPad={calls.pad} onNote={calls.note} onKeys={calls.keys} onSoundList={calls.list} onLoad={calls.load} onChop={calls.chop} display={display} playing={false} recording={false} voice={voice} />;
 };
 const rowsOf = (container: HTMLElement): Set<string> => new Set([...container.querySelectorAll('[data-row]')].map((el) => el.getAttribute('data-row')!));
 /** The rows that carry the hollow ring: the row of the nearest control around each ring. */
@@ -74,7 +77,7 @@ describe('Up Rough Ting desktop view', () => {
   });
 
   it('shows the ring on exactly the rows that make no sound yet', () => {
-    const silent = (row: string) => row.startsWith('synth.') || UP_ROUGH_TING_SILENT.has(row);
+    const silent = (row: string) => UP_ROUGH_TING_SILENT.has(row);
     for (const start of [SAMPLE_PAD, SYNTH_PAD]) {
       const { container } = render(<Desk start={start} />);
       const shown = rowsOf(container), ringed = ringedOf(container);
@@ -154,7 +157,7 @@ describe('Up Rough Ting desktop view', () => {
 
   it('lets go of a held key that lost its pointer or the focus', () => {
     render(<Desk start={SAMPLE_PAD} />);
-    const key = () => screen.getByRole('button', { name: /^Note repeat/ });
+    const key = () => document.querySelector('[data-punch="0"] [role="button"]')!;
     for (const lose of [fireEvent.pointerCancel, fireEvent.blur]) {
       fireEvent.pointerDown(key());
       expect(key().getAttribute('aria-pressed')).toBe('true');
@@ -250,5 +253,129 @@ describe('Up Rough Ting desktop view', () => {
     act(() => first.result.current[1]('hardware'));
     expect(first.result.current[0]).toBe('hardware');
     expect(renderHook(() => useTingView()).result.current[0]).toBe('hardware');
+  });
+});
+
+describe('Up Rough Ting desktop view, synth pads', () => {
+  it('a synth pad names its sound on the pad and in the sound section, and the twelve keys choose the sound', () => {
+    const { container } = render(<Desk start={SYNTH_PAD} />);
+    expect([...container.querySelectorAll('title')].some((t) => /^Pad .*: Wide Lead, synth/.test(t.textContent ?? ''))).toBe(true);
+    expect(container.textContent).toContain(': Wide Lead');
+    expect(TING_SYNTH_NAMES).toHaveLength(12);
+    TING_SYNTH_NAMES.forEach((name, i) => expect(screen.getByRole('button', { name: new RegExp(`^Synth sound ${i + 1}: ${name}`) })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /^Synth sound 4: Wire Acid/ }));
+    expect(tingValue(config, 'pad', 0, 'synthPreset')).toBe(4);
+    expect([...container.querySelectorAll('title')].some((t) => /^Pad .*: Wire Acid, synth/.test(t.textContent ?? ''))).toBe(true);
+  });
+
+  it('every control of a synth preset has a knob; one without use is shown, says why, and cannot be turned', () => {
+    const { container } = render(<Desk start={SYNTH_PAD} />);
+    const unused = TING_SYNTH_CONTROLS.filter((c) => c.unused);
+    expect(TING_SYNTH_CONTROLS).toHaveLength(56);
+    expect(unused.map((c) => c.key)).toEqual(['sendDelay1', 'sendDelay2', 'sendReverb', 'sendChorus', 'wavePosition', 'wavePositionEnvelope', 'wavePositionLfo']);
+    for (const c of TING_SYNTH_CONTROLS) {
+      const at = container.querySelector(`[data-row="synth.${c.key}"]`);
+      expect(at, c.key).toBeTruthy();
+      if (!c.unused) { expect(at!.querySelector('[role="slider"]') ?? (at!.getAttribute('role') === 'slider' ? at : null), c.key).toBeTruthy(); continue; }
+      expect(at!.getAttribute('aria-disabled'), c.key).toBe('true');
+      expect(at!.getAttribute('aria-label'), c.key).toContain(c.unused);
+      const inside = at!.querySelector('[role="slider"]');
+      if (inside) fireEvent.keyDown(inside, { key: 'ArrowUp' });
+    }
+    expect(config.synth).toBeUndefined();
+  });
+
+  it('a turned knob is stored for the preset of the pad, the rest of the sound stays, and Knob X turns the control it names', () => {
+    const { container } = render(<Desk start={SYNTH_PAD} />);
+    // preset 3 Wide Lead: Knob X moves the cutoff of the filter
+    expect(screen.getByRole('slider', { name: /Knob X: Filter Cutoff/ })).toBeTruthy();
+    fireEvent.keyDown(knob(container, 'synth.cutoff'), { key: 'ArrowDown' });
+    const cutoff = config.synth?.[2]?.cutoff;
+    expect(cutoff).toBeLessThan(175);
+    expect(Object.keys(config.synth ?? {})).toEqual(['2']);
+    const sent = tingSynthValues(config).filter(([preset]) => preset === 2);
+    expect(sent.find(([, id]) => id === 21)?.[2]).toBe(cutoff);
+    expect(sent.find(([, id]) => id === 37)?.[2]).toBe(5); // still five voices
+    expect(sent.find(([, id]) => id === 12)?.[2]).toBe(2); // the filter is still on
+  });
+});
+
+describe('Up Rough Ting desktop view: pad tools and output', () => {
+  const tools = (): HTMLElement => screen.getByRole('group', { name: 'Pad tools' });
+
+  it('Drive, the sidechain and Effect Solo are drawn without the ring and follow their MIDI routes', () => {
+    const { container } = render(<Desk start={SAMPLE_PAD} />);
+    const rows = ['master.masterDrive', 'master.duckSource', 'master.duckLength', 'master.duckShape', 'master.effectSolo'];
+    expect(rows.filter((r) => !rowsOf(container).has(r))).toEqual([]);
+    expect(rows.filter((r) => ringedOf(container).has(r))).toEqual([]);
+    for (const key of ['masterDrive', 'duckSource', 'duckLength', 'duckShape']) {
+      const pointer = knob(container, `master.${key}`).lastElementChild as SVGGElement;
+      fireParamLiveSubscribers(`upRoughTing.master.${key}`, 0.25);
+      const at = pointer.style.transform;
+      expect(at, key).toMatch(/rotate\(/);
+      fireParamLiveSubscribers(`upRoughTing.master.${key}`, 1);
+      expect(pointer.style.transform, key).not.toBe(at);
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^Effect solo/ }));
+    expect(tingValue(config, 'master', 0, 'effectSolo')).toBe(1);
+  });
+
+  it('Chop to Pads offers 4, 8 and 12 parts, says which pads it fills, and asks the panel for the chop', () => {
+    render(<Desk start={SAMPLE_PAD} />);
+    expect(ringedOf(tools()).size).toBe(0);
+    // the chosen pad is place 0 of group A, printed Dot: the pads after it are 0, Enter, 1, 2 ...
+    expect(tools().textContent).toContain('Fills A 0 to A 6');
+    fireEvent.click(screen.getByRole('button', { name: 'Chop in 12 parts' }));
+    expect(tools().textContent).toContain('Fills A 0 to B Dot');
+    fireEvent.click(screen.getByRole('button', { name: 'Chop in 4 parts' }));
+    expect(screen.getByRole('button', { name: 'Chop in 4 parts' }).getAttribute('aria-pressed')).toBe('true');
+    expect(tools().textContent).toContain('Fills A 0 to A 2');
+    fireEvent.click(screen.getByRole('button', { name: /^Chop one in 4 equal parts/ }));
+    expect(calls.chop.mock.calls).toEqual([[4]]);
+    cleanup();
+    render(<Desk start={SYNTH_PAD} />);
+    expect(tools().textContent).toContain('A synth pad has no sample to chop');
+  });
+
+  it('Note Repeat: a held pad repeats at the Timing at the song tempo, and stops when it is let go, cancelled, or the focus is lost', () => {
+    vi.useFakeTimers();
+    try {
+      useTransportStore.setState({ bpm: 120, isPlaying: false });
+      render(<Desk start={SAMPLE_PAD} />);
+      const pad = document.querySelector('[role="button"][data-pad="9"]')!;
+      const run = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
+      fireEvent.pointerDown(pad);
+      run(1000);
+      expect(calls.pad.mock.calls).toEqual([[9, true]]); // Note Repeat is off: one press
+      fireEvent.pointerUp(pad);
+      const key = () => screen.getByRole('button', { name: /^Note repeat/ });
+      fireEvent.click(key());
+      expect(key().getAttribute('aria-pressed')).toBe('true');
+      const ways: (() => void)[] = [() => fireEvent.pointerUp(pad), () => fireEvent.pointerCancel(pad), () => fireEvent.blur(pad), () => fireEvent.blur(window)];
+      for (const letGo of ways) {
+        calls.pad.mockClear();
+        fireEvent.pointerDown(pad);
+        run(125 * 3 + 10); // Sixteenth at 120 BPM: every 125 ms
+        expect(calls.pad.mock.calls).toEqual([[9, true], [9, false], [9, true], [9, false], [9, true], [9, false], [9, true]]);
+        letGo();
+        run(1000);
+        expect(calls.pad.mock.calls).toHaveLength(8);
+        expect(calls.pad.mock.calls[7]).toEqual([9, false]);
+      }
+      // switched off while a pad is held: the repeats end, the pad stays down
+      calls.pad.mockClear();
+      fireEvent.pointerDown(pad);
+      fireEvent.click(key());
+      run(1000);
+      expect(calls.pad.mock.calls).toEqual([[9, true]]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('Note Repeat waits one step of the Timing at the song tempo, and falls on the grid of the song while it plays', () => {
+    expect([0, 1, 2, 3, 4, 5].map((timing) => Math.round(tingRepeatWait(timing, 120, null)))).toEqual([500, 250, 167, 125, 83, 63]);
+    expect(tingRepeatWait(3, 60, null)).toBe(250);
+    expect(tingRepeatWait(3, 120, 1.1)).toBeCloseTo(75, 6); // to beat 1.25
+    expect(tingRepeatWait(3, 120, 1.24)).toBeCloseTo(130, 6); // 1.25 is too near: to beat 1.5
+    expect(tingRepeatWait(0, 120, 3.5)).toBeCloseTo(250, 6);
   });
 });

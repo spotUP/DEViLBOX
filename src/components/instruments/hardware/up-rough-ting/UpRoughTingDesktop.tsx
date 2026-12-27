@@ -4,7 +4,8 @@
  * the four group strips, the main effect, the output and the editor of the chosen pad are on the desk at once.
  * Props in, events out: the panel owns the config, the chosen pad and the notes. Every control of the parameter table
  * reads and writes the config through the kit, so both views show one state.
- * Not stored yet (no place in the config, hollow ring): the voice patch of a synth pad, note repeat, bounce, chop.
+ * Not stored yet (no place in the config, hollow ring): the voice patch of a synth pad, bounce.
+ * Note Repeat and its Timing are kept in the view (useTingRepeat.ts). Chop to Pads changes the kit through the panel, one undo step.
  * The punch effects are held, not stored: they go to the synth as they are pressed (useTingPunch.ts).
  * Spec: thoughts/shared/design/up-rough-ting-desktop/spec-2026-12-26.md.
  */
@@ -21,6 +22,7 @@ import { UpRoughTingVoicePlates } from './UpRoughTingVoicePlates';
 import { TingEffectDrawing } from './upRoughTingEffectDrawings';
 import { tingPointerPressure, useTingPunch } from './useTingPunch';
 import { isPress } from './usePressHold';
+import { useTingRepeat } from './useTingRepeat';
 import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
   TING_KEY_COLOR, TING_PALE, TING_WELL, clamp01, grip, print, tingSilent, wrap,
@@ -28,9 +30,9 @@ import {
 import { tingPlots, tingTrim } from '@components/instruments/curves/upRoughTingCurves';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
 import {
-  TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingEffectOn, tingSoundOf, tingValue, withOnlyTingEffect, withTingEffect, withTingKeys, withTingValue,
+  TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingEffectOn, tingSoundOf, tingValue, withOnlyTingEffect, withTingChop, withTingEffect, withTingKeys, withTingValue,
 } from '@/engine/upRoughTing/upRoughTingKit';
-import { HYBRID_PARAMS } from '@/engine/amigahybrid/amigaHybridParams';
+import { TING_SYNTH_CONTROLS, TING_SYNTH_GROUPS, TING_SYNTH_NAMES, tingSynthControl, tingSynthKnob } from '@/engine/upRoughTing/upRoughTingSynths';
 
 /** The window width from which the panel shows the desktop view when the user never chose. */
 export const TING_DESKTOP_FROM = 1150;
@@ -85,6 +87,8 @@ export interface UpRoughTingDesktopProps {
   voice: UpRoughTingVoiceFrontProps;
   /** a punch effect (0 to 9) at a pressure of 1 to 255; 0 lets it go */
   onPunch?: (punch: number, pressure: number) => void;
+  /** Chop to Pads: the sample of the chosen pad in `parts` equal parts onto the pads after it */
+  onChop?: (parts: number) => void;
 }
 
 const EFFECT_KNOBS: readonly (readonly [string, string, string, string])[] = [
@@ -107,32 +111,32 @@ const KEYS_ROWS: readonly UpRoughTingParam[] = [
 ];
 /** Planned controls with no row in the parameter table yet: shown with the ring, kept in the view only. */
 const PLAN: readonly UpRoughTingParam[] = [
-  row('repeatRate', 'Rate', 0, 5, 3, ['Quarter', 'Eighth', 'Eighth Triplet', 'Sixteenth', 'Sixteenth Triplet', 'Thirty-second']),
-  row('chopParts', 'Parts', 2, 12, 8),
   row('x', 'Knob X', 0, 255, 150),
   row('y', 'Knob Y', 0, 255, 90),
 ];
-/** The voice of a synth pad: the patch rows of the Hybrid core. No place in the config yet, so kept in the view only. */
-const SYNTH_PATCH = HYBRID_PARAMS[1];
-const PATCH_TITLES: Record<string, string> = {
-  voice: 'Voice', oscillator1: 'Oscillator 1', wavetable: 'Wavetable', oscillator2: 'Oscillator 2', phaseModulation: 'Phase modulation', unison: 'Unison', pitch: 'Pitch',
-  filter: 'Filter', filterEnvelope: 'Filter envelope', drive: 'Drive', lfo: 'Low frequency oscillator', sends: 'Sends', amplitude: 'Amplitude envelope', vowel: 'Vowel',
-};
+/** Kept in the view and working: no ring. The order of Timing is TING_REPEAT_PER_QUARTER (useTingRepeat.ts). */
+const TOOLS: readonly UpRoughTingParam[] = [
+  row('repeatTiming', 'Timing', 0, 5, 3, ['Quarter', 'Eighth', 'Eighth Triplet', 'Sixteenth', 'Sixteenth Triplet', 'Thirty-second']),
+];
+const REPEAT_TIMING = 'tools.0.repeatTiming';
+/** The parts Chop to Pads offers. */
+const CHOP_PARTS: readonly number[] = [4, 8, 12];
 const TABLE_BLOCKS: readonly string[] = ['pad', 'group', 'master', 'synth'];
 
-/** A control by its id `<block>.<index>.<key>`: pad, group, master, synth (the table), keys, patch (Hybrid voice), plan (planned). */
+/** A control by its id `<block>.<index>.<key>`: pad, group, master (the table), synth (a preset: its patch and the table), keys, plan (planned). */
 const rowOf = (id: string): UpRoughTingParam | undefined => {
   const [block, , key] = id.split('.');
   if (block === 'keys') return KEYS_ROWS.find((p) => p.key === key);
   if (block === 'plan') return PLAN.find((p) => p.key === key);
-  if (block === 'patch') {
-    const p = SYNTH_PATCH.find((k) => k.key === key);
-    return p && { key: p.key, label: p.label, min: p.min, max: p.max, def: p.def, unit: String(p.unit), ...(p.options && { options: p.options }) };
-  }
+  if (block === 'tools') return TOOLS.find((p) => p.key === key);
+  if (block === 'synth') return tingSynthControl(key);
   return UP_ROUGH_TING_PARAMS[block as UpRoughTingBlock]?.find((p) => p.key === key);
 };
 const valueText = (r: UpRoughTingParam, v: number): string => r.options?.[v - r.min] ?? String(v);
 const padLabel = (pad: number): string => TING_PAD_LABELS[TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)];
+/** A pad by its group letter and its key, as the pads are printed: `B 7`. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const tingPadName = (pad: number): string => `${'ABCD'[Math.floor(pad / TING_GROUP_PADS)]} ${padLabel(pad)}`;
 
 /** The desk: every control reads and writes through it. */
 interface Desk {
@@ -151,23 +155,36 @@ const useDesk = (): Desk => useContext(DeskContext)!;
 /** The MIDI route of a control: the routes turn the chosen pad, its group, the master and Keys (parameterRouter.ts). */
 const routeOf = (id: string, pad: number): string | undefined => {
   const [block, index, key] = id.split('.'), at = Number(index);
-  if (block === 'pad' ? at === pad : block === 'group' ? at === Math.floor(pad / TING_GROUP_PADS) : block === 'master' || block === 'keys') return `upRoughTing.${block}.${key}`;
+  if (block === 'pad' ? at === pad : block === 'group' ? at === Math.floor(pad / TING_GROUP_PADS) : block === 'master' || block === 'keys' || block === 'synth') return `upRoughTing.${block}.${key}`;
   return undefined;
 };
 
 /** A knob of the desk: the table row gives name, range and steps; the legend is printed under it. */
-const Dial: React.FC<{ id: string; cx: number; cy: number; r?: number; label?: string; look?: KnobLook; marked?: boolean; onLabel?: () => void; text?: (v: number) => string }> = ({ id, cx, cy, r = 12, label, look = KNOB_WHITE, marked, onLabel, text }) => {
+const Dial: React.FC<{ id: string; cx: number; cy: number; r?: number; label?: string; look?: KnobLook; marked?: boolean; onLabel?: () => void; text?: (v: number) => string; /** a shorter travel than the range of the row */ travel?: [number, number]; /** what a screen reader calls the knob, when two knobs turn one row */ name?: string }> = ({ id, cx, cy, r = 12, label, look = KNOB_WHITE, marked, onLabel, text, travel, name }) => {
   const d = useDesk();
   const p = rowOf(id);
   if (!p) return null;
   const [block, , key] = id.split('.');
-  const [min, max] = d.range(id), span = max - min, v = d.get(id);
+  const [low, high] = d.range(id), min = Math.max(low, travel?.[0] ?? low), max = Math.min(high, travel?.[1] ?? high), span = max - min, v = d.get(id);
   const say = (value: number): string => text?.(value) ?? valueText(p, value);
   const lines = wrap(label ?? p.label);
+  // a control that changes nothing in the sound is shown with its reason and cannot be turned
+  const unused = block === 'synth' ? tingSynthControl(key)?.unused : undefined;
+  if (unused) return (
+    <g data-row={`${block}.${key}`} role="img" aria-disabled aria-label={`${label ?? p.label}: not in use, ${unused}`}>
+      <title>{`${label ?? p.label}: not in use, ${unused}`}</title>
+      <g opacity={0.4} style={{ pointerEvents: 'none' }} aria-hidden>
+        <EurorackKnob cx={cx} cy={cy} radius={r} value={0} label={p.label} look={look} onChange={() => {}} />
+      </g>
+      <rect x={cx - r - 6} y={cy - r - 4} width={2 * r + 12} height={2 * r + 8} fill="transparent" />
+      {lines.map((line, i) => <text key={i} x={cx} y={cy + r + 12 + i * 11} fontSize={10} textAnchor="middle" fill={TING_DARK} opacity={0.55}>{line}</text>)}
+      {tingSilent(`${block}.${key}`) && <Ring x={cx + r + 3} y={cy - r + 2} />}
+    </g>
+  );
   return (
     <g data-row={`${block}.${key}`}>
       <EurorackKnob
-        cx={cx} cy={cy} radius={r} value={span > 0 ? clamp01((v - min) / span) : 0} label={p.label} defaultValue={span > 0 ? clamp01((p.def - min) / span) : 0} look={look}
+        cx={cx} cy={cy} radius={r} value={span > 0 ? clamp01((v - min) / span) : 0} label={name ?? p.label} defaultValue={span > 0 ? clamp01((p.def - min) / span) : 0} look={look}
         steps={p.options ? p.options.length : span > 0 && span <= 16 ? span + 1 : undefined} paramKey={routeOf(id, d.pad)}
         formatValue={(n) => say(Math.round(min + n * span))}
         onChange={(n) => d.set(id, Math.round(min + n * span))}
@@ -222,12 +239,12 @@ const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth:
             onDoubleClick={onSoundList}
             onKeyDown={(e) => { if (!isPress(e)) return; e.preventDefault(); if (!e.repeat) press(true); }} onKeyUp={(e) => { if (isPress(e)) press(false); }}
             className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer', touchAction: 'none' }}>
-            <title>{`Pad ${label}: ${name}${loaded ? `, ${source === 1 ? 'synth (no sound yet)' : 'sample'}, plays ${modes[mode]}` : ''}. Double-click: the sound list`}</title>
+            <title>{`Pad ${label}: ${name}${loaded ? `, ${source === 1 ? `synth${tingSilent('pad.source') ? ' (no sound yet)' : ''}` : 'sample'}, plays ${modes[mode]}` : ''}. Double-click: the sound list`}</title>
             <RealKey x={x} y={y} width={pw} height={ph} color={TING_KEY_COLOR} well={TING_WELL} lamp={TING_ACCENT} lit={((sounding[group] ?? 0) >> place & 1) === 1} />
             {print(x + 4, y + 14, label === 'Dot' ? '.' : label === 'Enter' ? 'Ent' : label, { opacity: 0.6 })}
             {print(x + pw / 2, y + 33, name.length > pw / 5.6 ? `${name.slice(0, Math.max(3, Math.floor(pw / 5.6) - 1))}...` : name, { anchor: 'middle', opacity: loaded ? 1 : 0.45, weight: loaded ? 500 : undefined })}
             {loaded && <SourceGlyph x={x + 11} y={y + ph - 11} source={source} />}
-            {loaded && source === 1 && <Ring x={x + 22} y={y + ph - 14} r={2.2} />}
+            {loaded && source === 1 && tingSilent('pad.source') && <Ring x={x + 22} y={y + ph - 14} r={2.2} />}
             {loaded && <ModeGlyph x={x + pw - 12} y={y + ph - 10} mode={mode} />}
             {loaded && d.get(`pad.${pad}.muteGroup`) === 1 && <ChokeGlyph x={x + pw - 10} y={y + 11} />}
             {pad === d.pad && <rect x={x - 1.5} y={y - 1.5} width={pw + 3} height={ph + 3} rx={4} fill="none" stroke={TING_ACCENT} strokeWidth={3} />}
@@ -396,20 +413,23 @@ const PunchPlate: React.FC<{ width: number; onPunch?: (punch: number, pressure: 
 };
 
 /** Planned: nothing here reaches the instrument yet. */
-const ToolsPlate: React.FC<{ width: number }> = ({ width }) => {
+const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: boolean) => void; onChop?: (parts: number) => void }> = ({ width, repeat, onRepeat, onChop }) => {
   const d = useDesk();
-  const [repeat, setRepeat] = useState(false);
   const [armed, setArmed] = useState('');
+  const [parts, setParts] = useState(8);
   const second = Math.max(168, width - 106), name = d.name(d.pad);
   const arm = (what: string) => setArmed((a) => (a === what ? '' : what));
+  // the same function as the chop itself: the plate says beforehand which pads it fills, or why it cannot
+  const chop = withTingChop(d.config, d.pad, parts);
+  const fills = chop.problem ?? `Fills ${tingPadName(chop.pads[0])} to ${tingPadName(chop.pads[parts - 1])}`;
   return (
-    <Plate width={width} height={120} title="Pad tools" quiet>
-      <KeyCap x={10} y={30} width={92} height={26} text="Note Repeat" label="Note repeat: hold, then hold a pad" on={repeat} quiet onHold={setRepeat} />
-      <Dial id="plan.0.repeatRate" cx={130} cy={42} r={10} />
+    <Plate width={width} height={120} title="Pad tools">
+      <KeyCap x={10} y={30} width={92} height={26} text="Note Repeat" label="Note repeat: a held pad repeats at the Timing, in time with the song" on={repeat} onPress={() => onRepeat(!repeat)} />
+      <Dial id={REPEAT_TIMING} cx={130} cy={42} r={10} />
       <KeyCap x={second} y={30} width={96} height={26} text="Bounce to Pad" label={`Bounce ${name} with its effect to a pad: then click the pad`} on={armed === 'bounce'} quiet onPress={() => arm('bounce')} />
-      <KeyCap x={10} y={78} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in equal parts onto the pads of its group`} on={armed === 'chop'} quiet onPress={() => arm('chop')} />
-      <Dial id="plan.0.chopParts" cx={130} cy={88} r={10} />
-      {/* the logo: the free corner of the right column, under Bounce to Pad, in the wide and the narrow layout */}
+      <KeyCap x={10} y={75} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in ${parts} equal parts onto the pads after it. ${fills}`} onPress={() => onChop?.(parts)} />
+      {CHOP_PARTS.map((n, i) => <KeyCap key={n} x={108 + i * 21} y={75} width={17} height={26} text={String(n)} label={`Chop in ${n} parts`} on={parts === n} onPress={() => setParts(n)} />)}
+      <g data-chop-fills>{print(10, 115, fills)}</g>
       <g data-logo><UpRoughTingLogo x={width - 8 - 40 * UP_ROUGH_TING_LOGO_RATIO} y={70} width={40 * UP_ROUGH_TING_LOGO_RATIO} height={40} ink={TING_DARK} accent={TING_ACCENT} /></g>
     </Plate>
   );
@@ -438,16 +458,23 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
   );
 
   if (source === 1) {
-    const patch = (key: string) => `patch.${preset}.${key}`;
+    const patch = (key: string) => `synth.${preset - 1}.${key}`;
+    // Knob X and Knob Y of the box: each turns the control its choice names. Transpose travels two octaves on them.
+    const macros = (['knobX', 'knobY'] as const).map((knob) => {
+      const target = tingSynthKnob(d.config, preset - 1, knob), section = TING_SYNTH_GROUPS[target.group];
+      const label = `Knob ${knob.slice(-1)}: ${target.group === 'pad' || target.label.startsWith(section) ? target.label : `${section} ${target.label}`}`;
+      return { id: patch(target.key), label, name: label, travel: target.key === 'transpose' ? [-24, 24] as [number, number] : undefined };
+    });
     const norm = (key: string) => { const [min, max] = d.range(patch(key)); return max > min ? (d.get(patch(key)) - min) / (max - min) : 0; };
     const setNorm = (key: string, n: number) => { const [min, max] = d.range(patch(key)); d.set(patch(key), Math.round(min + clamp01(n) * (max - min))); };
     const sections: { title: string; ids: string[] }[] = [
       { title: `Pad ${padLabel(chosen)}`, ids: ['amplitude', 'pitch', 'pan', 'playMode', 'attack', 'release', 'rootNote', 'muteGroup'].map(id) },
-      { title: 'Macro knobs', ids: [`plan.${preset}.x`, `plan.${preset}.y`, `synth.${preset - 1}.knobX`, `synth.${preset - 1}.knobY`] },
-      { title: 'Pressure and age', ids: ['pressureToPitch', 'pressureToRate', 'pressureToCutoff', 'age'].map((k) => `synth.${preset - 1}.${k}`) },
+      { title: 'Knob X and Knob Y', ids: ['macro.0', 'macro.1', patch('knobX'), patch('knobY')] },
+      { title: 'Pressure and age', ids: ['pressureToPitch', 'pressureToRate', 'pressureToCutoff', 'age'].map(patch) },
     ];
-    for (const p of SYNTH_PATCH) {
-      const name = PATCH_TITLES[p.group] ?? p.group, last = sections[sections.length - 1];
+    for (const p of TING_SYNTH_CONTROLS) {
+      if (p.group === 'pad') continue; // the six of the table stand in the two sections above
+      const name = TING_SYNTH_GROUPS[p.group] ?? p.group, last = sections[sections.length - 1];
       if (last.title === name) last.ids.push(patch(p.key)); else sections.push({ title: name, ids: [patch(p.key)] });
     }
     const cw = 70, ch = 102, columns = Math.floor((width - 16) / cw), top = 134;
@@ -468,8 +495,8 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
     return (
       <Plate width={width} height={top + rows * ch + 4} title={title}>
         {header}
-        {print(10, 40, 'Synth preset', { opacity: 0.7 })}
-        {Array.from({ length: 12 }, (_, i) => <KeyCap key={i} x={10 + (i % 6) * 82} y={48 + Math.floor(i / 6) * 32} width={77} height={26} text={`Preset ${i + 1}`} label={`Synth preset ${i + 1}`} row="pad.synthPreset" on={preset === i + 1}
+        {print(10, 40, 'Synth sound', { opacity: 0.7 })}
+        {TING_SYNTH_NAMES.map((name, i) => <KeyCap key={i} x={10 + (i % 6) * 82} y={48 + Math.floor(i / 6) * 32} width={77} height={26} text={name} label={`Synth sound ${i + 1}: ${name}`} row="pad.synthPreset" on={preset === i + 1}
           onPress={() => d.set(id('synthPreset'), i + 1)} />)}
         <Plot x={gx(0)} y={28} width={gw} height={94} title="Oscillator" onDrag={() => {}}><path d={wavePath} fill="none" stroke={TING_INK} strokeWidth={1.6} /></Plot>
         <Plot x={gx(1)} y={28} width={gw} height={94} title="Filter" onDrag={(x, y) => { setNorm('cutoff', x); setNorm('resonance', 1 - (y - 0.15) / 0.6); }}>
@@ -482,13 +509,13 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
         }}>
           <path d={adsr.path} fill="none" stroke={TING_INK} strokeWidth={1.6} />{adsr.points.map(([x, y], i) => <React.Fragment key={i}>{grip(x, y)}</React.Fragment>)}
         </Plot>
-        {[0, 1, 2].map((n) => <Ring key={n} x={gx(n) + gw - 10} y={38} color={TING_INK} />)}
+        {tingSilent('pad.source') && [0, 1, 2].map((n) => <Ring key={n} x={gx(n) + gw - 10} y={38} color={TING_INK} />)}
         {placed.map(({ knob, heading, length, at: n }) => {
           const col = n % columns, x = 8 + col * cw, y = top + Math.floor(n / columns) * ch, run = Math.min(length, columns - col);
           return (
             <g key={knob}>
               {heading && <>{print(x + 4, y + 10, heading, { weight: 500 })}<line x1={x + 4} y1={y + 14} x2={x + run * cw - 6} y2={y + 14} stroke={TING_DARK} strokeWidth={0.75} opacity={0.4} /></>}
-              <Dial id={knob} cx={x + cw / 2} cy={y + 31} r={10} look={knob.startsWith('plan.') ? KNOB_ACCENT : KNOB_WHITE} />
+              {knob.startsWith('macro.') ? <Dial {...macros[Number(knob.slice(6))]} cx={x + cw / 2} cy={y + 31} r={10} look={KNOB_ACCENT} /> : <Dial id={knob} cx={x + cw / 2} cy={y + 31} r={10} />}
             </g>
           );
         })}
@@ -555,8 +582,8 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
   );
 };
 
-export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, waiting = [], onTapPads, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice, onPunch }) => {
-  /** patch and plan values: no place in the config yet */
+export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, waiting = [], onTapPads, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice, onPunch, onChop }) => {
+  /** plan values: no place in the config yet */
   const [local, setLocal] = useState<Record<string, number>>({});
   const [measured, setMeasured] = useState(1300);
   const host = useRef<HTMLDivElement>(null);
@@ -586,7 +613,7 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
       else if (id.startsWith('keys.')) change((now) => withTingKeys(now, key === 'scale' ? { scale: value } : key === 'key' ? { key: value } : { octave: value }));
       else setLocal((v) => ({ ...v, [id]: value }));
     },
-    name: (p) => (tingValue(config, 'pad', p, 'source') === 1 ? `Preset ${tingValue(config, 'pad', p, 'synthPreset')}` : names.get(tingValue(config, 'pad', p, 'sound')) ?? 'Empty'),
+    name: (p) => (tingValue(config, 'pad', p, 'source') === 1 ? TING_SYNTH_NAMES[tingValue(config, 'pad', p, 'synthPreset') - 1] : names.get(tingValue(config, 'pad', p, 'sound')) ?? 'Empty'),
   };
 
   // the desk never gets narrower than the width it is drawn for: below it the view scrolls sideways
@@ -595,10 +622,12 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
   const bw = Math.floor((W - 3 * 8) / 4), pw = Math.floor((bw - 26) / 3);
   const group = Math.floor(pad / TING_GROUP_PADS);
   const litPads = TING_KEY_PLACES.flatMap((place, front) => ((sounding[group] ?? 0) >> place & 1 ? [front] : []));
+  const [repeat, setRepeat] = useState(false);
+  const repeatPad = useTingRepeat(onPad, repeat, desk.get(REPEAT_TIMING));
   const pads: PadsProps = {
     sounding, waiting, keysOn: keys.on, onTapPads, onChoosePad, onSoundList,
     // shortcut: with Keys on the synth plays every note as the Keys pad, so a pad only chooses; play the pad itself when the synth has a way past Keys
-    onPad: (p, down) => { if (!down || !keys.on) onPad(p, down); }, // a release always: the pad can be held from before Keys went on
+    onPad: (p, down) => { if (!down || !keys.on) repeatPad(p, down); }, // a release always: the pad can be held from before Keys went on
   };
 
   return (
@@ -626,13 +655,13 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
               <div className="flex flex-wrap gap-2">
                 <KeysPlate width={W - 500 - 270 - 16} onKeys={onKeys} onNote={onNote} />
                 <PunchPlate width={500} onPunch={onPunch} />
-                <ToolsPlate width={270} />
+                <ToolsPlate width={270} repeat={repeat} onRepeat={setRepeat} onChop={onChop} />
               </div>
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
                   <KeysPlate width={W - 300 - 8} onKeys={onKeys} onNote={onNote} />
-                  <ToolsPlate width={300} />
+                  <ToolsPlate width={300} repeat={repeat} onRepeat={setRepeat} onChop={onChop} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <PunchPlate width={W} onPunch={onPunch} />

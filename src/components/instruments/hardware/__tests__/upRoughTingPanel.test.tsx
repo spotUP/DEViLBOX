@@ -164,9 +164,9 @@ describe('Up Rough Ting panel', () => {
     useInstrumentStore.setState({ instruments: [{ ...instrument, upRoughTing: { ...instrument.upRoughTing, sounds: [SOUND, { ...SOUND, number: 27, name: 'two' }] } }] });
     render(<UpRoughTingPanel instrumentId={ID} />);
     press('Sound');
-    expect(screen.getByText('2 of 2 sounds')).toBeTruthy();
+    expect(screen.getByText('14 of 14 sounds')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Find a sound by name or number'), { target: { value: 'tw' } });
-    expect(screen.getByText('1 of 2 sounds')).toBeTruthy();
+    expect(screen.getByText('2 of 14 sounds')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Find a sound by name or number'), { target: { value: '2' } });
     press('Hear 27 two');
     await waitFor(() => expect(synth.songAttack).toHaveBeenCalledWith('C2', undefined, 0.8));
@@ -182,6 +182,35 @@ describe('Up Rough Ting panel', () => {
     press('Hear 27 two');
     press('Use this sound');
     expect(stored().pad?.[0]?.sound).toBe(27);
+  });
+
+  it('the list gives a synth sound: the pad becomes a synth pad, Cancel puts the sample pad back, and a MIDI knob turns the preset of the pad', async () => {
+    const synth = fakeSynth();
+    engine.synth = synth;
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Sound');
+    press('Hear 1002 Wide Lead');
+    await waitFor(() => expect(synth.songAttack).toHaveBeenCalledWith('C2', undefined, 0.8));
+    expect(synth.applyConfig.mock.calls[0][0].pad[0]).toMatchObject({ source: 1, synthPreset: 3, sound: 1 });
+    press('Cancel');
+    expect(stored().pad?.[0]).toEqual({ sound: 1 });
+
+    press('Sound');
+    press('Hear 1002 Wide Lead');
+    press('Use this sound');
+    expect(stored().pad?.[0]).toMatchObject({ source: 1, synthPreset: 3 });
+    routeParameterToEngine('upRoughTing.synth.cutoff', 0);
+    await waitFor(() => expect(stored().synth?.[2]?.cutoff).toBe(0));
+    // a control without use stays as it is
+    routeParameterToEngine('upRoughTing.synth.wavePosition', 1);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(stored().synth?.[2]?.wavePosition).toBeUndefined();
+
+    // a sample from the same list makes it a sample pad again
+    press('Sound');
+    press('Hear 1 one');
+    press('Use this sound');
+    expect(stored().pad?.[0]?.source ?? 0).toBe(0);
   });
 
   it('Cancel of the list keeps a knob turned meanwhile, and hearing never stops the loops that run', async () => {
@@ -324,7 +353,7 @@ describe('Up Rough Ting panel', () => {
     expect(pack.close).not.toHaveBeenCalled();
     render(<UpRoughTingPanel instrumentId={ID} />);
     press('Sound');
-    expect(screen.getByText('50 of 50 sounds')).toBeTruthy();
+    expect(screen.getByText('62 of 62 sounds')).toBeTruthy();
     fireEvent.click(screen.getByText('tone 50'));
     expect(stored().sounds?.some((s) => s.name === 'tone 50')).toBe(true);
     useInstrumentStore.setState({ instruments: [] });
@@ -561,5 +590,25 @@ describe('Up Rough Ting logo', () => {
     const again = render(<UpRoughTingPanel instrumentId={ID} />);
     expect(again.container.querySelector('[data-row="pad.amplitude"]')).not.toBeNull();
     localStorage.clear();
+  });
+});
+
+describe('Up Rough Ting panel: Chop to Pads', () => {
+  it('fills the pads after the chosen one from the desktop view, and one Undo brings them all back', () => {
+    useHistoryStore.setState({ undoStack: [], redoStack: [] });
+    useInstrumentStore.setState((s) => ({ instruments: s.instruments.map((i) => ({ ...i, upRoughTing: { ...i.upRoughTing, pad: { 0: { sound: 1 }, 2: { pan: 3 }, 4: { sound: 1, pitch: 2 } } } })) }));
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Desktop view' }));
+    const before = stored().pad;
+    fireEvent.click(screen.getByRole('button', { name: 'Chop in 4 parts' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Chop one in 4 equal parts/ }));
+    // the sound is 150 frames
+    expect(stored().pad).toEqual({
+      0: { sound: 1 }, 1: { sound: 1, trimStart: 0, trimLength: 37 }, 2: { sound: 1, trimStart: 37, trimLength: 37 },
+      3: { sound: 1, trimStart: 74, trimLength: 37 }, 4: { sound: 1, trimStart: 111, trimLength: 39 },
+    });
+    expect(useHistoryStore.getState().undoStack).toHaveLength(1);
+    act(() => useTrackerStore.getState().undoEdit());
+    expect(stored().pad).toEqual(before);
   });
 });

@@ -155,10 +155,10 @@ describe('Up Rough Ting main effects, many at once', () => {
 });
 
 describe('Up Rough Ting main effects of a stored song', () => {
-  /** What the core gets for `effects`. */
+  /** What the core gets for `effects` of the master, block 2: the numbers start again in each block. */
   const played = (config: UpRoughTingConfig): number | undefined => {
     const id = UP_ROUGH_TING_PARAMS.master.findIndex((p) => p.key === 'effects');
-    return upRoughTingValues(config).filter((v) => v[2] === id).at(-1)?.[3];
+    return upRoughTingValues(config).filter((v) => v[0] === 2 && v[2] === id).at(-1)?.[3];
   };
   const on = (config: UpRoughTingConfig): number[] => [1, 2, 3, 4, 5, 6, 7].filter((kind) => tingEffectOn(config, kind));
 

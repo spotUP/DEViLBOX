@@ -27,11 +27,11 @@ const TEXT = 10;
 export const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 /**
- * The one rule for a control that makes no sound yet. `row` is `<block>.<key>`: the rows of UP_ROUGH_TING_SILENT, the whole
- * synth block (no voice reads it yet), and the blocks that are not stored at all (`patch`, `plan`).
+ * The one rule for a control that makes no sound yet. `row` is `<block>.<key>`: the rows of UP_ROUGH_TING_SILENT,
+ * and the block that is not stored at all (`plan`).
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export const tingSilent = (row: string): boolean => /^(synth|patch|plan)\./.test(row) || UP_ROUGH_TING_SILENT.has(row);
+export const tingSilent = (row: string): boolean => /^plan\./.test(row) || UP_ROUGH_TING_SILENT.has(row);
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const print = (x: number, y: number, text: string, opts: { color?: string; anchor?: 'start' | 'middle' | 'end'; size?: number; weight?: number; opacity?: number } = {}) => (

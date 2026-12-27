@@ -59,16 +59,16 @@ export const UpRoughTingSoundList: React.FC<UpRoughTingSoundListProps> = ({ padN
                 <tr key={s.number} onClick={() => onHear(s.number)} className={`cursor-pointer ${s.number === current ? 'bg-dark-bgActive text-text-primary' : 'text-text-primary hover:bg-dark-bgHover'}`}>
                   <td className={`${CELL} font-mono`}>{s.number}</td>
                   <td className={CELL}>{s.name}</td>
-                  <td className={CELL}>{s.loop === undefined ? '' : s.loop ? 'Loop' : 'Once'}</td>
+                  <td className={CELL}>{s.synth ? 'Synth' : s.loop === undefined ? '' : s.loop ? 'Loop' : 'Once'}</td>
                   <td className={`${CELL} font-mono`}>{s.tempo ? `${s.tempo} BPM` : ''}</td>
-                  <td className={`${CELL} font-mono`}>{s.seconds.toFixed(2)} s</td>
+                  <td className={`${CELL} font-mono`}>{s.synth ? '' : `${s.seconds.toFixed(2)} s`}</td>
                   <td className={`${CELL} text-right`}><Button size="sm" aria-label={`Hear ${s.number} ${s.name}`}>Hear</Button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <span className="text-[10px] text-text-muted">A click on a row, or Hear, puts the sound on the pad and plays it. Cancel puts the pad back as it was.</span>
+        <span className="text-[10px] text-text-muted">A click on a row, or Hear, puts the sound on the pad and plays it. A sound marked Synth makes the pad a synth pad. Cancel puts the pad back as it was.</span>
       </div>
       <ModalFooter>
         <Button variant="ghost" onClick={() => onClose(false)}>Cancel</Button>
