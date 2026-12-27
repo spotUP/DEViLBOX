@@ -68,6 +68,7 @@
 /* The shadow inherits: dark text inside a shadowed label drops it. */
 [data-format-treatments~="textShadow"] .ft2-btn,
 [data-format-treatments~="textShadow"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
+[data-format-treatments~="textShadow"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) :is(div, span), /* a child with a shadowed text class takes the shadow itself */
 [data-format-treatments~="textShadow"] body :where([class*="text-text-primary"], [class*="text-text-inverse"]) {
   text-shadow: none;
 }

@@ -354,6 +354,21 @@ const lum = (hex: string) => rgb(hex).reduce((a, b) => a + b, 0);
  * Every bevel pair of the look (buttons and fields, panel frame, bars) re-derived from its surface by tonalBevel.
  * A pair kept only for direction: a sunken pair (light edge darker) stays sunken, a flat pair (one colour) stays flat.
  */
+/** A selected list line must stand this far from the list it lies on (measured: under it the bar is lost in 26 looks). */
+export const LIST_SEL_APART = 1.5;
+/**
+ * Owner 2026-12-27 (SEQ-SELECTED-ROW-LOOK): the selected line of the order list and the instrument list is the
+ * pattern edit-row bar, not the accent (the accent is fitted as text on the panel, so as a fill it goes near black).
+ * Undefined when the bar does not stand LIST_SEL_APART from a list background or no text reads on it at TEXT_CONTRAST.
+ */
+export function listSelection(c: Partial<ThemeColors>, listBgs: readonly (string | undefined)[]): { bg: string; text: string } | undefined {
+  const bg = c.trackerRowCurrent;
+  if (!bg || !HEX_COLOR.test(bg)) return undefined;
+  if (listBgs.some((l) => !l || !HEX_COLOR.test(l) || contrastRatio(bg, l) < LIST_SEL_APART)) return undefined;
+  const text = [c.trackerCursorRowText, c.currentRowText, c.text, c.textInverse].find((t) => t && HEX_COLOR.test(t) && contrastRatio(t, bg) >= TEXT_CONTRAST);
+  return text ? { bg, text } : undefined;
+}
+
 function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>, ownPanel?: string): FormatThemeLayers {
   const v = layers.cssVars;
   const panel = colors.bgSecondary;
@@ -370,6 +385,11 @@ function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>, ow
   const scope = v['--ft-scope-trace'];
   const scopeBg = layers.treatments?.includes('panelFrame') ? panel : colors.trackerRowEven;
   if (scope && HEX_COLOR.test(scope) && scopeBg && HEX_COLOR.test(scopeBg)) out['--ft-scope-trace'] = fit(scope, [scopeBg], MUTED_CONTRAST, layers.palette);
+  // Selected list line: the pattern edit-row bar when it shows on both lists; else the stylesheet keeps the accent pair.
+  const sel = listSelection(colors, [out['--ft-side-bg'] ?? panel, colors.trackerRowEven]);
+  delete out['--ft-row-sel'];
+  delete out['--ft-row-sel-text'];
+  if (sel) Object.assign(out, { '--ft-row-sel': sel.bg, '--ft-row-sel-text': sel.text });
   const surfaces = { bevel: btnBg ?? panel, panel, bar: panel };
   for (const [name, surface] of Object.entries(surfaces)) {
     const light = v[`--ft-${name}-light`], dark = v[`--ft-${name}-dark`];

@@ -42,7 +42,9 @@ describe('pt23LookRegistry', () => {
     const [syn, mod] = [look(['uade_synmod']), look(['mod'])];
     expect(syn.layers?.treatments).toEqual(mod.layers?.treatments);
     expect(syn.layers?.font).toEqual(mod.layers?.font);
-    expect(Object.keys(syn.layers?.cssVars ?? {}).sort()).toEqual(Object.keys(mod.layers?.cssVars ?? {}).sort()); // no card button or label colours left over
+    // The selected list line (--ft-row-sel) is worked out per palette and is absent where the bar would be lost in the list.
+    const cardVars = (t: typeof syn) => Object.keys(t.layers?.cssVars ?? {}).filter((k) => !k.startsWith('--ft-row-sel')).sort();
+    expect(cardVars(syn)).toEqual(cardVars(mod)); // no card button or label colours left over
     const light = (hex: string) => Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
     const c = syn.colors;
     for (const face of [c.bg, c.bgTertiary, c.bgHover, c.bgActive]) expect(light(face)).toBeGreaterThanOrEqual(light(c.bgSecondary));
