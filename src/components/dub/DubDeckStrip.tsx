@@ -42,7 +42,7 @@ import { getToneEngine } from '@/engine/ToneEngine';
 import { Fader } from '@components/controls/Fader';
 import { moveButtonStyle, MOVE_COLOR, type MoveColor } from './moveButtonStyle';
 import { resolveDubTarget, isDubTargetChannel, describeDubTarget, dubVisibleChannelCount } from './dubTarget';
-import { CHANNEL_OPS } from './channelOps';
+import { CHANNEL_OPS, moveFullName } from './channelOps';
 import { DUB_ROLE_OPTIONS, channelRoleLabel } from './channelRoleLabels';
 import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
 import { setChannelRole } from '@/lib/dub/channelRole';
@@ -161,7 +161,7 @@ const GLOBAL_MOVES: Array<GlobalMove> = [
   { label: 'STOP!',  title: 'Transport Tape Stop — hold to slow tempo+pitch to floor (LibOpenMPT), releases on let go', moveId: 'transportTapeStop', color: MOVE_COLOR.error, kind: 'hold', group: 'hold' },
   { label: 'Reverse',  title: 'Reverse Echo — last 0.4 s of bus audio reversed and echoed',  moveId: 'reverseEcho',   color: MOVE_COLOR.highlight, kind: 'trigger', group: 'click', needsSend: true },
   { label: 'Backward', title: 'Backward Reverb — last 0.8 s reversed through full bus chain', moveId: 'backwardReverb', color: MOVE_COLOR.highlight,   kind: 'trigger', group: 'click', needsSend: true },
-  { label: 'Throw',    title: 'Echo Throw — sweep echo delay time (pitch whoosh)',  moveId: 'delayTimeThrow',  color: MOVE_COLOR.highlight, kind: 'trigger', group: 'click', needsSend: true },
+  { label: 'Whoosh',   title: 'Echo Throw — sweep echo delay time (pitch whoosh)',  moveId: 'delayTimeThrow',  color: MOVE_COLOR.highlight, kind: 'trigger', group: 'click', needsSend: true },
   { label: '380ms',  title: 'Tubby 380 — snap echo rate to 380 ms (click again to restore)',              moveId: 'delayPreset380',    color: MOVE_COLOR.secondary, kind: 'hold', group: 'rate' },
   { label: 'Dotted', title: 'Dotted — snap echo rate to dotted-8th, BPM-synced (click again to restore)', moveId: 'delayPresetDotted', color: MOVE_COLOR.secondary, kind: 'hold', group: 'rate' },
   { label: '1/4',    title: '1/4 — snap echo rate to quarter note, BPM-synced (click again to restore)',  moveId: 'delayPresetQuarter', color: MOVE_COLOR.secondary, kind: 'hold', group: 'rate' },
@@ -175,13 +175,13 @@ const GLOBAL_MOVES: Array<GlobalMove> = [
   { label: 'Filter',    title: 'Filter Drop — LPF sweeps down while held, opens on release',  moveId: 'filterDrop',  color: MOVE_COLOR.secondary,   kind: 'hold', group: 'hold', needsSend: true },
   { label: 'Dub Mute',   title: 'Dub Mute — silences the whole dub return while held (echo and reverb alike), then restores it on release. The dry mix and the transport keep running. For a tempo+pitch collapse use STOP! instead.', moveId: 'tapeStop', color: MOVE_COLOR.secondary, kind: 'hold', group: 'hold', needsSend: true },
   { label: 'Drop',         title: 'Master Drop — mutes dry signal while held; echo+spring tail survives', moveId: 'masterDrop',  color: MOVE_COLOR.error, kind: 'hold', group: 'hold', needsSend: true },
-  { label: 'Version Drop', title: 'Version Drop — mute all melodic channels (lead/chord/pad); leave bass + drums. Classic dub breakdown.', moveId: 'versionDrop', color: MOVE_COLOR.error,    kind: 'hold', group: 'hold' },
+  { label: 'Version',      title: 'Version Drop — mute all melodic channels (lead/chord/pad); leave bass + drums. Classic dub breakdown.', moveId: 'versionDrop', color: MOVE_COLOR.error,    kind: 'hold', group: 'hold' },
   { label: 'Riddim',       title: 'Riddim Section — drop to drums and bass, then the skank creeps back in soaked in echo on the next bar line. Keeps the lowest-register part even when role detection finds no bass.', moveId: 'riddimSection', color: MOVE_COLOR.error, kind: 'hold', group: 'hold' },
   { label: 'Toast',        title: 'Toast — route DJ mic into bus while held (auto-starts mic)', moveId: 'toast', color: MOVE_COLOR.success, kind: 'hold', group: 'hold' },
   { label: 'Siren',     title: 'Dub Siren — Rasta-box pitch-swept synth while held',           moveId: 'dubSiren',     color: MOVE_COLOR.warning,  kind: 'hold', group: 'hold' },
   { label: 'Scream',    title: 'Tubby Scream — reverb self-feedback, rising metallic cry',      moveId: 'tubbyScream',  color: MOVE_COLOR.error,    kind: 'hold', group: 'hold' },
   { label: 'Bass',      title: 'Osc Bass — self-oscillating LPF bass drone while held',         moveId: 'oscBass',      color: MOVE_COLOR.primary,  kind: 'hold', group: 'hold' },
-  { label: 'Crush Bass', title: 'Crush Bass — 3-bit quantize saw drone while held',             moveId: 'crushBass',    color: MOVE_COLOR.error, kind: 'hold', group: 'hold' },
+  { label: 'Crush',      title: 'Crush Bass — 3-bit quantize saw drone while held',             moveId: 'crushBass',    color: MOVE_COLOR.error, kind: 'hold', group: 'hold' },
   // A hold, not a toggle: "ghost should no be a toggle it should be a hold"
   // (2026-09-22). The move was already `kind: 'hold'`; only the row it sat in
   // promised click-on / click-off.
@@ -190,12 +190,12 @@ const GLOBAL_MOVES: Array<GlobalMove> = [
   // ── TOGGLE — click once to activate, click again to deactivate (hands-free) ──
   { label: 'Wide',       title: 'Stereo Doubler — 20ms cross-fed widening (toggle)',               moveId: 'stereoDoubler', color: MOVE_COLOR.highlight,   kind: 'hold', group: 'toggle', needsSend: true },
   { label: 'Wobble',     title: 'Tape Wobble — LFO on echo rate (toggle)',                         moveId: 'tapeWobble',   color: MOVE_COLOR.warning,  kind: 'hold', group: 'toggle', needsSend: true },
-  { label: 'Sub Harm',   title: 'Sub Harmonic — sub under the bass, as a pitched pulse or a continuous bed (toggle; pick the mode under the button)', moveId: 'subHarmonic', color: MOVE_COLOR.primary, kind: 'hold', group: 'toggle', needsSend: true },
+  { label: 'Harmonic',   title: 'Sub Harmonic — sub under the bass, as a pitched pulse or a continuous bed (toggle; pick the mode under the button)', moveId: 'subHarmonic', color: MOVE_COLOR.primary, kind: 'hold', group: 'toggle', needsSend: true },
   { label: 'Liquid',     title: 'Liquid Sweep — comb filter / phaser swirl on the bus return (toggle)', moveId: 'combSweep', color: MOVE_COLOR.secondary, kind: 'hold', group: 'toggle', needsSend: true },
   { label: 'Sweep',      title: 'EQ Sweep — resonant filter sweep (toggle)',                       moveId: 'eqSweep',      color: MOVE_COLOR.highlight, kind: 'hold', group: 'toggle', needsSend: true },
   { label: 'Ring',       title: 'Ring Mod — metallic ring modulation (toggle)',                    moveId: 'ringMod',      color: MOVE_COLOR.warning,     kind: 'hold', group: 'toggle', needsSend: true },
   { label: 'Starve',     title: 'Voltage Starve — bit-crush degradation (toggle)',                 moveId: 'voltageStarve', color: MOVE_COLOR.error,   kind: 'hold', group: 'toggle', needsSend: true },
-  { label: 'Ping-Pong', title: 'Mad Professor Ping-Pong — Ariwa SDE-3000 L/R asymmetric stereo delay (toggle)', moveId: 'madProfPingPong', color: MOVE_COLOR.highlight, kind: 'hold', group: 'toggle', needsSend: true },
+  { label: 'Bounce',    title: 'Mad Professor Ping-Pong — Ariwa SDE-3000 L/R asymmetric stereo delay (toggle)', moveId: 'madProfPingPong', color: MOVE_COLOR.highlight, kind: 'hold', group: 'toggle', needsSend: true },
 ];
 
 // Map color tokens to button class fragments. Keeps Tailwind's JIT happy —
@@ -211,8 +211,8 @@ const GLOBAL_MOVES: Array<GlobalMove> = [
  *
  * `auto-fill` + `1fr` gives every button the same width and, because all four
  * rows share the same track definition and the same container width, the same
- * COLUMN BOUNDARIES across rows. The 7rem floor is set by the longest label
- * ("Crush Bass", "Version Drop"); below that the row drops a column rather
+ * COLUMN BOUNDARIES across rows. The 7rem floor dates from the longest old
+ * labels ("Crush Bass", "Version Drop"; eight characters at most now); below that the row drops a column rather
  * than shrinking a button under its text.
  */
 const MOVE_ROW_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-1.5 flex-1 min-w-0';
@@ -1729,6 +1729,7 @@ export const DubDeckStrip: React.FC = () => {
                 } : {})}
                 {...hoverProps(`ALL · ${op.label} — ${op.title}${isHold ? ' (press-and-hold)' : ''}`)}
                 disabled={!busEnabled}
+                aria-label={`All channels: ${moveFullName(op.title)}`}
               >
                 {op.label}
               </button>
@@ -2342,6 +2343,7 @@ foldedIntoBar ? 'hidden' : deckHidden
                   }}
                   {...hoverProps(`${m.label} — ${m.title}${noSend ? ' — raise a CH send to hear' : ''}`)}
                   disabled={!busEnabled}
+                  aria-label={moveFullName(m.title)}
                 >
                   {m.label}
                 </button>
@@ -2369,6 +2371,7 @@ foldedIntoBar ? 'hidden' : deckHidden
                   onClick={() => handleRatePreset(m.moveId)}
                   {...hoverProps(`${m.label} — ${m.title}${isActive ? ' (active — click to restore)' : ''}`)}
                   disabled={!busEnabled}
+                  aria-label={moveFullName(m.title)}
                 >
                   {m.label}
                 </button>
@@ -2407,6 +2410,7 @@ foldedIntoBar ? 'hidden' : deckHidden
                   })()}
                   {...hoverProps(`${m.label} — ${m.title} (press-and-hold)${noSend ? ' — raise a CH send to hear' : ''}`)}
                   disabled={!busEnabled}
+                  aria-label={moveFullName(m.title)}
                 >
                   {m.label}
                 </button>
@@ -2445,6 +2449,7 @@ foldedIntoBar ? 'hidden' : deckHidden
                   }}
                   {...hoverProps(`${m.label} — ${m.title}${toggled ? ' (ON — click to stop)' : noSend ? ' (needs CH send)' : ' (click to toggle on)'}`)}
                   disabled={!busEnabled}
+                  aria-label={moveFullName(m.title)}
                 >
                   {m.label}
                 </button>

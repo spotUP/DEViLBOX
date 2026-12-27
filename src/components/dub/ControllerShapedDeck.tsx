@@ -37,6 +37,7 @@ import { getPresetById } from '@/midi/djControllerPresets';
 import { DUB_BUS_PARAMS } from '@/midi/performance/parameterRouter';
 import { useMIDIPresetStore } from '@/stores/useMIDIPresetStore';
 import { moveButtonStyle, MOVE_COLOR } from './moveButtonStyle';
+import { moveFullName } from './channelOps';
 import { isLatchingMove } from '@/engine/dub/latchingMoves';
 import {
   buildDeckBindings,
@@ -170,8 +171,12 @@ const SKIPPED_GROUPS: ReadonlySet<string> = new Set(['transport']);
  *
  * Every button row gets this exact track, so three rows of eight buttons are
  * three rows of the same height whatever each happens to contain.
+ *
+ * 24 px, the height of every other control (owner 2026-12-13 "All to 24px"), and the Mute row
+ * has it too. At 32 px for three rows and a content-high Mute row the deck was 658 px in a
+ * window that shows 639, so the Mute row was cut at its lower edge (2026-12-27).
  */
-const BUTTON_ROW_TRACK = '2rem';
+const BUTTON_ROW_TRACK = '1.5rem';
 
 /** Past this much movement the gesture was a turn, not a press. */
 const TURN_SLOP = 4;
@@ -397,12 +402,15 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
 
     const { move, channelId } = target;
     const caption = channelId === undefined ? move.label : `${move.label} ${channelId + 1}`;
+    const fullName = channelId === undefined ? moveFullName(move.title) : `${moveFullName(move.title)} ${channelId + 1}`;
     const where = channelId === undefined ? '' : ` — channel ${channelId + 1}`;
     const title = `${caption} — ${move.title}${where}`;
     const lit = moveButtonStyle(move.color, isActive(target) || isLatched(target), size);
-    // A caption wider than its column is cut with an ellipsis (the title has
-    // the whole name): it used to run over the next button.
-    const cls = `${lit.className} w-full h-full min-w-0 overflow-hidden text-ellipsis`;
+    // No ellipsis (owner 2026-12-27 "Shorter names"): the labels are short enough to fit, and the
+    // narrow side padding gives a two-unit button eight characters from a 900 px deck up. The full
+    // name is the accessible name and leads the hover hint. overflow-hidden only keeps a caption
+    // off the next button below that width.
+    const cls = `${lit.className} w-full h-full min-w-0 overflow-hidden !px-1`;
 
     // A latching move is a hold whose next CLICK ends it. Mute is the one
     // nobody wants to keep a finger on: a click mutes for as long as the click
@@ -417,6 +425,7 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
           onClick={() => api.latchToggle(move.moveId, channelId)}
           title={`${title} (click to mute, click again to unmute)`}
           disabled={!busEnabled}
+          aria-label={fullName}
         >
           {caption}
         </button>
@@ -431,6 +440,7 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
           {...api.holdButtonProps(move.moveId, channelId)}
           title={`${title} (press-and-hold)`}
           disabled={!busEnabled}
+          aria-label={fullName}
         >
           {caption}
         </button>
@@ -447,6 +457,7 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
         }}
         title={title}
         disabled={!busEnabled}
+        aria-label={fullName}
       >
         {caption}
       </button>
@@ -601,13 +612,12 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
    */
   const leftRowTracks = useMemo(() => {
     const rows = [...new Set(leftPlacements.map((p) => p.control.y))].sort((a, b) => a - b);
-    const tallest = Math.max(...rows, 0);
     return rows.map((y) => {
       const kinds = new Set(leftPlacements.filter((p) => p.control.y === y).map((p) => p.control.type));
       if (kinds.has('fader')) return 'minmax(9rem, 1fr)';
       if (kinds.has('encoder')) return 'auto';
       // Every button row gets the SAME track, so they cannot drift apart.
-      return y === tallest ? 'auto' : BUTTON_ROW_TRACK;
+      return BUTTON_ROW_TRACK;
     }).join(' ');
   }, [leftPlacements]);
 
@@ -660,7 +670,7 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-2 pb-1.5 border-b border-dark-border">
+    <div className="flex flex-col gap-1.5 pb-1.5 border-b border-dark-border">
       <div className="flex items-center gap-2 text-[10px] font-mono">
         <span className="text-text-muted">{layout.manufacturer} {layout.name}</span>
         {hasLayerB && (

@@ -24,8 +24,11 @@ export const CHANNEL_OPS: Array<{ label: string; title: string; moveId: string; 
   { label: 'Float', title: 'Skank Float — same capture at a dotted quarter (1.5 × beat). The repeats drift 3:2 against the pulse so the echo floats at two-thirds tempo.', moveId: 'skankFloatThrow', color: MOVE_COLOR.highlight, kind: 'trigger' },
   { label: '✦',    title: 'Dub Stab — short-sharp echo kiss',                 moveId: 'dubStab',         color: MOVE_COLOR.highlight,  kind: 'trigger' },
   { label: 'Build', title: 'Echo Build Up — open this channel\'s dub send over two bars so the echoes pile up, then mute the dry source and let the delays carry alone.', moveId: 'echoBuildUp', color: MOVE_COLOR.primary, kind: 'trigger' },
-  { label: 'Emph',  title: 'Bass Emphasis — make the bass line already playing hit harder, rather than adding a new one.', moveId: 'bassEmphasis', color: MOVE_COLOR.primary, kind: 'hold' },
+  { label: 'Boost', title: 'Bass Emphasis — make the bass line already playing hit harder, rather than adding a new one.', moveId: 'bassEmphasis', color: MOVE_COLOR.primary, kind: 'hold' },
 ];
 
 /** Move ids of the per-channel ops, for surfaces that only need to know "is this one". */
+/** A move's full name: the part of its title before the dash. Hover hint and accessible name; the button shows the short label. */
+export const moveFullName = (title: string): string => title.split(' — ')[0];
+
 export const CHANNEL_OP_MOVE_IDS: ReadonlySet<string> = new Set(CHANNEL_OPS.map(op => op.moveId));

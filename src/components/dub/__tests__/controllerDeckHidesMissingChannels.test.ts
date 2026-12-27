@@ -72,8 +72,9 @@ describe('the controller deck keeps every part inside its own column', () => {
     expect(shaped).toContain('[&_.knob-container]:!w-full [&_.knob-label]:whitespace-normal');
   });
 
-  it('a move caption wider than its button is cut, not drawn over the neighbour', () => {
-    expect(shaped).toContain('w-full h-full min-w-0 overflow-hidden text-ellipsis');
+  it('a move caption stays inside its button and is never cut with dots', () => {
+    expect(shaped).toContain('w-full h-full min-w-0 overflow-hidden !px-1');
+    expect(shaped).not.toContain('text-ellipsis');
   });
 
   it('the master strip ends at the fader row, above the ninth select button', () => {
