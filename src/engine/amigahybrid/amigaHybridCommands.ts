@@ -332,7 +332,18 @@ export function hybridTypedCode(
 
 /* ---- acid note (command 0x12) as the accent and slide marks of the flag columns ---- */
 
-type FlagCell = Partial<Record<Td3FlagKey, number>> & { effTyp?: number; eff?: number };
+/**
+ * The grid fields of the extra commands of a cell: command, first and second parameter. The first command has effTyp, eff and
+ * eff2, so each extra takes the next two effect columns of the grid cell; their second effTyp stays unused.
+ */
+export const HYBRID_EXTRA_FIELDS = [['effTyp3', 'eff3', 'eff4'], ['effTyp5', 'eff5', 'eff6'], ['effTyp7', 'eff7', 'eff8']] as const;
+const UNUSED_FIELDS = ['effTyp2', 'effTyp4', 'effTyp6', 'effTyp8'] as const;
+
+type FlagCell = Partial<Record<Td3FlagKey | 'effTyp' | 'eff' | 'eff2' | (typeof HYBRID_EXTRA_FIELDS)[number][number] | (typeof UNUSED_FIELDS)[number], number>>;
+
+/** The first command of the cell without a command, 0 for the one of every cell and from 1 the extra ones; -1: all four are taken. */
+const freeCommand = (cell: FlagCell): number =>
+  !cell.effTyp && !cell.eff ? 0 : HYBRID_EXTRA_FIELDS.findIndex(([command, p1]) => !cell[command] && !cell[p1]) + 1 || -1;
 
 /** The marks of a stored cell: 1 accent, 2 slide, 3 both; 0 for every other cell (an acid note without a mark stays a command). */
 export function hybridAcidOfBytes(command: number, p1: number, p2: number): number {
@@ -341,13 +352,33 @@ export function hybridAcidOfBytes(command: number, p1: number, p2: number): numb
 
 /**
  * The second parameter byte of command 0x12 that the marks of a grid cell stand for; 0 without marks. Null when the file
- * cannot hold them: a cell has one command, so marks beside another command, or a mark the player does not have
- * (mute, hammer, tie), are not saved and the export names the cell.
+ * cannot hold them: the marks take a command of their own, so marks beside four other commands, or a mark the player does
+ * not have (mute, hammer, tie), are not saved and the export names the cell.
  */
 export function hybridAcidOfCell(cell: FlagCell): number | null {
   const acid = (cellHasTd3Flag(cell, TD3_FLAG_ACCENT) ? 1 : 0) | (cellHasTd3Flag(cell, TD3_FLAG_SLIDE) ? 2 : 0);
   if (TD3_FLAG_KEYS.some((k) => (cell[k] ?? 0) > TD3_FLAG_SLIDE)) return null;
-  return acid && (cell.effTyp || cell.eff) ? null : acid;
+  return acid && freeCommand(cell) < 0 ? null : acid;
+}
+
+/** How many extra commands per cell the file needs for this cell. */
+export function hybridExtrasOfCell(cell: FlagCell): number {
+  const used = Math.max(0, ...HYBRID_EXTRA_FIELDS.map(([command, p1], i) => (cell[command] || cell[p1] ? i + 1 : 0)));
+  return hybridAcidOfCell(cell) ? Math.max(used, freeCommand(cell)) : used;
+}
+
+/**
+ * The commands of a grid cell as the file has them behind note, instrument and volume, for a file with `extras` extra commands
+ * per cell. The accent and slide marks are command 0x12 in the first free place. Null when they do not all fit.
+ */
+export function hybridCommandsOfCell(cell: FlagCell, extras: number): number[] | null {
+  const acid = hybridAcidOfCell(cell);
+  if (acid === null || UNUSED_FIELDS.some((f) => cell[f]) || hybridExtrasOfCell(cell) > extras) return null;
+  // A column clears its command through effTyp and the first parameter: the second one goes with them.
+  const commands = [['effTyp', 'eff', 'eff2'] as const, ...HYBRID_EXTRA_FIELDS.slice(0, extras)]
+    .map(([command, p1, p2]) => [cell[command] ?? 0, cell[p1] ?? 0, cell[command] || cell[p1] ? cell[p2] ?? 0 : 0]);
+  if (acid) commands[freeCommand(cell)] = [HYBRID_ACID_NOTE, 0, acid];
+  return commands.flatMap(([command, p1, p2], i) => (i ? [command, 0, p1, p2] : [command, p1, p2]));
 }
 
 /** The words of the marks of a cell, for the hover help and the MCP cell text; '' without marks. */

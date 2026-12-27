@@ -280,7 +280,8 @@ function acidModel(v: Voice, notes: AcidNote[], blocks: number, length = SLICE):
   const FULL = 255 * 0x808080, high = (x: number) => Math.floor(x / 65536);
   /** A capacitor: each slice takes the same share of what is left. */
   const fall = (level: number, part: number) => level - high(level) * part - high((level % 65536) * part);
-  let push = fullPush, phase = 0xc0000000, y = [0, 0, 0, 0], bass = 0, filterLevel = 0, lost = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false;
+  const y = [0, 0, 0, 0];
+  let push = fullPush, phase = 0xc0000000, bass = 0, filterLevel = 0, lost = 0, charge = 0, slideLevel = 0, slideFrom = 0, slideNow = 0, note = 0, accented = false;
   /** The steps of the four stages, the feedback and the loudness, as they are in this run. */
   let now: number[] | undefined;
   const out: number[][] = [[], []];
@@ -1120,7 +1121,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
 // ------------------------------------------------------------------ the song layer
 
 /** One cell: note, instrument, volume column, command with its two parameter bytes. */
-type Cell = [note?: number, instrument?: number, volume?: number, command?: number];
+type Cell = [note?: number, instrument?: number, volume?: number, command?: number, ...extras: number[]];
 const OFF = 97;
 const PLACE = { orders: 0x100, patterns: 0x140, effects: 0x180, cells: 0x3000 };
 /** The public state's trace fields in the work memory, and the position part of a trace. */
@@ -1130,15 +1131,17 @@ const SAMPLE_VOICE: Voice = { sample: saw, loop: 1024 };
 const ACID_VOICE: Voice = { sample: [0], loop: 0, acid: { cutoff: 128, decay: 64, slide: 40 } };
 const SYNTH_VOICE: Voice = { sample: [0], loop: 0, synth: { wave1: SAW } };
 
-interface Score { patterns: Cell[][][]; orders?: number[]; restart?: number; speed?: number; tempo?: number }
+/** `extras`: extra commands per cell, format version 2. */
+interface Score { extras?: number; patterns: Cell[][][]; orders?: number[]; restart?: number; speed?: number; tempo?: number }
 
 /** Memory with a playable song: patterns[p][row][track]. */
-function scored(voices: Voice[], { patterns, orders = patterns.map((_, i) => i), restart = 0, speed = 4, tempo = SLICE }: Score, length = SLICE): Buffer {
+function scored(voices: Voice[], { patterns, orders = patterns.map((_, i) => i), restart = 0, speed = 4, tempo = SLICE, extras = 0 }: Score, length = SLICE): Buffer {
   const ram = song(voices, length);
   const f = ram.subarray(SONG);
   f.write('HYB1', 0, 'latin1');
-  f.writeUInt16BE(1, 0x04);
+  f.writeUInt16BE(extras ? 2 : 1, 0x04);
   f[0x0c] = 6;
+  f[0x0d] = extras;
   [patterns.length, orders.length, restart].forEach((n, i) => f.writeUInt16BE(n, 0x12 + i * 2));
   f[0x18] = speed;
   f.writeUInt16BE(tempo, 0x1a);
@@ -1151,9 +1154,9 @@ function scored(voices: Voice[], { patterns, orders = patterns.map((_, i) => i),
   patterns.forEach((rows, i) => {
     f.writeUInt32BE(at, PLACE.patterns + i * 8);
     f.writeUInt16BE(rows.length, PLACE.patterns + i * 8 + 4);
-    for (const row of rows) for (let t = 0; t < voices.length; t++, at += 6) {
-      const [note = 0, instrument = 0, volume = 0, command = 0] = row[t] ?? [];
-      f.set([note, instrument, volume, command >> 16, command >> 8 & 255, command & 255], at);
+    for (const row of rows) for (let t = 0; t < voices.length; t++, at += 6 + extras * 4) {
+      const [note = 0, instrument = 0, volume = 0, command = 0, ...more] = row[t] ?? [];
+      f.set([note, instrument, volume, command >> 16, command >> 8 & 255, command & 255, ...more.flatMap((c) => [c >> 16, 0, c >> 8 & 255, c & 255])], at);
     }
   });
   return ram;
@@ -1338,6 +1341,27 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
     const notes = line(ACID_VOICE, [[25, 1, 0, 0x120001], [30, 0, 0, 0x120002]], 5);
     expect(notes.map((v) => v.accent)).toEqual([1, 1, 1, 1, 0]);
     expect(notes[4].note).toBe(30);
+  });
+
+  it('runs a Slide in the second column beside another command in the first, on every tick', () => {
+    const cutoff = SYNTH.wave1 + 8, set = 0x100000 | cutoff << 8 | 100, slide = 0x110000 | cutoff << 8 | 0xf6; // -10 per tick
+    const rows = (extras: number, ...second: number[]) => line(SYNTH_VOICE, [[49, 1, 0, set], [0, 0, 0, 0x044020, ...second], [0, 0, 0, 0]], 12, { extras });
+    const [alone, both, last] = [rows(0), rows(1, slide), rows(3, 0, 0, slide)];
+    expect(alone.map((v) => v.patch[cutoff])).toEqual(Array(12).fill(100));
+    expect(both.map((v) => v.patch[cutoff])).toEqual([100, 100, 100, 100, 90, 80, 70, 60, 60, 60, 60, 60]);
+    expect(both.map((v) => v.bend)).toEqual(alone.map((v) => v.bend)); // the vibrato of the first column is still there
+    expect(alone.some((v) => v.bend !== 0)).toBe(true);
+    expect(last.map((v) => v.patch[cutoff])).toEqual(both.map((v) => v.patch[cutoff]));
+    // Two tracks: the cells of the second one are found behind the extra commands of the first.
+    const { states } = play(scored([SYNTH_VOICE, SYNTH_VOICE], { extras: 1, patterns: [[[[49, 1, 0, set, slide], [52, 2, 0, set]]]] }), 2, 4);
+    expect(states[3].voices.map((v) => [v.note, v.patch[cutoff]])).toEqual([[49, 60], [52, 100]]);
+  });
+
+  it('finds the accent and slide of an acid note in an extra column', () => {
+    const cutoff = 0x110000 | 1 << 8 | 1;
+    const notes = line(ACID_VOICE, [[25, 1, 0, cutoff, 0, 0x120001], [30, 0, 0, cutoff, 0x120002], [30, 0, 0, 0x120000, 0x120001, 0x120002]], 9, { extras: 2 });
+    const plain = line(ACID_VOICE, [[25, 1, 0, 0x120001], [30, 0, 0, 0x120002], [30, 0, 0, 0x120003]], 9);
+    for (const key of ['on', 'note', 'accent', 'stage'] as const) expect(notes.map((v) => v[key]), key).toEqual(plain.map((v) => v[key]));
   });
 
   it('an instrument without a note keeps its own note sounding and ends that of another', () => {
@@ -1898,6 +1922,20 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
     expect([delays(1, [0, 1]), delays(1, [1, 0]), delays(2, [1, 1]), delays(3, [1, 1, 0, 0, 1, 0])]).toEqual(Array(4).fill('delay time is zero'));
   });
 
+  it('takes 1 to 3 extra commands in format version 2, and in them only commands every column can hold', () => {
+    const song = (extras: number, ...more: number[]) => file([SAMPLE_VOICE], { extras, patterns: [[[[49, 1, 0, 0x060001, ...more]], [[OFF]]]] });
+    const extra = (command: number) => verdict(song(1, command));
+    expect([1, 2, 3].map((n) => verdict(song(n, 0x110110)))).toEqual(['ok', 'ok', 'ok']);
+    expect(verdict(song(4))).toBe('not 1 to 3 extra commands per cell');
+    const with2 = (at: number, value: number) => { const f = song(1, 0x110110); f[at] = value; return verdict(f); };
+    expect(with2(0x0d, 0)).toBe('not 1 to 3 extra commands per cell');
+    expect([with2(0x05, 3), with2(0x05, 1)]).toEqual(['unknown format version', 'reserved header byte is not zero']);
+    expect(with2(PLACE.cells + 7, 1)).toBe('reserved byte of an extra command is not zero');
+    expect([0x030000, 0x090001, 0x150001, 0x180001].map(extra)).toEqual(Array(4).fill('command that only the first column can hold'));
+    expect([0x000001, 0x0b0001, 0x0f0000, 0x1c0000, 0x120004].map(extra).filter((v) => v === 'ok')).toEqual([]);
+    expect([0, 0x040048, 0x100110, 0x120003, 0x1b0001].map(extra)).toEqual(Array(5).fill('ok'));
+  });
+
   it('rejects cells the player cannot play', () => {
     const cell = (c: Cell) => verdict(file([SAMPLE_VOICE], { patterns: [[[c]]] }));
     expect([[98], [1, 2], [0, 0, 66], [0, 0, 0, 1], [0, 0, 0, 0x0b0001], [0, 0, 0, 0x0d0000], [0, 0, 0, 0x0e0000], [0, 0, 0, 0x0f0000], [0, 0, 0, 0x120004],
@@ -1959,6 +1997,14 @@ describe.skipIf(!TOOLS || !existsSync('/usr/bin/cc'))('Amiga hybrid samples at t
     expect(g[patch + PATCH.switches]).toBe(1);
     expect([0, 1, 2].map((row) => g.readUInt16BE(PLACE.cells + row * 6 + 4))).toEqual([4, 0xfffe, 0xffff]);
     expect(g.length).toBe(g.readUInt32BE(0x38));
+  });
+
+  it('doubles the offsets in the extra columns too', () => {
+    const f = file([{ ...SAMPLE_VOICE, rate: RATE }], { extras: 2, patterns: [[[[49, 1, 0, 0x0a0002, 0x060003, 0x1bffff]], [[49, 1, 0, 0, 0x0a0100]]]] });
+    const g = doubled(f);
+    expect([4, 8, 12, 14 + 4, 14 + 8].map((at) => g.readUInt16BE(PLACE.cells + at))).toEqual([4, 3, 0xfffe, 0, 0x200]);
+    const high = file([{ ...SAMPLE_VOICE, rate: 33488 }], { extras: 1, patterns: [[[[49, 1, 0, 0, 0x0a0001]]]] });
+    expect(() => doubled(high)).toThrow();
   });
 
   it('steps through the same places', () => {

@@ -32,11 +32,8 @@ static int above(const unsigned char *bytes, const unsigned char *limits, int co
   return 0;
 }
 
-static const char *bad_cell(const unsigned char *cell, unsigned instruments, unsigned long orders) {
-  unsigned command = cell[3], first = cell[4], second = cell[5];
-  if (cell[0] > 97) return "note above 97";
-  if (cell[1] > instruments) return "cell names an instrument that does not exist";
-  if (cell[2] > 65) return "volume above 65";
+static const char *bad_command(unsigned command, const unsigned char *parameters, unsigned long orders) {
+  unsigned first = parameters[0], second = parameters[1];
   switch (command) {
     case 0x00:
       return first || second ? "parameter without a command" : 0;
@@ -46,7 +43,7 @@ static const char *bad_cell(const unsigned char *cell, unsigned instruments, uns
       if (first) return "unused parameter byte is not zero";
       return second ? 0 : "speed 0";
     case 0x0B:
-      return w16(cell + 4) >= orders ? "jump behind the order list" : 0;
+      return w16(parameters) >= orders ? "jump behind the order list" : 0;
     case 0x0E:
       return first || second ? 0 : "tempo 0";
     case 0x12:
@@ -57,6 +54,22 @@ static const char *bad_cell(const unsigned char *cell, unsigned instruments, uns
   if (command >= 0x13 && command <= 0x1A && first) return "unused parameter byte is not zero";
   if (command == 0x1A && second > 15) return "pattern loop above 15 rounds";
   return command > 0x1B ? "unknown command" : 0;
+}
+
+/* `extras` more commands stand behind the six bytes of a cell, four bytes each: command, 0, two parameters. */
+static const char *bad_cell(const unsigned char *cell, unsigned instruments, unsigned long orders, unsigned extras) {
+  const unsigned char *extra = cell + 6;
+  const char *bad = bad_command(cell[3], cell + 4, orders);
+  if (cell[0] > 97) return "note above 97";
+  if (cell[1] > instruments) return "cell names an instrument that does not exist";
+  if (cell[2] > 65) return "volume above 65";
+  for (; !bad && extras; extras--, extra += 4) {
+    if (extra[1]) return "reserved byte of an extra command is not zero";
+    /* these decide how the note of the cell starts, and the player looks for them in the first command only */
+    if (extra[0] == 0x03 || extra[0] == 0x09 || extra[0] == 0x15 || extra[0] == 0x18) return "command that only the first column can hold";
+    bad = bad_command(extra[0], extra + 2, orders);
+  }
+  return bad;
 }
 
 /* Wavetable block, hy_waves.s: 1 to 8 wavetables of 2 to 64 frames with 2^n levels each, 2048 levels at most. */
@@ -81,12 +94,13 @@ static const char *bad_wavetables(const unsigned char *f, unsigned long length) 
 
 const char *hy_validate(const unsigned char *f, unsigned long length) {
   unsigned long flags, period, block, orders, patterns, at, i, n, data;
-  unsigned tracks, instruments, wavetables;
+  unsigned tracks, instruments, wavetables, version, extras, cell;
   const char *bad;
 
   if (length < HEADER) return "shorter than its header";
   if (f[0] != 'H' || f[1] != 'Y' || f[2] != 'B' || f[3] != '1') return "not a hybrid song";
-  if (w16(f + 0x04) != 1) return "unknown format version";
+  version = (unsigned)w16(f + 0x04);
+  if (version != 1 && version != 2) return "unknown format version";
   if (w32(f + 0x38) != length) return "file length differs from the header";
   flags = w16(f + 0x06);
   period = w16(f + 0x08);
@@ -95,7 +109,10 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
   instruments = f[0x11];
   patterns = w16(f + 0x12);
   orders = w16(f + 0x14);
-  if (flags & ~7ul || f[0x0D] || f[0x19] & 0xE0 || w32(f + 0x1C)) return "reserved header byte is not zero";
+  extras = f[0x0D];
+  cell = 6 + extras * 4;
+  if (flags & ~7ul || (version == 1 && extras) || f[0x19] & 0xE0 || w32(f + 0x1C)) return "reserved header byte is not zero";
+  if (version == 2 && (!extras || extras > 3)) return "not 1 to 3 extra commands per cell";
   if (!(period == 124 && block == 572) && !(period == 161 && block == 440)) return "unknown period or block length";
   if (f[0x0C] < 2 || f[0x0C] > 6 || f[0x0C] == 5) return "unknown target processor";
   if (!tracks || !instruments || !patterns || !orders) return "no tracks, instruments, patterns or order list";
@@ -121,9 +138,9 @@ const char *hy_validate(const unsigned char *f, unsigned long length) {
     if (w16(f + at + 6)) return "reserved pattern byte is not zero";
     data = w32(f + at);
     n *= tracks;
-    if (outside(data, n * 6, length)) return "pattern data outside the file";
-    for (; n; n--, data += 6)
-      if ((bad = bad_cell(f + data, instruments, orders)) != 0) return bad;
+    if (outside(data, n * cell, length)) return "pattern data outside the file";
+    for (; n; n--, data += cell)
+      if ((bad = bad_cell(f + data, instruments, orders, extras)) != 0) return bad;
   }
 
   if ((bad = bad_wavetables(f, length)) != 0) return bad;

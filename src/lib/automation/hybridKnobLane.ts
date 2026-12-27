@@ -138,7 +138,7 @@ export function cellsFromLane(lane: HybridLane, knob: HybridKnob, cells: readonl
     } else if (p) wanted = segmentCommand(lane, p, points[next], row, afterCell(now, cell, knob, 0), knob);
     if (wanted) {
       const filled: TrackerCell = { ...cell, effTyp: wanted.command, eff: knob.parameter, eff2: wanted.p2 };
-      if (cell.effTyp || cell.eff || hybridAcidOfCell(filled) === null) refused.push(row);
+      if (cell.effTyp || cell.eff || hybridAcidOfCell(cell) !== 0) refused.push(row);
       else cell = filled;
     }
     now = playRow(now, cell, knob, knob.ticks[row]).at(-1) ?? now;

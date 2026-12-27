@@ -703,7 +703,7 @@ int hy_wasm_mix_block(unsigned char *out) {
 int hy_wasm_describe(const unsigned char *f, int *out) {
   const int instruments = f[0x11], patterns = (int)w16(f + 0x12), orders = (int)w16(f + 0x14);
   int i, n = 0;
-  if (!out) return 11 + orders + 2 * patterns + 2 * instruments;
+  if (!out) return 11 + orders + 2 * patterns + 2 * instruments + 1;
   out[n++] = (int)w16(f + 0x06);
   out[n++] = (int)w16(f + 0x08);
   out[n++] = f[0x10];
@@ -725,22 +725,24 @@ int hy_wasm_describe(const unsigned char *f, int *out) {
     out[n++] = f[w32(f + 0x2C) + i * 24];
     out[n++] = (int)w32(f + w32(f + 0x2C) + i * 24 + 4);
   }
+  out[n++] = f[0x0D]; /* extra commands per cell */
   return n;
 }
 
-/* A cell as the grid shows it: the file's six bytes, its volume 1-65 as the volume column's $10-$50. */
-void hy_wasm_decode_cells(const unsigned char *cells, int count, unsigned char *grid) {
-  for (int i = 0; i < count * 6; i++) grid[i] = i % 6 == 2 && cells[i] ? cells[i] + 15 : cells[i];
+/* A cell as the grid shows it: the file's bytes (six, and four for each extra command), its volume 1-65 as the volume column's $10-$50. */
+void hy_wasm_decode_cells(const unsigned char *cells, int count, unsigned char *grid, int extras) {
+  const int size = 6 + 4 * extras;
+  for (int i = 0; i < count * size; i++) grid[i] = i % size == 2 && cells[i] ? cells[i] + 15 : cells[i];
 }
 
 /* Back; 0 when the player has no such cell (a command typed halfway). */
-int hy_wasm_encode_cell(const unsigned char *grid, int instruments, int orders, unsigned char *cell) {
-  memcpy(cell, grid, 6);
+int hy_wasm_encode_cell(const unsigned char *grid, int instruments, int orders, unsigned char *cell, int extras) {
+  memcpy(cell, grid, 6 + 4 * extras);
   if (grid[2]) {
     if (grid[2] < 0x10) return 0;
     cell[2] = grid[2] - 15;
   }
-  return !bad_cell(cell, (unsigned)instruments, (unsigned long)orders);
+  return !bad_cell(cell, (unsigned)instruments, (unsigned long)orders, (unsigned)extras);
 }
 
 /* ---- the parameters of a file, for the editors ---- */
@@ -867,10 +869,10 @@ static unsigned long put(unsigned char *out, unsigned long *end, const unsigned 
 
 /* The song `f` with other tracks, orders and patterns; its settings, instruments, samples, effects and names stay.
  * shape: tracks, patterns, orders; for each track the track of `f` it was, or -1; the order list; the rows of each
- * pattern. cells: all patterns, one after the other. The new length; out NULL only measures. */
+ * pattern; the extra commands per cell. cells: all patterns, one after the other. The new length; out NULL only measures. */
 unsigned long hy_wasm_reshape(const unsigned char *f, const int *shape, const unsigned char *cells, unsigned char *out) {
   const int tracks = shape[0], patterns = shape[1], orders = shape[2], count = f[0x11];
-  const int *was = shape + 3, *order = was + tracks, *rows = order + orders;
+  const int *was = shape + 3, *order = was + tracks, *rows = order + orders, extras = rows[patterns];
   const unsigned char *pans = f + w32(f + 0x20), *old = f + w32(f + 0x2C);
   unsigned long end = HEADER, at, table;
   int i, j;
@@ -909,12 +911,14 @@ unsigned long hy_wasm_reshape(const unsigned char *f, const int *shape, const un
   table = put(out, &end, 0, (unsigned long)patterns * 8);
   put32(out, 0x28, table);
   for (i = 0; i < patterns; i++) {
-    const unsigned long size = (unsigned long)rows[i] * tracks * 6;
+    const unsigned long size = (unsigned long)rows[i] * tracks * (6 + 4 * extras);
     put32(out, table + i * 8, put(out, &end, cells, size));
     put32(out, table + i * 8 + 4, (unsigned long)rows[i] << 16);
     cells += size;
   }
   if (out) {
+    out[0x05] = extras ? 2 : 1; /* without extra commands the version every player reads */
+    out[0x0D] = (unsigned char)extras;
     out[0x10] = (unsigned char)tracks;
     put32(out, 0x12, (unsigned long)patterns << 16 | (unsigned long)orders);
     if ((int)w16(f + 0x16) >= orders) out[0x16] = out[0x17] = 0;

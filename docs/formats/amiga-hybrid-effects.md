@@ -1,7 +1,8 @@
 # Amiga Hybrid pattern commands (.hyb)
 
-One command per cell. In set_cell and set_cells: effTyp = command, eff = first parameter byte, eff2 = second parameter byte.
-effTyp2 stays 0: there is no second effect column. "eff:eff2" is one 16-bit number, eff x 256 + eff2.
+Up to four commands per cell. In set_cell and set_cells: effTyp = command, eff = first parameter byte, eff2 = second parameter
+byte. Extra commands: effTyp3 with eff3 and eff4, effTyp5 with eff5 and eff6, effTyp7 with eff7 and eff8. effTyp2, effTyp4, effTyp6
+and effTyp8 stay 0. The grid shows only the first command so far. Commands 0x03, 0x09, 0x15 and 0x18 work only as the first one. "eff:eff2" is one 16-bit number, eff x 256 + eff2.
 
 Note 1 to 96, 97 is note off. Volume column 0x10 to 0x50 is volume 0 to 64; 0 is no volume.
 
@@ -78,8 +79,8 @@ Pattern loop is written E6x. A command number the format does not have is writte
 - `O` Step Sample Start (0x1B): four digits
 
 Accent and slide of an acid note are not written in the effect cell: they are the marks A and S of the flag columns (set_cell
-flag1 = 1 accent, flag2 = 2 slide), as on a DB303 track, and are saved as command 0x12. A cell has one command, so a row with
-a mark and another command is not saved; the export names it. `Q` shows only an acid note without a mark.
+flag1 = 1 accent, flag2 = 2 slide), as on a DB303 track, and are saved as command 0x12. The marks take one of the four
+commands of the cell, the first free one; a row with more is not saved in full, and the export says so. `Q` shows only an acid note without a mark.
 
 ## From a ProTracker module
 

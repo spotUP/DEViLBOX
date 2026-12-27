@@ -10,8 +10,8 @@ export interface AmigaHybridWasmModule {
   _free(p: number): void;
   _hy_wasm_check(file: number, length: number): number;
   _hy_wasm_describe(file: number, out: number): number;
-  _hy_wasm_decode_cells(cells: number, count: number, grid: number): void;
-  _hy_wasm_encode_cell(grid: number, instruments: number, orders: number, cell: number): number;
+  _hy_wasm_decode_cells(cells: number, count: number, grid: number, extras: number): void;
+  _hy_wasm_encode_cell(grid: number, instruments: number, orders: number, cell: number, extras: number): number;
   _hy_wasm_read_block(file: number, block: number, out: number): number;
   _hy_wasm_write_block(file: number, length: number, block: number, bytes: number): number;
   _hy_wasm_add_text(file: number, length: number): number;
@@ -35,6 +35,8 @@ export interface AmigaHybridSong {
   /** Paula period of the mix: 124 (28604 Hz) or 161 (22030 Hz). */
   period: number;
   tracks: number;
+  /** Commands each cell has room for behind its first one: 0 to 3. */
+  extraCommands: number;
   instruments: number;
   restart: number;
   /** Ticks per row. */
@@ -49,8 +51,12 @@ export interface AmigaHybridSong {
   patches: Array<{ kind: number; offset: number }>;
 }
 
-/** Bytes of one cell in the file; the grid form has the same six fields. */
+/** Bytes of one cell in the file without extra commands; the grid form has the same six fields. */
 export const HYBRID_CELL = 6;
+/** Extra commands a cell can have. */
+export const HYBRID_MAX_EXTRAS = 3;
+/** Bytes of one cell, in the file and in the grid form, with its extra commands: command, 0, first and second parameter. */
+export const hybridCellSize = (extras: number): number => HYBRID_CELL + 4 * extras;
 
 let loading: Promise<AmigaHybridWasmModule> | null = null;
 let loaded: AmigaHybridWasmModule | null = null;
@@ -99,6 +105,7 @@ export function describeAmigaHybrid(m: AmigaHybridWasmModule, file: Uint8Array):
   const orderAt = 11, patternAt = orderAt + orders, patchAt = patternAt + patterns * 2;
   return {
     fourChannels: (flags & 1) !== 0, period, tracks, instruments, restart, speed, tempo, textOffset,
+    extraCommands: v[patchAt + instruments * 2] ?? 0, // a wasm from before the extra commands does not give it
     orders: [...v.slice(orderAt, patternAt)],
     patterns: Array.from({ length: patterns }, (_, i) => ({ offset: v[patternAt + i * 2], rows: v[patternAt + i * 2 + 1] })),
     patches: Array.from({ length: instruments }, (_, i) => ({ kind: v[patchAt + i * 2], offset: v[patchAt + i * 2 + 1] })),
@@ -172,18 +179,18 @@ export function withHybridPatches(
   return { bytes, refused };
 }
 
-/** File cells to grid fields: note, instrument, volume column, command, first and second parameter. */
-export function decodeHybridCells(m: AmigaHybridWasmModule, cells: Uint8Array): Uint8Array {
+/** File cells to grid fields: note, instrument, volume column, command, first and second parameter, then the extra commands. */
+export function decodeHybridCells(m: AmigaHybridWasmModule, cells: Uint8Array, extras: number): Uint8Array {
   return withBytes(m, cells, cells.length, (at, out) => {
-    m._hy_wasm_decode_cells(at, cells.length / HYBRID_CELL, out);
+    m._hy_wasm_decode_cells(at, cells.length / hybridCellSize(extras), out, extras);
     return m.HEAPU8.slice(out, out + cells.length);
   });
 }
 
 /** Grid fields to one file cell; null when the player has no such cell. */
 export function encodeHybridCell(m: AmigaHybridWasmModule, grid: Uint8Array, instruments: number, orders: number): Uint8Array | null {
-  return withBytes(m, grid, HYBRID_CELL, (at, out) =>
-    m._hy_wasm_encode_cell(at, instruments, orders, out) ? m.HEAPU8.slice(out, out + HYBRID_CELL) : null);
+  return withBytes(m, grid, grid.length, (at, out) =>
+    m._hy_wasm_encode_cell(at, instruments, orders, out, (grid.length - HYBRID_CELL) / 4) ? m.HEAPU8.slice(out, out + grid.length) : null);
 }
 
 /** The tracks, order list and patterns a song gets. */
@@ -193,13 +200,14 @@ export interface HybridShape {
   orders: number[];
   /** Rows of each pattern. */
   rows: number[];
-  /** File cells of all patterns, one after the other: rows x tracks x HYBRID_CELL. */
+  /** File cells of all patterns, one after the other: rows x tracks x hybridCellSize(extras). */
   cells: Uint8Array;
+  extras: number;
 }
 
 /** The file with another shape; everything else in it stays. */
-export function withHybridShape(m: AmigaHybridWasmModule, file: Uint8Array, { tracks, orders, rows, cells }: HybridShape): Uint8Array {
-  const shape = new Uint8Array(Int32Array.of(tracks.length, rows.length, orders.length, ...tracks, ...orders, ...rows).buffer);
+export function withHybridShape(m: AmigaHybridWasmModule, file: Uint8Array, { tracks, orders, rows, cells, extras }: HybridShape): Uint8Array {
+  const shape = new Uint8Array(Int32Array.of(tracks.length, rows.length, orders.length, ...tracks, ...orders, ...rows, extras).buffer);
   return withBytes(m, file, shape.length + cells.length, (at, shapeAt) => {
     const cellsAt = shapeAt + shape.length;
     m.HEAPU8.set(shape, shapeAt);

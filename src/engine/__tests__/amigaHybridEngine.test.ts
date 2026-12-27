@@ -164,7 +164,7 @@ describe('another shape and another sample', () => {
   it.each([SONG, EFFECTS, FOUR])('%s: tracks, orders and patterns are saved, load again equal, and sound as on the native host', async (path) => {
     const song = await parseAmigaHybridFile(songBuffer(path), 'test.hyb');
     const [first, second] = song.patterns;
-    const blank = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+    const blank = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, flag1: 0, flag2: 0 });
     for (const p of song.patterns) {
       p.channels.splice(1, 1);
       p.channels.push({ ...p.channels[0], id: `${p.id}-new`, channelMeta: undefined, rows: p.channels[0].rows.map(blank) });
@@ -251,7 +251,7 @@ describe('load and save', () => {
   it('saves an edited cell and a note on an empty row, and names a cell the player does not have', async () => {
     const song = await parseAmigaHybridFile(songBuffer(SONG), 'test.hyb');
     setGridBaseline(baselineOf(song.patterns)); // as applySong does
-    const note: TrackerCell = { note: 60, instrument: 3, volume: 0x50, effTyp: 1, eff: 0, eff2: 8, effTyp2: 0 };
+    const note: TrackerCell = { note: 60, instrument: 3, volume: 0x50, effTyp: 1, eff: 0, eff2: 8, effTyp2: 0, flag1: 0, flag2: 0 };
     Object.assign(song.patterns[1].channels[0].rows[0], note);
     const empty = song.patterns[0].channels[0].rows[5];
     expect(empty.note).toBe(0);

@@ -236,10 +236,22 @@ Steps 1 to 3 give the owner the Hybrid part alone and can be judged before the r
 
 ## File format: extra command columns in .hyb
 
-Design only, 27 December 2026. Nothing here is built. Source points read on that day; line numbers are of the working tree.
+Built 27 December 2026 after this design. Line numbers are those of the tree before the change. What differs from the text below:
+
+- **At most 3 extra commands, not 7.** A grid cell has eight effect fields and a Hybrid command takes two of them, its
+  parameters being two bytes. Extra 1 is effTyp3 with eff3 and eff4, extra 2 is effTyp5 with eff5 and eff6, extra 3 is
+  effTyp7 with eff7 and eff8. The validator refuses more than 3.
+- The accent and slide marks take one command of their own, in the first free column. A row with more than 4 commands is
+  not saved in full, and the export warning says how many cells that concerns and why.
+- A Set in an extra column beside a Note Delay in the first column is lost: it writes on tick 0, and the delayed note
+  loads the patch over it.
+- A file with room for extra commands that no cell uses any more is written as version 1 again once it is edited;
+  an unedited file stays the same bytes.
+- Not built yet: the grid does not show the extra columns (`effectCols` stays 1), and `cellsFromLane` still refuses a
+  row that is taken. Both belong to the next steps.
 
 **Bytes.** The format version (header 0x04) becomes 2, and header byte 0x0D, reserved until now, holds the number of extra
-commands per cell, `x`, 1 to 7 (a grid cell has eight effect columns, `src/types/tracker.ts:90-95`), the same for every
+commands per cell, `x`, 1 to 3, the same for every
 track and pattern. A cell is then `6 + 4x` bytes: the six bytes of
 today, then `x` times
 

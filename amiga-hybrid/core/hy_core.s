@@ -28,6 +28,7 @@ SYNTH_HZ        equ     33488           ; 261.63 Hz x 128
 sh_flags        equ     $06             ; see FL_*
 sh_period       equ     $08
 sh_block        equ     $0a
+sh_extras       equ     $0d             ; extra commands per cell, 0 in format version 1
 sh_tracks       equ     $10
 sh_instruments  equ     $11
 sh_orders       equ     $14
@@ -50,7 +51,8 @@ ce_instrument   equ     1
 ce_volume       equ     2
 ce_command      equ     3
 ce_param        equ     4
-CELL_SIZE       equ     6
+CELL_SIZE       equ     6               ; and sh_extras times one more command: command, 0, two parameters
+EXTRA_SIZE      equ     4
 CELL_NOTEOFF    equ     97
 
 ; the commands the cell itself has to know, plan section 10
@@ -359,7 +361,8 @@ hs_count        rs.w    1               ; samples in this slice
 hs_todo         rs.w    1               ; samples this voice still has to read
 hs_scale        rs.w    1               ; Hz to step, see hy_init
 hs_looped       rs.w    1               ; row a pattern loop goes back to, or -1
-                rs.w    3               ; free
+hs_cellsize     rs.w    1               ; bytes of a cell with its extra commands
+                rs.w    2               ; free
 hs_scratch      rs.w    SLICE+2         ; one voice before its post loop
 hs_sends        rs.l    1               ; send bytes of this voice, 0 where off
 hs_sendmask     rs.l    1               ; $ff for every effect that is on
@@ -530,6 +533,11 @@ hy_init:
         move.l  a0,hs_song(a1)
         move.w  sh_block(a0),hs_block(a1)
         move.b  sh_tracks(a0),hs_tracks+1(a1)
+        moveq   #0,d0
+        move.b  sh_extras(a0),d0
+        lsl.w   #2,d0                   ; times EXTRA_SIZE
+        addq.w  #CELL_SIZE,d0
+        move.w  d0,hs_cellsize(a1)
         move.l  #MASTER_UNITY,hs_master(a1)
         move.l  #32767,hs_high(a1)
         move.l  #-32768,hs_low(a1)
@@ -904,7 +912,7 @@ go_to:
         moveq   #0,d1
 .row    move.w  d1,hs_row(a0)
         move.w  pt_rows(a2),hs_rows(a0)
-        moveq   #CELL_SIZE,d0
+        move.w  hs_cellsize(a0),d0
         mulu.w  hs_tracks(a0),d0        ; bytes per row
         mulu.w  d1,d0
         add.l   pt_data(a2),d0
@@ -989,11 +997,26 @@ tick:
         move.b  d3,d4
         move.w  tab_commands(pc,d7.w*2),d0
         jsr     tab_commands(pc,d0.w)
-.next   lea     hv_sizeof(a2),a2
-        addq.l  #CELL_SIZE,a3
+
+; the extra commands of the cell, from left to right
+.next   moveq   #CELL_SIZE,d7
+.extra  cmp.w   hs_cellsize(a6),d7
+        beq.s   .cell
+        moveq   #0,d0
+        move.b  (a3,d7.w),d0
+        beq.s   .empty
+        moveq   #0,d3
+        move.w  2(a3,d7.w),d3
+        move.w  d7,-(sp)                ; a command may use d7
+        bsr.s   extra_command
+        move.w  (sp)+,d7
+.empty  addq.w  #EXTRA_SIZE,d7
+        bra.s   .extra
+.cell   lea     hv_sizeof(a2),a2
+        adda.w  d7,a3
         addq.w  #1,d6
         cmp.w   hs_tracks(a6),d6
-        blo.s   .track
+        blo.w   .track
 
         move.w  hs_tempo(a6),hs_tickleft(a6)
         tst.l   hs_traces(a6)
@@ -1013,6 +1036,14 @@ tick:
         bne.s   .record
         move.l  a1,hs_trace(a6)
         rts
+
+; d0 = the command, d3 = its parameters, the rest as in tick
+extra_command:
+        moveq   #0,d4
+        move.b  d3,d4
+        movea.l a2,a1
+        move.w  tab_commands(pc,d0.w*2),d0
+        jmp     tab_commands(pc,d0.w)
 
 cmd_none:
         rts
@@ -1062,7 +1093,7 @@ play_cell:
         tst.w   hv_on(a2)               ; a slide needs a sound to start from
         beq.s   .start
 .held   tst.w   d1
-        beq.s   .slide
+        beq.w   .slide
         cmp.w   hv_instrument(a2),d1
         beq.s   .patch
         bra.s   .start
@@ -1083,7 +1114,17 @@ play_cell:
         and.b   ce_param+1(a3),d0
         lsl.w   #8,d0
         or.w    d0,d2
-.plain  move.w  d6,d0
+.plain  move.w  hs_cellsize(a6),d0
+.mark   subq.w  #EXTRA_SIZE,d0          ; an extra command may be the acid note too
+        cmp.w   #CELL_SIZE,d0
+        blo.s   .marked
+        cmp.b   #CMD_ACID,(a3,d0.w)
+        bne.s   .mark
+        ror.w   #8,d2
+        or.b    3(a3,d0.w),d2           ; hy_validate: 0 to 3
+        ror.w   #8,d2
+        bra.s   .mark
+.marked move.w  d6,d0
         bsr.w   hy_note_on
         tst.l   d0
         beq.s   .volume

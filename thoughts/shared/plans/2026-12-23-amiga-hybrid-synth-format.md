@@ -760,12 +760,12 @@ anything else, so later versions can use them.
 | Offset | Size | Field |
 |--------|------|-------|
 | 0x00 | 4 | magic `HYB1` (working name) |
-| 0x04 | 2 | format version, 1 |
+| 0x04 | 2 | format version: 1, or 2 when cells have extra commands |
 | 0x06 | 2 | flags: bit 0 output mode (0 = 14-bit stereo, 1 = four 8-bit channels); bit 1 use the 14-bit correction table (0 = plain split); bit 2 every note has the pitch of the ProTracker period table (2026-12-26); bits 3 to 15 zero |
 | 0x08 | 2 | Paula period: 124 or 161, nothing else |
 | 0x0A | 2 | block length in samples: 572 with period 124, 440 with period 161 |
 | 0x0C | 1 | target processor: 2, 3, 4 or 6 (68020, 68030, 68040, 68060). The player ignores it |
-| 0x0D | 1 | reserved |
+| 0x0D | 1 | extra commands per cell, x: 0 in version 1, 1 to 3 in version 2 |
 | 0x0E | 2 | target clock in units of 10 kHz (5000 = 50 MHz, 1419 = 14.19 MHz). The player ignores it |
 | 0x10 | 1 | track count, 1 to 255 (one voice per track) |
 | 0x11 | 1 | instrument count, 1 to 255 |
@@ -802,7 +802,7 @@ Pattern number.
 | 4 | 2 | row count, 1 to 256 |
 | 6 | 2 | reserved |
 
-Pattern data: rows x tracks x 6 bytes, not packed.
+Pattern data: rows x tracks x (6 + 4x) bytes, not packed; x is header byte 0x0D.
 
 | Byte | Field |
 |------|-------|
@@ -812,6 +812,9 @@ Pattern data: rows x tracks x 6 bytes, not packed.
 | 3 | command (section 10) |
 | 4 | first parameter |
 | 5 | second parameter |
+| 6 + 4n | extra command n, 0 none (version 2) |
+| 7 + 4n | zero |
+| 8 + 4n, 9 + 4n | its first and second parameter |
 
 ### 8.5 Instrument table: 24 bytes per instrument
 
@@ -987,6 +990,10 @@ units are 1/64 semitone.
 | 0x13 to 0x19 | ProTracker 1, 2, 3, 4, A, 5, 6 | p1 0, p2 the ProTracker parameter; on every tick as ProTracker does, with its memory; `docs/formats/amiga-hybrid-effects.md` |
 | 0x1A | pattern loop | p1 0; p2 0 marks the row, 1 to 15 rounds; per track |
 | 0x1B | step sample start | p1:p2 signed, in 256 bytes: the note starts that far from the last start of its track (set by 0x0A or 0x1B); past the end it starts at 0, before the beginning at the last whole step; sample instruments only |
+
+The extra commands of a version 2 cell run behind the first one, from left to
+right, on every tick. 0x03, 0x09, 0x15 and 0x18 decide how the note starts, so
+only the first column takes them. 0x12 is read from every column.
 
 Parameter numbers: 0x00 to 0x2F are the bytes of the track's working patch
 (section 9); 0x80 to 0x9F are the effect block (9.5). Other numbers do

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import { songBuffer } from '@/engine/__tests__/workletHarness';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
-import { HYBRID_CODE_ROWS, hybridAcidOfBytes, hybridAcidOfCell, hybridAcidWords, hybridCodeText, hybridTypedCode } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_CODE_ROWS, hybridAcidOfBytes, hybridAcidOfCell, hybridCommandsOfCell, hybridAcidWords, hybridCodeText, hybridTypedCode } from '@/engine/amigahybrid/amigaHybridCommands';
 import { hasTd3FlagColumns, td3StepFlags } from '@/engine/td3Step';
 import { namedEffectDescription, namedEffectHelp, namedEffectText } from '@/lib/tracker/namedEffectColumn';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
@@ -106,7 +106,12 @@ describe('accent and slide marks', () => {
     expect(hybridAcidOfCell({ flag1: 1, flag2: 2 })).toBe(3);
     expect(hybridAcidOfCell({ flag2: 1 })).toBe(1); // any column takes any mark, as on a DB303 track
     expect(hybridAcidOfCell({ flag1: 0, flag2: 0 })).toBe(0);
-    expect(hybridAcidOfCell({ flag1: 1, effTyp: 0x17 })).toBeNull(); // one command per cell: not saved, never dropped from the grid
+    expect(hybridAcidOfCell({ flag1: 1, effTyp: 0x17 })).toBe(1); // the marks go to an extra command
+    expect(hybridCommandsOfCell({ flag1: 1, effTyp: 0x17, eff2: 4 }, 0)).toBeNull();
+    expect(hybridCommandsOfCell({ flag1: 1, effTyp: 0x17, eff2: 4 }, 1)).toEqual([0x17, 0, 4, 0x12, 0, 0, 1]);
+    const full = { effTyp: 0x17, eff2: 4, effTyp3: 0x10, eff3: 1, eff4: 2, effTyp5: 0x10, eff5: 2, eff6: 2, effTyp7: 0x10, eff7: 3, eff8: 2 };
+    expect(hybridCommandsOfCell(full, 3)).toHaveLength(15);
+    expect(hybridAcidOfCell({ ...full, flag1: 1 })).toBeNull(); // four commands: not saved, never dropped from the grid
     expect(hybridAcidOfCell({ flag3: 3 })).toBeNull(); // the player has no mute
     expect(hybridAcidWords({ flag1: 1, flag2: 2 })).toBe('Accent and Slide');
   });
@@ -138,7 +143,7 @@ describe('the songs of the folder', () => {
             expect(namedEffectText(channel, r)).toBe('');
             expect(namedEffectHelp(channel, r, song.instruments)).toBe(flags.accent && flags.slide ? 'Accent and Slide' : flags.accent ? 'Accent' : 'Slide');
             expect(namedEffectDescription(channel, r, 'flag1')?.name).toBe(namedEffectHelp(channel, r, song.instruments));
-            // marks beside a command: the file has one command per cell, so the stored cell stays and the grid keeps both
+            // marks beside a command: this file has no room for extra commands, so the stored cell stays and the grid keeps both
             expect([...layout.encodeCell({ ...cell, effTyp: 0x17, eff2: 4 }, stored)]).toEqual([...stored]);
           }
           if (!cell.effTyp && !cell.eff) return;

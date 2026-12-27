@@ -47,6 +47,40 @@ describe('Amiga Hybrid round trip', { timeout: 60_000 }, () => {
     await roundTrip(saved.data);
   });
 
+  it('a cell with more commands than one, in format version 2, and back in version 1 without them', async () => {
+    const template = read('public/templates/amigaHybrid.hyb');
+    const song = await load(template);
+    const two = { note: 40, instrument: 1, effTyp: 0x04, eff: 0, eff2: 0x48, effTyp3: 0x11, eff3: 0x15, eff4: 0xfe };
+    const marked = { note: 41, instrument: 1, effTyp: 0x06, eff: 0, eff2: 2, flag1: 1, flag2: 2 }; // the marks take the extra command
+    Object.assign(song.patterns[0].channels[0].rows[2], two);
+    Object.assign(song.patterns[0].channels[0].rows[3], marked);
+    const saved = await exportAmigaHybrid(song);
+    expect(saved.warnings).toEqual([]);
+    expect([template[0x05], template[0x0d], saved.data[0x05], saved.data[0x0d]]).toEqual([1, 0, 2, 1]);
+    const back = await load(saved.data);
+    expect(back.patterns[0].channels[0].rows[2]).toMatchObject(two);
+    expect(back.patterns[0].channels[0].rows[3]).toMatchObject({ ...marked, effTyp3: 0 });
+    await roundTrip(saved.data);
+    for (const row of [2, 3]) Object.assign(back.patterns[0].channels[0].rows[row], { effTyp3: 0, eff3: 0, eff4: 0, flag1: 0, flag2: 0 });
+    const plain = await exportAmigaHybrid(back);
+    expect(plain.warnings).toEqual([]);
+    expect([plain.data[0x05], plain.data[0x0d]]).toEqual([1, 0]);
+    await roundTrip(plain.data);
+  });
+
+  it('commands beyond the limit give a warning, and the note and first command stay', async () => {
+    const song = await load(read('public/templates/amigaHybrid.hyb'));
+    const set = (n: number) => ({ [`effTyp${n}`]: 0x10, [`eff${n}`]: 0x15, [`eff${n + 1}`]: n });
+    Object.assign(song.patterns[0].channels[0].rows[2], { note: 40, instrument: 1, effTyp: 0x06, eff: 0, eff2: 2, ...set(3), ...set(5), ...set(7), flag1: 1 });
+    const saved = await exportAmigaHybrid(song);
+    expect(saved.warnings).toEqual([expect.stringMatching(/^1 cell\(s\) were not saved in full.*more than 4 commands/)]);
+    expect((await load(saved.data)).patterns[0].channels[0].rows[2]).toMatchObject({ note: 40, instrument: 1, effTyp: 0x06, eff2: 2 });
+    song.patterns[0].channels[0].rows[2].flag1 = 0;
+    const four = await exportAmigaHybrid(song);
+    expect(four.warnings).toEqual([]);
+    await roundTrip(four.data);
+  });
+
   it('a module saved as .hyb, then edited', async () => {
     const made = await exportSongAsHybrid(await parseMODFile(read('src/__tests__/fixtures/mortimer-twang-suggestive-vibes.mod').slice().buffer, 'vibes.mod'));
     expect(made.filename).toMatch(/\.hyb$/);

@@ -1,20 +1,20 @@
 /**
  * AmigaHybridExporter.ts - save an Amiga Hybrid song (.hyb): the file it was loaded from with every edited cell written
- * in its six bytes, every edited patch in its 48 and the names in the text block (the effects, song settings and samples are edited in the file itself).
+ * in its bytes, every edited patch in its 48 and the names in the text block (the effects, song settings and samples are edited in the file itself).
  * A song of another format goes through the MOD writer and the converter of the wasm (exportSongAsHybrid).
- * Other tracks, orders or patterns: the wasm lays the file out anew. What the file cannot take is named in the warnings, never dropped silently.
+ * Other tracks, orders or patterns, or more commands in a cell than the file has room for: the wasm lays the file out anew. What the file cannot take is named in the warnings, never dropped silently.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import {
-  describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, hybridFromMod, hybridModWarnings, HYBRID_CELL, readHybridNames, withDoubledSamples, withHybridNames, withHybridPatches, withHybridShape,
+  describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, hybridFromMod, hybridModWarnings, HYBRID_MAX_EXTRAS, hybridCellSize, readHybridNames, withDoubledSamples, withHybridNames, withHybridPatches, withHybridShape,
   type AmigaHybridSong, type AmigaHybridWasmModule, type HybridShape,
 } from '@/lib/import/formats/amigaHybridWasm';
-import { HYBRID_ACID_NOTE, hybridAcidOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_EXTRA_FIELDS, hybridAcidOfCell, hybridCommandsOfCell, hybridExtrasOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
 import { hybridFileTitle } from '@/lib/import/formats/AmigaHybridParser';
 import { patchModuleByLayout } from './layoutPatch';
 import { exportSongToMOD } from './modExport';
 
-const FIELDS = ['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'] as const;
+const FIELDS = ['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2', ...HYBRID_EXTRA_FIELDS.flat(), 'effTyp4', 'effTyp6', 'effTyp8'] as const;
 
 const MAX_ROWS = 256, MAX_TRACKS = 255;
 
@@ -32,30 +32,38 @@ function trackOrigins(song: TrackerSong, tracks: number): number[] {
   });
 }
 
-/** The tracks, orders and patterns of the song when they are not those of the file, else null; `refused`: cells not saved in full. */
+/** The tracks, orders, patterns and extra commands of the song when the file has others, else null; `refused`: cells not saved in full. */
 function changedShape(m: AmigaHybridWasmModule, song: TrackerSong, file: AmigaHybridSong): { shape: HybridShape; refused: number } | null {
   const tracks = trackOrigins(song, file.tracks);
   const orders = song.songPositions.length ? song.songPositions : song.patterns.map((_, i) => i);
   const rows = song.patterns.map((p) => Math.min(MAX_ROWS, p.length));
+  let extras = 0;
+  for (const { channels } of song.patterns) for (const channel of channels) for (const cell of channel.rows) extras = Math.max(extras, hybridExtrasOfCell(cell));
   if (tracks.length === file.tracks && tracks.every((was, i) => was === i) && orders.join() === file.orders.join()
-    && song.patterns.map((p) => p.length).join() === file.patterns.map((p) => p.rows).join()) return null;
-  const cells = new Uint8Array(rows.reduce((n, r) => n + r, 0) * tracks.length * HYBRID_CELL);
+    && song.patterns.map((p) => p.length).join() === file.patterns.map((p) => p.rows).join()
+    // Room that is left over stays, so a file nobody edited stays the same; without any extra command it goes, and every player reads the file.
+    && (extras ? extras <= file.extraCommands : !file.extraCommands)) return null;
+  const size = hybridCellSize(extras);
+  const cells = new Uint8Array(rows.reduce((n, r) => n + r, 0) * tracks.length * size);
   let at = 0, refused = 0;
   song.patterns.forEach((pattern, p) => {
-    for (let r = 0; r < rows[p]; r++) for (let c = 0; c < tracks.length; c++, at += HYBRID_CELL) {
+    for (let r = 0; r < rows[p]; r++) for (let c = 0; c < tracks.length; c++, at += size) {
       const cell = pattern.channels[c]?.rows[r];
       if (!cell) continue;
-      const acid = hybridAcidOfCell(cell); // the accent and slide marks are command 0x12 of the file
-      const grid = acid ? Uint8Array.of(cell.note, cell.instrument, cell.volume, HYBRID_ACID_NOTE, 0, acid)
-        : Uint8Array.of(cell.note, cell.instrument, cell.volume, cell.effTyp, cell.eff, cell.eff2 ?? 0);
-      const whole = cell.effTyp2 || acid === null ? null : encodeHybridCell(m, grid, file.instruments, orders.length);
+      const encoded = (commands: number[]): Uint8Array | null => {
+        const grid = new Uint8Array(size);
+        grid.set([cell.note, cell.instrument, cell.volume, ...commands]);
+        return encodeHybridCell(m, grid, file.instruments, orders.length);
+      };
+      const commands = hybridCommandsOfCell(cell, extras);
+      const whole = commands && encoded(commands);
       if (!whole) refused++;
-      // A jump behind the end of a shorter order list: the note stays, the command goes.
-      const saved = whole ?? encodeHybridCell(m, grid.fill(0, 3), file.instruments, orders.length);
+      // A jump behind the end of a shorter order list, or more commands than a cell has: the first one stays when the player has it, the note always.
+      const saved = whole ?? encoded([cell.effTyp, cell.eff, cell.eff2 ?? 0]) ?? encoded([]);
       if (saved) cells.set(saved, at);
     }
   });
-  return { shape: { tracks, orders, rows, cells }, refused };
+  return { shape: { tracks, orders, rows, cells, extras }, refused };
 }
 
 export async function exportAmigaHybrid(song: TrackerSong): Promise<{ data: Uint8Array; filename: string; warnings: string[] }> {
@@ -81,7 +89,7 @@ export async function exportAmigaHybrid(song: TrackerSong): Promise<{ data: Uint
     // The marks are compared as what they say: accent typed in the second flag column is saved, and read back in the first.
     if (FIELDS.some((f) => (cell[f] ?? 0) !== (saved?.[f] ?? 0)) || hybridAcidOfCell(cell) !== hybridAcidOfCell(saved ?? {})) refused++;
   })));
-  if (refused) warnings.push(`${refused} cell(s) the player has no command, instrument or row for were not saved`);
+  if (refused) warnings.push(`${refused} cell(s) were not saved in full: the player has no such command, instrument or row, or the cell has more than ${HYBRID_MAX_EXTRAS + 1} commands (accent and slide marks count as one)`);
   if (patches.length) warnings.push(`the sound of instrument ${patches.join(', ')} was not saved: the player has no such patch`);
   for (const n of changed) warnings.push(`the name "${n}" was not saved in full: a title has 32 and an instrument 24 letters`);
   if (song.patterns.some((p) => p.length > MAX_ROWS)) warnings.push(`a pattern has at most ${MAX_ROWS} rows: the rows behind them were not saved`);

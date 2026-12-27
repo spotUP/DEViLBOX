@@ -64,6 +64,8 @@ unsigned long hy_double(const unsigned char *f, unsigned long length, unsigned c
   static const unsigned char pointers[] = {0x20, 0x24, 0x28, 0x2C, 0x30, 0x34, 0x3C};
   const unsigned char *own = f + w32(f + 0x2C), *other, *next;
   const unsigned long table = moved(f, w32(f + 0x2C)), end = moved(f, length);
+  const unsigned cell_size = 6 + 4 * f[0x0D]; /* note, instrument, volume, command, p1, p2; each extra: command, 0, p1, p2 */
+  unsigned c;
   unsigned long at, to, size, i, j, k;
   int stays = 0;
 
@@ -79,8 +81,9 @@ unsigned long hy_double(const unsigned char *f, unsigned long length, unsigned c
   }
   for (i = 0; stays && i < w16(f + 0x12); i++) {
     const unsigned char *pattern = f + w32(f + 0x28) + i * 8, *cell = f + w32(pattern);
-    for (j = w16(pattern + 4) * f[0x10]; j; j--, cell += 6)
-      if (cell[3] == 0x0A || cell[3] == 0x1B) return 0;
+    for (j = w16(pattern + 4) * f[0x10]; j; j--, cell += cell_size)
+      for (c = 3; c < cell_size; c += c == 3 ? 3 : 4)
+        if (cell[c] == 0x0A || cell[c] == 0x1B) return 0;
   }
   if (!out) return end;
 
@@ -127,16 +130,19 @@ unsigned long hy_double(const unsigned char *f, unsigned long length, unsigned c
     unsigned char *cell = out + moved(f, w32(pattern));
     to32(out + moved(f, w32(f + 0x28)) + i * 8, moved(f, w32(pattern)));
     /* from the cell of `f`, not the copy: two patterns may share their cells */
-    for (j = 0; j < w16(pattern + 4) * f[0x10]; j++, cell += 6) {
-      const unsigned char *was = f + w32(pattern) + j * 6;
-      long n = (long)w16(was + 4);
-      if (was[3] != 0x0A && was[3] != 0x1B) continue;
-      if (was[3] == 0x1B && n > 32767) n -= 65536;
-      n *= 2; /* beyond the word: 8 MB, behind the end of any sample */
-      if (was[3] == 0x0A && n > 65535) n = 65535;
-      if (was[3] == 0x1B) n = n > 32767 ? 32767 : n < -32768 ? -32768 : n;
-      cell[4] = (unsigned char)(n >> 8);
-      cell[5] = (unsigned char)n;
+    for (j = 0; j < w16(pattern + 4) * f[0x10]; j++, cell += cell_size) {
+      const unsigned char *was = f + w32(pattern) + j * cell_size;
+      for (c = 3; c < cell_size; c += c == 3 ? 3 : 4) {
+        const unsigned at_param = c == 3 ? 4 : c + 2;
+        long n = (long)w16(was + at_param);
+        if (was[c] != 0x0A && was[c] != 0x1B) continue;
+        if (was[c] == 0x1B && n > 32767) n -= 65536;
+        n *= 2; /* beyond the word: 8 MB, behind the end of any sample */
+        if (was[c] == 0x0A && n > 65535) n = 65535;
+        if (was[c] == 0x1B) n = n > 32767 ? 32767 : n < -32768 ? -32768 : n;
+        cell[at_param] = (unsigned char)(n >> 8);
+        cell[at_param + 1] = (unsigned char)n;
+      }
     }
   }
   return end;
