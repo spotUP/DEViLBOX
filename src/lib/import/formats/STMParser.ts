@@ -267,8 +267,8 @@ function convertSTMEffect(
   }
 }
 
-/** The grid cell a stored 4-byte STM cell decodes to (the parser's own decode), source bytes as carriers. */
-function decodeSTMBytes(bytes: Uint8Array): TrackerCell {
+/** The grid cell a stored 4-byte STM cell decodes to (the parser's own decode, before a deferred jump is placed), source bytes as carriers. */
+function decodeSTMBytes(bytes: Uint8Array, verMinor: number): TrackerCell {
   // Inverse of parser's 4-byte STM cell decode
   const noteByte = bytes[0];
   const insVol   = bytes[1];
@@ -295,17 +295,7 @@ function decodeSTMBytes(bytes: Uint8Array): TrackerCell {
   const rawVol = volLo | volHi;
   const volume = rawVol <= 64 ? rawVol : 0;
 
-  // Effect (simplified — ignores deferred Bxx/tempo injection)
-  const effIdx = volCmd & 0x0F;
-  let effTyp = 0;
-  let eff = 0;
-  if (effIdx > 0 && effIdx <= 0x0F && cmdInf !== 0) {
-    const xmEff = STM_EFFECTS[effIdx] ?? 0;
-    if (xmEff !== 0) {
-      effTyp = xmEff;
-      eff = cmdInf;
-    }
-  }
+  const { effTyp, eff } = convertSTMEffect(volCmd & 0x0F, cmdInf, verMinor);
 
   // Byte-exact carrier. The 4-byte STM cell collapses several distinct source
   // bytes onto one XM view: the note sentinels 0xFB/0xFC (empty/continue) and
@@ -321,11 +311,14 @@ function decodeSTMBytes(bytes: Uint8Array): TrackerCell {
   };
 }
 
-/** Write an edited grid cell over its stored bytes: only the fields the edit changed are re-encoded. */
-function encodeSTMEdit(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
+/**
+ * Write an edited grid cell over its stored bytes: only the fields the edit changed are re-encoded.
+ * `shown`: the effect the grid showed at load where it is not the stored cell's own (a position jump the parser moved).
+ */
+function encodeSTMEdit(cell: TrackerCell, stored: Uint8Array | undefined, verMinor: number, shown?: { effTyp: number; eff: number }): Uint8Array {
   if (!stored) return encodeSTMCell(cell);
   const out = stored.slice(0, 4);
-  const was = decodeSTMBytes(stored);
+  const was = { ...decodeSTMBytes(stored, verMinor), ...shown };
   const full = encodeSTMCell({ ...cell, period: undefined, pan: undefined, cutoff: undefined });
   if ((cell.note ?? 0) !== was.note) out[0] = full[0];
   if ((cell.instrument ?? 0) !== was.instrument) out[1] = (out[1] & 0x07) | (full[1] & 0xF8);
@@ -335,7 +328,8 @@ function encodeSTMEdit(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   }
   if ((cell.effTyp ?? 0) !== was.effTyp || (cell.eff ?? 0) !== was.eff) {
     out[2] = (out[2] & 0xF0) | (full[2] & 0x0F);
-    out[3] = full[3];
+    // Files older than 2.21 store the speed command in decimal: speed 6 is 60, not 0x60.
+    out[3] = verMinor < 21 && (full[2] & 0x0F) === 0x01 ? (full[3] >> 4) * 10 : full[3];
   }
   return out;
 }
@@ -642,6 +636,15 @@ export async function parseSTMFile(
       loopEnd, true);
   });
 
+  // Cells whose grid effect is not their own bytes' effect: a deferred Bxx is shown where the player jumps.
+  const movedEffects = new Map<string, { effTyp: number; eff: number }>();
+  patterns.forEach((pat, p) => pat.channels.forEach((ch, c) => ch.rows.forEach(({ effTyp, eff }, r) => {
+    const at = patternDataStart + allPatIdxs[p] * PATTERN_SIZE + (r * NUM_CHANNELS + c) * 4;
+    if (at + 4 > raw.length) return;
+    const own = convertSTMEffect(raw[at + 2], raw[at + 3], verMinor);
+    if (own.effTyp !== effTyp || own.eff !== eff) movedEffects.set(`${p}:${r}:${c}`, { effTyp, eff });
+  })));
+
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'stm',
     patternDataFileOffset: patternDataStart,
@@ -650,8 +653,8 @@ export async function parseSTMFile(
     numChannels: NUM_CHANNELS,
     numPatterns,
     moduleSize: buffer.byteLength,
-    encodeCell: encodeSTMEdit,
-    decodeCell: decodeSTMBytes,
+    encodeCell: (cell, stored, channel, pattern, row) => encodeSTMEdit(cell, stored, verMinor, movedEffects.get(`${pattern}:${row}:${channel}`)),
+    decodeCell: (bytes) => decodeSTMBytes(bytes, verMinor),
     encodeOverStored: true,
     propagateSharedCells: true,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {

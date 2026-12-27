@@ -14,7 +14,21 @@ import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
 import { noteToBpNote } from '@/lib/import/formats/SoundMonNotes';
 
-function encodeSoundMonCell(cell: TrackerCell): Uint8Array {
+/** The SoundMon option that does what a grid effect says (inverse of the parser's soundMonGridEffect); none: option 0 without a parameter. */
+function soundMonOption(effTyp: number, eff: number, version3: boolean): [number, number] {
+  switch (effTyp) {
+    case 0x00: return [0, eff];
+    case 0x01: return [4, eff];
+    case 0x02: return [5, eff];
+    case 0x04: return version3 ? [6, eff] : [0, 0];
+    case 0x0B: return version3 ? [7, eff] : [0, 0];
+    case 0x0E: return eff <= 1 ? [3, eff] : [0, 0];
+    case 0x0F: return [2, eff];
+    default: return [0, 0];
+  }
+}
+
+function encodeSoundMonCell(cell: TrackerCell, version3 = true): Uint8Array {
   const out = new Uint8Array(3);
   const note = cell.note ?? 0;
 
@@ -24,16 +38,14 @@ function encodeSoundMonCell(cell: TrackerCell): Uint8Array {
   // and takes the value that plays its note.
   out[0] = cell.period !== undefined ? cell.period & 0xFF : noteToBpNote(note) & 0xFF;
 
-  // Byte 1: (sample << 4) | effect — both nibbles round-trip exactly
-  const instr = cell.instrument ?? 0;
-  out[1] = ((instr & 0x0F) << 4) | ((cell.effTyp ?? 0) & 0x0F);
-
-  // Byte 2: param (as signed byte)
-  out[2] = (cell.eff ?? 0) & 0xFF;
+  // Bytes 1-2: sample and option, parameter. pan and cutoff carry the source option and parameter of an unedited cell.
+  const [option, param] = cell.pan !== undefined && cell.cutoff !== undefined ? [cell.pan, cell.cutoff] : soundMonOption(cell.effTyp ?? 0, cell.eff ?? 0, version3);
+  out[1] = (((cell.instrument ?? 0) & 0x0F) << 4) | option;
+  out[2] = param & 0xFF;
 
   return out;
 }
 
-registerPatternEncoder('soundMon', () => encodeSoundMonCell);
+registerPatternEncoder('soundMon', () => (cell) => encodeSoundMonCell(cell));
 
 export { encodeSoundMonCell };

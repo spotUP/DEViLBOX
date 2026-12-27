@@ -22,9 +22,21 @@ export interface PreTrackerExportResult {
   warnings: string[];
 }
 
-/** Encode one grid cell as the 3 bytes of a .prt single-channel pattern row (also the live-edit message). */
+/** The loaded file's 3 bytes of a row of a single-channel track (1-based); undefined when the file has none. */
+export function preTrackerStoredCell(file: Uint8Array, track: number, row: number): Uint8Array | undefined {
+  const { patternDataOffset, rowsPerPattern } = readPrtMeta(new DataView(file.buffer, file.byteOffset, file.byteLength));
+  const at = patternDataOffset + ((track - 1) * rowsPerPattern + row) * 3;
+  return track > 0 && row < rowsPerPattern && at + 3 <= file.length ? file.slice(at, at + 3) : undefined;
+}
+
+/**
+ * Encode one grid cell as the 3 bytes of a .prt single-channel pattern row (also the live-edit message).
+ * `stored`: the row's loaded bytes. While the cell still shows their effect, their effect bits are kept: the first note of an
+ * arpeggio is in the command nibble, and the grid has no column for it.
+ */
 export function encodePreTrackerCell(
   cell: { note: number; instrument: number; effTyp: number; eff: number },
+  stored?: Uint8Array,
 ): [pitchCtrl: number, instEffect: number, effectData: number] {
   // The cell holds the typed note; the order transpose (prtTransposeMap) stays in the order list.
   // Stored pitch is 6 bits; pretracker.c plays every value except 0 and 0x3D (note off) as a pitch,
@@ -33,10 +45,11 @@ export function encodePreTrackerCell(
   const prtNote = cell.note === 97 ? PRT_NOTE_OFF : pitch === PRT_NOTE_OFF ? 60 : pitch;
   const inst = cell.instrument & 0x1F;
   const { effTyp, eff } = fourBitEffect(cell); // pretracker.c reads the command from 4 bits
-  const arpFlag = effTyp === 0 && eff !== 0 ? 0x40 : 0;
+  const sameEffect = !!stored && cell.effTyp === (stored[0] & 0x40 ? 0 : stored[1] & 0x0F) && cell.eff === stored[2];
+  const arpFlag = sameEffect ? stored[0] & 0x40 : effTyp === 0 && eff !== 0 ? 0x40 : 0;
   return [
     (prtNote & 0x3F) | arpFlag | ((inst & 0x10) ? 0x80 : 0),
-    ((inst & 0x0F) << 4) | effTyp,
+    ((inst & 0x0F) << 4) | (sameEffect ? stored[1] & 0x0F : effTyp),
     eff & 0xFF,
   ];
 }
@@ -81,6 +94,7 @@ export function preTrackerKeyModule(file: ArrayBuffer, instrument: number, xmNot
  */
 export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[], warnings: string[]): Promise<void> {
   const { parsePreTrackerFile } = await import('@lib/import/formats/PreTrackerParser');
+  const loaded = buf.slice();
   const original = (await parsePreTrackerFile(buf.slice().buffer as ArrayBuffer, 'x.prt')).patterns;
   const dataOffset = readPrtMeta(new DataView(buf.buffer, buf.byteOffset, buf.byteLength)).patternDataOffset;
   const leftOut = leftOutEffects(warnings, 'PreTracker');
@@ -95,7 +109,7 @@ export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[],
       const at = dataOffset + ((tracks[c] - 1) * pat.length + row) * 3;
       if (at + 3 > buf.length) { warnings.push(`Pattern ${p} channel ${c} row ${row}: out of bounds`); return; }
       if (cell.effTyp > 0x0F) leftOut(cell, p, row, c);
-      buf.set(encodePreTrackerCell(cell), at);
+      buf.set(encodePreTrackerCell(cell, preTrackerStoredCell(loaded, tracks[c], row)), at);
     }));
   });
 }

@@ -1590,27 +1590,6 @@ export const useTrackerStore = create<TrackerStore>()(
             }).catch(() => { /* Hively editor not loadable */ });
         }
       }
-      // Sync edit to PreTracker WASM engine (direct cell write)
-      try {
-        const fmt = useFormatStore.getState();
-        if (fmt.preTrackerFileData) {
-          const pattern = get().patterns[patternIndex];
-          const fullCell = pattern?.channels[channelIndex]?.rows[rowIndex];
-          if (fullCell && pattern) {
-            import('@engine/pretracker/PreTrackerEngine').then(async ({ PreTrackerEngine }) => {
-              if (!PreTrackerEngine.hasInstance()) return;
-              // Resolve the actual track number from the position→track map
-              const meta = pattern.importMetadata as Record<string, unknown> | undefined;
-              const trackMap = meta?.prtTrackMap as number[] | undefined;
-              const trackNum = trackMap?.[channelIndex] ?? (patternIndex + 1);
-              if (trackNum === 0) return; // track 0 = empty/muted
-              const { encodePreTrackerCell } = await import('@lib/export/PreTrackerExporter');
-              const [pitchCtrl, instEffect, effectData] = encodePreTrackerCell(fullCell);
-              PreTrackerEngine.getInstance().setTrackCell(trackNum, rowIndex, pitchCtrl, instEffect, effectData);
-            });
-          }
-        }
-      } catch { /* PreTracker not active */ }
       // Sync edit to MusicLine WASM engine (debounced re-export)
       debouncedWasmEngineReexport();
 

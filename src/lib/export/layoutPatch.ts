@@ -37,11 +37,11 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
       if (cell.note || (!fx?.patches.length && !fx?.refusal && (cell.instrument || cell.effTyp || cell.eff || cell.effTyp2 || cell.eff2))) unplaced.push({ pattern, row, channel });
       continue;
     }
-    const stored = layout.encodeOverStored ? buf.slice(offset, offset + layout.bytesPerCell) : undefined;
+    const stored = buf.slice(offset, offset + layout.bytesPerCell);
     const encoded = encodeStoredCell(layout, pattern, row, channel, cell, stored);
     if (!encoded) { unplaced.push({ pattern, row, channel }); continue; }
     // A typed note the encoder had to drop (the byte kept, no note in it): an insert can still place it.
-    const dropped = layout.insertNote && stored && (cell.note ?? 0) !== 0 && encoded.every((v, i) => v === stored[i]) && layout.decodeCell?.(encoded).note !== cell.note;
+    const dropped = layout.insertNote && layout.encodeOverStored && (cell.note ?? 0) !== 0 && encoded.every((v, i) => v === stored[i]) && layout.decodeCell?.(encoded).note !== cell.note;
     if (dropped) { unplaced.push({ pattern, row, channel }); continue; }
     for (let i = 0; i < encoded.length; i++) if (buf[offset + i] !== encoded[i]) { buf[offset + i] = encoded[i]; patched++; }
   }
@@ -78,7 +78,7 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
         const cell = edited.get(`${pattern}:${row}:${channel}`);
         const offset = cell ? getCellFileOffset(fresh, pattern, row, channel) : -1;
         if (!cell || offset < 0 || offset + fresh.bytesPerCell > buf.length) return true;
-        const encoded = encodeStoredCell(fresh, pattern, row, channel, cell, fresh.encodeOverStored ? buf.slice(offset, offset + fresh.bytesPerCell) : undefined);
+        const encoded = encodeStoredCell(fresh, pattern, row, channel, cell, buf.slice(offset, offset + fresh.bytesPerCell));
         if (!encoded) return true;
         for (let i = 0; i < encoded.length; i++) if (buf[offset + i] !== encoded[i]) { buf[offset + i] = encoded[i]; patched++; }
         return false;

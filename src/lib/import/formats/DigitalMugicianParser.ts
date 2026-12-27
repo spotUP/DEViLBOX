@@ -628,7 +628,7 @@ export async function parseDigitalMugicianFile(
           case 6: effTyp = 0x0F; eff = (param & 0xFF); break; // speed
           case 7: effTyp = 0x0E; eff = 0x01; break; // filter on
           case 8: effTyp = 0x0E; eff = 0x00; break; // filter off
-          case 12: effTyp = 0x03; eff = (param & 0xFF); break; // tone porta
+          case 12: effTyp = 0x03; eff = Math.abs(param); break; // tone porta, as the grid shows it
         }
       }
 

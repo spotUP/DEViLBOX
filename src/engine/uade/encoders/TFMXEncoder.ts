@@ -86,28 +86,28 @@ function encodeTFMXCell(cell: TrackerCell): Uint8Array {
     return out;
   }
 
-  // Note event
-  if (note > 0 && note < 97) {
-    const tfmxNote = Math.max(0, Math.min(0x3F, note - 13));
-    const macro = Math.max(0, instr - 1) & 0x7F;
-    const relVol = Math.min(15, Math.round(vol / 4));
-    const wait = (effTyp === 0x0F) ? eff : 0;
-
-    // If wait > 0, set bit 7 (note with wait); otherwise immediate fetch
-    out[0] = wait > 0 ? (tfmxNote | 0x80) : tfmxNote;
-    out[1] = macro;
-    out[2] = (relVol << 4) & 0xF0;
-    out[3] = wait > 0 ? (wait & 0xFF) : 0;
-    return out;
-  }
-
   // Portamento (effTyp 0x03)
-  if (effTyp === 0x03 && note > 0) {
+  if (effTyp === 0x03 && note > 0 && note < 97) {
     const tfmxNote = Math.max(0, Math.min(0x3F, note - 13));
     out[0] = tfmxNote | 0xC0;
     out[1] = Math.max(0, instr - 1) & 0x7F;
     out[2] = (Math.min(15, Math.round(vol / 4)) << 4) & 0xF0;
     out[3] = eff & 0xFF;
+    return out;
+  }
+
+  // Note event
+  if (note > 0 && note < 97) {
+    const tfmxNote = Math.max(0, Math.min(0x3F, note - 13));
+    const macro = Math.max(0, instr - 1) & 0x7F;
+    const relVol = Math.min(15, Math.round(vol / 4));
+    const hasWait = effTyp === 0x0F;
+
+    // Bit 7: note with wait, a wait of 0 included (F00 in the grid); otherwise immediate fetch
+    out[0] = hasWait ? (tfmxNote | 0x80) : tfmxNote;
+    out[1] = macro;
+    out[2] = (relVol << 4) & 0xF0;
+    out[3] = hasWait ? (eff & 0xFF) : 0;
     return out;
   }
 

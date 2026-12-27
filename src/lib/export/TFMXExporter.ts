@@ -25,6 +25,7 @@
  *   ...    ...        Macro data (variable)
  */
 
+import { encodeOverLoaded } from '@/engine/uade/UADEPatternEncoder';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { editedCells, getGridBaseline, getGridBaselineExtra } from '@/lib/song/gridBaseline';
@@ -82,7 +83,7 @@ export function writeEditedTFMXCells(
     const { pattern, row, channel, cell } = edit;
     const at = layout.getCellFileOffset(pattern, row, channel);
     if (at < 0) { onEmptyRows.push(edit); continue; }
-    const bytes = layout.encodeCell(cell, undefined, channel, pattern, row);
+    const bytes = encodeOverLoaded(layout, cell, out.slice(at, at + layout.bytesPerCell), channel, pattern, row);
     if (at + bytes.length > out.length) continue;
     out.set(bytes, at);
     for (const run of layout.extraCellRuns?.(pattern, row, channel, cell) ?? []) if (run.offset + run.bytes.length <= out.length) out.set(run.bytes, run.offset);

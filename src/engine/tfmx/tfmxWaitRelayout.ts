@@ -5,6 +5,7 @@
  * layout is not patched cell by cell: the grid is decoded again from the edited bytes by the same parse the import
  * runs (useFormatStore.reprojectTFMXGrid), so there is one layout path.
  */
+import { encodeOverLoaded } from '@/engine/uade/UADEPatternEncoder';
 import type { TrackerSong } from '../TrackerReplayer';
 import type { LiveCellEdit } from '../replayer/liveCellEdits';
 import { tfmxCommandTicks } from '@/lib/import/formats/TFMXParser';
@@ -22,9 +23,9 @@ export function editChangesTfmxTicks(song: TrackerSong, edits: readonly LiveCell
     const at = layout.getCellFileOffset!(pattern, row, channel);
     if (at < 0) return true; // splits the wait it lies in, or is refused: both show in the grid laid out again
     if (at + 4 > bytes.length) return false;
-    const stored = layout.encodeOverStored ? bytes.slice(at, at + layout.bytesPerCell) : undefined;
+    const stored = bytes.slice(at, at + layout.bytesPerCell);
     // A stacked row encodes to several commands: compare the ticks of them all.
-    const encoded = layout.encodeCell(cell, stored, channel, pattern, row);
+    const encoded = encodeOverLoaded(layout, cell, stored, channel, pattern, row);
     if (at + encoded.length > bytes.length) return false;
     for (let i = 0; i + 4 <= encoded.length; i += 4) if (tfmxCommandTicks(encoded, i) !== tfmxCommandTicks(bytes, at + i)) return true;
     for (const run of layout.extraCellRuns?.(pattern, row, channel, cell) ?? []) {

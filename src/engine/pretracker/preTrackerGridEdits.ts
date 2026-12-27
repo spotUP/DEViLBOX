@@ -4,15 +4,16 @@
  */
 import type { TrackerSong } from '../TrackerReplayer';
 import type { LiveCellEdit } from '../replayer/liveCellEdits';
-import { encodePreTrackerCell } from '@/lib/export/PreTrackerExporter';
+import { encodePreTrackerCell, preTrackerStoredCell } from '@/lib/export/PreTrackerExporter';
 import { PreTrackerEngine } from './PreTrackerEngine';
 
 export function applyPreTrackerGridEdits(song: TrackerSong, edits: readonly LiveCellEdit[]): void {
   if (!PreTrackerEngine.hasInstance()) return;
   const engine = PreTrackerEngine.getInstance();
+  const file = song.preTrackerFileData ? new Uint8Array(song.preTrackerFileData) : undefined;
   for (const { pattern, row, channel, cell } of edits) {
     const track = song.patterns[pattern]?.importMetadata?.prtTrackMap?.[channel];
     if (!track) continue; // track 0 is the implicit empty track: the file has no bytes for it
-    engine.setTrackCell(track, row, ...encodePreTrackerCell(cell));
+    engine.setTrackCell(track, row, ...encodePreTrackerCell(cell, file && preTrackerStoredCell(file, track, row)));
   }
 }

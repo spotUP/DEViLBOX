@@ -104,9 +104,8 @@ export function trackCellWrite(song: TrackerSong, key: string, edit: LiveCellEdi
   if (offset <= 0 || offset < layout.patternDataFileOffset) return null;
   const cellNo = (offset - layout.patternDataFileOffset) / fmt.stride;
   if (!Number.isInteger(cellNo)) return null;
-  const stored = song.futureComposerFileData && layout.encodeOverStored
-    ? new Uint8Array(song.futureComposerFileData, offset, layout.bytesPerCell)
-    : undefined;
+  const module = song.futureComposerFileData ?? song.uadeEditableFileData;
+  const stored = module && offset + layout.bytesPerCell <= module.byteLength ? new Uint8Array(module, offset, layout.bytesPerCell) : undefined;
   const raw = encodeStoredCell(layout, edit.pattern, edit.row, edit.channel, edit.cell, stored);
   if (!raw) return null;
   const addr = fmt.rowsPerRecord > 0

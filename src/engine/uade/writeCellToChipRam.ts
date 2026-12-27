@@ -42,7 +42,7 @@ import type { TrackerSong } from '../TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { UADEChipEditor, layoutOfModule } from './UADEChipEditor';
 import { UADEEngine } from './UADEEngine';
-import { getCellFileOffset } from './UADEPatternEncoder';
+import { encodeOverLoaded, getCellFileOffset } from './UADEPatternEncoder';
 
 export async function writeCellToChipRam(
   song: TrackerSong | null | undefined,
@@ -94,8 +94,8 @@ export async function writeCellToChipRam(
       const offset = getCellFileOffset(layout, patternIdx, row, channel);
       if (offset >= 0) {
         const buf = new Uint8Array(song.tfmxFileData);
-        const stored = layout.encodeOverStored ? buf.slice(offset, offset + layout.bytesPerCell) : undefined;
-        const encoded = layout.encodeCell(cell, stored, channel, patternIdx, row);
+        const stored = buf.slice(offset, offset + layout.bytesPerCell);
+        const encoded = encodeOverLoaded(layout, cell, stored, channel, patternIdx, row);
         for (let i = 0; i < encoded.length && offset + i < buf.length; i++) {
           buf[offset + i] = encoded[i];
         }
@@ -109,8 +109,8 @@ export async function writeCellToChipRam(
     const offset = getCellFileOffset(layout, patternIdx, row, channel);
     const buf = new Uint8Array(song.eaglePlayerFileData);
     if (offset >= 0 && offset + layout.bytesPerCell <= buf.length) {
-      const stored = layout.encodeOverStored ? buf.slice(offset, offset + layout.bytesPerCell) : undefined;
-      const encoded = layout.encodeCell(cell, stored, undefined, patternIdx, row);
+      const stored = buf.slice(offset, offset + layout.bytesPerCell);
+      const encoded = encodeOverLoaded(layout, cell, stored, undefined, patternIdx, row);
       buf.set(encoded, offset);
       try {
         const { EaglePlayerEngine } = await import('../eagleplayer/EaglePlayerEngine');

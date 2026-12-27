@@ -600,8 +600,13 @@ export function parseArtOfNoiseFile(bytes: Uint8Array, filename: string): Tracke
     bytesPerCell: 4,
     rowsPerPattern: 64,
     numChannels: numberOfChannels,
-    numPatterns: patterns?.length ?? 0,
+    numPatterns: trackerPatterns.length,
     moduleSize: bytes.length,
+    // A grid pattern is a position; the file stores the pattern that position names.
+    getCellFileOffset: (pattern: number, row: number, channel: number): number => {
+      const stored = positionList[pattern] ?? -1;
+      return stored >= 0 && stored < patterns.length ? patternChunkOffset + ((stored * 64 + row) * numberOfChannels + channel) * 4 : -1;
+    },
     encodeCell: encodeAONCell,
     decodeCell: (raw: Uint8Array): TrackerCell => {
       const aonNote = raw[0] & 0x3F;
@@ -617,8 +622,7 @@ export function parseArtOfNoiseFile(bytes: Uint8Array, filename: string): Tracke
       // keep the canonical derivation.
       return {
         note, instrument, volume: 0,
-        effTyp: (effect !== 0 || effectArg !== 0) ? effect : 0,
-        eff: (effect !== 0 || effectArg !== 0) ? effectArg : 0,
+        ...aonEffectToGridEffect(effect, effectArg),
         effTyp2: 0, eff2: 0,
         period: (raw[0] << 8) | raw[1], pan: raw[2], cutoff: raw[3],
       };

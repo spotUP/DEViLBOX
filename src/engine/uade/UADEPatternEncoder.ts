@@ -199,11 +199,37 @@ export interface UADEPatternLayout {
   relayout?: (module: Uint8Array) => UADEPatternLayout | undefined;
 }
 
+/** The cell fields a grid edit changes, grouped as the bytes hold them: a command means nothing without its parameter. */
+const EDITED_FIELDS = [['note'], ['instrument'], ['volume'], ['effTyp', 'eff'], ['effTyp2', 'eff2']] as const;
+
+/**
+ * encodeCell over the cell's loaded bytes: only the bytes the edit changes are written, the others keep what the module holds
+ * (an effect the grid has no name for, a duration, a digit the grid does not show). A byte is changed by the edit when the
+ * encoder gives another value for the cell than for the same cell with the fields decodeCell reads from `stored`.
+ * A layout with encodeOverStored does this itself. A cell emptied by hand is written empty.
+ */
+export function encodeOverLoaded(layout: UADEPatternLayout, cell: TrackerCell, stored: Uint8Array | undefined, channel?: number, pattern?: number, row?: number): Uint8Array {
+  const bytes = layout.encodeCell(cell, layout.encodeOverStored ? stored : undefined, channel, pattern, row);
+  if (layout.encodeOverStored || !stored || !layout.decodeCell || stored.length !== bytes.length) return bytes;
+  if (EDITED_FIELDS.every((group) => group.every((f) => !cell[f]))) return bytes;
+  const decode = layout.decodeCell;
+  const { note, instrument, volume, effTyp, eff, effTyp2, eff2, period } = decode(stored);
+  const loaded: TrackerCell = { ...cell, note, instrument, volume, effTyp, eff, effTyp2, eff2 };
+  if (cell.period !== undefined) loaded.period = period;
+  const unedited = layout.encodeCell(loaded, undefined, channel, pattern, row);
+  const merged = bytes.map((b, i) => (b === unedited[i] ? stored[i] : b));
+  // One value can span two bytes (a period, a command and its parameter): half an edited value beside half a loaded one is neither.
+  const [want, before, got] = [decode(bytes), decode(unedited), decode(merged)];
+  const torn = EDITED_FIELDS.some((group) => group.some((f) => want[f] !== before[f]) && group.some((f) => want[f] !== got[f]));
+  return torn ? bytes : merged;
+}
+
 /**
  * The bytes a grid cell stores at its place in the module: encodeCell of the cell with its grid note taken back through
  * the layout's noteOffset. Null when the note cannot be stored there: the cell's grid note is not an offset stored note,
  * or the stored note falls outside what the format encodes (checked by decoding the result when the layout can decode).
  * The one encoder every writer of a cell's module bytes uses (patchModuleByLayout, the track-index live route).
+ * `stored`: the cell's bytes in the module; every writer that has them passes them (encodeOverLoaded).
  */
 export function encodeStoredCell(
   layout: UADEPatternLayout,
@@ -217,12 +243,12 @@ export function encodeStoredCell(
   // storeNote takes the grid value itself, so the octave below C-0 (negative values) goes through it too.
   const storable = (note >= 1 && note <= 96) || (!!layout.storeNote && isLowOctaveNote(note));
   if (!transposesNotes(layout) || !storable) {
-    const bytes = layout.encodeCell(cell, stored, channel, pattern, row);
+    const bytes = encodeOverLoaded(layout, cell, stored, channel, pattern, row);
     return bytes.length > 0 ? bytes : null; // no bytes: the encoder has none for this cell (Sound Factory)
   }
   const fields = storedNoteFields(layout, pattern, row, channel, note, cell.instrument || undefined);
   if (!fields) return null;
-  const bytes = layout.encodeCell({ ...cell, ...fields }, stored, channel, pattern, row);
+  const bytes = encodeOverLoaded(layout, { ...cell, ...fields }, stored, channel, pattern, row);
   if (!layout.storeNote && layout.decodeCell && layout.decodeCell(bytes).note !== fields.note) return null;
   return bytes;
 }

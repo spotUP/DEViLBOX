@@ -52,6 +52,100 @@ function s8(buf: Uint8Array, off: number): number {
   return v < 128 ? v : v - 256;
 }
 
+/** The grid effect a SoundMon option and its signed parameter are shown as. */
+function soundMonGridEffect(option: number, data: number, version: number): { effTyp: number; eff: number } {
+  let effTyp = 0;
+  let eff = 0;
+  const absData = data < 0 ? -data : data;
+
+  switch (option) {
+    case 0: // Arpeggio (same as MOD 0xy)
+      if (data !== 0) {
+        effTyp = 0x00;
+        eff = data & 0xFF;
+      }
+      break;
+
+    case 1: // Set volume
+      // Volume is set directly; use volume column instead
+      // XM volume column: 0x10 + vol (0-64)
+      break;
+
+    case 2: // Set speed
+      effTyp = 0x0F;
+      eff = absData & 0xFF;
+      break;
+
+    case 3: // Set filter (Amiga LED filter)
+      effTyp = 0x0E; // Exy
+      eff = data ? 0x01 : 0x00; // E01 = filter on, E00 = filter off
+      break;
+
+    case 4: // Portamento up
+      effTyp = 0x01;
+      eff = absData & 0xFF;
+      break;
+
+    case 5: // Portamento down
+      effTyp = 0x02;
+      eff = absData & 0xFF;
+      break;
+
+    case 6: // Set vibrato (V3) / repeat counter (V1/V2)
+      if (version === BPSOUNDMON_V3) {
+        effTyp = 0x04; // Vibrato
+        // Encode data as both speed and depth
+        const vSpeed = Math.min((absData >> 4) & 0x0F, 15);
+        const vDepth = Math.min(absData & 0x0F, 15);
+        eff = (vSpeed << 4) | vDepth;
+      }
+      break;
+
+    case 7: // Position jump (V3) / set repeat position (V1/V2)
+      if (version === BPSOUNDMON_V3) {
+        effTyp = 0x0B; // Position jump
+        eff = absData & 0xFF;
+      }
+      break;
+
+    case 8: // Set auto slide
+      if (data > 0) {
+        effTyp = 0x02; // Portamento down (positive = period increases)
+        eff = absData & 0xFF;
+      } else if (data < 0) {
+        effTyp = 0x01; // Portamento up (negative = period decreases)
+        eff = absData & 0xFF;
+      }
+      break;
+
+    case 9: // Set auto arpeggio
+      if (data !== 0) {
+        effTyp = 0x00; // Arpeggio
+        eff = data & 0xFF;
+      }
+      break;
+
+    case 10: // unused / special transpose handling (not an audible effect)
+      break;
+
+    case 11: // Change FX (synth only)
+      break;
+
+    case 12: // unused
+      break;
+
+    case 13: // Change inversion (synth only)
+      break;
+
+    case 14: // No EG reset (synth only)
+      break;
+
+    case 15: // No EG and no ADSR reset (synth only)
+      break;
+  }
+  return { effTyp, eff };
+}
+
 function u16BE(buf: Uint8Array, off: number): number {
   return (buf[off] << 8) | buf[off + 1];
 }
@@ -522,95 +616,8 @@ export async function parseSoundMonFile(
         }
 
         // Map SoundMon effects to XM effects
-        let effTyp = 0;
-        let eff = 0;
+        const { effTyp, eff } = soundMonGridEffect(option, data, version);
         const absData = data < 0 ? -data : data;
-
-        switch (option) {
-          case 0: // Arpeggio (same as MOD 0xy)
-            if (data !== 0) {
-              effTyp = 0x00;
-              eff = data & 0xFF;
-            }
-            break;
-
-          case 1: // Set volume
-            // Volume is set directly; use volume column instead
-            // XM volume column: 0x10 + vol (0-64)
-            break;
-
-          case 2: // Set speed
-            effTyp = 0x0F;
-            eff = absData & 0xFF;
-            break;
-
-          case 3: // Set filter (Amiga LED filter)
-            effTyp = 0x0E; // Exy
-            eff = data ? 0x01 : 0x00; // E01 = filter on, E00 = filter off
-            break;
-
-          case 4: // Portamento up
-            effTyp = 0x01;
-            eff = absData & 0xFF;
-            break;
-
-          case 5: // Portamento down
-            effTyp = 0x02;
-            eff = absData & 0xFF;
-            break;
-
-          case 6: // Set vibrato (V3) / repeat counter (V1/V2)
-            if (version === BPSOUNDMON_V3) {
-              effTyp = 0x04; // Vibrato
-              // Encode data as both speed and depth
-              const vSpeed = Math.min((absData >> 4) & 0x0F, 15);
-              const vDepth = Math.min(absData & 0x0F, 15);
-              eff = (vSpeed << 4) | vDepth;
-            }
-            break;
-
-          case 7: // Position jump (V3) / set repeat position (V1/V2)
-            if (version === BPSOUNDMON_V3) {
-              effTyp = 0x0B; // Position jump
-              eff = absData & 0xFF;
-            }
-            break;
-
-          case 8: // Set auto slide
-            if (data > 0) {
-              effTyp = 0x02; // Portamento down (positive = period increases)
-              eff = absData & 0xFF;
-            } else if (data < 0) {
-              effTyp = 0x01; // Portamento up (negative = period decreases)
-              eff = absData & 0xFF;
-            }
-            break;
-
-          case 9: // Set auto arpeggio
-            if (data !== 0) {
-              effTyp = 0x00; // Arpeggio
-              eff = data & 0xFF;
-            }
-            break;
-
-          case 10: // unused / special transpose handling (not an audible effect)
-            break;
-
-          case 11: // Change FX (synth only)
-            break;
-
-          case 12: // unused
-            break;
-
-          case 13: // Change inversion (synth only)
-            break;
-
-          case 14: // No EG reset (synth only)
-            break;
-
-          case 15: // No EG and no ADSR reset (synth only)
-            break;
-        }
 
         // Volume handling: effect 1 = set volume
         let xmVolume = 0;
@@ -680,7 +687,7 @@ export async function parseSoundMonFile(
     numChannels: 4,
     numPatterns: trackerPatterns.length,
     moduleSize: buffer.byteLength,
-    encodeCell: encodeSoundMonCell,
+    encodeCell: (cell) => encodeSoundMonCell(cell, version === BPSOUNDMON_V3),
     decodeCell: (raw: Uint8Array): TrackerCell => {
       // 3 bytes: note (s8), (sample<<4)|effect, param (s8)
       const noteRaw = raw[0] >= 128 ? raw[0] - 256 : raw[0]; // signed
@@ -692,13 +699,24 @@ export async function parseSoundMonFile(
       const note = noteRaw === 0 ? 0 : bpNoteToNote(noteRaw); // byte 0 is no note (Soundmon2.2.s bpnext), not index 35
       // Byte-exact carrier (a field the SoundMon grid loop never sets, so it stays private
       // to the round-trip/chip-RAM path): the raw note byte, which several bytes share a name
-      // for (SoundMonNotes: everything below C-0 reads as C-0). The sample|effect byte and param byte
-      // already round-trip exactly.
+      // for (SoundMonNotes: everything below C-0 reads as C-0), and the option with its parameter: several options share a
+      // grid effect, and some have none.
       return {
-        note, instrument: sample, volume: 0, effTyp: effect, eff: param, effTyp2: 0, eff2: 0,
-        period: raw[0],
+        note, instrument: sample, volume: 0, ...soundMonGridEffect(effect, param >= 128 ? param - 256 : param, version), effTyp2: 0, eff2: 0,
+        period: raw[0], pan: effect, cutoff: param,
       };
     },
+    // The grid shows the sound heard, the sound number plus the step's sound transpose: a write takes the transpose back. A cell
+    // without a grid instrument keeps its stored sound; a sound the step cannot reach has no byte (null).
+    storeNote: (pattern, row, channel, gridNote, instrument): Partial<TrackerCell> | null => {
+      const step = tracks[soundMonStepIndex(pattern, channel)];
+      const bpRow = step && step.pattern > 0 ? patternRows[(step.pattern - 1) * 16 + row] : undefined;
+      if (!bpRow) return { note: gridNote };
+      if (!instrument) return { note: gridNote, instrument: bpRow.sample };
+      const sound = instrument - (bpRow.effect === 10 && (bpRow.param & 0x0f) !== 0 ? 0 : step.soundTranspose);
+      return sound >= 1 && sound <= 15 ? { note: gridNote, instrument: sound } : null;
+    },
+    playedNote: (_pattern, _row, _channel, stored) => stored.note ?? null,
     // The step transpose the player adds to this cell's typed note; option 10 with a non-zero high nibble
     // switches it off for the row (Soundmon2.2.s bpnext).
     playTranspose: (pattern: number, row: number, channel: number): number => {

@@ -45,7 +45,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { TFMXConfig, UADEChipRamInfo } from '@/types/instrument';
-import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { encodeOverLoaded, type UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TFMXNativeData, TFMXTrackstepEntry, TFMXPatternCommand, TFMXCommandType, TFMXVoiceAssignment, TFMXMacro, TFMXMacroCommand } from '@/types/tfmxNative';
 import { TFMX_DELAY_EFFTYP, TFMX_STOP_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP, TFMX_KEYUP_EFFTYP, tfmxCommandEffTyp } from '@/types/tfmxNative';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
@@ -1347,6 +1347,12 @@ export function parseTFMXFile(
     } as InstrumentConfig);
   }
 
+  /** One command word from a cell, over the word stored there: what the edit does not change (detune, flags) stays. */
+  const encodeSingle = (cell: TrackerCell, stored: Uint8Array | undefined, channel?: number): Uint8Array => encodeOverLoaded({
+    ...uadePatternLayout, encodeOverStored: undefined,
+    encodeCell: (c) => channel === undefined ? encodeTFMXCell(c) : tfmxSetCommandVoice(encodeTFMXCell(c), channel, sevenVoice),
+  }, cell, stored);
+
   // The 4 bytes of one command of a stacked row, from the row's cell. A command the edit did not touch keeps its
   // stored bytes; the cell view does not invert them.
   const stackEntryBytes = (entry: TFMXStackEntry, cell: TrackerCell, channel: number): { bytes: Uint8Array; same: boolean } => {
@@ -1368,7 +1374,8 @@ export function parseTFMXFile(
       if (slot >= 0) Object.assign(view, { [EFFECT_SLOTS[pair][0]]: cell[EFFECT_SLOTS[slot][0]] ?? 0, [EFFECT_SLOTS[pair][1]]: cell[EFFECT_SLOTS[slot][1]] ?? 0 });
     });
     const same = STACK_FIELDS.every((k) => (view[k] ?? 0) === (entry.cell[k] ?? 0));
-    return { bytes: same ? buf.subarray(entry.fileOffset, entry.fileOffset + 4) : tfmxSetCommandVoice(encodeTFMXCell(view), channel, sevenVoice), same };
+    const stored = buf.subarray(entry.fileOffset, entry.fileOffset + 4);
+    return { bytes: same ? stored : encodeSingle(view, stored, channel), same };
   };
   // The bytes of every command word of a stacked row, by file offset. A word the row runs twice (a loop within the tick,
   // mdat.rocknroll) has two entries: the edited one wins.
@@ -1445,12 +1452,12 @@ export function parseTFMXFile(
     numPatterns: trackerPatterns.length,
     moduleSize: buf.length,
     // The column a cell sits in is the voice the decoder plays it on (grid columns = decoder voices).
-    encodeCell: (cell, _stored, channel, pattern, row) => {
+    encodeOverStored: true, // a row of several commands keeps its own bytes (stackWrites); a single command is written over the stored one
+    encodeCell: (cell, stored, channel, pattern, row) => {
       const stack = channel !== undefined && pattern !== undefined && row !== undefined
         ? gridStacks[pattern]?.get(row * NUM_CHANNELS + channel) : undefined;
       if (!stack || channel === undefined) {
-        const bytes = encodeTFMXCell(cell);
-        return channel === undefined ? bytes : tfmxSetCommandVoice(bytes, channel, sevenVoice);
+        return encodeSingle(cell, stored, channel);
       }
       // A stacked row (several commands of one voice on one tick): each command gets back its own part of the
       // row. This writes the commands stored back to back from the row's first one; extraCellRuns writes the rest.

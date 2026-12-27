@@ -220,7 +220,7 @@ function patchKRIS(song: TrackerSong, src: ArrayBuffer): { data: Uint8Array<Arra
         const note = cell.note ?? 0;
         if (note === krisShownNote(out[off], transpose) && (cell.instrument ?? 0) === out[off + 1]
           && (cell.effTyp ?? 0) === (out[off + 2] & 0x0F) && (cell.eff ?? 0) === out[off + 3]) continue;
-        const bytes = encodeStoredCell(layout, o, row, ch, cell);
+        const bytes = encodeStoredCell(layout, o, row, ch, cell, out.slice(off, off + layout.bytesPerCell));
         if (!bytes) {
           warnings.push(`Pattern ${o} row ${row} channel ${ch + 1}: note is outside the track's range and was not saved.`);
           continue;
