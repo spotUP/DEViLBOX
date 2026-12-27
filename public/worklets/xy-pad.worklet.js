@@ -28,6 +28,10 @@
  *
  * xy-pad-limiter: a ceiling for the pad's wet path. Instant attack, so no sample leaves above the
  *   ceiling; below it the gain is exactly 1.
+ *
+ * xy-pad-sum: what leaves the pad. Input 0 is the music, input 1 all that the pad lays over it. The sum
+ *   stays under full scale; music that is louder by itself is its own ceiling, so with nothing on
+ *   input 1 the output is input 0, sample for sample.
  */
 const RING = 1 << 19; // about 10.9 s at 48 kHz
 const MASK = RING - 1;
@@ -420,6 +424,42 @@ class XyPadLimiter extends AudioWorkletProcessor {
       const need = peak > this.ceiling ? this.ceiling / peak : 1;
       this.gain = Math.min(need, this.gain + (1 - this.gain) * this.release);
       for (let c = 0; c < out.length; c++) out[c][i] = input[c] ? input[c][i] * this.gain : 0;
+    }
+    return true;
+  }
+}
+
+class XyPadSum extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = (options && options.processorOptions) || {};
+    this.ceiling = o.ceiling > 0 ? o.ceiling : 0.99; // -0.1 dB
+    this.gain = 1;
+    this.release = 1 - Math.exp(-1 / (0.1 * sampleRate));
+  }
+
+  process(inputs, outputs) {
+    const music = inputs[0] || [];
+    const pad = inputs[1] || [];
+    const out = outputs[0];
+    const n = out[0].length;
+    for (let i = 0; i < n; i++) {
+      let peak = 0;
+      let ceiling = this.ceiling;
+      for (let c = 0; c < out.length; c++) {
+        const m = music.length ? (music[c] || music[0])[i] : 0; // mono plays on both sides
+        const v = m + (pad.length ? (pad[c] || pad[0])[i] : 0);
+        out[c][i] = v;
+        if (Math.abs(m) > ceiling) ceiling = Math.abs(m);
+        if (Math.abs(v) > peak || v !== v) peak = Math.abs(v);
+      }
+      if (peak !== peak || peak === Infinity) { // a broken pad must not reach the speakers: the music alone
+        for (let c = 0; c < out.length; c++) out[c][i] = music.length ? (music[c] || music[0])[i] : 0;
+        continue;
+      }
+      const need = peak > ceiling ? ceiling / peak : 1;
+      this.gain = Math.min(need, this.gain + (1 - this.gain) * this.release);
+      for (let c = 0; c < out.length; c++) out[c][i] *= this.gain;
     }
     return true;
   }
@@ -907,6 +947,7 @@ class XyPadSynth extends AudioWorkletProcessor {
 registerProcessor('xy-beat-looper', XyBeatLooper);
 registerProcessor('xy-pad-space', XyPadSpace);
 registerProcessor('xy-pad-limiter', XyPadLimiter);
+registerProcessor('xy-pad-sum', XyPadSum);
 registerProcessor('xy-pad-banks', XyPadBanks);
 registerProcessor('xy-bank-player', XyBankPlayer);
 registerProcessor('xy-pad-synth', XyPadSynth);

@@ -1,14 +1,15 @@
 /**
  * The X/Y effect pad: one insert that is dry until the pad is touched.
  *
- *   input -> dry -------------------------------------------> output
- *   input -> send -> slot 1 .. slot 4 -> limiter -> return --> output
- *   dry + return -> sample banks (they record this) ---------> output (the banks that play)
+ *   input -> dry ------------------------------------------> sum (music) -> output
+ *   input -> send -> slot 1 .. slot 4 -> limiter -> return -> sum (pad)
+ *   dry + return -> sample banks (they record this) --------> sum (pad), the banks that play
  *                    each slot's effect -> space (echo, reverb) -> limiter
  *
  * Down opens the send and closes the dry path; up does the reverse, and the return stays open for
  * TAIL seconds so echoes ring out, fading over the last two, then is closed: from then on the output
- * is the input, sample for sample. An off slot holds no node. The limiter sits on the pad's own path only.
+ * is the input, sample for sample. An off slot holds no node. The limiter sits on the pad's own path; the
+ * sum keeps the returning music plus the tail or the banks under full scale, and never touches the music alone.
  *
  * Space: one echo and one reverb shared by the slots. Each slot sends its effect only (never the
  * music that passes it) by the amounts of its program, times the Space setting and shared out
@@ -50,6 +51,8 @@ export interface XyPadDeps {
   /** Left out: the pad has no sample banks. */
   createBanks?(): PadBanks;
   createLimiter(): { node: AudioNode; dispose(): void };
+  /** Adds the pad (input 1) to the music (input 0) without passing full scale. Left out: a plain sum. */
+  createSum?(): { node: AudioNode; dispose(): void };
   /** The shared echo (input 0) and reverb (input 1). Left out: the pad has no Space. */
   createSpace?(): { node: AudioNode; setSeconds(seconds: number): void; dispose(): void };
   onError?(message: string): void;
@@ -86,6 +89,7 @@ export class XyPadEngine {
   private readonly send: GainNode;
   private readonly ret: GainNode;
   private readonly limiter: { node: AudioNode; dispose(): void };
+  private readonly sum: { node: AudioNode; dispose(): void } | null;
   private readonly spaceNode: ReturnType<NonNullable<XyPadDeps['createSpace']>> | null;
   /** The sample banks, for the session to command. */
   readonly banks: PadBanks | null;
@@ -115,9 +119,12 @@ export class XyPadEngine {
     this.send.gain.value = 0;
     this.ret.gain.value = 0;
     this.limiter = deps.createLimiter();
-    this.input.connect(this.dry).connect(this.output);
+    this.sum = deps.createSum?.() ?? null;
+    this.sum?.node.connect(this.output);
+    const overMusic = (node: AudioNode): void => { if (this.sum) node.connect(this.sum.node, 0, 1); else node.connect(this.output); };
+    this.input.connect(this.dry).connect(this.sum?.node ?? this.output);
     this.input.connect(this.send);
-    this.limiter.node.connect(this.ret).connect(this.output);
+    overMusic(this.limiter.node.connect(this.ret));
     this.spaceNode = deps.createSpace?.() ?? null;
     this.spaceNode?.node.connect(this.limiter.node);
     this.spaceNode?.setSeconds(padEchoSeconds(this.bpm));
@@ -126,7 +133,7 @@ export class XyPadEngine {
       // The banks hear what the pad gives out and play beside it: never round in a ring.
       this.dry.connect(this.banks.node);
       this.ret.connect(this.banks.node);
-      this.banks.node.connect(this.output);
+      overMusic(this.banks.node);
       this.banks.post({ type: 'set', bpm: this.bpm });
     }
     this.wire();
@@ -249,6 +256,7 @@ export class XyPadEngine {
     for (const live of this.live) if (live) this.drop(live);
     this.live = [];
     this.limiter.dispose();
+    this.sum?.dispose();
     this.spaceNode?.dispose();
     this.banks?.dispose();
     for (const node of [this.input, this.output, this.dry, this.send, this.ret]) node.disconnect();

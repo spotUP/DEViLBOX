@@ -68,6 +68,7 @@ beforeAll(() => {
 const looper = (): Processor => new (registered.get('xy-beat-looper')!)();
 const limiter = (): Processor => new (registered.get('xy-pad-limiter')!)();
 const space = (): Processor => new (registered.get('xy-pad-space')!)();
+const sum = (): Processor => new (registered.get('xy-pad-sum')!)();
 
 describe('X/Y pad beat looper', () => {
   it('passes its input through untouched while off', () => {
@@ -216,7 +217,7 @@ describe('X/Y pad beat looper', () => {
   });
 
   it('stops running when it is dropped', () => {
-    for (const p of [looper(), limiter(), space()]) {
+    for (const p of [looper(), limiter(), space(), sum()]) {
       const block = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
       expect(p.process(block, [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]])).toBe(true);
       send(p, { type: 'dispose' });
@@ -298,6 +299,42 @@ describe('X/Y pad limiter', () => {
   it('lets no broken sample through', () => {
     const block = new Float32Array(QUANTUM).fill(NaN);
     expect(Array.from(run(limiter(), block)).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('X/Y pad sum', () => {
+  const tone = (level: number, quanta = 40): Float32Array => Float32Array.from({ length: QUANTUM * quanta }, (_, i) => level * Math.sin(i / 20));
+  /** Input 0 is the music, input 1 what the pad lays over it; both mono, as a node hands them over. */
+  const mix = (p: Processor, music: Float32Array, pad?: Float32Array): [Float32Array, Float32Array] => {
+    const left = new Float32Array(music.length), right = new Float32Array(music.length);
+    for (let at = 0; at < music.length; at += QUANTUM) {
+      const out = [new Float32Array(QUANTUM), new Float32Array(QUANTUM)];
+      p.process([[music.subarray(at, at + QUANTUM)], pad ? [pad.subarray(at, at + QUANTUM)] : []], [out]);
+      left.set(out[0], at); right.set(out[1], at);
+    }
+    return [left, right];
+  };
+  const top = (a: Float32Array): number => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+  it('leaves the music alone sample for sample, also above full scale, on both sides', () => {
+    const music = tone(1.4);
+    for (const side of mix(sum(), music, new Float32Array(music.length))) expect(side).toEqual(music);
+    for (const side of mix(sum(), music)) expect(side).toEqual(music);
+  });
+
+  it('keeps loud music plus a loud tail under full scale, and gives the music back untouched after it', () => {
+    const p = sum();
+    expect(top(mix(p, tone(0.95), tone(0.89))[0])).toBeLessThanOrEqual(0.9901);
+    const music = tone(0.95, 1500); // 4 s
+    const back = mix(p, music)[0];
+    expect(back.subarray(-QUANTUM * 40)).toEqual(music.subarray(-QUANTUM * 40));
+  });
+
+  it('plays the music alone when the pad sends a broken sample', () => {
+    const music = tone(0.5);
+    const p = sum();
+    expect(mix(p, music, new Float32Array(music.length).fill(NaN))[0]).toEqual(music);
+    expect(mix(p, music)[0]).toEqual(music);
   });
 });
 

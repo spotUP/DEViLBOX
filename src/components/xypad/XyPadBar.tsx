@@ -18,7 +18,7 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
 import { clearBank, pressBank, startPadSession } from '@/engine/xypad/padSession';
-import { BANKS_NOT_SAVED, PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, formatAxis, getPadProgram, padReadout, padValues, type PadAxes, type PadBankState, type PadSlot } from '@/lib/xypad/padPrograms';
+import { BANKS_NOT_SAVED, PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, formatAxis, getPadProgram, padReadout, padReadings, type PadAxes, type PadBankState, type PadSlot } from '@/lib/xypad/padPrograms';
 import { PAD_SLOT_COLOURS, drawPadField, drawPadProgram, type FieldSlot } from './padDrawings';
 
 const SELECT_CLASS = 'h-6 bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded hover:bg-dark-bgHover';
@@ -202,8 +202,8 @@ const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, on
       probe.style.transform = `translate3d(${left}px,${top}px,0)`;
       lensPen?.clearRect(0, 0, LENS_WIDTH, lensHeight);
       drawn.forEach(({ slot, program, colour }, i) => {
-        const v = padValues(program, slot.axes, at.x, at.y);
-        const text = `${formatAxis(program.x, v[program.x.param])}  ${formatAxis(program.y, v[program.y.param])}`;
+        const shown = padReadings(program, slot.axes, at.x, at.y);
+        const text = `${formatAxis(program.x, shown[program.x.param])}  ${formatAxis(program.y, shown[program.y.param])}`;
         const span = values.current[i];
         if (span && span.textContent !== text) span.textContent = text;
         if (!lensPen) return;

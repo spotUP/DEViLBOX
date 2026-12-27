@@ -139,7 +139,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
   // the limiter. 7 is a 14 dB peak, and the slot comes down 4 dB at the top to make room for it.
   { id: 'lowPass', label: 'Low pass filter', group: 'filter', effectType: 'Filter', space: [0.45, 0.4], parameters: { type: 'lowpass', rolloff: -24 },
     x: { param: 'frequency', label: 'Cutoff', min: 80, max: 16000, curve: 'exp', unit: 'Hz' },
-    y: { param: 'Q', label: 'Resonance', min: 0.7, max: 7, lift: -4 } },
+    y: { param: 'Q', label: 'Resonance', min: 0.7, max: 5, lift: -4 } },
   { id: 'highPass', label: 'High pass filter', group: 'filter', effectType: 'Filter', space: [0.45, 0.45], parameters: { type: 'highpass', rolloff: -24 },
     x: { param: 'frequency', label: 'Cutoff', min: 40, max: 8000, curve: 'exp', unit: 'Hz' },
     y: { param: 'Q', label: 'Resonance', min: 0.7, max: 7, lift: -4 } },
@@ -149,7 +149,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
     y: { param: 'wet', label: 'Mix', min: 30, max: 90, unit: '%' } },
   { id: 'ringModulator', label: 'Ring modulator', group: 'dirt', effectType: 'RingMod', space: [0.35, 0.45], soften: 7000, parameters: {},
     x: { param: 'frequency', label: 'Frequency', min: 40, max: 4000, curve: 'exp', unit: 'Hz' },
-    y: { param: 'mix', label: 'Mix', min: 0, max: 100, unit: '%' } },
+    y: { param: 'mix', label: 'Mix', min: 0, max: 100, unit: '%', lift: -3 } },
   { id: 'tapeDirt', label: 'Tape dirt', group: 'dirt', effectType: 'TapeDegradation', hiss: true, space: [0.2, 0.35], parameters: {},
     x: { param: 'wow', label: 'Wow', min: 0, max: 100, unit: '%' },
     y: { param: 'saturation', label: 'Saturation', min: 0, max: 100, unit: '%', lift: 12 } },
@@ -166,7 +166,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
     x: { param: 'rate', label: 'Delay time', min: 50, max: 800, unit: 'ms' },
     y: { param: 'intensity', label: 'Feedback', min: 0, max: 1 } },
   { id: 'springReverb', label: 'Spring reverb', group: 'reverb', effectType: 'SpringReverb', adds: true, space: [0.2, 0], parameters: { mix: 1 },
-    x: { param: 'decay', label: 'Decay', min: 0.1, max: 1 },
+    x: { param: 'decay', label: 'Decay', min: 0.1, max: 1, lift: -10.5 },
     y: { param: 'level', label: 'Mix', min: 0, max: 1 } },
 
   // Freeze 2 takes grains of the live sound; scatter and spray reach the whole half second it keeps.
@@ -226,8 +226,8 @@ export const PAD_PROGRAMS: PadProgram[] = [
     x: { ...CUTOFF, min: 80, max: 16000 },
     y: { param: 'Q', label: 'Resonance', min: 0.7, max: 4, lift: -6 } },
   { id: 'isolator', label: 'Isolator', group: 'filter', effectType: 'EQ3', space: [0.4, 0.4], parameters: {},
-    x: { param: 'low', label: 'Bass', min: -40, max: 6, unit: 'dB' },
-    y: { param: 'high', label: 'Treble', min: -40, max: 6, unit: 'dB' } },
+    x: { param: 'low', label: 'Bass', min: -40, max: 3, unit: 'dB' },
+    y: { param: 'high', label: 'Treble', min: -40, max: 3, unit: 'dB' } },
   { id: 'lowPassDelay', label: 'Low pass with delay', group: 'filter', effectType: 'Filter', space: [0.2, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 3 },
     then: { effectType: 'SpaceEcho', wet: 0.4, parameters: { intensity: 0.5 } },
     x: echoTime('then.rate'),
@@ -290,16 +290,16 @@ export const PAD_PROGRAMS: PadProgram[] = [
     y: { param: 'wet', label: 'Mix', min: 0, max: 100, unit: '%' } },
   // The threshold stays put: Tone ramps a decibel value as a ratio and refuses one below zero.
   { id: 'squeeze', label: 'Compressor', group: 'dirt', effectType: 'Compressor', space: [0.2, 0.3], parameters: { threshold: -30, attack: 0.003 },
-    x: { param: 'ratio', label: 'Ratio', min: 1, max: 20, lift: 9 },
+    x: { param: 'ratio', label: 'Ratio', min: 1, max: 20, lift: 1.5 },
     y: { param: 'release', label: 'Release', min: 0.02, max: 0.6, unit: 's' } },
 
   // Echoes on the beat, on the dub echo's tape. They lie over the music, all wet.
   { id: 'beatDelay', label: 'Beat delay', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0.25], parameters: {},
     x: echoTime(),
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.8 } },
+    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.8, lift: -8 } },
   { id: 'reverseDelay', label: 'Reverse delay', group: 'echo', effectType: 'ReverseDelay', adds: true, trim: -6, space: [0, 0.25], parameters: { mix: 1 },
     x: { param: 'time', label: 'Delay time', min: 0, max: 0, beats: [0.5, 1, 2], per: 'ms' },
-    y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.7 } },
+    y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.7, lift: -9.5 } },
   { id: 'singleEcho', label: 'Single echo', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0.3], parameters: { intensity: 0 },
     then: { effectType: 'Filter', parameters: { type: 'highpass', rolloff: -12 } },
     x: echoTime(),
@@ -307,22 +307,22 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'brokenEcho', label: 'Broken echo', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0.3], soften: 6000, parameters: {},
     then: { effectType: 'BitCrusher', parameters: { bits: 6 } },
     x: echoTime(),
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.8 } },
+    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.8, lift: -8 } },
   { id: 'delayReverb', label: 'Delay into reverb', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0], parameters: {},
     then: { effectType: 'MVerb', wet: 0.5, parameters: {} },
     x: echoTime(),
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.75 } },
+    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.75, lift: -7.5 } },
 
   // Reverbs, all wet over the music.
   { id: 'hallReverb', label: 'Hall reverb', group: 'reverb', effectType: 'DragonflyHall', adds: true, space: [0.1, 0], parameters: {},
-    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%' },
+    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -6 },
     y: { param: 'level', label: 'Mix', min: 0, max: 1 } },
-  { id: 'plateReverb', label: 'Plate reverb', group: 'reverb', effectType: 'DragonflyPlate', adds: true, trim: 3, space: [0.1, 0], parameters: {},
-    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%' },
+  { id: 'plateReverb', label: 'Plate reverb', group: 'reverb', effectType: 'DragonflyPlate', adds: true, space: [0.2, 0], parameters: {},
+    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -7 },
     y: { param: 'level', label: 'Mix', min: 0, max: 1 } },
   { id: 'shimmerReverb', label: 'Shimmer reverb', group: 'reverb', effectType: 'ShimmerReverb', adds: true, space: [0.1, 0], parameters: {},
     x: { param: 'shimmer', label: 'Shimmer', min: 0, max: 100, unit: '%' },
-    y: { param: 'decay', label: 'Decay', min: 20, max: 95, unit: '%' } },
+    y: { param: 'decay', label: 'Decay', min: 20, max: 95, unit: '%', lift: -2 } },
 
   // Looper moves. The loop is the last beats before the touch, as in the first five programs.
   { id: 'slicePicker', label: 'Slice picker', group: 'loop', looper: 'loop', space: [0.4, 0.45], parameters: { dir: 1 },
@@ -344,7 +344,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
     lfo: { shape: 'saw', octaves: 4 },
     x: lfoTurn(CHOP, 'Fall length'),
     y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
-  { id: 'jaggedHighPass', label: 'Jagged high pass', group: 'motion', effectType: 'Filter', trim: 3, space: [0.4, 0.4], parameters: { type: 'highpass', rolloff: -24, Q: 4 },
+  { id: 'jaggedHighPass', label: 'Jagged high pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'highpass', rolloff: -24, Q: 3 },
     lfo: { shape: 'saw', octaves: 4 },
     x: lfoTurn(CHOP, 'Fall length'),
     y: { ...CUTOFF, label: 'Middle', min: 150, max: 1200 } },
@@ -352,16 +352,16 @@ export const PAD_PROGRAMS: PadProgram[] = [
     lfo: { shape: 'square', octaves: 3 },
     x: lfoTurn(CHOP, 'Switch length'),
     y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
-  { id: 'randomLowPass', label: 'Random low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 5 },
+  { id: 'randomLowPass', label: 'Random low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 3 },
     lfo: { shape: 'random', octaves: 4 },
     x: lfoTurn(STEPS, 'Step length'),
     y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
-  { id: 'randomHighPass', label: 'Random high pass', group: 'motion', effectType: 'Filter', trim: 3, space: [0.4, 0.4], parameters: { type: 'highpass', rolloff: -24, Q: 5 },
+  { id: 'randomHighPass', label: 'Random high pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'highpass', rolloff: -24, Q: 3 },
     // Three octaves and a lower middle: a step can last a beat, and above 2 kHz a beat of drums is silence.
     lfo: { shape: 'random', octaves: 3 },
     x: lfoTurn(STEPS, 'Step length'),
     y: { ...CUTOFF, label: 'Middle', min: 150, max: 700 } },
-  { id: 'steppingLowPass', label: 'Stepping low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 5 },
+  { id: 'steppingLowPass', label: 'Stepping low pass', group: 'motion', effectType: 'Filter', space: [0.4, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 3 },
     lfo: { shape: 'step', octaves: 4 },
     x: lfoTurn([8, 4, 2, 1], 'Stair length'),
     y: { ...CUTOFF, label: 'Middle', min: 300, max: 2500 } },
@@ -386,7 +386,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
     y: LEVEL },
   { id: 'bankDelay', label: 'Bank with delay', group: 'bank', worklet: 'xy-bank-player', adds: true, trim: -5, space: [0, 0.25], parameters: { kind: 'delay' },
     x: { param: 'delay', label: 'Delay time', min: 0, max: 0, beats: ECHO, per: 's' },
-    y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.8 } },
+    y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.8, lift: -9.5 } },
   { id: 'bankStretch', label: 'Bank time stretch', group: 'bank', worklet: 'xy-bank-player', adds: true, space: [0.2, 0.3], parameters: { kind: 'stretch' },
     x: { param: 'stretch', label: 'Length', min: 0.5, max: 2, curve: 'exp', unit: 'x' },
     y: { param: 'pitch', label: 'Pitch', min: 0.5, max: 2, curve: 'exp', unit: 'x' } },
@@ -413,7 +413,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'squareBass', label: 'Square bass', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.15, 0.2], parameters: { kind: 'square', root: rootOf(1) },
     x: pitch(1),
     y: { param: 'width', label: 'Pulse width', min: 0.5, max: 0.08 } },
-  { id: 'pumpNoise', label: 'Pump noise', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.2, 0.3], parameters: { kind: 'pump' },
+  { id: 'pumpNoise', label: 'Pump noise', group: 'synth', worklet: 'xy-pad-synth', adds: true, trim: -3, space: [0.2, 0.3], parameters: { kind: 'pump' },
     x: { param: 'tone', label: 'Colour', min: 200, max: 8000, curve: 'exp', unit: 'Hz' },
     y: { param: 'depth', label: 'Pump depth', min: 0.3, max: 1 } },
   { id: 'loFiSynth', label: 'Lo-fi synth', group: 'synth', worklet: 'xy-pad-synth', adds: true, space: [0.25, 0.3], parameters: { kind: 'lofi', root: rootOf(2) },
@@ -472,7 +472,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
     x: { param: 'beats', label: 'New grain every', min: 0, max: 0, beats: [2, 1, 0.5, 0.25] },
     y: { param: 'grain', label: 'Grain length', min: 0, max: 0, beats: [0.25, 0.125, 0.0625, 0.03125] } },
 
-  // More pairs. The echo behind a flanger or a phaser has a fixed time: both axes stay the first effect's.
+  // More pairs. The echo behind a flanger or a phaser repeats every dotted eighth (padNodes): both axes stay the first effect's.
   { id: 'bandPassDelay', label: 'Band pass with delay', group: 'filter', effectType: 'Filter', trim: 10, space: [0.2, 0.4], parameters: { type: 'bandpass', rolloff: -12, Q: 1.5 },
     then: { effectType: 'SpaceEcho', wet: 0.4, parameters: { intensity: 0.5 } },
     x: echoTime('then.rate'),
@@ -481,12 +481,12 @@ export const PAD_PROGRAMS: PadProgram[] = [
     then: { effectType: 'DragonflyHall', wet: 0.3, parameters: {} },
     x: { param: 'then.decay', label: 'Reverb length', min: 10, max: 100, unit: '%' },
     y: { ...CUTOFF, min: 100, max: 5000 } },
-  { id: 'flangerDelay', label: 'Flanger with delay', group: 'motion', effectType: 'Flanger', space: [0.1, 0.4], parameters: { depth: 80, delay: 3, mix: 50 },
-    then: { effectType: 'SpaceEcho', wet: 0.4, parameters: { intensity: 0.5 } },
+  { id: 'flangerDelay', label: 'Flanger with delay', group: 'motion', effectType: 'Flanger', trim: 4, space: [0.1, 0.4], parameters: { depth: 80, delay: 3, mix: 50 },
+    then: { effectType: 'SpaceEcho', wet: 0.5, parameters: { intensity: 0.5 } },
     x: { param: 'rate', label: 'Sweep length', min: 0, max: 0, beats: SWEEP, per: 'Hz' },
     y: { param: 'feedback', label: 'Feedback', min: 0, max: 85, unit: '%' } },
-  { id: 'phaserDelay', label: 'Phaser with delay', group: 'motion', effectType: 'Phaser', space: [0.1, 0.4], parameters: { octaves: 3, baseFrequency: 400 },
-    then: { effectType: 'SpaceEcho', wet: 0.4, parameters: { intensity: 0.5 } },
+  { id: 'phaserDelay', label: 'Phaser with delay', group: 'motion', effectType: 'Phaser', trim: 4, space: [0.1, 0.4], parameters: { octaves: 3, baseFrequency: 400 },
+    then: { effectType: 'SpaceEcho', wet: 0.5, parameters: { intensity: 0.5 } },
     x: turn(SWEEP, 'Sweep length'),
     y: { param: 'Q', label: 'Resonance', min: 1, max: 12 } },
   { id: 'pitchHighPass', label: 'Pitch shifter with high pass', group: 'dirt', effectType: 'PitchShift', space: [0.3, 0.4], parameters: {},
@@ -541,12 +541,24 @@ export function axisValue(axis: PadAxis, t: number): number {
   return axis.min + (axis.max - axis.min) * u;
 }
 
+function axisPlaces(axes: PadAxes, x: number, y: number): { fx: number; fy: number } {
+  return {
+    fx: axes === 'swap' ? y : axes === 'flipX' || axes === 'flipBoth' ? 1 - x : x,
+    fy: axes === 'swap' ? x : axes === 'flipY' || axes === 'flipBoth' ? 1 - y : y,
+  };
+}
+
+/** The two axis values as the hand set them, to show: without the loudness (`trim`, `lift`) that padValues adds. */
+export function padReadings(program: PadProgram, axes: PadAxes, x: number, y: number): Record<string, number> {
+  const { fx, fy } = axisPlaces(axes, x, y);
+  return { [program.x.param]: axisValue(program.x, fx), [program.y.param]: axisValue(program.y, fy) };
+}
+
 /** The parameter values a slot gets for a pad position (x left to right, y bottom to top, both 0..1). */
 export function padValues(program: PadProgram, axes: PadAxes, x: number, y: number): Record<string, number> {
-  const fx = axes === 'swap' ? y : axes === 'flipX' || axes === 'flipBoth' ? 1 - x : x;
-  const fy = axes === 'swap' ? x : axes === 'flipY' || axes === 'flipBoth' ? 1 - y : y;
-  const values = { [program.x.param]: axisValue(program.x, fx), [program.y.param]: axisValue(program.y, fy) };
-  const dB = (program.trim ?? 0) + (program.y.lift ?? 0) * clamp01(fy);
+  const { fx, fy } = axisPlaces(axes, x, y);
+  const values = padReadings(program, axes, x, y);
+  const dB = (program.trim ?? 0) + (program.x.lift ?? 0) * clamp01(fx) + (program.y.lift ?? 0) * clamp01(fy);
   if (dB) values.level = (values.level ?? 1) * Math.pow(10, dB / 20);
   return values;
 }
@@ -569,7 +581,7 @@ export function formatAxis(axis: PadAxis, value: number): string {
 export function padReadout(slot: PadSlot, x: number, y: number): string {
   const program = getPadProgram(slot.program);
   if (!program) return '';
-  const v = padValues(program, slot.axes, x, y);
+  const v = padReadings(program, slot.axes, x, y);
   return `${program.x.label} ${formatAxis(program.x, v[program.x.param])}, ${program.y.label} ${formatAxis(program.y, v[program.y.param])}`;
 }
 
@@ -578,7 +590,7 @@ export function padZoneText(slot: PadSlot, along: 'x' | 'y', t: number): string 
   const program = getPadProgram(slot.program);
   if (!program) return '';
   const axis = (along === 'x') !== (slot.axes === 'swap') ? program.x : program.y;
-  return `${axis.label} ${formatAxis(axis, padValues(program, slot.axes, t, t)[axis.param])}`;
+  return `${axis.label} ${formatAxis(axis, padReadings(program, slot.axes, t, t)[axis.param])}`;
 }
 
 /** What the beat looper is told for a set of values at a tempo. */

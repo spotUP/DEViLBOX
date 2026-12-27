@@ -13,7 +13,7 @@ import { FilterEffect } from '../factories/dbGainFilter';
 import { PAD_LFO_STEPS, beatsTo, looperSettings, padLfoAt, type PadBankState, type PadProgram } from '../../lib/xypad/padPrograms';
 import type { EffectConfig } from '../../types/instrument/effects';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
-import { PAD_TAIL_SECONDS, type PadBanks, type PadSlotNode, type XyPadDeps } from './XyPadEngine';
+import { PAD_TAIL_SECONDS, padEchoSeconds, type PadBanks, type PadSlotNode, type XyPadDeps } from './XyPadEngine';
 
 const workletReady = new WeakMap<BaseAudioContext, Promise<void>>();
 
@@ -203,6 +203,8 @@ async function createEffectNode(program: PadProgram, wet = 1): Promise<PadSlotNo
       // A length in beats becomes the effect's own time or speed at the tempo.
       const values = { ...pad };
       for (const axis of [program.x, program.y]) if (axis.param in values) values[axis.param] = beatsTo(axis, values[axis.param], bpm);
+      // An echo behind the effect whose time is on neither axis still keeps the beat.
+      if (thenType === 'SpaceEcho' && !('then.rate' in values)) values['then.rate'] = padEchoSeconds(bpm) * 1000;
       const now = node.context.currentTime;
       if (wasOn && !on) silentFrom = now + PAD_TAIL_SECONDS;
       const fromRest = on && !wasOn && now >= silentFrom;
@@ -250,6 +252,10 @@ export async function realPadDeps(onError: (message: string) => void): Promise<X
     createBanks: () => createBanks(ctx, bankKeys++),
     createLimiter() {
       const node = new AudioWorkletNode(ctx, 'xy-pad-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+      return { node, dispose: () => endWorklet(node) };
+    },
+    createSum() {
+      const node = new AudioWorkletNode(ctx, 'xy-pad-sum', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] });
       return { node, dispose: () => endWorklet(node) };
     },
     createSpace() {

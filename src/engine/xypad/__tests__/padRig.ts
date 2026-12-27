@@ -8,7 +8,9 @@ import type { XyPadEngine } from '../XyPadEngine';
 
 export const RATE = 48000;
 /** `space`: the pad's Space, 0 when left out (the bare effects). `moveTo`: where the touch jumps at `moveAt`. */
-export interface Lane { slots: PadSlot[]; x: number; y: number; space?: number; moveTo?: readonly [x: number, y: number] }
+export interface Lane { slots: PadSlot[]; x: number; y: number; space?: number; moveTo?: readonly [x: number, y: number];
+  /** Where the touch is at a time, for a drag: `moveAt` then holds the times of its steps. */
+  path?: (seconds: number) => readonly [x: number, y: number] }
 
 export const padSlot = (program: string, depth = 1): PadSlot => ({ on: true, program, depth, axes: 'normal' });
 
@@ -56,7 +58,7 @@ function settleCurves(): void {
 export interface Render { out: Float32Array[]; errors: string[] }
 
 /** Each lane plays `music`, is touched at `touchAt` seconds and let go at `letGoAt` (default: never). */
-export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number, moveAt?: number): Promise<Render> {
+export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number, moveAt?: number | readonly number[]): Promise<Render> {
   // An offline context has at most 32 channels, and a lane is one channel.
   const all: Render = { out: [], errors: [] };
   for (let i = 0; i < lanes.length; i += 32) {
@@ -67,7 +69,7 @@ export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: nu
   return all;
 }
 
-async function renderLanes(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number, moveAt?: number): Promise<Render> {
+async function renderLanes(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number, moveAt?: number | readonly number[]): Promise<Render> {
   installRealWebAudio();
   resolveWorkletsFromPublic();
   servePublicToFetch();
@@ -122,7 +124,9 @@ async function renderLanes(lanes: Lane[], music: Float32Array, touchAt: number, 
     at(0.9, (pad, lane) => bank(pad, lane, [0, 1, 2, 3], 'finish'));
   }
   at(touchAt, (pad, lane) => pad.down(lane.x, lane.y));
-  if (moveAt !== undefined) at(moveAt, (pad, lane) => { if (lane.moveTo) pad.move(lane.moveTo[0], lane.moveTo[1]); });
+  for (const t of moveAt === undefined ? [] : [moveAt].flat() as number[]) {
+    at(t, (pad, lane) => { const to = lane.path?.(t) ?? lane.moveTo; if (to) pad.move(to[0], to[1]); });
+  }
   if (letGoAt !== undefined) at(letGoAt, (pad) => pad.up());
   source.start();
   const rendered = await ctx.startRendering();
