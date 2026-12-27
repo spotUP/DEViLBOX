@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { MdaDX10Config } from '@/engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_MDA_DX10, DX10_PARAM_NAMES } from '@/engine/mda-dx10/MdaDX10Synth';
 import { Knob } from '@components/controls/Knob';
@@ -56,7 +57,7 @@ export const MdaDX10Controls: React.FC<MdaDX10ControlsProps> = ({ config, onChan
       {/* Parameter groups */}
       {GROUPS.map((group) => (
         <ParamSection key={group.label} title={group.label} className="break-inside-avoid mb-3">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+          <div className="grid gap-2" style={panelCols(4, 6, 0.5)}>
             {group.keys.map((key) => {
               const idx = PARAM_KEYS.indexOf(key);
               const val = merged[key] ?? 0.5;

@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useEffect } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { MAMEConfig } from '@typedefs/instrument';
 import { Knob } from '@components/controls/Knob';
 import { Cpu, Database, Save, Activity, HardDrive } from 'lucide-react';
@@ -115,7 +116,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
       </div>
 
       {/* ROM Management Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid gap-4" style={panelCols(2, 16, 1)}>
         <div className={`p-4 border rounded ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-1 text-text-secondary">
             <div className="flex items-center gap-2">
@@ -183,7 +184,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
             <Save size={16} />
             <span className="text-xs font-bold uppercase">Common Registers</span>
           </div>
-          <div className="grid grid-cols-4 md:grid-cols-8 gap-4 place-items-center">
+          <div className="grid gap-4 place-items-center" style={panelCols(8, 4, 1)}>
             <Knob 
               
               label="PAGE" 
@@ -252,7 +253,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
           <Activity size={16} />
           <span className="text-xs font-bold uppercase">Register Live View (HEX)</span>
         </div>
-        <div className="grid grid-cols-8 md:grid-cols-16 gap-1 p-2 bg-dark-bg/40 rounded border font-mono text-[9px]">
+        <div className="grid gap-1 p-2 bg-dark-bg/40 rounded border font-mono text-[9px]" style={panelCols(16, 2, 0.25)}>
           {Array.from({ length: 32 }).map((_, i) => {
             const val = handle !== 0 ? engine.read(handle, i) : 0;
             return (

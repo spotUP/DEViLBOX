@@ -8,6 +8,7 @@
  */
 
 import { Toggle } from '@components/controls/Toggle';
+import { panelCols } from '../shared/panelGrid';
 import { Button } from '@components/ui/Button';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { knobOverPreset, knobsAfterPanelEdit, knobsWithPanelEdit } from '@engine/geonkick/GeonkickSynth';
@@ -447,7 +448,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, inst
           </div>
           <div className="max-h-40 overflow-y-auto p-3">
             {currentBundle ? (
-              <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-1">
+              <div className="grid gap-1" style={panelCols(6, 5.5, 0.25)}>
                 {currentBundle.presets.map((entry) => {
                   const active = currentPresetFile === entry.file;
                   return (

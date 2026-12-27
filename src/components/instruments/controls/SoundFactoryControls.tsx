@@ -7,6 +7,7 @@
  * (docs/CONTROL_PATTERNS.md) so fast knob input never works from a stale closure.
  */
 import React, { useCallback, useRef } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { InstrumentConfig } from '@/types';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
@@ -67,7 +68,7 @@ export const SoundFactoryControls: React.FC<SoundFactoryControlsProps> = ({ inst
   const sampleBytes = Math.max(2, (meta.params.sampleLength ?? 0) * 2);
 
   return (
-    <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="p-4 grid gap-4" style={panelCols(2, 16, 1)}>
       <div className="border border-dark-border rounded p-2 bg-dark-bgSecondary">
         <div className="text-[10px] font-mono text-text-muted mb-2">Sample</div>
         {/* Period, octave, length and sampled periods name the grid's pitches and size the PCM: shown, not edited. */}

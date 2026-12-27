@@ -6,6 +6,7 @@
  * Edits go to the format store (protrekkrFieldEdits.ts); Export writes them into the .ptk.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ParamSection, PARAM_LABEL as LABEL } from '@components/instruments/shared';
@@ -62,7 +63,7 @@ export const ProTrekkrMidiPanel: React.FC<ProTrekkrMidiPanelProps> = ({ slot }) 
           formatValue={(v) => (Math.round(v) < 0 ? 'Off' : String(Math.round(v)))}
           title="MIDI program this instrument selects on its track's MIDI channel; Off sends no MIDI"
         />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1">
+        <div className="grid gap-x-4 gap-y-1" style={panelCols(4, 8, 1)}>
           {Array.from({ length: tracks }, (_, t) => (
             <label key={t} className="flex items-center gap-2">
               <span className={LABEL}>Track {t + 1}</span>

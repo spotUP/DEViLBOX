@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { RaffoSynthConfig } from '@/engine/raffo/RaffoSynth';
 import { DEFAULT_RAFFO, RAFFO_PARAM_NAMES } from '@/engine/raffo/RaffoSynth';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -98,7 +99,7 @@ export const RaffoSynthControls: React.FC<RaffoSynthControlsProps> = ({ config, 
     <div className="p-4 text-xs">
       {/* Oscillators */}
       <ParamSection title="Oscillators" className="break-inside-avoid mb-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid gap-2" style={panelCols(2, 11, 0.5)}>
           {[0, 1, 2, 3].map(i => <OscGroup key={i} idx={i} merged={merged} update={updateParam} />)}
         </div>
       </ParamSection>

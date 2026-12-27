@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { CalfMonoConfig } from '@/engine/calf-mono/CalfMonoSynth';
 import { DEFAULT_CALF_MONO } from '@/engine/calf-mono/CalfMonoSynth';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -98,19 +99,19 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
     <div className="p-4 space-y-4 text-xs">
       {/* Oscillators */}
       <Section title="Oscillators">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid gap-2" style={panelCols(4, 7, 0.5)}>
           <Sel label="Osc1 Wave" value={m.o1Wave} options={WAVE_NAMES} onChange={(v) => update('o1Wave', v)} />
           <Sel label="Osc2 Wave" value={m.o2Wave} options={WAVE_NAMES} onChange={(v) => update('o2Wave', v)} />
           {sl('o1Pw', 'PW 1', -1, 1, 0.01)}
           {sl('o2Pw', 'PW 2', -1, 1, 0.01)}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+        <div className="grid gap-2 mt-2" style={panelCols(4, 7, 0.5)}>
           {sl('o1Xpose', 'Transpose 1', -24, 24, 1, v => `${v} semi`)}
           {sl('o2Xpose', 'Transpose 2', -24, 24, 1, v => `${v} semi`)}
           {sl('o1Stretch', 'Stretch', 1, 16, 1)}
           {sl('o1Window', 'Window', 0, 1, 0.01)}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+        <div className="grid gap-2 mt-2" style={panelCols(4, 7, 0.5)}>
           {sl('o12Detune', 'Detune', 0, 100, 0.1, v => `${v.toFixed(1)} ct`)}
           {sl('scaleDetune', 'Scale Detune', 0, 1, 0.01)}
           {sl('o2Unison', 'Unison', 0, 1, 0.01)}
@@ -124,7 +125,7 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
 
       {/* Filter */}
       <Section title="Filter">
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="grid gap-2" style={panelCols(3, 7, 0.5)}>
           <Sel label="Type" value={m.filter} options={FILTER_NAMES} onChange={(v) => update('filter', v)} />
           {sl('cutoff', 'Cutoff', 10, 16000, 1, v => `${Math.round(v)} Hz`)}
           {sl('res', 'Resonance', 0.7, 8, 0.01, v => v.toFixed(2))}
@@ -137,7 +138,7 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
 
       {/* Envelope 1 */}
       <Section title="Envelope 1">
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <div className="grid gap-2" style={panelCols(5, 5.5, 0.5)}>
           {sl('adsrA', 'Attack', 1, 20000, 1, v => `${Math.round(v)} ms`)}
           {sl('adsrD', 'Decay', 10, 20000, 1, v => `${Math.round(v)} ms`)}
           {sl('adsrS', 'Sustain', 0, 1, 0.01, v => `${Math.round(v * 100)}%`)}
@@ -153,7 +154,7 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
 
       {/* Envelope 2 */}
       <Section title="Envelope 2">
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <div className="grid gap-2" style={panelCols(5, 5.5, 0.5)}>
           {sl('adsr2A', 'Attack', 1, 20000, 1, v => `${Math.round(v)} ms`)}
           {sl('adsr2D', 'Decay', 10, 20000, 1, v => `${Math.round(v)} ms`)}
           {sl('adsr2S', 'Sustain', 0, 1, 0.01, v => `${Math.round(v * 100)}%`)}
@@ -169,12 +170,12 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
 
       {/* LFO 1 */}
       <Section title="LFO 1">
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="grid gap-2" style={panelCols(3, 7, 0.5)}>
           {sl('lfoRate', 'Rate', 0.01, 20, 0.01, v => `${v.toFixed(2)} Hz`)}
           {sl('lfoDelay', 'Delay', 0, 5, 0.01, v => `${v.toFixed(2)} s`)}
           <Sel label="Trigger" value={m.lfo1Trig} options={TRIG_NAMES} onChange={(v) => update('lfo1Trig', v)} />
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+        <div className="grid gap-2 mt-2" style={panelCols(4, 7, 0.5)}>
           {sl('lfo2filter', '→Filter', -4800, 4800, 1, v => `${Math.round(v)} ct`)}
           {sl('lfo2pitch', '→Pitch', 0, 1200, 1, v => `${Math.round(v)} ct`)}
           {sl('lfo2pw', '→PW', 0, 1, 0.01)}
@@ -193,7 +194,7 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
 
       {/* Velocity & Performance */}
       <Section title="Velocity & Performance">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid gap-2" style={panelCols(4, 7, 0.5)}>
           {sl('vel2filter', 'Vel→Filter', 0, 1, 0.01)}
           {sl('vel2amp', 'Vel→Amp', 0, 1, 0.01)}
           {sl('portamento', 'Portamento', 1, 2000, 1, v => `${Math.round(v)} ms`)}

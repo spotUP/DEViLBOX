@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import { MAMEEngine } from '@engine/MAMEEngine';
 import { Knob } from '@components/controls/Knob';
 import { Radio, Settings, FileUp } from 'lucide-react';
@@ -139,7 +140,7 @@ export const MAMEVFXVoiceMatrix: React.FC<MAMEVFXVoiceMatrixProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-4 md:grid-cols-8 gap-4 place-items-center">
+        <div className="grid gap-4 place-items-center" style={panelCols(8, 4, 1)}>
           <Knob label="VOL L" min={0} max={255} value={voiceParams[0x10] || 0} onChange={(v) => handleVoiceWrite(0x10, v)} color={knobColor} />
           <Knob label="VOL R" min={0} max={255} value={voiceParams[0x20] || 0} onChange={(v) => handleVoiceWrite(0x20, v)} color={knobColor} />
           <Knob label="FREQ L" min={0} max={255} value={voiceParams[0x08] || 0} onChange={(v) => handleVoiceWrite(0x08, v)} color={knobColor} />
@@ -150,7 +151,7 @@ export const MAMEVFXVoiceMatrix: React.FC<MAMEVFXVoiceMatrixProps> = ({
           <Knob label="CTRL" min={0} max={255} value={voiceParams[0x00] || 0} onChange={(v) => handleVoiceWrite(0x00, v)} color={knobColor} />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid gap-4" style={panelCols(2, 16, 1)}>
            <div className="bg-dark-bg/20 p-2 rounded border border-dark-border space-y-1">
               <div className="text-[8px] text-text-muted uppercase font-bold tracking-tighter">Wavetable Offset</div>
               <div className="flex justify-between text-[10px] font-mono">

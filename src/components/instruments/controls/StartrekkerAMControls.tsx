@@ -8,6 +8,7 @@
  */
 
 import React, { useCallback, useMemo, useRef, useEffect } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { StartrekkerAMConfig } from '@typedefs/instrument/exotic';
 import { StartrekkerAMEngine } from '@/engine/startrekker-am/StartrekkerAMEngine';
 import { STAM_NT_OFFSETS, type StamNumericKey } from '@/engine/startrekker-am/stamNtBlock';
@@ -117,11 +118,11 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
   );
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 p-3 items-start">
-      <div className="md:col-span-2">
+    <div className="flex flex-wrap gap-3 p-3 items-start">
+      <div className="flex-[2_1_24rem] min-w-0">
       <Section title="Amplitude Envelope (per 50 Hz tick, volume = amplitude / 4)" icon={<Activity size={14} />}>
         <EnvelopeView config={config} color={accent} />
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid gap-2" style={panelCols(5, 4.5, 0.5)}>
           <div className="flex flex-col items-center gap-2">
             <span className="text-[10px] font-mono text-text-muted">Start</span>
             {k('basePeriod', 'Start Level', 0, 256, 'Amplitude at note start (.nt word 6)')}
@@ -150,7 +151,7 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
       </Section>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex-[1_1_12rem] min-w-0 flex flex-col gap-3">
         <Section title="Oscillator" icon={<Waves size={14} />}>
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
@@ -174,7 +175,7 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
         </Section>
       </div>
 
-      <div className="lg:col-span-3 xl:col-span-1">
+      <div className="flex-[1_1_12rem] min-w-0">
       <Section title="Macros (editor notes only: kept with the project, never written to the song or played)" icon={<FileCode size={14} />}>
         <textarea
           value={config.macroText ?? ''} onChange={(e) => setMacroText(e.target.value)} spellCheck={false} rows={8}

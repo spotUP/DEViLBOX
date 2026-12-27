@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { AMSynthConfig } from '@/engine/amsynth/AMSynthSynth';
 import { DEFAULT_AMSYNTH, AMSYNTH_PARAM_NAMES } from '@/engine/amsynth/AMSynthSynth';
 import { Knob } from '@components/controls/Knob';
@@ -145,7 +146,7 @@ export const AMSynthControls: React.FC<AMSynthControlsProps> = ({ config, onChan
           <h3 className={`font-bold ${headerColor} mb-2 text-[11px] uppercase tracking-wide`}>
             {group.label}
           </h3>
-          <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <div className="grid gap-4" style={panelCols(6, 4.5, 1)}>
             {group.params.map((p) => {
               const idx = CONFIG_KEYS.indexOf(p.key);
               return (

@@ -8,6 +8,7 @@
  */
 
 import React from 'react';
+import { panelCols } from '../shared/panelGrid';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -175,7 +176,7 @@ export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChan
         />
         <PatchLoadButton synthType="Odin2" label="Import Preset File" busy={patchBusy} onLoad={(buffer, name) => handleImportFile(new Uint8Array(buffer), name)} />
       </div>
-      <div className="p-4 grid grid-cols-1 xl:grid-cols-2 gap-3">
+      <div className="p-4 grid gap-3" style={panelCols(2, 20, 0.75)}>
         {section('Master', <NamedKnobs specs={MASTER_KNOBS} ctx={ctx} />)}
         {[1, 2, 3].map((n) => section(
           `Oscillator ${n}`,

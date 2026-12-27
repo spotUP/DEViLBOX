@@ -36,6 +36,7 @@
  */
 
 import { Toggle } from '@components/controls/Toggle';
+import { panelCols } from '../shared/panelGrid';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { MusicLineEngine } from '@/engine/musicline/MusicLineEngine';
@@ -482,7 +483,7 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
         ))}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
+      <div className="grid gap-3 items-start" style={panelCols(2, 20, 0.75)}>
         <div className="flex flex-col gap-3 min-w-0">
           <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 break-inside-avoid">
             <SectionLabel label="Instrument Info" color={colors.accent} />

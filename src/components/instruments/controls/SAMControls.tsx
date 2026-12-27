@@ -1,4 +1,5 @@
 import { Toggle } from '@components/controls/Toggle';
+import { panelCols } from '../shared/panelGrid';
 import React, { useState, useRef, useEffect } from 'react';
 import type { SamConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -111,7 +112,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
       )}
 
       {/* Main Parameters Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid gap-4" style={panelCols(2, 16, 1)}>
         {/* XY Pad for Mouth/Throat */}
         <div className={`p-2 rounded-lg border ${panelBg} flex flex-col items-center break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2 w-full">
@@ -230,7 +231,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         </Button>
         
         {showPhonemes && (
-          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-dark-border bg-dark-bg/20">
+          <div className="p-4 grid gap-2 border-t border-dark-border bg-dark-bg/20" style={panelCols(4, 6, 0.5)}>
             {PHONEMES.map(p => (
               <div key={p.code} className="flex flex-col p-1.5 rounded bg-dark-bgSecondary/50 border">
                 <span className="text-[10px] font-bold text-accent-warning font-mono">{p.code}</span>

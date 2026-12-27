@@ -5,6 +5,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { SelectControl } from '@components/instruments/shared';
@@ -55,7 +56,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
     <div className="p-4 text-xs">
       {/* ── Oscillators ── */}
       <ParamSection title="Oscillators" className="break-inside-avoid mb-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid gap-3" style={panelCols(2, 11, 0.75)}>
           {/* Osc 1 */}
           <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">OSC 1</span>
@@ -110,7 +111,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
 
       {/* ── Envelopes ── */}
       <ParamSection title="Envelopes" className="break-inside-avoid mb-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid gap-3" style={panelCols(2, 11, 0.75)}>
           {/* Amp Envelope */}
           <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">AMP</span>
@@ -150,7 +151,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
 
       {/* ── LFOs ── */}
       <ParamSection title="LFOs" className="break-inside-avoid mb-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid gap-3" style={panelCols(2, 11, 0.75)}>
           {/* LFO 1 */}
           <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">LFO 1</span>
@@ -183,7 +184,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
 
       {/* ── Effects ── */}
       <ParamSection title="Effects" className="break-inside-avoid mb-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid gap-3" style={panelCols(3, 11, 0.75)}>
           {/* Chorus */}
           <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">CHORUS</span>

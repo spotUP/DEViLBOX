@@ -1,4 +1,5 @@
 import { Toggle } from '@components/controls/Toggle';
+import { panelCols } from '../shared/panelGrid';
 import React, { useState, useRef, useEffect } from 'react';
 import type { V2SpeechConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -107,7 +108,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
           <h3 className="font-bold text-accent-warning uppercase tracking-tight">VOICE PARAMETERS</h3>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid gap-3" style={panelCols(3, 4.5, 0.75)}>
           <Knob
             modulationLane="v2Speech.speed"
             value={config.speed}
@@ -152,7 +153,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
         </Button>
 
         {showPhonemes && (
-          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-dark-border bg-dark-bg/20">
+          <div className="p-4 grid gap-2 border-t border-dark-border bg-dark-bg/20" style={panelCols(4, 6, 0.5)}>
             {PHONEMES.map(p => (
               <div key={p.code} className="flex flex-col p-1.5 rounded bg-dark-bgSecondary/50 border">
                 <span className="text-[10px] font-bold text-accent-warning font-mono">{p.code}</span>

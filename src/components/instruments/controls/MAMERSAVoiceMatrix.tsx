@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import { MAMEEngine } from '@engine/MAMEEngine';
 import { Knob } from '@components/controls/Knob';
 import { Radio, Settings, HardDrive } from 'lucide-react';
@@ -157,7 +158,7 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-4 md:grid-cols-7 gap-4 place-items-center">
+        <div className="grid gap-4 place-items-center" style={panelCols(7, 4, 1)}>
           <Knob label="PITCH L" min={0} max={255} value={partParams[0] || 0} onChange={(v) => handlePartWrite(0, v)} color={knobColor} />
           <Knob label="PITCH H" min={0} max={255} value={partParams[1] || 0} onChange={(v) => handlePartWrite(1, v)} color={knobColor} />
           <Knob label="W-LOOP" min={0} max={255} value={partParams[2] || 0} onChange={(v) => handlePartWrite(2, v)} color={knobColor} />
@@ -167,7 +168,7 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
           <Knob label="E-OFFS" min={0} max={255} value={partParams[7] || 0} onChange={(v) => handlePartWrite(7, v)} color={knobColor} />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid gap-4" style={panelCols(2, 16, 1)}>
            <div className="bg-dark-bg/20 p-2 rounded border border-dark-border space-y-1">
               <div className="text-[8px] text-text-muted uppercase font-bold tracking-tighter">Hardware Info (SA Engine)</div>
               <div className="flex justify-between text-[10px] font-mono">

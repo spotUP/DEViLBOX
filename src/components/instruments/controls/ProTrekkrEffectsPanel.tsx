@@ -14,6 +14,7 @@
  * into the .ptk, and the next Play carries them.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -147,7 +148,7 @@ export const ProTrekkrEffectsPanel: React.FC = () => {
   const trackOptions = Array.from({ length: tracks }, (_, t) => ({ value: String(t), label: `Track ${t + 1}` }));
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+      <div className="grid gap-2" style={panelCols(2, 16, 0.5)}>
         <ParamSection title="Reverb" actions={toggle('master.compressor', 0)}>
           <KnobRow knobs={REVERB} index={0} value={value} />
         </ParamSection>
@@ -170,7 +171,7 @@ export const ProTrekkrEffectsPanel: React.FC = () => {
           </label>
         )}
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+        <div className="grid gap-2" style={panelCols(2, 16, 0.5)}>
           <ParamSection title="Filter and Sends"><KnobRow knobs={FILTER} index={track} value={value} /></ParamSection>
           <ParamSection title="Distortion"><KnobRow knobs={DISTORTION} index={track} value={value} /></ParamSection>
           <ParamSection title="Compressor" actions={toggle('track.compress', track)}>
@@ -179,7 +180,7 @@ export const ProTrekkrEffectsPanel: React.FC = () => {
           <ParamSection title="LFO" actions={toggle('track.lfo_on', track)}>
             <KnobRow knobs={LFO} index={track} value={value} />
           </ParamSection>
-          <ParamSection title="Flanger" className="md:col-span-2" actions={toggle('track.flanger_on', track)}>
+          <ParamSection title="Flanger" className="col-span-full" actions={toggle('track.flanger_on', track)}>
             <KnobRow knobs={FLANGER} index={track} value={value} />
           </ParamSection>
         </div>

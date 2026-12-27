@@ -14,6 +14,7 @@
  */
 
 import React, { useCallback, useEffect, useRef } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -341,7 +342,7 @@ const ProTrekkrSynthControls: React.FC<ProTrekkrControlsProps> = ({ instrument, 
         {!synthOn && <span className={LABEL}>Synth off: this instrument plays its samples only.</span>}
       </ParamSection>
 
-      {synthOn && <div className="grid grid-cols-1 xl:grid-cols-3 gap-2 items-start">
+      {synthOn && <div className="grid gap-2 items-start" style={panelCols(3, 14, 0.5)}>
         <div className="flex flex-col gap-2">
           <Section title="Oscillator 1" params={OSCILLATOR_1} {...section}
             randomExtra={() => ({ osc_1_waveform: Math.floor(Math.random() * 7) })}>

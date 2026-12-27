@@ -11,6 +11,7 @@
  * labels, knob rows, a curve drawn per tick from the replayer's own arithmetic.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { panelCols } from '../shared/panelGrid';
 import type { InstrumentConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
@@ -199,7 +200,7 @@ export const MedleyControls: React.FC<MedleyControlsProps> = ({ instrument }) =>
       </div>
 
       {/* Modulators */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+      <div className="grid gap-3" style={panelCols(2, 20, 0.75)}>
         {ins.modulators.map((m, i) => (
           <ModulatorPanel key={i} index={i} m={m} color={knob} className={panel} style={panelStyle} onChange={setMod} />
         ))}
