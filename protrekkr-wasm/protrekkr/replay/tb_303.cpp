@@ -220,6 +220,72 @@ float gear303::tbGetSample(para303 *PARAT303)
 }
 
 // ------------------------------------------------------
+// DEViLBOX: what n calls of tbGetSample leave behind, except the filter's memory of the sound
+static void Move_To(float &value, float target, float down, float up)
+{
+    if(value > target)
+    {
+        value -= down;
+        if(value < target) value = target;
+    }
+    else
+    {
+        value += up;
+        if(value > target) value = target;
+    }
+}
+
+static void Slide_Down(float &value, float floor_value, float by, int &sliding)
+{
+    if(!sliding) return;
+    value -= by;
+    if(value < floor_value)
+    {
+        value = floor_value;
+        sliding = 0;
+    }
+}
+
+void gear303::tbSkip(para303 *PARAT303, int n)
+{
+    if(--n > 0)
+    {
+        float frames = (float) n;
+        float glide = tbInnertime < frames ? ceilf(tbInnertime) : frames;
+        if(glide > 0.0f)
+        {
+            tbOscPosition += glide * tbOscSpeed + tbOscSpeedFreak * glide * (glide - 1.0f) * 0.5f;
+            tbOscSpeed += glide * tbOscSpeedFreak;
+            tbInnertime -= glide;
+        }
+        else
+        {
+            glide = 0.0f;
+        }
+        tbOscPosition += (frames - glide) * tbOscSpeed;
+        tbOscPosition -= 32768.0f * floorf((tbOscPosition + 16384.0f) / 32768.0f);
+
+        if(tbAutoMod)
+        {
+            float by = frames * (tbDecay / (float) PARAT303->scale) / (float) SamplesPerTick;
+            Slide_Down(tbRealCutoff, -0.25f, by, tbAutoSlidect);
+            Slide_Down(tbRealResonance, -0.25f, by, tbAutoSlideres);
+            Slide_Down(tbRealEnvmod, tbEnvmod - 1.0f, by, tbAutoSlideenv);
+        }
+
+        Move_To(tbCurrentVolume, tbRealVolume > 1.0f ? 1.0f : tbRealVolume, frames * 0.001f, frames * 0.001f);
+        if(tbAccent > 0.0f)
+        {
+            tbAccent -= frames * 0.0001f;
+            if(tbAccent < 0.0f) tbAccent = 0.0f;
+        }
+        Move_To(tbRampVolume, RampVolume, frames * 0.0005f, frames * 0.05f);
+        Move_To(tbTargetRealVolumeRamp, tbTargetRealVolume, frames * 0.1f, frames * 0.1f);
+    }
+    tbGetSample(PARAT303);
+}
+
+// ------------------------------------------------------
 // Do Note On
 void gear303::tbNoteOn(int tbNote, para303 *PARAT303)
 {

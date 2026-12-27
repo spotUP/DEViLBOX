@@ -19,7 +19,7 @@ export interface ProTrekkrModule {
   _ptk_ended(): number;
   _ptk_position(): number;
   _ptk_row(): number;
-  _ptk_seek(position: number): void;
+  _ptk_seek(position: number, row: number): void;
   _ptk_mute(mutedTracks: number): void;
   _ptk_track_buffer(track: number): number;
   _ptk_duration_ms(): number;

@@ -27,6 +27,10 @@ extern char SampleName[128][16][64];
 extern int done;
 extern int Song_Position_Visual;
 extern int Pattern_Line_Visual;
+extern int PosInTick;
+extern int SamplesPerTick;
+int ptk_skip(void);             // replay.cpp, the lines marked DEViLBOX
+void ptk_reset_flangers(void);
 extern int Chan_Mute_State[MAX_TRACKS];
 extern float sp_Tvol_Mod[MAX_TRACKS];
 extern CSynth Synthesizer[MAX_TRACKS][MAX_POLYPHONY];
@@ -41,6 +45,7 @@ void Schedule_Instrument(int channel, int sub_channel, int inote, int sample, un
 // Written by the two lines marked DEViLBOX in replay.cpp.
 float ptk_track_level[MAX_TRACKS];
 unsigned ptk_isolated = 0;  // replay.cpp skips these tracks in the mix (ptk_isolate)
+int ptk_quiet = 0;          // replay.cpp runs the song on without making its sound (run_to_seek)
 unsigned ptk_303_muted = 0; // replay.cpp drops these 303 units from the mix (ptk_303_set_mute)
 #if defined(PTK_303)
 extern para303 tb303[2];
@@ -77,6 +82,9 @@ int g_ended = 0;
 unsigned g_muted = 0;
 float g_tracks[MAX_TRACKS][kMaxFrames];
 uint32_t g_starts[MAX_TRACKS];      // notes started per track, for the level meters
+// The row a start in the middle is on its way to (ptk_seek). `direct`: the song itself never plays the position, so
+// it starts there with silent tracks. `arrived`: the position is reached, the row not yet.
+struct Seek { bool on, direct, arrived; int position, row; } g_seek;
 float g_bpm;                        // the song's own start values: effects change the live ones
 int g_tpb, g_shuffle;
 
@@ -109,8 +117,10 @@ int open_file() {
   g_log.clear();
   std::fill(g_keys, g_keys + 128, KeyVoice{-1, 0});
   g_off_waits.clear();
+  g_seek.on = false;
   Song_Position = Pattern_Line = 0;
   if (!synthw_protrekkr_open("", g_file.data(), g_file.size(), 0, &g_info)) return 0;
+  ptk_reset_flangers();
   for (const auto& [key, bytes] : g_edits)
     std::memcpy(RawPatterns + key * PATTERN_BYTES, bytes.data(), PATTERN_BYTES);
   apply_order();
@@ -132,6 +142,7 @@ unsigned char* cell(int pattern, int row, int track) {
 }  // namespace
 
 void ptk_log_note(int track, int column, int note, int instr, int pos, int row) {
+  if (g_seek.on) return;  // an unheard note must not flash the meters
   ++g_starts[track];
   if (g_log_on) g_log.insert(g_log.end(), {pos, row, track, column, note, instr});
 }
@@ -171,9 +182,56 @@ static void waiting_keys_off() {
   }
 }
 
+// Work in one ptk_render while the song runs to the start row, in some 100 ns; the costs of a frame with its sound,
+// of a frame without, and of one ptk_skip.
+const int kSeekWork = 10000, kSoundCost = 9, kQuietCost = 5, kSkipCost = 25;
+
+// The song is within a second of the start row, by its rows and present speed.
+static bool near_seek() {
+  const Seek& s = g_seek;
+  int rows = -Pattern_Line - 1;   // the present row is partly over
+  if (Song_Position > s.position) return false;
+  for (int p = Song_Position; p < s.position; ++p) {
+    rows += patternLines[pSequence[p]];
+    if (rows * SamplesPerTick > MIX_RATE) return false;
+  }
+  return (rows + s.row) * SamplesPerTick <= MIX_RATE;
+}
+
+// Runs the song unheard towards g_seek, a share in each ptk_render so the audio thread never stalls. On the way only
+// rows, ticks and the frames where a slope ends are played; ptk_skip jumps over the rest. The last second before the
+// place is made in full, so filters, delay and reverb sound as they do when the song plays there.
+static void run_to_seek() {
+  Seek& s = g_seek;
+  for (int work = 0; work < kSeekWork;) {
+    const bool here = Song_Position == s.position;
+    // on the row, or the position was left again before it (a pattern break)
+    if (PosInTick == 0 && (here ? Pattern_Line >= s.row : s.arrived)) { s.on = false; break; }
+    s.arrived = here;
+    ptk_quiet = !near_seek();
+    if (ptk_quiet && ptk_skip()) work += kSkipCost;
+    float frame[2];
+    if (!Mixer(reinterpret_cast<Uint8*>(frame), 1)) {   // the song ended or went back first
+      if (s.direct) { s.on = false; break; }
+      const Seek to = s;
+      if (!open_file()) break;
+      Ptk_SetPosition(to.position);
+      s = {true, true, false, to.position, to.row};
+    }
+    work += ptk_quiet ? kQuietCost : kSoundCost;
+  }
+  ptk_quiet = 0;
+}
+
 // Always fills `frames`: past its end a song goes on where its sequence says.
 EMSCRIPTEN_KEEPALIVE int ptk_render(float* out, int frames) {
   frames = std::min(frames, kMaxFrames);
+  if (g_seek.on) {
+    run_to_seek();
+    std::fill(out, out + 2 * frames, 0.0f);
+    for (int t = 0; t < MAX_TRACKS; ++t) std::fill(g_tracks[t], g_tracks[t] + frames, 0.0f);
+    return frames;
+  }
   for (int i = 0; i < frames; ++i) {
     // one frame a call, so that the level of every track can be read in between
     int tries = 0;
@@ -188,9 +246,14 @@ EMSCRIPTEN_KEEPALIVE int ptk_render(float* out, int frames) {
   return frames;
 }
 EMSCRIPTEN_KEEPALIVE int ptk_ended() { return g_ended; }
-EMSCRIPTEN_KEEPALIVE int ptk_position() { return Song_Position_Visual; }
-EMSCRIPTEN_KEEPALIVE int ptk_row() { return Pattern_Line_Visual; }
-EMSCRIPTEN_KEEPALIVE void ptk_seek(int position) { Ptk_SetPosition(position); }
+EMSCRIPTEN_KEEPALIVE int ptk_position() { return g_seek.on ? g_seek.position : Song_Position_Visual; }
+EMSCRIPTEN_KEEPALIVE int ptk_row() { return g_seek.on ? g_seek.row : Pattern_Line_Visual; }
+// The song from its start, unheard up to this row, so that every track is as the song has it there; ptk_render gives
+// silence until then. Call ptk_restart first.
+EMSCRIPTEN_KEEPALIVE void ptk_seek(int position, int row) {
+  if (position < 0 || position >= Song_Length || row < 0) return;
+  g_seek = {position > 0 || row > 0, false, false, position, row};
+}
 EMSCRIPTEN_KEEPALIVE void ptk_mute(unsigned mask) { g_muted = mask; apply_mute(); }
 // Tracks held by the worklet's isolation slots (bit t): out of the stereo mix, still in their track buffers.
 EMSCRIPTEN_KEEPALIVE void ptk_isolate(unsigned mask) { ptk_isolated = mask; }

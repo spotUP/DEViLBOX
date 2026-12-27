@@ -227,24 +227,10 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
     this.clearQueue();
   }
 
-  /** Go to a row: the replayer can jump to a sequence position, so the rows before the wanted one are rendered unheard. */
+  /** Go to a row: the player runs the song from its start to the row, unheard and shared over the next blocks. */
   seekToRow(songPos, row) {
     this.rewind();
-    if (!this.open) return;
-    const m = this.module;
-    m._ptk_mute(this.muteMask);
-    m._ptk_seek(songPos);
-    // The shown row follows the jump only with the next rendered row; stop when the position is left again
-    // (a pattern break before the row) or after 60 s of sound.
-    let arrived = false;
-    for (let frames = 0; frames < 44100 * 60 && (songPos > 0 || row > 0); frames += 128) {
-      m._ptk_render(this.outPtr, 128);
-      const here = m._ptk_position() === songPos;
-      if (here && m._ptk_row() >= row) break;
-      if (arrived && !here) break;
-      arrived = here;
-    }
-    this.clearQueue();
+    if (this.open) this.module._ptk_seek(songPos, row);
   }
 
   async initWasm(wasmBinary, jsCode) {

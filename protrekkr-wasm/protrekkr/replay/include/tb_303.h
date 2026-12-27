@@ -151,6 +151,7 @@ class gear303
         void tbNoteOn(int tbNote, para303 *PARAT303);
 
         float tbGetSample(para303 *PARAT303);
+        void tbSkip(para303 *PARAT303, int n); /* DEViLBOX */
         float tbBuf[5];
         float tbVolume;
         float TickPos;

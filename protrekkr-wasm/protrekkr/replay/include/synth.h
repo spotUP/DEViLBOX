@@ -327,6 +327,12 @@ typedef struct
     #pragma pack(pop)
 #endif
 
+/* DEViLBOX: moves a sample position n frames on by the loop rules of the replayer; one step takes it to the frame
+   that reaches the end of the loop. sample: the loop rule of Sp_Player, otherwise that of CSynth::GetSample.
+   Returns TRUE when an unlooped sample ended; *since: frames after the last end reached, if any was. */
+int Skip_Position(int64 *position, int64 speed, char *backward, char Loop_Type,
+                  unsigned int start, unsigned int end, int sample, int n, int *since);
+
 // ------------------------------------------------------
 // Classes
 class CSynth
@@ -367,6 +373,12 @@ class CSynth
                         int64 osc_speed,
                         float Ampli_Vol);
 
+        /* DEViLBOX: what n calls of GetSample leave behind, except the filters' memory of the sound */
+        void Skip(int n, char Loop_Type, unsigned int Length, unsigned int Loop_Sub,
+                  int *track, int *track2,
+                  Uint64 *position_osc_1, Uint64 *position_osc_2, Uint64 *position_osc_3,
+                  int64 osc_speed);
+
         void NoteOn(int noten, float speed, int Looping, unsigned int Length,
                     unsigned int Loop_Length
 #if defined(PTK_INSTRUMENTS)
@@ -391,6 +403,7 @@ class CSynth
         /* Internal Use */
 
         void Lfo_Advance(void);
+        void Skip_Curves(int n); /* DEViLBOX */
         void Env_Run(int *track, int *track2);
         float Math_Func(float in_old, float in_new);
 

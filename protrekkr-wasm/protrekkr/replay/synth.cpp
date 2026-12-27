@@ -1930,6 +1930,208 @@ float CSynth::GetSample(short *Left_Samples,
     return GS_VAL_L * vol;
 }
 
+// ------------------------------------------------------
+// DEViLBOX: the quiet run to a start row (ptk_skip in replay.cpp)
+int Skip_Position(int64 *position, int64 speed, char *backward, char Loop_Type,
+                  unsigned int start, unsigned int end, int sample, int n, int *since)
+{
+    if(Loop_Type == SMP_LOOP_NONE) start = 0;
+
+    while(n > 0 && speed > 0)
+    {
+        int64 room;
+        int64 k;
+
+        if(*backward) room = *position - ((int64) (start + 1) << 32);
+        else room = ((int64) end << 32) - 1 - *position;
+        k = room > 0 ? room / speed : 0;
+        if(k > n) k = n;
+        *position += *backward ? -k * speed : k * speed;
+        n -= (int) k;
+        if(!n) break;
+
+        // The frame that may reach the end
+        n--;
+        if(!*backward)
+        {
+            *position += speed;
+            if((*position >> 32) < (int64) end) continue;
+        }
+        else
+        {
+            if((*position >> 32) > 0) *position -= speed;
+            if((*position >> 32) > (int64) start) continue;
+        }
+        if(since) *since = n;
+
+        int64 rest = *position & 0xffffffff;
+        if(Loop_Type == SMP_LOOP_NONE)
+        {
+            *position = ((int64) (*backward ? 0 : end) << 32) | rest;
+            return TRUE;
+        }
+        if(Loop_Type == SMP_LOOP_PINGPONG)
+        {
+            *position = ((int64) (*backward ? start : end) << 32) | rest;
+            *backward = !*backward;
+        }
+        else if(sample)
+        {
+            *position = ((int64) (*backward ? end : start) << 32) | rest;
+        }
+        else
+        {
+            *position += *backward ? (int64) end << 32 : -((int64) (end - start) << 32);
+        }
+    }
+    return FALSE;
+}
+
+// Frames an envelope can run on before the one that ends its stage
+static int Stage_Room(int stage, float counter, float attack, float decay, float release, int n)
+{
+    float length;
+
+    switch(stage)
+    {
+        case SYNTH_ATTACK: length = attack; break;
+        case SYNTH_DECAY: length = decay; break;
+        case SYNTH_RELEASE: length = release; break;
+        default: return n;
+    }
+    length -= counter + 1.0f;
+    if(length < 0.0f) return 0;
+    return length < (float) n ? (int) length : n;
+}
+
+static void Skip_Stage(int stage, float &value, float &counter, float a, float d, float r, int n)
+{
+    switch(stage)
+    {
+        case SYNTH_ATTACK: value += a * n; break;
+        case SYNTH_DECAY: value -= d * n; break;
+        case SYNTH_RELEASE: value -= r * n; break;
+        default: return;
+    }
+    counter += n;
+}
+
+static void Skip_Lfo(int &counter, int &gr, int max, int n)
+{
+    int period = max + 1;
+
+    if(period < 1) period = 1;
+    counter += n;
+    gr = (gr + counter / period) % 360;
+    counter %= period;
+}
+
+static void Skip_Glide(int64 &speed, int64 target, int64 glide, int n)
+{
+    if(glide == 0 || speed == 0 || llabs(target - speed) <= glide * n) speed = target;
+    else speed += target > speed ? glide * n : -glide * n;
+}
+
+void CSynth::Skip_Curves(int n)
+{
+    Skip_Stage(ENV_1_STAGE, ENV_1_VALUE, ENV_1_COUNTER, ENV_1_A_COEF, ENV_1_D_COEF, ENV_1_R_COEF, n);
+    Skip_Stage(ENV_2_STAGE, ENV_2_VALUE, ENV_2_COUNTER, ENV_2_A_COEF, ENV_2_D_COEF, ENV_2_R_COEF, n);
+    Skip_Stage(LFO_1_STAGE, LFO_1_ADSR_VALUE, LFO_1_COUNTER, LFO_1_A_COEF, LFO_1_D_COEF, LFO_1_R_COEF, n);
+    Skip_Stage(LFO_2_STAGE, LFO_2_ADSR_VALUE, LFO_2_COUNTER, LFO_2_A_COEF, LFO_2_D_COEF, LFO_2_R_COEF, n);
+    Skip_Lfo(LFO_1_SUBGRCOUNTER, LFO_1_GR, (int) Data.LFO_1_SUBGRMAX, n);
+    Skip_Lfo(LFO_2_SUBGRCOUNTER, LFO_2_GR, (int) Data.LFO_2_SUBGRMAX, n);
+}
+
+void CSynth::Skip(int n, char Loop_Type, unsigned int Length, unsigned int Loop_Sub,
+                  int *track, int *track2,
+                  Uint64 *position_osc_1, Uint64 *position_osc_2, Uint64 *position_osc_3,
+                  int64 osc_speed)
+{
+    static const double intervals[] = { 2.0, 1.89072, 1.78615, 1.68631, 1.59118, 1.50076, 1.41508,
+                                        1.33410, 1.25784, 1.18630, 1.11949, 1.05738, 1.0 };
+    int moving = Data.LFO_1_OSC_1_PITCH != 0.0f || Data.LFO_2_OSC_1_PITCH != 0.0f ||
+                 Data.ENV_1_OSC_1_PITCH != 0.0f || Data.ENV_2_OSC_1_PITCH != 0.0f ||
+                 Data.LFO_1_OSC_2_PITCH != 0.0f || Data.LFO_2_OSC_2_PITCH != 0.0f ||
+                 Data.ENV_1_OSC_2_PITCH != 0.0f || Data.ENV_2_OSC_2_PITCH != 0.0f;
+    int64 tuned = osc_speed + (int64) ((double) Data.OSC_2_FINETUNE * 536870912.0)
+                            + (int64) ((double) Data.OSC_2_DETUNE * 536870912.0);
+
+    while(n > 0)
+    {
+        // shortcut: a pitch that moves is held for 64 frames, shorten the step if a glide or vibrato drifts audibly
+        int gliding = Data.PTC_GLIDE_64 != 0 && (OSC_1_SPEED != osc_speed || OSC_2_SPEED != tuned);
+        int k = ((moving || gliding) && n > 64 ? 64 : n) - 1;
+
+        k = Stage_Room(ENV_1_STAGE, ENV_1_COUNTER, ENV_1b_ATTACK, ENV_1b_DECAY, ENV_1b_RELEASE, k);
+        k = Stage_Room(ENV_2_STAGE, ENV_2_COUNTER, ENV_2b_ATTACK, ENV_2b_DECAY, ENV_2b_RELEASE, k);
+        k = Stage_Room(LFO_1_STAGE, LFO_1_COUNTER, LFO_1b_ATTACK, LFO_1b_DECAY, LFO_1b_RELEASE, k);
+        k = Stage_Room(LFO_2_STAGE, LFO_2_COUNTER, LFO_2b_ATTACK, LFO_2b_DECAY, LFO_2b_RELEASE, k);
+
+        int frames = k + 1;
+        int left = frames; // frames since oscillator 2 last restarted the others
+        char Loop_Type1 = Loop_Type, Loop_Type2 = Loop_Type;
+        unsigned int Length1 = Length, Length2 = Length;
+        unsigned int Loop_Sub1 = Loop_Sub, Loop_Sub2 = Loop_Sub;
+
+        if(ENV_2_STAGE && Data.OSC_2_WAVEFORM != WAVEFORM_NONE && *track2)
+        {
+            Skip_Glide(OSC_2_SPEED, tuned, Data.PTC_GLIDE_64, frames);
+            int64 speed = OSC_2_SPEED;
+            int64 pitch = (int64) ((double) (LFO_1_VALUE * Data.LFO_1_OSC_2_PITCH + LFO_2_VALUE * Data.LFO_2_OSC_2_PITCH +
+                                             ENV_1_VALUE * Data.ENV_1_OSC_2_PITCH + ENV_2_VALUE * Data.ENV_2_OSC_2_PITCH) * 4294967296.0);
+            if(Data.OSC_2_WAVEFORM != WAVEFORM_WAV)
+            {
+                Length2 = Loop_Sub2 = Data.OSC_2_WAVEFORM == WAVEFORM_WHITE ? SIZE_WAVEFORMS_SPACE : SIZE_WAVEFORMS;
+                Loop_Type2 = SMP_LOOP_FORWARD;
+                speed = (int64) ((double) speed * WAVEFORM_ADJUST_FREQ);
+                pitch = (int64) ((double) pitch * WAVEFORM_ADJUST_FREQ);
+            }
+            speed += pitch;
+            if(speed < 16) speed = 16;
+            int since = -1;
+            if(Skip_Position((int64 *) position_osc_2, speed, &ENV_2_LOOP_BACKWARD, Loop_Type2,
+                             Length2 - Loop_Sub2, Length2, FALSE, frames, &since)) *track2 = PLAYING_NOSAMPLE;
+            if(Data.OSC_SYNC && since >= 0)
+            {
+                left = since;
+                *position_osc_1 = 0;
+                *position_osc_3 = 0;
+            }
+        }
+
+        if(ENV_1_STAGE && Data.OSC_1_WAVEFORM != WAVEFORM_NONE && *track)
+        {
+            Skip_Glide(OSC_1_SPEED, osc_speed, Data.PTC_GLIDE_64, frames);
+            int64 speed = OSC_1_SPEED;
+            int64 pitch = (int64) ((double) (LFO_1_VALUE * Data.LFO_1_OSC_1_PITCH + LFO_2_VALUE * Data.LFO_2_OSC_1_PITCH +
+                                             ENV_1_VALUE * Data.ENV_1_OSC_1_PITCH + ENV_2_VALUE * Data.ENV_2_OSC_1_PITCH) * 4294967296.0);
+            if(Data.OSC_1_WAVEFORM != WAVEFORM_WAV)
+            {
+                Length1 = Loop_Sub1 = Data.OSC_1_WAVEFORM == WAVEFORM_WHITE ? SIZE_WAVEFORMS_SPACE : SIZE_WAVEFORMS;
+                Loop_Type1 = SMP_LOOP_FORWARD;
+                speed = (int64) ((double) speed * WAVEFORM_ADJUST_FREQ);
+                pitch = (int64) ((double) pitch * WAVEFORM_ADJUST_FREQ);
+            }
+            speed += pitch;
+            if(speed < 16) speed = 16;
+            int ended = Skip_Position((int64 *) position_osc_1, speed, &ENV_1_LOOP_BACKWARD, Loop_Type1,
+                                      Length1 - Loop_Sub1, Length1, FALSE, left, NULL);
+            if(Data.OSC_3_SWITCH)
+            {
+                speed = (int64) ((double) speed / 2.0 * intervals[Data.OSC_3_INTERVAL]);
+                ended |= Skip_Position((int64 *) position_osc_3, speed, &ENV_3_LOOP_BACKWARD, Loop_Type1,
+                                       Length1 - Loop_Sub1, Length1, FALSE, left, NULL);
+            }
+            if(ended) *track = PLAYING_NOSAMPLE;
+        }
+
+        Skip_Curves(k);
+        Env_Run(track, track2);
+        Lfo_Advance();
+        n -= frames;
+    }
+}
+
 #if defined(__STAND_ALONE__) && !defined(__WINAMP__)
 void CSynth::ChangeParameters(LPSYNTH_DATA TSP)
 {

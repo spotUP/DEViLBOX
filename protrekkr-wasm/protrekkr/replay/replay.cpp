@@ -94,6 +94,8 @@ int Chan_Mute_State[MAX_TRACKS];   // 0->Normal 1->Muted
 void ptk_log_note(int track, int column, int note, int instr, int pos, int row); /* DEViLBOX: ptk_shim.cpp */
 extern float ptk_track_level[MAX_TRACKS]; /* DEViLBOX: ptk_shim.cpp */
 extern unsigned ptk_isolated; /* DEViLBOX: ptk_shim.cpp, tracks held by isolation slots */
+extern int ptk_quiet; /* DEViLBOX: ptk_shim.cpp, run the song on without making its sound */
+static void Quiet_Track(int c, int n); /* DEViLBOX: below ptk_skip */
 extern unsigned ptk_303_muted; /* DEViLBOX: ptk_shim.cpp, bit u silences 303 unit u (the engine keeps running) */
 float oldspawn[MAX_TRACKS];
 float roldspawn[MAX_TRACKS];
@@ -3535,7 +3537,7 @@ ByPass_Wav:
                                           Player_LS[c][i]
                                          );
 
-                    if(Player_WL[c][i])
+                    if(Player_WL[c][i] && !ptk_quiet) /* DEViLBOX */
                     {
                         Curr_Signal_L[i] = Process_Sample(Player_WL[c][i], c, i, res_dec);
                         // Is it stereo sample ?
@@ -3850,6 +3852,8 @@ ByPass_Wav:
             gco = (int) realcut;
         }
 #endif
+
+        if(ptk_quiet) { Quiet_Track(c, 1); continue; } /* DEViLBOX */
 
         if(gotsome)
         {
@@ -6161,6 +6165,14 @@ void Get_Player_Values(void)
         }
     }
 
+    if(ptk_quiet) /* DEViLBOX */
+    {
+        // the start fade is over: Mixer stops and resets the player while it is at 0
+        local_curr_mas_vol = local_mas_vol;
+        local_curr_ramp_vol = local_ramp_vol;
+        return;
+    }
+
     if(++lchorus_counter > (MIX_RATE * 2)) lchorus_counter = MIX_RATE;
     if(++rchorus_counter > (MIX_RATE * 2)) rchorus_counter = MIX_RATE;
     lbuff_chorus[lchorus_counter] = left_chorus + lbuff_chorus[lchorus_counter2] * lchorus_feedback;
@@ -7708,3 +7720,223 @@ void Update_Shuffle(void)
     else shufflestep = (SamplesPerTick * shuffle_amount) / 200;
 }
 #endif
+
+// ------------------------------------------------------
+// DEViLBOX: the quiet run to a start row (run_to_seek in ptk_shim.cpp)
+
+// Every song starts with the flangers at the same phase, as after the first start of the player. The original
+// leaves them where the last song stopped, so the same song sounded different on each play.
+void ptk_reset_flangers(void)
+{
+    for(int c = 0; c < MAX_TRACKS; c++)
+    {
+        FLANGER_GR[c] = 0;
+        FLANGER_OFFSET[c] = 8192;
+        FLANGER_OFFSET1[c] = FLANGER_OFFSET2[c] = float(FLANGER_OFFSET[c] - FLANGER_DELAY[c]);
+        oldspawn[c] = roldspawn[c] = 0.0f;
+    }
+    memset(FLANGE_LEFTBUFFER, 0, sizeof(FLANGE_LEFTBUFFER));
+    memset(FLANGE_RIGHTBUFFER, 0, sizeof(FLANGE_RIGHTBUFFER));
+}
+
+static float Wrap(float value, float length)
+{
+    return value - length * floorf(value / length);
+}
+
+// What n frames do to the volume and panning LFO and the flanger of a track after its voices
+static void Quiet_Track(int c, int n)
+{
+    if(LFO_ON[c] == 1)
+    {
+        float step = LFO_RATE[c] * LFO_RATE_SCALE[c] * n;
+        // the volume LFO is read once for the left and once for the right side
+        LFO_CARRIER_VOLUME[c] = Wrap(LFO_CARRIER_VOLUME[c] + 2.0f * step, 360.0f);
+        if(LFO_AMPL_PANNING[c] != 0.0f) LFO_CARRIER_PANNING[c] = Wrap(LFO_CARRIER_PANNING[c] + step, 360.0f);
+    }
+
+    if(!FLANGER_ON[c]) return;
+    while(n > 0)
+    {
+        int m = n > 128 ? 128 : n;
+        float de_value = FLANGER_GR[c] + FLANGER_DEPHASE[c];
+
+        if(FLANGER_RATE[c] > 0.0f)
+        {
+            float room = ceilf((6.283185f - FLANGER_GR[c]) / FLANGER_RATE[c]);
+            if(room < (float) m) m = room < 1.0f ? 1 : (int) room;
+        }
+        if(de_value >= 6.283185f) de_value -= 6.283185f;
+        FLANGER_OFFSET2[c] = Wrap(FLANGER_OFFSET2[c] + m * POWF2(SIN[(int) (FLANGER_GR[c] / 6.283185f * 359.0f)] * FLANGER_AMPL[c]), 16384.0f);
+        FLANGER_OFFSET1[c] = Wrap(FLANGER_OFFSET1[c] + m * POWF2(SIN[(int) (de_value / 6.283185f * 359.0f)] * FLANGER_AMPL[c]), 16384.0f);
+        FLANGER_OFFSET[c] = (FLANGER_OFFSET[c] + m) & 16383;
+        FLANGER_GR[c] += m * FLANGER_RATE[c];
+        if(FLANGER_GR[c] >= 6.283185f)
+        {
+            FLANGER_GR[c] -= 6.283185f;
+            FLANGER_OFFSET2[c] = FLANGER_OFFSET1[c] = float(FLANGER_OFFSET[c] - FLANGER_DELAY[c]);
+        }
+        n -= m;
+    }
+}
+
+// Frames a volume ramp under way can move on before the one that ends it
+static int Ramp_Room(float value, float dest, float ramp, float ramp_dest, int n)
+{
+    if(value == dest) return n;
+    if(ramp_dest != dest || ramp <= 0.0f) return 0;
+    float room = fabsf(dest - value) / ramp - 1.0f;
+    if(room < 1.0f) return 0;
+    return room < (float) n ? (int) room : n;
+}
+
+static bool Sample_Plays(int c, int i)
+{
+    return (sp_Stage[c][i] == PLAYING_SAMPLE || sp_Stage[c][i] == PLAYING_SAMPLE_NOTEOFF || Cut_Stage[c][i]) &&
+           (!Synth_Was[c][i] || (Synthesizer[c][i].Data.OSC_1_WAVEFORM != WAVEFORM_WAV &&
+                                 Synthesizer[c][i].Data.OSC_2_WAVEFORM != WAVEFORM_WAV));
+}
+
+static bool Synth_Plays(int c, int i)
+{
+    return Synthesizer[c][i].ENV_1_STAGE || Synthesizer[c][i].ENV_2_STAGE || Cut_Stage[c][i];
+}
+
+// Moves the song on by the frames in which nothing but slopes and positions change, in one step and without sound.
+// Returns their number; 0 when the next frame has to be played by Get_Player_Values (a row, a tick, a note, the end
+// of a volume ramp).
+int ptk_skip(void)
+{
+    const float fade = 47.0f / 48.0f; // a released sample loses 1/48 of its volume in each frame
+    int c;
+    int i;
+
+    if(!Song_Playing || !SubCounter || !PosInTick) return 0;
+
+    int n = (int) SamplesPerSub - 1 - (int) SubCounter;
+    if(SamplesPerTick + shufflestep - PosInTick < n) n = SamplesPerTick + shufflestep - PosInTick;
+    if(Song_Playing_Pattern)
+    {
+        int room = Delays_Pos_Sound_Buffer[Delay_Sound_Buffer].SamplesPerTick +
+                   Delays_Pos_Sound_Buffer[Delay_Sound_Buffer].shufflestep - PosInTick_Delay;
+        if(room < n) n = room;
+    }
+
+    for(c = 0; c < Song_Tracks && n > 0; c++)
+    {
+        // a track switched off here got its note off in the frame played before; sending it again changes nothing
+        for(i = 0; i < Channels_Polyphony[c]; i++)
+        {
+            const bool cut = Cut_Stage[c][i] != 0;
+
+            if(!cut && Glide_Stage[c][i]) return 0;
+            if(cut && sp_Cvol[c][i] <= 0.0f && sp_Cvol_Synth[c][i] <= 0.0f) return 0;
+            if(Sample_Plays(c, i))
+            {
+                if(!cut && sp_Stage[c][i] == PLAYING_SAMPLE_NOTEOFF)
+                {
+                    if(sp_Cvol[c][i] <= 0.02f) return 0;
+                    float room = logf(0.02f / sp_Cvol[c][i]) / logf(fade);
+                    if(room < (float) n) n = (int) room;
+                }
+                else
+                {
+                    n = Ramp_Room(sp_Cvol[c][i], cut ? 0.0f : sp_Tvol[c][i] * sp_Tvol_Mod[c],
+                                  sp_Cvol_Ramp[c][i], sp_Cvol_Ramp_Dest[c][i], n);
+                }
+            }
+            if(Synth_Plays(c, i))
+            {
+                if(Synthesizer[c][i].ENV_1_STAGE == SYNTH_RELEASE && Synthesizer[c][i].ENV_2_STAGE == SYNTH_RELEASE &&
+                   sp_Cvol_Synth[c][i] <= 0.02f) return 0;
+                n = Ramp_Room(sp_Cvol_Synth[c][i], cut ? 0.0f : sp_Tvol_Synth[c][i] * sp_Tvol_Mod[c],
+                              sp_Cvol_Synth_Ramp[c][i], sp_Cvol_Synth_Ramp_Dest[c][i], n);
+            }
+        }
+    }
+    if(n <= 0) return 0;
+
+    SubCounter += n;
+    PosInTick += n;
+    if(Song_Playing_Pattern) PosInTick_Delay += n;
+
+    for(c = 0; c < Song_Tracks; c++)
+    {
+        Vibcounter[c] += n;
+        for(i = 0; i < Channels_Polyphony[c]; i++)
+        {
+            const bool cut = Cut_Stage[c][i] != 0;
+            const bool looped = Player_LT[c][i] > SMP_LOOP_NONE;
+
+            if(Sample_Plays(c, i))
+            {
+                float dest = cut ? 0.0f : sp_Tvol[c][i] * sp_Tvol_Mod[c];
+
+                if(!cut && sp_Stage[c][i] == PLAYING_SAMPLE_NOTEOFF) sp_Cvol[c][i] *= powf(fade, (float) n);
+                else if(sp_Cvol[c][i] > dest) sp_Cvol[c][i] -= n * sp_Cvol_Ramp[c][i];
+                else if(sp_Cvol[c][i] < dest) sp_Cvol[c][i] += n * sp_Cvol_Ramp[c][i];
+
+                if(Skip_Position(&sp_Position[c][i].absolu, Vstep1[c][i], &Player_LW[c][i], Player_LT[c][i],
+                                 Player_LS[c][i], looped ? Player_LE[c][i] : Player_NS[c][i], TRUE, n, NULL))
+                    sp_Stage[c][i] = PLAYING_NOSAMPLE;
+            }
+            if(Synth_Plays(c, i))
+            {
+                float dest = cut ? 0.0f : sp_Tvol_Synth[c][i] * sp_Tvol_Mod[c];
+
+                if(sp_Cvol_Synth[c][i] > dest) sp_Cvol_Synth[c][i] -= n * sp_Cvol_Synth_Ramp[c][i];
+                else if(sp_Cvol_Synth[c][i] < dest) sp_Cvol_Synth[c][i] += n * sp_Cvol_Synth_Ramp[c][i];
+
+                Synthesizer[c][i].Skip(n, Player_LT[c][i],
+                                       looped ? Player_LE[c][i] : Player_NS[c][i],
+                                       looped ? Player_LL[c][i] : 0,
+                                       &sp_Stage2[c][i], &sp_Stage3[c][i],
+                                       (Uint64 *) &sp_Position_osc_1[c][i],
+                                       (Uint64 *) &sp_Position_osc_2[c][i],
+                                       (Uint64 *) &sp_Position_osc_3[c][i],
+                                       Vstep1[c][i]);
+            }
+        }
+
+        if(track3031 == c && Chan_Active_State[Song_Position][c]) tb303engine[0].tbSkip(&tb303[0], n);
+        if(track3032 == c && Chan_Active_State[Song_Position][c]) tb303engine[1].tbSkip(&tb303[1], n);
+
+        if(New_Instrument[c] && Channels_Polyphony[c] == 1)
+        {
+            Pos_Segue[c] += n;
+            Segue_Volume[c] -= n / 127.0f;
+            if(Pos_Segue[c] >= 128) New_Instrument[c] = FALSE;
+        }
+
+        if(FType[c] != 4)
+        {
+            float dfi = fabsf(TCut[c] - CCut[c]);
+
+            if(dfi > 1.0f && ICut[c] > 0.0f)
+            {
+                // the cutoff comes nearer by the share ICut in each frame until it is within 1
+                float frames = (float) n;
+                if(ICut[c] < 1.0f)
+                {
+                    float enough = ceilf(logf(1.0f / dfi) / logf(1.0f - ICut[c]));
+                    if(enough < frames) frames = enough;
+                }
+                CCut[c] = TCut[c] - (TCut[c] - CCut[c]) * (ICut[c] < 1.0f ? powf(1.0f - ICut[c], frames) : 0.0f);
+            }
+
+            // the filter's own slide reads the cutoff it moves: 16 frames at a time
+            for(int left = n; left > 0;)
+            {
+                int m = Player_FD[c] != 0.0f && left > 16 ? 16 : left;
+
+                float realcut = Apply_Lfo_To_Filter(CCut[c] - ramper[c], c);
+                ramper[c] += m * Player_FD[c] * realcut * 0.015625f;
+                if(LFO_ON[c] == 1) LFO_CARRIER_FILTER[c] = Wrap(LFO_CARRIER_FILTER[c] + (m - 1) * LFO_RATE[c] * LFO_RATE_SCALE[c], 360.0f);
+                left -= m;
+            }
+        }
+
+        Quiet_Track(c, n);
+    }
+    return n;
+}
