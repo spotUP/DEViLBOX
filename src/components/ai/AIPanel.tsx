@@ -169,12 +169,12 @@ export const AIPanel: React.FC = () => {
             onClick={handleCopyLog}
             disabled={messages.length === 0}
             title="Copy the whole chat log, with tool calls, to the clipboard"
-            className="text-[10px] font-mono"
+            className="text-[10px]"
           >
             <Copy size={12} />
             Copy Log
           </Button>
-          <Button variant="ghost" size="sm" onClick={clearHistory} title="Clear chat history" className="text-[10px] font-mono">
+          <Button variant="ghost" size="sm" onClick={clearHistory} title="Clear chat history" className="text-[10px]">
             Clear
           </Button>
           <Button
@@ -203,47 +203,52 @@ export const AIPanel: React.FC = () => {
       <>
       {/* Provider and model pickers: dropdowns, so any number of providers and models fits the panel width */}
       <div className="flex items-center gap-2 px-2 py-1 bg-dark-bgSecondary border-b border-dark-border shrink-0">
-        <label className="flex items-center gap-1 flex-1 min-w-0 text-[10px] font-mono text-text-muted">
+        <label className="flex items-center gap-1 flex-1 min-w-0 text-[10px] text-text-muted">
           Provider
           <CustomSelect
             value={provider}
             onChange={(v) => setProvider(v as AIProvider)}
             options={AI_PROVIDERS.map((p) => ({ value: p.id, label: p.label }))}
             title="AI provider"
-            className="flex-1 min-w-0 px-2 py-0.5 text-[10px] font-mono bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary"
+            className="flex-1 min-w-0 px-2 py-0.5 text-[10px] bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary"
           />
         </label>
-        <label className="flex items-center gap-1 flex-1 min-w-0 text-[10px] font-mono text-text-muted">
+        <label className="flex items-center gap-1 flex-1 min-w-0 text-[10px] text-text-muted">
           Model
           <CustomSelect
             value={model}
             onChange={setModel}
             options={modelOptionsFor(provider, vendorModels, model)}
             title="AI model"
-            className="flex-1 min-w-0 px-2 py-0.5 text-[10px] font-mono bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary"
+            className="flex-1 min-w-0 px-2 py-0.5 text-[10px] bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary"
           />
         </label>
       </div>
 
       {(provider === 'free' || activeModel) && (
-        <div className="px-3 py-1 bg-dark-bgSecondary border-b border-dark-border text-[10px] font-mono text-text-muted">
+        <div className="px-3 py-1 bg-dark-bgSecondary border-b border-dark-border text-[10px] text-text-muted">
           {provider === 'free' && <div>Free models via OpenRouter. Answers may be slower.</div>}
           {activeModel && <div data-testid="ai-active-model">Answered by {activeModel}</div>}
         </div>
       )}
 
-      {(provider === 'free' || provider === 'anthropic' || provider === 'openai') && <AIKeysPanel />}
+      {/* The keys panel has no padding of its own (Settings pads it); pad it here like the rows above */}
+      {(provider === 'free' || provider === 'anthropic' || provider === 'openai') && (
+        <div data-testid="ai-keys-section" className="px-3 py-2 border-b border-dark-border shrink-0">
+          <AIKeysPanel />
+        </div>
+      )}
 
       {/* Auth error */}
       {authStatus && !authStatus.available && (
-        <div className="px-3 py-2 bg-accent-error/10 border-b border-accent-error/20 text-[10px] font-mono text-accent-error">
+        <div className="px-3 py-2 bg-accent-error/10 border-b border-accent-error/20 text-[10px] text-accent-error">
           {authStatus.error}
         </div>
       )}
 
       {/* Error banner */}
       {error && (
-        <div className="px-3 py-2 bg-accent-error/10 border-b border-accent-error/20 text-[10px] font-mono text-accent-error">
+        <div className="px-3 py-2 bg-accent-error/10 border-b border-accent-error/20 text-[10px] text-accent-error">
           {error}
         </div>
       )}

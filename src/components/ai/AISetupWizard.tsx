@@ -82,7 +82,7 @@ function WizardBody({ onClose }: { onClose: () => void }) {
     <>
       <ModalHeader title="Set Up AI Help" subtitle="Pick how the assistant gets its answers" onClose={onClose} />
 
-      <div className="p-4 flex flex-col gap-3 text-xs font-mono text-text-secondary">
+      <div className="p-4 flex flex-col gap-3 text-xs text-text-secondary">
         {step === 'choose' && (
           <>
             <p>Choose where the AI assistant should get its answers.</p>

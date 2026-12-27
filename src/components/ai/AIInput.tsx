@@ -3,6 +3,7 @@
  */
 
 import { useState, useRef, useCallback } from 'react';
+import { Button } from '@components/ui/Button';
 
 interface AIInputProps {
   onSend: (text: string) => void;
@@ -53,24 +54,13 @@ export const AIInput: React.FC<AIInputProps> = ({ onSend, onStop, isStreaming, d
         placeholder="Ask AI to edit your song..."
         disabled={disabled}
         rows={1}
-        className="flex-1 bg-dark-bg border border-dark-border rounded px-2 py-1.5 text-sm text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:border-accent/50 disabled:opacity-50"
+        className="flex-1 bg-dark-bgTertiary border border-dark-borderLight rounded px-2 py-1 text-xs text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:ring-1 focus:ring-accent-primary disabled:opacity-50"
         style={{ maxHeight: 96 }}
       />
       {isStreaming ? (
-        <button data-ui="button"
-          onClick={onStop}
-          className="px-3 py-1.5 bg-accent-error/20 text-accent-error text-sm rounded hover:bg-accent-error/30 transition-colors shrink-0"
-        >
-          Stop
-        </button>
+        <Button variant="danger" onClick={onStop} className="shrink-0">Stop</Button>
       ) : (
-        <button data-ui="button"
-          onClick={handleSend}
-          disabled={!text.trim() || disabled}
-          className="px-3 py-1.5 bg-accent/20 text-accent text-sm rounded hover:bg-accent/30 transition-colors disabled:opacity-30 shrink-0"
-        >
-          Send
-        </button>
+        <Button variant="primary" onClick={handleSend} disabled={!text.trim() || disabled} className="shrink-0">Send</Button>
       )}
     </div>
   );
