@@ -8,6 +8,7 @@
  */
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -2100,5 +2101,45 @@ print(json.dumps(parts))`, resolve(ROOT, writer)], { encoding: 'utf8' }));
     expect(over(60, 84, CUTOFF), 'breakdown to peak').toBeGreaterThan(150);
     // Grit (22) spans 36 dB over the knob since 2026-12-26 (was 48) and the voice of this song sits at 227: its top is 28 steps away.
     for (const byte of OTHERS) expect(over(4, 108, byte), `knob ${byte}`).toBeGreaterThanOrEqual(byte === 22 ? 25 : 40);
+  });
+});
+
+/**
+ * The five loops of a frozen voice (hy_freeze.s). The expected bytes are what the loops gave before they were
+ * reordered for the 68060 on 2026-12-27: every later form has to give the same bytes.
+ */
+describe.skipIf(!TOOLS)('Amiga hybrid frozen voice on the Musashi host', () => {
+  const FROZEN = 0x100000, RAN_FROZEN = 0x820, BLOCKS = 6;
+  const NAMES = ['frozenDirect', 'frozenMono', 'frozenStereo', 'frozenScratch', 'frozenSides'];
+  const wide = { unison: 3, detune: 20, spread: 200 };
+  it.each([
+    ['frozenDirect', {}, false, false, 'b91ecce33abeb4b5ce1ad2df27695ebd465356fb'],
+    ['frozenMono', {}, false, true, '40b91f0a19a7c760845e0206ecff78ccf3e29a4c'],
+    ['frozenStereo', wide, false, false, 'b54fa388190cebefb12619a7fe69bf7d20fdd2ce'],
+    ['frozenScratch', {}, true, false, '0f67ae916357f3e6aab79c11bcc369cd8ab01808'],
+    ['frozenSides', wide, true, false, 'b82fe95c70ca6f3541f9334d65bf507c3c10d174'],
+  ] as const)('%s plays the bytes it played before', (loop, unison, send, four, expected) => {
+    const ram = song([{ sample: [0], loop: 0, kind: 3, pan: four ? 1 : 100, synth: { wave1: SAW, ...unison }, patch: send ? { delay1: 255 } : {} }]);
+    ram[SONG + 0x200 + 2] = 1; // a tenth of a second
+    ram[SONG + 0x200 + 8] = 48; // renderings at notes 48 and 53
+    ram[SONG + 0x200 + 9] = 53;
+    if (four) ram[SONG + 0x07] |= 1;
+    if (send) {
+      ram[SONG + 0x19] = 1; // delay 1
+      ram.writeUInt32BE(0x180, SONG + 0x30);
+      ram.set([1, 3, 128], SONG + 0x180);
+      ram[SONG + 0x180 + 16] = 255; // master level
+    }
+    const build = Array.from({ length: 11 }, (_, step) => [0x1000 + 48, SONG, FROZEN, 0, 0, 0, step]);
+    const r = run(ram, [[0x1000 + 44, SONG], init(), ...build, [0x1000 + 52, WORK, FROZEN], noteOn(0, 1, 50), // 2 semitones above its rendering
+      ...Array.from({ length: BLOCKS }, (_, b) => [0x1000 + ENTRY.mixBlock, WORK, ...OUT.map((o) => o + b * BLOCK)])]);
+    expect(parseInt(r.regs[0][0], 16)).toBeGreaterThan(0);
+    expect([r.regs[11][0], r.regs[12][0]].map((d) => d !== '0')).toEqual([true, false]); // ten blocks, then all is made
+    // the voice passes the end of its rendering (2860 frames), so the wrap to the loop is in the bytes
+    expect(Object.fromEntries(NAMES.map((name, i) => [name, r.ram.readUInt32BE(WORK + RAN_FROZEN + i * 4)]).filter(([, n]) => n)))
+      .toEqual({ [loop]: BLOCKS * BLOCK });
+    const hash = createHash('sha1');
+    for (const o of OUT) hash.update(r.ram.subarray(o, o + BLOCKS * BLOCK));
+    expect(hash.digest('hex')).toBe(expected);
   });
 });

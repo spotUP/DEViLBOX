@@ -607,8 +607,7 @@ frozen_voice:
         move.l  d5,d6
         clr.w   d6
         swap    d6
-        swap    d5
-        clr.w   d5
+        swap    d1                      ; fraction in the low words: the loops need no swap
         tst.l   hs_sends(a6)
         bne.w   .scratch
         btst    #FL_FOUR,hs_flags+1(a6)
@@ -623,11 +622,10 @@ frozen_voice:
         move.w  (a0,d0.l*2),d2
         move.l  d1,d7
         move.w  2(a0,d0.l*2),d3
-        add.l   d5,d1
+        add.w   d5,d1
         addx.l  d6,d0
         ext.l   d2
         ext.l   d3
-        swap    d7
         sub.l   d2,d3
         muls.l  d7,d3
         swap    d3
@@ -649,11 +647,10 @@ frozen_voice:
         move.w  (a0,d0.l*2),d2
         move.l  d1,d7
         move.w  2(a0,d0.l*2),d3
-        add.l   d5,d1
+        add.w   d5,d1
         addx.l  d6,d0
         ext.l   d2
         ext.l   d3
-        swap    d7
         sub.l   d2,d3
         muls.l  d7,d3
         swap    d3
@@ -674,7 +671,6 @@ frozen_voice:
         ext.l   d2
         ext.l   d3
         move.w  2(a0,d0.l*4),d4
-        swap    d7
         sub.l   d2,d3
         muls.l  d7,d3
         swap    d3
@@ -684,7 +680,7 @@ frozen_voice:
         add.l   d3,(a1)+
         ext.l   d4
         ext.l   d2
-        add.l   d5,d1
+        add.w   d5,d1
         addx.l  d6,d0
         sub.l   d4,d2
         muls.l  d7,d2
@@ -707,11 +703,10 @@ frozen_voice:
         move.w  (a0,d0.l*2),d2
         move.l  d1,d7
         move.w  2(a0,d0.l*2),d3
-        add.l   d5,d1
+        add.w   d5,d1
         addx.l  d6,d0
         ext.l   d2
         ext.l   d3
-        swap    d7
         sub.l   d2,d3
         muls.l  d7,d3
         swap    d3
@@ -731,7 +726,6 @@ frozen_voice:
         ext.l   d2
         ext.l   d3
         move.w  2(a0,d0.l*4),d4
-        swap    d7
         sub.l   d2,d3
         muls.l  d7,d3
         swap    d3
@@ -740,7 +734,7 @@ frozen_voice:
         move.w  d3,(a1)+
         ext.l   d4
         ext.l   d2
-        add.l   d5,d1
+        add.w   d5,d1
         addx.l  d6,d0
         sub.l   d4,d2
         muls.l  d7,d2
@@ -750,7 +744,8 @@ frozen_voice:
         cmpa.l  a4,a1
         bne.s   .frozenSides
 
-.ran    move.l  d0,hv_pos(a2)
+.ran    swap    d1                      ; back to the high word, the low word as it was
+        move.l  d0,hv_pos(a2)
         move.l  d1,hv_frac(a2)
         tst.w   hs_todo(a6)
         bne.w   .run

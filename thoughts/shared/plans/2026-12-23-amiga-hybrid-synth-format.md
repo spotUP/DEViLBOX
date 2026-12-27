@@ -1139,10 +1139,10 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Synth, wavetable, phase modulation, filter | 68 | 241 | 534 | 543 |
 | Add: oscillator 2 with a wavetable or phase modulation | 9 | 30 | 66 | 70 |
 | Add: vowel filter, each side | 46 | 145 | 326 | 351 |
-| Frozen, mono, no send | 21 | 77 | 176 | 181 |
-| Frozen, two sides, no send | 29 | 110 | 252 | 258 |
-| Frozen, mono, sends (then each send) | 24 | 82 | 194 | 201 |
-| Frozen, two sides, sends (then each send, twice) | 43 | 156 | 368 | 382 |
+| Frozen, mono, no send | 20 | 75 | 172 | 177 |
+| Frozen, two sides, no send | 28 | 108 | 248 | 254 |
+| Frozen, mono, sends (then each send) | 23 | 80 | 190 | 197 |
+| Frozen, two sides, sends (then each send, twice) | 42 | 154 | 364 | 378 |
 | Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
 | Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
 | Acid | 55 | 209 | 481 | 494 |

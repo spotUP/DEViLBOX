@@ -1681,11 +1681,10 @@
         { "op": "move.w (a0,d0.l*2),d2", "class": "loadIndexed" },
         { "op": "move.l d1,d7", "class": "move" },
         { "op": "move.w 2(a0,d0.l*2),d3", "class": "loadIndexed" },
-        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "add.w d5,d1", "class": "alu" },
         { "op": "addx.l d6,d0", "class": "alu" },
         { "op": "ext.l d2", "class": "ext" },
         { "op": "ext.l d3", "class": "ext" },
-        { "op": "swap d7", "class": "swap" },
         { "op": "sub.l d2,d3", "class": "alu" },
         { "op": "muls.l d7,d3", "class": "mulsL" },
         { "op": "swap d3", "class": "swap" },
@@ -1698,7 +1697,7 @@
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 21, "68040": 77, "68030": 176, "68020": 181 }
+      "total": { "68060": 20, "68040": 75, "68030": 172, "68020": 177 }
     },
     "frozenMono": {
       "name": "Frozen instrument, four channels",
@@ -1707,11 +1706,10 @@
         { "op": "move.w (a0,d0.l*2),d2", "class": "loadIndexed" },
         { "op": "move.l d1,d7", "class": "move" },
         { "op": "move.w 2(a0,d0.l*2),d3", "class": "loadIndexed" },
-        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "add.w d5,d1", "class": "alu" },
         { "op": "addx.l d6,d0", "class": "alu" },
         { "op": "ext.l d2", "class": "ext" },
         { "op": "ext.l d3", "class": "ext" },
-        { "op": "swap d7", "class": "swap" },
         { "op": "sub.l d2,d3", "class": "alu" },
         { "op": "muls.l d7,d3", "class": "mulsL" },
         { "op": "swap d3", "class": "swap" },
@@ -1721,7 +1719,7 @@
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 17, "68040": 59, "68030": 136, "68020": 139 }
+      "total": { "68060": 16, "68040": 57, "68030": 132, "68020": 135 }
     },
     "frozenStereo": {
       "name": "Frozen instrument, two sides, no send",
@@ -1733,7 +1731,6 @@
         { "op": "ext.l d2", "class": "ext" },
         { "op": "ext.l d3", "class": "ext" },
         { "op": "move.w 2(a0,d0.l*4),d4", "class": "loadIndexed" },
-        { "op": "swap d7", "class": "swap" },
         { "op": "sub.l d2,d3", "class": "alu" },
         { "op": "muls.l d7,d3", "class": "mulsL" },
         { "op": "swap d3", "class": "swap" },
@@ -1743,7 +1740,7 @@
         { "op": "add.l d3,(a1)+", "class": "addToMemory" },
         { "op": "ext.l d4", "class": "ext" },
         { "op": "ext.l d2", "class": "ext" },
-        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "add.w d5,d1", "class": "alu" },
         { "op": "addx.l d6,d0", "class": "alu" },
         { "op": "sub.l d4,d2", "class": "alu" },
         { "op": "muls.l d7,d2", "class": "mulsL" },
@@ -1754,7 +1751,7 @@
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 29, "68040": 110, "68030": 252, "68020": 258 }
+      "total": { "68060": 28, "68040": 108, "68030": 248, "68020": 254 }
     },
     "frozenScratch": {
       "name": "Frozen instrument, mono, before postGain and the sends",
@@ -1763,11 +1760,10 @@
         { "op": "move.w (a0,d0.l*2),d2", "class": "loadIndexed" },
         { "op": "move.l d1,d7", "class": "move" },
         { "op": "move.w 2(a0,d0.l*2),d3", "class": "loadIndexed" },
-        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "add.w d5,d1", "class": "alu" },
         { "op": "addx.l d6,d0", "class": "alu" },
         { "op": "ext.l d2", "class": "ext" },
         { "op": "ext.l d3", "class": "ext" },
-        { "op": "swap d7", "class": "swap" },
         { "op": "sub.l d2,d3", "class": "alu" },
         { "op": "muls.l d7,d3", "class": "mulsL" },
         { "op": "swap d3", "class": "swap" },
@@ -1776,7 +1772,7 @@
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 15, "68040": 43, "68030": 101, "68020": 103 }
+      "total": { "68060": 14, "68040": 41, "68030": 97, "68020": 99 }
     },
     "frozenSides": {
       "name": "Frozen instrument, two sides, before postGain and the sends",
@@ -1788,7 +1784,6 @@
         { "op": "ext.l d2", "class": "ext" },
         { "op": "ext.l d3", "class": "ext" },
         { "op": "move.w 2(a0,d0.l*4),d4", "class": "loadIndexed" },
-        { "op": "swap d7", "class": "swap" },
         { "op": "sub.l d2,d3", "class": "alu" },
         { "op": "muls.l d7,d3", "class": "mulsL" },
         { "op": "swap d3", "class": "swap" },
@@ -1797,7 +1792,7 @@
         { "op": "move.w d3,(a1)+", "class": "store" },
         { "op": "ext.l d4", "class": "ext" },
         { "op": "ext.l d2", "class": "ext" },
-        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "add.w d5,d1", "class": "alu" },
         { "op": "addx.l d6,d0", "class": "alu" },
         { "op": "sub.l d4,d2", "class": "alu" },
         { "op": "muls.l d7,d2", "class": "mulsL" },
@@ -1807,7 +1802,7 @@
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 25, "68040": 78, "68030": 182, "68020": 186 }
+      "total": { "68060": 24, "68040": 76, "68030": 178, "68020": 182 }
     }
   },
   "sums": {
@@ -1981,19 +1976,19 @@
     },
     "Frozen, mono, no send": {
       "parts": ["frozenDirect"],
-      "cycles": { "68060": 21, "68040": 77, "68030": 176, "68020": 181 }
+      "cycles": { "68060": 20, "68040": 75, "68030": 172, "68020": 177 }
     },
     "Frozen, two sides, no send": {
       "parts": ["frozenStereo"],
-      "cycles": { "68060": 29, "68040": 110, "68030": 252, "68020": 258 }
+      "cycles": { "68060": 28, "68040": 108, "68030": 248, "68020": 254 }
     },
     "Frozen, mono, sends (then each send)": {
       "parts": ["frozenScratch", "postGain"],
-      "cycles": { "68060": 24, "68040": 82, "68030": 194, "68020": 201 }
+      "cycles": { "68060": 23, "68040": 80, "68030": 190, "68020": 197 }
     },
     "Frozen, two sides, sends (then each send, twice)": {
       "parts": ["frozenSides", "postGain", "postGain"],
-      "cycles": { "68060": 43, "68040": 156, "68030": 368, "68020": 382 }
+      "cycles": { "68060": 42, "68040": 154, "68030": 364, "68020": 378 }
     }
   }
 }
