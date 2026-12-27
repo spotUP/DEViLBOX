@@ -210,3 +210,85 @@ describe('a 303 tie', () => {
     });
   });
 });
+
+/**
+ * Riddim softsynths round 2, 2026-12-26: in a module whose samples are replaced by synths, the old synth kept sounding
+ * when the channel went to another instrument. The cut went to the NEW instrument with the old note's name.
+ * The note a channel sounds belongs to the instrument that started it.
+ */
+describe('a channel that changes instrument', () => {
+  beforeEach(() => { engine.triggerNoteCut.mockClear(); engine.triggerNoteRelease.mockClear(); engine.triggerNote.mockClear(); });
+  const A = 49, B = 56; // two different notes
+
+  function song(cells: Partial<TrackerCell>[], types: [string, string], replaced = [1, 2]) {
+    const rows = cells.map((row) => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, ...row }));
+    useTrackerStore.setState({ patterns: [{ id: 'p', name: 'p', length: rows.length, channels: [{ id: 'c', name: 'c', rows }] }] } as never);
+    const r = new TrackerReplayer() as unknown as Record<string, unknown>;
+    const ch = { instrument: null, lastPlayedNoteName: null, previousSlideFlag: false, volume: 64, playerPool: [], gainNode: { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, value: 1 } } };
+    Object.assign(r, {
+      flow: flowRules({ format: 'XM' }), song: { songPositions: [0], instruments: [] }, bpm: 125, speed: 6, channels: [ch],
+      instrumentMap: new Map(types.map((synthType, i) => [i + 1, { id: i + 1, synthType }])), _replacedInstruments: new Set(replaced), scheduleChannelMeter() {},
+    });
+    const play = (loop: string) => rows.forEach((_, i) => { r.pattPos = i; (r[loop] as (time: number) => void).call(r, i); });
+    return { r, play };
+  }
+  const ended = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map((c) => c.slice(0, 3));
+  const played = () => engine.triggerNote.mock.calls.map((c) => c[1] as string);
+
+  describe.each(['processRowForSynths', 'fireHybridNotesForRow'])('%s', (loop) => {
+    it.each<[string, Partial<TrackerCell>, [string, string]]>([
+      ['a raw note', {}, ['ChipSynth', 'DrumMachine']],
+      ['the same synth type', {}, ['MonoSynth', 'MonoSynth']],
+      ['tone portamento', { effTyp: 3, eff: 0x10 }, ['MonoSynth', 'ChipSynth']],
+      ['a hammer', { flag1: 4 }, ['MonoSynth', 'ChipSynth']],
+      ['a chip that restarts its voice after another synth', {}, ['MonoSynth', 'FurnacePCSPKR']],
+      ['another synth after a chip that restarts its voice', {}, ['FurnacePCSPKR', 'MonoSynth']],
+    ])('cuts the old note on the instrument that plays it: %s', (_name, second, types) => {
+      song([{ note: A, instrument: 1 }, { note: B, instrument: 2, ...second }], types).play(loop);
+      expect(played(), 'both notes were triggered').toHaveLength(2);
+      expect(ended(engine.triggerNoteCut)).toEqual([[1, played()[0], 1]]);
+      expect(engine.triggerNoteRelease).not.toHaveBeenCalled();
+    });
+
+    it('cuts the old note when a 303 slide leads into another instrument', () => {
+      song([{ note: A, instrument: 1, flag2: 2 }, { note: B, instrument: 2 }], ['MonoSynth', 'ChipSynth']).play(loop);
+      expect(ended(engine.triggerNoteCut)).toEqual([[1, played()[0], 1]]);
+    });
+
+    it('sends no cut between two instruments of one restarting chip type, which share the chip voice', () => {
+      song([{ note: A, instrument: 1 }, { note: B, instrument: 2 }], ['FurnacePCSPKR', 'FurnacePCSPKR']).play(loop);
+      expect(played()).toHaveLength(2);
+      expect(engine.triggerNoteCut).not.toHaveBeenCalled();
+    });
+  });
+
+  it('releases the instrument that sounds on a note-off row that names another', () => {
+    song([{ note: A, instrument: 1 }, { note: 97, instrument: 2 }], ['MonoSynth', 'ChipSynth']).play('processRowForSynths');
+    expect(new Set(engine.triggerNoteRelease.mock.calls.map((c) => c[0]))).toEqual(new Set([1]));
+  });
+
+  it('cuts the synth when an instrument that is not replaced takes the channel', () => {
+    song([{ note: A, instrument: 1 }, { note: B, instrument: 2 }], ['MonoSynth', 'Sampler'], [1]).play('fireHybridNotesForRow');
+    expect(ended(engine.triggerNoteCut)).toEqual([[1, played()[0], 1]]);
+  });
+
+  it('cuts the old note at the tick of a delayed note, not at the row', () => {
+    const { r, play } = song([{ note: A, instrument: 1 }, { note: B, instrument: 2, effTyp: 0xE, eff: 0xD3 }], ['MonoSynth', 'ChipSynth']);
+    play('fireHybridNotesForRow');
+    expect(engine.triggerNoteCut, 'the old note rings until the delayed note').not.toHaveBeenCalled();
+    const first = played()[0];
+    (r.playDelayedNote as (...a: number[]) => void).call(r, 0, B, 2, 64, 1.06);
+    expect(ended(engine.triggerNoteCut)).toEqual([[1, first, 1.06]]);
+    expect(played()).toHaveLength(2);
+  });
+
+  it.each([['on the voice gain', true, 1], ['nowhere else', false, 0.5]])(
+    'gives the channel volume to the note once: carried %s', (_name, onGain, velocity) => {
+      const { r, play } = song([{ note: A, instrument: 1, effTyp: 0xC, eff: 0x20 }], ['ChipSynth', 'ChipSynth']);
+      r._synthEffectProcessor = {};
+      (engine as Record<string, unknown>).voiceGainCarriesVolume = () => onGain;
+      play('fireHybridNotesForRow');
+      delete (engine as Record<string, unknown>).voiceGainCarriesVolume;
+      expect(engine.triggerNote.mock.calls[0][4]).toBeCloseTo(velocity, 6);
+    });
+});

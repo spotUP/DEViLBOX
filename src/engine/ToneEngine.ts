@@ -2302,21 +2302,19 @@ export class ToneEngine {
     // Preload creates instruments with key ${id}--1, but playback uses ${id}-${channel}
     // Reuse the shared instance instead of creating expensive new synths per channel
     // BUT: Don't reuse for live voice channels (100+) - those need separate instances for polyphony
-    // BUT: Don't reuse for Tone.js synths on tracker channels - they need per-channel
-    //       monophonic instances for proper pitch effect support (arpeggio, vibrato, portamento)
-    const isToneJSSynth = ['Synth', 'MonoSynth', 'DuoSynth', 'FMSynth', 'ToneAM', 'PluckSynth', 'MembraneSynth', 'MetalSynth', 'NoiseSynth', 'PolySynth', 'SuperSaw'].includes(config.synthType || '');
-    const needsPerChannelInstance = isTrackerChannel && (isToneJSSynth || isPerChannelNative);
+    // BUT: Don't reuse a Tone-built instrument on a tracker channel: the shared instance also plays into
+    //       masterInput past the channel strip, so channel volume and a cut on the voice never silence it,
+    //       and pitch effects need one monophonic instance per channel.
     const legacyKey = this.getInstrumentKey(instrumentId, -1);
-    if (needsPerChannelInstance) {
-      // Skip legacy reuse — falls through to create per-channel MonoSynth
-    } else if (!isSharedType && !isLiveVoiceChannel && this.instruments.has(legacyKey)) {
+    const legacy = isTrackerChannel && isPerChannelNative ? undefined : this.instruments.get(legacyKey);
+    if (!isSharedType && !isLiveVoiceChannel && legacy) {
       // Verify the stored type matches what's requested — if not, dispose the stale instance
       const storedLegacyType = this.instrumentSynthTypes.get(legacyKey);
       if (config.synthType && storedLegacyType && storedLegacyType !== config.synthType) {
         console.warn(`[ToneEngine] STALE LEGACY INSTRUMENT: key=${legacyKey} stored as ${storedLegacyType} but config wants ${config.synthType} — disposing and recreating`);
         this.disposeInstrumentByKey(legacyKey);
-      } else {
-        return this.instruments.get(legacyKey) ?? null;
+      } else if (!isTrackerChannel || isDevilboxSynth(legacy)) {
+        return legacy;
       }
     }
 
@@ -5974,6 +5972,15 @@ export class ToneEngine {
     const t = this.getSafeTime(time) ?? Tone.now();
     _setChannelVolume(this._channelCtx, channelIndex, volumeDb, t);
     setChannelSynthLaneLevel(this._laneCtx, channelIndex, channelVolumeDbToGain(volumeDb), t);
+  }
+  /**
+   * Whether setChannelVolume sets the level of this instrument's notes on the channel: a Tone-built synth plays
+   * through the gain of its voice. A native synth without a channel lane does not, its note velocity is all it gets.
+   */
+  public voiceGainCarriesVolume(config: InstrumentConfig, channelIndex: number): boolean {
+    if (config.synthType === 'Sampler' || config.synthType === 'Player') return false;
+    const instrument = this.getInstrument(config.id, config, channelIndex);
+    return !!instrument && !isDevilboxSynth(instrument);
   }
   /** Every per-channel synth lane back to unity: playback stopped, nothing carries into the next song. */
   public resetChannelVolumes(): void { resetChannelSynthLaneLevels(this._laneCtx); }

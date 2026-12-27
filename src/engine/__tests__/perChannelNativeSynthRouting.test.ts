@@ -305,6 +305,34 @@ describe('per-channel native synth routing (TB303 on tracker channel 3)', () => 
     expect(attacked[0].triggerRelease.mock.calls[0][0]).toBe('C2');
   });
 
+  // Riddim softsynths round 2, 2026-12-26: a volume command on a row without a note did not lower a ChipSynth. The channel
+  // played the preloaded shared instance, whose own chain goes to masterInput past the voice gain and the strip.
+  it.each(['ChipSynth', 'DrumMachine', 'Organ', 'PWMSynth', 'StringMachine', 'FormantSynth', 'Wavetable', 'MonoSynth'])(
+    'plays a Tone-built %s on a tracker channel from its own instance, never through masterInput', async (synthType) => {
+      factory.createInstrument.mockReset();
+      const instruments: Array<{ connections: unknown[]; triggerAttack: ReturnType<typeof vi.fn> }> = [];
+      factory.createInstrument.mockImplementation(() => {
+        const i = Object.assign(new FakeGain(), { triggerAttack: vi.fn(), triggerRelease: vi.fn() });
+        instruments.push(i);
+        return i;
+      });
+      const { engine, state } = makeEngine();
+      const config = { id: 11, name: 'tone', synthType, effects: [] } as unknown as InstrumentConfig;
+      const shared = Object.assign(new FakeGain(), { triggerAttack: vi.fn(), triggerRelease: vi.fn() });
+      state.instruments.set(key(11, SHARED), shared); // the preload
+      state.instrumentSynthTypes.set(key(11, SHARED), synthType);
+
+      const onChannel = engine.getInstrument(11, config, 3);
+      await state.pendingEffectChains.get(key(11, 3));
+      expect(onChannel).toBeTruthy();
+      expect(onChannel, 'not the shared instance').not.toBe(shared);
+      expect(state.instruments.get(key(11, 3))).toBe(onChannel);
+      expect(reaches(onChannel, state.masterInput), 'no way past the strip').toBe(false);
+      expect(engine.getInstrument(11, config, 5), 'one instance per channel').not.toBe(onChannel);
+      expect(engine.getInstrument(11, config), 'the keyboard keeps the shared one').toBe(shared);
+      expect(engine.voiceGainCarriesVolume(config, 3)).toBe(true);
+    });
+
   it('keeps pooled chip synths and live-voice channels on the shared instance into synthBus', async () => {
     factory.createInstrument.mockReset();
     const instruments: ReturnType<typeof fakeInstrument>[] = [];

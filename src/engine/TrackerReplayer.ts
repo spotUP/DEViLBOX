@@ -239,6 +239,7 @@ export interface ChannelState {
   previousSlideFlag: boolean;    // Previous row's slide flag (for proper 303 slide semantics)
   previousTieFlag?: boolean;     // Previous row's TD-3 tie: this row's note and note-off are skipped, the held note sounds on
   lastPlayedNoteName: string | null; // Last triggered note name for same-pitch slide detection
+  soundingInstrument?: InstrumentConfig | null; // The instrument that plays lastPlayedNoteName; `instrument` can be the next one already
   xmNote: number;                // Original XM note number (for synth instruments, avoids period conversion)
 
   // Synth pitch tracking (for portamento/vibrato/arpeggio on synths)
@@ -1706,19 +1707,18 @@ export class TrackerReplayer {
           ? (channel.instrument as { id: number }).id : 0;
       const rowInst = row.instrument || 0;
 
-      const wasPlayingSynth = chanInst && this._replacedInstruments.has(chanInst);
+      const sounding = channel.lastPlayedNoteName ? this.soundingInstrumentOf(channel) : null;
+      const wasPlayingSynth = this._replacedInstruments.has(sounding?.id ?? chanInst);
 
       // A SunVox track sounds one note at a time: the next note or note-off ends what the last one started.
       const isSunVox = !!livePattern.channels[ch].channelMeta?.sunvoxSource;
       if (isSunVox && (row.note === 97 || (isPitchedNote(row.note) && rowInst))) this.releaseSunVoxRouted(ch, time);
 
-      // Case 1: Row triggers a NON-replaced instrument → release synth, let libopenmpt play
+      // Case 1: Row triggers a NON-replaced instrument → cut the synth, let libopenmpt play
       if (isPitchedNote(row.note) && rowInst && !this._replacedInstruments.has(rowInst)) {
         if (wasPlayingSynth) {
           try {
-            const engine = getToneEngine();
-            const config = this.instrumentMap.get(chanInst);
-            if (config && channel.lastPlayedNoteName) engine.triggerNoteRelease(chanInst, channel.lastPlayedNoteName, time, config, ch);
+            if (sounding && channel.lastPlayedNoteName) getToneEngine().triggerNoteCut(sounding.id, channel.lastPlayedNoteName, time, sounding, ch);
           } catch { /* ToneEngine not ready */ }
           channel.lastPlayedNoteName = null;
           channel.instrument = null;
@@ -1734,9 +1734,7 @@ export class TrackerReplayer {
       const held = channel.previousTieFlag === true;
       if (row.note === 97 && wasPlayingSynth && !held) {
         try {
-          const engine = getToneEngine();
-          const config = this.instrumentMap.get(chanInst);
-          if (config && channel.lastPlayedNoteName) engine.triggerNoteRelease(chanInst, channel.lastPlayedNoteName, time, config, ch);
+          if (sounding && channel.lastPlayedNoteName) getToneEngine().triggerNoteRelease(sounding.id, channel.lastPlayedNoteName, time, sounding, ch);
         } catch { /* ToneEngine not ready */ }
         channel.lastPlayedNoteName = null;
         continue;
@@ -1872,6 +1870,56 @@ export class TrackerReplayer {
    * (portamento targets, vibrato params, etc.) — those will be handled by
    * SynthEffectProcessor once it exists.
    */
+  /** The instrument that plays the channel's last note, with its present settings. */
+  private soundingInstrumentOf(ch: ChannelState): InstrumentConfig | null {
+    const inst = ch.soundingInstrument ?? ch.instrument;
+    return inst ? this.instrumentMap?.get(inst.id) ?? inst : null;
+  }
+
+  /**
+   * A channel sounds one note: end the old one on the instrument that plays it, before `next` starts.
+   * A raw note is a hard retrigger, as in FT2: the old note is cut so the new one starts from zero. A slide keeps
+   * the old note and a hammer or tone portamento only releases it, but only on the same instrument: another
+   * instrument cannot carry the note on, so the old one is always cut.
+   * A synth whose attack restarts the channel voice (Furnace chips) gets the new attack alone: a note-off in the
+   * same chip tick as the note-on cancels it on chips that latch keyOn/keyOff. Two instruments of one such type
+   * share the chip voice of the channel.
+   */
+  private endPreviousNote(ch: ChannelState, chIndex: number, time: number, next: InstrumentConfig | null, legato: 'slide' | 'release' | null): void {
+    const old = this.soundingInstrumentOf(ch);
+    if (!ch.lastPlayedNoteName || !old?.synthType || old.synthType === 'Sampler') return;
+    if (old.synthType === next?.synthType && SynthRegistry.get(old.synthType)?.attackRestartsVoice) return;
+    const keeps = old.id === next?.id ? legato : null;
+    if (keeps === 'slide') return;
+    try {
+      if (keeps === 'release') getToneEngine().triggerNoteRelease(old.id, ch.lastPlayedNoteName, time, old, chIndex);
+      else getToneEngine().triggerNoteCut(old.id, ch.lastPlayedNoteName, time, old, chIndex);
+    } catch { /* ToneEngine not ready */ }
+  }
+
+  /** EDx: the SynthEffectProcessor plays the note of a delayed row at its tick. */
+  private playDelayedNote(channelIndex: number, xmNote: number, instrumentId: number, volume: number, time: number): void {
+    const ch = this.channels[channelIndex];
+    if (!ch) return;
+    const inst = this.instrumentMap.get(instrumentId);
+    if (!inst?.synthType || inst.synthType === 'Sampler') return;
+    this.endPreviousNote(ch, channelIndex, time, inst, null);
+    ch.instrument = inst;
+    ch.lastPlayedNoteName = null;
+    if (this.isChannelMuted(channelIndex)) return;
+    try {
+      const noteName = xmNoteToNoteName(xmNote);
+      if (volume > 0 && volume <= 64) {
+        ch.volume = volume;
+        ch.gainNode?.gain.setValueAtTime(volume / 64, time);
+      }
+      ch.lastPlayedNoteName = noteName;
+      ch.soundingInstrument = inst;
+      const velocity = noteVolumeIsVelocity(inst.synthType) ? Math.min(1, volume / 64) : 1;
+      getToneEngine().triggerNote(inst.id, noteName, 0, time, velocity, inst, false, false, channelIndex);
+    } catch { /* ignored */ }
+  }
+
   private processHybridRow(chIndex: number, ch: ChannelState, row: TrackerCell, time: number): void {
     if (!this.song) return;
 
@@ -2020,29 +2068,19 @@ export class TrackerReplayer {
         ? xmNoteToNoteName(noteValue)
         : periodToNoteName(usePeriod);
 
-      // Release previous synth note (unless sliding). A raw note (no 303 slide or hammer, no tone
-      // portamento) is a hard retrigger, as in FT2: the old note is cut so the new one starts from zero.
-      // A synth whose attack restarts the channel voice (Furnace chips) gets the new attack alone: a note-off in the
-      // same chip tick as the note-on cancels it on chips that latch keyOn/keyOff.
-      if (!slideActive && ch.lastPlayedNoteName && ch.instrument?.synthType && ch.instrument.synthType !== 'Sampler'
-        && !SynthRegistry.get(ch.instrument.synthType)?.attackRestartsVoice) {
-        try {
-          const engine = getToneEngine();
-          if (!hammer && !isTonePortamentoEffect(effect)) {
-            engine.triggerNoteCut(ch.instrument.id, ch.lastPlayedNoteName, time, ch.instrument, chIndex);
-          } else {
-            engine.triggerNoteRelease(ch.instrument.id, ch.lastPlayedNoteName, time, ch.instrument, chIndex);
-          }
-        } catch { /* ignored */ }
-      }
+      this.endPreviousNote(ch, chIndex, time, ch.instrument,
+        slideActive ? 'slide' : hammer || isTonePortamentoEffect(effect) ? 'release' : null);
       ch.lastPlayedNoteName = newNoteName;
+      ch.soundingInstrument = ch.instrument;
 
       // Trigger the synth note. A per-channel native synth gets its channel volume from the
-      // SynthEffectProcessor on its lane level, so the velocity leaves it out; a SoundFont or
-      // SFZ player keeps it in the velocity.
+      // SynthEffectProcessor on its lane level, and a Tone-built synth from the same processor on its
+      // voice gain, so the velocity leaves it out; a SoundFont or SFZ player keeps it in the velocity.
       const synthType = ch.instrument?.synthType;
+      const volumeOnLane = isPerChannelNativeSynthType(synthType)
+        || (!!this._synthEffectProcessor && !!ch.instrument && getToneEngine().voiceGainCarriesVolume(ch.instrument, chIndex));
       this.triggerNote(ch, time, sampleOffset, chIndex, accent, slideActive, effectiveSlide, hammer,
-        isPerChannelNativeSynthType(synthType) && !noteVolumeIsVelocity(synthType), tie);
+        volumeOnLane && !noteVolumeIsVelocity(synthType), tie);
 
       // Update slide flag for next row
       ch.previousSlideFlag = (slide || hammer) ?? false;
@@ -2191,10 +2229,11 @@ export class TrackerReplayer {
 
       // Note-off
       if (row.note === 97 && !held) {
-        if (isSynth && inst) {
+        const sounding = channel.lastPlayedNoteName ? this.soundingInstrumentOf(channel) : inst;
+        if (sounding?.synthType && sounding.synthType !== 'Sampler') {
           try {
             const noteName = channel.lastPlayedNoteName || 'C4';
-            getToneEngine().triggerNoteRelease(inst.id, noteName, time, inst, ch);
+            getToneEngine().triggerNoteRelease(sounding.id, noteName, time, sounding, ch);
           } catch { /* ignored */ }
         }
         this.stopChannel(channel, ch, time);
@@ -3516,24 +3555,8 @@ export class TrackerReplayer {
                   getToneEngine().triggerNote(inst.id, ch.lastPlayedNoteName ?? 'C4', 0, time, velocity, inst, false, false, channelIndex);
                 } catch { /* ignored */ }
               },
-              triggerDelayedNote: (channelIndex, xmNote, instrumentId, volume, time) => {
-                const ch = replayer.channels[channelIndex];
-                if (!ch) return;
-                const inst = replayer.instrumentMap.get(instrumentId);
-                if (!inst?.synthType || inst.synthType === 'Sampler') return;
-                ch.instrument = inst;
-                if (replayer.isChannelMuted(channelIndex)) return;
-                try {
-                  const noteName = xmNoteToNoteName(xmNote);
-                  if (volume > 0 && volume <= 64) {
-                    ch.volume = volume;
-                    ch.gainNode?.gain.setValueAtTime(volume / 64, time);
-                  }
-                  ch.lastPlayedNoteName = noteName;
-                  const velocity = noteVolumeIsVelocity(inst.synthType) ? Math.min(1, volume / 64) : 1;
-                  getToneEngine().triggerNote(inst.id, noteName, 0, time, velocity, inst, false, false, channelIndex);
-                } catch { /* ignored */ }
-              },
+              triggerDelayedNote: (channelIndex, xmNote, instrumentId, volume, time) =>
+                replayer.playDelayedNote(channelIndex, xmNote, instrumentId, volume, time),
             });
             mptEngine.onPositionTick = (audioTime, row, order, speed, tempo) => {
               replayer._synthEffectProcessor?.process(audioTime, row, order, speed, tempo);
@@ -4490,10 +4513,11 @@ export class TrackerReplayer {
     // Release any active synth notes on this channel
     // Use the scheduled time so NOTE_OFF arrives at the correct moment
     // (time=0 means "immediately", which fails if NOTE_ON is still queued for a future time)
-    if (ch.instrument && ch.instrument.synthType && ch.instrument.synthType !== 'Sampler' && ch.lastPlayedNoteName) {
+    const sounding = this.soundingInstrumentOf(ch);
+    if (sounding?.synthType && sounding.synthType !== 'Sampler' && ch.lastPlayedNoteName) {
       try {
         const engine = getToneEngine();
-        engine.triggerNoteRelease(ch.instrument.id, ch.lastPlayedNoteName, time ?? 0, ch.instrument, channelIndex);
+        engine.triggerNoteRelease(sounding.id, ch.lastPlayedNoteName, time ?? 0, sounding, channelIndex);
       } catch { /* ignored */ }
     }
     ch.lastPlayedNoteName = null; // Clear for next note sequence
