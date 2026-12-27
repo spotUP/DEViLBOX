@@ -10,7 +10,7 @@ import type { InstrumentConfig, MAMEConfig } from '@typedefs/instrument';
 import { getToneEngine } from '@engine/ToneEngine';
 import {
   DEFAULT_DUB_SIREN, DEFAULT_SPACE_LASER, DEFAULT_V2, DEFAULT_V2_SPEECH,
-  DEFAULT_SYNARE, DEFAULT_REBIRTH303, DEFAULT_REBIRTH808, DEFAULT_REBIRTH909, DEFAULT_SAM, DEFAULT_PINK_TROMBONE, DEFAULT_DECTALK,
+  DEFAULT_SYNARE, DEFAULT_REBIRTH303, DEFAULT_REBIRTH808, DEFAULT_REBIRTH909, DEFAULT_SAM, DEFAULT_PINK_TROMBONE, DEFAULT_DECTALK, DEFAULT_NARRATOR,
   DEFAULT_HARMONIC_SYNTH as DEFAULT_HARMONIC_SYNTH_VAL,
   DEFAULT_UPROUGH_SOFTSYNTH,
   DEFAULT_HIVELY, DEFAULT_JAMCRACKER,
@@ -282,6 +282,12 @@ const RobHubbardControls = lazy(() =>
 );
 const SteveTurnerControls = lazy(() =>
   import('@components/instruments/controls/SteveTurnerControls').then(m => ({ default: m.SteveTurnerControls }))
+);
+const NarratorControls = lazy(() =>
+  import('@components/instruments/controls/NarratorControls').then(m => ({ default: m.NarratorControls }))
+);
+const MusicLineControls = lazy(() =>
+  import('@components/instruments/controls/MusicLineControls').then(m => ({ default: m.MusicLineControls }))
 );
 const DavidWhittakerControls = lazy(() =>
   import('@components/instruments/controls/DavidWhittakerControls').then(m => ({ default: m.DavidWhittakerControls }))
@@ -765,7 +771,14 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       const cfg = deepMerge(DEFAULT_STEVE_TURNER, instrument.steveTurner || {});
       return <SteveTurnerControls config={cfg} onChange={(u) => onUpdate({ steveTurner: { ...cfg, ...u } })} instrumentIndex={instrument.id} />;
     }
-    if (synthType === 'DavidWhittakerSynth') {
+    if (synthType === 'Narrator') {
+      const cfg = { ...DEFAULT_NARRATOR, ...instrument.narrator };
+      return <NarratorControls config={cfg} onChange={(u) => onUpdate({ narrator: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'MusicLineSynth') {
+      return <MusicLineControls instrument={instrument} onChange={onUpdate} />;
+    }
+    if (synthType === 'DavidWhittakerSynth' || synthType === 'DavidWhittakerWasmSynth') {
       const cfg = deepMerge(DEFAULT_DAVID_WHITTAKER, instrument.davidWhittaker || {});
       return <DavidWhittakerControls config={cfg} onChange={(u) => onUpdate({ davidWhittaker: { ...cfg, ...u } })} uadeChipRam={instrument.uadeChipRam} />;
     }

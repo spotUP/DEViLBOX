@@ -291,7 +291,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
               label="Length" color={knob}
               formatValue={(v) => Math.round(v).toString()}
             />
-            <span className="text-[10px] text-text-muted self-center">ticks (0 = off)</span>
+            <span className="text-[10px] text-text-muted self-center">ticks before the release</span>
           </div>
         </div>
 
@@ -318,9 +318,9 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
         <div className="mt-2">
           <EnvelopeVisualization
             mode="steps"
-            attackVol={config.volume}    attackSpeed={config.attackStep > 0 ? config.attackDelay : 0}
-            decayVol={config.volume / 2} decaySpeed={config.decayStep > 0 ? config.decayDelay : 0}
-            sustainVol={config.volume / 2} sustainLen={Math.min(config.sustain, 255)}
+            attackVol={64}               attackSpeed={config.attackStep > 0 ? config.attackDelay : 0}
+            decayVol={config.volume}     decaySpeed={config.decayStep > 0 ? config.decayDelay : 0}
+            sustainVol={config.volume}   sustainLen={Math.min(config.sustain, 255)}
             releaseVol={0}               releaseSpeed={config.releaseStep > 0 ? config.releaseDelay : 0}
             maxVol={64}
             width={320} height={72}
@@ -353,11 +353,11 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
           <Knob
             value={config.vibratoLength} min={0} max={255} step={1}
             onChange={(v) => updU8('vibratoLength', Math.round(v), OFF_VIBRATO_LENGTH)}
-            label="Depth" color={knob}
+            label="Length" color={knob}
             formatValue={(v) => Math.round(v).toString()}
           />
         </div>
-        <div className="text-[10px] text-text-muted mt-1">Wait: ticks before start. Step: LFO speed. Depth: period delta.</div>
+        <div className="text-[10px] text-text-muted mt-1">Wait: ticks before start. Step: period change per tick. Length: ticks each way.</div>
       </div>
 
       {/* Bend Rate */}

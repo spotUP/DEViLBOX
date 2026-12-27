@@ -23,25 +23,33 @@ interface OctaMEDControlsProps {
 
 type OMTab = 'params' | 'voltbl' | 'wftbl' | 'waveform';
 
-// Classify a voltbl byte for display purposes
-function voltblCellClass(v: number): 'loop' | 'stop' | 'wait' | 'vol' {
-  if (v === 0xff) return 'loop';
-  if (v === 0xfe) return 'stop';
-  if (v >= 0x80 && v <= 0xbf) return 'wait';
-  return 'vol';
-}
+type OMCell = 'hold' | 'jump' | 'command' | 'value' | 'other';
 
-// Classify a wftbl byte for display purposes
-function wftblCellClass(v: number): 'loop' | 'stop' | 'wait' | 'wavesel' | 'other' {
-  if (v === 0xff) return 'loop';
-  if (v === 0xfe) return 'stop';
-  if (v >= 0x80 && v <= 0xbf) return 'wait';
-  if (v >= 0x00 && v <= 0x09) return 'wavesel';
-  return 'other';
+// What each table byte is, by the OctaMED player (octamed_synth.c): a command takes the byte after it as its
+// argument, and that byte is no volume or waveform of its own.
+const TABLE_ARGUMENT = {
+  vol: new Set([0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xfa, 0xfe]),
+  wave: new Set([0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf7, 0xfa, 0xfe]),
+};
+// eslint-disable-next-line react-refresh/only-export-components
+export function tableCellClasses(table: ArrayLike<number>, kind: 'vol' | 'wave'): OMCell[] {
+  let argument = false;
+  let arpeggio = false; // the notes of FC ... FD, in the waveform table only
+  return Array.from(table, (v) => {
+    if (argument) { argument = false; return 'command'; }
+    if (arpeggio || (kind === 'wave' && v === 0xfc)) { arpeggio = v !== 0xfd; return 'command'; }
+    argument = TABLE_ARGUMENT[kind].has(v);
+    if (v === 0xff || v === 0xfb) return 'hold';
+    if (v === 0xfe || v === 0xfa) return 'jump';
+    if (v >= 0xf0) return 'command';
+    return v <= (kind === 'vol' ? 0x40 : 0x7f) ? 'value' : 'other';
+  });
 }
 
 export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChange, uadeChipRam }) => {
   const [activeTab, setActiveTab] = useState<OMTab>('params');
+  const volCells = tableCellClasses(config.voltbl, 'vol');
+  const waveCells = tableCellClasses(config.wftbl, 'wave');
 
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
@@ -134,7 +142,7 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
           />
         </div>
         <div className="mt-2 text-[10px] text-text-muted">
-          Vol Tbl Speed / WF Speed: 0 = execute every output block
+          Vol Tbl Speed / WF Speed: ticks per table step (0 plays as 1)
         </div>
       </div>
 
@@ -183,21 +191,21 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
 
         {/* Legend */}
         <div className="flex flex-wrap gap-3 mb-3 text-[10px] font-mono">
-          <span style={{ color: accent }}>FF = loop at current volume</span>
-          <span style={{ color: 'var(--color-error)' }}>FE = stop</span>
+          <span style={{ color: accent }}>FF, FB = end, hold the volume</span>
+          <span style={{ color: 'var(--color-error)' }}>FE n = jump to step n, FA n = move the other table to step n</span>
           <span style={{ color: 'var(--color-text-muted)' }}>00–40 = set volume (0–64)</span>
-          <span style={{ color: 'var(--color-text-secondary)' }}>80–BF = wait N ticks</span>
+          <span style={{ color: 'var(--color-text-secondary)' }}>F0 n = speed, F1 n = wait n steps, F2 / F3 n = slide down / up, F4 / F5 n = waveform n as envelope, once / looped, F6 = envelope off</span>
         </div>
 
         <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
           {Array.from(config.voltbl).map((v, i) => {
-            const cls = voltblCellClass(v);
+            const cls = volCells[i];
             let bg = 'var(--color-bg)';
             let color = 'var(--color-text-muted)';
-            if (cls === 'loop')  { bg = withAlpha(accent, 0.1); color = accent; }
-            if (cls === 'stop')  { bg = withAlpha('var(--color-error)', 0.1); color = 'var(--color-error)'; }
-            if (cls === 'wait')  { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
-            if (cls === 'vol' && v > 0) { bg = withAlpha('#3399cc', 0.1); color = '#3399cc'; }
+            if (cls === 'hold')  { bg = withAlpha(accent, 0.1); color = accent; }
+            if (cls === 'jump')  { bg = withAlpha('var(--color-error)', 0.1); color = 'var(--color-error)'; }
+            if (cls === 'command')  { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
+            if (cls === 'value' && v > 0) { bg = withAlpha('#3399cc', 0.1); color = '#3399cc'; }
 
             return (
               <div key={i} className="flex flex-col items-center">
@@ -221,7 +229,7 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
                   style={{
                     width: '100%',
                     background: bg,
-                    borderColor: cls !== 'vol' || v > 0 ? dim : 'var(--color-bg-tertiary)',
+                    borderColor: cls !== 'value' || v > 0 ? dim : 'var(--color-bg-tertiary)',
                     color,
                     minWidth: 0,
                     padding: '2px 1px',
@@ -243,21 +251,21 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
 
         {/* Legend */}
         <div className="flex flex-wrap gap-3 mb-3 text-[10px] font-mono">
-          <span style={{ color: accent }}>FF = loop</span>
-          <span style={{ color: 'var(--color-error)' }}>FE = stop</span>
-          <span style={{ color: 'var(--color-success)' }}>00–09 = select waveform 0–9</span>
-          <span style={{ color: 'var(--color-text-secondary)' }}>80–BF = wait N ticks</span>
+          <span style={{ color: accent }}>FF, FB = end, hold</span>
+          <span style={{ color: 'var(--color-error)' }}>FE n = jump to step n, FA n = move the other table to step n</span>
+          <span style={{ color: 'var(--color-success)' }}>00–7F = select waveform</span>
+          <span style={{ color: 'var(--color-text-secondary)' }}>F0 n = speed, F1 n = wait n steps, F2 / F3 n = period slide, F4 n = vibrato depth, F5 n = vibrato speed, F6 = reset, F7 n = vibrato waveform, FC ... FD = arpeggio</span>
         </div>
 
         <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
           {Array.from(config.wftbl).map((v, i) => {
-            const cls = wftblCellClass(v);
+            const cls = waveCells[i];
             let bg = 'var(--color-bg)';
             let color = 'var(--color-text-muted)';
-            if (cls === 'loop')    { bg = withAlpha(accent, 0.1); color = accent; }
-            if (cls === 'stop')    { bg = withAlpha('var(--color-error)', 0.1); color = 'var(--color-error)'; }
-            if (cls === 'wait')    { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
-            if (cls === 'wavesel') { bg = withAlpha('#44cc88', 0.1); color = '#44cc88'; }
+            if (cls === 'hold')    { bg = withAlpha(accent, 0.1); color = accent; }
+            if (cls === 'jump')    { bg = withAlpha('var(--color-error)', 0.1); color = 'var(--color-error)'; }
+            if (cls === 'command')    { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
+            if (cls === 'value') { bg = withAlpha('#44cc88', 0.1); color = '#44cc88'; }
 
             return (
               <div key={i} className="flex flex-col items-center">

@@ -1391,7 +1391,10 @@ bool dm1_preview_note(Dm1Module* m, int instrument, int note) {
     line->instrument = (uint8_t)instrument;
     line->note = (uint8_t)note;
 
+    // As from note to note in a song: the period stays, so an instrument with portamento glides from the last key.
+    const uint16_t last_period = m->channels[0].period;
     dm1_select_subsong(m, 0);
+    m->channels[0].period = last_period;
     for (int i = 0; i < 4; i++) {
         Dm1ChannelInfo* ch = &m->channels[i];
         ch->track = m->preview_tracks[i == 0 ? 0 : 1];

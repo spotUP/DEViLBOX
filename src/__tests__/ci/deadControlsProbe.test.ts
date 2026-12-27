@@ -93,10 +93,17 @@ const setPath = (base: Record<string, unknown>, path: string, value: unknown): R
 /** Numbers and switches in the instrument's own config, for a synth whose editor is not a declared layout. */
 const leaves = (value: unknown, path = ''): Array<[string, number | boolean]> => {
   if (typeof value === 'number' || typeof value === 'boolean') return [[path, value]];
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  if (!value || typeof value !== 'object' || Array.isArray(value) || ArrayBuffer.isView(value)) return [];
   return Object.entries(value).flatMap(([k, v]) => leaves(v, path ? `${path}.${k}` : k));
 };
 const NOT_SOUND = new Set(['id', 'name', 'type', 'synthType', 'effects', 'metadata', 'sample', 'currentPreset', 'volume', 'pan', 'monophonic', 'isLive', 'lfo']);
+
+/** The name of the chosen preset only: the editor writes the preset's own values beside it. */
+const PRESET_LABELS = new Set(['chordism.preset', 'monk.preset']);
+
+/** Editors with controls of their own only: the general oscillator, envelope and filter of the record are not drawn. */
+const GENERAL_FIELDS = new Set(['oscillator', 'envelope', 'filter']);
+const EDITORS_WITHOUT_GENERAL_FIELDS = new Set(['davidwhittaker', 'fred', 'hippelst', 'jamcracker', 'klystrack', 'musicline', 'narrator', 'octamed', 'opl3', 'robhubbard', 'sidmon', 'sidmon1', 'v2']);
 
 /** Instrument records whose default lives beside the engine, as SynthTypeDispatcher's editors import it. */
 const OWN_RECORDS = ['braids', 'lace', 'vibeHost', 'tulle', 'bass303', 'dfdAcid', 'miniTone303', 'atek303', 'fm1amb', 'fm1dub', 'kwasub', 'dubplate', 'loafbreaker', 'chordism', 'monk', 'vl1', 'calfMono'];
@@ -339,10 +346,12 @@ describe.skipIf(!OUT)('dead control probe', () => {
           const targets: Array<[string, unknown[]]> = layout
             ? controls.map((c) => [pathOf(c.key), controlValues(c)])
             // The Furnace editor, and an editor with its own record, write that record only, not the general oscillator, envelope and filter.
-            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k) && (mode !== 'furnace' || k === 'furnace') && (mode !== 'gtultra' || k === 'gtUltra') && (!(record0 ?? own) || k === (record0 ?? own))).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
+            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k) && (mode !== 'furnace' || k === 'furnace') && (mode !== 'gtultra' || k === 'gtUltra') && (!(record0 ?? own) || k === (record0 ?? own)) && !(GENERAL_FIELDS.has(k) && EDITORS_WITHOUT_GENERAL_FIELDS.has(editor))).flatMap(([k, v]) => leaves(v, k)).filter(([k]) => !PRESET_LABELS.has(k)).slice(0, 80)
               .map(([k, v]) => [k, typeof v === 'boolean' ? [!v] : [0, Math.max(1, v * 2)]]);
           // A format's tables (envelopes, arpeggios, waves): every step at the other end of the smallest range, 0 and 1.
           if (record0) for (const [k, v] of Object.entries(inst[record0])) if (Array.isArray(v) && v.length && v.every((x) => typeof x === 'number')) targets.push([`${record0}.${k}`, [v.map(() => 0), v.map(() => 1)]]);
+          // A byte table (OctaMED) is probed whole too: a byte behind the table's end is never reached.
+          if (!record0 && !layout) for (const [root, rec] of Object.entries(inst)) if (!NOT_SOUND.has(root) && rec && typeof rec === 'object') for (const [k, v] of Object.entries(rec)) if (v instanceof Uint8Array) targets.push([`${root}.${k}`, [v.map(() => 0), v.map(() => 1)]]);
           const met = controls.reduce<Record<string, unknown>>((c, d) => {
             if (d.type === 'toggle' && /enabled|on$/i.test(d.key)) return setPath(c, pathOf(d.key), true);
             if ((d.type === 'knob' || d.type === 'slider') && /amount|depth|envmod|octaves|mix|sustain/i.test(d.key)) return setPath(c, pathOf(d.key), (d.min ?? 0) + 0.7 * ((d.max ?? 1) - (d.min ?? 0)));
@@ -382,6 +391,8 @@ describe.skipIf(!OUT)('dead control probe', () => {
                 if (live.recreated || row.next.band < 1) {
                   const built = await render(setPath(base as any, path, v) as unknown as InstrumentConfig, null, sound?.releaseAt, strike);
                   row.made = compare(plain.audio, built.audio, 0.02, 1.06);
+                  // The bands are read at the start of a window. A sound made for a key-up or a second note differs only later.
+                  if (sound) row.made.band = Math.max(row.made.band, compare(plain.audio, built.audio, 0.34, 0.55).band, compare(plain.audio, built.audio, 0.6, 1.06).band);
                 }
                 if ((!live.recreated && Math.max(row.held.band, row.next.band) >= 1) || (row.made?.band ?? 0) >= 1) heard = true;
                 rows.push(row);
@@ -399,7 +410,7 @@ describe.skipIf(!OUT)('dead control probe', () => {
           for (const sound of partOn?.sounds ?? []) {
             const base = Object.entries(sound.set).reduce<Record<string, unknown>>((c, [k, v]) => setPath(c, `${partOn.root}.${k}`, v), inst) as unknown as InstrumentConfig;
             const own = left.filter(([path]) => sound.keys.test(path.slice(partOn.root.length + 1)));
-            const still = await measure(base, own, false, sound);
+            const still = await measure(base, own.map(([path, v]) => [path, sound.values ?? v]), false, sound);
             left = left.filter((t) => !own.includes(t) || still.includes(t));
           }
           for (const sound of kit ? drumSounds(kit) : []) await measure(config, sound.controls, false, sound);
