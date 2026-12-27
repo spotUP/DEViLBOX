@@ -1,17 +1,18 @@
-"""Builds the timing program of Up Rough Ting (tm_main.c) for a drawer on the real machine, with its icon, and checks on this Mac
-what can be checked here: every case is run, both runs, and the text of the result file is made by the program's own 68k code on the
-Musashi host. The numbers of that check are Musashi's, not a 68060's.
+"""Builds TingTimes (tm_main.c, tm_head.s), the shell command that times Up Rough Ting on the real machine, with its icon and
+checksums, and checks on this Mac what can be checked here: every part is run, three passes, and the text is made by the program's
+own 68k code on the Musashi host. The numbers of that check are Musashi's, not a 68060's. Not run here: the start from a shell,
+the arguments, Forbid and Disable, the timer of the real CIA, the file, Ctrl-C.
 
   ~/.claude/bin/buildq --purpose "..." --result FILE -- nice -n 19 python3.11 up-rough-ting/amiga/measure/build.py --work DIR --program FILE
 
 The linker, the kit, the icon and the host are those of tools/up-rough-ting-amiga.py, used as they are.
 """
-import argparse, os, re, shutil
+import argparse, hashlib, os, re, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAYER = os.path.dirname(HERE)
 TOOL = os.path.join(os.path.dirname(os.path.dirname(PLAYER)), "tools/up-rough-ting-amiga.py")
-SETTLE, BLOCKS, CASES = 8, 384, 16  # tm_main.c
+SETTLE, BLOCKS, CASES, PASSES = 8, 384, 16, 3  # tm_main.c
 TEXT = 0x700000
 
 
@@ -31,16 +32,19 @@ def main():
     work = os.path.abspath(a.work)
     stage = os.path.join(work, "src")  # the player's folder as the tool expects it, with our main and our head behind its head
     os.makedirs(stage, exist_ok=True)
-    for name in ("tg_play.c", "tg_play.h", "tg.ld", "string.h"):
-        shutil.copy(os.path.join(PLAYER, name), stage)
-    shutil.copy(os.path.join(HERE, "tm_head.s"), stage)
+    for name in os.listdir(PLAYER):  # all of it, so a new file of the player's build is there; its main and head are replaced by ours
+        if os.path.isfile(os.path.join(PLAYER, name)):
+            shutil.copy(os.path.join(PLAYER, name), stage)
     shutil.copy(os.path.join(HERE, "tm_main.c"), os.path.join(stage, "tg_main.c"))
-    open(os.path.join(stage, "tg_head.s"), "w").write(open(os.path.join(PLAYER, "tg_head.s")).read() + '\n        include "tm_head.s"\n')
+    shutil.copy(os.path.join(HERE, "tm_head.s"), os.path.join(stage, "tg_head.s"))
     t = tool()
     t["HERE"] = stage
     data = t["kit"]()
     disk, sizes = t["build"](work, data, a.program)
     print(" ".join("%s=%d" % kv for kv in sizes.items()))
+    sums = "".join("%s  %s\n" % (hashlib.sha256(open(a.program + end, "rb").read()).hexdigest(), os.path.basename(a.program) + end) for end in ("", ".info"))
+    open(os.path.join(os.path.dirname(os.path.abspath(a.program)), "SHA256.txt"), "w").write(sums)
+    print(sums, end="")
 
     # the check: as from_disk of the tool, but the entry of a key begins a run and the entry of the picture gives the text
     image_length = int.from_bytes(disk[t["IMG_DISK"] + 8:t["IMG_DISK"] + 12], "big") - t["IMG_DISK"]
@@ -52,9 +56,8 @@ def main():
     moved = lambda entry: entry - t["IMG_BASE"] + t["MOVED"]
     call = lambda entry, a0=0, a1=0, d0=0: "%x,%x,%x,0,0,0,%x,0,0" % (entry, a0, a1, d0)
     calls = [call(t["MOVE"], t["MOVED"]), call(moved(t["SETUP"]), t["ARENA"], t["FILE"], len(data))]
-    for run in (0, 1):
-        calls.append(call(moved(t["PRESS"]), 0, 0, run))
-        calls += [call(moved(t["BLOCKS"]), t["OUT"], 0, 1)] * (CASES * (SETTLE + BLOCKS))
+    calls.append(call(moved(t["PRESS"])))
+    calls += [call(moved(t["BLOCKS"]), t["OUT"], 0, 1)] * (CASES * PASSES * (SETTLE + BLOCKS))
     calls.append(call(moved(t["PICTURE"]), TEXT))
     cli, _ = t["hy_cli"](work)
     answers = t["run"](cli, ram, ram, *calls, capture_output=True, text=True).stdout.splitlines()
@@ -63,15 +66,16 @@ def main():
     text = open(ram, "rb").read()[TEXT:TEXT + length].decode("ascii")
     os.remove(ram)
     print(text)
-    rows = re.findall(r"^(\S.*?) +(\d+\.\d\d) +(\d+\.\d\d) +(\d+) +(\d+) +(\d+) +(\d+) +(\d+)$", text, re.M)
-    assert len(rows) == 2 * CASES and "Run 1" in text and "Run 2" in text, "a row is missing"
-    assert len(re.findall(r"^\S.*?  +(?:- +)?\d+\.\d\d +(?:- +)?\d+\.\d\d$", text, re.M)) == CASES, "a row of the difference is missing"
-    for at in (0, CASES):
-        average = {r[0]: float(r[1]) for r in rows[at:at + CASES]}
-        assert all(float(r[2]) >= float(r[1]) > 0 and int(r[3]) < BLOCKS for r in rows[at:at + CASES]), "a case was not measured"
-        assert average["Nothing sounds"] < average["Song, no effect"] < average["Song, Distortion and Filter"] < average["Song, all seven"]
-        assert average["4 voices, no effect"] < average["8 voices, no effect"] < average["12 voices, no effect"] < average["12 voices sent, all seven"]
-    print("PASS: both runs, %d cases each, the text is whole" % CASES)
-
+    number = r" +(\d+\.\d\d)"
+    rows = re.findall(r"^(\S.*?) +(on|off)" + number * 6 + r" +(\d+) +(\d+)$", text, re.M)
+    assert len(rows) == CASES and text.endswith("Done.\n"), "a row is missing"
+    average = {}
+    for name, _, a0, a1, a2, h0, h1, h2, block, over in rows:
+        assert 0 < float(a0) <= float(a1) <= float(a2) and float(h0) <= float(h1) <= float(h2) and float(a0) <= float(h0), "not lowest, middle, highest: " + name
+        assert int(block) < BLOCKS and int(over) == 0, "a part was not measured: " + name
+        average[name] = float(a1)
+    assert average["Nothing sounds"] < average["Song, no effect"] < average["Song, Distortion and Filter"] < average["Song, all seven"]
+    assert average["4 voices, no effect"] < average["8 voices, no effect"] < average["12 voices, no effect"] < average["12 voices sent, all seven"]
+    print("PASS: %d parts, %d passes each, the text is whole" % (CASES, PASSES))
 
 main()
