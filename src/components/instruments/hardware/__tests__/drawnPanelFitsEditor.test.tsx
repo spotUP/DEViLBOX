@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEDICATED_UI_MAP, HardwareUIWrapper } from '../HardwareUIWrapper';
 import { setVibeView } from '../vibeView';
+import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
@@ -178,6 +179,27 @@ describe('a rack unit that copies no real device is one drawn look', () => {
       const knobs = [...svg.querySelectorAll('[role="slider"]')];
       expect(knobs.length).toBeGreaterThan(0);
       for (const k of knobs) expect(k.querySelector('circle[fill="url(#rp-metal)"]')).not.toBeNull();
+    });
+  }
+  // Regression PANEL-ENVELOPE-OUTSIDE (owner 2026-12-27: "casio fz has envelop display outside its ui. they all do.").
+  // Each of the three panels mounted its plots in a div under the drawn unit. They sit behind a glass in the case now.
+  // The counts are those of the panels before the move: no control may be lost.
+  // (knobs and one-bit buttons counted in the panel source at a98d8d8808; a choice has one button for each option)
+  for (const [synthType, sliders, bits, choices, plots] of [
+    ['MAMEPS1SPU', 15, 7, ['wave', 'modulatorWave', 'reverbType'], 2], ['MAMEFZPCM', 3, 0, ['wave', 'loop_mode'], 2], ['MAMERolandGP', 36, 8, ['bank'], 4],
+  ] as Array<[SynthType, number, number, string[], number]>) {
+    it(`${synthType}: the plots are inside the drawn unit and every control is still there`, () => {
+      setVibeView('full');
+      useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType } as InstrumentConfig] });
+      const { container } = render(
+        <HardwareUIWrapper synthType={synthType} parameters={{}} onParamChange={() => undefined} instrumentId={1} />,
+      );
+      const svg = container.querySelector<SVGSVGElement>('svg[aria-label$="front panel"]')!;
+      const defs = CHIP_SYNTH_DEFS[synthType as keyof typeof CHIP_SYNTH_DEFS].parameters;
+      const buttons = bits + choices.reduce((n, key) => n + (defs.find((p) => p.key === key)?.options?.length ?? 0), 0);
+      expect([container.querySelectorAll('[role="slider"]').length, container.querySelectorAll('[role="button"], button').length]).toEqual([sliders, buttons]);
+      expect(container.querySelectorAll('canvas').length).toBe(plots);
+      expect(svg.querySelectorAll('canvas').length).toBe(plots);
     });
   }
   it('a real front panel keeps its own plate', () => {

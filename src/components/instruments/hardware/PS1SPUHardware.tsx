@@ -9,7 +9,7 @@ import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameter
 import { Ps1SpuPlots } from '../curves/Ps1SpuPlots';
 import { MODULE_PANEL_HOST, ModulePanel, PushButton } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { RACK_KNOB, RealLabel, RealLamp, RealRackCase } from './realParts';
+import { RACK_KNOB, RealLabel, RealLamp, RealDisplayWell, RealRackCase } from './realParts';
 
 interface Props {
   parameters: Record<string, number>;
@@ -23,7 +23,9 @@ const def = (key: string): ChipParameterDef => {
   return d;
 };
 const WIDTH = 1184;
-const HEIGHT = 500;
+const HEIGHT = 638;
+/** Top edge of the display well, under the last row of controls */
+const DISPLAY_Y = 480;
 const STEP = 62;
 /** Centre line of the three rows of controls */
 const VOICE_Y = 130;
@@ -93,7 +95,7 @@ export const PS1SPUHardware: React.FC<Props> = ({ parameters, onParamChange }) =
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
       <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="PlayStation SPU">
-        <RealRackCase width={WIDTH} height={HEIGHT} title="PlayStation SPU" subtitle="24 voices of ADPCM: the sound registers of the console" wells={[VOICE_Y, ENVELOPE_Y, EXTRA_Y].map((cy) => cy - 66)} wellHeight={128} />
+        <RealRackCase width={WIDTH} height={HEIGHT} title="PlayStation SPU" subtitle="24 voices of ADPCM: the sound registers of the console" wells={[...[VOICE_Y, ENVELOPE_Y, EXTRA_Y].map((cy) => cy - 66), DISPLAY_Y]} wellHeight={128} />
 
         {title('Wave', 163, VOICE_Y)}
         {choice('wave', 70, VOICE_Y)}
@@ -132,8 +134,8 @@ export const PS1SPUHardware: React.FC<Props> = ({ parameters, onParamChange }) =
         {choice('reverbType', 750, EXTRA_Y)}
         {knob('reverbLeft', 'Left', 1032, EXTRA_Y)}
         {knob('reverbRight', 'Right', 1114, EXTRA_Y)}
+        <RealDisplayWell width={WIDTH} y={DISPLAY_Y} height={128}><Ps1SpuPlots parameters={parameters} screen /></RealDisplayWell>
       </ModulePanel>
-      <div className="mt-2"><Ps1SpuPlots parameters={parameters} /></div>
     </div>
   );
 };

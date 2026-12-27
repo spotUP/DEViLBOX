@@ -125,7 +125,8 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
 
   return (
     <div ref={hostRef} className={fill ? 'w-full h-full min-h-0 flex flex-col' : 'w-full'}>
-      <div className="text-[8px] text-text-muted uppercase tracking-wider mb-1">{curve.label}</div>
+      {/* on a fixed dark screen the label is screen ink too: muted theme text is dark in a light theme */}
+      <div className={`text-[8px] uppercase tracking-wider mb-1 ${darkScreen ? 'opacity-75' : 'text-text-muted'}`} style={darkScreen ? { color: SCREEN_INK } : undefined}>{curve.label}</div>
       {fill ? (
         <div ref={boxRef} className="flex-1 min-h-0">
           <canvas ref={canvasRef} style={{ width: '100%', height }} className="block rounded" />

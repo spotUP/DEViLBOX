@@ -234,6 +234,16 @@ export const RealGlass: React.FC<{ x: number; y: number; width: number; height: 
   </g>
 );
 
+/**
+ * The display of a rack unit: a glass window that fills one well of its case (name the well's top edge in
+ * RealRackCase `wells`), with the plots (HTML, in their `screen` form) behind the glass.
+ */
+export const RealDisplayWell: React.FC<{ width: number; y: number; height: number; children: React.ReactNode }> = ({ width, y, height, children }) => (
+  <RealGlass x={36} y={y + 10} width={width - 72} height={height - 20} tint="#0c0d0f">
+    <foreignObject x={42} y={y + 14} width={width - 84} height={height - 28}>{children}</foreignObject>
+  </RealGlass>
+);
+
 /** A printed block: a bar of ink with the legend left in another colour, as on drum machine section heads. */
 export const RealPrintBar: React.FC<{ x: number; y: number; width: number; height: number; color: string; ink: string; text: string; size: number }> = ({ x, y, width, height, color, ink, text, size }) => (
   <g style={{ pointerEvents: 'none' }}>

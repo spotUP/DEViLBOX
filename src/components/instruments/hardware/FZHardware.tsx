@@ -8,7 +8,7 @@ import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameter
 import { FzPcmPlots } from '../curves/FzPcmPlots';
 import { MODULE_PANEL_HOST, ModulePanel, PushButton } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { RACK_KNOB, RealLabel, RealLamp, RealRackCase } from './realParts';
+import { RACK_KNOB, RealLabel, RealLamp, RealDisplayWell, RealRackCase } from './realParts';
 
 interface Props {
   parameters: Record<string, number>;
@@ -22,7 +22,9 @@ const def = (key: string): ChipParameterDef => {
   return d;
 };
 const WIDTH = 860;
-const HEIGHT = 360;
+const HEIGHT = 498;
+/** Top edge of the display well, under the last row of controls */
+const DISPLAY_Y = 340;
 const WAVE_Y = 130;
 const VOICE_Y = 268;
 const STEP = 132;
@@ -76,7 +78,7 @@ export const FZHardware: React.FC<Props> = ({ parameters, onParamChange }) => {
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
       <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="Casio FZ PCM">
-        <RealRackCase width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics" wells={[WAVE_Y, VOICE_Y].map((cy) => cy - 66)} wellHeight={128} />
+        <RealRackCase width={WIDTH} height={HEIGHT} title="Casio FZ PCM" subtitle="8 voices of 16-bit samples, and waves made of 48 harmonics" wells={[...[WAVE_Y, VOICE_Y].map((cy) => cy - 66), DISPLAY_Y]} wellHeight={128} />
         {title('Wave', WIDTH / 2, WAVE_Y)}
         {choice('wave', 100, WAVE_Y - 16)}
         {title('Envelope', 141, VOICE_Y)}
@@ -86,8 +88,8 @@ export const FZHardware: React.FC<Props> = ({ parameters, onParamChange }) => {
         {choice('loop_mode', 364, VOICE_Y)}
         {title('Output', 760, VOICE_Y)}
         {knob('volume', 760)}
+        <RealDisplayWell width={WIDTH} y={DISPLAY_Y} height={128}><FzPcmPlots parameters={parameters} screen /></RealDisplayWell>
       </ModulePanel>
-      <div className="mt-2"><FzPcmPlots parameters={parameters} /></div>
     </div>
   );
 };

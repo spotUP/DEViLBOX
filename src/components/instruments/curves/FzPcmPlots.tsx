@@ -11,11 +11,11 @@ const DEFAULTS = Object.fromEntries(CHIP_SYNTH_DEFS.MAMEFZPCM.parameters.map((p)
 const CURVES: readonly CurveDescriptor[] = [FZPCM_ENVELOPE_CURVE, FZPCM_WAVE_CURVE];
 type Domain = CurveDescriptor['xDomain'];
 
-export const FzPcmPlots: React.FC<{ parameters: Record<string, number | string>; instrumentId?: number }> = ({ parameters, instrumentId }) => {
+export const FzPcmPlots: React.FC<{ parameters: Record<string, number | string>; instrumentId?: number; /** Behind the glass of the drawn unit: one row, the height of the display, dark in every theme */ screen?: boolean }> = ({ parameters, instrumentId, screen }) => {
   const get = (key: string): number => Number(parameters[key] ?? DEFAULTS[key] ?? 0);
   const range = (d: Domain) => (typeof d === 'function' ? d(get) : d);
   return (
-    <div className="grid grid-cols-2 gap-2 mb-2">
+    <div className={screen ? 'grid grid-flow-col auto-cols-fr gap-2 h-full' : 'grid grid-cols-2 gap-2 mb-2'}>
       {CURVES.map((curve) => (
         <CurveCanvas
           key={curve.label}
@@ -25,6 +25,8 @@ export const FzPcmPlots: React.FC<{ parameters: Record<string, number | string>;
           accent="var(--color-accent-primary)"
           get={get}
           instrumentId={instrumentId}
+          fill={screen}
+          darkScreen={screen}
         />
       ))}
     </div>

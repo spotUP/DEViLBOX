@@ -9,7 +9,7 @@ import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameter
 import { RolandGpPlots } from '../curves/RolandGpPlots';
 import { MODULE_PANEL_HOST, ModulePanel, PushButton } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
-import { RACK_KNOB, RealLabel, RealLamp, RealRackCase } from './realParts';
+import { RACK_KNOB, RealLabel, RealLamp, RealDisplayWell, RealRackCase } from './realParts';
 
 interface Props {
   parameters: Record<string, number>;
@@ -23,7 +23,9 @@ const def = (key: string): ChipParameterDef => {
   return d;
 };
 const WIDTH = 1184;
-const HEIGHT = 638;
+const HEIGHT = 776;
+/** Top edge of the display well, under the last row of controls */
+const DISPLAY_Y = 618;
 const STEP = 62;
 /** Centre line of the four rows of controls */
 const SAMPLE_Y = 130;
@@ -93,7 +95,7 @@ export const RolandGPHardware: React.FC<Props> = ({ parameters, onParamChange })
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
       <ModulePanel bare fill width={WIDTH} height={HEIGHT} title="Roland GP">
-        <RealRackCase width={WIDTH} height={HEIGHT} title="Roland GP" subtitle="28 voices from the JV-880 wave ROMs: the registers of the TC6116" wells={[SAMPLE_Y, ENVELOPE_Y, FILTER_Y, EFFECT_Y].map((cy) => cy - 66)} wellHeight={128} />
+        <RealRackCase width={WIDTH} height={HEIGHT} title="Roland GP" subtitle="28 voices from the JV-880 wave ROMs: the registers of the TC6116" wells={[...[SAMPLE_Y, ENVELOPE_Y, FILTER_Y, EFFECT_Y].map((cy) => cy - 66), DISPLAY_Y]} wellHeight={128} />
 
         {title('Wave Bank', 151, SAMPLE_Y)}
         {choice('bank', 58, SAMPLE_Y)}
@@ -161,8 +163,8 @@ export const RolandGPHardware: React.FC<Props> = ({ parameters, onParamChange })
         {knob('chorusDelay', 'Delay', 900, EFFECT_Y)}
         {knob('chorusFeedback', 'Feedback', 984, EFFECT_Y)}
         {knob('chorusInputDamping', 'Input', 1068, EFFECT_Y)}
+        <RealDisplayWell width={WIDTH} y={DISPLAY_Y} height={128}><RolandGpPlots parameters={parameters} screen /></RealDisplayWell>
       </ModulePanel>
-      <div className="mt-2"><RolandGpPlots parameters={parameters} /></div>
     </div>
   );
 };
