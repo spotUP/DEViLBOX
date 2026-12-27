@@ -133,7 +133,8 @@ describe('the cost meter gives plan section 11.4', () => {
   });
 
   it('prices a frozen voice by its loops', async () => {
-    // Cycles per sample of a frozen voice: thoughts/spot/softsynth-freeze/CONTROLS.md. Delay 1 runs in both songs that are compared.
+    // Cycles per sample of a frozen voice: the four Frozen rows of the plan's cost table. Delay 1 runs in both songs that are compared.
+    // Each is one lower than before 1056254143: every frozen loop lost its swap, one cycle a sample on the 68060.
     const cost = async (patch: Record<string, number>): Promise<number> => {
       const voices = (count: number): Voices[] => [{ kind: 1, count, patch, frozen: true }];
       return (await meter(voices(1), 1) - await meter(voices(0), 1)) * 17.48;
@@ -141,7 +142,7 @@ describe('the cost meter gives plan section 11.4', () => {
     // Every voice, live or frozen, also has the control work; the table's own numbers for it and for a send.
     const control = costTable.guesses.control.cycles, send = costTable.loops.sendLoop.total['68060'];
     const two = { unisonVoices: 7, unisonDetune: 20, unisonSpread: 200 };
-    for (const [patch, want] of [[{}, 21], [two, 29], [{ sendDelay1: 128 }, 24 + send], [{ ...two, sendDelay1: 128 }, 43 + 2 * send]] as const) {
+    for (const [patch, want] of [[{}, 20], [two, 28], [{ sendDelay1: 128 }, 23 + send], [{ ...two, sendDelay1: 128 }, 42 + 2 * send]] as const) {
       const got = await cost(patch);
       expect.soft(Math.abs(got - want - control), `${got} for ${want + control}`).toBeLessThan(0.4);
     }
