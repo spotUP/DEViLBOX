@@ -116,9 +116,9 @@ describe('Amiga hybrid cost table', () => {
   it('the core runs exactly the listed loops', () => {
     const core = ['hy_core.s', 'hy_waves.s', 'hy_mix.s', 'hy_vowel.s', 'hy_freeze.s'].map((f) => readFileSync(resolve(ROOT, 'amiga-hybrid/core', f), 'utf8')).join('\n');
     const parts = core.split(/^; cost table: /m).slice(1);
-    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directInterpolated',
+    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directBoth', 'directInterpolated',
       'directInterpolatedMono', 'directPlain', 'directPlainMono', 'frozenDirect', 'frozenMono', 'frozenScratch', 'frozenSides', 'frozenStereo', 'mixGain', 'mixPeak', 'mixPreDelay', 'mixWidth', 'postDrive', 'postDriveMono', 'postFilter',
-      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono',
+      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono', 'postSecond',
       'reverbAllpass', 'reverbComb', 'reverbCombMotion', 'reverbInput', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators',
       'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo', 'vowel',

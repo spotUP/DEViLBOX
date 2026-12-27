@@ -743,14 +743,15 @@ static int read_meta(ur_pack *p, int entry) {
   return version != 0;
 }
 
-/* A project is a tar of small files. Of pads/<a-d>/p<01-12>, 29 bytes, bytes 1-2 are the sound number and bytes 8-11 a
- * length that is never longer than that sound; a pad that does not fit both is counted, not read. */
+/* A project is a tar of small files. Of pads/<a-d>/p<01-12>, 29 bytes, bytes 1-2 are the sound number (0 = empty, 1000 to
+ * 1009 = a built-in synth) and bytes 8-11 a length that is never longer than that sound; a pad that does not fit both is
+ * counted, not read. `live` has one byte for each pad: 1 = this loop starts with the project. */
 static void read_project(ur_pack *p, int entry) {
   const struct ur_entry *e = p->entry + entry;
   ur_u8 *tar = unpack(e, e->size);
   ur_project *j = p->project + p->projects;
   ur_u32 at = 0, size;
-  int i, s;
+  int i, s, number, wrong = 0;
   entry_name(e, j->name, UR_NAME, 0);
   if (!tar) { say(p, j->name, ": damaged, not read.", (char *)0); return; }
   j->name[strlen(j->name) - 4] = 0; /* .tar */
@@ -760,15 +761,31 @@ static void read_project(ur_pack *p, int entry) {
     at += 512;
     if (size > e->size - at) break;
     at += (size + 511) & ~511u;
+    if (!memcmp(n, "live", 5)) {
+      for (i = 0; i < UR_PROJECT_PADS && size == UR_PROJECT_PADS && r[i] <= 1; i++) {}
+      if (i == UR_PROJECT_PADS) { memcpy(j->starts, r, UR_PROJECT_PADS); j->has_starts = 1; }
+      else say(p, j->name, ": its list of loops that start is of a kind that is not known, not read.", (char *)0);
+      continue;
+    }
     if (!same((const char *)n, "pads/", 5) || n[5] < 'a' || n[5] > 'd' || n[6] != '/' || n[7] != 'p' || n[8] < '0' || n[8] > '1' || n[9] < '0' || n[9] > '9' || n[10]) continue;
     i = (n[8] - '0') * 10 + n[9] - '0';
     if (i < 1 || i > 12) continue;
     i += (n[5] - 'a') * 12 - 1;
+    number = size == 29 ? r[1] | r[2] << 8 : UR_NONE;
+    if (!number) continue;
+    if (number >= 1000 && number <= 1009) { j->synths++; continue; }
     s = p->sounds;
-    if (size == 29) for (s = 0; s < p->sounds && p->sound[s].number != (r[1] | r[2] << 8); s++) {}
+    if (number != UR_NONE) for (s = 0; s < p->sounds && p->sound[s].number != number; s++) {}
     if (s < p->sounds && le32(r + 8) <= (ur_u32)p->sound[s].frames) j->sound[i] = p->sound[s].number;
     else j->other++;
   }
+  /* Only a loop can stand in the list, and only one that was read can start. */
+  for (i = 0; i < UR_PROJECT_PADS; i++) {
+    if (!j->starts[i]) continue;
+    for (s = 0; s < p->sounds && (!j->sound[i] || p->sound[s].number != j->sound[i]); s++) {}
+    if (s == p->sounds || p->sound[s].mode != UR_MODE_LOOP) { j->starts[i] = 0; wrong++; }
+  }
+  if (wrong) say(p, j->name, ": ", text(wrong), " pads in its list of loops that start hold no loop of this pack, left out.", (char *)0);
   free(tar);
   p->projects++;
 }
@@ -827,7 +844,7 @@ ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   }
   if (projects && (p->project = (ur_project *)calloc((size_t)projects, sizeof *p->project)) != 0) {
     for (i = 0; i < p->entries; i++) if (taken[i] == 2) read_project(p, i);
-    say(p, text(projects), " projects: only the sound of each pad is read. What a pad changes on its sound, the patterns, scenes and settings are not read: how the maker stores them is not known.", (char *)0);
+    say(p, text(projects), " projects: only the sound of each pad and the loops that start with the project are read. What a pad changes on its sound, the patterns, scenes, effects and settings are not read.", (char *)0);
   }
   if (p->sounds) p->kind |= UR_HAS_SOUNDS;
   free(taken);

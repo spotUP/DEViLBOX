@@ -5,7 +5,7 @@
  */
 import { afterAll, describe, it, expect, vi } from 'vitest';
 import { startWorklet } from '../../__tests__/workletHarness';
-import { upRoughTingValues } from '../UpRoughTingSynth';
+import { UpRoughTingSynth, upRoughTingValues } from '../UpRoughTingSynth';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_SILENT, type UpRoughTingConfig, type UpRoughTingSound } from '../upRoughTingParams';
 import {
   TING_VOICE_EFFECTS, TING_VOICE_PARAMS, TING_VOICE_SILENT, tingVoiceSlots, tingVoiceState, tingVoiceValue, withTingVoiceEffect,
@@ -92,6 +92,10 @@ const keys: Act = async (k) => {
 };
 const loopOffByHand: Act = async (k) => { await k.on(); k.play(0.6); await k.on(); k.play(1.5); };
 
+/** Pad 0 ducks group B, where pad 12 sounds; pad 1 comes later and is the other source. */
+const ducking = (): UpRoughTingConfig => ({ ...kit({}, {}, { duckSource: 1, duckTargets: 2 }), pad: { 0: { sound: 1 }, 1: { sound: 1 }, 12: { sound: 2 } } });
+const duckedPad: Act = async (k) => { await k.on(12); k.play(0.05); await k.on(0); k.play(0.2); await k.on(1); k.play(0.3); };
+
 const wet = (kind: number, more: Values = {}) => kit({}, { effectSend: 255 }, { effects: 1 << (kind - 1), ...more });
 type Scene = [config: UpRoughTingConfig, act: Act, values: number[]];
 const effectScene = (kind: number, more?: Values): Scene => [wet(kind, more), tap, [0, 128, 255]];
@@ -115,6 +119,10 @@ const SCENES: Record<string, Scene> = {
   'pad.source': [kit(), tap, [0, 1]],
   'group.level': [kit(), tap, [100, 180, 255]],
   'group.pitch': [kit(), tap, [-700, 0, 300]],
+  'group.time': [kit(), tap, [60, 128, 255]],
+  'group.lowPass': [kit(), tap, [60, 128, 255]],
+  'group.highPass': [kit(), tap, [0, 128, 255]],
+  'group.modulation': [kit(), tap, [0, 128, 255]],
   'group.effectSend': [wet(2), tap, [0, 100, 255]],
   'group.attack': [kit(), tap, [0, 100, 200]],
   'group.release': [kit({ playMode: 1 }), key, [0, 100, 255]],
@@ -140,6 +148,13 @@ const SCENES: Record<string, Scene> = {
   'master.phaserRate': effectScene(7),
   'master.phaserFeedback': effectScene(7),
   'master.layerOut': [kit({ playMode: 3 }), loopOffByHand, [0, 1, 2, 3]],
+  'master.effectSolo': [kit({}, { effectSend: 128 }, { effects: 2 }), tap, [0, 1]],
+  'master.masterDrive': [kit(), tap, [0, 128, 255]],
+  'master.masterSpeed': [kit({}, {}, { masterDrive: 200 }), tap, [0, 128, 255]],
+  'master.duckSource': [ducking(), duckedPad, [0, 1, 2]],
+  'master.duckTargets': [ducking(), duckedPad, [0, 2]],
+  'master.duckLength': [ducking(), duckedPad, [0, 64, 255]],
+  'master.duckShape': [ducking(), duckedPad, [0, 128, 255]],
 };
 const change = (config: UpRoughTingConfig, name: string, value: number): UpRoughTingConfig => {
   const [block, param] = name.split('.') as ['pad' | 'group' | 'master', string];
@@ -148,8 +163,6 @@ const change = (config: UpRoughTingConfig, name: string, value: number): UpRough
 /** Not sound at all: which group control the fader of the front moves. */
 const FRONT_ONLY = 'group.faderTarget';
 const NAMES = (['pad', 'group', 'master'] as const).flatMap((b) => UP_ROUGH_TING_PARAMS[b].map((p) => `${b}.${p.key}`));
-/** On the silent list by mistake: Source on Synth takes the sound of the pad away (ur_kit.c, ur_key_on). */
-const LISTED_BUT_HEARD = ['pad.source'];
 const silent = (name: string) => UP_ROUGH_TING_SILENT.has(name) || name === FRONT_ONLY;
 
 /** A loop in time, a pad of another group with an effect on it, and a soft key: whatever a silent control could touch is there. */
@@ -181,10 +194,29 @@ describe('Up Rough Ting: every control is heard', () => {
     const plain = await render(BUSY, busy);
     let most = -200;
     for (const v of new Set([min, max, Math.round((min + max) / 2)])) if (v !== def) most = Math.max(most, apart(plain, await render(change(BUSY, name, v), busy)));
-    note(name, most, '\tsilent list');
-    if (LISTED_BUT_HEARD.includes(name)) expect(most).toBeGreaterThan(HEARD);
-    else expect(most).toBe(-200);
+    expect(note(name, most, '\tsilent list')).toBe(-200);
   }, 60000);
+});
+
+describe('Up Rough Ting: the controllers of a keyboard', () => {
+  /** What the synth posts for these calls, given to the real worklet. */
+  const posted = (act: (synth: UpRoughTingSynth) => void) => {
+    const all: { type: string }[] = [];
+    act(Object.assign(Object.create(UpRoughTingSynth.prototype), { ready: true, worklet: { port: { postMessage: (m: { type: string }) => all.push(m) } } }));
+    return all;
+  };
+  it.each<[string, Values, (synth: UpRoughTingSynth) => void]>([
+    ['pitch bend', {}, (s) => s.pitchBend(1)],
+    ['modulation wheel', {}, (s) => s.midiIn(0xb0, 1, 127)],
+    ['channel pressure', { source: 1, synthPreset: 9 }, (s) => s.midiIn(0xd3, 127, 0)],
+    ['sustain pedal', { playMode: 1, release: 0 }, (s) => s.midiIn(0xb0, 64, 127)],
+  ])('%s', async (name, pad, act) => {
+    const messages = posted(act);
+    expect(messages).toHaveLength(1);
+    const plain = await render(kit(pad), key), moved = await render(kit(pad), async (k, c) => { await k.send(messages[0]); await key(k, c); });
+    expect(note(name, apart(plain, moved))).toBeGreaterThan(HEARD);
+  }, 60000);
+  it('another controller posts nothing', () => expect(posted((s) => { s.midiIn(0xb0, 7, 100); s.midiIn(0x90, 60, 100); })).toEqual([]));
 });
 
 /* ---- a loop: what is set before the pad is pressed, and what is turned while it plays ---- */
@@ -194,25 +226,21 @@ const LOOPS: Record<string, UpRoughTingConfig> = {
   'loop in time, sliced': kit({ playMode: 3, timeMode: 1, sampleTempo: 10000, slices: 8 }, { effectSend: 128 }, { effects: 2 }),
   'loop, time off': kit({ playMode: 3, timeMode: 0 }, { effectSend: 128 }, { effects: 2 }),
 };
-const LOOP_PARAMS = NAMES.filter((n) => !silent(n) && !/^master\.(delay|dist|chorus|filter|comp|phaser|effect$|layerOut)|muteGroup/.test(n));
+const LOOP_PARAMS = NAMES.filter((n) => !silent(n) && !/^master\.(delay|dist|chorus|filter|comp|phaser|effect$|layerOut|masterSpeed|duck)|muteGroup/.test(n));
 /** Never heard on a loop pressed at full velocity without a key: a loop ends by Layer Out, not by its release, and plays at its root. */
 const NEVER = ['pad.release', 'pad.rootNote', 'group.release', 'group.velocity'];
 /** A fitted loop without slices has the pitch of its tempo. */
-const NO_PITCH = ['pad.pitch', 'group.pitch', 'group.tune'];
+const NO_PITCH = ['pad.pitch', 'group.pitch', 'group.tune', 'group.modulation'];
 /** The start of a note, over when the control turns. */
 const START = ['pad.attack', 'group.attack'];
 const OTHER_TIME_MODE = ['pad.sampleTempo', 'pad.slices', 'master.tempo'];
-/** Taken at the next press only, and the next press switches the loop off: two presses. */
-const LATE = ['pad.sound', 'pad.trimStart', 'pad.trimLength'];
 const DEAD_BEFORE: Record<string, string[]> = {
   'loop in time': [...NEVER, ...NO_PITCH, 'pad.bars'],
   'loop in time, sliced': [...NEVER, 'pad.bars'],
   'loop, time off': [...NEVER, ...OTHER_TIME_MODE, 'pad.bars'],
 };
-/** Root Note turned under a loop moves its pitch, although the next press plays at the new root: see the report. */
-const MOVES_ROOT = true;
 const deadTurned = (situation: string): string[] => [
-  ...DEAD_BEFORE[situation].filter((n) => !MOVES_ROOT || n !== 'pad.rootNote'), ...START, ...LATE, ...(situation === 'loop, time off' ? ['pad.playMode'] : []),
+  ...DEAD_BEFORE[situation], ...START, ...(situation === 'loop, time off' ? ['pad.playMode'] : []),
 ];
 
 describe('Up Rough Ting: the controls of a loop', () => {
@@ -232,6 +260,95 @@ describe('Up Rough Ting: the controls of a loop', () => {
   it.each(Object.keys(LOOPS))('%s, turned while it plays', async (situation) => {
     expect(await dead(situation, 'turned', (to) => [LOOPS[situation], async (k) => { k.play(0.02); await k.on(); k.play(0.5); await k.set(to); k.play(2.5); }])).toEqual(deadTurned(situation).sort());
   }, 120000);
+  it('a pad still switches its loop off after its Root Note moved', async () => {
+    const k = await start(kit({ playMode: 3, timeMode: 1 }));
+    await k.on(); k.play(0.5);
+    await k.set(kit({ playMode: 3, timeMode: 1, rootNote: 48 }));
+    await k.on(); k.play(0.3);
+    k.heard.length = 0; k.play(0.5);
+    expect(rms(k.heard)).toBe(0);
+  }, 60000);
+  it('a loop in time that takes another sound keeps its place', async () => {
+    const other = kit({ playMode: 3, timeMode: 1, sound: 2 });
+    const swapped = await start(kit({ playMode: 3, timeMode: 1 })), whole = await start(other);
+    for (const k of [swapped, whole]) { await k.on(); k.play(0.5); }
+    await swapped.set(other);
+    for (const k of [swapped, whole]) { k.play(0.25); k.heard.length = 0; k.play(1); }
+    expect(apart(swapped.heard, whole.heard)).toBeLessThan(-20);
+  }, 60000);
+
+  it('Source on Synth turns a running loop into the synth, and Source on Sound brings the loop back', async () => {
+    const loop = { playMode: 3, timeMode: 1 }, k = await start(kit(loop)), whole = await start(kit(loop));
+    for (const one of [k, whole]) { await one.on(); one.play(0.5); }
+    await k.set(kit({ ...loop, source: 1 }));
+    for (const one of [k, whole]) { one.play(0.25); one.heard.length = 0; one.play(1); }
+    expect(rms(k.heard)).toBeGreaterThan(0.01);
+    expect(apart(k.heard, whole.heard)).toBeGreaterThan(-6);
+    await k.set(kit(loop));
+    for (const one of [k, whole]) { one.play(1); one.heard.length = 0; one.play(1); }
+    expect(20 * Math.log10(rms(k.heard) / rms(whole.heard))).toBeCloseTo(0, 0);
+  }, 60000);
+
+  it('a sound that is not there ends a running loop, and the pad starts it again afterwards', async () => {
+    const loop = { playMode: 3, timeMode: 1 }, k = await start(kit(loop));
+    await k.on(); k.play(0.5); await k.set(kit({ ...loop, sound: 9 })); k.play(0.25);
+    k.heard.length = 0; k.play(1);
+    expect(rms(k.heard)).toBeLessThan(1e-4);
+    await k.set(kit(loop)); await k.on(); k.play(1); k.heard.length = 0; k.play(1);
+    expect(rms(k.heard)).toBeGreaterThan(0.01);
+  }, 60000);
+
+  it('a loop that is switched off comes back with the sound chosen meanwhile', async () => {
+    const loop = { playMode: 3, timeMode: 1 }, k = await start(kit(loop)), whole = await start(kit({ ...loop, sound: 2 }));
+    await k.on(); k.play(0.5); await k.on(); k.play(0.5); await k.set(kit({ ...loop, sound: 2 })); k.play(0.25);
+    await k.on(); k.play(1); await whole.on(); k.heard.length = 0; k.play(1);
+    whole.play(1);
+    expect(rms(k.heard)).toBeGreaterThan(0.01);
+    expect(rms(k.heard) / rms(whole.heard)).toBeGreaterThan(0.5);
+  }, 60000);
+
+  /* A step between two samples that the loop itself never makes is a click. */
+  it('a turn of Trim makes no click in a running loop', async () => {
+    const loop = { playMode: 3, timeMode: 1 }, step = (x: number[]) => { let most = 0; for (let i = 0; i < x.length; i += 256) for (let j = i + 1; j < i + 128; j++) most = Math.max(most, Math.abs(x[j] - x[j - 1])); return most; };
+    const plain = await start(kit(loop)), turned = await start(kit(loop));
+    for (const k of [plain, turned]) { await k.on(); k.play(0.5); k.heard.length = 0; }
+    plain.play(2);
+    for (let i = 1; i <= 40; i++) { await turned.set(kit({ ...loop, trimStart: i * 100 })); turned.play(0.05); }
+    const db = 20 * Math.log10(step(turned.heard) / step(plain.heard));
+    note('trim clicks against the loop', db);
+    expect(db).toBeLessThan(3);
+  }, 60000);
+
+  it.each([[0, 0], [0, 200], [1, 0], [1, 200]])('a turn of Trim leaves a running loop as loud as it was and at its place (time mode %i, attack %i)', async (timeMode, attack) => {
+    const loop = { playMode: 3, timeMode, attack }, plain = await start(kit(loop)), turned = await start(kit(loop));
+    for (const k of [plain, turned]) { await k.on(); k.play(2.5); k.heard.length = 0; }
+    // One frame off the end and back: what plays stays the same sound
+    for (let i = 1; i <= 100; i++) { await turned.set(kit({ ...loop, trimLength: TONE - i % 2 })); turned.play(0.02); plain.play(0.02); }
+    const level = 20 * Math.log10(rms(turned.heard) / rms(plain.heard)), place = apart(turned.heard, plain.heard);
+    note(`trim against the loop, time mode ${timeMode}, attack ${attack}`, place, `\tlevel ${level.toFixed(1)}`);
+    expect(Math.abs(level)).toBeLessThan(1);
+    expect(place).toBeLessThan(-3);
+  }, 60000);
+
+  it.each([['trimStart', 500], ['trimLength', 9000], ['sound', 2], ['source', 1], ['amplitude', 90]])('a loop that was just cut stays cut when %s moves', async (key, value) => {
+    const loop = { playMode: 3, timeMode: 1, release: 255 };
+    for (const stop of [{ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE }, { type: 'allNotesOff', loops: true }, { type: 'allNotesOff' }]) {
+      const k = await start(kit(loop));
+      await k.send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE, velocity: 127, song: true }); k.play(0.4);
+      await k.send(stop); await k.set(kit({ ...loop, [key]: value })); k.play(0.05);
+      k.heard.length = 0; k.play(1);
+      expect(rms(k.heard)).toBe(0);
+    }
+  }, 60000);
+
+  it.each([[1, 60], [1, 62], [2, 60], [2, 62]])('a held key ends at its key-off after a sweep of Root Note (play mode %i, key %i)', async (playMode, pitch) => {
+    const k = await start(kit({ playMode, release: 20, rootNote: 60 }));
+    await k.on(0, { pitch }); k.play(0.05);
+    for (let rootNote = 61; rootNote <= 72; rootNote++) { await k.set(kit({ playMode, release: 20, rootNote })); k.play(0.005); }
+    await k.send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE, pitch }); k.play(0.2);
+    k.heard.length = 0; k.play(0.2);
+    expect(rms(k.heard)).toBe(0);
+  }, 60000);
 });
 
 /* ---- the voice section ---- */

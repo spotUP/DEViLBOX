@@ -213,6 +213,20 @@ export class UpRoughTingSynth implements DevilboxSynth {
     if (this.ready) this.worklet?.port.postMessage({ type: 'punch', punch, pressure });
   }
 
+  /** The pitch wheel, -1 to 1: two semitones each way. Loops that lie on the clock by their pitch do not bend. */
+  pitchBend(bend: number): void {
+    if (this.ready) this.worklet?.port.postMessage({ type: 'pitchBend', value: Math.round(bend * (bend < 0 ? 8192 : 8191)) });
+  }
+
+  /** Raw MIDI of the keyboard: channel pressure, the modulation wheel (controller 1) and the sustain pedal (64). */
+  midiIn(status: number, d1: number, d2: number): void {
+    if (!this.ready) return;
+    const kind = status & 0xf0, port = this.worklet?.port, byte = (v: number) => Math.round((v * 255) / 127);
+    if (kind === 0xd0) port?.postMessage({ type: 'pressure', value: byte(d1) });
+    else if (kind === 0xb0 && d1 === 1) port?.postMessage({ type: 'modulation', value: byte(d2) });
+    else if (kind === 0xb0 && d1 === 64) port?.postMessage({ type: 'sustain', on: d2 >= 64 });
+  }
+
   get microphoneOpen(): boolean {
     return this.microphone !== null;
   }

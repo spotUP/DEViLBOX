@@ -22,14 +22,15 @@ static void raw(const char *s, int n) {
 }
 static void put(const char *s) { raw(s, (int)strlen(s)); }
 
-static void number(const char *key, long long v) {
+static void digits(long long v) {
   char b[24], *s = b + 23;
   unsigned long long u = v < 0 ? -(unsigned long long)v : (unsigned long long)v;
   *s = 0;
   do *--s = (char)('0' + u % 10); while (u /= 10);
   if (v < 0) *--s = '-';
-  put("\""); put(key); put("\":"); put(s); put(",");
+  put(s); put(",");
 }
+static void number(const char *key, long long v) { put("\""); put(key); put("\":"); digits(v); }
 
 static void string(const char *key, const char *s) {
   put("\""); put(key); put("\":\"");
@@ -148,6 +149,12 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     put("{");
     string("name", g_pack->project[i].name);
     number("other", g_pack->project[i].other);
+    if (g_pack->project[i].synths) number("synths", g_pack->project[i].synths);
+    if (g_pack->project[i].has_starts) {
+      put("\"starts\":[");
+      for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].starts[n]) digits(n);
+      close("],");
+    }
     put("\"pads\":[");
     for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) { put("{"); number("pad", n); number("sound", g_pack->project[i].sound[n]); close("},"); }
     close("],");

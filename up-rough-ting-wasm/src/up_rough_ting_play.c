@@ -108,3 +108,7 @@ int ur_wasm_waiting(int first) { return ur_waiting(&g_kit, first); }
 void ur_wasm_all_off(void) { ur_all_off(&g_kit); }
 
 void ur_wasm_punch(int punch, int pressure) { ur_punch(&g_kit, punch, pressure); }
+void ur_wasm_pressure(int pad, int value) { ur_pressure(&g_kit, pad, value); }
+void ur_wasm_modulation(int group, int value) { ur_modulation(&g_kit, group, value); }
+void ur_wasm_bend(int value) { ur_bend(&g_kit, value); }
+void ur_wasm_sustain(int on) { ur_sustain(&g_kit, on); }

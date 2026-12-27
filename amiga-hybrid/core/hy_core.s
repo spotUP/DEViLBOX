@@ -434,7 +434,7 @@ hs_moving       rs.l    1               ; 0 = the combs stand still
 hs_sharesof     rs.w    1               ; attack and release byte of the shares
 hs_attackshare  rs.w    1               ; way per slice, 65535 = all; inverted
 hs_releaseshare rs.w    1
-                rs.w    1               ; free
+hs_second       rs.w    1               ; hy_mix_two: bytes to the other work memory, 0 = none
 hs_preat        rs.w    1               ; next byte the pre-delay writes
                 rs.w    1               ; free
 ; best-ever plan step 8 (hy_freeze.s)
@@ -465,6 +465,7 @@ hs_voices       rs.b    0               ; one record per track
         bra.w   hy_freeze_size          ; best-ever plan step 8 (hy_freeze.s)
         bra.w   hy_freeze_build
         bra.w   hy_freeze_attach
+        bra.w   hy_mix_two
 
 ; a0 song -> d0 bytes of work memory
 hy_size:
@@ -1745,6 +1746,52 @@ wave_table:
         adda.l  d1,a0
         rts
 
+; The gains of voice a2 in the second work memory, d1 bytes on, as control makes
+; them. d0 level before the volume, 0-32768, a5 patch; keeps d0; uses d1-d4/a0
+second_gains:
+        lea     (a2,d1.w),a0
+        tst.w   hv_on(a0)
+        beq.s   .silent
+        moveq   #0,d1
+        move.b  hv_patch+pb_volume(a0),d1
+        move.w  d1,d2
+        lsr.w   #7,d2
+        add.w   d2,d1
+        mulu.w  d0,d1
+        lsr.l   #8,d1
+        mulu.w  hv_volume(a0),d1
+        lsr.l   #6,d1
+        move.w  hv_pan(a2),d4
+        moveq   #0,d2
+        move.b  pb_pan(a5),d2
+        add.w   d2,d4
+        sub.w   #256,d4
+        move.w  #128,d2
+        move.w  d2,d3
+        tst.w   d4
+        ble.s   .toleft
+        cmp.w   #127,d4
+        blt.s   .right
+        move.w  #128,d4
+.right  sub.w   d4,d2
+        bra.s   .panned
+.toleft add.w   d4,d3
+        bpl.s   .panned
+        moveq   #0,d3
+.panned mulu.w  d1,d2
+        mulu.w  d1,d3
+        moveq   #(1<<SW_FILTER)|(1<<SW_DRIVE),d4
+        and.b   hv_patch+pb_switches(a2),d4
+        subq.b  #1<<SW_FILTER,d4        ; a filter without drive leaves two bits of
+        beq.s   .room                   ; room, see control
+        moveq   #2,d4
+.room   add.w   #9,d4
+        lsr.l   d4,d2
+        lsr.l   d4,d3
+        move.w  d2,hv_gainl(a0)
+        move.w  d3,hv_gainr(a0)
+.silent rts
+
 ; a2 voice, a5 its patch -> d0 = 0: the voice has ended. Sets hv_step, the
 ; gains, hv_drive, hv_type and what the oscillators need; for a filter
 ; d5 = frequency, d6 = damping.
@@ -1766,7 +1813,10 @@ control:
         lsr.w   #8,d1
         lsr.w   #6,d1
         add.w   d1,d0                   ; 0-32768
-        moveq   #0,d1
+        move.w  hs_second(a6),d1
+        beq.s   .onebus
+        bsr.w   second_gains
+.onebus moveq   #0,d1
         move.b  pb_volume(a5),d1
         move.w  d1,d2
         lsr.w   #7,d2
@@ -3483,6 +3533,37 @@ ACID    macro
         endc
         endm
 
+; Mixes the voices once into two outputs. a0 work memory and a1-a4 its Paula
+; channels, as for hy_mix_block; d0 a second work memory of the same song, less
+; than 32 kB behind a0; d1 its first Paula channel, the others follow every d2 bytes.
+; From each voice record of the second one only hv_on, hv_volume and the volume
+; byte of hv_patch are read: whether and how loud that voice sounds there too.
+; Only for a song without ticks, effects and ducking, on two sides, with
+; interpolated sample voices without filter and drive, and subtractive voices;
+; none of them with a send of its own.
+hy_mix_two:
+        movem.l a0/a5,-(sp)
+        movea.l d0,a5
+        move.l  d1,hs_out(a5)
+        add.l   d2,d1
+        move.l  d1,hs_out+4(a5)
+        add.l   d2,d1
+        move.l  d1,hs_out+8(a5)
+        add.l   d2,d1
+        move.l  d1,hs_out+12(a5)
+        sub.l   a0,d0
+        move.w  d0,hs_second(a0)
+        neg.w   d0
+        move.w  d0,hs_second(a5)
+        bsr.w   hy_mix_block
+        movea.l (sp),a0
+        movea.l a0,a1
+        adda.w  hs_second(a0),a1
+        clr.w   hs_second(a1)
+        clr.w   hs_second(a0)
+        movem.l (sp)+,a0/a5
+        rts
+
 ; a0 work memory, a1-a4 buffers of Paula channels 0-3, one block each:
 ; 0 left high bytes, 1 right high bytes, 2 right low 6 bits, 3 left low 6 bits
 hy_mix_block:
@@ -3549,6 +3630,18 @@ hy_mix_block:
         clr.l   (a1)+
         cmpa.l  a5,a1
         bne.s   .clear
+        move.w  hs_second(a6),d2
+        beq.s   .cleared
+        move.w  d0,hs_count(a6,d2.w)
+        lea     (a6,d2.w),a1
+        lea     hs_bus(a1),a1
+        lea     (a1,d1.w*8),a1
+        lea     (a1,d0.w*8),a5
+.clearSecond
+        clr.l   (a1)+
+        clr.l   (a1)+
+        cmpa.l  a5,a1
+        bne.s   .clearSecond
         bra.s   .cleared
 
 .fourbuses
@@ -3606,7 +3699,14 @@ hy_mix_block:
         subq.w  #KIND_SAMPLE,d0
         move.l  hv_patch+pb_sends(a2),d1
         and.l   hs_sendmask(a6),d1
-        move.l  d1,hs_sends(a6)
+        cmp.w   #KIND_SYNTH,hv_kind(a2)
+        bne.s   .sends
+        move.w  hs_second(a6),d2
+        beq.s   .sends
+        tst.w   hv_on(a2,d2.w)
+        beq.s   .sends
+        moveq   #1,d1                   ; the loops leave the mono voice for .secondbus
+.sends  move.l  d1,hs_sends(a6)
         beq.s   .unsent
         addq.w  #1,d0
 .unsent tst.b   hv_patch+ps_vowelamount(a2) ; step 6, vowel filter: not straight
@@ -3692,6 +3792,10 @@ hy_mix_block:
 
 .interpolated
         add.l   d3,ran_directInterpolated(a6)
+        move.w  hs_second(a6),d4
+        beq.s   .directInterpolated
+        tst.w   hv_on(a2,d4.w)
+        bne.s   .directBoth
 
 ; cost table: directInterpolated
 .directInterpolated
@@ -3715,6 +3819,38 @@ hy_mix_block:
         add.l   d3,(a1)+
         cmpa.l  a4,a1
         bne.s   .directInterpolated
+        bra.w   .ran
+
+; the same to the buses of both work memories, d4 apart like the gains
+; cost table: directBoth
+.directBoth
+        move.b  (a0,d0.l),d2
+        move.b  1(a0,d0.l),d3
+        move.l  d1,d7
+        add.l   d5,d1
+        addx.l  d6,d0
+        ext.w   d2
+        ext.w   d3
+        sub.w   d2,d3
+        swap    d7
+        lsr.w   #8,d7
+        muls.w  d7,d3
+        lsl.w   #8,d2
+        add.w   d3,d2
+        move.w  d2,d3
+        move.w  d2,d7
+        muls.w  (a5),d3
+        muls.w  2(a5),d7
+        add.l   d3,(a1)
+        move.w  d2,d3
+        add.l   d7,4(a1)
+        muls.w  (a5,d4.w),d3
+        muls.w  2(a5,d4.w),d2
+        add.l   d3,(a1,d4.w)
+        add.l   d2,4(a1,d4.w)
+        addq.l  #8,a1
+        cmpa.l  a4,a1
+        bne.s   .directBoth
         bra.w   .ran
 
 ; the same two to one channel of the four-channel output
@@ -4285,6 +4421,8 @@ ACIDMOVE        set     ACIDMOVE+4
 ; half, a filter without drive a quarter of what the other loops leave.
 .send   move.l  hs_sends(a6),d5
         beq.w   .next
+        move.w  hs_second(a6),d4
+        bne.w   .secondbus
         moveq   #0,d2
         move.w  hs_sendgain(a6),d2      ; 0-32768
         cmp.w   #KIND_ACID,hv_kind(a2)
@@ -4338,6 +4476,40 @@ ACIDMOVE        set     ACIDMOVE+4
 .nosend lea     SEND_BUS(a5),a5
         tst.l   d5
         bne.s   .sendto
+        bra.s   .next
+
+; hy_mix_two: the mono voice in hs_scratch into the bus of the other work
+; memory, with the gains second_gains has made there. Of a voice with two sides
+; this is one side.
+.secondbus
+        moveq   #0,d3
+        move.w  hs_count(a6),d3
+        add.l   d3,ran_send(a6)
+        movem.w hv_gainl(a2,d4.w),d1-d2
+        move.w  hs_sidesleft(a6),d0     ; 2 = this is the left side, 1 = the right
+        beq.s   .bothsides
+        subq.w  #1,d0
+        bne.s   .leftside
+        moveq   #0,d1
+        bra.s   .bothsides
+.leftside
+        moveq   #0,d2
+.bothsides
+        lea     hs_scratch(a6),a0
+        movea.l hs_mix(a6),a1
+        adda.w  d4,a1
+        lea     (a1,d3.l*8),a4
+
+; cost table: postSecond
+.postSecond
+        move.w  (a0)+,d0
+        move.w  d0,d4
+        muls.w  d1,d0
+        muls.w  d2,d4
+        add.l   d0,(a1)+
+        add.l   d4,(a1)+
+        cmpa.l  a4,a1
+        bne.s   .postSecond
 
 .next   tst.w   hs_sidesleft(a6)
         bne.w   .otherside
@@ -4480,7 +4652,13 @@ ACIDMOVE        set     ACIDMOVE+4
         lea     hs_sendbus(a6),a1
         moveq   #SENDS-1,d0
         bsr.w   carry_over
-.mixed  tst.w   hs_left(a6)
+.mixed  move.w  hs_second(a6),d0
+        beq.s   .bothout
+        adda.w  d0,a6
+        tst.w   d0
+        bpl.w   .audible                ; the other bus; its way back is negative
+.bothout
+        tst.w   hs_left(a6)
         bne.w   .slice
         addq.l  #1,hs_blocks(a6)
         movem.l (sp)+,d2-d7/a2-a6

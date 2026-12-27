@@ -99,6 +99,11 @@
       "cycles": { "68060": 1, "68040": 1, "68030": 6, "68020": 8 },
       "page": { "68060": "10-16", "68040": "10-13", "68030": "11-19, 11-29", "68020": "8-13, 8-30" }
     },
+    "addToMemoryIndexed": {
+      "what": "add.l Dn,(d8,An,Xn*scale): add.l Dn,(An)+ with the address time of sub (d8,An,Xn*scale),Dn",
+      "cycles": { "68060": 1, "68040": 3, "68030": 9, "68020": 11 },
+      "page": { "68060": "10-14, 10-16", "68040": "10-13", "68030": "11-19, 11-29", "68020": "8-13, 8-30" }
+    },
     "addToMemoryOffset": {
       "what": "add.l Dn,(d16,An); one clock more than (An)+ on the 68030 and 68020",
       "cycles": { "68060": 1, "68040": 1, "68030": 7, "68020": 9 },
@@ -170,6 +175,40 @@
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
       "total": { "68060": 12, "68040": 45, "68030": 96, "68020": 99 }
+    },
+    "directBoth": {
+      "name": "Sample, interpolated, to the stereo buses of two work memories (hy_mix_two)",
+      "written": true,
+      "instructions": [
+        { "op": "move.b (a0,d0.l),d2", "class": "loadIndexed" },
+        { "op": "move.b 1(a0,d0.l),d3", "class": "loadIndexed" },
+        { "op": "move.l d1,d7", "class": "move" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "ext.w d2", "class": "ext" },
+        { "op": "ext.w d3", "class": "ext" },
+        { "op": "sub.w d2,d3", "class": "alu" },
+        { "op": "swap d7", "class": "swap" },
+        { "op": "lsr.w #8,d7", "class": "shift" },
+        { "op": "muls.w d7,d3", "class": "mulsW" },
+        { "op": "lsl.w #8,d2", "class": "shift" },
+        { "op": "add.w d3,d2", "class": "alu" },
+        { "op": "move.w d2,d3", "class": "move" },
+        { "op": "move.w d2,d7", "class": "move" },
+        { "op": "muls.w (a5),d3", "class": "mulsWMem" },
+        { "op": "muls.w 2(a5),d7", "class": "mulsWMem" },
+        { "op": "add.l d3,(a1)", "class": "addToMemory" },
+        { "op": "move.w d2,d3", "class": "move" },
+        { "op": "add.l d7,4(a1)", "class": "addToMemoryOffset" },
+        { "op": "muls.w (a5,d4.w),d3", "class": "mulsWIndexed" },
+        { "op": "muls.w 2(a5,d4.w),d2", "class": "mulsWIndexed" },
+        { "op": "add.l d3,(a1,d4.w)", "class": "addToMemoryIndexed" },
+        { "op": "add.l d2,4(a1,d4.w)", "class": "addToMemoryIndexed" },
+        { "op": "addq.l #8,a1", "class": "alu" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 31, "68040": 120, "68030": 255, "68020": 264 }
     },
     "directInterpolated": {
       "name": "Sample, interpolated, to the stereo bus",
@@ -538,6 +577,21 @@
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
       "total": { "68060": 18, "68040": 47, "68030": 101, "68020": 106 }
+    },
+    "postSecond": {
+      "name": "The send of a synth voice to the stereo bus of the second work memory (hy_mix_two)",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0)+,d0", "class": "load" },
+        { "op": "move.w d0,d4", "class": "move" },
+        { "op": "muls.w d1,d0", "class": "mulsW" },
+        { "op": "muls.w d2,d4", "class": "mulsW" },
+        { "op": "add.l d0,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d4,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 9, "68040": 39, "68030": 85, "68020": 88 }
     },
     "postGain": {
       "name": "Post loop: gain and pan",

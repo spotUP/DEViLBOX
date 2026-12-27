@@ -65,10 +65,17 @@ typedef struct {
   ur_region region[UR_REGIONS];
 } ur_sound;
 
-/* A project of a .pak: the sound number of each pad, group a first, pad p01 first; 0 = the pad holds no sound of this pack.
- * Only this is read. Proof and what stays unread: thoughts/shared/research/riddim-ting-packs-and-samples-2026-12-26.md */
+/* A project of a .pak, group a first, pad p01 first. Only this is read. Proof of each field and what stays unread:
+ * thoughts/shared/research/ep40-project-format-2026-12-27.md */
 #define UR_PROJECT_PADS 48
-typedef struct { char name[UR_NAME]; int sound[UR_PROJECT_PADS]; int other; /* pads that hold something else */ } ur_project;
+typedef struct {
+  char name[UR_NAME];
+  int sound[UR_PROJECT_PADS];     /* sound number, 0 = the pad holds no sound of this pack */
+  int synths;                     /* pads that play a built-in synth of the box (numbers 1000 to 1009) */
+  int other;                      /* pads whose sound is not in this pack or does not fit it; an empty pad is not counted */
+  int has_starts;                 /* the project has a list of loops that start with it */
+  ur_u8 starts[UR_PROJECT_PADS];  /* 1 = this loop starts with the project */
+} ur_project;
 enum { UR_HAS_EFFECTS = 1, UR_HAS_LIST = 2, UR_HAS_SOUNDS = 4, UR_IS_PAK = 8 };
 
 typedef struct ur_pack {

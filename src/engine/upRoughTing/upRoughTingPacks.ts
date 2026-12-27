@@ -69,10 +69,15 @@ export interface TingPackSound {
   zones?: TingPackZone[];
 }
 
-/** A project of a .pak. Only the sound of each pad is read; `other` pads hold no sound of the pack: in the factory file all are synth pads (numbers 1000 to 1009), not built yet. */
+/** A project of a .pak. Pads count as in `pads`. */
 export interface TingPackProject {
   name: string;
+  /** Pads whose sound is not in this pack or does not fit it. Empty pads are not counted. */
   other: number;
+  /** Pads that play a built-in synth of the box, not built yet. Not there = none. */
+  synths?: number;
+  /** The loops that start with the project. Not there when the project has no such list. */
+  starts?: number[];
   /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack. */
   pads: { pad: number; sound: number }[];
 }

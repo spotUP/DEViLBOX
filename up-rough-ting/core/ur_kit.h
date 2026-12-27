@@ -20,6 +20,8 @@ typedef unsigned long long ur_beats; /* musical time and its lengths: 2^40 = one
 typedef struct { ur_u32 at, frames, back; int rate; } ur_loaded; /* back: the same backwards, made when a pad asks for it */
 typedef struct {
   int pad, note, velocity, held;
+  int root;     /* started without a key: its note is the pad's Root Note and moves with it */
+  int key;      /* 0 = a sample, else a synth and the note of the core it plays, 1 to 96 */
   int silent;   /* a loop that is switched off: its place runs on */
   int song;     /* started by a note of the song: its note off stops a loop */
   ur_u32 age;
@@ -34,7 +36,13 @@ typedef struct {
   int gone, length;     /* samples of the way */
   ur_u32 tape, tape_part; /* Tape Stop: where it is; the voice's own place runs on */
   ur_beats on;          /* the clock when it began to sound */
+  int gate, mute;       /* 128 = open: the group's Time and a One-shot of its mute group shut it. mute: 1 a One-shot has the word, 2 it comes back */
+  int bend;             /* what the core has as VOICE_BEND, 1/64 semitones */
+  int pedal;            /* its key is up, the sustain pedal holds it */
 } ur_kit_voice;
+
+/* Low Pass and High Pass of a group on one of its mixes; mix: 0 the sound as it is, 128 the filtered one. */
+typedef struct { ur_voice_row row[2]; int mix; } ur_tone;
 
 typedef struct {
   ur_u8 *ram;            /* the 68k's memory, byte 0 */
@@ -45,12 +53,22 @@ typedef struct {
   int block;
   ur_u32 notes;
   int song;              /* the note that comes in is one of the song, see ur_song_on */
-  int pad[UR_PADS][UR_PAD_COUNT], group[UR_GROUPS][UR_GROUP_COUNT], master[UR_MASTER_COUNT];
+  int root;              /* the note that comes in has no key, see ur_kit_voice */
+  int pad[UR_PADS][UR_PAD_COUNT], group[UR_GROUPS][UR_GROUP_COUNT], master[UR_MASTER_COUNT], synth[UR_SYNTHS][UR_PATCH + UR_SYNTH_COUNT];
   ur_loaded sound[UR_SOUNDS];
   ur_kit_voice voice[UR_VOICES];
   ur_u32 send, send_out; /* a second work memory of the core: the same voices at the level of their send, into the effect */
   ur_fx fx;
   ur_punch_stage punch;
+  ur_voice tone;         /* the two filters; the rows of a group are copied in and out, so its tables are there once */
+  ur_tone tones[3][UR_GROUPS]; /* the sound, the send, the echo of the layers that left */
+  int bend, sustain, wheel[UR_GROUPS]; /* 1/64 semitones; the pedal is down; 0 to 255 */
+  ur_u8 press[UR_PADS];
+  ur_u32 sway;           /* the place in the vibrato, 2^32 = once round */
+  /* The sidechain: samples since the note of the source and until it is over (0 = nothing is ducked), where the gain came from
+   * and where it is, 1024 = 1. */
+  struct { int gone, length, from, gain; } duck;
+  int solo;              /* samples of the way to the effect alone, 128 = there */
   /* Echo Out: the voices that play their last beat again, with records like the core's, and the line in which that comes back. One for all layers. */
   ur_kit_voice again[UR_VOICES];
   ur_u32 again_records;
@@ -64,7 +82,7 @@ typedef struct {
   int beats, tempo, runs, loose; /* runs: the clock is the song's; loose: the next sure beat of the song counts in full */
   ur_beats from;         /* where the voice begins that starts now */
   int due, made;         /* due: waiting pads start; made: samples of the last ur_render */
-  ur_u8 wait[UR_PADS], wait_note[UR_PADS]; /* velocity and note of the loops that wait for the bar */
+  ur_u8 wait[UR_PADS], wait_note[UR_PADS], wait_root[UR_PADS]; /* velocity, note and `root` of the loops that wait for the bar */
 } ur_kit;
 
 int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *call, void *host);
@@ -91,6 +109,14 @@ void ur_key_off(ur_kit *k, int pad, int note);
 void ur_all_off(ur_kit *k);
 /* Hold a punch effect: pressure 1 to 255, again with each change of it; 0 lets go. Several can be held. ur_all_off keeps them. */
 void ur_punch(ur_kit *k, int punch, int pressure);
+/* The player's other controls. They keep their value until the next call; ur_all_off lets go pressure and pedal.
+ * Pressure 0 to 255 moves what the synth preset of the pad says (Pressure to Pitch, Rate, Cutoff); a pad or a group below 0 means all.
+ * Modulation 0 to 255 is vibrato on top of the group's own. Bend -8192 to 8191 is two semitones down to two up. A sample that
+ * lies on the clock by its pitch takes neither bend nor vibrato: it would leave the beat. */
+void ur_pressure(ur_kit *k, int pad, int value);
+void ur_modulation(ur_kit *k, int group, int value);
+void ur_bend(ur_kit *k, int value);
+void ur_sustain(ur_kit *k, int on); /* Key and Legato notes, and synth notes, sound on until the pedal is up */
 /* Makes k->made samples: a block, or less when a loop, a slice or a waiting pad is due inside it. */
 ur_u32 ur_render(ur_kit *k);
 

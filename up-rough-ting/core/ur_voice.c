@@ -57,6 +57,13 @@ const ur_preset ur_voice_presets[UR_PRESETS] = {
 
 /* ---- numbers ---- */
 
+#ifdef __m68k__ /* a small loop that runs for each sample, written out n times: on a 68060 its counting costs as much as its work */
+#define WRITE_OUT_(x) _Pragma(#x)
+#define WRITE_OUT(n) WRITE_OUT_(GCC unroll n)
+#else
+#define WRITE_OUT(n)
+#endif
+
 static int limit(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
 static int hold(int v) { return limit(v, -ROOM, ROOM); }
 
@@ -153,7 +160,7 @@ static void tune(const ur_voice *v, ur_tuning *t, int cutoff, int q, int kind) {
   int n;
   wide g, k;
   if (t->now[0].m && t->cutoff == cutoff && t->q == q) return;
-  t->cutoff = cutoff; t->q = q;
+  t->cutoff = cutoff; t->q = q; t->grow = 0;
   g = v->cutoffs[i] + (((wide)v->cutoffs[i + 1] - v->cutoffs[i]) * (p & 255) >> 8);
   if (kind == BELL) k = 9646899 * power(-(int)((wide)q * 5 * 65536 / UR_ONE)) >> 24; /* .575 */
   else {
@@ -180,7 +187,7 @@ static void tune(const ur_voice *v, ur_tuning *t, int cutoff, int q, int kind) {
 static void slide(ur_tuning *t) {
   int n;
   if (!t->left) return;
-  if (!--t->left) { memcpy(t->now, t->to, sizeof t->now); return; }
+  if (!--t->left) { memcpy(t->now, t->to, sizeof t->now); t->grow = 0; return; }
   for (n = 0; n < 2; n++) t->now[n].m = (t->at[n] += t->step[n]) >> 8;
   n = (t->at[0] >> (11 + t->now[0].s)) * (t->at[1] >> (11 + t->now[1].s)); /* 4096 * 4096 */
   t->now[2].m = (1 << 30) / ((n + ONE) >> 9);
@@ -198,37 +205,93 @@ static int filter(ur_filter *f, const ur_tuning *t, int x, int which) { /* |x| u
   return hold(y);
 }
 
-/* The same for n samples while the filter stands still, in place, with everything at hand: it is most of the work of a
- * reverb. Gives the same bits as filter(). */
-static inline void filter_still(ur_filter *f, const ur_tuning *t, int *x, int n, int which) {
+/* The same for n samples, up to a block, while the filter stands still, in place: most of the work of a reverb. Gives the same
+ * bits as filter(). */
+#define ALWAYS static inline __attribute__((always_inline))
+ALWAYS int held(int v, int bound) { return bound ? hold(v) : v; }
+/* bound: 0 = no value can reach ROOM. up: g and g + k are 1/2 and more, so nothing is rounded away (g.s, k.s
+ * up to 0). even: 1 / (1 + g(g + k)) is 1/2 and more (d.s is 0), which also happens with up, for g up to about .8. */
+ALWAYS void filter_run(ur_filter *f, const ur_tuning *t, int *x, int n, int which, int bound, int up, int even) {
   const ur_coef g = t->now[0], k = t->now[1], d = t->now[2];
+  const int mask = up ? 0 : (1 << g.s) - 1, shift = up ? -g.s : g.s, half = even ? 0 : 1 << (d.s - 1);
   int low = f->low, band = f->band, r1 = f->r1, r2 = f->r2;
-  for (; n > 0; n--, x++) {
-    const int h = scale(*x - scale(band, k) - low, d);
-    int step = step_of(h, g, &r1), b, y;
-    b = hold(band + step);
-    band = hold(band + 2 * step);
-    step = step_of(b, g, &r2);
-    y = which == HIGH ? h : low + step;
-    low = hold(low + 2 * step);
-    *x = hold(y);
-  }
+  const int *end = x + n;
+  do {
+    int h = band, step, b;
+    h = mul(h, k.m) << -k.s;
+    h = mul(*x - h - low, d.m);
+    if (!even) h = (h + half) >> d.s;
+    if (which == HIGH) *x++ = held(h, bound);
+    step = mul(h, g.m);
+    if (up) step <<= shift; else { step += r1; r1 = step & mask; step >>= shift; }
+    b = held(band + step, bound);
+    band = held(band + 2 * step, bound);
+    step = mul(b, g.m);
+    if (up) step <<= shift; else { step += r2; r2 = step & mask; step >>= shift; }
+    low += step;
+    if (which == LOW) *x++ = held(low, bound);
+    low = held(low + step, bound);
+  } while (x != end);
   f->low = low; f->band = band; f->r1 = r1; f->r2 = r2;
+}
+/* 1 = nothing in the next n samples, up to a block, can reach ROOM, so it need not be looked at each time. With e = low^2 +
+ * band^2 a sample x adds at most x^2 g / k to e, and nothing is larger than |x| + (1 + k) root e. Counted in 1/2048 of 1.0, up to
+ * 7.0; the rest is for the rounding. peak: 1 = |x| is known to be 2.0 at most. */
+static int small_enough(const ur_filter *f, ur_tuning *t, const int *x, int n, int which, int peak) {
+  const int low = f->low >> 13, band = f->band >> 13;
+  int spare, top, all = 0;
+  if (!t->grow) { /* what a block of 1.0 adds to e, and the largest e */
+    const int g = (t->now[0].s > 0 ? t->now[0].m >> t->now[0].s : t->now[0].m << -t->now[0].s) / 32 + 1;
+    const int k = (t->now[1].m << -t->now[1].s) / 32 - g, most = 10240 * 1024 / (1025 + k);
+    t->grow = k < 512 ? 1 << 30 : (UR_VOICE_BLOCK << 22) / k * g;
+    t->most = most * most;
+  }
+  spare = (which == HIGH ? t->most : 14336 * 14336) - low * low - band * band;
+  if (spare >> 2 >= t->grow) top = 2 * ONE;
+  else if (spare >= t->grow) top = ONE;
+  else if (spare >= t->grow >> 2) top = ONE / 2;
+  else return 0;
+  if (peak && top == 2 * ONE) return 1;
+  {
+    int i;
+    WRITE_OUT(8)
+    for (i = 0; i < n; i++) all |= x[i] + top;
+  }
+  return !(all & -2 * top);
+}
+static void filter_still(ur_filter *f, ur_tuning *t, int *x, int n, int which, int peak) {
+  const int up = t->now[0].s <= 0, even = !t->now[2].s;
+  int i;
+  if (t->now[1].s > 0 || t->now[2].s < 0) { for (i = 0; i < n; i++) x[i] = filter(f, t, x[i], which); return; }
+  if (!small_enough(f, t, x, n, which, peak)) {
+    if (which == HIGH) filter_run(f, t, x, n, HIGH, 1, up, even); else filter_run(f, t, x, n, LOW, 1, up, even);
+  } else if (which == HIGH) {
+    if (up && even) filter_run(f, t, x, n, HIGH, 0, 1, 1);
+    else if (up) filter_run(f, t, x, n, HIGH, 0, 1, 0);
+    else if (even) filter_run(f, t, x, n, HIGH, 0, 0, 1);
+    else filter_run(f, t, x, n, HIGH, 0, 0, 0);
+  } else {
+    if (up && even) filter_run(f, t, x, n, LOW, 0, 1, 1);
+    else if (up) filter_run(f, t, x, n, LOW, 0, 1, 0);
+    else if (even) filter_run(f, t, x, n, LOW, 0, 0, 1);
+    else filter_run(f, t, x, n, LOW, 0, 0, 0);
+  }
 }
 
 /* ---- the effects; l and r in place ---- */
 
-static void cut_effect(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
+/* gives 1 when the sound is held to ROOM already */
+static int cut_effect(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int pass = e->effect == UR_E_HIGHPASS;
   int i;
   tune(v, &e->low, e->now[0], e->now[1], CUT);
   ramp(e->ramp, pass ? 32768 - 16384 * limit(e->now[1], 0, UR_ONE / 4) / (UR_ONE / 4) : 32768, n, e->fresh);
   if (!e->low.left && still(e->ramp, 32768)) {
     for (i = 0; i < 2; i++) {
-      if (pass) filter_still(e->f + i, &e->low, i ? r : l, n, HIGH);
-      else filter_still(e->f + i, &e->low, i ? r : l, n, LOW);
+      if (pass) filter_still(e->f + i, &e->low, i ? r : l, n, HIGH, 0);
+      else filter_still(e->f + i, &e->low, i ? r : l, n, LOW, 0);
     }
-    return;
+    return 1;
   }
   for (i = 0; i < n; i++) {
     const int gain = next(e->ramp);
@@ -236,6 +299,7 @@ static void cut_effect(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
     l[i] = mul(filter(e->f, &e->low, l[i], pass ? HIGH : LOW), gain);
     r[i] = mul(filter(e->f + 1, &e->low, r[i], pass ? HIGH : LOW), gain);
   }
+  return 0;
 }
 
 static void equalizer(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
@@ -418,14 +482,19 @@ enum { SPREAD = 17367, SMEAR = 19661, DEEP = 8 }; /* .53, .6, samples the moving
 static const short diffuse_length[4] = {41, 89, 149, 223}, line_length[4] = {229, 271, 797, 1051}; /* at 14062 Hz */
 static int tank_samples(int n, int rate, int down) { return (int)((wide)n * rate / down / 14062); }
 
-static int line(ur_line *d, int x) {
-  const int y = d->at0[d->at];
-  d->at0[d->at] = x;
-  if (++d->at == d->n) d->at = 0;
-  return y;
+static inline void line(ur_line *d, int x) {
+  int *at = d->at;
+  *at++ = x;
+  d->at = at == d->end ? d->at0 : at;
 }
-static void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
+static inline int diffuse(ur_line *d, int x, int old) {
+  const int in = limit(x + mul(old, SMEAR), -ROOM, ROOM);
+  line(d, in);
+  return old - mul(in, SMEAR);
+}
+static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
   int i, s = x, y[4], sum = 0, *z = e->spring, was = *z;
+  WRITE_OUT(12)
   for (i = 0; i < 12; i++, z += 2) { /* two of the 24 stages; what goes into one came out of the one before, so it is kept once */
     const int one = z[1], two = z[2], out = mul(s - one, SPREAD) + was;
     z[0] = s; z[1] = out;
@@ -435,28 +504,23 @@ static void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
   *z = s;
   x += mul(s - x, spring);
   x = limit(x, -4 * ONE, 4 * ONE) >> 3; /* room for a long tail; also the level of the wet sound */
-  for (i = 0; i < 4; i++) {
-    ur_line *d = e->diffuse + i;
-    int old, in;
-    if (i == 2) { /* moved by a slow sine */
-      const int move = (32768 + sine(v, e->phase)) * (DEEP / 2), whole = move >> 15;
-      int at = d->at + DEEP + 1 - whole, a, b;
-      if (at >= d->n) at -= d->n;
-      a = d->at0[at]; b = d->at0[at ? at - 1 : d->n - 1];
-      old = a + mul(b - a, move & 32767);
-    } else old = d->at0[d->at];
-    in = limit(x + mul(old, SMEAR), -ROOM, ROOM);
-    x = old - mul(in, SMEAR);
-    line(d, in);
+  x = diffuse(e->diffuse, x, *e->diffuse[0].at);
+  x = diffuse(e->diffuse + 1, x, *e->diffuse[1].at);
+  { /* moved by a slow sine */
+    ur_line *d = e->diffuse + 2;
+    const int move = (32768 + sine(v, e->phase)) * (DEEP / 2);
+    const int *a = d->at + DEEP + 1 - (move >> 15), *b;
+    if (a >= d->end) a -= d->end - d->at0;
+    b = (a == d->at0 ? d->end : a) - 1;
+    x = diffuse(d, x, *a + mul(*b - *a, move & 32767));
   }
-  x = hold(x);
+  x = hold(diffuse(e->diffuse + 3, x, *e->diffuse[3].at));
   for (i = 0; i < 4; i++) {
-    const int old = e->line[i].at0[e->line[i].at];
-    e->damp[i] += mul(old - e->damp[i], 32768 - e->dull[i]);
-    y[i] = mul(e->damp[i], e->back[i]);
-    sum += y[i];
+    const int damp = e->damp[i] += mul(*e->line[i].at - e->damp[i], e->clear[i]);
+    sum += y[i] = mul(damp, e->back[i]);
   }
-  for (i = 0; i < 4; i++) line(e->line + i, hold(x + y[i] - sum / 2));
+  x -= sum / 2;
+  for (i = 0; i < 4; i++) line(e->line + i, hold(x + y[i]));
   e->newest = e->newest ? e->newest - 1 : 11;
   for (i = 0; i < 2; i++) {
     short *up = e->up[i] + e->newest;
@@ -472,48 +536,55 @@ static void tank_time(ur_voice *v, ur_voice_row *e) {
   int k;
   e->alike = e->now[RE_TIME]; /* long tails are a little less wide: .3 of 32768 at time 1 */
   for (k = 0; k < 4; k++) {
-    const int length = e->line[k].n;
+    const int length = (int)(e->line[k].end - e->line[k].at0);
     e->back[k] = (int)(power(-(int)((653119 * shorter >> 24) * length / low)) >> 9);
-    e->dull[k] = (int)((wide)d * length * 14062 / low / 700);
+    e->clear[k] = 32768 - (int)((wide)d * length * 14062 / low / 700);
   }
 }
 static inline int weigh(const short *x, const short *t) { /* 12 of them */
   return x[0] * t[0] + x[1] * t[1] + x[2] * t[2] + x[3] * t[3] + x[4] * t[4] + x[5] * t[5]
     + x[6] * t[6] + x[7] * t[7] + x[8] * t[8] + x[9] * t[9] + x[10] * t[10] + x[11] * t[11];
 }
-static void reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
+static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int *now = e->now, down = v->down, taps = 12 * down;
   const int spring = part(now[RE_SPRING]);
-  const ur_u32 turn = (ur_u32)((((wide)5 << 32) / 2) / (v->rate / down)); /* 2.5 Hz */
-  int i, side, wet[2][UR_VOICE_BLOCK];
+  int i, k, side, whole, room[2][UR_VOICE_BLOCK], *wet[2], count = e->count;
+  short *mem = e->mem, *at = mem + e->at;
   if (e->fresh || e->block != now[RE_TIME]) { tank_time(v, e); e->block = now[RE_TIME]; }
   tune(v, &e->high, now[RE_HIGH], 0, CUT);
   ramp(e->ramp, part(now[RE_DRY]), n, e->fresh);
   ramp(e->ramp + 1, part(now[RE_WET]), n, e->fresh);
+  whole = still(e->ramp, 0) && still(e->ramp + 1, 32768);
+  wet[0] = whole ? l : room[0]; wet[1] = whole ? r : room[1];
   for (i = 0; i < n; i++) {
-    const short *z = push(e, taps, small(l[i] + r[i]));
-    if (++e->count == down) {
-      int k, sum = 0;
-      e->count = 0;
-      for (k = 0; k < taps; k += 12) sum += weigh(z + k, v->taps + k);
+    if (at == mem) at += taps; /* a ring kept twice, as push() does */
+    at--;
+    at[0] = at[taps] = small(l[i] + r[i]);
+    if (++count == down) {
+      const short *z = at, *t = v->taps, *end = t + taps;
+      int sum = 0;
+      count = 0;
+      for (; t != end; z += 12, t += 12) sum += weigh(z, t);
       tank(v, e, sum >> 5, spring);
-      e->phase += turn;
+      e->phase += v->turn;
+      for (side = 0; side < 2; side++) /* the sound up to its next one */
+        for (k = 0; k < down; k++) e->ahead[k][side] = limit(weigh(e->up[side] + e->newest, v->split + 12 * k) >> 5, -ONE, ONE) * down;
     }
-    for (side = 0; side < 2; side++)
-      wet[side][i] = limit(weigh(e->up[side] + e->newest, v->split + 12 * e->count) >> 5, -ONE, ONE) * down;
+    wet[0][i] = e->ahead[count][0];
+    wet[1][i] = e->ahead[count][1];
   }
+  e->at = (int)(at - mem); e->count = count;
   if (e->high.left) for (i = 0; i < n; i++) {
     slide(&e->high);
     for (side = 0; side < 2; side++) wet[side][i] = filter(e->f + side, &e->high, wet[side][i], HIGH);
-  } else for (side = 0; side < 2; side++) filter_still(e->f + side, &e->high, wet[side], n, HIGH);
-  if (still(e->ramp, 0) && still(e->ramp + 1, 32768)) {
-    memcpy(l, wet[0], (size_t)n * sizeof *l);
-    memcpy(r, wet[1], (size_t)n * sizeof *r);
-  } else for (i = 0; i < n; i++) {
+  } else for (side = 0; side < 2; side++) filter_still(e->f + side, &e->high, wet[side], n, HIGH, down <= 2);
+  if (whole) return 1;
+  for (i = 0; i < n; i++) {
     const int dry = next(e->ramp), gain = next(e->ramp + 1);
     l[i] = mul(l[i], dry) + mul(wet[0][i], gain);
     r[i] = mul(r[i], dry) + mul(wet[1][i], gain);
   }
+  return 0;
 }
 
 /* ---- the sample slots ---- */
@@ -581,15 +652,15 @@ static int make_row(ur_voice *v, int n, int effect, int bus) {
   if (e->effect != UR_E_REVERB) return 1;
   bytes = 0;
   for (i = 0; i < 4; i++) {
-    e->diffuse[i].n = tank_samples(diffuse_length[i], v->rate, v->down) + (i == 2 ? DEEP + 1 : 0);
-    e->line[i].n = tank_samples(line_length[i], v->rate, v->down);
-    bytes += (e->diffuse[i].n + e->line[i].n) * 4;
+    bytes += (tank_samples(diffuse_length[i], v->rate, v->down) + tank_samples(line_length[i], v->rate, v->down)) * 4;
   }
+  bytes += (DEEP + 1) * 4;
   if (!(lines = (int *)room(v, bytes))) { e->dead = 1; return 0; }
   for (i = 0; i < 8; i++) {
     ur_line *d = i < 4 ? e->diffuse + i : e->line + (i - 4);
-    d->at0 = lines;
-    lines += d->n;
+    const int length = tank_samples(i < 4 ? diffuse_length[i] : line_length[i - 4], v->rate, v->down) + (i == 2 ? DEEP + 1 : 0);
+    d->at0 = d->at = lines;
+    d->end = lines += length;
   }
   return 1;
 }
@@ -616,6 +687,7 @@ void ur_voice_init(ur_voice *v, void *memory, int bytes, int rate) {
     v->cutoffs[i] = tangent(hz, rate);
   }
   v->down = limit((rate + 7031) / 14062, 1, 8);
+  v->turn = (ur_u32)((((wide)5 << 32) / 2) / (rate / v->down)); /* 2.5 Hz */
   taps = 12 * v->down;
   for (i = 0; i < taps; i++) { /* a windowed low pass at half the tank's rate */
     const int x = 2 * i - taps + 1;
@@ -753,14 +825,16 @@ static void controls(ur_voice *v, int n) {
     }
 }
 
-static void run(ur_voice *v, int row, int *l, int *r, int n) {
+/* gives 1 when the sound is held to ROOM already */
+static int run(ur_voice *v, int row, int *l, int *r, int n) {
   ur_voice_row *e = v->row + row;
+  int inside = 0;
   if (!e->dead) switch (e->effect) {
-    case UR_E_HIGHPASS: case UR_E_LOWPASS: cut_effect(v, e, l, r, n); break;
+    case UR_E_HIGHPASS: case UR_E_LOWPASS: inside = cut_effect(v, e, l, r, n); break;
     case UR_E_DIST: drive(v, e, l, r, n); break;
     case UR_E_SSB: shift(v, e, l, r, n); break;
     case UR_E_RING: ring(v, e, l, r, n); break;
-    case UR_E_REVERB: reverb(v, e, l, r, n); break;
+    case UR_E_REVERB: inside = reverb(v, e, l, r, n); break;
     case UR_E_HARMONY: harmony(v, e, l, r, n); break;
     case UR_E_DELAY: delay(v, e, l, r, n); break;
     case UR_E_BALANCE: balance(e, l, r, n); break;
@@ -769,13 +843,18 @@ static void run(ur_voice *v, int row, int *l, int *r, int n) {
     default: break;
   }
   e->fresh = 0;
+  return inside;
 }
 
 void ur_voice_render(ur_voice *v, const short *left, const short *right, short *out_left, short *out_right, int frames) {
   while (frames > 0) {
     const int n = frames < UR_VOICE_BLOCK ? frames : UR_VOICE_BLOCK;
     int main_bus[2][UR_VOICE_BLOCK], side[2][UR_VOICE_BLOCK], apart[2][UR_VOICE_BLOCK], i, c, row;
-    for (i = 0; i < n; i++) { main_bus[0][i] = left ? left[i] * 512 : 0; main_bus[1][i] = right ? right[i] * 512 : 0; }
+    for (c = 0; c < 2; c++) {
+      const short *in = c ? right : left;
+      if (in) for (i = 0; i < n; i++) main_bus[c][i] = in[i] * 512;
+      else memset(main_bus[c], 0, sizeof main_bus[c]);
+    }
     for (i = 0; i < n && v->lead; i++, v->lead--) for (c = 0; c < 2; c++) main_bus[c][i] -= main_bus[c][i] / 64 * v->lead;
     memset(side, 0, sizeof side);
     controls(v, n);
@@ -787,8 +866,7 @@ void ur_voice_render(ur_voice *v, const short *left, const short *right, short *
         for (c = 0; c < 2; c++) for (i = 0; i < n; i++) side[c][i] = hold(side[c][i] + hold(apart[c][i]));
         continue;
       }
-      run(v, row, main_bus[0], main_bus[1], n);
-      for (c = 0; c < 2; c++) for (i = 0; i < n; i++) main_bus[c][i] = hold(main_bus[c][i]);
+      if (!run(v, row, main_bus[0], main_bus[1], n)) for (c = 0; c < 2; c++) for (i = 0; i < n; i++) main_bus[c][i] = hold(main_bus[c][i]);
       if (bus != 1) continue;
       for (c = 0; c < 2; c++) for (i = 0; i < n; i++) main_bus[c][i] = hold(main_bus[c][i] + side[c][i]);
       memset(side, 0, sizeof side);

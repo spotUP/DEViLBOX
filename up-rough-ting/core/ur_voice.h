@@ -21,10 +21,10 @@ extern const ur_voice_effect ur_voice_effects[UR_VOICE_EFFECTS];
 extern const ur_preset ur_voice_presets[UR_PRESETS]; /* our own start presets */
 
 typedef struct { int m, s; } ur_coef;                       /* m / 32768 / 2^s, m from 16384 to 32768 */
-typedef struct { int cutoff, q, left, at[2], step[2]; ur_coef now[3], to[3]; } ur_tuning; /* g, g + k, 1 / (1 + g(g + k)) */
+typedef struct { int cutoff, q, left, at[2], step[2], grow, most; ur_coef now[3], to[3]; } ur_tuning; /* g, g + k, 1 / (1 + g(g + k)) */
 typedef struct { int low, band, r1, r2; } ur_filter;
 typedef struct { int v, goal, step; } ur_ramp;               /* a gain x 2^23 */
-typedef struct { int *at0; int n, at; } ur_line;
+typedef struct { int *at0, *end, *at; } ur_line;
 
 typedef struct {
   int effect, bus, fresh, dead;                              /* dead: no memory was left for it, the sound passes */
@@ -40,10 +40,10 @@ typedef struct {
   int block;                                                 /* drive: the still part of the signal */
   struct { int on, pos, step; } grain[3];
   /* reverb */
-  int count, alike, spring[25], damp[4], back[4], dull[4];
+  int count, alike, spring[25], damp[4], back[4], clear[4];
   ur_line diffuse[4], line[4];
   short up[2][24];                                           /* a ring kept twice in a row */
-  int newest;                                                /* place in up */
+  int newest, ahead[8][2];                                   /* place in up; what comes out before its next one */
 } ur_voice_row;
 
 typedef struct { const short *pcm; int frames, channels, rate, mode, loop, duck; } ur_voice_slot;
@@ -56,7 +56,7 @@ typedef struct {
   ur_target target[3];                                       /* handle, shake, LFO */
   int handle, shake, shake_goal;
   int shape, speed, start;
-  ur_u32 phase, seed;
+  ur_u32 phase, seed, turn;
   int held;                                                  /* value of the random shape */
   ur_voice_slot slot[UR_SLOTS];
   int trigger, playing, slot_now, pos, part, last[2], gone[2];

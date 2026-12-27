@@ -136,15 +136,34 @@ describe('Up Rough Ting packs', () => {
       // sound 335 on a p01 and, with a length the sound does not have, on b p02; a number the pack has no sound for; a file that is no pad
       'x/projects/P01.tar': tar({ 'pads/a/p01': padOf(335, 4), 'pads/b/p02': padOf(335, 5), 'pads/d/p12': padOf(1005, 0), 'pads/d/p11': padOf(335, 3), patterns: new Uint8Array(40), 'pads/a/p13': padOf(335, 4) }),
     }), 'x.pak');
-    expect(pack.projects).toEqual([{ name: 'P02', other: 0, pads: [] }, { name: 'P01', other: 2, pads: [{ pad: 0, sound: 335 }, { pad: 46, sound: 335 }] }]);
+    expect(pack.projects).toEqual([{ name: 'P02', other: 0, pads: [] }, { name: 'P01', other: 1, synths: 1, pads: [{ pad: 0, sound: 335 }, { pad: 46, sound: 335 }] }]);
     expect(pack.pak).toBe(true);
     expect(pack.sounds).toEqual([{
       name: '335 ours.wav', rate: 22050, channels: 1, bits: 16, frames: 4, number: 335, mode: 'legato', root: 48, pitch: -50, pan: -3, amplitude: 90,
       attack: 1, release: 255, tempo: 85.5, followsTempo: true, zones: [{ start: 0, end: 4, lowKey: 0, highKey: 60, root: 48, loopStart: 1, loopEnd: 3 }, { start: 0, end: 2, lowKey: 60, highKey: 127, root: 72 }],
     }]);
     const said = pack.notices.join('\n');
-    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects: only the sound of each pad is read']) expect(said).toContain(part);
+    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects: only the sound of each pad and the loops that start with the project are read']) expect(said).toContain(part);
     expect(pack.notices).toHaveLength(3);
+  });
+
+  it('reads which loops start with a project; an empty pad is not counted, a list of another kind is refused', async () => {
+    const loop: Chunk = ['LIST', new Uint8Array([...bytesOf('INFO'), ...chunk(['TNGE', '{"sound.playmode":"loop"}\0\0\0'])])];
+    const tone = ['LIST', new Uint8Array([...bytesOf('INFO'), ...chunk(['TNGE', '{"sound.playmode":"oneshot"}\0\0'])])] as Chunk;
+    const starts = (...on: number[]): Uint8Array => { const r = new Uint8Array(48); for (const i of on) r[i] = 1; return r; };
+    const pads = { 'pads/a/p01': padOf(1, 4), 'pads/b/p02': padOf(1, 4), 'pads/c/p01': padOf(2, 4), 'pads/d/p01': padOf(0, 0), 'pads/d/p02': padOf(9, 4) };
+    const pack = await openTingPack(await zip({
+      'meta.json': '{"pak_version":1}', 'sounds/001 a.wav': wav([0, 0, 1, 0, 2, 0, 3, 0], 16, 1, 1, [loop]), 'sounds/002 b.wav': wav([0, 0, 1, 0, 2, 0, 3, 0], 16, 1, 1, [tone]),
+      'projects/P01.tar': tar({ live: starts(0, 13), ...pads }),
+      'projects/P02.tar': tar({ live: starts(13, 24, 36), ...pads }), // a one-shot and an empty pad cannot start
+      'projects/P03.tar': tar({ live: new Uint8Array(48).fill(2), ...pads }),
+      'projects/P04.tar': tar({ live: new Uint8Array(47), ...pads }),
+    }), 'x.pak');
+    expect(pack.projects.map((p) => p.starts)).toEqual([[0, 13], [13], undefined, undefined]);
+    expect(pack.projects[0]).toMatchObject({ other: 1 });
+    expect(pack.projects[0].synths).toBeUndefined();
+    const said = pack.notices.join('\n');
+    for (const part of ['P02: 2 pads in its list', 'P03: its list of loops', 'P04: its list of loops']) expect(said).toContain(part);
   });
 
   it('survives cut and damaged files', async () => {

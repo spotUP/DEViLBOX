@@ -105,11 +105,7 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
 export const UP_ROUGH_TING_PUNCHES = ['Stutter', 'Pitch Fall', 'Bit Reduction', 'Low Pass', 'High Pass', 'Main Effect', 'Beat Repeat', 'Tape Slow', 'Pan Sweep', 'Octave Shift'] as const;
 
 /** Stored and shown, but not in the sound yet: up-rough-ting/core/ur_kit.c does not read them. The synth block is left out: no voice reads it. */
-export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set([
-  ...['source', 'synthPreset'].map((k) => `pad.${k}`),
-  ...['time', 'lowPass', 'highPass', 'modulation'].map((k) => `group.${k}`),
-  ...['effectSolo', 'masterDrive', 'masterSpeed', 'duckSource', 'duckTargets', 'duckLength', 'duckShape'].map((k) => `master.${k}`),
-]);
+export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set(['pad.synthPreset']);
 
 /** A sound of the kit, by its number (pad control Sound). The frames are little-endian 16 bit in base64, so any save keeps them. */
 export interface UpRoughTingSound { number: number; name: string; rate: number; channels: 1 | 2; pcm: string }

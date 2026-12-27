@@ -60,12 +60,13 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | Call | What |
 |---|---|
 | `ur_init(k, ram, base, end, block, call, host)` | `ram` is the 68k's memory, `base` to `end` our part of it, `block` the samples of one render, `call` runs a 68k routine by its jump table entry. 1 = ready |
-| `ur_set(ur, block, index, id, value)`, `ur_get` | one control: block `UR_BLOCK_PAD` 0-47, `GROUP` 0-3, `MASTER` 0, `SYNTH` 0-11. Synth ids 0-47 are the Hybrid's patch bytes, from 48 the `UR_SYNTH` list |
+| `ur_set(ur, block, index, id, value)`, `ur_get` | one control: block `UR_BLOCK_PAD` 0-47, `GROUP` 0-3, `MASTER` 0, `SYNTH` 0-11. Synth ids 0-47 are the Hybrid's patch bytes, from 48 the `UR_SYNTH` list. A pad plays one with `UR_PAD_SOURCE` 1 and its number, 1-12, in `UR_PAD_SYNTH_PRESET` |
 | `ur_load_sample(k, sound, pcm, frames, channels, rate)`, `ur_clear_samples(k)` | 16-bit frames to a sound number 1-999, turned into 8 bit. The pad's Root Note gives the pitch. 0 = no memory left |
 | `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
 | `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines and Keys |
-| `ur_pressure(ur, pad, value)` | 0-255. The host sends aftertouch, or a ramp while a key or button is held |
-| `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1 |
+| `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The host sends aftertouch, or a ramp while a key or button is held |
+| `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1. The pedal holds Key, Legato and synth notes played by hand, not those of a song; modulation 0-255 is vibrato on top of the group's own, group -1 = all |
+| `ur_bend(ur, value)` | -8192 to 8191: two semitones down to two up. Not for a loop whose tempo is its pitch |
 | `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. 10 and 11 (0 and ENTER) do nothing. A punch without a source does nothing |
 | `ur_all_off(ur)` | silence |
 | `ur_clock(k, phase, tempo, beats, sure)` | one row of the song, before the block it falls in: beats since the bar began (2^-40 beat), tempo in 1/100 BPM, beats in a bar. `sure` 0: only the tempo counts, the row may be swung |
@@ -78,12 +79,12 @@ effect, punch effects, master compressor, volume.
 
 Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
 place; Loop: a press turns the pad on or off while its place runs on, a press at another key plays on at that key; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
-group that have it on. Voices: 12, then the oldest one is taken.
+group that have it on. A Loop under a One-shot is only muted: it runs on unheard and is back at the first half beat after the One-shot has ended. Voices: 12, then the oldest one is taken.
 
 Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
 hand waits for the next bar. The place in a loop is worked out from the clock, not counted up, so layers cannot drift. Tempo
 (Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. Silence
-before the first hit is played ahead of the beat. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
+before the first hit is played ahead of the beat only when it makes the file longer than its beats; else a late first hit is how it was played. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
 
 Layer Out (master) is how a loop leaves that the hand switches off. `ur_sounding` calls it off at once, its place runs on, and a
 press during the way out brings it back in time at full level. A note off or stop of the song, all notes off and a new pack do not use it.
@@ -125,14 +126,28 @@ repository or on the site.
 ## State
 
 - Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
-- The kit plays 41 of its 61 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
-  Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Layer Out, Effect with the two knobs
+- A pad whose Source is Synth plays the subtractive voice of the Amiga Hybrid with one of 12 presets, ten of them our own sounds
+  (`core/ur_synths.h`), two plain ones. It goes through the same voices, groups, send, mute groups and punches as a sample. The key
+  ends it, also as One-shot; as Loop it sounds until the next press. A preset is shared by all pads that play it. Not there yet:
+  wavetables, and glide between legato keys.
+- The kit plays 54 of its 61 controls, and the presets: pad Source, Synth Preset, Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
+  Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send, Low Pass, High Pass, Modulation, Time; master Volume, Tempo, Layer Out, Effect Solo, the output compressor (Master Drive, Master Speed), the sidechain (Duck Source, Targets, Length, Shape), Effect with the two knobs
   of each of its seven kinds (Delay, Reverb, Distortion, Chorus, Filter, Compressor, Phaser). It keeps the others and does
   nothing with them.
 - The main effect is `core/ur_fx.c`, a chain of seven that sound together: Distortion, Compressor, Filter, Phaser, Chorus, Delay, Reverb. Master
   control `effects` has one bit each (0 Delay, 1 Reverb, 2 Distortion, 3 Chorus, 4 Filter, 5 Compressor, 6 Phaser). Memory 156868 bytes and
   67360 bytes of state. All seven are more than a 50 MHz 68060 can carry (estimate 2.6 times); the browser is not limited. It uses the delay and the reverb of the voice section. It gets the voices a second time, at the
   level of their send, from a second work memory of the Hybrid core: `thoughts/spot/ting-core-step1-2026-12-26.md`.
+- Effect Solo: only what the main effect gives is heard, so a group without a send is silent. With no effect on it does nothing.
+- Sidechain: a note of the pad Duck Source sends the voices of the groups in Duck Targets down to nothing in 4.5 ms, also into the
+  effect; they come back in 50 ms to 1.6 s (Length) early, evenly or late (Shape). Any note counts, however soft. The source itself
+  is never ducked. What the effect already holds rings on. Depth, times and curves are ours, the box's are not known.
+- Output compressor: `ur_fx_master`, the compressor of the main effect once more, behind the punch effects. Drive 0 is off, bit for
+  bit; up to 32 it is blended in. It hears the sound without Volume and never passes full scale.
 - The front is connected: `UpRoughTingPanel.tsx` (what each button does) over `upRoughTingKit.ts` (what is stored), 54 of the 61 controls.
-- Not built yet from the table of calls: `ur_pressure`, `ur_sustain`, `ur_modulation`.
+- Low Pass and High Pass of a group are the filters of the voice section, also in the send and in the Echo of Layer Out. A group that
+  uses one goes through the Hybrid core on its own: one more pass and two filters a group. Neutral costs nothing. Not timed on a 68060.
+- Time of a group: the share of a sample that sounds. A loop is silent for the rest of its round and stays on the beat; other samples end.
+  No effect on synth presets. The vibrato (5.5 Hz, half a semitone), the bend range, the filter ranges, the pressure of the three
+  sirens and what Time does are our choice, the box's are not known.
 - Next: see `thoughts/spot/2026-12-26-up-rough-ting-core.md`.

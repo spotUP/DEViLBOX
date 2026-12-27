@@ -17,6 +17,7 @@ vi.mock('@engine/audio/endWorklet', () => ({ endWorklet: () => {} }));
 
 const RATE = 48000, FILE_RATE = 24000, BLOCK = 128, LIMIT_MS = 3;
 const LOOP = 3, TEMPO = 1, BARS = 2, REVERSE = 3;
+const TAPE_STOP = 1, CUT = 3; // Layer Out
 const HIT = 0.03;
 const clock = globalThis as { __workletClock?: number };
 
@@ -195,6 +196,17 @@ describe('Up Rough Ting, loop layers and the beat', () => {
     expect(worst(k.hits(), every(2.015, 2, 6))).toBeLessThan(LIMIT_MS);
   }, 60000);
 
+  it.each([
+    ['by bars', loop(90, 4, [0.03]), { timeMode: BARS, bars: 1 }],
+    ['when its file ends 12 ms before its last beat', loop(90, 4, [0.03]).slice(0, -0.012 * FILE_RATE), {}],
+  ])('a loop keeps the late first hit it was played with %s', async (_, pcm, more) => {
+    const k = await rig({ pad: { 0: pad(1, 90, more) } }, [pcm]);
+    k.start(0);
+    await k.press(0);
+    await k.until(12.2);
+    expect(worst(k.hits(), every(2.015, 2, 6))).toBeLessThan(LIMIT_MS);
+  }, 60000);
+
   it('a note of the song and a one-shot start at once, inside the audio block', async () => {
     const k = await rig({ pad: { 0: pad(1, 90), 1: { sound: 2 } } }, [loop(90, 4, [0]), loop(120, 1, [0])]);
     k.start(0);
@@ -235,6 +247,33 @@ describe('Up Rough Ting, loop layers and the beat', () => {
     await r.send({ type: 'sounds', sounds: [{ ...more, number: 1, pcm: beat }, more] });
     await r.until(6);
     expect(r.hits(4.1, 6)).toEqual([]);
+  });
+
+  it('a loop switched off with Tape Stop before it began does not stop the instrument when the whole kit comes again', async () => {
+    const pcm = loop(120, 4, [0, 1, 2, 3]);
+    const r = await rig({ pad: { 0: pad(1, 120) }, master: { 0: { layerOut: TAPE_STOP } } }, [pcm]);
+    await r.press(0);
+    await r.press(0);
+    await r.send({ type: 'sounds', sounds: [{ number: 1, rate: FILE_RATE, channels: 1, pcm }] });
+    await r.until(0.5); // was a division by zero in the core
+    await r.press(0);
+    await r.until(3);
+    expect(r.hits(0.5, 3).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a press without a key silences a loop that the song plays at another key; a press with another key moves a loop of the hand', async () => {
+    const r = await rig({ pad: { 0: pad(1, 120) }, master: { 0: { layerOut: CUT } } }, [loop(120, 4, [0, 1, 2, 3])]);
+    await r.send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE, pitch: 65, velocity: 127, song: true });
+    await r.until(1.2);
+    expect(r.hits(0, 1.2).length).toBeGreaterThanOrEqual(2);
+    await r.press(0);
+    await r.until(4);
+    expect(r.hits(1.3, 4)).toEqual([]);
+    await r.press(0);
+    await r.until(6);
+    await r.send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE, pitch: 65, velocity: 127 });
+    await r.until(8);
+    expect(r.hits(6.1, 8).length).toBeGreaterThanOrEqual(3);
   });
 
   it('the synth sends one new sound alone, a new kit whole, and the whole kit when the memory is full', async () => {
