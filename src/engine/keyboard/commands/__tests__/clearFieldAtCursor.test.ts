@@ -9,7 +9,7 @@ const moveCursorToRow = vi.fn();
 let cursor: Partial<CursorPosition> = {};
 
 vi.mock('@stores/useTrackerStore', () => ({
-  useTrackerStore: { getState: () => ({ setCell, clearCell, patterns: [{ length: 64 }], currentPatternIndex: 0 }) },
+  useTrackerStore: { getState: () => ({ setCell, clearCell, patterns: [{ length: 64, channels: [] }], currentPatternIndex: 0 }) },
 }));
 vi.mock('@/stores/useCursorStore', () => ({
   useCursorStore: { getState: () => ({ cursor, moveCursorToRow }) },
@@ -17,12 +17,12 @@ vi.mock('@/stores/useCursorStore', () => ({
 vi.mock('@stores/useEditorStore', () => ({
   useEditorStore: { getState: () => ({ activeBehavior: { advanceOnDelete: false }, editStep: 1 }) },
 }));
-vi.mock('@stores/useUIStore', () => ({ useUIStore: { getState: () => ({ setStatusMessage: vi.fn() }) } }));
 // Pass the per-note-column patch straight through so the test sees which fields are cleared.
 vi.mock('@/lib/tracker/columnPatchAt', () => ({
   columnPatchAt: (_c: number, _r: number, _n: number, values: Record<string, number>) => values,
 }));
 
+import { isOriginalScheme } from '@/lib/tracker/formatModeKeyOwnership';
 import { clearFieldAtCursor, clearCellAtCursor, backspaceField } from '../edit';
 
 const at = (columnType: CursorPosition['columnType']): void => {
@@ -71,9 +71,10 @@ describe('clearFieldAtCursor (Delete / Backspace)', () => {
   });
 });
 
+// The original schemes of the native editors keep the keys of those programs.
 describe('keyboard schemes bind Backspace / Delete / Shift+Backspace the same way', () => {
   const dir = join(process.cwd(), 'public/keyboard-schemes');
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json') && !isOriginalScheme(f.slice(0, -5)))) {
     it(file, () => {
       const text = readFileSync(join(dir, file), 'utf8');
       const bound = (key: string): string[] =>
