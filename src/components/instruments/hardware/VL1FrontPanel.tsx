@@ -39,9 +39,10 @@ const FOCUS = 'group text-accent-primary focus:outline-none';
 const RING = 'opacity-0 group-focus-visible:opacity-100';
 
 /** An upright slide: the cap follows the pointer 1:1, arrow keys move it, a double click puts it back. */
-const Slide: React.FC<{ cx: number; y: number; name: string; value: number; start: number; onChange: (v: number) => void }> = ({ cx, y, name, value, start, onChange }) => {
+// shortcut: no MIDI fast path (useKnobImperative turns a knob, not a cap; same as the ESQ-1 slider); a controller moves the cap through the store. Add one if that lags.
+const Slide: React.FC<{ cx: number; y: number; name: string; paramKey: string; value: number; start: number; onChange: (v: number) => void }> = ({ cx, y, name, paramKey, value, start, onChange }) => {
   const { shown, handlers } = usePanelDrag({
-    turn: value, onTurn: onChange, defaultTurn: start, keyStep: 0.01, shiftStep: 1 / 9,
+    turn: value, onTurn: onChange, defaultTurn: start, paramKey, keyStep: 0.01, shiftStep: 1 / 9,
     // RealSlide's cap is 42% of the slot; the group is the slot plus its 2 px rim
     travel: (el) => ((el.getBoundingClientRect().height || SLOT.height + 4) * SLOT.height * 0.58) / (SLOT.height + 4),
   });
@@ -139,7 +140,7 @@ export const VL1FrontPanel: React.FC<KeyboardPanelProps> = ({ parameters, onPara
 
         {VL1_SLIDES.map((s, i) => (
           <Slide
-            key={s.key} cx={28 + (i + 0.5) * slideStep} y={226} name={s.name}
+            key={s.key} cx={28 + (i + 0.5) * slideStep} y={226} name={s.name} paramKey={`vl1.${s.key}`}
             value={get(s.key)} start={DEFAULTS[s.key] ?? 0} onChange={(v) => onParamChange(s.key, v)}
           />
         ))}
