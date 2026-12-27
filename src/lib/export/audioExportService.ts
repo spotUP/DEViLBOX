@@ -142,12 +142,13 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
   if (src) {
     options.onProgress?.(0);
     const raw = await renderUADEToWav(src.bytes, src.filename, src.subsong, options.onProgress);
+    const byteRate = new DataView(await raw.slice(28, 32).arrayBuffer()).getUint32(0, true); // WAV header, bytes per second
     const blob = await tagAudioBlob(raw, 'wav', liveMetadataWithAutoDetails());
     options.signal?.throwIfAborted();
     maybeDownload(blob, options.filename, 'wav');
     return {
       method: 'uade-raw', scope, format: 'wav', mimeType: AUDIO_MIME.wav, blob,
-      durationSec: +((raw.size - 44) / (44100 * 4)).toFixed(2),
+      durationSec: +((raw.size - 44) / byteRate).toFixed(2),
     };
   }
 

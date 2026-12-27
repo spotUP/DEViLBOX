@@ -1406,8 +1406,8 @@ class UADEProcessor extends AudioWorkletProcessor {
     while (rows.length < MAX_ROWS && totalFrames < maxFrames && performance.now() < deadline) {
       const ret = this._wasm._uade_wasm_render(tmpL, tmpR, CHUNK);
       if (ret <= 0) { stoppedBy = 'end'; break; }
-      totalFrames += ret;
-      frameSinceRow += ret;
+      totalFrames += CHUNK;
+      frameSinceRow += CHUNK;
 
       this._wasm._uade_wasm_get_channel_snapshot(this._channelBuf);
       const snap = new Uint32Array(this._wasm.HEAPU8.buffer, this._channelBuf, 16);
@@ -2470,7 +2470,7 @@ class UADEProcessor extends AudioWorkletProcessor {
         this._wasm._uade_wasm_set_subsong(subsong);
       }
 
-      const sampleRate = this._wasm.HEAPU32[0] || 44100; // Read from WASM if available
+      const sampleRate = this._sampleRate; // the rate _init gave uade_wasm_init
       const CHUNK = 4096;
       const MAX_SECONDS = 600; // 10 minute safety limit
       const maxFrames = sampleRate * MAX_SECONDS;
@@ -2488,23 +2488,27 @@ class UADEProcessor extends AudioWorkletProcessor {
 
       // Render loop
       while (totalFrames < maxFrames) {
+        // 1 = still playing, 0 = ended; never a frame count. The buffer always holds CHUNK frames: the one the song
+        // ends in is its last notes, then silence.
         const ret = this._wasm._uade_wasm_render(tmpL, tmpR, CHUNK);
-        if (ret <= 0) break; // Song ended
+        if (ret < 0 || (ret === 0 && totalFrames === 0)) break;
 
-        // Copy audio to JS arrays
-        const leftData = new Float32Array(ret);
-        const rightData = new Float32Array(ret);
-        const heapL = new Float32Array(this._wasm.HEAPF32.buffer, tmpL, ret);
-        const heapR = new Float32Array(this._wasm.HEAPF32.buffer, tmpR, ret);
-        leftData.set(heapL);
-        rightData.set(heapR);
-
-        audioChunks.push({ left: leftData, right: rightData });
-        totalFrames += ret;
+        audioChunks.push({
+          left: new Float32Array(this._wasm.HEAPF32.buffer, tmpL, CHUNK).slice(),
+          right: new Float32Array(this._wasm.HEAPF32.buffer, tmpR, CHUNK).slice(),
+        });
+        totalFrames += CHUNK;
+        if (ret === 0) break;
       }
 
       this._wasm._free(tmpL);
       this._wasm._free(tmpR);
+
+      // The render played the song to its end: the next play starts it again, looping as _load left it.
+      this._wasm._uade_wasm_set_looping(1);
+      this._playing = false;
+      this._hasRendered = true;
+      this._needsReload = true;
 
       if (totalFrames === 0) {
         this.port.postMessage({ type: 'renderError', message: 'No audio rendered' });
