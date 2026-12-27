@@ -198,10 +198,10 @@ F_F     equ     28
 F_SIZE  equ     32
 F_ARGS  equ     F_SIZE+48               ; f, left 4, right 8, n 12
 
-; one all-pass: \1 the sound in, \2 out, \3 what it keeps
+; one all-pass: \1 the sound in, \2 out, \3 what it keeps. d1 = \1 times the corner on the way in and \2 times the
+; corner on the way out: the next stage starts with that same product, so it is worked out once (7 for 12 a side, same bits)
 STAGE   macro
-        move.l  \1,\2
-        MUL     \2,d5,d0
+        move.l  d1,\2
         add.l   \3,\2
         cmp.l   d3,\2
         ble.s   .a\@
@@ -287,6 +287,8 @@ ph_side:
         add.l   4+F_AS(sp),d5
         move.l  d5,4+F_A(sp)
         asr.l   #8,d5
+        move.l  d2,d1
+        MUL     d1,d5,d0
         STAGE   d2,d4,a1
         STAGE   d4,d2,a2
         STAGE   d2,d4,a3
@@ -355,6 +357,73 @@ TAP     macro
         add.l   d1,\2
         endm
 
+; the loop of a side. \1 = 1: the product that goes into the line is one multiply
+CHLOOP  macro
+.n\@      add.l   4+C_AWAYS(sp),a4
+        move.w  (a0),d2
+        ext.l   d2
+        move.l  d2,d0
+        asl.l   #8,d0
+        asl.l   #4,d0
+        sub.l   d6,d0
+        MUL     d0,4+C_G3(sp),d1
+        add.l   d0,d6
+        move.l  d6,d3
+        bpl.s   .lp\@                     ; / 4096 towards zero
+        add.l   #4095,d3
+.lp\@     asr.l   #8,d3
+        asr.l   #4,d3
+        sub.l   d3,d2
+        TAP     add.l,d4
+        TAP     sub.l,d5
+        move.l  4+C_IN(sp),d1
+        add.l   4+C_INS(sp),d1
+        move.l  d1,4+C_IN(sp)
+        asr.l   #8,d1
+        bpl.s   .ip\@                     ; / 2 towards zero
+        addq.l  #1,d1
+.ip\@     asr.l   #1,d1
+        move.l  d2,d0
+        add.l   d0,d0
+        ifne    \1
+        muls.l  d1,d0                   ; exact as one product: see ch_side
+        ifd     MUTANT                  ; for the check of the check
+        add.l   #16385,d0
+        else
+        add.l   #16384,d0
+        endc
+        asr.l   d7,d0
+        else
+        move.l  d1,4+C_T(sp)
+        MUL     d0,4+C_T(sp),d1
+        endc
+        move.l  4+C_BACK(sp),d1
+        add.l   4+C_BACKS(sp),d1
+        move.l  d1,4+C_BACK(sp)
+        asr.l   #8,d1
+        muls.l  d4,d1
+        bpl.s   .bp\@                     ; / 32768 towards zero
+        add.l   #32767,d1
+.bp\@     asr.l   d7,d1
+        add.l   d1,d0
+        CLAMP   d0,32767
+        move.w  d0,(a1,a5.l*2)
+        move.l  d2,d0
+        add.l   d4,d0
+        add.l   d5,d0
+        MUL     d0,#18918,d1            ; THIRD
+        add.l   d3,d0
+        CLAMP   d0,32767
+        move.w  d0,(a0)+
+        addq.l  #1,a5
+        cmp.l   a2,a5
+        bne.s   .w\@
+        sub.l   a5,a5
+.w\@      subq.l  #1,4+C_COUNT(sp)
+        bne     .n\@
+        rts
+        endm
+
 tg_chorus:
         movem.l d2-d7/a2-a6,-(sp)
         lea     -C_SIZE(sp),sp
@@ -406,59 +475,30 @@ ch_side:
         asl.l   #8,d6
         asl.l   #4,d6
 .old    move.l  P_AT(a5),a5
-.n      add.l   4+C_AWAYS(sp),a4
-        move.w  (a0),d2
-        ext.l   d2
-        move.l  d2,d0
-        asl.l   #8,d0
-        asl.l   #4,d0
-        sub.l   d6,d0
-        MUL     d0,4+C_G3(sp),d1
-        add.l   d0,d6
-        move.l  d6,d3
-        bpl.s   .lp                     ; / 4096 towards zero
-        add.l   #4095,d3
-.lp     asr.l   #8,d3
-        asr.l   #4,d3
-        sub.l   d3,d2
-        TAP     add.l,d4
-        TAP     sub.l,d5
-        move.l  4+C_IN(sp),d1
-        add.l   4+C_INS(sp),d1
-        move.l  d1,4+C_IN(sp)
-        asr.l   #8,d1
-        bpl.s   .ip                     ; / 2 towards zero
-        addq.l  #1,d1
-.ip     asr.l   #1,d1
-        move.l  d1,4+C_T(sp)
-        move.l  d2,d0
-        add.l   d0,d0
-        MUL     d0,4+C_T(sp),d1
-        move.l  4+C_BACK(sp),d1
-        add.l   4+C_BACKS(sp),d1
-        move.l  d1,4+C_BACK(sp)
-        asr.l   #8,d1
-        muls.l  d4,d1
-        bpl.s   .bp                     ; / 32768 towards zero
-        add.l   #32767,d1
-.bp     asr.l   d7,d1
+; One product for mul(high * 2, in / 2) gives the same bits when |high * 2 * (in / 2)| + 16384 < 2^31, for
+; (a * c + 16384) >> 15 is what mul() works out in two halves. Proof for this block, checked here:
+;  - the lows d6 are within +-2^27 and 0 <= goal 3 <= 32767: then each step moves d6 towards sound * 4096 and never past it
+;    (|round(d * g / 32768)| <= |d|, same sign), so |d6| <= 2^27 all block, |low| <= 32768, and since the sound is
+;    -32768..32767, high * 2 is -131072..131070;
+;  - the ramp of `in` is a straight line and both its ends are 0..32768 x 256 (+255): in / 2 is 0..16384.
+;  So the product is -2^31 .. 131070 * 16384 = 2147450880, and + 16384 stays below 2^31. Else the two-product loop runs.
+        move.l  d6,d0
+        add.l   #ROOM,d0
+        cmp.l   #2*ROOM,d0
+        bhi     ch_two
+        move.l  #32767,d0
+        cmp.l   4+C_G3(sp),d0
+        blo     ch_two
+        move.l  4+C_IN(sp),d0
+        cmp.l   #$8000ff,d0
+        bhi     ch_two
+        move.l  4+C_INS(sp),d1
+        muls.l  4+C_COUNT(sp),d1
         add.l   d1,d0
-        CLAMP   d0,32767
-        move.w  d0,(a1,a5.l*2)
-        move.l  d2,d0
-        add.l   d4,d0
-        add.l   d5,d0
-        MUL     d0,#18918,d1            ; THIRD
-        add.l   d3,d0
-        CLAMP   d0,32767
-        move.w  d0,(a0)+
-        addq.l  #1,a5
-        cmp.l   a2,a5
-        bne.s   .w
-        sub.l   a5,a5
-.w      subq.l  #1,4+C_COUNT(sp)
-        bne     .n
-        rts
+        cmp.l   #$8000ff,d0
+        bhi     ch_two
+        CHLOOP  1
+ch_two: CHLOOP  0
 
 ; ---- void tg_add(ur_u8 *high, ur_u8 *low, const short *effect, int n, loud): add() of ../core/ur_kit.c at full level ----
 ; The effect onto one side of the 14 bit output. a2 high, a3 low, a4 effect, d3 n, d4 wet, d5 2 * KNEE, d6 the low byte.

@@ -22,6 +22,31 @@ tg_delay_read:
         ifd     MUTANT
         addq.l  #1,d3
         endc
+; old[] * gain / 32768 to the nearest is (sample * 1024 * gain + 16384) >> 15 = (sample * gain + 16) >> 5, exactly, for 1024
+; divides both terms. One product holds it when |sample * gain| + 16 < 2^31: the sample is a word, so |gain| <= 65535 will do
+; (32768 * 65535 + 16 = 2147450896). Checked here once; a larger gain takes the loop with two products.
+        move.l  d3,d0
+        bpl.s   .size
+        neg.l   d0
+.size   cmp.l   #65535,d0
+        bhi.s   .next
+        moveq   #16,d2
+.one    move.w  (a0)+,d0
+        ext.l   d0
+        move.l  d0,d4
+        asl.l   d5,d4
+        move.l  d4,(a2)+
+        muls.l  d3,d0
+        add.l   d2,d0
+        asr.l   #5,d0
+        move.l  d0,(a3)+
+        cmp.l   a1,a0
+        bne.s   .on1
+        move.l  36(sp),a0
+.on1    subq.l  #1,d1
+        bne.s   .one
+        movem.l (sp)+,d2-d7/a2-a3
+        rts
 .next   move.w  (a0)+,d0
         ext.l   d0
         asl.l   d5,d0

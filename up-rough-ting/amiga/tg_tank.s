@@ -43,6 +43,27 @@ MUL     macro
         add.l   \3,\1
         endm
 
+; two of them that do not need each other, side by side: 14 cycles for 18 on the 68060 (counted), the same bits.
+; \1 \2 \3 and \4 \5 \6 as above
+MUL2    macro
+        move.l  \1,\3
+        move.l  \4,\6
+        asr.l   d7,\1
+        and.l   d6,\3
+        asr.l   d7,\4
+        and.l   d6,\6
+        muls.l  \2,\1
+        muls.l  \2,\3
+        muls.l  \5,\4
+        muls.l  \5,\6
+        add.l   a5,\3
+        add.l   a5,\6
+        asr.l   d7,\3
+        asr.l   d7,\6
+        add.l   \3,\1
+        add.l   \6,\4
+        endm
+
 ; \1 held to \3 .. \2
 CLAMP   macro
         cmp.l   #\2,\1
@@ -62,34 +83,36 @@ SMALL   macro
         asr.l   #2,\1
         endm
 
-; an all-pass: d0 = what goes in and what comes out, d1 = what its line gives, a0 = place in the line \1; d5 = SMEAR
+; an all-pass, first half: d0 = what goes in, d2 = what its line gives times SMEAR, \2 = place in the line \1.
+; The second half is d0 = what the line gave - d0 * SMEAR; that product goes side by side with the next line's (MUL2)
 PASS    macro
-        move.l  d1,d2
-        MUL     d2,d5,d4
         add.l   d2,d0
         CLAMP   d0,ROOM,-ROOM
-        move.l  d0,(a0)+
-        cmp.l   \1+L_END(a4),a0
+        move.l  d0,(\2)+
+        cmp.l   \1+L_END(a4),\2
         bne.s   .k\@
-        move.l  \1+L_START(a4),a0
-.k\@    move.l  a0,\1+L_AT(a4)
-        MUL     d0,d5,d4
-        sub.l   d0,d1
-        move.l  d1,d0
+        move.l  \1+L_START(a4),\2
+.k\@    move.l  \2,\1+L_AT(a4)
         endm
 
-; one of the four lines: what it gives, damped, times its way back, into \2 and the sum d3
-LINE    macro
+; two of the four lines side by side: what each gives, damped, times its way back, into \3 and \4 and the sum d3
+LINES   macro
         move.l  T_LINE+\1*12+L_AT(a4),a0
         move.l  (a0),d1
-        move.l  T_DAMP+\1*4(a4),d2
-        sub.l   d2,d1
-        MUL     d1,T_CLEAR+\1*4(a4),d4
-        add.l   d2,d1
+        move.l  T_LINE+\2*12+L_AT(a4),a0
+        move.l  (a0),d2
+        sub.l   T_DAMP+\1*4(a4),d1
+        sub.l   T_DAMP+\2*4(a4),d2
+        MUL2    d1,T_CLEAR+\1*4(a4),d4,d2,T_CLEAR+\2*4(a4),d5
+        add.l   T_DAMP+\1*4(a4),d1
+        add.l   T_DAMP+\2*4(a4),d2
         move.l  d1,T_DAMP+\1*4(a4)
-        MUL     d1,T_BACK+\1*4(a4),d4
-        move.l  d1,\2
+        move.l  d2,T_DAMP+\2*4(a4)
+        MUL2    d1,T_BACK+\1*4(a4),d4,d2,T_BACK+\2*4(a4),d5
+        move.l  d1,\3
+        move.l  d2,\4
         add.l   d1,d3
+        add.l   d2,d3
         endm
 
 FEED    macro
@@ -215,20 +238,27 @@ tank:   move.l  48(sp),a4
         add.l   d2,d0
         endr
         move.l  d0,(a0)
-        move.l  52(sp),d1
-        sub.l   d1,d0
-        move.l  56(sp),d2
-        MUL     d0,d2,d4
-        add.l   d1,d0
+        sub.l   52(sp),d0
+        move.l  56(sp),d3
+        move.l  #SMEAR,d5
+        move.l  T_DIFF+L_AT(a4),a0      ; a3, a2: what the line of an all-pass gave
+        move.l  (a0),d2
+        move.l  d2,a3
+        MUL2    d0,d3,d4,d2,d5,d1       ; the spring's last product beside the first all-pass's
+        add.l   52(sp),d0
         CLAMP   d0,$4000000,-$4000000
         asr.l   #3,d0
-        move.l  #SMEAR,d5
-        move.l  T_DIFF+L_AT(a4),a0
-        move.l  (a0),d1
-        PASS    T_DIFF
-        move.l  T_DIFF+12+L_AT(a4),a0
-        move.l  (a0),d1
-        PASS    T_DIFF+12
+        PASS    T_DIFF,a0
+        move.l  T_DIFF+12+L_AT(a4),a1
+        move.l  (a1),d2
+        move.l  d2,a2
+        MUL2    d0,d5,d4,d2,d5,d1
+        neg.l   d0
+        add.l   a3,d0
+        PASS    T_DIFF+12,a1
+        MUL     d0,d5,d4
+        neg.l   d0
+        add.l   a2,d0
         move.l  60(sp),d2               ; the third is read between two places that a slow sine moves
         move.l  d2,d3
         asr.l   d7,d3
@@ -250,16 +280,24 @@ tank:   move.l  48(sp),a4
         sub.l   d3,d1
         MUL     d1,d2,d4
         add.l   d3,d1
-        PASS    T_DIFF+24
-        move.l  T_DIFF+36+L_AT(a4),a0
-        move.l  (a0),d1
-        PASS    T_DIFF+36
+        move.l  d1,a3
+        move.l  d1,d2
+        MUL     d2,d5,d4
+        PASS    T_DIFF+24,a0
+        move.l  T_DIFF+36+L_AT(a4),a1
+        move.l  (a1),d2
+        move.l  d2,a2
+        MUL2    d0,d5,d4,d2,d5,d1
+        neg.l   d0
+        add.l   a3,d0
+        PASS    T_DIFF+36,a1
+        MUL     d0,d5,d4
+        neg.l   d0
+        add.l   a2,d0
         CLAMP   d0,ROOM,-ROOM
         moveq   #0,d3
-        LINE    0,a1
-        LINE    1,a2
-        LINE    2,a3
-        LINE    3,a6
+        LINES   0,1,a1,a2
+        LINES   2,3,a3,a6
         tst.l   d3                      ; half of it, towards zero
         bpl.s   .half
         addq.l  #1,d3
