@@ -388,7 +388,6 @@ target_link_options(SurgeUI PRIVATE
     --no-entry
     -O2
     -flto
-    # Menus open inside the editor (insideEditor in SurgeUIBridge.cpp)
-    "-Wl,--wrap=_ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsE"
-    "-Wl,--wrap=_ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE"
+    "-Wl,--wrap=_ZThn32_N4juce14LookAndFeel_V232getParentComponentForMenuOptionsERKNS_9PopupMenu7OptionsE" # common/MenusInEditor.h
+    "-Wl,--wrap=_ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE" # withoutFileEntries in SurgeUIBridge.cpp
 )

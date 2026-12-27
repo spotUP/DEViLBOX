@@ -17,7 +17,9 @@ const ROOT = process.env.UI_BUILD_ROOT ?? resolve('public');
 
 async function load(file: string, factory: string): Promise<Exports> {
   const source = readFileSync(resolve(ROOT, `${file}.js`), 'utf8');
-  const create = new Function(`${source}\nreturn ${factory};`)() as (options: object) => Promise<Exports>;
+  // Dexed and amsynth refuse to start when they see Node, so the module gets no `process` and takes the global one for a page's.
+  Object.assign(process, { type: 'renderer' });
+  const create = new Function('process', `${source}\nreturn ${factory};`)() as (options: object) => Promise<Exports>;
   return create({ wasmBinary: readFileSync(resolve(ROOT, `${file}.wasm`)), print: () => {}, printErr: () => {} });
 }
 
@@ -32,6 +34,69 @@ const changedPixels = (a: Uint8Array, b: Uint8Array) => {
   for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++;
   return n;
 };
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+async function click(m: Exports, prefix: string, x: number, y: number) {
+  for (const step of ['move', 'down', 'up']) {
+    m[`_${prefix}_ui_on_mouse_${step}`](x, y, 0);
+    await wait(40);
+    m[`_${prefix}_ui_tick`]();
+  }
+  await wait(150);
+}
+
+// A menu without a parent was a second window: the page never drew it, and the clicks went to the editor behind it.
+describe('The menus of a plug-in view', () => {
+  type Place = [what: string, x: number, y: number, picks: boolean];
+  it.each<[string, string, string, string, string[], Place[]]>([
+    ['Dexed', 'dexed/DexedUI', 'createDexedUIModule', 'dexed', ['_dexedUIParamCallback', '_dexedUIMidiCallback'],
+      [['LFO wave', 603, 457, true], ['program list', 209, 560, true]]],
+    ['amsynth', 'amsynth/AmsynthUI', 'createAmsynthUIModule', 'amsynth', ['_amsynthUIParamCallback'],
+      [['oscillator 1 wave', 47, 28, true], ['oscillator 2 wave', 47, 118, true], ['portamento mode', 138, 363, true], ['keyboard mode', 232, 363, true]]],
+    ['Aelapse', 'aelapse/AelapseUI', 'createAelapseUIModule', 'aelapse', ['_aelapseUIParamCallback'],
+      [['delay time type', 80, 255, true], ['preset', 645, 25, true]]],
+    // An item of its main menu opens a further menu or a theme, which reports nothing
+    ['OB-Xf', 'obxf/OBXfUI', 'createOBXfUIModule', 'obxf', ['_obxfUIParamCallback'],
+      [['main menu', 71, 432, false], ['envelope legato', 101, 372, true]]],
+  ])('%s opens its menus inside the editor, closes them on a click beside them and takes the picked item', async (_, file, factory, prefix, callbacks, places) => {
+    const m = await load(file, factory);
+    m[`_${prefix}_ui_init`]();
+    let reported = 0;
+    for (const name of callbacks) win[name] = () => { reported++; };
+    // The Dexed page reads the values after a click instead of being told
+    const values = () => [m[`_${prefix}_ui_get_program`]?.(),
+      ...Array.from({ length: m[`_${prefix}_ui_get_param_count`]() }, (_, i) => m[`_${prefix}_ui_get_param`](i))];
+    const width = m[`_${prefix}_ui_get_width`]();
+    for (const [what, x, y, picks] of places) {
+      await click(m, prefix, 3, 3);
+      const closed = picture(m, prefix);
+      reported = 0;
+      const before = values();
+      await click(m, prefix, x, y);
+      const open = picture(m, prefix);
+      const drawn = changedPixels(closed, open);
+      expect(drawn, `${what}: no menu was drawn`).toBeGreaterThan(1500);
+      await click(m, prefix, 3, 3);
+      expect(changedPixels(closed, picture(m, prefix)), `${what}: still open`).toBeLessThan(drawn / 3);
+      expect([reported, values()], `${what}: changed without a pick`).toEqual([0, before]);
+      if (!picks) continue;
+
+      // The rows the menu covers at the clicked place, tried from the last one: the item that is on reports nothing.
+      const rows: number[] = [];
+      for (let row = 0; row < closed.length / 4 / width; row++) {
+        const at = (row * width + x) * 4;
+        if (changedPixels(closed.subarray(at, at + 40), open.subarray(at, at + 40))) rows.push(row);
+      }
+      const picked = () => reported > 0 || values().some((value, i) => value !== before[i]);
+      for (let row = rows[rows.length - 1] - 10; row > rows[0] && !picked(); row -= 12) {
+        await click(m, prefix, x, y);
+        await click(m, prefix, x, row);
+        if (!picked()) await click(m, prefix, 3, 3);
+      }
+      expect(picked(), `${what}: no item could be picked`).toBe(true);
+    }
+  }, 120000);
+});
 
 describe('Helm', () => {
   it('reads back and draws a value that was set', async () => {
@@ -238,6 +303,23 @@ describe('Surge', () => {
     const filterMenu = picture(m, 'surge');
     expect(changedPixels(beforeFilter, filterMenu)).toBeGreaterThan(20000);
     expect(changedPixels(leftOfFilter(beforeFilter), leftOfFilter(filterMenu))).toBeLessThan(2000);
+  }, 60000);
+
+  // A macro has no number in the engine, so the page gets the whole patch for it
+  it('hands the page the patch when a macro is dragged', async () => {
+    const m = await load('surge/SurgeUI', 'createSurgeUI');
+    m._surge_ui_init();
+    m._surge_ui_tick();
+    m._surge_ui_take_patch();
+    const SECOND = 1, x = 180, y = 520;
+    const before = m._surge_ui_get_param(SECOND);
+    m._surge_ui_on_mouse_move(x, y, 0);
+    m._surge_ui_on_mouse_down(x, y, 0);
+    for (let dx = 4; dx <= 40; dx += 4) m._surge_ui_on_mouse_move(x + dx, y, 16);
+    m._surge_ui_on_mouse_up(x + 40, y, 0);
+    expect(m._surge_ui_get_param(SECOND)).toBeGreaterThan(before + 0.1);
+    expect(m._surge_ui_take_patch()).toBeGreaterThan(1000);
+    expect(m._surge_ui_take_patch()).toBe(0);
   }, 60000);
 
   // A new effect type was queued for an audio thread the editor does not have: its parameters were lost and drawing it

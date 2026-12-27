@@ -33,6 +33,7 @@ static int g_fbHeight = FB_HEIGHT;
 extern "C" void juce_wasm_dispatch_messages();
 
 #include "../common/DirtyPaint.h"
+#include "../common/MenusInEditor.h"
 
 // ── ParamForwarder: catches JUCE param changes and sends to JS ──
 class ParamForwarder : public juce::AudioProcessorParameter::Listener
@@ -198,39 +199,21 @@ EMSCRIPTEN_KEEPALIVE
 void obxf_ui_on_mouse_down(int x, int y, int mods)
 {
     inputCame();
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, true), 0.0f, 0.0f, time);
+    sendMouse(g_editor, x, y, g_scale, modsFromJS(mods, true));
 }
 
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_on_mouse_up(int x, int y, int mods)
 {
     inputCame();
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, false), 0.0f, 0.0f, time);
+    sendMouse(g_editor, x, y, g_scale, modsFromJS(mods, false));
 }
 
 EMSCRIPTEN_KEEPALIVE
 void obxf_ui_on_mouse_move(int x, int y, int mods)
 {
     inputCame();
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, (mods & 16) != 0), 0.0f, 0.0f, time);
+    sendMouse(g_editor, x, y, g_scale, modsFromJS(mods, (mods & 16) != 0));
 }
 
 EMSCRIPTEN_KEEPALIVE

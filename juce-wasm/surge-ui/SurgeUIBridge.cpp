@@ -102,9 +102,8 @@ public:
 static MidiForwarder g_midiForwarder;
 
 #include "../common/DirtyPaint.h"
+#include "../common/MenusInEditor.h"
 
-// Surge opens its menus in windows of their own, which nothing draws here. The linker sends the calls to these
-// (--wrap in CMakeLists.txt), which open the menu inside the editor.
 // The patch menu also names the folders of a computer: there are none here, and a file or setting saved here is lost.
 static juce::PopupMenu withoutFileEntries(const juce::PopupMenu& menu)
 {
@@ -116,11 +115,6 @@ static juce::PopupMenu withoutFileEntries(const juce::PopupMenu& menu)
     for (juce::PopupMenu::MenuItemIterator it(menu); it.next();)
         if (!dropped.contains(it.getItem().text, true)) kept.addItem(it.getItem());
     return kept;
-}
-
-static juce::PopupMenu::Options insideEditor(const juce::PopupMenu::Options& options)
-{
-    return g_editor ? options.withParentComponent(g_editor) : options;
 }
 
 // Surge queues the effect, oscillator type and wavetable of a new value for its audio thread. No audio runs here: until
@@ -236,19 +230,13 @@ static int keyCodeFromJS(const juce::String& key)
 
 extern "C" {
 
-void __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsE(juce::PopupMenu*, const juce::PopupMenu::Options&);
-void __wrap__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsE(juce::PopupMenu* menu, const juce::PopupMenu::Options& options)
-{
-    __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsE(menu, insideEditor(options));
-}
-
 void __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE(
     juce::PopupMenu*, const juce::PopupMenu::Options&, std::function<void(int)>);
 void __wrap__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE(
     juce::PopupMenu* menu, const juce::PopupMenu::Options& options, std::function<void(int)> picked)
 {
     auto kept = withoutFileEntries(*menu);
-    __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE(&kept, insideEditor(options), std::move(picked));
+    __real__ZN4juce9PopupMenu13showMenuAsyncERKNS0_7OptionsENSt3__28functionIFviEEE(&kept, options, std::move(picked));
 }
 
 // The picture has the size of the window, which a skin sets.
@@ -409,15 +397,8 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 
 static void sendMouse(int x, int y, juce::ModifierKeys mods)
 {
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
     inputCame();
-    juce::ModifierKeys::currentModifiers = mods; // as a native window does; a menu picks nothing without it
-    const auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    juce::Desktop::setMousePosition(g_editor->localPointToGlobal(pos).roundToInt()); // some menus open at the pointer
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse, pos, mods, 0.0f, 0.0f,
-                           (juce::int64)juce::Time::currentTimeMillis());
+    sendMouse(g_editor, x, y, g_scale, mods);
 }
 
 EMSCRIPTEN_KEEPALIVE void surge_ui_on_mouse_down(int x, int y, int mods) { sendMouse(x, y, modsFromJS(mods, true)); }

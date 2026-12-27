@@ -29,6 +29,7 @@
 
 #include "PluginProcessor.h"
 #include "GUI/PluginEditor.h"
+#include "../common/MenusInEditor.h"
 
 // Default framebuffer dimensions — matches the reference plugin's editor size
 // (aelapse uses ~900x600 at 1x). If the editor reports different dimensions
@@ -66,6 +67,15 @@ public:
 };
 
 static ParamForwarder* g_paramForwarder = nullptr;
+
+// ── File dialogs ────────────────────────────────────────────────────────────
+
+// "Save / Load Preset" of the preset menu opened JUCE's own file dialog: a second window that the page never draws and
+// that blocks every click after it. The page has no files to give, so nothing opens.
+extern "C" void __wrap__ZN4juce11FileChooser11launchAsyncEiNSt3__28functionIFvRKS0_EEEPNS_20FilePreviewComponentE(
+    juce::FileChooser*, int, std::function<void(const juce::FileChooser&)>, juce::FilePreviewComponent*)
+{
+}
 
 // ── Exported C functions ────────────────────────────────────────────────────
 
@@ -113,6 +123,10 @@ static void aelapse_ui_init_common(float scale)
         int nativeH = g_editor->getHeight();
         if (nativeW <= 0) nativeW = FB_WIDTH;
         if (nativeH <= 0) nativeH = FB_HEIGHT;
+
+        // The plug-in lets clicks fall through its background. Here nothing lies behind it, and an open menu closes
+        // only on a click that a component takes.
+        g_editor->setInterceptsMouseClicks(true, true);
 
         // addToDesktop creates a ComponentPeer — required for mouse dispatch.
         g_editor->addToDesktop(0);
@@ -178,37 +192,19 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 EMSCRIPTEN_KEEPALIVE
 void aelapse_ui_on_mouse_down(int x, int y, int mods)
 {
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, true), 0.0f, 0.0f, time);
+    sendMouse(g_editor, x, y, g_scale, modsFromJS(mods, true));
 }
 
 EMSCRIPTEN_KEEPALIVE
 void aelapse_ui_on_mouse_up(int x, int y, int mods)
 {
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, false), 0.0f, 0.0f, time);
+    sendMouse(g_editor, x, y, g_scale, modsFromJS(mods, false));
 }
 
 EMSCRIPTEN_KEEPALIVE
 void aelapse_ui_on_mouse_move(int x, int y, int mods)
 {
-    if (!g_editor) return;
-    auto* peer = g_editor->getPeer();
-    if (!peer) return;
-    auto pos = juce::Point<float>((float)x / g_scale, (float)y / g_scale);
-    auto time = (juce::int64)juce::Time::currentTimeMillis();
-    peer->handleMouseEvent(juce::MouseInputSource::InputSourceType::mouse,
-                           pos, modsFromJS(mods, (mods & 16) != 0), 0.0f, 0.0f, time);
+    sendMouse(g_editor, x, y, g_scale, modsFromJS(mods, (mods & 16) != 0));
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -304,6 +300,11 @@ int aelapse_ui_get_springs_w() { auto* s = findSpringsLeaf(); return s ? static_
 
 EMSCRIPTEN_KEEPALIVE
 int aelapse_ui_get_springs_h() { auto* s = findSpringsLeaf(); return s ? static_cast<int>(s->getHeight() * g_scale) : 0; }
+
+// The page lays its springs canvas over the picture; an open menu is in the picture, so the page asks before it draws.
+EMSCRIPTEN_KEEPALIVE
+int aelapse_ui_menu_open()
+{ return juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0 ? 1 : 0; }
 
 // ── Cleanup ─────────────────────────────────────────────────────────────────
 
