@@ -69,8 +69,8 @@ static ur_u32 lines(void) {
 
 void tg_press(int raw) { queue[written % QUEUE] = (ur_u8)raw; written++; }
 
-/* No entry of the kit may run beside the mixer, so the keys come in here. */
-void tg_play_block(ur_u8 *out) {
+/* No entry of the kit may run beside the mixer, so the keys come in here. -> the raster lines it took */
+static ur_u32 timed_block(ur_u8 *out) {
   const ur_u32 from = lines();
   ur_u32 took;
   for (; taken != written; taken++) if (tg_key(&play, queue[taken % QUEUE])) {
@@ -80,12 +80,15 @@ void tg_play_block(ur_u8 *out) {
   tg_block(&play, out);
   tg_state[0]++;
   took = (lines() - from) & 0xFFFFFF;
-  if (settle) { settle--; missed = tg_state[1]; return; }
+  if (settle) { settle--; missed = tg_state[1]; return took; }
   sum += took;
   blocks++;
   if (took > highest) highest = took;
   if (sum > 1000000) { sum /= 2; blocks /= 2; } /* tenths() must stay in 32 bits */
+  return took;
 }
+
+void tg_play_block(ur_u8 *out) { tg_load(&play, timed_block(out) * 2, 625); } /* the overload rule; a block lasts 312.5 lines */
 
 int tg_setup(ur_u8 *arena, const ur_u8 *file, ur_u32 length) {
   ((ur_u8 *)tg_state)[100] = 255;
@@ -119,7 +122,7 @@ static ur_u32 tenths(ur_u32 raster, ur_u32 count) { return count ? raster * 2000
 
 static void picture(ur_u8 *chip) {
   static const char *const text[] = {
-    "UP ROUGH TING ON THE AMIGA: ENGINE TEST", "", "VOICES SOUNDING", "TEST VOICES", "SENT TO THE EFFECT", "SONG", "EFFECTS", "",
+    "UP ROUGH TING ON THE AMIGA: ENGINE TEST", "", "VOICES SOUNDING", "TEST VOICES", "SENT TO THE EFFECT", "SONG", "EFFECTS", "STOPPED FOR OVERLOAD",
     "CPU LOAD OF A BLOCK          AVERAGE        %     HIGHEST        %", "MISSED BLOCKS", "BLOCKS MEASURED", "",
     "ARROW UP, DOWN      MORE, FEWER TEST VOICES", "ARROW RIGHT, LEFT   MORE, FEWER OF THEM GO TO THE EFFECT",
     "F1 DELAY   F2 REVERB   F3 DISTORTION   F4 CHORUS   F5 FILTER   F6 COMPRESSOR",
@@ -145,6 +148,8 @@ void tg_show(ur_u8 *chip) {
   put(chip, 7, 23, "                                                       ");
   if (!play.effects) put(chip, 7, 23, "NONE");
   for (i = 0; i < 7; i++) if (play.effects >> i & 1) { const char *c; put(chip, 7, column, names[i]); for (c = names[i]; *c; c++) column++; }
+  put(chip, 8, 23, play.keep ? "RULE OFF (HELP)                                        " : play.stopped ? "                                                       " : "NONE (HELP: RULE OFF)                                  ");
+  for (i = 0, column = 23; i < 7; i++) if (play.stopped >> i & 1) { const char *c; put(chip, 8, column, names[i]); for (c = names[i]; *c; c++) column++; }
   number(chip, 9, 39, tenths(s, n), 5, 1);
   number(chip, 9, 60, tenths(h, 1), 5, 1);
   number(chip, 10, 20, m, 6, 0);
@@ -283,7 +288,7 @@ void tg_main(ur_u8 *arena, const ur_u8 *file, ur_u32 pcr) {
   }
 }
 
-/* The check of the tool, see tg_head.s. */
+/* The check of the tool, see tg_head.s. Without the overload rule: Musashi's clock is not that of a 68060, so the rule would stop effects by chance. */
 void tg_host_picture(ur_u8 *chip) { picture(chip); tg_show(chip); }
-void tg_host_blocks(ur_u8 *out, int count) { for (; count; count--, out += TG_CHANNELS * TG_BLOCK) tg_play_block(out); }
+void tg_host_blocks(ur_u8 *out, int count) { for (; count; count--, out += TG_CHANNELS * TG_BLOCK) timed_block(out); }
 ur_u32 tg_host_memory(int which) { return which ? play.kit.free - play.kit.base : play.kit.samples - play.kit.base; }

@@ -29,6 +29,7 @@ byte for Paula with the browser's build of the same sources. The tool makes all 
 | F8 | All effects off. |
 | F9 | Song on or off. |
 | F10 | Measure anew. |
+| Help | The overload rule off or on. |
 | Esc | Silence. |
 
 ## The load meter
@@ -36,6 +37,18 @@ byte for Paula with the browser's build of the same sources. The tool makes all 
 CIA B counts raster lines of 64 microseconds around each block. A block of 572 samples lasts 312.5 lines (20 ms), so one line is
 0.32 %. Average, highest and missed blocks start again 8 blocks after each change, so the start of the voices is not in the numbers.
 The time is that of the whole sound interrupt's work: keys, song, kit and effects. The screen text is drawn outside it.
+
+## The overload rule
+
+When a block took longer than it sounds, or the smoothed load is over 15/16 of a block, the effect that was switched on last is
+stopped (it fades out in 10 ms); voices and older effects play on. Still too much 4 blocks later: the next newest. The screen and
+the result file name the stopped effects; the setting of the person stays. The one stopped last comes back first, when the smoothed
+load plus what its stop saved (measured over those 4 blocks, half a block at most) has been under 3/4 of a block for 2 s without a
+break. A return that is stopped again within that time takes the block that ran over as its cost and doubles the wait, up to
+64 s; a key that changes the load makes it 2 s again. Help, or `KEEP` from a shell, switches the rule off: use it to measure a
+load over 100 %. The rule is `tg_load` in `tg_play.c`; the byte check never calls it. On the Mac, with a forced load:
+
+    cc -Wall -Wextra -DHS_VOICES=0 -DHV_SIZE=2 -I../core -o <folder>/tg_over_check tg_over_check.c tg_play.c && <folder>/tg_over_check
 
 ## Kit file
 
@@ -55,9 +68,9 @@ hardware is touched directly. Esc, the close gadget or Ctrl-C end it, and all is
 
 From a shell it needs no key and shows no requester:
 
-    UpRoughTingMT EFFECTS=25 VOICES=8 SENT=3 SECONDS=30 SONG
+    UpRoughTingMT EFFECTS=25 VOICES=8 SENT=3 SECONDS=30 SONG KEEP
 
-`EFFECTS` takes the digits of F1 to F7 (25 = Reverb and Filter), `VOICES` and `SENT` are the arrow keys, `SONG` is F9, and after `SECONDS`
+`EFFECTS` takes the digits of F1 to F7 (25 = Reverb and Filter), `VOICES` and `SENT` are the arrow keys, `SONG` is F9, `KEEP` switches the overload rule off (Help), and after `SECONDS`
 it ends by itself (without it: until Esc). `AHEAD` is the number of blocks made before they sound, 2 to 8, 2 without it: a key is heard
 `AHEAD` - 1 to `AHEAD` blocks of 20 ms later (20 to 40 ms at 2), and each block more lets another task hold the processor 20 ms longer. The result is printed and written to `T:UpRoughTing-Result.txt`; an error is one line
 `FAILED: ...` in the same file and return code 20.

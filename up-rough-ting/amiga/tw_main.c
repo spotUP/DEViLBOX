@@ -19,8 +19,8 @@
 #include "tg_play.h"
 
 #define NAME "T:UpRoughTing-Result.txt"
-#define TEMPLATE "EFFECTS/K,VOICES/K/N,SENT/K/N,SECONDS/K/N,SONG/S,AHEAD/K/N"
-enum { ARENA = 0x200000, STACK = 0x10000, MOST = 8, CHIP = MOST * TG_CHANNELS * TG_BLOCK, QUEUE = 32, SETTLE = 8, LETTERS = 2048, ROWS = 15, COLUMNS = 76 };
+#define TEMPLATE "EFFECTS/K,VOICES/K/N,SENT/K/N,SECONDS/K/N,SONG/S,AHEAD/K/N,KEEP/S"
+enum { ARENA = 0x200000, STACK = 0x10000, MOST = 8, CHIP = MOST * TG_CHANNELS * TG_BLOCK, QUEUE = 32, SETTLE = 8, LETTERS = 2048, ROWS = 16, COLUMNS = 76 };
 enum { PRIORITY = 5 };     /* over the shells and the Workbench (0), under input.device (20): the pointer and the network stay alive */
 enum { PRECEDENCE = -50 }; /* what the ROM Kernel Manual names for music: a program that asks higher gets the channels */
 enum { D0, D1, D2, D3, A0, A1, A2, A3 };
@@ -158,6 +158,7 @@ static ur_u32 now(void) {
 static void anew(void) {
   sum = blocks = highest = missed = measured = busy = gap = turn = drew = woke = 0;
   least = (ur_u32)ahead;
+  play.ever = play.stops = 0;
   settle = SETTLE; /* the start of the voices is not what a case costs */
 }
 
@@ -168,6 +169,7 @@ static void render(int n) {
   ur_u32 took;
   if (block(chip + n * TG_CHANNELS * TG_BLOCK)) anew();
   took = now() - from;
+  tg_load(&play, took, step); /* the overload rule: also while the numbers settle, a block that runs over is a missed one */
   made++;
   if (settle) { settle--; since = now(); return; }
   sum += took;
@@ -193,6 +195,12 @@ static char *figures(char *to) {
       (ur_u32)(play.sent < play.voices ? play.sent : play.voices), (ur_u32)(play.song ? "plays" : "off"));
   ADD(to, "Effects: %s", (ur_u32)(play.effects ? "" : "none"));
   for (i = 0; i < 7; i++) if (play.effects >> i & 1) ADD(to, "%s", (ur_u32)names[i]);
+  ADD(to, "\nStopped for overload now: %s", (ur_u32)(play.keep ? "the rule is off (Help)" : play.stopped ? "" : "none"));
+  for (i = 0; i < 7; i++) if (play.stopped >> i & 1) ADD(to, "%s", (ur_u32)names[i]);
+  if (play.stops) {
+    ADD(to, "%s%ld times: ", (ur_u32)(play.stopped ? "- in all " : " - in all "), (ur_u32)play.stops);
+    for (i = 0; i < 7; i++) if (play.ever >> i & 1) ADD(to, "%s", (ur_u32)names[i]);
+  }
   ADD(to, "\nLoad of a block: average %ld.%ld %%, highest %ld.%ld %%\n", average / 10, average % 10, high / 10, high % 10);
   ADD(to, "Missed blocks %ld, blocks measured %ld\n", missed, measured);
   ADD(to, "Time outside the work for blocks %ld.%ld %% of the time on the wall%s\n", spare / 10, spare % 10,
@@ -207,7 +215,7 @@ static char *figures(char *to) {
 
 static void show(struct Window *w) {
   static const char keys[] = "\nArrow up, down: test voices. Arrow right, left: of them sent to the effect\n"
-    "F1 Delay  F2 Reverb  F3 Distortion  F4 Chorus  F5 Filter  F6 Compressor\nF7 Phaser  F8 all effects off  F9 song  F10 measure anew\n"
+    "F1 Delay  F2 Reverb  F3 Distortion  F4 Chorus  F5 Filter  F6 Compressor\nF7 Phaser  F8 all effects off  F9 song  F10 measure anew  Help overload rule\n"
     "Pads: the key rows from 1, Q, A and Z are the groups A, B, C and D\nPads of C and D are loops: the same key stops them\n"
     "Del: silence. Esc or the close gadget: end";
   struct RastPort *rp = w->RPort;
@@ -330,7 +338,7 @@ static const char *session(visit *v) {
   const ur_u32 tags[] = {WA_Title, (ur_u32)"Up Rough Ting", WA_InnerWidth, COLUMNS * font->tf_XSize + 8u, WA_InnerHeight, ROWS * font->tf_YSize + 4u,
     WA_IDCMP, IDCMP_RAWKEY | IDCMP_CLOSEWINDOW, WA_Flags, WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_CLOSEGADGET | WFLG_ACTIVATE | WFLG_NOCAREREFRESH, TAG_END};
   const ur_u32 child[] = {NP_Entry, (ur_u32)draw, NP_Name, (ur_u32)"Up Rough Ting window", NP_Priority, 0, NP_StackSize, 4 * LETTERS, TAG_END};
-  ur_u32 arg[6] = {0}, ran = 0, file;
+  ur_u32 arg[7] = {0}, ran = 0, file;
   struct Task *me = FindTask(0);
   struct Window *w;
   const char *why, *s;
@@ -370,6 +378,7 @@ static const char *session(visit *v) {
     for (i = count((const ur_u32 *)arg[2], TG_TEST_VOICES); i; i--) tg_key(&play, 0x4E);
     for (i = count((const ur_u32 *)arg[1], TG_TEST_VOICES); i; i--) tg_key(&play, 0x4C);
     if (arg[4]) tg_key(&play, 0x58);
+    if (arg[6]) tg_key(&play, 0x5F); /* as Help: no effect is stopped, for measuring a load over 100 % */
     anew();
     shown = w;
     drawing = 1;
@@ -391,7 +400,9 @@ static const char *session(visit *v) {
     to = figures(to);
     ADD(to, "%s", (ur_u32)"The load is the time from the start to the end of the work for a block (keys, song, kit, effects), read from the\n"
         "E clock, against the time a block sounds. Interrupts and tasks of a higher priority that ran meanwhile are in it.\n"
-        "Time outside the work is spare time only when no block was missed. A missed block: Paula ran dry, then a pause of 20 ms.\n");
+        "Time outside the work is spare time only when no block was missed. A missed block: Paula ran dry, then a pause of 20 ms.\n"
+        "Stopped for overload: a block took longer than it sounds or the load was over 94 %, so the effect switched on last was\n"
+        "stopped; it comes back by itself after 2 s with room for it. The load above is with those effects stopped. KEEP: no rule.\n");
     if ((file = Open(NAME, MODE_NEWFILE))) {
       Write(file, text, to - text);
       Close(file);

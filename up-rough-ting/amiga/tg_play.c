@@ -69,12 +69,17 @@ static int pad_of(int raw) {
   return raw == 0x44 ? 35 : raw == 0x40 ? 46 : raw == 0x61 ? 47 : -1;
 }
 
+static void run_effects(tg_play *t) { ur_set(&t->kit, UR_BLOCK_MASTER, 0, UR_MASTER_EFFECTS, t->effects & ~t->stopped); }
+
 static void set_effects(tg_play *t, int effects) {
+  int i;
+  for (i = 0; i < 7; i++) if (effects & ~t->effects & 1 << i) t->turn[i] = ++t->turns;
   t->effects = effects;
-  ur_set(&t->kit, UR_BLOCK_MASTER, 0, UR_MASTER_EFFECTS, effects);
+  t->stopped &= effects;
+  run_effects(t);
 }
 
-int tg_key(tg_play *t, int raw) {
+static int key(tg_play *t, int raw) {
   ur_kit *k = &t->kit;
   const int key = raw & 127, pad = pad_of(key);
   if (raw & 128) {
@@ -91,6 +96,11 @@ int tg_key(tg_play *t, int raw) {
       if (!t->song) ur_song_stop(k);
       return 1;
     case 0x59: return 1;                                          /* F10 */
+    case 0x5F:                                                    /* Help: the overload rule off or on */
+      t->keep = !t->keep;
+      t->stopped = t->window = 0;
+      run_effects(t);
+      return 1;
     case 0x4C: if (t->voices < TG_TEST_VOICES) t->voices++; break; /* the four arrows: up, down, right, left */
     case 0x4D: if (t->voices) t->voices--; break;
     case 0x4E: if (t->sent < TG_TEST_VOICES) t->sent++; break;
@@ -105,6 +115,54 @@ int tg_key(tg_play *t, int raw) {
   }
   set_test(t);
   return 1;
+}
+
+int tg_key(tg_play *t, int raw) {
+  const int changed = key(t, raw);
+  if (changed) t->again = 0, t->calm = t->trial = 0; /* the person changed the load: the rule waits its shortest time again */
+  return changed;
+}
+
+enum { HOLD = 100, WINDOW = 4, AGAIN = 5 };
+
+void tg_load(tg_play *t, ur_u32 took, ur_u32 whole) {
+  int i, pick = -1;
+  if (t->keep) return;
+  if (t->trial) t->trial--;
+  if (t->window) { /* an effect has just stopped, and its first block still fades it out: the load before, less the load now, is its cost */
+    if (--t->window < WINDOW - 1) t->after += took;
+    if (t->window) return;
+    t->load8 = t->after * 8 / (WINDOW - 1);
+    t->cost[t->last] = t->before > t->load8 / 8 ? t->before - t->load8 / 8 : 0;
+    if (t->cost[t->last] > whole / 2) t->cost[t->last] = whole / 2; /* a load that fell by itself meanwhile must not keep it off for ever: under 1/4 it is always tried */
+    return;
+  }
+  t->load8 = t->load8 - t->load8 / 8 + took;
+  if (took > whole || t->load8 > whole * 15 / 2) {
+    t->calm = 0;
+    for (i = 0; i < 7; i++) if ((t->effects & ~t->stopped) >> i & 1 && (pick < 0 || t->turn[i] > t->turn[pick])) pick = i;
+    if (pick < 0) return; /* voices alone are too much: nothing to stop */
+    t->before = t->load8 / 8;
+    if (t->trial && pick == t->last) { /* it came back too early */
+      if (took > t->before) t->before = took;
+      if (t->again < AGAIN) t->again++;
+    }
+    t->stopped |= 1 << pick;
+    t->ever |= 1 << pick;
+    t->stops++;
+    t->window = WINDOW;
+    t->after = t->trial = 0;
+  } else {
+    for (i = 0; i < 7; i++) if (t->stopped >> i & 1 && (pick < 0 || t->turn[i] < t->turn[pick])) pick = i;
+    if (pick < 0) return;
+    if (t->load8 / 8 + t->cost[pick] >= whole * 3 / 4) { t->calm = 0; return; }
+    if (++t->calm < (ur_u32)HOLD << t->again) return;
+    t->stopped &= ~(1 << pick);
+    t->calm = 0;
+    t->trial = (ur_u32)HOLD << t->again;
+  }
+  t->last = pick;
+  run_effects(t);
 }
 
 static int plays(int lane, int row) { return song[lane].bars >> (SONG_BARS - 1 - row / ROWS) & 1 && song[lane].rows >> (ROWS - 1 - row % ROWS) & 1; }
