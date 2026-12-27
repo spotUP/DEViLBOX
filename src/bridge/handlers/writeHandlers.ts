@@ -501,20 +501,21 @@ export function moveCursor(params: Record<string, unknown>): Record<string, unkn
 }
 
 export function selectRange(params: Record<string, unknown>): Record<string, unknown> {
-  const cursor = useCursorStore.getState();
-  const startCh = params.startChannel as number;
+  const startChannel = params.startChannel as number;
   const startRow = params.startRow as number;
-  const endCh = params.endChannel as number;
+  const endChannel = params.endChannel as number;
   const endRow = params.endRow as number;
+  const error = cellTargetError(undefined, startChannel, [startRow, endRow]) ?? cellTargetError(undefined, endChannel);
+  if (error) return { error };
 
-  // Move cursor to start, begin selection, extend to end
-  cursor.moveCursorToChannel(startCh);
+  const cursor = useCursorStore.getState();
+  cursor.moveCursorToChannel(startChannel);
   cursor.moveCursorToRow(startRow);
-  cursor.startSelection();
-  cursor.updateSelection(endCh, endRow);
-  cursor.endSelection();
+  // Whole cells, as select_all; endSelection would pull the end back to the cursor (it is the keyboard's Shift+select).
+  cursor.selectPattern();
+  useCursorStore.setState((s) => ({ selection: s.selection && { ...s.selection, startChannel, startRow, endChannel, endRow } }));
 
-  return { ok: true };
+  return { ok: true, startChannel, startRow, endChannel, endRow };
 }
 
 export function selectAll(): Record<string, unknown> {
