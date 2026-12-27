@@ -71,10 +71,23 @@ static ParamForwarder* g_paramForwarder = nullptr;
 // ── File dialogs ────────────────────────────────────────────────────────────
 
 // "Save / Load Preset" of the preset menu opened JUCE's own file dialog: a second window that the page never draws and
-// that blocks every click after it. The page has no files to give, so nothing opens.
+// that blocks every click after it. The page is asked instead: it calls aelapse_ui_save_preset / aelapse_ui_load_preset.
 extern "C" void __wrap__ZN4juce11FileChooser11launchAsyncEiNSt3__28functionIFvRKS0_EEEPNS_20FilePreviewComponentE(
-    juce::FileChooser*, int, std::function<void(const juce::FileChooser&)>, juce::FilePreviewComponent*)
+    juce::FileChooser*, int flags, std::function<void(const juce::FileChooser&)>, juce::FilePreviewComponent*)
 {
+    EM_ASM({
+        if (typeof window !== 'undefined' && window._aelapseUIPresetCallback)
+            window._aelapseUIPresetCallback($0);
+    }, (flags & juce::FileBrowserComponent::saveMode) != 0 ? 1 : 0);
+}
+
+static aelapse::PluginProcessor* plugin() { return static_cast<aelapse::PluginProcessor*>(g_processor); }
+
+// The plug-in reads and writes presets as files only; this one lies in the module's own memory.
+static juce::File presetFile(const juce::String& name)
+{
+    const auto legal = juce::File::createLegalFileName(name);
+    return juce::File("/tmp").getChildFile((legal.isEmpty() ? juce::String("preset") : legal) + ".preset");
 }
 
 // ── Exported C functions ────────────────────────────────────────────────────
@@ -228,7 +241,7 @@ void aelapse_ui_set_param(int index, float value)
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
     if (index >= 0 && index < params.size())
-        params[index]->setValue(value);
+        params[index]->setValueNotifyingHost(value); // setValue alone reaches neither the knobs nor a saved preset
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -256,6 +269,48 @@ void aelapse_ui_set_program(int p) { if (g_processor) g_processor->setCurrentPro
 
 EMSCRIPTEN_KEEPALIVE
 int aelapse_ui_get_program_count() { return g_processor ? g_processor->getNumPrograms() : 0; }
+
+// ── Preset files ────────────────────────────────────────────────────────────
+
+EMSCRIPTEN_KEEPALIVE
+const char* aelapse_ui_preset_name()
+{
+    static juce::String name;
+    name = g_processor ? presetFile(plugin()->getPresetManager().getPresetName()).getFileNameWithoutExtension() : juce::String();
+    return name.toRawUTF8();
+}
+
+// The text of the preset file, empty when it could not be written.
+EMSCRIPTEN_KEEPALIVE
+const char* aelapse_ui_save_preset()
+{
+    static juce::String text;
+    text = {};
+    if (g_processor)
+    {
+        auto& presets = plugin()->getPresetManager();
+        const auto file = presetFile(presets.getPresetName());
+        file.deleteFile();
+        presets.savePresetToFile(file);
+        text = file.loadFileAsString();
+        file.deleteFile();
+    }
+    return text.toRawUTF8();
+}
+
+EMSCRIPTEN_KEEPALIVE
+int aelapse_ui_load_preset(const char* name, const char* text)
+{
+    if (!g_processor) return 0;
+    const auto content = juce::String::fromUTF8(text);
+    const auto xml = juce::parseXML(content);
+    if (xml == nullptr || !xml->hasTagName(plugin()->getAPVTS().state.getType())) return 0;
+    const auto file = presetFile(juce::String::fromUTF8(name));
+    if (!file.replaceWithText(content)) return 0;
+    plugin()->getPresetManager().loadPresetFromFile(file);
+    file.deleteFile();
+    return 1;
+}
 
 // ── Springs overlay bounds ──────────────────────────────────────────────────
 // Returns the editor-relative bounds [x, y, w, h] of the SpringsGL stub

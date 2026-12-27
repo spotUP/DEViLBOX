@@ -149,6 +149,9 @@ set(EXPORTED_FUNCS
     "_aelapse_ui_get_springs_w"
     "_aelapse_ui_get_springs_h"
     "_aelapse_ui_menu_open"
+    "_aelapse_ui_preset_name"
+    "_aelapse_ui_save_preset"
+    "_aelapse_ui_load_preset"
     "_malloc"
     "_free"
 )
@@ -164,7 +167,7 @@ set_target_properties(AelapseUI PROPERTIES
 
 target_link_options(AelapseUI PRIVATE
     "-Wl,--wrap=_ZThn32_N4juce14LookAndFeel_V232getParentComponentForMenuOptionsERKNS_9PopupMenu7OptionsE" # common/MenusInEditor.h
-    "-Wl,--wrap=_ZN4juce11FileChooser11launchAsyncEiNSt3__28functionIFvRKS0_EEEPNS_20FilePreviewComponentE" # no file dialogs
+    "-Wl,--wrap=_ZN4juce11FileChooser11launchAsyncEiNSt3__28functionIFvRKS0_EEEPNS_20FilePreviewComponentE" # the page saves and opens the files
     "SHELL:-s WASM=1"
     "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME='createAelapseUIModule'"

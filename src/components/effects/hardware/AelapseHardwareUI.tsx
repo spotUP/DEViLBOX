@@ -24,10 +24,12 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { AelapseSpringsRenderer, springsCoveredByMenu } from '@/engine/effects/AelapseSpringsRenderer';
 import { AelapseEffect } from '@/engine/effects/AelapseEffect';
 import { useAudioStore } from '@/stores/useAudioStore';
+import { pickFileBytes } from '@/utils/pickFileBytes';
+import { loadAelapsePreset, saveAelapsePreset, type AelapsePresetModule } from './aelapsePreset';
 
 // ─── WASM module shape ─────────────────────────────────────────────────────
 
-interface AelapseUIModule {
+interface AelapseUIModule extends AelapsePresetModule {
   _aelapse_ui_init: () => void;
   _aelapse_ui_init_scaled: (scale: number) => void;
   _aelapse_ui_tick: () => void;
@@ -39,8 +41,6 @@ interface AelapseUIModule {
   _aelapse_ui_on_mouse_move: (x: number, y: number, mods: number) => void;
   _aelapse_ui_on_mouse_wheel: (x: number, y: number, dx: number, dy: number) => void;
   _aelapse_ui_set_param: (index: number, value: number) => void;
-  _aelapse_ui_get_param: (index: number) => number;
-  _aelapse_ui_get_param_count: () => number;
   _aelapse_ui_get_springs_x: () => number;
   _aelapse_ui_get_springs_y: () => number;
   _aelapse_ui_get_springs_w: () => number;
@@ -165,6 +165,12 @@ export interface AelapseHardwareUIProps {
    */
   onUpdateParameter?: (paramIndex: number, normalizedValue: number) => void;
 
+  /** The effect's own values (0..1, by JUCE index; null = not one of the effect's), shown when the view opens. */
+  getEffectValues?: () => (number | null)[];
+
+  /** Called once with all values (0..1, by JUCE index) when a preset file was loaded. */
+  onLoadPreset?: (values: number[]) => void;
+
   /**
    * Source of the RMS ring buffer for the springs shader overlay. Called on
    * every animation frame; should return a Float32Array of 256 floats plus
@@ -181,6 +187,8 @@ export interface AelapseHardwareUIProps {
 
 export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
   onUpdateParameter,
+  getEffectValues,
+  onLoadPreset,
   getRMSSnapshot,
   effectId,
 }) => {
@@ -209,6 +217,10 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
   // module must be initialized exactly once.
   const onUpdateParameterRef = useRef(onUpdateParameter);
   onUpdateParameterRef.current = onUpdateParameter;
+  const getEffectValuesRef = useRef(getEffectValues);
+  getEffectValuesRef.current = getEffectValues;
+  const onLoadPresetRef = useRef(onLoadPreset);
+  onLoadPresetRef.current = onLoadPreset;
   const getRMSSnapshotRef = useRef(getRMSSnapshot);
   getRMSSnapshotRef.current = getRMSSnapshot;
 
@@ -364,13 +376,43 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
         );
 
         // Param callback: JUCE UI → JS → onUpdateParameter prop (via ref).
+        // Values the page itself puts into the view are not knob moves.
+        let muted = false;
+        const quietly = <T,>(change: () => T): T => {
+          muted = true;
+          try { return change(); } finally { muted = false; }
+        };
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._aelapseUIParamCallback = (paramIndex: number, normalizedValue: number) => {
-          onUpdateParameterRef.current?.(paramIndex, normalizedValue);
+          if (!muted) onUpdateParameterRef.current?.(paramIndex, normalizedValue);
         };
         eventCleanups.push(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._aelapseUIParamCallback;
+        });
+
+        const showEffectValues = () => quietly(() => getEffectValuesRef.current?.().forEach((value, i) => {
+          if (value !== null) m._aelapse_ui_set_param(i, value);
+        }));
+        showEffectValues();
+
+        // Save Preset / Load Preset of the preset menu, sent by the bridge in place of a file dialog.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (window as any)._aelapseUIPresetCallback = (save: number) => {
+          if (save) {
+            showEffectValues(); // the effect may have been changed outside the view
+            saveAelapsePreset(m);
+            return;
+          }
+          pickFileBytes('.preset', (bytes, name) => {
+            if (cancelled) return;
+            const values = quietly(() => loadAelapsePreset(m, name, bytes));
+            if (values) onLoadPresetRef.current?.(values);
+          });
+        };
+        eventCleanups.push(() => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          delete (window as any)._aelapseUIPresetCallback;
         });
 
         // Wire the springs overlay. Reads the current coils/shape/radius
