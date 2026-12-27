@@ -42,23 +42,12 @@ int pt2_init(int sampleRate)
     memset(&cursor, 0, sizeof(cursor_t));
     memset(&audio, 0, sizeof(audio_t));
 
-    audio.outputRate = (uint32_t)sampleRate;
-    audio.oversamplingFlag = (sampleRate < 96000);
-
-    // Initialize Paula emulator
-    paulaSetup((double)sampleRate, MODEL_A500);
-
-    // Generate BPM timing tables
-    generateBpmTable((double)sampleRate, false);
-
-    // Set default BPM (125)
-    audio.samplesPerTickInt = audio.samplesPerTickIntTab[125 - MIN_BPM];
-    audio.samplesPerTickFrac = audio.samplesPerTickFracTab[125 - MIN_BPM];
-    audio.tickSampleCounter = 0;
-    audio.tickSampleCounterFrac = 0;
-
-    // Default stereo separation (Amiga panning)
-    audioSetStereoSeparation(100);
+    // Upstream setup: allocates the mix buffers and runs Paula at twice the rate when oversampling
+    loadConfig();
+    config.soundFrequency = (uint32_t)sampleRate;
+    config.amigaModel = MODEL_A500;
+    config.stereoSeparation = 100;
+    if (!setupAudio()) return 0;
 
     // Set default editor state
     editor.editMoveAdd = 1;
@@ -494,7 +483,6 @@ EMSCRIPTEN_KEEPALIVE
 void pt2_set_amiga_model(int model)
 {
     setAmigaFilterModel((uint8_t)model);
-    paulaSetup((double)audio.outputRate, (uint32_t)model);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -507,6 +495,7 @@ EMSCRIPTEN_KEEPALIVE
 void pt2_set_oversampling(int on)
 {
     audio.oversamplingFlag = on ? true : false;
+    paulaSetup(audio.oversamplingFlag ? audio.outputRate * 2.0 : audio.outputRate, audio.amigaModel);
 }
 
 // ─── Module Saving ──────────────────────────────────────────────────────────
