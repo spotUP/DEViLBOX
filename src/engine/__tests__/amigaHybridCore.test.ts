@@ -2143,3 +2143,66 @@ describe.skipIf(!TOOLS)('Amiga hybrid frozen voice on the Musashi host', () => {
     expect(hash.digest('hex')).toBe(expected);
   });
 });
+
+/**
+ * A voice in the centre (left gain = right gain) takes one gain multiply and writes the product to both sides. The
+ * core without the four picks runs the stereo loops of before 2026-12-27; every pan has to give their bytes.
+ */
+describe.skipIf(!TOOLS)('Amiga hybrid centre voices on the Musashi host', () => {
+  const CORE_DIR = resolve(ROOT, 'amiga-hybrid/core');
+  const PICK = /^\s+beq\.[sw]\s+\.\w+Centre\b.*\n/gm, OTHER = /add\.l\s+d\d,\((a\d)\)\+\s+; the other side/g;
+  /** In the order of hy_core.s: the loop each "other side" write belongs to. */
+  const WRITES = ['postDriveCentre', 'directPlainCentre', 'directInterpolatedCentre', 'postGainCentre'];
+  let before: Buffer;
+  const broken: Buffer[] = [];
+  const assemble = (name: string, text: string) => {
+    writeFileSync(join(dir, `${name}.s`), text);
+    execFileSync(VASM, ['-quiet', '-m68020', '-no-opt', '-Fbin', `-I${CORE_DIR}`, '-o', join(dir, name), join(dir, `${name}.s`)]);
+    return readFileSync(join(dir, name));
+  };
+  beforeAll(() => {
+    const text = readFileSync(join(CORE_DIR, 'hy_core.s'), 'utf8');
+    expect(text.match(PICK)?.length).toBe(WRITES.length);
+    expect(text.match(OTHER)?.length).toBe(WRITES.length);
+    before = assemble('before', text.replace(PICK, ''));
+    // deliberately wrong: write k leaves its side out
+    WRITES.forEach((_, k) => { let n = 0; broken.push(assemble(`broken${k}`, text.replace(OTHER, (all, a: string) => (n++ === k ? `addq.l #4,${a}` : all)))); });
+  });
+
+  const wave = Array.from({ length: 64 }, (_, i) => Math.round(100 * Math.sin(i * 0.7) + 20 * Math.sin(i * 2.3)));
+  /** The Paula bytes of one block per pan; the pan is patch byte 1, set before each block. */
+  function bytes(using: Buffer | undefined, patch: Patch, send: boolean, pans: number[]): Buffer {
+    const keep = core;
+    core = using;
+    try {
+      const ram = song([{ sample: wave, loop: 64, patch }]);
+      if (send) {
+        ram[SONG + 0x19] = 1; // delay 1
+        ram.writeUInt32BE(0x180, SONG + 0x30);
+        ram.set([1, 3, 128], SONG + 0x180);
+        ram[SONG + 0x180 + 16] = 255; // master level
+      }
+      const r = run(ram, [init(), noteOn(0, 1, 52), ...pans.flatMap((pan, b) => [[0x1000 + ENTRY.setParam, WORK, 0, 0, 0, 0, 0, PATCH.pan, pan],
+        [0x1000 + ENTRY.mixBlock, WORK, ...OUT.map((o) => o + b * BLOCK)]])]);
+      return Buffer.concat(OUT.map((o) => r.ram.subarray(o, o + pans.length * BLOCK)));
+    } finally { core = keep; }
+  }
+  const CENTRE = [128, 128, 128], NEAR = [127, 129, 127], THROUGH = [120, 124, 128, 128, 132, 136];
+
+  it.each([
+    ['directPlainCentre', { switches: 0 }, false],
+    ['directInterpolatedCentre', { switches: 1 }, false],
+    ['postGainCentre', { switches: 1, delay1: 255 }, true],
+    ['postDriveCentre', { switches: 4, drive: 160 }, false],
+    ['postDriveCentre', { switches: 5, drive: 160, delay1: 255 }, true],
+  ] as const)('%s plays the bytes of the stereo loop: centre, beside the centre and through it (%o)', (loop, patch, send) => {
+    const old = (pans: number[]) => bytes(before, patch, send, pans);
+    for (const pans of [CENTRE, NEAR, THROUGH]) expect(bytes(core, patch, send, pans).equals(old(pans)), pans.join()).toBe(true);
+    expect(old(NEAR).subarray(0, BLOCK * 4).equals(old(CENTRE).subarray(0, BLOCK * 4))).toBe(false); // the pan byte is heard
+    WRITES.forEach((name, k) => {
+      // only the wrong form of this voice's own loop is heard, and only in the centre
+      expect(bytes(broken[k], patch, send, CENTRE).equals(old(CENTRE)), `${name} wrong, centre`).toBe(name !== loop);
+      expect(bytes(broken[k], patch, send, NEAR).equals(old(NEAR)), `${name} wrong, beside`).toBe(true);
+    });
+  });
+});

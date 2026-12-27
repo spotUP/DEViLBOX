@@ -176,6 +176,22 @@
       ],
       "total": { "68060": 12, "68040": 45, "68030": 96, "68020": 99 }
     },
+    "directPlainCentre": {
+      "name": "Sample, plain, centre: one product to both sides of the stereo bus",
+      "written": true,
+      "instructions": [
+        { "op": "move.b (a0,d0.l),d2", "class": "loadIndexed" },
+        { "op": "add.l d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "lsl.w #8,d2", "class": "shift" },
+        { "op": "muls.w d4,d2", "class": "mulsW" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 9, "68040": 28, "68030": 66, "68020": 70 }
+    },
     "directBoth": {
       "name": "Sample, interpolated, to the stereo buses of two work memories (hy_mix_two)",
       "written": true,
@@ -234,6 +250,30 @@
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
       "total": { "68060": 21, "68040": 73, "68030": 158, "68020": 163 }
+    },
+    "directInterpolatedCentre": {
+      "name": "Sample, interpolated, centre: one product to both sides of the stereo bus",
+      "written": true,
+      "instructions": [
+        { "op": "move.b (a0,d0.l),d2", "class": "loadIndexed" },
+        { "op": "move.b 1(a0,d0.l),d3", "class": "loadIndexed" },
+        { "op": "move.w d1,d7", "class": "move" },
+        { "op": "add.w d5,d1", "class": "alu" },
+        { "op": "addx.l d6,d0", "class": "alu" },
+        { "op": "ext.w d2", "class": "ext" },
+        { "op": "ext.w d3", "class": "ext" },
+        { "op": "sub.w d2,d3", "class": "alu" },
+        { "op": "lsr.w #8,d7", "class": "shift" },
+        { "op": "muls.w d7,d3", "class": "mulsW" },
+        { "op": "lsl.w #8,d2", "class": "shift" },
+        { "op": "add.w d3,d2", "class": "alu" },
+        { "op": "muls.w (a5),d2", "class": "mulsWMem" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d2,(a1)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 18, "68040": 56, "68030": 124, "68020": 129 }
     },
     "sourcePlain": {
       "name": "Sample, plain, to scratch",
@@ -605,6 +645,19 @@
       ],
       "total": { "68060": 9, "68040": 39, "68030": 93, "68020": 98 }
     },
+    "postGainCentre": {
+      "name": "Gain of a centre voice: one product to both sides",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a1)+,d3", "class": "load" },
+        { "op": "muls.w (a5),d3", "class": "mulsWMem" },
+        { "op": "add.l d3,(a2)+", "class": "addToMemory" },
+        { "op": "add.l d3,(a2)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 6, "68040": 22, "68030": 59, "68020": 64 }
+    },
     "postFilter": {
       "name": "Post loop: filter, gain and pan",
       "written": true,
@@ -725,6 +778,27 @@
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
       "total": { "68060": 18, "68040": 70, "68030": 149, "68020": 158 }
+    },
+    "postDriveCentre": {
+      "name": "Drive and gain of a centre voice: one product to both sides",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a3,d0.l*2),d1", "class": "loadIndexed" },
+        { "op": "muls.w (a5),d1", "class": "mulsWMem" },
+        { "op": "move.w (a1)+,d0", "class": "load" },
+        { "op": "muls.w d4,d0", "class": "mulsW" },
+        { "op": "asr.l #8,d0", "class": "asr" },
+        { "op": "cmp.l d5,d0", "class": "alu" },
+        { "op": "bgt.w .high", "class": "branchNot" },
+        { "op": "cmp.l d6,d0", "class": "alu" },
+        { "op": "blt.w .low", "class": "branchNot" },
+        { "op": "asr.l #4,d0", "class": "asr" },
+        { "op": "add.l d1,(a2)+", "class": "addToMemory" },
+        { "op": "add.l d1,(a2)+", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a2", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 15, "68040": 53, "68030": 115, "68020": 124 }
     },
     "postFilterDrive": {
       "name": "Post loop: filter, drive, gain and pan",

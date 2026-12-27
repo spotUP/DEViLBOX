@@ -3074,41 +3074,50 @@ CLIPBYTE macro
 ; The loops of the post stages that a voice with sends needs as well. With the
 ; first argument "Send" they also leave the mono result in hs_scratch, with the
 ; second argument "Mono" they write one channel of the four-channel output;
-; otherwise the loops cost nothing more.
+; otherwise the loops cost nothing more. Second argument "Centre": both gains
+; are equal, so one product goes to both sides.
 DRIVE   macro
-        bra.s   .postDrive\1_in
+        bra.s   .postDrive\1\2_in
 
 ; cost table: postDrive
-.postDrive\1
+.postDrive\1\2
         move.w  (a3,d0.l*2),d1
         ifc     '\1','Send'
         move.w  d1,-2(a1)
         endc
+        ifc     '\2','Centre'
+        muls.w  (a5),d1
+        else
         move.w  d1,d3
         muls.w  (a5),d1
         muls.w  2(a5),d3
-.postDrive\1_in
+        endc
+.postDrive\1\2_in
         move.w  (a1)+,d0
         muls.w  d4,d0
         asr.l   #8,d0
         cmp.l   d5,d0
-        bgt.w   .postDrive\1_high
+        bgt.w   .postDrive\1\2_high
         cmp.l   d6,d0
-        blt.w   .postDrive\1_low
-.postDrive\1_done
+        blt.w   .postDrive\1\2_low
+.postDrive\1\2_done
         asr.l   #4,d0
         add.l   d1,(a2)+
+        ifc     '\2','Centre'
+        add.l   d1,(a2)+                ; the other side
+        else
         add.l   d3,(a2)+
+        endc
         cmpa.l  a4,a2
-        bne.s   .postDrive\1
+        bne.s   .postDrive\1\2
         bra.w   .shaped
 
-.postDrive\1_high
+.postDrive\1\2_high
         move.l  d5,d0
-        bra.w   .postDrive\1_done
-.postDrive\1_low
+        bra.w   .postDrive\1\2_done
+.postDrive\1\2_low
         move.l  d6,d0
-        bra.w   .postDrive\1_done
+        bra.w   .postDrive\1\2_done
         endm
 
 ; The mono form reaches the table index with one shift: hs_high and hs_low sit
@@ -3828,6 +3837,8 @@ hy_mix_block:
         add.l   d3,ran_directPlain(a6)
         move.w  hv_gainl(a2),d4
         move.w  hv_gainr(a2),d7
+        cmp.w   d4,d7                   ; centre: one product is both sides
+        beq.s   .directPlainCentre
 
 ; cost table: directPlain
 .directPlain
@@ -3844,14 +3855,31 @@ hy_mix_block:
         bne.s   .directPlain
         bra.w   .ran
 
+; cost table: directPlainCentre
+.directPlainCentre
+        move.b  (a0,d0.l),d2
+        add.l   d5,d1
+        addx.l  d6,d0
+        lsl.w   #8,d2
+        muls.w  d4,d2
+        add.l   d2,(a1)+
+        add.l   d2,(a1)+                ; the other side
+        cmpa.l  a4,a1
+        bne.s   .directPlainCentre
+        bra.w   .ran
+
 .interpolated
         add.l   d3,ran_directInterpolated(a6)
         swap    d1                      ; fraction in the low words: the loop needs no swap
         swap    d5
         move.w  hs_second(a6),d4
-        beq.s   .directInterpolated
+        beq.s   .directSingle
         tst.w   hv_on(a2,d4.w)
-        bne.s   .directBoth
+        bne.w   .directBoth
+.directSingle
+        move.w  (a5),d4
+        cmp.w   2(a5),d4
+        beq.w   .directInterpolatedCentre
 
 ; cost table: directInterpolated
 .directInterpolated
@@ -3905,6 +3933,27 @@ hy_mix_block:
         addq.l  #8,a1
         cmpa.l  a4,a1
         bne.s   .directBoth
+        bra.w   .ranWord
+
+; cost table: directInterpolatedCentre
+.directInterpolatedCentre
+        move.b  (a0,d0.l),d2
+        move.b  1(a0,d0.l),d3
+        move.w  d1,d7
+        add.w   d5,d1
+        addx.l  d6,d0
+        ext.w   d2
+        ext.w   d3
+        sub.w   d2,d3
+        lsr.w   #8,d7
+        muls.w  d7,d3
+        lsl.w   #8,d2
+        add.w   d3,d2
+        muls.w  (a5),d2
+        add.l   d2,(a1)+
+        add.l   d2,(a1)+                ; the other side
+        cmpa.l  a4,a1
+        bne.s   .directInterpolatedCentre
         bra.w   .ranWord
 
 ; the same two to one channel of the four-channel output
@@ -4134,6 +4183,9 @@ hy_mix_block:
         movea.l hs_mix(a6),a2
         btst    #FL_FOUR,hs_flags+1(a6)
         bne.s   .postGainMono
+        move.w  (a5),d3
+        cmp.w   2(a5),d3
+        beq.s   .postGainCentre
 
 ; cost table: postGain
 .postGain
@@ -4158,6 +4210,17 @@ hy_mix_block:
         movea.l (sp)+,a2
         bra.w   .send
 
+; cost table: postGainCentre
+.postGainCentre
+        move.w  (a1)+,d3
+        muls.w  (a5),d3
+        add.l   d3,(a2)+
+        add.l   d3,(a2)+                ; the other side
+        cmpa.l  a4,a1
+        bne.s   .postGainCentre
+        movea.l (sp)+,a2
+        bra.w   .send
+
 ; The loop writes the sample it read one turn before; the first turn adds
 ; zero to the two longwords before the bus.
 .shape  add.l   d7,ran_postDrive(a6)
@@ -4175,11 +4238,20 @@ hy_mix_block:
         bne.w   .shapeMono
         lea     (a2,d7.l*8),a4
         subq.l  #8,a2
+        move.w  (a5),d2
+        cmp.w   2(a5),d2
+        beq.w   .shapeCentre
         tst.l   hs_sends(a6)
         bne.w   .shapeSend
-        DRIVE
+        DRIVE   Dry,Stereo
 .shapeSend
-        DRIVE   Send
+        DRIVE   Send,Stereo
+.shapeCentre
+        tst.l   hs_sends(a6)
+        bne.w   .shapeCentreSend
+        DRIVE   Dry,Centre
+.shapeCentreSend
+        DRIVE   Send,Centre
 .shapeMono
         lea     (a2,d7.l*4),a4
         subq.l  #4,a2

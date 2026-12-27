@@ -117,8 +117,8 @@ describe('Amiga hybrid cost table', () => {
     const core = ['hy_core.s', 'hy_waves.s', 'hy_mix.s', 'hy_vowel.s', 'hy_freeze.s'].map((f) => readFileSync(resolve(ROOT, 'amiga-hybrid/core', f), 'utf8')).join('\n');
     const parts = core.split(/^; cost table: /m).slice(1);
     expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directBoth', 'directInterpolated',
-      'directInterpolatedMono', 'directPlain', 'directPlainMono', 'frozenDirect', 'frozenMono', 'frozenScratch', 'frozenSides', 'frozenStereo', 'mixGain', 'mixPeak', 'mixPreDelay', 'mixWidth', 'postDrive', 'postDriveMono', 'postFilter',
-      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainMono', 'postSecond',
+      'directInterpolatedCentre', 'directInterpolatedMono', 'directPlain', 'directPlainCentre', 'directPlainMono', 'frozenDirect', 'frozenMono', 'frozenScratch', 'frozenSides', 'frozenStereo', 'mixGain', 'mixPeak', 'mixPreDelay', 'mixWidth', 'postDrive', 'postDriveMono', 'postFilter',
+      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainCentre', 'postGainMono', 'postSecond',
       'reverbAllpass', 'reverbComb', 'reverbCombMotion', 'reverbInput', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators',
       'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo', 'vowel',
@@ -131,7 +131,11 @@ describe('Amiga hybrid cost table', () => {
       const filter = name.startsWith('postFilter');
       const listed = table.loops[name].instructions.map((i) => target(i.op));
       const starts = (args: string[], n: number) => assembled(text, args).slice(0, n).map(target);
-      expect(starts(filter ? ['Dry', 'Stereo'] : ['', ''], listed.length), name).toEqual(listed);
+      expect(starts(filter || name === 'postDrive' ? ['Dry', 'Stereo'] : ['', ''], listed.length), name).toEqual(listed);
+      if (name === 'postDrive') { // its centre form is the same macro: one product to both sides
+        const centre = table.loops.postDriveCentre.instructions.map((i) => target(i.op));
+        expect(starts(['Dry', 'Centre'], centre.length), 'postDriveCentre').toEqual(centre);
+      }
       if (!filter) continue;
       mono++;
       const less = listed.filter((op) => !second.test(op));
