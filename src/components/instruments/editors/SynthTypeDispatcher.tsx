@@ -1030,7 +1030,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           customHeaderControls={
             <>
             <FurnaceLoadInstrumentButton synthType={instrument.synthType} instrumentId={instrument.id} />
@@ -1095,7 +1094,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
         />
 
         {/* Buzzmachine Controls */}
@@ -1126,7 +1124,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             vizMode={vizMode}
             onVizModeChange={setVizMode}
             hideVisualization={true}
-            showHelpButton={false}
           />
 
           {/* DrumKit Editor (full height) */}
@@ -1152,7 +1149,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           vizMode={vizMode}
           onVizModeChange={setVizMode}
           hideVisualization={true}
-          showHelpButton={false}
           customHeaderControls={
             <div className="flex items-center gap-2">
               <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
@@ -1965,7 +1961,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleKlysHeaderChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
         />
         <Suspense fallback={<LoadingControls />}>
           <KlysControls instrument={instrument} />
@@ -1985,7 +1980,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -2007,7 +2001,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
         />
         <Suspense fallback={<LoadingControls />}>
           <SonixControls instrument={instrument} />
@@ -2316,7 +2309,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           vizMode={vizMode}
           onVizModeChange={setVizMode}
           hideVisualization={true}
-          showHelpButton={false}
         />
         <Suspense fallback={<LoadingControls />}>
           <GranularControls
@@ -2775,7 +2767,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           // The MAME synths render their own scope (MAMEOscilloscope) or a hardware UI.
           // The shared header analyser reads zero for this engine, so its row is dead pixels.
           hideVisualization={true}
@@ -2894,7 +2885,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           customHeaderControls={hasHardwareUI(instrument.synthType)
             ? <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             : undefined}
@@ -2946,7 +2936,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -2979,7 +2968,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3100,7 +3088,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3136,7 +3123,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3168,7 +3154,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3200,7 +3185,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3231,7 +3215,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3258,7 +3241,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3288,7 +3270,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3315,7 +3296,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3350,7 +3330,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3381,7 +3360,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3415,7 +3393,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3449,7 +3426,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3483,7 +3459,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3517,7 +3492,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3551,7 +3525,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3585,7 +3558,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3619,7 +3591,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3649,7 +3620,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3680,7 +3650,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3711,7 +3680,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3760,7 +3728,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3848,7 +3815,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3873,7 +3839,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const calfConfig = { ...DEFAULT_CALF_MONO, ...(instrument.calfMono || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <CalfMonoControls config={calfConfig} onChange={handleCalfMonoChange} />
@@ -3888,7 +3854,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const bfreeConfig = { ...DEFAULT_SETBFREE, ...(instrument.setbfree || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <SetBfreeControls config={bfreeConfig} onChange={handleSetBfreeChange} />
@@ -3903,7 +3869,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const sv1Config = { ...DEFAULT_SYNTHV1, ...(instrument.synthv1 || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <SynthV1Controls config={sv1Config} onChange={handleSynthV1Change} />
@@ -3923,7 +3889,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           hideVisualization={uiMode === 'hardware'}
           onBake={handleBake}
           onBakePro={handleBakePro}
@@ -3961,7 +3926,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -3996,7 +3960,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           hideVisualization={uiMode === 'hardware'}
           onBake={handleBake}
           onBakePro={handleBakePro}
@@ -4034,7 +3997,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const talConfig = { ...DEFAULT_TAL_NOIZEMAKER, ...(instrument.talNoizeMaker || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <TalNoizeMakerControls config={talConfig} onChange={handleTalNoizeMakerChange} />
@@ -4049,11 +4012,20 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const aeolusConfig = { ...DEFAULT_AEOLUS, ...(instrument.aeolus || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} customHeaderControls={<HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />} />
         <div className="synth-editor-content overflow-y-auto">
-          <Suspense fallback={<LoadingControls />}>
-            <AeolusControls config={aeolusConfig} onChange={handleAeolusChange} />
-          </Suspense>
+          {uiMode === 'hardware' ? (
+            <ConfigHardwareUI
+              synthType={instrument.synthType}
+              config={aeolusConfig}
+              onConfigChange={(next) => handleAeolusChange(next as Partial<AeolusConfig>)}
+              instrumentId={instrument.id}
+            />
+          ) : (
+            <Suspense fallback={<LoadingControls />}>
+              <AeolusControls config={aeolusConfig} onChange={handleAeolusChange} />
+            </Suspense>
+          )}
         </div>
       </div>
     );
@@ -4064,7 +4036,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const fsConfig = { ...DEFAULT_FLUIDSYNTH, ...(instrument.fluidsynth || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <FluidSynthControls config={fsConfig} onChange={handleFluidSynthChange} instrumentId={instrument.id} />
@@ -4079,7 +4051,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const sfizzConfig = { ...DEFAULT_SFIZZ, ...(instrument.sfizz || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <SfizzControls config={sfizzConfig} onChange={handleSfizzChange} onLoadFiles={handleSfizzLoadFiles} loadedName={sfizzLoadedName} />
@@ -4094,7 +4066,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const zasfxConfig = { ...DEFAULT_ZYNADDSUBFX, ...(instrument.zynaddsubfx || {}) };
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
+        <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <ZynAddSubFXControls config={zasfxConfig} onChange={handleZynAddSubFXChange} />
@@ -4622,7 +4594,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -4705,7 +4676,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
         />
         <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -4732,7 +4702,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -4765,7 +4734,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           onBake={handleBake}
           onBakePro={handleBakePro}
           onUnbake={handleUnbake}
@@ -4839,7 +4807,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
-          showHelpButton={false}
           customHeaderControls={<SunVoxPresetSelect instrument={instrument} onChange={handleChange} />}
         />
         <SunVoxModularEditor config={instrument} onChange={handleChange} />

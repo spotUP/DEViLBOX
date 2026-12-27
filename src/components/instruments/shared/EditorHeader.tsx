@@ -319,9 +319,9 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   vizMode,
   onVizModeChange,
   hideVisualization = false,
-  showHelpButton = false,
-  showHelp = false,
-  onHelpToggle,
+  showHelpButton = true,
+  showHelp: showHelpProp = false,
+  onHelpToggle: onHelpToggleProp,
   customHeader,
   customHeaderControls,
   presetBank,
@@ -335,6 +335,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   const synthLock = useAllowedSynthTypes();
   const synthInfo = getInstrumentSynthInfo(instrument);
   const synthHelp = getSynthHelp(instrument.synthType);
+  // The header keeps the open state itself unless the editor around it does: a header nobody wired still opens its help.
+  const [ownHelp, setOwnHelp] = useState(false);
+  const showHelp = onHelpToggleProp ? showHelpProp : ownHelp;
+  const onHelpToggle = onHelpToggleProp ?? (() => setOwnHelp((v) => !v));
   // One mark for both header paths: editors with their own header still show it.
   const notExportable = synthLock.isAllowed(instrument.synthType) ? null : (
     <span
@@ -507,7 +511,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 bank={presetBank}
               />
             )}
-            {showHelpButton && onHelpToggle && (
+            {showHelpButton && synthHelp && (
               <Button variant="default" size="sm" data-ui="button" aria-pressed={showHelp}
                 onClick={onHelpToggle}
                 className={`h-6 w-6 p-0 rounded transition-all ${
