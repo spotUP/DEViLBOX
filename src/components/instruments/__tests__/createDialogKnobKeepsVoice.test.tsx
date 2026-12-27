@@ -5,7 +5,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 
 type Change = (updates: Partial<InstrumentConfig>) => void;
 const { panel, engine } = vi.hoisted(() => ({
-  panel: { change: null as unknown, instrument: null as unknown },
+  panel: { change: null as unknown, instrument: null as unknown, onShown: null as (() => void) | null },
   engine: new Proxy({} as Record<string, ReturnType<typeof vi.fn>>, { get: (made, key: string) => (made[key] ??= vi.fn()) }),
 }));
 vi.mock('@components/instruments/editors', async (original) => ({
@@ -13,6 +13,8 @@ vi.mock('@components/instruments/editors', async (original) => ({
   UnifiedInstrumentEditor: (props: { instrument: unknown; onChange: unknown }) => {
     panel.change = props.onChange;
     panel.instrument = props.instrument;
+    // runs after the commit, before the effects React keeps for later
+    if (panel.onShown) { queueMicrotask(panel.onShown); panel.onShown = null; }
     return null;
   },
 }));
@@ -66,4 +68,17 @@ it('leaving the dialog stops the preview synth', () => {
   engine.invalidateInstrument.mockClear();
   cleanup();
   expect(engine.invalidateInstrument).toHaveBeenCalledWith(-1);
+});
+
+// GitHub run 52025632683: on a loaded machine the edit came before React ran its late effects, and was dropped.
+it('an edit right after the panel appears is not dropped', async () => {
+  cleanup();
+  panel.change = null;
+  const seen = new Promise<void>((resolve) => {
+    panel.onShown = () => { change({ ...createTempInstrument('Surge') }); resolve(); };
+  });
+  render(<EditInstrumentModal isOpen createMode onClose={() => {}} />);
+  await waitFor(() => expect(panel.change).toBeTruthy());
+  await seen;
+  await waitFor(() => expect(shown().synthType).toBe('Surge'));
 });

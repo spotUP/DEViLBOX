@@ -10,7 +10,7 @@
  * - Everything else → VisualSynthEditor
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useInstrumentStore, buildInstrumentConfig, routeEngineUpdate } from '@stores/useInstrumentStore';
 import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
@@ -255,7 +255,8 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 
   // Update temp instrument in create mode
   const tempInstrumentRef = useRef(tempInstrument);
-  useEffect(() => { tempInstrumentRef.current = tempInstrument; }, [tempInstrument]);
+  // Layout effect: set in the commit that shows the panel, so an edit right after it is not dropped
+  useLayoutEffect(() => { tempInstrumentRef.current = tempInstrument; }, [tempInstrument]);
   const handleUpdateTempInstrument = useCallback((updates: Partial<InstrumentConfig>) => {
     const prev = tempInstrumentRef.current;
     if (!prev) return;
