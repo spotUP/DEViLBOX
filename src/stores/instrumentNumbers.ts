@@ -1,6 +1,6 @@
 /**
  * What an instrument number stood for when notes were copied, and which sample urls a copy still needs.
- * Leaf module: useInstrumentStore writes it, the clipboard (tracker/clipboardInstruments) reads it.
+ * Also the next free number. Leaf module: useInstrumentStore writes it, the clipboard (tracker/clipboardInstruments) reads it.
  */
 let list = 0;
 const released = new Map<number, number>();
@@ -23,3 +23,17 @@ export function holdUrl(url: string | undefined): void { if (url?.startsWith('bl
 
 /** URL.revokeObjectURL, unless a copy still needs the url. */
 export function revokeUrl(url: string): void { if (!heldUrls.has(url)) URL.revokeObjectURL(url); }
+
+/**
+ * Next instrument ID (1-128): one past the highest used slot, so a new
+ * instrument is appended last. Only when 128 is taken does it fall back to
+ * the lowest free gap.
+ */
+export function findNextId(existingIds: number[]): number | undefined {
+  const next = existingIds.reduce((m, id) => Math.max(m, id), 0) + 1;
+  if (next <= 128) return next;
+  for (let id = 1; id <= 128; id++) {
+    if (!existingIds.includes(id)) return id;
+  }
+  return undefined;
+}

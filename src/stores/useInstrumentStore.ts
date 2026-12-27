@@ -12,7 +12,7 @@ import { talConfigFromNativeValues } from '@engine/tal-noizemaker/TalNoizeMakerS
 import { TAL_NATIVE_FACTORY_PRESETS } from '@engine/tal-noizemaker/talNativePresets';
 import { fromPresetConfig, slotFieldsOf } from '@/lib/presets/presetConfig';
 import { adoptCz101TonesFrom } from './cz101UserPatches';
-import { releaseAllNumbers, releaseNumbers, revokeUrl } from './instrumentNumbers';
+import { findNextId, releaseAllNumbers, releaseNumbers, revokeUrl } from './instrumentNumbers';
 import { classifySampleEdit, propagateSampleEditToSong } from '@/lib/song/sampleEdit';
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
@@ -341,20 +341,6 @@ export async function decodeSliceSource(inst: InstrumentConfig | undefined): Pro
   if (!audio) return null;
   const bytes = await sliceSourceBytes(audio);
   return getToneEngine().decodeAudioData(typeof audio === 'string' ? bytes : bytes.slice(0));
-}
-
-/**
- * Next instrument ID (1-128): one past the highest used slot, so a new
- * instrument is appended last. Only when 128 is taken does it fall back to
- * the lowest free gap.
- */
-export function findNextId(existingIds: number[]): number | undefined {
-  const next = existingIds.reduce((m, id) => Math.max(m, id), 0) + 1;
-  if (next <= 128) return next;
-  for (let id = 1; id <= 128; id++) {
-    if (!existingIds.includes(id)) return id;
-  }
-  return undefined;
 }
 
 /** Way out shown when slice instruments do not fit the 128 instrument ids (every slice path). */

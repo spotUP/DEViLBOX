@@ -7,7 +7,7 @@ import { TING_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE } from '@engine/upRoughTing/upRoughTingParams';
 import { tingValue } from '@engine/upRoughTing/upRoughTingKit';
-import { useInstrumentStore } from '../useInstrumentStore';
+import { getInstrumentStoreRefOrNull } from '../storeAccess';
 
 const COLUMNS = [
   ['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3'], ['effTyp4', 'eff4'],
@@ -24,7 +24,8 @@ export function instrumentAt(channel: Rows, row: number): number {
   return channel.rows[above].instrument;
 }
 
-const instrumentOf = (id: number) => (id ? useInstrumentStore.getState().instruments.find((i) => i.id === id) : undefined);
+// late-bound: a static import of the instrument store pulls the pattern tools into its import cycle
+const instrumentOf = (id: number) => (id ? getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === id) : undefined);
 const keyColumn = (cell: TrackerCell) => COLUMNS.find(([typ]) => cell[typ] === TING_FX.key);
 const freeColumn = (cell: TrackerCell) => COLUMNS.find(([typ, eff]) => !cell[typ] && !cell[eff]);
 

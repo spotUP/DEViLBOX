@@ -5,11 +5,14 @@
 import type { TrackerCell } from '@typedefs';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { InstrumentChange } from '../useHistoryStore';
-import { useInstrumentStore, findNextId } from '../useInstrumentStore';
-import { holdUrl, numberToken } from '../instrumentNumbers';
+import { getInstrumentStoreRefOrNull } from '../storeAccess';
+import { findNextId, holdUrl, numberToken } from '../instrumentNumbers';
 import { activeSongCapabilities } from '@hooks/useSongCapabilities';
 import { freeSampleSlots, sampleSlotLimitNow } from '@engine/libopenmpt/sampleSlots';
 import { planInstruments, remapColumns, sameInstrument, usedInstrumentIds } from '@/lib/patternLibrary/patternLibrary';
+
+/** Late-bound: a static import of the instrument store pulls the pattern tools into its import cycle. */
+const songInstruments = (): InstrumentConfig[] => getInstrumentStoreRefOrNull()?.getState().instruments ?? [];
 
 type Columns = readonly (readonly TrackerCell[] | null)[];
 
@@ -25,7 +28,7 @@ function settle(carried: readonly InstrumentConfig[], map: ReadonlyMap<number, n
 /** The instruments the copied cells use, as they are now. */
 export function carryInstruments(columns: Columns): InstrumentConfig[] {
   const used = usedInstrumentIds(columns);
-  const carried = useInstrumentStore.getState().instruments.filter((i) => used.has(i.id));
+  const carried = songInstruments().filter((i) => used.has(i.id));
   for (const { sample } of carried) {
     holdUrl(sample?.url);
     Object.values(sample?.multiMap ?? {}).forEach(holdUrl);
@@ -48,7 +51,7 @@ export interface PastePlan {
 /** Where the instruments of copied cells land in the open song. One that does not fit stays behind; its notes keep their number. */
 export function planPaste(columns: TrackerCell[][], carried: readonly InstrumentConfig[] | undefined): PastePlan {
   const used = usedInstrumentIds(columns);
-  const song = useInstrumentStore.getState().instruments;
+  const song = songInstruments();
   const home = carried && homes.get(carried);
   const caps = activeSongCapabilities();
   const map = new Map<number, number>();
