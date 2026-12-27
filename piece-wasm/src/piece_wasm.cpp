@@ -45,7 +45,7 @@ EMSCRIPTEN_KEEPALIVE int piece_open(const uint8_t* data, int size, int rate) {
   g_open.reset();
   g_error.clear();
   if (size <= 0) { g_error = "empty file"; return 0; }
-  if (rate < 8000 || rate > 192000) rate = 48000;
+  if (rate <= 0) { g_error = "bad sample rate"; return 0; }
   const std::vector<uint8_t> file(data, data + size);
   std::unique_ptr<Open> o(new Open);
   o->song = piece::load(file, g_error);

@@ -37,7 +37,7 @@ EMSCRIPTEN_KEEPALIVE int axs_open(const uint8_t* data, int size, int rate) {
   g_open.reset();
   g_error.clear();
   if (size <= 0) { g_error = "empty file"; return 0; }
-  if (rate < 8000 || rate > 192000) rate = 48000;
+  if (rate <= 0) { g_error = "bad sample rate"; return 0; }
   std::unique_ptr<Open> o(new Open);
   o->song = axs::load(data, (size_t)size, g_error);
   if (!o->song) return 0;
