@@ -29,7 +29,7 @@ public:
 
 class VfxEffects {
 public:
-    static constexpr int EFFECTS = 22, PARAMS = 10;
+    static constexpr int EFFECTS = 22, PARAMS = 10, CONTROLLERS = 11;
 
     static int set_firmware(const uint8_t* high, uint32_t high_size, const uint8_t* low, uint32_t low_size) {
         // Every address below belongs to this OS version, so no other ROM is accepted.
@@ -89,6 +89,20 @@ public:
         return m_errors;
     }
 
+    /**
+     * A modulation source of the effect, numbered as the Modulation Source setting: 0 Key Gate (a latch the
+     * effect timer reads and clears, firmware 0xc096d8), 1 Keyboard, 2 Velocity, 3 Pressure, 4 Pitch Wheel,
+     * 5 Modulation Wheel, 6 Modulation Pedal, 7 Xcontrol, 8 Sustain Pedal, 9 Timbre, 10 Patch Select.
+     * The effect timer reads the byte (0..127) every 12 ms.
+     */
+    void set_controller(int source, int value) {
+        if (source < 0 || source >= CONTROLLERS) return;
+        s_current = this;
+        const unsigned offset = read16(SOURCE_TABLE + 2 * source);
+        if (source == 0) write8(KEY_GATE, value);
+        else if (offset) write8(SOURCE_BASE + offset, value);
+    }
+
     /** One chip sample: in = Dry, FX1, FX2 (left, right each), out = the chip's output pair, all full scale 1. */
     void frame(const float* in, float& left, float& right, double chip_rate) {
         for (int i = 0; i < 6; i++) m_esp->ser_w(i, s16(std::max(-32768.f, std::min(32767.f, in[i] * 32768.f))));
@@ -134,6 +148,7 @@ private:
     static constexpr unsigned CHIP_RESET = 0xc08f30, LOAD_PROGRAM = 0xc08ff8, APPLY_SETTINGS = 0xc095e4,
         APPLY_MIX = 0xc09230, EFFECT_TICK = 0xc09634, DESCRIPTORS = 0xc11e5c, PANEL_TO_DESCRIPTOR = 0xc017ea;
     static constexpr unsigned SETTINGS = 0xffa822, STACK = 0xff7f00;
+    static constexpr unsigned SOURCE_TABLE = 0xc14b7c, SOURCE_BASE = 0xffa386, KEY_GATE = 0xff874a;
     // Ours: where a routine returns to, and where traps and exceptions land
     static constexpr unsigned RETURN = 0x3000, OS_TRAP = 0x2000, ERROR_TRAP = 0x2010, EXCEPTION = 0x2020;
 
@@ -201,7 +216,14 @@ public:
         effects = std::make_unique<VfxEffects>();
         const int errors = effects->load(panel_number);
         if (errors) effects.reset(); // a half loaded program must not play
+        else for (int i = 1; i < VfxEffects::CONTROLLERS; i++) effects->set_controller(i, m_controllers[i]); // a load clears the firmware RAM
         return errors;
+    }
+
+    void set_controller(int source, int value) {
+        if (source < 0 || source >= VfxEffects::CONTROLLERS) return;
+        m_controllers[source] = uint8_t(std::max(0, std::min(127, value)));
+        if (effects) effects->set_controller(source, m_controllers[source]);
     }
 
     void set_rate(double rate) { m_step = rate > 0 ? m_chip_rate / rate : 0; }
@@ -238,6 +260,7 @@ private:
 
     double m_chip_rate, m_step = 0, m_pos = 0;
     float m_history[2][4] = {};
+    uint8_t m_controllers[VfxEffects::CONTROLLERS] = {};
 };
 
 #endif

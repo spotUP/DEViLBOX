@@ -1,12 +1,13 @@
 // DRAW-VL1-VFX (owner 2026-12-27: "draw all of them"). The VL-1 and VFX panels were knob and button grids laid out in
 // HTML. They are drawings now; every control of the audit (thoughts/shared/research/panel-parts-audit-2026-12-27.md)
-// must still write its value: VL-1 15 of 15, VFX 17 of 17, and the VFX buttons without a function still say why.
+// must still write its value: VL-1 15 of 15, VFX 14 knobs, Voice Output and 12 effect settings, and the VFX buttons without a function still say why.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { VL1FrontPanel, VL1_SLIDES, VL1_OCTAVES } from '../VL1FrontPanel';
 import { VFXFrontPanel, VFX_GROUPS, VFX_PAGE_BUTTONS } from '../VFXFrontPanel';
 import { VL1_RHYTHM_NAMES, VL1_SOUND_NAMES } from '@/engine/vl1/VL1Synth';
 import { VFX_PARAM_DEFAULTS } from '@/engine/vfx/VFXSynth';
+import type { VFXEffect } from '@/engine/vfx/vfxEffectTable';
 
 afterEach(cleanup);
 
@@ -70,14 +71,47 @@ describe('the drawn VL-1 front', () => {
 });
 
 describe('the drawn VFX front', () => {
-  it('reaches all 17 engine values, each on its MIDI route name', () => {
+  // the effect menu as vfxEffectTable.ts reads it from the firmware, cut to one effect
+  const TABLE: VFXEffect[] = [{
+    name: 'Large Hall Reverb', firmwareName: 'LARGE.HALL.REVRB', defaults: [80, 40, 100, 13, 0, 0, 0, 0, 64, 32],
+    fields: [
+      { setting: 0, mask: 0x7f, shift: 0, min: 0, max: 99, default: 80, label: 'Decay Time', firmwareLabel: 'DECAY-TIME', page: 'Reverb', modulation: false },
+      { setting: 4, mask: 0xf0, shift: 4, min: 0, max: 1, default: 0, label: 'FX2 Mode', firmwareLabel: 'FX2-MODE', page: 'Effect', modulation: false, options: ['Normal Stereo Send', 'Left Wet/Right Dry'] },
+    ],
+  }];
+  const FX_KEYS = Array.from({ length: 12 }, (_, i) => `fx${i + 1}`);
+
+  it('reaches every engine value, each on its MIDI route name', () => {
     const onParamChange = vi.fn();
-    const { container } = render(<VFXFrontPanel parameters={{}} onParamChange={onParamChange} />);
+    const { container, getByRole } = render(<VFXFrontPanel parameters={{}} onParamChange={onParamChange} effectTable={null} />);
     const knobs = [...container.querySelectorAll('[role="slider"]')];
-    expect(knobs.length).toBe(17);
+    expect(knobs.length).toBe(14 + 12);
     for (const k of knobs) fireEvent.keyDown(k, { key: 'ArrowDown' });
-    expect(onParamChange.mock.calls.map(([k]) => k).sort()).toEqual(Object.keys(VFX_PARAM_DEFAULTS).sort());
-    expect(VFX_GROUPS.flatMap((g) => g.controls).map((c) => c.key).sort()).toEqual(Object.keys(VFX_PARAM_DEFAULTS).sort());
+    fireEvent.click(getByRole('button', { name: 'Voice Output: FX2' }));
+    expect(written(onParamChange, 'output')).toBe(1);
+    const written14 = Object.keys(VFX_PARAM_DEFAULTS).filter((k) => k !== 'effect');
+    expect([...new Set(onParamChange.mock.calls.map(([k]) => k))].sort()).toEqual([...written14, ...FX_KEYS].sort());
+    // `effect` is the select under the knobs
+    expect([...VFX_GROUPS.flatMap((g) => g.controls).map((c) => c.key), 'effect'].sort()).toEqual(Object.keys(VFX_PARAM_DEFAULTS).sort());
+  });
+
+  it('without firmware it says so and keeps its 12 setting knobs', () => {
+    const { container } = render(<VFXFrontPanel parameters={{}} onParamChange={() => {}} effectTable={null} />);
+    expect(container.querySelector('[data-effect-note]')!.textContent).toContain('plays without effects');
+    expect(container.querySelector('[role="slider"][aria-label="Effect Setting 12"]')).not.toBeNull();
+  });
+
+  it('names the setting knobs after the chosen effect and writes whole steps', () => {
+    const onParamChange = vi.fn();
+    const { container } = render(<VFXFrontPanel parameters={{ effect: 1 / 22 }} onParamChange={onParamChange} effectTable={TABLE} />);
+    expect(container.querySelector('[data-effect-note]')!.textContent).toBe('');
+    const decay = container.querySelector('[role="slider"][aria-label="Decay Time"]')!;
+    expect(decay.querySelector('title')!.textContent).toBe('Decay Time: 80');
+    expect(container.querySelector('[role="slider"][aria-label="FX2 Mode"] title')!.textContent).toBe('FX2 Mode: Normal Stereo Send');
+    fireEvent.keyDown(decay, { key: 'ArrowDown' });
+    expect(written(onParamChange, 'fx1')).toBeCloseTo(79 / 99, 9);
+    expect(container.querySelector('[role="slider"][aria-label="Effect Setting 3"]')).not.toBeNull();
+    expect(container.querySelectorAll('[role="slider"]').length).toBe(14 + 12);
   });
 
   it('every part without a function is marked with its reason and writes nothing', () => {
@@ -92,7 +126,9 @@ describe('the drawn VFX front', () => {
       fireEvent.click(b);
     }
     expect(onParamChange).not.toHaveBeenCalled();
-    expect(container.querySelectorAll('button, input').length).toBe(0);
+    // the one control that is not drawn is the effect select
+    expect(container.querySelectorAll('foreignObject').length).toBe(1);
+    expect(container.querySelectorAll('input').length).toBe(0);
   });
 });
 

@@ -513,12 +513,15 @@ and a highly resonant 24dB low-pass filter.`,
   },
 
   MAMEVFX: {
-    overview: `Ensoniq VFX engine using bit-perfect MAME emulation of the ES5506 (OTTO) chip.
-This engine requires the official MAME ROM set to function. It provides 32 voices of
-advanced wavetable synthesis with high-fidelity interpolation.`,
+    overview: `Ensoniq VFX engine: MAME emulation of the ES5506 (OTTO) voice chip and the ES5510 effect chip.
+It needs your own MAME ROM set. 32 wavetable voices at the VFX's own rate (15.238 MHz clock, 29762 Hz),
+through the 22 effects of the VFX firmware, which runs the effect chip as on the real synth.`,
     keyParameters: [
-      { name: 'Clock', description: 'Emulation speed. Standard is 16MHz.' },
-      { name: 'ROM ZIP', description: 'Requires standard MAME ensvfx.zip or vfx.zip archive.' },
+      { name: 'Effect', description: 'One of the 22 firmware effects (reverbs, chorus, flanger, delay, phaser, rotary speaker) or Off. A new effect starts from its own defaults.' },
+      { name: 'Voice Output', description: 'Where the voices go: Dry (past the effect chip), FX1 or FX2 (the two effect inputs).' },
+      { name: 'Effect Settings', description: 'The 12 knobs take the names and ranges of the chosen effect, as the VFX effect pages show them.' },
+      { name: 'Modulation Source', description: 'Key Gate, Keyboard and Velocity move the effect. Wheels, pedals, pressure, Timbre and Patch Select have no source in this instrument.' },
+      { name: 'ROM ZIP', description: 'vfx.zip with the wave ROMs (u14, u15, u16). The effects also need the OS 2.10B files vfx210b-high.bin and vfx210b-low.bin; without them the VFX plays without effects.' },
     ],
     tips: [
       'Upload the official ensvfx.zip from your MAME ROMs collection.',

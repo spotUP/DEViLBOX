@@ -23,7 +23,8 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi, timeToSeconds } from '@/utils/audio-context';
 import { MAMEEngine, MAMESynthType } from '../MAMEEngine';
-import { loadVFXROMs } from '@engine/mame/MAMEROMLoader';
+import { loadVFXFirmware, loadVFXROMs } from '@engine/mame/MAMEROMLoader';
+import { parseVFXEffectTable, vfxEffectFromUnit, vfxFieldFromUnit, VFX_EFFECT_FIELDS, type VFXEffect } from './vfxEffectTable';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 // ES5506 Voice control bits
@@ -141,14 +142,19 @@ export const VFX_PARAM_DEFAULTS = {
   sustain: 0.7,
   release: 0.3,
   volume: 0.8,
-  // The VFX effects ran on the ES5510 ESP, which MAMEChips does not emulate: stored, not audible.
-  chorus: 0.2,
-  reverb: 0.3,
-  delay: 0,
+  // The effect chip. `effect`: 0 = off, else (panel number + 1) / 22. `output`: where the voices go, 0 = Dry,
+  // 0.5 = FX1, 1 = FX2. The settings of the chosen effect are fx1..fx12 (0..1 over the field's own range, see
+  // vfxEffectTable.ts); they have no default here: not stored = the firmware's default.
+  // Songs saved before 27 Dec 2026 also hold chorus, reverb and delay. Those three never reached the sound; they
+  // stay in the stored data and are not read.
+  effect: 0,
+  output: 0.5,
 };
 export type VFXParamKey = keyof typeof VFX_PARAM_DEFAULTS;
 
-const CHIP_RATE = 16000000 / (16 * 32);  // 31250 Hz at the VFX clock
+// The VFX runs its ES5506 at 15.238095 MHz: 29762 frames a second. The chip model resamples that to the context rate.
+const CHIP_CLOCK = 15238095;
+const CHIP_RATE = CHIP_CLOCK / (16 * 32);
 const BANK_WORDS = 0x40000;               // one 512 KB wave ROM = 256K 16-bit words
 const NUM_BANKS = 3;
 
@@ -228,7 +234,10 @@ export class VFXSynth implements DevilboxSynth {
   private params: Record<VFXParamKey, number> = { ...VFX_PARAM_DEFAULTS };
 
   // ES5506 runs at approximately 16MHz for VFX
-  private static readonly CLOCK = 16000000;
+  private static readonly CLOCK = CHIP_CLOCK;
+  private effectTable: VFXEffect[] | null = null;
+  /** fx1..fx12 as stored (0..1); undefined = the firmware default. */
+  private fx: (number | undefined)[] = [];
   private static readonly NUM_VOICES = 32;
 
   constructor() {
@@ -272,6 +281,9 @@ export class VFXSynth implements DevilboxSynth {
       throw new Error('Failed to create ES5506 instance');
     }
 
+    // without this one chip frame comes out per context sample and every note is sharp by context rate / 29762
+    this.mameEngine.vfxSetOutputRate(this.handle, this.audioContext.sampleRate);
+
     this.isInitialized = true;
     console.log('[VFXSynth] Initialized with ES5506 handle:', this.handle);
 
@@ -295,7 +307,37 @@ export class VFXSynth implements DevilboxSynth {
       console.error('Place ROM files in /public/roms/vfx/ - see /public/roms/README.md');
       // Continue anyway - synth will initialize but won't produce sound without ROMs
     }
+    // The effect programs and their menu are in the user's own firmware. None: the synth plays dry.
+    try {
+      const firmware = await loadVFXFirmware();
+      if (firmware && this.mameEngine.vfxSetFirmware(firmware.high, firmware.low)) {
+        this.effectTable = parseVFXEffectTable(firmware.high, firmware.low);
+      }
+    } catch (error) {
+      console.warn('[VFXSynth] No effect firmware, playing dry:', error);
+    }
     this.loaded = true;
+    this.sendEffect();
+  }
+
+  /** Loads the stored effect into the chip and sends every stored setting of it. */
+  private sendEffect(): void {
+    if (this.handle === 0 || !this.loaded) return;
+    const panelNumber = vfxEffectFromUnit(this.params.effect);
+    const effect = this.effectTable?.[panelNumber];
+    this.mameEngine.vfxSelectEffect(this.handle, effect ? panelNumber : -1);
+    if (effect) for (const setting of new Set(effect.fields.map((field) => field.setting))) this.sendSetting(effect, setting);
+  }
+
+  /** One setting byte: the firmware default with the bits of every stored field put in. */
+  private sendSetting(effect: VFXEffect, setting: number): void {
+    let byte = effect.defaults[setting];
+    effect.fields.forEach((field, i) => {
+      const unit = this.fx[i];
+      if (field.setting !== setting || unit === undefined) return;
+      byte = (byte & ~field.mask) | ((vfxFieldFromUnit(field, unit) << field.shift) & field.mask);
+    });
+    this.mameEngine.vfxSetEffectParam(this.handle, setting, byte);
   }
 
   /** Runs a key's action now, or in order once the chip and its ROM have loaded. */
@@ -390,6 +432,8 @@ export class VFXSynth implements DevilboxSynth {
     voice.velocity = voice.loudness = Math.floor(velocity * 127);
     voice.order = Math.max(...this.voices.map((v) => v.order)) + 1;
     voice.active = true;
+    // The effect's modulation sources this instrument has: the key gate, the key and its velocity (VFX_FED_SOURCES).
+    [127, midiNote, voice.velocity].forEach((value, source) => this.mameEngine.vfxSetEffectController(this.handle, source, value));
 
     // An attack shorter than the first control block starts at full level (no 11 ms fade-in).
     const instant = vfxEnvSeconds(this.params.attack) < 0.002;
@@ -439,7 +483,7 @@ export class VFXSynth implements DevilboxSynth {
   }
 
   private controlWord(): number {
-    return ES5506_CTRL.LPE | ES5506_CTRL.ALL_LP | (this.bank() << 14);
+    return ES5506_CTRL.LPE | ES5506_CTRL.ALL_LP | (this.bank() << 14) | ((1 + Math.round(this.params.output * 2)) << 10);
   }
 
   private bank(): number {
@@ -534,10 +578,20 @@ export class VFXSynth implements DevilboxSynth {
 
   /** Set a panel parameter (0-1). Applies to the next note and live to sounding voices. */
   setParam(key: string, value: number): void {
-    if (!(key in VFX_PARAM_DEFAULTS) || !Number.isFinite(value)) return;
+    if (!Number.isFinite(value)) return;
+    const fx = /^fx(\d+)$/.exec(key);
+    if (fx && +fx[1] >= 1 && +fx[1] <= VFX_EFFECT_FIELDS) {
+      this.fx[+fx[1] - 1] = Math.max(0, Math.min(1, value));
+      const effect = this.effectTable?.[vfxEffectFromUnit(this.params.effect)];
+      const field = effect?.fields[+fx[1] - 1];
+      if (effect && field && this.handle !== 0 && this.loaded) this.sendSetting(effect, field.setting);
+      return;
+    }
+    if (!(key in VFX_PARAM_DEFAULTS)) return;
     const k = key as VFXParamKey;
     this.params[k] = Math.max(0, Math.min(1, value));
     if (this.handle === 0) return;
+    if (k === 'effect') { this.sendEffect(); return; }
     for (let i = 0; i < this.voices.length; i++) {
       const voice = this.voices[i];
       if (voice.stage === 'off') continue;
@@ -546,7 +600,7 @@ export class VFXSynth implements DevilboxSynth {
           this.setPage(i); this.writeFC(voice); break;
         case 'resonance':
           this.setPage(i); this.writeReg16(ES5506_DISPATCH.K2, vfxFilterK(this.params.resonance)); break;
-        case 'wave':
+        case 'wave': case 'output':
           this.setPage(i); this.writeReg16(ES5506_DISPATCH.CONTROL, this.controlWord()); break;
         case 'wave_start': case 'wave_end': {
           const { start, end } = this.loopWords();

@@ -313,6 +313,12 @@ int mame_vfx_fx_get_param(int handle, int index) {
     return out && out->effects ? out->effects->get_param(index) : -1;
 }
 
+// Modulation source of the effect (0 Key Gate ... 10 Patch Select, see VfxEffects::set_controller), value 0-127.
+EMSCRIPTEN_KEEPALIVE
+void mame_vfx_fx_set_controller(int handle, int source, int value) {
+    if (auto* out = vfx_output(handle)) out->set_controller(source, value);
+}
+
 // Output rate of a VFX instance. 0 (the default) gives one chip sample per output frame.
 EMSCRIPTEN_KEEPALIVE
 void mame_vfx_set_output_rate(int handle, double rate) {

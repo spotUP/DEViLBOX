@@ -41,6 +41,11 @@ interface EmscriptenMAMEModule {
   _mame_read(handle: number, offset: number): number;
   _mame_read16(handle: number, offset: number): number;
   _mame_set_rom(bank: number, ptr: number, length: number): void;
+  _mame_vfx_set_output_rate?(handle: number, rate: number): void;
+  _mame_vfx_fx_set_firmware?(high: number, highSize: number, low: number, lowSize: number): number;
+  _mame_vfx_fx_select?(handle: number, panelNumber: number): number;
+  _mame_vfx_fx_set_param?(handle: number, index: number, value: number): void;
+  _mame_vfx_fx_set_controller?(handle: number, source: number, value: number): void;
   _mame_add_midi_event(handle: number, ptr: number, length: number): void;
   _mame_render(handle: number, leftPtr: number, rightPtr: number, numSamples: number): void;
   _rsa_load_roms(handle: number, ptr5: number, ptr6: number, ptr7: number): void;
@@ -267,6 +272,42 @@ export class MAMEEngine {
     if (ptrs.every(Boolean)) module._rsa_load_roms(handle, ptrs[0], ptrs[1], ptrs[2]);
     // load_roms decodes them into the chip's own tables, so nothing points here afterwards
     for (const ptr of ptrs) if (ptr) module._free(ptr);
+  }
+
+  /** VFX: make the chip's own rate (clock / 512) come out at the context rate, so pitch does not follow the context. */
+  public vfxSetOutputRate(handle: number, rate: number): void {
+    if (handle !== 0) this.module?._mame_vfx_set_output_rate?.(handle, rate);
+  }
+
+  /** VFX: hand the effect chip its firmware (shared by all VFX instances). False = not OS 2.10B, no effects. */
+  public vfxSetFirmware(high: Uint8Array, low: Uint8Array): boolean {
+    const module = this.module;
+    if (!this.isInitialized || !module?.wasmMemory || !module._mame_vfx_fx_set_firmware) return false;
+    const ptrs = [high, low].map((rom) => this.copyIn(module, rom));
+    const accepted = ptrs.every(Boolean) && module._mame_vfx_fx_set_firmware(ptrs[0], high.length, ptrs[1], low.length) === 1;
+    // the chip keeps its own copy
+    for (const ptr of ptrs) if (ptr) module._free(ptr);
+    return accepted;
+  }
+
+  /** VFX: load effect 0..21 (panel order) with its default settings; any other number = effect off. 0 = loaded. */
+  public vfxSelectEffect(handle: number, panelNumber: number): number {
+    if (handle === 0) return -1;
+    return this.module?._mame_vfx_fx_select?.(handle, panelNumber) ?? -1;
+  }
+
+  /**
+   * VFX: a modulation source of the effect, numbered as the Modulation Source setting (0 Key Gate, 1 Keyboard,
+   * 2 Velocity, 3 Pressure, 4 Pitch Wheel, 5 Modulation Wheel, 6 Modulation Pedal, 7 Xcontrol, 8 Sustain Pedal,
+   * 9 Timbre, 10 Patch Select), value 0-127. The firmware's effect timer reads it every 12 ms.
+   */
+  public vfxSetEffectController(handle: number, source: number, value: number): void {
+    if (handle !== 0) this.module?._mame_vfx_fx_set_controller?.(handle, source, value);
+  }
+
+  /** VFX: one of the 10 setting bytes of the loaded effect. The chip does not check ranges. */
+  public vfxSetEffectParam(handle: number, index: number, value: number): void {
+    if (handle !== 0) this.module?._mame_vfx_fx_set_param?.(handle, index, value & 0xff);
   }
 
   /**

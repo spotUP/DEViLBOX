@@ -581,6 +581,22 @@ export async function loadVFXROMs(): Promise<Uint8Array[] | null> {
 }
 
 /**
+ * The VFX operating system (OS 2.10B, two 64 KB halves) out of the combined image. It holds the effect programs and
+ * the effect menu; the user supplies it in vfx.zip. Null when the zip has no firmware: the synth then plays dry.
+ */
+export function splitVFXFirmware(image: Uint8Array): { high: Uint8Array; low: Uint8Array } | null {
+  const low = image.slice(1536 * 1024, 1600 * 1024);
+  const high = image.slice(1600 * 1024, 1664 * 1024);
+  if (high.length < 64 * 1024 || !high.some(Boolean) || !low.some(Boolean)) return null;
+  return { high, low };
+}
+
+export async function loadVFXFirmware(): Promise<{ high: Uint8Array; low: Uint8Array } | null> {
+  const image = await loadChipROMs(VFX_ROM_CONFIG);
+  return image && splitVFXFirmware(image);
+}
+
+/**
  * Helper: Load Roland SA ROMs
  * Returns combined 384KB ROM buffer (IC5, IC6, IC7)
  */

@@ -18,7 +18,7 @@ vi.mock('@/utils/audio-context', () => ({
   noteToMidi: () => 60,
   timeToSeconds: () => 0,
 }));
-vi.mock('@engine/mame/MAMEROMLoader', () => ({ loadVFXROMs: async () => null }));
+vi.mock('@engine/mame/MAMEROMLoader', () => ({ loadVFXROMs: async () => null, loadVFXFirmware: async () => null }));
 vi.mock('../../MAMEEngine', async () => {
   const actual = await vi.importActual<typeof import('../../MAMEEngine')>('../../MAMEEngine');
   const engine = Object.create(actual.MAMEEngine.prototype) as typeof actual.MAMEEngine.prototype;

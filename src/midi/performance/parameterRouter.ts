@@ -9,6 +9,7 @@
  * per-parameter as needed.
  */
 
+import { vfxEffectDefaults, vfxEffectFromUnit, vfxKnownEffect } from '@/engine/vfx/vfxEffectTable';
 import type { TingKeysControl } from '@/engine/upRoughTing/upRoughTingKit';
 import type { UpRoughTingSynth } from '@/engine/upRoughTing/UpRoughTingSynth';
 import type { UpRoughTingBlock, UpRoughTingConfig } from '@/engine/upRoughTing/upRoughTingParams';
@@ -81,6 +82,8 @@ interface ConfigRoute {
   setsUnits?: true;
   /** In place of `transform` for a panel control, whose value can be a switch state or a choice by name. */
   valueAt?: StoredKnobRoute['valueAt'];
+  /** Other panel keys of `parameters` that this value sets with it, as the panel control does. */
+  alongside?: (from: number, to: number) => Record<string, number>;
 }
 
 interface EffectRoute {
@@ -970,9 +973,23 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'mamevfx.sustain': { type: 'config', path: 'parameters.sustain' },
   'mamevfx.release': { type: 'config', path: 'parameters.release' },
   'mamevfx.volume': { type: 'config', path: 'parameters.volume' },
-  'mamevfx.chorus': { type: 'config', path: 'parameters.chorus' },
-  'mamevfx.reverb': { type: 'config', path: 'parameters.reverb' },
-  'mamevfx.delay': { type: 'config', path: 'parameters.delay' },
+  // the effect chip: the effect, where the voices go, and the 12 settings of the chosen effect
+  // another effect starts from its own defaults, as the panel select and the VFX do
+  'mamevfx.effect': { type: 'config', path: 'parameters.effect',
+    alongside: (from, to) => (vfxEffectFromUnit(from) === vfxEffectFromUnit(to) ? {} : vfxEffectDefaults(vfxKnownEffect(to))) },
+  'mamevfx.output': { type: 'config', path: 'parameters.output' },
+  'mamevfx.fx1': { type: 'config', path: 'parameters.fx1' },
+  'mamevfx.fx2': { type: 'config', path: 'parameters.fx2' },
+  'mamevfx.fx3': { type: 'config', path: 'parameters.fx3' },
+  'mamevfx.fx4': { type: 'config', path: 'parameters.fx4' },
+  'mamevfx.fx5': { type: 'config', path: 'parameters.fx5' },
+  'mamevfx.fx6': { type: 'config', path: 'parameters.fx6' },
+  'mamevfx.fx7': { type: 'config', path: 'parameters.fx7' },
+  'mamevfx.fx8': { type: 'config', path: 'parameters.fx8' },
+  'mamevfx.fx9': { type: 'config', path: 'parameters.fx9' },
+  'mamevfx.fx10': { type: 'config', path: 'parameters.fx10' },
+  'mamevfx.fx11': { type: 'config', path: 'parameters.fx11' },
+  'mamevfx.fx12': { type: 'config', path: 'parameters.fx12' },
   // ── 303 Main ──────────────────────────────────────────────────────
   'cutoff':       { type: 'config', path: 'tb303.filter.cutoff' },
   'resonance':    { type: 'config', path: 'tb303.filter.resonance' },
@@ -1807,6 +1824,13 @@ export function routeParameterToEngine(
       const stored = route.valueAt?.(normalizedValue, readPath(base as InstrumentConfig, route.path)) ?? value;
       const update = buildNestedUpdate(route.path, stored, base as unknown as Record<string, unknown>);
       scheduleConfigUpdate(instrument.id, update as Record<string, unknown>);
+      let merged = { ...base, ...update } as unknown as Record<string, unknown>; // each one on top of the last, or it puts the old values back
+      for (const [key, with_] of Object.entries(route.alongside?.(Number(readPath(base as InstrumentConfig, route.path) ?? 0), Number(stored)) ?? {})) {
+        sendDirectToSynth(instrument.id, key, with_);
+        const more = buildNestedUpdate(`parameters.${key}`, with_, merged) as Record<string, unknown>;
+        merged = { ...merged, ...more };
+        scheduleConfigUpdate(instrument.id, more);
+      }
       break;
     }
 

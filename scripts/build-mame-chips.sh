@@ -48,7 +48,7 @@ em++ "$SRC_DIR/MAMEChips.cpp" "$GEN_DIR"/*.o \
     -s ALLOW_MEMORY_GROWTH=1 \
     -s INITIAL_MEMORY=33554432 \
     -s MAXIMUM_MEMORY=134217728 \
-    -s EXPORTED_FUNCTIONS='["_mame_create_instance","_mame_delete_instance","_mame_write","_mame_write16","_mame_read","_mame_read16","_mame_render","_mame_set_rom","_mame_add_midi_event","_rsa_load_roms","_mame_vfx_fx_set_firmware","_mame_vfx_fx_select","_mame_vfx_fx_set_param","_mame_vfx_fx_get_param","_mame_vfx_set_output_rate","_malloc","_free"]' \
+    -s EXPORTED_FUNCTIONS='["_mame_create_instance","_mame_delete_instance","_mame_write","_mame_write16","_mame_read","_mame_read16","_mame_render","_mame_set_rom","_mame_add_midi_event","_rsa_load_roms","_mame_vfx_fx_set_firmware","_mame_vfx_fx_select","_mame_vfx_fx_set_param","_mame_vfx_fx_get_param","_mame_vfx_fx_set_controller","_mame_vfx_set_output_rate","_malloc","_free"]' \
     -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
     -s INCOMING_MODULE_JS_API='["wasmBinary"]' \
     -s ENVIRONMENT=web,worker \

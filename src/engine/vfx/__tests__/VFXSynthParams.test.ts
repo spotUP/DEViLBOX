@@ -12,7 +12,7 @@ vi.mock('@/utils/audio-context', () => ({
   noteToMidi: (n: string | number) => (typeof n === 'number' ? n : 60),
   timeToSeconds: (t: number) => t,
 }));
-vi.mock('@engine/mame/MAMEROMLoader', () => ({ loadVFXROMs: async () => null }));
+vi.mock('@engine/mame/MAMEROMLoader', () => ({ loadVFXROMs: async () => null, loadVFXFirmware: async () => null }));
 vi.mock('../../MAMEEngine', () => {
   const engine = {
     init: async () => {},
@@ -21,6 +21,7 @@ vi.mock('../../MAMEEngine', () => {
     write: (_h: number, offset: number, byte: number) => { writes.push([offset, byte]); },
     scheduleAt: (_h: number, _t: number | undefined, fn: () => void) => fn(),
     setRom: () => {},
+    vfxSetOutputRate: () => {}, vfxSetFirmware: () => false, vfxSelectEffect: () => -1, vfxSetEffectParam: () => {}, vfxSetEffectController: () => {},
     deleteInstance: () => {},
     detachRenderer: () => {},
   };

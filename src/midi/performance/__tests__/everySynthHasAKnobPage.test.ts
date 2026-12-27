@@ -38,6 +38,7 @@ import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumKitDefaults } from '@/engin
 import { DEFAULT_REBIRTH303_VALUES } from '@/engine/rerebirth303/ReBirth303Synth';
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
 import { VFX_PARAM_DEFAULTS } from '@/engine/vfx/VFXSynth';
+import { VFX_EFFECT_FIELDS } from '@/engine/vfx/vfxEffectTable';
 import { HELM_PARAMETER_ORDER } from '@/lib/helmPresetLoader';
 import { OBXF_PARAMETER_ORDER } from '@/engine/vstbridge/obxfParams';
 import { MELODICA_PARAMETER_ORDER, TONEWHEEL_PARAMETER_ORDER } from '@/engine/vstbridge/reedAndOrganParams';
@@ -62,6 +63,8 @@ const wasm = async (read: (js: string, bin: Buffer) => Promise<{ params: Array<{
   Object.fromEntries((await read(readFileSync(`public/${file}.js`, 'utf8'), readFileSync(`public/${file}.wasm`))).params.map((p, i) => [String(i), p]));
 const table = (rows: ReadonlyArray<{ id: string; lo: number; hi: number; def: number }>) => Object.fromEntries(rows.map((p) => [p.id, { min: p.lo, max: p.hi, def: p.def }]));
 const defaults = (values: object) => Object.fromEntries(Object.entries(values).map(([k, def]) => [k, { def: Number(def) }]));
+// the 12 settings of the chosen VFX effect have no fixed default: the firmware loads it with the effect
+const VFX_EFFECT_SETTINGS: Record<string, Known> = Object.fromEntries(Array.from({ length: VFX_EFFECT_FIELDS }, (_, i) => [`fx${i + 1}`, {}]));
 const layout = (l: { sections?: Array<{ controls: Array<{ key: string }> }>; tabs?: Array<{ sections: Array<{ controls: Array<{ key: string }> }> }> }) =>
   Object.fromEntries([...(l.sections ?? []), ...(l.tabs ?? []).flatMap((t) => t.sections)].flatMap((s) => s.controls).map((c) => [c.key, {}]));
 
@@ -113,8 +116,8 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
   VL1: () => layout(VL1_LAYOUT as never),
   FluidSynth: () => layout(FLUIDSYNTH_LAYOUT as never),
   UpRoughSoftsynth: () => Object.fromEntries(INSERT_PARAMS.map((p) => [p.key, { min: p.min ?? 0, max: p.max ?? p.options!.length - 1, def: p.default }])),
-  VFX: () => defaults(VFX_PARAM_DEFAULTS),
-  MAMEVFX: () => defaults(VFX_PARAM_DEFAULTS),
+  VFX: () => ({ ...defaults(VFX_PARAM_DEFAULTS), ...VFX_EFFECT_SETTINGS }),
+  MAMEVFX: () => ({ ...defaults(VFX_PARAM_DEFAULTS), ...VFX_EFFECT_SETTINGS }),
   OscBass: () => defaults(DEFAULT_OSC_BASS),
   CrushBass: () => defaults(DEFAULT_CRUSH_BASS),
   SonarPing: () => defaults(DEFAULT_SONAR_PING),

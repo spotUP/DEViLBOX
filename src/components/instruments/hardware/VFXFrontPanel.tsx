@@ -1,14 +1,23 @@
 /**
  * VFXFrontPanel.tsx - drawn front of the VFX (1989): a black case with the wide blue-green display at the left, the
  * block of page buttons at its right and the row of program buttons under the display. No maker's logo.
- * The real unit has no knob for a sound value: it has pages. The engine is the ES5506 voice with 17 values and no
- * pages (thoughts/shared/research/panel-parts-audit-2026-12-27.md), so the case carries the 17 as two rows of knobs,
+ * The real unit has no knob for a sound value: it has pages. The engine is the ES5506 voice with 14 values and no
+ * pages (thoughts/shared/research/panel-parts-audit-2026-12-27.md), so the case carries them as two rows of knobs,
  * and the page and program buttons are drawn dim, each with the reason it does nothing (`data-inactive`, hover text).
+ * Under them: the effect chip (ES5510). The effect names and the settings of each effect come from the user's own
+ * firmware (engine/vfx/vfxEffectTable.ts, thoughts/shared/research/vfx-effects-parameter-audit-2026-12-27.md); the
+ * 12 setting knobs are always there and take the names of the chosen effect's settings.
  * Keys and start values: VFX_PARAM_DEFAULTS (engine/vfx/VFXSynth.ts); every value is stored 0..1.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { loadVFXFirmware } from '@engine/mame/MAMEROMLoader';
+import {
+  parseVFXEffectTable, vfxEffectFromUnit, vfxEffectToUnit, vfxFieldFromUnit, vfxFieldText, vfxFieldToUnit,
+  VFX_EFFECT_FIELDS, type VFXEffect, vfxEffectDefaults, vfxSourceFed } from '@/engine/vfx/vfxEffectTable';
 import { VFX_PARAM_DEFAULTS, type VFXParamKey } from '@/engine/vfx/VFXSynth';
-import { MODULE_PANEL_HOST, ModulePanel } from './eurorack/ModulePanel';
+import { MODULE_PANEL_HOST, ModulePanel, PanelLabel } from './eurorack/ModulePanel';
+import { EurorackKnob } from './eurorack/EurorackKnob';
 import { PanelRow, rowWidth, type KeyboardPanelProps, type KnobControl, type PanelGroup } from './keyboardPanelParts';
 import { RealDefs, RealGlass, RealKey, RealSurface, realKnob } from './realParts';
 
@@ -35,8 +44,11 @@ export const VFX_TOP_ROW: PanelGroup[] = [
 export const VFX_BOTTOM_ROW: PanelGroup[] = [
   { title: 'Envelope', controls: [knob('attack', 'Attack', 'Attack'), knob('decay', 'Decay', 'Decay'), knob('sustain', 'Sustain', 'Sustain'), knob('release', 'Release', 'Release')] },
   { title: 'Amplifier', controls: [knob('volume', 'Volume', 'Volume')] },
-  // The ES5510 effects processor is not emulated: these three are stored with the patch and change no sound.
-  { title: 'Effects (stored, not heard)', controls: [knob('chorus', 'Chorus', 'Chorus'), knob('reverb', 'Reverb', 'Reverb'), knob('delay', 'Delay', 'Delay')] },
+  // Where the voices go: past the effect, or into its first or second input (ES5506 output pair 1, 2, 3)
+  { title: 'Voice Output', controls: [{
+    kind: 'select', key: 'output', name: 'Voice Output', label: '', default: VFX_PARAM_DEFAULTS.output,
+    options: ['Dry', 'FX1', 'FX2'], values: [0, 0.5, 1], indexOf: (stored) => Math.round(stored * 2),
+  }] },
 ];
 export const VFX_GROUPS: PanelGroup[] = [...VFX_TOP_ROW, ...VFX_BOTTOM_ROW];
 
@@ -50,7 +62,9 @@ export const VFX_PAGE_BUTTONS: ReadonlyArray<readonly [string, string]> = [
 const NO_PROGRAMS = 'the engine stores no factory programs';
 
 const WIDTH = 1000;
-const HEIGHT = 452;
+const HEIGHT = 660;
+const FX_Y = 566;
+const PAGE_GAP = 18;
 const KNOB_STEP = 72;
 const PRINT = '#d9d6cc';
 const GLOW = '#5fe0d0';
@@ -65,7 +79,54 @@ const InactiveButton: React.FC<{ x: number; y: number; width: number; label: str
   </g>
 );
 
-export const VFXFrontPanel: React.FC<KeyboardPanelProps> = ({ parameters, onParamChange }) => {
+let tableLoad: Promise<VFXEffect[] | null> | undefined;
+/** The effect menu out of the user's firmware; null while loading and when there is no firmware. */
+function useVFXEffectTable(given: VFXEffect[] | null | undefined): VFXEffect[] | null {
+  const [table, setTable] = useState<VFXEffect[] | null>(null);
+  useEffect(() => {
+    if (given !== undefined) return;
+    let live = true;
+    tableLoad ??= loadVFXFirmware().then((f) => f && parseVFXEffectTable(f.high, f.low)).catch(() => null)
+      .then((t) => { if (!t) tableLoad = undefined; return t; });   // no firmware today: look again next time
+    void tableLoad.then((t) => { if (live) setTable(t); });
+    return () => { live = false; };
+  }, [given]);
+  return given !== undefined ? given : table;
+}
+
+/** A label in lines of at most 11 characters, so it fits under one knob. */
+const wrap = (label: string): string => label.split(' ').reduce<string[]>((lines, word) => {
+  const last = lines[lines.length - 1];
+  if (last !== undefined && `${last} ${word}`.length <= 11) lines[lines.length - 1] = `${last} ${word}`;
+  else lines.push(word);
+  return lines;
+}, []).join('\n');
+
+const NO_FIRMWARE = 'No VFX firmware found (vfx210b-high.bin and vfx210b-low.bin in public/roms/vfx/vfx.zip): the VFX plays without effects.';
+const MODULATION_NOTE = 'Modulation Source: Key Gate, Keyboard and Velocity move the effect. The other sources are not connected in this instrument.';
+const NOT_CONNECTED = ' (not connected)';
+
+export interface VFXFrontPanelProps extends KeyboardPanelProps {
+  /** For tests: the effect menu, in place of the one read from the firmware. */
+  effectTable?: VFXEffect[] | null;
+}
+
+export const VFXFrontPanel: React.FC<VFXFrontPanelProps> = ({ parameters, onParamChange, effectTable }) => {
+  const table = useVFXEffectTable(effectTable);
+  const effectNumber = vfxEffectFromUnit(parameters.effect ?? VFX_PARAM_DEFAULTS.effect);
+  const effect = table?.[effectNumber];
+  const chooseEffect = (value: string): void => {
+    const chosen = table?.[Number(value)];
+    onParamChange('effect', vfxEffectToUnit(chosen ? Number(value) : -1));
+    Object.entries(vfxEffectDefaults(chosen)).forEach(([key, unit]) => onParamChange(key, unit));
+  };
+  // 12 knobs, always: the settings of the chosen effect by name, the rest without a function for this effect
+  const slots = Array.from({ length: VFX_EFFECT_FIELDS }, (_, i) => {
+    const field = effect?.fields[i];
+    return { field, key: `fx${i + 1}`, page: field ? field.page || 'Effect' : effect ? 'Not used by this effect' : 'Effect settings' };
+  });
+  const pages = slots.filter((slot, i) => i === 0 || slot.page !== slots[i - 1].page).length;
+  let knobX = (WIDTH - VFX_EFFECT_FIELDS * KNOB_STEP - (pages - 1) * PAGE_GAP) / 2 - KNOB_STEP / 2;
   const get = (key: VFXParamKey): number => parameters[key] ?? VFX_PARAM_DEFAULTS[key];
   const row = { prefix: 'mamevfx', inverse: true, knobStep: KNOB_STEP, look: KNOB, parameters, onParamChange };
   return (
@@ -75,7 +136,7 @@ export const VFXFrontPanel: React.FC<KeyboardPanelProps> = ({ parameters, onPara
         <RealSurface width={WIDTH} height={HEIGHT} rx={6} material="paint" color="#17181b" />
         <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
           <text x={36} y={32} fontSize={20} fontWeight={500} fill={PRINT}>VFX</text>
-          <text x={WIDTH - 36} y={32} fontSize={11} textAnchor="end" fill={PRINT} opacity={0.7}>Wavetable voice: 17 values, no display pages</text>
+          <text x={WIDTH - 36} y={32} fontSize={11} textAnchor="end" fill={PRINT} opacity={0.7}>Wavetable voice and effect chip, no display pages</text>
           <rect x={36} y={40} width={WIDTH - 72} height={2} fill={GLOW} opacity={0.6} />
         </g>
 
@@ -100,6 +161,49 @@ export const VFXFrontPanel: React.FC<KeyboardPanelProps> = ({ parameters, onPara
         <line x1={36} y1={183.5} x2={WIDTH - 36} y2={183.5} stroke="#fff" strokeOpacity={0.08} />
         <PanelRow groups={VFX_TOP_ROW} x={(WIDTH - rowWidth(VFX_TOP_ROW, KNOB_STEP)) / 2} y={252} {...row} />
         <PanelRow groups={VFX_BOTTOM_ROW} x={(WIDTH - rowWidth(VFX_BOTTOM_ROW, KNOB_STEP)) / 2} y={376} {...row} />
+
+        {/* the effect chip: the effect, then its settings under the page titles of the VFX */}
+        <line x1={36} y1={444.5} x2={WIDTH - 36} y2={444.5} stroke="#000" strokeOpacity={0.6} />
+        <line x1={36} y1={445.5} x2={WIDTH - 36} y2={445.5} stroke="#fff" strokeOpacity={0.08} />
+        <text x={36} y={474} fontSize={11} fill={PRINT}>Effect</text>
+        <foreignObject x={84} y={456} width={260} height={30}>
+          <CustomSelect
+            value={String(effect ? effectNumber : -1)}
+            onChange={chooseEffect}
+            options={[{ value: '-1', label: 'Off' }, ...(table ?? []).map((e, n) => ({ value: String(n), label: e.name }))]}
+            title="Effect"
+            className="w-full"
+          />
+        </foreignObject>
+        <text x={360} y={474} fontSize={11} fill={PRINT} opacity={0.8} data-effect-note>
+          {!table ? NO_FIRMWARE : effect?.fields.some((field) => field.modulation) ? MODULATION_NOTE : ''}
+        </text>
+        {slots.map(({ field, key, page }, i) => {
+          const first = i === 0 || page !== slots[i - 1].page;
+          knobX += KNOB_STEP + (first && i > 0 ? PAGE_GAP : 0);
+          const members = slots.filter((slot) => slot.page === page).length;
+          const stored = parameters[key] ?? (field ? vfxFieldToUnit(field, field.default) : 0);
+          return (
+            <g key={key}>
+              {first && <PanelLabel x={knobX + ((members - 1) * KNOB_STEP) / 2} y={FX_Y - 52} text={page} size="section" inverse />}
+              <EurorackKnob
+                cx={knobX} cy={FX_Y} radius={16} look={KNOB}
+                value={stored}
+                onChange={(n) => onParamChange(key, n)}
+                label={field ? field.label : `Effect Setting ${i + 1}`}
+                paramKey={`mamevfx.${key}`}
+                defaultValue={field ? vfxFieldToUnit(field, field.default) : 0}
+                steps={field && field.max > field.min ? field.max - field.min : undefined}
+                formatValue={(n) => {
+                  if (!field) return percent(n);
+                  const value = vfxFieldFromUnit(field, n);
+                  return vfxFieldText(field, value) + (field.modulation && !vfxSourceFed(value) ? NOT_CONNECTED : '');
+                }}
+              />
+              <PanelLabel x={knobX} y={FX_Y + 36} text={field ? wrap(field.label) : `Setting ${i + 1}`} inverse />
+            </g>
+          );
+        })}
       </ModulePanel>
     </div>
   );

@@ -272,6 +272,10 @@ const VFX_ROWS: Row[] = [
   ...knobs(ENVELOPE, 0, 1, [['attack', 'Attack', 0], ['decay', 'Decay', 0.3], ['sustain', 'Sustain', 0.7], ['release', 'Release', 0.3]]),
   ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.8]]),
   ...knobs(SYNTHESIS, 0, 1, [['wave', 'Wave', 0], ['wave_start', 'Wave Start', 0], ['wave_end', 'Wave End', 1 / 64], ['pitch', 'Pitch', 0.5], ['fine', 'Fine Tune', 0.5]]),
+  // The effect chip. A setting's name and range belong to the chosen effect (the panel shows them), so the page
+  // numbers them; the firmware's default of a setting is not 0, it loads with the effect.
+  ...knobs(EFFECTS, 0, 1, [['effect', 'Effect', 0], ['output', 'Voice Output', 0.5],
+    ...Array.from({ length: 12 }, (_, i): RowTuple => [`fx${i + 1}`, `Effect Setting ${i + 1}`, 0])]),
 ];
 
 const OSC_BASS_ROWS: Row[] = [
