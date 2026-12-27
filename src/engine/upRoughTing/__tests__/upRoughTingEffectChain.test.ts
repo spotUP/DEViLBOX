@@ -56,6 +56,21 @@ static void play(int at, int n) {
   }
 }
 static double step_in(int from, int to) { int i, c, most = 0; for (c = 0; c < 2; c++) for (i = from + 1; i < to; i++) { const int d = abs(out[c][i] - out[c][i - 1]); if (d > most) most = d; } return most; }
+/* the most that is left of the sound without its lows (four high passes at 1 kHz): a click is broad, a tone of 110 Hz that swells is not */
+static double broad(int from, int to) {
+  const double a = 1 / (1 + 2 * PI * 1000 / rate);
+  double most = 0;
+  int i, c, s;
+  for (c = 0; c < 2; c++) {
+    double was[4] = {0}, y[4] = {0};
+    for (i = 0; i < to; i++) {
+      double x = out[c][i];
+      for (s = 0; s < 4; s++) { y[s] = a * (y[s] + x - was[s]); was[s] = x; x = y[s]; }
+      if (i >= from && fabs(x) > most) most = fabs(x);
+    }
+  }
+  return most;
+}
 static void tone(double hz, double level) { int i; for (i = 0; i < MOST; i++) in[i] = (short)lrint(8191 * level * sin(2 * PI * hz * i / rate)); }
 static void hits(void) { int i; for (i = 0; i < MOST; i++) { const double t = (double)(i % (rate / 2)) / rate; in[i] = (short)lrint(4000 * exp(-12 * t) * (sin(2 * PI * 110 * t) + .5 * sin(2 * PI * 1370 * t))); } }
 
@@ -117,18 +132,21 @@ int main(int argc, char **argv) {
     }
   }
 
-  /* a knob that is turned from end to end in half a second, or thrown over: no step that the sound does not have at one of its places */
+  /* a knob that is turned from end to end in half a second, or thrown over: no step that the sound does not have at one of its places.
+   * The Colour of the reverb works on what goes into the tank, so the tail of the old colour rings on under the new one and a
+   * held tone swells to twice its level, as the tail also does when a note stops. That is no click, so there only what is broad counts. */
   for (kind = 1; kind < 8; kind++) for (k = 0; k < 2; k++) {
     double own = 0;
-    const int id = first[kind] + k;
+    const int id = first[kind] + k, swells = kind == UR_FX_REVERB && k == 1, spare = swells ? 2 : 16;
+    double (*const jump)(int, int) = swells ? broad : step_in;
     if (id == UR_MASTER_DELAY_TIME) continue; /* another time is another place in the line: led over by the voice section */
     tone(110, .3);
-    for (i = 0; i < 9; i++) { start(BIT(kind)); master[id] = i * 255 / 8; ur_fx_set(&fx, master); play(0, 2 * rate); own = fmax(own, step_in(rate / 2, 2 * rate)); }
+    for (i = 0; i < 9; i++) { start(BIT(kind)); master[id] = i * 255 / 8; ur_fx_set(&fx, master); play(0, 2 * rate); own = fmax(own, jump(rate / 2, 2 * rate)); }
     start(BIT(kind)); play(0, rate);
     for (i = 0; i < 256; i++) { master[id] = i; ur_fx_set(&fx, master); play(rate + i * (rate / 512), rate / 512); }
-    snprintf(what, sizeof what, "%s, knob %d turned, the biggest step against its own", names[kind], k + 1); say(what, step_in(rate / 2, rate + 256 * (rate / 512)) / (own + 16), 0, 1.6);
+    snprintf(what, sizeof what, "%s, knob %d turned, the biggest step against its own", names[kind], k + 1); say(what, jump(rate / 2, rate + 256 * (rate / 512)) / (own + spare), 0, 1.6);
     start(BIT(kind)); master[id] = 0; ur_fx_set(&fx, master); play(0, rate); master[id] = 255; ur_fx_set(&fx, master); play(rate, rate / 2); master[id] = 0; ur_fx_set(&fx, master); play(3 * rate / 2, rate / 2);
-    snprintf(what, sizeof what, "%s, knob %d thrown over, the biggest step against its own", names[kind], k + 1); say(what, step_in(rate / 2, 2 * rate) / (own + 16), 0, 1.6);
+    snprintf(what, sizeof what, "%s, knob %d thrown over, the biggest step against its own", names[kind], k + 1); say(what, jump(rate / 2, 2 * rate) / (own + spare), 0, 1.6);
   }
   printf("end|0|0|0\n");
   return 0;

@@ -44,7 +44,7 @@ describe('Up Rough Ting voice section, wired', () => {
     const params = [...table.matchAll(/\{"([\w-]+)", ([^,{}]+), ([^,{}]+), ([^,{}]+)\}/g)].map((m) => [m[1], value(m[2]), value(m[3]), value(m[4])]);
     expect(core).toEqual(TING_VOICE_EFFECTS.map((e) => e.name));
     expect(params).toEqual(TING_VOICE_EFFECTS.flatMap((e) => e.params.map((p) => [p.key, p.low, p.high, p.start])));
-    expect(params.length).toBe(34);
+    expect(params.length).toBe(36);
   });
 
   it('is silent without a chain, and passes the microphone through a chain', async () => {

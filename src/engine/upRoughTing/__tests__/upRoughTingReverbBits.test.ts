@@ -1,5 +1,7 @@
-/** The Reverb, the filters and the Delay were made cheaper for the 68060 without a change to the sound. The numbers below are the hashes of
- *  what the slower source (ur_voice.c of 0a56ec5c3a, for the Delay of c5c110d3fb) gave for the same input, so one other bit in one sample fails here. */
+/** The filters and the Delay were made cheaper for the 68060 without a change to the sound: their numbers are the hashes of what the slower
+ *  source (ur_voice.c of 0a56ec5c3a, for the Delay of c5c110d3fb) gave for the same input, so one other bit in one sample fails here.
+ *  The Reverb was changed on purpose on 27 December 2026 (owner's choice by ear): its tone filters work on the one sound before the tank,
+ *  at the rate of the tank. Its numbers are the hashes of that source and only guard against a change nobody meant. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -61,14 +63,14 @@ beforeAll(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('Reverb, filters and Delay of Up Rough Ting', () => {
-  it('give the same bits as before they were made cheaper', () => {
+  it('give the bits on record', () => {
     expect(execFileSync(program, { encoding: 'utf8' }).trim().split('\n')).toEqual([
-      '8000 977eff69 7be3b5f4 e8c347c6',
-      '22050 a284f671 22597151 b31df11b',
-      '28604 752d6d10 db1d5b7e ed2f6f48',
-      '44100 b30439bb 2dfe0276 31e1ddec',
-      '48000 d2bcf637 71706675 850c0fc9',
-      '96000 f109f4dd fc49ccb4 d5935e32',
+      '8000 26fc712e 7be3b5f4 e8c347c6',
+      '22050 5cf3c238 22597151 b31df11b',
+      '28604 19e21bba db1d5b7e ed2f6f48',
+      '44100 4e63c354 2dfe0276 31e1ddec',
+      '48000 2ba705a9 71706675 850c0fc9',
+      '96000 c8d31403 fc49ccb4 d5935e32',
     ]);
   });
 });

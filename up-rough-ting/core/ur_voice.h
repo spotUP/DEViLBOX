@@ -29,7 +29,7 @@ typedef struct { int *at0, *end, *at; } ur_line;
 typedef struct {
   int effect, bus, fresh, dead;                              /* dead: no memory was left for it, the sound passes */
   int base[UR_VALUES], now[UR_VALUES];
-  ur_tuning low, high;
+  ur_tuning low, high, tone;
   ur_filter f[4];
   ur_ramp ramp[6];
   short *mem;
@@ -62,7 +62,7 @@ typedef struct {
   int trigger, playing, slot_now, pos, part, last[2], gone[2];
   ur_ramp gain;
   int out[2], rest[2], lead;                                 /* covers the jump when the chain changes */
-  int cutoffs[130];
+  int cutoffs[130], tank_cutoffs[130];                       /* at rate, and at rate / down */
   short sine[1025];
   int down;                                                  /* the reverb runs at rate / down */
   short taps[12 * 8], split[12 * 8];                         /* its low pass, and the same by place between two of its samples */

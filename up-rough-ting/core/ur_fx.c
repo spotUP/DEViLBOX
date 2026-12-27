@@ -6,7 +6,7 @@
 #include "ur_fx.h"
 
 /* parameter numbers of ur_voice_effects[] */
-enum { DELAY_TIME = 0, DELAY_WET = 3, DELAY_DRY = 4, DELAY_ECHO = 5, REVERB_DRY = 0, REVERB_WET = 1, REVERB_TIME = 2 };
+enum { DELAY_TIME = 0, DELAY_WET = 3, DELAY_DRY = 4, DELAY_ECHO = 5, REVERB_DRY = 0, REVERB_WET = 1, REVERB_TIME = 2, REVERB_LOW = 5, REVERB_HIGH = 6 };
 enum { CUTOFF = 0, Q = 1 }; /* of the low and the high pass */
 #define LONGEST (11 * UR_ONE / 10) /* seconds in the delay line */
 
@@ -263,7 +263,7 @@ void ur_fx_init(ur_fx *f, void *memory, int rate) {
 /* An effect that comes in knows nothing of the last time it was on. */
 static void begin(ur_fx *f, int kind) {
   static const struct { signed char host, rows; int effect[3]; } chain[8] = {{-1, 0, {0}}, {DELAY, 1, {UR_E_DELAY}},
-    {REVERB, 3, {UR_E_REVERB, UR_E_LOWPASS, UR_E_HIGHPASS}}, {COLOUR, 1, {UR_E_LOWPASS}}, {-1, 0, {0}},
+    {REVERB, 1, {UR_E_REVERB}}, {COLOUR, 1, {UR_E_LOWPASS}}, {-1, 0, {0}},
     {FILTER, 2, {UR_E_LOWPASS, UR_E_HIGHPASS}}, {-1, 0, {0}}, {-1, 0, {0}}};
   memset(f->part + kind, 0, sizeof f->part[kind]);
   f->part[kind].fresh = 1;
@@ -301,8 +301,8 @@ static void controls(ur_fx *f, int kind) {
     ur_voice_set(v, 0, REVERB_DRY, 0);
     ur_voice_set(v, 0, REVERB_WET, UR_ONE);
     ur_voice_set(v, 0, REVERB_TIME, size * UR_ONE / 255);
-    ur_voice_set(v, 1, CUTOFF, 6 * UR_ONE / 10 + colour * 4000 / 255); /* low pass from 1.8 kHz to open, which the middle nearly is; */
-    ur_voice_set(v, 2, CUTOFF, limit(colour - 128, 0, 127) * 3500 / 127); /* from there on the lows go, up to 240 Hz */
+    ur_voice_set(v, 0, REVERB_LOW, 6 * UR_ONE / 10 + colour * 4000 / 255); /* low pass from 1.8 kHz to open, which the middle nearly is; */
+    ur_voice_set(v, 0, REVERB_HIGH, limit(colour - 128, 0, 127) * 3500 / 127); /* from there on the lows go, up to 240 Hz */
     p->goal[0] = 10650 - size * 6964 / 255; /* a small room is a soft one: 8 dB more, to 1 dB less */
   } else if (kind == UR_FX_DISTORTION) {
     const int drive = first, colour = second;

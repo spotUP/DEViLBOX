@@ -17,7 +17,8 @@ const ur_voice_effect ur_voice_effects[UR_VOICE_EFFECTS] = {
   {"DIST", {{"amount", 0, 40 * U, 8 * U}, {"lowpass-cutoff", 0, U, U}, {"highpass-cutoff", 0, U, 0}, {"mix", 0, U, U}}},
   {"SSB", {{"frequency", -20000 * U, 20000 * U, 5 * U}}},
   {"RING", {{"frequency", 0, 20000 * U, 100 * U}, {"mix", 0, U, U}}},
-  {"REVERB", {{"dry-level", 0, U, U}, {"wet-level", 0, U, U / 2}, {"time", 0, U, U / 2}, {"spring-mix", 0, U, U}, {"highpass-cutoff", 0, U, 0}}},
+  {"REVERB", {{"dry-level", 0, U, U}, {"wet-level", 0, U, U / 2}, {"time", 0, U, U / 2}, {"spring-mix", 0, U, U}, {"highpass-cutoff", 0, U, 0},
+    {"tone-lowpass", 0, U, U}, {"tone-highpass", 0, U, 0}}}, /* the Colour of the main Reverb; no pack has these keys */
   {"HARMONY", {{"dry-level", 0, U, 0}, {"pitch", U / 2, 2 * U, U}}},
   {"DELAY", {{"time", 0, 11 * U / 10, U / 4}, {"lowpass-cutoff", 0, U, U}, {"highpass-cutoff", 0, U, 0}, {"wet-level", 0, U, U},
     {"dry-level", 0, U, U}, {"echo", 0, U, 0}, {"cross-feed", 0, U, 0}, {"balance", 0, U, U / 2}}},
@@ -26,7 +27,7 @@ const ur_voice_effect ur_voice_effects[UR_VOICE_EFFECTS] = {
   {"EQUALIZER", {{"cutoff", 0, U, 0}, {"Q", 0, U, 0}, {"gain", -U, U, 0}}},
 };
 enum { DI_AMOUNT, DI_LOW, DI_HIGH, DI_MIX };
-enum { RE_DRY, RE_WET, RE_TIME, RE_SPRING, RE_HIGH };
+enum { RE_DRY, RE_WET, RE_TIME, RE_SPRING, RE_HIGH, RE_TONE_LOW, RE_TONE_HIGH };
 enum { DE_TIME, DE_LOW, DE_HIGH, DE_WET, DE_DRY, DE_ECHO, DE_CROSS, DE_BALANCE };
 enum { SA_SPEED, SA_PITCH, SA_LEVEL, SA_BALANCE };
 
@@ -155,13 +156,13 @@ static void ramp_balance(ur_ramp *r, int balance, int level, int n, int fresh) {
 enum { CUT, BELL };
 /* Each 1/128 of the control is 5.6 percent of frequency. With Q at 0 it is a Butterworth filter whose corner is 1.41 times
  * that frequency; from Q .25 on the peak stands on the frequency itself. Between the two it moves without a jump. */
-static void tune(const ur_voice *v, ur_tuning *t, int cutoff, int q, int kind) {
+static void tune_from(const int *cutoffs, ur_tuning *t, int cutoff, int q, int kind) { /* cutoffs: the table of the rate the filter runs at */
   const int p = cutoff * 2048 / (UR_ONE / 16), i = p >> 8;
   int n;
   wide g, k;
   if (t->now[0].m && t->cutoff == cutoff && t->q == q) return;
   t->cutoff = cutoff; t->q = q; t->grow = 0;
-  g = v->cutoffs[i] + (((wide)v->cutoffs[i + 1] - v->cutoffs[i]) * (p & 255) >> 8);
+  g = cutoffs[i] + (((wide)cutoffs[i + 1] - cutoffs[i]) * (p & 255) >> 8);
   if (kind == BELL) k = 9646899 * power(-(int)((wide)q * 5 * 65536 / UR_ONE)) >> 24; /* .575 */
   else {
     const int low = limit(q, 0, UR_ONE / 4), more = q - low;
@@ -182,6 +183,7 @@ static void tune(const ur_voice *v, ur_tuning *t, int cutoff, int q, int kind) {
     c->s = s; c->m = t->at[n] >> 8;
   }
 }
+static void tune(const ur_voice *v, ur_tuning *t, int cutoff, int q, int kind) { tune_from(v->cutoffs, t, cutoff, q, kind); }
 /* Once in each sample, so a high pass or a bell does not step. The third number must fit the other two exactly or the filter
  * is not stable, so it takes one 32 bit division, only while a filter moves. */
 static void slide(ur_tuning *t) {
@@ -435,6 +437,10 @@ static int tap_of(const short *m, int length, int at, int back) { /* back: sampl
   i = p >> 12; f = p & 4095;
   return m[i] * 1024 + (((m[i + 1 < length ? i + 1 : 0] - m[i]) * f) >> 2);
 }
+#ifdef UR_FX_ASM
+/* ../amiga/tg_delay.s: old[] = the line x 1024, back[] = old[] at this gain; the same bits as the two loops it stands for */
+void tg_delay_read(const short *start, const short *at, const short *end, int *old, int *back, int gain, int n);
+#endif
 /* gives 1 when the sound is held to ROOM already */
 static int delay(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int *now = e->now, length = e->length;
@@ -453,11 +459,14 @@ static int delay(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   whole = still(dry, 0) && still(wet, 32768);
   while (n) { /* in pieces so short that nothing is read that the same piece writes: 7 samples and more, nearly always all of them */
     const int first = e->at, piece = limit((e->glide < goal ? e->glide : goal) / 4096 - 1, 1, n);
-    int old[2][UR_VOICE_BLOCK], back[2][UR_VOICE_BLOCK];
+    int old[2][UR_VOICE_BLOCK], back[2][UR_VOICE_BLOCK], weighed = 0;
     if (e->glide == goal) for (side = 0; side < 2; side++) {
       const short *m = e->mem + side * length, *const end = m + length, *at = m + first - goal / 4096;
       int *to = old[side], *const stop = to + piece;
       if (at < m) at += length;
+#ifdef UR_FX_ASM
+      if (!echo->step && still(cross, 0)) { tg_delay_read(m, at, end, to, back[side], echo->v >> 8, piece); weighed = 1; continue; }
+#endif
       do { *to++ = *at++ * 1024; if (at == end) at = m; } while (to != stop);
     } else for (i = 0; i < piece; i++) {
       const int at = first + i < length ? first + i : first + i - length;
@@ -466,7 +475,7 @@ static int delay(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
       else if (e->glide > goal) e->glide = e->glide - 512 > goal ? e->glide - 512 : goal;
       for (side = 0; side < 2; side++) old[side][i] = tap_of(e->mem + side * length, length, at, e->glide);
     }
-    for (side = 0; side < 2; side++) {
+    if (!weighed) for (side = 0; side < 2; side++) {
       scaled(back[side], old[side], *echo, piece, 0);
       if (!still(cross, 0)) scaled(back[side], old[!side], *cross, piece, 1);
     }
@@ -518,6 +527,21 @@ static inline int diffuse(ur_line *d, int x, int old) {
   line(d, in);
   return old - mul(in, SMEAR);
 }
+#ifdef UR_FX_ASM
+/* ../amiga/tg_tank.s: the same bits (tools/up-rough-ting-fx-check.py --tank). It knows these places from `count` on. */
+void tg_tank(int *t, int x, int spring, int move);
+#define TANK_PLACE(m) ((int)(__builtin_offsetof(ur_voice_row, m) - __builtin_offsetof(ur_voice_row, count)))
+typedef char tank_places[TANK_PLACE(alike) == 4 && TANK_PLACE(spring) == 8 && TANK_PLACE(damp) == 108 && TANK_PLACE(back) == 124
+  && TANK_PLACE(clear) == 140 && TANK_PLACE(diffuse) == 156 && TANK_PLACE(line) == 204 && TANK_PLACE(up) == 252
+  && TANK_PLACE(newest) == 348 && sizeof(ur_line) == 12 && __builtin_offsetof(ur_line, end) == 4 && __builtin_offsetof(ur_line, at) == 8 ? 1 : -1];
+void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low); /* the three tone filters first */
+typedef char tone_places[sizeof(ur_tuning) == 84 && __builtin_offsetof(ur_tuning, now) == 36 && sizeof(ur_filter) == 16
+  && __builtin_offsetof(ur_voice_row, high) - __builtin_offsetof(ur_voice_row, low) == 84
+  && __builtin_offsetof(ur_voice_row, tone) - __builtin_offsetof(ur_voice_row, low) == 168 ? 1 : -1];
+#define TANK_MOVE(v, e) ((32768 + sine(v, (e)->phase)) * (DEEP / 2))
+#define TONE_STANDS(t) (!(t).left && (t).now[1].s <= 0 && (t).now[2].s >= 0)
+static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) { tg_tank(&e->count, x, spring, TANK_MOVE(v, e)); }
+#else
 static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
   int i, s = x, y[4], sum = 0, *z = e->spring, was = *z;
   WRITE_OUT(12)
@@ -553,6 +577,7 @@ static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
     up[0] = up[12] = small(i ? y[1] - y[3] + mul(y[0] + y[2], e->alike) : y[0] + y[2]);
   }
 }
+#endif
 /* The time to -60 dB, as a power of two of seconds x 65536, and how fast the highs go, at time 0, .25, .5, .75 and 1. */
 static void tank_time(ur_voice *v, ur_voice_row *e) {
   static const int seconds[6] = {-120390, -31064, 42074, 125239, 200344, 200344}, dull[6] = {5900, 4420, 2160, 1980, 1570, 1570};
@@ -576,8 +601,17 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int spring = part(now[RE_SPRING]);
   int i, k, side, whole, room[2][UR_VOICE_BLOCK], *wet[2], count = e->count;
   short *mem = e->mem, *at = mem + e->at;
+#ifdef UR_FX_ASM
+  int stands;
+#endif
   if (e->fresh || e->block != now[RE_TIME]) { tank_time(v, e); e->block = now[RE_TIME]; }
-  tune(v, &e->high, now[RE_HIGH], 0, CUT);
+  /* The three tone filters work on the one sound that goes into the tank, at its rate, not on left and right behind it. */
+  tune_from(v->tank_cutoffs, &e->high, now[RE_HIGH], 0, CUT);
+  tune_from(v->tank_cutoffs, &e->low, now[RE_TONE_LOW], 0, CUT);
+  tune_from(v->tank_cutoffs, &e->tone, now[RE_TONE_HIGH], 0, CUT);
+#ifdef UR_FX_ASM
+  stands = TONE_STANDS(e->high) && TONE_STANDS(e->low) && TONE_STANDS(e->tone); /* a filter that stands does so for the block */
+#endif
   ramp(e->ramp, part(now[RE_DRY]), n, e->fresh);
   ramp(e->ramp + 1, part(now[RE_WET]), n, e->fresh);
   whole = still(e->ramp, 0) && still(e->ramp + 1, 32768);
@@ -591,7 +625,16 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
       int sum = 0;
       count = 0;
       for (; t != end; z += 12, t += 12) sum += weigh(z, t);
-      tank(v, e, sum >> 5, spring);
+      sum >>= 5;
+#ifdef UR_FX_ASM
+      if (stands) tg_tank_tone(&e->count, sum, spring, TANK_MOVE(v, e), e->f, &e->low); else
+#endif
+      {
+        slide(&e->high); sum = filter(e->f, &e->high, sum, HIGH);
+        slide(&e->low); sum = filter(e->f + 1, &e->low, sum, LOW);
+        slide(&e->tone); sum = filter(e->f + 2, &e->tone, sum, HIGH);
+        tank(v, e, sum, spring);
+      }
       e->phase += v->turn;
       for (side = 0; side < 2; side++) /* the sound up to its next one */
         for (k = 0; k < down; k++) e->ahead[k][side] = limit(weigh(e->up[side] + e->newest, v->split + 12 * k) >> 5, -ONE, ONE) * down;
@@ -600,7 +643,6 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
     wet[1][i] = e->ahead[count][1];
   }
   e->at = (int)(at - mem); e->count = count;
-  filter_pair(e->f, &e->high, wet[0], wet[1], n, HIGH, down <= 2);
   if (whole) return 1;
   for (i = 0; i < n; i++) {
     const int dry = next(e->ramp), gain = next(e->ramp + 1);
@@ -711,6 +753,12 @@ void ur_voice_init(ur_voice *v, void *memory, int bytes, int rate) {
   }
   v->down = limit((rate + 7031) / 14062, 1, 8);
   v->turn = (ur_u32)((((wide)5 << 32) / 2) / (rate / v->down)); /* 2.5 Hz */
+  for (i = 0; i < 130; i++) { /* the same scale for a filter that runs at the rate of the tank */
+    const int low = rate / v->down;
+    wide hz = power(i * 51428 / 10) * 201 / 10 >> 10;
+    if (hz > (wide)low * 7372) hz = (wide)low * 7372; /* .45 */
+    v->tank_cutoffs[i] = tangent(hz, low);
+  }
   taps = 12 * v->down;
   for (i = 0; i < taps; i++) { /* a windowed low pass at half the tank's rate */
     const int x = 2 * i - taps + 1;
