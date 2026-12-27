@@ -19,7 +19,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define SAMPLE_FRAC_BITS 11
+#define SAMPLE_FRAC_BITS 24 // 11 (NostalgicPlayer's mixer) put low notes up to 58 cents flat at high device rates
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Types
@@ -1371,8 +1371,7 @@ static void ma_do_voice(MaPlayer* player, VoiceInfo* voice) {
 
     voice->current_period = period;
     voice->current_volume = volume;
-    uint32_t frequency = 3546895u / (uint32_t)period;
-    voice->sample_step_fp = ((uint64_t)frequency << SAMPLE_FRAC_BITS) / (uint64_t)player->config.sample_rate;
+    voice->sample_step_fp = (uint32_t)((3546895ull << SAMPLE_FRAC_BITS) / ((uint64_t)period * player->config.sample_rate));
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2093,8 +2092,7 @@ void ma_note_on(MaModule* module, int instrument, int note, int velocity) {
 
     /* Compute sample step */
     if (period < 127) period = 127;
-    uint32_t frequency = 3546895u / (uint32_t)period;
-    voice->sample_step_fp = ((uint64_t)frequency << SAMPLE_FRAC_BITS) / (uint64_t)player->config.sample_rate;
+    voice->sample_step_fp = (uint32_t)((3546895ull << SAMPLE_FRAC_BITS) / ((uint64_t)period * player->config.sample_rate));
 
     /* Set volume */
     voice->current_volume = (uint16_t)vol;

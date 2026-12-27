@@ -12,7 +12,7 @@
 #endif
 #endif
 
-#define SAMPLE_FRAC_BITS 11
+#define SAMPLE_FRAC_BITS 24 // 11 (NostalgicPlayer's mixer) put low notes up to 261 cents flat at high device rates
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Tables
@@ -141,7 +141,7 @@ typedef struct VoiceRender {
     const int8_t* loop_data;
     uint32_t loop_offset;
     uint32_t loop_length;
-    uint32_t sample_pos;    // fixed-point position (SAMPLE_FRAC_BITS)
+    uint64_t sample_pos;    // fixed-point position (SAMPLE_FRAC_BITS)
     uint32_t sample_inc;    // fixed-point increment
     uint16_t volume;
     uint16_t period;
@@ -652,9 +652,7 @@ static bool sd2_parse(Sd2Module* mod, const uint8_t* data, size_t size) {
 static void update_period(VoiceRender* vr, uint16_t period, float sample_rate) {
     vr->period = period;
     if (period > 0) {
-        // NP mixer: frequency = 3546895 / period (integer), then increment = (freq << FracBits) / mixerRate
-        uint32_t frequency = 3546895 / period;
-        vr->sample_inc = (uint32_t)(((uint64_t)frequency << SAMPLE_FRAC_BITS) / (uint32_t)sample_rate);
+        vr->sample_inc = (uint32_t)((3546895ull << SAMPLE_FRAC_BITS) / ((uint64_t)period * (uint32_t)sample_rate));
     } else {
         vr->sample_inc = 0;
     }
@@ -667,7 +665,7 @@ static void voice_render_play_sample(VoiceRender* vr, const int8_t* sample_data,
     // Matches C# PlaySample: sets sampleInfo immediately, clears newSampleInfo and loop
     vr->sample_data = sample_data;
     vr->sample_length = offset + length;
-    vr->sample_pos = offset << SAMPLE_FRAC_BITS;
+    vr->sample_pos = (uint64_t)offset << SAMPLE_FRAC_BITS;
     vr->active = true;
     vr->has_pending_sample = false;
     vr->has_pending_loop = false;
@@ -1417,11 +1415,11 @@ static void mix_voices(Sd2Module* mod, float* stereo, size_t frames) {
         int stereo_ch = (ch == 0 || ch == 3) ? 0 : 1;
 
         // Compute fixed-point end positions (matching NP mixer: ((start+length) << FracBits) - 1)
-        uint32_t idx_end = vr->sample_length > 0
-            ? (vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
-        uint32_t idx_loop_end = (vr->loop_length > 2)
-            ? ((vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
-        uint32_t idx_loop_start = vr->loop_offset << SAMPLE_FRAC_BITS;
+        uint64_t idx_end = vr->sample_length > 0
+            ? ((uint64_t)vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
+        uint64_t idx_loop_end = (vr->loop_length > 2)
+            ? ((uint64_t)(vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
+        uint64_t idx_loop_start = (uint64_t)vr->loop_offset << SAMPLE_FRAC_BITS;
 
         for (size_t i = 0; i < frames; i++) {
             // Check loop/end boundaries (NP checks loop end for looping, sample end for non-looping)
@@ -1433,7 +1431,7 @@ static void mix_voices(Sd2Module* mod, float* stereo, size_t frames) {
                         vr->sample_data = vr->pending_sample_data;
                         vr->sample_length = vr->pending_sample_length;
                         vr->has_pending_sample = false;
-                        vr->sample_pos = vr->pending_loop_offset << SAMPLE_FRAC_BITS;
+                        vr->sample_pos = (uint64_t)vr->pending_loop_offset << SAMPLE_FRAC_BITS;
                         if (vr->has_pending_loop) {
                             vr->loop_data = vr->pending_loop_data;
                             vr->loop_offset = vr->pending_loop_offset;
@@ -1441,22 +1439,22 @@ static void mix_voices(Sd2Module* mod, float* stereo, size_t frames) {
                             vr->has_pending_loop = false;
                         }
                         idx_end = vr->sample_length > 0
-                            ? (vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
-                        idx_loop_start = vr->loop_offset << SAMPLE_FRAC_BITS;
+                            ? ((uint64_t)vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
+                        idx_loop_start = (uint64_t)vr->loop_offset << SAMPLE_FRAC_BITS;
                         idx_loop_end = (vr->loop_length > 2)
-                            ? ((vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
+                            ? ((uint64_t)(vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
                     } else {
                         // Normal loop: preserve fractional overflow
                         vr->sample_data = vr->loop_data;
                         vr->sample_length = vr->loop_offset + vr->loop_length;
-                        uint32_t new_loop_start = vr->loop_offset << SAMPLE_FRAC_BITS;
-                        uint32_t new_loop_end = (vr->loop_length > 2)
-                            ? ((vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
+                        uint64_t new_loop_start = (uint64_t)vr->loop_offset << SAMPLE_FRAC_BITS;
+                        uint64_t new_loop_end = (vr->loop_length > 2)
+                            ? ((uint64_t)(vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
                         vr->sample_pos = new_loop_start + (vr->sample_pos - idx_loop_end);
                         idx_loop_start = new_loop_start;
                         idx_loop_end = new_loop_end;
                         idx_end = vr->sample_length > 0
-                            ? (vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
+                            ? ((uint64_t)vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
                     }
                 }
             } else {
@@ -1466,7 +1464,7 @@ static void mix_voices(Sd2Module* mod, float* stereo, size_t frames) {
                         vr->sample_data = vr->pending_sample_data;
                         vr->sample_length = vr->pending_sample_length;
                         vr->has_pending_sample = false;
-                        vr->sample_pos = vr->pending_loop_offset << SAMPLE_FRAC_BITS;
+                        vr->sample_pos = (uint64_t)vr->pending_loop_offset << SAMPLE_FRAC_BITS;
                         if (vr->has_pending_loop) {
                             vr->loop_data = vr->pending_loop_data;
                             vr->loop_offset = vr->pending_loop_offset;
@@ -1474,10 +1472,10 @@ static void mix_voices(Sd2Module* mod, float* stereo, size_t frames) {
                             vr->has_pending_loop = false;
                         }
                         idx_end = vr->sample_length > 0
-                            ? (vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
+                            ? ((uint64_t)vr->sample_length << SAMPLE_FRAC_BITS) - 1 : 0;
                         idx_loop_end = (vr->loop_length > 2)
-                            ? ((vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
-                        idx_loop_start = vr->loop_offset << SAMPLE_FRAC_BITS;
+                            ? ((uint64_t)(vr->loop_offset + vr->loop_length) << SAMPLE_FRAC_BITS) - 1 : 0;
+                        idx_loop_start = (uint64_t)vr->loop_offset << SAMPLE_FRAC_BITS;
                     } else {
                         vr->active = false;
                         break;
@@ -1485,7 +1483,7 @@ static void mix_voices(Sd2Module* mod, float* stereo, size_t frames) {
                 }
             }
 
-            uint32_t int_pos = vr->sample_pos >> SAMPLE_FRAC_BITS;
+            uint32_t int_pos = (uint32_t)(vr->sample_pos >> SAMPLE_FRAC_BITS);
 
             // No interpolation (NP default: InterpolationMode.None)
             int32_t sample_int = (int32_t)vr->sample_data[int_pos] * 256;
