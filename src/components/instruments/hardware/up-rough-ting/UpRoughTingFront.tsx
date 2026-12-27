@@ -2,14 +2,17 @@
  * UpRoughTingFront.tsx - the drawn front of Up Rough Ting, our own dub and dancehall rhythm box.
  * The places and proportions of every part are those of the box that inspired it, measured from real pictures:
  * thoughts/shared/research/up-rough-ting-front-2026-12-26.md (fractions of the box, sources, what no picture shows,
- * and where we depart on purpose). Own name, own colours, words in place of pictures; no maker name, logo or artwork.
+ * and where we depart on purpose; part by part against the box in up-rough-ting-front-against-box-2026-12-27.md). Own name, own colours, words in place of pictures; no maker name, logo or artwork.
  * Props in, callbacks out: no store, no engine. The sound core is wired by its own glue later.
  */
 import React from 'react';
 import { MODULE_PANEL_HOST, ModulePanel, PANEL_INK, PANEL_TEXT } from '../eurorack/ModulePanel';
 import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { usePanelDrag } from '../eurorack/usePanelDrag';
-import { RealDefs, RealGlass, RealKey, RealLamp, RealScrew, RealSurface, type KnobLook } from '../realParts';
+import { RealDefs, RealGlass, RealLamp, RealScrew, RealSurface } from '../realParts';
+import { KNOB_ACCENT, KNOB_DARK, KNOB_WHITE } from './upRoughTingKnobs';
+import { TING_FADER_CAP, TingFaderCap, TingKey } from './upRoughTingKeys';
+import { UP_ROUGH_TING_LOGO_RATIO, UpRoughTingLogo } from '@components/ui/UpRoughTingLogo';
 import { TING_GROUP_LABELS } from '@/engine/upRoughTing/upRoughTingKit';
 import { UpRoughTingDisplay, type UpRoughTingDisplayProps } from './UpRoughTingDisplay';
 
@@ -22,12 +25,13 @@ const TOP = 8;
 const COLUMNS = [0.088, 0.225, 0.362, 0.499, 0.635, 0.771, 0.907].map((f) => Math.round(f * WIDTH));
 const ROWS = [0.5, 0.6, 0.7, 0.8, 0.9].map((f) => Math.round(f * BOX));
 const LIGHT_ROWS = [0.55, 0.65, 0.75, 0.85].map((f) => Math.round(f * BOX));
-const PAD = Math.round(0.0895 * WIDTH);
-const KEY_HEIGHT = Math.round(0.0153 * BOX * 2);
+/** The opening a pad stands in: 0.090 of the width, square. A mode key with its print is the same square, halved. */
+const PAD = 48;
+const KEY_HEIGHT = PAD / 2;
 const KNOB = Math.round(0.046 * WIDTH);
 const PLATE = { right: Math.round(0.68 * WIDTH), top: Math.round(0.034 * BOX), bottom: Math.round(0.232 * BOX) };
 const DISPLAY_BOTTOM = Math.round(0.435 * BOX);
-const FADER = { top: Math.round(0.712 * BOX), bottom: Math.round(0.856 * BOX), cap: 10 };
+const FADER = { top: Math.round(0.712 * BOX), bottom: Math.round(0.856 * BOX), cap: TING_FADER_CAP };
 
 /** Colours of the box in the pictures: cream case, white plate and pads, orange and dark green. */
 const CASE = '#e9e2d0';
@@ -35,7 +39,6 @@ const KEY = '#ece6d6';
 const WHITE = '#f8f6f0';
 const ACCENT = '#f4511e';
 const DARK = '#0f4a3d';
-const WELL = '#2b2a26';
 const GLASS = '#3fc48f';
 const PALE = '#f8f6f0';
 const inkOn = (color: string): string => (color === DARK || color === ACCENT ? PALE : DARK);
@@ -68,7 +71,11 @@ export const TING_MODES = {
 } as const satisfies Record<string, { label: string; x?: string; y?: string }>;
 export type TingMode = keyof typeof TING_MODES;
 
-/** A key with its printed second function under it: column, row, the two modes and the two colours, as on the pictures. */
+/**
+ * A key with its printed second function under it: column, row, the two modes and the two colours, as on the pictures.
+ * Together they are one square of a pad's size, centred on the row: the upper half is the key in its opening, the lower
+ * half the printed field.
+ */
 const MODE_KEYS: { column: number; row: number; key: TingMode; print: TingMode; keyColor: string; printColor: string }[] = [
   { column: 1, row: 0, key: 'sound', print: 'edit', keyColor: KEY, printColor: WHITE },
   { column: 2, row: 0, key: 'main', print: 'commit', keyColor: KEY, printColor: ACCENT },
@@ -150,37 +157,27 @@ const Hit: React.FC<{
 /** A square pad or a low key, centred on (cx, cy), with its word or number. */
 const Cap: React.FC<{
   cx: number; cy: number; height?: number; label: string; text?: string; big?: boolean; color?: string; pressed?: boolean;
+  /** the word stands at the top of the pad, as on Record, Play and Enter of the box */
+  top?: boolean; ink?: string;
   /** an own flat drawing above the word (group pads) */
   glyph?: React.ReactNode;
   onPress?: () => void; onHold?: (down: boolean) => void;
-}> = ({ cx, cy, height = PAD, label, text = label, big = false, color = KEY, pressed, glyph, onPress, onHold }) => {
+}> = ({ cx, cy, height = PAD, label, text = label, big = false, color = KEY, pressed, top, ink = inkOn(color), glyph, onPress, onHold }) => {
   const x = cx - PAD / 2, y = cy - height / 2;
   return (
     <Hit x={x} y={y} width={PAD} height={height} label={label} pressed={pressed} onPress={onPress} onHold={onHold}>
-      <RealKey x={x} y={y} width={PAD} height={height} color={color} well={WELL} />
+      <TingKey x={x} y={y} width={PAD} height={height} color={color} />
       {glyph && <g transform={`translate(${cx} ${cy - 7})`} style={{ pointerEvents: 'none' }}>{glyph}</g>}
       {big
-        ? <text x={cx} y={cy + 11} fontSize={32} fontWeight={700} textAnchor="middle" fill={inkOn(color)} style={{ pointerEvents: 'none' }}>{text}</text>
-        : print(cx, glyph ? cy + 16 : cy + 4, text, inkOn(color))}
+        ? <text x={cx} y={cy + 14} fontSize={40} fontWeight={700} textAnchor="middle" fill={ink} style={{ pointerEvents: 'none' }}>{text}</text>
+        : glyph
+          // 9 px: "C Chords" does not fit the cap at the label size
+          ? <text x={cx} y={cy + 16} fontSize={9} textAnchor="middle" fill={ink} style={{ pointerEvents: 'none' }}>{text}</text>
+          : print(cx, top ? y + 15 : cy + 3.5, text, ink)}
     </Hit>
   );
 };
 
-/** The box's knobs are one colour all through: a round base with a smaller cap on it, no dark ring. */
-const capKnob = (color: string, edge: string, pointer: string): KnobLook => (radius) => ({
-  body: (
-    <>
-      <circle cx={radius * 0.3} cy={radius * 0.42} r={radius * 1.3} fill="url(#rp-shadow)" style={{ pointerEvents: 'none' }} />
-      <circle r={radius} fill={edge} stroke="#000" strokeOpacity={0.3} strokeWidth={0.75} />
-      <circle r={radius * 0.72} fill={color} />
-      <circle r={radius * 0.72} fill="url(#rp-sheen)" />
-    </>
-  ),
-  pointer: <rect x={-1.5} y={-radius + 2} width={3} height={radius * 0.5} rx={1.5} fill={pointer} />,
-});
-const KNOB_WHITE = capKnob(WHITE, '#d9d4c6', DARK);
-const KNOB_ACCENT = capKnob('#ff6a36', ACCENT, PALE);
-const KNOB_DARK = capKnob('#1b5c4d', DARK, PALE);
 /** Own flat drawings for the four groups: a drum, four strings, three keys, a disc. */
 const GROUP_GLYPHS: React.ReactNode[] = [
   <g key="drums"><rect x={-8} y={-5} width={16} height={10} fill={DARK} /><ellipse cx={0} cy={-5} rx={8} ry={3} fill={ACCENT} /></g>,
@@ -205,11 +202,9 @@ const Fader: React.FC<{ value: number; onChange: (value: number) => void; fine: 
       <title>{`Fader, ${target}: ${text}`}</title>
       {/* the whole slot takes the pointer, not only the cap */}
       <rect x={x - PAD / 2} y={FADER.top} width={PAD} height={length} fill="transparent" />
-      <rect x={x - 4} y={FADER.top} width={8} height={length} rx={4} fill="#070708" />
-      <line x1={x - 16} y1={(FADER.top + FADER.bottom) / 2} x2={x + 16} y2={(FADER.top + FADER.bottom) / 2} stroke={DARK} strokeWidth={0.75} />
-      <circle cx={x + 1} cy={cy + 1.5} r={FADER.cap} fill="#000" opacity={0.4} />
-      <circle cx={x} cy={cy} r={FADER.cap} fill={WHITE} stroke="#000" strokeOpacity={0.5} strokeWidth={0.75} />
-      <circle cx={x} cy={cy} r={FADER.cap} fill="url(#rp-sheen)" />
+      <rect x={x - 3} y={FADER.top} width={6} height={length} rx={3} fill="#070708" />
+      <line x1={x - 21} y1={(FADER.top + FADER.bottom) / 2} x2={x + 21} y2={(FADER.top + FADER.bottom) / 2} stroke={DARK} strokeWidth={0.75} />
+      <TingFaderCap cx={x} cy={cy} color={KEY} />
       <rect x={x - PAD / 2 - 3} y={FADER.top - 3} width={PAD + 6} height={length + 6} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
     </g>
   );
@@ -270,8 +265,8 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
           {[[11, PLATE.top + 11], [PLATE.right - 11, PLATE.top + 11], [11, PLATE.bottom - 11], [PLATE.right - 11, PLATE.bottom - 11]].map(([x, y], i) => (
             <RealScrew key={`${x}-${y}`} cx={x} cy={y} r={3} turn={20 + i * 40} />
           ))}
-          <text x={22} y={PLATE.top + 62} fontSize={38} fontWeight={700} fill={DARK}>Up Rough Ting</text>
-          <text x={23} y={PLATE.top + 82} fontSize={PANEL_TEXT.section} fill={ACCENT}>Dub and dancehall</text>
+          <UpRoughTingLogo x={18} y={PLATE.top + 12} width={212} height={212 / UP_ROUGH_TING_LOGO_RATIO} ink={DARK} accent={ACCENT} />
+          <text x={23} y={PLATE.top + 112} fontSize={PANEL_TEXT.section} fill={ACCENT}>Dub and dancehall</text>
           <text x={23} y={PLATE.bottom - 9} fontSize={PANEL_TEXT.section} fill={DARK}>Rhythm box for the sound system</text>
         </g>
         <Speaker />
@@ -289,12 +284,20 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
         {/* print above the knob row */}
         {print(COLUMNS[0], Math.round(0.45 * BOX) + 4, 'Volume')}
         {print((COLUMNS[1] + COLUMNS[2]) / 2, Math.round(0.45 * BOX) + 4, 'Live')}
-        {/* the box's print lines: Live spans Sound and Main, a rule runs from Tempo to BPM */}
-        <path d={`M${COLUMNS[1]} ${ROWS[0] - KEY_HEIGHT - 5} V${Math.round(0.45 * BOX)} H${(COLUMNS[1] + COLUMNS[2]) / 2 - 16} M${(COLUMNS[1] + COLUMNS[2]) / 2 + 16} ${Math.round(0.45 * BOX)} H${COLUMNS[2]} V${ROWS[0] - KEY_HEIGHT - 5} M${COLUMNS[3]} ${ROWS[0] - KEY_HEIGHT - 5} V${Math.round(0.45 * BOX)} H${COLUMNS[5] - 18}`} fill="none" stroke={DARK} strokeWidth={0.75} />
+        {/* the box's print lines: Live spans Sound and Main, a rule runs from Tempo to BPM and on to Metronome */}
+        <path d={`M${COLUMNS[1]} ${ROWS[0] - KEY_HEIGHT - 5} V${Math.round(0.45 * BOX)} H${(COLUMNS[1] + COLUMNS[2]) / 2 - 16} M${(COLUMNS[1] + COLUMNS[2]) / 2 + 16} ${Math.round(0.45 * BOX)} H${COLUMNS[2]} V${ROWS[0] - KEY_HEIGHT - 5} M${COLUMNS[3]} ${ROWS[0] - KEY_HEIGHT - 5} V${Math.round(0.45 * BOX)} H${COLUMNS[5] - 18} M${COLUMNS[5] + 17} ${Math.round(0.45 * BOX)} H${COLUMNS[6] - 35}`} fill="none" stroke={DARK} strokeWidth={0.75} />
         {print(COLUMNS[5], Math.round(0.45 * BOX) + 4, 'BPM')}
         {print(COLUMNS[6], Math.round(0.45 * BOX) + 4, 'Metronome')}
-        <text transform={`translate(${COLUMNS[5] - KNOB - 9} ${ROWS[0] + 14}) rotate(-90)`} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={ACCENT}>Gain</text>
-        <text transform={`translate(${COLUMNS[6] + KNOB + 9} ${ROWS[0] + 14}) rotate(90)`} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={DARK}>Swing</text>
+        {/* a bracket ties each knob to the key under it: Gain from X to Sample, Swing from Y to Timing */}
+        {([[COLUMNS[5], -1, ACCENT, 'Gain'], [COLUMNS[6], 1, DARK, 'Swing']] as const).map(([column, side, color, word]) => {
+          const bx = column + side * (PAD / 2 + 12), stub = column + side * (PAD / 2 + 3), key = ROWS[1] - KEY_HEIGHT / 2, mid = (ROWS[0] + key) / 2;
+          return (
+            <g key={word} aria-hidden="true">
+              <path d={`M${stub} ${ROWS[0]} H${bx} V${mid - 17} M${bx} ${mid + 17} V${key} H${stub}`} fill="none" stroke={color} strokeWidth={0.75} />
+              <text transform={`translate(${bx} ${mid}) rotate(${side * 90})`} y={4} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={color}>{word}</text>
+            </g>
+          );
+        })}
 
         <text x={COLUMNS[5]} y={Math.round(0.55 * BOX) + 6} fontSize={17} fontWeight={700} textAnchor="middle" fill={ACCENT}>X</text>
         <text x={COLUMNS[6]} y={Math.round(0.55 * BOX) + 6} fontSize={17} fontWeight={700} textAnchor="middle" fill={DARK}>Y</text>
@@ -308,11 +311,12 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
           const x = cx - PAD / 2;
           return (
             <g key={k.key}>
-              <Cap cx={cx} cy={cy - KEY_HEIGHT / 2 - 1} height={KEY_HEIGHT} label={TING_MODES[k.key].label} color={k.keyColor} pressed={p.mode === k.key} onPress={() => p.onMode(k.key)} />
-              <Hit x={x} y={cy + 1} width={PAD} height={KEY_HEIGHT} label={TING_MODES[k.print].label} pressed={p.mode === k.print} onPress={() => p.onMode(k.print)}>
-                <rect x={x} y={cy + 1} width={PAD} height={KEY_HEIGHT} rx={1} fill={k.printColor} stroke="#000" strokeOpacity={0.35} strokeWidth={0.75} />
-                <rect x={x} y={cy + 1} width={PAD} height={KEY_HEIGHT} rx={1} fill="#000" className="opacity-0 group-active:opacity-25" />
-                {print(cx, cy + KEY_HEIGHT / 2 + 5, TING_MODES[k.print].label, inkOn(k.printColor))}
+              <Cap cx={cx} cy={cy - KEY_HEIGHT / 2} height={KEY_HEIGHT} label={TING_MODES[k.key].label} color={k.keyColor} pressed={p.mode === k.key} onPress={() => p.onMode(k.key)} />
+              {/* the second word is a flat printed field, flush with the case, exactly under the key's opening */}
+              <Hit x={x} y={cy} width={PAD} height={KEY_HEIGHT} label={TING_MODES[k.print].label} pressed={p.mode === k.print} onPress={() => p.onMode(k.print)}>
+                <rect x={x} y={cy} width={PAD} height={KEY_HEIGHT} fill={k.printColor} />
+                <rect x={x} y={cy} width={PAD} height={KEY_HEIGHT} fill="#000" className="opacity-0 group-active:opacity-25" />
+                {print(cx, cy + KEY_HEIGHT / 2 + 4, TING_MODES[k.print].label, inkOn(k.printColor))}
               </Hit>
             </g>
           );
@@ -328,8 +332,8 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
         {print(COLUMNS[1] - 4, LIGHT_ROWS[0] + 4, 'Group', PANEL_INK, 'start')}
         {TING_GROUPS.map((name, i) => (
           <g key={name}>
-            <RealLamp cx={COLUMNS[1] - 11} cy={LIGHT_ROWS[i]} r={3} color={ACCENT} lit={p.group === i} />
-            <Cap cx={COLUMNS[1]} cy={ROWS[i + 1]} label={`Group ${name}`} text={name} color={WHITE} glyph={GROUP_GLYPHS[i]} pressed={p.group === i} onPress={() => p.onGroup(i)} />
+            <RealLamp cx={COLUMNS[1] - 11} cy={LIGHT_ROWS[i]} r={3.5} color={ACCENT} lit={p.group === i} />
+            <Cap cx={COLUMNS[1]} cy={ROWS[i + 1]} label={`Group ${name}`} text={name} color={KEY} glyph={GROUP_GLYPHS[i]} pressed={p.group === i} onPress={() => p.onGroup(i)} />
           </g>
         ))}
 
@@ -340,23 +344,23 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
           const lit = p.choosingTarget ? p.faderTarget === i : p.litPads?.includes(i) ?? false;
           return (
             <g key={target}>
-              <RealLamp cx={cx - 11} cy={LIGHT_ROWS[row]} r={3} color={ACCENT} lit={lit} />
+              <RealLamp cx={cx - 11} cy={LIGHT_ROWS[row]} r={3.5} color={ACCENT} lit={lit} />
               {print(cx - 4, LIGHT_ROWS[row] + 4, target, PANEL_INK, 'start')}
               {p.choosingTarget
-                ? <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}: fader moves ${target}`} text={face} big={face.length === 1} color={WHITE} pressed={p.faderTarget === i} onPress={() => p.onFaderTarget(i)} />
-                : <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}`} text={face} big={face.length === 1} color={WHITE} onHold={(down) => p.onPad(i, down)} />}
+                ? <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}: fader moves ${target}`} text={face} big={face.length === 1} top ink={face === 'Enter' ? ACCENT : undefined} color={WHITE} pressed={p.faderTarget === i} onPress={() => p.onFaderTarget(i)} />
+                : <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}`} text={face} big={face.length === 1} top ink={face === 'Enter' ? ACCENT : undefined} color={WHITE} onHold={(down) => p.onPad(i, down)} />}
               {p.chosenPad === i && !p.choosingTarget && <rect data-chosen-pad={name} x={cx - PAD / 2 - 2} y={ROWS[row + 1] - PAD / 2 - 2} width={PAD + 4} height={PAD + 4} rx={4} fill="none" stroke={ACCENT} strokeWidth={2} style={{ pointerEvents: 'none' }} />}
             </g>
           );
         })}
 
         {/* minus and plus, the two lights, Record and Play */}
-        <Cap cx={COLUMNS[5]} cy={ROWS[3]} label="Minus" text="−" big color={WHITE} onPress={() => p.onStep(-1)} />
-        <Cap cx={COLUMNS[6]} cy={ROWS[3]} label="Plus" text="+" big color={WHITE} onPress={() => p.onStep(1)} />
-        <RealLamp cx={Math.round(0.748 * WIDTH)} cy={LIGHT_ROWS[3]} r={3} color={ACCENT} lit={p.recording} />
-        <RealLamp cx={Math.round(0.794 * WIDTH)} cy={LIGHT_ROWS[3]} r={3} color={ACCENT} lit={p.playing} />
-        <Cap cx={COLUMNS[5]} cy={ROWS[4]} label="Record" color={ACCENT} pressed={p.recording} onPress={p.onRecord} />
-        <Cap cx={COLUMNS[6]} cy={ROWS[4]} label="Play" color={DARK} pressed={p.playing} onPress={p.onPlay} />
+        <Cap cx={COLUMNS[5]} cy={ROWS[3]} label="Minus" text="−" big onPress={() => p.onStep(-1)} />
+        <Cap cx={COLUMNS[6]} cy={ROWS[3]} label="Plus" text="+" big onPress={() => p.onStep(1)} />
+        <RealLamp cx={Math.round(0.748 * WIDTH)} cy={LIGHT_ROWS[3]} r={3.5} color={ACCENT} lit={p.recording} />
+        <RealLamp cx={Math.round(0.794 * WIDTH)} cy={LIGHT_ROWS[3]} r={3.5} color={ACCENT} lit={p.playing} />
+        <Cap cx={COLUMNS[5]} cy={ROWS[4]} label="Record" top color={ACCENT} pressed={p.recording} onPress={p.onRecord} />
+        <Cap cx={COLUMNS[6]} cy={ROWS[4]} label="Play" top color={DARK} pressed={p.playing} onPress={p.onPlay} />
       </g>
     </ModulePanel>
   );
@@ -458,7 +462,7 @@ export const UpRoughTingVoiceFront: React.FC<UpRoughTingVoiceFrontProps> = (p) =
         <EurorackKnob cx={x + 38} cy={y + grille + 44} radius={KNOB * 0.7} value={p.level} onChange={p.onLevel} label="Voice Level" paramKey="upRoughTing.voice.level" look={KNOB_WHITE} defaultValue={1} formatValue={percent} />
         {print(x + 38, y + grille + 80, 'Level')}
         <Hit {...key} label="Microphone" pressed={p.microphone} onPress={p.onMicrophone}>
-          <RealKey {...key} color={p.microphone ? ACCENT : KEY} well={WELL} />
+          <TingKey {...key} color={p.microphone ? ACCENT : KEY} />
           {print(key.x + key.width / 2, key.y + key.height / 2 + 4, 'Microphone', inkOn(p.microphone ? ACCENT : KEY))}
         </Hit>
         <text x={x + w - 54} y={y + grille + 84} fontSize={PANEL_TEXT.title} fontWeight={500} textAnchor="middle" fill={DARK} style={{ pointerEvents: 'none' }}>Voice</text>
