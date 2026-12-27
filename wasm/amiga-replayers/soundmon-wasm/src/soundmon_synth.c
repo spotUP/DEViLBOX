@@ -611,7 +611,7 @@ int sm_render(void *ctxPtr, int handle, float *outL, float *outR, int numSamples
           while (idx >= p->ins.loopStart + p->ins.loopLen) {
             idx -= p->ins.loopLen;
           }
-          p->phase = (float)idx;
+          p->phase = (float)idx + (p->phase - floorf(p->phase)); /* keep the fraction, or each pass plays long */
         } else {
           /* One-shot: note off */
           p->playing = 0;

@@ -1068,7 +1068,7 @@ size_t dss_render(DssModule* module, float* interleaved_stereo, size_t frames) {
                             break;
                         }
                     }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
+                    c->position_fp = ((uint64_t)new_pos << SAMPLE_FRAC_BITS) | (c->position_fp & ((1u << SAMPLE_FRAC_BITS) - 1));  // keep the fraction, or each pass plays long
                 } else c->active = false;
             }
         }
@@ -1117,7 +1117,7 @@ size_t dss_render_multi(DssModule* module, float* ch0, float* ch1, float* ch2, f
                             break;
                         }
                     }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
+                    c->position_fp = ((uint64_t)new_pos << SAMPLE_FRAC_BITS) | (c->position_fp & ((1u << SAMPLE_FRAC_BITS) - 1));  // keep the fraction, or each pass plays long
                 } else c->active = false;
             }
         }

@@ -348,7 +348,7 @@ int dm_render(void *ctxPtr, int handle, float *outL, float *outR, int numSamples
         if (p->ins.loopLen > 2) {
           while (idx >= p->ins.loopStart + p->ins.loopLen)
             idx -= p->ins.loopLen;
-          p->phase = (float)idx;
+          p->phase = (float)idx + (p->phase - floorf(p->phase)); /* keep the fraction, or each pass plays long */
         } else {
           p->playing = 0;
           break;

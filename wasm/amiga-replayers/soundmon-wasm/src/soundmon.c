@@ -1453,7 +1453,7 @@ size_t sm_render(SmModule* module, float* interleaved_stereo, size_t frames) {
                             break;
                         }
                     }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
+                    c->position_fp = ((uint64_t)new_pos << SAMPLE_FRAC_BITS) | (c->position_fp & ((1u << SAMPLE_FRAC_BITS) - 1));  // keep the fraction, or each pass plays long
                 } else {
                     c->active = false;
                 }
@@ -1538,7 +1538,7 @@ size_t sm_render_multi(SmModule* module, float* ch0, float* ch1, float* ch2, flo
                             break;
                         }
                     }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
+                    c->position_fp = ((uint64_t)new_pos << SAMPLE_FRAC_BITS) | (c->position_fp & ((1u << SAMPLE_FRAC_BITS) - 1));  // keep the fraction, or each pass plays long
                 } else {
                     c->active = false;
                 }
@@ -1695,7 +1695,7 @@ size_t sm_render_preview(SmModule* m, float* out_l, float* out_r, size_t frames)
                             break;
                         }
                     }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
+                    c->position_fp = ((uint64_t)new_pos << SAMPLE_FRAC_BITS) | (c->position_fp & ((1u << SAMPLE_FRAC_BITS) - 1));  // keep the fraction, or each pass plays long
                 } else {
                     c->active = false;
                 }
