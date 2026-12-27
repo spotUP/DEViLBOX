@@ -5,6 +5,7 @@
  * Integrates with KeyboardRouter for view-isolated key handling.
  */
 
+import { onWindowLeft } from '@/lib/keyboard/onWindowLeft';
 import { useEffect, useCallback } from 'react';
 import { useDJStore } from '@/stores/useDJStore';
 import { registerViewHandler, registerViewKeyUpHandler } from '@/engine/keyboard/KeyboardRouter';
@@ -540,11 +541,11 @@ export function useDJKeyboardHandler(): void {
   useEffect(() => {
     const unregister = registerViewHandler('dj', handleKeyDown);
     const unregisterUp = registerViewKeyUpHandler('dj', handleKeyUp);
-    window.addEventListener('blur', releaseHeldNudge);
+    const stopWatchingWindow = onWindowLeft(releaseHeldNudge);
     return () => {
       unregister();
       unregisterUp();
-      window.removeEventListener('blur', releaseHeldNudge);
+      stopWatchingWindow();
       releaseHeldNudge();
     };
   }, [handleKeyDown, handleKeyUp]);

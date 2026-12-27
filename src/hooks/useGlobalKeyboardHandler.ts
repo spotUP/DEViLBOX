@@ -9,6 +9,7 @@ import { controlOwnsKey, isTextEntryTarget } from '@/lib/keyboard/isTextEntryTar
  * - Executes commands via CommandRegistry
  */
 
+import { onWindowLeft } from '@/lib/keyboard/onWindowLeft';
 import { useEffect, useRef, useCallback } from 'react';
 import { useKeyboardStore } from '@stores/useKeyboardStore';
 import { useUIStore } from '@stores/useUIStore';
@@ -1846,6 +1847,8 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
   const schemeLoadedRef = useRef<string | null>(null);
   /** Track held commands by combo → commandName for keyup release */
   const heldCommandsRef = useRef<Map<string, string>>(new Map());
+  /** Push to talk is held by the T key (a pad or MIDI button can hold it too, and keeps it) */
+  const pttKeyHeldRef = useRef(false);
 
   // Initialize command registry
   useEffect(() => {
@@ -1967,6 +1970,7 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
           console.log('[GlobalPTT]', e.code, 'keydown in', view, '— activating PTT');
           e.preventDefault();
           e.stopPropagation();
+          pttKeyHeldRef.current = true;
           useVocoderStore.getState().setPTT(true);
           markKeyHandled(e);
           return;
@@ -2067,6 +2071,7 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
       }
 
       // Release PTT when the PTT key is released
+      if (e.code === 'KeyT') pttKeyHeldRef.current = false;
       if (e.code === 'KeyT' && useVocoderStore.getState().pttActive) {
         e.preventDefault();
         useVocoderStore.getState().setPTT(false);
@@ -2087,15 +2092,24 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
       }
     };
 
-    window.addEventListener('keyup', handleKeyUp, { capture: true });
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, { capture: true });
-      window.removeEventListener('keyup', handleKeyUp, { capture: true });
-      // Release any held commands on cleanup
+    const releaseHeld = () => {
+      if (pttKeyHeldRef.current) {
+        pttKeyHeldRef.current = false;
+        useVocoderStore.getState().setPTT(false);
+      }
       for (const [, cmdName] of heldCommandsRef.current) {
         globalRegistry.release(cmdName, 'global');
       }
       heldCommandsRef.current.clear();
+    };
+
+    window.addEventListener('keyup', handleKeyUp, { capture: true });
+    const stopWatchingWindow = onWindowLeft(releaseHeld);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      window.removeEventListener('keyup', handleKeyUp, { capture: true });
+      stopWatchingWindow();
+      releaseHeld();
     };
   }, [disabled, getPlatform]);
 }

@@ -14,6 +14,7 @@ import { usePadContextMenu } from '@/hooks/drumpad/usePadContextMenu';
 import { useDrumPadStore } from '../../stores/useDrumPadStore';
 import { getAudioContext } from '../../audio/AudioContextSingleton';
 import { useOrientation } from '@hooks/useOrientation';
+import { onWindowLeft } from '@/lib/keyboard/onWindowLeft';
 import type { PadBank } from '../../types/drumpad';
 import { getBankPads } from '../../types/drumpad';
 import { useMIDIPadRouting, clearDubReleasers } from '@/hooks/drumpad/useMIDIPadRouting';
@@ -196,6 +197,13 @@ export const PadGrid: React.FC<PadGridProps> = ({
     return result;
   }, [bankPads, visiblePads, gridCols]);
 
+  // The pad each held Enter / Space pressed: the arrows may move the focus before the key comes up
+  const heldKeyPadsRef = useRef<Map<string, number>>(new Map());
+  useEffect(() => onWindowLeft(() => {
+    for (const padId of heldKeyPadsRef.current.values()) handlePadRelease(padId);
+    heldKeyPadsRef.current.clear();
+  }), [handlePadRelease]);
+
   // Keyboard navigation (arrow keys) - bank-aware
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -239,6 +247,7 @@ export const PadGrid: React.FC<PadGridProps> = ({
         case ' ':
           if (!event.repeat) {
             event.preventDefault();
+            heldKeyPadsRef.current.set(event.key, focusedPadId);
             handlePadTrigger(focusedPadId, 100);
           }
           break;
@@ -283,7 +292,10 @@ export const PadGrid: React.FC<PadGridProps> = ({
           return;
         }
         event.preventDefault();
-        handlePadRelease(focusedPadId);
+        const padId = heldKeyPadsRef.current.get(event.key);
+        if (padId === undefined) return;
+        heldKeyPadsRef.current.delete(event.key);
+        handlePadRelease(padId);
       }
     };
 

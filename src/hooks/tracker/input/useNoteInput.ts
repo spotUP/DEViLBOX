@@ -11,7 +11,7 @@ import { sid303FirstSlot } from '@/lib/gtultra/sid303';
 const isLegatoInstrument = (i: ({ id: number } & NonNullable<Parameters<typeof liveKeysSlide>[0]>) | undefined): boolean =>
   (isTd3LegatoSynth(i?.synthType) && liveKeysSlide(i)) || (i?.synthType === 'GTUltraSynth' && sid303FirstSlot(i.id) !== undefined);
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useCursorStore, useTransportStore, useInstrumentStore } from '@stores';
 import { useEditorStore } from '@stores/useEditorStore';
@@ -20,6 +20,7 @@ import { useUIStore } from '@stores/useUIStore';
 import { playheadOwnsCursor } from '@stores/useSplitPatternStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { keyNoteValue } from '@/lib/tracker/noteValue';
+import { onWindowLeft } from '@/lib/keyboard/onWindowLeft';
 import { NOTE_MAP, type HeldNote, type TrackerInputRefs } from './inputConstants';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { planNow, recordChannel, recordNote, recordsAtPlayhead, windowMayWrite, writeOff, type Written } from '@/lib/tracker/recordNote';
@@ -155,6 +156,10 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
     },
     [instruments, setKeyOff, recReleaseEnabled, recordMode]
   );
+
+  useEffect(() => onWindowLeft(() => {
+    for (const key of [...heldNotesRef.current.keys()]) releaseNote(key);
+  }), [releaseNote]);
 
   // Enter note into cell (respects noteColumnIndex for chord columns)
   const enterNote = useCallback(

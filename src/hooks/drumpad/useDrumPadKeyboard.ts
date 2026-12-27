@@ -2,11 +2,12 @@
  * useDrumPadKeyboard - Keyboard shortcuts for DrumPad view
  *
  * Maps QWERTY keys to pad indices and triggers pads via the DOM
- * (using the same data-pad-id + MouseEvent approach as DrumPadManager).
+ * (using the same data-pad-id + PointerEvent approach as DrumPadManager).
  */
 
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { registerViewHandler } from '@/engine/keyboard/KeyboardRouter';
+import { onWindowLeft } from '@/lib/keyboard/onWindowLeft';
 import type { NormalizedKeyEvent } from '@/engine/keyboard/types';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 
@@ -29,7 +30,7 @@ function getPadId(bankRelativeIndex: number, bank: string): number {
 }
 
 /**
- * Trigger a pad by dispatching a synthetic mousedown event on its DOM element.
+ * Trigger a pad by dispatching a synthetic pointerdown event on its DOM element.
  * This reuses the same path as physical clicks (PadButton onPointerDown -> handlePadTrigger).
  */
 function triggerPadElement(padId: number, velocity: number): void {
@@ -40,12 +41,12 @@ function triggerPadElement(padId: number, velocity: number): void {
   // Y position encodes velocity: upper area = high, lower area = low
   // High velocity (Shift): use top 20%, Normal: use middle 60%
   const yFraction = velocity >= 100 ? 0.2 : 0.5;
-  const mouseDown = new MouseEvent('mousedown', {
+  const pointerDown = new PointerEvent('pointerdown', {
     bubbles: true,
     clientX: rect.left + rect.width / 2,
     clientY: rect.top + rect.height * yFraction,
   });
-  padButton.dispatchEvent(mouseDown);
+  padButton.dispatchEvent(pointerDown);
 }
 
 function releasePadElement(padId: number): void {
@@ -53,15 +54,18 @@ function releasePadElement(padId: number): void {
   if (!padButton) return;
 
   const rect = padButton.getBoundingClientRect();
-  const mouseUp = new MouseEvent('mouseup', {
+  const pointerUp = new PointerEvent('pointerup', {
     bubbles: true,
     clientX: rect.left + rect.width / 2,
     clientY: rect.top + rect.height * 0.5,
   });
-  padButton.dispatchEvent(mouseUp);
+  padButton.dispatchEvent(pointerUp);
 }
 
 export function useDrumPadKeyboard(): void {
+  /** The pad each held key pressed */
+  const heldRef = useRef<Map<string, number>>(new Map());
+
   const handleKeyDown = useCallback((_normalized: NormalizedKeyEvent, e: KeyboardEvent): boolean => {
     // Ignore if any modifier keys are held (except Shift for velocity)
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -77,19 +81,23 @@ export function useDrumPadKeyboard(): void {
     const padId = getPadId(padIndex, currentBank);
     const velocity = e.shiftKey ? 100 : 80;
 
+    heldRef.current.set(key, padId);
     triggerPadElement(padId, velocity);
     return true;
   }, []);
 
   const handleKeyUp = useCallback((_e: KeyboardEvent): void => {
     const key = _e.key.toLowerCase();
-    const padIndex = KEY_TO_PAD_INDEX[key];
-    if (padIndex === undefined) return;
-
-    const { currentBank } = useDrumPadStore.getState();
-    const padId = getPadId(padIndex, currentBank);
+    const padId = heldRef.current.get(key);
+    if (padId === undefined) return;
+    heldRef.current.delete(key);
     releasePadElement(padId);
   }, []);
+
+  useEffect(() => onWindowLeft(() => {
+    for (const padId of heldRef.current.values()) releasePadElement(padId);
+    heldRef.current.clear();
+  }), []);
 
   useEffect(() => {
     const unregister = registerViewHandler('drumpad', handleKeyDown);
