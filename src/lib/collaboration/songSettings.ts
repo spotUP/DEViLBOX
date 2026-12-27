@@ -3,7 +3,7 @@
  * Amiga Hybrid song and the order data of a format (formatOrders). SongSyncLayer keeps the settings both sides hold and
  * sends what differs from them; the stores replace what they change, so an unchanged reference is an unchanged value.
  */
-import { sameJson } from '@/lib/tracker/patternMerge';
+import { mergeValue, sameJson } from '@/lib/tracker/patternMerge';
 import { useTransportStore } from '@stores';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
@@ -39,8 +39,9 @@ export function settingsChanges(now: SongSettings, was: SongSettings): SettingsM
   if (now.curves !== was.curves) {
     const before = new Map(was.curves.map((c) => [c.id, c]));
     const curves = now.curves.filter((c) => !sameJson(c, before.get(c.id)));
+    const from = curves.flatMap((c) => before.get(c.id) ?? []);
     for (const c of now.curves) before.delete(c.id);
-    if (curves.length > 0 || before.size > 0) out.push({ type: 'automation', curves, removed: [...before.keys()] });
+    if (curves.length > 0 || before.size > 0) out.push({ type: 'automation', curves, removed: [...before.keys()], from });
   }
 
   if (now.hybridSong && was.hybridSong && !sameJson(now.hybridSong, was.hybridSong)) {
@@ -75,6 +76,17 @@ export function settingsChanges(now: SongSettings, was: SongSettings): SettingsM
   return out;
 }
 
+/**
+ * What a group or list held before the change. Of a group only the fields that changed, null for a new one: the rest reads
+ * as in the change itself, so the sample data does not travel twice.
+ */
+function stateBefore(value: unknown, prev: unknown): unknown {
+  if (Array.isArray(value) && Array.isArray(prev)) return prev;
+  if (!isObject(value) || !isObject(prev)) return undefined;
+  const names = [...new Set([...Object.keys(value), ...Object.keys(prev)])].filter((k) => !sameJson(value[k], prev[k]));
+  return Object.fromEntries(names.map((k) => [k, prev[k] ?? null]));
+}
+
 /** The fields of an instrument that differ as saved; a decoded sample buffer alone is no change. */
 function instrumentChange(inst: InstrumentConfig, prev: InstrumentConfig | undefined): SettingsMsg | null {
   const raw = inst as unknown as Record<string, unknown>;
@@ -83,15 +95,19 @@ function instrumentChange(inst: InstrumentConfig, prev: InstrumentConfig | undef
   const savedPrev = (prev ? instrumentToSave(prev) : {}) as Record<string, unknown>;
   const changes: Record<string, unknown> = {};
   const removed: string[] = [];
+  const from: Record<string, unknown> = {};
   for (const key of new Set([...Object.keys(raw), ...Object.keys(rawPrev)])) {
     if (raw[key] === rawPrev[key]) continue;
     const value = toTypedJson(saved[key]);
-    if (sameJson(value, toTypedJson(savedPrev[key]))) continue;
-    if (value === undefined) removed.push(key);
-    else changes[key] = value;
+    const old = toTypedJson(savedPrev[key]);
+    if (sameJson(value, old)) continue;
+    if (value === undefined) { removed.push(key); continue; }
+    changes[key] = value;
+    const before = stateBefore(value, old);
+    if (before !== undefined) from[key] = before;
   }
   if (removed.length === 0 && Object.keys(changes).length === 0) return null;
-  return { type: 'instrument', id: inst.id, changes, removed, added: !prev };
+  return { type: 'instrument', id: inst.id, changes, removed, added: !prev, from };
 }
 
 /** Write a peer's change into the stores and the engines. */
@@ -112,16 +128,26 @@ export function applySettingsChange(msg: SettingsMsg): void {
   else applyMixer(msg);
 }
 
-function applyCurves({ curves, removed }: Extract<SettingsMsg, { type: 'automation' }>): void {
+/**
+ * A peer's change `from` -> `to` where this person may have changed another part of the same thing since `from`: both stay.
+ * Where both changed the same part the peer's value is taken, as everywhere else; the settle evens that out.
+ */
+const keepMine = <T>(mine: T, from: T, to: T): T => mergeValue(to, from, mine);
+
+function applyCurves({ curves, removed, from }: Extract<SettingsMsg, { type: 'automation' }>): void {
   const store = useAutomationStore.getState();
   const incoming = new Map(curves.map((c) => [c.id, c]));
   const kept = store.curves.filter((c) => !removed.includes(c.id)).map((c) => {
     const changed = incoming.get(c.id);
     incoming.delete(c.id);
-    return changed ?? c;
+    const before = from?.find((f) => f.id === c.id);
+    return changed && before ? keepMine(c, before, changed) : changed ?? c;
   });
   store.restoreCurves([...kept, ...incoming.values()]);
 }
+
+/** Without the fields a saved copy holds as undefined (its sample buffer). */
+const definedOnly = (v: unknown): unknown => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) : v);
 
 function applyInstrument(msg: Extract<SettingsMsg, { type: 'instrument' }>): void {
   const store = useInstrumentStore.getState();
@@ -134,9 +160,14 @@ function applyInstrument(msg: Extract<SettingsMsg, { type: 'instrument' }>): voi
     useInstrumentStore.setState({ currentInstrumentId: store.currentInstrumentId });
     return;
   }
+  const from = fromTypedJson<Record<string, unknown>>(msg.from ?? {});
+  const saved = instrumentToSave(mine as unknown as InstrumentConfig) as unknown as Record<string, unknown>;
   const update: Record<string, unknown> = Object.fromEntries(msg.removed.map((k) => [k, undefined]));
-  for (const [key, value] of Object.entries(changes)) {
+  for (const [key, sent] of Object.entries(changes)) {
     const old = mine[key];
+    const before = from[key];
+    const value = before === undefined || !saved[key] ? sent
+      : definedOnly(keepMine(saved[key], isObject(before) && isObject(sent) ? { ...sent, ...before } : before, sent));
     if (!isObject(value) || !isObject(old)) { update[key] = value; continue; }
     // updateInstrument merges one level deep: fields the other side no longer has are cleared by name. The decoded
     // buffer never travels; it stays while it belongs to the same sample.

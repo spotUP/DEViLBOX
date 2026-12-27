@@ -21,6 +21,7 @@ import { useCheeseCutterStore, cheeseCutterPayloadOf } from '@stores/useCheeseCu
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { savedSongToJson } from '@/lib/song/savedSong';
 import { CURRENT_SCHEMA, migrateStoredInstrument } from '@/lib/persistence/migrations';
+import { idGenerator } from '@/utils/idGenerator';
 
 // ── Binary FileData field names in useFormatStore ──
 // Single source of truth lives in `src/engine/formatFileDataFields.ts` and is
@@ -476,7 +477,12 @@ export async function importSFX(file: File): Promise<SFXExport | null> {
       throw new Error('Invalid SFX format');
     }
 
-    return { ...data, instrument: migrateStoredInstrument(data.instrument, data.schemaVersion) };
+    // Never the saved pattern id: the pattern it was saved from can still be in the song, and undo and a shared session find a pattern by id.
+    return {
+      ...data,
+      pattern: { ...data.pattern, id: idGenerator.generate('pattern') },
+      instrument: migrateStoredInstrument(data.instrument, data.schemaVersion),
+    };
   } catch (error) {
     console.error('Failed to import SFX:', error);
     return null;

@@ -484,6 +484,16 @@ describe('two people share one song', { timeout: 60_000 }, () => {
     edit(b.automationStore.getState());
     b.history.getState().pushCurvesAction('Edit automation curve', before, b.automationStore.getState().curves);
   };
+  /**
+   * Undo or redo of a curve step. The tracker store imports the automation store at that moment, and with two module graphs
+   * in one test such an import finds the one loaded last, the joiner's: the creator's undo would change the joiner's curves.
+   */
+  const stepCurves = async (b: Browser, step: 'undoEdit' | 'redoEdit' = 'undoEdit') => {
+    vi.doMock('@/stores/useAutomationStore', () => ({ useAutomationStore: b.automationStore }));
+    b.tracker()[step]();
+    await vi.dynamicImportSettled();
+    vi.doUnmock('@/stores/useAutomationStore');
+  };
 
   it('undo and redo of an automation edit keep what the other person changed in the curves since', async () => {
     await join();
@@ -494,10 +504,10 @@ describe('two people share one song', { timeout: 60_000 }, () => {
     joiner.automationStore.getState().addPoint('a', 2, 0.25);
     joiner.automationStore.getState().addPoint('b', 6, 0.75);
     await settle();
-    creator.tracker().undoEdit();
+    await stepCurves(creator);
     await settle();
     for (const b of [creator, joiner]) expect([points(b, 'a'), points(b, 'b')]).toEqual([[[0, 0.5], [2, 0.25]], [[0, 0.5], [6, 0.75]]]);
-    creator.tracker().redoEdit();
+    await stepCurves(creator, 'redoEdit');
     await settle();
     for (const b of [creator, joiner]) expect(points(b, 'a')).toEqual([[0, 0.5], [2, 0.25], [4, 1]]);
   });
@@ -508,14 +518,14 @@ describe('two people share one song', { timeout: 60_000 }, () => {
     await settle();
     joiner.automationStore.getState().addPoint('a', 2, 0.25);
     await settle();
-    creator.tracker().undoEdit();
+    await stepCurves(creator);
     await settle();
     for (const b of [creator, joiner]) expect(points(b, 'a')).toEqual([[0, 0.5], [2, 0.25]]);
     automate(creator, (s) => s.addPoint('a', 4, 1));
     await settle();
     joiner.automationStore.getState().removeCurve('a');
     await settle();
-    creator.tracker().undoEdit();
+    await stepCurves(creator);
     await settle();
     for (const b of [creator, joiner]) expect(b.automationStore.getState().curves).toEqual([]);
   });
@@ -811,6 +821,31 @@ describe('two people share one song', { timeout: 60_000 }, () => {
       });
     }
   });
+
+  for (const [a, b] of [['creator', 'joiner'], ['joiner', 'creator']] as const) {
+    const pick = (n: string) => (n === 'creator' ? creator : joiner);
+    const settings = async () => { await new Promise((r) => setTimeout(r, 130)); await settle(); await settle(); };
+
+    it(`the undo of a curve point by the ${a} that crosses another point of the same curve keeps that point`, async () => {
+      await join();
+      pick(a).automationStore.getState().restoreCurves([curve('a')]); await settle();
+      automate(pick(a), (s) => s.addPoint('a', 4, 1)); await settle();
+      await stepCurves(pick(a));
+      expect(points(pick(a), 'a')).toEqual([[0, 0.5]]);
+      pick(b).automationStore.getState().addPoint('a', 2, 0.25);
+      await settings();
+      for (const side of [creator, joiner]) expect(points(side, 'a')).toEqual([[0, 0.5], [2, 0.25]]);
+    });
+
+    it(`the undo of an envelope knob by the ${a} that crosses another knob of the envelope keeps that knob`, async () => {
+      await join();
+      turn(pick(a), { envelope: { attack: 99, decay: 200, sustain: 50, release: 300 } }); await settle();
+      pick(a).tracker().undoEdit();
+      pick(b).instruments().updateInstrument(1, { envelope: { attack: 99, decay: 200, sustain: 50, release: 777 } });
+      await settings();
+      for (const side of [creator, joiner]) expect(envelope(side)).toEqual({ attack: 10, decay: 200, sustain: 50, release: 777 });
+    });
+  }
 
   it('a long run of edits by both, with messages arriving late and in part, ends in the same song', async () => {
     await join();

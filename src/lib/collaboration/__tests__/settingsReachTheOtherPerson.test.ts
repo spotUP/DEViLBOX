@@ -129,6 +129,21 @@ describe('tempo, instruments and mixer reach the other person of a session', () 
     expect([...new Uint8Array(got)]).toEqual([1, 2, 250]);
   });
 
+  it('sample data that did not change is sent once, and the decoded buffer stays with its sample only', () => {
+    const url = `data:audio/wav;base64,${'A'.repeat(64)}`;
+    const sample = (more: object) => ({ sample: { url, loopStart: 0, ...more } }) as unknown as Partial<InstrumentConfig>;
+    const { messages } = bothSides(() => instruments().updateInstrument(1, sample({ loopStart: 5 })), () => instruments().updateInstrument(1, sample({})));
+    expect(JSON.stringify(messages).split(url)).toHaveLength(2);
+
+    const buffer = new ArrayBuffer(4);
+    const mine = () => instruments().instruments[0].sample as unknown as { url: string; loopStart: number; audioBuffer?: ArrayBuffer };
+    instruments().updateInstrument(1, sample({ audioBuffer: buffer }));
+    applyRemotePatch({ type: 'instrument', id: 1, changes: { sample: { url, loopStart: 7 } }, removed: [], added: false, from: { sample: { loopStart: 5 } } });
+    expect([mine().loopStart, mine().audioBuffer]).toEqual([7, buffer]);
+    applyRemotePatch({ type: 'instrument', id: 1, changes: { sample: { url: 'data:,b', loopStart: 7 } }, removed: [], added: false, from: { sample: { url } } });
+    expect([mine().url, mine().audioBuffer]).toEqual(['data:,b', undefined]);
+  });
+
   it('a message of a newer version changes nothing', () => {
     load();
     startSongSync(client);

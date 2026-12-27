@@ -114,13 +114,13 @@ export type DataChannelMsg = MsgNumbers & (
   /** Ticks per row. A peer on an older version ignores this message and the five below. */
   | { type: 'speed'; value: number }
   /** The changed fields of one instrument (every field when `added`), buffers tagged by toTypedJson; `removed`: fields it no longer has. */
-  | { type: 'instrument'; id: number; changes: Record<string, unknown>; removed: string[]; added: boolean }
+  | { type: 'instrument'; id: number; changes: Record<string, unknown>; removed: string[]; added: boolean; from?: Record<string, unknown> }
   | { type: 'instrument_delete'; id: number }
   | MixerMsg
   /** The groove template of the song. */
   | { type: 'groove'; value: string }
   /** The automation curves that are new or changed, whole, and the ids of the deleted ones. */
-  | { type: 'automation'; curves: AutomationCurve[]; removed: string[] }
+  | { type: 'automation'; curves: AutomationCurve[]; removed: string[]; from?: AutomationCurve[] }
   /** The effects and settings of an Amiga Hybrid song before and after a change: only the controls that differ go in. A peer on an older version ignores it. */
   | { type: 'hybrid_song'; from: HybridSongState; to: HybridSongState }
   /** The sequences of a klystrack song and its changed patterns before and after an edit: only the entries that differ go in. A peer on an older version ignores it and the two below. */
