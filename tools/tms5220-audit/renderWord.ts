@@ -129,10 +129,10 @@ export function writeWav(path: string, samples: Float32Array, sampleRate: number
  * Render one ROM word from the shipped chip bundle.
  * Returns the samples plus level statistics.
  */
-export async function renderRomWord(byteAddr: number, seconds = 2): Promise<RomWordRender> {
+export async function renderRomWord(byteAddr: number, seconds = 2, sampleRate = SAMPLE_RATE): Promise<RomWordRender> {
   const Module = await loadChip();
   const synth = new Module.TMS5220Synth();
-  synth.initialize(SAMPLE_RATE);
+  synth.initialize(sampleRate);
 
   const rom = loadVsmRom();
   const romPtr = Module._malloc(rom.length);
@@ -140,9 +140,9 @@ export async function renderRomWord(byteAddr: number, seconds = 2): Promise<RomW
   synth.loadROM(romPtr, rom.length);
 
   synth.speakAtByte(byteAddr);
-  const { out, speakingBlocks } = collectSamples(Module, synth, seconds);
-  const stats = computeStats(out, synth.isSpeaking(), speakingBlocks);
-  return { samples: out, sampleRate: SAMPLE_RATE, byteAddr: '0x' + byteAddr.toString(16), romBytes: rom.length, seconds, ...stats };
+  const { out, speakingBlocks } = collectSamples(Module, synth, seconds, sampleRate);
+  const stats = computeStats(out, synth.isSpeaking(), speakingBlocks, sampleRate);
+  return { samples: out, sampleRate, byteAddr: '0x' + byteAddr.toString(16), romBytes: rom.length, seconds, ...stats };
 }
 
 /**
@@ -153,10 +153,11 @@ export async function renderRomWord(byteAddr: number, seconds = 2): Promise<RomW
 export async function renderFrameBuffer(
   packed: { data: Uint8Array; numFrames: number },
   seconds = 2,
+  sampleRate = SAMPLE_RATE, // 8000 gives the chip's own samples, with no rate conversion
 ): Promise<RomWordRender> {
   const Module = await loadChip();
   const synth = new Module.TMS5220Synth();
-  synth.initialize(SAMPLE_RATE);
+  synth.initialize(sampleRate);
 
   const rom = loadVsmRom();
   const romPtr = Module._malloc(rom.length);
@@ -168,11 +169,11 @@ export async function renderFrameBuffer(
   synth.loadFrameBuffer(bufPtr, packed.numFrames);
   synth.speakFrameBuffer();
 
-  const { out, speakingBlocks } = collectSamples(Module, synth, seconds);
-  const stats = computeStats(out, synth.isSpeaking(), speakingBlocks);
+  const { out, speakingBlocks } = collectSamples(Module, synth, seconds, sampleRate);
+  const stats = computeStats(out, synth.isSpeaking(), speakingBlocks, sampleRate);
   return {
     samples: out,
-    sampleRate: SAMPLE_RATE,
+    sampleRate,
     byteAddr: `frames:${packed.numFrames}`,
     romBytes: rom.length,
     seconds,
@@ -191,8 +192,9 @@ function collectSamples(
   Module: ChipModule,
   synth: InstanceType<ChipModule['TMS5220Synth']>,
   seconds: number,
+  sampleRate = SAMPLE_RATE,
 ): { out: Float32Array; speakingBlocks: number } {
-  const total = Math.floor(seconds * SAMPLE_RATE);
+  const total = Math.floor(seconds * sampleRate);
   const block = 512;
   const ptrL = Module._malloc(block * 4);
   const ptrR = Module._malloc(block * 4);
@@ -214,6 +216,7 @@ function computeStats(
   out: Float32Array,
   stillSpeaking: boolean,
   blocksWhileSpeaking: number,
+  sampleRate = SAMPLE_RATE,
 ) {
   let peak = 0, sum = 0, nonzero = 0, lastNonzero = -1;
   for (let i = 0; i < out.length; i++) {
@@ -229,7 +232,7 @@ function computeStats(
     rms: +rms.toFixed(5),
     peakDbfs: peak > 0 ? +(20 * Math.log10(peak)).toFixed(2) : null,
     nonzeroFraction: +(nonzero / out.length).toFixed(4),
-    speechEndsAtSec: lastNonzero >= 0 ? +(lastNonzero / SAMPLE_RATE).toFixed(3) : null,
+    speechEndsAtSec: lastNonzero >= 0 ? +(lastNonzero / sampleRate).toFixed(3) : null,
     stillSpeaking,
     blocksWhileSpeaking,
   };

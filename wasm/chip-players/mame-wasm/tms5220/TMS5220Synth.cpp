@@ -307,6 +307,74 @@ private:
     float x1_ = 0.0f, x2_ = 0.0f, y1_ = 0.0f, y2_ = 0.0f;
 };
 
+/**
+ * Band-limited interpolation of the 8 kHz chip output up to the host rate.
+ *
+ * The chip's voice band runs to its Nyquist, 4 kHz, and the top of it (2-4 kHz) carries
+ * what tells consonants apart: s, sh, f, t and k bursts, the third formant. The earlier
+ * path (linear interpolation, then three 3.4 kHz Butterworth sections) cut that band by
+ * 1.5 dB at 2 kHz, 6 dB at 3 kHz and 9 dB at 3.4 kHz, on top of the sinc-squared droop
+ * of the linear interpolation: the speech came out dull and hard to understand.
+ * MAME runs the chip stream at clock/80 and resamples it band-limited; this does the
+ * same with a Blackman-windowed sinc cut at the chip Nyquist: flat to about 3.5 kHz,
+ * images gone from about 4.5 kHz. At a host rate of 8 kHz the kernel is a unit pulse,
+ * so the output is the chip's own DAC steps, sample for sample (the gate test uses that).
+ */
+class SincInterpolator {
+public:
+    static constexpr int TAPS = 96;      // chip samples spanned (12 ms), latency TAPS/2
+    static constexpr int HALF = TAPS / 2;
+    static constexpr int PHASES = 256;
+
+    SincInterpolator() { reset(); }
+    void reset() { std::memset(hist_, 0, sizeof(hist_)); pos_ = 0; }
+
+    /** Append one chip sample. */
+    void push(float s) {
+        hist_[pos_] = hist_[pos_ + TAPS] = s;
+        pos_ = (pos_ + 1) % TAPS;
+    }
+
+    /** Value at `frac` (0..1) of the way from chip sample HALF-1 to HALF of the history. */
+    float read(double frac) const {
+        const double p = frac * PHASES;
+        const int i = std::min((int)p, PHASES - 1);
+        const float t = (float)(p - i);
+        const float* a = table()[i];
+        const float* b = table()[i + 1];
+        const float* h = hist_ + pos_;   // oldest first
+        float acc = 0.0f;
+        for (int k = 0; k < TAPS; k++) acc += h[k] * (a[k] + (b[k] - a[k]) * t);
+        return acc;
+    }
+
+private:
+    typedef float Table[PHASES + 1][TAPS];
+    static const Table& table() {
+        static Table t;
+        static const bool built = [] {
+            const double pi = 3.14159265358979323846;
+            for (int i = 0; i <= PHASES; i++) {
+                double sum = 0.0;
+                for (int k = 0; k < TAPS; k++) {
+                    const double x = k - (HALF - 1) - (double)i / PHASES;
+                    const double sinc = (std::fabs(x) < 1e-12) ? 1.0 : std::sin(pi * x) / (pi * x);
+                    const double w = (std::fabs(x) >= HALF) ? 0.0
+                        : 0.42 + 0.5 * std::cos(pi * x / HALF) + 0.08 * std::cos(2.0 * pi * x / HALF);
+                    t[i][k] = (float)(sinc * w);
+                    sum += sinc * w;
+                }
+                for (int k = 0; k < TAPS; k++) t[i][k] = (float)(t[i][k] / sum);   // unity gain at DC
+            }
+            return true;
+        }();
+        (void)built;
+        return t;
+    }
+    float hist_[TAPS * 2];
+    int pos_ = 0;
+};
+
 class TMS5220Synth {
 public:
     static constexpr int NUM_VOICES = 4;
@@ -332,12 +400,8 @@ public:
     void initialize(float sampleRate) {
         sampleRate_ = sampleRate;
         rateRatio_ = (double)INTERNAL_RATE / sampleRate;
-        // The TMS voice band tops out around 3.4 kHz; everything above that in the
-        // upsampled signal is reconstruction image, not speech.
-        for (auto& stage : speechLowpass_) {
-            stage.setLowpass(3400.0, sampleRate);
-            stage.reset();
-        }
+        speechResampler_.reset();
+        speechTail_ = 0;
         cabinetHp_.setHighpass(130.0, sampleRate);
         cabinetBody_.setPeaking(320.0, 0.9, 9.0, sampleRate);
         cabinetPresence_.setPeaking(900.0, 1.2, 3.0, sampleRate);
@@ -350,9 +414,6 @@ public:
         currentPreset_ = 0;
         pitchBendFactor_ = 1.0f;
         speechPhaseAcc_ = 0.0;
-        prevSpeechSample_ = 0.0f;
-        nextSpeechSample_ = 0.0f;
-        for (auto& stage : speechLowpass_) stage.reset();
 
         // Reset parameter overrides (no overrides by default)
         for (int i = 0; i < NUM_K; i++) {
@@ -423,10 +484,7 @@ public:
         memset(new_frame_k_idx_, 0, sizeof(new_frame_k_idx_));
 
         // Phase accumulator for rate conversion
-        speechPhaseAcc_ = 0.0;
-        prevSpeechSample_ = 0.0f;
-        nextSpeechSample_ = 0.0f;
-        for (auto& stage : speechLowpass_) stage.reset();
+        speechPhaseAcc_ = 0.0;   // the resampler history is the true past output: it stays
 
         speech_active_ = true;
     }
@@ -497,10 +555,7 @@ public:
         new_frame_pitch_idx_ = 0;
         memset(new_frame_k_idx_, 0, sizeof(new_frame_k_idx_));
 
-        speechPhaseAcc_ = 0.0;
-        prevSpeechSample_ = 0.0f;
-        nextSpeechSample_ = 0.0f;
-        for (auto& stage : speechLowpass_) stage.reset();
+        speechPhaseAcc_ = 0.0;   // the resampler history is the true past output: it stays
 
         speech_active_ = true;
     }
@@ -755,33 +810,25 @@ public:
         float* outL = reinterpret_cast<float*>(outputPtrL);
         float* outR = reinterpret_cast<float*>(outputPtrR);
 
-        if (speech_active_) {
-            // ROM speech mode: MAME-accurate mono output, band-limited to host rate.
-            //
-            // The chip runs at 8 kHz; the host is typically 44.1/48 kHz. The previous
-            // code overwrote lastSpeechSample_ on EVERY output sample, so both
-            // interpolation endpoints held the same value except on the ~1-in-5.5
-            // samples that generated a new chip sample: sample-and-hold in disguise.
-            // Its images at 8k+-f and 16k+-f are inharmonic and read as a thin, edgy,
-            // "nasal" voice. ti_lpc, the reference implementation, renders at 8 kHz
-            // and converts with a windowed-sinc FIR for exactly this reason.
+        if (speech_active_ || speechTail_ > 0) {
+            // ROM speech mode: MAME-accurate mono output, band-limited to the host rate
+            // (see SincInterpolator). After the chip stops, zeros are fed until the
+            // history has run out, so the last 6 ms are not cut off.
             for (int i = 0; i < numSamples; i++) {
                 speechPhaseAcc_ += rateRatio_;
 
                 while (speechPhaseAcc_ >= 1.0) {
                     speechPhaseAcc_ -= 1.0;
-                    prevSpeechSample_ = nextSpeechSample_;
-                    nextSpeechSample_ = generateSpeechSample();
+                    if (speech_active_) {
+                        speechResampler_.push(generateSpeechSample());
+                        speechTail_ = SincInterpolator::TAPS;
+                    } else {
+                        speechResampler_.push(0.0f);
+                        if (speechTail_ > 0) speechTail_--;
+                    }
                 }
 
-                // True linear interpolation across the whole gap between chip samples.
-                const float frac = (float)speechPhaseAcc_;
-                float interp = prevSpeechSample_ + (nextSpeechSample_ - prevSpeechSample_) * frac;
-
-                // Remove what linear interpolation leaves behind. The chip's own voice
-                // band tops out near 3.4 kHz, so anything above that is reconstruction
-                // image rather than speech.
-                for (auto& stage : speechLowpass_) interp = stage.process(interp);
+                float interp = speechResampler_.read(speechPhaseAcc_);
                 interp = applyBrightness(interp);
                 interp = applyCabinet(interp);
                 float out = interp * volume_;
@@ -1319,16 +1366,9 @@ private:
     // Global parameters
     float sampleRate_ = 44100.0f;
     double rateRatio_ = 0.0;
-    /** Two consecutive chip samples bracketing the current output position. */
-    float prevSpeechSample_ = 0.0f;
-    float nextSpeechSample_ = 0.0f;
-    /**
-     * Reconstruction filter for the 8 kHz -> host-rate conversion. Three cascaded
-     * biquads (6th order): the first image of a 1 kHz component sits at 7 kHz, barely
-     * an octave above cutoff, so a single 12 dB/octave section leaves most of it
-     * audible.
-     */
-    Biquad speechLowpass_[3];
+    /** 8 kHz -> host-rate conversion, and the chip samples still owed after the chip stopped. */
+    SincInterpolator speechResampler_;
+    int speechTail_ = 0;
 
     /**
      * Cabinet colouring — NOT part of the chip. The TMS output itself has almost no

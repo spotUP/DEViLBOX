@@ -191,13 +191,42 @@ function g2pLosses(): void {
   }
 }
 
+/**
+ * Frame structure of a word set, for the question "what makes a built word less clear
+ * than a recorded one": share and level of noise frames, closures, how far the
+ * spectrum (K1, K2 index) moves from frame to frame, and how often it does not move.
+ */
+interface Structure { frames: number; unvoiced: number; unvoicedEnergy: number; voiced: number; voicedEnergy: number; silent: number; pairs: number; move: number; jumps: number; held: number; noiseRuns: number; words: number }
+const newStructure = (): Structure => ({ frames: 0, unvoiced: 0, unvoicedEnergy: 0, voiced: 0, voicedEnergy: 0, silent: 0, pairs: 0, move: 0, jumps: 0, held: 0, noiseRuns: 0, words: 0 });
+function addStructure(s: Structure, fr: TMS5220Frame[]): void {
+  s.words++;
+  const noisy = (f?: TMS5220Frame) => !!f && f.energy > 0 && (f.unvoiced || f.pitch === 0);
+  for (let i = 0; i < fr.length; i++) {
+    const f = fr[i];
+    s.frames++;
+    if (noisy(f) && !noisy(fr[i - 1])) s.noiseRuns++;
+    if (f.energy <= 0) { s.silent++; continue; }
+    if (f.unvoiced || f.pitch === 0) { s.unvoiced++; s.unvoicedEnergy += f.energy; continue; }
+    s.voiced++; s.voicedEnergy += f.energy;
+    const p = fr[i - 1];
+    if (!p || p.energy <= 0 || p.unvoiced || p.pitch === 0) continue;
+    const d = Math.abs(f.k[0] - p.k[0]) + Math.abs(f.k[1] - p.k[1]);
+    s.pairs++; s.move += d;
+    if (d >= 8) s.jumps++;
+    if (f.k.every((v, j) => v === p.k[j])) s.held++;
+  }
+}
+const structureLine = (s: Structure): string =>
+  `frames per word ${(s.frames / s.words).toFixed(1)} | noise runs per word ${(s.noiseRuns / s.words).toFixed(2)}, ${(s.unvoiced / Math.max(1, s.noiseRuns)).toFixed(2)} frames each | noise frames ${(100 * s.unvoiced / s.frames).toFixed(1)}% at energy ${(s.unvoicedEnergy / Math.max(1, s.unvoiced)).toFixed(1)} | voiced energy ${(s.voicedEnergy / Math.max(1, s.voiced)).toFixed(1)} | silent ${(100 * s.silent / s.frames).toFixed(1)}% | K1+K2 move per voiced frame ${(s.move / Math.max(1, s.pairs)).toFixed(2)}, jumps of 8+ ${(100 * s.jumps / Math.max(1, s.pairs)).toFixed(1)}%, spectrum held ${(100 * s.held / Math.max(1, s.pairs)).toFixed(1)}%`;
+
 function score(romWords: VSMWord[]): void {
   const vocab = romWords.map((w, index) => ({ w, index }))
     .filter(({ w }) => /^[A-Z']{2,}$/.test(w.name) && w.frames.length >= 6);
   let eSum = 0, sSum = 0, n = 0, lenRatio = 0;
-  const rows: Array<{ word: string; e: number; s: number; ratio: number; ipa: string }> = [];
+  const rows: Array<{ word: string; e: number; s: number; ratio: number; ipa: string; noise: string }> = [];
   const pitchReal: number[] = [], pitchSynth: number[] = [], enReal: number[] = [], enSynth: number[] = [];
   const tails: Record<string, { real: number[][]; synth: number[][] }> = {};
+  const structReal = newStructure(), structSynth = newStructure();
   for (const { w, index } of vocab) {
     const target = lpcToTMS5220Frames(trimSilence(resolveRepeatFrames(w.frames)), true);
     if (target.length < 4) continue;
@@ -212,19 +241,23 @@ function score(romWords: VSMWord[]): void {
     const e = dtwFrameDistance(ef, target), s = dtwFrameDistance(sf, target);
     if (!isFinite(e) || !isFinite(s)) continue;
     eSum += e; sSum += s; n++; lenRatio += ef.length / target.length;
-    rows.push({ word: w.name, e, s, ratio: ef.length / target.length, ipa });
+    const runsOf = (fr: TMS5220Frame[]) => { const one = newStructure(); addStructure(one, fr); return one.noiseRuns; };
+    rows.push({ word: w.name, e, s, ratio: ef.length / target.length, ipa, noise: `${runsOf(target)}/${runsOf(ef)}` });
     pitchReal.push(med(voicedOf(target).map(f => f.pitch))); pitchSynth.push(med(voicedOf(ef).map(f => f.pitch)));
     enReal.push(mean(voicedOf(target).map(f => f.energy))); enSynth.push(mean(voicedOf(ef).map(f => f.energy)));
+    addStructure(structReal, target); addStructure(structSynth, ef);
     const cls = getPhonemeClass(tokens[tokens.length - 1].code);
     const t = (tails[cls] ??= { real: [], synth: [] });
     t.real.push(tail(target)); t.synth.push(tail(ef));
   }
   rows.sort((a, b) => b.e - a.e);
-  for (const r of rows) console.log(`${r.word.padEnd(12)} espeak ${r.e.toFixed(4)}  sam ${r.s.toFixed(4)}  length x${r.ratio.toFixed(2)}  ${r.ipa}`);
+  for (const r of rows) console.log(`${r.word.padEnd(12)} espeak ${r.e.toFixed(4)}  sam ${r.s.toFixed(4)}  length x${r.ratio.toFixed(2)}  noise runs recording/built ${r.noise}  ${r.ipa}`);
   const spread = (v: number[]) => { const f = v.filter(x => !isNaN(x)).sort((a, b) => a - b); return `median ${f[f.length >> 1]} range ${f[Math.floor(f.length * 0.1)]}..${f[Math.floor(f.length * 0.9)]}`; };
   console.log(`\nSCORE ${n} held-out words: espeak mean ${(eSum / n).toFixed(4)}, sam mean ${(sSum / n).toFixed(4)}, synth/recording length ${(lenRatio / n).toFixed(2)}`);
   console.log(`PITCH word median index (10%..90% of words): recording ${spread(pitchReal)} | synth ${spread(pitchSynth)}`);
   console.log(`ENERGY mean voiced index: recording ${mean(enReal.filter(x => !isNaN(x))).toFixed(2)} | synth ${mean(enSynth.filter(x => !isNaN(x))).toFixed(2)}`);
+  console.log(`STRUCTURE recording: ${structureLine(structReal)}`);
+  console.log(`STRUCTURE synth:     ${structureLine(structSynth)}`);
   for (const [cls, t] of Object.entries(tails)) {
     const col = (rowsE: number[][]) => [0, 1, 2, 3].map(i => mean(rowsE.map(r => r[i])).toFixed(1)).join(' ');
     console.log(`TAIL last 4 frame energies, words ending in ${cls} (${t.real.length}): recording ${col(t.real)} | synth ${col(t.synth)}`);
