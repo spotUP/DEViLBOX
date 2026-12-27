@@ -68,15 +68,22 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1 |
 | `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. A punch without a source does nothing |
 | `ur_all_off(ur)` | silence |
-| `ur_render(k)` | one block; returns the 68k address of four Paula buffers: left and right high bytes (volume 64), right and left low 6 bits (volume 1) |
+| `ur_clock(k, phase, tempo, beats, sure)` | one row of the song, before the block it falls in: beats since the bar began (2^-40 beat), tempo in 1/100 BPM, beats in a bar. `sure` 0: only the tempo counts, the row may be swung |
+| `ur_song_stop(k)` | the song ended: its notes stop, the loops pressed by hand go on, on the clock of the kit |
+| `ur_waiting(k, first)` | as `ur_sounding`: the loops that wait for the bar |
+| `ur_render(k)` | one block of `k->made` samples, shorter when the wrapper asks for less; returns the 68k address of four Paula buffers: left and right high bytes (volume 64), right and left low 6 bits (volume 1) |
 
 Order in a block: control changes, notes, voices to their group bus, group cuts and duck gain, main bus and effect send, main
 effect, punch effects, master compressor, volume.
 
 Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
-place; Loop: a press turns the pad on or off while its place runs on; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
-group that have it on. Voices: 12, then the oldest one is taken. Time: Tempo and Bars change the pitch, or play beat slices
-at their own pitch; no stretch.
+place; Loop: a press turns the pad on or off while its place runs on, a press at another key plays on at that key; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
+group that have it on. Voices: 12, then the oldest one is taken.
+
+Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
+hand waits for the next bar. The place in a loop is worked out from the clock, not counted up, so layers cannot drift. Tempo
+(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. Silence
+before the first hit is played ahead of the beat. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
 
 ## Voice section (step two)
 
@@ -102,8 +109,8 @@ repository or on the site.
 ## State
 
 - Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
-- The kit plays 26 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
-  Root Note, Mute Group; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Effect (Delay and Reverb; the other choices play as Off), Delay Time,
+- The kit plays 30 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
+  Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Effect (Delay and Reverb; the other choices play as Off), Delay Time,
   Delay Feedback, Reverb Size, Reverb Colour. It keeps the others and does
   nothing with them.
 - The main effect is `core/ur_fx.c`, on the delay and the reverb of the voice section. It gets the voices a second time, at the

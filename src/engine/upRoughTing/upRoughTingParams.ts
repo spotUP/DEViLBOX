@@ -101,7 +101,7 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
 /** Stored and shown, but not in the sound yet: up-rough-ting/core/ur_kit.c does not read them. The synth block is left out: no voice reads it.
  * Of the choices of Effect only Delay and Reverb are built; the others play as Off. */
 export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set([
-  ...['timeMode', 'sampleTempo', 'bars', 'slices', 'source', 'synthPreset'].map((k) => `pad.${k}`),
+  ...['source', 'synthPreset'].map((k) => `pad.${k}`),
   ...['time', 'lowPass', 'highPass', 'modulation'].map((k) => `group.${k}`),
   ...UP_ROUGH_TING_PARAMS.master.filter((p) => !['volume', 'tempo', 'effect', 'delayTime', 'delayFeedback', 'reverbSize', 'reverbColour'].includes(p.key)).map((p) => `master.${p.key}`),
 ]);

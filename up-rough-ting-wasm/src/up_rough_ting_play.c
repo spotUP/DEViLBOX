@@ -14,14 +14,14 @@
 #define STACK_TOP (AH_RAM_SIZE - 16)
 #define STACK_SIZE 0x1000u
 #define PERIOD 124
-#define BLOCK 64          /* 2.2 ms: a note waits at most that long, and no audio call has much to make at once */
+#define BLOCK 32          /* 1.1 ms: a note waits at most that long, and the core moves its envelopes this often */
 #define SLICE_CYCLES 4000
 #define MAX_SLICES 100000 /* far more than the dearest block: the core does not come back */
 
 static ur_kit g_kit;
 static float g_now[BLOCK][2];
 static double g_phase, g_step; /* where in the block, and the way of one output sample */
-static int g_runs;
+static int g_made, g_runs;     /* samples in the block */
 
 static ur_u32 call68k(void *host, int entry, const ur_u32 a[5], const ur_u32 d[3]) {
   int i;
@@ -49,15 +49,16 @@ int ur_wasm_start(int rate) {
   ah_wr16(RETURN_ADDR + 2, 0x2700);
   g_runs = 1;
   g_step = AH_PAULA_HZ / PERIOD / rate;
-  g_phase = BLOCK;
+  g_phase = g_made = 0;
   return ur_init(&g_kit, ah_ram, KIT, STACK_TOP - STACK_SIZE, BLOCK, call68k, 0) && g_runs;
 }
 
 static void take_block(void) {
   int i;
   const ur_u32 out = ur_render(&g_kit);
+  g_made = g_kit.made;
   if (!g_runs) { memset(g_now, 0, sizeof g_now); return; }
-  for (i = 0; i < BLOCK; i++) {
+  for (i = 0; i < g_made; i++) {
     const int8_t *s = (const int8_t *)ah_ram + out + i;
     g_now[i][0] = (float)(s[0] * 64 + s[3 * BLOCK]) / 8192.0f; /* full scale = 1 */
     g_now[i][1] = (float)(s[BLOCK] * 64 + s[2 * BLOCK]) / 8192.0f;
@@ -70,7 +71,7 @@ void ur_wasm_render(float *left, float *right, int frames) {
     double l = 0, r = 0, need = g_step;
     while (need > 1e-9) {
       double part;
-      if (g_phase >= BLOCK) { take_block(); g_phase -= BLOCK; }
+      if (g_phase >= g_made) { g_phase -= g_made; take_block(); }
       const int at = (int)g_phase;
       part = at + 1 - g_phase;
       if (part > need) part = need;
@@ -96,4 +97,12 @@ void ur_wasm_song_key_on(int pad, int note, int velocity) { ur_song_key_on(&g_ki
 int ur_wasm_sounding(int first) { return ur_sounding(&g_kit, first); }
 void ur_wasm_key_on(int pad, int note, int velocity) { ur_key_on(&g_kit, pad, note, velocity); }
 void ur_wasm_key_off(int pad, int note) { ur_key_off(&g_kit, pad, note); }
+/* The song is `beat` beats into its bar, `late` seconds ago. The kit is ahead of the output by what is left of the block. */
+void ur_wasm_clock(double beat, double bpm, int beats, int sure, double late) {
+  if (beats < 1 || beats > 16 || !(bpm >= 1 && bpm <= 1000) || !(beat >= 0 && beat < beats) || !(late >= 0 && late < 10)) return;
+  beat += (late + (g_made - g_phase) * PERIOD / AH_PAULA_HZ) * bpm / 60;
+  ur_clock(&g_kit, (ur_beats)(beat * (double)UR_BEAT), (int)(bpm * 100 + 0.5), beats, sure);
+}
+void ur_wasm_song_stop(void) { ur_song_stop(&g_kit); }
+int ur_wasm_waiting(int first) { return ur_waiting(&g_kit, first); }
 void ur_wasm_all_off(void) { ur_all_off(&g_kit); }

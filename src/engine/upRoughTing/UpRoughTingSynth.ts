@@ -12,10 +12,11 @@ import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
-import { tingPlayed, withTingValue } from './upRoughTingKit';
+import { TING_PLAY_LOOP, tingPlayed, tingValue, withTingValue } from './upRoughTingKit';
 import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } from './upRoughTingVoice';
 import { getMicStream } from '@/lib/voice/micCapture';
 import { useTransportStore } from '@/stores/useTransportStore';
+import { onSongRow } from '../songClock';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -29,7 +30,7 @@ export function upRoughTingValues(config: UpRoughTingConfig): ControlValue[] {
   return PLAYED.flatMap((block, b) => Array.from({ length: UP_ROUGH_TING_BLOCKS[block] }, (_, index) =>
     UP_ROUGH_TING_PARAMS[block].map((p, id): ControlValue => {
       const stored = config[block]?.[index]?.[p.key];
-      return [b, index, id, Number.isFinite(stored) ? Math.round(stored as number) : p.def];
+      return [b, index, id, stored === undefined ? tingValue(config, block, index, p.key) : Number.isFinite(stored) ? Math.round(stored) : p.def];
     })).flat());
 }
 
@@ -66,11 +67,17 @@ export class UpRoughTingSynth implements DevilboxSynth {
    * shortcut: of two keys held on one pad the oldest goes first; give the release its key when a song needs another order
    */
   private songPitches = new Map<number, (number | undefined)[]>();
+  /** What each held hand note started with Keys, so its release finds it after Keys, the scale or the octave has changed. */
+  private handKeys = new Map<number, { pad: number; pitch: number }>();
   private initPromise: Promise<void>;
   /** Which pads sound now, 12 bits a group, lowest pad in bit 0. A loop that is switched off does not sound. */
   sounding: readonly number[] = [0, 0, 0, 0];
   /** Called when `sounding` changes: the lights of the front. */
   onSounding: (() => void) | null = null;
+  /** Loops pressed by hand that wait for the bar, as `sounding`: these pads blink. */
+  waiting: readonly number[] = [0, 0, 0, 0];
+  /** Called when `waiting` changes. */
+  onWaiting: (() => void) | null = null;
   /** The voice slot that plays, 1 to 4; 0 = none. */
   voicePlaying = 0;
   /** Called when `voicePlaying` or `microphoneOpen` changes. */
@@ -80,6 +87,10 @@ export class UpRoughTingSynth implements DevilboxSynth {
   private microphone: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
   private microphoneAsked = false;
   private unsubscribeTempo: () => void;
+  private unsubscribeRows: () => void;
+  private songRuns = false;
+  private stoppedAt = -Infinity;
+  private silence: ReturnType<typeof setTimeout> | undefined;
 
   constructor(config: UpRoughTingConfig = {}) {
     this.output = getDevilboxAudioContext().createGain();
@@ -87,6 +98,11 @@ export class UpRoughTingSynth implements DevilboxSynth {
     this.values = playedValues(config);
     this.unsubscribeTempo = useTransportStore.subscribe((state, before) => {
       if (state.bpm !== before.bpm) this.applyConfig(this.config);
+    });
+    this.unsubscribeRows = onSongRow((row) => {
+      this.songRuns = true;
+      clearTimeout(this.silence);
+      if (this.ready) this.worklet?.port.postMessage({ type: 'clock', ...row });
     });
     this.initPromise = this.initialize();
   }
@@ -126,6 +142,9 @@ export class UpRoughTingSynth implements DevilboxSynth {
       } else if (event.data.type === 'sounding') {
         this.sounding = event.data.groups;
         this.onSounding?.();
+      } else if (event.data.type === 'waiting') {
+        this.waiting = event.data.groups;
+        this.onWaiting?.();
       } else if (event.data.type === 'voicePlaying') {
         this.voicePlaying = event.data.slot;
         this.onVoice?.();
@@ -229,7 +248,10 @@ export class UpRoughTingSynth implements DevilboxSynth {
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     // Keys: a key played by hand (front, keyboard, MIDI) is the Keys pad at that key, in all twelve tones
     const midi = toMidi(frequency), key = tingPlayed(this.config, midi);
-    this.send({ type: 'noteOn', note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time });
+    this.handKeys.delete(midi); // the newest key is the last one of the map
+    if (key) this.handKeys.set(midi, key);
+    // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release
+    this.send({ type: 'noteOn', note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time, song: key ? true : undefined });
     return this;
   }
 
@@ -243,15 +265,35 @@ export class UpRoughTingSynth implements DevilboxSynth {
   triggerRelease(frequency?: number | string, time?: number): this {
     if (frequency === undefined) {
       this.songPitches.clear();
-      if (this.ready) this.worklet?.port.postMessage({ type: 'allNotesOff', time });
+      this.handKeys.clear();
+      if (this.ready) this.allOff(time);
       else this.pendingNotes = [];
       return this;
     }
-    // Song and hand share this method and it cannot tell them apart: with Keys on it sends both ends
-    const note = toMidi(frequency), key = tingPlayed(this.config, note);
-    this.send({ type: 'noteOff', note, pitch: this.songPitches.get(note)?.shift(), time });
-    if (key) this.send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE + key.pad, pitch: key.pitch, time });
+    // Song and hand share this method and it cannot tell them apart: a note the hand holds with Keys gets both ends
+    const note = toMidi(frequency), key = this.handKeys.get(note), song = this.songPitches.get(note);
+    const newest = [...this.handKeys].filter(([, k]) => k.pad === key?.pad).at(-1)?.[0] === note;
+    this.handKeys.delete(note);
+    if (!key || song?.length) this.send({ type: 'noteOff', note, pitch: song?.shift(), time });
+    // A loop has one voice and the core ends it at any key of its pad: only the newest key, the one that sounds, may do that
+    if (key && (newest || tingValue(this.config, 'pad', key.pad, 'playMode') !== TING_PLAY_LOOP)) this.send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE + key.pad, pitch: key.pitch, time });
     return this;
+  }
+
+  /**
+   * Stop ends the song and leaves the loops of the hand running; Stop again ends them too. Play stops everything first, so the
+   * second Stop waits a moment and does nothing when a song has started. One Stop arrives as several calls.
+   */
+  private allOff(time?: number): void {
+    this.worklet?.port.postMessage({ type: 'allNotesOff', loops: true, time });
+    const now = performance.now(), again = !this.songRuns && now - this.stoppedAt > 100;
+    this.songRuns = false;
+    this.stoppedAt = now;
+    if (!again) return;
+    clearTimeout(this.silence);
+    this.silence = setTimeout(() => {
+      if (!useTransportStore.getState().isPlaying) this.worklet?.port.postMessage({ type: 'allNotesOff' });
+    }, 400);
   }
 
   /** `param` is block.index.key, as 'pad.3.amplitude'; the master's index is 0. */
@@ -263,13 +305,14 @@ export class UpRoughTingSynth implements DevilboxSynth {
 
   get(param: string): number | undefined {
     const [block, index, key] = param.split('.') as [UpRoughTingBlock, string, string];
-    const row = UP_ROUGH_TING_PARAMS[block]?.find((p) => p.key === key);
-    return row && (this.config[block]?.[Number(index)]?.[key] ?? row.def);
+    return UP_ROUGH_TING_PARAMS[block]?.some((p) => p.key === key) ? tingValue(this.config, block, Number(index), key) : undefined;
   }
 
   dispose(): void {
     this.disposed = true;
     this.unsubscribeTempo();
+    this.unsubscribeRows();
+    clearTimeout(this.silence);
     this.closeMicrophone();
     if (this.worklet) endWorklet(this.worklet);
     this.worklet = null;

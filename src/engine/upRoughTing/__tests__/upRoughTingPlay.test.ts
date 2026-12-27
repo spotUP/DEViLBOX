@@ -342,14 +342,49 @@ describe('Up Rough Ting, played', () => {
     expect(rms(k.play(0.1).left)).toBeLessThan(0.002);
   }, 60000);
 
+  it('Keys on a loop: another key plays on at that key, the same key switches it off and on, also fitted to the tempo', async () => {
+    for (const timeMode of [0, 1]) { // own speed; Tempo: 4 s at 120 BPM are two bars
+      const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.loop, timeMode, sampleTempo: 12000 } } }, [tone(4)]);
+      const press = (pitch: number) => k.send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE, pitch, velocity: 127 });
+      const hz = () => { k.play(0.05); return crossings(k.play(0.5).left) / 0.5; };
+      for (const [pitch, expected] of [[60, 500], [72, 1000], [67, 749], [48, 250]]) {
+        await press(pitch);
+        expect(Math.abs(hz() / expected - 1), `time mode ${timeMode}, key ${pitch}`).toBeLessThan(0.03);
+      }
+      await press(48); k.play(0.1);
+      expect(rms(k.play(0.2).left), 'the same key: off').toBeLessThan(0.002);
+      await press(72);
+      expect(Math.abs(hz() / 1000 - 1), 'a key on a loop that is off: on').toBeLessThan(0.03);
+    }
+  }, 60000);
+
+  it('a loop that waits for the bar takes another key and waits on; the same key calls it back', async () => {
+    const loop = { sound: 1, playMode: PLAY_MODE.loop };
+    const k = await kit({ pad: { 0: { ...loop, amplitude: 0 }, 1: loop } }, [tone(4)]);
+    const press = (pad: number, pitch: number) => k.send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, pitch, velocity: 127 });
+    await press(0, 60); k.play(0.2); // silent, gives the beat: a bar is 2 s
+    await press(1, 60); await press(1, 72);
+    k.play(2);
+    expect(crossings(k.play(0.5).left) / 500).toBeCloseTo(1, 1);
+    await press(1, 72); // off
+    const other = await kit({ pad: { 0: { ...loop, amplitude: 0 }, 1: loop } }, [tone(4)]);
+    const again = (pad: number, pitch: number) => other.send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE + pad, pitch, velocity: 127 });
+    await again(0, 60); other.play(0.2);
+    await again(1, 72); await again(1, 72);
+    other.play(2);
+    expect(rms(other.play(0.2).left)).toBeLessThan(0.002);
+  }, 60000);
+
   it('the synth sends the Keys pad at the key of the hand, and lets a song note go at the key it began with', async () => {
     try {
       const { synth, posted } = await silentSynth({ keys: { on: 1, pad: 5 } });
       const notes = () => posted.splice(0).filter((m) => m.type.startsWith('note')).map((m) => [m.type, m.note, m.pitch, m.song]);
       notes();
       synth.triggerAttack('G4'); synth.triggerRelease('G4');
-      expect(notes()).toEqual([['noteOn', 41, 67, undefined], ['noteOff', 67, undefined, undefined], ['noteOff', 41, 67, undefined]]);
-      synth.applyConfig({});
+      expect(notes()).toEqual([['noteOn', 41, 67, true], ['noteOff', 41, 67, undefined]]);
+      // Keys goes off while the key is down: its release still ends the note it began
+      synth.triggerAttack('C4'); synth.applyConfig({}); synth.triggerRelease('C4');
+      expect(notes()).toEqual([['noteOn', 41, 60, true], ['noteOff', 41, 60, undefined]]);
       synth.triggerAttack('G4'); synth.triggerRelease('G4');
       expect(notes()).toEqual([['noteOn', 67, undefined, undefined], ['noteOff', 67, undefined, undefined]]);
       // two channels hold the same pad at two keys: each release ends one of them
@@ -361,4 +396,35 @@ describe('Up Rough Ting, played', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('a key of Keys on a loop pad sounds while it is held and ends when it is let go; a pad press runs on', async () => {
+    const pad = { 5: { sound: 1, playMode: PLAY_MODE.loop } };
+    const k = await kit({ pad }, [tone(0.5)]);
+    try {
+      const { synth, posted } = await silentSynth({ pad, keys: { on: 1, pad: 5 } });
+      posted.length = 0;
+      /** What the synth says goes to the real core. */
+      const pass = async () => { for (const m of posted.splice(0)) if (m.type.startsWith('note')) await k.send(m); };
+      const level = () => { k.play(0.3); return rms(k.play(0.2).left); };
+      synth.triggerAttack('C4'); await pass();
+      expect(level()).toBeGreaterThan(0.05);
+      k.play(1); // past the end of the sound: it loops
+      expect(level()).toBeGreaterThan(0.05);
+      synth.triggerRelease('C4'); await pass();
+      expect(level()).toBeLessThan(0.002);
+      // the next key goes down before the one before it is up: only the last one ends the loop
+      synth.triggerAttack('C4'); synth.triggerAttack('E4'); synth.triggerRelease('C4'); await pass();
+      expect(level()).toBeGreaterThan(0.05);
+      synth.triggerRelease('E4'); await pass();
+      expect(level()).toBeLessThan(0.002);
+      // Keys off: the pad is a switch, as before
+      synth.applyConfig({ pad }); posted.length = 0;
+      synth.triggerAttack('F2'); synth.triggerRelease('F2'); await pass();
+      k.play(2.5); // it may wait for the bar
+      expect(level()).toBeGreaterThan(0.05);
+      synth.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 60000);
 });

@@ -5,9 +5,11 @@
 import { bytesToBase64 } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam, type UpRoughTingSound } from './upRoughTingParams';
 import type { TingPack, TingPackProject, TingPackSound } from './upRoughTingPacks';
+import { TING_VOICE_SLOTS, tingVoiceValue, withTingVoiceValue } from './upRoughTingVoice';
 import { TING_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import type { TrackerCell } from '@/types/tracker';
+import { useTransportStore } from '@/stores/useTransportStore';
 
 /** Pads in a group: lowest note first, dot 0 ENTER 1 2 3 4 5 6 7 8 9. */
 export const TING_GROUP_PADS = 12;
@@ -22,7 +24,28 @@ export const tingParam = (block: UpRoughTingBlock, key: string): UpRoughTingPara
   UP_ROUGH_TING_PARAMS[block]?.find((p) => p.key === key);
 
 export function tingValue(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string): number {
-  return config[block]?.[index]?.[key] ?? tingParam(block, key)?.def ?? 0;
+  return config[block]?.[index]?.[key] ?? loopStart(config, block, index, key) ?? tingParam(block, key)?.def ?? 0;
+}
+
+/** `playMode` of a pad that loops. */
+export const TING_PLAY_LOOP = 3;
+const TIME_TEMPO = 1;
+/**
+ * The start value of a time control that was never set, on a Loop pad with a sound: it follows the tempo. Without a tempo from its file
+ * the sound counts as 1, 2, 4, 8... beats, whichever is nearest to the tempo of the song. The panel shows both, the user corrects them.
+ */
+function loopStart(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string): number | undefined {
+  if (block !== 'pad' || (key !== 'timeMode' && key !== 'sampleTempo')) return undefined;
+  const pad = config.pad?.[index], sound = pad?.playMode === TING_PLAY_LOOP ? config.sounds?.find((s) => s.number === pad.sound) : undefined;
+  if (!sound) return undefined;
+  if (key === 'timeMode') return TIME_TEMPO;
+  const left = framesOf(sound) - (pad?.trimStart ?? 0), frames = Math.min(pad?.trimLength || left, left);
+  if (!(frames > 0)) return undefined;
+  const oneBeat = 60 * sound.rate / frames, { min, max } = tingParam('pad', key)!;
+  let tempo = oneBeat * 100 * 2 ** Math.round(Math.log2(useTransportStore.getState().bpm / oneBeat));
+  while (tempo > max) tempo /= 2;
+  while (tempo < min) tempo *= 2;
+  return Math.round(tempo);
 }
 
 const bytesIn = (base64: string): number => base64.length / 4 * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
@@ -127,10 +150,10 @@ export function withTingSound(config: UpRoughTingConfig, pad: number, number: nu
 
 /**
  * A project of a .pak on the pads: each pad gets the sound the project names for it, with the sound's own settings, and the
- * other pads become empty.
+ * other pads become empty. Keys goes off: each pad plays its own sound.
  */
 export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, project: TingPackProject): UpRoughTingConfig {
-  let next = config;
+  let next = withTingKeys(config, { on: false });
   for (let filePad = 0; filePad < UP_ROUGH_TING_BLOCKS.pad; filePad++) {
     const own = project.pads.find((p) => p.pad === filePad)?.sound;
     const key = filePad % TING_GROUP_PADS, pad = filePad - key + TING_KEY_PLACES[key];
@@ -159,39 +182,69 @@ export function stepTingSound(config: UpRoughTingConfig, pad: number, direction:
   return next === numbers[now] ? config : withTingSound(config, pad, next, open);
 }
 
-/** What opening a pack did: the kit after it, the pad the front now chooses, and what the user must be told. */
-export interface TingPackLoad { config: UpRoughTingConfig; pad: number; notices: string[] }
+/** What opening a pack did: the kit after it, the pack with its numbers there, the pad the front now chooses, and what the user must be told. */
+export interface TingPackLoad { config: UpRoughTingConfig; open: OpenTingPack; pad: number; notices: string[] }
 
 /** The four groups: the one source of their names. */
 export const TING_GROUP_NAMES = ['Drums', 'Bass', 'Chords', 'Shots'] as const;
 /** By letter and name, as the front, the display and the messages call them: A Drums, B Bass, C Chords, D Shots. */
 export const TING_GROUP_LABELS: readonly string[] = TING_GROUP_NAMES.map((name, i) => `${'ABCD'[i]} ${name}`);
+/** What the name of a sound says about its group, in the order of TING_GROUP_NAMES; the first that fits counts ("sub kick" is a drum). */
+const GROUP_WORDS: readonly RegExp[] = [
+  /\b(dru?ms?|fills?|kicks?|kik|snares?|sn|hats?|hi-?hats?|hh|(?:digi)?toms?|perc|percussion|\w*claps?|rims?|rimshot|crash|ride|cymbals?|cow|cowbell|shakes?|shakers?|sticks?|tamb|tambourine|bongos?|congas?|breaks?)\b/,
+  /bass\b|\bsub\b/,
+  /\b(mel|melo|melody|melodica|chords?|skanks?|guit|guitar|piano\w*|organ|horns?|synth|lead)\b/,
+  /\b(vox|voices?|vocals?|voc|shouts?|shots?|sfx|fx|sirens?|syren)\b/,
+];
+
+/**
+ * The pad of each sound of a pack without a project: in the group its name says, lowest pad first. A name that says nothing, and
+ * a sound its full group has no pad for, take the free pads from group A on. No pad left: undefined.
+ */
+function padsByName(pack: TingPack): (number | undefined)[] {
+  const taken = new Set<number>();
+  const take = (from: number, to: number): number | undefined => {
+    for (let pad = from; pad < to; pad++) if (!taken.has(pad)) { taken.add(pad); return pad; }
+    return undefined;
+  };
+  const named = pack.sounds.map(({ name }) => {
+    // A pack with projects has a layout of its own, which the user opens
+    const group = pack.projects.length ? -1 : GROUP_WORDS.findIndex((words) => words.test(name.toLowerCase().replace(/[_\d]+/g, ' ')));
+    return group < 0 ? undefined : take(group * TING_GROUP_PADS, (group + 1) * TING_GROUP_PADS);
+  });
+  return named.map((pad) => pad ?? take(0, UP_ROUGH_TING_BLOCKS.pad));
+}
+
 const TO_THE_LIST = 'Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.';
 
 /**
- * One sound goes on the chosen pad. A pack goes on the empty pads of the chosen pad's group, lowest note first. When that group
- * is full it goes on the next group that is all empty, or else the next with an empty pad. No pad is written over.
+ * One sound goes on the chosen pad. A pack replaces the whole kit: all pads, their settings and the sounds go, also from the
+ * voice slots, and the pack fills the pads as padsByName says. Keys goes off, or every pad would
+ * play the first sound in pitch. Group, master and other voice settings stay.
+ * A sound that cannot be read throws, and the given config is as it was.
  */
-export function loadTingPack(config: UpRoughTingConfig, pad: number, open: OpenTingPack): TingPackLoad {
-  const numbers = open.numbers.filter((n) => n > 0);
-  if (numbers.length === 1) return { config: withTingSound(config, pad, numbers[0], open), pad, notices: [] };
-  const groups = UP_ROUGH_TING_BLOCKS.pad / TING_GROUP_PADS, chosen = Math.floor(pad / TING_GROUP_PADS);
-  const emptyOf = (group: number): number[] =>
-    Array.from({ length: TING_GROUP_PADS }, (_, i) => group * TING_GROUP_PADS + i).filter((p) => !tingValue(config, 'pad', p, 'sound'));
-  const order = Array.from({ length: groups }, (_, i) => (chosen + i) % groups);
-  const group = emptyOf(chosen).length ? chosen
-    : order.find((g) => emptyOf(g).length === TING_GROUP_PADS) ?? order.find((g) => emptyOf(g).length);
-  if (group === undefined) return { config, pad, notices: [`All ${UP_ROUGH_TING_BLOCKS.pad} pads hold a sound, so no sound of the pack is on a pad. ${TO_THE_LIST}`] };
-  const empty = emptyOf(group);
-  const notices = group === chosen ? [] : [`Group ${TING_GROUP_LABELS[chosen]} is full: the pack is on group ${TING_GROUP_LABELS[group]}.`];
-  const left = numbers.slice(empty.length).map((n) => open.pack.sounds[open.numbers.indexOf(n)].name);
-  if (left.length) {
-    notices.push(`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no empty pad in group ${TING_GROUP_LABELS[group]}${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`);
+export function loadTingPack(config: UpRoughTingConfig, pad: number, pack: TingPack): TingPackLoad {
+  if (pack.sounds.length === 1) {
+    const open = numberTingPack(config, pack);
+    return { config: withTingSound(config, pad, open.numbers[0], open), open, pad, notices: [] };
   }
-  return {
-    config: empty.reduce((c, p, i) => (i < numbers.length ? withTingSound(c, p, numbers[i], open) : c), config),
-    pad: group * TING_GROUP_PADS + pad % TING_GROUP_PADS, notices,
-  };
+  const open = numberTingPack({}, pack), pads = UP_ROUGH_TING_BLOCKS.pad;
+  let next: UpRoughTingConfig = { ...withTingKeys(config, { on: false }), pad: {}, sounds: [] };
+  // The numbers now name sounds of the pack: a slot that kept its number would play another sound
+  for (let slot = 1; slot <= TING_VOICE_SLOTS; slot++) if (tingVoiceValue(next, `sound${slot}`)) next = withTingVoiceValue(next, `sound${slot}`, 0);
+  const places = padsByName(pack);
+  places.forEach((place, i) => { if (place !== undefined) next = withTingSound(next, place, open.numbers[i], open); });
+  const left = pack.sounds.filter((_, i) => places[i] === undefined).map((s) => s.name);
+  const notices = left.length
+    ? [`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no pad, all ${pads} are in use${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`] : [];
+  return { config: next, open, pad: Math.min(pads, ...places.map((place) => place ?? pads)) % pads, notices };
+}
+
+/** The tempo most of the sounds that follow the song were made at, in BPM. */
+export function tingPackTempo(pack: TingPack): number | undefined {
+  const count = new Map<number, number>();
+  for (const { tempo, followsTempo } of pack.sounds) if (tempo && followsTempo) count.set(tempo, (count.get(tempo) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 // ---- Keys: the chosen pad played in pitch. Design: thoughts/spot/ting-keys-design-2026-12-26.md ----

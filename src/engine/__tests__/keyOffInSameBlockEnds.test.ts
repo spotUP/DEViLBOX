@@ -417,7 +417,8 @@ describe('release-all on Stop', () => {
       await settle(30);
       const sound = render(0.3), now = clock / SR;
       if (halt) stop(s as unknown as Stoppable, now + 0.01);
-      await settle(30);
+      // Without a song Stop also ends the loops of the hand, 0.4 s later: Play stops everything first and must not end them
+      await settle(halt && playMode === 3 ? 600 : 30);
       render(0.2);
       return { sound, after: render(1), errors: errors.join() };
     };

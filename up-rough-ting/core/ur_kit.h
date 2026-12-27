@@ -12,12 +12,21 @@
 /* Runs the routine at `entry` of hy_core.s with a0-a4 and d0-d2; gives its d0. */
 typedef ur_u32 ur_call(void *host, int entry, const ur_u32 a[5], const ur_u32 d[3]);
 
-typedef struct { ur_u32 at, frames; int rate; } ur_loaded;
+typedef unsigned long long ur_beats; /* musical time and its lengths: 2^40 = one beat */
+#define UR_BEAT (1ull << 40)
+
+typedef struct { ur_u32 at, frames, back; int rate; } ur_loaded; /* back: the same backwards, made when a pad asks for it */
 typedef struct {
   int pad, note, velocity, held;
   int silent;   /* a loop that is switched off: its place runs on */
   int song;     /* started by a note of the song: its note off stops a loop */
   ur_u32 age;
+  int rate, timed;      /* timed: 0 own speed, 1 fitted by pitch, 2 by slices */
+  ur_u32 frames, lead;  /* what plays; frames of silence before its first hit, which a loop skips */
+  ur_beats start;       /* the clock where it began: the place of a fitted voice is always worked out from here */
+  ur_beats span, loop;  /* how long the frames last, and after how long they come again */
+  ur_u32 slice, slice_end; /* the slice that plays, counted from 1 */
+  int second, fade;     /* the word for VOICE_VOLUME, and 0 to 128 of it */
 } ur_kit_voice;
 
 typedef struct {
@@ -34,6 +43,13 @@ typedef struct {
   ur_kit_voice voice[UR_VOICES];
   ur_u32 send, send_out; /* a second work memory of the core: the same voices at the level of their send, into the effect */
   ur_fx fx;
+  ur_beats clock, line, bar; /* one clock for all loops: now, a bar line, the length of a bar */
+  ur_beats step;         /* the clock's way in one sample */
+  long long owed;        /* what the clock still has to catch up, spread over some 0.1 s */
+  int beats, tempo, runs, loose; /* runs: the clock is the song's; loose: the next sure beat of the song counts in full */
+  ur_beats from;         /* where the voice begins that starts now */
+  int due, made;         /* due: waiting pads start; made: samples of the last ur_render */
+  ur_u8 wait[UR_PADS], wait_note[UR_PADS]; /* velocity and note of the loops that wait for the bar */
 } ur_kit;
 
 int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *call, void *host);
@@ -47,11 +63,18 @@ void ur_note_off(ur_kit *k, int pad);
  * it; a note from the hand (ur_note_on) switches a running loop off and on. The other modes: as ur_note_on. */
 void ur_song_on(ur_kit *k, int pad, int velocity);
 void ur_song_key_on(ur_kit *k, int pad, int note, int velocity); /* the same at a key; its note off is ur_key_off */
+/* The song is `phase` into its bar of `beats` beats, at `tempo` hundredths of BPM. `sure`: this is the beat itself, not a row that swing
+ * may have moved. From now on a loop pressed by hand waits for the next bar of the song. */
+void ur_clock(ur_kit *k, ur_beats phase, int tempo, int beats, int sure);
+/* The song stopped: its voices end, the loops of the hand and the ones that wait go on, on their own clock. */
+void ur_song_stop(ur_kit *k);
+int ur_waiting(const ur_kit *k, int first); /* as ur_sounding: the loops that wait for the bar */
 /* Bit n: pad first + n sounds now (a loop that is switched off does not). 12 pads. */
 int ur_sounding(ur_kit *k, int first);
 void ur_key_on(ur_kit *k, int pad, int note, int velocity);
 void ur_key_off(ur_kit *k, int pad, int note);
 void ur_all_off(ur_kit *k);
+/* Makes k->made samples: a block, or less when a loop, a slice or a waiting pad is due inside it. */
 ur_u32 ur_render(ur_kit *k);
 
 #endif

@@ -70,6 +70,7 @@ const TEXT_SIZES = [[11, 12.4], [9.5, 10.2], [7.5, 8.4], [6.5, 7.2]] as const;
 
 /** Wraps the lines at spaces, at the largest size that holds them all. No word is dropped: one too long is split. */
 // shortcut: the smallest size takes about 100 signs a row and 6 rows; more text than that runs below the field, still whole
+// eslint-disable-next-line react-refresh/only-export-components
 export function fitTingText(lines: readonly string[]): { size: number; pitch: number; rows: string[] } {
   let fit = { size: 0, pitch: 0, rows: [] as string[] };
   for (const [size, pitch] of TEXT_SIZES) {

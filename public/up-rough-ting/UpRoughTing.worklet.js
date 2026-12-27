@@ -42,6 +42,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     switch (data.type) {
       case 'noteOn':
       case 'noteOff':
+      case 'clock': // the song's place: { time, beat in the bar, sure, bpm, beatsPerBar }
         if (this.noteEvents.push(data, currentTime)) this.applyNoteEvent(data);
         break;
       case 'allNotesOff':
@@ -189,7 +190,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
   }
 
-  applyNoteEvent(ev) {
+  applyNoteEvent(ev, now = currentTime) {
     switch (ev.type) {
       // a note of the song starts a loop pad from its beginning every time; a note from the hand switches it off and on
       // `pitch` is the key it plays at; without one the pad sounds at its own pitch
@@ -201,7 +202,13 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
         if (ev.pitch !== undefined) this.module._ur_wasm_key_off(ev.note - FIRST_NOTE, ev.pitch);
         else this.module._ur_wasm_note_off(ev.note - FIRST_NOTE);
         break;
-      case 'allNotesOff': this.module._ur_wasm_all_off(); this.stopVoiceSample(); break;
+      case 'clock': {
+        const late = Number.isFinite(ev.time) ? Math.max(0, now - ev.time) : 0;
+        this.module._ur_wasm_clock(ev.beat, ev.bpm, ev.beatsPerBar, ev.sure ? 1 : 0, late);
+        break;
+      }
+      // `loops`: the song stopped, and the loops started by hand go on
+      case 'allNotesOff': (ev.loops ? this.module._ur_wasm_song_stop : this.module._ur_wasm_all_off)(); this.stopVoiceSample(); break;
     }
   }
 
@@ -229,7 +236,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     let done = 0;
     while (done < numSamples) {
       const now = currentTime + done / sampleRate;
-      this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));
+      this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev, now));
       const off = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
       const len = off > 0 ? off : numSamples - done;
       this.module._ur_wasm_render(this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
@@ -241,6 +248,12 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     if (sounding.join() !== this.sounding) {
       this.sounding = sounding.join();
       this.port.postMessage({ type: 'sounding', groups: sounding });
+    }
+    // the pads that blink: loops that wait for the bar
+    const waiting = [0, 12, 24, 36].map((first) => this.module._ur_wasm_waiting(first));
+    if (waiting.join() !== this.waiting) {
+      this.waiting = waiting.join();
+      this.port.postMessage({ type: 'waiting', groups: waiting });
     }
     const playing = this.module._ur_wasm_voice_playing();
     if (playing !== this.voicePlaying) {
