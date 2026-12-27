@@ -67,6 +67,13 @@ const DIGIT_COUNTS: Record<string, number> = {
   sendB: 2,
 };
 
+/** The command column a cursor column belongs to in a channel written by name (0 = the first); undefined anywhere else. */
+function commandColumn(channelIndex: number, columnType: string, noteColumnIndex = 0): number | undefined {
+  if (columnType !== 'effTyp' && columnType !== 'effParam' && columnType !== 'effParam2') return undefined;
+  const { patterns, currentPatternIndex } = getTrackerState();
+  return effectNotationOf(patterns[currentPatternIndex]?.channels[channelIndex]?.channelMeta) === 'named' ? noteColumnIndex : undefined;
+}
+
 /** Digits of a column in a channel: the effect type has 1 (tracker glyph) or 2 (Furnace code). */
 function digitCount(columnType: string, channel: { channelMeta?: { effectNotation?: EffectNotation; instrumentDigits?: number } } | undefined): number {
   if (columnType === 'effTyp' || columnType === 'effTyp2') return effectTypeDigits(effectNotationOf(channel?.channelMeta));
@@ -96,7 +103,7 @@ interface CursorStore {
   getColumnsForChannel: (channelIndex: number) => Array<{ type: CursorPosition['columnType']; nci: number }> | null;
 
   startSelection: () => void;
-  updateSelection: (channelIndex: number, rowIndex: number, columnType?: CursorPosition['columnType']) => void;
+  updateSelection: (channelIndex: number, rowIndex: number, columnType?: CursorPosition['columnType'], noteColumnIndex?: number) => void;
   endSelection: () => void;
   clearSelection: () => void;
   selectColumn: (channelIndex: number, columnType: CursorPosition['columnType']) => void;
@@ -465,11 +472,13 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         startRow: c.rowIndex, endRow: c.rowIndex,
         startColumn: c.columnType, endColumn: c.columnType,
         columnTypes: [c.columnType],
+        startEffectColumn: commandColumn(c.channelIndex, c.columnType, c.noteColumnIndex),
+        endEffectColumn: commandColumn(c.channelIndex, c.columnType, c.noteColumnIndex),
       },
     });
   },
 
-  updateSelection: (channelIndex, rowIndex, columnType) => {
+  updateSelection: (channelIndex, rowIndex, columnType, noteColumnIndex) => {
     const sel = get().selection;
     if (!sel) return;
 
@@ -477,6 +486,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
 
     if (columnType) {
       updated.endColumn = columnType;
+      updated.endEffectColumn = commandColumn(channelIndex, columnType, noteColumnIndex);
       let endCol = columnType;
       if (endCol === 'effParam') endCol = 'effTyp';
       if (endCol === 'effParam2') endCol = 'effTyp2';
@@ -511,12 +521,14 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
     // endChannel/endRow/endColumn here left columnTypes stale at the start
     // column, so keyboard selection across note->inst->vol produced a different
     // clipboard shape than dragging the same span with the mouse.
-    get().updateSelection(c.channelIndex, c.rowIndex, c.columnType);
+    get().updateSelection(c.channelIndex, c.rowIndex, c.columnType, c.noteColumnIndex);
   },
 
   clearSelection: () => set({ selection: null }),
 
   selectColumn: (channelIndex, columnType) => {
+    const { cursor } = get();
+    const command = commandColumn(channelIndex, columnType, cursor.channelIndex === channelIndex ? cursor.noteColumnIndex : 0);
     const ts = getTrackerState();
     const pattern = ts.patterns[ts.currentPatternIndex];
     set({
@@ -525,6 +537,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         startRow: 0, endRow: pattern.length - 1,
         startColumn: columnType, endColumn: columnType,
         columnTypes: [columnType],
+        startEffectColumn: command, endEffectColumn: command,
       },
     });
   },

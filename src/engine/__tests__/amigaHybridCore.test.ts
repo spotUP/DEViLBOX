@@ -1357,6 +1357,21 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: song layer', () => {
     expect(states[3].voices.map((v) => [v.note, v.patch[cutoff]])).toEqual([[49, 60], [52, 100]]);
   });
 
+  it('a Set, Pan, Offset or Step in an extra column acts on the tick of the Note Delay beside it', () => {
+    const cutoff = SYNTH.wave1 + 8, set = 0x100000 | cutoff << 8 | 100;
+    const delayed = line(SYNTH_VOICE, [[49, 1, 0, 0x090002, set]], 4, { extras: 1 });
+    expect(delayed.map((v) => v.on)).toEqual([0, 0, 1, 1]);
+    expect(delayed.slice(2).map((v) => v.patch[cutoff])).toEqual([100, 100]);
+    const beside = (extra: number) => line(SAMPLE_VOICE, [[49, 1, 0, 0x090002, extra]], 4, { extras: 1 })[2];
+    expect(beside(0x070020).pan).toBe(0x20);
+    expect(beside(0x0a0002).pos).toBe(512);
+    // A Step goes on from the last start, here that of the row before; without the delay it does the same.
+    const step = (first: number) => line(SAMPLE_VOICE, [[49, 1, 0, 0x0a0001], [49, 1, 0, first, 0x1b0001]], 8, { extras: 1 });
+    expect(step(0x090002)[6].pos).toBe(step(0)[4].pos);
+    // Without a Note Delay they act on the first tick.
+    expect(line(SYNTH_VOICE, [[49, 1, 0, 0, set]], 4, { extras: 1 }).map((v) => v.patch[cutoff])).toEqual([100, 100, 100, 100]);
+  });
+
   it('finds the accent and slide of an acid note in an extra column', () => {
     const cutoff = 0x110000 | 1 << 8 | 1;
     const notes = line(ACID_VOICE, [[25, 1, 0, cutoff, 0, 0x120001], [30, 0, 0, cutoff, 0x120002], [30, 0, 0, 0x120000, 0x120001, 0x120002]], 9, { extras: 2 });

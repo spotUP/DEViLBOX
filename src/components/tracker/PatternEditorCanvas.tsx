@@ -1178,7 +1178,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const cell = getCellFromCoords(e.clientX, e.clientY);
     if (!cell) return;
 
-    useCursorStore.getState().updateSelection(cell.channelIndex, cell.rowIndex, cell.columnType as any);
+    useCursorStore.getState().updateSelection(cell.channelIndex, cell.rowIndex, cell.columnType as any, cell.noteColumnIndex);
   }, [isDragging, isMobile, getCellFromCoords, onHoverMove]);
 
   const stopAutoScroll = useCallback(() => {
@@ -1220,7 +1220,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         stopAutoScroll();
         const cell = getCellFromCoords(e.clientX, e.clientY);
         if (cell) {
-          useCursorStore.getState().updateSelection(cell.channelIndex, cell.rowIndex, cell.columnType as any);
+          useCursorStore.getState().updateSelection(cell.channelIndex, cell.rowIndex, cell.columnType as any, cell.noteColumnIndex);
         }
         return;
       }
@@ -1265,7 +1265,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             // Extend selection to the edge row at the current horizontal position
             const cell = getCellFromCoords(mx, my);
             if (cell) {
-              cursorStore.updateSelection(cell.channelIndex, cell.rowIndex, cell.columnType as any);
+              cursorStore.updateSelection(cell.channelIndex, cell.rowIndex, cell.columnType as any, cell.noteColumnIndex);
             } else {
               // Mouse is outside horizontal bounds — extend to the scrolled row keeping last channel
               const sel = cursorStore.selection;

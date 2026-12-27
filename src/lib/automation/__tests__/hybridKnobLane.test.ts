@@ -142,6 +142,18 @@ describe('Amiga Hybrid knob lane', () => {
     expect(cellsFromLane(laneFromCells(written, knob), knob, written)).toEqual({ cells: written, refused: [] });
   });
 
+  // Tick by tick as cmd_set and play_tick of the player do it; amigaHybridCore.test.ts proves the player.
+  it('a Set beside a Note Delay moves the knob on the tick of the delay, and the lane keeps it', () => {
+    const cells = track({ 4: { note: 40, instrument: 3, effTyp: 0x09, eff2: 2, effTyp3: SET, eff3: LEVEL, eff4: 7 } });
+    const knob = knobOf(cells, 6), before = levelOf(3);
+    const ticks = hybridKnobTicks(cells, knob);
+    expect(ticks[4]).toEqual([before, before, 7, 7, 7, 7]);
+    expect(ticks[5][0]).toBe(7);
+    const back = laneFromCells(cells, knob);
+    expect(back.points).toContainEqual({ row: 4, value: 7 / 255, command: 'set' });
+    expect(cellsFromLane(back, knob, cells)).toEqual({ cells, refused: [] });
+  });
+
   it('names the row whose four commands are taken, and the row where the marks need the last one', () => {
     const other = { effTyp: SET, eff: 1, eff2: 9, effTyp3: SET, eff3: 1, eff4: 9, effTyp5: SET, eff5: 1, eff6: 9 };
     const cells = track({ 5: { ...other, effTyp7: SET, eff7: 1, eff8: 9 }, 7: { ...other, flag1: 1 }, 9: other });

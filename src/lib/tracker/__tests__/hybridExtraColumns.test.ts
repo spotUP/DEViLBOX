@@ -156,6 +156,114 @@ describe('in the pattern editor', () => {
   });
 });
 
+describe('copy, cut and paste of whole commands', () => {
+  const FIELDS = ['effTyp', 'eff', 'eff2', 'effTyp3', 'eff3', 'eff4', 'effTyp5', 'eff5', 'eff6'];
+  const A = [0x17, 0, 0x0f], B = [0x10, 0x0f, 0x40], C = [0x11, 2, 0xfe], NONE = [0, 0, 0];
+  const tracker = (): ReturnType<typeof useTrackerStore.getState> => useTrackerStore.getState();
+  const row = (at: number, channel = 0): number[] => {
+    const cell = tracker().patterns[tracker().currentPatternIndex].channels[channel].rows[at] as unknown as Cell;
+    return FIELDS.map((f) => cell[f] ?? 0);
+  };
+  const put = (at: number, commands: number[], channel = 0): void =>
+    tracker().setCell(channel, at, { note: 0, instrument: 0, volume: 0, effTyp2: 0, ...Object.fromEntries(FIELDS.map((f, i) => [f, commands[i]])) });
+  const cursorTo = (rowIndex: number, columnType = 'effTyp', noteColumnIndex = 0): void =>
+    useCursorStore.setState((s) => ({ selection: null, cursor: { ...s.cursor, channelIndex: 0, rowIndex, columnType, noteColumnIndex, digitIndex: 0 } }) as never);
+  /** Selects row 4 from one command column to another as the keyboard and the mouse do, and copies it. */
+  const copyColumns = (from: number, to = from, cut = false): void => {
+    cursorTo(4, 'effTyp', from);
+    useCursorStore.getState().startSelection();
+    useCursorStore.getState().updateSelection(0, 4, 'effParam', to);
+    if (cut) tracker().cutSelection(); else tracker().copySelection();
+  };
+  const copyCell = (): void => {
+    useCursorStore.setState({ selection: { startChannel: 0, endChannel: 0, startRow: 4, endRow: 4, startColumn: 'note', endColumn: 'probability', columnTypes: [] } });
+    tracker().copySelection();
+  };
+  const start = (named = true): void => {
+    tracker().setChannelMeta(0, { effectNotation: named ? 'named' : undefined, effectCols: 3 });
+    for (let at = 0; at < tracker().patterns[tracker().currentPatternIndex].length; at++) put(at, [...NONE, ...NONE, ...NONE]);
+    put(4, [...A, ...B, ...NONE]);
+  };
+
+  it('Paste Mix fills only empty command columns, and never mixes the bytes of two commands', () => {
+    start();
+    copyCell();
+    put(8, [...C, ...NONE, ...NONE]);
+    put(9, [0x04, 0, 0, ...C, ...NONE]);
+    cursorTo(8);
+    tracker().pasteMix();
+    expect(row(8)).toEqual([...C, ...B, ...NONE]);
+    cursorTo(9);
+    tracker().pasteMix();
+    expect(row(9)).toEqual([0x04, 0, 0, ...C, ...NONE]);
+  });
+
+  it('Paste Flood and the track paste carry whole commands, empty ones too', () => {
+    start();
+    copyCell();
+    put(9, [...C, ...C, ...C]);
+    cursorTo(8);
+    tracker().pasteFlood();
+    expect([row(8), row(9), row(10)]).toEqual(Array(3).fill([...A, ...B, ...NONE]));
+    start();
+    tracker().copyTrack(0);
+    put(4, [...C, ...NONE, ...C]);
+    tracker().pasteTrack(0);
+    expect(row(4)).toEqual([...A, ...B, ...NONE]);
+  });
+
+  it('the commands-only buffer holds the extra commands', () => {
+    start();
+    tracker().cutCommands(0);
+    expect(row(4)).toEqual([...NONE, ...NONE, ...NONE]);
+    tracker().pasteCommands(0);
+    expect(row(4)).toEqual([...A, ...B, ...NONE]);
+  });
+
+  it('a block of one extra column is copied, cut and pasted alone', () => {
+    start();
+    put(8, [...C, ...C, ...C]);
+    copyColumns(1);
+    cursorTo(8, 'effTyp', 1);
+    tracker().paste();
+    expect(row(8)).toEqual([...C, ...B, ...C]);
+    cursorTo(8, 'effTyp', 2); // into the command column of the cursor
+    tracker().paste();
+    expect(row(8)).toEqual([...C, ...B, ...B]);
+    put(8, [...C, ...C, ...C]);
+    cursorTo(8, 'note'); // no command column under the cursor: back to its own
+    tracker().paste();
+    expect(row(8)).toEqual([...C, ...B, ...C]);
+    copyColumns(1, 1, true);
+    expect(row(4)).toEqual([...A, ...NONE, ...NONE]);
+  });
+
+  it('a block of two columns drops what does not fit, and a first-column command stays out of the others', () => {
+    start();
+    put(4, [0x09, 0, 2, ...B, ...NONE]);
+    copyColumns(1, 0);
+    put(8, [...C, ...C, ...C]);
+    cursorTo(8, 'effTyp', 1);
+    tracker().paste();
+    expect(row(8)).toEqual([...C, ...C, ...B]);
+    cursorTo(8, 'effTyp', 3);
+    tracker().paste();
+    expect(row(8)).toEqual([...C, ...C, ...B]);
+  });
+
+  it('a channel of another notation keeps its pairs of effect and value', () => {
+    start(false);
+    copyCell();
+    put(8, [...C, 0, 0, 0, ...NONE]);
+    cursorTo(8);
+    tracker().pasteMix();
+    expect(row(8)).toEqual([...C, 0x10, 0x0f, 0x40, ...NONE]);
+    useCursorStore.getState().startSelection();
+    expect(useCursorStore.getState().selection?.startEffectColumn).toBeUndefined();
+    start();
+  });
+});
+
 describe('room for one more command', () => {
   it('is the first empty column, while accent and slide keep one', () => {
     expect(hybridFreeColumn({})).toBe(0);

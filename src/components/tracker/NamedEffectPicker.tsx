@@ -12,7 +12,7 @@ import { Button } from '@components/ui/Button';
 import { useTrackerStore } from '@stores';
 import { notify } from '@/stores/useNotificationStore';
 import {
-  hybridCommandChoices, hybridCommandWords, hybridFieldValue, hybridTypedValue, withHybridFieldValue,
+  HYBRID_FIRST_COLUMN_ONLY, hybridColumnBytes, hybridColumnFields, hybridCommandChoices, hybridCommandWords, hybridFieldValue, hybridTypedValue, withHybridFieldValue,
   type HybridCommandChoice,
 } from '@/engine/amigahybrid/amigaHybridCommands';
 import { namedTrackPatch } from '@/lib/tracker/namedEffectColumn';
@@ -30,19 +30,19 @@ function startBytes(choice: HybridCommandChoice): Bytes {
   return bytes;
 }
 
-const PickerBody: React.FC<{ channelIndex: number; rowIndex: number; typed: string }> = ({ channelIndex, rowIndex, typed }) => {
-  const [{ choices, current, cell }] = useState(() => {
+const PickerBody: React.FC<{ channelIndex: number; rowIndex: number; column: number; typed: string }> = ({ channelIndex, rowIndex, column, typed }) => {
+  const [{ choices, current, stored }] = useState(() => {
     const { patterns, currentPatternIndex } = useTrackerStore.getState();
     const channel = patterns[currentPatternIndex].channels[channelIndex];
     const patch = namedTrackPatch(channel, rowIndex);
-    const row = channel.rows[rowIndex];
-    return { choices: [NO_COMMAND, ...hybridCommandChoices(patch)], cell: row,
-      current: hybridCommandWords(row.effTyp, row.eff, row.eff2 ?? 0, patch)?.choice ?? null };
+    const [command, p1, p2] = hybridColumnBytes(channel.rows[rowIndex], column);
+    const here = hybridCommandChoices(patch).filter((c) => column === 0 || !HYBRID_FIRST_COLUMN_ONLY.has(c.command));
+    return { choices: [NO_COMMAND, ...here], stored: [p1, p2] as Bytes, current: hybridCommandWords(command, p1, p2, patch)?.choice ?? null };
   });
   // Enter or a digit on a cell that has a command goes straight to its value; a letter searches the list.
   const toValue = current !== null && !/[a-z]/i.test(typed);
   const [picked, setPicked] = useState<HybridCommandChoice | null>(toValue ? current : null);
-  const [bytes, setBytes] = useState<Bytes>(toValue ? [cell.eff, cell.eff2 ?? 0] : [0, 0]);
+  const [bytes, setBytes] = useState<Bytes>(toValue ? stored : [0, 0]);
   const [query, setQuery] = useState(toValue ? '' : typed);
   const [index, setIndex] = useState(0);
   /** What is typed in the value being edited; null shows the value itself. */
@@ -56,7 +56,8 @@ const PickerBody: React.FC<{ channelIndex: number; rowIndex: number; typed: stri
   }, [choices, query]);
 
   const write = (choice: HybridCommandChoice, [p1, p2]: Bytes) => {
-    useTrackerStore.getState().setCell(channelIndex, rowIndex, { effTyp: choice.command, eff: p1, effTyp2: 0, eff2: p2 });
+    const fields = hybridColumnFields(column);
+    if (fields) useTrackerStore.getState().setCell(channelIndex, rowIndex, { [fields[0]]: choice.command, [fields[1]]: p1, [fields[2]]: p2, ...(column ? {} : { effTyp2: 0 }) });
     closeNamedEffectPicker();
   };
   const pick = (choice: HybridCommandChoice | undefined) => {
@@ -147,11 +148,11 @@ const PickerBody: React.FC<{ channelIndex: number; rowIndex: number; typed: stri
 };
 
 export const NamedEffectPicker: React.FC = () => {
-  const { open, typed, channelIndex, rowIndex, opened } = useNamedEffectPicker();
+  const { open, typed, channelIndex, rowIndex, column, opened } = useNamedEffectPicker();
   return (
     <Modal isOpen={open} onClose={closeNamedEffectPicker} size="sm" closeOnEnter={false}>
-      <ModalHeader title="Command" subtitle={`Track ${channelIndex + 1}, row ${rowIndex}`} onClose={closeNamedEffectPicker} />
-      {open && <PickerBody key={opened} channelIndex={channelIndex} rowIndex={rowIndex} typed={typed} />}
+      <ModalHeader title="Command" subtitle={`Track ${channelIndex + 1}, row ${rowIndex}${column ? `, effect column ${column + 1}` : ''}`} onClose={closeNamedEffectPicker} />
+      {open && <PickerBody key={opened} channelIndex={channelIndex} rowIndex={rowIndex} column={column} typed={typed} />}
     </Modal>
   );
 };

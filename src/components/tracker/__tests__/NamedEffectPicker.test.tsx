@@ -21,7 +21,7 @@ afterEach(() => { closeNamedEffectPicker(); cleanup(); });
 
 const cell = (row: number) => useTrackerStore.getState().patterns[0].channels[0].rows[row];
 const cursorAt = (rowIndex: number, columnType: string): void =>
-  useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 0, rowIndex, columnType, digitIndex: 0 } }) as never);
+  useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 0, rowIndex, columnType, noteColumnIndex: 0, digitIndex: 0 } }) as never);
 
 /** Opens the test song and returns a row of track 1 that holds no command. */
 async function open(): Promise<number> {
@@ -64,6 +64,26 @@ describe('NamedEffectPicker', () => {
     fireEvent.keyDown(depth, { key: 'Enter' });
     expect(cell(row)).toMatchObject({ effTyp: 0x04, eff: 7, effTyp2: 0, eff2: 13 });
     expect(useNamedEffectPicker.getState().open).toBe(false);
+  });
+
+  it('opens on an extra column, writes that command only, and does not offer one the player reads in the first column', async () => {
+    const row = await open();
+    useTrackerStore.getState().setCell(0, row, { effTyp: 0x17, eff: 0, eff2: 0x0f });
+    cursorAt(row, 'effTyp');
+    useCursorStore.setState((s) => ({ cursor: { ...s.cursor, noteColumnIndex: 1 } }));
+    expect(openNamedEffectPicker('v')).toBe(true);
+    render(<NamedEffectPicker />);
+    const search = screen.getByLabelText('Search commands and knobs');
+    fireEvent.change(search, { target: { value: 'delay' } });
+    expect(screen.queryAllByRole('option').map((o) => o.textContent)).not.toContain('Note Delay');
+    fireEvent.change(search, { target: { value: 'vibrato' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    const [rate, depth] = screen.getAllByRole('textbox');
+    fireEvent.change(rate, { target: { value: '7' } });
+    fireEvent.keyDown(rate, { key: 'Enter' });
+    fireEvent.change(depth, { target: { value: '12' } });
+    fireEvent.keyDown(depth, { key: 'Enter' });
+    expect(cell(row)).toMatchObject({ effTyp: 0x17, eff: 0, eff2: 0x0f, effTyp3: 0x04, eff3: 7, eff4: 12 });
   });
 
   it('Escape leaves the cell as it was', async () => {

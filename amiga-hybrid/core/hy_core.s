@@ -1478,15 +1478,28 @@ ONCE    macro
         bne.s   cmd_exit
         endm
 
+; Z on the tick the cell plays: the first, or that of a Note Delay, which only the
+; first column can hold. What a command does to the voice waits for it, because
+; play_cell loads the patch, the pan and the start again. Uses d0.
+play_tick:
+        moveq   #0,d0
+        cmp.b   #CMD_DELAY,ce_command(a3)
+        bne.s   .plays
+        move.b  ce_param+1(a3),d0
+.plays  cmp.w   d0,d5
+        rts
+
 cmd_pan:
-        ONCE
+        bsr.s   play_tick
+        bne.s   cmd_exit
         btst    #FL_FOUR,hs_flags+1(a6)
         bne.s   cmd_exit                ; there it is the channel of the track
         move.w  d4,hv_pan(a2)
         rts
 
 cmd_offset:
-        ONCE
+        bsr.s   play_tick
+        bne.s   cmd_exit
         cmp.w   #KIND_SAMPLE,hv_kind(a2)
         bne.s   cmd_exit
         move.w  d3,hv_start(a2)
@@ -1512,7 +1525,7 @@ cmd_break:
 ; the beginning it is the last whole number of steps inside the sample, so both
 ; ways visit the same places, also in a sample with twice the bytes.
 cmd_step:
-        tst.w   d5                      ; ONCE, but cmd_exit is too far away
+        bsr.s   play_tick
         bne.s   .exit
         cmp.w   #KIND_SAMPLE,hv_kind(a2)
         bne.s   .exit
@@ -1556,7 +1569,7 @@ cmd_tempo:
 .exit   rts
 
 cmd_set:
-        tst.w   d5
+        bsr.w   play_tick
         bne.s   no_param
         move.w  d3,d1
         lsr.w   #8,d1

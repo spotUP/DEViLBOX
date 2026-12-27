@@ -630,6 +630,9 @@ export interface BlockSelection {
   startColumn: CursorPosition['columnType'];
   endColumn: CursorPosition['columnType'];
   columnTypes: CursorPosition['columnType'][];
+  /** The command column of each end in a channel written by name (0 = the first); absent when that end is in no command column. */
+  startEffectColumn?: number;
+  endEffectColumn?: number;
 }
 
 export interface ClipboardData {
@@ -637,6 +640,8 @@ export interface ClipboardData {
   rows: number;
   data: TrackerCell[][];
   columnTypes?: CursorPosition['columnType'][];
+  /** The command columns that were copied apart from a channel written by name; absent when all of them were. */
+  effectColumns?: [first: number, last: number];
   /** The instruments the cells use, as they were at the copy (clipboardInstruments). Absent for text from another tracker. */
   instruments?: import('./instrument').InstrumentConfig[];
 }

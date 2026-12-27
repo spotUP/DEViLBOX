@@ -3,7 +3,7 @@
  * (0x11) in the cells of one track. laneFromCells draws them, cellsFromLane writes a drawn lane back.
  *
  * What a command does comes from the player, amiga-hybrid/core/hy_core.s: `tick` plays the cell on tick 0 of its row and then runs
- * the command on every tick. cmd_set writes on tick 0 only. cmd_slide_param adds its signed byte on every tick, tick 0 included, and
+ * the command on every tick. cmd_set writes once, on the tick the cell plays: tick 0, or that of a Note Delay. cmd_slide_param adds its signed byte on every tick, tick 0 included, and
  * store_param stops at 0 and at the limit of the knob. An instrument number loads the whole patch again, before the command.
  *
  * Plan: thoughts/shared/plans/2026-12-27-automation-lanes-as-effect-commands.md
@@ -71,10 +71,12 @@ function knobCommand(cell: TrackerCell, knob: HybridKnob): KnobCommand | null {
   return null;
 }
 
+/** The tick on which the cell plays (play_tick in hy_core.s). */
+const playTick = (cell: TrackerCell): number => (cell.effTyp === NOTE_DELAY ? cell.eff2 ?? 0 : 0);
+
 /** The value of the knob after tick `tick` played the cell, before the command of the row runs. */
 function afterCell(value: number, cell: TrackerCell, knob: HybridKnob, tick: number): number {
-  const plays = cell.effTyp === NOTE_DELAY ? cell.eff2 ?? 0 : 0;
-  return (cell.instrument && tick === plays ? knob.reload?.(cell.instrument) : undefined) ?? value;
+  return (cell.instrument && tick === playTick(cell) ? knob.reload?.(cell.instrument) : undefined) ?? value;
 }
 
 /** The value of the knob after each tick of one row that begins at `value`. */
@@ -82,7 +84,7 @@ function playRow(value: number, cell: TrackerCell, knob: HybridKnob, ticks: numb
   const own = knobCommand(cell, knob);
   return Array.from({ length: ticks }, (_, tick) => {
     value = afterCell(value, cell, knob, tick);
-    if (own?.command === HYBRID_SET_PARAMETER && tick === 0) value = held(own.p2, knob.max);
+    if (own?.command === HYBRID_SET_PARAMETER && tick === playTick(cell)) value = held(own.p2, knob.max);
     if (own?.command === HYBRID_SLIDE_PARAMETER) value = held(value + signed(own.p2), knob.max);
     return value;
   });
@@ -184,7 +186,7 @@ export function laneFromCells(cells: readonly TrackerCell[], knob: HybridKnob): 
     return { row, value: value(held(p2, knob.max)), command: 'set', ...(p2 > knob.max ? { p2 } : {}) };
   };
   const isLine = (a: number, b: number): boolean => {
-    const from = played[a][0], perRow = (played[b][0] - from) / (b - a);
+    const from = held(commands[a]!.p2, knob.max), perRow = (held(commands[b]!.p2, knob.max) - from) / (b - a);
     for (let row = a + 1; row < b; row++) {
       const want = lineCommand(from + perRow * (row - a), perRow, afterCell(begin(row), cells[row], knob, 0), knob.ticks[row]);
       if (want?.command !== commands[row]?.command || want?.p2 !== commands[row]?.p2) return false;

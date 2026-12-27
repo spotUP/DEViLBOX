@@ -28,29 +28,63 @@ export { MASK_NOTE, MASK_INSTRUMENT, MASK_VOLUME, MASK_EFFECT, MASK_EFFECT2 };
 
 import { isFullCellSelection, isSparseColumnSelection } from '@/lib/tracker/clipboardSelectionScope';
 import { EFFECT_FIELDS, effectTypeAt, effectValueAt } from '@/lib/tracker/shownEffectColumns';
-import { HYBRID_EXTRA_FIELDS } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_FIRST_COLUMN_ONLY, HYBRID_MAX_COLUMNS, hybridColumnBytes, hybridColumnFields } from '@/engine/amigahybrid/amigaHybridCommands';
 
 const hasMaskBit = (mask: number, bit: number): boolean => (mask & bit) !== 0;
+
+/**
+ * A channel written by name (Amiga Hybrid, effectNotation 'named') has commands of three fields, up to four per cell.
+ * They are carried as whole commands; the pairs of the other formats would tear them apart.
+ */
+const ALL_COMMANDS: readonly number[] = Array.from({ length: HYBRID_MAX_COLUMNS }, (_, column) => column);
+const isNamedChannel = (channel: { channelMeta?: { effectNotation?: string } | null } | undefined): boolean => channel?.channelMeta?.effectNotation === 'named';
+const isEffectColumn = (t: string): boolean => t === 'effTyp' || t === 'effParam' || t === 'effParam2';
+
+/** The command columns between the two ends of a selection; undefined when an end is in no command column. */
+function commandRange(sel: BlockSelection): [first: number, last: number] | undefined {
+  const { startEffectColumn: a, endEffectColumn: b } = sel;
+  return a === undefined || b === undefined ? undefined : [Math.min(a, b), Math.max(a, b)];
+}
+
+/** The command columns a selection of single columns takes from a named channel. */
+function selectedCommands(sel: BlockSelection): readonly number[] {
+  if (isFullCellSelection(sel.columnTypes) || !sel.columnTypes.some(isEffectColumn)) return [];
+  const range = commandRange(sel);
+  return range ? ALL_COMMANDS.slice(range[0], range[1] + 1) : ALL_COMMANDS;
+}
+
+/**
+ * Where a paste puts the commands of the clipboard in a named channel, as [from, to] columns. Columns that were copied
+ * apart go to the command column of the cursor, or to their own when the cursor is in no command column.
+ */
+function pastedCommands(clipboard: ClipboardData, cursor: CursorPosition): Array<[from: number, to: number]> {
+  const { columnTypes, effectColumns } = clipboard;
+  if (isSparseColumnSelection(columnTypes) && !columnTypes.some(isEffectColumn)) return [];
+  if (!effectColumns) return ALL_COMMANDS.map((column) => [column, column]);
+  const [first, last] = effectColumns;
+  const shift = isEffectColumn(cursor.columnType) ? (cursor.noteColumnIndex ?? 0) - first : 0;
+  return ALL_COMMANDS.slice(first, last + 1).map((from): [number, number] => [from, from + shift]).filter(([, to]) => to < HYBRID_MAX_COLUMNS);
+}
+
+/**
+ * Copy one whole command, an empty one too; `mix` writes only a command, and only into an empty column.
+ * A command the player reads from the first column only is not put into another one.
+ */
+function copyCommand(target: TrackerCell, source: TrackerCell, from: number, to = from, mix = false): void {
+  const bytes = hybridColumnBytes(source, from), fields = hybridColumnFields(to);
+  if (!fields || (to > 0 && HYBRID_FIRST_COLUMN_ONLY.has(bytes[0]))) return;
+  if (mix && (!bytes.some(Boolean) || hybridColumnBytes(target, to).some(Boolean))) return;
+  fields.forEach((f, i) => { if (bytes[i] || target[f]) target[f] = bytes[i]; });
+}
+
+function clearCommand(cell: TrackerCell, column: number): void {
+  for (const f of hybridColumnFields(column) ?? []) if (cell[f]) cell[f] = 0;
+}
 
 /**
  * Effect columns 3 to 8 of a whole-cell paste (they follow the second effect column's mask bit). They can be out
  * of sight, so an empty source column never erases a command of the target; `keepTarget` keeps every target command.
  */
-/**
- * A channel written by name (Amiga Hybrid, effectNotation 'named') has commands of three fields, up to four per cell.
- * shortcut: a selection knows no effect column, so a block that covers an effect column of such a channel carries all
- * commands of its cells, empty ones too; give the selection the column when single columns must be copied apart.
- */
-const NAMED_FIELDS = ['effTyp', 'eff', 'eff2', ...HYBRID_EXTRA_FIELDS.flat()] as const;
-const isNamedChannel = (channel: { channelMeta?: { effectNotation?: string } | null } | undefined): boolean => channel?.channelMeta?.effectNotation === 'named';
-const coversEffect = (columnTypes: readonly string[]): boolean => columnTypes.some((t) => t === 'effTyp' || t === 'effParam' || t === 'effParam2');
-function moveNamedCommands(target: TrackerCell, source: TrackerCell, cut = false): void {
-  for (const f of NAMED_FIELDS) {
-    if (source[f] || target[f]) target[f] = source[f] ?? 0;
-    if (cut && source[f]) source[f] = 0;
-  }
-}
-
 function copyFurtherEffects(target: TrackerCell, source: TrackerCell, keepTarget = false): void {
   for (let col = 2; col < EFFECT_FIELDS.length; col++) {
     const typ = effectTypeAt(source, col), val = effectValueAt(source, col);
@@ -79,6 +113,7 @@ function resolveSel(
     startColumn: cursor.columnType,
     endColumn: cursor.columnType,
     columnTypes: [cursor.columnType],
+    ...(isEffectColumn(cursor.columnType) ? { startEffectColumn: cursor.noteColumnIndex ?? 0, endEffectColumn: cursor.noteColumnIndex ?? 0 } : {}),
   };
 }
 
@@ -100,9 +135,11 @@ export function copySelectionHelper(
 
   const copiedData: TrackerCell[][] = [];
   const isFullCell = isFullCellSelection(columnTypes);
+  const commands = selectedCommands(resolved);
 
   for (let ch = minChannel; ch <= maxChannel; ch++) {
     const channelData: TrackerCell[] = [];
+    const named = isNamedChannel(pattern.channels[ch]);
     for (let row = minRow; row <= maxRow; row++) {
       const sourceCell = pattern.channels[ch].rows[row];
       if (isFullCell) {
@@ -123,15 +160,15 @@ export function copySelectionHelper(
           sparseCell.volume = sourceCell.volume;
           copyExtraField(sparseCell, sourceCell, 'volume');
         }
-        if (columnTypes.includes('effTyp') || columnTypes.includes('effParam')) {
+        if (!named && (columnTypes.includes('effTyp') || columnTypes.includes('effParam'))) {
           sparseCell.effTyp = sourceCell.effTyp;
           sparseCell.eff = sourceCell.eff;
         }
-        if (columnTypes.includes('effTyp2') || columnTypes.includes('effParam2')) {
+        if (!named && (columnTypes.includes('effTyp2') || columnTypes.includes('effParam2'))) {
           sparseCell.effTyp2 = sourceCell.effTyp2;
           sparseCell.eff2 = sourceCell.eff2;
         }
-        if (isNamedChannel(pattern.channels[ch]) && coversEffect(columnTypes)) moveNamedCommands(sparseCell, sourceCell);
+        if (named) for (const column of commands) copyCommand(sparseCell, sourceCell, column);
         if (columnTypes.includes('flag1')) sparseCell.flag1 = sourceCell.flag1;
         if (columnTypes.includes('flag2')) sparseCell.flag2 = sourceCell.flag2;
         if (columnTypes.includes('flag3')) sparseCell.flag3 = sourceCell.flag3;
@@ -149,6 +186,7 @@ export function copySelectionHelper(
     rows: maxRow - minRow + 1,
     data: copiedData,
     columnTypes,
+    ...(!isFullCell && commands.length && isNamedChannel(pattern.channels[minChannel]) ? { effectColumns: commandRange(resolved) } : {}),
   };
 }
 
@@ -170,9 +208,11 @@ export function cutSelectionHelper(
 
   const copiedData: TrackerCell[][] = [];
   const isFullCell = isFullCellSelection(columnTypes);
+  const commands = selectedCommands(resolved);
 
   for (let ch = minChannel; ch <= maxChannel; ch++) {
     const channelData: TrackerCell[] = [];
+    const named = isNamedChannel(pattern.channels[ch]);
     for (let row = minRow; row <= maxRow; row++) {
       const cell = pattern.channels[ch].rows[row];
 
@@ -201,19 +241,19 @@ export function cutSelectionHelper(
           cell.volume = 0;
           clearExtraField(cell, 'volume');
         }
-        if (columnTypes.includes('effTyp') || columnTypes.includes('effParam')) {
+        if (!named && (columnTypes.includes('effTyp') || columnTypes.includes('effParam'))) {
           sparseCell.effTyp = cell.effTyp;
           sparseCell.eff = cell.eff;
           cell.effTyp = 0;
           cell.eff = 0;
         }
-        if (columnTypes.includes('effTyp2') || columnTypes.includes('effParam2')) {
+        if (!named && (columnTypes.includes('effTyp2') || columnTypes.includes('effParam2'))) {
           sparseCell.effTyp2 = cell.effTyp2;
           sparseCell.eff2 = cell.eff2;
           cell.effTyp2 = 0;
           cell.eff2 = 0;
         }
-        if (isNamedChannel(pattern.channels[ch]) && coversEffect(columnTypes)) moveNamedCommands(sparseCell, cell, true);
+        if (named) for (const column of commands) { copyCommand(sparseCell, cell, column); clearCommand(cell, column); }
         if (columnTypes.includes('flag1')) {
           sparseCell.flag1 = cell.flag1;
           cell.flag1 = undefined;
@@ -246,6 +286,7 @@ export function cutSelectionHelper(
     rows: maxRow - minRow + 1,
     data: copiedData,
     columnTypes,
+    ...(!isFullCell && commands.length && isNamedChannel(pattern.channels[minChannel]) ? { effectColumns: commandRange(resolved) } : {}),
   };
 }
 
@@ -262,10 +303,12 @@ export function pasteHelper(
   const { channelIndex, rowIndex } = cursor;
   const { data, columnTypes } = clipboard;
   const isSparse = isSparseColumnSelection(columnTypes);
+  const commands = pastedCommands(clipboard, cursor);
 
   for (let ch = 0; ch < data.length; ch++) {
     const targetChannel = channelIndex + ch;
     if (targetChannel >= pattern.channels.length) break;
+    const named = isNamedChannel(pattern.channels[targetChannel]);
 
     for (let row = 0; row < data[ch].length; row++) {
       const targetRow = rowIndex + row;
@@ -290,16 +333,16 @@ export function pasteHelper(
         targetCell.volume = sourceCell.volume;
         copyExtraField(targetCell, sourceCell, 'volume');
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT) && (!isSparse || columnTypes!.includes('effTyp') || columnTypes!.includes('effParam'))) {
+      if (!named && hasMaskBit(pasteMask, MASK_EFFECT) && (!isSparse || columnTypes!.includes('effTyp') || columnTypes!.includes('effParam'))) {
         targetCell.effTyp = sourceCell.effTyp;
         targetCell.eff = sourceCell.eff;
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT2) && (!isSparse || columnTypes!.includes('effTyp2') || columnTypes!.includes('effParam2'))) {
+      if (!named && hasMaskBit(pasteMask, MASK_EFFECT2) && (!isSparse || columnTypes!.includes('effTyp2') || columnTypes!.includes('effParam2'))) {
         targetCell.effTyp2 = sourceCell.effTyp2;
         targetCell.eff2 = sourceCell.eff2;
         if (!isSparse) copyFurtherEffects(targetCell, sourceCell);
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT) && isNamedChannel(pattern.channels[targetChannel]) && (!isSparse || coversEffect(columnTypes!))) moveNamedCommands(targetCell, sourceCell);
+      if (named && hasMaskBit(pasteMask, MASK_EFFECT)) for (const [from, to] of commands) copyCommand(targetCell, sourceCell, from, to);
 
       // Flags and prob
       if (isSparse) {
@@ -341,6 +384,7 @@ export function swapSelectionHelper(
         channelIndex: Math.min(sel.startChannel, sel.endChannel),
         rowIndex: Math.min(sel.startRow, sel.endRow),
         columnType: cursor.columnType,
+        noteColumnIndex: commandRange(sel)?.[0] ?? cursor.noteColumnIndex,
       } as CursorPosition
     : cursor;
   pasteHelper(pattern, resolved, existingClipboard, pasteMask);
@@ -369,10 +413,12 @@ export function pasteMixHelper(
 ): void {
   const { channelIndex, rowIndex } = cursor;
   const { data } = clipboard;
+  const commands = pastedCommands(clipboard, cursor);
 
   for (let ch = 0; ch < data.length; ch++) {
     const targetChannel = channelIndex + ch;
     if (targetChannel >= pattern.channels.length) break;
+    const named = isNamedChannel(pattern.channels[targetChannel]);
 
     for (let row = 0; row < data[ch].length; row++) {
       const targetRow = rowIndex + row;
@@ -393,16 +439,17 @@ export function pasteMixHelper(
         targetCell.volume = sourceCell.volume;
         mergeExtraField(targetCell, sourceCell, 'volume');
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT) && (sourceCell.effTyp !== 0 || sourceCell.eff !== 0) && targetCell.effTyp === 0 && targetCell.eff === 0) {
+      if (!named && hasMaskBit(pasteMask, MASK_EFFECT) && (sourceCell.effTyp !== 0 || sourceCell.eff !== 0) && targetCell.effTyp === 0 && targetCell.eff === 0) {
         targetCell.effTyp = sourceCell.effTyp;
         targetCell.eff = sourceCell.eff;
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT2) && (sourceCell.effTyp2 !== 0 || sourceCell.eff2 !== 0) && targetCell.effTyp2 === 0 && targetCell.eff2 === 0) {
+      if (!named && hasMaskBit(pasteMask, MASK_EFFECT2) && (sourceCell.effTyp2 !== 0 || sourceCell.eff2 !== 0) && targetCell.effTyp2 === 0 && targetCell.eff2 === 0) {
         targetCell.effTyp2 = sourceCell.effTyp2;
         targetCell.eff2 = sourceCell.eff2;
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT2)) copyFurtherEffects(targetCell, sourceCell, true);
-        for (const c of MIX_COLUMNS) targetCell[c] ??= sourceCell[c];
+      if (!named && hasMaskBit(pasteMask, MASK_EFFECT2)) copyFurtherEffects(targetCell, sourceCell, true);
+      if (named && hasMaskBit(pasteMask, MASK_EFFECT)) for (const [from, to] of commands) copyCommand(targetCell, sourceCell, from, to, true);
+      for (const c of MIX_COLUMNS) targetCell[c] ??= sourceCell[c];
     }
   }
 }
@@ -419,12 +466,14 @@ export function pasteFloodHelper(
 ): void {
   const { channelIndex, rowIndex } = cursor;
   const { data } = clipboard;
+  const commands = pastedCommands(clipboard, cursor);
   const clipboardRows = data[0]?.length || 0;
   if (clipboardRows === 0) return;
 
   for (let ch = 0; ch < data.length; ch++) {
     const targetChannel = channelIndex + ch;
     if (targetChannel >= pattern.channels.length) break;
+    const named = isNamedChannel(pattern.channels[targetChannel]);
 
     let currentRow = rowIndex;
     while (currentRow < pattern.length) {
@@ -447,11 +496,12 @@ export function pasteFloodHelper(
           targetCell.volume = sourceCell.volume;
           copyExtraField(targetCell, sourceCell, 'volume');
         }
-        if (hasMaskBit(pasteMask, MASK_EFFECT)) {
+        if (named && hasMaskBit(pasteMask, MASK_EFFECT)) for (const [from, to] of commands) copyCommand(targetCell, sourceCell, from, to);
+        if (!named && hasMaskBit(pasteMask, MASK_EFFECT)) {
           targetCell.effTyp = sourceCell.effTyp;
           targetCell.eff = sourceCell.eff;
         }
-        if (hasMaskBit(pasteMask, MASK_EFFECT2)) {
+        if (!named && hasMaskBit(pasteMask, MASK_EFFECT2)) {
           targetCell.effTyp2 = sourceCell.effTyp2;
           targetCell.eff2 = sourceCell.eff2;
           copyFurtherEffects(targetCell, sourceCell);
@@ -475,12 +525,14 @@ export function pastePushForwardHelper(
 ): void {
   const { channelIndex, rowIndex } = cursor;
   const { data } = clipboard;
+  const commands = pastedCommands(clipboard, cursor);
   const clipboardRows = data[0]?.length || 0;
   if (clipboardRows === 0) return;
 
   for (let ch = 0; ch < data.length; ch++) {
     const targetChannel = channelIndex + ch;
     if (targetChannel >= pattern.channels.length) break;
+    const named = isNamedChannel(pattern.channels[targetChannel]);
 
     const channel = pattern.channels[targetChannel];
 
@@ -536,11 +588,12 @@ export function pastePushForwardHelper(
         targetCell.volume = sourceCell.volume;
         copyExtraField(targetCell, sourceCell, 'volume');
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT)) {
+      if (named && hasMaskBit(pasteMask, MASK_EFFECT)) for (const [from, to] of commands) copyCommand(targetCell, sourceCell, from, to);
+      if (!named && hasMaskBit(pasteMask, MASK_EFFECT)) {
         targetCell.effTyp = sourceCell.effTyp;
         targetCell.eff = sourceCell.eff;
       }
-      if (hasMaskBit(pasteMask, MASK_EFFECT2)) {
+      if (!named && hasMaskBit(pasteMask, MASK_EFFECT2)) {
         targetCell.effTyp2 = sourceCell.effTyp2;
         targetCell.eff2 = sourceCell.eff2;
         copyFurtherEffects(targetCell, sourceCell);
@@ -574,6 +627,7 @@ export function pasteTrackHelper(
 ): void {
   if (channelIndex < 0 || channelIndex >= pattern.channels.length) return;
   const channel = pattern.channels[channelIndex];
+  const named = isNamedChannel(channel);
   const maxRows = Math.min(trackClipboard.length, pattern.length);
 
   for (let row = 0; row < maxRows; row++) {
@@ -593,11 +647,12 @@ export function pasteTrackHelper(
       targetCell.volume = sourceCell.volume;
       copyExtraField(targetCell, sourceCell, 'volume');
     }
-    if (hasMaskBit(pasteMask, MASK_EFFECT)) {
+    if (named && hasMaskBit(pasteMask, MASK_EFFECT)) for (const column of ALL_COMMANDS) copyCommand(targetCell, sourceCell, column);
+    if (!named && hasMaskBit(pasteMask, MASK_EFFECT)) {
       targetCell.effTyp = sourceCell.effTyp;
       targetCell.eff = sourceCell.eff;
     }
-    if (hasMaskBit(pasteMask, MASK_EFFECT2)) {
+    if (!named && hasMaskBit(pasteMask, MASK_EFFECT2)) {
       targetCell.effTyp2 = sourceCell.effTyp2;
       targetCell.eff2 = sourceCell.eff2;
       copyFurtherEffects(targetCell, sourceCell);
@@ -609,27 +664,30 @@ export function pasteTrackHelper(
 // PT Commands-only buffer (copies/pastes only effect columns)
 // ---------------------------------------------------------------------------
 
+/** Copies the commands of a cell of this channel, and nothing else. */
+function commandsCopier(channel: Pattern['channels'][number]): (row: TrackerCell) => TrackerCell {
+  const named = isNamedChannel(channel);
+  return (row) => {
+    if (!named) return { ...EMPTY_CELL, effTyp: row.effTyp ?? 0, eff: row.eff ?? 0, effTyp2: row.effTyp2 ?? 0, eff2: row.eff2 ?? 0 };
+    const copy: TrackerCell = { ...EMPTY_CELL };
+    for (const column of ALL_COMMANDS) copyCommand(copy, row, column);
+    return copy;
+  };
+}
+
 export function copyCommandsHelper(pattern: Pattern, channelIndex: number): TrackerCell[] | null {
   if (channelIndex < 0 || channelIndex >= pattern.channels.length) return null;
-  return pattern.channels[channelIndex].rows.map((row) => ({
-    ...EMPTY_CELL,
-    effTyp: row.effTyp ?? 0,
-    eff: row.eff ?? 0,
-    effTyp2: row.effTyp2 ?? 0,
-    eff2: row.eff2 ?? 0,
-  }));
+  return pattern.channels[channelIndex].rows.map(commandsCopier(pattern.channels[channelIndex]));
 }
 
 export function cutCommandsHelper(pattern: Pattern, channelIndex: number): TrackerCell[] | null {
   if (channelIndex < 0 || channelIndex >= pattern.channels.length) return null;
   const channel = pattern.channels[channelIndex];
-  const copied = channel.rows.map((row) => ({
-    ...EMPTY_CELL,
-    effTyp: row.effTyp ?? 0,
-    eff: row.eff ?? 0,
-    effTyp2: row.effTyp2 ?? 0,
-    eff2: row.eff2 ?? 0,
-  }));
+  const copied = channel.rows.map(commandsCopier(channel));
+  if (isNamedChannel(channel)) {
+    for (const row of channel.rows) for (const column of ALL_COMMANDS) clearCommand(row, column);
+    return copied;
+  }
   for (const row of channel.rows) {
     row.effTyp = 0;
     row.eff = 0;
@@ -647,7 +705,12 @@ export function pasteCommandsHelper(
   if (channelIndex < 0 || channelIndex >= pattern.channels.length) return;
   const channel = pattern.channels[channelIndex];
   const maxRows = Math.min(cmdsClipboard.length, pattern.length);
+  const named = isNamedChannel(channel);
   for (let row = 0; row < maxRows; row++) {
+    if (named) {
+      for (const column of ALL_COMMANDS) copyCommand(channel.rows[row], cmdsClipboard[row], column);
+      continue;
+    }
     channel.rows[row].effTyp = cmdsClipboard[row].effTyp;
     channel.rows[row].eff = cmdsClipboard[row].eff;
     channel.rows[row].effTyp2 = cmdsClipboard[row].effTyp2;

@@ -486,6 +486,30 @@ describe('the worklet', () => {
     expect(w.posted.filter((p) => p.type === 'error')).toEqual([]);
   });
 
+  it('plays a command typed in an extra column of a song that had none, without a reload', async () => {
+    const swapped = async (value: number): Promise<Float32Array> => {
+      const w = await worklet();
+      await w.send({ type: 'setMuteMask', mask: 1 });
+      await w.send(load0(SONG));
+      w.play(100);
+      const before = w.posted.filter((p) => p.type === 'position').pop()!;
+      // A note on row 5 of track 1, still ahead, with a Set of its level in the second effect column.
+      const data = await edited((rows) => { Object.assign(rows(0, 0)[5], { note: 60, instrument: 3, volume: 0x50, effTyp3: 0x10, eff3: 0, eff4: value }); });
+      expect([new Uint8Array(songBuffer(SONG))[5], data[5], data[0x0d]]).toEqual([1, 2, 1]);
+      await w.send({ type: 'swapModule', moduleData: data });
+      const sound = w.play(250);
+      expect(w.posted.some((p) => p.type === 'moduleSwapped')).toBe(true);
+      expect(w.posted.filter((p) => p.type === 'error')).toEqual([]);
+      const after = w.posted.filter((p) => p.type === 'position')[w.posted.filter((p) => p.type === 'position').indexOf(before) + 1];
+      expect(after.songPos).toBe(before.songPos);
+      expect(Math.abs(after.row! - before.row!)).toBeLessThanOrEqual(1);
+      return sound;
+    };
+    const loud = await swapped(255), quiet = await swapped(0);
+    expect(level(loud.map((v, i) => v - quiet[i])), 'the Set is heard').toBeGreaterThan(0.005);
+    expect(level(loud)).toBeGreaterThan(level(quiet));
+  });
+
   it('mutes the tracks the mask leaves out', async () => {
     const all = await worklet(), some = await worklet(), none = await worklet();
     await some.send({ type: 'setMuteMask', mask: ~2 }); // track 2 off, before the load as the mixer sends it

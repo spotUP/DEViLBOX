@@ -6721,7 +6721,7 @@
     },
     "AmigaHybrid": {
       "adf": "AmigaHybrid.adf",
-      "adfSha256": "d39eb47ed0f6dfca7d975ec82c6616f9cba8cf4721ebc67e5b358b159c7bafbd",
+      "adfSha256": "5d170c3b504e266042d6da76eddb53e36462c95fc311d3046bd48d80ef0eed11",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -6761,7 +6761,7 @@
       },
       "sources": {
         "tool": "cdafe0af6c5407536194d06989c8d65c67cc30265b57b3125358e0d48a6d349a",
-        "player": "fd52a2b420035095626a7410f3672543ac228d7ca5167d4d19eab82667ae2312"
+        "player": "5ca4f278e9399b6addbe7b99024f5955b7a339d8e744cb604eb5139d73a1b1fb"
       }
     }
   }
