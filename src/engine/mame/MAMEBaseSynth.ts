@@ -133,7 +133,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   /** Set when the chip reported its ROM missing; every later note asks for the ROM again until one loads (romLoaded). */
   private _romMissing = false;
 
-  private _requestRomDialog(instrumentId: number, synthType: string): void {
+  protected _requestRomDialog(instrumentId: number, synthType: string): void {
     import('../../stores/useRomDialogStore')
       .then(({ showRomDialogForInstrument }) => showRomDialogForInstrument(instrumentId, synthType))
       .catch(() => {});

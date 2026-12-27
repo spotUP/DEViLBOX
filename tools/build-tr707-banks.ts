@@ -3,14 +3,16 @@
  * 707's voice ROM; that format and the list of sounds are in src/engine/tr707/soundBanks.ts. Renders in memory, no sound
  * made; the noise is seeded, so two runs write the same files.
  * Usage: npx tsx tools/build-tr707-banks.ts    writes public/tr707/bank-808.raw and bank-909.raw
+ *        npx tsx tools/build-tr707-banks.ts "<folder>/727 Samples/Orig"    writes public/tr707/bank-727.raw from the 727
+ *        Sample Set of Kent Williams (24-bit mono WAV files; terms in public/tr707/727/)
  * Needs public/roms/tr707/tr707.zip to match the loudness of each sound to the 707's; none of its bytes are written.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { kWeightingBiquads } from '../src/lib/audio/loudnessMeter';
 import { installRealWebAudio, servePublicToFetch } from '../src/test/audio/realWebAudio';
 import { createTR707Chip, readTR707ROM } from '../src/test/audio/tr707Chip';
-import { TR707_SOUND_BANKS, TR707_VOICES_SIZE, TR707_VOICE_SLOTS, overlayBank, slotAddresses, type TR707SoundBank, type TR707Voice } from '../src/engine/tr707/soundBanks';
+import { TR707_ROM_SIZE, TR707_SOUND_BANKS, TR707_VOICES_SIZE, TR707_VOICE_SLOTS, overlayBank, slotAddresses, type TR707FileBank, type TR707Voice } from '../src/engine/tr707/soundBanks';
 
 const SR = 48000, LEAD = 0.01, SECONDS = 1, FADE = 0.04;
 const peak = (x: Float32Array): number => x.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
@@ -37,9 +39,9 @@ export function hitLoudness(x: Float32Array): number {
   return 10 * Math.log10(most / n + 1e-12);
 }
 
-/** Windowed sinc: `count` samples at `rate`, from input sample `start`. */
-function resample(x: Float32Array, start: number, rate: number, count: number): Float32Array {
-  const step = SR / rate, cut = 0.95 / step, taps = 24;
+/** Windowed sinc: `count` samples at `rate`, from sample `start` of an input at `from` Hz. */
+function resample(x: Float32Array, from: number, start: number, rate: number, count: number): Float32Array {
+  const step = from / rate, cut = 0.95 / step, taps = 24;
   return Float32Array.from({ length: count }, (_, i) => {
     const at = start + i * step;
     let sum = 0;
@@ -51,8 +53,8 @@ function resample(x: Float32Array, start: number, rate: number, count: number): 
   });
 }
 
-/** One dry hit of our drum machine at the rate and length of the slot, peak 1. */
-async function record(kit: 808 | 909, voice: TR707Voice, bank: TR707SoundBank): Promise<Float32Array> {
+/** One dry hit of our drum machine, at SR. */
+async function record(kit: 808 | 909, voice: TR707Voice, bank: TR707FileBank): Promise<Float32Array> {
   const { IO808Synth } = await import('../src/engine/io808/IO808Synth');
   const { TR909Synth } = await import('../src/engine/tr909/TR909Synth');
   seedNoise();
@@ -61,13 +63,34 @@ async function record(kit: 808 | 909, voice: TR707Voice, bank: TR707SoundBank): 
   if (machine instanceof TR909Synth) await machine.ensureLoaded();
   const { type, ...settings } = bank.voices[voice]!;
   machine.trigger(type as never, LEAD, settings);
-  const hit = (await ctx.startRendering()).getChannelData(0).slice();
+  return (await ctx.startRendering()).getChannelData(0).slice();
+}
+
+/** The samples of a 24-bit mono WAV file. */
+function readWav(file: string): { x: Float32Array; rate: number } {
+  const b = readFileSync(file);
+  let rate = 0;
+  for (let at = 12; at + 8 <= b.length; at += 8 + b.readUInt32LE(at + 4) + (b.readUInt32LE(at + 4) & 1)) {
+    const id = b.toString('latin1', at, at + 4), size = b.readUInt32LE(at + 4);
+    if (id === 'fmt ') {
+      if (b.readUInt16LE(at + 10) !== 1 || b.readUInt16LE(at + 22) !== 24) throw new Error(`${file} is not 24-bit mono`);
+      rate = b.readUInt32LE(at + 12);
+    }
+    if (id === 'data' && rate) {
+      return { rate, x: Float32Array.from({ length: Math.floor(Math.min(size, b.length - at - 8) / 3) }, (_, i) => b.readIntLE(at + 8 + 3 * i, 3) / 0x800000) };
+    }
+  }
+  throw new Error(`${file} has no sound data`);
+}
+
+/** A hit at the rate and length of the slot, peak 1: starts at the attack, fades out at the end of the slot. */
+function fit(hit: Float32Array, from: number, voice: TR707Voice, name: string): Float32Array {
   const top = peak(hit);
-  if (top < 1e-4) throw new Error(`${bank.label} ${voice} rendered silence`);
+  if (top < 1e-4) throw new Error(`${name} is silent`);
   const first = hit.findIndex((v) => Math.abs(v) > top * 0.002);
   const { step } = TR707_VOICE_SLOTS[voice];
   const rate = 25000 / step, count = slotAddresses(voice).length;
-  const out = resample(hit, Math.max(0, first - SR / rate), rate, count);
+  const out = resample(hit, from, Math.max(0, first - from / rate), rate, count);
   const fade = Math.round(FADE * rate);
   for (let i = 0; i < fade; i++) out[count - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fade);
   out[0] = 0;
@@ -89,20 +112,23 @@ async function main(): Promise<void> {
   installRealWebAudio();
   servePublicToFetch();
   const rom = await readTR707ROM();
-  const played = async (voices: Uint8Array, note: number): Promise<Float32Array> => {
+  const played = async (image: Uint8Array, note: number): Promise<Float32Array> => {
     const chip = await createTR707Chip(SR);
-    chip.loadROM(0, rom);
-    chip.loadROM(0, voices);
+    chip.loadROM(0, image);
     const [l, r] = chip.render(note, 100, 0.6);
     return l.map((v, i) => (v + r[i]) / 2);
   };
   mkdirSync('public/tr707', { recursive: true });
-  for (const [bank, kit] of [[TR707_SOUND_BANKS[1], 808], [TR707_SOUND_BANKS[2], 909]] as const) {
-    const image = new Uint8Array(TR707_VOICES_SIZE).fill(0x80);
+  const latin = process.argv[2];
+  const jobs = latin ? [[3, 727] as const] : [[1, 808] as const, [2, 909] as const];
+  for (const [index, kit] of jobs) {
+    const bank = TR707_SOUND_BANKS[index] as TR707FileBank;
+    const image = new Uint8Array(kit === 727 ? TR707_ROM_SIZE : TR707_VOICES_SIZE).fill(0x80);
     for (const voice of Object.keys(bank.voices) as TR707Voice[]) {
       const { note } = TR707_VOICE_SLOTS[voice];
-      const own = await played(rom.slice(0, TR707_VOICES_SIZE), note);
-      const x = await record(kit, voice, bank);
+      const own = await played(rom, note);
+      const { x: hit, rate } = kit === 727 ? readWav(path.join(latin, `${bank.voices[voice]!.type}-Orig.wav`)) : { x: await record(kit, voice, bank), rate: SR };
+      const x = fit(hit, rate, voice, `${bank.label} ${voice}`);
       // The output stage bends loud sounds, so the gain is corrected on what the chip plays
       let gain = 0.5, now = own;
       for (let pass = 0; pass < 6; pass++) {

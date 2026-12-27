@@ -1,3 +1,4 @@
+import { userBankOf } from '../tr707/soundBanks';
 import * as Tone from 'tone';
 import { instrumentIdFromKey } from '../instrumentKey';
 import type { InstrumentConfig, EffectConfig, GranularConfig, MAMEConfig } from '@typedefs/instrument';
@@ -326,7 +327,8 @@ export async function speakMAMEChipText(ctx: SynthUpdateContext, instrumentId: n
 export function loadSynthROM(ctx: SynthUpdateContext, instrumentId: number, synthType: string, bank: number, data: Uint8Array): void {
   // Every instance of the instrument (shared plus one per tracker channel) needs the ROM.
   for (const [key, instrument] of ctx.instruments) {
-    if (ctx.instrumentIdFromKey(key) !== instrumentId) continue;
+    // The user's ROM files of a TR-707 sound bank serve every TR-707 of the song
+    if (ctx.instrumentIdFromKey(key) !== instrumentId && !userBankOf(synthType)) continue;
     loadSynthROMInto(instrument, synthType, bank, data);
   }
 }
@@ -337,8 +339,14 @@ function loadSynthROMInto(instrument: unknown, synthType: string, bank: number, 
     loadRom?: (data: Uint8Array) => void;
     loadWaveROM?: (buffer: ArrayBuffer) => void;
     setRom?: (bank: number, data: Uint8Array) => void;
+    loadUserBank?: (rom: string, data: Uint8Array) => void;
     romLoaded?: boolean;
   };
+
+  if (userBankOf(synthType)) {
+    synth.loadUserBank?.(synthType, data);
+    return;
+  }
 
   const SINGLE_ROM_CHIPS = new Set([
     'MAMEMultiPCM', 'MAMEZSG2', 'MAMEKS0164',

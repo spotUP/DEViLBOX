@@ -1,7 +1,7 @@
 
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { loadTR707ROMs } from '@engine/mame/MAMEROMLoader';
-import { TR707_SOUND_BANKS, TR707_VOICES_SIZE, loadBankVoices } from './soundBanks';
+import { TR707_ROM_SIZE, TR707_SOUND_BANKS, loadBankROM, setUserBankROM } from './soundBanks';
 
 /**
  * TR-707 Parameter IDs (matching C++ enum)
@@ -98,8 +98,8 @@ export class TR707Synth extends MAMEBaseSynth {
 
   /** Index into TR707_SOUND_BANKS. */
   private _soundBank?: number;
-  /** The 707's own voice ROM: every bank is laid over it. */
-  private _voiceROM?: Uint8Array;
+  /** The 707's own ROM: every bank is laid over it. */
+  private _ownROM?: Uint8Array;
   private _bankLoad?: Promise<void>;
 
   constructor() {
@@ -171,8 +171,9 @@ export class TR707Synth extends MAMEBaseSynth {
    */
   loadROM(offset: number, data: Uint8Array): void {
     this.postROM(offset, data);
-    if (offset !== 0 || data.length < TR707_VOICES_SIZE) return;
-    this._voiceROM = data.slice(0, TR707_VOICES_SIZE);
+    const own = this._ownROM?.slice() ?? new Uint8Array(TR707_ROM_SIZE);
+    own.set(data.subarray(0, TR707_ROM_SIZE - offset), offset);
+    this._ownROM = own;
     if (this._soundBank) this._bankLoad = this.applySoundBank();
   }
 
@@ -186,15 +187,37 @@ export class TR707Synth extends MAMEBaseSynth {
     }, [data.buffer.slice(0)]);
   }
 
-  /** Put the voices of the chosen bank into the chip. If its file does not load, the chip keeps the sound it has. */
+  /** Take the ROM files the user chose for a bank (upload dialog). `rom` is the key of the bank. */
+  loadUserBank(rom: string, data: Uint8Array): void {
+    setUserBankROM(rom, data);
+    const bank = TR707_SOUND_BANKS[this._soundBank ?? 0];
+    if ('rom' in bank && bank.rom === rom) this._bankLoad = this.applySoundBank();
+  }
+
+  /** Ask for the ROM files of a bank; the instrument that plays the bank gets the dialog. */
+  private askForBankROM(index: number, rom: string): void {
+    import('../../stores/useInstrumentStore').then(({ useInstrumentStore }) => {
+      const machines = useInstrumentStore.getState().instruments.filter((i) => i.synthType === 'MAMETR707');
+      const owner = machines.find((i) => Number(i.parameters?.sound_bank) === index) ?? machines[0];
+      if (owner) this._requestRomDialog(owner.id, rom);
+    }).catch(() => {});
+  }
+
+  /**
+   * Put the sounds of the chosen bank into the chip. If its file does not load, the chip keeps the sound it has; a bank
+   * without the user's ROM files plays the 707 and asks for them.
+   */
   private async applySoundBank(): Promise<void> {
     const bank = this._soundBank ?? 0;
-    const rom = this._voiceROM;
+    const rom = this._ownROM;
     if (!rom) return; // loadROM applies the bank
     try {
-      const voices = await loadBankVoices(bank, rom);
+      const image = await loadBankROM(bank, rom);
       // A later choice or another ROM came in while the file loaded
-      if (bank === this._soundBank && rom === this._voiceROM) this.postROM(0, voices);
+      if (bank !== this._soundBank || rom !== this._ownROM) return;
+      this.postROM(0, image ?? rom.slice());
+      const chosen = TR707_SOUND_BANKS[bank];
+      if (!image && 'rom' in chosen) this.askForBankROM(bank, chosen.rom);
     } catch (error) {
       console.error(`[TR707] Sound bank ${TR707_SOUND_BANKS[bank].label} did not load:`, error);
     }

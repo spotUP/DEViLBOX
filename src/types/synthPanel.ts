@@ -45,7 +45,8 @@ export interface SelectDescriptor {
   type: 'select';
   key: string;
   label: string;
-  options: { value: string; label: string }[];
+  /** A number is stored as a number: chip parameters skip stored text. */
+  options: { value: string | number; label: string }[];
 }
 
 export type ControlDescriptor = KnobDescriptor | ToggleDescriptor | SliderDescriptor | Switch3WayDescriptor | SelectDescriptor;

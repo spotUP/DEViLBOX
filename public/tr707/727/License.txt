@@ -1,0 +1,23 @@
+LICENSE
+
+COPYRIGHT: Kent WIlliams 2008 for recording and processing. The Roland Corporation originally 
+recorded and incorporated these samples in the TR-727 Rhythm Composer, and no doubt retains
+some rights pertaining to those original samples. Kent Williams is not responsible for any
+claims by Roland against any third party for any use of these samples.
+
+USE: These samples can be used with no restrictions as components of musical compositions
+either private or commercial.
+
+DISTRIBUTION: Kent Williams (chaircrusher@gmail.com) recorded and processed these samples.
+The restrictions on their re-distribution in digital form are as follows:
+
+1. The sample set shall be distributed intact, as is, with no samples omitted, edited or 
+further processed. Any derivative sample set should be distributed as a distinct set of files.
+2. The README.txt and License.txt shall always be included with the sample set.
+3. If the sample set is shared, distributed or sold in either digital or physical media, notice
+shall be included in all documentation of their original provenance, EG
+
+The 727 Sample Set was recorded and produced by Kent Williams chaircrusher@gmail.com
+
+WARRANTY: These samples are provided as-is, with no warranty expressed or implied. You may
+use them for good or evil, but the consequences of such use are yours alone.

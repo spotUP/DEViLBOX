@@ -128,7 +128,7 @@ export const RomUploadDialog: React.FC = () => {
 
   if (!pendingRomRequest) return null;
 
-  const { chipName, requiredZip } = pendingRomRequest;
+  const { chipName, requiredZip, note } = pendingRomRequest;
 
   return (
     <Modal
@@ -150,6 +150,7 @@ export const RomUploadDialog: React.FC = () => {
           <div className="flex items-start gap-3">
             <AlertTriangle size={18} className="text-accent-warning mt-0.5 shrink-0" />
             <div className="text-sm">
+              {note ? <p className="text-text-primary">{note}</p> : <>
               <p className="text-text-primary">
                 This synth requires ROM files that couldn't be loaded automatically.
               </p>
@@ -157,6 +158,7 @@ export const RomUploadDialog: React.FC = () => {
                 Without ROMs, the synth will be silent. You can upload the ROM file
                 below, or place it in <code className="text-accent-warning bg-dark-bgTertiary px-1 rounded">/public/roms/</code> for auto-loading.
               </p>
+              </>}
             </div>
           </div>
         </div>

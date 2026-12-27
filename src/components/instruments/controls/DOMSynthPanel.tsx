@@ -416,14 +416,14 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
     }
 
     case 'select': {
-      const strVal = typeof value === 'string' ? value : String(value ?? '');
+      const strVal = String(value ?? (typeof descriptor.options[0]?.value === 'number' ? 0 : ''));
       return (
         <div className="flex flex-col gap-1">
           <div className="text-[8px] text-text-muted uppercase tracking-wider">{descriptor.label}</div>
           <CustomSelect
             value={strVal}
-            onChange={(v) => onChange(v)}
-            options={descriptor.options.map((opt) => ({ value: opt.value, label: opt.label }))}
+            onChange={(v) => onChange(descriptor.options.find((opt) => String(opt.value) === v)?.value ?? v)}
+            options={descriptor.options.map((opt) => ({ value: String(opt.value), label: opt.label }))}
             className="px-2 py-1 text-[10px] rounded border transition-colors focus:outline-none"
             style={{
               background: 'rgba(0,0,0,0.3)',

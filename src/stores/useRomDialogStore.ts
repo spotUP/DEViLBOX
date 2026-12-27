@@ -6,6 +6,7 @@
 
 import { create } from 'zustand';
 import { CHIP_SYNTH_DEFS } from '../constants/chipParameters';
+import { TR707_USER_BANKS } from '../engine/tr707/soundBanks';
 
 export interface RomRequest {
   instrumentId: number;
@@ -13,6 +14,8 @@ export interface RomRequest {
   chipName: string;
   requiredZip: string;
   bankCount: number;
+  /** Shown in place of the text about a silent synth and /public/roms/. */
+  note?: string;
 }
 
 interface RomDialogStore {
@@ -33,9 +36,14 @@ export const useRomDialogStore = create<RomDialogStore>((set) => ({
   },
 }));
 
-/** Synths outside CHIP_SYNTH_DEFS that need a ROM. */
-const OTHER_ROM_SYNTHS: Record<string, { name: string; romConfig: { requiredZip: string; bankCount: number } }> = {
+/** Synths outside CHIP_SYNTH_DEFS that need a ROM, and sound banks made from the user's ROM files. */
+const OTHER_ROM_SYNTHS: Record<string, { name: string; romConfig: { requiredZip: string; bankCount: number }; note?: string }> = {
   DX7: { name: 'DX7', romConfig: { requiredZip: 'DX7 firmware ROM (.bin, 16384 bytes)', bankCount: 1 } },
+  ...Object.fromEntries(TR707_USER_BANKS.map((bank) => [bank.rom, {
+    name: `The ${bank.label} bank of the TR-707`,
+    romConfig: { requiredZip: `One .zip with ${Object.keys(bank.files).join(', ')}`, bankCount: 1 },
+    note: 'Until you load your own ROM files, this bank plays the sounds of the TR-707. The files stay in this browser and are not saved in the song.',
+  }])),
 };
 
 /**
@@ -54,6 +62,7 @@ export function showRomDialogForInstrument(instrumentId: number, synthType: stri
     chipName: chipDef.name,
     requiredZip: chipDef.romConfig.requiredZip,
     bankCount: chipDef.romConfig.bankCount,
+    note: OTHER_ROM_SYNTHS[synthType]?.note,
   });
   return true;
 }

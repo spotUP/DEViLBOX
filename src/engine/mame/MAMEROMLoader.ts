@@ -20,6 +20,7 @@
 
 import { normalizeUrl } from '@/utils/urlUtils';
 import { loadROM as loadROMFromIDB, saveROM } from './MAMEROMStore';
+import { TR707_USER_BANKS, romFileOffsets } from '../tr707/soundBanks';
 
 export interface ROMFile {
   name: string;
@@ -35,6 +36,7 @@ export interface ChipROMConfig {
   combinedFile?: string;  // Optional single combined ROM file
   combinedSize?: number;  // Expected size of combined file
   zipFile?: string;  // Optional MAME-style .zip file containing all ROMs
+  exact?: boolean;  // User upload only: a .zip with every file at its exact size, nothing else is accepted
 }
 
 /**
@@ -289,6 +291,7 @@ export async function unpackRomZip(arrayBuffer: ArrayBuffer, config: ChipROMConf
         `[${config.chipName}] ${file.name} size mismatch: ` +
         `expected ${file.size}, got ${data.length}`
       );
+      if (config.exact) return null;
     }
 
     // Grow buffer if needed
@@ -793,6 +796,16 @@ export const ROM_CONFIG_BY_SYNTH_TYPE: Readonly<Record<string, ChipROMConfig>> =
   MAMES14001A: S14001A_ROM_CONFIG,
   MAMEVLM5030: VLM5030_ROM_CONFIG,
   MAMEHC55516: HC55516_ROM_CONFIG,
+  // Sound banks of the TR-707 from the user's own EPROM images: stored in this browser, never fetched from public/
+  ...Object.fromEntries(TR707_USER_BANKS.map((bank): [string, ChipROMConfig] => {
+    const offsets = romFileOffsets(bank);
+    return [bank.rom, {
+      chipName: bank.chipName,
+      basePath: '',
+      exact: true,
+      files: Object.entries(bank.files).map(([name, size]) => ({ name, offset: offsets[name], size, required: true })),
+    }];
+  })),
 };
 
 /**
@@ -814,7 +827,10 @@ export function usesCombinedRomUpload(synthType: string): boolean {
 export async function resolveUploadedRom(synthType: string, fileName: string, bytes: ArrayBuffer): Promise<Uint8Array | null> {
   const config = ROM_CONFIG_BY_SYNTH_TYPE[synthType];
   if (!config) return null;
-  if (!fileName.toLowerCase().endsWith('.zip')) return new Uint8Array(bytes);
+  if (!fileName.toLowerCase().endsWith('.zip')) {
+    if (config.exact) throw new Error(`${fileName} is not a .zip with the ROM files ${config.chipName} needs`);
+    return new Uint8Array(bytes);
+  }
   const data = await unpackRomZip(bytes, config);
   if (!data) throw new Error(`${fileName} does not contain the ROM files ${config.chipName} needs`);
   return data;

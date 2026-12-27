@@ -885,6 +885,11 @@ of work make a project like DEViLBOX possible. In particular:
 
 ## Bundled Song Data
 
+### 727 Sample Set (Roland TR-727)
+- **Author:** The 727 Sample Set was recorded and produced by Kent Williams chaircrusher@gmail.com
+- **License:** Free in musical compositions; `License.txt` and `README.txt` of the set are in `public/tr707/727/`
+- **Used for:** TR-727 sound bank of the TR-707 (`public/tr707/bank-727.raw`), a derivative set: 14 of the 15 "Orig" sounds at the sample rate, length and 8-bit format of the TR-707 ROM
+
 ### DB.LIB (Drum Blaster v3.0)
 - **Author:** Larry Tipton, 1991-92; distributed as shareware by Epic MegaGames
 - **License:** Shareware (redistributable in unmodified form)
