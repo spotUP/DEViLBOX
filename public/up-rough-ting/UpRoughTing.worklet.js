@@ -29,6 +29,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.voiceGain = 1;
     this.voiceLevel = 1;
     this.voicePlaying = 0;
+    this.notes = new Map(); // id of the attack: { pad, key } of the note whose voice it still has
     this.voiceSettings = []; // [mode, loop, duck] of each voice slot
 
     this.port.onmessage = (event) => {
@@ -211,11 +212,21 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       // a note of the song starts a loop pad from its beginning every time; a note from the hand switches it off and on
       // `pitch` is the key it plays at; without one the pad sounds at its own pitch
       case 'noteOn':
+        // The note takes the voice of another one at its key, or at any key of a pad with one voice: that note's release ends nothing now
+        if (ev.id !== undefined) {
+          const pad = ev.note - FIRST_NOTE;
+          for (const [id, n] of this.notes) if (n.pad === pad && (ev.single || n.key === ev.key)) this.notes.delete(id);
+          this.notes.set(ev.id, { pad, key: ev.key });
+        }
         if (ev.pitch !== undefined) (ev.song ? this.module._ur_wasm_song_key_on : this.module._ur_wasm_key_on)(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
         else (ev.song ? this.module._ur_wasm_song_on : this.module._ur_wasm_note_on)(ev.note - FIRST_NOTE, ev.velocity);
         break;
       case 'noteOff':
-        if (ev.pitch !== undefined) this.module._ur_wasm_key_off(ev.note - FIRST_NOTE, ev.pitch);
+        if (ev.id !== undefined) {
+          const n = this.notes.get(ev.id);
+          this.notes.delete(ev.id);
+          if (n) this.module._ur_wasm_key_off(n.pad, n.key);
+        } else if (ev.pitch !== undefined) this.module._ur_wasm_key_off(ev.note - FIRST_NOTE, ev.pitch);
         else this.module._ur_wasm_note_off(ev.note - FIRST_NOTE);
         break;
       case 'clock': {
@@ -224,7 +235,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
         break;
       }
       // `loops`: the song stopped, and the loops started by hand go on
-      case 'allNotesOff': (ev.loops ? this.module._ur_wasm_song_stop : this.module._ur_wasm_all_off)(); this.stopVoiceSample(); break;
+      case 'allNotesOff': this.notes.clear(); (ev.loops ? this.module._ur_wasm_song_stop : this.module._ur_wasm_all_off)(); this.stopVoiceSample(); break;
     }
   }
 

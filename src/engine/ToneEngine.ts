@@ -298,10 +298,10 @@ function reversedSlice(source: { get?: () => AudioBuffer | undefined }, range: S
 const TONE_ENGINE_SINGLETON = 'toneEngine';
 
 /** Many synths take (time) in triggerRelease; those that can end one key alone have `releaseNote`. False: use triggerRelease. */
-function releaseOneKey(instrument: unknown, note: string | undefined, time?: number): boolean {
+function releaseOneKey(instrument: unknown, note: string | undefined, time?: number, channel?: number): boolean {
   const synth = instrument as Pick<DevilboxSynth, 'releaseNote'>;
   if (note === undefined || typeof synth.releaseNote !== 'function') return false;
-  synth.releaseNote(note, time);
+  synth.releaseNote(note, time, channel);
   return true;
 }
 
@@ -3720,7 +3720,7 @@ export class ToneEngine {
           return;
         }
         // a channel means the note comes from the song, not from a key
-        if (channelIndex !== undefined && (instrument as any).songAttack) (instrument as any).songAttack(note, safeTime, finalVelocity, keyPitch);
+        if (channelIndex !== undefined && (instrument as any).songAttack) (instrument as any).songAttack(note, safeTime, finalVelocity, keyPitch, channelIndex);
         else (instrument as any).triggerAttack(note, safeTime, finalVelocity);
       }
     } catch (error) {
@@ -3812,7 +3812,7 @@ export class ToneEngine {
         const handled = registryDesc.onTriggerRelease(instrument, note, safeTime, { config });
         if (handled) return;
       }
-      if (releaseOneKey(instrument, note, safeTime)) return;
+      if (releaseOneKey(instrument, note, safeTime, channelIndex)) return;
 
       // Handle sample-based instruments
       if (config.synthType === 'Sampler') {
@@ -4210,7 +4210,7 @@ export class ToneEngine {
     const synthType = this.instrumentSynthTypes.get(key) ||
                       this.instrumentSynthTypes.get(this.getInstrumentKey(instrumentId, -1));
 
-    if (releaseOneKey(instrument, note, safeTime)) return;
+    if (releaseOneKey(instrument, note, safeTime, channelIndex)) return;
 
     // Handle sample-based instruments
     if (synthType === 'Sampler') {
@@ -4496,7 +4496,7 @@ export class ToneEngine {
               voiceNode, targetFreq, safeTime, velocity,
               accent, slide, channelIndex, instrumentId
             );
-            if ((voiceNode as any).songAttack) (voiceNode as any).songAttack(note, safeTime, finalVelocity, keyPitch);
+            if ((voiceNode as any).songAttack) (voiceNode as any).songAttack(note, safeTime, finalVelocity, keyPitch, channelIndex);
             else (voiceNode as any).triggerAttack(note, safeTime, finalVelocity);
           }
         }

@@ -16,12 +16,12 @@ export interface DevilboxSynth {
   /** Trigger a note attack */
   triggerAttack?(note: string | number, time?: number, velocity?: number): void;
   /** A note of the song, where the synth plays it otherwise than a key of the hand (Up Rough Ting: loop pads). Else `triggerAttack`. */
-  /** `keyPitch`: the key a pattern row gives the note beside the note itself (Up Rough Ting effect K), a MIDI number. */
-  songAttack?(note: string | number, time?: number, velocity?: number, keyPitch?: number): void;
+  /** `keyPitch`: the key a pattern row gives the note beside the note itself (Up Rough Ting effect K), a MIDI number. `channel`: the tracker channel, which its release names again. */
+  songAttack?(note: string | number, time?: number, velocity?: number, keyPitch?: number, channel?: number): void;
   /** Trigger a note release */
   triggerRelease?(note?: string | number, time?: number): void;
-  /** Let go of this key only. `triggerRelease` takes (time) on many synths, so it cannot say which key. */
-  releaseNote?(note: string | number, time?: number): void;
+  /** Let go of this key only. `triggerRelease` takes (time) on many synths, so it cannot say which key. `channel`: the tracker channel that began it; none is a key of the hand. */
+  releaseNote?(note: string | number, time?: number, channel?: number): void;
   /**
    * The level of one sounding key, on the 0-1 velocity scale, without a new attack. Only for a synth whose engine
    * has a level per voice: a tracker channel's volume commands reach a shared instance through it.

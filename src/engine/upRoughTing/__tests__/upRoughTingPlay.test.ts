@@ -1,15 +1,18 @@
 /** The kit through its real worklet and wasm: what a pad's controls do to the sound that comes out. */
 import { describe, it, expect, vi } from 'vitest';
+import type { InstrumentConfig } from '@typedefs/instrument';
 import { startWorklet } from '../../__tests__/workletHarness';
+import { ToneEngine } from '../../ToneEngine';
+import { stopVoice, type VoiceState } from '../../tone/ChannelRouting';
 import { UpRoughTingSynth, upRoughTingValues } from '../UpRoughTingSynth';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig } from '../upRoughTingParams';
 
 vi.mock('@/utils/audio-context', async (original) => ({
   ...(await original<typeof import('@/utils/audio-context')>()),
-  getDevilboxAudioContext: () => ({ sampleRate: 48000, createGain: () => ({}) }),
+  getDevilboxAudioContext: () => ({ sampleRate: 48000, createGain: () => ({ connect() {}, disconnect() {}, numberOfOutputs: 1, gain: { value: 1 } }) }),
 }));
-vi.mock('@engine/audio/loadOnce', () => ({ addWorkletModuleOnce: async () => {} }));
+vi.mock('@engine/audio/loadOnce', async (original) => ({ ...(await original<object>()), addWorkletModuleOnce: async () => {} }));
 vi.mock('@engine/audio/workletKeepalive', () => ({ connectKeepalive: () => {} }));
 vi.mock('@engine/audio/endWorklet', () => ({ endWorklet: () => {} }));
 
@@ -392,10 +395,10 @@ describe('Up Rough Ting, played', () => {
       expect(notes()).toEqual([['noteOn', 41, 60, true], ['noteOff', 41, 60, undefined]]);
       synth.triggerAttack('G4'); synth.triggerRelease('G4');
       expect(notes()).toEqual([['noteOn', 67, undefined, undefined], ['noteOff', 67, undefined, undefined]]);
-      // two channels hold the same pad at two keys: each release ends one of them
-      synth.songAttack('C2', undefined, 1, 60); synth.songAttack('C2', undefined, 1, 64);
-      synth.triggerRelease('C2'); synth.triggerRelease('C2'); synth.triggerRelease('C2');
-      expect(notes().map((n) => n[2])).toEqual([60, 64, 60, 64, undefined]);
+      // two channels hold the same pad at two keys: each release ends its own, and the hand, which holds nothing, ends none
+      synth.songAttack('C2', undefined, 1, 60, 0); synth.songAttack('C2', undefined, 1, 64, 1);
+      synth.triggerRelease('C2'); synth.releaseNote('C2', undefined, 1); synth.releaseNote('C2', undefined, 0);
+      expect(notes().map((n) => n[2])).toEqual([60, 64, 64, 60]);
       synth.dispose();
     } finally {
       vi.unstubAllGlobals();
@@ -431,5 +434,93 @@ describe('Up Rough Ting, played', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  }, 60000);
+});
+
+const TING = { id: 7, name: 'ting', synthType: 'UpRoughTing', effects: [] } as unknown as InstrumentConfig;
+/** The engine, the synth and the core in a row. The sound is 500 Hz at key 60 and 1000 Hz at key 72. */
+async function ting(playMode: number, extra: UpRoughTingConfig = {}) {
+  const pad = { sound: 1, playMode, release: 0 }, config: UpRoughTingConfig = { pad: { 0: pad, 5: pad }, ...extra };
+  const k = await kit(config, [tone(8)]);
+  const { synth, posted } = await silentSynth(config);
+  vi.unstubAllGlobals();
+  posted.length = 0;
+  const engine = Object.assign(Object.create(ToneEngine.prototype) as object, {
+    activeVoices: new Map(), channelMaxVoices: new Map(), channelLastNote: new Map(), channelSynthLanes: new Map(), instruments: new Map([[7 << 16, synth]]),
+    instrumentSynthTypes: new Map(), retryingAttack: new Map(), getSafeTime: (t?: number) => t ?? 0, getInstrument: () => synth,
+    createVoice: (channel: number, instrument: unknown, note: string) => ({ instrument, note, channel, nodes: {}, fadeoutStep: 0 }),
+  }) as unknown as ToneEngine;
+  Object.defineProperty(engine, '_channelCtx', { value: { activeVoices: new Map(), channelOutputs: new Map() } });
+  Object.defineProperty(engine, '_laneCtx', { value: { lanes: new Map() } });
+  return {
+    synth,
+    song: (channel: number, key?: number) => engine.triggerNote(7, 'C2', 0, 0, 1, TING, false, false, channel, undefined, undefined, 0, false, key),
+    end: (channel: number) => engine.triggerNoteRelease(7, 'C2', 0, TING, channel),
+    /** The frequency that sounds, 0 in silence, after what was sent has reached the core. */
+    async heard(): Promise<number> {
+      for (const m of posted.splice(0)) await k.send(m);
+      k.play(0.2);
+      const end = k.play(0.2).left;
+      if (rms(end) < 0.002) return 0;
+      return Math.round(crossings(end) / 0.2 / 100) * 100;
+    },
+  };
+}
+describe('a release of Up Rough Ting ends the note it belongs to', () => {
+  it.each([[0, 1, 1000], [1, 0, 500]])('two channels on one pad: channel %i lets go first and channel %i plays on', async (first, second, left) => {
+    const t = await ting(PLAY_MODE.key);
+    t.song(0, 60); t.song(1, 72);
+    await t.heard();
+    t.end(first);
+    expect(await t.heard()).toBe(left);
+    t.end(second);
+    expect(await t.heard()).toBe(0);
+  }, 60000);
+
+  it('a hand key of Keys leaves the song note of the pad with its number alone, and the song leaves the hand note', async () => {
+    const t = await ting(PLAY_MODE.key, { keys: { on: 1, pad: 5 } });
+    t.song(0, 72);
+    t.synth.triggerAttack('C2'); // the hand: pad 6 at key 36
+    await t.heard();
+    t.synth.triggerRelease('C2');
+    expect(await t.heard()).toBe(1000);
+    t.synth.triggerAttack('C4');
+    t.end(0);
+    expect(await t.heard()).toBe(500);
+    t.synth.triggerRelease('C4');
+    expect(await t.heard()).toBe(0);
+  }, 60000);
+
+  it.each([['Key', PLAY_MODE.key], ['Legato', PLAY_MODE.legato], ['Loop', PLAY_MODE.loop]])('%s: a note that took the voice of another owner outlives the release of that one', async (_name, mode) => {
+    const t = await ting(mode, { keys: { on: 1, pad: 0 } });
+    t.synth.triggerAttack('C4');
+    await t.heard();
+    t.song(0, 60);
+    t.synth.triggerRelease('C4');
+    expect(await t.heard()).toBe(500);
+    t.synth.triggerAttack('C4');
+    t.end(0);
+    expect(await t.heard()).toBe(500);
+    t.synth.triggerRelease('C4');
+    expect(await t.heard()).toBe(0);
+  }, 60000);
+
+  it('a second key of the same channel ends the first one, and a release that comes twice ends nothing more', async () => {
+    const t = await ting(PLAY_MODE.key);
+    t.song(0, 60);
+    await t.heard();
+    t.song(0, 72);
+    expect(await t.heard()).toBe(1000);
+    t.end(0); t.song(1, 72); t.end(0);
+    expect(await t.heard()).toBe(1000);
+  }, 60000);
+
+  it('a channel that goes to another instrument ends its own note and not the notes of the others', async () => {
+    const t = await ting(PLAY_MODE.key);
+    t.song(0, 60); t.song(1, 72);
+    await t.heard();
+    const node = { dispose() {} };
+    stopVoice({ instrument: t.synth, note: 'C2', channel: 0, nodes: { gain: node, filter: node, panner: node } } as unknown as VoiceState, 0);
+    expect(await t.heard()).toBe(1000);
   }, 60000);
 });

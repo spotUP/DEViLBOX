@@ -320,7 +320,7 @@ describe('Up Rough Ting pads by keyboard', () => {
 describe('Up Rough Ting sound list while the synth is not ready', () => {
   const press = (name: string) => fireEvent.click(pad(name));
   const open = () => {
-    const synth = { sounding: [0, 0, 0, 0], waiting: [0, 0, 0, 0], watchers: new Set(), applyConfig: vi.fn(), songAttack: vi.fn(), triggerRelease: vi.fn() };
+    const synth = { sounding: [0, 0, 0, 0], waiting: [0, 0, 0, 0], watchers: new Set(), applyConfig: vi.fn(), songAttack: vi.fn(), releaseNote: vi.fn(), triggerRelease: vi.fn() };
     engine.synth = synth;
     let ready = (): void => {};
     engine.ready = new Promise((resolve) => { ready = resolve; });
@@ -360,9 +360,9 @@ describe('Up Rough Ting sound list while the synth is not ready', () => {
     expect(early.synth.songAttack).not.toHaveBeenCalled();
     const late = open();
     await late.ready();
-    late.synth.triggerRelease.mockClear();
+    late.synth.releaseNote.mockClear();
     late.unmount();
-    expect(late.synth.triggerRelease.mock.calls).toEqual([['C2']]);
+    expect(late.synth.releaseNote.mock.calls).toEqual([['C2', undefined, -1]]);
   });
 });
 

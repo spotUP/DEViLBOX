@@ -56,7 +56,7 @@ const openPack = async (count: number, read: TingPack['read'] = (i) => new Int16
 };
 
 /** What the panel uses of the synth. */
-const fakeSynth = () => ({ sounding: [0, 0, 0, 0] as readonly number[], waiting: [0, 0, 0, 0] as readonly number[], watchers: new Set<() => void>(), applyConfig: vi.fn(), triggerAttack: vi.fn(), songAttack: vi.fn(), triggerRelease: vi.fn() });
+const fakeSynth = () => ({ sounding: [0, 0, 0, 0] as readonly number[], waiting: [0, 0, 0, 0] as readonly number[], watchers: new Set<() => void>(), applyConfig: vi.fn(), triggerAttack: vi.fn(), songAttack: vi.fn(), releaseNote: vi.fn(), triggerRelease: vi.fn() });
 
 describe('Up Rough Ting panel', () => {
   it('turns every pad, group and master control from the front', () => {
@@ -169,7 +169,7 @@ describe('Up Rough Ting panel', () => {
     expect(screen.getByText('2 of 14 sounds')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Find a sound by name or number'), { target: { value: '2' } });
     press('Hear 27 two');
-    await waitFor(() => expect(synth.songAttack).toHaveBeenCalledWith('C2', undefined, 0.8));
+    await waitFor(() => expect(synth.songAttack).toHaveBeenCalledWith('C2', undefined, 0.8, undefined, -1));
     // the synth has the sound before the pad plays it
     expect(synth.applyConfig.mock.invocationCallOrder[0]).toBeLessThan(synth.songAttack.mock.invocationCallOrder[0]);
     expect(synth.applyConfig.mock.calls[0][0].pad[0].sound).toBe(27);
@@ -190,7 +190,7 @@ describe('Up Rough Ting panel', () => {
     render(<UpRoughTingPanel instrumentId={ID} />);
     press('Sound');
     press('Hear 1002 Wide Lead');
-    await waitFor(() => expect(synth.songAttack).toHaveBeenCalledWith('C2', undefined, 0.8));
+    await waitFor(() => expect(synth.songAttack).toHaveBeenCalledWith('C2', undefined, 0.8, undefined, -1));
     expect(synth.applyConfig.mock.calls[0][0].pad[0]).toMatchObject({ source: 1, synthPreset: 3, sound: 1 });
     press('Cancel');
     expect(stored().pad?.[0]).toEqual({ sound: 1 });
@@ -231,7 +231,8 @@ describe('Up Rough Ting panel', () => {
     expect(stored().master?.[0]?.volume).toBe(0);
     expect(stored().sounds).toHaveLength(2);
     // a release without a note ends every loop; the list lets go only the pad it played
-    expect(synth.triggerRelease.mock.calls).toEqual([['C2']]);
+    expect(synth.releaseNote.mock.calls).toEqual([['C2', undefined, -1]]);
+    expect(synth.triggerRelease).not.toHaveBeenCalled();
   });
 
   it('one Undo brings the kit back after a pack or a project, Redo loads it again, and the history holds no copy of the samples', async () => {

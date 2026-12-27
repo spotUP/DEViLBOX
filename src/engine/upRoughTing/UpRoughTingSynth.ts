@@ -12,7 +12,7 @@ import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingSound } from './upRoughTingParams';
-import { TING_PLAY_LOOP, tingPlayed, tingValue, withTingValue } from './upRoughTingKit';
+import { tingPlayed, tingValue, withTingValue } from './upRoughTingKit';
 import { tingSynthValues } from './upRoughTingSynths';
 import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } from './upRoughTingVoice';
 import { getMicStream } from '@/lib/voice/micCapture';
@@ -52,8 +52,16 @@ const sameSounds = (a: readonly UpRoughTingSound[], b: readonly UpRoughTingSound
 const sameSlots = (a: readonly TingVoiceSlot[], b: readonly TingVoiceSlot[]): boolean =>
   a.every((s, i) => s.mode === b[i].mode && s.loop === b[i].loop && s.duck === b[i].duck && sameSounds(s.sound ? [s.sound] : [], b[i].sound ? [b[i].sound as UpRoughTingSound] : []));
 
-/** `pitch`: the key the pad plays at (a MIDI number read against the pad's root note). None: the pad's own pitch. */
-type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; pitch?: number; velocity?: number; time?: number; song?: boolean };
+/**
+ * `pitch`: the key the pad plays at (a MIDI number read against the pad's root note). None: the pad's own pitch.
+ * `id`: the attack; its release carries the same one, and the worklet ends that note only while it still has its voice.
+ * `key`: `pitch`, or the root note the pad had at the attack. `single`: the pad has one voice for all its keys.
+ */
+type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; id: number; pitch?: number; key?: number; single?: boolean; velocity?: number; time?: number; song?: boolean };
+/** `playMode` of a pad that has a voice for each key. */
+const PLAY_KEY = 1;
+/** The owner of the notes that no tracker channel plays: keyboard, front and MIDI. */
+const HAND = 'hand';
 
 export class UpRoughTingSynth implements DevilboxSynth {
   readonly name = 'UpRoughTingSynth';
@@ -65,13 +73,9 @@ export class UpRoughTingSynth implements DevilboxSynth {
   private ready = false;
   private disposed = false;
   private pendingNotes: NoteMessage[] = [];
-  /**
-   * The keys of the song notes that sound, by pad note, oldest first: the song lets go a pad note, the core finds the voice by its key.
-   * shortcut: of two keys held on one pad the oldest goes first; give the release its key when a song needs another order
-   */
-  private songPitches = new Map<number, (number | undefined)[]>();
-  /** What each held hand note started with Keys, so its release finds it after Keys, the scale or the octave has changed. */
-  private handKeys = new Map<number, { pad: number; pitch: number }>();
+  /** The last note each owner (the hand, or a channel of the song) began at each key, so its release ends that note and no other. */
+  private begun = new Map<string, Pick<NoteMessage, 'note' | 'pitch' | 'id'>>();
+  private attacks = 0;
   private initPromise: Promise<void>;
   /** Which pads sound now, 12 bits a group, lowest pad in bit 0. A loop that is switched off does not sound. */
   sounding: readonly number[] = [0, 0, 0, 0];
@@ -281,35 +285,44 @@ export class UpRoughTingSynth implements DevilboxSynth {
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     // Keys: a key played by hand (front, keyboard, MIDI) is the Keys pad at that key, in all twelve tones
     const midi = toMidi(frequency), key = tingPlayed(this.config, midi);
-    this.handKeys.delete(midi); // the newest key is the last one of the map
-    if (key) this.handKeys.set(midi, key);
     // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release
-    this.send({ type: 'noteOn', note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time, song: key ? true : undefined });
+    this.begin(HAND, midi, { note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, time, song: key ? true : undefined }, velocity);
     return this;
   }
 
-  /** A note of the song: a Loop pad starts from its beginning every time and stops with the note off. Its note names the pad, `keyPitch` the key. */
-  songAttack(frequency: number | string, time?: number, velocity?: number, keyPitch?: number): void {
-    const note = toMidi(frequency), held = this.songPitches.get(note) ?? [];
-    this.songPitches.set(note, [...held.filter((pitch) => pitch !== keyPitch), keyPitch]);
-    this.send({ type: 'noteOn', note, pitch: keyPitch, velocity: Math.max(1, Math.round((velocity ?? 0.8) * 127)), time, song: true });
+  /**
+   * A note of the song: a Loop pad starts from its beginning every time and stops with the note off. Its note names the pad, `keyPitch`
+   * the key, `channel` who plays it: `releaseNote` with the same channel ends it.
+   */
+  songAttack(frequency: number | string, time?: number, velocity?: number, keyPitch?: number, channel = 0): void {
+    const note = toMidi(frequency), before = this.begun.get(`${channel}:${note}`);
+    this.begin(channel, note, { note, pitch: keyPitch, time, song: true }, velocity);
+    // A channel plays one key of a pad: a slide row sends no release for the key before it. After the attack, so Legato still glides
+    if (before && before.pitch !== keyPitch) this.send({ type: 'noteOff', ...before, time });
   }
 
+  private begin(owner: number | typeof HAND, midi: number, played: Pick<NoteMessage, 'note' | 'pitch' | 'time' | 'song'>, velocity = 0.8): void {
+    const { note, pitch } = played, pad = note - UP_ROUGH_TING_FIRST_NOTE, id = ++this.attacks;
+    this.begun.set(`${owner}:${midi}`, { note, pitch, id });
+    this.send({
+      type: 'noteOn', ...played, id, key: pitch ?? tingValue(this.config, 'pad', pad, 'rootNote'),
+      single: tingValue(this.config, 'pad', pad, 'playMode') !== PLAY_KEY, velocity: Math.max(1, Math.round(velocity * 127)),
+    });
+  }
+
+  /** Ends the note that this channel (none: the hand) began at this key, and only that one. */
+  releaseNote(frequency: number | string, time?: number, channel?: number): void {
+    // The record stays: a cut may come after a release that was sent ahead, and the worklet does the first of the two
+    const begun = this.begun.get(`${channel ?? HAND}:${toMidi(frequency)}`);
+    if (begun) this.send({ type: 'noteOff', ...begun, time });
+  }
+
+  /** With a note: the hand lets it go. Without one: Stop. */
   triggerRelease(frequency?: number | string, time?: number): this {
-    if (frequency === undefined) {
-      this.songPitches.clear();
-      this.handKeys.clear();
-      if (this.ready) this.allOff(time);
-      else this.pendingNotes = [];
-      return this;
-    }
-    // Song and hand share this method and it cannot tell them apart: a note the hand holds with Keys gets both ends
-    const note = toMidi(frequency), key = this.handKeys.get(note), song = this.songPitches.get(note);
-    const newest = [...this.handKeys].filter(([, k]) => k.pad === key?.pad).at(-1)?.[0] === note;
-    this.handKeys.delete(note);
-    if (!key || song?.length) this.send({ type: 'noteOff', note, pitch: song?.shift(), time });
-    // A loop has one voice and the core ends it at any key of its pad: only the newest key, the one that sounds, may do that
-    if (key && (newest || tingValue(this.config, 'pad', key.pad, 'playMode') !== TING_PLAY_LOOP)) this.send({ type: 'noteOff', note: UP_ROUGH_TING_FIRST_NOTE + key.pad, pitch: key.pitch, time });
+    if (frequency !== undefined) { this.releaseNote(frequency, time); return this; }
+    this.begun.clear();
+    if (this.ready) this.allOff(time);
+    else this.pendingNotes = [];
     return this;
   }
 

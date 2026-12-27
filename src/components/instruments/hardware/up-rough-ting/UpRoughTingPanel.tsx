@@ -67,6 +67,8 @@ const PAGES: Partial<Record<TingMode, readonly Page[]>> = {
 };
 
 const FILES = '.zip,.json,.wav,.pak';
+/** Who plays the pads of Hear: no channel of the song and not the hand, so neither ends the other's note. */
+const HEAR_CHANNEL = -1;
 const PLOT_HUES = ['cyan', 'violet'] as const;
 
 export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrumentId = -1 }) => {
@@ -232,7 +234,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     heard.current = [];
     if (!pads.size) return;
     const synth = synthOf();
-    for (const p of pads) synth?.triggerRelease(noteName(UP_ROUGH_TING_FIRST_NOTE + p));
+    for (const p of pads) synth?.releaseNote(noteName(UP_ROUGH_TING_FIRST_NOTE + p), undefined, HEAR_CHANNEL);
   };
   /** The panel closes: what it holds ends. */
   const leave = (): void => {
@@ -325,7 +327,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       synth.applyConfig(useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.upRoughTing ?? {});
       if (heard.current !== list) return;
       // As a note of the song: it starts at once, also on a pad whose loop runs, and leaves the other loops alone
-      synth.songAttack(noteName(UP_ROUGH_TING_FIRST_NOTE + pad), undefined, 0.8);
+      synth.songAttack(noteName(UP_ROUGH_TING_FIRST_NOTE + pad), undefined, 0.8, undefined, HEAR_CHANNEL);
       watch();
     });
   };

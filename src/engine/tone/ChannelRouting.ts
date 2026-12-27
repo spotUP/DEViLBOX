@@ -17,6 +17,8 @@ import { isChannelSilenced } from '@/lib/tracker/channelDim';
 export interface VoiceState {
   instrument: Tone.ToneAudioNode | DevilboxSynth;
   note: string;
+  /** The tracker channel that plays it. */
+  channel?: number;
   volumeEnv: TrackerEnvelope;
   panningEnv: TrackerEnvelope;
   pitchEnv: TrackerEnvelope;
@@ -545,6 +547,7 @@ export function createVoice(ctx: ChannelRoutingContext, channelIndex: number, in
   return {
     instrument,
     note,
+    channel: channelIndex,
     volumeEnv: volEnv,
     panningEnv: panEnv,
     pitchEnv: pitchEnv,
@@ -570,6 +573,8 @@ export function stopVoice(voice: VoiceState, time: number): void {
 export function releaseVoice(voice: VoiceState, time: number): void {
   if ((voice.instrument as any).stop) (voice.instrument as any).stop(time);
   else if (isDevilboxSynth(voice.instrument)) {
+    // One instance plays the notes of every channel and of the hand: end this channel's note, not all of them
+    if (voice.instrument.songAttack && voice.instrument.releaseNote) { voice.instrument.releaseNote(voice.note, time, voice.channel); return; }
     // A DevilboxSynth takes (note?, time?). Tone's triggerRelease(time) put the time in the note slot:
     // a DX7 received noteOff 84.13, never released the real note, and the voice kept sounding.
     voice.instrument.triggerRelease?.(undefined, time);
