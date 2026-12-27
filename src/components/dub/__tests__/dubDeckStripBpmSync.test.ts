@@ -19,6 +19,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { onActiveBpmChange } from '@/engine/dub/DubActions';
+import { useTransportStore } from '@/stores/useTransportStore';
 
 const ENGINE = readFileSync(
   resolve(__dirname, '..', '..', '..', 'engine', 'drumpad', 'DrumPadEngine.ts'),
@@ -40,11 +42,16 @@ describe('BPM-follow echo sync (G12)', () => {
   });
 
   it('reacts to a transport BPM change', () => {
-    // Must watch the transport store, or a tempo change never re-syncs the
-    // rate. A subscription rather than a selector now, because the owner is
-    // no longer a component.
-    expect(MIRROR).toMatch(/useTransportStore\.subscribe\(/);
-    expect(MIRROR).toMatch(/\bbpm\b/);
+    // The mirror listens through onActiveBpmChange, which the DJ mixer's effects share.
+    expect(MIRROR).toMatch(/onActiveBpmChange\(schedule\)/);
+    useTransportStore.setState({ bpm: 120 });
+    let calls = 0;
+    const off = onActiveBpmChange(() => { calls++; });
+    useTransportStore.setState({ bpm: 133 });
+    expect(calls).toBe(1);
+    off();
+    useTransportStore.setState({ bpm: 140 });
+    expect(calls).toBe(1);
   });
 
   it('reacts to a dub settings change', () => {

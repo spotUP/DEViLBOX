@@ -18,9 +18,7 @@ import { getToneEngine } from '../ToneEngine';
 import { getChannelRoutedEffectsManager } from '../tone/ChannelRoutedEffects';
 import { getNativeAudioNode } from '../../utils/audio-context';
 import { useDrumPadStore } from '../../stores/useDrumPadStore';
-import { useTransportStore } from '../../stores/useTransportStore';
-import { useDJStore } from '../../stores/useDJStore';
-import { bpmSyncedEchoRate, getActiveBpm } from '../dub/DubActions';
+import { bpmSyncedEchoRate, getActiveBpm, onActiveBpmChange } from '../dub/DubActions';
 import { wakeMaster } from '@/engine/audio/masterIdle';
 import {
   beginDubTransient,
@@ -980,16 +978,8 @@ export class DrumPadEngine {
     // is why PadGrid and DJSamplerPanel each pushed the settings again with
     // their own sync - skipping isRateOverridden, so a held delay preset was
     // overwritten by the next deck-BPM change. Both stores, one resolved value.
-    let lastTempo = getActiveBpm();
-    const onTempo = (): void => {
-      const bpm = getActiveBpm();
-      if (bpm === lastTempo) return;
-      lastTempo = bpm;
-      schedule();
-    };
-    const offBpm = useTransportStore.subscribe(onTempo);
-    const offDj = useDJStore.subscribe(onTempo);
-    this._dubMirrorOff = () => { offDub(); offBpm(); offDj(); };
+    const offTempo = onActiveBpmChange(schedule);
+    this._dubMirrorOff = () => { offDub(); offTempo(); };
   }
 
   dispose(): void {

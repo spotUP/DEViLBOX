@@ -27,6 +27,9 @@ import { tellEffectNotLoaded } from '@/engine/factories/effectLoadNotice';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { DJCueEngine } from './DJCueEngine';
 import type { DeckId } from './DeckEngine';
+import { applyEffectParametersDiff, setEffectWet } from '../tone/EffectParameterEngine';
+import { changedEffectParameters, followTempo } from '../tone/liveEffectParameters';
+import { getActiveBpm, onActiveBpmChange } from '../dub/DubActions';
 import { assembleMasterFxGraph, type MasterFxGraph } from '../tone/masterFxGraph';
 import { noteMixMoveLands } from './stopPlayerNow';
 import { createSafetyLimiter, type SafetyLimiter } from './djLimiter';
@@ -126,6 +129,7 @@ export class DJMixerEngine {
   private masterEffectsConfigs: EffectConfig[] = [];
   private masterEffectsRebuildVersion = 0;
   private crossfadeCleanupTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly offTempo = onActiveBpmChange(() => this.followHeardTempo());
 
   // Cue engine (injected from DJEngine)
   private cueEngine: DJCueEngine | null = null;
@@ -527,6 +531,10 @@ export class DJMixerEngine {
     this.chainGain = newChainGain;
     this.masterEffectsNodes = graph ? [...nodes, ...graph.owned] : nodes;
     this.masterEffectsConfigs = created;
+    // The factory has just synced them to the transport: sending the same tempo again would start a tape glide.
+    if (Math.abs(getActiveBpm() - Tone.getTransport().bpm.value) > 0.01) this.followHeardTempo();
+    // Settings changed while the effects loaded or waited for the beat.
+    audioStore.getState().masterEffects.forEach((fx) => this.updateEffectParams(fx));
 
     // Compute crossfade duration from BPM (~2 beats)
     let fadeSec = 1.0; // fallback at 120 BPM = 2 beats
@@ -574,9 +582,25 @@ export class DJMixerEngine {
     }, (fadeSec + 0.1) * 1000); // small buffer after fade completes
   }
 
-  /** Every effect playing here with its settings, for a tempo change (ToneEngine.updateBpmSyncedEffects). */
-  forEachEffect(visit: (node: Tone.ToneAudioNode, config: EffectConfig) => void): void {
-    this.masterEffectsConfigs.forEach((config, i) => visit(this.masterEffectsNodes[i], config));
+  /** A changed setting of an effect that plays here (ToneEngine.updateMasterEffectParams). */
+  updateEffectParams(config: EffectConfig): void {
+    const i = this.masterEffectsConfigs.findIndex((fx) => fx.id === config.id && fx.type === config.type);
+    if (i < 0) return;
+    const node = this.masterEffectsNodes[i];
+    const prev = this.masterEffectsConfigs[i];
+    if (config.wet !== prev.wet) setEffectWet(node, config.wet / 100);
+    const changed = changedEffectParameters(prev, config);
+    delete changed.sidechainSource; // a routing choice, not a sound setting
+    this.masterEffectsConfigs[i] = config;
+    if (Object.keys(changed).length === 0) return;
+    applyEffectParametersDiff(node, config.type, changed);
+    followTempo(node, config, getActiveBpm());
+  }
+
+  /** Synced effects play at the tempo of the deck that is heard, like the dub bus. */
+  private followHeardTempo(): void {
+    const bpm = getActiveBpm();
+    this.masterEffectsConfigs.forEach((config, i) => followTempo(this.masterEffectsNodes[i], config, bpm));
   }
 
   // ==========================================================================
@@ -584,6 +608,7 @@ export class DJMixerEngine {
   // ==========================================================================
 
   dispose(): void {
+    this.offTempo();
     // Cancel pending crossfade cleanup
     if (this.crossfadeCleanupTimer) {
       clearTimeout(this.crossfadeCleanupTimer);

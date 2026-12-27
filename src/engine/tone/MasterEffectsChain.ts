@@ -4,6 +4,7 @@ import type { EffectConfig } from '@typedefs/instrument';
 import type { FilterEffect } from '../factories/dbGainFilter';
 import { InstrumentFactory } from '../InstrumentFactory';
 import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
+import { changedEffectParameters } from './liveEffectParameters';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { assembleMasterFxGraph } from './masterFxGraph';
 import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedEffectsManager } from './ChannelRoutedEffects';
@@ -672,12 +673,7 @@ export function updateMasterEffectParams(ctx: MasterEffectsContext, effectId: st
     }
 
     // Compute which parameters actually changed
-    const changedParams: Record<string, number | string> = {};
-    for (const [key, value] of Object.entries(config.parameters)) {
-      if (prevConfig.parameters[key] !== value) {
-        changedParams[key] = value;
-      }
-    }
+    const changedParams = changedEffectParameters(prevConfig, config);
 
     // Re-wire sidechain routing if sidechainSource changed
     if ('sidechainSource' in changedParams && 'getSidechainInput' in innerNode) {
@@ -687,6 +683,9 @@ export function updateMasterEffectParams(ctx: MasterEffectsContext, effectId: st
     // Strip routing params before sending to DSP
     const dspParams = { ...changedParams };
     delete dspParams.sidechainSource;
+
+    // Stored first: the tempo update below reads it, and would sync again an effect whose Sync just went off.
+    effectData.config = config;
 
     // Only apply effect params if something actually changed
     if (Object.keys(dspParams).length > 0) {
@@ -698,10 +697,6 @@ export function updateMasterEffectParams(ctx: MasterEffectsContext, effectId: st
         ctx.updateBpmSyncedEffects(currentBpm).catch(() => {});
       }
     }
-
-    // Update stored config
-    effectData.config = config;
-
   } catch (error) {
     console.error('[ToneEngine] Failed to update effect params:', error);
   }
@@ -743,12 +738,7 @@ function updateOneInstrumentEffectNode(
     }
 
     // Compute which parameters actually changed
-    const changedParams: Record<string, number | string> = {};
-    for (const [key, value] of Object.entries(config.parameters)) {
-      if (prevConfig.parameters[key] !== value) {
-        changedParams[key] = value;
-      }
-    }
+    const changedParams = changedEffectParameters(prevConfig, config);
 
     // Only apply effect params if something actually changed
     if (Object.keys(changedParams).length > 0) {

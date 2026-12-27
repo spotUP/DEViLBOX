@@ -67,31 +67,37 @@ const PLACES: Record<string, (config: EffectConfig) => Promise<unknown>> = {
   },
 };
 
+/** A tempo change of the song; with no deck playing, the DJ mixer reads it from the store. */
+async function setTempo(bpm: number): Promise<void> {
+  (await import('@/stores/useTransportStore')).useTransportStore.setState({ bpm });
+  engine.setBPM(bpm);
+}
+
 beforeAll(async () => {
   installRealWebAudio();
   Tone = await import('tone');
   Tone.setContext(new Tone.Context(new OfflineAudioContext(2, 48000, 48000) as unknown as AudioContext));
   const { ToneEngine } = await import('../ToneEngine');
-  engine = Object.assign(Object.create(ToneEngine.prototype), { masterEffectConfigs: new Map(), instrumentEffectChains: new Map() });
+  engine = Object.assign(Object.create(ToneEngine.prototype), { masterEffectConfigs: new Map(), instrumentEffectNodes: new Map() });
   live.engine = engine;
 }, 120_000);
 
 beforeEach(async () => {
   (await import('../ChannelEffectsManager')).getChannelEffectsManager().disposeAll();
-  Tone.getTransport().bpm.value = 120;
+  await setTempo(120);
 });
 
 describe.each(Object.entries(PLACES))('an echo %s', (_place, build) => {
   it('follows a tempo change with Sync on', async () => {
     const node = await build(echo());
     expect(time(node)).toBeCloseTo(note(120), 3);
-    engine.setBPM(100);
+    await setTempo(100);
     expect(time(node)).toBeCloseTo(note(100), 3);
   }, 60_000);
 
   it('keeps its own time with Sync off', async () => {
     const node = await build(echo({ bpmSync: 0 }));
-    engine.setBPM(100);
+    await setTempo(100);
     expect(time(node)).toBeCloseTo(0.7, 3);
   }, 60_000);
 });

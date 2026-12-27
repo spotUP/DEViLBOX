@@ -27,6 +27,7 @@ import { createEffect } from '../factories/EffectFactory';
 import { dubSendToGain, storedDubSendGains } from '@/lib/dub/dubSendCurve';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { applyEffectParametersDiff, setEffectWet } from './EffectParameterEngine';
+import { changedEffectParameters } from './liveEffectParameters';
 import { PerChannelDubFx } from '../dub/PerChannelDubFx';
 import { ChannelShapeStage } from '../dub/ChannelShapeStage';
 import { DubChannelLifecycle, type DubChannelAction } from '@/lib/dub/dubChannelLifecycle';
@@ -1864,13 +1865,7 @@ export class ChannelRoutedEffectsManager {
     if (config.wet !== slot.effectConfigs[effectIndex].wet) setEffectWet(node, config.wet / 100);
 
     // Apply parameter diff
-    const prevConfig = slot.effectConfigs[effectIndex];
-    const changed: Record<string, number | string> = {};
-    for (const [key, value] of Object.entries(config.parameters)) {
-      if (prevConfig.parameters[key] !== value) {
-        changed[key] = value;
-      }
-    }
+    const changed = changedEffectParameters(slot.effectConfigs[effectIndex], config);
     if (Object.keys(changed).length > 0) {
       applyEffectParametersDiff(node as Tone.ToneAudioNode, config.type, changed);
     }

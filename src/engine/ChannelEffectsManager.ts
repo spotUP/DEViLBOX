@@ -15,6 +15,7 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { createEffect } from './factories/EffectFactory';
 import { tellEffectNotLoaded } from './factories/effectLoadNotice';
 import { applyEffectParametersDiff, setEffectWet } from './tone/EffectParameterEngine';
+import { changedEffectParameters } from './tone/liveEffectParameters';
 import { connectAudio } from './tone/connectAudio';
 import { MAX_INSERT_EFFECTS } from '@/lib/mixer/mixerRouting';
 
@@ -211,12 +212,7 @@ class ChannelEffectsManager {
     }
 
     // Compute changed parameters
-    const changedParams: Record<string, number | string> = {};
-    for (const [key, value] of Object.entries(config.parameters)) {
-      if (prevConfig.parameters[key] !== value) {
-        changedParams[key] = value;
-      }
-    }
+    const changedParams = changedEffectParameters(prevConfig, config);
 
     // Re-wire sidechain routing if sidechainSource changed
     if ('sidechainSource' in changedParams && 'getSidechainInput' in effect.node) {

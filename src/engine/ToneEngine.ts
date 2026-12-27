@@ -63,7 +63,6 @@ import { globalSingleton, clearGlobalSingleton } from '@utils/globalSingleton';
 import { SAFETY_LIMITER, makeupCancelGain, createToneSafetyLimiter } from './dj/djLimiter';
 import { VinylNoiseEffect } from './effects/VinylNoiseEffect';
 import { TumultEffect } from './effects/TumultEffect';
-import { isEffectBpmSynced, getEffectSyncDivision, computeSyncedValue, SYNCABLE_EFFECT_PARAMS } from './bpmSync';
 import { kontaktBridge } from './kontakt/KontaktBridge';
 
 /** Returns true for synthTypes that route MIDI through the AU bridge (Kontakt, generic AU plugins). */
@@ -103,7 +102,8 @@ import { getNormalizedVolume } from './factories/volumeNormalization';
 import { setInstrumentVolumeOn, restoreInstrumentOutputGain, fadeOutThenRestoreInstrumentOutput } from './instrumentOutputLevel';
 
 // Extracted modules
-import { applyEffectParametersDiff as _applyEffectParamsDiff, applyBpmSyncedParam as _applyBpmSyncedParam } from './tone/EffectParameterEngine';
+import { applyEffectParametersDiff as _applyEffectParamsDiff } from './tone/EffectParameterEngine';
+import { followTempo } from './tone/liveEffectParameters';
 import { applyFurnaceSynthEffect as _applyFurnaceSynthEffect } from './tone/FurnaceEffects';
 import { MetronomeManager } from './tone/Metronome';
 import { AutoGainController } from './tone/AutoGainController';
@@ -5868,6 +5868,7 @@ export class ToneEngine {
 
   public updateMasterEffectParams(effectId: string, config: EffectConfig): void {
     _updateMasterEffectParams(this._masterFxCtx, effectId, config);
+    getDJEngineIfActive()?.mixer.updateEffectParams(config);
   }
 
   /** Lane playback ramp on one master effect parameter (see MasterEffectsChain). */
@@ -5886,44 +5887,14 @@ export class ToneEngine {
     _applyEffectParamsDiff(node, type, changed);
   }
 
-  private applyBpmSyncedParam(node: Tone.ToneAudioNode, effectType: string, paramKey: string, value: number): void {
-    _applyBpmSyncedParam(node, effectType, paramKey, value);
-  }
-
+  /** The DJ mixer is not here: it follows the deck that is heard, by itself. */
   public async updateBpmSyncedEffects(bpm: number): Promise<void> {
-    const follow = (node: Tone.ToneAudioNode, config: EffectConfig): void => {
-      if (!config.parameters || !isEffectBpmSynced(config.parameters)) return;
-      const division = getEffectSyncDivision(config.parameters);
-      for (const entry of SYNCABLE_EFFECT_PARAMS[config.type] ?? []) {
-        this.applyBpmSyncedParam(node, config.type, entry.param, computeSyncedValue(bpm, division, entry.unit));
-      }
-    };
-
-    // 1. Master effects, and every other place that builds effects of its own
+    const follow = (node: Tone.ToneAudioNode, config: EffectConfig): void => followTempo(node, config, bpm);
     this.masterEffectConfigs.forEach(({ node, config }) => follow(node, config));
-    for (const holder of [getChannelRoutedEffectsManager(), getChannelEffectsManager(), getDrumPadEngine(), getDJEngineIfActive()?.mixer]) {
+    // The settings the nodes hold, not the instrument store's: the store is written a frame after a knob moves.
+    this.instrumentEffectNodes.forEach(({ node, config }) => follow(node, config));
+    for (const holder of [getChannelRoutedEffectsManager(), getChannelEffectsManager(), getDrumPadEngine()]) {
       holder?.forEachEffect(follow);
-    }
-
-    // 2. Per-instrument effects
-    try {
-      const { useInstrumentStore } = await import('../stores/useInstrumentStore');
-      const instruments = useInstrumentStore.getState().instruments;
-
-      this.instrumentEffectChains.forEach((chain, key) => {
-        const instrumentId = instrumentIdFromKey(key);
-        const instrument = instruments.find((inst: { id: number }) => inst.id === instrumentId);
-        if (!instrument?.effects) return;
-
-        const enabledEffects = instrument.effects.filter((fx: EffectConfig) => fx.enabled);
-
-        enabledEffects.forEach((config: EffectConfig, idx: number) => {
-          if (idx >= chain.effects.length) return;
-          follow(chain.effects[idx], config);
-        });
-      });
-    } catch {
-      // Store not yet initialized — skip instrument sync
     }
   }
 

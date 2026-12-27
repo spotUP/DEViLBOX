@@ -163,6 +163,19 @@ export function getActiveBpm(): number {
   } catch { return 120; }
 }
 
+/** Calls back when getActiveBpm changes, from the decks or the transport; returns the way to stop. */
+export function onActiveBpmChange(callback: () => void): () => void {
+  let last = getActiveBpm();
+  const check = (): void => {
+    const bpm = getActiveBpm();
+    if (bpm === last) return;
+    last = bpm;
+    callback();
+  };
+  const offs = [useTransportStore.subscribe(check), useDJStore.subscribe(check)];
+  return () => offs.forEach((off) => off());
+}
+
 /**
  * Compute seconds until the next beat-subdivision boundary for the given
  * deck, given a pre-computed phase info. Returns `null` when no beat grid
