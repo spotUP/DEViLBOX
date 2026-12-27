@@ -88,3 +88,17 @@ it('the parts keep their own frame on every edge they do not share', () => {
   expect(border('left', well)).toBe(2);
   expect(border('right', well)).toBe(2);
 });
+
+// The "+" / row-label cell right of SEQ (head of the row-number column). Measured in the page, bevel look: border-r
+// 2 px plus the divider's inset half = 4 px, beside channel cells with 2 px (they are left out of the divider rule).
+it('the head of the row-number column has the same single right edge as the channel cells', () => {
+  const at = tokens.indexOf('):not(', tokens.indexOf('Side-border separators'));
+  const leftAlone = tokens.slice(at, tokens.indexOf(') {', at));
+  expect(leftAlone).toContain('[data-channel-header]');
+  expect(leftAlone).toContain('[data-gutter-head]');
+  // Both header rows of the pattern editor (format mode and tracker mode) mark the cell that holds the gutter head.
+  const editor = readFileSync('src/components/tracker/PatternEditorCanvas.tsx', 'utf8');
+  const cells = [...editor.matchAll(/<div[^>]*>\s*\{gutterHead\}/g)].map((match) => match[0]);
+  expect(cells).toHaveLength(2);
+  for (const cell of cells) expect(cell).toMatch(/data-gutter-head[\s\S]*border-r /);
+});

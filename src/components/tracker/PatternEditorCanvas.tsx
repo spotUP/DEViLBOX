@@ -3688,6 +3688,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               {/* Row 1: channel headers — full controls for pattern channels, label-only for synthetic */}
               <div className="flex h-[28px]">
                 <div
+                  data-gutter-head
                   className="flex-shrink-0 overflow-hidden border-r border-dark-border flex items-center justify-center text-text-muted text-xs font-medium"
                   style={{ width: lnwPx }}
                 >
@@ -3864,7 +3865,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             <div className="flex-shrink-0 bg-dark-bgTertiary border-dark-border z-20 relative h-[28px]">
               <div className="flex h-full">
               {/* Row number column header */}
-              <div className="flex-shrink-0 overflow-hidden text-text-muted text-xs font-medium text-center border-r border-dark-border flex items-center justify-center"
+              <div data-gutter-head className="flex-shrink-0 overflow-hidden text-text-muted text-xs font-medium text-center border-r border-dark-border flex items-center justify-center"
                    style={{ width: lnwPx }}>
                 {gutterHead}
               </div>

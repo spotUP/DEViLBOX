@@ -328,6 +328,8 @@
  * Left alone: rows of a dense table ([data-dense-rows]: the 4px groove covers their text), real boxes (full border), controls, parts with their own bevel, accent / transparent /
  * inline-coloured borders. ProTracker 2.3 (panelBevel) also skips surfaces: they carry the panel frame.
  * Tailwind's ring and shadow layers are kept behind the groove.
+ * The head of the row-number column ([data-gutter-head]) stands in the channel header row: one 2px edge like the
+ * channel cells beside it, not the 4px groove (owner 2026-12-27).
  * shortcut: the light half is an inset shadow, so a child with its own background flush against
  * that edge covers it; switch to a pseudo-element line if such a spot is reported.
  */
@@ -345,7 +347,7 @@
   :is([class~="divide-x"], [class~="divide-y"]) > :not([hidden]) ~ :not([hidden])
 ):not(
   button, input, textarea, select, [class~="border"], [class~="border-2"], [style*="border"],
-  [data-ui], [data-navbar], .ft2-toolbar, .ft2-numeric-value, [data-channel-header], [role="tab"],
+  [data-ui], [data-navbar], .ft2-toolbar, .ft2-numeric-value, [data-channel-header], [data-gutter-head], [role="tab"],
   [data-order-list], [data-order-list] *, [data-dense-rows] *,
   [class*="border-accent"], [class*="border-transparent"], [class*="border-current"], [class*="border-["], [class*="border-dark-bg"]
 ) {
