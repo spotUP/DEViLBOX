@@ -85,8 +85,26 @@ it('the parts keep their own frame on every edge they do not share', () => {
   expect(border('right', header)).toBe(2);
   expect(border('bottom', header)).toBe(2);
   for (const side of SIDES) expect(border(side, addButton), `+ ${side}`).toBe(2);
-  expect(border('left', well)).toBe(2);
   expect(border('right', well)).toBe(2);
+});
+
+// SEQ-LIST-FRAME-TOO-THICK (owner 2026-12-27: "the fram around the sq editor is too thick"). Measured in the page: the
+// row box had 2 px side borders in the sunken field colours plus the 1 px inset pair of a field, inside a panel that
+// already has its edges.
+it('the rows of the order list have one edge towards the grid, no field frame and no inset bevel', () => {
+  const flushWell = [...well, block(look, `${FLUSH} [data-order-host] [data-order-list] > [data-order-rows]`)];
+  expect(border('right', flushWell)).toBe(2);
+  expect(border('left', flushWell), 'left: the rail groove is the edge').toBe(0);
+  expect(border('left', well), 'with a gap around the panels the rows keep their left edge').toBe(2);
+  expect(well.join('')).not.toContain('box-shadow');
+  expect(well.join('')).not.toContain('--ft-input-border');
+  // same edge colours as the header and the add button, so the side lines run through
+  expect(well[0]).toContain('border-color: var(--ft-control-border)');
+  expect(framedPart).toContain('border-color: var(--ft-control-border)');
+  // sibling: the instrument list keeps its sunken frame, without the extra inset line
+  const instruments = block(look, `${BEVEL} [data-instrument-list]`);
+  expect(instruments).toContain('border: var(--ft-border) solid');
+  expect(instruments).not.toContain('box-shadow');
 });
 
 // The "+" / row-label cell right of SEQ (head of the row-number column). Measured in the page, bevel look: border-r

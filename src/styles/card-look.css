@@ -354,10 +354,12 @@
 [data-format-treatments~="bevel"] [data-order-list] > button:active {
   border-color: var(--ft-control-border-active);
 }
+/* The rows are part of the list panel, not a field in it (owner 2026-12-27: "the fram around the sq editor is too
+ * thick"): no sunken frame and no inset bevel, only the side edges of the header and the add button carried on in
+ * the same colours. */
 [data-format-treatments~="bevel"] [data-order-list] > [data-order-rows] {
   border: var(--ft-border) solid;
-  border-color: var(--ft-input-border);
-  box-shadow: var(--ft-input-shadow);
+  border-color: var(--ft-control-border);
 }
 /*
  * One line per shared edge (owner 2026-12-27: "the SEQ and + header/button has thicker borders than anything
@@ -385,6 +387,10 @@
 }
 [data-format-treatments~="bevel"]:not([data-format-treatments~="panelGap"], [data-format-device]) [data-order-host] [data-order-list] > div:first-child {
   border-top-width: 0;
+}
+/* Flush in the editor row the rail's groove is the left edge of the rows: one edge is left, the one towards the grid. */
+[data-format-treatments~="bevel"]:not([data-format-treatments~="panelGap"], [data-format-device]) [data-order-host] [data-order-list] > [data-order-rows] {
+  border-left-width: 0;
 }
 [data-format-treatments~="bevel"] [data-order-list] [draggable] {
   border-bottom-color: transparent;
@@ -417,9 +423,9 @@
  * wrappers, which paint nothing. Before `sideList`: a card's own list colours win.
  */
 [data-format-treatments~="bevel"] [data-instrument-list] {
+  /* the full border is the bevel; the inset pair is for 1px parts and made this frame a third line thicker */
   border: var(--ft-border) solid;
   border-color: var(--ft-input-border);
-  box-shadow: var(--ft-input-shadow);
 }
 :is([data-format-treatments~="bevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="pixelFont"], [data-format-treatments~="panelBevel"], [data-format-device]) .instrument-list-item {
   transition: none;
