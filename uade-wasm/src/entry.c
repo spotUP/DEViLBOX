@@ -321,6 +321,14 @@ static ssize_t guarded_read(void *buf, size_t count) {
 
 /* ── WASM Exported API ──────────────────────────────────────────────────── */
 
+/* The core makes one frame per 1/rate s of Amiga time at any rate, so the caller's own rate goes in: a fixed 48000 here
+ * played songs an octave up on a 96 kHz device. */
+static void set_output_rate(struct uade_config *cfg) {
+    char hz[16];
+    snprintf(hz, sizeof hz, "%d", s_sample_rate);
+    uade_config_set_option(cfg, UC_FREQUENCY, hz);
+}
+
 EMSCRIPTEN_KEEPALIVE
 int uade_wasm_init(int sample_rate) {
     s_sample_rate = (sample_rate > 0) ? sample_rate : 44100;
@@ -333,7 +341,7 @@ int uade_wasm_init(int sample_rate) {
     if (!cfg) return -1;
 
     uade_config_set_option(cfg, UC_BASE_DIR, "/uade");
-    uade_config_set_option(cfg, UC_FREQUENCY, s_sample_rate == 44100 ? "44100" : "48000");
+    set_output_rate(cfg);
     uade_config_set_option(cfg, UC_PANNING_VALUE, "1.0"); /* Full mono — mix all channels to center */
     /* DEViLBOX plays one tune at a time (tunes are switched live): a tune that ends must loop on itself, never advance
      * to the next subsong (uadestate.c WAIT_SUBSONG_CHANGE -> uade_next_subsong). uade_wasm_set_one_subsong can still
@@ -1019,8 +1027,7 @@ int uade_wasm_full_reset(void) {
     if (!cfg) return -1;
 
     uade_config_set_option(cfg, UC_BASE_DIR, "/uade");
-    uade_config_set_option(cfg, UC_FREQUENCY,
-        s_sample_rate == 44100 ? "44100" : "48000");
+    set_output_rate(cfg);
     uade_config_set_option(cfg, UC_PANNING_VALUE, "1.0");
     /* Same as uade_wasm_init: the new state must also play one tune at a time. Without this every load that runs a
      * reset (the worklet's short-scan load, any load after a render) let a tune that ends advance to the next subsong. */
