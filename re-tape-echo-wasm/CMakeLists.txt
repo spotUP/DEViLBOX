@@ -24,7 +24,8 @@ target_link_options(RETapeEcho PRIVATE
   "SHELL:-s EXPORT_NAME='createRETapeEcho'"
   "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_re_tape_echo_create','_re_tape_echo_destroy','_re_tape_echo_process','_re_tape_echo_set_mode','_re_tape_echo_set_repeat_rate','_re_tape_echo_set_intensity','_re_tape_echo_set_echo_volume','_re_tape_echo_set_wow','_re_tape_echo_set_flutter','_re_tape_echo_set_dirt','_re_tape_echo_set_input_bleed','_re_tape_echo_set_loop_amount','_re_tape_echo_set_playhead_filter']"
   "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap']"
-  "SHELL:-s ALLOW_MEMORY_GROWTH=0"
+  # One module serves every instance in the audio context (4.5 MB each): fixed memory ran out at the 4th
+  "SHELL:-s ALLOW_MEMORY_GROWTH=1"
   "SHELL:-s INITIAL_MEMORY=16777216"
   "SHELL:-s ENVIRONMENT='web,worker'"
   "SHELL:-s FILESYSTEM=0"
