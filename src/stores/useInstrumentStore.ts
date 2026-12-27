@@ -1409,7 +1409,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
                 replayer.unmarkInstrumentReplaced(id);
               }
             }
-          } catch { /* replayer not initialized yet */ }
+          } catch (error) {
+            console.error('[InstrumentStore] The edited instrument did not reach the playing song:', error);
+          }
         }
       }
     },

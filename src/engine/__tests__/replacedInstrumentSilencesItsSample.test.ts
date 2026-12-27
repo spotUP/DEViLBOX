@@ -4,7 +4,7 @@
  * already one in the opened song, and changed while the song plays. Real replayer, stub engine.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { TrackerReplayer } from '../TrackerReplayer';
+import { TrackerReplayer, getTrackerReplayer } from '../TrackerReplayer';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import type { TrackerSong } from '../TrackerReplayer';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -71,5 +71,33 @@ describe('libopenmpt is told which instruments a synth replaced', () => {
     await deck.play();
     expect(startedWith()).toEqual([]);
     deck.stop();
+  });
+
+  // HYBRID-LIVE-SWAP-FROZEN-SONG: the live song holds the store's own frozen array, and writing into it threw.
+  it('when the type changes in the store, whose instruments are frozen', async () => {
+    useInstrumentStore.getState().loadInstruments([instruments[0], { ...instruments[0], id: 2 }]);
+    await Promise.resolve();
+    const own = useInstrumentStore.getState().instruments;
+    expect(Object.isFrozen(own)).toBe(true);
+    const replayer = getTrackerReplayer();
+    replayer.loadSong(song(own));
+    await replayer.play();
+    expect(startedWith()).toEqual([]);
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    useInstrumentStore.getState().updateInstrument(1, { synthType: 'MonoSynth' });
+    expect(replayer.getSong()!.instruments.map((i) => i.synthType)).toEqual(['MonoSynth', 'Sampler']);
+    expect(stub.setSilentInstruments).toHaveBeenLastCalledWith([1]);
+    expect(replayer.loadedInstruments, 'what the engine loaded').toBe(own);
+    useInstrumentStore.getState().updateInstrument(1, { synthType: 'Sampler' });
+    expect(stub.setSilentInstruments).toHaveBeenLastCalledWith([]);
+    expect(reported.mock.calls.filter(([text]) => String(text).includes('playing song'))).toEqual([]);
+
+    const fault = new TypeError('a fault in the replayer');
+    vi.spyOn(replayer, 'updateInstrument').mockImplementationOnce(() => { throw fault; });
+    useInstrumentStore.getState().updateInstrument(1, { synthType: 'FMSynth' });
+    expect(reported).toHaveBeenCalledWith(expect.stringContaining('playing song'), fault);
+    reported.mockRestore();
+    replayer.stop();
   });
 });

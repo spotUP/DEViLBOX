@@ -741,6 +741,8 @@ import { sunVoxNotesThroughMultiSynth } from '@engine/sunvox-modular/songNoteRou
 export class TrackerReplayer {
   // Song data
   private song: TrackerSong | null = null;
+  /** The instruments the song was loaded with; song.instruments follows the edits. */
+  loadedInstruments: readonly InstrumentConfig[] = [];
   // Format-dispatching pattern accessor (for native Furnace/Hively data)
   private accessor = new PatternAccessor();
 
@@ -1231,13 +1233,8 @@ export class TrackerReplayer {
    *  Called when the user replaces/edits an instrument while a song is loaded. */
   updateInstrument(config: InstrumentConfig): void {
     this.instrumentMap.set(config.id, config);
-    // Also update the song.instruments array so channel state refs stay current
-    if (this.song) {
-      const idx = this.song.instruments.findIndex(i => i.id === config.id);
-      if (idx >= 0) {
-        this.song.instruments[idx] = config;
-      }
-    }
+    // The song's list too, as a new array: it may be the store's own, which is frozen.
+    if (this.song) this.song.instruments = this.song.instruments.map(i => (i.id === config.id ? config : i));
   }
 
   /** Whether a WASM engine handles playback (forcePosition is meaningless) */
@@ -2704,6 +2701,7 @@ export class TrackerReplayer {
       releaseLoadedSongEngine();
       this._isolationTune = null;
     }
+    this.loadedInstruments = song.instruments;
     this._hasPlayedOnce = false;
     this._replacedInstruments.clear();
     this._activeWasmEngine = null;

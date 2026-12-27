@@ -129,10 +129,11 @@ const hybridRenderingNow = (): string => hybridRenderingKey(useInstrumentStore.g
 /** The engine takes an edited module at the playing position. The others reload the song, which restarts or stops it. */
 function reexportKeepsPosition(): boolean {
   try {
-    const song = peekTrackerReplayer()?.getSong();
+    const replayer = peekTrackerReplayer();
+    const song = replayer?.getSong();
     const formatId = song?.uadePatternLayout?.formatId;
     // A frozen instrument is rendered at load, in silence: once, when the edit rests.
-    if (song && formatId === 'amigaHybrid') return hybridRenderingNow() === (_hybridRendering.get(song) ?? hybridRenderingKey(song.instruments, song.amigaHybridFileData));
+    if (song && formatId === 'amigaHybrid') return hybridRenderingNow() === (_hybridRendering.get(song) ?? hybridRenderingKey(replayer!.loadedInstruments, song.amigaHybridFileData));
     return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys');
   } catch { return false; /* replayer not initialized */ }
 }

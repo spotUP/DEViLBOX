@@ -33,9 +33,15 @@ vi.mock('@components/controls/Knob', () => ({
 }));
 
 /** The replayer as it is once the song has played: the edit route sends nothing without one. */
-const replayer = vi.hoisted(() => ({ song: null as unknown }));
+const replayer = vi.hoisted(() => {
+  let song: unknown = null;
+  return { loadedInstruments: [] as unknown[], get song() { return song; }, set song(s: unknown) { song = s; this.loadedInstruments = (s as { instruments: unknown[] } | null)?.instruments ?? []; } };
+});
 vi.mock('@engine/TrackerReplayer', () => {
-  const peek = () => (replayer.song ? { getSong: () => replayer.song } : null);
+  const peek = () => (replayer.song ? {
+    getSong: () => replayer.song, loadedInstruments: replayer.loadedInstruments, markInstrumentReplaced() {}, unmarkInstrumentReplaced() {},
+    updateInstrument: (c: { id: number }) => { const s = replayer.song as { instruments: Array<{ id: number }> }; s.instruments = s.instruments.map((i) => (i.id === c.id ? c : i)); },
+  } : null);
   return { peekTrackerReplayer: peek, getTrackerReplayer: peek };
 });
 vi.mock('@/utils/audio-context', async (original) => ({ ...(await original<object>()), getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }) }) }));
@@ -504,6 +510,21 @@ describe('frozen instruments', () => {
     expect(swapped.length).toBe(1);
     await turn(0); // Volume: live
     expect(swapped.length).toBeGreaterThan(3);
+  }, 60000);
+
+  it('the first turned knob of the rendering waits for its rest too', async () => {
+    await open(SONG);
+    edit(2, { kind: 3, frozen: FROZEN });
+    await new Promise((r) => setTimeout(r, 1500)); // the send of the edit above
+    replayer.song = { ...await parseAmigaHybridFile(file(), 'x.hyb'), instruments: useInstrumentStore.getState().instruments };
+    const swapped: number[] = [];
+    vi.spyOn(AmigaHybridEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(AmigaHybridEngine, 'getInstance').mockReturnValue({ swapModule: () => { swapped.push(Date.now()); } } as unknown as AmigaHybridEngine);
+    useTransportStore.setState({ isPlaying: true });
+    const turned = Date.now();
+    edit(2, { params: config(2).params.map((b, i) => (i === 44 ? b + 1 : b)) });
+    await vi.waitFor(() => expect(swapped.length).toBe(1), { timeout: 5000 });
+    expect(swapped[0]).toBeGreaterThanOrEqual(turned + 250);
   }, 60000);
 
   it('a held key hears a turned knob of the rendering once, a live one at once', async () => {
