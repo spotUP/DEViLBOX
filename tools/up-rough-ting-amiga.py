@@ -1,0 +1,352 @@
+#!/usr/bin/env python3.11
+"""Up Rough Ting on the Amiga (up-rough-ting/amiga): make the test kit, build the engine test disk, and compare its sound with the browser's.
+
+  python3.11 tools/up-rough-ting-amiga.py --work DIR --adf OUT.adf     the disk, its sizes, and what the screen shows
+  python3.11 tools/up-rough-ting-amiga.py --work DIR --check           also the check; compiles Musashi with emcc, so through buildq
+  python3.11 tools/up-rough-ting-amiga.py --work DIR --check --break   the check with the pads of the disk's program struck a little softer: must fail
+
+The check runs the program bytes of the disk on the Musashi host (musashi-host/tools/hy_cli.c): its own relocation, its own C code as
+the 68060 gets it, its own core. The other side is the same C as wasm on the browser's 68k host (tg_check.c). Both get the same keys
+before the same blocks: the song, single pads, test voices, every effect. PASS: every byte for Paula is equal.
+It says nothing about speed: Musashi does not count a 68060's cycles. Needs m68k-elf-gcc, vasmm68k_mot; for --check emcc, node, cc.
+"""
+import argparse, math, os, random, re, struct, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE, CORE, HYBRID = (os.path.join(ROOT, p) for p in ("up-rough-ting/amiga", "up-rough-ting/core", "amiga-hybrid/core"))
+MUSASHI, HOST, RUNTIME = (os.path.join(ROOT, p) for p in ("third-party/musashi", "musashi-host", "tools/asm68k-to-c/runtime"))
+KIT_SOURCES = [os.path.join(CORE, f + ".c") for f in ("ur_kit", "ur_fx", "ur_live", "ur_punch", "ur_voice")]
+BLOCK, RATE, ADF_SIZE, IMG_DISK = 572, 28604, 901120, 1024
+IMG_BASE, CHIP_BASE, CHIP_LEN, RELOCS_ROOM = 0x100000, 0x40000, 0x7200, 0x4000
+SCREEN, FONT_FIRST = 0x2000, 32
+MOVE, SETUP, PRESS, BLOCKS, PICTURE, MEMORY, SUM = (IMG_BASE + 16 + 4 * i for i in range(7))  # tg_head.s
+MOVED, ARENA, FILE, OUT = 0x200010, 0x300000, 0x500000, 0x5A0000  # where the check puts the program, its memory, the kit and the sound
+
+# --- the kit: every sound is made here, none is from a pack ---
+
+
+def shape(seconds, wave):
+    """8-bit samples of wave(t), -1 to 1, with a short way down at the end."""
+    n = int(seconds * RATE)
+    return bytes(max(-127, min(127, round(127 * wave(i / RATE) * min(1, (n - i) / 200)))) & 255 for i in range(n))
+
+
+def kit():
+    rnd = random.Random(1)
+    noise = lambda: rnd.uniform(-1, 1)
+    sine = lambda f, t: math.sin(2 * math.pi * f * t)
+    saw = lambda f, t, top: sum(sine(f * n, t) / n for n in range(1, top)) * 0.55
+    fall = lambda t, k: math.exp(-t * k)
+    metal = lambda t: sum(1 if sine(f, t) > 0 else -1 for f in (2050, 3040, 3690, 5220, 5400, 8000)) / 6
+    tones = [(130.5, 1), (131, .8), (261, .5), (391.5, .3), (522.5, .2), (653, .12)]  # whole numbers of waves in two seconds: no click
+    tone = bytes(round(127 * sum(a * sine(f, i / RATE) for f, a in tones) / 3) & 255 for i in range(2 * RATE))
+    sounds = [
+        shape(.35, lambda t: sine(48 * t + 11 * (1 - fall(t, 30)), 1) * fall(t, 8)),
+        shape(.25, lambda t: (.6 * noise() + .5 * sine(190, t)) * fall(t, 16)),
+        shape(.06, lambda t: (.5 * metal(t) + .4 * noise()) * fall(t, 60)),
+        shape(.4, lambda t: (.5 * metal(t) + .4 * noise()) * fall(t, 9)),
+        shape(.25, lambda t: noise() * .8 * (fall(t, 14) if t > .03 else fall(t % .01, 200))),
+        shape(.2, lambda t: sine(800, t) * .7 * fall(t, 40)),
+        shape(.3, lambda t: (sine(560, t) + sine(845, t)) * .4 * fall(t, 12)),
+        shape(.4, lambda t: sine(110 * t + 5 * (1 - fall(t, 15)), 1) * .8 * fall(t, 7)),
+        shape(.4, lambda t: sine(170 * t + 6 * (1 - fall(t, 15)), 1) * .8 * fall(t, 7)),
+        shape(.07, lambda t: noise() * .5 * fall(t, 45)),
+        shape(1.2, lambda t: metal(t) * .5 * fall(t, 3)),
+        shape(.8, lambda t: noise() * .6 * t / .8),
+        shape(1.2, lambda t: saw(65.41, t, 2 + int(24 * fall(t, 5))) * .8),                      # C-2, the bass
+        shape(1.0, lambda t: (saw(261.63, t, 12) + saw(262.9, t, 12)) * .45 * fall(t, 4)),      # C-4, the stab
+        tone,
+    ]
+    PAD, GROUP, MASTER = 0, 1, 2
+    SOUND, AMPLITUDE, PITCH, MODE, PAN, ROOT_NOTE, SEND = 0, 1, 2, 3, 4, 13, 5  # ur_params.h
+    KEY, LOOP = 1, 3
+    controls = [(MASTER, 0, 1, 12502), (GROUP, 0, SEND, 24), (GROUP, 1, SEND, 70), (GROUP, 2, SEND, 0), (GROUP, 3, SEND, 128)]
+    for i in range(12):
+        controls += [(PAD, i, SOUND, i + 1), (PAD, i, PAN, (0, 0, 5, 5, -4, -7, 7, -8, 8, 6, 0, 0)[i])]
+        bass = i < 6
+        controls += [(PAD, 12 + i, SOUND, 13 if bass else 14), (PAD, 12 + i, MODE, KEY), (PAD, 12 + i, ROOT_NOTE, 36 if bass else 60),
+                     (PAD, 12 + i, PITCH, 100 * (0, 3, 5, 7, 10, 12)[i % 6]), (PAD, 12 + i, AMPLITUDE, 80 if bass else 45)]
+        for group in (2, 3):  # twelve pitches of one loop: the resampler works in each voice
+            controls += [(PAD, 12 * group + i, SOUND, 15), (PAD, 12 * group + i, MODE, LOOP), (PAD, 12 * group + i, AMPLITUDE, 30),
+                         (PAD, 12 * group + i, PITCH, 100 * (0, 7, 3, 10, 12, 5, -5, 2, -2, 9, -9, -12)[i]), (PAD, 12 * group + i, PAN, (-12, 12, -6, 6)[i % 4])]
+    data = struct.pack(">4sHH", b"URTK", len(controls), len(sounds))
+    data += b"".join(struct.pack(">4Bi", block, index, number, 0, value) for block, index, number, value in controls)
+    for i, s in enumerate(sounds):
+        data += struct.pack(">HHI", i + 1, RATE, len(s)) + s + bytes(-len(s) % 4)
+    return data
+
+
+# --- the disk ---
+
+
+def run(*args, **more):
+    return subprocess.run([str(a) for a in args], check=True, **more)
+
+
+def vasm(out, src, *args):
+    run("vasmm68k_mot", "-quiet", *args, "-o", out, src, cwd=os.path.dirname(src))
+    return open(out, "rb").read()
+
+
+def checksum(data):
+    """As tg_sum."""
+    total = 0x811C9DC5
+    for (word,) in struct.iter_unpack(">I", data + bytes(-len(data) % 4)):
+        total = (total ^ word) * 16777619 & 0xFFFFFFFF
+    return total
+
+
+def core_offsets(work):
+    probe = os.path.join(work, "offsets.s")
+    with open(probe, "w") as f:
+        f.write(' include "hy_core.s"\n even\n dc.l hs_voices,hv_sizeof\n')
+    voices, size = struct.unpack(">2I", vasm(os.path.join(work, "offsets.bin"), probe, "-m68020", "-no-opt", "-Fbin", "-I" + HYBRID)[-8:])
+    return ["-DHS_VOICES=%d" % voices, "-DHV_SIZE=%d" % size]
+
+
+RARE = ("movep", "cas2", "chk2", "cmp2")
+
+
+def missing_instructions(work, elf, listings, libgcc):
+    """What a 68060 only does through 68060.library: a product or dividend of 64 bits, movep, cas2, chk2, cmp2.
+    A jump table in the code reads as movep, so those names are looked for in what the compiler wrote, not in the linked bytes."""
+    symbols = dict(reversed(line.split()[::2]) for line in run("m68k-elf-nm", elf, capture_output=True, text=True).stdout.splitlines() if len(line.split()) == 3)
+    first = int(symbols["tg_code"], 16)
+    code = run("m68k-elf-objdump", "-d", "--start-address=%d" % first, "--stop-address=%d" % int(symbols["tg_code_end"], 16), elf, capture_output=True, text=True).stdout
+    found = []
+    for line in code.splitlines():
+        part = line.split("\t")
+        if len(part) < 3:
+            continue
+        words = [int(w, 16) for w in part[1].split()]
+        if words[0] & 0xFF80 == 0x4C00 and words[1] & 0x400:
+            found.append(line)
+    linked = set(re.findall(r"libgcc\.a\(([^)]+)\)", open(os.path.join(work, "tg.map")).read()))
+    members = run("m68k-elf-objdump", "-d", libgcc, capture_output=True, text=True).stdout
+    library = "\n".join(m for m in re.split(r"\n(?=\S+:\s+file format)", members) if m.strip().split(":")[0] in linked)
+    assert linked and library.count("file format") == len(linked)
+    for text in [open(os.path.join(work, name)).read() for name in listings] + [library]:
+        found += [line for line in text.splitlines() if any("\t" + w in line for w in RARE)]
+    assert code.count("\t") > 10000, "no code was looked at"
+    for name in sorted(os.listdir(HYBRID)):
+        if name.startswith("hy_") and name.endswith((".s", ".i")):
+            for line in open(os.path.join(HYBRID, name)):
+                line = line.split(";")[0].lower()
+                if any(w in line for w in RARE) or any("d%d:d" % i in line for i in range(8)):
+                    found.append(name + ": " + line.strip())
+    return found
+
+
+def link(work):
+    core = vasm(os.path.join(work, "hy_core.bin"), os.path.join(HYBRID, "hy_core.s"), "-m68020", "-no-opt", "-Fbin")
+    vasm(os.path.join(work, "tg_head.o"), os.path.join(HERE, "tg_head.s"), "-m68060", "-Felf", "-I" + work,
+         "-I" + os.path.join(ROOT, "amiga-hybrid/amiga"), "-I" + os.path.join(ROOT, "third-party/amiga-adf/amiga"))
+    flags = ["-std=c99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
+             "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-DCHIP_BASE=%d" % CHIP_BASE, "-I" + HERE, "-I" + CORE, *core_offsets(work)]
+    objects = []
+    for src in [os.path.join(HERE, "tg_main.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES]:
+        objects.append(os.path.basename(src)[:-2] + ".o")
+        listing = os.path.join(work, objects[-1][:-1] + "s")
+        run("m68k-elf-gcc", *flags, "-S", src, "-o", listing)
+        run("m68k-elf-gcc", "-m68060", "-c", listing, "-o", os.path.join(work, objects[-1]))
+    libgcc = run("m68k-elf-gcc", "-m68060", "-msoft-float", "-print-libgcc-file-name", capture_output=True, text=True).stdout.strip()
+    elf = os.path.join(work, "tg.elf")
+    run("m68k-elf-ld", "-T", os.path.join(HERE, "tg.ld"), "--defsym=IMG_BASE=%d" % IMG_BASE, "--defsym=RELOCS_ROOM=%d" % RELOCS_ROOM,
+        "--no-warn-rwx-segments", "--emit-relocs", "-Map", os.path.join(work, "tg.map"), "-o", elf, "tg_head.o", *objects, libgcc, cwd=work)
+    missing = missing_instructions(work, elf, [o[:-1] + "s" for o in objects], libgcc)
+    if missing:
+        sys.exit("a 68060 does not have:\n" + "\n".join(missing))
+    run("m68k-elf-objcopy", "-O", "binary", "-j", ".text", "-j", ".relocs", elf, os.path.join(work, "tg.bin"))
+    image = bytearray(open(os.path.join(work, "tg.bin"), "rb").read())
+    at = {n: int(a, 16) - IMG_BASE for a, _, n in (l.split() for l in run("m68k-elf-nm", elf, capture_output=True, text=True).stdout.splitlines())}
+    assert at["tg_image"] == 0 and len(image) == at["tg_image_end"]
+    places = []
+    for line in run("m68k-elf-readelf", "-rW", elf, capture_output=True, text=True).stdout.splitlines():
+        part = line.split()
+        if len(part) > 2 and part[2].startswith("R_68K_"):
+            if part[2] == "R_68K_32":
+                places.append(int(part[0], 16) - IMG_BASE)
+            elif not part[2].startswith("R_68K_PC"):
+                sys.exit("cannot move " + line)
+    places = sorted(set(places))
+    assert places and 4 + 4 * len(places) <= RELOCS_ROOM
+    for place in places:  # each must name an address of the program, or adding to it is wrong (tg_boot has tg_image - 16)
+        assert IMG_BASE - 16 <= struct.unpack_from(">I", image, place)[0] <= IMG_BASE + at["tg_end"], hex(place)
+    struct.pack_into(">%dI" % (1 + len(places)), image, at["tg_relocs"], len(places), *places)
+    sizes = dict(program=len(image), hybrid_core=len(core), c_code=at["tg_code_end"] - at["tg_code"], places=len(places), zeroed=at["tg_end"] - len(image),
+                 kit_state=int(next(l.split()[1] for l in run("m68k-elf-nm", "-S", elf, capture_output=True, text=True).stdout.splitlines() if l.endswith(" play")), 16))
+    return image, at, sizes
+
+
+def build(work, data):
+    image, at, sizes = link(work)
+    image += bytes(-len(image) % 512)
+    struct.pack_into(">3I", image, 4, len(data), IMG_DISK + len(image), checksum(data))
+    zeroed = at["tg_end"] + IMG_BASE
+    defs = dict(IMG_BASE=IMG_BASE, IMG_LEN=len(image), IMG_DISK=IMG_DISK, BSS_BASE=IMG_BASE + len(image), BSS_LEN=zeroed - IMG_BASE - len(image) & ~3,
+                CHIP_BASE=CHIP_BASE, CHIP_LEN=CHIP_LEN, ENTRY=IMG_BASE)
+    boot = bytearray(vasm(os.path.join(work, "boot.bin"), os.path.join(ROOT, "third-party/amiga-adf/adf/adf_boot.s"), "-m68000", "-Fbin",
+                          *("-D%s=%d" % kv for kv in defs.items())).ljust(1024, b"\0"))
+    total = sum(struct.unpack(">256I", boot))
+    while total >> 32:
+        total = (total & 0xFFFFFFFF) + (total >> 32)
+    struct.pack_into(">I", boot, 4, ~total & 0xFFFFFFFF)
+    used = IMG_DISK + len(image) + len(data)
+    assert len(boot) == IMG_DISK and used <= ADF_SIZE
+    sizes.update(kit=len(data), disk_used=used, room_for_kit=ADF_SIZE - IMG_DISK - len(image))
+    return (bytes(boot) + image + data).ljust(ADF_SIZE, b"\0"), sizes
+
+
+# --- the check ---
+
+
+def script():
+    """What happens before each block: raw keys. Every key kind of tg_key, every effect alone and all at once."""
+    keys, at = {}, 0
+    def then(blocks, *raw):
+        nonlocal at
+        keys.setdefault(at, []).extend(raw)
+        at += blocks
+    then(60, 0x58)                       # the song
+    then(40, 0x51)                       # with Reverb
+    then(4, 0x01, 0x02, 0x1A), then(4, 0x81, 0x82, 0x9A)  # pads over it
+    then(8, 0x45)                        # silence
+    then(6, 0x57, *[0x4C] * 5)           # five test voices
+    then(12, *[0x4C] * 7)                # twelve
+    then(4, *[0x4E] * 8)                 # eight of them to the effect
+    for effect in range(7):
+        then(8, 0x50 + effect), then(2, 0x57)
+    then(10, *range(0x50, 0x57))         # all seven
+    then(6, *[0x4F] * 4, *[0x4D] * 6)
+    then(6, 0x58), then(4, 0x45, 0x59)
+    return keys, at
+
+
+def hy_cli(work):
+    out, gen = os.path.join(work, "hy_cli"), os.path.join(work, "gen")
+    os.makedirs(gen, exist_ok=True)
+    run("cc", "-O2", "-o", os.path.join(gen, "m68kmake"), os.path.join(MUSASHI, "m68kmake.c"), stderr=subprocess.DEVNULL)
+    run(os.path.join(gen, "m68kmake"), gen, os.path.join(MUSASHI, "m68k_in.c"), stdout=subprocess.DEVNULL)
+    run("cc", "-O2", "-w", '-DMUSASHI_CNF="m68kconf_host.h"', "-DAH_RAM_SIZE=0x800000u", *include(gen), "-o", out, os.path.join(HOST, "tools/hy_cli.c"), *host_sources(gen), "-lm")
+    return out, gen
+
+
+def include(gen):
+    return ["-I" + d for d in (gen, MUSASHI, os.path.join(HOST, "src"), RUNTIME)]
+
+
+def host_sources(gen):
+    return [os.path.join(HOST, "src/amiga_host.c"), os.path.join(RUNTIME, "paula_soft.c"), os.path.join(MUSASHI, "m68kcpu.c"),
+            os.path.join(gen, "m68kops.c"), os.path.join(MUSASHI, "softfloat/softfloat.c")]
+
+
+def from_disk(work, cli, disk, data):
+    """The disk's own program in 68k memory: moved by itself, then the keys and blocks. -> sound, voices heard at the end, memory, screen text"""
+    image_length = struct.unpack_from(">I", disk, IMG_DISK + 8)[0] - IMG_DISK
+    memory = bytearray(0x800000)
+    memory[IMG_BASE:IMG_BASE + image_length] = disk[IMG_DISK:IMG_DISK + image_length]
+    memory[FILE:FILE + len(data)] = data
+    ram = os.path.join(work, "ram")
+    open(ram, "wb").write(memory)
+    moved = lambda entry: entry - IMG_BASE + MOVED
+    call = lambda entry, a0=0, a1=0, d0=0: "%x,%x,%x,0,0,0,%x,0,0" % (entry, a0, a1, d0)
+    calls = [call(MOVE, MOVED), call(moved(SUM), FILE, 0, len(data)), call(moved(SETUP), ARENA, FILE, len(data)), call(moved(MEMORY), 0, 0, 0), call(moved(MEMORY), 0, 0, 1)]
+    keys, count = script()
+    out = OUT
+    for at in range(count):
+        calls += [call(moved(PRESS), 0, 0, raw) for raw in keys.get(at, [])]
+        calls.append(call(moved(BLOCKS), out, 0, 1))
+        out += 4 * BLOCK
+    pictures = len(calls)
+    calls.append(call(moved(PICTURE), CHIP_BASE))
+    assert out < len(memory) - 0x20000
+    answers = run(cli, ram, ram, *calls, capture_output=True, text=True).stdout.splitlines()
+    d0 = [int(a.split()[0], 16) for a in answers]
+    assert len(d0) == pictures + 1 and d0[1] == checksum(data) and d0[2] == 1, "the program did not take the kit"
+    after = open(ram, "rb").read()
+    os.remove(ram)
+    return after[OUT:out], d0[3], d0[4], screen_text(after, disk)
+
+
+def screen_text(memory, disk):
+    font = {}
+    for line in open(os.path.join(ROOT, "third-party/amiga-adf/amiga/screen_font.i")):
+        if "dc.b" in line and "$" in line and len(font) < 65:
+            glyph = bytes(int(b.strip()[1:], 16) for b in line.split("dc.b")[1].split(";")[0].split(","))
+            font.setdefault(glyph, chr(FONT_FIRST + len(font)))
+    at = CHIP_BASE + SCREEN
+    return "\n".join("".join(font.get(bytes(memory[at + (row * 8 + i) * 80 + c] for i in range(8)), "?") for c in range(80)).rstrip() for row in range(22))
+
+
+def from_browser(work, gen, data):
+    core = open(os.path.join(work, "hy_core.bin"), "rb").read()
+    open(os.path.join(work, "hy_core_bin.h"), "w").write("static const unsigned char g_hy_core[] = {%s};\n" % ",".join(map(str, core)))
+    js = os.path.join(work, "tg_check.js")
+    run("emcc", "-O2", "-w", "-s", "SUPPORT_LONGJMP=wasm", '-DMUSASHI_CNF="m68kconf_host.h"', "-DAH_RAM_SIZE=0x800000u", *core_offsets(work), "-I" + work, "-I" + CORE, "-I" + HERE, *include(gen),
+        os.path.join(HERE, "tg_check.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES, *host_sources(gen),
+        "-s", "MODULARIZE=1", "-s", "ENVIRONMENT=node", "-s", "INITIAL_MEMORY=33554432", "-s", "STACK_SIZE=131072", "--no-entry",
+        "-s", "EXPORTED_FUNCTIONS=[_malloc,_tg_check_init,_tg_check_key,_tg_check_block,_tg_check_sounding]", "-s", "EXPORTED_RUNTIME_METHODS=[HEAPU8]", "-o", js)
+    keys, count = script()
+    kit_path, out = os.path.join(work, "kit.bin"), os.path.join(work, "browser.raw")
+    open(kit_path, "wb").write(data)
+    most = os.path.join(work, "run.js")
+    open(most, "w").write("""
+const fs = require('fs');
+require(%r)().then((m) => {
+  const kit = fs.readFileSync(%r), at = m._malloc(kit.length), one = m._malloc(%d), keys = %s, all = [];
+  let most = 0;
+  m.HEAPU8.set(kit, at);
+  if (!m._tg_check_init(at, kit.length)) throw new Error('the kit was refused');
+  for (let i = 0; i < %d; i++) {
+    for (const key of keys[i] ?? []) m._tg_check_key(key);
+    m._tg_check_block(one);
+    all.push(Buffer.from(m.HEAPU8.slice(one, one + %d)));
+    most = Math.max(most, m._tg_check_sounding());
+  }
+  fs.writeFileSync(%r, Buffer.concat(all));
+  console.log(most);
+});
+""" % (js, kit_path, 4 * BLOCK, str({k: v for k, v in keys.items()}), count, 4 * BLOCK, out))
+    voices = int(run("node", most, capture_output=True, text=True).stdout)
+    return open(out, "rb").read(), voices
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--work", required=True, help="folder for what is built on the way")
+    p.add_argument("--adf", help="write the disk here")
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--break", dest="broken", action="store_true")
+    a = p.parse_args()
+    a.work = os.path.abspath(a.work)
+    os.makedirs(a.work, exist_ok=True)
+    data = kit()
+    disk, sizes = build(a.work, data)
+    print(" ".join("%s=%d" % kv for kv in sizes.items()))
+    if a.adf:
+        open(a.adf, "wb").write(disk)
+    cli, gen = hy_cli(a.work)
+    if a.broken:
+        disk = bytearray(disk)
+        pea = b"\x48\x78\x00\x6e"  # pea 110: the velocity of a pad in tg_key, one less from now on
+        assert pea in disk
+        disk = disk.replace(pea, b"\x48\x78\x00\x6d")
+    ours, fixed, loaded, screen = from_disk(a.work, cli, disk, data)
+    print("memory of the kit without samples=%d, with them=%d" % (fixed, loaded))
+    print(screen)
+    if not any(ours):
+        sys.exit("FAIL: silence")
+    if a.check or a.broken:
+        theirs, voices = from_browser(a.work, gen, data)
+        _, count = script()
+        size = 4 * BLOCK
+        assert len(theirs) == len(ours) == count * size
+        heard = sum(len(set(theirs[i * size:i * size + BLOCK])) > 8 for i in range(count))  # the high bytes of the left side move
+        bad = [i for i in range(count) if ours[i * size:(i + 1) * size] != theirs[i * size:(i + 1) * size]]
+        print("blocks=%d heard=%d most_voices=%d different=%d first=%s" % (count, heard, voices, len(bad), bad[:1]))
+        if bad or heard < count * .8 or voices < 12:
+            sys.exit("FAIL")
+        print("PASS: every byte equal")
+
+
+main()
