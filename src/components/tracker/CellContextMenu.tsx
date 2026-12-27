@@ -317,7 +317,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     // NKS synth params
     const channel = patterns[currentPatternIndex]?.channels[channelIndex];
     if (channel?.instrumentId != null) {
-      const inst = useInstrumentStore.getState().instruments[channel.instrumentId];
+      const inst = useInstrumentStore.getState().getInstrument(channel.instrumentId);
       if (inst) {
         const nksParams = getNKSParametersForSynth(knobPageOf(inst))
           .filter(p => p.isAutomatable).slice(0, 8);

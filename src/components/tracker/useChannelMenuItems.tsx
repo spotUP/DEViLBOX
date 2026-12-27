@@ -65,8 +65,9 @@ export interface ChannelMenuHandlers {
   onTranspose: (channelIndex: number, semitones: number) => void;
   onHumanize: (channelIndex: number) => void;
   onInterpolate: (channelIndex: number) => void;
-  onAcidGenerator: (channelIndex: number) => void;
-  onRandomize: (channelIndex: number) => void;
+  /** Absent in the format views: the two dialogs write tracker notes, volumes and effects into the tracker pattern, not the format's own cells. */
+  onAcidGenerator?: (channelIndex: number) => void;
+  onRandomize?: (channelIndex: number) => void;
   onToggleCollapse?: (channelIndex: number) => void;
   onReverseVisual?: (channelIndex: number) => void;
   onPolyrhythm?: (channelIndex: number) => void;
@@ -84,6 +85,8 @@ export interface ChannelMenuHandlers {
 
 /** Same cap as the header "+" button (PatternEditorCanvas showAddChannel). */
 export const MAX_CHANNELS = 16;
+
+const TRACKER_VIEW_ONLY = 'Works only in the tracker pattern view, not in this editor';
 
 export function useChannelMenuItems(
   channelIndex: number,
@@ -349,13 +352,17 @@ export function useChannelMenuItems(
             id: 'fill-acid',
             label: 'Acid Generator...',
             icon: <Wand2 size={14} />,
-            onClick: () => onAcidGenerator(channelIndex),
+            disabled: !onAcidGenerator,
+            title: onAcidGenerator ? undefined : TRACKER_VIEW_ONLY,
+            onClick: () => onAcidGenerator?.(channelIndex),
           },
           {
             id: 'fill-randomize',
             label: 'Randomize...',
             icon: <Shuffle size={14} />,
-            onClick: () => onRandomize(channelIndex),
+            disabled: !onRandomize,
+            title: onRandomize ? undefined : TRACKER_VIEW_ONLY,
+            onClick: () => onRandomize?.(channelIndex),
           },
           { type: 'divider' },
           // Bass category
@@ -467,7 +474,6 @@ export function useChannelMenuItems(
         id: 'humanize',
         label: 'Humanize',
         icon: <Wand2 size={14} />,
-        shortcut: 'Ctrl+H',
         onClick: () => onHumanize(channelIndex),
       },
       // Interpolate

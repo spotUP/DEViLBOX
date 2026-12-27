@@ -405,7 +405,7 @@ function emitVoiceRegisters(
   patterns: Pattern[]
 ): void {
   const instIdx = findFirstInstrument(ch, patterns);
-  const inst = song.instruments[instIdx];
+  const inst = song.instruments.find((i) => i.id === instIdx + 1);
   if (!inst) return;
 
   // Extract OPM-compatible params (furnace FM or fallback defaults)

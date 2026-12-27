@@ -47,12 +47,10 @@ export function nextInstrument(): boolean {
  */
 function createSetInstrumentCommand(num: number) {
   return function(): boolean {
-    const { instruments, setCurrentInstrument } = useInstrumentStore.getState();
+    const { getInstrument, setCurrentInstrument } = useInstrumentStore.getState();
     
-    // num is 1-10, array is 0-9
-    const index = num - 1;
-    if (index >= 0 && index < instruments.length) {
-      const instrument = instruments[index];
+    const instrument = getInstrument(num);
+    if (instrument) {
       setCurrentInstrument(instrument.id);
       useUIStore.getState().setStatusMessage(`Instrument ${num}: ${instrumentDisplayName(instrument)}`, false, 1000);
     } else {

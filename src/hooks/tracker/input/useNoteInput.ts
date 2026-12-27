@@ -350,9 +350,9 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         if (sampleOffset !== undefined) {
           e.preventDefault();
           const sampleIndex = ptBank + sampleOffset;
-          const instruments = useInstrumentStore.getState().instruments;
-          if (sampleIndex < instruments.length) {
-            useInstrumentStore.getState().setCurrentInstrument(instruments[sampleIndex].id);
+          const { getInstrument, setCurrentInstrument } = useInstrumentStore.getState();
+          if (getInstrument(sampleIndex + 1)) {
+            setCurrentInstrument(sampleIndex + 1);
             useUIStore.getState().setStatusMessage(`SAMPLE ${sampleIndex + 1}`);
           }
           return true;
