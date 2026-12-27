@@ -6,6 +6,8 @@
  * end of its repeat and read the loop position as entries.
  * Init (0x36c-0x3aa) gives every voice the first instrument and leaves the rest of its record as saved, so a voice
  * sounds before its first note. The player kept it silent until then.
+ * A synth of length 0 writes AUDxLEN 0, 65536 words to Paula (0x662), where the player was silent. The noise goes on from
+ * the seed in the file (0x3cc) and is stored high byte first (0x3e0); the player began at 0 and stored it low byte first.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -137,6 +139,58 @@ describe('Delta Music 2 tables and samples', () => {
     expect(level(2500)).toBe(0); // on into the file behind it
     expect(level(1000 + behind - 500)).toBeCloseTo(0.5, 1); // the end of the module
     expect(level(1000 + behind + 500)).toBe(0); // unknown memory, silent here
+  });
+
+  it('a synth of length 0 plays 65536 words: its wave, the waves behind it, then the samples', async () => {
+    let end = 0;
+    const pcm = await play(200, ({ data, view, inst, waves }) => {
+      view.setUint16(inst, 0);
+      data.set([1, 0xff, 0], inst + 40);
+      data.fill(0, waves + 256);
+      data.fill(100, waves + 256, waves + 512); // wave 1
+      data.fill(50, waves + 512, waves + 768); // wave 2
+      data.fill(50, data.length - 1000); // the last bytes of the module
+      end = data.length - waves - 256;
+    });
+    const rate = 3546895 / 856;
+    const loud = peak(pcm);
+    expect(loud).toBeGreaterThan(0);
+    const start = pcm.findIndex((v) => v !== 0);
+    const level = (byte: number): number => Math.abs(pcm[start + Math.round((byte / rate) * SR)]) / loud;
+    expect(level(128)).toBeCloseTo(1, 1);
+    expect(level(384)).toBeCloseTo(0.5, 1);
+    expect(level(1000)).toBe(0); // the emptied waves
+    expect(level(end - 500)).toBeCloseTo(0.5, 1);
+    expect(level(end + 500)).toBe(0); // unknown memory, silent here
+  });
+
+  it.each([['0', 0], ['the one saved in the file', 0x796ea685]])('the noise in wave 0 has the bytes of the original, from seed %s', async (_, seed) => {
+    const TICKS = 6;
+    const pcm = await play(TICKS, ({ data, view, blocks, inst }) => {
+      view.setUint32(0xbb6, seed);
+      data[blocks] = 1; // period 6848: about 10 bytes a tick, no byte heard twice
+      view.setUint16(inst, 32);
+      data.fill(0, inst + 40, inst + 88);
+    });
+    // 0x3cc-0x3e6: 16 longwords a tick, high byte first
+    const waves: Int8Array[] = [];
+    let noise = seed;
+    for (let tick = 0; tick < TICKS; tick++) {
+      const wave = new DataView(new ArrayBuffer(64));
+      for (let i = 0; i < 16; i++) {
+        noise = ((((noise << 7) | (noise >>> 25)) + 0x6eca756d) ^ 0x9e59a92b) >>> 0;
+        wave.setUint32(i * 4, noise);
+      }
+      waves.push(new Int8Array(wave.buffer));
+    }
+    let xy = 0, xx = 0, yy = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      const byte = Math.floor((i / SR) * (3546895 / 6848));
+      const expected = waves[Math.min(TICKS - 1, Math.floor(i / FPT))][byte];
+      xy += pcm[i] * expected; xx += pcm[i] ** 2; yy += expected ** 2;
+    }
+    expect(xx).toBeGreaterThan(0);
+    expect(Math.abs(xy) / Math.sqrt(xx * yy)).toBeGreaterThan(0.95);
   });
 
   it('a repeat that goes past the end of its sample reads on into the next one', async () => {

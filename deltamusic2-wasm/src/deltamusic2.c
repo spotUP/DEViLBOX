@@ -237,10 +237,11 @@ struct Dm2Module {
     Dm2BlockLine** blocks;
     uint32_t num_blocks;
 
-    int8_t** waveforms;       // N arrays of 256 sbytes
+    int8_t** waveforms;       // N times 256 sbytes, pointers into memory
     uint32_t num_waveforms;
 
     int8_t start_speed;
+    uint32_t noise_seed;
 
     Dm2GlobalPlayingInfo playing_info;
     Dm2ChannelInfo channels[4];
@@ -252,7 +253,8 @@ struct Dm2Module {
     float tick_accumulator;
     float ticks_per_frame;
 
-    int8_t* samples; // the sample block of the file, then silence
+    int8_t* memory;  // the file from the first wave on, then silence
+    int8_t* samples; // the sample block in it
 
     // Keyboard preview: the module cut down to one note on voice 0 (dm2_preview_note)
     bool preview;
@@ -328,14 +330,14 @@ static uint32_t rotate_left_32(uint32_t value, int offset) {
 
 static void generate_noise_waveform(Dm2Module* m) {
     uint32_t noise_value = m->playing_info.last_noise_value;
-    // Cast waveform[0] (256 sbytes = 64 uint32s) to uint32 pointer
-    uint32_t* waveform = (uint32_t*)m->waveforms[0];
+    int8_t* waveform = m->memory; // wave 0
 
     for (int i = 0; i < 16; i++) {
         noise_value = rotate_left_32(noise_value, 7);
         noise_value += 0x6eca756d;
         noise_value ^= 0x9e59a92b;
-        waveform[i] = noise_value;
+        for (int j = 0; j < 4; j++) // high byte first, a 68000 longword (0x3e0)
+            *waveform++ = (int8_t)(noise_value >> (24 - 8 * j));
     }
 
     m->playing_info.last_noise_value = noise_value;
@@ -413,18 +415,14 @@ static void dm2_sound_table_handler(Dm2Module* m, int channel_number, Dm2Channel
             if (data >= m->num_waveforms)
                 return;
 
+            // Written as it is (0x662), and Paula takes length 0 as 65536 words: the wave and what follows it in the file.
+            const uint32_t length = inst->sample_length != 0 ? inst->sample_length : 2 * 65536;
             if (channel->retrigger_sound) {
-                if (inst->sample_length > 0) {
-                    ch_play_sample(channel, inst->number, m->waveforms[data], 0, inst->sample_length);
-                    ch_set_loop(channel, 0, inst->sample_length);
-                } else {
-                    ch_mute(channel);
-                }
-
+                ch_play_sample(channel, inst->number, m->waveforms[data], 0, length);
+                ch_set_loop(channel, 0, length);
                 channel->retrigger_sound = false;
             } else {
-                if (inst->sample_length > 0)
-                    ch_set_next_pass(channel, m->waveforms[data], inst->sample_length);
+                ch_set_next_pass(channel, m->waveforms[data], length);
             }
 
             channel->sound_table_position = (channel->sound_table_position + 1) & 0x3f;
@@ -689,7 +687,7 @@ static void initialize_sound(Dm2Module* m) {
     m->playing_info.global_volume = 63;
     m->playing_info.play_speed = m->start_speed;
     m->playing_info.tick = 1;
-    m->playing_info.last_noise_value = 0;
+    m->playing_info.last_noise_value = m->noise_seed;
 
     m->has_ended = false;
     for (int i = 0; i < 4; i++)
@@ -754,6 +752,10 @@ static void initialize_sound(Dm2Module* m) {
 static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
     Dm2Reader reader;
     reader_init(&reader, data, size);
+
+    // The noise goes on from the value saved in the player (0x3cc)
+    reader_seek(&reader, 0xbb6);
+    m->noise_seed = reader_read_b_uint32(&reader);
 
     // Read start speed
     reader_seek(&reader, 0xbbb);
@@ -878,17 +880,22 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
         m->num_instruments = i + 1;
     }
 
-    // Read waveforms
+    // Waves and samples stay in one block, as in the original's memory: a wave of length 0 or a repeat may run on into
+    // what follows. What followed the module in memory is unknown; it is silence here.
     m->num_waveforms = reader_read_b_uint32(&reader) / 256;
+    size_t left = size > reader.pos ? size - reader.pos : 0;
+    size_t samples_at = (size_t)m->num_waveforms * 256 + 64 + 32;
+    if (m->num_waveforms > left / 256)
+        return false;
+    m->memory = (int8_t*)calloc((left > samples_at ? left : samples_at) + 65536 + 2 * 65536, 1); // the furthest repeat start and the longest repeat
     m->waveforms = (int8_t**)calloc(m->num_waveforms, sizeof(int8_t*));
-
-    for (uint32_t i = 0; i < m->num_waveforms; i++) {
-        m->waveforms[i] = (int8_t*)malloc(256);
-        reader_read_signed(&reader, m->waveforms[i], 256);
-
-        if (reader_eof(&reader))
-            return false;
-    }
+    if (m->memory == nullptr || m->waveforms == nullptr)
+        return false;
+    memcpy(m->memory, data + size - left, left);
+    m->samples = m->memory + samples_at;
+    for (uint32_t i = 0; i < m->num_waveforms; i++)
+        m->waveforms[i] = m->memory + i * 256;
+    reader_skip(&reader, (size_t)m->num_waveforms * 256);
 
     // Skip unknown data (64 bytes)
     reader_skip(&reader, 64);
@@ -898,15 +905,7 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
     for (int i = 0; i < 8; i++)
         sample_offsets[i] = reader_read_b_uint32(&reader);
 
-    start_offset = reader.pos;
-
-    // The samples stay in one block, as in the original's memory: a repeat may run on into the samples that follow.
-    // What followed the module in memory is unknown; it is silence here.
-    size_t samples_size = size > start_offset ? size - start_offset : 0;
-    m->samples = (int8_t*)calloc(samples_size + 65536 + 2 * 65536, 1); // the furthest repeat start and the longest repeat
-    if (m->samples == nullptr)
-        return false;
-    reader_read(&reader, m->samples, samples_size);
+    size_t samples_size = left > samples_at ? left - samples_at : 0;
 
     for (int i = 0; i < 128; i++) {
         Dm2Instrument* inst = m->instruments[i];
@@ -1068,7 +1067,7 @@ void dm2_destroy(Dm2Module* module) {
         }
         free(module->instruments);
     }
-    free(module->samples);
+    free(module->memory);
 
     for (int i = 0; i < 4; i++)
         free(module->track_infos[i].track);
@@ -1079,11 +1078,7 @@ void dm2_destroy(Dm2Module* module) {
         free(module->blocks);
     }
 
-    if (module->waveforms) {
-        for (uint32_t i = 0; i < module->num_waveforms; i++)
-            free(module->waveforms[i]);
-        free(module->waveforms);
-    }
+    free(module->waveforms);
 
     if (module->original_data) free(module->original_data);
     free(module);
