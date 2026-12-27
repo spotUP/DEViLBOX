@@ -32,7 +32,7 @@
 #include "hy_validate.h"
 
 #define NAME "SoftsynthPlayer"
-static const char version[] __attribute__((used)) = "$VER: " NAME " 1.0 (25.12.2026)";
+static const char version[] __attribute__((used)) = "$VER: " NAME " 1.1 (27.12.2026)";
 
 #define CHANNELS 4
 /* One buffer sounds and the next one is already in Paula's registers; the mixer fills the other six. A block is
@@ -42,8 +42,8 @@ static const char version[] __attribute__((used)) = "$VER: " NAME " 1.0 (25.12.2
 #define PRECEDENCE 50    /* audio.device: a music program; alarms may take the channels */
 #define MIXER_PRIORITY 15 /* below input.device (20), above everything that draws or reads disks */
 #define REPORT 50        /* blocks between two updates of the window */
-#define TIRELESS 100     /* blocks mixed without a pause: the song is too much for this processor */
-#define REST 10          /* then the desktop gets this many blocks */
+#define SHARE 10         /* too slow: the desktop gets one block in this many */
+#define REST 10          /* but at most this many at once */
 
 /* song header */
 #define SONG_FLAGS 0x06
@@ -148,27 +148,27 @@ static void audio_interrupt(void) {
 
 static void mixer_task(void) {
   struct EClockVal from, to;
-  ULONG busy = 0, count = 0, row = 0, seen = 0, i;
+  ULONG busy = 0, count = 0, paused = 0, seen = 0, i;
   p.wake = 1UL << AllocSignal(-1);
   Signal(p.window, p.done);
   while (!p.quit) {
     if (p.mixed - p.queued >= AHEAD) {
-      row = 0;
       Wait(p.wake);
+      paused = p.queued + p.overruns;
       continue;
     }
-    if (p.overruns != seen) { /* too slow: the desktop gets the rest of this block after each one that is mixed */
-      SetSignal(0, p.wake);
-      if (!p.quit) Wait(p.wake); /* quit is set before its signal: that signal may be the one just cleared */
+    if (p.overruns != seen) {
+      /* A late block: the queue is empty and the gap is heard already, so only here the desktop gets time, and only
+       * when the mixer had no pause for long. A rest while the blocks are in time would make a gap itself. */
       seen = p.overruns;
-      row = 0;
-      if (p.quit) break;
-    }
-    if (++row > TIRELESS) {
-      /* shortcut: a song that needs over 93 percent of the processor may rest once after a long hold-up too */
-      SetSignal(0, p.wake);
-      for (i = 0; i < REST && !p.quit; i++) Wait(p.wake);
-      row = 0;
+      i = (p.queued + seen - paused) / SHARE; /* Paula's own clock: every interrupt counts one of the two */
+      if (i) {
+        SetSignal(0, p.wake);
+        for (i = i < REST ? i + 1 : REST; i && !p.quit; i--) Wait(p.wake); /* quit is set before its signal */
+        seen = p.overruns;
+        paused = p.queued + seen;
+        continue;
+      }
     }
     ReadEClock(&from);
     mix_block();
