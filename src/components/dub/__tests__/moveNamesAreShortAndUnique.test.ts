@@ -68,6 +68,23 @@ describe('Dub Deck move names', () => {
   });
 });
 
+describe('the controller deck at its least width', () => {
+  // Measured in the page 2026-12-27: 8 px a character; 18 left units and 4 right units of 2.6 rem; gaps 6 and 12 px.
+  const floorRem = Number(SHAPED.match(/const UNIT_FLOOR_REM = ([\d.]+);/)?.[1]);
+  const left = 22 * floorRem * 16 - 12 - 4 * 2.6 * 16;
+  const twoUnits = ((left - 17 * 6) / 18) * 2 + 6;
+
+  it('a two-unit button holds the longest move name', () => {
+    expect(SHAPED).toContain('minWidth: `${layout.width * UNIT_FLOOR_REM}rem`');
+    expect(twoUnits - 8 - 2).toBeGreaterThanOrEqual(MOVE_NAME_MAX * 8);
+  });
+
+  it('the master column holds "Aim all"', () => {
+    // column, less the strip's px-1 and border, less the button's px-0.5 and border
+    expect(twoUnits - 8 - 2 - 4 - 2).toBeGreaterThanOrEqual('Aim all'.length * 8);
+  });
+});
+
 describe('the controller deck fits the Mute row', () => {
   it('every button row, the Mute row too, is one 24 px track', () => {
     expect(SHAPED).toContain("const BUTTON_ROW_TRACK = '1.5rem';");

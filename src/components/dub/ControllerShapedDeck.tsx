@@ -178,6 +178,16 @@ const SKIPPED_GROUPS: ReadonlySet<string> = new Set(['transport']);
  */
 const BUTTON_ROW_TRACK = '1.5rem';
 
+/**
+ * The least width of the deck, in rem per grid unit; below it the deck scrolls sideways.
+ *
+ * Measured 2026-12-27 in a 900 and a 1000 px window: the deck was at its old floor of 2.1 rem in
+ * both, a two-unit button was 57 px, and the 8 px a character type of the page drew "Harmonic",
+ * "Dub Mute" (64 px) and the master's "Aim all" (56 px) past their buttons. At 2.6 rem a two-unit
+ * button is 76 px: eight characters, 8 px side padding and the border.
+ */
+const UNIT_FLOOR_REM = 2.6;
+
 /** Past this much movement the gesture was a turn, not a press. */
 const TURN_SLOP = 4;
 /**
@@ -705,7 +715,7 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
           device is: a wide left block and a narrow one beside it. */}
       {/* scrollbar-hidden: a horizontal scrollbar track adds height in flow. */}
       <div className="overflow-x-auto scrollbar-hidden">
-        <div className="flex items-start gap-3" style={{ minWidth: `${layout.width * 2.1}rem` }}>
+        <div className="flex items-start gap-3" style={{ minWidth: `${layout.width * UNIT_FLOOR_REM}rem` }}>
           {/* LEFT: encoders, the three button rows, the nine fader columns,
               the mute row. Row heights are declared, not inferred: the three
               button rows share one track size so they are equal, and the fader

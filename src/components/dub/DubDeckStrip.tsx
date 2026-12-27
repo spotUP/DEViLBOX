@@ -1538,7 +1538,7 @@ export const DubDeckStrip: React.FC = () => {
   const renderMasterStrip = (widthClass = 'w-36 shrink-0') => (
     <div
       className={
-        `flex flex-col items-center gap-1.5 px-2 py-1.5 rounded border ${widthClass} ` +
+        `flex flex-col items-center gap-1.5 px-1 py-1.5 rounded border ${widthClass} ` +
         'bg-dark-bgSecondary border-accent-primary/40 min-h-0'
       }
     >
@@ -1547,9 +1547,11 @@ export const DubDeckStrip: React.FC = () => {
           like a channel card, but it is the ninth COLUMN of the device and a
           column is one thing wide. */}
       <span className="text-xs font-bold text-accent-primary leading-none">MASTER</span>
+      {/* Narrow sides: "Aim all" is 56 px in the page's type and the column is 76 px at the deck's least width. */}
       <Button
         size="sm"
         fullWidth
+        className="!px-0.5"
         variant={targetChannels.length === 1 ? 'primary' : 'default'}
         aria-pressed={targetChannels.length === 1}
         onClick={() => clearOpTarget()}
