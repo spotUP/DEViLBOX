@@ -40,9 +40,10 @@ typedef struct {
   int block;                                                 /* drive: the still part of the signal */
   struct { int on, pos, step; } grain[3];
   /* reverb */
-  int count, alike, spring[24][2], damp[4], back[4], dull[4];
+  int count, alike, spring[25], damp[4], back[4], dull[4];
   ur_line diffuse[4], line[4];
-  short up[2][12];
+  short up[2][24];                                           /* a ring kept twice in a row */
+  int newest;                                                /* place in up */
 } ur_voice_row;
 
 typedef struct { const short *pcm; int frames, channels, rate, mode, loop, duck; } ur_voice_slot;
@@ -64,7 +65,7 @@ typedef struct {
   int cutoffs[130];
   short sine[1025];
   int down;                                                  /* the reverb runs at rate / down */
-  short taps[12 * 8];
+  short taps[12 * 8], split[12 * 8];                         /* its low pass, and the same by place between two of its samples */
 } ur_voice;
 
 enum { UR_VOICE_HANDLE, UR_VOICE_SHAKE, UR_VOICE_LFO };

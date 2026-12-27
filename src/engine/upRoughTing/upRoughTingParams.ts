@@ -103,7 +103,7 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
 export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set([
   ...['source', 'synthPreset'].map((k) => `pad.${k}`),
   ...['time', 'lowPass', 'highPass', 'modulation'].map((k) => `group.${k}`),
-  ...UP_ROUGH_TING_PARAMS.master.filter((p) => !['volume', 'tempo', 'effect', 'delayTime', 'delayFeedback', 'reverbSize', 'reverbColour'].includes(p.key)).map((p) => `master.${p.key}`),
+  ...['effectSolo', 'masterDrive', 'masterSpeed', 'duckSource', 'duckTargets', 'duckLength', 'duckShape'].map((k) => `master.${k}`),
 ]);
 
 /** A sound of the kit, by its number (pad control Sound). The frames are little-endian 16 bit in base64, so any save keeps them. */

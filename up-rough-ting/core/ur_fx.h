@@ -1,5 +1,5 @@
-/* ur_fx.h - the main effect of the kit: Delay or Reverb behind the sends of the groups. The sound work is that of the voice
- * section (ur_voice.c), so there is one delay and one reverb. */
+/* ur_fx.h - the main effect of the kit behind the sends of the groups. Delay, Reverb, Filter and the colour of Distortion are the
+ * effects of the voice section (ur_voice.c), so there is one of each; Chorus, Compressor, Phaser and the drive are here. */
 #ifndef UR_FX_H
 #define UR_FX_H
 
@@ -10,8 +10,16 @@
 
 typedef struct {
   ur_voice host;
-  int kind;              /* UR_FX_*; an effect that is not built is UR_FX_OFF */
+  int kind;              /* UR_FX_* */
   int quiet, end;        /* samples without a sound, and how many of them end the tail */
+  /* Distortion, Chorus, Compressor and Phaser */
+  int fresh;             /* 1 = the controls do not glide there */
+  int goal[4];
+  ur_ramp ramp[4];       /* the controls on their way, and one that moves with the sound */
+  ur_u32 phase, turn;    /* of the slow sine, and its step in a sample */
+  int side[2], at;       /* the still part, the loudness or the last sound of the stages; place in the chorus line */
+  int stage[2][4];
+  ur_ramp corner[2];
 } ur_fx;
 
 /* `memory` holds UR_FX_MEMORY(rate) bytes, aligned to 4, and stays the caller's. */

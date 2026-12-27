@@ -61,7 +61,17 @@ static int limit(int v, int low, int high) { return v < low ? low : v > high ? h
 static int hold(int v) { return limit(v, -ROOM, ROOM); }
 
 /* a * c / 32768 to the nearest, c from -32768 to 32768. */
+#if defined(__GNUC__) && (defined(__mc68020__) || defined(__mc68030__) || defined(__mc68040__) || defined(__mc68060__))
+/* The line below in 8 instructions; the compiler takes 12 and more, and the effects do little else. */
+static inline int mul(int a, int c) {
+  int part = a;
+  __asm__("and.l #32767,%1\n\tmuls.l %2,%1\n\tadd.l #16384,%1\n\tasr.l %3,%1\n\tasr.l %3,%0\n\tmuls.l %2,%0\n\tadd.l %1,%0"
+    : "+&d"(a), "+&d"(part) : "dmi"(c), "d"(15) : "cc");
+  return a;
+}
+#else
 static int mul(int a, int c) { return (a >> 15) * c + (((a & 32767) * c + 16384) >> 15); }
+#endif
 
 static int scale(int a, ur_coef c) {
   a = mul(a, c.m);
@@ -125,6 +135,8 @@ static void ramp(ur_ramp *r, int gain, int n, int fresh) {
   r->step = (r->goal - r->v) / n;
 }
 static int next(ur_ramp *r) { r->v += r->step; return r->v >> 8; }
+/* 1 = the gain is this one for the whole block; mul() by 0 gives 0 and by 32768 the same number, so it can be left out. */
+static int still(const ur_ramp *r, int gain) { return !r->step && r->v == gain * 256; }
 /* In the middle both sides are as they were; away from it only one side goes down. */
 static void ramp_balance(ur_ramp *r, int balance, int level, int n, int fresh) {
   ramp(r, part((int)((wide)level * limit(2 * UR_ONE - 2 * balance, 0, UR_ONE) / UR_ONE)), n, fresh);
@@ -186,6 +198,24 @@ static int filter(ur_filter *f, const ur_tuning *t, int x, int which) { /* |x| u
   return hold(y);
 }
 
+/* The same for n samples while the filter stands still, in place, with everything at hand: it is most of the work of a
+ * reverb. Gives the same bits as filter(). */
+static inline void filter_still(ur_filter *f, const ur_tuning *t, int *x, int n, int which) {
+  const ur_coef g = t->now[0], k = t->now[1], d = t->now[2];
+  int low = f->low, band = f->band, r1 = f->r1, r2 = f->r2;
+  for (; n > 0; n--, x++) {
+    const int h = scale(*x - scale(band, k) - low, d);
+    int step = step_of(h, g, &r1), b, y;
+    b = hold(band + step);
+    band = hold(band + 2 * step);
+    step = step_of(b, g, &r2);
+    y = which == HIGH ? h : low + step;
+    low = hold(low + 2 * step);
+    *x = hold(y);
+  }
+  f->low = low; f->band = band; f->r1 = r1; f->r2 = r2;
+}
+
 /* ---- the effects; l and r in place ---- */
 
 static void cut_effect(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
@@ -193,6 +223,13 @@ static void cut_effect(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   int i;
   tune(v, &e->low, e->now[0], e->now[1], CUT);
   ramp(e->ramp, pass ? 32768 - 16384 * limit(e->now[1], 0, UR_ONE / 4) / (UR_ONE / 4) : 32768, n, e->fresh);
+  if (!e->low.left && still(e->ramp, 32768)) {
+    for (i = 0; i < 2; i++) {
+      if (pass) filter_still(e->f + i, &e->low, i ? r : l, n, HIGH);
+      else filter_still(e->f + i, &e->low, i ? r : l, n, LOW);
+    }
+    return;
+  }
   for (i = 0; i < n; i++) {
     const int gain = next(e->ramp);
     slide(&e->low);
@@ -388,12 +425,14 @@ static int line(ur_line *d, int x) {
   return y;
 }
 static void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
-  int i, s = x, y[4], sum = 0;
-  for (i = 0; i < 24; i++) {
-    int *z = e->spring[i];
-    const int out = mul(s - z[1], SPREAD) + z[0];
-    z[0] = s; z[1] = out; s = out;
+  int i, s = x, y[4], sum = 0, *z = e->spring, was = *z;
+  for (i = 0; i < 12; i++, z += 2) { /* two of the 24 stages; what goes into one came out of the one before, so it is kept once */
+    const int one = z[1], two = z[2], out = mul(s - one, SPREAD) + was;
+    z[0] = s; z[1] = out;
+    s = mul(out - two, SPREAD) + one;
+    was = two;
   }
+  *z = s;
   x += mul(s - x, spring);
   x = limit(x, -4 * ONE, 4 * ONE) >> 3; /* room for a long tail; also the level of the wet sound */
   for (i = 0; i < 4; i++) {
@@ -418,9 +457,10 @@ static void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
     sum += y[i];
   }
   for (i = 0; i < 4; i++) line(e->line + i, hold(x + y[i] - sum / 2));
+  e->newest = e->newest ? e->newest - 1 : 11;
   for (i = 0; i < 2; i++) {
-    memmove(e->up[i] + 1, e->up[i], 11 * sizeof(short));
-    e->up[i][0] = small(i ? y[1] - y[3] + mul(y[0] + y[2], e->alike) : y[0] + y[2]);
+    short *up = e->up[i] + e->newest;
+    up[0] = up[12] = small(i ? y[1] - y[3] + mul(y[0] + y[2], e->alike) : y[0] + y[2]);
   }
 }
 /* The time to -60 dB, as a power of two of seconds x 65536, and how fast the highs go, at time 0, .25, .5, .75 and 1. */
@@ -437,32 +477,42 @@ static void tank_time(ur_voice *v, ur_voice_row *e) {
     e->dull[k] = (int)((wide)d * length * 14062 / low / 700);
   }
 }
+static inline int weigh(const short *x, const short *t) { /* 12 of them */
+  return x[0] * t[0] + x[1] * t[1] + x[2] * t[2] + x[3] * t[3] + x[4] * t[4] + x[5] * t[5]
+    + x[6] * t[6] + x[7] * t[7] + x[8] * t[8] + x[9] * t[9] + x[10] * t[10] + x[11] * t[11];
+}
 static void reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int *now = e->now, down = v->down, taps = 12 * down;
   const int spring = part(now[RE_SPRING]);
   const ur_u32 turn = (ur_u32)((((wide)5 << 32) / 2) / (v->rate / down)); /* 2.5 Hz */
-  int i, k;
+  int i, side, wet[2][UR_VOICE_BLOCK];
   if (e->fresh || e->block != now[RE_TIME]) { tank_time(v, e); e->block = now[RE_TIME]; }
   tune(v, &e->high, now[RE_HIGH], 0, CUT);
   ramp(e->ramp, part(now[RE_DRY]), n, e->fresh);
   ramp(e->ramp + 1, part(now[RE_WET]), n, e->fresh);
   for (i = 0; i < n; i++) {
     const short *z = push(e, taps, small(l[i] + r[i]));
-    const int dry = next(e->ramp), wet = next(e->ramp + 1);
-    int side;
-    slide(&e->high);
     if (++e->count == down) {
-      int sum = 0;
+      int k, sum = 0;
       e->count = 0;
-      for (k = 0; k < taps; k++) sum += z[k] * v->taps[k];
+      for (k = 0; k < taps; k += 12) sum += weigh(z + k, v->taps + k);
       tank(v, e, sum >> 5, spring);
       e->phase += turn;
     }
-    for (side = 0; side < 2; side++) {
-      int *x = side ? r : l, sum = 0;
-      for (k = 0; k < 12; k++) sum += e->up[side][k] * v->taps[k * down + e->count];
-      x[i] = mul(x[i], dry) + mul(filter(e->f + side, &e->high, limit(sum >> 5, -ONE, ONE) * down, HIGH), wet);
-    }
+    for (side = 0; side < 2; side++)
+      wet[side][i] = limit(weigh(e->up[side] + e->newest, v->split + 12 * e->count) >> 5, -ONE, ONE) * down;
+  }
+  if (e->high.left) for (i = 0; i < n; i++) {
+    slide(&e->high);
+    for (side = 0; side < 2; side++) wet[side][i] = filter(e->f + side, &e->high, wet[side][i], HIGH);
+  } else for (side = 0; side < 2; side++) filter_still(e->f + side, &e->high, wet[side], n, HIGH);
+  if (still(e->ramp, 0) && still(e->ramp + 1, 32768)) {
+    memcpy(l, wet[0], (size_t)n * sizeof *l);
+    memcpy(r, wet[1], (size_t)n * sizeof *r);
+  } else for (i = 0; i < n; i++) {
+    const int dry = next(e->ramp), gain = next(e->ramp + 1);
+    l[i] = mul(l[i], dry) + mul(wet[0][i], gain);
+    r[i] = mul(r[i], dry) + mul(wet[1][i], gain);
   }
 }
 
@@ -574,6 +624,7 @@ void ur_voice_init(ur_voice *v, void *memory, int bytes, int rate) {
     sum += raw[i];
   }
   for (i = 0; i < taps; i++) v->taps[i] = (short)(raw[i] * 32768 / sum);
+  for (i = 0; i < taps; i++) v->split[i % v->down * 12 + i / v->down] = v->taps[i];
 }
 
 static void change(ur_voice *v, int rows) { /* before a new chain */
@@ -744,7 +795,8 @@ void ur_voice_render(ur_voice *v, const short *left, const short *right, short *
     }
     for (c = 0; c < 2; c++) {
       short *out = c ? out_right : out_left;
-      for (i = 0; i < n; i++) {
+      if (!v->rest[c]) for (i = 0; i < n; i++) out[i] = (short)limit((main_bus[c][i] + 256) >> 9, -32768, 32767);
+      else for (i = 0; i < n; i++) {
         const int y = limit((main_bus[c][i] + v->rest[c] + 256) >> 9, -32768, 32767);
         out[i] = (short)y;
         v->rest[c] -= v->rest[c] / 64;

@@ -109,9 +109,9 @@ repository or on the site.
 ## State
 
 - Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
-- The kit plays 30 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
-  Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Effect (Delay and Reverb; the other choices play as Off), Delay Time,
-  Delay Feedback, Reverb Size, Reverb Colour. It keeps the others and does
+- The kit plays 40 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
+  Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Effect with the two knobs
+  of each of its seven kinds (Delay, Reverb, Distortion, Chorus, Filter, Compressor, Phaser). It keeps the others and does
   nothing with them.
 - The main effect is `core/ur_fx.c`, on the delay and the reverb of the voice section. It gets the voices a second time, at the
   level of their send, from a second work memory of the Hybrid core: `thoughts/spot/ting-core-step1-2026-12-26.md`.

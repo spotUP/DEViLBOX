@@ -320,7 +320,7 @@ describe('Up Rough Ting, played', () => {
     await k.set('master', 0, 'effect', FX.delay); k.play(0.01);
     expect(rms(k.play(0.3).left)).toBeLessThan(before / 20);
     expect(rms(k.play(0.3).left)).toBeGreaterThan(before / 4);
-    await k.set('master', 0, 'effect', 3); k.play(0.2); // not built: plays as Off
+    await k.set('master', 0, 'effect', 0); k.play(0.2);
     expect(dB(rms(k.play(0.3).left), before)).toBeCloseTo(0, 0);
   }, 60000);
 
