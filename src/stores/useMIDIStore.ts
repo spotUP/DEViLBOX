@@ -2,8 +2,8 @@
  * MIDI Store - MIDI device state and CC mappings
  */
 
-import { tingNotePatch } from '@engine/upRoughTing/upRoughTingKit';
-import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
+import { planNow, recordChannel, recordNote, recordsAtPlayhead, windowMayWrite, writeOff, type Written } from '@/lib/tracker/recordNote';
+import { tingRecord } from '@components/instruments/hardware/up-rough-ting/tingRecord';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist } from 'zustand/middleware';
@@ -21,10 +21,9 @@ import { AFTERTOUCH_LANE, PITCH_BEND_LANE } from '../lib/automation/performanceL
 import { applyPitchWheel, pitchBend14ToUnit } from '../engine/pitchWheel';
 import { useInstrumentStore } from './useInstrumentStore';
 import { useSettingsStore } from './useSettingsStore';
-import { useTrackerStore } from './useTrackerStore';
-import { useTransportStore } from './useTransportStore';
 import { useCursorStore } from './useCursorStore';
 import { useEditorStore } from './useEditorStore';
+import { useTrackerStore } from './useTrackerStore';
 import { KNOB_BANKS, JOYSTICK_MAP, getKnobBankForSynth, getKnobAssignmentsForPage, getKnobPageCount, getKnobPageForSection, getKnobPageName } from '../midi/knobBanks';
 import { knobPageOf } from '../midi/performance/synthParameterMaps';
 import type { KnobAssignment } from '../midi/knobBanks';
@@ -40,6 +39,12 @@ import { useUIStore } from './useUIStore';
 
 // Guard against double handler registration (e.g., React StrictMode or HMR)
 let midiNoteHandlerRegistered = false;
+
+/** A MIDI velocity as the volume column holds it: 0x10 to 0x50. */
+const midiVolumeColumn = (velocity: number): number => {
+  const volume = Math.min(64, Math.round((velocity / 127) * 64));
+  return volume > 0 ? 0x10 + volume : 0;
+};
 
 interface MIDIStore {
   // Status
@@ -390,6 +395,8 @@ export function refreshDJKnobLabels(): void {
 
 // Track active MIDI notes for proper release
 const activeMidiNotes = new Map<number, string>();
+/** Notes a held MIDI key recorded while the song played, by key: they wait for their note off. */
+const recordedMidiNotes = new Map<number, Written & { noteColumn: number }>();
 
 // rAF batch state for setKnobValue — avoids Immer overhead on every MIDI CC frame
 let _pendingKnobValues: Record<string, number> = {};
@@ -594,42 +601,29 @@ export const useMIDIStore = create<MIDIStore>()(
                   console.warn('[useMIDIStore] No instruments available for MIDI playback');
                 }
 
-                // Step recording: write MIDI note into pattern when in record/edit mode
+                // Record mode: the note goes into the pattern, at the row that sounds or at the cursor
                 try {
-                  const trackerStore = useTrackerStore.getState();
-                  const transportStore = useTransportStore.getState();
-                  // recordMode and editStep live on the editor store. The dead
-                  // CommonJS version read them off the tracker store, where they
-                  // have never existed — it could not have worked even if the
-                  // call had resolved.
-                  const { recordMode, editStep } = useEditorStore.getState();
-
-                  if (recordMode && !transportStore.isPlaying) {
+                  if (instrumentStore.previewInstrument) {
+                    // a preview is not in the song: it is heard, never recorded
+                  } else if (targetInstrument?.synthType === 'UpRoughTing') {
+                    tingRecord(`midi:${message.note}`, targetInstrument.id, transposedNote, true, midiVolumeColumn(message.velocity));
+                  } else if (useEditorStore.getState().recordMode && windowMayWrite()) {
                     const xmNote = midiToXMNote(transposedNote);
-                    if (xmNote >= 1 && xmNote <= 96) {
-                      const { setCell } = trackerStore;
-                      const cursorStore = useCursorStore.getState();
-                      const cursor = cursorStore.cursor;
-                      const nci = cursor.noteColumnIndex ?? 0;
-                      const instrumentId = targetInstrument?.id ?? instrumentStore.currentInstrumentId ?? 0;
-                      // Map velocity to volume column (0-64 in XM convention, stored as 0x10-0x50)
-                      const vol = Math.round((message.velocity / 127) * 64);
-                      const volumeCol = vol > 0 ? 0x10 + Math.min(vol, 64) : 0;
-
-                      // Up Rough Ting in Keys mode: the cell holds the pad as its note and the played key as effect K
-                      const row = trackerStore.patterns[trackerStore.currentPatternIndex]?.channels[cursor.channelIndex]?.rows[cursor.rowIndex];
-                      const ting = targetInstrument?.synthType === 'UpRoughTing' ? tingNotePatch(targetInstrument.upRoughTing ?? {}, xmNote, row?.effTyp) : null;
-                      const cellUpdate = {
-                        ...ting,
-                        ...columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, { note: ting?.note ?? xmNote, instrument: instrumentId, volume: volumeCol }),
-                      };
-
-                      setCell(cursor.channelIndex, cursor.rowIndex, cellUpdate);
-
-                      // Advance cursor by edit step
-                      for (let i = 0; i < editStep; i++) {
-                        cursorStore.moveCursor('down');
+                    const plan = planNow();
+                    if (xmNote >= 1 && xmNote <= 96 && plan.write) {
+                      const { cursor, moveCursorToRow } = useCursorStore.getState();
+                      const channel = recordChannel(), noteColumn = cursor.noteColumnIndex ?? 0;
+                      const done = recordNote({
+                        note: xmNote, instrumentId: targetInstrument?.id ?? instrumentStore.currentInstrumentId ?? 0,
+                        channel, row: plan.row, noteColumn, volume: midiVolumeColumn(message.velocity),
+                      });
+                      if (done && recordsAtPlayhead()) {
+                        // a newer note in the channel ends the older one by itself
+                        for (const [key, older] of recordedMidiNotes) if (older.channel === channel) recordedMidiNotes.delete(key);
+                        recordedMidiNotes.set(message.note, { pattern: useTrackerStore.getState().currentPatternIndex, row: plan.row, channel, noteColumn, note: xmNote });
+                        useEditorStore.getState().setKeyOn(channel, xmNote);
                       }
+                      if (done && plan.nextCursorRow !== null) moveCursorToRow(plan.nextCursorRow);
                     }
                   }
                 } catch {
@@ -652,6 +646,14 @@ export const useMIDIStore = create<MIDIStore>()(
                   return;
                 }
 
+                tingRecord(`midi:${message.note}`, 0, 0, false);
+                const recorded = recordedMidiNotes.get(message.note);
+                if (recorded) {
+                  recordedMidiNotes.delete(message.note);
+                  const { recReleaseEnabled, recordMode, setKeyOff } = useEditorStore.getState();
+                  setKeyOff(recorded.channel);
+                  if (recReleaseEnabled && recordMode && windowMayWrite() && recordsAtPlayhead()) writeOff(recorded, recorded.noteColumn);
+                }
                 const toneNote = activeMidiNotes.get(message.note);
                 if (toneNote) {
                   activeMidiNotes.delete(message.note);

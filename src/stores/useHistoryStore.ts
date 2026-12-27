@@ -20,6 +20,7 @@ function currentCursor(): CursorPosition | undefined {
 export type ActionType =
   | 'EDIT_CELL'
   | 'INSTRUMENT_MODULATORS'
+  | 'INSTRUMENT_KIT'
   | 'AMIGA_HYBRID_SONG'
   | 'PASTE_BLOCK'
   | 'DELETE_BLOCK'
@@ -98,6 +99,8 @@ export interface HistoryAction {
   /** The order edit in the format's own song data, for a format whose grid is drawn from it. */
   nativeOrder?: NativeOrderChange;
   instruments?: InstrumentChange[];
+  /** The song tempo in BPM, when the step changed it with its instruments. */
+  tempo?: { before: number; after: number };
   /** Edit cursor when the step was recorded; undo and redo put it back (Furnace restores the cursor with the undo step). */
   cursor?: CursorPosition;
   /** Set by a gesture (a knob turn): later pushes with the same key amend this step instead of adding one. */
@@ -178,6 +181,8 @@ interface HistoryStore {
   pushCurvesAction: (description: string, before: AutomationCurve[], after: AutomationCurve[]) => void;
   /** One undo step for a ProTrekkr TRACK STATE toggle. */
   pushTrackStateAction: (description: string, trackState: NonNullable<HistoryAction['trackState']>) => void;
+  /** One undo step for a whole new kit in an instrument. Holds the store's own objects, not copies: a kit has megabytes of samples. */
+  pushKitAction: (description: string, instrument: InstrumentChange, tempo?: HistoryAction['tempo']) => void;
   /** One undo step for an edit of macros or modulators. With the top step's coalesceKey it amends that step. */
   pushModulatorsAction: (description: string, modulators: NonNullable<HistoryAction['modulators']>, coalesceKey?: string) => void;
   /** One undo step for an edit of an Amiga Hybrid song's effects or settings. With the top step's coalesceKey it amends that step. */
@@ -229,7 +234,7 @@ function amendTop(
 /** Push a step that changes no pattern (automation curves, a track state toggle). */
 function pushSideAction(
   state: Pick<HistoryStore, 'undoStack' | 'redoStack' | 'maxStackSize' | 'currentActionId'>,
-  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState' | 'modulators' | 'hybridSong' | 'coalesceKey' | 'patternList' | 'order' | 'cursor'>,
+  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState' | 'instruments' | 'tempo' | 'modulators' | 'hybridSong' | 'coalesceKey' | 'patternList' | 'order' | 'cursor'>,
 ): void {
   const action: HistoryAction = {
     id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -311,6 +316,9 @@ export const useHistoryStore = create<HistoryStore>()(
 
     pushTrackStateAction: (description, trackState) =>
       set((state) => pushSideAction(state, { type: 'TRACK_STATE', description, trackState: { ...trackState } })),
+
+    pushKitAction: (description, instrument, tempo) =>
+      set((state) => pushSideAction(state, { type: 'INSTRUMENT_KIT', description, instruments: [instrument], ...(tempo ? { tempo } : {}) })),
 
     pushModulatorsAction: (description, modulators, coalesceKey) =>
       set((state) => {
@@ -456,6 +464,7 @@ export interface HistoryPanelProps {
 export const getActionTypeName = (type: ActionType): string => {
   const names: Record<ActionType, string> = {
     EDIT_CELL: 'Edit Cell',
+    INSTRUMENT_KIT: 'Replace Kit',
     PASTE_BLOCK: 'Paste Block',
     DELETE_BLOCK: 'Delete Block',
     CUT_BLOCK: 'Cut Block',

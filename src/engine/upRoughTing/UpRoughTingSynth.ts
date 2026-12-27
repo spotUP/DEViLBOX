@@ -72,17 +72,15 @@ export class UpRoughTingSynth implements DevilboxSynth {
   private initPromise: Promise<void>;
   /** Which pads sound now, 12 bits a group, lowest pad in bit 0. A loop that is switched off does not sound. */
   sounding: readonly number[] = [0, 0, 0, 0];
-  /** Called when `sounding` changes: the lights of the front. */
-  onSounding: (() => void) | null = null;
+  /** Called when `sounding`, `waiting`, `voicePlaying` or `microphoneOpen` changes: each open front has its own. */
+  readonly watchers = new Set<() => void>();
   /** Loops pressed by hand that wait for the bar, as `sounding`: these pads blink. */
   waiting: readonly number[] = [0, 0, 0, 0];
-  /** Called when `waiting` changes. */
-  onWaiting: (() => void) | null = null;
   /** The voice slot that plays, 1 to 4; 0 = none. */
   voicePlaying = 0;
-  /** Called when `voicePlaying` or `microphoneOpen` changes. */
-  onVoice: (() => void) | null = null;
   private voice = '';
+  /** The sounds the core has in its memory; more than the kit when one was dropped. */
+  private loaded: UpRoughTingSound[] = [];
   private slots: TingVoiceSlot[] = [];
   private microphone: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
   private microphoneAsked = false;
@@ -141,15 +139,17 @@ export class UpRoughTingSynth implements DevilboxSynth {
         this.pendingNotes = [];
       } else if (event.data.type === 'sounding') {
         this.sounding = event.data.groups;
-        this.onSounding?.();
+        this.tellWatchers();
       } else if (event.data.type === 'waiting') {
         this.waiting = event.data.groups;
-        this.onWaiting?.();
+        this.tellWatchers();
       } else if (event.data.type === 'voicePlaying') {
         this.voicePlaying = event.data.slot;
-        this.onVoice?.();
+        this.tellWatchers();
       } else if (event.data.type === 'voiceShort') {
         console.error('Up Rough Ting: no memory for the whole voice chain');
+      } else if (event.data.type === 'soundsMissing' && event.data.added) {
+        this.sendSounds(); // the memory is full of dropped sounds: the whole kit again, which ends what plays
       } else if (event.data.type === 'soundsMissing') {
         console.error('Up Rough Ting: no memory for the sounds', event.data.numbers);
       } else if (event.data.type === 'error') {
@@ -163,12 +163,21 @@ export class UpRoughTingSynth implements DevilboxSynth {
     } catch { /* keepalive failed */ }
   }
 
-  private sendSounds(): void {
-    const sounds = (this.config.sounds ?? []).map(({ number, rate, channels, pcm }) => {
+  /**
+   * With the kit `before`: when one sound came or went, only the new one goes to the core and the loops that run play on.
+   * Otherwise the whole kit, for which the core clears its memory and ends every voice.
+   */
+  private sendSounds(before?: readonly UpRoughTingSound[]): void {
+    const kit = this.config.sounds ?? [], holds = (list: readonly UpRoughTingSound[], s: UpRoughTingSound) => list.some((l) => sameSounds([l], [s]));
+    const fresh = kit.filter((s) => !holds(this.loaded, s));
+    const added = !!before && fresh.length <= 1 && before.filter((s) => !holds(kit, s)).length <= 1 && !fresh.some((s) => this.loaded.some((l) => l.number === s.number));
+    this.loaded = added ? [...this.loaded, ...fresh] : [...kit];
+    if (added && !fresh.length) return;
+    const sounds = (added ? fresh : kit).map(({ number, rate, channels, pcm }) => {
       const bytes = base64ToBytes(pcm);
       return { number, rate, channels, pcm: new Int16Array(bytes.buffer, 0, bytes.length >> 1) };
     });
-    this.worklet?.port.postMessage({ type: 'sounds', sounds }, sounds.map((s) => s.pcm.buffer));
+    this.worklet?.port.postMessage({ type: 'sounds', sounds, added }, sounds.map((s) => s.pcm.buffer));
   }
 
   /** The chain and its values when they changed, and the slots whose sound or settings changed. */
@@ -199,6 +208,11 @@ export class UpRoughTingSynth implements DevilboxSynth {
     if (this.ready) this.worklet?.port.postMessage({ type: 'voicePlay', slot, on });
   }
 
+  /** Hold a punch effect, 0 to 9 in the order of the front. Pressure 1 to 255; 0 lets go. */
+  punch(punch: number, pressure: number): void {
+    if (this.ready) this.worklet?.port.postMessage({ type: 'punch', punch, pressure });
+  }
+
   get microphoneOpen(): boolean {
     return this.microphone !== null;
   }
@@ -213,7 +227,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
       const node = getDevilboxAudioContext().createMediaStreamSource(stream);
       this.microphone = { stream, node };
       if (this.worklet) node.connect(this.worklet);
-      this.onVoice?.();
+      this.tellWatchers();
     } finally {
       this.microphoneAsked = false;
     }
@@ -225,17 +239,19 @@ export class UpRoughTingSynth implements DevilboxSynth {
     this.microphone.node.disconnect();
     this.microphone.stream.getTracks().forEach((t) => t.stop());
     this.microphone = null;
-    this.onVoice?.();
+    this.tellWatchers();
   }
 
+  private tellWatchers(): void { for (const tell of this.watchers) tell(); }
+
   applyConfig(config: UpRoughTingConfig): void {
-    const before = this.values, newSounds = !sameSounds(this.config.sounds ?? [], config.sounds ?? []);
+    const before = this.values, oldSounds = this.config.sounds ?? [], newSounds = !sameSounds(oldSounds, config.sounds ?? []);
     this.config = config;
     this.values = playedValues(config);
     if (!this.ready || !this.worklet) return;
     const moved = this.values.filter((v, i) => v[3] !== before[i][3]);
     if (moved.length) this.worklet.port.postMessage({ type: 'set', values: moved });
-    if (newSounds) this.sendSounds();
+    if (newSounds) this.sendSounds(oldSounds);
     this.sendVoice();
   }
 

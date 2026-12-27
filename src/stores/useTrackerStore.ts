@@ -888,6 +888,11 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
   const patterns = useTrackerStore.getState().patterns;
   for (const r of replaced) syncBulkEdit(r.index, patterns[r.index], r.before);
   if (action.instruments) applyInstrumentChanges(action.instruments, dir, action.peerEdited !== undefined);
+  if (action.tempo) {
+    const [from, to] = dir === 'undo' ? [action.tempo.after, action.tempo.before] : [action.tempo.before, action.tempo.after];
+    const { bpm, setBPM } = useTransportStore.getState();
+    if (bpm === from) setBPM(to); // a tempo set since then stays
+  }
   if (action.curves) {
     const [from, to] = dir === 'undo' ? [action.curves.after, action.curves.before] : [action.curves.before, action.curves.after];
     // Dynamic import: the automation store imports the tracker store lazily too (no static cycle).

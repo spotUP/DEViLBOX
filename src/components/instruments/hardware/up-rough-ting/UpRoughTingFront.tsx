@@ -14,6 +14,7 @@ import { KNOB_ACCENT, KNOB_DARK, KNOB_WHITE } from './upRoughTingKnobs';
 import { TING_FADER_CAP, TingFaderCap, TingKey } from './upRoughTingKeys';
 import { UP_ROUGH_TING_LOGO_RATIO, UpRoughTingLogo } from '@components/ui/UpRoughTingLogo';
 import { TING_GROUP_LABELS } from '@/engine/upRoughTing/upRoughTingKit';
+import { usePressHold } from './usePressHold';
 import { UpRoughTingDisplay, type UpRoughTingDisplayProps } from './UpRoughTingDisplay';
 
 /** The box is 176 x 240 mm in the pictures' proportion (0.733); the switch stands above its top edge. */
@@ -127,7 +128,6 @@ export interface UpRoughTingFrontProps {
   onFader: (value: number) => void;
 }
 
-const isPress = (e: React.KeyboardEvent): boolean => e.key === 'Enter' || e.key === ' ';
 const print = (x: number, y: number, text: string, color = DARK, anchor: 'start' | 'middle' = 'middle') => (
   <text x={x} y={y} fontSize={PANEL_TEXT.label} textAnchor={anchor} fill={color} style={{ pointerEvents: 'none' }}>{text}</text>
 );
@@ -136,15 +136,12 @@ const print = (x: number, y: number, text: string, color = DARK, anchor: 'start'
 const Hit: React.FC<{
   x: number; y: number; width: number; height: number; label: string; pressed?: boolean;
   onPress?: () => void; onHold?: (down: boolean) => void; children: React.ReactNode;
-}> = ({ x, y, width, height, label, pressed, onPress, onHold, children }) => (
+}> = ({ x, y, width, height, label, pressed, onPress, onHold, children }) => {
+  const handlers = usePressHold(onPress, onHold);
+  return (
   <g
     role="button" tabIndex={0} aria-label={label} aria-pressed={pressed}
-    onClick={onPress}
-    onPointerDown={onHold && (() => onHold(true))}
-    onPointerUp={onHold && (() => onHold(false))}
-    onPointerLeave={onHold && ((e) => { if (e.buttons) onHold(false); })}
-    onKeyDown={(e) => { if (!isPress(e) || e.repeat) return; e.preventDefault(); if (onHold) onHold(true); else onPress?.(); }}
-    onKeyUp={onHold && ((e) => { if (isPress(e)) onHold(false); })}
+    {...handlers}
     className="group text-accent-primary focus:outline-none"
     style={{ cursor: 'pointer', touchAction: 'none' }}
   >
@@ -152,7 +149,8 @@ const Hit: React.FC<{
     {children}
     <rect x={x - 3} y={y - 3} width={width + 6} height={height + 6} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
   </g>
-);
+  );
+};
 
 /** A square pad or a low key, centred on (cx, cy), with its word or number. */
 const Cap: React.FC<{

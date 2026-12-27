@@ -4,7 +4,8 @@
  * the four group strips, the main effect, the output and the editor of the chosen pad are on the desk at once.
  * Props in, events out: the panel owns the config, the chosen pad and the notes. Every control of the parameter table
  * reads and writes the config through the kit, so both views show one state.
- * Not stored yet (no place in the config, hollow ring): the voice patch of a synth pad, punch effects, note repeat, bounce, chop.
+ * Not stored yet (no place in the config, hollow ring): the voice patch of a synth pad, note repeat, bounce, chop.
+ * The punch effects are held, not stored: they go to the synth as they are pressed (useTingPunch.ts).
  * Spec: thoughts/shared/design/up-rough-ting-desktop/spec-2026-12-26.md.
  */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -14,17 +15,20 @@ import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { RealDefs, RealGlass, RealKey, RealLamp, type KnobLook } from '../realParts';
 import { KNOB_ACCENT, KNOB_DARK, KNOB_WHITE } from './upRoughTingKnobs';
 import { TingKey } from './upRoughTingKeys';
-import { TING_FADER_TARGETS, TING_GROUPS, TING_PAD_LABELS, UpRoughTingVoiceFront, type UpRoughTingFrontProps, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
+import { TING_FADER_TARGETS, TING_GROUPS, TING_PAD_LABELS, type UpRoughTingFrontProps, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
 import { UpRoughTingDisplay } from './UpRoughTingDisplay';
-import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
+import { UpRoughTingVoicePlates } from './UpRoughTingVoicePlates';
+import { TingEffectDrawing } from './upRoughTingEffectDrawings';
+import { tingPointerPressure, useTingPunch } from './useTingPunch';
+import { isPress } from './usePressHold';
 import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
-  TING_KEY_COLOR, TING_PALE, TING_WELL, clamp01, grip, isPress, print, tingSilent, wrap,
+  TING_KEY_COLOR, TING_PALE, TING_WELL, clamp01, grip, print, tingSilent, wrap,
 } from './tingParts';
 import { tingPlots, tingTrim } from '@components/instruments/curves/upRoughTingCurves';
-import { UP_ROUGH_TING_PARAMS, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
+import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
 import {
-  TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingSoundOf, tingValue, withTingKeys, withTingValue,
+  TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingEffectOn, tingSoundOf, tingValue, withOnlyTingEffect, withTingEffect, withTingKeys, withTingValue,
 } from '@/engine/upRoughTing/upRoughTingKit';
 import { HYBRID_PARAMS } from '@/engine/amigahybrid/amigaHybridParams';
 
@@ -62,6 +66,10 @@ export interface UpRoughTingDesktopProps {
   onChoosePad: (pad: number) => void;
   /** per group, one bit per pad place: the pads the synth says are sounding */
   sounding: readonly number[];
+  /** per group, one bit per pad place: the loops that wait for the bar */
+  waiting?: readonly number[];
+  /** pads (0..47) pressed and let go together, at one time: the switch of a bank */
+  onTapPads: (pads: number[]) => void;
   /** a pad (0..47) played as itself */
   onPad: (pad: number, down: boolean) => void;
   /** a key of the drawn keyboard (MIDI number): with Keys on it plays the Keys pad at that note */
@@ -75,6 +83,8 @@ export interface UpRoughTingDesktopProps {
   playing: boolean;
   recording: boolean;
   voice: UpRoughTingVoiceFrontProps;
+  /** a punch effect (0 to 9) at a pressure of 1 to 255; 0 lets it go */
+  onPunch?: (punch: number, pressure: number) => void;
 }
 
 const EFFECT_KNOBS: readonly (readonly [string, string, string, string])[] = [
@@ -82,8 +92,11 @@ const EFFECT_KNOBS: readonly (readonly [string, string, string, string])[] = [
   ['chorusRate', 'Rate', 'chorusFeedback', 'Feedback'], ['filterCutoff', 'Cutoff', 'filterResonance', 'Resonance'], ['compressorDrive', 'Drive', 'compressorSpeed', 'Speed'],
   ['phaserRate', 'Rate', 'phaserFeedback', 'Feedback'],
 ];
+/** The kinds in the order the sound runs through them (the core's chain). */
+const EFFECT_CHAIN: readonly number[] = [3, 6, 5, 7, 4, 1, 2];
 const GROUP_KEYS = UP_ROUGH_TING_PARAMS.group.filter((p) => p.key !== 'faderTarget').map((p) => p.key);
-const PUNCH = ['Stutter', 'Pitch Fall', 'Bit Reduction', 'Low Pass', 'High Pass', 'Main Effect', 'Beat Repeat', 'Tape Slow', 'Pan Sweep', 'Octave Shift', '', ''];
+/** The twelve keys of the punch plate: the ten punches of the table, then the two keys (0 and Enter) that have none. */
+const PUNCH: readonly string[] = [...UP_ROUGH_TING_PUNCHES, '', ''];
 
 const row = (key: string, label: string, min: number, max: number, def: number, options?: readonly string[]): UpRoughTingParam => ({ key, label, min, max, def, unit: '', ...(options && { options }) });
 /** Keys mode: stored in `config.keys`, the ranges are the kit's. */
@@ -169,10 +182,10 @@ const Dial: React.FC<{ id: string; cx: number; cy: number; r?: number; label?: s
   );
 };
 
-interface PadsProps { sounding: readonly number[]; onChoosePad: (pad: number) => void; onPad: (pad: number, down: boolean) => void; onSoundList: () => void }
+interface PadsProps { sounding: readonly number[]; waiting: readonly number[]; keysOn: boolean; onTapPads: (pads: number[]) => void; onChoosePad: (pad: number) => void; onPad: (pad: number, down: boolean) => void; onSoundList: () => void }
 
 /* ── Plates ── */
-const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth: number }> = ({ group, width, padWidth: pw, sounding, onChoosePad, onPad, onSoundList }) => {
+const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth: number }> = ({ group, width, padWidth: pw, sounding, waiting, keysOn, onTapPads, onChoosePad, onPad, onSoundList }) => {
   const d = useDesk();
   const ph = 58, top = 32, strip = top + 4 * (ph + 6) + 4;
   const target = d.get(`group.${group}.faderTarget`), targetId = `group.${group}.${GROUP_KEYS[target]}`;
@@ -180,11 +193,23 @@ const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth:
   const perRow = (width - 52) / 4 >= 56 ? 4 : 3, cell = (width - 52) / perRow, knobRows = 12 / perRow;
   const current = Math.floor(d.pad / TING_GROUP_PADS) === group;
   const modes = UP_ROUGH_TING_PARAMS.pad.find((p) => p.key === 'playMode')?.options ?? [];
+  // The switch of the bank presses its loop pads: a loop switched off runs on silently, so it comes back in its place
+  const first = group * TING_GROUP_PADS, loop = modes.indexOf('Loop');
+  const loops = TING_KEY_PLACES.reduce((bits, place) => (d.get(`pad.${first + place}.playMode`) === loop && d.get(`pad.${first + place}.source`) === 0 && d.get(`pad.${first + place}.sound`) > 0 ? bits | 1 << place : bits), 0);
+  const on = (sounding[group] ?? 0) & loops, coming = (waiting[group] ?? 0) & loops;
+  const kept = useRef(0);
+  const bank = () => {
+    if (keysOn) return;
+    const bits = on | coming ? (kept.current = on | coming) : (kept.current & loops) || loops;
+    onTapPads(Array.from({ length: TING_GROUP_PADS }, (_, place) => first + place).filter((p) => bits >> (p - first) & 1));
+  };
   return (
     <Plate width={width} height={strip + 7 + knobRows * 45}>
       <g transform="translate(20 16)">{TING_GROUP_GLYPHS[group]}</g>
       {print(38, 20, TING_GROUPS[group], { size: 11, weight: 500, color: current ? TING_ACCENT : TING_DARK })}
       <g role="status" aria-label={`${TING_GROUPS[group]} ${sounding[group] ? 'sounds' : 'is silent'}`}><RealLamp cx={width - 14} cy={15} r={3.5} color={TING_ACCENT} lit={!!sounding[group]} /></g>
+      <KeyCap x={width - 78} y={5} width={50} height={18} text={on ? 'On' : coming ? 'Waits' : 'Off'} on={on !== 0} onPress={bank}
+        label={`Loops of ${TING_GROUPS[group]} on or off. Off: its loops that sound go silent and run on. On: the same loops come back in time, or with none remembered every loop pad that holds a sound. Other pads are not started${keysOn ? '. Not while Keys is on' : ''}`} />
       {TING_PAD_LABELS.map((label, i) => {
         const place = TING_KEY_PLACES[i], pad = group * TING_GROUP_PADS + place, x = 8 + (i % 3) * (pw + 5), y = top + Math.floor(i / 3) * (ph + 6);
         const full = d.get(`pad.${pad}.sound`) > 0, source = d.get(`pad.${pad}.source`), mode = d.get(`pad.${pad}.playMode`), name = d.name(pad);
@@ -193,8 +218,9 @@ const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth:
         return (
           <g key={pad} role="button" tabIndex={0} aria-label={`Pad ${label}: ${name}`} aria-pressed={pad === d.pad} data-pad={pad}
             onPointerDown={() => press(true)} onPointerUp={() => press(false)} onPointerLeave={(e) => { if (e.buttons) press(false); }}
+            onPointerCancel={() => press(false)} onBlur={() => press(false)}
             onDoubleClick={onSoundList}
-            onKeyDown={(e) => { if (isPress(e) && !e.repeat) { e.preventDefault(); press(true); } }} onKeyUp={(e) => { if (isPress(e)) press(false); }}
+            onKeyDown={(e) => { if (!isPress(e)) return; e.preventDefault(); if (!e.repeat) press(true); }} onKeyUp={(e) => { if (isPress(e)) press(false); }}
             className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer', touchAction: 'none' }}>
             <title>{`Pad ${label}: ${name}${loaded ? `, ${source === 1 ? 'synth (no sound yet)' : 'sample'}, plays ${modes[mode]}` : ''}. Double-click: the sound list`}</title>
             <RealKey x={x} y={y} width={pw} height={ph} color={TING_KEY_COLOR} well={TING_WELL} lamp={TING_ACCENT} lit={((sounding[group] ?? 0) >> place & 1) === 1} />
@@ -226,33 +252,45 @@ const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth:
 
 const BrandPlate: React.FC<{ width: number }> = ({ width }) => (
   <Plate width={width} height={150}>
-    <UpRoughTingLogo x={8} y={3} width={30 * UP_ROUGH_TING_LOGO_RATIO} height={30} ink={TING_DARK} accent={TING_ACCENT} />
-    {print(10, 41, 'Desktop view', { opacity: 0.7 })}
-    <line x1={10} y1={50} x2={width - 10} y2={50} stroke={TING_DARK} strokeWidth={0.75} opacity={0.4} />
-    <SourceGlyph x={17} y={63} source={0} />{print(30, 67, 'Sample')}
-    <SourceGlyph x={17} y={79} source={1} />{print(30, 83, 'Synth')}
-    <ModeGlyph x={17} y={96} mode={3} />{print(30, 99, 'Loop')}
+    {print(10, 19, 'Desktop view', { opacity: 0.7 })}
+    <line x1={10} y1={28} x2={width - 10} y2={28} stroke={TING_DARK} strokeWidth={0.75} opacity={0.4} />
+    <SourceGlyph x={17} y={45} source={0} />{print(30, 49, 'Sample')}
+    <SourceGlyph x={17} y={67} source={1} />{print(30, 71, 'Synth')}
+    <ModeGlyph x={17} y={90} mode={3} />{print(30, 93, 'Loop')}
     <ChokeGlyph x={17} y={111} />{print(30, 115, 'Mute group')}
-    <circle cx={17} cy={127} r={2.6} fill="none" stroke={TING_DARK} strokeWidth={1.2} opacity={0.75} />{print(30, 131, 'No sound yet')}
+    <circle cx={17} cy={133} r={2.6} fill="none" stroke={TING_DARK} strokeWidth={1.2} opacity={0.75} />{print(30, 137, 'No sound yet')}
   </Plate>
 );
 
+/** The main effects: the Sends of the four banks, then one section per effect in the order of the chain. Many can be on at once. */
 const EffectPlate: React.FC<{ width: number }> = ({ width }) => {
   const d = useDesk();
-  const kind = d.get('master.0.effect'), solo = d.get('master.0.effectSolo') === 1, kinds = UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'effect')?.options ?? [];
-  const cw = (width - 16) / 7;
+  const solo = d.get('master.0.effectSolo') === 1, kinds = UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'effect')?.options ?? [];
+  const anyOn = EFFECT_CHAIN.some((kind) => tingEffectOn(d.config, kind)), unsent = [0, 1, 2, 3].every((g) => d.get(`group.${g}.effectSend`) === 0);
+  const x0 = 190, sw = (width - x0 - 8) / 7;
+  const turn = (id: string): number => { const [min, max] = d.range(id); return max > min ? clamp01((d.get(id) - min) / (max - min)) : 0; };
   return (
-    <Plate width={width} height={150} title="Main effect">
-      <KeyCap x={width - 118} y={5} width={50} height={18} text="Off" label="Main effect off" row="master.effect" on={kind === 0} onPress={() => d.set('master.0.effect', 0)} />
+    <Plate width={width} height={164} title="Main effects">
+      {/* the trap: an effect is on and no bank sends to it */}
+      {anyOn && unsent && <g role="status" data-send-notice>{print(104, 17, 'An effect is on, but every Send is at 0. Turn up the Send of a bank to hear it.', { color: TING_ACCENT, weight: 500 })}</g>}
+      <KeyCap x={width - 128} y={5} width={60} height={18} text="All Off" label="All main effects off" row="master.effect" on={!anyOn} onPress={() => d.change((now) => withOnlyTingEffect(now, 0))} />
       <KeyCap x={width - 60} y={5} width={50} height={18} text="Solo" label="Effect solo: hear only the effect" row="master.effectSolo" on={solo} onPress={() => d.set('master.0.effectSolo', solo ? 0 : 1)} />
-      {EFFECT_KNOBS.map(([a, aLabel, b, bLabel], i) => {
-        const x = 8 + i * cw, on = kind === i + 1, sounds = !tingSilent(`master.${a}`);
+      {print(10, 42, 'Send of each bank', { opacity: 0.7 })}
+      {[0, 1, 2, 3].map((g) => <Dial key={g} id={`group.${g}.effectSend`} cx={32 + g * 44} cy={66} r={11} label={TING_GROUPS[g]} look={KNOB_ACCENT} />)}
+      {print(10, 122, 'An effect is heard only on a', { opacity: 0.7 })}
+      {print(10, 134, 'bank whose Send is up.', { opacity: 0.7 })}
+      {EFFECT_CHAIN.map((kind, i) => {
+        const [a, aLabel, b, bLabel] = EFFECT_KNOBS[kind - 1], x = x0 + i * sw, on = tingEffectOn(d.config, kind);
         return (
-          <g key={a}>
-            {/* a kind whose two knobs make no sound yet makes none itself */}
-            <KeyCap x={x + 1.5} y={28} width={cw - 3} height={26} text={kinds[i + 1]} label={`Main effect ${kinds[i + 1]}`} on={on} {...(sounds ? { row: 'master.effect' } : { quiet: true })} onPress={() => d.set('master.0.effect', i + 1)} />
-            <Dial id={`master.0.${a}`} cx={x + cw / 2} cy={72} r={10} label={aLabel} look={on ? KNOB_ACCENT : KNOB_WHITE} />
-            <Dial id={`master.0.${b}`} cx={x + cw / 2} cy={116} r={10} label={bLabel} look={on ? KNOB_ACCENT : KNOB_WHITE} />
+          <g key={kind}>
+            {/* the path of the sound: from the Sends through each section to the next */}
+            <path d={`M${x - 3} 76l6 5l-6 5z`} fill={TING_DARK} opacity={0.6} />
+            <KeyCap x={x + 5} y={30} width={sw - 10} height={20} text={kinds[kind]} label={`Main effect ${kinds[kind]}`} row="master.effects" on={on} onPress={() => d.change((now) => withTingEffect(now, kind, !tingEffectOn(now, kind)))} />
+            <RealGlass x={x + 8} y={62} width={sw - 16} height={38} tint={TING_GLASS}>
+              <TingEffectDrawing kind={kind} a={turn(`master.0.${a}`)} b={turn(`master.0.${b}`)} x={x + 8} y={62} width={sw - 16} height={38} on={on} />
+            </RealGlass>
+            <Dial id={`master.0.${a}`} cx={x + sw * 0.28} cy={124} label={aLabel} look={on ? KNOB_ACCENT : KNOB_WHITE} />
+            <Dial id={`master.0.${b}`} cx={x + sw * 0.72} cy={124} label={bLabel} look={on ? KNOB_ACCENT : KNOB_WHITE} />
           </g>
         );
       })}
@@ -262,13 +300,18 @@ const EffectPlate: React.FC<{ width: number }> = ({ width }) => {
 
 const OutputPlate: React.FC<{ width: number }> = ({ width }) => {
   const d = useDesk();
-  const targets = d.get('master.0.duckTargets'), step = Math.min(64, (width - 64) / 3), x0 = 8 + step / 2;
+  const targets = d.get('master.0.duckTargets'), layerOut = d.get('master.0.layerOut'), step = Math.min(64, (width - 64) / 3), x0 = 8 + step / 2;
   return (
     <Plate width={width} height={150} title="Output">
       <Dial id="master.0.volume" cx={x0} cy={50} look={KNOB_DARK} />
       {print(x0 + step * 1.5, 30, 'Compressor', { anchor: 'middle', opacity: 0.7 })}
       <Dial id="master.0.masterDrive" cx={x0 + step} cy={50} label="Drive" />
       <Dial id="master.0.masterSpeed" cx={x0 + step * 2} cy={50} label="Speed" />
+      {print(width - 172, 30, 'Layer Out', { opacity: 0.7 })}
+      {rowOf('master.0.layerOut')!.options!.map((name, i) => (
+        <KeyCap key={name} x={width - 172 + (i % 2) * 84} y={36 + Math.floor(i / 2) * 25} width={80} height={19} text={name} label={`Layer Out: ${name}`} row="master.layerOut"
+          on={layerOut === i} onPress={() => d.set('master.0.layerOut', i)} />
+      ))}
       {print(10, 92, 'Sidechain', { opacity: 0.7 })}
       <Dial id="master.0.duckSource" cx={x0} cy={112} r={10} label="Source" text={(v) => (v === 0 ? 'Off' : `${TING_GROUPS[Math.floor((v - 1) / TING_GROUP_PADS)]} ${padLabel(v - 1)}: ${d.name(v - 1)}`)} />
       <Dial id="master.0.duckLength" cx={x0 + step} cy={112} r={10} label="Length" />
@@ -330,18 +373,22 @@ const KeysPlate: React.FC<{ width: number; onKeys: (on: boolean) => void; onNote
   );
 };
 
-/** Planned: nothing here reaches the instrument yet. */
-const PunchPlate: React.FC<{ width: number }> = ({ width }) => {
-  const [held, setHeld] = useState<readonly number[]>([]);
+/** The punch effects: held from here, they go straight to the synth and are not stored. */
+const PunchPlate: React.FC<{ width: number; onPunch?: (punch: number, pressure: number) => void }> = ({ width, onPunch }) => {
+  const punch = useTingPunch((p, pressure) => onPunch?.(p, pressure));
   const kw = (width - 20 - 25) / 6;
   return (
-    <Plate width={width} height={120} title="Punch effects" quiet>
+    <Plate width={width} height={120} title="Punch effects">
       {PUNCH.map((name, i) => {
         const x = 10 + (i % 6) * (kw + 5), y = 28 + Math.floor(i / 6) * 34;
-        if (!name) return <g key={i}><TingKey x={x - 2} y={y - 2} width={kw + 4} height={33} color={TING_KEY_COLOR} />{print(x + kw / 2, y + 17.5, 'Empty', { anchor: 'middle', opacity: 0.45 })}<title>Empty: not described yet</title></g>;
-        return <KeyCap key={i} x={x} y={y} width={kw} height={28} text={name} label={`${name}: hold, or right-click to keep it on`} on={held.includes(i)} quiet
-          onHold={(down) => setHeld((h) => (down ? [...h, i] : h.filter((k) => k !== i)))}
-          onMenu={() => setHeld((h) => (h.includes(i) ? h.filter((k) => k !== i) : [...h, i]))} />;
+        if (!name) return <g key={i} data-punch-empty><TingKey x={x - 2} y={y - 2} width={kw + 4} height={33} color={TING_KEY_COLOR} />{print(x + kw / 2, y + 17.5, 'Empty', { anchor: 'middle', opacity: 0.45 })}<title>Empty</title></g>;
+        const press = (e: React.PointerEvent): void => punch.press(i, tingPointerPressure(e));
+        return (
+          <g key={i} data-punch={i} onPointerDown={press} onPointerMove={press} onPointerCancel={() => punch.hold(i, false)}>
+            <KeyCap x={x} y={y} width={kw} height={28} text={name} label={`${name}: hold, or right-click to keep it on`} on={punch.held.includes(i)}
+              onHold={(down) => punch.hold(i, down)} onMenu={() => punch.keep(i)} />
+          </g>
+        );
       })}
       {print(10, 108, 'Hold a key to punch in. Right-click keeps it on.', { opacity: 0.7 })}
     </Plate>
@@ -362,6 +409,8 @@ const ToolsPlate: React.FC<{ width: number }> = ({ width }) => {
       <KeyCap x={second} y={30} width={96} height={26} text="Bounce to Pad" label={`Bounce ${name} with its effect to a pad: then click the pad`} on={armed === 'bounce'} quiet onPress={() => arm('bounce')} />
       <KeyCap x={10} y={78} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in equal parts onto the pads of its group`} on={armed === 'chop'} quiet onPress={() => arm('chop')} />
       <Dial id="plan.0.chopParts" cx={130} cy={88} r={10} />
+      {/* the logo: the free corner of the right column, under Bounce to Pad, in the wide and the narrow layout */}
+      <g data-logo><UpRoughTingLogo x={width - 8 - 40 * UP_ROUGH_TING_LOGO_RATIO} y={70} width={40 * UP_ROUGH_TING_LOGO_RATIO} height={40} ink={TING_DARK} accent={TING_ACCENT} /></g>
     </Plate>
   );
 };
@@ -506,7 +555,7 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
   );
 };
 
-export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice }) => {
+export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, waiting = [], onTapPads, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice, onPunch }) => {
   /** patch and plan values: no place in the config yet */
   const [local, setLocal] = useState<Record<string, number>>({});
   const [measured, setMeasured] = useState(1300);
@@ -544,13 +593,12 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
   const cw = Math.max(TING_DESKTOP_FROM - 40, measured), W = cw - 28;
   const wide = W >= 1290;
   const bw = Math.floor((W - 3 * 8) / 4), pw = Math.floor((bw - 26) / 3);
-  const effect = <EffectPlate width={wide ? 452 : 460} />;
   const group = Math.floor(pad / TING_GROUP_PADS);
   const litPads = TING_KEY_PLACES.flatMap((place, front) => ((sounding[group] ?? 0) >> place & 1 ? [front] : []));
   const pads: PadsProps = {
-    sounding, onChoosePad, onSoundList,
+    sounding, waiting, keysOn: keys.on, onTapPads, onChoosePad, onSoundList,
     // shortcut: with Keys on the synth plays every note as the Keys pad, so a pad only chooses; play the pad itself when the synth has a way past Keys
-    onPad: (p, down) => { if (!keys.on) onPad(p, down); },
+    onPad: (p, down) => { if (!down || !keys.on) onPad(p, down); }, // a release always: the pad can be held from before Keys went on
   };
 
   return (
@@ -567,39 +615,33 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
                   <UpRoughTingDisplay x={6} y={4} {...display} group={group} modes={[]} mode="" litPads={litPads} chosenPad={TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)} recording={recording} playing={playing} keys={keys.on} fine={false} choosingTarget={false} />
                 </RealGlass>
               </svg>
-              {wide && effect}
-              <OutputPlate width={wide ? W - 112 - 526 - 452 - 24 : Math.max(208, W - 112 - 526 - 16)} />
+              <OutputPlate width={Math.max(208, W - 112 - 526 - 16)} />
             </div>
             <div className="flex flex-wrap gap-2">
               {[0, 1, 2, 3].map((g) => <GroupPlate key={g} {...pads} group={g} width={bw} padWidth={pw} />)}
             </div>
+            {/* under the banks, whose Sends feed it, and as wide as the desk: seven sections in the order of the chain */}
+            <EffectPlate width={W} />
             {wide ? (
               <div className="flex flex-wrap gap-2">
                 <KeysPlate width={W - 500 - 270 - 16} onKeys={onKeys} onNote={onNote} />
-                <PunchPlate width={500} />
+                <PunchPlate width={500} onPunch={onPunch} />
                 <ToolsPlate width={270} />
               </div>
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
-                  {effect}
-                  <KeysPlate width={W - 460 - 8} onKeys={onKeys} onNote={onNote} />
+                  <KeysPlate width={W - 300 - 8} onKeys={onKeys} onNote={onNote} />
+                  <ToolsPlate width={300} />
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <PunchPlate width={W - 300 - 8} />
-                  <ToolsPlate width={300} />
+                  <PunchPlate width={W} onPunch={onPunch} />
                 </div>
               </>
             )}
             <EditorPlate width={W} onSoundList={onSoundList} onLoad={onLoad} />
           </div>
-          <div className="flex items-start gap-2.5">
-            <UpRoughTingVoiceFront {...voice} />
-            <div className="rounded border border-dark-border bg-dark-bgSecondary p-2 min-w-0 flex-1">
-              <div className="text-[11px] font-medium text-text-primary mb-1">Voice section</div>
-              <UpRoughTingVoiceEditor config={config} change={change} />
-            </div>
-          </div>
+          <UpRoughTingVoicePlates config={config} change={change} voice={voice} width={W + 28} />
         </div>
       </div>
     </DeskContext.Provider>

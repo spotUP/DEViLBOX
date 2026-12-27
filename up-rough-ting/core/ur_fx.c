@@ -1,5 +1,6 @@
-/* ur_fx.c - see ur_fx.h. What each effect is and what its two controls are called is known from the box's guide and from
- * ep-series-sysex (MIT, Kevin Morrill). How the controls sit on the effects is ours: the box's divisions and ranges are not known. */
+/* ur_fx.c - see ur_fx.h. In a row, always in this order: Distortion, Compressor, Filter, Phaser, Chorus, Delay,
+ * Reverb. What each effect is and what its two controls are called is known from the box's guide and from ep-series-sysex (MIT,
+ * Kevin Morrill). How the controls sit on the effects is ours: the box's divisions and ranges are not known. */
 #include <string.h>
 
 #include "ur_fx.h"
@@ -11,9 +12,9 @@ enum { CUTOFF = 0, Q = 1 }; /* of the low and the high pass */
 
 /* Our rule: eight steps of the beat, 1/32, 1/16, 1/8 triplet, 1/8, 1/8 dotted, 1/4, 1/4 dotted, 1/2. Too long for the line at
  * a slow tempo: half of it, which is still in step. */
-static int delay_time(const int *master) {
+static int delay_time(int knob, int tempo) {
   static const int parts[8] = {3, 6, 8, 12, 18, 24, 36, 48}; /* 1/24 of a beat */
-  int time = 2500000 * parts[master[UR_MASTER_DELAY_TIME] >> 5] / master[UR_MASTER_TEMPO];
+  int time = 2500000 * parts[knob >> 5] / tempo;
   while (time > LONGEST) time /= 2;
   return time;
 }
@@ -21,6 +22,7 @@ static int delay_time(const int *master) {
 /* ---- the four effects that are not in the voice section: 16 bits in place, 16384 = 1.0 ---- */
 
 #define FULL 32767
+#define WHOLE 16384 /* an effect that is all the way in */
 #define STILL 23170 /* 32768 / root 2: the sound and its copy, side by side */
 
 static int limit(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
@@ -49,7 +51,7 @@ static int sine(const ur_voice *v, ur_u32 phase) {
 }
 
 /* ramp 0: drive x 256, 1: level. A soft bend, 1.5x - .5x^3, the same one as the voice section's, but left and right apart. */
-static void distortion(ur_fx *f, short *left, short *right, int n) {
+static void distortion(ur_fx_part *f, short *left, short *right, int n) {
   int i, c;
   for (i = 0; i < n; i++) {
     const int drive = next(f->ramp), level = next(f->ramp + 1);
@@ -65,30 +67,40 @@ static void distortion(ur_fx *f, short *left, short *right, int n) {
   }
 }
 
-/* ramp 0: feedback, 1: what goes into the line, 2: depth, samples x 4096. */
-#define CHORUS_LENGTH(rate) ((rate) / 64) /* 15.6 ms; it moves by 3 ms at most around 8 ms */
-static void chorus(ur_fx *f, short *left, short *right, int n) {
-  const int length = CHORUS_LENGTH(f->host.rate), middle = f->host.rate / 125 * 4096;
-  int i, c;
+/* ramp 0: feedback, 1: what goes into the line, 2: depth, samples x 4096; goal 3: the lows, below 80 Hz, go past it, for the
+ * copies would take them away by up to 8 dB. Two copies on each side, half a turn apart. */
+#define CHORUS_LENGTH(rate) ((rate) / 64) /* 15.6 ms; they move by 5 ms at most around 8 ms */
+#define THIRD 18918 /* 32768 / root 3: the sound and its two copies */
+static void chorus(const ur_voice *v, short *lines, ur_fx_part *f, short *left, short *right, int n) {
+  const int length = CHORUS_LENGTH(v->rate), middle = v->rate / 125 * 4096;
+  int i, c, k;
   f->phase += f->turn * (ur_u32)n;
-  /* the right side a quarter turn behind the left; ramp 3 and corner: the two places */
+  /* the right side a quarter turn behind the left; corner: how far the copies are from the middle */
   for (c = 0; c < 2; c++) {
-    const int depth = f->ramp[2].goal >> 8, place = middle + mul(depth, sine(&f->host, f->phase - (c ? 0x40000000u : 0)));
-    f->corner[c].v = f->fresh ? place : f->corner[c].goal;
-    f->corner[c].goal = place;
-    f->corner[c].step = (place - f->corner[c].v) / n;
+    const int away = mul(f->ramp[2].goal >> 8, sine(v, f->phase - (c ? 0x40000000u : 0)));
+    f->corner[c].v = f->fresh ? away : f->corner[c].goal;
+    f->corner[c].goal = away;
+    f->corner[c].step = (away - f->corner[c].v) / n;
   }
   for (i = 0; i < n; i++) {
     const int back = next(f->ramp), in = next(f->ramp + 1);
     for (c = 0; c < 2; c++) {
-      short *out = (c ? right : left) + i, *line = (short *)f->host.memory + c * length;
-      const int place = f->corner[c].v += f->corner[c].step;
-      int a = f->at - (place >> 12), b, wet;
-      if (a < 0) a += length;
-      b = a ? a - 1 : length - 1;
-      wet = line[a] + (((line[b] - line[a]) * (place & 4095)) >> 12);
-      line[f->at] = (short)limit((*out * in + wet * back) / 32768, -FULL, FULL); /* cut towards zero, so it ends */
-      *out = (short)limit(((*out + wet) * STILL) >> 15, -FULL, FULL);
+      short *out = (c ? right : left) + i, *line = lines + c * length;
+      const int away = f->corner[c].v += f->corner[c].step;
+      int wet[2], low, high;
+      if (f->fresh && !i) f->side[c] = *out * 4096;
+      f->side[c] += mul(*out * 4096 - f->side[c], f->goal[3]);
+      low = f->side[c] / 4096;
+      high = *out - low;
+      for (k = 0; k < 2; k++) {
+        const int place = k ? middle - away : middle + away;
+        int a = f->at - (place >> 12), b;
+        if (a < 0) a += length;
+        b = a ? a - 1 : length - 1;
+        wet[k] = line[a] + (((line[b] - line[a]) * (place & 4095)) >> 12);
+      }
+      line[f->at] = (short)limit(mul(high * 2, in / 2) + wet[0] * back / 32768, -FULL, FULL); /* cut towards zero, so it ends */
+      *out = (short)limit(low + mul(high + wet[0] + wet[1], THIRD), -FULL, FULL);
     }
     if (++f->at == length) f->at = 0;
   }
@@ -98,8 +110,8 @@ static void chorus(ur_fx *f, short *left, short *right, int n) {
  * it hears a louder and a softer sound, of 32768 in a block. One loudness for both sides, so the picture
  * stands still. Above half of full scale the sound comes nearer and nearer to twice that and never passes it. */
 #define KNEE 8192
-static void compressor(ur_fx *f, short *left, short *right, int n) {
-  int i, c, peak = 0, loud, gain;
+static void compressor(ur_fx_part *f, short *left, short *right, int n) {
+  int i, c, peak = 0, loud, gain, way, steps;
   for (i = 0; i < n; i++) {
     const int l = left[i] < 0 ? -left[i] : left[i], r = right[i] < 0 ? -right[i] : right[i];
     if (l > peak) peak = l;
@@ -111,13 +123,17 @@ static void compressor(ur_fx *f, short *left, short *right, int n) {
   f->side[0] = loud;
   loud /= 16;
   gain = loud > KNEE ? KNEE * 2 * 32768 / (loud + KNEE) : 32768;
+  /* down in 8 samples at a hit: later, and it is cut off flat; at once, and it clicks */
   f->ramp[2].v = f->ramp[2].goal;
-  f->ramp[2].goal = gain * 256;
-  /* down at once at a hit, or its first millisecond would be cut off flat */
-  if (f->fresh || f->ramp[2].v > f->ramp[2].goal) f->ramp[2].v = f->ramp[2].goal;
-  f->ramp[2].step = (f->ramp[2].goal - f->ramp[2].v) / n;
+  way = gain * 256 - f->ramp[2].v;
+  if (f->fresh) { f->ramp[2].v += way; way = 0; }
+  if (way < 0 && n < 8) way = way / 8 * n;
+  steps = way < 0 && n > 8 ? 8 : n;
+  f->ramp[2].goal = f->ramp[2].v + way;
+  f->ramp[2].step = way / steps;
   for (i = 0; i < n; i++) {
-    const int all = (next(f->ramp + 1) * next(f->ramp + 2)) >> 15;
+    if (i == steps) f->ramp[2].step = 0;
+    const int all = ((next(f->ramp + 1) >> 1) * next(f->ramp + 2)) >> 14;
     for (c = 0; c < 2; c++) {
       short *out = (c ? right : left) + i;
       *out = (short)limit((*out * all) >> 12, -FULL, FULL);
@@ -125,15 +141,15 @@ static void compressor(ur_fx *f, short *left, short *right, int n) {
   }
 }
 
-/* ramp 0: feedback, 1: what goes in. Four all-passes of the first order, so two notches, that go from 190 Hz to 2.8 kHz. */
-static void phaser(ur_fx *f, short *left, short *right, int n) {
+/* ramp 0: feedback, 1: what goes in. Six all-passes of the first order, so three notches, that go from 120 Hz to 4.4 kHz. */
+static void phaser(const ur_voice *v, ur_fx_part *f, short *left, short *right, int n) {
   int i, c, k;
   f->phase += f->turn * (ur_u32)n;
   for (c = 0; c < 2; c++) {
     /* a place in the table of the filters, 1/12.7 octave each, x 256 */
-    const int place = 66 * 256 + ((25 * 256 * sine(&f->host, f->phase - (c ? 0x40000000u : 0))) >> 15), at = place >> 8;
-    const int *g = f->host.cutoffs + at;
-    const int t = (g[0] >> 9) + ((((g[1] >> 9) - (g[0] >> 9)) * (place & 255)) >> 8); /* the tangent x 32768 */
+    const int place = 66 * 256 + ((33 * 256 * sine(v, f->phase - (c ? 0x40000000u : 0))) >> 15), at = place >> 8;
+    const int *g = v->cutoffs + at;
+    const int t = limit((g[0] >> 9) + ((((g[1] >> 9) - (g[0] >> 9)) * (place & 255)) >> 8), 0, 95000); /* the tangent x 32768 */
     const int a = (t - 32768) * 32768 / (t + 32768) * 256;
     f->corner[c].v = f->fresh ? a : f->corner[c].goal;
     f->corner[c].goal = a;
@@ -145,7 +161,7 @@ static void phaser(ur_fx *f, short *left, short *right, int n) {
       short *out = (c ? right : left) + i;
       const int a = next(f->corner + c);
       int x = limit(*out * in / 32 + mul(f->side[c], back), -(1 << 27), 1 << 27); /* 1.0 = 2^24 */
-      for (k = 0; k < 4; k++) {
+      for (k = 0; k < 6; k++) {
         const int y = limit(mul(x, a) + f->stage[c][k], -(1 << 27), 1 << 27);
         f->stage[c][k] = x - mul(y, a);
         x = y;
@@ -156,116 +172,200 @@ static void phaser(ur_fx *f, short *left, short *right, int n) {
   }
 }
 
-static void work(ur_fx *f, short *left, short *right, int frames) {
-  const int slow = limit(f->host.rate / 7031, 1, 16); /* as the voice section: blocks in 4.5 ms */
-  const int ramps = f->kind == UR_FX_CHORUS ? 3 : 2;
-  while (frames > 0) {
-    const int n = frames < UR_VOICE_BLOCK ? frames : UR_VOICE_BLOCK;
-    int i;
-    for (i = 0; i < ramps; i++) {
-      glide(f->ramp + i, f->goal[i], n, f->fresh ? 1 : slow);
-      if (f->fresh) { f->ramp[i].v = f->ramp[i].goal; f->ramp[i].step = 0; }
-    }
-    switch (f->kind) {
-      case UR_FX_DISTORTION: distortion(f, left, right, n); break;
-      case UR_FX_CHORUS: chorus(f, left, right, n); break;
-      case UR_FX_COMPRESSOR: compressor(f, left, right, n); break;
-      default: phaser(f, left, right, n);
-    }
-    f->fresh = 0;
-    left += n; right += n; frames -= n;
+/* ---- the chain ---- */
+
+/* The voice sections: one each, so that a tail goes on while another effect comes or goes. */
+enum { DELAY, REVERB, COLOUR, FILTER };
+
+/* What the voice section gives, up or down; ramp 0: gain x 4096. */
+static void level(ur_fx_part *p, short *left, short *right, int n) {
+  int i;
+  for (i = 0; i < n; i++) {
+    const int gain = next(p->ramp);
+    left[i] = (short)limit((left[i] * gain) >> 12, -FULL, FULL);
+    right[i] = (short)limit((right[i] * gain) >> 12, -FULL, FULL);
   }
 }
 
 void ur_fx_init(ur_fx *f, void *memory, int rate) {
+  const int chorus_bytes = CHORUS_LENGTH(rate) * 4, delay_bytes = UR_VOICE_MEMORY(rate, 1);
+  ur_u8 *at = (ur_u8 *)memory;
   memset(f, 0, sizeof *f);
-  ur_voice_init(&f->host, memory, UR_FX_MEMORY(rate), rate);
+  ur_voice_init(f->host + DELAY, at, delay_bytes, rate);
+  ur_voice_init(f->host + REVERB, at + delay_bytes, UR_FX_MEMORY(rate) - delay_bytes - chorus_bytes, rate);
+  ur_voice_init(f->host + COLOUR, at, 0, rate); /* filters need none */
+  ur_voice_init(f->host + FILTER, at, 0, rate);
+  f->line = (short *)(at + UR_FX_MEMORY(rate) - chorus_bytes);
   f->end = f->quiet = rate / 10 * 12; /* longer than the delay line */
 }
 
-/* Chorus and Phaser: the slow sine, and the feedback, .8 at most, with less going in so that it does not grow loud. */
-static void turning(ur_fx *f, int start, int octaves, int rate, int feedback) { /* start: Hz x 256 */
-  const int back = feedback * 26214 / 255, square = back * back >> 15;
-  f->turn = (ur_u32)((1 << 24) / f->host.rate) * (ur_u32)curve(start, octaves, rate);
-  f->goal[0] = back;
-  f->goal[1] = 32768 - square / 2 - (square * square >> 18); /* root of 1 - feedback ^ 2 */
+/* An effect that comes in knows nothing of the last time it was on. */
+static void begin(ur_fx *f, int kind) {
+  static const struct { signed char host, rows; int effect[3]; } chain[8] = {{-1, 0, {0}}, {DELAY, 1, {UR_E_DELAY}},
+    {REVERB, 3, {UR_E_REVERB, UR_E_LOWPASS, UR_E_HIGHPASS}}, {COLOUR, 1, {UR_E_LOWPASS}}, {-1, 0, {0}},
+    {FILTER, 2, {UR_E_LOWPASS, UR_E_HIGHPASS}}, {-1, 0, {0}}, {-1, 0, {0}}};
+  memset(f->part + kind, 0, sizeof f->part[kind]);
+  f->part[kind].fresh = 1;
+  if (kind == UR_FX_CHORUS) memset(f->line, 0, (size_t)CHORUS_LENGTH(f->host[0].rate) * 4);
+  if (chain[kind].host >= 0) {
+    ur_voice *v = f->host + chain[kind].host;
+    v->rows = 0; /* or it would lead the old sound over */
+    ur_voice_chain(v, chain[kind].rows, chain[kind].effect, 0);
+  }
 }
 
-void ur_fx_set(ur_fx *f, const int *master) {
-  /* The four effects of this file stand before the voice section, which leads one effect over into the next. */
-  static const struct { int rows, effect[2]; } chain[8] = {{0, {0, 0}}, {1, {UR_E_DELAY, 0}}, {2, {UR_E_REVERB, UR_E_LOWPASS}},
-    {1, {UR_E_LOWPASS, 0}}, {1, {UR_E_BALANCE, 0}}, {2, {UR_E_LOWPASS, UR_E_HIGHPASS}}, {1, {UR_E_BALANCE, 0}}, {1, {UR_E_BALANCE, 0}}};
-  const int kind = limit(master[UR_MASTER_EFFECT], UR_FX_OFF, UR_FX_PHASER);
-  ur_voice *v = &f->host;
-  if (kind != f->kind) {
-    f->kind = kind;
-    ur_voice_chain(v, chain[kind].rows, chain[kind].effect, 0);
-    f->fresh = 1;
-    f->phase = 0;
-    f->at = 0;
-    memset(f->side, 0, sizeof f->side);
-    memset(f->stage, 0, sizeof f->stage);
-    if (kind == UR_FX_CHORUS) memset(v->memory, 0, (size_t)CHORUS_LENGTH(v->rate) * 4);
-  }
+/* Chorus and Phaser: the slow sine, and the feedback, .85 at most, with less going in so that it does not grow loud. The
+ * first half of the knob goes further than the second: what is heard is how near it comes to 1. */
+static void turning(ur_fx_part *p, int hz, int rate, int feedback) { /* hz x 256 */
+  const int back = (510 - feedback) * feedback / 255 * 27853 / 255, square = back * back >> 15;
+  p->turn = (ur_u32)((1 << 24) / rate) * (ur_u32)hz;
+  p->goal[0] = back;
+  p->goal[1] = 32768 - square / 2 - (square * square >> 18); /* root of 1 - feedback ^ 2 */
+}
+
+static void controls(ur_fx *f, int kind) {
+  ur_fx_part *p = f->part + kind;
+  const int first = p->knob[0], second = p->knob[1];
+  const int rate = f->host[0].rate;
   if (kind == UR_FX_DELAY) {
+    ur_voice *v = f->host + DELAY;
     v->row[0].whole = 1;
     ur_voice_set(v, 0, DELAY_DRY, 0);
     ur_voice_set(v, 0, DELAY_WET, UR_ONE);
-    ur_voice_set(v, 0, DELAY_TIME, delay_time(master));
-    ur_voice_set(v, 0, DELAY_ECHO, master[UR_MASTER_DELAY_FEEDBACK] * 9500 / 255); /* ours: .95 at most, so it always ends */
+    ur_voice_set(v, 0, DELAY_TIME, delay_time(first, f->tempo));
+    ur_voice_set(v, 0, DELAY_ECHO, second * 9500 / 255); /* ours: .95 at most, so it always ends */
   } else if (kind == UR_FX_REVERB) {
+    const int size = first, colour = second;
+    ur_voice *v = f->host + REVERB;
     ur_voice_set(v, 0, REVERB_DRY, 0);
     ur_voice_set(v, 0, REVERB_WET, UR_ONE);
-    ur_voice_set(v, 0, REVERB_TIME, master[UR_MASTER_REVERB_SIZE] * UR_ONE / 255);
-    ur_voice_set(v, 1, 0, 6 * UR_ONE / 10 + master[UR_MASTER_REVERB_COLOUR] * 4000 / 255); /* low pass from 1.8 kHz to open */
+    ur_voice_set(v, 0, REVERB_TIME, size * UR_ONE / 255);
+    ur_voice_set(v, 1, CUTOFF, 6 * UR_ONE / 10 + colour * 4000 / 255); /* low pass from 1.8 kHz to open, which the middle nearly is; */
+    ur_voice_set(v, 2, CUTOFF, limit(colour - 128, 0, 127) * 3500 / 127); /* from there on the lows go, up to 240 Hz */
+    p->goal[0] = 10650 - size * 6964 / 255; /* a small room is a soft one: 8 dB more, to 1 dB less */
   } else if (kind == UR_FX_DISTORTION) {
-    const int drive = master[UR_MASTER_DISTORTION_DRIVE], colour = master[UR_MASTER_DISTORTION_COLOUR];
-    f->goal[0] = curve(171, 6, drive);                    /* 2/3, which the bend makes 1, to 36 dB more */
-    f->goal[1] = (1 << 27) / curve(4096, 3, drive / 2);   /* 9 dB less of it at full drive */
-    ur_voice_set(v, 0, CUTOFF, 5 * UR_ONE / 10 + colour * 5000 / 255); /* low pass from 660 Hz to open, */
-    ur_voice_set(v, 0, Q, 2500 * limit(255 - colour, 0, 64) / 64);     /* with a peak that is gone when it is open */
+    const int drive = first, colour = second;
+    p->goal[0] = curve(171, 6, drive);                    /* 2/3, which the bend makes 1, to 36 dB more */
+    p->goal[1] = (1 << 27) / curve(4096, 3, drive / 2);   /* 9 dB less of it at full drive */
+    ur_voice_set(f->host + COLOUR, 0, CUTOFF, 5 * UR_ONE / 10 + colour * 5000 / 255); /* low pass from 660 Hz to open, */
+    ur_voice_set(f->host + COLOUR, 0, Q, 2500 * limit(255 - colour, 0, 64) / 64);     /* with a peak that is gone when it is open */
   } else if (kind == UR_FX_CHORUS) {
-    const int hz = curve(26, 6, master[UR_MASTER_CHORUS_RATE]); /* .1 to 6.5 Hz, x 256 */
-    turning(f, 26, 6, master[UR_MASTER_CHORUS_RATE], master[UR_MASTER_CHORUS_FEEDBACK]);
-    /* 3 ms, and less from .8 Hz on: then it never leaves the pitch by more than 26 cents */
-    f->goal[2] = v->rate * 4096 / 1000 * 3 / limit(hz, 205, 1 << 16) * 205;
+    const int hz = curve(26, 6, first); /* .1 to 6.5 Hz, x 256 */
+    turning(p, hz, rate, second);
+    /* 5 ms, and less from .8 Hz on: then it never leaves the pitch by more than 43 cents */
+    p->goal[2] = rate * 4096 / 1000 * 5 / limit(hz, 205, 1 << 16) * 205;
+    p->goal[3] = 16471000 / rate; /* 2 pi 80 / rate, x 32768 */
   } else if (kind == UR_FX_FILTER) {
-    /* open for 4 steps on both sides of the middle; to the left the highs go, down to 115 Hz, to the right the lows, up to 1.6 kHz */
-    const int x = master[UR_MASTER_FILTER_CUTOFF] - 128, away = limit((x < 0 ? -x : x) - 4, 0, 123);
-    const int q = master[UR_MASTER_FILTER_RESONANCE] * 3200 / 255 * limit(away, 0, 32) / 32; /* 14 dB at most */
-    ur_voice_set(v, 0, CUTOFF, x < 0 ? UR_ONE - away * 7500 / 123 : UR_ONE);
-    ur_voice_set(v, 0, Q, x < 0 ? q : 0);
-    ur_voice_set(v, 1, CUTOFF, x < 0 ? 0 : away * 6300 / 123);
-    ur_voice_set(v, 1, Q, x < 0 ? 0 : q);
+    /* To the left the highs go, down to 115 Hz, to the right the lows, up to 1.6 kHz. In the middle resonance takes both
+     * ends away, with a peak on each; at 0 it is open there, 4 steps to both sides. */
+    const int x = first - 128, away = limit((x < 0 ? -x : x) - 4, 0, 123), near = limit(32 - away, 0, 32);
+    const int r = second, q = r * 3200 / 255; /* 14 dB at most */
+    const int high = (510 - r) * r / 255 * 3500 / 255, low = r * 3000 / 255; /* to 1.4 kHz and up to 170 Hz */
+    const int thin = x < 0 ? q * near / 32 : q;
+    ur_voice *v = f->host + FILTER;
+    ur_voice_set(v, 0, CUTOFF, UR_ONE - (x < 0 ? high + away * (7500 - high) / 123 : high * near / 32));
+    ur_voice_set(v, 0, Q, x < 0 ? q : q * near / 32);
+    ur_voice_set(v, 1, CUTOFF, x < 0 ? low * near / 32 : low + away * (6300 - low) / 123);
+    ur_voice_set(v, 1, Q, thin);
+    /* the high pass is down by this much for its peak; two peaks at once are loud, so up to 2.5 dB less for them */
+    p->goal[0] = 4096 * 2500 / (2500 - limit(thin, 0, 2500) / 2) * (1020 - r * near / 32) / 1020;
   } else if (kind == UR_FX_COMPRESSOR) {
-    const int drive = master[UR_MASTER_COMPRESSOR_DRIVE], speed = master[UR_MASTER_COMPRESSOR_SPEED];
-    const int block = 1000 * UR_VOICE_BLOCK * 128 / v->rate * 256; /* a block in ms, x 32768 */
-    f->goal[0] = curve(256, 4, drive);                    /* 0 to 24 dB into it */
-    f->goal[1] = curve(4096, 3, drive);                   /* and 6 dB less behind it at full drive */
-    f->goal[2] = limit(block / 32 * curve(256, 5, speed) / 256, 0, 32768);   /* up in 32 to 1 ms */
-    f->goal[3] = limit(block / 1024 * curve(256, 4, speed) / 256, 1, 32768); /* down in 1 s to 64 ms */
-  } else if (kind == UR_FX_PHASER) {
-    turning(f, 13, 7, master[UR_MASTER_PHASER_RATE], master[UR_MASTER_PHASER_FEEDBACK]); /* .05 to 6.5 Hz */
+    const int drive = first, speed = second;
+    const int block = 1000 * UR_VOICE_BLOCK * 128 / rate * 256; /* a block in ms, x 32768 */
+    p->goal[0] = curve(256, 5, drive);                    /* 0 to 30 dB into it */
+    p->goal[1] = curve(4096, 15, drive / 4);              /* and 8 dB less behind it at full drive */
+    p->goal[2] = limit(block / 32 * curve(256, 5, speed) / 256, 0, 32768);  /* up in 32 to 1 ms */
+    p->goal[3] = limit(block / 512 * curve(256, 5, speed) / 256, 1, 32768); /* down in half a second to 16 ms */
+  } else {
+    turning(p, curve(26, 6, first), rate, second); /* .1 to 6.5 Hz */
   }
 }
 
+static void work(ur_fx *f, int kind, short *left, short *right, int n) { /* n up to UR_VOICE_BLOCK */
+  static const signed char ramps[8] = {0, 0, 1, 2, 3, 1, 2, 2};
+  const int slow = limit(f->host[0].rate / 7031, 1, 16); /* as the voice section: blocks in 4.5 ms */
+  ur_fx_part *p = f->part + kind;
+  int i;
+  /* A knob goes there in about 20 ms, or the reverb, the filter and the gain of the compressor would click. The time of the
+   * delay has steps, and the voice section leads it over. */
+  if (p->fresh || kind == UR_FX_DELAY) { p->knob[0] = p->to[0]; p->knob[1] = p->to[1]; }
+  else for (i = 0; i < 2; i++) {
+    const int d = p->to[i] - p->knob[i], soft = limit(slow * 3, 8, 48);
+    if (d) { p->knob[i] += (d + (d > 0 ? soft - 1 : 1 - soft)) / soft; p->turned = 1; }
+  }
+  if (p->fresh || p->turned) controls(f, kind);
+  p->turned = 0;
+  for (i = 0; i < ramps[kind]; i++) {
+    glide(p->ramp + i, p->goal[i], n, p->fresh ? 1 : slow);
+    if (p->fresh) { p->ramp[i].v = p->ramp[i].goal; p->ramp[i].step = 0; }
+  }
+  switch (kind) {
+    case UR_FX_DELAY: ur_voice_render(f->host + DELAY, left, right, left, right, n); break;
+    case UR_FX_REVERB: ur_voice_render(f->host + REVERB, left, right, left, right, n); level(p, left, right, n); break;
+    case UR_FX_DISTORTION: distortion(p, left, right, n); ur_voice_render(f->host + COLOUR, left, right, left, right, n); break;
+    case UR_FX_CHORUS: chorus(f->host, f->line, p, left, right, n); break;
+    case UR_FX_FILTER: ur_voice_render(f->host + FILTER, left, right, left, right, n); level(p, left, right, n); break;
+    case UR_FX_COMPRESSOR: compressor(p, left, right, n); break;
+    default: phaser(f->host, p, left, right, n);
+  }
+  p->fresh = 0;
+}
+
+void ur_fx_set(ur_fx *f, const int *master) {
+  static const unsigned char first[8] = {0, UR_MASTER_DELAY_TIME, UR_MASTER_REVERB_SIZE, UR_MASTER_DISTORTION_DRIVE,
+    UR_MASTER_CHORUS_RATE, UR_MASTER_FILTER_CUTOFF, UR_MASTER_COMPRESSOR_DRIVE, UR_MASTER_PHASER_RATE};
+  const int on = master[UR_MASTER_EFFECTS] & 127;
+  int kind;
+  f->tempo = master[UR_MASTER_TEMPO];
+  for (kind = UR_FX_DELAY; kind <= UR_FX_PHASER; kind++) {
+    if (!(on >> (kind - 1) & 1)) continue;
+    if (!(f->on >> (kind - 1) & 1) && !f->mix[kind]) begin(f, kind);
+    f->part[kind].to[0] = master[first[kind]];
+    f->part[kind].to[1] = master[first[kind] + 1];
+    f->part[kind].turned = 1;
+  }
+  f->on = on;
+  if (on) f->live = 1;
+}
+
 int ur_fx_render(ur_fx *f, short *left, short *right, int frames, int fed) {
-  int i, sound = 0, given;
-  if (fed && f->kind == UR_FX_OFF) fed = 0;
-  given = fed;
-  if (!fed && f->quiet >= f->end) return 0;
-  if (f->quiet >= f->end) { /* no glide from a time of long ago */
-    for (i = 0; i < f->host.rows; i++) f->host.row[i].fresh = 1;
-    f->fresh = 1;
+  static const signed char order[7] = {UR_FX_DISTORTION, UR_FX_COMPRESSOR, UR_FX_FILTER, UR_FX_PHASER, UR_FX_CHORUS, UR_FX_DELAY, UR_FX_REVERB};
+  const int speed = WHOLE / (f->host[0].rate / 100); /* an effect comes and goes in 10 ms */
+  int i, k, c, done, sound = 0, alive = 0;
+  if (!f->live) return 0;
+  if (f->quiet >= f->end) {
+    if (!fed) { /* nothing sounds that they would have to fade over: the next sound finds them all the way in */
+      for (k = 1; k < 8; k++) f->mix[k] = f->on >> (k - 1) & 1 ? WHOLE : 0;
+      f->live = f->on != 0;
+      return 0;
+    }
+    /* no glide from a time of long ago */
+    for (k = 0; k < 4; k++) for (i = 0; i < f->host[k].rows; i++) f->host[k].row[i].fresh = 1;
+    for (k = 0; k < 8; k++) f->part[k].fresh = 1;
   }
-  if (fed) for (i = 0; i < frames; i++) { left[i] = (short)(left[i] * 2); right[i] = (short)(right[i] * 2); }
-  if (f->kind == UR_FX_DISTORTION || f->kind == UR_FX_CHORUS || f->kind == UR_FX_COMPRESSOR || f->kind == UR_FX_PHASER) {
-    if (!fed) for (i = 0; i < frames; i++) left[i] = right[i] = 0;
-    fed = 1;
-    work(f, left, right, frames);
+  for (i = 0; i < frames; i++) { left[i] = (short)(fed ? left[i] * 2 : 0); right[i] = (short)(fed ? right[i] * 2 : 0); }
+  for (done = 0; done < frames; done += UR_VOICE_BLOCK) {
+    const int n = frames - done < UR_VOICE_BLOCK ? frames - done : UR_VOICE_BLOCK;
+    short *side[2], dry[2][UR_VOICE_BLOCK], in[UR_VOICE_BLOCK];
+    side[0] = left + done; side[1] = right + done;
+    for (k = 0; k < 7; k++) {
+      const int kind = order[k], goal = f->on >> (kind - 1) & 1 ? WHOLE : 0;
+      int mix = f->mix[kind];
+      if (!mix && !goal) continue;
+      if (mix == goal) { work(f, kind, side[0], side[1], n); continue; }
+      /* what goes in fades too: a line that starts in the middle of a sound would give that edge back later */
+      for (i = 0; i < n; i++) {
+        in[i] = mix = limit(mix + (goal ? speed : -speed), 0, WHOLE);
+        for (c = 0; c < 2; c++) { dry[c][i] = side[c][i]; side[c][i] = (short)((side[c][i] * mix) >> 14); }
+      }
+      work(f, kind, side[0], side[1], n);
+      for (i = 0; i < n; i++) for (c = 0; c < 2; c++) side[c][i] = (short)((dry[c][i] * (WHOLE - in[i]) + side[c][i] * in[i]) >> 14);
+      f->mix[kind] = mix;
+    }
   }
-  ur_voice_render(&f->host, fed ? left : 0, fed ? right : 0, left, right, frames);
   for (i = 0; i < frames; i++) sound |= (left[i] /= 2) | (right[i] /= 2);
-  f->quiet = given || sound ? 0 : f->quiet + frames;
+  for (k = 1; k < 8; k++) alive |= f->mix[k];
+  f->live = f->on || alive;
+  f->quiet = !f->live ? f->end : fed || sound ? 0 : f->quiet + frames;
   return 1;
 }

@@ -4,7 +4,6 @@
  * octave selection, and edit step cycling — all behavior-aware per scheme.
  */
 
-import { tingNotePatch } from '@engine/upRoughTing/upRoughTingKit';
 import { isTd3LegatoSynth, liveKeysSlide } from '@engine/td3Step';
 import { sid303FirstSlot } from '@/lib/gtultra/sid303';
 
@@ -12,8 +11,6 @@ import { sid303FirstSlot } from '@/lib/gtultra/sid303';
 const isLegatoInstrument = (i: ({ id: number } & NonNullable<Parameters<typeof liveKeysSlide>[0]>) | undefined): boolean =>
   (isTd3LegatoSynth(i?.synthType) && liveKeysSlide(i)) || (i?.synthType === 'GTUltraSynth' && sid303FirstSlot(i.id) !== undefined);
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
-import { getColumnField } from '@/lib/tracker/noteColumns';
-import { tfmxTypedVolume } from '@/engine/tfmx/tfmxKeyNote';
 import { useCallback, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useCursorStore, useTransportStore, useInstrumentStore } from '@stores';
@@ -24,18 +21,9 @@ import { playheadOwnsCursor } from '@stores/useSplitPatternStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { keyNoteValue } from '@/lib/tracker/noteValue';
 import { NOTE_MAP, type HeldNote, type TrackerInputRefs } from './inputConstants';
-import { validateEdit } from '@/lib/import/formatConstraints';
-import { notify } from '@/stores/useNotificationStore';
-import type { TrackerFormat } from '@/engine/TrackerReplayer';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
-import { windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
-import { planNoteEntry } from '@lib/tracker/formatEntryPlan';
-import { useFormatStore } from '@stores/useFormatStore';
-import { limitedEntry } from './useEffectInput';
+import { planNow, recordChannel, recordNote, recordsAtPlayhead, windowMayWrite, writeOff, type Written } from '@/lib/tracker/recordNote';
 import { refuseNoteOff } from '@/hooks/useSongCapabilities';
-
-/** In a format editor mode the view's own handler writes cells (P14); this handler only jams. */
-const windowMayWrite = (): boolean => windowHandlerWritesCells(useFormatStore.getState().editorMode);
 
 // XM note values for IT-style note types
 const XM_NOTE_OFF = 97;
@@ -57,15 +45,11 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
     currentOctave,
     recordMode,
     editStep,
-    insertMode,
-    multiRecEnabled,
     recReleaseEnabled,
   } = useEditorStore(useShallow((state) => ({
     currentOctave: state.currentOctave,
     recordMode: state.recordMode,
     editStep: state.editStep,
-    insertMode: state.insertMode,
-    multiRecEnabled: state.multiRecEnabled,
     recReleaseEnabled: state.recReleaseEnabled,
   })));
 
@@ -74,9 +58,6 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
   const setEditStep = useEditorStore((state) => state.setEditStep);
   const setKeyOn = useEditorStore((state) => state.setKeyOn);
   const setKeyOff = useEditorStore((state) => state.setKeyOff);
-  const findBestChannel = useTrackerStore((state) => state.findBestChannel);
-  const insertRow = useTrackerStore((state) => state.insertRow);
-  const setColumnVisibility = useEditorStore((state) => state.setColumnVisibility);
 
   const moveCursorToRow = useCursorStore((state) => state.moveCursorToRow);
   const moveCursorToChannel = useCursorStore((state) => state.moveCursorToChannel);
@@ -93,17 +74,8 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
   // Track held notes by key to enable proper release
   const heldNotesRef = useRef<Map<string, HeldNote>>(new Map());
 
-  // Avoid spamming format constraint warnings
-  const lastWarningRef = useRef<string>('');
-
-  // FT2: Get the channel to use for note entry (multi-channel allocation)
-  const getTargetChannel = useCallback(() => {
-    if (multiRecEnabled && recordMode && isPlaying) {
-      return findBestChannel();
-    }
-
-    return cursorRef.current.channelIndex;
-  }, [recordMode, isPlaying, multiRecEnabled, findBestChannel, cursorRef]);
+  // The note each held key wrote, for its note off
+  const writtenRef = useRef<Map<string, Written & { noteColumn: number }>>(new Map());
 
   // Preview note with attack (called on keydown)
   const previewNote = useCallback(
@@ -126,7 +98,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       const slideActive = hasHeldNotes && isLegatoInstrument(instrument);
       const accent = shiftKey;
 
-      const targetChannel = getTargetChannel();
+      const targetChannel = recordChannel();
 
       // Trigger audio FIRST — ensureInstrumentReady is fire-and-forget.
       // The await was deferring audio to the microtask queue, adding latency
@@ -148,13 +120,14 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       setKeyOn(targetChannel, xmNote);
     },
-    [currentInstrumentId, instruments, getTargetChannel, setKeyOn]
+    [currentInstrumentId, instruments, setKeyOn]
   );
 
   // Release note (called on keyup)
   const releaseNote = useCallback(
     (key: string) => {
-      const heldNote = heldNotesRef.current.get(key);
+      const heldNote = heldNotesRef.current.get(key), wrote = writtenRef.current.get(key);
+      writtenRef.current.delete(key);
       if (!heldNote) return;
 
       const engine = getToneEngine();
@@ -173,18 +146,19 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       setKeyOff(heldNote.channelIndex);
 
-      if (recReleaseEnabled && recordMode && isPlaying && playheadOwnsCursor()) {
-        setCell(heldNote.channelIndex, useTransportStore.getState().currentRow, { note: 97 });
-      }
+      // a key pressed before Record went on wrote no note: its note off goes to the row that sounds (row -1 is never that row)
+      const written = wrote
+        ?? { pattern: useTrackerStore.getState().currentPatternIndex, row: -1, channel: heldNote.channelIndex, note: heldNote.xmNote, noteColumn: 0 };
+      if (recReleaseEnabled && recordMode && windowMayWrite() && recordsAtPlayhead()) writeOff(written, written.noteColumn);
 
       heldNotesRef.current.delete(key);
     },
-    [instruments, setKeyOff, recReleaseEnabled, recordMode, isPlaying, setCell]
+    [instruments, setKeyOff, recReleaseEnabled, recordMode]
   );
 
   // Enter note into cell (respects noteColumnIndex for chord columns)
   const enterNote = useCallback(
-    (note: string, octave: number, targetChannelOverride?: number) => {
+    (note: string, octave: number, targetChannelOverride?: number, key?: string) => {
       const xmNote = keyNoteValue(note, octave);
 
       if (xmNote === 0) {
@@ -192,74 +166,15 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         return;
       }
 
-      if (limitedEntry('note', xmNote) === null) return;
-
       const targetChannel = targetChannelOverride !== undefined
         ? targetChannelOverride
-        : getTargetChannel();
+        : recordChannel();
 
-      const editor = useEditorStore.getState();
-      const plan = planNoteEntry({
-        recordMode: true, // enterNote is only called in edit/record mode
-        isPlaying: isPlaying && playheadOwnsCursor(),
-        cursorRow: cursorRef.current.rowIndex,
-        playbackRow: useTransportStore.getState().currentRow,
-        editStep,
-        numRows: pattern?.length ?? 0,
-        recQuantEnabled: editor.recQuantEnabled,
-        recQuantRes: editor.recQuantRes,
-      });
+      const plan = planNow(cursorRef.current.rowIndex);
       if (!plan.write) return;
-      const targetRow = plan.row;
-
       const nci = cursorRef.current.noteColumnIndex ?? 0;
-
-      if (insertMode && !(isPlaying && playheadOwnsCursor())) {
-        insertRow(targetChannel, targetRow);
-      }
-
-      // Write to the correct note column field based on noteColumnIndex
-      const cellUpdate: Partial<import('@typedefs').TrackerCell> = {};
-      // A TFMX note always has a volume, and an empty cell's 0 is the quietest: a new note gets the one its key sounded with
-      const macro = (instruments.find((i) => i.id === currentInstrumentId)?.metadata as { tfmxMacroIndex?: number } | undefined)?.tfmxMacroIndex;
-      const tracker = useTrackerStore.getState();
-      const cell = tracker.patterns[tracker.currentPatternIndex]?.channels[targetChannel]?.rows[targetRow];
-      const newTfmxNote = macro !== undefined && !!cell && !getColumnField(cell, nci, 'note') && !getColumnField(cell, nci, 'volume');
-      // Up Rough Ting in Keys mode: the cell holds the pad as its note and the played key as effect K
-      const playing = instruments.find((i) => i.id === currentInstrumentId);
-      const ting = playing?.synthType === 'UpRoughTing' ? tingNotePatch(playing.upRoughTing ?? {}, xmNote, cell?.effTyp) : null;
-      if (ting) Object.assign(cellUpdate, ting);
-      Object.assign(cellUpdate, columnPatchAt(targetChannel, targetRow, nci, {
-        note: ting?.note ?? xmNote,
-        ...(useFormatStore.getState().uadePatternLayout?.instrumentRows ? {} : { instrument: currentInstrumentId !== null ? currentInstrumentId : undefined }),
-        ...(newTfmxNote ? { volume: tfmxTypedVolume(useFormatStore.getState().tfmxNative, macro) * 4 } : {}),
-      }));
-
-      setCell(targetChannel, targetRow, cellUpdate);
-
-      // Format constraint validation — warn if edit exceeds source format limits
-      const fmt = pattern.importMetadata?.sourceFormat as TrackerFormat | undefined;
-      if (fmt && fmt !== 'XM' && fmt !== 'MOD') {
-        const warnings = validateEdit(fmt, targetChannel, xmNote, currentInstrumentId ?? undefined, 0);
-        if (warnings.length > 0) {
-          const key = warnings[0];
-          if (key !== lastWarningRef.current) {
-            lastWarningRef.current = key;
-            notify.warning(warnings[0]);
-          }
-        }
-      }
-
-      // Auto-enable 303 flag columns when entering notes with a TB-303/Buzz3o3 instrument
-      if (currentInstrumentId !== null) {
-        const inst = instruments.find((i) => i.id === currentInstrumentId);
-        if (inst && isTd3LegatoSynth(inst.synthType)) {
-          const vis = useEditorStore.getState().columnVisibility;
-          if (!vis.flag1 || !vis.flag2 || !vis.flag3 || !vis.flag4) {
-            setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });
-          }
-        }
-      }
+      if (!recordNote({ note: xmNote, instrumentId: currentInstrumentId, channel: targetChannel, row: plan.row, noteColumn: nci })) return;
+      if (key !== undefined) writtenRef.current.set(key, { pattern: useTrackerStore.getState().currentPatternIndex, row: plan.row, channel: targetChannel, note: xmNote, noteColumn: nci });
 
       // Chord entry mode: advance to next note column, then next channel
       const chordEntry = useUIStore.getState().chordEntryMode;
@@ -285,7 +200,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       if (plan.nextCursorRow !== null) moveCursorToRow(plan.nextCursorRow);
     },
-    [setCell, recordMode, editStep, pattern, moveCursorToRow, moveCursorToChannel, isPlaying, insertMode, insertRow, getTargetChannel, currentInstrumentId, instruments, setColumnVisibility, cursorRef]
+    [pattern, moveCursorToRow, moveCursorToChannel, isPlaying, currentInstrumentId, cursorRef]
   );
 
   // Handle note-related keydown events. Returns true if handled.
@@ -456,7 +371,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         if (recordMode && windowMayWrite()) {
           const heldNote = heldNotesRef.current.get(keyLower);
           const targetChannel = heldNote?.channelIndex;
-          enterNote(note, octave, targetChannel);
+          enterNote(note, octave, targetChannel, keyLower);
 
           // Shift+Note: auto-advance to next note column for chord entry
           if (e.shiftKey && !isPlaying && targetChannel === undefined) {

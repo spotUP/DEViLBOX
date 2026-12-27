@@ -53,8 +53,8 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       case 'set': // [block, index, number of the control, value] each
         for (const [block, index, id, value] of data.values) this.module._ur_wasm_set(block, index, id, value);
         break;
-      case 'sounds': // the whole set: { number, rate, channels, pcm: Int16Array }
-        this.loadSounds(data.sounds);
+      case 'sounds': // the whole set, or with `added` more sounds beside it: { number, rate, channels, pcm: Int16Array }
+        this.loadSounds(data.sounds, data.added);
         break;
       case 'voice': // { table: Int32Array of ur_wasm_voice_table, rows, gain, level }
         this.voiceGain = data.gain;
@@ -65,6 +65,9 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       case 'voiceSlots': // [{ slot, rate, channels, mode, loop, duck, pcm: Int16Array, or none to keep the sound, or empty to take it away }]
         this.loadVoiceSlots(data.slots);
         break;
+      case 'punch': // { punch 0 to 9, pressure 0 to 255; 0 lets go }
+        this.module._ur_wasm_punch(data.punch, data.pressure);
+        break;
       case 'voicePlay':
         this.module._ur_wasm_voice_trigger(data.slot, data.on ? 1 : 0);
         break;
@@ -74,9 +77,10 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     }
   }
 
-  loadSounds(sounds) {
+  /** Clearing ends every voice, so a sound that is only `added` leaves the running loops alone. */
+  loadSounds(sounds, added = false) {
     const m = this.module;
-    m._ur_wasm_clear();
+    if (!added) m._ur_wasm_clear();
     const missing = [];
     for (const { number, rate, channels, pcm } of sounds) {
       const at = m._malloc(pcm.length * 2);
@@ -84,7 +88,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       if (!at || !m._ur_wasm_load(number, at, Math.floor(pcm.length / channels), channels, rate)) missing.push(number);
       if (at) m._free(at);
     }
-    if (missing.length) this.port.postMessage({ type: 'soundsMissing', numbers: missing });
+    if (missing.length) this.port.postMessage({ type: 'soundsMissing', numbers: missing, added });
   }
 
   loadVoiceSlots(slots) {

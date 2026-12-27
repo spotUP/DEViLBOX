@@ -16,6 +16,8 @@ enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_
 #define MASTER_LEVEL (0x80 + 16)
 #define VOICE_PATCH 140u  /* hv_patch: the voice's own copy of its patch */
 #define VOICE_POS 20u     /* hv_pos, hv_frac, hv_step, hv_end, hv_loop, hv_pitch: longs */
+#define SOFT 128          /* samples in which a loop goes when it is cut, 4.5 ms, */
+#define SOFT_STEP 16      /* and the steps of it: the core has one gain for 32 samples */
 #define WORK_BLOCK 4u     /* hs_block: the core reads it on every call, so a block may be shorter */
 #define RATE 28604        /* Paula period 124 */
 #define BASE_NOTE 49 /* every sound plays at this note; its pitch is all in transpose and fine */
@@ -62,15 +64,16 @@ static int gain_of(const ur_kit *k, const ur_kit_voice *v) {
   const int side = pan_of(k, v), way = side < 0 ? -side : side;
   const int near = way <= 64 ? 256 + way * 38 / 64 : 294 + (way - 64) * 68 / 64;
   ur_u32 gain = (ur_level_curve[k->pad[v->pad][UR_PAD_AMPLITUDE]] * velocity + 16384) >> 15;
-  if (v->silent) return 0;
+  if (v->silent && !v->leave) return 0;
   gain = (gain * fader + 32512) / 65025;
+  if (v->silent) gain = (gain * (ur_u32)v->level + 512) >> 10;
   return (int)((gain * (ur_u32)near + 256) >> 9);
 }
 
 /* Our rule for the send, which is a mix from the sound alone (0) to the effect alone (255): a straight line. Without an effect
  * everything stays in the sound. */
 static int share_of(const ur_kit *k, const ur_kit_voice *v, int wet) {
-  const int send = k->fx.kind == UR_FX_OFF ? 0 : k->group[v->pad / 12][UR_GROUP_EFFECT_SEND];
+  const int send = !k->fx.live ? 0 : k->group[v->pad / 12][UR_GROUP_EFFECT_SEND];
   return gain_of(k, v) * (wet ? send : 255 - send) / 255;
 }
 
@@ -174,6 +177,14 @@ static void refresh(ur_kit *k, int v) {
   for (i = 0; i < (int)sizeof moved; i++) core(k, HY_SET_PARAM, v, moved[i], patch[moved[i]]);
 }
 
+static int echoes(const ur_kit *k, int v) { const ur_u32 at = k->again_records + (ur_u32)v * VOICE_SIZE; return k->ram[at] | k->ram[at + 1]; }
+
+/* The last beat that a pad plays again ends softly; what is in the line rings on. */
+static void end_again(ur_kit *k, int v) {
+  ur_kit_voice *a = k->again + v;
+  if (echoes(k, v) && a->length - a->gone > SOFT) a->length = a->gone + SOFT;
+}
+
 static void cut(ur_kit *k, int v) {
   core(k, HY_SET_PARAM, v, P_RELEASE, 0);
   core(k, HY_NOTE_OFF, v, 0, 0);
@@ -184,7 +195,7 @@ static ur_beats step_of(int tempo) { return ((ur_beats)tempo << 40) / (6000ull *
 static ur_beats phase_of(const ur_kit *k) { return (k->clock - k->line) % k->bar; }
 
 int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *call, void *host) {
-  ur_u32 a[5] = {0};
+  ur_u32 a[5] = {0}, punch;
   const ur_u32 d[3] = {0};
   int i, n;
   memset(k, 0, sizeof *k);
@@ -224,9 +235,14 @@ int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *
   k->send = k->out + 4 * (ur_u32)((block + 15) & ~15);
   k->send_out = k->send + (k->out - k->work);
   n = (int)(k->send_out + (k->send - k->out)); /* the memory of the effect */
-  k->samples = k->free = ((ur_u32)n + UR_FX_MEMORY(RATE) + 15) & ~15u;
+  k->again_records = ((ur_u32)n + UR_FX_MEMORY(RATE) + 15) & ~15u;
+  punch = (k->again_records + UR_VOICES * VOICE_SIZE + UR_ECHO_LENGTH(RATE) * 4 + 15) & ~15u;
+  k->samples = k->free = punch + UR_PUNCH_MEMORY;
   if (k->samples > end) return 0;
   ur_fx_init(&k->fx, ram + n, RATE);
+  ur_punch_init(&k->punch, ram + punch, RATE);
+  memset(ram + k->again_records, 0, UR_VOICES * VOICE_SIZE);
+  k->echo = (short *)(void *)(ram + k->again_records + UR_VOICES * VOICE_SIZE);
   a[1] = k->work;
   call(host, HY_INIT, a, d);
   a[1] = k->send;
@@ -242,11 +258,11 @@ void ur_set(ur_kit *k, int block, int index, int id, int value) {
   if (*at == value) return;
   *at = value;
   if (block == UR_BLOCK_MASTER) {
-    const int kind = k->fx.kind;
+    const int live = k->fx.live;
     if (id == UR_MASTER_TEMPO && !k->runs) k->step = step_of(k->tempo = value);
     if (id == UR_MASTER_VOLUME) core(k, HY_SET_PARAM, 0, MASTER_LEVEL, value);
     ur_fx_set(&k->fx, k->master);
-    if (kind == k->fx.kind) return;
+    if (live == k->fx.live) return;
     all = 1; /* the sends of all groups count from now on, or no more */
   }
   for (v = 0; v < UR_VOICES; v++)
@@ -283,9 +299,17 @@ int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int ch
   return 1;
 }
 
+/* All echoes end, within SOFT samples. */
+static void hush(ur_kit *k) {
+  int v;
+  for (v = 0; v < UR_VOICES; v++) end_again(k, v);
+  if (k->echo_on && !k->echo_hush) k->echo_hush = SOFT;
+}
+
 void ur_clear_samples(ur_kit *k) {
   int v;
-  for (v = 0; v < UR_VOICES; v++) w16(k, record_of(k, v), 0); /* silent now: their sound goes */
+  for (v = 0; v < UR_VOICES; v++) { w16(k, record_of(k, v), 0); w16(k, k->again_records + (ur_u32)v * VOICE_SIZE, 0); } /* silent now: their sound goes */
+  hush(k);
   memset(k->sound, 0, sizeof k->sound);
   k->free = k->samples;
 }
@@ -320,7 +344,7 @@ static int waits(ur_kit *k, int pad, int note, int velocity) {
   int v, beat = k->runs;
   for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v)) {
     if (k->voice[v].pad == pad) return 0; /* it runs: the press switches it off or on */
-    if (is_loop(k, v) && !k->voice[v].silent) beat = 1;
+    if (is_loop(k, v) && (!k->voice[v].silent || k->voice[v].leave)) beat = 1;
   }
   if (k->wait[pad] && k->wait_note[pad] == limit(note, 0, 127)) { k->wait[pad] = 0; return 1; }
   if (k->wait[pad]) beat = 1; /* another key: it waits on, for that one */
@@ -328,6 +352,50 @@ static int waits(ur_kit *k, int pad, int note, int velocity) {
   for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v) && is_loop(k, v)) cut(k, v);
   k->line = k->clock % k->bar;
   return 0;
+}
+
+/* The hand has switched the loop of a voice off: it leaves as the control Layer Out says. All ways but the echo are in the voice
+ * itself, so the main effect hears them; the echo is dry. */
+static void leave(ur_kit *k, int v) {
+  /* What comes back after each part of a beat, so that two bars of four beats are about 45 dB; a beat too long for the line is halved. */
+  static const int back[3] = {16384, 23170, 27554};
+  ur_kit_voice *voice = k->voice + v, *again = k->again + v;
+  const ur_u32 from = record_of(k, v), to = k->again_records + (ur_u32)v * VOICE_SIZE, step = r32(k, from + VOICE_POS + 8);
+  const int way = k->master[UR_MASTER_LAYER_OUT];
+  const ur_beats length = (way == UR_OUT_FADE ? k->bar : UR_BEAT) / k->step;
+  ur_beats before;
+  voice->leave = way + 1;
+  voice->level = 1024;
+  voice->gone = 0;
+  voice->length = way == UR_OUT_ECHO || way == UR_OUT_CUT ? SOFT : length > 1 << 20 ? 1 << 20 : (int)length;
+  voice->tape = r32(k, from + VOICE_POS);
+  voice->tape_part = r32(k, from + VOICE_POS + 4);
+  if (way == UR_OUT_TAPE && (!step || !voice->fade)) voice->length = 0; /* it has not begun, or is in a gap: there is nothing to stop */
+  if (way != UR_OUT_ECHO || !step) return;
+  if (!k->echo_on) { /* shortcut: an echo that still sounds keeps the tempo it began with, also for the layers that join it; a second line when that is heard */
+    int half = 0;
+    before = UR_BEAT / k->step;
+    while (before > UR_ECHO_LENGTH(RATE)) { before /= 2; half++; }
+    k->echo_delay = (int)before;
+    k->echo_back = back[half > 2 ? 2 : half];
+    k->echo_on = k->echo_new = 1;
+    k->echo_at = k->echo_quiet = k->echo_low[0] = k->echo_low[1] = 0;
+  }
+  k->echo_hush = 0;
+  *again = *voice;
+  again->length = k->echo_delay;
+  memcpy(k->ram + to, k->ram + from, VOICE_SIZE);
+  before = (ur_beats)k->echo_delay * k->step;
+  again->start += before; /* the same place a beat later */
+  again->on += before;
+  again->slice = 0; /* shortcut: by slices the first one, cut in two by the press, starts at its place by time and not by its own speed; the next is right */
+  if (!voice->timed) {
+    const ur_beats frames = (ur_beats)voice->frames << 16, back_by = (ur_beats)k->echo_delay * step % frames;
+    ur_beats at = ((ur_beats)voice->tape << 16 | voice->tape_part >> 16) % frames;
+    at = at >= back_by ? at - back_by : at + frames - back_by;
+    w32(k, to + VOICE_POS, (ur_u32)(at >> 16));
+    w32(k, to + VOICE_POS + 4, (ur_u32)(at & 0xffff) << 16);
+  }
 }
 
 void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
@@ -360,7 +428,13 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
   if (v < UR_VOICES && ((mode == UR_PLAY_LOOP && !k->song) || (mode == UR_PLAY_LEGATO && k->voice[v].held))) {
     voice = k->voice + v;
     voice->velocity = limit(velocity, 1, 127);
-    if (mode == UR_PLAY_LOOP) { voice->silent = !voice->silent && voice->note == note; voice->song = 0; } /* the hand has it now; another key plays on at that key */
+    if (mode == UR_PLAY_LOOP) { /* the hand has it now; another key plays on at that key */
+      if (voice->silent) voice->on = k->clock;
+      voice->silent = !voice->silent && voice->note == note;
+      voice->song = 0;
+      if (voice->silent) leave(k, v);
+      else { voice->leave = 0; end_again(k, v); }
+    }
     voice->note = note;
     refresh(k, v);
     return;
@@ -374,7 +448,8 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
   at = s->at + start;
   if (p[UR_PAD_TIME_MODE] == UR_TIME_REVERSE && backwards(k, s)) at = s->back + s->frames - start - length;
   voice->rate = s->rate; voice->frames = length; voice->timed = 0;
-  voice->start = k->due ? k->from : k->clock;
+  voice->start = voice->on = k->due ? k->from : k->clock;
+  voice->leave = 0;
   voice->lead = mode == UR_PLAY_LOOP ? lead_of(k, at, length, s->rate) : 0;
   fit(k, v);
   start = at;
@@ -472,6 +547,7 @@ void ur_song_stop(ur_kit *k) {
 void ur_all_off(ur_kit *k) {
   int v;
   memset(k->wait, 0, sizeof k->wait);
+  hush(k);
   for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v)) cut(k, v);
 }
 
@@ -484,14 +560,13 @@ static ur_u32 place_of(ur_beats way, ur_u32 frames, ur_beats span, ur_u32 *part)
 
 /* Puts a fitted voice where the clock says it is, before each block: nothing adds up, so nothing drifts. Gives the samples
  * until something happens to it, at most `most`. `pace` is the clock's way in one sample. */
-static int place(ur_kit *k, int v, ur_beats pace, int most) {
-  ur_kit_voice *voice = k->voice + v;
-  const ur_u32 at = record_of(k, v) + VOICE_POS;
-  const int loops = is_loop(k, v);
+static int place(ur_kit *k, ur_kit_voice *voice, ur_u32 record, ur_beats pace, int most) {
+  const ur_u32 at = record + VOICE_POS;
+  const int loops = k->pad[voice->pad][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP;
   ur_beats way, next = 0;
   ur_u32 pos, part = 0, step, end = voice->frames;
   int fade = 128;
-  if (!voice->timed || !sounds_on(k, v)) return most;
+  if (!voice->timed || !(k->ram[record] | k->ram[record + 1])) return most;
   if (voice->start > k->clock) voice->start = loops ? voice->start - ((voice->start - k->clock) / voice->loop + 1) * voice->loop : k->clock;
   way = k->clock - voice->start;
   if (voice->timed == 1) {
@@ -522,7 +597,7 @@ static int place(ur_kit *k, int v, ur_beats pace, int most) {
     if (loops) way %= voice->loop;
     index = (ur_u32)(way / slot);
     if (index >= count) {
-      if (!loops) { cut(k, v); return most; }
+      if (!loops) { cut(k, (int)(voice - k->voice)); return most; }
       index = count; /* behind the last slice */
     }
     step = r32(k, at + 8);
@@ -556,7 +631,73 @@ static int place(ur_kit *k, int v, ur_beats pace, int most) {
   }
   if (voice->timed == 1) { w32(k, at, pos); w32(k, at + 4, part << 16); }
   w32(k, at + 12, end);
-  if (fade != voice->fade) { voice->fade = fade; second_volume(k, v, voice->second); }
+  if (fade != voice->fade) { voice->fade = fade; w16(k, record + VOICE_VOLUME, (ur_u32)(voice->second * fade + 64) >> 7); }
+  return most;
+}
+
+/* One block of the way out: the level, and with Tape Stop the speed. `own` keeps the voice's own place while the tape has the record. */
+typedef struct { ur_u32 at[6]; } ur_place;
+static int go_out(ur_kit *k, int v, int most) {
+  ur_kit_voice *voice = k->voice + v;
+  const ur_u32 record = record_of(k, v);
+  const int rest = voice->length - voice->gone;
+  if (!voice->leave || !sounds_on(k, v)) return most;
+  if (rest <= 0) voice->leave = 0;
+  else if (voice->leave == 1 + UR_OUT_FADE) { const int x = rest * 1024 / voice->length; voice->level = x * x >> 10; }
+  else if (voice->leave == 1 + UR_OUT_TAPE) {
+    voice->level = rest * 4 < voice->length ? rest * 4 * 256 / voice->length * 4 : 1024;
+    voice->fade = 128;
+    if (most > 128) most = 128;
+  } else {
+    voice->level = (rest - SOFT_STEP) * 1024 / SOFT;
+    if (most > SOFT_STEP) most = SOFT_STEP;
+  }
+  voice->second = split(share_of(k, voice, 0), k->ram + record + VOICE_PATCH + P_VOLUME);
+  w16(k, record + VOICE_VOLUME, (ur_u32)(voice->second * voice->fade + 64) >> 7);
+  return most;
+}
+
+static void tape_in(ur_kit *k, int v, ur_place *own) {
+  ur_kit_voice *voice = k->voice + v;
+  const ur_u32 at = record_of(k, v) + VOICE_POS;
+  ur_u32 *o = own->at;
+  ur_beats way;
+  int i;
+  for (i = 0; i < 6; i++) o[i] = r32(k, at + 4 * (ur_u32)i);
+  w32(k, at, voice->tape);
+  w32(k, at + 4, voice->tape_part);
+  w32(k, at + 8, (ur_u32)((ur_beats)o[2] * (ur_u32)(voice->length - voice->gone) / (ur_u32)voice->length) | 1);
+  w32(k, at + 12, voice->frames);
+  w32(k, at + 16, voice->frames);
+  /* where its own place is after this block, as the core counts it */
+  way = ((ur_beats)o[0] << 16 | o[1] >> 16) + (ur_beats)o[2] * (ur_u32)k->made;
+  while (o[4] && way >> 16 >= o[3] && way >> 16 >= o[4]) way -= (ur_beats)o[4] << 16;
+  o[0] = (ur_u32)(way >> 16);
+  o[1] = (ur_u32)(way & 0xffff) << 16;
+}
+static void tape_out(ur_kit *k, int v, const ur_place *own) {
+  const ur_u32 at = record_of(k, v) + VOICE_POS;
+  int i;
+  k->voice[v].tape = r32(k, at);
+  k->voice[v].tape_part = r32(k, at + 4);
+  for (i = 0; i < 6; i++) w32(k, at + 4 * (ur_u32)i, own->at[i]);
+}
+
+/* One block of a voice that plays its last beat again. */
+static int go_again(ur_kit *k, int v, ur_beats pace, int most) {
+  ur_kit_voice *a = k->again + v;
+  const ur_u32 record = k->again_records + (ur_u32)v * VOICE_SIZE;
+  const int rest = a->length - a->gone, *p = k->pad[a->pad];
+  int soft = (a->gone + SOFT_STEP) * 2; /* in twice as fast, so that a hit stays one */
+  if (!echoes(k, v)) return most;
+  if (rest <= 0 || p[UR_PAD_PLAY_MODE] != UR_PLAY_LOOP || (a->timed == 2 && !p[UR_PAD_SLICES])) { w16(k, record, 0); return most; }
+  most = place(k, a, record, pace, most);
+  if (rest > SOFT && most > rest - SOFT) most = (rest - SOFT + 3) & ~3;
+  if (rest - SOFT_STEP < soft) soft = rest - SOFT_STEP;
+  if (soft < SOFT && most > SOFT_STEP) most = SOFT_STEP;
+  a->level = k->clock < a->on ? 0 : limit(soft, 0, SOFT) * 1024 / SOFT; /* what nobody heard has no echo */
+  a->second = split(gain_of(k, a), k->ram + record + VOICE_PATCH + P_VOLUME);
+  w16(k, record + VOICE_VOLUME, (ur_u32)(a->second * a->fade + 64) >> 7);
   return most;
 }
 
@@ -593,7 +734,7 @@ static int mix_send(ur_kit *k, short *left, short *right) {
   const ur_u32 line = (ur_u32)((k->block + 15) & ~15);
   const ur_u8 *out = k->ram + k->send_out;
   int v, i, fed = 0;
-  if (k->fx.kind == UR_FX_OFF) return 0;
+  if (!k->fx.live) return 0;
   for (v = 0; v < UR_VOICES; v++) {
     const ur_u32 record = VOICE_RECORDS + (ur_u32)v * VOICE_SIZE, to = k->send + record;
     const int gain = sounds_on(k, v) ? share_of(k, k->voice + v, 1) : 0;
@@ -611,6 +752,42 @@ static int mix_send(ur_kit *k, short *left, short *right) {
   return 1;
 }
 
+/* The echo of the layers that left, added to left and right: their last beat, and the line with its repeats, each softer and duller.
+ * It borrows the work memory of the sends, which mix_send fills anew for each block. */
+static void mix_echo(ur_kit *k, short *left, short *right) {
+  const ur_u32 line = (ur_u32)((k->block + 15) & ~15);
+  const signed char *high = (const signed char *)k->ram + k->send_out;
+  const ur_u8 *low = k->ram + k->send_out;
+  int v, i, c, fed = 0, sound = 0;
+  for (v = 0; v < UR_VOICES; v++) {
+    const ur_u32 to = k->send + VOICE_RECORDS + (ur_u32)v * VOICE_SIZE;
+    if (echoes(k, v)) { memcpy(k->ram + to, k->ram + k->again_records + (ur_u32)v * VOICE_SIZE, VOICE_SIZE); fed = 1; }
+    else w16(k, to, 0);
+  }
+  if (fed) mix(k, k->send, k->send_out);
+  for (v = 0; v < UR_VOICES; v++) if (echoes(k, v)) {
+    memcpy(k->ram + k->again_records + (ur_u32)v * VOICE_SIZE, k->ram + k->send + VOICE_RECORDS + (ur_u32)v * VOICE_SIZE, VOICE_SIZE);
+    k->again[v].gone += k->made;
+  }
+  for (i = 0; i < k->made; i++) {
+    for (c = 0; c < 2; c++) {
+      short *at = k->echo + 2 * k->echo_at + c, *out = (c ? right : left) + i;
+      const int in = !fed ? 0 : c ? high[line + (ur_u32)i] * 64 + low[2 * line + (ur_u32)i] : high[i] * 64 + low[3 * line + (ur_u32)i];
+      int y;
+      k->echo_low[c] += ((k->echo_new ? 0 : *at * 256) - k->echo_low[c]) * 3 >> 2; /* 6 kHz, each time round */
+      y = limit((in * 45875 + k->echo_low[c] / 256 * k->echo_back) / 32768, -32767, 32767); /* the last beat 3 dB down; the line has twice the size */
+      *at = (short)y;
+      sound |= y;
+      y /= 2;
+      *out = (short)(*out + (k->echo_hush ? y * k->echo_hush / SOFT : y));
+    }
+    if (++k->echo_at == k->echo_delay) k->echo_at = k->echo_new = 0;
+    if (k->echo_hush && !--k->echo_hush) { k->echo_on = 0; break; }
+  }
+  k->echo_quiet = fed || sound ? 0 : k->echo_quiet + k->made;
+  if (k->echo_quiet > k->echo_delay) k->echo_on = 0;
+}
+
 /* The effect onto the sound. Above -3 dB the sum bends towards full scale and never reaches it; the sound alone, which the
  * core has bent already, stays as it is. */
 static void add(ur_u8 *high, ur_u8 *low, int wet) {
@@ -625,13 +802,30 @@ static void add(ur_u8 *high, ur_u8 *low, int wet) {
   *low = (ur_u8)(y & 63);
 }
 
+void ur_punch(ur_kit *k, int punch, int pressure) { ur_punch_set(&k->punch, punch, pressure); }
+
+/* The output as two sides of 14 bit, and back. */
+static void unpack(const ur_u8 *out, ur_u32 line, short *left, short *right, int n) {
+  int i;
+  for (i = 0; i < n; i++) { left[i] = (short)read14(out + i, out + 3 * line + i); right[i] = (short)read14(out + line + i, out + 2 * line + i); }
+}
+static void pack(ur_u8 *out, ur_u32 line, const short *left, const short *right, int n) {
+  int i;
+  for (i = 0; i < n; i++) {
+    out[i] = (ur_u8)(left[i] >> 6); out[3 * line + i] = (ur_u8)(left[i] & 63);
+    out[line + i] = (ur_u8)(right[i] >> 6); out[2 * line + i] = (ur_u8)(right[i] & 63);
+  }
+}
+
 /* One block, or its first part. Its four Paula channels stand behind each other, each on a multiple of 16 bytes: 0 left, 1 right (high bytes,
  * volume 64), 2 right, 3 left (low six bits, volume 1). */
 ur_u32 ur_render(ur_kit *k) {
   const ur_u32 line = (ur_u32)((k->block + 15) & ~15);
   const int level = k->master[UR_MASTER_VOLUME] + (k->master[UR_MASTER_VOLUME] >> 7); /* 256 = 1, as the core */
   ur_u8 *out = k->ram + k->out;
-  short left[UR_MAX_BLOCK], right[UR_MAX_BLOCK];
+  short left[UR_MAX_BLOCK], right[UR_MAX_BLOCK], all[2][UR_MAX_BLOCK];
+  ur_place own[UR_VOICES];
+  ur_beats phase;
   const ur_beats pace = k->step + (ur_beats)(k->owed / 4096);
   int i, made = k->block, fed, sounds;
   for (i = 0; i < UR_PADS; i++) if (k->wait[i]) { start_waiting(k); break; }
@@ -640,18 +834,41 @@ ur_u32 ur_render(ur_kit *k) {
     if (until < (ur_beats)made) made = (int)((until + 3) & ~3ull);
     break;
   }
-  for (i = 0; i < UR_VOICES; i++) made = place(k, i, pace, made);
+  for (i = 0; i < UR_VOICES; i++) made = place(k, k->voice + i, record_of(k, i), pace, made);
+  for (i = 0; i < UR_VOICES; i++) made = go_out(k, i, made);
+  if (k->echo_on) for (i = 0; i < UR_VOICES; i++) made = go_again(k, i, pace, made);
   k->made = made;
+  for (i = 0; i < UR_VOICES; i++) if (k->voice[i].leave == 1 + UR_OUT_TAPE) tape_in(k, i, own + i);
   w16(k, k->work + WORK_BLOCK, (ur_u32)made);
   w16(k, k->send + WORK_BLOCK, (ur_u32)made);
+  phase = phase_of(k);
   k->clock += pace * (ur_beats)made;
   k->owed -= k->owed / 4096 * made;
   fed = mix_send(k, left, right);
-  sounds = ur_fx_render(&k->fx, left, right, made, fed);
   mix(k, k->work, k->out);
+  if (k->punch.press[UR_PUNCH_MAIN_EFFECT] || k->punch.main) {
+    unpack(out, line, all[0], all[1], made);
+    fed = ur_punch_main(&k->punch, all[0], all[1], left, right, made, fed, level, k->fx.on != 0);
+    pack(out, line, all[0], all[1], made);
+  }
+  i = k->fx.live;
+  sounds = ur_fx_render(&k->fx, left, right, made, fed);
+  /* the last effect has faded out: from the next block on everything stays in the sound */
+  if (i && !k->fx.live) for (i = 0; i < UR_VOICES; i++) if (sounds_on(k, i)) refresh(k, i);
+  for (i = 0; i < UR_VOICES; i++) if (k->voice[i].leave) {
+    if (k->voice[i].leave == 1 + UR_OUT_TAPE) tape_out(k, i, own + i);
+    k->voice[i].gone += made;
+  }
+  if (k->echo_on) {
+    if (!sounds) for (i = 0; i < made; i++) left[i] = right[i] = 0;
+    mix_echo(k, left, right);
+    sounds = 1;
+  }
   if (sounds) for (i = 0; i < made; i++) {
     add(out + i, out + 3 * line + i, left[i] * level / 256);
     add(out + line + i, out + 2 * line + i, right[i] * level / 256);
   }
+  unpack(out, line, all[0], all[1], made);
+  if (ur_punch_render(&k->punch, all[0], all[1], made, phase, k->bar, pace)) pack(out, line, all[0], all[1], made);
   return k->out;
 }

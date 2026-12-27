@@ -7,6 +7,7 @@ import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, t
 import type { TingPack, TingPackProject, TingPackSound } from './upRoughTingPacks';
 import { TING_VOICE_SLOTS, tingVoiceValue, withTingVoiceValue } from './upRoughTingVoice';
 import { TING_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { mergeValue } from '@/lib/tracker/patternMerge';
 import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import type { TrackerCell } from '@/types/tracker';
 import { useTransportStore } from '@/stores/useTransportStore';
@@ -24,7 +25,13 @@ export const tingParam = (block: UpRoughTingBlock, key: string): UpRoughTingPara
   UP_ROUGH_TING_PARAMS[block]?.find((p) => p.key === key);
 
 export function tingValue(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string): number {
-  return config[block]?.[index]?.[key] ?? loopStart(config, block, index, key) ?? tingParam(block, key)?.def ?? 0;
+  return config[block]?.[index]?.[key] ?? loopStart(config, block, index, key) ?? oneEffect(config, block, index, key) ?? tingParam(block, key)?.def ?? 0;
+}
+
+/** The start value of `effects` in a config from before it was there: the one effect that `effect` names, one bit per kind (bit 0 = kind 1 Delay). */
+function oneEffect(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string): number | undefined {
+  const kind = block === 'master' && key === 'effects' ? Math.round(config.master?.[index]?.effect ?? 0) : 0;
+  return kind >= 1 && kind <= 7 ? 1 << (kind - 1) : undefined;
 }
 
 /** `playMode` of a pad that loops. */
@@ -77,6 +84,21 @@ export function withTingPosition(config: UpRoughTingConfig, block: UpRoughTingBl
   return withTingValue(config, block, index, key, min + Math.min(1, Math.max(0, position)) * (max - min));
 }
 
+const tingEffectBits = (config: UpRoughTingConfig): number => tingValue(config, 'master', 0, 'effects');
+/** `kind` 1 to 7 as in the core's `UR_FX_*`. */
+export const tingEffectOn = (config: UpRoughTingConfig, kind: number): boolean => (tingEffectBits(config) >> (kind - 1) & 1) === 1;
+/** Switches one main effect; the others stay as they are. */
+export const withTingEffect = (config: UpRoughTingConfig, kind: number, on: boolean): UpRoughTingConfig => {
+  if (!(Number.isInteger(kind) && kind >= 1 && kind <= 7)) return config;
+  const bits = tingEffectBits(config), bit = 1 << (kind - 1);
+  return withTingValue(config, 'master', 0, 'effects', on ? bits | bit : bits & ~bit);
+};
+/** The box view's one choice: exactly this effect on, 0 = all off. */
+export const withOnlyTingEffect = (config: UpRoughTingConfig, kind: number): UpRoughTingConfig => {
+  const one = Math.min(7, Math.max(0, Math.round(kind)));
+  return withTingValue(withTingValue(config, 'master', 0, 'effect', one), 'master', 0, 'effects', one ? 1 << (one - 1) : 0);
+};
+
 export function tingPosition(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string): number {
   const [min, max] = tingRange(config, block, index, key);
   return max > min ? Math.min(1, Math.max(0, (tingValue(config, block, index, key) - min) / (max - min))) : 0;
@@ -85,12 +107,24 @@ export function tingPosition(config: UpRoughTingConfig, block: UpRoughTingBlock,
 /** The pack that is open on an instrument, with the sound number each of its sounds has there. */
 export interface OpenTingPack { pack: TingPack; numbers: readonly number[] }
 
+const isPackSound = (s: UpRoughTingSound, sound: TingPackSound): boolean =>
+  s.name === sound.name && s.rate === sound.rate && s.channels === sound.channels && framesOf(s) === sound.frames;
+
+/** The open pack with numbers that fit the kit, after Undo or Redo put another kit back: a number must not name two sounds. */
+export function refitTingPack(config: UpRoughTingConfig, open: OpenTingPack): OpenTingPack {
+  const fits = (config.sounds ?? []).every((s) => {
+    const at = open.numbers.indexOf(s.number);
+    return at >= 0 ? isPackSound(s, open.pack.sounds[at]) : !open.pack.sounds.some((sound) => isPackSound(s, sound));
+  });
+  return fits ? open : numberTingPack(config, open.pack);
+}
+
 /** A sound the instrument already holds keeps its number; the rest take the number of the pack, or the next free one. 0: no number left. */
 export function numberTingPack(config: UpRoughTingConfig, pack: TingPack): OpenTingPack {
   const stored = config.sounds ?? [];
   const taken = new Set(stored.map((s) => s.number));
   const numbers = pack.sounds.map((sound) => {
-    const same = stored.find((s) => s.name === sound.name && s.rate === sound.rate && s.channels === sound.channels && framesOf(s) === sound.frames);
+    const same = stored.find((s) => isPackSound(s, sound));
     return same?.number ?? 0;
   });
   const take = (i: number, number: number): void => { numbers[i] = number; taken.add(number); };
@@ -146,6 +180,17 @@ export function withTingSound(config: UpRoughTingConfig, pad: number, number: nu
   const used = new Set(Object.values(pads).map((p) => p.sound));
   sounds = sounds.filter((s) => used.has(s.number) || !open?.numbers.includes(s.number));
   return { ...config, pad: pads, sounds };
+}
+
+/** The values of a pad before and after one Hear in the sound list. */
+export interface TingHeard { pad: number; before: Record<number | string, number>; after: Record<number | string, number> }
+
+/** Cancel of the sound list: takes back what each Hear changed and keeps what was turned meanwhile. `opened`: the sounds when the list opened. */
+export function withoutTingHeard(config: UpRoughTingConfig, opened: readonly UpRoughTingSound[], heard: readonly TingHeard[]): UpRoughTingConfig {
+  const pads = { ...config.pad };
+  for (const { pad, before, after } of [...heard].reverse()) pads[pad] = mergeValue(pads[pad] ?? {}, after, before);
+  const used = new Set(Object.values(pads).map((p) => p.sound)), had = new Set(opened.map((s) => s.number));
+  return { ...config, pad: pads, sounds: [...opened, ...(config.sounds ?? []).filter((s) => !had.has(s.number) && used.has(s.number))] };
 }
 
 /**

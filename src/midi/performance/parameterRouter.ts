@@ -404,11 +404,20 @@ function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: 
     const id = instrumentId ?? store.currentInstrumentId;
     const instrument = store.instruments.find(i => i.id === id);
     if (instrument?.synthType !== 'UpRoughTing' || id === null || id === undefined) return;
+    if ((block as string) === 'punch') { // `punch.<0 to 9>`: the value is the pressure, 0 lets go
+      const synth = getToneEngine().getInstrument(id, instrument);
+      if (synth && 'punch' in synth) (synth as { punch(punch: number, pressure: number): void }).punch(Number(key), Math.round(normalized * 255));
+      return;
+    }
     const pad = useUpRoughTingStore.getState().pads[id] ?? 0;
     const index = block === 'pad' ? pad : block === 'group' ? Math.floor(pad / kit.TING_GROUP_PADS) : 0;
     const now = (_pendingConfigUpdates.get(id)?.upRoughTing ?? instrument.upRoughTing ?? {}) as UpRoughTingConfig;
     // `keys.<control>`: Keys mode (on, pad, scale, key, octave) is one set per instrument, outside the parameter blocks
     const next = (block as string) === 'keys' ? (key in kit.TING_KEYS_RANGES ? kit.withTingKeysPosition(now, key as TingKeysControl, normalized) : now)
+      // `master.effects.<kind>`: the switch of one main effect, on from the middle of the control up
+      : field.startsWith('master.effects.') ? kit.withTingEffect(now, Number(field.slice(15)), normalized >= 0.5)
+      // the core reads `effects`; the one choice sets both
+      : field === 'master.effect' ? kit.withOnlyTingEffect(now, normalized * 7)
       : kit.withTingPosition(now, block, index, key, normalized);
     if (next !== now) scheduleConfigUpdate(id, { upRoughTing: next });
   });

@@ -153,7 +153,8 @@ describe('Up Rough Ting, loop layers and the beat', () => {
   }, 60000);
 
   it('a loop switched off and on keeps its place', async () => {
-    const k = await rig({ pad: { 0: pad(1, 90) } }, [loop(90, 4, [0, 1, 2, 3])]);
+    // Layer Out on Cut: the loop is silent at once, which is what the empty window below measures
+    const k = await rig({ pad: { 0: pad(1, 90) }, master: { 0: { layerOut: 3 } } }, [loop(90, 4, [0, 1, 2, 3])]);
     k.start(0);
     await k.press(0);
     await k.until(4.2); await k.press(0);
@@ -221,6 +222,45 @@ describe('Up Rough Ting, loop layers and the beat', () => {
     off(); songRow(6, 2);
     expect(rows.map((r) => r.beat)).toEqual([0, 0.25, 0.375, 0.5, 0.625, 0.75]);
     expect(rows.map((r) => r.sure)).toEqual([true, false, false, false, false, false]);
+  });
+
+  it('a sound added to the kit leaves a running loop alone; the whole kit again ends it', async () => {
+    const beat = loop(120, 4, [0, 1, 2, 3]), more = { number: 9, rate: FILE_RATE, channels: 1, pcm: loop(120, 1, [0]) };
+    const r = await rig({ pad: { 0: pad(1, 120) } }, [beat]);
+    await r.press(0);
+    await r.until(1);
+    await r.send({ type: 'sounds', added: true, sounds: [more] });
+    await r.until(4);
+    expect(r.hits(1.1, 4).length).toBeGreaterThanOrEqual(5);
+    await r.send({ type: 'sounds', sounds: [{ ...more, number: 1, pcm: beat }, more] });
+    await r.until(6);
+    expect(r.hits(4.1, 6)).toEqual([]);
+  });
+
+  it('the synth sends one new sound alone, a new kit whole, and the whole kit when the memory is full', async () => {
+    const posted: { type: string; added?: boolean; sounds?: { number: number }[] }[] = [];
+    const port = { onmessage: null as ((e: { data: unknown }) => void) | null, postMessage: (m: { type: string }) => { posted.push(m); } };
+    vi.stubGlobal('AudioWorkletNode', class { port = port; connect() {} });
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0), text: async () => '' }));
+    const sound = (number: number, name = 'a') => ({ number, name, rate: 22050, channels: 1 as const, pcm: btoa(name.repeat(4)) });
+    const synth = new UpRoughTingSynth({ sounds: [sound(1), sound(2)] });
+    const sent = () => posted.splice(0).filter((m) => m.type === 'sounds').map((m) => [!!m.added, m.sounds!.map((s) => s.number)]);
+    try {
+      await synth.ensureInitialized();
+      port.onmessage!({ data: { type: 'ready' } });
+      expect(sent()).toEqual([[false, [1, 2]]]);
+      synth.applyConfig({ sounds: [sound(1), sound(3)] });
+      expect(sent()).toEqual([[true, [3]]]);
+      synth.applyConfig({ sounds: [sound(1), sound(2)] }); // the core still has it
+      expect(sent()).toEqual([]);
+      synth.applyConfig({ sounds: [sound(1, 'b'), sound(2)] }); // another sound under a number in use
+      expect(sent()).toEqual([[false, [1, 2]]]);
+      synth.applyConfig({ sounds: [sound(4), sound(5)] });
+      expect(sent()).toEqual([[false, [4, 5]]]);
+      synth.applyConfig({ sounds: [sound(4), sound(5), sound(6)] });
+      port.onmessage!({ data: { type: 'soundsMissing', numbers: [6], added: true } });
+      expect(sent()).toEqual([[true, [6]], [false, [4, 5, 6]]]);
+    } finally { synth.dispose(); }
   });
 
   it('Stop leaves the loops of the hand, Stop again ends them, Play in between does not', async () => {

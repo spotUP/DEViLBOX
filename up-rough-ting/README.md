@@ -66,7 +66,7 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines and Keys |
 | `ur_pressure(ur, pad, value)` | 0-255. The host sends aftertouch, or a ramp while a key or button is held |
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1 |
-| `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. A punch without a source does nothing |
+| `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. 10 and 11 (0 and ENTER) do nothing. A punch without a source does nothing |
 | `ur_all_off(ur)` | silence |
 | `ur_clock(k, phase, tempo, beats, sure)` | one row of the song, before the block it falls in: beats since the bar began (2^-40 beat), tempo in 1/100 BPM, beats in a bar. `sure` 0: only the tempo counts, the row may be swung |
 | `ur_song_stop(k)` | the song ended: its notes stop, the loops pressed by hand go on, on the clock of the kit |
@@ -84,6 +84,22 @@ Time: the kit has one clock, in beats. The song sets it, row by row; without a s
 hand waits for the next bar. The place in a loop is worked out from the clock, not counted up, so layers cannot drift. Tempo
 (Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. Silence
 before the first hit is played ahead of the beat. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
+
+Layer Out (master) is how a loop leaves that the hand switches off. `ur_sounding` calls it off at once, its place runs on, and a
+press during the way out brings it back in time at full level. A note off or stop of the song, all notes off and a new pack do not use it.
+
+| Choice | What |
+|---|---|
+| Echo Out | the layer goes in 4.5 ms; its last beat comes again on each beat, 3 dB down, then 6 dB and duller each time, some two bars |
+| Tape Stop | the speed falls to nothing in one beat, the level in the last quarter of it |
+| Fade | down in one bar |
+| Cut | gone in 4.5 ms, no click |
+
+All layers share one echo line of 1.1 s, 16 bit stereo (126 KB, taken in `ur_init`); a beat longer than that is halved. While an echo
+sounds it keeps the tempo it began with. The echo does not go through the main effect; the other three ways do, they are the voice itself.
+Cost on a 68060 for a block of 572 samples, an ESTIMATE from the structure, not a measurement (1.0 million cycles are there at 50 MHz):
+the line about 50000 cycles while an echo sounds, about 20000 more to add it when the main effect is silent, and for the first beat
+a second mix of the voices that left. While a layer goes in 4.5 ms the core runs in blocks of 16 samples. Off: nothing.
 
 ## Voice section (step two)
 
@@ -109,12 +125,14 @@ repository or on the site.
 ## State
 
 - Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
-- The kit plays 40 of its 60 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
-  Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Effect with the two knobs
+- The kit plays 41 of its 61 controls: pad Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
+  Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send; master Volume, Tempo, Layer Out, Effect with the two knobs
   of each of its seven kinds (Delay, Reverb, Distortion, Chorus, Filter, Compressor, Phaser). It keeps the others and does
   nothing with them.
-- The main effect is `core/ur_fx.c`, on the delay and the reverb of the voice section. It gets the voices a second time, at the
+- The main effect is `core/ur_fx.c`, a chain of seven that sound together: Distortion, Compressor, Filter, Phaser, Chorus, Delay, Reverb. Master
+  control `effects` has one bit each (0 Delay, 1 Reverb, 2 Distortion, 3 Chorus, 4 Filter, 5 Compressor, 6 Phaser). Memory 156868 bytes and
+  67360 bytes of state. All seven are more than a 50 MHz 68060 can carry (estimate 2.6 times); the browser is not limited. It uses the delay and the reverb of the voice section. It gets the voices a second time, at the
   level of their send, from a second work memory of the Hybrid core: `thoughts/spot/ting-core-step1-2026-12-26.md`.
-- The front is connected: `UpRoughTingPanel.tsx` (what each button does) over `upRoughTingKit.ts` (what is stored), 54 of the 60 controls.
-- Not built yet from the table of calls: `ur_pressure`, `ur_sustain`, `ur_modulation`, `ur_punch`.
+- The front is connected: `UpRoughTingPanel.tsx` (what each button does) over `upRoughTingKit.ts` (what is stored), 54 of the 61 controls.
+- Not built yet from the table of calls: `ur_pressure`, `ur_sustain`, `ur_modulation`.
 - Next: see `thoughts/spot/2026-12-26-up-rough-ting-core.md`.

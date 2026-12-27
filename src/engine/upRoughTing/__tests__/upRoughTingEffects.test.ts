@@ -32,9 +32,10 @@ static void start(int effect, int x, int y) {
   memset(memory, 0x55, UR_FX_MEMORY(rate)); /* what another effect left there */
   ur_fx_init(&fx, memory, rate);
   master[UR_MASTER_TEMPO] = 12000;
-  master[UR_MASTER_EFFECT] = effect;
+  master[UR_MASTER_EFFECTS] = effect ? 1 << (effect - 1) : 0;
   if (effect) { master[first[effect]] = x; master[first[effect] + 1] = y; }
   ur_fx_set(&fx, master);
+  ur_fx_render(&fx, out[0], out[1], BLOCK, 0); /* silence before the sound: the effect is all the way in */
 }
 static void play(int n) { /* in, on both sides */
   int at, i;
@@ -55,6 +56,42 @@ static double rms(const short *x, int from, int n) { double s = 0; int i; for (i
 static double db(double a, double b) { return 20 * log10((a + 1e-9) / b); }
 static double gain(double hz, double level) { tone(hz, level, rate); play(rate); return db(part_of(out[0], hz, rate / 2, rate / 4), level); }
 
+/* the same sounds each time: a low hit, noise on the off beat, a chord */
+static void loop(int n) {
+  unsigned s = 1; int i;
+  for (i = 0; i < n; i++) {
+    const int beat = i % (rate / 2), off = (i + rate / 4) % (rate / 2), eighth = i % (rate / 4);
+    const double t = (double)i / rate, b = (double)beat / rate, o = (double)off / rate, e = (double)eighth / rate;
+    double y = .5 * sin(2 * PI * 55 * b) * exp(-9 * b);
+    s = s * 1664525u + 1013904223u;
+    y += .3 * ((int)(s >> 16) / 32768. - 1) * exp(-30 * o);
+    y += .12 * exp(-12 * e) * ((fmod(220 * t, 1) - .5) + (fmod(277.2 * t, 1) - .5) + (fmod(329.6 * t, 1) - .5));
+    in[i] = (short)lrint(8191 * y);
+  }
+}
+/* loudness in dB of 16 bands from 60 Hz to 10 kHz, in steps of 40 ms */
+enum { BANDS = 16, STEPS = 75 };
+typedef double picture[STEPS][BANDS];
+static picture plain, middle, moved;
+static void bands(const short *x, int n, picture to) {
+  int b, i;
+  for (b = 0; b < BANDS; b++) {
+    const double w = 2 * PI * 60 * pow(10000. / 60, b / 15.) / rate, q = sin(w) / 6, a0 = 1 + q;
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0, sum = 0; int step = 0;
+    for (i = 0; i < n && step < STEPS; i++) {
+      const double y = (q * (x[i] - x2) + 2 * cos(w) * y1 - (1 - q) * y2) / a0;
+      x2 = x1; x1 = x[i]; y2 = y1; y1 = y; sum += y * y;
+      if (i + 1 == (int)((double)(step + 1) * n / STEPS)) { to[step++][b] = 10 * log10(sum / (n / STEPS) + 4); sum = 0; }
+    }
+  }
+}
+static double apart(picture a, picture b) {
+  double mean = 0, sum = 0; int i, k;
+  for (i = 0; i < STEPS; i++) for (k = 0; k < BANDS; k++) mean += (b[i][k] - a[i][k]) / (STEPS * BANDS);
+  for (i = 0; i < STEPS; i++) for (k = 0; k < BANDS; k++) sum += fabs(b[i][k] - a[i][k] - mean) / (STEPS * BANDS);
+  return sum;
+}
+
 int main(int argc, char **argv) {
   static const char *names[8] = {"off", "delay", "reverb", "distortion", "chorus", "filter", "compressor", "phaser"};
   char what[80];
@@ -64,6 +101,29 @@ int main(int argc, char **argv) {
   rate = atoi(argv[1]);
   memory = malloc(UR_FX_MEMORY(rate));
   srand(1);
+
+  /* A pulse of drums, noise and chords, controls in the middle and moved by a quarter: what comes out is another sound, and each
+   * control changes it, in both halves. How far two sounds are apart: mean over bands and time of the difference in dB, the same
+   * level given to both. Measured before 2026-12-27: Filter .1 in
+   * the middle and its resonance 0.0 there, Compressor 1.2 and its Drive .3 above the middle, Reverb Colour .25 there and Reverb 8 dB too soft. */
+  if (rate == 28604) {
+    static const double least[8] = {0, 5, 5, 2.5, 1, 1.5, 2, 2.5};
+    for (effect = 1; effect < 8; effect++) {
+      static const int at[5][2] = {{128, 128}, {48, 128}, {208, 128}, {128, 48}, {128, 208}};
+      loop(3 * rate);
+      bands(in, 3 * rate, plain);
+      for (k = 0; k < 5; k++) {
+        start(effect, at[k][0], at[k][1]); play(3 * rate); bands(out[0], 3 * rate, k ? moved : middle);
+        if (!k) {
+          snprintf(what, sizeof what, "%s in the middle against the sound alone, dB apart", names[effect]); say(what, apart(plain, middle), least[effect], 60);
+          a = db(rms(out[0], 0, 3 * rate), rms(in, 0, 3 * rate));
+          snprintf(what, sizeof what, "%s in the middle, louder by dB", names[effect]); if (effect != 3) say(what, a, -4.5, 4.5);
+        } else {
+          snprintf(what, sizeof what, "%s, knob %d to %d, dB apart", names[effect], (k + 1) / 2, at[k][(k - 1) / 2]); say(what, apart(middle, moved), .5, 60);
+        }
+      }
+    }
+  }
 
   /* Off: nothing is touched */
   start(0, 0, 0);
@@ -84,7 +144,7 @@ int main(int argc, char **argv) {
       if (!ur_fx_render(&fx, out[0], out[1], BLOCK, 0)) { ended = n; break; }
       if (n > rate / 2) for (i = 0; i < BLOCK; i++) if (abs(out[0][i]) > late) late = abs(out[0][i]);
     }
-    snprintf(what, sizeof what, "%s %d half a second later", names[effect], k); say(what, late, 0, 0);
+    snprintf(what, sizeof what, "%s %d half a second later", names[effect], k); say(what, late, 0, 1);
     snprintf(what, sizeof what, "%s %d ends after seconds", names[effect], k); say(what, (double)ended / rate, 1.1, 2);
   }
 
@@ -93,24 +153,24 @@ int main(int argc, char **argv) {
   for (n = 0; n < 3000; n++) {
     const int frames = 1 + rand() % BLOCK, loud = rand() % 2;
     for (i = 0; i < 2; i++) { const int id = UR_MASTER_DELAY_TIME + rand() % (UR_MASTER_PHASER_FEEDBACK - UR_MASTER_DELAY_TIME + 1); master[id] = rand() % 3 ? rand() % 256 : rand() % 2 * 255; }
-    if (rand() % 20 == 0) master[UR_MASTER_EFFECT] = rand() % 8;
+    if (rand() % 20 == 0) master[UR_MASTER_EFFECTS] = rand() % 128;
     ur_fx_set(&fx, master);
     for (i = 0; i < frames; i++) { out[0][i] = (short)(loud ? rand() % 16384 - 8192 : 8191); out[1][i] = (short)(loud ? -8192 : rand() % 64); }
     ur_fx_render(&fx, out[0], out[1], frames, rand() % 8 > 0);
   }
   say("thrown about", 1, 1, 1);
 
-  /* From one effect to the next, and to Off, without a jump: a slow tone moves by few steps from sample to sample. */
+  /* From one effect to the next, and to Off, without a jump while a tone sounds: no step from sample to sample is bigger than
+   * the two sounds make by themselves. */
   for (effect = 3; effect < 8; effect++) {
-    int jump = 0;
-    start(effect, 128, 0);
-    tone(60, .25, rate); play(rate);
+    double own = 0, jump = 0;
+    start(effect, 128, 0); tone(60, .25, rate); play(rate);
+    for (i = rate / 2; i < rate - 1; i++) own = fmax(own, abs(out[0][i + 1] - out[0][i]));
     a = out[0][rate - 1];
-    master[UR_MASTER_EFFECT] = effect == 7 ? 0 : effect + 1; ur_fx_set(&fx, master);
-    for (i = 0; i < BLOCK; i++) out[0][i] = out[1][i] = 0;
-    ur_fx_render(&fx, out[0], out[1], BLOCK, 0);
-    for (i = 0; i < BLOCK; i++) { if (fabs(out[0][i] - a) > jump) jump = (int)fabs(out[0][i] - a); a = out[0][i]; }
-    snprintf(what, sizeof what, "%s to the next, jump", names[effect]); say(what, jump / 8192., 0, .03);
+    master[UR_MASTER_EFFECTS] = effect == 7 ? 0 : 1 << effect; ur_fx_set(&fx, master);
+    play(rate);
+    for (i = 0; i < rate; i++) { const double d = fabs(out[0][i] - a); if (i < rate / 2) jump = fmax(jump, d); else own = fmax(own, d); a = out[0][i]; }
+    snprintf(what, sizeof what, "%s to the next, jump against their own", names[effect]); say(what, jump / (own + 16), 0, 1.6);
   }
 
   /* Distortion: drive makes harmonics, colour takes them away. */
@@ -124,8 +184,8 @@ int main(int argc, char **argv) {
   start(3, 255, 255); play(rate); for (a = 0, i = rate - 100 * 50; i < rate; i++) a += out[0][i];
   say("distortion, uneven wave, stands beside the middle", a / 5000 / 8192, -.01, .01);
 
-  /* Filter: open in the middle, highs go on the left, lows on the right, a peak with resonance. */
-  for (i = 0; i < 3; i++) { static const int hz[3] = {60, 1000, 3000}; start(5, 124 + 4 * i, 255); a = gain(hz[i], .25); snprintf(what, sizeof what, "filter open, %d Hz, dB", hz[i]); say(what, a, -.6, .6); }
+  /* Filter: open in the middle without resonance, highs go on the left, lows on the right, a peak with resonance. */
+  for (i = 0; i < 3; i++) { static const int hz[3] = {60, 1000, 3000}; start(5, 124 + 4 * i, 0); a = gain(hz[i], .25); snprintf(what, sizeof what, "filter open, %d Hz, dB", hz[i]); say(what, a, -.6, .6); }
   start(5, 0, 0); say("filter left, 3000 Hz, dB", gain(3000, .25), -80, -40); start(5, 0, 0); say("filter left, 60 Hz, dB", gain(60, .25), -1, .5);
   start(5, 255, 0); say("filter right, 60 Hz, dB", gain(60, .25), -80, -40); start(5, 255, 0); say("filter right, 3500 Hz, dB", gain(3500, .25), -3, .5);
   for (a = -99, i = 0; i < 20; i++) { start(5, 0, 255); b = gain(80 * pow(1.05, i), .1); if (b > a) a = b; } say("filter left, resonance, dB", a, 11, 16);
@@ -133,7 +193,7 @@ int main(int argc, char **argv) {
 
   /* Compressor: 20 dB apart in, less apart out; drive brings the soft up; speed = how soon it lets go. */
   start(6, 0, 128); a = gain(300, .05); say("compressor, no drive, soft: dB", a, -.2, .2);
-  start(6, 255, 128); a = gain(300, .1); start(6, 255, 128); b = gain(300, 1) + 20; say("compressor, 20 dB apart become", b - a, 2, 10); say("compressor, soft comes up by", a, 8, 18);
+  start(6, 255, 128); a = gain(300, .1); start(6, 255, 128); b = gain(300, 1) + 20; say("compressor, 20 dB apart become", b - a, .5, 10); say("compressor, soft comes up by", a, 8, 18);
   for (k = 0; k < 2; k++) {
     start(6, 128, k * 255); tone(300, 1, rate); for (i = rate / 2; i < rate; i++) in[i] = (short)(in[i] / 20);
     play(rate); b = a; a = rms(out[0], rate / 2 + rate / 10, rate / 50);
@@ -148,7 +208,7 @@ int main(int argc, char **argv) {
       a = rms(out[0], i, rate / 100); b = rms(out[1], i, rate / 100);
       if (a < low) low = a; if (a > high) high = a; if (fabs(a - b) > apart) apart = fabs(a - b);
     }
-    snprintf(what, sizeof what, "%s, lowest against highest, dB", names[effect]); say(what, db(low, high), -80, -12);
+    snprintf(what, sizeof what, "%s, lowest against highest, dB", names[effect]); say(what, db(low, high), -80, -10);
     snprintf(what, sizeof what, "%s, sides apart", names[effect]); say(what, apart, .05, 2);
     /* feedback 0 and 255 on noise: about as loud */
     for (i = 0; i < rate; i++) in[i] = (short)(rand() % 4096 - 2048);

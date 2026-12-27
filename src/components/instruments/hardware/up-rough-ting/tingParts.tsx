@@ -2,12 +2,13 @@
  * tingParts.tsx - the drawn parts the desktop view of Up Rough Ting is built from: the materials of the case, a plate,
  * a key, the fader, a curve under glass, the small glyphs and the hollow ring of a control that makes no sound yet.
  * Props in, events out: no store, no engine. The knobs are in upRoughTingKnobs.tsx, key and fader cap in upRoughTingKeys.tsx.
- * shortcut: the colours and isPress are also in UpRoughTingFront.tsx (not exported there); the front imports them from here once it is free to edit
+ * shortcut: the colours are also in UpRoughTingFront.tsx (not exported there); the front imports them from here once it is free to edit
  */
 import React from 'react';
 import { usePanelDrag } from '../eurorack/usePanelDrag';
 import { RealGlass, RealSurface } from '../realParts';
 import { TingFaderCap, TingKey } from './upRoughTingKeys';
+import { usePressHold } from './usePressHold';
 import { UP_ROUGH_TING_SILENT } from '@/engine/upRoughTing/upRoughTingParams';
 
 export const TING_CASE = '#e9e2d0';
@@ -22,8 +23,6 @@ export const TING_PALE = '#f8f6f0';
 export const TING_INK = '#083327';
 const TEXT = 10;
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const isPress = (e: React.KeyboardEvent): boolean => e.key === 'Enter' || e.key === ' ';
 // eslint-disable-next-line react-refresh/only-export-components
 export const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
@@ -73,14 +72,12 @@ export interface KeyCapProps {
   quiet?: boolean;
   onPress?: () => void; onHold?: (down: boolean) => void; onMenu?: () => void;
 }
-export const KeyCap: React.FC<KeyCapProps> = ({ x, y, width, height = 24, text, label = text, on = false, row, quiet = row ? tingSilent(row) : false, onPress, onHold, onMenu }) => (
+export const KeyCap: React.FC<KeyCapProps> = ({ x, y, width, height = 24, text, label = text, on = false, row, quiet = row ? tingSilent(row) : false, onPress, onHold, onMenu }) => {
+  const handlers = usePressHold(onPress, onHold);
+  return (
   <g
-    role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-row={row} onClick={onPress}
-    onPointerDown={onHold && (() => onHold(true))} onPointerUp={onHold && (() => onHold(false))}
-    onPointerLeave={onHold && ((e) => { if (e.buttons) onHold(false); })}
+    role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-row={row} {...handlers}
     onContextMenu={onMenu && ((e) => { e.preventDefault(); onMenu(); })}
-    onKeyDown={(e) => { if (!isPress(e) || e.repeat) return; e.preventDefault(); if (onHold) onHold(true); else onPress?.(); }}
-    onKeyUp={onHold && ((e) => { if (isPress(e)) onHold(false); })}
     className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer', touchAction: 'none' }}
   >
     <title>{quiet ? `${label} (no sound yet)` : label}</title>
@@ -89,7 +86,8 @@ export const KeyCap: React.FC<KeyCapProps> = ({ x, y, width, height = 24, text, 
     {quiet && <Ring x={x + width - 5.5} y={y + 5.5} r={2.2} color={on ? TING_PALE : TING_DARK} />}
     <rect x={x - 3} y={y - 3} width={width + 6} height={height + 6} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
   </g>
-);
+  );
+};
 
 /** The fader of the front: a round cap of the case colour in a dark slot. `value` 0..1. */
 export const Slider: React.FC<{ x: number; top: number; bottom: number; value: number; onChange: (value: number) => void; label: string }> = ({ x, top, bottom, value, onChange, label }) => {

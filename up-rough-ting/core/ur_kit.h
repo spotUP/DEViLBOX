@@ -4,6 +4,7 @@
 
 #include "ur_core.h"
 #include "ur_fx.h"
+#include "ur_punch.h"
 #include "ur_pack.h"
 
 #define UR_SOUNDS 1000 /* sound numbers 0 to 999; 0 = empty */
@@ -14,6 +15,7 @@ typedef ur_u32 ur_call(void *host, int entry, const ur_u32 a[5], const ur_u32 d[
 
 typedef unsigned long long ur_beats; /* musical time and its lengths: 2^40 = one beat */
 #define UR_BEAT (1ull << 40)
+#define UR_ECHO_LENGTH(rate) ((rate) / 10 * 11) /* samples, a beat from 55 BPM on */
 
 typedef struct { ur_u32 at, frames, back; int rate; } ur_loaded; /* back: the same backwards, made when a pad asks for it */
 typedef struct {
@@ -27,6 +29,11 @@ typedef struct {
   ur_beats span, loop;  /* how long the frames last, and after how long they come again */
   ur_u32 slice, slice_end; /* the slice that plays, counted from 1 */
   int second, fade;     /* the word for VOICE_VOLUME, and 0 to 128 of it */
+  /* the way out of a loop the hand has switched off: silent = 1, and it still sounds while leave is not 0 */
+  int leave, level;     /* 1 + UR_OUT_*; 1024 = as loud as it was */
+  int gone, length;     /* samples of the way */
+  ur_u32 tape, tape_part; /* Tape Stop: where it is; the voice's own place runs on */
+  ur_beats on;          /* the clock when it began to sound */
 } ur_kit_voice;
 
 typedef struct {
@@ -43,6 +50,14 @@ typedef struct {
   ur_kit_voice voice[UR_VOICES];
   ur_u32 send, send_out; /* a second work memory of the core: the same voices at the level of their send, into the effect */
   ur_fx fx;
+  ur_punch_stage punch;
+  /* Echo Out: the voices that play their last beat again, with records like the core's, and the line in which that comes back. One for all layers. */
+  ur_kit_voice again[UR_VOICES];
+  ur_u32 again_records;
+  short *echo;           /* left and right in turn, room for UR_ECHO_LENGTH */
+  int echo_on, echo_new; /* new: the line holds nothing of this echo yet */
+  int echo_delay, echo_back, echo_at, echo_low[2]; /* samples; of 32768; the place; the low pass */
+  int echo_quiet, echo_hush; /* samples of silence; the last ones of an echo that is cut off */
   ur_beats clock, line, bar; /* one clock for all loops: now, a bar line, the length of a bar */
   ur_beats step;         /* the clock's way in one sample */
   long long owed;        /* what the clock still has to catch up, spread over some 0.1 s */
@@ -74,6 +89,8 @@ int ur_sounding(ur_kit *k, int first);
 void ur_key_on(ur_kit *k, int pad, int note, int velocity);
 void ur_key_off(ur_kit *k, int pad, int note);
 void ur_all_off(ur_kit *k);
+/* Hold a punch effect: pressure 1 to 255, again with each change of it; 0 lets go. Several can be held. ur_all_off keeps them. */
+void ur_punch(ur_kit *k, int punch, int pressure);
 /* Makes k->made samples: a block, or less when a loop, a slice or a waiting pad is due inside it. */
 ur_u32 ur_render(ur_kit *k);
 

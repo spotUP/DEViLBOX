@@ -12,7 +12,7 @@ import { NKSParameterType, NKSSection } from './types';
 import { MINITONE303_PARAMS, MINITONE303_WAVES } from '@/engine/minitone303/miniTone303Params';
 import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
-import { UP_ROUGH_TING_PARAMS } from '@/engine/upRoughTing/upRoughTingParams';
+import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES } from '@/engine/upRoughTing/upRoughTingParams';
 import { TING_VOICE_PARAMS } from '@/engine/upRoughTing/upRoughTingVoice';
 import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayout } from '@/engine/rebirthdrums/rebirthDrumLayout';
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
@@ -114,7 +114,10 @@ const UP_ROUGH_TING_ROWS: Row[] = (['pad', 'group', 'master'] as const).flatMap(
   .map((p): Row => ({
     key: `${block}.${p.key}`, name: block === 'master' ? p.label : `${block === 'pad' ? 'Pad' : 'Group'} ${p.label}`,
     section: UP_ROUGH_TING_SECTIONS[p.key] ?? (block === 'master' ? EFFECTS : SYNTHESIS), def: p.def, min: p.min, max: p.max, whole: true, choices: p.options,
-  })));
+  })))
+  // the switch of each main effect (`master.effects.<kind>`) and the punches (`punch.<0 to 9>`, the value is the pressure): routes of parameterRouter.ts with no table row
+  .concat(UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'effect')!.options!.slice(1).map((name, i): Row => ({ key: `master.effects.${i + 1}`, name: `${name} On`, section: EFFECTS, def: 0, min: 0, max: 1, whole: true, choices: OFF_ON })))
+  .concat(UP_ROUGH_TING_PUNCHES.map((name, i): Row => ({ key: `punch.${i}`, name: `Punch ${name}`, section: EFFECTS, def: 0, min: 0, max: 255, whole: true })));
 
 /** The voice section: its own controls, the slot controls of the chosen slot, and the play button. The values of the chain have a route per row (`voice.<row>.<key>`), which no fixed page can name. */
 const UP_ROUGH_TING_VOICE_ROWS: Row[] = [

@@ -1,6 +1,6 @@
 /** The chosen pad of each Up Rough Ting instrument: the front chooses it, the MIDI knobs turn it. Not saved. */
 import { create } from 'zustand';
-import type { OpenTingPack } from '@engine/upRoughTing/upRoughTingKit';
+import { refitTingPack, type OpenTingPack } from '@engine/upRoughTing/upRoughTingKit';
 import type { TingPreset } from '@engine/upRoughTing/upRoughTingPacks';
 import { useInstrumentStore } from './useInstrumentStore';
 
@@ -27,8 +27,15 @@ export const useUpRoughTingStore = create<UpRoughTingStore>((set) => ({
 
 // A deleted instrument closes its pack.
 // shortcut: goes by the id, so after "remove and renumber" a pack can stay with the id of another instrument; key it to the instrument when ids get stable
-useInstrumentStore.subscribe((state) => {
-  const { packs } = useUpRoughTingStore.getState();
+useInstrumentStore.subscribe((state, before) => {
+  const { packs, setPack } = useUpRoughTingStore.getState();
+  // Undo and Redo put a kit back whose numbers the open pack may have given to other sounds
+  for (const id of Object.keys(packs).map(Number)) {
+    const [now, old] = [state, before].map((s) => s.instruments.find((i) => i.id === id)?.upRoughTing);
+    if (!now || now.sounds === old?.sounds) continue;
+    const fitting = refitTingPack(now, packs[id]);
+    if (fitting !== packs[id]) setPack(id, fitting);
+  }
   const gone = Object.keys(packs).map(Number).filter((id) => !state.instruments.some((i) => i.id === id));
   if (!gone.length) return;
   for (const id of gone) packs[id].pack.close();

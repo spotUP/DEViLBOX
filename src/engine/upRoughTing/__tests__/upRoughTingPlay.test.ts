@@ -56,6 +56,8 @@ const rms = (x: number[]) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.leng
 const crossings = (x: number[]) => x.filter((v, i) => i > 0 && x[i - 1] < 0 && v >= 0).length;
 
 const PLAY_MODE = { oneshot: 0, key: 1, legato: 2, loop: 3 };
+/** Layer Out: a loop that the hand switches off ends at once. The other ways out are in upRoughTingLayerOut.test.ts. */
+const CUT = 3;
 
 describe('Up Rough Ting, played', () => {
   it('is silent without a sound, and plays the sound of the pad at its pitch', async () => {
@@ -100,7 +102,7 @@ describe('Up Rough Ting, played', () => {
     // 0.2 s of tone, then 0.8 s of nothing: only the beginning of the loop is loud
     const sound = new Int16Array(TONE);
     sound.set(tone(0.2));
-    const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.loop } } }, [sound]);
+    const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.loop } }, master: { 0: { layerOut: CUT } } }, [sound]);
     const lights = () => (k.posted.filter((m) => m.type === 'sounding').at(-1) as { groups?: number[] } | undefined)?.groups;
     for (let pass = 0; pass < 4; pass++) { // the same row, every half second
       await k.song(0);
@@ -212,8 +214,11 @@ describe('Up Rough Ting, played', () => {
   const FX = { delay: 1, reverb: 2 };
   const B = 12, SHORT = 0.05;
   /** Both groups have the sound; only group B has a send. The master's tempo is 120 BPM and its delay 1/8 dotted, 375 ms. */
-  const sent = (effectSend: number, master: Record<string, number>) =>
-    kit({ pad: { 0: { sound: 1 }, [B]: { sound: 1 } }, group: { 1: { effectSend } }, master: { 0: master } }, [tone(SHORT)]);
+  const sent = async (effectSend: number, master: Record<string, number>) => {
+    const k = await kit({ pad: { 0: { sound: 1 }, [B]: { sound: 1 } }, group: { 1: { effectSend } }, master: { 0: master } }, [tone(SHORT)]);
+    k.play(0.01); // an effect switched on in silence is all the way in at the next block; in the block of the first note it would fade in
+    return k;
+  };
   const between = (x: number[], from: number, to: number) => rms(x.slice(Math.round(from * RATE), Math.round(to * RATE)));
   const starts = (x: number[]) => x.findIndex((v) => Math.abs(v) > 0.02) / RATE;
 
@@ -317,10 +322,10 @@ describe('Up Rough Ting, played', () => {
     await k.on(B);
     const before = rms(k.play(0.3).left);
     expect(before).toBeGreaterThan(0.05);
-    await k.set('master', 0, 'effect', FX.delay); k.play(0.01);
+    await k.set('master', 0, 'effects', 1 << (FX.delay - 1)); k.play(0.01);
     expect(rms(k.play(0.3).left)).toBeLessThan(before / 20);
     expect(rms(k.play(0.3).left)).toBeGreaterThan(before / 4);
-    await k.set('master', 0, 'effect', 0); k.play(0.2);
+    await k.set('master', 0, 'effects', 0); k.play(0.2);
     expect(dB(rms(k.play(0.3).left), before)).toBeCloseTo(0, 0);
   }, 60000);
 
@@ -344,7 +349,7 @@ describe('Up Rough Ting, played', () => {
 
   it('Keys on a loop: another key plays on at that key, the same key switches it off and on, also fitted to the tempo', async () => {
     for (const timeMode of [0, 1]) { // own speed; Tempo: 4 s at 120 BPM are two bars
-      const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.loop, timeMode, sampleTempo: 12000 } } }, [tone(4)]);
+      const k = await kit({ pad: { 0: { sound: 1, playMode: PLAY_MODE.loop, timeMode, sampleTempo: 12000 } }, master: { 0: { layerOut: CUT } } }, [tone(4)]);
       const press = (pitch: number) => k.send({ type: 'noteOn', note: UP_ROUGH_TING_FIRST_NOTE, pitch, velocity: 127 });
       const hz = () => { k.play(0.05); return crossings(k.play(0.5).left) / 0.5; };
       for (const [pitch, expected] of [[60, 500], [72, 1000], [67, 749], [48, 250]]) {

@@ -65,6 +65,31 @@ describe('Up Rough Ting front', () => {
     expect(p.onPad).not.toHaveBeenCalled();
   });
 
+  it('tells the release of a held pad once, also when it loses its pointer or the focus', () => {
+    const p = props();
+    render(<UpRoughTingFront {...p} />);
+    for (const lose of [fireEvent.pointerCancel, fireEvent.blur]) {
+      vi.mocked(p.onPad).mockClear();
+      fireEvent.keyDown(button('Pad 5'), { key: ' ' });
+      lose(button('Pad 5'));
+      lose(button('Pad 5'));
+      expect(vi.mocked(p.onPad).mock.calls).toEqual([[4, true], [4, false]]);
+    }
+  });
+
+  it('tells the release of a pad that was held before Keys or Fader went on', () => {
+    for (const on of [{ keys: true }, { choosingTarget: true }]) {
+      const p = props();
+      const { container, rerender, unmount } = render(<UpRoughTingFront {...p} />);
+      const pad = () => container.querySelector('[aria-label^="Pad 5"]')!;
+      fireEvent.pointerDown(pad());
+      rerender(<UpRoughTingFront {...p} {...on} />);
+      fireEvent.pointerUp(pad());
+      expect(vi.mocked(p.onPad).mock.calls).toEqual([[4, true], [4, false]]);
+      unmount();
+    }
+  });
+
   it('names what the two knobs turn in the mode', () => {
     render(<UpRoughTingFront {...props({ mode: 'tempo' })} />);
     screen.getByRole('slider', { name: 'Knob X: BPM' });

@@ -106,3 +106,5 @@ void ur_wasm_clock(double beat, double bpm, int beats, int sure, double late) {
 void ur_wasm_song_stop(void) { ur_song_stop(&g_kit); }
 int ur_wasm_waiting(int first) { return ur_waiting(&g_kit, first); }
 void ur_wasm_all_off(void) { ur_all_off(&g_kit); }
+
+void ur_wasm_punch(int punch, int pressure) { ur_punch(&g_kit, punch, pressure); }

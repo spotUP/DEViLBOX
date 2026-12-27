@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useHistoryStore } from '@stores/useHistoryStore';
 import { notify } from '@stores/useNotificationStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -14,7 +15,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPackTempo, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
-  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingKeys, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, type OpenTingPack,
+  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
 } from '@engine/upRoughTing/upRoughTingKit';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
@@ -33,6 +34,7 @@ import { UpRoughTingSoundList } from './UpRoughTingSoundList';
 import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
 import { UpRoughTingKeysEditor } from './UpRoughTingKeysEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
+import { tingRecord, tingRecordTogether } from './tingRecord';
 import { TingViewSwitch, UpRoughTingDesktop, useTingView } from './UpRoughTingDesktop';
 
 /** `voice`: a control of the voice section (upRoughTingVoice.ts). */
@@ -59,7 +61,7 @@ const PAGES: Partial<Record<TingMode, readonly Page[]>> = {
   tempo: [[['master', 'tempo']]],
   output: [
     [['master', 'masterDrive'], ['master', 'masterSpeed']], [['master', 'duckSource'], ['master', 'duckTargets']],
-    [['master', 'duckLength'], ['master', 'duckShape']], [['master', 'effectSolo']],
+    [['master', 'duckLength'], ['master', 'duckShape']], [['master', 'effectSolo'], ['master', 'layerOut']],
   ],
 };
 
@@ -80,8 +82,12 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const [lit, setLit] = useState<readonly number[]>([]);
   /** Which pads sound, from the synth: 12 bits a group. */
   const [sounding, setSounding] = useState<readonly number[]>([]);
-  /** The sound list is open: the instrument as it was before, for Cancel. */
+  /** Which loops wait for the bar, from the synth. */
+  const [waiting, setWaiting] = useState<readonly number[]>([]);
+  /** The sound list is open: the instrument as it was before, whose sounds Cancel puts back. */
   const [listed, setListed] = useState<UpRoughTingConfig | null>(null);
+  /** What each Hear of the open list changed, for Cancel. Each opened list has its own array, so a Hear that waits for the synth can tell that its list closed. */
+  const heard = useRef<TingHeard[]>([]);
   /** What the last opened project left unread, on the display until the next mode. */
   const [told, setTold] = useState('');
   /** From the synth: the voice slot that plays (0 = none) and whether the microphone is open. */
@@ -112,20 +118,40 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     if (next !== now) updateInstrument(instrumentId, { upRoughTing: next });
   };
 
+  /** One undo step for a change of the whole kit, with the song tempo when `follow` changes it. */
+  const replaceKit = (description: string, edit: (now: UpRoughTingConfig) => UpRoughTingConfig, follow?: () => void): void => {
+    const at = () => useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+    const before = at(), tempo = useTransportStore.getState().bpm;
+    change(edit);
+    follow?.();
+    const after = at(), { bpm } = useTransportStore.getState();
+    if (before && after && after !== before) useHistoryStore.getState().pushKitAction(description, { id: instrumentId, before, after }, bpm === tempo ? undefined : { before: tempo, after: bpm });
+  };
+
   const synthOf = (): UpRoughTingSynth | undefined => {
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
     const synth = instrument && getToneEngine().getInstrument(instrumentId, instrument);
     return synth && 'sounding' in synth ? synth as UpRoughTingSynth : undefined;
   };
+  /** The synth this panel listens to; other panels of the instrument listen beside it. */
+  const watched = useRef<UpRoughTingSynth | undefined>(undefined);
+  const shown = useRef(false);
+  const [look] = useState(() => (): void => {
+    const synth = watched.current;
+    if (!synth) return;
+    const { sounding, waiting, voicePlaying: playing, microphoneOpen: microphone } = synth;
+    setSounding(sounding);
+    setWaiting(waiting);
+    setVoiceNow((now) => (now.playing === playing && now.microphone === microphone ? now : { playing, microphone }));
+  });
   /** The lights follow the synth. It is made with the first note, so this runs again with each press and each start of the song. */
   const watch = (): void => {
     const synth = synthOf();
-    if (!synth) return;
-    synth.onSounding = () => setSounding(synth.sounding);
-    setSounding(synth.sounding);
-    const voice = () => setVoiceNow({ playing: synth.voicePlaying, microphone: synth.microphoneOpen });
-    synth.onVoice = voice;
-    voice();
+    if (!synth || !shown.current) return; // closed before the synth was ready
+    watched.current?.watchers.delete(look);
+    watched.current = synth;
+    synth.watchers.add(look);
+    look();
   };
   // Our own four presets until a pack brings its own; the test page has no wasm to ask
   useEffect(() => {
@@ -157,9 +183,14 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     if (!tingVoiceRows(config).length) setTold('Microphone: choose a voice preset to hear it (orange button)');
     synth.openMicrophone().catch(() => notify.error('The microphone could not be opened.'));
   });
-  useEffect(watch, [instrumentId, playing]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- takes over the lights of the synth as they are now
+  useEffect(() => {
+    shown.current = true;
+    watch(); // takes over the lights of the synth as they are now
+    return () => { shown.current = false; watched.current?.watchers.delete(look); };
+  }, [instrumentId, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const note = (key: number, down: boolean): void => {
+    tingRecord(`front:${instrumentId}:${key}`, instrumentId, key, down); // first: a Loop pad is switched by what sounds until now
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
     if (!instrument) return;
     const engine = getToneEngine(), name = noteName(key);
@@ -170,14 +201,38 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       watch();
     });
   };
-  const noteRef = useRef(note);
-  useEffect(() => { noteRef.current = note; });
-  useEffect(() => {
-    const down = held.current;
-    return () => {
-      for (const key of down.values()) noteRef.current(key, false);
-    };
-  }, []);
+  /** The switch of a bank: its pads pressed and let go at one time. A loop runs on after the key is let go. */
+  const tapPads = (pads: number[]): void => {
+    const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+    if (!instrument) return;
+    tingRecordTogether(instrumentId, pads.map((p) => UP_ROUGH_TING_FIRST_NOTE + p)); // first, as in `note`
+    const engine = getToneEngine();
+    void engine.ensureInstrumentReady(instrument).then(() => {
+      const at = Tone.now();
+      for (const p of pads) {
+        const name = noteName(UP_ROUGH_TING_FIRST_NOTE + p);
+        engine.triggerNoteAttack(instrumentId, name, at, 0.8, instrument);
+        engine.triggerNoteRelease(instrumentId, name, at, instrument);
+      }
+      watch();
+    });
+  };
+  /** The list is done: the pads it played are let go, and a Hear that still waits for the synth plays nothing. */
+  const endHeard = (): void => {
+    const pads = new Set(heard.current.map((h) => h.pad));
+    heard.current = [];
+    if (!pads.size) return;
+    const synth = synthOf();
+    for (const p of pads) synth?.triggerRelease(noteName(UP_ROUGH_TING_FIRST_NOTE + p));
+  };
+  /** The panel closes: what it holds ends. */
+  const leave = (): void => {
+    for (const key of held.current.values()) note(key, false);
+    endHeard();
+  };
+  const leaveRef = useRef(leave);
+  useEffect(() => { leaveRef.current = leave; });
+  useEffect(() => () => leaveRef.current(), []);
 
   const onPad = (front: number, down: boolean): void => {
     if (down && keys.on) {
@@ -233,8 +288,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       if (pack.sounds.length > 1) synthOf()?.triggerRelease();
       useUpRoughTingStore.getState().setPack(instrumentId, loaded.open);
       for (const notice of loaded.notices) notify.warning(notice);
-      change(() => loaded.config);
-      if (pack.sounds.length > 1) followPack(tingPackTempo(pack));
+      replaceKit(`Load ${file.name}`, () => loaded.config, () => { if (pack.sounds.length > 1) followPack(tingPackTempo(pack)); });
       if (loaded.pad !== chosen) choosePad(instrumentId, loaded.pad);
       setMode('sound');
       setTold('');
@@ -245,30 +299,39 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
 
   /** From the list: the sound goes on the chosen pad and the pad plays it, through the synth itself. */
   const hear = (number: number): void => {
-    try { change((now) => withTingSound(now, pad, number, openPack())); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
+    try {
+      change((now) => {
+        const next = withTingSound(now, pad, number, openPack());
+        heard.current.push({ pad, before: now.pad?.[pad] ?? {}, after: next.pad?.[pad] ?? {} });
+        return next;
+      });
+    } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
     if (!instrument) return;
+    const list = heard.current;
     void getToneEngine().ensureInstrumentReady(instrument).then(() => {
       const synth = synthOf();
       if (!synth) return;
-      // the sound before must be gone and the new one there before the pad plays: a second press of a running loop would switch it off
-      synth.triggerRelease();
-      synth.applyConfig(instrument.upRoughTing ?? {});
-      synth.triggerAttack(noteName(UP_ROUGH_TING_FIRST_NOTE + pad), undefined, 0.8);
+      // the synth has the sounds of now before the pad plays, also when Cancel took this one back
+      synth.applyConfig(useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.upRoughTing ?? {});
+      if (heard.current !== list) return;
+      // As a note of the song: it starts at once, also on a pad whose loop runs, and leaves the other loops alone
+      synth.songAttack(noteName(UP_ROUGH_TING_FIRST_NOTE + pad), undefined, 0.8);
       watch();
     });
   };
+  const openList = (): void => { heard.current = []; setListed(config); };
   const closeList = (keep: boolean): void => {
-    synthOf()?.triggerRelease();
-    // shortcut: Cancel puts the whole instrument back, also a knob a MIDI controller turned meanwhile; put back the pad alone when that is reported
-    if (!keep && listed) change(() => listed);
+    const tried = heard.current;
+    endHeard();
+    if (!keep && listed && tried.length) change((now) => withoutTingHeard(now, listed.sounds ?? [], tried));
     setListed(null);
   };
   const openProject = (project: TingPackProject): void => {
     const opened = openPack();
     if (!opened) return;
     synthOf()?.triggerRelease();
-    try { change((now) => withTingProject(now, opened, project)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
+    try { replaceKit(`Open project ${project.name}`, (now) => withTingProject(now, opened, project)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
     setTold(`${project.name}: ${project.pads.length} pads read${project.other ? `, ${project.other} synth pads, not built yet` : ''}. Patterns, scenes, pad changes: not read`);
     setListed(null);
   };
@@ -305,7 +368,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       // A pack opened on another instrument closes this one: its sounds can no longer be read
       try { change((now) => stepTingSound(now, pad, direction, openPack())); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); }
     }
-    else if (mode === 'effect') change((now) => withTingValue(now, 'master', 0, 'effect', tingValue(now, 'master', 0, 'effect') + direction));
+    else if (mode === 'effect') change((now) => withOnlyTingEffect(now, tingValue(now, 'master', 0, 'effect') + direction));
     else if (mode === 'sample') { if (direction > 0) fileInput.current?.click(); }
     else if (pages && pages.length > 1) setPage((page + direction + pages.length) % pages.length);
   };
@@ -364,10 +427,11 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       </div>
       {view === 'desktop' ? (
         <UpRoughTingDesktop
-          config={config} change={change} pad={pad} onChoosePad={(next) => choosePad(instrumentId, next)} sounding={sounding}
+          config={config} change={change} pad={pad} onChoosePad={(next) => choosePad(instrumentId, next)} sounding={sounding} waiting={waiting} onTapPads={tapPads}
           onPad={(p, down) => hold(100 + p, UP_ROUGH_TING_FIRST_NOTE + p, down)} onNote={(key, down) => hold(200 + key, key, down)} onKeys={onKeys}
-          onSoundList={() => setListed(config)} onLoad={() => fileInput.current?.click()}
+          onSoundList={openList} onLoad={() => fileInput.current?.click()}
           display={display} playing={playing} recording={recording} voice={voice}
+          onPunch={(punch, pressure) => { const synth = synthOf(); if (synth) synth.punch(punch, pressure); else if (pressure) withSynth((made) => made.punch(punch, pressure)); }}
         />
       ) : (
       <UpRoughTingHardware
@@ -377,7 +441,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         litPads={TING_KEY_PLACES.flatMap((place, front) => (lit.includes(front) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
         chosenPad={TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)}
         onGroup={(next) => choosePad(instrumentId, next * TING_GROUP_PADS + pad % TING_GROUP_PADS)}
-        onMode={(next) => { if (next === 'sound' && mode === 'sound') setListed(config); setMode(next); setPage(0); setTold(''); }}
+        onMode={(next) => { if (next === 'sound' && mode === 'sound') openList(); setMode(next); setPage(0); setTold(''); }}
         onPad={onPad}
         onFaderTarget={(target) => { change((now) => withTingValue(now, 'group', group, 'faderTarget', target)); setChoosingTarget(false); }}
         onChoosingTarget={setChoosingTarget} onKeys={onKeys} onFine={setFine}

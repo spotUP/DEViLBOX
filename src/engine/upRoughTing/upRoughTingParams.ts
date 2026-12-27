@@ -87,6 +87,9 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
     row('duckTargets', 'Duck Targets', 0, 15, 0, 'one bit per group'),
     row('duckLength', 'Duck Length', 0, 255, 64, 'byte'),
     row('duckShape', 'Duck Shape', 0, 255, 128, 'byte'),
+    // How a loop leaves that the hand switches off. Plate: Output of UpRoughTingDesktop.tsx, a small choice switch.
+    row('layerOut', 'Layer Out', 0, 3, 0, 'choice', ['Echo Out', 'Tape Stop', 'Fade', 'Cut']),
+    row('effects', 'Effects On', 0, 127, 0, 'one bit per effect: Delay, Reverb, Distortion, Chorus, Filter, Compressor, Phaser'),
   ],
   synth: [
     row('age', 'Age', 0, 255, 0, 'byte'),
@@ -98,8 +101,10 @@ export const UP_ROUGH_TING_PARAMS: Readonly<Record<UpRoughTingBlock, readonly Up
   ],
 };
 
-/** Stored and shown, but not in the sound yet: up-rough-ting/core/ur_kit.c does not read them. The synth block is left out: no voice reads it.
- * Of the choices of Effect only Delay and Reverb are built; the others play as Off. */
+/** The punch effects, 0 to 9 in the order of the front and of the core. They are held, not stored: `UpRoughTingSynth.punch`. */
+export const UP_ROUGH_TING_PUNCHES = ['Stutter', 'Pitch Fall', 'Bit Reduction', 'Low Pass', 'High Pass', 'Main Effect', 'Beat Repeat', 'Tape Slow', 'Pan Sweep', 'Octave Shift'] as const;
+
+/** Stored and shown, but not in the sound yet: up-rough-ting/core/ur_kit.c does not read them. The synth block is left out: no voice reads it. */
 export const UP_ROUGH_TING_SILENT: ReadonlySet<string> = new Set([
   ...['source', 'synthPreset'].map((k) => `pad.${k}`),
   ...['time', 'lowPass', 'highPass', 'modulation'].map((k) => `group.${k}`),
