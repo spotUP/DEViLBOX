@@ -11,7 +11,7 @@ import { instrumentToSave } from '@/lib/song/snapshotSong';
 import { fromTypedJson, toTypedJson } from '@/lib/persistence/typedJson';
 import type { EffectConfig, InstrumentConfig } from '@/types/instrument';
 import type { MixerChainTarget } from '@/lib/mixer/mixerRouting';
-import type { DataChannelMsg, MixerMsg } from './types';
+import type { DataChannelMsg, MixerMsg, SettleMsg } from './types';
 
 export type SettingsMsg = Extract<DataChannelMsg, { type: 'bpm' | 'speed' | 'instrument' | 'instrument_delete' | 'mixer' | 'groove' | 'automation' }>;
 
@@ -134,6 +134,65 @@ function applyInstrument(msg: Extract<SettingsMsg, { type: 'instrument' }>): voi
     update[key] = { ...Object.fromEntries(gone.map((k) => [k, undefined])), ...value };
   }
   store.updateInstrument(msg.id, update as Partial<InstrumentConfig>, 'synthType' in changes);
+}
+
+/** The parts of the settings a message touches, as names for settledSettings; an instrument by field, `*` for all of it. */
+export function touchedSettings(msg: SettingsMsg): string[] {
+  if (msg.type === 'instrument_delete' || (msg.type === 'instrument' && msg.added)) return [`instrument ${msg.id} *`];
+  if (msg.type === 'instrument') return [...Object.keys(msg.changes), ...msg.removed].map((k) => `instrument ${msg.id} ${k}`);
+  return [msg.type];
+}
+
+/** The touched parts as they stand here. */
+export function settledSettings(touched: Set<string>): Pick<SettleMsg, 'settings' | 'instruments'> {
+  const { bpm, speed, grooveTemplateId, curves, instruments, ...mixer } = readSettings();
+  const settings: SettleMsg['settings'] = {
+    ...(touched.has('bpm') ? { bpm } : {}),
+    ...(touched.has('speed') ? { speed } : {}),
+    ...(touched.has('groove') ? { grooveTemplateId } : {}),
+    ...(touched.has('automation') ? { curves } : {}),
+    ...(touched.has('mixer') ? mixer : {}),
+  };
+  const fields = new Map<number, string[]>();
+  for (const part of touched) {
+    const [kind, id, field] = part.split(' ');
+    if (kind === 'instrument') fields.set(Number(id), [...(fields.get(Number(id)) ?? []), field]);
+  }
+  if (fields.size === 0) return { settings };
+  const changed = instruments.filter((i) => fields.has(i.id)).map((inst) => {
+    const saved = instrumentToSave(inst) as unknown as Record<string, unknown>;
+    const names = fields.get(inst.id)!;
+    const keys = names.includes('*') ? Object.keys(saved) : names;
+    return {
+      id: inst.id,
+      changes: Object.fromEntries(keys.filter((k) => saved[k] !== undefined).map((k) => [k, toTypedJson(saved[k])])),
+      removed: keys.filter((k) => saved[k] === undefined),
+    };
+  });
+  return { settings, instruments: { ids: instruments.map((i) => i.id), changed } };
+}
+
+/** Take over the settings of a settle: only what differs is written. */
+export function applySettledSettings({ settings, instruments: theirs }: SettleMsg): void {
+  const mine = readSettings();
+  const now: SongSettings = { ...mine, ...settings };
+  if (theirs) {
+    const own = new Map(mine.instruments.map((i) => [i.id, i]));
+    for (const { id, changes, removed } of theirs.changed) {
+      const inst = { ...own.get(id), ...fromTypedJson<Record<string, unknown>>(changes), id } as unknown as Record<string, unknown>;
+      for (const k of removed) delete inst[k];
+      own.set(id, inst as unknown as InstrumentConfig);
+    }
+    now.instruments = theirs.ids.flatMap((id) => own.get(id) ?? []);
+  }
+  for (const msg of settingsChanges(now, mine)) applySettingsChange(msg);
+  // The messages say what is in the lists, not the sequence.
+  if (settings.curves && !sameJson(settings.curves, useAutomationStore.getState().curves)) useAutomationStore.getState().restoreCurves(settings.curves);
+  const { instruments } = useInstrumentStore.getState();
+  const place = new Map(theirs?.ids.map((id, i) => [id, i]));
+  if (theirs && instruments.some((inst, i) => place.get(inst.id) !== i)) {
+    useInstrumentStore.setState({ instruments: [...instruments].sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)) });
+  }
 }
 
 /** All of an effect that a running effect cannot take over: another id, type or side-chain needs the chain built again. */

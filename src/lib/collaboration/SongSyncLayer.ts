@@ -20,8 +20,8 @@ import { useHistoryStore } from '@/stores/useHistoryStore';
 import { mergePattern, movedRows, patternPlace, sameJson, type RowMove } from '@/lib/tracker/patternMerge';
 import { notify } from '@/stores/useNotificationStore';
 import type { CollaborationClient } from './CollaborationClient';
-import { applySettingsChange, readSettings, settingsChanges, type SongSettings } from './songSettings';
-import type { CellOp, DataChannelMsg, SavedProject } from './types';
+import { applySettingsChange, applySettledSettings, readSettings, settingsChanges, settledSettings, touchedSettings, type SongSettings } from './songSettings';
+import type { CellOp, DataChannelMsg, SavedProject, SettleMsg } from './types';
 import type { Pattern, TrackerCell } from '@typedefs';
 
 let applyingRemote = false;
@@ -43,8 +43,99 @@ let settingsTimer: ReturnType<typeof setTimeout> | null = null;
 /** A turning knob sends its latest value this often, not every step. */
 const SETTINGS_INTERVAL_MS = 100;
 
+/**
+ * Edits that cross on the wire: each side has its own first and the other's second, so the two songs can differ. The side
+ * that sent the song sees it in the numbers of the messages and, once the wire is quiet, sends how it holds the touched parts.
+ */
+let decides = false;
+/** The number of the last song message sent, and of the last one applied from the peer. */
+let sentN = 0;
+let seenN = 0;
+/** The parts this side's messages touched, with the number of the last message that did; those the peer has seen go. */
+const sentParts = new Map<string, number>();
+/** The parts to settle. */
+const crossedParts = new Set<string>();
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
 /** The part of the tracker store both sides hold alike. */
 type SongPatterns = { patterns: Pattern[]; patternOrder: number[] };
+
+// ─── Edits that cross ─────────────────────────────────────────────────────────
+
+/** The parts of the song a message touches. The pattern list and the order are in every settle. */
+function touchedParts(msg: DataChannelMsg): string[] {
+  const of = (...ids: Array<string | undefined>) => ids.flatMap((id) => (id === undefined ? [] : [`pattern ${id}`]));
+  switch (msg.type) {
+    case 'cell': case 'patch_batch': case 'pattern_delete': return of(msg.id);
+    case 'full_pattern': case 'pattern_add': return of(msg.pattern.id);
+    case 'pattern_list':
+      return of(...msg.removed, ...msg.added.map((p) => p.id), ...msg.changed.map((c) => c.from.id), ...msg.moved.flatMap((m) => [m.from, m.to]));
+    case 'bpm': case 'speed': case 'groove': case 'automation': case 'mixer': case 'instrument': case 'instrument_delete':
+      return touchedSettings(msg);
+    default: return [];
+  }
+}
+
+/** Every message about the song goes out here, with its number. */
+function send(client: CollaborationClient, msg: DataChannelMsg, parts = touchedParts(msg)): void {
+  sentN++;
+  if (decides) for (const part of parts) sentParts.set(part, sentN);
+  client.send({ ...msg, n: sentN, seen: seenN });
+}
+
+/** The peer sent `msg` without having seen all that went out: what either side touched is settled once the wire is quiet. */
+function noteCrossing(msg: DataChannelMsg): void {
+  if (!decides || msg.seen === undefined) return;
+  for (const [part, n] of sentParts) if (n <= msg.seen) sentParts.delete(part);
+  if (msg.seen >= sentN) return;
+  for (const part of [...sentParts.keys(), ...touchedParts(msg)]) crossedParts.add(part);
+  cancelSettle();
+  settleTimer = setTimeout(sendSettle, SETTINGS_INTERVAL_MS);
+}
+
+function cancelSettle(): void {
+  if (settleTimer) clearTimeout(settleTimer);
+  settleTimer = null;
+}
+
+function sendSettle(): void {
+  settleTimer = null;
+  if (!activeClient || outOfSync || awaitingSong) return;
+  flushSettings(); // what is read below must not hold a change the peer gets later
+  const { patterns, patternOrder } = useTrackerStore.getState();
+  const ids = patterns.map((p) => p.id);
+  const parts = [...crossedParts];
+  crossedParts.clear();
+  send(activeClient, {
+    type: 'settle',
+    ids,
+    order: idsOf(patternOrder, patterns),
+    // shortcut: whole patterns, also for one cell; send rows when long patterns make this slow.
+    patterns: new Set(ids).size === ids.length ? patterns.filter((p) => parts.includes(`pattern ${p.id}`)) : patterns,
+    ...settledSettings(new Set(parts)),
+  }, parts);
+}
+
+/** Take over how the deciding side holds the touched parts. */
+function applySettle(state: TrackerState, msg: SettleMsg): void {
+  const { patterns, patternOrder } = state;
+  const own = new Map(patterns.map((p) => [p.id, p]));
+  const theirs = new Map(msg.patterns.map((p) => [p.id, p]));
+  const all = msg.patterns.length === msg.ids.length;
+  const list = msg.ids.flatMap((id, i) => {
+    const mine = own.get(id);
+    const settled = all ? msg.patterns[i] : theirs.get(id);
+    return (settled && !sameJson(settled, mine) ? settled : mine) ?? [];
+  });
+  if (list.length !== msg.ids.length) { // a pattern neither side touched is missing here: only the whole song helps
+    activeClient?.send({ type: 'sync_request' });
+    return;
+  }
+  if (list.some((p, i) => p !== patterns[i]) || list.length !== patterns.length || msg.order.join() !== idsOf(patternOrder, patterns).join()) {
+    putPatterns(state, list, placesOf(msg.order, list));
+  }
+  applySettledSettings(msg);
+}
 
 // ─── Snapshot helpers ─────────────────────────────────────────────────────────
 
@@ -56,7 +147,9 @@ export function snapshotProject(): SavedProject {
 /** Send the peer the whole song: at the start of a session, and when the peer could not open the last one. */
 export function sendFullSync(client: CollaborationClient): void {
   try {
-    client.send({ type: 'full_sync', project: snapshotProject() });
+    const project = snapshotProject();
+    decides = true;
+    send(client, { type: 'full_sync', project });
     outOfSync = false;
     awaitingSong = false;
     settingsAreShared();
@@ -183,7 +276,8 @@ const placesOf = (ids: string[], patterns: Pattern[]): number[] =>
   ids.map((id) => patterns.findIndex((p) => p.id === id)).filter((p) => p >= 0);
 
 /** The peer's list with this side's own copy of each pattern, so a note typed here while the message was on its way stays. */
-function applyPatternList({ patterns, patternOrder, currentPatternIndex }: TrackerState, msg: Extract<DataChannelMsg, { type: 'pattern_list' }>): void {
+function applyPatternList(state: TrackerState, msg: Extract<DataChannelMsg, { type: 'pattern_list' }>): void {
+  const { patterns, patternOrder } = state;
   const own = new Map(patterns.map((p) => [p.id, p]));
   const next = new Map(own);
   for (const p of msg.added) if (!own.has(p.id)) next.set(p.id, p);
@@ -202,7 +296,11 @@ function applyPatternList({ patterns, patternOrder, currentPatternIndex }: Track
   const extra = patterns.map((p) => p.id).filter((id) => !msg.ids.includes(id) && !msg.removed.includes(id));
   const list = [...msg.ids, ...extra].flatMap((id) => next.get(id) ?? []);
   if (list.length === 0) return;
-  const order = placesOf(msg.order ?? patternOrder.map((p) => patterns[p]?.id), list);
+  putPatterns(state, list, placesOf(msg.order ?? patternOrder.map((p) => patterns[p]?.id), list));
+}
+
+/** Another pattern list and order; the shown pattern stays shown. */
+function putPatterns({ patterns, currentPatternIndex }: TrackerState, list: Pattern[], order: number[]): void {
   const shown = list.findIndex((p) => p.id === patterns[currentPatternIndex]?.id);
   useTrackerStore.setState((s) => {
     s.patterns = list;
@@ -218,6 +316,8 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
     return;
   }
   if (msg.type === 'full_sync') {
+    decides = false; // the side that sent the song does
+    seenN = msg.n ?? seenN;
     // Receiving remote song — prevent auto-save from overwriting user's saved project
     clearExplicitlySaved();
     // The song goes in like every load. The apply is async: until it has landed, hold the
@@ -239,7 +339,10 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
   if (outOfSync || awaitingSong) return;
   const isSetting = msg.type === 'bpm' || msg.type === 'speed' || msg.type === 'instrument' || msg.type === 'instrument_delete' || msg.type === 'mixer'
     || msg.type === 'groove' || msg.type === 'automation';
-  if (isSetting) flushSettings(); // a change made here that still waits goes out before the peer's value replaces it
+  if (isSetting || msg.type === 'settle') flushSettings(); // a change made here that still waits goes out before the peer's value replaces it
+  noteCrossing(msg);
+  seenN = msg.n ?? seenN;
+  if (msg.type === 'settle' && msg.seen !== sentN) return; // older than what went out from here: another one follows
   applyingRemote = true;
   const store = useTrackerStore.getState();
   try {
@@ -271,6 +374,10 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
         s.currentPositionIndex = Math.min(s.currentPositionIndex, order.length - 1);
       });
 
+    } else if (msg.type === 'settle') {
+      applySettle(store, msg);
+      if (activeClient) settingsAreShared();
+
     } else if (isSetting) {
       applySettingsChange(msg);
       if (activeClient) settingsAreShared();
@@ -283,7 +390,8 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
       || patternOrder.join() !== store.patternOrder.join();
     const { markPeerEdit } = useHistoryStore.getState();
     if (patterns !== store.patterns || listChanged) markPeerEdit(listChanged);
-    if (msg.type === 'automation') markPeerEdit(false, (step) => step.curves !== undefined);
+    if (msg.type === 'settle') markPeerEdit(false);
+    else if (msg.type === 'automation') markPeerEdit(false, (step) => step.curves !== undefined);
     else if (msg.type === 'instrument' || msg.type === 'instrument_delete') {
       markPeerEdit(false, (step) => step.modulators?.instrumentId === msg.id || !!step.instruments?.some((i) => i.id === msg.id));
     }
@@ -312,7 +420,7 @@ function sendPatternList(client: CollaborationClient, now: SongPatterns, prev: S
   const moved = movedRows(now.patterns, prev.patterns);
   rowMoves.push(...moved);
   const order = idsOf(now.patternOrder, now.patterns);
-  client.send({
+  send(client, {
     type: 'pattern_list',
     ids,
     added: now.patterns.filter((p) => !before.has(p.id)),
@@ -343,11 +451,11 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
   if (deleted.length > 0) {
     let order = prev.patternOrder;
     for (const { pi, id } of deleted) {
-      client.send({ type: 'pattern_delete', pi, id });
+      send(client, { type: 'pattern_delete', pi, id });
       order = order.filter((p) => p !== pi).map((p) => (p > pi ? p - 1 : p)); // as deletePattern does at the peer
       if (order.length === 0) order = [0];
     }
-    if (now.patternOrder.join() !== order.join()) client.send({ type: 'pattern_order', order: now.patternOrder, ids: idsOf(now.patternOrder, patterns) });
+    if (now.patternOrder.join() !== order.join()) send(client, { type: 'pattern_order', order: now.patternOrder, ids: idsOf(now.patternOrder, patterns) });
     return;
   }
   if (patterns !== prevPatterns && sendPatternList(client, now, prev)) return;
@@ -360,7 +468,7 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
 
     if (!prevPat) {
       // New pattern added
-      client.send({ type: 'pattern_add', pattern: pat });
+      send(client, { type: 'pattern_add', pattern: pat });
       continue;
     }
 
@@ -368,7 +476,7 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
     if (pat.id !== prevPat.id || pat.name !== prevPat.name || pat.length !== prevPat.length || pat.channels.length !== prevPat.channels.length
       || pat.channels.some((ch, ci) => ch.rows.length !== prevPat.channels[ci].rows.length)) {
       rowMoves = rowMoves.filter((m) => m.from !== pat.id); // rows cut from here on are gone, not where an earlier split put theirs
-      client.send({ type: 'full_pattern', ...(pat.id === prevPat.id ? { id: pat.id, from: prevPat } : {}), pi, pattern: pat });
+      send(client, { type: 'full_pattern', ...(pat.id === prevPat.id ? { id: pat.id, from: prevPat } : {}), pi, pattern: pat });
       continue;
     }
 
@@ -388,23 +496,23 @@ function sendPatternChanges(client: CollaborationClient, now: SongPatterns, prev
 
     if (ops.length === 0) {
       // Non-cell change (a channel's name or colour) — send full pattern
-      if (!sameJson(pat, prevPat)) client.send({ type: 'full_pattern', id: pat.id, pi, pattern: pat, from: prevPat });
+      if (!sameJson(pat, prevPat)) send(client, { type: 'full_pattern', id: pat.id, pi, pattern: pat, from: prevPat });
     } else if (ops.length === 1) {
-      client.send({ type: 'cell', id: pat.id, ...ops[0] });
+      send(client, { type: 'cell', id: pat.id, ...ops[0] });
     } else {
-      client.send({ type: 'patch_batch', id: pat.id, ops });
+      send(client, { type: 'patch_batch', id: pat.id, ops });
     }
   }
 
   // After the added patterns, which it may name, and before the deletes: the peer's delete then finds no entry to take out.
   if (now.patternOrder !== prev.patternOrder && now.patternOrder.join() !== prev.patternOrder.join()) {
-    client.send({ type: 'pattern_order', order: now.patternOrder, ids: idsOf(now.patternOrder, patterns) });
+    send(client, { type: 'pattern_order', order: now.patternOrder, ids: idsOf(now.patternOrder, patterns) });
   }
 
   // Deleted patterns: the ones behind moved up above, so the places at the end go, the last one first.
   if (patterns.length < prevPatterns.length) {
     for (let pi = prevPatterns.length - 1; pi >= patterns.length; pi--) {
-      client.send({ type: 'pattern_delete', pi });
+      send(client, { type: 'pattern_delete', pi });
     }
   }
 }
@@ -425,7 +533,7 @@ function flushSettings(): void {
   if (!settingsTimer || !activeClient || !sharedSettings) return;
   const was = sharedSettings;
   settingsAreShared();
-  for (const msg of settingsChanges(sharedSettings, was)) activeClient.send(msg);
+  for (const msg of settingsChanges(sharedSettings, was)) send(activeClient, msg);
 }
 
 function onSettingsChange(): void {
@@ -433,8 +541,18 @@ function onSettingsChange(): void {
   settingsTimer = setTimeout(flushSettings, SETTINGS_INTERVAL_MS);
 }
 
+function forgetCrossings(): void {
+  cancelSettle();
+  decides = false;
+  sentN = 0;
+  seenN = 0;
+  sentParts.clear();
+  crossedParts.clear();
+}
+
 /** `awaitSong`: nothing goes out or comes in until the creator's song has been sent or opened. */
 export function startSongSync(client: CollaborationClient, awaitSong = false): void {
+  forgetCrossings();
   activeClient = client;
   rowMoves = [];
   awaitingSong = awaitSong;
@@ -462,6 +580,7 @@ export function stopSongSync(): void {
   unsubscribeTracker = null;
   unsubscribeSettings = [];
   cancelSettingsTimer();
+  forgetCrossings();
   sharedSettings = null;
   activeClient = null;
   outOfSync = false;

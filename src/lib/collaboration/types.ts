@@ -7,6 +7,7 @@ import type { RowMove } from '@/lib/tracker/patternMerge';
 import type { MixerChannelState, SendBusState } from '@/stores/useMixerStore';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { MixerGroupState } from '@/lib/mixer/mixerRouting';
+import type { SongSettings } from './songSettings';
 
 // ─── Signaling messages (WebSocket ↔ server) ──────────────────────────────────
 
@@ -56,10 +57,34 @@ export interface MixerMsg {
 }
 
 /**
+ * `n`: the number of this message among the song messages of its sender; `seen`: the number of the last one it had applied
+ * from the other side. A message with an older `seen` than what went out has crossed. A peer on an older version ignores both
+ * and sends neither, and then gets no `settle`.
+ */
+export interface MsgNumbers { n?: number; seen?: number }
+
+/**
+ * After edits that crossed: how the side that sent the song holds the parts they touched. The other side takes it over,
+ * unless it has sent something since that was not in it; that message has crossed too, and a new settle follows.
+ */
+export interface SettleMsg {
+  type: 'settle';
+  /** Every pattern id and the order list by id: always whole. */
+  ids: string[];
+  order: string[];
+  /** The touched patterns; all of them, in sequence, when ids repeat. */
+  patterns: Pattern[];
+  /** Tempo, groove, curves and mixer, as far as touched. */
+  settings: Partial<Omit<SongSettings, 'instruments'>>;
+  /** Every instrument id, and the touched fields as saved. */
+  instruments?: { ids: number[]; changed: Array<{ id: number; changes: Record<string, unknown>; removed: string[] }> };
+}
+
+/**
  * `id`: the pattern the message is about. The receiver goes by it, because `pi` is a place in the sender's list and the
  * two lists differ while a delete is on its way. A peer on an older version ignores it, or does not send it.
  */
-export type DataChannelMsg =
+export type DataChannelMsg = MsgNumbers & (
   | { type: 'full_sync'; project: SavedProject }
   | ({ type: 'cell'; id?: string } & CellOp)
   | { type: 'patch_batch'; id?: string; ops: CellOp[] }
@@ -94,4 +119,6 @@ export type DataChannelMsg =
   | { type: 'peer_cursor'; patternIndex: number; channelIndex: number; rowIndex: number }
   | { type: 'peer_mouse'; nx: number; ny: number }
   | { type: 'peer_selection'; patternIndex: number; startChannel: number; endChannel: number; startRow: number; endRow: number }
-  | { type: 'peer_selection_clear' };
+  | { type: 'peer_selection_clear' }
+  | SettleMsg
+);

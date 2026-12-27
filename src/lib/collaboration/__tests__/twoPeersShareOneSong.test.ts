@@ -595,4 +595,109 @@ describe('two people share one song', { timeout: 60_000 }, () => {
     expect(creator.instruments().instruments.map((i) => i.id)).toEqual([1, 2, 7]);
     expect(creator.song()).toEqual(joiner.song());
   });
+
+  // ─── The same thing changed on both sides before either message arrived ───
+  /** Until nothing is on the wire any more, and no timer puts something on it. */
+  const quiet = async () => {
+    for (let i = 0, still = 0; still < 2; i++) {
+      expect(i, 'the two sides come to rest').toBeLessThan(12);
+      still = joiner.inbox.length + creator.inbox.length === 0 ? still + 1 : 0;
+      deliver(joiner); deliver(creator);
+      await new Promise((r) => setTimeout(r, 130));
+    }
+  };
+  /** The song, and the parts of it `song` leaves out. */
+  const whole = (b: Browser) => ({
+    ...b.song(),
+    instruments: JSON.parse(JSON.stringify(b.instruments().instruments)) as unknown,
+    strips: JSON.parse(JSON.stringify(b.mixer().channels)) as unknown,
+    groups: JSON.parse(JSON.stringify([b.mixer().groups, b.mixer().sendBuses])) as unknown,
+  });
+  const order = (b: Browser, list: number[]) => b.tracker().setPatternOrder(list);
+  const automation = (b: Browser) => b.automationStore.getState();
+  const env = (over: object) => ({ envelope: { attack: 10, decay: 200, sustain: 50, release: 300, ...over } }) as Partial<InstrumentConfig>;
+  const paste = (b: Browser, id: string) => b.tracker().multiPatternEdit('Paste', (s) => { s.patterns.push({ ...pattern(8), id }); });
+  type Edit = (b: Browser) => void;
+  const same: Array<[string, Edit, Edit, Edit?]> = [
+    ['the same note', (b) => type(b, 'p1', 3, 70), (b) => type(b, 'p1', 3, 71)],
+    ['a note and its undo', (b) => { b.tracker().undoEdit(); }, (b) => type(b, 'p1', 3, 71), (b) => type(b, 'p1', 3, 70)],
+    ['the order list', (b) => order(b, [3, 2, 1, 0]), (b) => order(b, [0, 0, 1])],
+    ['the order list and a delete', (b) => order(b, [3, 2, 1, 0]), (b) => b.tracker().deletePattern(1, true)],
+    ['a clone and a new pattern', (b) => b.tracker().clonePattern(0), (b) => paste(b, 'new')],
+    ['two moves', (b) => b.tracker().reorderPatterns(0, 3), (b) => b.tracker().reorderPatterns(2, 0)],
+    ['two names of one pattern', (b) => b.tracker().updatePatternName(1, 'Verse'), (b) => b.tracker().updatePatternName(1, 'Chorus')],
+    ['two lengths of one pattern', (b) => b.tracker().resizePattern(1, 12), (b) => b.tracker().resizePattern(1, 6)],
+    ['deletes that leave no pattern', (b) => b.tracker().deletePattern(0, true), (b) => b.tracker().deletePattern(1, true),
+      (b) => { b.tracker().deletePattern(3, true); b.tracker().deletePattern(2, true); }],
+    ['the same curve', (b) => automation(b).addPoint('a', 4, 1), (b) => automation(b).addPoint('a', 4, 0.25), (b) => automation(b).restoreCurves([curve('a')])],
+    ['a curve drawn and deleted', (b) => automation(b).addPoint('a', 4, 1), (b) => automation(b).removeCurve('a'), (b) => automation(b).restoreCurves([curve('a')])],
+    ['two new curves', (b) => automation(b).restoreCurves([curve('a')]), (b) => automation(b).restoreCurves([curve('b')])],
+    ['two knobs of one group', (b) => b.instruments().updateInstrument(1, env({ attack: 99 })), (b) => b.instruments().updateInstrument(1, env({ release: 777 }))],
+    ['the same knob', (b) => b.instruments().updateInstrument(1, { volume: -20 }), (b) => b.instruments().updateInstrument(1, { volume: -30 })],
+    ['two new instruments', (b) => { b.instruments().addInstrument(instrument(7)); }, (b) => { b.instruments().addInstrument(instrument(5)); }],
+    ['deletes that leave no instrument', (b) => b.instruments().deleteInstrument(1), (b) => b.instruments().deleteInstrument(2)],
+    ['the same fader, and two solos', (b) => { b.mixer().setChannelVolume(1, 0.25); b.mixer().setChannelSolo(0, true); },
+      (b) => { b.mixer().setChannelVolume(1, 0.75); b.mixer().setChannelSolo(2, true); }],
+    ['tempo, speed and groove', (b) => { b.transport().setBPM(140); b.transport().setSpeed(3); b.transport().setGrooveTemplate('mpc-62'); },
+      (b) => { b.transport().setBPM(90); b.transport().setSpeed(4); b.transport().setGrooveTemplate('mpc-66'); }],
+  ];
+  for (const [name, one, other, prepare] of same) {
+    for (const [first, second] of [['creator', 'joiner'], ['joiner', 'creator']] as const) {
+      it(`${name}, changed by both at the same moment (${first}, ${second}): both hold the same song`, async () => {
+        await join();
+        const side = { creator, joiner };
+        prepare?.(side[first]);
+        await quiet();
+        one(side[first]);
+        other(side[second]);
+        await new Promise((r) => setTimeout(r, 130)); // the settings of both are on the wire
+        await quiet();
+        expect(whole(joiner)).toEqual(whole(creator));
+      });
+    }
+  }
+
+  it('a long run of edits by both, with messages arriving late and in part, ends in the same song', async () => {
+    await join();
+    let seed = 7;
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+    const at = (b: Browser) => rnd(b.tracker().patterns.length);
+    const edits: Edit[] = [
+      ...Array.from({ length: 5 }, () => (b: Browser) => b.tracker().setCell(0, rnd(3), { note: 1 + rnd(90) }, at(b))),
+      (b) => order(b, Array.from({ length: 1 + rnd(4) }, () => at(b))),
+      (b) => b.tracker().clonePattern(at(b)),
+      (b) => b.tracker().deletePattern(at(b), true),
+      (b) => b.tracker().reorderPatterns(at(b), at(b)),
+      (b) => b.tracker().resizePattern(at(b), 4 + rnd(8)),
+      (b) => { b.tracker().undoEdit(); },
+      (b) => automation(b).restoreCurves([{ ...curve(`c${rnd(3)}`), points: [{ row: 0, value: rnd(9) / 10 }] } as AutomationCurve]),
+      (b) => b.instruments().updateInstrument(1, env({ attack: rnd(99) })),
+      (b) => b.mixer().setChannelVolume(1, rnd(99) / 100),
+    ];
+    for (let round = 0; round < 8; round++) {
+      for (let i = 0; i < 25; i++) {
+        edits[rnd(edits.length)](rnd(2) ? creator : joiner);
+        const to = rnd(2) ? creator : joiner;
+        for (const m of to.inbox.splice(0, rnd(4))) to.sync.applyRemotePatch(m);
+        if (rnd(5) === 0) await new Promise((r) => setTimeout(r, 110));
+      }
+      await quiet();
+      expect(whole(joiner), `round ${round}`).toEqual(whole(creator));
+    }
+  });
+
+  it('a peer on an older version gets no message it does not know, and its changes go in', async () => {
+    await join();
+    type(creator, 'p1', 3, 70);
+    type(joiner, 'p1', 3, 71);
+    for (const m of creator.inbox.splice(0)) {
+      const old = { ...m } as Record<string, unknown>; // what the older version sends: no numbers
+      delete old.n;
+      delete old.seen;
+      creator.sync.applyRemotePatch(old as unknown as DataChannelMsg);
+    }
+    await new Promise((r) => setTimeout(r, 250));
+    expect(joiner.inbox.map((m) => m.type)).toEqual(['cell']);
+    expect(note(creator, 'p1', 3)).toBe(71);
+  });
 });
