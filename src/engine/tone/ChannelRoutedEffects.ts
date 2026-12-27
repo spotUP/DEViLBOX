@@ -1623,6 +1623,7 @@ export class ChannelRoutedEffectsManager {
     // From here to the end of the loop nothing awaits: old slots out, new in.
     this.teardown(engine);
     this.slotsWorklet = workletNode;
+    this.slotsEngine = engine;
 
     const slotOf = new Map<PlannedIsolationSlot, number>();
     for (const { planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects } of built) {
@@ -1879,6 +1880,8 @@ export class ChannelRoutedEffectsManager {
    */
   /** The worklet node the current slots are wired to; their effects can be kept only on it. */
   private slotsWorklet: AudioWorkletNode | null = null;
+  /** The engine whose channels the slots hold. */
+  private slotsEngine: IsolationCapableEngine | null = null;
 
   /**
    * When the wanted slots are exactly the ones built (same channels, same
@@ -1971,7 +1974,10 @@ export class ChannelRoutedEffectsManager {
     return true;
   }
 
-  teardown(engine?: Pick<IsolationCapableEngine, 'removeIsolation' | 'updateIsolationMask'>): void {
+  /** Empty every slot. The engine the slots were built on takes its channels back into its own mix, also when the caller has none. */
+  teardown(caller?: Pick<IsolationCapableEngine, 'removeIsolation' | 'updateIsolationMask'>): void {
+    const engine = this.slotsEngine ?? caller;
+    this.slotsEngine = null;
     // Tear down per-channel effect slots
     const disposedNodes: object[] = [];
     for (let i = 0; i < this.slots.length; i++) {
@@ -2185,6 +2191,19 @@ export async function settleChannelIsolationBeforeRender(): Promise<void> {
   await rebuildWasmEffectsNow();
 }
 
+/** While true no channel leaves the engine's own output (holdChannelIsolation). */
+let _isolationHeld = false;
+
+/**
+ * Keep every channel in the engine's whole-mix output while a raw render records it: a channel in an effect slot is
+ * missing from that output. Effects aimed at channels play on the whole mix until it is released.
+ */
+export async function holdChannelIsolation(held: boolean): Promise<void> {
+  _isolationHeld = held;
+  _engineRebuild = rebuildForNewEngine(true);
+  await settleChannelIsolationBeforeRender();
+}
+
 /**
  * A song's engine started: effects aimed at channels move onto its isolation
  * slots. The master chain decides at each rebuild which effects stay on the
@@ -2279,6 +2298,7 @@ const NO_ISOLATION: ChannelIsolationStatus = {
 };
 
 export async function resolveChannelIsolation(): Promise<ChannelIsolationStatus> {
+  if (_isolationHeld) return NO_ISOLATION;
   let engine: IsolationCapableEngine | null = null;
   if (_playingIsolationEngine?.isAvailable()) {
     engine = _playingIsolationEngine;

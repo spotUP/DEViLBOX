@@ -158,6 +158,8 @@ interface CaptureOptions {
    * that ignores their current mute/solo for export only.
    */
   unmuteAll?: boolean;
+  /** Record this node (an engine's raw output) instead of the export tap, with every channel at full mixer volume. */
+  rawTap?: AudioNode;
   /** Aborting it stops the capture and rejects with the signal's reason. */
   signal?: AbortSignal;
 }
@@ -174,7 +176,7 @@ function captureAudioLiveToBuffer(
   const opts: CaptureOptions = typeof onProgressOrOptions === 'function'
     ? { onProgress: onProgressOrOptions }
     : (onProgressOrOptions ?? {});
-  const { onProgress, unmuteAll, signal } = opts;
+  const { onProgress, unmuteAll, rawTap, signal } = opts;
 
   return new Promise((resolve, reject) => {
     import('@/engine/ToneEngine').then(({ getToneEngine }) => {
@@ -202,19 +204,21 @@ function captureAudioLiveToBuffer(
 
           // Snapshot mute/solo state if we're about to override for a full render.
           let restoreMuteState: (() => void) | null = null;
-          if (unmuteAll) {
+          if (unmuteAll || rawTap) {
             const mix = useMixerStore.getState();
-            const snapshot = mix.channels.map((c) => ({ muted: c.muted, soloed: c.soloed }));
+            const snapshot = mix.channels.map((c) => ({ muted: c.muted, soloed: c.soloed, volume: c.volume }));
             const hadSoloing = mix.isSoloing;
             snapshot.forEach((_s, i) => {
               if (mix.channels[i].muted) mix.setChannelMute(i, false);
               if (mix.channels[i].soloed) mix.setChannelSolo(i, false);
+              if (rawTap && mix.channels[i].volume !== 1) mix.setChannelVolume(i, 1);
             });
             restoreMuteState = () => {
               const m = useMixerStore.getState();
               snapshot.forEach((s, i) => {
                 if (m.channels[i].muted !== s.muted) m.setChannelMute(i, s.muted);
                 if (m.channels[i].soloed !== s.soloed) m.setChannelSolo(i, s.soloed);
+                if (rawTap && s.volume !== 1) m.setChannelVolume(i, s.volume);
               });
               // `isSoloing` is derived from the solo flags — setChannelSolo
               // re-syncs it.
@@ -230,7 +234,7 @@ function captureAudioLiveToBuffer(
             try {
               const toneEngine = getToneEngine();
               // Disconnect from the export tap (post-limiter, pre-master-volume)
-              const mn = getNativeAudioNode(toneEngine.exportTap);
+              const mn = rawTap ?? getNativeAudioNode(toneEngine.exportTap);
               mn?.disconnect(processor);
             } catch { /* ignore */ }
             padBack?.();
@@ -281,7 +285,7 @@ function captureAudioLiveToBuffer(
             // 0 dB can peak at ±16.0 = +24 dBFS) from destroying the export.
             // This captures what the user hears through speakers, minus their
             // current master volume knob, so the WAV is normalized.
-            const tap = getNativeAudioNode(toneEngine.exportTap);
+            const tap = rawTap ?? getNativeAudioNode(toneEngine.exportTap);
             if (!tap) throw new Error('Could not find exportTap native node for capture tap');
 
             // Silent gain sink — ScriptProcessor requires an output but we
@@ -291,7 +295,7 @@ function captureAudioLiveToBuffer(
             silentGain.connect(ctx.destination);
 
             // The X/Y pad on the master sits behind the tap: for the capture it moves in front of it.
-            const feed = getNativeAudioNode(toneEngine.exportTapFeed);
+            const feed = rawTap ? null : getNativeAudioNode(toneEngine.exportTapFeed);
             if (feed) void import('@/engine/xypad/padSession').then(({ padIntoExport }) => { if (!done) padBack = padIntoExport(feed, tap); });
 
             signal?.addEventListener('abort', finish);
@@ -455,11 +459,13 @@ export async function captureLiveSong(options: {
   /** Upper bound on the (given or estimated) capture length. */
   maxDurationSec?: number;
   unmuteAll?: boolean;
+  /** See CaptureOptions.rawTap. */
+  rawTap?: AudioNode;
   onProgress?: (progress: number) => void;
   /** Aborting it stops the song and rejects with the signal's reason. */
   signal?: AbortSignal;
 }): Promise<AudioBuffer> {
-  const { onProgress, unmuteAll, signal } = options;
+  const { onProgress, unmuteAll, rawTap, signal } = options;
 
   let durationSec = options.durationSec;
   if (!durationSec || durationSec <= 0) durationSec = await estimateSongSeconds();
@@ -481,7 +487,7 @@ export async function captureLiveSong(options: {
     // Connect the capture tap FIRST (so nothing is missed), then AWAIT play()
     // so the engine is confirmed running before the window elapses. Extend
     // capture by 1 s so the leading-silence trim has headroom.
-    const capturePromise = captureAudioLiveToBuffer(durationSec + 1, { onProgress, unmuteAll, signal });
+    const capturePromise = captureAudioLiveToBuffer(durationSec + 1, { onProgress, unmuteAll, rawTap, signal });
     // An abort during play() rejects before the await below is reached.
     capturePromise.catch(() => {});
     await useTransportStore.getState().play({ countIn: false });

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTrackerStore, useProjectStore, useTransportStore, notify } from '@stores';
-import { exportAudio } from './audioExportService';
+import { exportAudio, rawRenderMethod, NO_RAW_RENDER } from './audioExportService';
 import { CustomSelect } from '@components/common/CustomSelect';
 
 type AudioExportScope = 'pattern' | 'song';
@@ -39,10 +39,16 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
   // Option: unmute every channel during export so the WAV contains the
   // whole mix even if the user is currently soloing one channel.
   const [unmuteAll, setUnmuteAll] = useState<boolean>(true);
-  // Option: Shift-style "raw module render" — skip the live graph and
-  // render the underlying module file through the UADE offline renderer.
-  // Ignored if the song has no module data (pure DEViLBOX composition).
-  const [rawRender, setRawRender] = useState<boolean>(false);
+  // Option: "raw module render": the module without mixer and effects. Only
+  // offered when the song has such a sound (rawRenderMethod).
+  const [rawWanted, setRawRender] = useState<boolean>(false);
+  const [rawMethod, setRawMethod] = useState<Awaited<ReturnType<typeof rawRenderMethod>>>(null);
+  useEffect(() => {
+    let live = true;
+    void rawRenderMethod().then((m) => { if (live) setRawMethod(m); });
+    return () => { live = false; };
+  }, [patterns]);
+  const rawRender = rawWanted && rawMethod !== null;
   // Refs so the handler closure (stored in parent-supplied `handlerRef`)
   // always reads the freshest values without re-registering.
   const unmuteAllRef = useRef(unmuteAll);
@@ -105,8 +111,8 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
 
   // Register export handler (assigned during render - always has fresh closure).
   // The render is audioExportService.exportAudio: a live capture of the engine's
-  // export tap (see its header for why); Shift-style "raw" asks it for the
-  // offline module render instead. MCP export_wav / export_mp3 / export_stems
+  // export tap (see its header for why); "raw" asks it for the module without
+  // mixer and effects instead. MCP export_wav / export_mp3 / export_stems
   // call the same function.
   handlerRef.current = async () => {
     setIsRendering(true);
@@ -115,7 +121,6 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
     try {
       const baseName = metadata.name || 'song';
       const fmt = formatRef.current;
-      // Shift-export (raw) is WAV only: re-encoding the raw render would defeat "as shipped".
       const rawMode = rawRenderRef.current;
 
       if (audioExportScope === 'pattern') {
@@ -279,10 +284,11 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
               type="checkbox"
               checked={rawRender}
               onChange={(e) => setRawRender(e.target.checked)}
-              disabled={isRendering}
+              disabled={isRendering || rawMethod === null}
             />
-            <span>Raw module render (skip user effects + mix, UADE-backed only)</span>
+            <span>Raw module render (no Master FX, no mixer)</span>
           </label>
+          {rawMethod === null && <div className="text-xs text-text-muted">{NO_RAW_RENDER}</div>}
         </div>
 
         <div className="text-sm font-mono text-text-secondary space-y-1">
@@ -290,7 +296,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             {format === 'mp3' ? 'MP3 (192 kbps, 44.1 kHz)' : format === 'flac' ? 'FLAC (16-bit lossless, 44.1 kHz)' : format === 'ogg' ? 'OGG Vorbis (q5 ≈ 160 kbps, 44.1 kHz)' : 'WAV (16-bit, 44.1 kHz)'}
           </span></div>
           <div>Method: <span className="text-accent-primary">
-            {rawRender ? 'Raw UADE offline (always WAV)' : 'Live capture (real-time)'}
+            {!rawRender ? 'Live capture (real-time)' : rawMethod === 'uade-raw' ? 'Raw UADE offline (always WAV)' : 'Raw engine output (real-time)'}
           </span></div>
           <div>BPM: <span className="text-accent-primary">{bpm}</span></div>
           {audioExportScope === 'song' ? (

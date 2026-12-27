@@ -34,7 +34,7 @@ import { advanceNativeSubsong } from './nativeSubsongPlayback';
 import { useWasmPositionStore } from '../../stores/useWasmPositionStore';
 import { JamCrackerEngine } from '../jamcracker/JamCrackerEngine';
 import { getActiveDubBus } from '../dub/DubBus';
-import { asIsolationCapable, getChannelRoutedEffectsManager, getPlayingIsolationEngine, setPlayingIsolationEngine, type IsolationCapableEngine } from '../tone/ChannelRoutedEffects';
+import { asIsolationCapable, getChannelRoutedEffectsManager, getPlayingIsolationEngine, setPlayingIsolationEngine, settleChannelIsolationBeforeRender, type IsolationCapableEngine } from '../tone/ChannelRoutedEffects';
 import { needsPaulaOutputStage } from '@engine/paulaOutput';
 import { editedModuleForPlay } from './editedModuleForPlay';
 import { isRowClipPlayer } from '@engine/rowPreview/rowClipPlayer';
@@ -166,6 +166,34 @@ export function playingEngineFromStores(
   instruments: ReadonlyArray<{ synthType?: string }>,
 ): string {
   return playingEngineFor(songFromStores(format, instruments));
+}
+
+/** The engine that plays the loaded song as one whole mix, from the stores; null when the tracker, a SID or synths voice it. */
+async function wholeSongEngine(): Promise<(() => Promise<{ ready(): Promise<void>; output: GainNode }>) | null> {
+  const [{ useFormatStore }, { useInstrumentStore }] = await Promise.all([
+    import('@stores/useFormatStore'), import('@stores/useInstrumentStore'),
+  ]);
+  const format = useFormatStore.getState();
+  const key = playingEngineFromStores(format as unknown as Parameters<typeof playingEngineFromStores>[0], useInstrumentStore.getState().instruments);
+  const desc = WASM_ENGINES.find((d) => d.key === key);
+  if (desc) return async () => (await resolveEngine(desc)).getInstance();
+  if (key !== 'tracker' || !format.libopenmptFileData) return null;
+  return async () => (await import('@engine/libopenmpt/LibopenmptEngine')).LibopenmptEngine.getInstance();
+}
+
+/** Whether `rawEngineOutput` has something to give for the loaded song. */
+export async function hasRawEngineOutput(): Promise<boolean> {
+  return (await wholeSongEngine()) !== null;
+}
+
+/** The loaded song's engine output, before stereo separation, mixer strip and Master FX; null when no engine plays the whole song. */
+export async function rawEngineOutput(): Promise<GainNode | null> {
+  const get = await wholeSongEngine();
+  if (!get) return null;
+  await Tone.start(); // an engine's worklet answers ready only in a running context
+  const engine = await get();
+  await engine.ready();
+  return engine.output;
 }
 
 function registerWholeMixDubSend(key: string, source: AudioNode | null | undefined): void {
@@ -802,6 +830,16 @@ export async function startNativeEngines(
 
       const instance = EngineClass.getInstance();
       await instance.ready();
+
+      // First play of a song: its engine becomes known here, and the effects aimed at channels move to its slots. That
+      // rebuilds the master chain, so it is done before the engine renders, not under the first notes.
+      if (desc.needsDirectRouting && !isDJDeck && !muted && isCurrent()) {
+        const known = getPlayingIsolationEngine();
+        registerPlayingEngine(instance);
+        if (getPlayingIsolationEngine() !== known) {
+          await settleChannelIsolationBeforeRender().catch((err) => console.warn('[NativeEngineRouting] channel effects not ready before play:', err));
+        }
+      }
 
       // Load file data into the engine
       const { data: dataCopy, args: extraArgs } = await engineLoadArgs(song, desc, isDJDeck);

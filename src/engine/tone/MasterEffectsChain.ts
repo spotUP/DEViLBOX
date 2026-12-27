@@ -7,6 +7,7 @@ import { tellEffectNotLoaded } from '../factories/effectLoadNotice';
 import { changedEffectParameters } from './liveEffectParameters';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { assembleMasterFxGraph } from './masterFxGraph';
+import { trackMasterChainBuild } from './masterChainBuilds';
 import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedEffectsManager } from './ChannelRoutedEffects';
 import { SIDECHAIN_KEY_DRUMS, resolveDrumKeyChannel, channelRoleTargets, onSongChange } from './sidechainKey';
 import { tapWhileRead } from '../audio/signalPresence';
@@ -244,7 +245,11 @@ export async function waitForEffectsReady(nodes: readonly unknown[], superseded:
 /** Chain inputs whose dry link is cut while their first effects are being built. */
 const heldSilent = new WeakSet<Tone.Gain>();
 
-export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
+export function rebuildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
+  return trackMasterChainBuild(buildMasterEffects(ctx, effects));
+}
+
+async function buildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
   // Version guard: taken before the first await, so every call - the fast path
   // included - supersedes a rebuild still in flight. Otherwise a fast path
   // compared against the chain that in-flight rebuild was about to replace,

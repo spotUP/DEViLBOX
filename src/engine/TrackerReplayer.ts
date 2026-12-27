@@ -29,6 +29,7 @@ import { isTonePortamentoEffect } from './replayer/SynthEffectProcessor';
 import { isPerChannelNativeSynthType } from './perChannelNativeSynths';
 import { isLowOctaveNote, isPitchedNote, noteValueToPitch } from '@/lib/tracker/noteValue';
 import * as Tone from 'tone';
+import { masterChainSettled } from './tone/masterChainBuilds';
 import type { Pattern, TrackerCell, FurnaceNativeData, HivelyNativeData, KlysNativeData, FurnaceSubsongPlayback } from '@/types';
 import type { TFMXNativeData } from '@/types/tfmxNative';
 import { setFormatPlaybackPlaying } from './FormatPlaybackState';
@@ -3107,6 +3108,10 @@ export class TrackerReplayer {
     // With the song's channel usage: a per-channel synth's instances are the preloaded per-channel ones
     await engine.ensureWASMSynthsReady(this.song.instruments, instrumentChannelUsage(this.song.patterns));
     _playLog('ensureWASMSynthsReady');
+    if (gen !== this._playGeneration) return;
+    // A Master FX chain still being built (a page load builds it at the first gesture, often this Play) lands first.
+    await masterChainSettled();
+    _playLog('masterChainSettled');
     if (gen !== this._playGeneration) return;
 
     // Start all native WASM engines (HVL, JamCracker, SID, MusicLine, UADE routing)
