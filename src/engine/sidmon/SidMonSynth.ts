@@ -235,7 +235,7 @@ export class SidMonSynth implements DevilboxSynth {
 /**
  * Serialise a SidMonConfig into the binary format expected by smn_load_instrument().
  */
-function serializeSidMonConfig(cfg: SidMonConfig): ArrayBuffer {
+export function serializeSidMonConfig(cfg: SidMonConfig): ArrayBuffer {
   if (cfg.type === 'pcm') {
     const pcm = cfg.pcmData ?? new Uint8Array(0);
     const totalLen = 30 + pcm.length;

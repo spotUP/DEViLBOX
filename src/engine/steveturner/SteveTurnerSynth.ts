@@ -38,6 +38,9 @@ function ensureEngineLoaded(): Promise<SteveTurnerEngine> {
   }).then(() => engine);
 }
 
+/** The standalone instrument whose parameters fill the shared template slot: only its edits may reach the held key. */
+let slotOwner: SteveTurnerSynth | null = null;
+
 export class SteveTurnerSynth implements DevilboxSynth {
   readonly name = 'SteveTurnerSynth';
   readonly output: GainNode;
@@ -63,7 +66,20 @@ export class SteveTurnerSynth implements DevilboxSynth {
 
   /** The instrument's own parameters: with no song loaded they are written into the template's slot 0 per key. */
   setConfig(config: SteveTurnerConfig | undefined): void { this.config = config ?? null; }
-  updateConfig(config: SteveTurnerConfig): void { this.config = config; }
+  /** A held key follows the edit where the replayer reads the field while it plays. A song gets its edits from the panel. */
+  updateConfig(config: SteveTurnerConfig): void {
+    this.config = config;
+    if (slotOwner !== this) return;
+    void import('@/stores/useFormatStore').then(({ useFormatStore }) => {
+      if (slotOwner === this && !useFormatStore.getState().steveTurnerFileData) this.writeTemplateSlot(SteveTurnerEngine.getInstance());
+    });
+  }
+
+  private writeTemplateSlot(engine: SteveTurnerEngine): void {
+    const config = this.config;
+    if (!config) return;
+    for (const [key, id] of Object.entries(ST_PARAM_IDS) as Array<[keyof SteveTurnerConfig, number]>) engine.setInstrumentParam(0, id, config[key]);
+  }
 
   setInstrumentIndex(index: number): void {
     this.instrumentIndex = index;
@@ -87,7 +103,8 @@ export class SteveTurnerSynth implements DevilboxSynth {
       if (module) await engine.loadPreviewModule(module);
       if (song || !this.config) { engine.noteOn(this.instrumentIndex, stNote, vel, time); return; }
       // Standalone: the template is shared by every standalone instrument, so each key writes its own parameters
-      for (const [key, id] of Object.entries(ST_PARAM_IDS) as Array<[keyof SteveTurnerConfig, number]>) engine.setInstrumentParam(0, id, this.config[key]);
+      slotOwner = this;
+      this.writeTemplateSlot(engine);
       engine.noteOn(0, stNote, vel, time);
     }).catch(() => {});
   }
@@ -103,6 +120,7 @@ export class SteveTurnerSynth implements DevilboxSynth {
   }
 
   dispose(): void {
+    if (slotOwner === this) slotOwner = null;
     if (SteveTurnerEngine.hasInstance()) releaseEngineOutput(SteveTurnerEngine.getInstance().output, this.output);
     this.output.disconnect();
   }

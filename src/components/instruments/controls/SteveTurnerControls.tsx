@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { SteveTurnerConfig } from '@typedefs/instrument/exotic';
+import { useFormatStore } from '@stores/useFormatStore';
 import { Knob } from '@components/controls/Knob';
 import { ST_PARAM_IDS as PARAM_IDS } from '@/engine/steveturner/stParams';
 
@@ -54,9 +55,9 @@ export const SteveTurnerControls: React.FC<SteveTurnerControlsProps> = ({
 
   const upd = useCallback(<K extends keyof SteveTurnerConfig>(key: K, value: SteveTurnerConfig[K]) => {
     onChange({ [key]: value } as Partial<SteveTurnerConfig>);
-    // Forward to WASM engine in real-time
+    // Into the playing song; without a song SteveTurnerSynth.updateConfig writes the template slot
     const paramId = PARAM_IDS[key];
-    if (paramId !== undefined && instrumentIndex !== undefined) {
+    if (paramId !== undefined && instrumentIndex !== undefined && useFormatStore.getState().steveTurnerFileData) {
       import('@/engine/steveturner/SteveTurnerEngine').then(({ SteveTurnerEngine }) => {
         if (SteveTurnerEngine.hasInstance()) {
           SteveTurnerEngine.getInstance().setInstrumentParam(instrumentIndex, paramId, value as number);
@@ -90,7 +91,7 @@ export const SteveTurnerControls: React.FC<SteveTurnerControlsProps> = ({
         ))}
         {instrumentIndex !== undefined && (
           <span className="ml-auto text-xs text-text-muted self-center">
-            Inst {instrumentIndex}
+            Inst {instrumentIndex + 1}
           </span>
         )}
       </div>

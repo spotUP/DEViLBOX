@@ -1724,7 +1724,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <SteveTurnerControls
             config={steveTurnerConfig}
             onChange={handleSteveTurnerChange}
-            instrumentIndex={instrument.id}
+            instrumentIndex={instrument.id - 1}
           />
         </Suspense>
       </div>

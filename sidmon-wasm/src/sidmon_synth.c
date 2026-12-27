@@ -142,7 +142,6 @@ typedef struct {
   int         vibDelaySamples;  /* countdown samples until vibrato starts */
   int         vibDelayCtr;
   float       vibPhase;         /* [0, 64) */
-  int         vibTickSamples;   /* samples per vib LFO step */
   int         vibTickCtr;
 
   /* Arpeggio (tick-driven at ~50Hz) */
@@ -165,7 +164,8 @@ typedef struct {
 
 /* ── Helpers ──────────────────────────────────────────────────────────────── */
 
-static float midiNoteToFreq(int note) {
+/* note is fractional: vibrato moves it by 1/32 semitones */
+static float midiNoteToFreq(float note) {
   return 440.0f * powf(2.0f, (note - 69) / 12.0f);
 }
 
@@ -347,9 +347,6 @@ void smn_note_on(void *ctxPtr, int handle, int note, int velocity) {
   p->vibDelayCtr  = p->ins.vibDelay * p->samplesPerTick;
   p->vibPhase     = 0.0f;
   p->vibTickCtr   = 0;
-  p->vibTickSamples = (p->ins.vibSpeed > 0)
-    ? (p->samplesPerTick * p->ins.vibSpeed)
-    : p->samplesPerTick;
 
   /* Arpeggio */
   p->arpIdx     = 0;
@@ -420,7 +417,8 @@ int smn_render(void *ctxPtr, int handle, float *outL, float *outR, int numSample
         p->vibDelayCtr--;
       } else {
         p->vibTickCtr++;
-        if (p->vibTickCtr >= p->vibTickSamples) {
+        /* read live, so a held note follows the speed control */
+        if (p->vibTickCtr >= p->samplesPerTick * (p->ins.vibSpeed > 0 ? p->ins.vibSpeed : 1)) {
           p->vibTickCtr = 0;
           p->vibPhase += 1.0f;
           if (p->vibPhase >= 64.0f) p->vibPhase -= 64.0f;
