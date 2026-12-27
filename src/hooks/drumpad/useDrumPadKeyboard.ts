@@ -20,16 +20,6 @@ const KEY_TO_PAD_INDEX: Record<string, number> = {
 };
 
 /**
- * Get the absolute pad ID for a bank-relative index.
- * Banks A-B each contain 8 pads, starting at (bankOffset * 8) + 1.
- */
-function getPadId(bankRelativeIndex: number, bank: string): number {
-  const bankOffset = ['A', 'B'].indexOf(bank);
-  const offset = bankOffset >= 0 ? bankOffset * 8 : 0;
-  return offset + bankRelativeIndex + 1; // Pads are 1-indexed
-}
-
-/**
  * Trigger a pad by dispatching a synthetic pointerdown event on its DOM element.
  * This reuses the same path as physical clicks (PadButton onPointerDown -> handlePadTrigger).
  */
@@ -77,8 +67,9 @@ export function useDrumPadKeyboard(): void {
     // Prevent key repeat from re-triggering
     if (e.repeat) return true;
 
-    const { currentBank } = useDrumPadStore.getState();
-    const padId = getPadId(padIndex, currentBank);
+    // The same pads the grid shows for this bank
+    const padId = useDrumPadStore.getState().getCurrentBankPads()[padIndex]?.id;
+    if (padId === undefined) return true;
     const velocity = e.shiftKey ? 100 : 80;
 
     heldRef.current.set(key, padId);

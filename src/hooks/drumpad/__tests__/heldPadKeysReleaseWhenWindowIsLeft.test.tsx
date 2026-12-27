@@ -79,3 +79,16 @@ it('ends the pad Enter pressed, also when the arrows moved the focus before the 
   fireEvent.keyUp(document.body, { key: 'Enter' });
   expect(sounding.size).toBe(0);
 });
+
+it.each([['A', 'q', 1], ['A', 'i', 16], ['B', 'q', 17], ['B', 'i', 32], ['H', 'q', 113]] as const)('in bank %s the %s key plays pad %i, which the grid shows', (bank, key, padId) => {
+  show('sustain');
+  act(() => {
+    const program = useDrumPadStore.getState().programs.get('one')!;
+    const pads = program.pads.map((pad) => ({ ...pad, djFxAction: (pad.id === padId ? 'fx_stutter_8' : undefined) as DrumPad['djFxAction'], playMode: 'sustain' as const }));
+    useDrumPadStore.setState({ programs: new Map([['one', { ...program, pads }]]), currentBank: bank });
+  });
+  fireEvent.keyDown(document.body, { key });
+  expect(sounding.size).toBe(1);
+  fireEvent.keyUp(document.body, { key });
+  expect(sounding.size).toBe(0);
+});
