@@ -5,6 +5,7 @@
  *   node fit-hybrid.mjs fit <module.mod> <state.json> [seconds per model, default 45] [instrument numbers, comma list] [pass name]
  *   node fit-hybrid.mjs deliver <module.mod> <state.json> <folder> <name>
  *   node fit-hybrid.mjs compare <module.mod> <state.json> <figures.json>
+ *   node fit-hybrid.mjs keep <module.mod> <state.json> <folder> <name> <instrument numbers, comma list>
  *
  * fit: the module goes through the player's converter. For every instrument with notes, the song is rendered with that
  * instrument alone (the others at volume 0, every cell and effect in place): once with its sample, that is the reference,
@@ -23,14 +24,19 @@
  *   The player takes 8 wavetables in a song: with more, the instruments that gain least from theirs play their plain model,
  *   and the figures file names them.
  * compare: the whole-song figures of every fitted model of every instrument, to choose `pick` by more than the spectrum.
+ * keep: the delivered song with the named instruments on their own samples again, two renders, and the proof appended to
+ *   figures.txt: sample bytes against the module, the instrument alone against the song with samples, every note, clipping.
+ *   It fails when the pattern data differs, a kept instrument does not play as in the song with samples, the mix clips, or a
+ *   synth repeats itself far more than its sample (FLUTTER in hybrid.mjs: noise played as a cycle, a metallic flutter).
+ * An instrument named in fit whose sample does not repeat gets the plain model only, and a patch that flutters costs more.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { engine, fromMod, instruments, sampleOf, patchOf, withSynths, solo, render, mono, bands, distance, writeWav, RATE, PATCH } from './hybrid.mjs';
+import { engine, fromMod, instruments, sampleOf, patchOf, withSynths, solo, render, mono, bands, distance, repetition, FLUTTER, writeWav, RATE, PATCH } from './hybrid.mjs';
 import { pitch } from './rows.mjs';
 
 const [mode, modFile, stateFile, ...rest] = process.argv.slice(2);
-if (!['fit', 'deliver', 'compare'].includes(mode) || !stateFile) { console.error('see the head of this file'); process.exit(2); }
+if (!['fit', 'deliver', 'compare', 'keep'].includes(mode) || !stateFile) { console.error('see the head of this file'); process.exit(2); }
 const m = await engine();
 const mod = new Uint8Array(fs.readFileSync(modFile));
 const { bytes: base, reports } = fromMod(m, mod);
@@ -204,16 +210,20 @@ function fitOne(n, seconds, named) {
   const play = (file) => mono(render(m, solo(file, n), window, u.order, u.row));
   const sound = play(base);
   if (!sound.some((y) => Math.abs(y) > 1e-4)) throw new Error(`instrument ${n}: the reference from order ${u.order} row ${u.row} is silent`);
-  const ref = bands(sound);
+  const ref = bands(sound), own = repetition(sound, 24), noisy = named && own < 0.5;
   const result = state.instruments[n] ??= { notes: u.notes, models: {} };
   const cost = (table) => (params) => {
-    try { return distance(ref, bands(play(withSynths(m, base, { [n]: { kind: 1, params } }, table ? [table] : [])))).spectrum; } catch (e) { refused[e.message] = (refused[e.message] ?? 0) + 1; return Infinity; }
+    try {
+      const x = play(withSynths(m, base, { [n]: { kind: 1, params } }, table ? [table] : []));
+      return distance(ref, bands(x)).spectrum + (noisy ? 40 * Math.max(0, repetition(x, 24) - own - 0.1) : 0);
+    } catch (e) { refused[e.message] = (refused[e.message] ?? 0) + 1; return Infinity; }
   };
   // plain model
   const before = result.models.plain?.params;
-  const plain = search(before ? withDrive(before) : plainStarts(n), PLAIN_KEYS, cost(null), seconds * 1000);
+  const plain = search(before ? [...withDrive(before), ...(noisy ? plainStarts(n) : [])] : plainStarts(n), PLAIN_KEYS, cost(null), seconds * 1000);
   result.models.plain = { params: plain.params, spectrum: +plain.score.toFixed(2), tries: (result.models.plain?.tries ?? 0) + plain.tries };
   save();
+  if (noisy) { console.log(`instrument ${n}: plain ${result.models.plain.spectrum} (${plain.tries} tries), the sample repeats ${own.toFixed(2)}`); return; }
   // wavetable models: from the sample's cycle when it has one; from its spectrum for the named instruments
   const sine = start(n);
   sine[13] = 3;
@@ -255,13 +265,14 @@ function figuresOf(a, b) {
   }
   const median = (v) => (v.length ? +v.sort((x, y) => x - y)[v.length >> 1].toFixed(1) : null), ha = hit(a), hb = hit(b);
   return { spectrum: +d.spectrum.toFixed(2), tone: +d.tone.toFixed(2), level: +d.level.toFixed(1), envelope: +d.envelope.toFixed(2), cents: cents.length ? Math.round(median(cents)) : null, pitched: cents.length, tones,
-    hz: [median(hz[0]), median(hz[1])], attack: [ha[0], hb[0]], decay: [ha[1], hb[1]] };
+    hz: [median(hz[0]), median(hz[1])], attack: [ha[0], hb[0]], decay: [ha[1], hb[1]], repeats: [+repetition(a).toFixed(2), +repetition(b).toFixed(2)] };
 }
 
-/** The best model of each fitted instrument, as withSynths() takes them. */
-function chosen() {
+/** The best model of each fitted instrument but the `kept` ones, as withSynths() takes them. */
+function chosen(kept = []) {
   const synths = {}, tables = [], picks = {}, chosenOf = {};
   for (const [n, r] of Object.entries(state.instruments)) {
+    if (kept.includes(+n)) continue;
     // `pick` in the state file: a model chosen by hand, where the best figure is at the wrong pitch or buzzes
     chosenOf[n] = r.pick ? [r.pick, r.models[r.pick]] : Object.entries(r.models).sort((a, b) => a[1].spectrum - b[1].spectrum)[0];
     if (!chosenOf[n][1]) throw new Error(`instrument ${n}: no model ${r.pick}`);
@@ -278,6 +289,38 @@ function chosen() {
     picks[n] = name;
   }
   return { synths, tables, picks, without };
+}
+
+/** All pattern cells of a converted song: 64 rows of 4 cells of 6 bytes a pattern. */
+const cellsOf = (file) => {
+  const w = new DataView(file.buffer), table = w.getUint32(0x28);
+  return Buffer.concat(Array.from({ length: w.getUint16(0x12) }, (_, i) => file.subarray(w.getUint32(table + i * 8), w.getUint32(table + i * 8) + 1536)));
+};
+
+/** Every note of the instruments `kept` as the song reaches it: { n, start and end of its row in samples, offset: has a 9xx }. */
+function playedNotes(file, kept) {
+  const at = m._malloc(file.length), STEP = 64, buf = m._malloc(STEP * 8), out = [], last = [0, 0, 0, 0];
+  m.HEAPU8.set(file, at);
+  m._hy_wasm_load(at, file.length, RATE);
+  m._free(at);
+  let before = '', open = [];
+  for (let t = 0; t < whole * RATE; t += STEP) {
+    m._hy_wasm_render(buf, STEP);
+    const o = m._hy_wasm_order(), r = m._hy_wasm_row();
+    if (`${o} ${r}` === before) continue;
+    before = `${o} ${r}`;
+    for (const x of open) x.end = t;
+    open = [];
+    const p = v.getUint32(patternAt + v.getUint16(orderAt + o * 2) * 8);
+    for (let c = 0; c < 4; c++) {
+      const cell = base.subarray(p + (r * 4 + c) * 6, p + (r * 4 + c) * 6 + 6);
+      if (cell[1]) last[c] = cell[1];
+      if (cell[0] >= 1 && cell[0] <= 96 && kept.includes(last[c])) open.push({ n: last[c], order: o, row: r, channel: c, start: t, end: Math.round(whole * RATE), offset: cell[3] === 0x0a });
+    }
+    out.push(...open);
+  }
+  m._free(buf);
+  return out;
 }
 
 if (mode === 'fit') {
@@ -300,6 +343,49 @@ if (mode === 'fit') {
     }
   }
   fs.writeFileSync(rest[0], JSON.stringify(out, null, 1));
+} else if (mode === 'keep') {
+  const [folder, name, list] = rest, kept = list.split(',').map(Number), faults = [];
+  fs.mkdirSync(folder, { recursive: true });
+  const { synths, tables, without } = chosen(kept), song = withSynths(m, base, synths, tables);
+  const original = render(m, base, whole), both = render(m, song, whole);
+  if (!cellsOf(base).equals(cellsOf(song))) faults.push('the pattern data differs');
+  const lines = [`${name}: module ${mod.length} bytes, song ${song.length} bytes (${(100 * song.length / mod.length).toFixed(0)}% of the module); own samples: ${kept.join(', ')}; synths: ${Object.keys(synths).join(', ')}; ${tables.length} wavetables; ${whole} s`];
+  if (without.length) lines.push(`  without their wavetable: ${without.join(', ')}`);
+  const notes = playedNotes(song, kept);
+  for (const n of kept) {
+    const own = sampleOf(song, n).data, head = 20 + (n - 1) * 30, size = (mod[head + 22] << 8 | mod[head + 23]) * 2;
+    let from = 1084 + 1024 * (1 + Math.max(...mod.subarray(952, 1080)));
+    for (let i = 1; i < n; i++) from += (mod[20 + (i - 1) * 30 + 22] << 8 | mod[20 + (i - 1) * 30 + 23]) * 2;
+    let odd = 0;
+    for (let i = 0; i < Math.min(size, own.length); i++) odd += own[i] !== (mod[from + i] << 24) >> 24;
+    const a = render(m, solo(base, n), whole), b = render(m, solo(song, n), whole), ma = mono(a), mb = mono(b), g = figuresOf(ma, mb);
+    const apart = Math.max(...a.map((x, c) => x.reduce((top, y, i) => Math.max(top, Math.abs(y - b[c][i])), 0)));
+    const mine = notes.filter((x) => x.n === n), loud = (x, at) => at.subarray(x.start, x.end).reduce((top, y) => Math.max(top, Math.abs(y)), 0);
+    const silent = mine.filter((x) => loud(x, mb) < 1e-3), lost = silent.filter((x) => loud(x, ma) >= 1e-3), nine = mine.filter((x) => x.offset);
+    const on = (x) => (x.findIndex((y) => Math.abs(y) > 1e-3) / RATE * 1000).toFixed(1);
+    if (!mine.length || lost.length || apart > 1e-6) faults.push(`instrument ${n} does not play as in the song with samples`);
+    lines.push(`  ${n}: sample ${own.length} bytes (module ${size}), ${odd} bytes differ; level ${g.level} dB, pitch ${g.cents ?? 'none read'}${g.cents === null ? '' : ' cents'} (${g.pitched} frames), first sound ${on(ma)} / ${on(mb)} ms, attack ${g.attack.join(' / ')} ms, largest difference ${apart.toExponential(1)}; `
+      + `${mine.length - silent.length} of ${mine.length} notes sound, ${nine.filter((x) => !silent.includes(x)).length} of ${nine.length} with sample offset${silent.length ? `; silent in both: ${silent.map((x) => `order ${x.order} row ${x.row} channel ${x.channel + 1}`).join(', ')}` : ''}`);
+  }
+  for (const n of Object.keys(synths).map(Number)) {
+    const g = figuresOf(mono(render(m, solo(base, n), whole)), mono(render(m, solo(song, n), whole))), bad = g.repeats[1] - g.repeats[0] > FLUTTER;
+    if (bad) faults.push(`synth ${n} flutters (it repeats itself ${g.repeats[1]}, its sample ${g.repeats[0]})`);
+    lines.push(`  ${n}: synth; spectrum ${g.spectrum} dB, level ${g.level} dB, envelope ${g.envelope}, repeats itself ${g.repeats[1]} (sample ${g.repeats[0]})${bad ? ' FLUTTERS' : ''}`);
+  }
+  // no clipping: the mix is the sum of its instruments alone
+  const sum = both.map((x) => new Float32Array(x.length));
+  for (let n = 1; n <= instruments(song); n++) if (used[n]) render(m, solo(song, n), whole).forEach((x, c) => { for (let i = 0; i < x.length; i++) sum[c][i] += x[i]; });
+  const top = (x) => Math.max(...x.map((y) => y.reduce((t, z) => Math.max(t, Math.abs(z)), 0)));
+  const bent = top(both.map((x, c) => x.map((y, i) => y - sum[c][i]))), all = distance(bands(mono(original)), bands(mono(both)));
+  if (bent > 0.01 || top(both) >= 0.999) faults.push('the mix clips');
+  lines.push(`  peak ${top(both).toFixed(3)} (with samples only ${top(original).toFixed(3)}), mix against the sum of its instruments ${bent.toExponential(1)}`,
+    `  whole song against the samples: spectrum ${all.spectrum.toFixed(2)} dB, tone ${all.tone.toFixed(2)} dB, level ${all.level.toFixed(1)} dB, envelope ${all.envelope.toFixed(2)}`);
+  console.log(lines.join('\n'));
+  if (faults.length) throw new Error(`nothing written: ${faults.join('; ')}`);
+  fs.writeFileSync(path.join(folder, `${name}.hyb`), song, { flag: 'wx' });
+  writeWav(path.join(folder, `${name} original samples.wav`), original);
+  writeWav(path.join(folder, `${name} samples and synths.wav`), both);
+  fs.appendFileSync(path.join(folder, 'figures.txt'), `${lines.join('\n')}\n\n`);
 } else {
   const [folder, name] = rest;
   fs.mkdirSync(path.join(folder, 'solo'), { recursive: true });
