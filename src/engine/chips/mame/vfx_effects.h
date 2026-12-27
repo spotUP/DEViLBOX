@@ -10,6 +10,7 @@
  */
 
 extern "C" {
+#include <cmath>
 #include "m68k.h"
 }
 
@@ -117,6 +118,33 @@ public:
     }
 
     // The 68000's bus: OS RAM (mirrored low and high), the OS ROM and the chip's host port.
+    /**
+     * The chip's own answer to one full scale sample, for the panel's plot: a chip of its own with the chosen effect
+     * and the 10 setting bytes, the sample on input pair `bus` (0 Dry, 1 FX1, 2 FX2, both sides), then `points`
+     * values = the highest output level in each stretch of `frames_per_point` chip samples. No modulation source
+     * is fed (no key is down). Returns the firmware's error count, -1 for no firmware or a wrong argument.
+     */
+    static int impulse(int panel_number, const uint8_t* settings, int bus, float* out, int points, int frames_per_point, double chip_rate) {
+        if (!has_firmware() || panel_number < 0 || panel_number >= EFFECTS || bus < 0 || bus > 2 || points < 1 || frames_per_point < 1) return -1;
+        VfxEffects* const playing = s_current;
+        auto chip = std::make_unique<VfxEffects>();
+        chip->load(panel_number);
+        for (int i = 0; i < PARAMS; i++) chip->set_param(i, settings[i]);
+        float in[6] = {};
+        in[bus * 2] = in[bus * 2 + 1] = 1;
+        for (int p = 0; p < points && !chip->m_errors; p++) {
+            float top = 0, left, right;
+            for (int f = 0; f < frames_per_point; f++) {
+                chip->frame(in, left, right, chip_rate);
+                in[bus * 2] = in[bus * 2 + 1] = 0;
+                top = std::max(top, std::max(std::fabs(left), std::fabs(right)));
+            }
+            out[p] = top;
+        }
+        s_current = playing;
+        return chip->m_errors;
+    }
+
     static unsigned read8(unsigned a) {
         a &= 0xffffff;
         if (a < 0x8000 || a >= 0xff0000) return s_current->m_ram[a & 0xffff];

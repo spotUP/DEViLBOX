@@ -14,6 +14,7 @@ vi.mock('@/utils/audio-context', () => ({
   timeToSeconds: (n: string) => Number(n),
 }));
 import { MAMEEngine } from '@/engine/MAMEEngine';
+import { parseVFXEffectTable, vfxSettingByte, type VFXEffect } from '@/engine/vfx/vfxEffectTable';
 
 interface VfxModule {
   wasmMemory: WebAssembly.Memory;
@@ -148,11 +149,13 @@ describe('VFX without its firmware', () => {
 
 describe.skipIf(!existsSync(ZIP))('VFX effects from the firmware', () => {
   let dry: Float32Array;
+  let table: VFXEffect[];
 
   beforeAll(async () => {
     const zip = await JSZip.loadAsync(readFileSync(ZIP));
     const [high, low] = await Promise.all(['vfx210b-high.bin', 'vfx210b-low.bin'].map((name) => zip.file(name)!.async('uint8array')));
     expect(setFirmware(high, low)).toBe(1);
+    table = parseVFXEffectTable(high, low)!;
     dry = take(create(), BUS.fx1);
   });
 
@@ -195,5 +198,42 @@ describe.skipIf(!existsSync(ZIP))('VFX effects from the firmware', () => {
     engine.deleteInstance(a);
     engine.deleteInstance(b);
     expect(difference(Float32Array.from(left), takeEffect(0, BUS.fx1).slice(0, 6000))).toBe(0);
+  });
+
+  // The panel's plot (components/instruments/curves/vfxCurves.ts): one click into FX1, measured on a chip of its own.
+  const POINTS = 240;
+  const PER_POINT = 248;
+  const click = (effect: number, settings: number[]) =>
+    engine.vfxEffectImpulse(effect, Uint8Array.from(settings), BUS.fx1 - 1, POINTS, PER_POINT, CHIP_RATE);
+
+  it.each(EFFECTS)('effect %i answers one click, and one of its settings moves the answer', (effect) => {
+    const entry = table[effect];
+    const plain = click(effect, entry.defaults);
+    expect(plain, 'the chip answered').not.toBeNull();
+    expect(peak(plain!)).toBeGreaterThan(0);
+    expect(peak(plain!)).toBeLessThanOrEqual(1);
+    const moved = entry.fields.filter((field) => !field.modulation && field.max > field.min).map((field, i) => {
+      const at = (unit: number) => click(effect, entry.defaults.map((_, setting) =>
+        vfxSettingByte(entry, setting, entry.fields.map((f) => (f === field ? unit : undefined)))))!;
+      return { field: field.label, i, change: difference(at(0), at(1)) };
+    });
+    console.log(`[vfx click] ${effect} ${entry.name}: highest ${(20 * Math.log10(peak(plain!))).toFixed(1)} dB; lowest to highest of each setting changes the answer by ${moved.map((m) => `${m.field} ${m.change.toExponential(1)}`).join(', ')}`);
+    expect(moved.some((m) => m.change > 0)).toBe(true);
+  });
+
+  it('the click measurement leaves a playing instance as it was', () => {
+    const handle = create();
+    expect(chip._mame_vfx_fx_select(handle, 0)).toBe(0);
+    play(handle, BUS.fx1);
+    const first = engine.render(handle, 3000);
+    expect(click(13, table[13].defaults)).not.toBeNull();
+    const rest = engine.render(handle, 3000);
+    engine.deleteInstance(handle);
+    expect(difference(Float32Array.from([...first.left, ...rest.left]), takeEffect(0, BUS.fx1).slice(0, 6000))).toBe(0);
+  });
+
+  it('refuses an effect number and an input pair that do not exist', () => {
+    expect(click(22, table[0].defaults)).toBeNull();
+    expect(engine.vfxEffectImpulse(0, Uint8Array.from(table[0].defaults), 3, POINTS, PER_POINT, CHIP_RATE)).toBeNull();
   });
 });

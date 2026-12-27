@@ -46,6 +46,7 @@ interface EmscriptenMAMEModule {
   _mame_vfx_fx_select?(handle: number, panelNumber: number): number;
   _mame_vfx_fx_set_param?(handle: number, index: number, value: number): void;
   _mame_vfx_fx_set_controller?(handle: number, source: number, value: number): void;
+  _mame_vfx_fx_impulse?(effect: number, settings: number, bus: number, out: number, points: number, framesPerPoint: number, chipRate: number): number;
   _mame_add_midi_event(handle: number, ptr: number, length: number): void;
   _mame_render(handle: number, leftPtr: number, rightPtr: number, numSamples: number): void;
   _rsa_load_roms(handle: number, ptr5: number, ptr6: number, ptr7: number): void;
@@ -303,6 +304,23 @@ export class MAMEEngine {
    */
   public vfxSetEffectController(handle: number, source: number, value: number): void {
     if (handle !== 0) this.module?._mame_vfx_fx_set_controller?.(handle, source, value);
+  }
+
+  /**
+   * VFX: what an effect does to one full scale sample on an input pair (0 Dry, 1 FX1, 2 FX2), measured on a chip of
+   * its own: the highest output level (0..1) in each stretch of `framesPerPoint` chip samples. `settings` = the 10
+   * setting bytes. Null without firmware, without the export (an older wasm) or when the firmware reports an error.
+   */
+  public vfxEffectImpulse(panelNumber: number, settings: Uint8Array, bus: number, points: number, framesPerPoint: number, chipRate: number): Float32Array | null {
+    const module = this.module;
+    if (!this.isInitialized || !module?.wasmMemory || !module._mame_vfx_fx_impulse || settings.length < 10) return null;
+    const settingsPtr = this.copyIn(module, settings);
+    const outPtr = module._malloc(points * 4);
+    const ok = settingsPtr && outPtr && module._mame_vfx_fx_impulse(panelNumber, settingsPtr, bus, outPtr, points, framesPerPoint, chipRate) === 0;
+    const levels = ok ? new Float32Array(module.wasmMemory.buffer, outPtr, points).slice() : null;
+    if (settingsPtr) module._free(settingsPtr);
+    if (outPtr) module._free(outPtr);
+    return levels;
   }
 
   /** VFX: one of the 10 setting bytes of the loaded effect. The chip does not check ranges. */

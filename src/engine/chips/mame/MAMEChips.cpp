@@ -319,6 +319,12 @@ void mame_vfx_fx_set_controller(int handle, int source, int value) {
     if (auto* out = vfx_output(handle)) out->set_controller(source, value);
 }
 
+// What the effect does to one click: see VfxEffects::impulse. `settings` = 10 bytes, `out` = room for `points` floats.
+EMSCRIPTEN_KEEPALIVE
+int mame_vfx_fx_impulse(int effect, const uint8_t* settings, int bus, float* out, int points, int framesPerPoint, double chipRate) {
+    return VfxEffects::impulse(effect, settings, bus, out, points, framesPerPoint, chipRate);
+}
+
 // Output rate of a VFX instance. 0 (the default) gives one chip sample per output frame.
 EMSCRIPTEN_KEEPALIVE
 void mame_vfx_set_output_rate(int handle, double rate) {

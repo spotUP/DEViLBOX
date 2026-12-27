@@ -272,8 +272,15 @@ names of the chosen effect's fields. Labels are the firmware's text in readable 
 - CLOSED 2026-12-27: knob-page rows for effect, output and fx1..fx12 in `src/midi/performance/standalonePages.ts` VFX_ROWS
   (named Effect Setting 1..12: the names belong to the chosen effect).
 - CLOSED 2026-12-27: `src/constants/synthHelp.ts` MAMEVFX text (clock 15.238 MHz, the effects, the firmware files).
-- OPEN, counts as missing: no plots for the effect section (skill synth-port step 7). The VFX panel has no plot at all
-  today, and the effect laws are ES5510 programs whose units are not read, so a drawn curve would be invented. The plot
-  that uses only real values is the chip's own measured response: one more export that loads the chosen effect with the
-  stored settings into a second chip, feeds one impulse on FX1 and returns the output level over time; the panel draws
-  that with CurveCanvas and redraws it when a setting changes. Not built.
+- CLOSED 2026-12-27, not yet run against the rebuilt wasm (ledger row VFX-PLOTS): the effect section has its plot,
+  and it is measured, not drawn from a model. Export `mame_vfx_fx_impulse` (`VfxEffects::impulse` in
+  `src/engine/chips/mame/vfx_effects.h`) loads the chosen effect with the 10 stored setting bytes into a chip of its
+  own, puts one full scale sample on the input pair the voices go to (Voice Output: Dry, FX1 or FX2) and returns the
+  highest output level of each of 240 stretches of 248 chip samples (2.0 s). `MAMEEngine.vfxEffectImpulse`,
+  `src/components/instruments/curves/vfxCurves.ts` (level in dB over seconds, 0 to -96 dB) and a `CurveCanvas` under
+  the 12 setting knobs of `VFXFrontPanel.tsx`; taken again 80 ms after a setting byte, the effect or the input changes.
+  No modulation source is fed during the measurement (no key is down), so a setting that only acts through a
+  modulation source does not move the line. Tests: `curves/__tests__/vfxCurves.test.tsx` (real panel, knob moves the
+  stroke) and "answers one click" in `src/engine/__tests__/vfxEffectsChip.test.ts` (all 22 effects on the real chip).
+  Sections with no plot: the 14 voice knobs (the voice is the ES5506 playing the user's wave ROM through values this
+  panel sets directly; no envelope or filter law of the firmware is read, so no curve can be drawn without inventing it).

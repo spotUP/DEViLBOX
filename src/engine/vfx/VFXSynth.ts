@@ -24,7 +24,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi, timeToSeconds } from '@/utils/audio-context';
 import { MAMEEngine, MAMESynthType } from '../MAMEEngine';
 import { loadVFXFirmware, loadVFXROMs } from '@engine/mame/MAMEROMLoader';
-import { parseVFXEffectTable, vfxEffectFromUnit, vfxFieldFromUnit, VFX_EFFECT_FIELDS, type VFXEffect } from './vfxEffectTable';
+import { parseVFXEffectTable, vfxEffectFromUnit, vfxSettingByte, VFX_EFFECT_FIELDS, type VFXEffect } from './vfxEffectTable';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 // ES5506 Voice control bits
@@ -155,6 +155,8 @@ export type VFXParamKey = keyof typeof VFX_PARAM_DEFAULTS;
 // The VFX runs its ES5506 at 15.238095 MHz: 29762 frames a second. The chip model resamples that to the context rate.
 const CHIP_CLOCK = 15238095;
 const CHIP_RATE = CHIP_CLOCK / (16 * 32);
+/** Chip samples a second (29762). */
+export const VFX_CHIP_RATE = CHIP_RATE;
 const BANK_WORDS = 0x40000;               // one 512 KB wave ROM = 256K 16-bit words
 const NUM_BANKS = 3;
 
@@ -331,13 +333,7 @@ export class VFXSynth implements DevilboxSynth {
 
   /** One setting byte: the firmware default with the bits of every stored field put in. */
   private sendSetting(effect: VFXEffect, setting: number): void {
-    let byte = effect.defaults[setting];
-    effect.fields.forEach((field, i) => {
-      const unit = this.fx[i];
-      if (field.setting !== setting || unit === undefined) return;
-      byte = (byte & ~field.mask) | ((vfxFieldFromUnit(field, unit) << field.shift) & field.mask);
-    });
-    this.mameEngine.vfxSetEffectParam(this.handle, setting, byte);
+    this.mameEngine.vfxSetEffectParam(this.handle, setting, vfxSettingByte(effect, setting, this.fx));
   }
 
   /** Runs a key's action now, or in order once the chip and its ROM have loaded. */

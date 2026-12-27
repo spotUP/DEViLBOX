@@ -59,6 +59,17 @@ export const vfxFieldToUnit = (field: VFXEffectField, value: number): number =>
  */
 export const vfxSourceFed = (source: number): boolean => source <= 2 || source >= 11;
 
+/** One setting byte: the firmware default with the bits of every stored field (`units[i]` = fxN, 0..1; undefined = default) put in. */
+export function vfxSettingByte(effect: VFXEffect, setting: number, units: ReadonlyArray<number | undefined>): number {
+  let byte = effect.defaults[setting];
+  effect.fields.forEach((field, i) => {
+    const unit = units[i];
+    if (field.setting !== setting || unit === undefined) return;
+    byte = (byte & ~field.mask) | ((vfxFieldFromUnit(field, unit) << field.shift) & field.mask);
+  });
+  return byte;
+}
+
 /** The settings a newly chosen effect starts from, by panel key: its own defaults, as on the VFX. */
 export const vfxEffectDefaults = (effect: VFXEffect | undefined): Record<string, number> =>
   Object.fromEntries((effect?.fields ?? []).map((field, i) => [`fx${i + 1}`, vfxFieldToUnit(field, field.default)]));

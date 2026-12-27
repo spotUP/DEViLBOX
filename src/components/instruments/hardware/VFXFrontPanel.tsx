@@ -16,6 +16,8 @@ import {
   parseVFXEffectTable, vfxEffectFromUnit, vfxEffectToUnit, vfxFieldFromUnit, vfxFieldText, vfxFieldToUnit,
   VFX_EFFECT_FIELDS, type VFXEffect, vfxEffectDefaults, vfxSourceFed } from '@/engine/vfx/vfxEffectTable';
 import { VFX_PARAM_DEFAULTS, type VFXParamKey } from '@/engine/vfx/VFXSynth';
+import { CurveCanvas } from '../curves/CurveCanvas';
+import { measureOnChip, vfxImpulsePlot, vfxInputPair, vfxSettingBytes, type VFXImpulseMeasure, type VFXImpulsePlot } from '../curves/vfxCurves';
 import { MODULE_PANEL_HOST, ModulePanel, PanelLabel } from './eurorack/ModulePanel';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 import { PanelRow, rowWidth, type KeyboardPanelProps, type KnobControl, type PanelGroup } from './keyboardPanelParts';
@@ -62,7 +64,9 @@ export const VFX_PAGE_BUTTONS: ReadonlyArray<readonly [string, string]> = [
 const NO_PROGRAMS = 'the engine stores no factory programs';
 
 const WIDTH = 1000;
-const HEIGHT = 660;
+const HEIGHT = 752;
+const PLOT_Y = 648;
+const noMarker = (): number => 0;
 const FX_Y = 566;
 const PAGE_GAP = 18;
 const KNOB_STEP = 72;
@@ -109,9 +113,11 @@ const NOT_CONNECTED = ' (not connected)';
 export interface VFXFrontPanelProps extends KeyboardPanelProps {
   /** For tests: the effect menu, in place of the one read from the firmware. */
   effectTable?: VFXEffect[] | null;
+  /** For tests: the measurement, in place of the chip in the running engine. */
+  measureImpulse?: VFXImpulseMeasure;
 }
 
-export const VFXFrontPanel: React.FC<VFXFrontPanelProps> = ({ parameters, onParamChange, effectTable }) => {
+export const VFXFrontPanel: React.FC<VFXFrontPanelProps> = ({ parameters, onParamChange, effectTable, measureImpulse = measureOnChip }) => {
   const table = useVFXEffectTable(effectTable);
   const effectNumber = vfxEffectFromUnit(parameters.effect ?? VFX_PARAM_DEFAULTS.effect);
   const effect = table?.[effectNumber];
@@ -128,6 +134,21 @@ export const VFXFrontPanel: React.FC<VFXFrontPanelProps> = ({ parameters, onPara
   const pages = slots.filter((slot, i) => i === 0 || slot.page !== slots[i - 1].page).length;
   let knobX = (WIDTH - VFX_EFFECT_FIELDS * KNOB_STEP - (pages - 1) * PAGE_GAP) / 2 - KNOB_STEP / 2;
   const get = (key: VFXParamKey): number => parameters[key] ?? VFX_PARAM_DEFAULTS[key];
+  // The plot: the chip's measured answer to one click, taken again when a setting byte, the effect or the input changes.
+  // undefined = being measured, null = the chip gave no answer.
+  const [plot, setPlot] = useState<VFXImpulsePlot | null>();
+  const bus = vfxInputPair(get('output'));
+  const bytes = effect ? vfxSettingBytes(effect, slots.map((slot) => parameters[slot.key])).join() : '';
+  useEffect(() => {
+    if (!bytes) return undefined;
+    let live = true;
+    // a turning knob asks many times; the chip is asked when it rests
+    const timer = setTimeout(() => {
+      Promise.resolve(measureImpulse(effectNumber, Uint8Array.from(bytes.split(','), Number), bus)).catch(() => null)
+        .then((levels) => { if (live) setPlot(levels && vfxImpulsePlot(levels, bus)); });
+    }, 80);
+    return () => { live = false; clearTimeout(timer); };
+  }, [bytes, bus, effectNumber, measureImpulse]);
   const row = { prefix: 'mamevfx', inverse: true, knobStep: KNOB_STEP, look: KNOB, parameters, onParamChange };
   return (
     <div className={`${MODULE_PANEL_HOST} w-full p-2`}>
@@ -204,6 +225,15 @@ export const VFXFrontPanel: React.FC<VFXFrontPanelProps> = ({ parameters, onPara
             </g>
           );
         })}
+        <text x={36} y={PLOT_Y - 8} fontSize={11} fill={PRINT} opacity={0.8} data-effect-plot-note>
+          {!effect ? 'Effect off: nothing to plot' : plot ? 'Effect answer to one click: level (0 to -96 dB) over 2 seconds'
+            : plot === null ? 'No answer from the effect chip: no plot' : 'Measuring the effect on the chip'}
+        </text>
+        {effect && plot && (
+          <foreignObject x={36} y={PLOT_Y} width={WIDTH - 72} height={plot.curve.height}>
+            <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout} accent={GLOW} get={noMarker} darkScreen />
+          </foreignObject>
+        )}
       </ModulePanel>
     </div>
   );
