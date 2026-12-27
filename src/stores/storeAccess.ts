@@ -119,6 +119,11 @@ export function getTrackerStoreRef(): MinimalStore {
   return _trackerStore;
 }
 
+/** Null rather than throwing: a dub control can move before the tracker store is loaded. */
+export function getTrackerStoreRefOrNull(): MinimalStore | null {
+  return _trackerStore;
+}
+
 export function getEditorStoreRef(): MinimalStore {
   if (!_editorStore) throw new Error('[storeAccess] useEditorStore accessed before registration');
   return _editorStore;

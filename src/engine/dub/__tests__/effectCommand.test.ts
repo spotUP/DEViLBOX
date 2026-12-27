@@ -22,6 +22,7 @@ import {
   type DubFireEvent,
 } from '../DubRouter';
 import { useDubStore } from '@/stores/useDubStore';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 
 // ─── Pure decode table ─────────────────────────────────────────────────────
 
@@ -195,6 +196,10 @@ describe('fireFromEffectCommand — router dispatch', () => {
   });
 
   it('fallbackChannelId fills in when decode returns no channel (effTyp 36)', () => {
+    useTrackerStore.setState({
+      patterns: [{ channels: Array.from({ length: 8 }, () => ({ rows: [] })) }] as unknown as ReturnType<typeof useTrackerStore.getState>['patterns'],
+      currentPatternIndex: 0,
+    });
     fireFromEffectCommand(36, 0x50, 7);
     const mute = fires.find(f => f.moveId === 'channelMute');
     expect(mute?.channelId).toBe(7);

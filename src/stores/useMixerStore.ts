@@ -21,6 +21,7 @@ import { generateEffectId, withUniqueEffectIds } from './instrument/effectsChain
 import { getSendBusManager } from '../engine/SendBusManager';
 import { getChannelRoutedEffectsManager, type InstrumentEffectGroup } from '../engine/tone/ChannelRoutedEffects';
 import { getActiveDubBus } from '../engine/dub/DubBus';
+import { liveDubChannelCount } from '@/components/dub/dubTarget';
 import { dubSendBaselines } from '@/lib/dub/channelSendBaseline';
 import { CHANNEL_SHAPES, channelShapeNormFromValue, channelShapeValueFromNorm, clampChannelShapeValue, isChannelShapeKind, type ChannelShapeKind } from '@/lib/dub/channelShape';
 import { migrateMixerChannelShape } from '@/lib/persistence/migrations';
@@ -45,7 +46,13 @@ export interface DubWriteOrigin {
    * those, or a take would re-capture itself on every pass.
    */
   source?: 'live' | 'lane';
+  /** A stored setting put back (shared session, undo), not a control being moved: kept for any mixer channel. */
+  stored?: boolean;
 }
+
+/** A control for a channel the song does not have. A transient is a move handing back what it borrowed. */
+const isMissingDubChannel = (ch: number, opts?: DubWriteOrigin): boolean =>
+  !opts?.transient && !opts?.stored && ch >= liveDubChannelCount();
 
 // Rebuild WASM per-channel effect routing after any insert-effect mutation
 // or when a master effect's selectedChannels changes.
@@ -1406,6 +1413,7 @@ export const useMixerStore = create<MixerStore>()(
     // one React re-render per frame — prevents main-thread stalls that
     // cause SID ScriptProcessor audio stutter during slider drag.
     setChannelDubSend(ch: number, amount: number, opts?: DubWriteOrigin): void {
+      if (isMissingDubChannel(ch, opts)) return;
       const clamped = Math.max(0, Math.min(1, amount));
 
       // Same rule as the mute above: a transient write is a move borrowing the
@@ -1474,7 +1482,9 @@ export const useMixerStore = create<MixerStore>()(
 
     setAllChannelDubSends(amount: number, opts?: DubWriteOrigin): void {
       const clamped = Math.max(0, Math.min(1, amount));
-      const count = get().channels.length;
+      const strips = get().channels.length;
+      // Closing reaches every strip, so a send left open by a wider pattern closes too.
+      const count = clamped <= 0 ? strips : Math.min(strips, liveDubChannelCount());
 
       for (let ch = 0; ch < count; ch++) {
         if (!opts?.transient) dubSendBaselines.noteUserSend(ch, clamped);
@@ -1526,7 +1536,7 @@ export const useMixerStore = create<MixerStore>()(
 
     setChannelDubShape(ch: number, kind: ChannelShapeKind, value?: number, opts?: DubWriteOrigin): void {
       const cur = get().channels[ch];
-      if (!cur || !isChannelShapeKind(kind)) return;
+      if (!cur || !isChannelShapeKind(kind) || isMissingDubChannel(ch, opts)) return;
       // Off holds the amount (0..1) the knob shows while Off: an effect set Off
       // leaves its position there, and the next effect chosen from Off starts at it.
       const carried = kind === cur.dubShape ? cur.dubShapeValue

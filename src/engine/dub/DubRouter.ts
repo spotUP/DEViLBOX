@@ -61,6 +61,7 @@ import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { getSongTimeSec } from './songTime';
 import { getCurrentRow as currentRow, msToNextGridBoundary } from './dubGrid';
 import { LiveEchoGuard } from '@/lib/dub/liveEcho';
+import { liveDubChannelCount } from '@/components/dub/dubTarget';
 import { wakeMaster } from '@/engine/audio/masterIdle';
 
 const MOVES: Record<string, DubMove> = {
@@ -330,6 +331,8 @@ function executeNow(
   } | undefined,
 ): DubMoveHandle | null {
   if (!_bus) return null;
+  // Every caller passes here. A DJ deck's channels are its own song's, not the tracker's.
+  if (channelId !== undefined && !opts?.deckId && channelId >= liveDubChannelCount()) return null;
   const rawRow = currentRow();
   const quantize = useDubStore.getState().quantize;
   const row = quantize ? Math.round(rawRow) : rawRow;

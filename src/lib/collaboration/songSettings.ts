@@ -288,9 +288,9 @@ function applyMixer(msg: MixerMsg): void {
     if (c.outputGroup !== undefined) mixer.setChannelOutput(ch, c.outputGroup);
     if (c.insertEffects) setChain({ kind: 'channel', channel: ch }, c.insertEffects, mixer.channels[ch].insertEffects);
     c.sendLevels?.forEach((level, bus) => { if (level !== mixer.channels[ch].sendLevels[bus]) mixer.setChannelSendLevel(ch, bus, level); });
-    if (c.dubSend !== undefined) mixer.setChannelDubSend(ch, c.dubSend);
+    if (c.dubSend !== undefined) mixer.setChannelDubSend(ch, c.dubSend, { stored: true });
     if (c.dubRole !== undefined) mixer.setChannelDubRole(ch, c.dubRole);
-    if (c.dubShape !== undefined || c.dubShapeValue !== undefined) mixer.setChannelDubShape(ch, now.dubShape, now.dubShapeValue);
+    if (c.dubShape !== undefined || c.dubShapeValue !== undefined) mixer.setChannelDubShape(ch, now.dubShape, now.dubShapeValue, { stored: true });
     if (c.dubReverbSend !== undefined) mixer.setChannelDubReverbSend(ch, c.dubReverbSend);
     if (c.dubSweepAmount !== undefined) mixer.setChannelDubSweepAmount(ch, c.dubSweepAmount);
     if (c.dubSweepRateHz !== undefined || c.dubSweepDepthMs !== undefined || c.dubSweepFeedback !== undefined) {

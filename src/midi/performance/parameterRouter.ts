@@ -61,7 +61,7 @@ import { LATCHING_MOVES } from '../../engine/dub/latchingMoves';
 import { DUB_RETURN_GAIN_MAX } from '../../types/dub';
 import { encodeChannelShapeLane, type ChannelShapeKind } from '../../lib/dub/channelShape';
 import { CHANNEL_OP_MOVE_IDS } from '../../components/dub/channelOps';
-import { resolveLiveDubTargetChannels } from '../../components/dub/dubTarget';
+import { liveDubChannelCount, resolveLiveDubTargetChannels } from '../../components/dub/dubTarget';
 import { MASTER_ALL_PARAM, masterAllSends } from '../../engine/dub/chooseRide';
 import { dubSendBaselines } from '../../lib/dub/channelSendBaseline';
 
@@ -702,7 +702,7 @@ function routeMasterAllRide(value: number, source: 'live' | 'lane'): void {
     const mixer = useMixerStore.getState();
     if (!masterAllPrior) {
       if (v <= 0) return; // not riding, nothing to restore
-      masterAllPrior = mixer.channels.map((c, ch) => dubSendBaselines.peek(ch)?.dubSend ?? c?.dubSend ?? 0);
+      masterAllPrior = mixer.channels.slice(0, liveDubChannelCount()).map((c, ch) => dubSendBaselines.peek(ch)?.dubSend ?? c?.dubSend ?? 0);
     }
     masterAllSends(masterAllPrior, v).forEach((send, ch) => {
       mixer.setChannelDubSend(ch, send, { source, transient: true });
@@ -778,7 +778,7 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
       // of a fader to reach for a button is the normal gesture; clearing on
       // release would un-aim the panel on the way to using it. The target
       // expires on its own.
-      if (value > 0) useDubStore.getState().touchOpTarget(ch);
+      if (value > 0 && ch < liveDubChannelCount()) useDubStore.getState().touchOpTarget(ch);
     });
     return;
   }

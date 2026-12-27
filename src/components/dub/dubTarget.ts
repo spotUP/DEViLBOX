@@ -20,6 +20,8 @@
  * Design: thoughts/shared/plans/2026-09-23-dub-deck-channel-section.md
  */
 
+import { getTrackerStoreRefOrNull } from '../../stores/storeAccess';
+
 /**
  * How long a target survives without being renewed.
  *
@@ -92,6 +94,13 @@ export function describeDubTarget(
  */
 export function dubVisibleChannelCount(pattern: { channels: readonly unknown[] } | undefined | null): number {
   return pattern?.channels.length ?? 4;
+}
+
+/** dubVisibleChannelCount for the pattern on screen now, for callers outside React. */
+export function liveDubChannelCount(): number {
+  const tracker = getTrackerStoreRefOrNull()?.getState() as
+    | { patterns: { channels: readonly unknown[] }[]; currentPatternIndex: number } | undefined;
+  return dubVisibleChannelCount(tracker?.patterns[tracker.currentPatternIndex]);
 }
 
 /**
