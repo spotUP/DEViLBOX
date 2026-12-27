@@ -26,7 +26,8 @@ const emscriptenTransform = (c: string) => c
   .replace('HEAPU8=new Uint8Array(b);', 'HEAPU8=Module["HEAPU8"]=new Uint8Array(b);')
   .replace('HEAPF32=new Float32Array(b);', 'HEAPF32=Module["HEAPF32"]=new Float32Array(b);');
 
-it('a new Sonic Arranger instrument sounds on its first key', async () => {
+/** The worklet after the first key of a new instrument. */
+async function newInstrumentKey() {
   const w = await startWorklet('sonic-arranger', 'SonicArranger', emscriptenTransform);
   const messages: Record<string, unknown>[] = [];
   vi.spyOn(SonicArrangerEngine, 'getInstance').mockReturnValue({
@@ -46,6 +47,27 @@ it('a new Sonic Arranger instrument sounds on its first key', async () => {
   await vi.waitFor(() => expect(messages.some((m) => m.type === 'noteOn')).toBe(true), 20000);
 
   for (const m of messages) await w.send(m);
+  return { ...w, note: messages.find((m) => m.type === 'noteOn')!.note };
+}
+
+it('a new Sonic Arranger instrument sounds on its first key', async () => {
+  const w = await newInstrumentKey();
   const ticks = rmsPerTick(renderTicks(w.proc, 25, 0), 25);
   expect(totalRms(ticks), `level per tick ${ticks.map((v) => v.toFixed(3)).join(' ')}`).toBeGreaterThan(0.01);
+}, 60000);
+
+// SONIC-ARRANGER-VIBRATO-ZERO: the level divides the vibrato, and the knob (and a new instrument) can hold 0
+it('Vibrato Level 0 plays the note without vibrato instead of stopping the player', async () => {
+  const w = await newInstrumentKey();
+  const render = async (vibratoLevel: number) => {
+    for (const [param, value] of Object.entries({ vibratoDelay: 0, vibratoSpeed: 18, vibratoLevel })) {
+      await w.send({ type: 'setInstrumentParam', instrument: 0, param, value, preview: true });
+    }
+    await w.send({ type: 'noteOn', instrument: 1, note: w.note });
+    return renderTicks(w.proc, 25, 0);
+  };
+  const flat = await render(32767);   // deeper than any table value: every step divides to 0
+  expect(totalRms(rmsPerTick(flat, 25))).toBeGreaterThan(0.01);
+  expect(await render(160)).not.toEqual(flat);
+  expect(await render(0)).toEqual(flat);
 }, 60000);

@@ -1451,7 +1451,8 @@ static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice, SaInstrument* instr
             int8_t vib_val = s_vibrato[voice->vibrato_position];
             uint16_t vib_level = instr->vibrato_level;
 
-            if (vib_val != 0)
+            // the Amiga player tests the level before its DIVS too (Sonic Arranger_v1.asm, TST.W D0 / BEQ lbC000FE4)
+            if (vib_val != 0 && vib_level != 0)
                 pi->period += (uint16_t)((vib_val * 4) / (int16_t)vib_level);
 
             voice->vibrato_position = (uint16_t)((voice->vibrato_position + instr->vibrato_speed) & 0xff);
