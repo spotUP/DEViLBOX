@@ -16,6 +16,7 @@ import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPackTempo, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
   TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingBounce, withTingChop, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
 } from '@engine/upRoughTing/upRoughTingKit';
+import { UpRoughTingPackCreator } from './UpRoughTingPackCreator';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
   TING_VOICE_ONE, TING_VOICE_SILENT, TING_VOICE_SLOTS, tingVoiceParam, tingVoicePosition, tingVoiceRows, tingVoiceValue, withTingVoicePosition,
@@ -104,6 +105,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const [shaking, setShaking] = useState(false);
   const presets = useUpRoughTingStore((s) => s.voicePresets[instrumentId]);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** The pack creator is open. It works on a kit of its own. */
+  const [creating, setCreating] = useState(false);
   /** The pack opened on this instrument: held by the store, so it outlives the panel and closes with the instrument. */
   const open = useUpRoughTingStore((st) => st.packs[instrumentId]);
   /** The project chosen in the bar at the top; a pack without that name shows its first. */
@@ -477,6 +480,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <TingViewSwitch view={view} onView={setView} />
         <Button size="sm" title="Load a pack: its sounds replace the pads of the whole instrument" onClick={() => fileInput.current?.click()}>Load Pack</Button>
+        <Button size="sm" title="Make a sound pack of your own and save it as a file that Load Pack opens" onClick={() => setCreating(true)}>Create Pack</Button>
         {/* The open pack is not stored with the song: after a reload only its sounds are left, and this says so */}
         <span data-ting-pack className="min-w-0 max-w-full truncate text-[11px] text-text-secondary" title={open?.pack.name}>
           {open ? open.pack.name : stored ? `No pack open, ${stored} ${stored === 1 ? 'sound' : 'sounds'} stored in the instrument` : 'No pack loaded'}
@@ -532,6 +536,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
           projects={[]} onHear={hear} onProject={openProject} onClose={closeList}
         />
       )}
+      {creating && <UpRoughTingPackCreator config={config} open={open} onClose={() => setCreating(false)} />}
       <input
         ref={fileInput} type="file" accept={FILES} style={{ display: 'none' }} aria-label="Sample or pack file"
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void load(file); }}

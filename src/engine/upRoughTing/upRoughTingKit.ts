@@ -160,7 +160,7 @@ function padValuesOf(sound: TingPackSound): Record<string, number> {
   }));
 }
 
-function littleEndianBase64(frames: Int16Array): string {
+export function littleEndianBase64(frames: Int16Array): string {
   const view = new DataView(new ArrayBuffer(frames.length * 2));
   frames.forEach((v, i) => view.setInt16(i * 2, v, true));
   return bytesToBase64(new Uint8Array(view.buffer));
@@ -322,6 +322,8 @@ const GROUP_WORDS: readonly RegExp[] = [
  * a sound its full group has no pad for, take the free pads from group A on. No pad left: undefined.
  */
 function padsByName(pack: TingPack): (number | undefined)[] {
+  const given = padsByPrefix(pack);
+  if (given) return given;
   const taken = new Set<number>();
   const take = (from: number, to: number): number | undefined => {
     for (let pad = from; pad < to; pad++) if (!taken.has(pad)) { taken.add(pad); return pad; }
@@ -333,6 +335,21 @@ function padsByName(pack: TingPack): (number | undefined)[] {
     return group < 0 ? undefined : take(group * TING_GROUP_PADS, (group + 1) * TING_GROUP_PADS);
   });
   return named.map((pad) => pad ?? take(0, UP_ROUGH_TING_BLOCKS.pad));
+}
+
+/** A pack made here names the pad at the start of each file, "A01 " to "D12 ", counted as a project counts: 01 is key 7. */
+export const tingPadPrefix = (pad: number): string =>
+  `${'ABCD'[Math.floor(pad / TING_GROUP_PADS)]}${String(TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS) + 1).padStart(2, '0')} `;
+const PAD_PREFIX = /^([A-D])(0[1-9]|1[0-2]) /;
+export const withoutTingPadPrefix = (name: string): string => name.replace(PAD_PREFIX, '');
+
+/** The pads the names give, only when every sound names one and no two the same: any other pack is placed as before. */
+function padsByPrefix(pack: TingPack): number[] | undefined {
+  const pads = pack.sounds.map(({ name }) => {
+    const found = PAD_PREFIX.exec(name);
+    return found ? tingFilePad('ABCD'.indexOf(found[1]) * TING_GROUP_PADS + Number(found[2]) - 1) : -1;
+  });
+  return pads.length > 1 && !pack.projects.length && pads.every((pad) => pad >= 0) && new Set(pads).size === pads.length ? pads : undefined;
 }
 
 const TO_THE_LIST = 'Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.';
