@@ -566,7 +566,25 @@ export function createVoice(ctx: ChannelRoutingContext, channelIndex: number, in
  */
 export function stopVoice(voice: VoiceState, time: number): void {
   releaseVoice(voice, time);
-  disposeVoiceNodes(voice);
+  if (voice.nodes.source) leavingVoices.set(voice.nodes.source, voice);
+  disposeVoiceNodes(voice, time);
+}
+
+/** Stopped voices whose nodes still stand, by the node that feeds them. */
+const leavingVoices = new Map<Tone.ToneAudioNode, VoiceState>();
+
+/**
+ * A new voice fed by the same node as a stopped one takes over at `time`: before it only the old voice passes the
+ * sound, from it only the new one. Without this both passed it, and the note sounded twice as loud.
+ */
+export function takeOverVoiceSource(voice: VoiceState, time: number): void {
+  const source = voice.nodes.source;
+  const old = source && leavingVoices.get(source);
+  if (!old || old === voice) return;
+  leavingVoices.delete(source);
+  old.nodes.gain.gain.setValueAtTime(0, time);
+  voice.nodes.gain.gain.setValueAtTime(0, Tone.immediate());
+  voice.nodes.gain.gain.setValueAtTime(1, time);
 }
 
 /** Release the voice's note on its instrument (no node teardown). */
@@ -587,8 +605,12 @@ function disposeVoiceFilter(filter: VoiceState['nodes']['filter']): void {
   else endWorklet(filter);
 }
 
-/** Tear down the voice's routing nodes after a short delay. */
-export function disposeVoiceNodes(voice: VoiceState): void {
+/**
+ * Tear down the voice's routing nodes a short while after its end at `time`. Song rows arrive ahead of their sound
+ * (0.15 s in a hybrid song): counted from the call, the old note was chopped off before its end.
+ */
+export function disposeVoiceNodes(voice: VoiceState, time: number = Tone.immediate()): void {
+  const { source } = voice.nodes;
   // Dispose nodes after a short delay to allow for audio tail/clipping prevention
   setTimeout(() => {
     // Drop the inbound edge first: a GainNode that still has a connected
@@ -598,7 +620,8 @@ export function disposeVoiceNodes(voice: VoiceState): void {
     voice.nodes.gain.dispose();
     disposeVoiceFilter(voice.nodes.filter);
     voice.nodes.panner.dispose();
-  }, 100);
+    if (source && leavingVoices.get(source) === voice) leavingVoices.delete(source);
+  }, Math.max(0, time - Tone.immediate()) * 1000 + 100);
 }
 
 /** A channel volume in dB as the linear gain the voice and lane nodes take; -60 dB and below is silence. */

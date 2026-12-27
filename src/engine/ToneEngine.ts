@@ -152,6 +152,7 @@ import {
   createVoice as _createVoice,
   stopVoice as _stopVoice,
   disposeVoiceNodes,
+  takeOverVoiceSource,
   setChannelVolume as _setChannelVolume,
   channelVolumeDbToGain,
   setChannelFilterCutoff as _setChannelFilterCutoff,
@@ -4415,6 +4416,7 @@ export class ToneEngine {
           const voice = this.createVoice(channelIndex, voiceNode, note, config);
           if (!isDevilboxSynth(voiceNode)) {
             attachVoiceSource(voice, this.voiceSource(instrumentId, channelIndex, voiceNode, instrument, config, voice));
+            takeOverVoiceSource(voice, safeTime);
           }
           // DevilboxSynths: audio flows via buildInstrumentEffectChain → channel synth lane
           voices.push(voice);
