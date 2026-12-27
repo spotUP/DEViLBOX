@@ -13,6 +13,15 @@ describe('bevel looks: boxes and dense rows', () => {
     for (const well of ['.ft2-numeric-value', '[data-order-list]', '[data-instrument-list]', 'input']) expect(rule).toContain(well);
   });
 
+  it('bevels every button a pixel look draws a border on, not only those with a border class', () => {
+    // card-look.css borders every button and [role="button"] in a pixel look; the bevel colours must reach the same set
+    const pixelBorder = read('src/styles/card-look.css').match(/\[data-format-treatments~="pixelGrid"\] body :is\(button, \[role="button"\][^{]*\{\s*border-width: var\(--ft-border\) !important/);
+    expect(pixelBorder).not.toBeNull();
+    const all = '[data-format-treatments~="bevel"][data-format-treatments~="pixelGrid"] body :is(button, [role="button"]):not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui])';
+    expect(css).toContain(`${all} {\n  border-color: var(--ft-control-border);`);
+    expect(css).toContain(`${all}:is(:active:not(:disabled), [aria-pressed="true"], [aria-checked="true"]) {\n  border-color: var(--ft-control-border-active);`);
+  });
+
   it('gives a control the pixel border lands on a side gap, so its text does not touch the border', () => {
     const look = read('src/styles/card-look.css');
     const start = look.indexOf('body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select):is([class~="px-0"]');

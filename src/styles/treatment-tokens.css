@@ -262,11 +262,16 @@
   box-shadow: var(--ft-input-shadow);
 }
 
-[data-format-treatments~="bevel"] body :is([data-ui="pitch-handle"], .toggle-thumb, button[class~="border"]:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui])) {
+/* A pixel look draws a border on every button, with or without a `border` class (card-look.css, "One border
+   rule"): those take the bevel too, not the flat default border colour (owner 2026-12-27: status bar "LUFS",
+   knob bank toggle and page arrows "dont match the 3d bevels in the theme"). */
+[data-format-treatments~="bevel"] body :is([data-ui="pitch-handle"], .toggle-thumb, button[class~="border"]:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui])),
+[data-format-treatments~="bevel"][data-format-treatments~="pixelGrid"] body :is(button, [role="button"]):not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui]) {
   border-color: var(--ft-control-border);
 }
 
-[data-format-treatments~="bevel"] body button[class~="border"]:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui]):is(:active:not(:disabled), [aria-pressed="true"], [aria-checked="true"]) {
+[data-format-treatments~="bevel"] body button[class~="border"]:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui]):is(:active:not(:disabled), [aria-pressed="true"], [aria-checked="true"]),
+[data-format-treatments~="bevel"][data-format-treatments~="pixelGrid"] body :is(button, [role="button"]):not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui]):is(:active:not(:disabled), [aria-pressed="true"], [aria-checked="true"]) {
   border-color: var(--ft-control-border-active);
 }
 
