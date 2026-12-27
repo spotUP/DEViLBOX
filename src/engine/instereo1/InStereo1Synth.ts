@@ -12,7 +12,6 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { DEFAULT_INSTEREO1 } from '@/types/instrument/defaults';
 import { InStereo1Engine } from './InStereo1Engine';
-import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
 import { inStereo1Params } from './inStereo1Params';
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
 
@@ -43,16 +42,14 @@ export class InStereo1Synth implements DevilboxSynth {
     if (note === undefined) return;
     const key = saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
     playOnKeyboardCopy({
-      engine: this.engine, songData: useFormatStore.getState().inStereo1FileData,
+      engine: this.engine, songData: () => useFormatStore.getState().inStereo1FileData,
+      songInstrument: this.instrumentNumber - 1,
       instrumentId: this.instrumentId, synthType: 'InStereo1Synth',
       withConfig: (inst) => ({ ...inst, inStereo1: { ...DEFAULT_INSTEREO1, ...inst.inStereo1 } }),
       exporter: () => import('@/lib/export/InStereo1Exporter').then((m) => m.exportInStereo1),
-    }, (fromConfig, inst) => {
-      const n = fromConfig ? 1 : this.instrumentNumber;
-      if (n <= 0) return;
-      // The song's copy holds the file's values: the instrument's edits go onto it.
-      if (!fromConfig) applyPresetToPreview(this.engine, n - 1, inStereo1Params(inst?.inStereo1));
-      this.engine.noteOn(n, key, fromConfig ? undefined : time, this.instrumentId);
+      params: (inst) => inStereo1Params(inst?.inStereo1),
+    }, (index, _inst, fromConfig) => {
+      this.engine.noteOn(index + 1, key, fromConfig ? undefined : time, this.instrumentId);
     });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time, this.instrumentId); }

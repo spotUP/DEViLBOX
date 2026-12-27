@@ -4,14 +4,15 @@
  * onto the engine's keyboard copy of the song (never the song itself), so the key plays the preset.
  */
 export interface PreviewParamTarget {
-  previewSetInstrumentParam(instrument: number, param: string, value: number): void;
+  /** `key`: only the sounding key of this instrument store id, whatever copy it plays. */
+  previewSetInstrumentParam(instrument: number, param: string, value: number, key?: number): void;
 }
 
 /** Apply every numeric bank key to the keyboard copy's 0-based instrument (presetCategory is a string, skipped). */
-export function applyPresetToPreview(engine: PreviewParamTarget, instrument: number, params: Record<string, unknown> | null): void {
+export function applyPresetToPreview(engine: PreviewParamTarget, instrument: number, params: Record<string, unknown> | null, key?: number): void {
   if (!params || instrument < 0) return;
-  for (const [key, value] of Object.entries(params)) {
-    if (typeof value === 'number') engine.previewSetInstrumentParam(instrument, key, value);
+  for (const [param, value] of Object.entries(params)) {
+    if (typeof value === 'number') engine.previewSetInstrumentParam(instrument, param, value, key);
   }
 }
 

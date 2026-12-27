@@ -18,7 +18,8 @@ function fakeEngine(engine: string) {
     ready: () => Promise.resolve(),
     previewLoad: () => posts.push({ engine, msg: ['previewLoad'] }),
     setInstrumentParam: (...a: unknown[]) => posts.push({ engine, msg: ['song', ...a] }),
-    previewSetInstrumentParam: (...a: unknown[]) => posts.push({ engine, msg: ['preview', ...a] }),
+    // A fourth argument names one sounding key; left out it is undefined.
+    previewSetInstrumentParam: (...a: unknown[]) => posts.push({ engine, msg: ['preview', ...(a[3] === undefined ? a.slice(0, 3) : a)] }),
     noteOn: (instrument: number) => posts.push({ engine, msg: ['noteOn', instrument] }),
     noteOff: () => posts.push({ engine, msg: ['noteOff'] }),
   };
@@ -32,7 +33,7 @@ vi.mock('@/engine/sonic-arranger/SonicArrangerEngine', () => { const e = fakeEng
 const store = { instruments: [] as InstrumentConfig[] };
 vi.mock('@/stores/useFormatStore', () => ({ useFormatStore: { getState: () => ({}) } }));
 vi.mock('@/stores/useInstrumentStore', () => ({ useInstrumentStore: { getState: () => store } }));
-registerInstrumentStore({ getState: () => store }); // the real store registers itself when it loads
+registerInstrumentStore({ getState: () => store, subscribe: () => () => {} }); // the real store registers itself when it loads
 vi.mock('@/utils/audio-context', async (orig) => ({
   ...(await orig<typeof import('@/utils/audio-context')>()),
   getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }) }),

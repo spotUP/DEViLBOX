@@ -13,6 +13,7 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { keyOnWholeSongPlayer } from '../wholeSongKeyboard';
 import { ActionamicsEngine } from './ActionamicsEngine';
 import { applyPresetToPreview } from '../wholeSongKeyboard/presetBankParams';
+import { followEdits } from '../wholeSongKeyboard/heldKeyEdits';
 import { buildActionamicsPreviewModule, loadActionamicsTemplate } from './actionamicsTemplate';
 
 export class ActionamicsSynth implements DevilboxSynth {
@@ -23,6 +24,8 @@ export class ActionamicsSynth implements DevilboxSynth {
   private params: Record<string, unknown> | undefined;
   private keyId = 0;
   private _disposed = false;
+  /** Ends the held key's following of the edits. */
+  private stopFollowing: (() => void) | undefined;
 
   constructor(config?: InstrumentConfig) {
     this.engine = ActionamicsEngine.getInstance();
@@ -34,7 +37,7 @@ export class ActionamicsSynth implements DevilboxSynth {
   async ready(): Promise<void> { return this.engine.ready(); }
   getEngine(): ActionamicsEngine { return this.engine; }
 
-  /** Editor live path: the next key plays the edited parameters. */
+  /** Editor live path: the next key plays the edited parameters; a held one follows the store. */
   updateConfig(config: InstrumentConfig): void {
     this.params = config.parameters as Record<string, unknown> | undefined;
   }
@@ -54,6 +57,7 @@ export class ActionamicsSynth implements DevilboxSynth {
       return;
     }
     const midi = noteToMidi(note ?? 'C4');
+    this.stopFollowing?.();
     const key = ++this.keyId;
     void (async () => {
       const template = await loadActionamicsTemplate();
@@ -62,7 +66,11 @@ export class ActionamicsSynth implements DevilboxSynth {
       const bytes = buildActionamicsPreviewModule(template, midi - 11);
       await this.engine.loadTune(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
       if (this._disposed || key !== this.keyId) return;
-      applyPresetToPreview({ previewSetInstrumentParam: (i, p, v) => this.engine.setInstrumentParam(i, p, v) }, 0, this.currentParams() ?? null);
+      const send = (params: Record<string, unknown>) =>
+        applyPresetToPreview({ previewSetInstrumentParam: (i, p, v) => this.engine.setInstrumentParam(i, p, v) }, 0, params);
+      const atStart = this.currentParams() ?? {};
+      send(atStart);
+      this.stopFollowing = followEdits(atStart, (all) => (all.find((i) => i.id === this.id)?.parameters as Record<string, unknown> | undefined) ?? null, send);
       this.engine.play();
     })().catch((err) => console.error('[ActionamicsSynth] template preview failed:', err));
   }
@@ -71,11 +79,13 @@ export class ActionamicsSynth implements DevilboxSynth {
   triggerRelease(_note?: string | number, _time?: number): void {
     if (this._disposed || useFormatStore.getState().actionamicsFileData) return;
     this.keyId++;
+    this.stopFollowing?.();
     if (ActionamicsEngine.hasInstance()) this.engine.stop();
   }
 
   dispose(): void {
     this._disposed = true;
     this.keyId++;
+    this.stopFollowing?.();
   }
 }

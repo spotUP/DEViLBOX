@@ -67,9 +67,10 @@ export class KeyVoices {
     return { key: undefined, handle, bytes: this.bytes, held: false };
   }
 
-  setParam(instrument, param, value) {
-    this.params.set(`${instrument}:${param}`, { instrument, param, value });
-    for (const v of this.voices) if (v.bytes === this.bytes) this.setOn(v.handle, instrument, param, value);
+  /** With `key`: that key's own copy only, whatever module it was made from. */
+  setParam(instrument, param, value, key) {
+    if (key === undefined) this.params.set(`${instrument}:${param}`, { instrument, param, value });
+    for (const v of this.voices) if (key === undefined ? v.bytes === this.bytes : v.key === key) this.setOn(v.handle, instrument, param, value);
   }
 
   setOn(handle, instrument, param, value) {

@@ -10,7 +10,6 @@ import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKey
 import { DEFAULT_SONIC_ARRANGER } from '@/types/instrument/defaults';
 import { SonicArrangerEngine } from './SonicArrangerEngine';
 import { saNoteForKey } from './saKeyNote';
-import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class SonicArrangerSynth {
   private engine: SonicArrangerEngine;
@@ -89,15 +88,20 @@ export class SonicArrangerSynth {
     if (note === undefined) return;
     const key = saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
     playOnKeyboardCopy({
-      engine: this.engine, songData: useFormatStore.getState().sonicArrangerFileData,
+      engine: this.engine, songData: () => useFormatStore.getState().sonicArrangerFileData,
+      songInstrument: this.instrumentNumber - 1,
       instrumentId: this.instrumentId, synthType: 'SonicArrangerSynth',
       withConfig: (inst) => ({ ...inst, sonicArranger: { ...DEFAULT_SONIC_ARRANGER, ...inst.sonicArranger } }),
       exporter: () => import('@/lib/export/SonicArrangerExporter').then((m) => m.exportSonicArranger),
-    }, (fromConfig, inst) => {
-      const n = fromConfig ? 1 : this.instrumentNumber;
-      if (n <= 0) return;
-      applyPresetToPreview(this.engine, n - 1, livePresetParams(this.presetParams, inst));
-      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+      params: (inst, _all, own) => {
+        const params: Record<string, unknown> = { ...inst?.sonicArranger };
+        // The own copy numbers its tables anew, and the replayer does not check a table number.
+        if (own) for (const table of ['waveformNumber', 'amfNumber', 'adsrNumber', 'effectArg1']) delete params[table];
+        return params;
+      },
+      presetParams: this.presetParams,
+    }, (index, _inst, fromConfig) => {
+      this.engine.noteOn(index + 1, key, fromConfig ? undefined : time);
     });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time); }

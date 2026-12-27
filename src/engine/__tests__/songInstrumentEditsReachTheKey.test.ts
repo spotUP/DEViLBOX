@@ -2,7 +2,8 @@
 /**
  * With a song loaded, an edited Delta Music 1 or 2, InStereo! 1 or 2 or Digital Mugician instrument sounded as the file had it: the key played the
  * song's copy of the module and the editor's values never went to that copy. An instrument nobody edited must sound
- * exactly as the file has it. An edited table must also be heard in the playing song. The path is the app's: import, instrument factory, synth, engine class, real worklet and WASM.
+ * exactly as the file has it. An edited table must also be heard in the playing song. A key that is held must follow an
+ * edit at once: a panel knob or MIDI controller (the store) and an automation lane (the live update alone). The path is the app's: import, instrument factory, synth, engine class, real worklet and WASM.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadSharedWorkletScripts, songBuffer, startWorklet, stereoOutputs } from './workletHarness';
@@ -21,17 +22,22 @@ import { digMugLevel, digMugParams, digMugSongWave, digMugWaveCount, withDefinit
 import { InStereo1Engine } from '@/engine/instereo1/InStereo1Engine';
 import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
 import { inStereo2Params } from '@/engine/instereo2/inStereo2Params';
+import { SonicArrangerEngine } from '@/engine/sonic-arranger/SonicArrangerEngine';
+import { SoundMonEngine } from '@/engine/soundmon/SoundMonEngine';
+import { previewSong } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
+import { exportSonicArranger } from '@/lib/export/SonicArrangerExporter';
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { useFormatStore } from '@/stores/useFormatStore';
-import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { routeEngineUpdate, useInstrumentStore } from '@/stores/useInstrumentStore';
+import { DEFAULT_SONIC_ARRANGER } from '@/types/instrument';
 import type { DeltaMusic2Config, DigMugConfig, InStereo2Config, InstrumentConfig } from '@/types/instrument';
 
 type Values = Record<string, number | boolean | number[] | Record<string, number>[]>;
 interface Row {
   name: string; dir: string; stem: string; engine: object; synthType: string; module: string;
-  record: 'deltaMusic1' | 'deltaMusic2' | 'inStereo1' | 'inStereo2' | 'digMug';
-  file: 'deltaMusic1FileData' | 'deltaMusic2FileData' | 'inStereo1FileData' | 'inStereo2FileData' | 'digMugFileData';
+  record: 'deltaMusic1' | 'deltaMusic2' | 'inStereo1' | 'inStereo2' | 'digMug' | 'sonicArranger';
+  file: 'deltaMusic1FileData' | 'deltaMusic2FileData' | 'inStereo1FileData' | 'inStereo2FileData' | 'digMugFileData' | 'sonicArrangerFileData';
   /** How many instruments to try: some controls work on a table that only some of them fill. */
   tries?: number;
   /** A sound that passes through every stage of the player, and one changed value per control. */
@@ -113,8 +119,11 @@ const ROWS: Row[] = [
 ];
 interface Voice { triggerAttack(note: string): void; triggerRelease(note: string): void }
 
-/** One instrument played on C3, then C4, then let go; `asFile`: the editor's values are kept from the player. */
-async function render(row: Row, inst: InstrumentConfig, file: ArrayBuffer, asFile = false): Promise<Float32Array> {
+type Play = (act: () => void, blocks: number, silent?: boolean) => Promise<void>;
+type Script = (voice: Voice, play: Play) => Promise<void>;
+
+/** One instrument played on C3, then C4, then let go; `asFile`: the editor's values are kept from the player. `script`: other keys. */
+async function render(row: Row, inst: InstrumentConfig, file: ArrayBuffer | null, asFile = false, script?: Script): Promise<Float32Array> {
   vi.restoreAllMocks();
   loadSharedWorkletScripts();
   delete (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope;
@@ -130,10 +139,10 @@ async function render(row: Row, inst: InstrumentConfig, file: ArrayBuffer, asFil
   vi.spyOn(row.engine as unknown as { getInstance(): unknown }, 'getInstance').mockReturnValue(engine);
   const voice = InstrumentFactory.createInstrument(inst) as unknown as Voice;
   const audio: number[] = [];
-  const play = async (act: () => void, blocks: number) => {
+  const play: Play = async (act, blocks, silent) => {
     const before = sent.length;
     act();
-    await vi.waitFor(() => expect(sent.length).toBeGreaterThan(before), { timeout: 5000 });
+    if (!silent) await vi.waitFor(() => expect(sent.length).toBeGreaterThan(before), { timeout: 5000 });
     await new Promise((r) => setTimeout(r, 5));
     await Promise.all(sent);
     for (let b = 0; b < blocks; b++) {
@@ -142,6 +151,7 @@ async function render(row: Row, inst: InstrumentConfig, file: ArrayBuffer, asFil
       for (const side of out[0]) audio.push(...side);
     }
   };
+  if (script) { await script(voice, play); return Float32Array.from(audio); }
   await play(() => voice.triggerAttack('C3'), 380);
   await play(() => voice.triggerAttack('C4'), 380);
   await play(() => voice.triggerRelease('C4'), 190);
@@ -299,4 +309,124 @@ describe('Delta Music 2: a drawn wave in an exported file', () => {
     expect(sharing.length).toBeGreaterThan(0);
     for (const inst of sharing) expect(inst.deltaMusic2!.waveformPCM).toEqual(drawn);
   });
+});
+
+/**
+ * Controls the replayer reads while a note sounds. Not every one is: InStereo! 2 and Sonic Arranger copy the volume at
+ * the note's start (is2_set_synth_instrument, set_instrument), and a held Delta Music 2 key waits at the volume table's
+ * sustain (dm2_volume_handler, `hold`).
+ */
+const HELD_EDITS: Record<Row['record'], Values> = {
+  deltaMusic1: { volume: 5 }, inStereo1: { volume: 5 },
+  // The Table Delay knob: dm2_sound_table_handler takes it at each step of the sound table.
+  deltaMusic2: { tableDelay: 206 },
+  // is2_do_adsr reads the length, the repeat and the table at each tick.
+  inStereo2: { adsrLength: 5, adsrRepeat: 2, adsrTable: new Array<number>(128).fill(60) },
+  digMug: { volume: 5, arpTable: [0, 12, 7, 0, 12, 7, 0, 12] },
+  // do_vibrato reads the speed and the level at each tick.
+  sonicArranger: { vibratoSpeed: 20, vibratoLevel: 10 },
+};
+/** The copy made from the instrument has one wave under every number its sound table names (its config holds one), so the
+ *  table's pace is not heard there; dm2_process_channel reads the pitch bend at each tick. */
+const HELD_EDITS_OWN_COPY = { ...HELD_EDITS, deltaMusic2: { pitchBend: 3 } };
+const HELD: Array<Pick<Row, 'name' | 'dir' | 'stem' | 'engine' | 'synthType' | 'module' | 'record' | 'file'>> = [
+  ...ROWS,
+  { name: 'Digital Mugician', dir: 'digmug', stem: 'DigMug', engine: DigMugEngine, synthType: 'DigMugSynth', module: 'digital-mugician/believe.dmu', record: 'digMug', file: 'digMugFileData' },
+  { name: 'Sonic Arranger', dir: 'sonic-arranger', stem: 'SonicArranger', engine: SonicArrangerEngine, synthType: 'SonicArrangerSynth', module: 'exported.sa', record: 'sonicArranger', file: 'sonicArrangerFileData' },
+];
+const liveEngine = { updateNativeSynthConfig: () => {} } as unknown as Parameters<typeof routeEngineUpdate>[0];
+/** The Sonic Arranger songs in the repository play samples only, so the app's exporter writes a song with two synth instruments. */
+const sonicArrangerSong = async () => {
+  const synth = (id: number, vibratoSpeed: number) => ({
+    id, name: `Synth ${id}`, type: 'synth', synthType: 'SonicArrangerSynth', effects: [], volume: 0, pan: 0,
+    sonicArranger: { ...DEFAULT_SONIC_ARRANGER, vibratoDelay: 0, vibratoSpeed, vibratoLevel: 160 },
+  }) as InstrumentConfig;
+  const { data } = await exportSonicArranger({ ...previewSong(synth(1, 18)), instruments: [synth(1, 18), synth(2, 31)] });
+  return new Uint8Array(await data.arrayBuffer());
+};
+const minus = (a: Float32Array, b: Float32Array) => a.map((v, i) => v - b[i]);
+
+describe.each(HELD)('$name: a held key follows an edit of its instrument', { timeout: 180000 }, (held) => {
+  const row: Row = { ...held, base: {}, edits: {} };
+  const withEdit = (inst: InstrumentConfig, edits = HELD_EDITS) => ({ ...inst, [row.record]: { ...inst[row.record], ...edits[row.record] } }) as InstrumentConfig;
+  const inStore = (inst: InstrumentConfig, edits = HELD_EDITS) => () => useInstrumentStore.setState((s) => ({ instruments: s.instruments.map((i) => (i.id === inst.id ? withEdit(inst, edits) : i)) }));
+  const inLane = (inst: InstrumentConfig, edits = HELD_EDITS) => () => { routeEngineUpdate(liveEngine, inst.id, withEdit(inst, edits), { [row.record]: withEdit(inst, edits)[row.record] }, inst); };
+  const load = async () => {
+    (globalThis as { self?: unknown }).self = { location: { href: '' } };
+    const bytes = row.record === 'sonicArranger' ? await sonicArrangerSong() : songBuffer(`public/data/songs/${row.module}`);
+    const song = await parseModuleToSong(new File([bytes], row.module.split('/').at(-1)!));
+    const instruments = song.instruments.filter((i) => i.synthType === row.synthType);
+    expect(instruments.length).toBeGreaterThan(1);
+    return { file: song[row.file]!, instruments };
+  };
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('on the copy of the song and on the copy made from the instrument, from the store and from a lane', async () => {
+    const { file, instruments } = await load();
+    for (const [copy, data] of [['song', file], ['own', null]] as const) {
+      const edits = data ? HELD_EDITS : HELD_EDITS_OWN_COPY;
+      let store = 0, lane = 0;
+      for (const inst of instruments.slice(0, 8)) {
+        const key = (edit: () => void, asFile = false) => render(row, inst, data, asFile, async (voice, play) => {
+          await play(() => voice.triggerAttack('C3'), 40);
+          await play(edit, 300, true);
+        });
+        const plain = await key(() => {});
+        if (data) expect(difference(plain, await key(() => {}, true)), `unedited instrument ${inst.id}`).toBe(0);
+        store = Math.max(store, difference(plain, await key(inStore(inst, edits))));
+        lane = Math.max(lane, difference(plain, await key(inLane(inst, edits))));
+        if (store > 0.005 && lane > 0.005 && copy === 'own') break;
+      }
+      console.log(`[MEASURED] ${row.name} held key, ${copy} copy: store ${store.toFixed(4)}, lane ${lane.toFixed(4)}`);
+      expect.soft(store, `${copy} copy, store`).toBeGreaterThan(0.005);
+      expect.soft(lane, `${copy} copy, lane`).toBeGreaterThan(0.005);
+    }
+  });
+
+  // Sonic Arranger has one keyboard voice, so there only the newest key can be edited.
+  it.skipIf(row.record === 'sonicArranger')('with two instruments held on their own copies, the edit reaches only its own key', async () => {
+    const { instruments } = await load();
+    let most = 0;
+    for (const first of instruments.slice(0, 5)) {
+      const second = instruments.find((i) => i.id !== first.id)!;
+      const keys = (both: boolean, edit: () => void) => render(row, first, null, false, async (voice, play) => {
+        useInstrumentStore.setState({ instruments: [first, second] });
+        const other = InstrumentFactory.createInstrument(second) as unknown as Voice;
+        await play(() => voice.triggerAttack('C3'), 40);
+        await play(() => { if (both) other.triggerAttack('C3'); }, 40, !both);
+        await play(edit, 300, true);
+      });
+      const alone = minus(await keys(false, inStore(first, HELD_EDITS_OWN_COPY)), await keys(false, () => {}));
+      const together = minus(await keys(true, inStore(first, HELD_EDITS_OWN_COPY)), await keys(true, () => {}));
+      expect(difference(alone, together), `instruments ${first.id} and ${second.id}`).toBeLessThan(1e-5);
+      most = Math.max(most, difference(alone, new Float32Array(alone.length)));
+    }
+    console.log(`[MEASURED] ${row.name} two held keys: ${most.toFixed(4)}`);
+    expect(most).toBeGreaterThan(0.005);
+  });
+
+  it('and the song gets the edit of a controller or a lane', async () => {
+    const { file, instruments } = await load();
+    useFormatStore.setState({ [row.file]: file });
+    const set = vi.fn();
+    vi.spyOn(row.engine as unknown as { hasInstance(): boolean }, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(row.engine as unknown as { getInstance(): unknown }, 'getInstance').mockReturnValue({ setInstrumentParam: set });
+    const inst = instruments.at(-1)!;
+    inLane(inst)();
+    await vi.waitFor(() => expect(set).toHaveBeenCalled(), { timeout: 5000 });
+    const index = inst.digMug?.sampleIndex ?? inst.inStereo2?.instrumentNumber ?? inst.id;
+    expect(new Set(set.mock.calls.map(([i]) => i))).toEqual(new Set([index - 1]));
+  });
+});
+
+it('SoundMon: the song and the key, which play one module, get the edit of a controller or a lane', async () => {
+  const set = vi.fn();
+  vi.spyOn(SoundMonEngine, 'hasInstance').mockReturnValue(true);
+  vi.spyOn(SoundMonEngine, 'getInstance').mockReturnValue({ setInstrumentParam: set } as unknown as SoundMonEngine);
+  const inst = { id: 3, name: '', type: 'synth', synthType: 'SoundMonSynth', soundMon: { volume: 64, vibratoDepth: 1 }, effects: [], volume: 0, pan: 0 } as unknown as InstrumentConfig;
+  const edited = { ...inst, soundMon: { ...inst.soundMon, vibratoDepth: 9 } } as InstrumentConfig;
+  routeEngineUpdate(liveEngine, 3, edited, { soundMon: edited.soundMon }, inst);
+  await vi.waitFor(() => expect(set).toHaveBeenCalled(), { timeout: 5000 });
+  expect(set.mock.calls).toEqual([[2, 'lfoDepth', 9]]);
+  vi.restoreAllMocks();
 });

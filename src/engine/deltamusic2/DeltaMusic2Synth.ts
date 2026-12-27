@@ -14,9 +14,7 @@ import { DEFAULT_DELTAMUSIC2 } from '@/types/instrument/defaults';
 import { DeltaMusic2Engine } from './DeltaMusic2Engine';
 import { dm2NoteForKey } from './dm2KeyNote';
 import { dm2WaveShift } from '@/engine/uade/encoders/DeltaMusic2Encoder';
-import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 import { deltaMusic2DrawnWave, deltaMusic2Params } from './deltaMusic2Params';
-import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 
 export class DeltaMusic2Synth implements DevilboxSynth {
   private engine: DeltaMusic2Engine;
@@ -49,21 +47,16 @@ export class DeltaMusic2Synth implements DevilboxSynth {
     if (note === undefined) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     playOnKeyboardCopy({
-      engine: this.engine, songData: useFormatStore.getState().deltaMusic2FileData,
+      engine: this.engine, songData: () => useFormatStore.getState().deltaMusic2FileData,
+      songInstrument: this.instrumentIndex,
       instrumentId: this.instrumentId, synthType: 'DeltaMusic2Synth',
       withConfig: (inst) => ({ ...inst, deltaMusic2: { ...DEFAULT_DELTAMUSIC2, ...inst.deltaMusic2 } }),
       exporter: () => import('@/lib/export/DeltaMusic2Exporter').then((m) => m.exportDeltaMusic2),
-    }, (fromConfig, inst) => {
-      const n = fromConfig ? 0 : this.instrumentIndex;
-      if (n < 0) return;
-      // The song's copy holds the file's values: the instrument's edits go onto it.
-      if (!fromConfig) {
-        // The instruments share the waves: one drawn in another instrument sounds here too, as in the song.
-        const shared = Object.assign({}, ...(getInstrumentStoreRefOrNull()?.getState().instruments ?? []).map((i) => deltaMusic2DrawnWave(i.deltaMusic2))) as Record<string, number>;
-        applyPresetToPreview(this.engine, n, { ...shared, ...deltaMusic2Params(inst?.deltaMusic2) });
-      }
-      applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
-      this.engine.noteOn(n, dm2NoteForKey(midi, dm2WaveShift(inst?.deltaMusic2)), fromConfig ? undefined : time, this.instrumentId);
+      // The song's instruments share the waves: one drawn in another instrument sounds here too, as in the song.
+      params: (inst, all, own) => Object.assign({}, ...(own ? [] : all).map((i) => deltaMusic2DrawnWave(i.deltaMusic2)), deltaMusic2Params(inst?.deltaMusic2)) as Record<string, number>,
+      presetParams: this.presetParams,
+    }, (index, inst, fromConfig) => {
+      this.engine.noteOn(index, dm2NoteForKey(midi, dm2WaveShift(inst?.deltaMusic2)), fromConfig ? undefined : time, this.instrumentId);
     });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time, this.instrumentId); }

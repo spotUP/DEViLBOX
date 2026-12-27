@@ -156,8 +156,8 @@ export class DeltaMusic2Engine extends WASMChannelOutputsEngine {
   }
 
   /** The same key on the keyboard copy only (a preset-bank instrument's params; the song is untouched). */
-  previewSetInstrumentParam(instrument: number, param: string, value: number): void {
-    this.workletNode?.port.postMessage({ type: 'setInstrumentParam', preview: true, instrument, param, value });
+  previewSetInstrumentParam(instrument: number, param: string, value: number, key?: number): void {
+    this.workletNode?.port.postMessage({ type: 'setInstrumentParam', preview: true, instrument, param, value, key });
   }
 
   /** The row and song-order index the replayer is on, as the grid shows them. */

@@ -15,7 +15,6 @@ import { DeltaMusic1Engine } from './DeltaMusic1Engine';
 import { deltaMusic1Params } from './deltaMusic1Params';
 import { dm1NoteForKey } from './dm1KeyNote';
 import { dm1WaveShift } from '@/lib/import/formats/DeltaMusic1Notes';
-import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class DeltaMusic1Synth implements DevilboxSynth {
   private engine: DeltaMusic1Engine;
@@ -48,17 +47,15 @@ export class DeltaMusic1Synth implements DevilboxSynth {
     if (note === undefined) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     playOnKeyboardCopy({
-      engine: this.engine, songData: useFormatStore.getState().deltaMusic1FileData,
+      engine: this.engine, songData: () => useFormatStore.getState().deltaMusic1FileData,
+      songInstrument: this.instrumentIndex,
       instrumentId: this.instrumentId, synthType: 'DeltaMusic1Synth',
       withConfig: (inst) => ({ ...inst, deltaMusic1: { ...DEFAULT_DELTAMUSIC1, ...inst.deltaMusic1 } }),
       exporter: () => import('@/lib/export/DeltaMusic1Exporter').then((m) => m.exportDeltaMusic1),
-    }, (fromConfig, inst) => {
-      const n = fromConfig ? 0 : this.instrumentIndex;
-      if (n < 0) return;
-      // The song's copy holds the file's values: the instrument's edits go onto it.
-      if (!fromConfig) applyPresetToPreview(this.engine, n, deltaMusic1Params(inst?.deltaMusic1));
-      applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
-      this.engine.noteOn(n, dm1NoteForKey(midi, dm1WaveShift(inst?.deltaMusic1)), fromConfig ? undefined : time, this.instrumentId);
+      params: (inst) => deltaMusic1Params(inst?.deltaMusic1),
+      presetParams: this.presetParams,
+    }, (index, inst, fromConfig) => {
+      this.engine.noteOn(index, dm1NoteForKey(midi, dm1WaveShift(inst?.deltaMusic1)), fromConfig ? undefined : time, this.instrumentId);
     });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time, this.instrumentId); }

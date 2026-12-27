@@ -2,8 +2,8 @@
  * configKeyboardCopy.ts - what a format synth's key plays: the engine's keyboard copy of the loaded
  * song, or, with no song of that format loaded, a one-instrument module the format's OWN exporter
  * writes from the instrument's config (one empty pattern, the instrument as number 1). So a format
- * synth made in an empty song sounds, and an edit is heard on the next key (the config object is
- * replaced on edit, so the copy is rebuilt), as StartrekkerAMSynth does with stamNtBlock.ts.
+ * synth made in an empty song sounds, as StartrekkerAMSynth does with stamNtBlock.ts. An edit goes to
+ * the held key at once (heldKeyEdits.ts); the next key plays a copy made from the edited config.
  * Playback stays in the format's WASM replayer; this only chooses the bytes its preview copy holds.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
@@ -11,6 +11,8 @@ import type { InstrumentConfig, SynthType } from '@/types/instrument';
 import type { Pattern } from '@/types/tracker';
 import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
+import { followEdits } from './heldKeyEdits';
+import { applyPresetToPreview, livePresetParams, type PreviewParamTarget } from './presetBankParams';
 
 export type ConfigExporter = (song: TrackerSong) => Promise<{ data: Blob | Uint8Array | ArrayBuffer }>;
 
@@ -23,16 +25,25 @@ interface KeyEngine {
 
 export interface KeyboardCopy {
   /** The engine whose keyboard copy this is (one copy per engine, shared by its synths). */
-  engine: KeyEngine & { previewLoad(buffer: ArrayBuffer): void };
+  engine: KeyEngine & PreviewParamTarget & { previewLoad(buffer: ArrayBuffer): void };
   /** The loaded song's module of this format, when one is loaded. */
-  songData: ArrayBuffer | null | undefined;
+  songData: () => ArrayBuffer | null | undefined;
+  /** The instrument's index in that module, from 0; negative: not in it. */
+  songInstrument: number;
   /** The instrument store id of the synth's instrument. */
   instrumentId: number;
   synthType: SynthType;
   /** The instrument with the format config its exporter reads (defaults filled in for a new instrument). */
   withConfig(inst: InstrumentConfig): InstrumentConfig;
   exporter: () => Promise<ConfigExporter>;
+  /** The instrument as the replayer's own set_instrument_param() keys; `all`: every instrument, for shared waves. */
+  params(inst: InstrumentConfig | undefined, all: InstrumentConfig[], fromConfig: boolean): Record<string, unknown>;
+  /** A preset-bank voice's own keys (livePresetParams). */
+  presetParams?: Record<string, unknown> | null;
 }
+
+/** A voice's newest key. `attack`: while it waits for its config copy. `stop`: ends the following of its edits. */
+interface Key { attack: Promise<void> | null; stop?: () => void }
 
 /** Preset-bank and picker replayer synth types (InstrumentFactory) and the format voice that plays them: such an
  *  instrument made in an empty song is that voice's instrument too. */
@@ -46,9 +57,9 @@ const held = new WeakMap<object, unknown>();
 const building = new WeakMap<InstrumentConfig, Promise<ArrayBuffer | null>>();
 /** Per engine and voice, the newest key and, while it waits for its config copy, its attack: a key whose copy is still
  *  being built when a newer key of the voice arrives must not start late, and a release follows its attack. */
-const newestKeys = new WeakMap<object, Map<number, { attack: Promise<void> | null }>>();
+const newestKeys = new WeakMap<object, Map<number, Key>>();
 
-function keysOf(engine: object): Map<number, { attack: Promise<void> | null }> {
+function keysOf(engine: object): Map<number, Key> {
   let keys = newestKeys.get(engine);
   if (!keys) { keys = new Map(); newestKeys.set(engine, keys); }
   return keys;
@@ -63,6 +74,7 @@ export function releaseOnKeyboardCopy(engine: KeyEngine, time?: number, instrume
     const key = keys.get(voice);
     releaseAfterAttack(key?.attack ?? null, () => {
       if (keys.get(voice) !== key) return;
+      key?.stop?.();
       if (perInstrument) engine.noteOff(time, voice);
       else engine.noteOff(time);
     });
@@ -100,25 +112,53 @@ async function buildFromConfig(k: KeyboardCopy, inst: InstrumentConfig): Promise
 }
 
 /**
- * Loads the keyboard copy, then calls `play(fromConfig, inst)`: false = the song's copy (play the song's own
- * instrument number), true = the config copy (play its instrument 1). `inst` is the store instrument as it
- * is now (its edited parameters). A copy still being built plays when ready (the key's start time is then dropped).
+ * Loads the keyboard copy, puts the instrument's current parameters on it, then calls `play` with the instrument's
+ * index in the copy (from 0; the config copy holds one instrument) and the store instrument. Until the key ends, an
+ * edit of its instrument goes to it at once. A copy still being built plays when ready (the key's start time is then dropped).
  */
-export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, inst?: InstrumentConfig) => void): void {
+export function playOnKeyboardCopy(k: KeyboardCopy, play: (index: number, inst: InstrumentConfig | undefined, fromConfig: boolean) => void): void {
   const keys = keysOf(k.engine), voice = k.engine.keyVoicePerInstrument ? k.instrumentId : 0;
-  const key: { attack: Promise<void> | null } = { attack: null };
+  const key: Key = { attack: null };
+  keys.get(voice)?.stop?.();
   keys.set(voice, key);
-  const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === k.instrumentId);
-  if (k.songData) {
-    if (held.get(k.engine) !== k.songData) {
-      k.engine.previewLoad(k.songData.slice(0));
-      held.set(k.engine, k.songData);
+  const instruments = () => getInstrumentStoreRefOrNull()?.getState().instruments ?? [];
+  const inst = instruments().find((i) => i.id === k.instrumentId);
+  const songData = k.songData() || null, fromConfig = !songData;
+  const isVoice = (i: InstrumentConfig) => i.synthType === k.synthType || BANK_PRESET_VOICE_TYPE[i.synthType] === k.synthType;
+
+  const start = () => {
+    const index = fromConfig ? 0 : k.songInstrument;
+    if (index < 0) return;
+    const values = (now: InstrumentConfig | undefined, all: InstrumentConfig[]) => ({
+      ...k.params(fromConfig && now ? k.withConfig(now) : now, all, fromConfig), ...livePresetParams(k.presetParams ?? null, now),
+    });
+    const atStart = values(inst, instruments());
+    // The config copy already holds the instrument; only a bank preset is not in it.
+    applyPresetToPreview(k.engine, index, fromConfig ? livePresetParams(k.presetParams ?? null, inst) : atStart);
+    play(index, inst, fromConfig);
+    key.stop = followEdits(atStart, (all) => {
+      // Another song: its instrument of this number is not the one that sounds.
+      if ((k.songData() || null) !== songData) return null;
+      const now = all.find((i) => i.id === k.instrumentId);
+      return now && isVoice(now) ? values(now, all) : null;
+    }, (changed) => {
+      // Every config copy is a module of its own, so the edit names its key; the song's copies are all one song.
+      applyPresetToPreview(k.engine, index, changed, fromConfig ? k.instrumentId : undefined);
+      // The copy no longer is what `inst` makes: an undo back to that same object must load it again.
+      if (fromConfig && held.get(k.engine) === inst) held.delete(k.engine);
+    });
+  };
+
+  if (songData) {
+    if (held.get(k.engine) !== songData) {
+      k.engine.previewLoad(songData.slice(0));
+      held.set(k.engine, songData);
     }
-    play(false, inst);
+    start();
     return;
   }
-  if (!inst || (inst.synthType !== k.synthType && BANK_PRESET_VOICE_TYPE[inst.synthType] !== k.synthType)) return;
-  if (held.get(k.engine) === inst) { play(true, inst); return; }
+  if (!inst || !isVoice(inst)) return;
+  if (held.get(k.engine) === inst) { start(); return; }
   let pending = building.get(inst);
   if (!pending) { pending = buildFromConfig(k, inst); building.set(inst, pending); }
   key.attack = pending.then((buffer) => {
@@ -128,6 +168,6 @@ export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, 
       k.engine.previewLoad(buffer.slice(0));
       held.set(k.engine, inst);
     }
-    if (keys.get(voice) === key) play(true, inst);
+    if (keys.get(voice) === key) start();
   });
 }

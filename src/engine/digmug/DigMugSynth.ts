@@ -5,6 +5,7 @@
  * arpeggio and instrument effects (digmug.c: dm_preview_note), on a second copy of the module held
  * by the engine's worklet, so it sounds as the song plays it and never starts the song.
  */
+import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { DigMugConfig } from '@/types/instrument';
@@ -12,8 +13,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { DigMugEngine } from './DigMugEngine';
 import { dmNoteForKey } from './dmKeyNote';
-import { digMugParams } from './digMugParams';
-import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
+import { digMugOwnArpeggio, digMugOwnCopyParams, digMugParams } from './digMugParams';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { DEFAULT_DIGMUG } from '@/types/instrument/defaults';
 
@@ -54,21 +54,20 @@ export class DigMugSynth implements DevilboxSynth {
     if (note === undefined) return;
     const key = dmNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
     playOnKeyboardCopy({
-      engine: this.engine, songData: useFormatStore.getState().digMugFileData,
+      engine: this.engine, songData: () => useFormatStore.getState().digMugFileData,
+      songInstrument: this.sampleIndex - 1,
       instrumentId: this.instrumentId, synthType: 'DigMugSynth',
       withConfig: (inst) => ({ ...inst, digMug: { ...DEFAULT_DIGMUG, ...inst.digMug } }),
       exporter: () => import('@/lib/export/DigitalMugicianExporter').then((m) => m.exportDigitalMugician),
-    }, (fromConfig, inst) => {
-      const n = fromConfig ? 1 : this.sampleIndex;
-      if (n <= 0) return;
-      if (!fromConfig) {
-        // The song's instrument as the editor shows it; the keyboard copy is made from the file.
-        const params = digMugParams(inst?.digMug, this.waveSent);
+      params: (inst, _all, own) => {
+        const params = (own ? digMugOwnCopyParams : digMugParams)(inst?.digMug, this.waveSent);
         this.waveSent ||= Object.keys(params).some((name) => name.includes('Sample'));
-        applyPresetToPreview(this.engine, n - 1, params);
-      }
-      applyPresetToPreview(this.engine, n - 1, livePresetParams(this.presetParams, inst));
-      this.engine.noteOn(n, key, fromConfig ? undefined : time, this.instrumentId);
+        return params;
+      },
+      presetParams: this.presetParams,
+    }, (index, inst, fromConfig) => {
+      if (fromConfig && !this.presetParams) applyPresetToPreview(this.engine, index, digMugOwnArpeggio({ ...DEFAULT_DIGMUG, ...inst?.digMug }));
+      this.engine.noteOn(index + 1, key, fromConfig ? undefined : time, this.instrumentId);
     });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time, this.instrumentId); }

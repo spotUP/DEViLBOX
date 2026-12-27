@@ -12,6 +12,7 @@ import { exportSongToSoundMon } from '@/lib/export/soundMonExport';
 import { deepMerge } from '@/lib/migration';
 import { DEFAULT_SOUNDMON } from '@/types/instrument/defaults';
 import { applyPresetToPreview } from '../wholeSongKeyboard/presetBankParams';
+import { followEdits } from '../wholeSongKeyboard/heldKeyEdits';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 
@@ -70,8 +71,8 @@ export class SoundMonSynth {
   setSlot(slot: number): void { this._slot = slot; }
 
   /** Bank preset keys: the store copy wins, so an editor write is heard on the next key. */
-  private presetParams(): Record<string, unknown> | null {
-    const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === this._slot);
+  private presetParams(instruments = getInstrumentStoreRefOrNull()?.getState().instruments): Record<string, unknown> | null {
+    const inst = instruments?.find((i) => i.id === this._slot);
     if (!inst || inst.synthType !== 'SoundMonWasmSynth') return null;
     return (inst.parameters as Record<string, unknown> | undefined) ?? null;
   }
@@ -88,18 +89,24 @@ export class SoundMonSynth {
     const midi = typeof note === 'number' ? note : noteToMidi(note ?? 'C-4');
     const value = noteToBpNote(midi - 11);
     if (value === 0) return;
+    this.stopFollowing?.();
+    this.stopFollowing = undefined;
     const copy = keyboardModuleOnNuade('soundMonFileData');
     if (copy) this.engine.keyboardCopy(copy);
     const standaloneBytes = copy ? null : this.standaloneModule();
     if (!standaloneBytes) { this._attack = null; this.engine.previewNoteOn(this._slot, value, undefined, time); return; }
     // keyboardCopy needs the worklet, which a fresh engine is still starting
-    this._attack = Promise.all([standaloneBytes, this.engine.ready()]).then(([bytes]) => {
+    const attack: Promise<void> = Promise.all([standaloneBytes, this.engine.ready()]).then(([bytes]) => {
       this.engine.keyboardCopy(bytes);
       // A bank preset (SoundMonWasmSynth) carries sm_set_instrument_param keys: put them on the copy's instrument.
-      applyPresetToPreview({ previewSetInstrumentParam: (i, p, v) => this.engine.setInstrumentParam(i, p, v) },
-        this._slot - 1, this.presetParams());
+      const send = (params: Record<string, unknown> | null) =>
+        applyPresetToPreview({ previewSetInstrumentParam: (i, p, v) => this.engine.setInstrumentParam(i, p, v) }, this._slot - 1, params);
+      const atStart = this.presetParams();
+      send(atStart);
       this.engine.previewNoteOn(this._slot, value, undefined, time);
+      if (atStart && this._attack === attack) this.stopFollowing = followEdits(atStart, (all) => this.presetParams(all), send);
     });
+    this._attack = attack;
   }
   /** With no SoundMon song in this replayer: a one-instrument module of this voice's config, for the preview voice. */
   private standaloneModule(): Promise<ArrayBuffer> | null {
@@ -117,8 +124,10 @@ export class SoundMonSynth {
 
   /** The standalone key still on its way to the engine: its release must be sent after it, or the note hangs. */
   private _attack: Promise<void> | null = null;
+  /** Ends the held key's following of the edits. */
+  private stopFollowing: (() => void) | undefined;
   triggerRelease(_note?: string | number, time?: number): void {
-    releaseAfterAttack(this._attack, () => this.engine.previewNoteOff(time));
+    releaseAfterAttack(this._attack, () => { this.stopFollowing?.(); this.engine.previewNoteOff(time); });
   }
-  dispose(): void {}
+  dispose(): void { this.stopFollowing?.(); }
 }

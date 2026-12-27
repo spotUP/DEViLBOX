@@ -2,6 +2,7 @@
  * Instrument Store - Instrument Bank & Preset Management
  */
 
+import { followEditedInstrument } from '@engine/wholeSongKeyboard/heldKeyEdits';
 import { isTd3LegatoSynth } from '@/engine/td3Step';
 import { isSelfSavedSunVoxPatch } from '@/engine/sunvox-modular/selfSavedPatches';
 import { setbfreeConfigFromNativeValues } from '@engine/setbfree/SetBfreeSynth';
@@ -891,6 +892,8 @@ export function routeEngineUpdate(
     'DigMugSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'FredSynth', 'TFMXSynth',
     'SonicArrangerSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'HippelStSynth', 'DavidWhittakerSynth',
     'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth', 'ProTrekkrSynth', 'FuturePlayerSynth', 'SteveTurnerSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
+    'InStereo1Synth', 'InStereo2Synth', 'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'InStereo1WasmSynth',
+    'InStereo2WasmSynth', 'SonicArrangerWasmSynth', 'SoundMonWasmSynth', 'ActionamicsWasmSynth',
   ];
   if (wasmSynthTypes.includes(inst.synthType)) {
     // A format-block edit (editor, MCP, undo) re-uploads that block to every running voice of this
@@ -900,6 +903,11 @@ export function routeEngineUpdate(
     for (const key of Object.keys(upd)) {
       const block = (inst as unknown as Record<string, unknown>)[key];
       if (WASM_FORMAT_CONFIG_KEYS.has(key) && block) engine.updateNativeSynthConfig(id, block);
+    }
+    followEditedInstrument(inst);
+    if (prev && id > 0) {
+      void import('@engine/wholeSongKeyboard/songInstrumentParams').then((m) => m.sendEditToSong(prev, inst))
+        .catch((error) => console.warn('[InstrumentStore] Edit not sent to the song:', error));
     }
     // ProTrekkr synth parameters: into the playing replayer (heard from the next note); a later
     // Play and the export rebuild the module with them (ProTrekkrExporter writes instrument.parameters).

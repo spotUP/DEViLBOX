@@ -54,3 +54,16 @@ export function digMugParams(c: DigMugConfig | undefined, everyWaveByte = false)
   if (drawn && (everyWaveByte || drawn.some((v, i) => v !== own?.[i]))) drawn.forEach((v, i) => { params[`wave${def[DM_WAVE]}Sample${i}`] = v; });
   return params;
 }
+
+/** The arpeggio as the instrument's own steps, for its keyboard copy: the exporter can give the row another number. */
+export const digMugOwnArpeggio = (c: DigMugConfig): Record<string, number> =>
+  ({ arpeggioNumber: 0, ownArpeggio: 1, ...Object.fromEntries(c.arpTable.slice(0, 8).map((v, i) => [`arpStep${i}`, v & 0xFF])) });
+
+/** For the keyboard copy made from the instrument alone, where one made here has a place too: the exporter's numbers. */
+export function digMugOwnCopyParams(c: DigMugConfig | undefined, everyWaveByte = false): Record<string, number> {
+  if (!c) return {};
+  if (c.native) return { ...digMugParams(c, everyWaveByte), ...digMugOwnArpeggio(c) };
+  const params: Record<string, number> = { volumeLevel: c.volume, ...digMugOwnArpeggio(c) };
+  if (!c.pcmData) c.waveformData?.forEach((v, i) => { params[`wave${(c.wavetable?.[0] ?? 0) & 31}Sample${i}`] = v & 0xFF; });
+  return params;
+}

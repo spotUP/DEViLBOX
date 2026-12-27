@@ -25,7 +25,7 @@ vi.mock('@stores/useKontaktStore', () => ({ useKontaktStore: { getState: () => k
 const instruments = vi.hoisted(() => ({ list: null as unknown[] | null }));
 vi.mock('@/stores/storeAccess', async (orig) => ({
   ...(await orig<object>()),
-  getInstrumentStoreRefOrNull: () => (instruments.list ? { getState: () => ({ instruments: instruments.list }) } : null),
+  getInstrumentStoreRefOrNull: () => (instruments.list ? { getState: () => ({ instruments: instruments.list }), subscribe: () => () => {} } : null),
 }));
 
 const hybridWasm = vi.hoisted(() => ({ ready: null as Promise<object> | null }));
@@ -143,7 +143,7 @@ const RIGS: Record<string, MakeRig> = {
     const file = deferred<{ data: ArrayBuffer }>();
     const e = { previewLoad() {}, noteOff: () => hear('noteOff') };
     instruments.list = [{ id: 1, synthType: 'JxsSynth' }];
-    const copy = { engine: e, songData: null, instrumentId: 1, synthType: 'JxsSynth', withConfig: (i: object) => i, exporter: async () => () => file.promise };
+    const copy = { engine: e, songData: () => null, songInstrument: 0, instrumentId: 1, synthType: 'JxsSynth', withConfig: (i: object) => i, params: () => ({}), exporter: async () => () => file.promise };
     return {
       attack: () => playOnKeyboardCopy(copy as never, () => hear('noteOn')), release: () => releaseOnKeyboardCopy(e),
       finish: () => file.resolve({ data: new ArrayBuffer(1) }),
