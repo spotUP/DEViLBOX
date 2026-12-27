@@ -17,7 +17,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi, timeToSeconds } from '@/utils/audio-context';
 import { MAMEEngine, MAMESynthType } from '../MAMEEngine';
-import { SWP30_RESET_SAMPLE, SWP30_WAVE_BANK, swp30KeyOff, swp30KeyOn, swp30Pitch, type Swp30Sample } from './swp30Registers';
+import { SWP30_RESET_SAMPLE, SWP30_WAVE_BANK, swp30Attenuation, swp30KeyOff, swp30KeyOn, swp30Pitch, SWP30_SLOT, type Swp30Sample } from './swp30Registers';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
 // XG/GM2 Voice categories
@@ -267,6 +267,20 @@ export class MU2000Synth implements DevilboxSynth {
         this.triggerRelease(voice.note);
       }
     });
+  }
+
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.whenLoaded(() => this.mameEngine.scheduleAt(this.handle, time, () => {
+      let newest = -1;
+      this.voices.forEach((v, i) => {
+        if (v.active && v.note === midi && (newest < 0 || v.startTime >= this.voices[newest].startTime)) newest = i;
+      });
+      if (newest < 0) return;
+      const voice = this.voices[newest];
+      voice.velocity = Math.floor(level * 127);
+      this.writeReg(newest * 0x40 + SWP30_SLOT.RELEASE_VOLUME, swp30Attenuation(voice.velocity / 127));
+    }));
   }
 
   private keyOff(note: string | number): void {

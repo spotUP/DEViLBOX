@@ -174,6 +174,24 @@ public:
 		write_mask();
 	}
 
+	/** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+	void setNoteVolume(int note, int velocity)
+	{
+		const double next = std::clamp(velocity, 0, 127) / 127.0;
+		for (int v = 0; v < VOICES; v++)
+		{
+			Voice &voice = m_voice[v];
+			if (!held(v) || voice.note != note) continue;
+			const bool attack = voice.stage == ATTACK;
+			const double target = attack ? 255 : m_param[P_SUSTAIN_LEVEL];
+			// The envelope's present level moves along, or the change would crawl at the segment's speed. From silence it is not known: take the target.
+			const double level = voice.velocity > 0 ? pcm.ram2[v][9] * next / voice.velocity : target * 128 * next;
+			pcm.ram2[v][9] = uint16_t(std::lround(std::min(level, 255 * 128 * next)));
+			voice.velocity = next;
+			write_segment(v, target, attack ? P_ATTACK_SPEED : P_DECAY_SPEED);
+		}
+	}
+
 	void noteOff(int note)
 	{
 		for (int v = 0; v < VOICES; v++)
@@ -451,6 +469,7 @@ EMSCRIPTEN_BINDINGS(RolandGPSynth) {
 		.function("loadRom", &RolandGPSynth::loadRom)
 		.function("noteOn", &RolandGPSynth::noteOn)
 		.function("noteOff", &RolandGPSynth::noteOff)
+		.function("setNoteVolume", &RolandGPSynth::setNoteVolume)
 		.function("allNotesOff", &RolandGPSynth::allNotesOff)
 		.function("setParameter", &RolandGPSynth::setParameter)
 		.function("controlChange", &RolandGPSynth::controlChange)

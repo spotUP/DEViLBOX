@@ -13,6 +13,7 @@
 #include "spu.h"
 #include "spureverb.h"
 
+#include <algorithm>
 #include <emscripten/bind.h>
 #include <array>
 
@@ -261,6 +262,17 @@ public:
 		write_mask(R_KEY_ON, keys);
 		// Past the loop start its mark is never read, so name the loop by register
 		if (voice.skipped) reg_voice(v, R_REPEAT, uint16_t(voice.region.loop >> 3));
+	}
+
+	/** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+	void setNoteVolume(int note, int velocity)
+	{
+		for (int v = 0; v < VOICES; v++)
+		{
+			if (!m_voice[v].held || m_voice[v].note != note) continue;
+			m_voice[v].velocity = std::clamp(velocity, 0, 127) / 127.0;
+			write_volume(v);
+		}
 	}
 
 	void noteOff(int note)
@@ -550,6 +562,7 @@ EMSCRIPTEN_BINDINGS(PS1SPUSynth) {
 		.function("initialize", &PS1SPUSynth::initialize)
 		.function("noteOn", &PS1SPUSynth::noteOn)
 		.function("noteOff", &PS1SPUSynth::noteOff)
+		.function("setNoteVolume", &PS1SPUSynth::setNoteVolume)
 		.function("allNotesOff", &PS1SPUSynth::allNotesOff)
 		.function("setParameter", &PS1SPUSynth::setParameter)
 		.function("controlChange", &PS1SPUSynth::controlChange)

@@ -22,6 +22,11 @@ export class PS1SPUSynth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOn', note, velocity: Math.floor(velocity * 127), time });
   }
 
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.writeKeyLevel(midi, level, time);
+  }
+
   /** Param order of PS1SPUSynth.cpp */
   private static readonly PARAM_IDS: Record<string, number> = {
     volume: 0, wave: 1, transpose: 2, fineTune: 3, volumeLeft: 4,

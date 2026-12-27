@@ -251,6 +251,12 @@ public:
         m_noteSlotMap[midiNote] = slot;
     }
 
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        const auto it = m_noteSlotMap.find(note);
+        if (it != m_noteSlotMap.end()) m_slots[it->second].totalLevel = 255 - std::clamp(velocity, 0, 127) * 2;
+    }
+
     void noteOff(int midiNote) {
         auto it = m_noteSlotMap.find(midiNote);
         if (it == m_noteSlotMap.end()) return;
@@ -615,6 +621,7 @@ EMSCRIPTEN_BINDINGS(SCSPSynth_bindings) {
         .function("noteOn", &devilbox::SCSPSynth::noteOn)
         .function("setSampleOffset", &devilbox::SCSPSynth::setSampleOffset)
         .function("noteOff", &devilbox::SCSPSynth::noteOff)
+        .function("setNoteVolume", &devilbox::SCSPSynth::setNoteVolume)
         .function("allNotesOff", &devilbox::SCSPSynth::allNotesOff)
         .function("setParameter", &devilbox::SCSPSynth::setParameter)
         .function("getParameter", &devilbox::SCSPSynth::getParameter)

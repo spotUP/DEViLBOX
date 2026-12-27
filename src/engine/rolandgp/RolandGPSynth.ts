@@ -49,6 +49,11 @@ export class RolandGPSynth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'noteOn', note, velocity: Math.floor(velocity * 127), time });
   }
 
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.writeKeyLevel(midi, level, time);
+  }
+
   /** Param order of RolandGPSynth.cpp */
   private static readonly PARAM_IDS: Record<string, number> = {
     volume: 0, bank: 1, startCoarse: 2, startFine: 3, loopCoarse: 4, loopFine: 5,

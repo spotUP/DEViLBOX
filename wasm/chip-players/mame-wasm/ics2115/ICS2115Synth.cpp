@@ -120,6 +120,7 @@ public:
     }
 
 private:
+    uint8_t m_keyVoice[128] = {};  // The voice each key was last given
     uint32_t m_sampleOffset = 0;  // Start of the next note, in samples
     double m_bend = 1.0;
 
@@ -418,6 +419,7 @@ public:
         const uint64_t from = v.osc.start + (static_cast<uint64_t>(startOffset) << byteShift);
         v.osc.acc = from < v.osc.end ? static_cast<uint32_t>(from) : v.osc.start;
         v.note = note;
+        m_keyVoice[note & 127] = static_cast<uint8_t>(voiceIdx);
 
         // Volume based on velocity
         uint16_t vol = (velocity * 0xff / 127) << 8;
@@ -438,6 +440,12 @@ public:
         // Key on
         v.state.on = true;
         v.state.ramp = RAMP_MAX;  // Start at max for immediate response
+    }
+
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        Voice& v = m_voice[m_keyVoice[note & 127]];
+        if (v.state.on && v.note == note) v.vol.acc = static_cast<uint16_t>((std::clamp(velocity, 0, 127) * 0xff / 127) << 8) << 10;
     }
 
     void noteOff(int note) {
@@ -638,6 +646,7 @@ EMSCRIPTEN_BINDINGS(ICS2115Synth) {
         .function("setSampleOffset", &ICS2115Synth::setSampleOffset)
         .function("pitchBend", &ICS2115Synth::pitchBend)
         .function("noteOff", &ICS2115Synth::noteOff)
+        .function("setNoteVolume", &ICS2115Synth::setNoteVolume)
         .function("phaseReset", &ICS2115Synth::phaseReset)
         .function("allNotesOff", &ICS2115Synth::allNotesOff)
         .function("writeRegister", &ICS2115Synth::writeRegister)

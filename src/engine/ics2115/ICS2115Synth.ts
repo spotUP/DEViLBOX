@@ -97,6 +97,11 @@ export class ICS2115Synth extends MAMEBaseSynth {
     });
   }
 
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.writeKeyLevel(midi, level, time);
+  }
+
   // ===========================================================================
   // ICS2115-Specific Methods
   // ===========================================================================

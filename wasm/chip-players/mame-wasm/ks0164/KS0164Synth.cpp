@@ -256,6 +256,15 @@ public:
         m_voiceVelocity[vi] = vel;
     }
 
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        for (int i = 0; i < MAX_VOICES; i++) {
+            if (!m_voiceActive[i] || m_midiNote[i] != note) continue;
+            m_voiceVelocity[i] = std::clamp(velocity, 0, 127) / 127.0f;
+            writeEnvelopeVolume(i);
+        }
+    }
+
     void noteOff(int note) {
         for (int i = 0; i < MAX_VOICES; i++) {
             if (m_voiceActive[i] && m_midiNote[i] == note && !m_voiceReleasing[i]) {
@@ -703,6 +712,7 @@ EMSCRIPTEN_BINDINGS(KS0164Synth) {
         .function("noteOn", &KS0164Synth::noteOn)
         .function("setSampleOffset", &KS0164Synth::setSampleOffset)
         .function("noteOff", &KS0164Synth::noteOff)
+        .function("setNoteVolume", &KS0164Synth::setNoteVolume)
         .function("allNotesOff", &KS0164Synth::allNotesOff)
         .function("phaseReset", &KS0164Synth::phaseReset)
         .function("setParameter", &KS0164Synth::setParameter)

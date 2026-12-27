@@ -452,6 +452,13 @@ public:
         ch.step_ptr = 0x10000;
     }
 
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        for (int i = 0; i < NUM_CHANNELS; i++) {
+            if (m_chan[i].midi_active && m_chan[i].midi_note == note) m_chan[i].velocity = std::clamp(velocity, 0, 127) / 127.0f;
+        }
+    }
+
     void noteOff(int note) {
         for (int i = 0; i < NUM_CHANNELS; i++) {
             if (m_chan[i].midi_active && m_chan[i].midi_note == note && !m_chan[i].in_release) {
@@ -722,6 +729,7 @@ EMSCRIPTEN_BINDINGS(ZSG2Synth) {
         .function("noteOn", &ZSG2Synth::noteOn)
         .function("setSampleOffset", &ZSG2Synth::setSampleOffset)
         .function("noteOff", &ZSG2Synth::noteOff)
+        .function("setNoteVolume", &ZSG2Synth::setNoteVolume)
         .function("allNotesOff", &ZSG2Synth::allNotesOff)
         .function("phaseReset", &ZSG2Synth::phaseReset)
         .function("setParameter", &ZSG2Synth::setParameter)
