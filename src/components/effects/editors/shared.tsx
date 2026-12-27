@@ -38,6 +38,7 @@ export function renderBpmSync(
   const division = getEffectSyncDivision(effect.parameters);
   return (
     <BpmSyncControl
+      effectType={effect.type}
       bpmSync={synced ? 1 : 0}
       syncDivision={division}
       onToggleSync={(enabled) => onUpdateParameter('bpmSync', enabled ? 1 : 0)}

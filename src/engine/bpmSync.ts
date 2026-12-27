@@ -129,6 +129,43 @@ export function computeSyncedValue(
   }
 }
 
+/** A value in an engine unit back to milliseconds. A unit not listed has no known time: the control shows none. */
+const UNIT_TO_MS: Record<string, (value: number) => number> = {
+  seconds: (value) => value * 1000,
+  ms: (value) => value,
+  hz: (value) => 1000 / value,
+  reTapeEchoRate: reTapeEchoRateToMs,
+};
+
+export interface SyncedTime {
+  /** The time the effect is set to, in milliseconds */
+  ms: number;
+  /** The note that time is, or null when it is no note (the effect stopped at its limit) */
+  note: string | null;
+  /** How the chosen note was changed to fit the effect; null when it plays as chosen */
+  fit: 'halved' | 'doubled' | 'limit' | null;
+}
+
+/**
+ * The note and time Sync really sets on an effect, read back from the value the engine sends
+ * (computeSyncedValue), so the screen cannot name a time that does not sound.
+ */
+export function syncedTimeThatSounds(effectType: string, bpm: number, division: SyncDivision): SyncedTime | null {
+  const entry = SYNCABLE_EFFECT_PARAMS[effectType]?.[0];
+  const toMs = entry && UNIT_TO_MS[entry.unit];
+  if (!toMs) return null;
+  const ms = toMs(computeSyncedValue(bpm, division, entry.unit));
+  const label = SYNC_DIVISIONS.find((d) => d.value === division)?.label ?? division;
+  const ratio = ms / bpmToMs(bpm, division);
+  const steps = Math.round(Math.log2(ratio));
+  if (!(Math.abs(ratio / 2 ** steps - 1) < 0.005)) return { ms, note: null, fit: 'limit' };
+  if (steps === 0) return { ms, note: label, fit: null };
+  // '1/4.' halved twice is '1/16.'; '1/1' doubled is '2/1'.
+  const [, denominator, suffix] = /^1\/(\d+)(.*)$/.exec(label) ?? [];
+  const parts = Number(denominator) / 2 ** steps;
+  return { ms, note: parts >= 1 ? `1/${parts}${suffix}` : `${1 / parts}/1${suffix}`, fit: steps < 0 ? 'halved' : 'doubled' };
+}
+
 /** Check if an effect config has BPM sync enabled */
 export function isEffectBpmSynced(params: Record<string, number | string>): boolean {
   return params.bpmSync === 1;
