@@ -21,6 +21,7 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { useSongLoadStore } from '@/stores/useSongLoadStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTransportStore } from '@/stores/useTransportStore';
+import { TICKS_PER_QUARTER } from '@/lib/dub/musicalClock';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import { useClipLauncherStore } from '@/stores/useClipLauncherStore';
@@ -298,6 +299,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   if (useFormatStore.getState().protrekkrFileData) (await import('@/engine/protrekkr/protrekkr303Projection')).installPtk303Projection();
 
   const transport = useTransportStore.getState();
+  useTransportStore.setState({ beatTicks: TICKS_PER_QUARTER }); // measured anew in this song
   transport.setBPM(song.bpm);
   transport.setSpeed(song.speed);
   useProjectStore.getState().setMetadata({

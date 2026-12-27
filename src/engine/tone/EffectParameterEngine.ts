@@ -77,6 +77,7 @@ import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
 import { applyRebirthEffectParams, type RebirthParams } from '@engine/rebirtheffects/rebirthEffects';
 import type { EffectConfig } from '@typedefs/instrument';
 import { fitSyncedTime, syncedParameters } from '../bpmSync';
+import { songBeatBpm } from '../songClock';
 
 export const EFFECT_RAMP_TIME = 0.02;
 
@@ -1316,6 +1317,6 @@ export function applyBpmSyncedParam(
 
 /** Set an effect with Sync on to the tempo of the song now: a tempo change reaches only effects already in a chain. */
 export function syncEffectToTempo(node: Tone.ToneAudioNode, config: EffectConfig): void {
-  const synced = syncedParameters(config.type, config.parameters, Tone.getTransport().bpm.value);
+  const synced = syncedParameters(config.type, config.parameters, songBeatBpm(Tone.getTransport().bpm.value));
   for (const [param, value] of Object.entries(synced)) applyBpmSyncedParam(node, config.type, param, value);
 }

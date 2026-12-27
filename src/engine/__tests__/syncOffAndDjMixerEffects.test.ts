@@ -85,6 +85,7 @@ const PLACES: Record<string, (config: EffectConfig) => Promise<Playing>> = {
     const pads = Object.assign(Object.create(DrumPadEngine.prototype), {
       context, masterGain: context.createGain(), outputs: new Map(), padEffects: new Map(), pendingCleanupTimers: new Set(),
     }) as import('../drumpad/DrumPadEngine').DrumPadEngine;
+    (await import('../drumpad/drumPadInstance')).setDrumPadInstances(pads, null); // the live one, as the tempo update finds it
     const set = (next: EffectConfig) => pads.updatePadEffects([{ id: 1, output: 'stereo', effects: [next] } as unknown as DrumPad]);
     await set(config);
     return { node: () => (pads as unknown as { padEffects: Map<number, { effects: Node[] }> }).padEffects.get(1)!.effects[0], set };
@@ -112,13 +113,14 @@ beforeEach(async () => {
   (await import('../ChannelEffectsManager')).getChannelEffectsManager().disposeAll();
   const { useAudioStore } = await import('@/stores/useAudioStore');
   useAudioStore.setState({ masterEffects: [], masterEffectsBypassed: false });
-  (await import('@/stores/useTransportStore')).useTransportStore.setState({ bpm: 120 });
+  (await import('@/stores/useTransportStore')).useTransportStore.setState({ bpm: 120, beatTicks: 24 });
   Tone.getTransport().bpm.value = 120;
   await decks({}, 0.5);
 });
 
 afterEach(async () => {
   (await import('../dj/DJPhase')).setDJEngineHolder(null);
+  (await import('../drumpad/drumPadInstance')).setDrumPadInstances(null, null);
   mixer?.dispose();
   mixer = null;
   const { getChannelRoutedEffectsManager } = await import('../tone/ChannelRoutedEffects');
@@ -188,4 +190,33 @@ describe('an effect in the DJ mixer', () => {
     await decks({}, 0.9);
     expect(time(node)).toBeCloseTo(eighth(120), 3);
   }, 60_000);
+});
+
+describe('a song that alternates rows of 12 and 7 ticks, so its beats last 0.380 s', () => {
+  /** Rows told a few milliseconds early or late. Returns the tempo updates the effects got. */
+  async function play(second: number): Promise<number> {
+    const [{ songRow }, { useTransportStore }] = await Promise.all([import('../songClock'), import('@/stores/useTransportStore')]);
+    useTransportStore.setState({ bpm: 125, speed: 12, beatTicks: 24 });
+    Tone.getTransport().bpm.value = 125;
+    let updates = 0, time = 50;
+    // what usePatternPlayback does
+    const off = useTransportStore.subscribe((s, before) => { if (s.beatTicks !== before.beatTicks) { updates++; void engine.updateBpmSyncedEffects(s.bpm); } });
+    songRow(5, 1); // somewhere else: this Play is a jump
+    for (let i = 0; i < 130; i++) { songRow(i % 64, time + Math.sin(i * 7) * 0.004); time += i % 2 ? second : 0.24; }
+    off();
+    return updates;
+  }
+
+  it.each(Object.entries(PLACES).filter(([place]) => place !== 'in the DJ mixer'))('an echo %s repeats on those beats', async (_place, build) => {
+    const { node } = await build(echo());
+    expect(await play(0.14)).toBe(1); // once, not row by row
+    expect(time(node())).toBeCloseTo(0.19, 6);
+    expect(time(await create(echo()))).toBeCloseTo(0.19, 6); // one added while the song plays
+  });
+
+  it('even rows leave the echo alone', async () => {
+    const { node } = await PLACES['on the master'](echo());
+    expect(await play(0.24)).toBe(0);
+    expect(time(node())).toBeCloseTo(eighth(120), 6); // no update came, not even one with the new tempo
+  });
 });

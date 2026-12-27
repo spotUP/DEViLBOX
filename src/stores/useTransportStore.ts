@@ -17,6 +17,7 @@ import type { useInstrumentStore as InstrumentStoreType } from './useInstrumentS
 /** Late-bound instrument store (breaks the static store -> engine import chain). */
 const instrumentState = () => getInstrumentStoreRef().getState() as ReturnType<typeof InstrumentStoreType.getState>;
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
+import { TICKS_PER_QUARTER } from '@/lib/dub/musicalClock';
 import { clampToLimits, valueAllowed } from '@/lib/formats/songCapabilities';
 import { unlockIOSAudio } from '@utils/ios-audio-unlock';
 import { useUIStore } from './useUIStore';
@@ -42,6 +43,8 @@ interface TransportStore extends TransportState {
   metronomeVolume: number; // 0-100
   // Tracker timing (for visual sync)
   speed: number; // Ticks per row (1-31, default 6)
+  /** Ticks a beat of the playing song really takes, measured by engine/songClock.ts: under 24 when the song alternates its speed. */
+  beatTicks: number;
   // Loop point for chip export (row where music loops back to)
   loopStartRow: number; // 0 = no loop, >0 = loop back to this row
   // Groove template for timing variations
@@ -208,6 +211,7 @@ export const useTransportStore = create<TransportStore>()(
     metronomeEnabled: false,
     metronomeVolume: 75, // Default to 75%
     speed: 6, // Default speed (ticks per row) - ProTracker default
+    beatTicks: TICKS_PER_QUARTER,
     loopStartRow: 0, // 0 = no loop point set
     grooveTemplateId: 'straight', // Default to straight timing (no groove)
     grooveSteps: 2, // Default to 2 steps (standard 16th swing)
@@ -620,6 +624,7 @@ export const useTransportStore = create<TransportStore>()(
         state.currentRow = 0;
         state.continuousRow = 0;
         state.speed = 6;
+        state.beatTicks = TICKS_PER_QUARTER;
         state.loopStartRow = 0;
         state.grooveTemplateId = 'straight';
         state.grooveSteps = 2;

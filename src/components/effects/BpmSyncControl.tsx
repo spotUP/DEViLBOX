@@ -12,6 +12,7 @@ import {
   syncedTimeThatSounds,
   type SyncDivision,
 } from '@engine/bpmSync';
+import { songBeatBpm } from '@engine/songClock';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '../ui/Button';
 
@@ -39,7 +40,7 @@ export const BpmSyncControl: React.FC<BpmSyncControlProps> = ({
   onToggleSync,
   onChangeDivision,
 }) => {
-  const bpm = useTransportStore((s) => s.bpm);
+  const bpm = useTransportStore((s) => songBeatBpm(s.bpm, s.beatTicks));
   const isOn = bpmSync === 1;
 
   const sounds = isOn ? syncedTimeThatSounds(effectType, bpm, syncDivision) : null;

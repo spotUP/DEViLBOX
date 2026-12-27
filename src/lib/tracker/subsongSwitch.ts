@@ -11,6 +11,7 @@ import { useFormatStore, type FormatStore } from '@stores/useFormatStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { notify } from '@stores/useNotificationStore';
 import { rewindPlayhead } from '@/lib/tracker/playhead';
+import { TICKS_PER_QUARTER } from '@/lib/dub/musicalClock';
 
 export type SubsongSource = 'furnace' | 'uade' | 'sid' | 'activisionPro' | 'native' | 'file' | 'order' | 'goattracker'
   | 'cheesecutter' | 'sf2' | 'tfmx' | 'maxtrax';
@@ -110,6 +111,7 @@ export async function switchSubsong(index: number): Promise<void> {
   if (!status || index < 0 || index >= status.count || index === status.current) return;
   // The new tune plays from its start, whichever source holds it.
   rewindPlayhead();
+  (await import('@stores/useTransportStore')).useTransportStore.setState({ beatTicks: TICKS_PER_QUARTER }); // its beat is measured anew
   switch (status.source) {
     case 'furnace': {
       const sub = fmt.furnaceSubsongs![index];

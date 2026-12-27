@@ -14,7 +14,7 @@ vi.mock('@/lib/tracker/playhead', () => ({ rewindPlayhead: vi.fn() }));
 // The real tracker and transport stores pull the whole engine graph (85 s to load under a busy machine, past the
 // pre-push timeout). The reopen path reads only isPlaying from the transport.
 vi.mock('@stores/useTrackerStore', () => ({ useTrackerStore: { getState: () => ({}) } }));
-vi.mock('@stores/useTransportStore', () => ({ useTransportStore: { getState: () => ({ isPlaying: false }) } }));
+vi.mock('@stores/useTransportStore', () => ({ useTransportStore: { getState: () => ({ isPlaying: false }), setState: () => {} } }));
 
 import { switchSubsong, uadeSubsongsFallback } from '@/lib/tracker/subsongSwitch';
 import { useFormatStore } from '@/stores/useFormatStore';

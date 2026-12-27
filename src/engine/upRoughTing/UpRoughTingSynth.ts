@@ -18,7 +18,7 @@ import { tingVoiceSlots, tingVoiceState, tingVoiceValue, type TingVoiceSlot } fr
 import { getMicStream } from '@/lib/voice/micCapture';
 import { notify } from '@/stores/useNotificationStore';
 import { useTransportStore } from '@/stores/useTransportStore';
-import { onSongRow } from '../songClock';
+import { onSongRow, songBeatBpm } from '../songClock';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -43,7 +43,7 @@ const TEMPO = UP_ROUGH_TING_PARAMS.master.findIndex((p) => p.key === 'tempo');
 /** The same with the tempo of the song: the tracker's, never a stored one. */
 export function playedValues(config: UpRoughTingConfig): ControlValue[] {
   const { min, max } = UP_ROUGH_TING_PARAMS.master[TEMPO];
-  const tempo = Math.min(max, Math.max(min, Math.round(useTransportStore.getState().bpm * 100)));
+  const tempo = Math.min(max, Math.max(min, Math.round(songBeatBpm(useTransportStore.getState().bpm) * 100)));
   return upRoughTingValues(config).map((v) => (v[0] === PLAYED.indexOf('master') && v[2] === TEMPO ? [v[0], v[1], v[2], tempo] : v));
 }
 
@@ -107,7 +107,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
     this.config = config;
     this.values = playedValues(config);
     this.unsubscribeTempo = useTransportStore.subscribe((state, before) => {
-      if (state.bpm !== before.bpm) this.applyConfig(this.config);
+      if (state.bpm !== before.bpm || state.beatTicks !== before.beatTicks) this.applyConfig(this.config);
     });
     this.unsubscribeRows = onSongRow((row) => {
       this.songRuns = true;

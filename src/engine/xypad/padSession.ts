@@ -9,7 +9,7 @@ import { notify } from '../../stores/useNotificationStore';
 import { pressedDrumPads } from '../drumpad/drumPadInstance';
 import { XyPadEngine, type XyPadDeps } from './XyPadEngine';
 import { BANKS_NOT_SAVED } from '../../lib/xypad/padPrograms';
-import { onSongRow } from '../songClock';
+import { onSongRow, songBeatBpm } from '../songClock';
 
 type Detach = () => void;
 
@@ -111,7 +111,7 @@ async function targetBpm(target: string): Promise<number> {
     const bpm = deck ? heardDeckBpm(deck) : 0;
     if (bpm > 0) return bpm;
   }
-  return useTransportStore.getState().bpm || 120;
+  return songBeatBpm(useTransportStore.getState().bpm || 120);
 }
 
 function fail(message: string): void {
@@ -256,7 +256,7 @@ export function startPadSession(
   }));
   // A tempo change during a loop: the loop length follows.
   endListening.push(useTransportStore.subscribe((state, prev) => {
-    if (engine && state.bpm !== prev.bpm) void targetBpm(useXyPadStore.getState().target).then((bpm) => engine?.setBpm(bpm));
+    if (engine && (state.bpm !== prev.bpm || state.beatTicks !== prev.beatTicks)) void targetBpm(useXyPadStore.getState().target).then((bpm) => engine?.setBpm(bpm));
     if (prev.isPlaying && !state.isPlaying) engine?.banks?.post({ type: 'set', song: null });
   }));
   // Where the song is, for the banks to start on its beat. Only rows that begin a beat: swing may have moved the others.

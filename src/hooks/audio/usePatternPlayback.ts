@@ -50,10 +50,11 @@ export const usePatternPlayback = () => {
     tfmxTimingTable: s.tfmxTimingTable,
   })));
   const linearPeriods = useEditorStore((s) => s.linearPeriods);
-  const { isPlaying, isLooping, bpm, setCurrentRowThrottled } = useTransportStore(useShallow((s) => ({
+  const { isPlaying, isLooping, bpm, beatTicks, setCurrentRowThrottled } = useTransportStore(useShallow((s) => ({
     isPlaying: s.isPlaying,
     isLooping: s.isLooping,
     bpm: s.bpm,
+    beatTicks: s.beatTicks,
     // setCurrentRow removed — accessed via getState() where needed
     setCurrentRowThrottled: s.setCurrentRowThrottled,
   })));
@@ -143,6 +144,11 @@ export const usePatternPlayback = () => {
     engineRef.current.setBPM(bpm);
     replayerRef.current.applyLiveTransportBPM(bpm);
   }, [bpm]);
+
+  // The song's beat got another length at the same BPM: the effects with Sync on follow it.
+  useEffect(() => {
+    void engineRef.current.updateBpmSyncedEffects(useTransportStore.getState().bpm);
+  }, [beatTicks]);
 
   // Sync master effects — only rebuild when the list structure changes
   // (add/remove/enable/disable/reorder), NOT on parameter or wet changes.

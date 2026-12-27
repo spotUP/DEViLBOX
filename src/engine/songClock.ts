@@ -15,12 +15,19 @@ const beat = { time: NaN, since: 0, real: TICKS_PER_QUARTER, seen: TICKS_PER_QUA
 function measureBeat(time: number, bpm: number): void {
   const ticks = Math.round((time - beat.time) / (2.5 / bpm));
   if (beat.since === TICKS_PER_QUARTER && ticks >= TICKS_PER_QUARTER / 4 && ticks <= TICKS_PER_QUARTER * 4) {
-    if (ticks === beat.seen) beat.real = ticks;
+    if (ticks === beat.seen) {
+      beat.real = ticks;
+      // Only a measured beat goes to the effects: a jump in the song must not move an echo.
+      if (ticks !== useTransportStore.getState().beatTicks) useTransportStore.setState({ beatTicks: ticks });
+    }
     beat.seen = ticks;
   } else if (beat.since > 0) beat.real = beat.seen = TICKS_PER_QUARTER; // a jump, or Play after Stop: maybe another song
   beat.time = time;
   beat.since = 0;
 }
+
+/** The tempo the beats of the song really have, for effects that follow it. */
+export const songBeatBpm = (bpm: number, beatTicks = useTransportStore.getState().beatTicks): number => (bpm * TICKS_PER_QUARTER) / beatTicks;
 
 export function onSongRow(listener: (row: SongRow) => void): () => void {
   listeners.add(listener);

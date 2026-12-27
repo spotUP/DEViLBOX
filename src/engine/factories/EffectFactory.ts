@@ -29,6 +29,7 @@ import { SpringReverbEffect } from '../effects/SpringReverbEffect';
 import { VinylNoiseEffect } from '../effects/VinylNoiseEffect';
 import { ToneArmEffect } from '../effects/ToneArmEffect';
 import { isEffectBpmSynced, syncedParameters } from '../bpmSync';
+import { songBeatBpm } from '../songClock';
 import { SidechainCompressor } from '../effects/SidechainCompressor';
 import { WAMEffectNode } from '../wam/WAMEffectNode';
 import { WAM_EFFECT_URLS } from '@/constants/wamPlugins';
@@ -173,7 +174,7 @@ export async function createEffect(
 ): Promise<Tone.ToneAudioNode | DevilboxSynth> {
   // With Sync on the effect starts at the tempo of the song: setBPM reaches only effects that already exist.
   if (isEffectBpmSynced(config.parameters)) {
-    const synced = syncedParameters(config.type, config.parameters, Tone.getTransport().bpm.value);
+    const synced = syncedParameters(config.type, config.parameters, songBeatBpm(Tone.getTransport().bpm.value));
     config = { ...config, parameters: { ...config.parameters, ...synced } };
   }
   const wetValue = config.wet / 100;

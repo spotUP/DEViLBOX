@@ -43,6 +43,12 @@ describe('Sync control text', () => {
     expect(shown('RE201', 60, '1/1')).toMatch(/1\/8 500ms halved to fit$/);
   });
 
+  it('shows the time of the real beat when the song alternates its speed', () => {
+    useTransportStore.setState({ beatTicks: 19 }); // rows of 12 and 7 ticks
+    expect(shown('Delay', 125, '1/4')).toMatch(/380ms$/);
+    useTransportStore.setState({ beatTicks: 24 });
+  });
+
   it('shows only the time when the note plays as chosen', () => {
     const text = shown('Delay', 120, '1/4');
     expect(text).toMatch(/500ms$/);

@@ -104,6 +104,7 @@ import { setInstrumentVolumeOn, restoreInstrumentOutputGain, fadeOutThenRestoreI
 // Extracted modules
 import { applyEffectParametersDiff as _applyEffectParamsDiff } from './tone/EffectParameterEngine';
 import { followTempo } from './tone/liveEffectParameters';
+import { songBeatBpm } from './songClock';
 import { applyFurnaceSynthEffect as _applyFurnaceSynthEffect } from './tone/FurnaceEffects';
 import { MetronomeManager } from './tone/Metronome';
 import { AutoGainController } from './tone/AutoGainController';
@@ -5889,9 +5890,10 @@ export class ToneEngine {
     _applyEffectParamsDiff(node, type, changed);
   }
 
-  /** The DJ mixer is not here: it follows the deck that is heard, by itself. */
+  /** `bpm`: the tempo of the transport. The DJ mixer is not here: it follows the deck that is heard, by itself. */
   public async updateBpmSyncedEffects(bpm: number): Promise<void> {
-    const follow = (node: Tone.ToneAudioNode, config: EffectConfig): void => followTempo(node, config, bpm);
+    const beatBpm = songBeatBpm(bpm);
+    const follow = (node: Tone.ToneAudioNode, config: EffectConfig): void => followTempo(node, config, beatBpm);
     this.masterEffectConfigs.forEach(({ node, config }) => follow(node, config));
     // The settings the nodes hold, not the instrument store's: the store is written a frame after a knob moves.
     this.instrumentEffectNodes.forEach(({ node, config }) => follow(node, config));
