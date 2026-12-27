@@ -22,6 +22,7 @@ import { WurlitzerHardware } from './WurlitzerHardware';
 import { SetBfreeHardware, TonewheelOrganHardware } from './HammondConsole';
 import { MinimoogHardware } from './MinimoogHardware';
 import { ESQ1Hardware } from './ESQ1Hardware';
+import { MirageHardware } from './MirageHardware';
 import { ZynAddSubFXHardware } from './ZynAddSubFXHardware';
 import { D50HardwarePanel } from './D50Hardware';
 import { CZ101Hardware } from './CZ101Hardware';
@@ -127,6 +128,7 @@ export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWC
   D50: D50HardwarePanel,        // Roland D-50 (1987): drawn panel after the owner's reference picture; the editor opens it over the whole config
   MAMEVFX: VFXHardware,         // Ensoniq VFX Wavetable (1989)
   MAMEDOC: ESQ1Hardware,        // Ensoniq ESQ-1 (1986): drawn panel, every parameter of the ES5503 engine
+  MAMEES5503: MirageHardware,   // Ensoniq Mirage (1984): drawn panel and keys, every parameter of the ES5503 engine
 
   // MAME PCM / Samplers (dedicated hardware UIs)
 

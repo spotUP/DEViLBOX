@@ -24,7 +24,6 @@ export const MAME_GENERIC_TYPES: SynthType[] = [
   'MAMEAstrocade',    // Bally Astrocade Custom I/O (1977)
   'MAMESN76477',      // TI SN76477 Complex Sound Generator (1978)
   'MAMEASC',          // Apple Sound Chip (1987)
-  'MAMEES5503',       // Ensoniq DOC 32-Voice Wavetable (1986)
   'MAMEMSM5232',      // OKI MSM5232 8-Voice Organ
   'MAMESNKWave',      // SNK Programmable Waveform
   'MAMETMS36XX',      // TI TMS36XX Tone Matrix Organ

@@ -13,12 +13,12 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 afterEach(() => { cleanup(); setVibeView('editor'); vi.unstubAllGlobals(); });
 
-const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'RaffoSynth', 'MAMEDOC', 'TR909', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings',
+const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'TR909', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings',
   'MdaEPiano', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'ZynAddSubFX'];
 
 // Regression PANELS-FULL-WIDTH (owner 2026-12-26: "the test rhodes pannel isnt full width"): an instrument's front panel
 // grows with the editor; the modules keep their drawn size.
-const FILLS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'ZynAddSubFX', 'RaffoSynth', 'MAMEDOC', 'MdaEPiano', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'TR909'];
+const FILLS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'ZynAddSubFX', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'MdaEPiano', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'TR909'];
 
 describe('a drawn panel fits the instrument editor', () => {
   for (const synthType of PANELS) {
@@ -155,10 +155,11 @@ describe('the height of the room decides the width of a panel', () => {
 });
 
 // Regression PS1-PANEL-THEME (owner 2026-12-25, PlayStation 1 panel: "ugly as it mixes light/dark theme"). A rack unit
-// that copies no real device had a fixed silver plate with fixed black bands over plots in the app theme.
-describe('a rack unit that copies no real device takes the app theme', () => {
+// that copies no real device had a plate in theme colours under drawn cream knobs, dark buttons and silver screws. It is
+// one drawn unit now (RealRackCase): nothing inside the panel takes a theme colour, and its colours have one source.
+describe('a rack unit that copies no real device is one drawn look', () => {
   for (const [synthType, file] of [['MAMEPS1SPU', 'PS1SPUHardware'], ['MAMEFZPCM', 'FZHardware'], ['MAMERolandGP', 'RolandGPHardware']] as Array<[SynthType, string]>) {
-    it(`${synthType}: no fixed colour in the panel file, plate and print on theme tokens`, () => {
+    it(`${synthType}: no colour of its own in the panel file, no theme colour inside the drawn panel`, () => {
       const source = readFileSync(join(__dirname, '..', `${file}.tsx`), 'utf8');
       expect(source.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g)).toBeNull();
       setVibeView('full');
@@ -167,11 +168,16 @@ describe('a rack unit that copies no real device takes the app theme', () => {
         <HardwareUIWrapper synthType={synthType} parameters={{}} onParamChange={() => undefined} instrumentId={1} />,
       );
       const svg = container.querySelector<SVGSVGElement>('svg[aria-label$="front panel"]')!;
-      expect([...svg.classList]).toContain('panel-themed');
-      expect([...svg.querySelector('rect')!.classList]).toEqual(['fill-dark-bgSecondary', 'stroke-dark-border']);
+      expect([...svg.classList]).not.toContain('panel-themed');
+      // plate, wells, legends, lamps: none on a surface or text token (the focus ring alone follows the accent)
+      expect([...svg.querySelectorAll('*')].filter((el) => /(fill|stroke|bg|text)-(dark|text)-/.test(el.getAttribute('class') ?? ''))).toEqual([]);
       const print = [...svg.querySelectorAll('text')];
       expect(print.length).toBeGreaterThan(10);
-      for (const t of print) expect(t.getAttribute('class')).toBe('[.panel-themed_&]:fill-text-primary');
+      for (const t of print) expect(t.getAttribute('fill')).toBe('#f3f1ec');
+      // every knob wears the drawn cap, none the cream module cap
+      const knobs = [...svg.querySelectorAll('[role="slider"]')];
+      expect(knobs.length).toBeGreaterThan(0);
+      for (const k of knobs) expect(k.querySelector('circle[fill="url(#rp-metal)"]')).not.toBeNull();
     });
   }
   it('a real front panel keeps its own plate', () => {

@@ -29,7 +29,7 @@ function declaredSize(el: Element): number | undefined {
 }
 
 describe('the shared MAME chip panel is large enough', () => {
-  it('covers the chips of the list', () => expect(CHIPS.length).toBe(27));
+  it('covers the chips of the list', () => expect(CHIPS.length).toBe(26));
 
   it.each(CHIPS)('%s: full width, a control for every parameter, print of 10 px or more', (synthType) => {
     const def = getChipSynthDef(synthType)!;

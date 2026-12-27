@@ -98,3 +98,13 @@ How known for this group: source reading of each panel file (no key drawing, no 
 - The guard cannot see a drawing. A new panel fails the test until someone puts it in a list; a panel wrongly put in
   `NO_PIANO` passes.
 - No sound was measured and no browser was opened: proof is the engine calls in jsdom tests.
+
+## 2026-12-27 recount (agent panelkeys)
+
+- `DEDICATED_UI_MAP` now has 54 entries: MAMEES5503 (Mirage, KeyBed, 61 keys C2 to C7) joined the pianos, 19 play.
+- Corrected: the 303 step row (AcidStepRow, under TB303, Bass303, MiniTone303, Atek303) draws one octave of note keys and
+  plays them through usePanelKeys. They were switched off while the chosen step lay past the end of the pattern; that
+  is removed. With these four, 23 panels draw note keys and 23 play.
+- New guard in drawnPianoKeysPlay.test.tsx: a hardware .tsx that names piano keys and uses neither usePanelKeys,
+  usePluginKeys nor KeyBed fails unless listed with a reason. It reads words, not drawings.
+- Not run when written (queue); not checked in a browser.

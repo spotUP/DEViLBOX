@@ -77,7 +77,7 @@ export const AcidStepRow: React.FC<{ instrumentId?: number; unit?: boolean }> = 
             const { onPointerDown, onPointerUp, onPointerLeave, onPointerCancel, onPointerEnter } = piano.keyProps(baseC + i);
             return (
               <Button key={i} size="sm" variant={midi === baseC + i ? 'primary' : 'default'} aria-pressed={midi === baseC + i || piano.down.has(baseC + i)} data-key={i}
-                aria-label={`Note ${name}${i === 12 ? ' high' : ''}`} disabled={!unit && !exists(step)} className="min-w-8 px-1"
+                aria-label={`Note ${name}${i === 12 ? ' high' : ''}`} className="min-w-8 px-1"
                 onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerLeave={onPointerLeave} onPointerCancel={onPointerCancel} onPointerEnter={onPointerEnter}
                 onClick={() => { if (pitchMode && exists(step)) write(step, { note: midiToNoteValue(baseC + i) }); }}>{name}</Button>
             );

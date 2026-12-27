@@ -9,7 +9,7 @@
  * blue-green fluorescent display behind smoked glass, drawn with the shared realistic parts (realParts.tsx).
  */
 import React, { useState } from 'react';
-import { CHIP_SYNTH_DEFS, type ChipParameterDef } from '@constants/chipParameters';
+import { def, clamp01, toValue, toTurn, stepOf, textOf } from './es5503PanelValues';
 import { ModulePanel, PanelLabel, MODULE_PANEL_HOST } from './eurorack/ModulePanel';
 import { usePanelDrag } from './eurorack/usePanelDrag';
 import { RealDefs, RealSurface, RealKey, RealGlass, RealSeam } from './realParts';
@@ -27,30 +27,11 @@ const GLOW = '#5df2d6';
 const TRACK = 150;
 const CAP = 18;
 
-const def = (key: string): ChipParameterDef => {
-  const found = CHIP_SYNTH_DEFS.MAMEES5503.parameters.find((p) => p.key === key);
-  if (!found) throw new Error(`ES5503 has no parameter ${key}`);
-  return found;
-};
 /** The display fields in soft-button order: four above the display, three below. Full names, not the page's short ones. */
 const FIELDS: Array<[key: string, name: string]> = [
   ['waveform', 'Waveform'], ['wave_size', 'Wave Size'], ['resolution', 'Resolution'], ['osc_mode', 'Oscillator Mode'],
   ['num_oscillators', 'Oscillators'], ['attack_time', 'Attack'], ['release_time', 'Release'],
 ];
-
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
-const stepped = (p: ChipParameterDef): boolean => p.type !== 'knob' || (p.step ?? 0) >= 1;
-const low = (p: ChipParameterDef): number => p.min ?? 0;
-const high = (p: ChipParameterDef): number => p.max ?? 1;
-const toValue = (p: ChipParameterDef, turn: number): number =>
-  p.logarithmic ? low(p) * (high(p) / low(p)) ** turn
-    : stepped(p) ? Math.round(low(p) + turn * (high(p) - low(p))) : low(p) + turn * (high(p) - low(p));
-const toTurn = (p: ChipParameterDef, value: number): number =>
-  clamp01(p.logarithmic ? Math.log(value / low(p)) / Math.log(high(p) / low(p)) : (value - low(p)) / (high(p) - low(p)));
-const stepOf = (p: ChipParameterDef): number => (stepped(p) ? 1 / (high(p) - low(p)) : 0.01);
-const textOf = (p: ChipParameterDef, value: number): string =>
-  p.options?.find((o) => o.value === Math.round(value))?.label
-    ?? (p.unit === 's' ? `${value.toFixed(3)} s` : stepped(p) ? String(Math.round(value)) : `${Math.round(value * 100)}%`);
 
 interface SliderProps { x: number; top: number; name: string; turn: number; text: string; step: number; defaultTurn: number; onTurn: (turn: number) => void }
 // shortcut: no MIDI fast path (useKnobImperative turns a knob, not a cap; same as the D-50 sliders); a controller moves the cap through the store. Add one if that lags.
@@ -83,8 +64,8 @@ const Slider: React.FC<SliderProps> = ({ x, top, name, turn, text, step, default
   );
 };
 
-/** A rectangular ESQ-1 key. */
-const Key: React.FC<{ x: number; y: number; name: string; lit?: boolean; onClick: () => void; children?: React.ReactNode }> = ({ x, y, name, lit, onClick, children }) => (
+/** A rectangular Ensoniq panel key (ESQ-1, Mirage). */
+export const Key: React.FC<{ x: number; y: number; name: string; lit?: boolean; onClick: () => void; width?: number; children?: React.ReactNode }> = ({ x, y, name, lit, onClick, width = 44, children }) => (
   <g
     role="button" tabIndex={0} aria-label={name} aria-pressed={lit}
     className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer' }}
@@ -92,8 +73,8 @@ const Key: React.FC<{ x: number; y: number; name: string; lit?: boolean; onClick
     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
   >
     <title>{name}</title>
-    <rect x={x - 26} y={y - 13} width={52} height={26} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
-    <RealKey x={x - 22} y={y - 9} width={44} height={18} color={lit ? '#f1f1ec' : '#b4b6b9'} well="#0c0c0d" />
+    <rect x={x - width / 2 - 4} y={y - 13} width={width + 8} height={26} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
+    <RealKey x={x - width / 2} y={y - 9} width={width} height={18} color={lit ? '#f1f1ec' : '#b4b6b9'} well="#0c0c0d" />
     {children}
   </g>
 );
