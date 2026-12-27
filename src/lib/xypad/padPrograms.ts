@@ -327,9 +327,10 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'plateReverb', label: 'Plate reverb', group: 'reverb', effectType: 'DragonflyPlate', adds: true, trim: 1.5, space: [0.2, 0], parameters: {},
     x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -1 },
     y: { param: 'level', label: 'Mix', min: 0.7, max: 1 } },
-  { id: 'shimmerReverb', label: 'Shimmer reverb', group: 'reverb', effectType: 'ShimmerReverb', adds: true, space: [0.1, 0], parameters: {},
-    x: { param: 'shimmer', label: 'Shimmer', min: 0, max: 100, unit: '%' },
-    y: { param: 'decay', label: 'Decay', min: 20, max: 95, unit: '%', lift: -2 } },
+  { id: 'shimmerReverb', label: 'Shimmer reverb', group: 'reverb', effectType: 'ShimmerReverb', adds: true, trim: -4.5, space: [0.1, 0], parameters: {},
+    // Without shimmer the whole tank is heard; the octave shift loses 4 to 5 dB of it in its grains and the damping.
+    x: { param: 'shimmer', label: 'Shimmer', min: 0, max: 100, unit: '%', lift: 4 },
+    y: { param: 'decay', label: 'Decay', min: 20, max: 95, unit: '%', lift: -2.5 } },
 
   // Looper moves. The loop is the last beats before the touch, as in the first five programs.
   { id: 'slicePicker', label: 'Slice picker', group: 'loop', looper: 'loop', space: [0.4, 0.45], parameters: { dir: 1 },
