@@ -12,11 +12,13 @@ import {
   hybridCellText, hybridCommandChoices, hybridCommandWords, hybridFieldValue, hybridTypedValue, withHybridFieldValue,
 } from '@/engine/amigahybrid/amigaHybridCommands';
 import { NAMED_EFFECT_CHARS, effectCellChars, emptyEffectText } from '@/lib/tracker/effectNotation';
-import { namedEffectDescription, namedEffectText, namedEffectTexts } from '@/lib/tracker/namedEffectColumn';
+import { namedEffectDescription, namedEffectHelp, namedEffectTexts } from '@/lib/tracker/namedEffectColumn';
 
 const DIR = 'public/data/songs/amiga-hybrid';
 const PATCH = { kind: 1 as const, period: 124 };
-const text = (command: number, p1: number, p2: number): string => hybridCellText(hybridCommandWords(command, p1, p2, PATCH), NAMED_EFFECT_CHARS);
+/** Room of a list row: the words are the hover help and the command list, the grid shows the code (hybridCodeColumn.test.ts). */
+const WORDS_CHARS = 28;
+const text = (command: number, p1: number, p2: number): string => hybridCellText(hybridCommandWords(command, p1, p2, PATCH), WORDS_CHARS);
 
 describe('words of a named command cell', () => {
   it('names the command and gives its values as numbers', () => {
@@ -37,8 +39,8 @@ describe('words of a named command cell', () => {
   });
 
   it('cuts a long name, never the value', () => {
-    const cut = hybridCellText({ name: 'A Very Long Name of a Knob That Does Not Fit', value: '1.25 kHz' }, NAMED_EFFECT_CHARS);
-    expect(cut.length).toBeLessThanOrEqual(NAMED_EFFECT_CHARS);
+    const cut = hybridCellText({ name: 'A Very Long Name of a Knob That Does Not Fit', value: '1.25 kHz' }, WORDS_CHARS);
+    expect(cut.length).toBeLessThanOrEqual(WORDS_CHARS);
     expect(cut.endsWith('.. 1.25 kHz')).toBe(true);
   });
 
@@ -74,8 +76,10 @@ describe('words of a named command cell', () => {
 });
 
 describe('the named notation beside the other two', () => {
-  it('is one wide cell; the hex notations keep their width', () => {
+  it('is a cell of five characters; the hex notations keep their width', () => {
     expect(effectCellChars('named')).toBe(NAMED_EFFECT_CHARS);
+    expect(NAMED_EFFECT_CHARS).toBe(5);
+    expect(emptyEffectText('named')).toBe('.....');
     expect(effectCellChars('tracker')).toBe(3);
     expect(effectCellChars('furnace')).toBe(4);
     expect(emptyEffectText('tracker')).toBe('...');
@@ -102,12 +106,12 @@ describe('the songs of the folder', () => {
         for (const channel of pattern.channels) {
           expect(channel.channelMeta?.effectNotation).toBe('named');
           expect(channel.channelMeta?.effectCols).toBe(1);
-          const texts = namedEffectTexts(channel, song.instruments)!;
+          const texts = namedEffectTexts(channel)!;
           channel.rows.forEach((cell, row) => {
             expect(texts[row].length).toBeLessThanOrEqual(NAMED_EFFECT_CHARS);
             if (!cell.effTyp) { expect(texts[row]).toBe(''); return; }
             commands++;
-            const full = namedEffectText(channel, row, song.instruments);
+            const full = namedEffectHelp(channel, row, song.instruments);
             expect(full).not.toBe('');
             expect(full).not.toMatch(/^Unknown Command/); // the songs of the folder hold commands of the player only
             if (/Unknown Knob/.test(full)) unknown++;

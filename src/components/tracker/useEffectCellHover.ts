@@ -19,8 +19,8 @@ export function useEffectCellHover(
   getPatternCell: (channelIndex: number, rowIndex: number) => object | undefined,
   /** Format-specific describer read at hover time; null falls back to the XM/FT2 table. */
   getDescriber?: () => ((cell: object | undefined, slot: number) => EffectCellDescription | null) | null,
-  /** A channel written by name (effectNotation 'named') describes its own cell; null for every other channel. */
-  describeNamed?: (channelIndex: number, rowIndex: number) => EffectCellDescription | null,
+  /** A channel in its format's own code (effectNotation 'named') describes its own cell, the acid marks of its flag columns too; null for every other channel. */
+  describeNamed?: (channelIndex: number, rowIndex: number, columnType: string) => EffectCellDescription | null,
 ) {
   const { showAt, hide, tooltip } = useHoverTooltip();
   const keyRef = useRef<string | null>(null);
@@ -40,17 +40,18 @@ export function useEffectCellHover(
     const hit = getCellFromCoords(x, y);
     const isEffect = hit !== null && (hit.columnType === 'effTyp' || hit.columnType === 'effParam'
       || hit.columnType === 'effTyp2' || hit.columnType === 'effParam2');
-    if (!hit || !isEffect) { cancel(); return; }
+    const isFlag = hit !== null && hit.columnType.startsWith('flag');
+    if (!hit || !(isEffect || isFlag)) { cancel(); return; }
     const slot = hit.effectColumnIndex ?? 0;
-    const key = `${hit.channelIndex}:${hit.rowIndex}:${slot}`;
+    const key = `${hit.channelIndex}:${hit.rowIndex}:${isFlag ? 'flags' : slot}`;
     if (key === keyRef.current) return;
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     if (keyRef.current !== null) hide();
     keyRef.current = key;
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      const d = describeNamed?.(hit.channelIndex, hit.rowIndex)
-        ?? (getDescriber?.() ?? describeEffectSlot)(getPatternCell(hit.channelIndex, hit.rowIndex), slot);
+      const d = describeNamed?.(hit.channelIndex, hit.rowIndex, hit.columnType)
+        ?? (isFlag ? null : (getDescriber?.() ?? describeEffectSlot)(getPatternCell(hit.channelIndex, hit.rowIndex), slot));
       if (!d) return;
       const { x: px, y: py } = lastRef.current;
       showAt(`${d.command}  ${d.name}\n${d.meaning}\n${d.value}`, { left: px, width: 0, top: py - 12, bottom: py + 12 });

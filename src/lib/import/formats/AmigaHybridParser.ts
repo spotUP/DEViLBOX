@@ -10,6 +10,8 @@ import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { AmigaHybridConfig, HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
+import { HYBRID_ACID_NOTE, hybridAcidOfBytes, hybridAcidOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
+import { TD3_FLAG_ACCENT, TD3_FLAG_SLIDE } from '@/engine/td3Step';
 import { decodeHybridCells, describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, HYBRID_CELL, HYBRID_FREEZE, readHybridBlock, readHybridNames } from './amigaHybridWasm';
 
 const PAULA_HZ = 3546895;
@@ -22,7 +24,12 @@ export function isAmigaHybridFormat(bytes: Uint8Array): boolean {
 export const hybridFileTitle = (filename: string): string => (filename.split('/').pop() ?? filename).replace(/\.hyb$/i, '');
 
 function gridCell(g: Uint8Array, at = 0): TrackerCell {
-  return { note: g[at], instrument: g[at + 1], volume: g[at + 2], effTyp: g[at + 3], eff: g[at + 4], effTyp2: 0, eff2: g[at + 5] };
+  // An acid note with accent or slide is the two marks of the flag columns, as on a DB303 track; every other command is the effect cell.
+  const acid = hybridAcidOfBytes(g[at + 3], g[at + 4], g[at + 5]);
+  return {
+    note: g[at], instrument: g[at + 1], volume: g[at + 2], effTyp: acid ? 0 : g[at + 3], eff: g[at + 4], effTyp2: 0, eff2: acid ? 0 : g[at + 5],
+    flag1: acid & 1 ? TD3_FLAG_ACCENT : 0, flag2: acid & 2 ? TD3_FLAG_SLIDE : 0,
+  };
 }
 
 export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, filename: string): Promise<TrackerSong> {
@@ -77,8 +84,11 @@ export async function parseAmigaHybridFile(buffer: ArrayBuffer | Uint8Array, fil
     encodeOverStored: true,
     encodeCell: (cell, stored) => {
       // The one named column clears its command through effTyp and eff: the second parameter byte goes with them.
-      const grid = Uint8Array.of(cell.note, cell.instrument, cell.volume, cell.effTyp, cell.eff, cell.effTyp || cell.eff ? cell.eff2 ?? 0 : 0);
-      const bytes = cell.effTyp2 ? null : encodeHybridCell(m, grid, h.instruments, h.orders.length);
+      const acid = hybridAcidOfCell(cell);
+      const grid = acid ? Uint8Array.of(cell.note, cell.instrument, cell.volume, HYBRID_ACID_NOTE, 0, acid)
+        : Uint8Array.of(cell.note, cell.instrument, cell.volume, cell.effTyp, cell.eff, cell.effTyp || cell.eff ? cell.eff2 ?? 0 : 0);
+      // Marks beside another command are more than the one command of a cell: the stored cell stays, as for a command typed halfway.
+      const bytes = cell.effTyp2 || acid === null ? null : encodeHybridCell(m, grid, h.instruments, h.orders.length);
       return bytes ?? stored ?? new Uint8Array(HYBRID_CELL);
     },
     decodeCell: (bytes) => gridCell(decodeHybridCells(m, bytes)),

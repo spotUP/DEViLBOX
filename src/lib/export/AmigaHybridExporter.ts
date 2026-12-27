@@ -9,6 +9,7 @@ import {
   describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, hybridFromMod, hybridModWarnings, HYBRID_CELL, readHybridNames, withDoubledSamples, withHybridNames, withHybridPatches, withHybridShape,
   type AmigaHybridSong, type AmigaHybridWasmModule, type HybridShape,
 } from '@/lib/import/formats/amigaHybridWasm';
+import { HYBRID_ACID_NOTE, hybridAcidOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
 import { hybridFileTitle } from '@/lib/import/formats/AmigaHybridParser';
 import { patchModuleByLayout } from './layoutPatch';
 import { exportSongToMOD } from './modExport';
@@ -44,8 +45,10 @@ function changedShape(m: AmigaHybridWasmModule, song: TrackerSong, file: AmigaHy
     for (let r = 0; r < rows[p]; r++) for (let c = 0; c < tracks.length; c++, at += HYBRID_CELL) {
       const cell = pattern.channels[c]?.rows[r];
       if (!cell) continue;
-      const grid = Uint8Array.of(cell.note, cell.instrument, cell.volume, cell.effTyp, cell.eff, cell.eff2 ?? 0);
-      const whole = cell.effTyp2 ? null : encodeHybridCell(m, grid, file.instruments, orders.length);
+      const acid = hybridAcidOfCell(cell); // the accent and slide marks are command 0x12 of the file
+      const grid = acid ? Uint8Array.of(cell.note, cell.instrument, cell.volume, HYBRID_ACID_NOTE, 0, acid)
+        : Uint8Array.of(cell.note, cell.instrument, cell.volume, cell.effTyp, cell.eff, cell.eff2 ?? 0);
+      const whole = cell.effTyp2 || acid === null ? null : encodeHybridCell(m, grid, file.instruments, orders.length);
       if (!whole) refused++;
       // A jump behind the end of a shorter order list: the note stays, the command goes.
       const saved = whole ?? encodeHybridCell(m, grid.fill(0, 3), file.instruments, orders.length);
@@ -75,7 +78,8 @@ export async function exportAmigaHybrid(song: TrackerSong): Promise<{ data: Uint
   if (!changedTo) song.patterns.forEach((pattern, p) => pattern.channels.forEach((channel, c) => channel.rows.forEach((cell, r) => {
     const at = layout.getCellFileOffset!(p, r, c);
     const saved = at < 0 ? null : layout.decodeCell!(bytes.slice(at, at + layout.bytesPerCell));
-    if (FIELDS.some((f) => (cell[f] ?? 0) !== (saved?.[f] ?? 0))) refused++;
+    // The marks are compared as what they say: accent typed in the second flag column is saved, and read back in the first.
+    if (FIELDS.some((f) => (cell[f] ?? 0) !== (saved?.[f] ?? 0)) || hybridAcidOfCell(cell) !== hybridAcidOfCell(saved ?? {})) refused++;
   })));
   if (refused) warnings.push(`${refused} cell(s) the player has no command, instrument or row for were not saved`);
   if (patches.length) warnings.push(`the sound of instrument ${patches.join(', ')} was not saved: the player has no such patch`);

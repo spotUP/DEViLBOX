@@ -170,10 +170,10 @@ export function channelColumns(pattern: CursorPattern, channelIndex: number): Ch
   for (let nc = 0; nc < totalNoteCols; nc++) {
     for (const t of noteGroupCols) cols.push({ type: t, nci: nc });
   }
-  // A named effect cell (effectNotation.ts) is one cursor stop: it has no parameter digits.
-  if (effectNotationOf(channel?.channelMeta) === 'named') { if (vis.effect && effectCols >= 1) cols.push({ type: 'effTyp', nci: 0 }); return cols; }
   if (vis.effect && effectCols >= 1) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
-  if (vis.effect2 && effectCols >= 2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
+  // A named effect cell (effectNotation.ts) holds both parameter bytes: effParam2 is its last two digits.
+  if (effectNotationOf(channel?.channelMeta) === 'named') { if (vis.effect && effectCols >= 1) cols.push({ type: 'effParam2', nci: 0 }); }
+  else if (vis.effect2 && effectCols >= 2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
   if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
   if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
   if (vis.flag3) cols.push({ type: 'flag3', nci: 0 });

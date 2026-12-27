@@ -24,7 +24,7 @@ import { SUNVOX_MAX_VELOCITY } from '@lib/song/sunvoxTimeline';
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
-import { openNamedEffectPicker } from '@components/tracker/namedEffectPickerStore';
+import { hybridCodeText, hybridTypedCode } from '@/engine/amigahybrid/amigaHybridCommands';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { strcTypedEffect } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { voices8TypedEffect } from '@/lib/import/formats/voices8EffectGlyphs';
@@ -84,9 +84,18 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
 
       const currentCell = pattern.channels[cursorRef.current.channelIndex].rows[cursorRef.current.rowIndex];
 
-      // ---------- EFFECT written by name (effectNotation 'named'): a letter or digit opens the command list with it ----------
-      if (key.length === 1 && key !== ' ' && openNamedEffectPicker(key)) {
-        e.preventDefault();
+      // ---------- EFFECT in the format's own code (effectNotation 'named', Amiga Hybrid): typed like a ProTracker effect ----------
+      const namedColumn = cursorRef.current.columnType;
+      if ((namedColumn === 'effTyp' || namedColumn === 'effParam' || namedColumn === 'effParam2') && key.length === 1 && key !== ' '
+        && effectNotationOf(pattern.channels[cursorRef.current.channelIndex].channelMeta) === 'named') {
+        e.preventDefault(); // a key that says nothing here writes nothing: the tracker effect letters below are not this format's
+        const typed = hybridTypedCode(currentCell, namedColumn, cursorRef.current.digitIndex, key);
+        if (!typed) return true;
+        setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, typed);
+        // Four digits are one value: behind the second digit the cursor goes on to the third.
+        if (namedColumn === 'effParam' && cursorRef.current.digitIndex === 1 && hybridCodeText(typed.effTyp, typed.eff, typed.eff2).length > 3) {
+          useCursorStore.getState().moveCursorToChannelAndColumn(cursorRef.current.channelIndex, 'effParam2', 0, 0);
+        } else applyEntryAdvance(namedColumn, cursorRef.current.digitIndex);
         return true;
       }
 

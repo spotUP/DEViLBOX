@@ -541,7 +541,8 @@ function showMixColumnsFor(patterns: Pattern[]): void {
  * visible columns, so flags written while hidden (a loaded song, the Acid Generator) were unreachable.
  */
 function showTd3FlagColumnsFor(patterns: Pattern[]): void {
-  const hasFlags = patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.flag1 || r.flag2 || r.flag3 || r.flag4)));
+  // An Amiga Hybrid track (effectNotation 'named') takes accent and slide on any row: its marks show before the first one is set.
+  const hasFlags = patterns.some((p) => p.channels.some((c) => c.channelMeta?.effectNotation === 'named' || c.rows.some((r) => r.flag1 || r.flag2 || r.flag3 || r.flag4)));
   const vis = useEditorStore.getState().columnVisibility;
   if (hasFlags && !(vis.flag1 && vis.flag2 && vis.flag3 && vis.flag4)) {
     useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });

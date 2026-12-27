@@ -42,6 +42,45 @@ Commands 0x13 to 0x1A do on every tick what effects 1, 2, 3, 4, A, 5, 6 and E6 o
 ProTracker periods and know notes 37 to 72 (C-1 to B-3 of ProTracker). Do not mix them with 0x01 to 0x04 on one note. Bit 2 of the
 song flags gives every note the exact pitch of the ProTracker period table, with Fine Tune in steps of 8 for its finetune.
 
+## Codes in the grid and in cell text
+
+The grid and the cell text of the MCP (`effStr`) write a cell as ProTracker writes an effect: one character for the command, then
+eff2 as two hex digits, or eff and eff2 as four where the command uses both. `effHelp` is the same cell in words. effTyp, eff and
+eff2 in set_cell stay the numbers above; the code is only how the cell is shown and typed. The table is `HYBRID_CODE_ROWS` in
+`src/engine/amigahybrid/amigaHybridCommands.ts`. A command that does what a ProTracker effect does has that effect's digit.
+Pattern loop is written E6x. A command number the format does not have is written `?`.
+
+- `U` Slide Up (0x01): four digits
+- `L` Slide Down (0x02): four digits
+- `G` Slide to Note (0x03): four digits
+- `H` Vibrato (0x04): four digits
+- `0` Arpeggio (0x05): four digits
+- `V` Volume Slide (0x06): four digits
+- `8` Pan (0x07): two digits
+- `K` Note Cut (0x08): two digits
+- `W` Note Delay (0x09): two digits
+- `9` Sample Offset (0x0A): four digits
+- `B` Jump to Order (0x0B): four digits
+- `D` Pattern Break (0x0C): two digits
+- `F` Ticks per Row (0x0D): two digits
+- `T` Samples per Tick (0x0E): four digits
+- `S` Set a Knob (0x10): four digits
+- `Z` Slide a Knob (0x11): four digits
+- `Q` Acid Note (0x12): two digits
+- `1` ProTracker Slide Up (0x13): two digits
+- `2` ProTracker Slide Down (0x14): two digits
+- `3` ProTracker Slide to Note (0x15): two digits
+- `4` ProTracker Vibrato (0x16): two digits
+- `A` ProTracker Volume Slide (0x17): two digits
+- `5` ProTracker Glide and Volume (0x18): two digits
+- `6` ProTracker Vibrato and Volume (0x19): two digits
+- `E` Pattern Loop (0x1A): two digits
+- `O` Step Sample Start (0x1B): four digits
+
+Accent and slide of an acid note are not written in the effect cell: they are the marks A and S of the flag columns (set_cell
+flag1 = 1 accent, flag2 = 2 slide), as on a DB303 track, and are saved as command 0x12. A cell has one command, so a row with
+a mark and another command is not saved; the export names it. `Q` shows only an acid note without a mark.
+
 ## From a ProTracker module
 
 `amiga-hybrid-wasm/src/mod_to_hyb.c` turns a module of 4 channels and 31 samples into a song file. Notes, instrument numbers, orders and

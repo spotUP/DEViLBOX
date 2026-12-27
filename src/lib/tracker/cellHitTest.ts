@@ -112,8 +112,8 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
   if (input.effectCols > 0 && xInParams < effectsWidth) {
     const effCol = Math.floor(xInParams / effWidth);
     const xInEff = xInParams - effCol * effWidth;
-    // A named cell is one field: every click in it lands on the command.
-    if (input.effectNotation === 'named') return { columnType: effCol === 0 ? 'effTyp' : 'effTyp2', noteColumnIndex: 0, digitIndex: 0, effectColumnIndex: effCol };
+    // A named cell (effectNotation.ts): the command, then the first two digits (effParam) and the last two (effParam2) of the one cell.
+    if (input.effectNotation === 'named' && xInEff >= CW * 3) return { columnType: 'effParam2', noteColumnIndex: 0, digitIndex: nibbleOf(xInEff - CW * 3, 2), effectColumnIndex: effCol };
     // Glyphs 0..typDigits-1 = the type, the next two = the two param nibbles.
     const onType = xInEff < CW * typDigits;
     const typeDigit = nibbleOf(xInEff, typDigits);

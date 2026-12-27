@@ -1,12 +1,13 @@
 /**
- * amigaHybridCommands.ts - the pattern commands of an Amiga Hybrid song in words: one table for the grid text, the
- * command list, the hover help and the MCP cell text.
+ * amigaHybridCommands.ts - the pattern commands of an Amiga Hybrid song: one table for the grid code ("A0F"), the typed
+ * keys, the command list, the words of the hover help and the MCP cell text.
  *
  * A cell holds one command and two parameter bytes, p1 and p2 (format plan, section 10; docs/formats/amiga-hybrid-effects.md).
  * Commands 0x10 and 0x11 name a parameter in p1: 0x00-0x2F a byte of the track's working patch, 0x80-0x9F a byte of the
  * song's effect block. Their names, ranges and value laws are those of amigaHybridParams.ts; nothing is listed twice.
  * A command or parameter number that is in neither table shows as unknown with its raw numbers.
  */
+import { TD3_FLAG_ACCENT, TD3_FLAG_SLIDE, TD3_FLAG_KEYS, cellHasTd3Flag, type Td3FlagKey } from '@/engine/td3Step';
 import {
   HYBRID_PARAMS, HYBRID_SONG_PARAMS, hybridSongValueText, hybridValueText,
   type HybridGroup, type HybridKind, type HybridParam, type HybridSongGroup, type HybridSongParam,
@@ -42,6 +43,8 @@ export interface HybridCommandChoice {
 
 export const HYBRID_SET_PARAMETER = 0x10;
 export const HYBRID_SLIDE_PARAMETER = 0x11;
+export const HYBRID_ACID_NOTE = 0x12;
+const HYBRID_PATTERN_LOOP = 0x1a;
 
 const signedText = (v: number): string => (v > 0 ? `+${v}` : String(v));
 const number = (label: string, bytes: FieldBytes, min = 0, max = bytes === 'p1p2' ? 65535 : bytes === 'p1' || bytes === 'p2' ? 255 : 15): HybridCommandField =>
@@ -49,34 +52,40 @@ const number = (label: string, bytes: FieldBytes, min = 0, max = bytes === 'p1p2
 const options = (label: string, bytes: FieldBytes, names: readonly string[]): HybridCommandField =>
   ({ label, bytes, min: 0, max: names.length - 1, text: (v) => names[v] ?? String(v) });
 
+const ACID_WORDS = ['Plain', 'Accent', 'Slide', 'Accent and Slide'] as const;
 const PAN = HYBRID_PARAMS[1].find((p) => p.key === 'pan') as HybridParam;
 const PROTRACKER_VOLUME = [number('Up', 'p2High'), number('Down', 'p2Low')];
 
-const COMMANDS: ReadonlyArray<[command: number, name: string, fields: HybridCommandField[]]> = [
-  [0x01, 'Slide Up', [number('Step per Tick', 'p1p2')]],
-  [0x02, 'Slide Down', [number('Step per Tick', 'p1p2')]],
-  [0x03, 'Slide to Note', [number('Step per Tick', 'p1p2')]],
-  [0x04, 'Vibrato', [number('Rate', 'p1'), number('Depth', 'p2')]],
-  [0x05, 'Arpeggio', [number('Second Note', 'p1'), number('Third Note', 'p2')]],
-  [0x06, 'Volume Slide', [number('Up', 'p1'), number('Down', 'p2')]],
-  [0x07, 'Pan', [{ label: 'Position', bytes: 'p2', min: 0, max: 255, text: (v) => hybridValueText(PAN, v, 124) }]],
-  [0x08, 'Note Cut', [number('Tick', 'p2')]],
-  [0x09, 'Note Delay', [number('Tick', 'p2')]],
-  [0x0a, 'Sample Offset', [number('Blocks of 256 Bytes', 'p1p2')]],
-  [0x0b, 'Jump to Order', [number('Order', 'p1p2')]],
-  [0x0c, 'Pattern Break', [number('Row', 'p2')]],
-  [0x0d, 'Ticks per Row', [number('Ticks', 'p2', 1)]],
-  [0x0e, 'Samples per Tick', [number('Samples', 'p1p2', 1)]],
-  [0x12, 'Acid Note', [options('Kind', 'p2', ['Plain', 'Accent', 'Slide', 'Accent and Slide'])]],
-  [0x13, 'ProTracker Slide Up', [number('Periods', 'p2')]],
-  [0x14, 'ProTracker Slide Down', [number('Periods', 'p2')]],
-  [0x15, 'ProTracker Slide to Note', [number('Periods', 'p2')]],
-  [0x16, 'ProTracker Vibrato', [number('Speed', 'p2High'), number('Depth', 'p2Low')]],
-  [0x17, 'ProTracker Volume Slide', PROTRACKER_VOLUME],
-  [0x18, 'ProTracker Glide and Volume', PROTRACKER_VOLUME],
-  [0x19, 'ProTracker Vibrato and Volume', PROTRACKER_VOLUME],
-  [0x1a, 'Pattern Loop', [{ label: 'Rounds', bytes: 'p2', min: 0, max: 15, text: (v) => (v ? `${v} times` : 'Start') }]],
-  [0x1b, 'Step Sample Start', [{ label: 'Blocks of 256 Bytes', bytes: 'p1p2', min: -32768, max: 32767, text: signedText, plain: true }]],
+/**
+ * Every command: its number in the file, its code in the grid, its name and its values. The code is the ProTracker effect
+ * where the command does what that effect does (0 1 2 3 4 5 6 8 9 A B D E6 F); the other commands have a letter of their own.
+ * The grid text, the typed keys, the hover help and the MCP cell text all read this table (and HYBRID_KNOB_CODES below).
+ */
+const COMMANDS: ReadonlyArray<[command: number, code: string, name: string, fields: HybridCommandField[]]> = [
+  [0x01, 'U', 'Slide Up', [number('Step per Tick', 'p1p2')]],
+  [0x02, 'L', 'Slide Down', [number('Step per Tick', 'p1p2')]],
+  [0x03, 'G', 'Slide to Note', [number('Step per Tick', 'p1p2')]],
+  [0x04, 'H', 'Vibrato', [number('Rate', 'p1'), number('Depth', 'p2')]],
+  [0x05, '0', 'Arpeggio', [number('Second Note', 'p1'), number('Third Note', 'p2')]],
+  [0x06, 'V', 'Volume Slide', [number('Up', 'p1'), number('Down', 'p2')]],
+  [0x07, '8', 'Pan', [{ label: 'Position', bytes: 'p2', min: 0, max: 255, text: (v) => hybridValueText(PAN, v, 124) }]],
+  [0x08, 'K', 'Note Cut', [number('Tick', 'p2')]],
+  [0x09, 'W', 'Note Delay', [number('Tick', 'p2')]],
+  [0x0a, '9', 'Sample Offset', [number('Blocks of 256 Bytes', 'p1p2')]],
+  [0x0b, 'B', 'Jump to Order', [number('Order', 'p1p2')]],
+  [0x0c, 'D', 'Pattern Break', [number('Row', 'p2')]],
+  [0x0d, 'F', 'Ticks per Row', [number('Ticks', 'p2', 1)]],
+  [0x0e, 'T', 'Samples per Tick', [number('Samples', 'p1p2', 1)]],
+  [0x12, 'Q', 'Acid Note', [options('Kind', 'p2', ACID_WORDS)]],
+  [0x13, '1', 'ProTracker Slide Up', [number('Periods', 'p2')]],
+  [0x14, '2', 'ProTracker Slide Down', [number('Periods', 'p2')]],
+  [0x15, '3', 'ProTracker Slide to Note', [number('Periods', 'p2')]],
+  [0x16, '4', 'ProTracker Vibrato', [number('Speed', 'p2High'), number('Depth', 'p2Low')]],
+  [0x17, 'A', 'ProTracker Volume Slide', PROTRACKER_VOLUME],
+  [0x18, '5', 'ProTracker Glide and Volume', PROTRACKER_VOLUME],
+  [0x19, '6', 'ProTracker Vibrato and Volume', PROTRACKER_VOLUME],
+  [0x1a, 'E', 'Pattern Loop', [{ label: 'Rounds', bytes: 'p2', min: 0, max: 15, text: (v) => (v ? `${v} times` : 'Start') }]],
+  [0x1b, 'O', 'Step Sample Start', [{ label: 'Blocks of 256 Bytes', bytes: 'p1p2', min: -32768, max: 32767, text: signedText, plain: true }]],
 ];
 
 /* ---- the knobs: parameter numbers of commands 0x10 and 0x11 ---- */
@@ -167,7 +176,7 @@ export function hybridCommandChoices(patch: HybridTrackPatch): HybridCommandChoi
     ({ group: 'Slide a Knob', name: `Slide ${k.name}`, command: HYBRID_SLIDE_PARAMETER, parameter: k.parameter,
       fields: [{ label: 'Step per Tick', bytes: 'p2', min: -128, max: 127, text: signedText, plain: true }] });
   const choices = [
-    ...COMMANDS.map(([command, name, fields]): HybridCommandChoice => ({ group: 'Commands', name, command, fields })),
+    ...COMMANDS.map(([command, , name, fields]): HybridCommandChoice => ({ group: 'Commands', name, command, fields })),
     ...instrument.map(set('Instrument Knobs')),
     ...song.map(set('Song Effects')),
     ...[...instrument, ...song].map(slide),
@@ -262,4 +271,87 @@ export function hybridCellText(words: HybridCommandWords | null, chars: number):
   if (full.length <= chars) return full;
   const room = chars - words.value.length - 3;
   return room < 1 ? full.slice(0, chars - 2) + '..' : `${words.name.slice(0, room).trimEnd()}.. ${words.value}`;
+}
+
+/* ---- the code of a cell: one character for the command, then its parameter bytes in hex, as ProTracker writes an effect ---- */
+
+/** One row of the code table. `wide`: both parameter bytes are shown (4 hex digits), else the second one only (2 digits). */
+export interface HybridCodeRow { command: number; code: string; name: string; wide: boolean }
+
+const HYBRID_KNOB_CODES: readonly HybridCodeRow[] = [
+  { command: HYBRID_SET_PARAMETER, code: 'S', name: 'Set a Knob', wide: true },
+  { command: HYBRID_SLIDE_PARAMETER, code: 'Z', name: 'Slide a Knob', wide: true },
+];
+
+/** The code table, in the order of the command numbers. */
+export const HYBRID_CODE_ROWS: readonly HybridCodeRow[] = [
+  ...COMMANDS.map(([command, code, name, fields]): HybridCodeRow => ({ command, code, name, wide: fields.some((f) => f.bytes === 'p1' || f.bytes === 'p1p2') })),
+  ...HYBRID_KNOB_CODES,
+].sort((a, b) => a.command - b.command);
+
+const ROW_OF_COMMAND = new Map(HYBRID_CODE_ROWS.map((r) => [r.command, r]));
+const ROW_OF_CODE = new Map(HYBRID_CODE_ROWS.map((r) => [r.code, r]));
+
+/** Both bytes are written: the command uses both, the format does not know it, or a byte the player wants empty is not. */
+function codeIsWide(command: number, p1: number, p2: number): boolean {
+  return (ROW_OF_COMMAND.get(command)?.wide ?? true) || p1 !== 0 || (command === HYBRID_PATTERN_LOOP && p2 > 15);
+}
+
+/** The cell as the grid writes it: "A0F", "E63", "S0F40"; "?" for a command number the format does not have; '' for an empty cell. */
+export function hybridCodeText(command: number, p1: number, p2: number): string {
+  if (!command && !p1) return ''; // as hybridCommandWords: p2 alone is no cell
+  const code = ROW_OF_COMMAND.get(command)?.code ?? '?';
+  if (codeIsWide(command, p1, p2)) return code + HEX(p1) + HEX(p2);
+  return command === HYBRID_PATTERN_LOOP ? `E6${p2.toString(16).toUpperCase()}` : code + HEX(p2);
+}
+
+/**
+ * The cell after `key` is typed in it: on the command (`effTyp`) a code of the table, on the first two digits (`effParam`)
+ * or the last two (`effParam2`) a hex digit at `digit` 0 or 1. Null when the key says nothing there: no code of the table,
+ * a digit without a command, a digit behind a two-digit command.
+ */
+export function hybridTypedCode(
+  cell: { effTyp?: number; eff?: number; eff2?: number }, column: 'effTyp' | 'effParam' | 'effParam2', digit: number, key: string,
+): { effTyp: number; eff: number; eff2: number } | null {
+  const command = cell.effTyp ?? 0, p1 = cell.eff ?? 0;
+  const p2 = command || p1 ? cell.eff2 ?? 0 : 0;
+  const k = key.toUpperCase();
+  if (column === 'effTyp') {
+    const row = ROW_OF_CODE.get(k);
+    return row ? { effTyp: row.command, eff: row.wide ? p1 : 0, eff2: row.command === HYBRID_PATTERN_LOOP ? p2 & 15 : p2 } : null;
+  }
+  if (!command || !/^[0-9A-F]$/.test(k)) return null;
+  const d = parseInt(k, 16);
+  const nibble = (v: number): number => (digit === 0 ? (d << 4) | (v & 0x0f) : (v & 0xf0) | d);
+  if (codeIsWide(command, p1, p2)) return column === 'effParam' ? { effTyp: command, eff: nibble(p1), eff2: p2 } : { effTyp: command, eff: p1, eff2: nibble(p2) };
+  if (column === 'effParam2') return null;
+  // E6x: the 6 is part of the code, the digit behind it is the value.
+  if (command === HYBRID_PATTERN_LOOP) return { effTyp: command, eff: 0, eff2: digit === 0 ? p2 : d };
+  return { effTyp: command, eff: 0, eff2: nibble(p2) };
+}
+
+/* ---- acid note (command 0x12) as the accent and slide marks of the flag columns ---- */
+
+type FlagCell = Partial<Record<Td3FlagKey, number>> & { effTyp?: number; eff?: number };
+
+/** The marks of a stored cell: 1 accent, 2 slide, 3 both; 0 for every other cell (an acid note without a mark stays a command). */
+export function hybridAcidOfBytes(command: number, p1: number, p2: number): number {
+  return command === HYBRID_ACID_NOTE && !p1 && p2 >= 1 && p2 <= 3 ? p2 : 0;
+}
+
+/**
+ * The second parameter byte of command 0x12 that the marks of a grid cell stand for; 0 without marks. Null when the file
+ * cannot hold them: a cell has one command, so marks beside another command, or a mark the player does not have
+ * (mute, hammer, tie), are not saved and the export names the cell.
+ */
+export function hybridAcidOfCell(cell: FlagCell): number | null {
+  const acid = (cellHasTd3Flag(cell, TD3_FLAG_ACCENT) ? 1 : 0) | (cellHasTd3Flag(cell, TD3_FLAG_SLIDE) ? 2 : 0);
+  if (TD3_FLAG_KEYS.some((k) => (cell[k] ?? 0) > TD3_FLAG_SLIDE)) return null;
+  return acid && (cell.effTyp || cell.eff) ? null : acid;
+}
+
+/** The words of the marks of a cell, for the hover help and the MCP cell text; '' without marks. */
+export function hybridAcidWords(cell: FlagCell | undefined): string {
+  const acid = (cellHasTd3Flag(cell, TD3_FLAG_ACCENT) ? 1 : 0) | (cellHasTd3Flag(cell, TD3_FLAG_SLIDE) ? 2 : 0);
+  return acid ? ACID_WORDS[acid] : '';
 }
