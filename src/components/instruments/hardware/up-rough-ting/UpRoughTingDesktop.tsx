@@ -7,6 +7,7 @@
  * Not stored yet (no place in the config, hollow ring): the voice patch of a synth pad, bounce.
  * Note Repeat and its Timing are kept in the view (useTingRepeat.ts). Chop to Pads changes the kit through the panel, one undo step.
  * The punch effects are held, not stored: they go to the synth as they are pressed (useTingPunch.ts).
+ * The live loop is not stored either: its plate shows the state the synth reports and sends each press to it.
  * Spec: thoughts/shared/design/up-rough-ting-desktop/spec-2026-12-26.md.
  */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -89,7 +90,24 @@ export interface UpRoughTingDesktopProps {
   onPunch?: (punch: number, pressure: number) => void;
   /** Chop to Pads: the sample of the chosen pad in `parts` equal parts onto the pads after it */
   onChop?: (parts: number) => void;
+  live?: TingLive;
 }
+
+/** The live loop as the synth reports it, and the panel's way to it. */
+export interface TingLive {
+  /** 0 = off, 1 = it plays, 2 = it plays until the next bar line, 3 = the catch waits until a full bar was heard */
+  state: 0 | 1 | 2 | 3;
+  /** the piece that plays: 0 to 4 = the bar, 1/2, 1/4, 1/8, 1/16 */
+  size: number;
+  /** where the piece begins, 0 to 255 of the bar */
+  start: number;
+  /** 1 catches the last bar, 0 lets go at once, 2 lets go on the next bar line */
+  onLive: (state: 0 | 1 | 2) => void;
+  onWindow: (window: { size?: number; start?: number }) => void;
+}
+export const TING_LIVE_STATES = ['Off', 'Playing', 'Leaving on the next bar', 'Waiting until a full bar was heard'] as const;
+export const TING_LIVE_SIZES = ['Whole bar', '1/2 bar', '1/4 bar', '1/8 bar', '1/16 bar'] as const;
+const LIVE_OFF: TingLive = { state: 0, size: 0, start: 0, onLive: () => {}, onWindow: () => {} };
 
 const EFFECT_KNOBS: readonly (readonly [string, string, string, string])[] = [
   ['delayTime', 'Time', 'delayFeedback', 'Feedback'], ['reverbSize', 'Size', 'reverbColour', 'Colour'], ['distortionDrive', 'Drive', 'distortionColour', 'Colour'],
@@ -412,6 +430,27 @@ const PunchPlate: React.FC<{ width: number; onPunch?: (punch: number, pressure: 
   );
 };
 
+/** The live loop: the last bar of the output caught and looped. The words and the lamp follow the synth, never the press. */
+const LivePlate: React.FC<{ width: number; live?: TingLive }> = ({ width, live: { state, size, start, onLive, onWindow } = LIVE_OFF }) => {
+  const words = TING_LIVE_STATES[state];
+  const knob = (cx: number, legend: string) => print(cx, 108, legend, { anchor: 'middle' });
+  return (
+    <Plate width={width} height={120} title="Live loop">
+      <KeyCap x={10} y={30} width={84} height={26} text="Catch" label={`Catch the last bar and loop it. Now: ${words}`} on={state !== 0} onPress={() => onLive(1)} />
+      <KeyCap x={100} y={30} width={84} height={26} text="Leave now" label="Leave the live loop now" onPress={() => onLive(0)} />
+      <KeyCap x={190} y={30} width={100} height={26} text="Leave on the bar" label="Leave the live loop on the next bar line" on={state === 2} onPress={() => onLive(2)} />
+      <RealLamp cx={14} cy={78} r={3} color={TING_ACCENT} lit={state === 1 || state === 2} />
+      <g data-live-state role="status" aria-label={`Live loop: ${words}`}>{wrap(words, 22).map((line, i) => <React.Fragment key={i}>{print(22, 81.5 + i * 12, line)}</React.Fragment>)}</g>
+      <EurorackKnob cx={196} cy={80} radius={10} value={size / (TING_LIVE_SIZES.length - 1)} steps={TING_LIVE_SIZES.length} defaultValue={0} label="Live loop length" look={KNOB_WHITE} paramKey="upRoughTing.live.size"
+        formatValue={(n) => TING_LIVE_SIZES[Math.round(n * (TING_LIVE_SIZES.length - 1))]} onChange={(n) => onWindow({ size: Math.round(n * (TING_LIVE_SIZES.length - 1)) })} />
+      {knob(196, 'Length')}
+      <EurorackKnob cx={256} cy={80} radius={10} value={start / 255} defaultValue={0} label="Live loop start" look={KNOB_WHITE} paramKey="upRoughTing.live.start"
+        formatValue={(n) => `${Math.round(n * 100)}% of the bar`} onChange={(n) => onWindow({ start: Math.round(n * 255) })} />
+      {knob(256, 'Start')}
+    </Plate>
+  );
+};
+
 /** Planned: nothing here reaches the instrument yet. */
 const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: boolean) => void; onChop?: (parts: number) => void }> = ({ width, repeat, onRepeat, onChop }) => {
   const d = useDesk();
@@ -582,7 +621,7 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
   );
 };
 
-export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, waiting = [], onTapPads, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice, onPunch, onChop }) => {
+export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, waiting = [], onTapPads, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice, onPunch, onChop, live }) => {
   /** plan values: no place in the config yet */
   const [local, setLocal] = useState<Record<string, number>>({});
   const [measured, setMeasured] = useState(1300);
@@ -618,7 +657,7 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
 
   // the desk never gets narrower than the width it is drawn for: below it the view scrolls sideways
   const cw = Math.max(TING_DESKTOP_FROM - 40, measured), W = cw - 28;
-  const wide = W >= 1290;
+  const wide = W >= 1290 + 308; // the live loop plate stands beside the punch plate in both layouts
   const bw = Math.floor((W - 3 * 8) / 4), pw = Math.floor((bw - 26) / 3);
   const group = Math.floor(pad / TING_GROUP_PADS);
   const litPads = TING_KEY_PLACES.flatMap((place, front) => ((sounding[group] ?? 0) >> place & 1 ? [front] : []));
@@ -653,8 +692,9 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
             <EffectPlate width={W} />
             {wide ? (
               <div className="flex flex-wrap gap-2">
-                <KeysPlate width={W - 500 - 270 - 16} onKeys={onKeys} onNote={onNote} />
+                <KeysPlate width={W - 500 - 300 - 270 - 24} onKeys={onKeys} onNote={onNote} />
                 <PunchPlate width={500} onPunch={onPunch} />
+                <LivePlate width={300} live={live} />
                 <ToolsPlate width={270} repeat={repeat} onRepeat={setRepeat} onChop={onChop} />
               </div>
             ) : (
@@ -664,7 +704,8 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
                   <ToolsPlate width={300} repeat={repeat} onRepeat={setRepeat} onChop={onChop} />
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <PunchPlate width={W} onPunch={onPunch} />
+                  <PunchPlate width={W - 300 - 8} onPunch={onPunch} />
+                  <LivePlate width={300} live={live} />
                 </div>
               </>
             )}

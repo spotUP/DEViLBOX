@@ -114,6 +114,8 @@ export interface UpRoughTingFrontProps {
   onGroup: (group: number) => void;
   onMode: (mode: TingMode) => void;
   onPad: (pad: number, down: boolean) => void;
+  /** The pads punch in effects now: the name of each pad's punch in pad order, '' for a pad that has none. */
+  punches?: readonly string[];
   onFaderTarget: (target: number) => void;
   onChoosingTarget: (on: boolean) => void;
   onKeys: (on: boolean) => void;
@@ -346,7 +348,7 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
               {print(cx - 4, LIGHT_ROWS[row] + 4, target, PANEL_INK, 'start')}
               {p.choosingTarget
                 ? <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}: fader moves ${target}`} text={face} big={face.length === 1} top ink={face === 'Enter' ? ACCENT : undefined} color={WHITE} pressed={p.faderTarget === i} onPress={() => p.onFaderTarget(i)} />
-                : <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}`} text={face} big={face.length === 1} top ink={face === 'Enter' ? ACCENT : undefined} color={WHITE} onHold={(down) => p.onPad(i, down)} />}
+                : <Cap cx={cx} cy={ROWS[row + 1]} label={p.punches ? `Pad ${name}: ${p.punches[i] ? `${p.punches[i]}, hold to punch in` : 'no punch effect'}` : `Pad ${name}`} text={face} big={face.length === 1} top ink={face === 'Enter' ? ACCENT : undefined} color={WHITE} onHold={(down) => p.onPad(i, down)} />}
               {p.chosenPad === i && !p.choosingTarget && <rect data-chosen-pad={name} x={cx - PAD / 2 - 2} y={ROWS[row + 1] - PAD / 2 - 2} width={PAD + 4} height={PAD + 4} rx={4} fill="none" stroke={ACCENT} strokeWidth={2} style={{ pointerEvents: 'none' }} />}
             </g>
           );
