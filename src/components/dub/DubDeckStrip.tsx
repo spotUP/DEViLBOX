@@ -26,6 +26,7 @@ import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { ChevronDown, ChevronUp, Play, Settings } from 'lucide-react';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getActiveBpm } from '@/engine/dub/DubActions';
@@ -1827,11 +1828,15 @@ export const DubDeckStrip: React.FC = () => {
          deck reflowed (owner 2026-12-17: "scrollbars ... pop up from time to time"). */
       contentClassName={
 foldedIntoBar ? 'hidden' : deckHidden
-          ? 'flex items-center px-2 py-0.5 border-t border-dark-border font-mono'
+          ? 'flex items-center gap-x-2 px-2 py-0.5 border-t border-dark-border font-mono'
           : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] max-h-[75cqh] gap-1.5 px-2 py-1.5'
       }
     >
-      {deckHidden ? (
+      {/* Move, pop out and hide sit in the deck's own bar, in the title's row: a group
+          beside the bar started at the strip's top edge, above the bar's top border and
+          padding, so it never shared the title's middle (owner 2026-12-27). */}
+      {deckHidden ? (<>
+        <PanelBarButtons />
         <Button
           variant="ghost"
           size="sm"
@@ -1842,7 +1847,7 @@ foldedIntoBar ? 'hidden' : deckHidden
         >
           Dub Deck
         </Button>
-      ) : (<>
+      </>) : (<>
       {/* Header row */}
       {/* The header row.
           It had no `flex-wrap`, and its parent scrolls vertically only, so on a
@@ -1854,6 +1859,7 @@ foldedIntoBar ? 'hidden' : deckHidden
           order already runs most-used first, so what wraps is what is reached
           for least. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <PanelBarButtons />
         <Button
           variant="ghost"
           size="sm"

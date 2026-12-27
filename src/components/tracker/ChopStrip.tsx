@@ -9,6 +9,7 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { Lock, Unlock } from 'lucide-react';
 import { chopRotate, chopShuffle, chopToggleLock, useChopRange } from '@hooks/tracker/useChopRange';
 import { chopStepLaneHit } from '@engine/keyboard/commands/chop';
@@ -31,6 +32,8 @@ export const ChopStrip: React.FC = () => {
 
   return (
     <div className="flex items-center gap-3 px-2 py-1 bg-dark-bgSecondary border-t border-dark-border text-[10px] font-mono text-text-secondary">
+      {/* In the bar's own centred row, like the Dub Deck: a group beside the bar sat at the strip's top edge. */}
+      <PanelBarButtons />
       <div className="flex flex-col gap-1 min-w-[96px]">
         <span className="text-text-primary">Chop</span>
         <span className="text-text-muted">{label}</span>
