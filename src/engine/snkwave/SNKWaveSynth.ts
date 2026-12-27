@@ -82,6 +82,11 @@ export class SNKWaveSynth extends MAMEBaseSynth {
     });
   }
 
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.writeKeyLevel(midi, level, time);
+  }
+
   protected writeWavetableSelect(index: number): void {
     if (!this.workletNode || this._disposed) return;
     this.post({

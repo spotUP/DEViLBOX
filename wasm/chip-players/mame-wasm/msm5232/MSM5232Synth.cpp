@@ -275,6 +275,15 @@ public:
         }
     }
 
+    /** The level of the newest voice on this key (one in each group when a key plays both), as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        uint32_t newest = 0;
+        for (int ch = 0; ch < 8; ch++) if (m_channelNote[ch] == note) newest = std::max<uint32_t>(newest, m_channelAge[ch]);
+        for (int ch = 0; ch < 8; ch++) {
+            if (m_channelNote[ch] == note && m_channelAge[ch] == newest) m_channelVelocity[ch] = std::clamp(velocity, 0, 127) / 127.0f;
+        }
+    }
+
     void noteOff(int midiNote) {
         // One voice per key, or one in each group when every key plays both
         if (m_assign == 3) {
@@ -954,6 +963,7 @@ EMSCRIPTEN_BINDINGS(MSM5232Module) {
         .function("process", &MSM5232Synth::process)
         .function("noteOn", &MSM5232Synth::noteOn)
         .function("noteOff", &MSM5232Synth::noteOff)
+        .function("setNoteVolume", &MSM5232Synth::setNoteVolume)
         .function("allNotesOff", &MSM5232Synth::allNotesOff)
         .function("setParameter", &MSM5232Synth::setParameter)
         .function("getParameter", &MSM5232Synth::getParameter)

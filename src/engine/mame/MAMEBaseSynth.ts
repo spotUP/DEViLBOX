@@ -530,6 +530,12 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     this.workletNode?.port.postMessage({ type: 'noteOff', note, time });
   }
 
+  /** The body of setKeyLevel for a chip whose shim has setNoteVolume. Only those chips have a setKeyLevel: ToneEngine asks for it. */
+  protected writeKeyLevel(midi: number, level: number, time: number): void {
+    if (!this.workletNode || this._disposed) return;
+    this.workletNode.port.postMessage({ type: 'setNoteVolume', note: midi, velocity: Math.floor(level * 127), time });
+  }
+
   /**
    * Write frequency to chip: the sounding note is bent from its own pitch, the one pitch input the chip wrappers have.
    * Chips with a direct pitch message override this.

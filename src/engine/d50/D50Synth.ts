@@ -93,6 +93,8 @@ export class D50Synth implements DevilboxSynth {
   /** Key Transpose in semitones, and the key each played note was sent as. */
   private transpose = 0;
   private soundingKeys = new Map<number, number>();
+  /** The key the newest note of each played pitch was sent as, on any channel. */
+  private newestKeys = new Map<number, number>();
 
   /** The MIDI channel of the next key or release, 1 to 16; 0 is none. Tracker channel 1 is MIDI channel 1. */
   private channel = 0;
@@ -117,6 +119,7 @@ export class D50Synth implements DevilboxSynth {
     const { slot, key } = this.keyOf(toMidi(note));
     const channel = this.channel;
     this.soundingKeys.set(slot, key);
+    this.newestKeys.set(slot % 128, key);
     this.whenReady(() => this.send({
       type: 'noteOn', note: key, velocity: Math.max(1, Math.min(127, Math.round(velocity * 127))), channel, time,
     }));
@@ -128,6 +131,12 @@ export class D50Synth implements DevilboxSynth {
     const key = this.soundingKeys.get(slot) ?? now;
     const channel = this.channel;
     this.whenReady(() => this.send({ type: 'noteOff', note: key, channel, time }));
+  }
+
+  /** One key's level (the engine has a gain per voice), so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    const key = this.newestKeys.get(midi);
+    if (key !== undefined) this.whenReady(() => this.send({ type: 'noteLevel', note: key, level, time }));
   }
 
   triggerAttackRelease(note: string | number, duration: string | number = 0.5, time?: number, velocity = 0.8): void {

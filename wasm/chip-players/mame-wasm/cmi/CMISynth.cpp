@@ -1130,7 +1130,6 @@ public:
 
         v.active = true;
         v.midi_note = midiNote;
-        v.velocity = velocity / 127.0;
         v.in_release = false;
 
         // Convert MIDI note to CMI pitch/octave registers
@@ -1163,7 +1162,7 @@ public:
 
         v.pitch = bestPitch;
         v.octave = bestOct;
-        v.vol_latch = (uint8_t)(m_globalVolume * v.velocity);
+        setVelocity(v, velocity);
         v.flt_latch = m_globalFilterCutoff;
         v.ws = m_globalWaveSelect;
         v.wave_hold = tuned;
@@ -1204,6 +1203,18 @@ public:
         v.ptm.set_g1(0);
         v.ptm.set_g2(0);
         v.ptm.set_g3(0);
+    }
+
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        for (CMI01A& v : m_voices) {
+            if (v.active && v.midi_note == note) setVelocity(v, std::clamp(velocity, 0, 127));
+        }
+    }
+
+    void setVelocity(CMI01A& v, int velocity) {
+        v.velocity = velocity / 127.0;
+        v.vol_latch = (uint8_t)(m_globalVolume * v.velocity);
     }
 
     void noteOff(int midiNote) {
@@ -1466,6 +1477,7 @@ EMSCRIPTEN_BINDINGS(CMISynth) {
         .function("noteOn", &CMISynth::noteOn)
         .function("setSampleOffset", &CMISynth::setSampleOffset)
         .function("noteOff", &CMISynth::noteOff)
+        .function("setNoteVolume", &CMISynth::setNoteVolume)
         .function("allNotesOff", &CMISynth::allNotesOff)
         .function("phaseReset", &CMISynth::phaseReset)
         .function("setParameter", &CMISynth::setParameter)

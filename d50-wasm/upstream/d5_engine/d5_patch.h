@@ -115,6 +115,7 @@ public:
         }
         voices_[slot].bind_lfos(lfo_);
         voices_[slot].note_on(spec_.voice, note & 127, velocity, sr_);   // DEViLBOX: see Patch::kRepeatKey
+        gain_[slot] = 1.0f;   // DEViLBOX
         note_[slot] = note;
         active_[slot] = true;
         key_[slot] = true;
@@ -123,6 +124,15 @@ public:
             if (i != slot && active_[i]) ++age_[i];
         }
         return true;
+    }
+
+    // DEViLBOX: gain of the newest voice on a key until its next strike, before the tone's equalizer and chorus.
+    void set_note_gain(int note, float gain) {
+        int newest = -1;
+        for (int i = 0; i < kVoices; ++i) {
+            if (active_[i] && note_[i] == note && (newest < 0 || age_[i] < age_[newest])) newest = i;
+        }
+        if (newest >= 0) gain_[newest] = gain;
     }
 
     // cut: the solo modes replace the old note rather than release it --
@@ -177,7 +187,7 @@ public:
         float sum = 0.0f;
         for (int i = 0; i < kVoices; ++i) {
             if (!active_[i]) continue;
-            sum += voices_[i].next();
+            sum += voices_[i].next() * gain_[i];   // DEViLBOX: see set_note_gain
             if (!voices_[i].active()) active_[i] = false;
         }
         chorus_.process(eq_.process(sum), l, r);
@@ -290,6 +300,7 @@ private:
     }
 
     Voice voices_[kVoices]{};
+    float gain_[kVoices] = {};      // DEViLBOX
     int limit_ = kVoices;           // slots the key mode grants this tone
     uint8_t free_q_[kVoices] = {};
     int q_head_ = 0;
@@ -455,6 +466,13 @@ public:
         if (side != 0) { lower_later(key, 0.0f, false, false); return; }
         upper_.note_off(key);
         if (key == solo_note_[0]) solo_note_[0] = -1;
+    }
+
+    // DEViLBOX: a sounding key's gain on both tones.
+    // shortcut: misses a Lower voice still in its 128-sample lag and later Chase repeats; keep the gain per key if heard.
+    void set_note_gain(int note, float gain) {
+        upper_.set_note_gain(note, gain);
+        lower_.set_note_gain(note, gain);
     }
 
     // Mono fold is the L/MONO jack again: the left side as it ships. In the

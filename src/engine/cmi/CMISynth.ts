@@ -137,6 +137,11 @@ export class CMISynth extends MAMEBaseSynth {
     });
   }
 
+  /** One key's level, so the other channels' notes keep theirs. */
+  setKeyLevel(midi: number, level: number, time: number): void {
+    this.writeKeyLevel(midi, level, time);
+  }
+
   // ===========================================================================
   // CMI-Specific Methods
   // ===========================================================================

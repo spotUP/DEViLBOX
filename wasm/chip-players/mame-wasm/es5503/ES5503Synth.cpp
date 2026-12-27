@@ -325,7 +325,8 @@ public:
 
         // Set up the oscillator
         osc.midiNote = midiNote;
-        osc.targetVol = static_cast<uint8_t>((velocity / 127.0f) * 255);
+        m_keyOsc[midiNote & 127] = static_cast<uint8_t>(oscNum);
+        osc.targetVol = volumeOf(velocity);
         osc.volEnvelope = 0;
         osc.releasing = false;
         osc.attackRate = 1.0f / (m_default_attack * m_sample_rate);
@@ -345,6 +346,18 @@ public:
         osc.accumulator = 0;
         osc.vol = 0;  // Will ramp up via envelope
     }
+
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        auto& osc = m_oscillators[m_keyOsc[note & 127]];
+        if (osc.midiNote != note) return;
+        osc.targetVol = volumeOf(std::clamp(velocity, 0, 127));
+        if (osc.partner >= 0) m_oscillators[osc.partner].targetVol = osc.targetVol;
+    }
+
+    static uint8_t volumeOf(int velocity) { return static_cast<uint8_t>((velocity / 127.0f) * 255); }
+
+    uint8_t m_keyOsc[128] = {};     // the oscillator each key was last given
 
     void noteOff(int midiNote) {
         for (int i = 0; i < m_oscsenabled; i++) {
@@ -863,6 +876,7 @@ EMSCRIPTEN_BINDINGS(ES5503Synth_bindings) {
         // MIDI interface
         .function("noteOn", &devilbox::ES5503Synth::noteOn)
         .function("noteOff", &devilbox::ES5503Synth::noteOff)
+        .function("setNoteVolume", &devilbox::ES5503Synth::setNoteVolume)
         .function("allNotesOff", &devilbox::ES5503Synth::allNotesOff)
         .function("phaseReset", &devilbox::ES5503Synth::phaseReset)
         .function("controlChange", &devilbox::ES5503Synth::controlChange)

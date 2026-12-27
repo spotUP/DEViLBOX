@@ -225,6 +225,15 @@ public:
         loadWaveformPreset(v, m_currentPreset);
     }
 
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        decltype(&m_voices[0]) newest = nullptr;
+        for (auto& v : m_voices) {
+            if (v.active && v.midiNote == note && (!newest || v.age > newest->age)) newest = &v;
+        }
+        if (newest) newest->velocity = std::clamp(velocity, 0, 127);
+    }
+
     void noteOff(int midiNote) {
         for (int v = 0; v < NUM_VOICES; v++) {
             if (m_voices[v].midiNote == midiNote && !m_voices[v].releasing) {
@@ -483,6 +492,7 @@ EMSCRIPTEN_BINDINGS(SNKWaveModule) {
         .function("process", &SNKWaveSynth::process)
         .function("noteOn", &SNKWaveSynth::noteOn)
         .function("noteOff", &SNKWaveSynth::noteOff)
+        .function("setNoteVolume", &SNKWaveSynth::setNoteVolume)
         .function("allNotesOff", &SNKWaveSynth::allNotesOff)
         .function("setParameter", &SNKWaveSynth::setParameter)
         .function("getParameter", &SNKWaveSynth::getParameter)

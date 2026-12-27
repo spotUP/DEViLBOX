@@ -376,6 +376,7 @@ public:
         }
 
         int voiceIdx = allocateVoice();
+        keyVoice_[note & 127] = static_cast<uint8_t>(voiceIdx);
         TIAVoice& v = voices_[voiceIdx];
 
         v.reset();
@@ -402,6 +403,12 @@ public:
         v.env_release_rate = 20.0f * envScale;   // Medium release
         v.env_level = 0.0f;
         v.env_stage = 0;
+    }
+
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        TIAVoice& v = voices_[keyVoice_[note & 127]];
+        if (v.active && v.midi_note == note) v.velocity = std::clamp(velocity, 0, 127) / 127.0f;
     }
 
     void noteOff(int note) {
@@ -557,6 +564,7 @@ private:
     // ========================================================================
 
     TIAVoice voices_[NUM_VOICES];
+    uint8_t keyVoice_[128] = {};    // the voice each key was last given
     float sampleRate_ = 44100.0f;
     double rateRatio_ = 0.0;
     float volume_ = 0.8f;
@@ -587,6 +595,7 @@ EMSCRIPTEN_BINDINGS(TIAModule) {
         .function("initialize", &TIASynth::initialize)
         .function("noteOn", &TIASynth::noteOn)
         .function("noteOff", &TIASynth::noteOff)
+        .function("setNoteVolume", &TIASynth::setNoteVolume)
         .function("allNotesOff", &TIASynth::allNotesOff)
         .function("setParameter", &TIASynth::setParameter)
         .function("controlChange", &TIASynth::controlChange)

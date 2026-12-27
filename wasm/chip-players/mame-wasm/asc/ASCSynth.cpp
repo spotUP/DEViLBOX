@@ -248,6 +248,13 @@ public:
         v->env.trigger();
     }
 
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        for (int i = 0; i < NUM_VOICES; i++) {
+            if (voices_[i].active && voices_[i].midiNote == note) voices_[i].velocity = std::clamp(velocity, 0, 127) / 127.0f;
+        }
+    }
+
     void noteOff(int note) {
         for (int i = 0; i < NUM_VOICES; i++) {
             if (voices_[i].active && voices_[i].midiNote == note) {
@@ -736,6 +743,7 @@ EMSCRIPTEN_BINDINGS(ASCModule) {
         .function("initialize", &ASCSynth::initialize)
         .function("noteOn", &ASCSynth::noteOn)
         .function("noteOff", &ASCSynth::noteOff)
+        .function("setNoteVolume", &ASCSynth::setNoteVolume)
         .function("allNotesOff", &ASCSynth::allNotesOff)
         .function("setWaveform", &ASCSynth::setWaveform)
         .function("phaseReset", &ASCSynth::phaseReset)

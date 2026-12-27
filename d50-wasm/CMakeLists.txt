@@ -27,6 +27,7 @@ set(EXPORTED_FUNCTIONS
   "_d50_get_byte"
   "_d50_note_on"
   "_d50_note_off"
+  "_d50_note_level"
   "_d50_all_notes_off"
   "_d50_set_sustain"
   "_d50_set_bend"

@@ -7,6 +7,7 @@
 - Changed here on 2026-12-25, each place marked `DEViLBOX` (every other line is unmodified):
   - `d5_voice.h`, `d5_patch.h`: `set_tune`, a pitch factor for Master Tune
   - `d5_patch.h`: `tone_note_on`, `tone_note_off` and `kRepeatKey` (one tone alone), `PatchSpec::separate`
+  - `d5_patch.h`: `set_note_gain`, the gain of one sounding key (2026-12-27)
   - `d5_patch_map.h`: key modes 7 and 8 are true Separate (a tone per MIDI channel), not a split with a solo Lower
 
 No Roland ROM data is in this folder. `../src/d5_pcm_table.h` is made from `d5_sample_table.json` by

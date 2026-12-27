@@ -322,6 +322,11 @@ void d50_note_off(D50* d, int note, int channel) {
     }
 }
 
+/* Linear gain 0..1 of a sounding key, 1 at every strike: a patch may ignore velocity, so this does not go through it */
+void d50_note_level(D50* d, int note, float level) {
+    d->patch.set_note_gain(note, level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level);
+}
+
 void d50_set_sustain(D50* d, int on) {
     d->pedal = on != 0;
     if (on) return;

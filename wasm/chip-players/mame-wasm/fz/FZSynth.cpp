@@ -311,6 +311,13 @@ public:
         v.sample = v.sample_last = 0;
     }
 
+    /** The level of the newest voice on this key, as if struck at this velocity, without a new attack. */
+    void setNoteVolume(int note, int velocity) {
+        for (int i = 0; i < MAX_POLY; i++) {
+            if (m_voices[i].active && m_voices[i].midi_note == note) m_voices[i].velocity = std::clamp(velocity, 0, 127) / 127.0f;
+        }
+    }
+
     void noteOff(int note) {
         for (int i = 0; i < MAX_POLY; i++) {
             if (m_voices[i].active && m_voices[i].midi_note == note && !m_voices[i].in_release) {
@@ -558,6 +565,7 @@ EMSCRIPTEN_BINDINGS(FZSynth) {
         .function("noteOn", &FZSynth::noteOn)
         .function("setSampleOffset", &FZSynth::setSampleOffset)
         .function("noteOff", &FZSynth::noteOff)
+        .function("setNoteVolume", &FZSynth::setNoteVolume)
         .function("allNotesOff", &FZSynth::allNotesOff)
         .function("setParameter", &FZSynth::setParameter)
         .function("controlChange", &FZSynth::controlChange)
