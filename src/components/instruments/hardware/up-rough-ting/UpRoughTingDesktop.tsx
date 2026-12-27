@@ -4,8 +4,8 @@
  * the four group strips, the main effect, the output and the editor of the chosen pad are on the desk at once.
  * Props in, events out: the panel owns the config, the chosen pad and the notes. Every control of the parameter table
  * reads and writes the config through the kit, so both views show one state.
- * Not stored yet (no place in the config, hollow ring): the voice patch of a synth pad, bounce.
- * Note Repeat and its Timing are kept in the view (useTingRepeat.ts). Chop to Pads changes the kit through the panel, one undo step.
+ * Not stored yet (no place in the config, hollow ring): the voice patch of a synth pad.
+ * Note Repeat and its Timing are kept in the view (useTingRepeat.ts). Chop to Pads and Bounce to Pad change the kit through the panel, one undo step each.
  * The punch effects are held, not stored: they go to the synth as they are pressed (useTingPunch.ts).
  * The live loop is not stored either: its plate shows the state the synth reports and sends each press to it.
  * Spec: thoughts/shared/design/up-rough-ting-desktop/spec-2026-12-26.md.
@@ -31,7 +31,7 @@ import {
 import { tingPlots, tingTrim } from '@components/instruments/curves/upRoughTingCurves';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
 import {
-  TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingEffectOn, tingSoundOf, tingValue, withOnlyTingEffect, withTingChop, withTingEffect, withTingKeys, withTingValue,
+  TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingEffectOn, tingSoundOf, tingValue, withOnlyTingEffect, withTingBounce, withTingChop, withTingEffect, withTingKeys, withTingValue,
 } from '@/engine/upRoughTing/upRoughTingKit';
 import { TING_SYNTH_CONTROLS, TING_SYNTH_GROUPS, TING_SYNTH_NAMES, tingSynthControl, tingSynthKnob } from '@/engine/upRoughTing/upRoughTingSynths';
 
@@ -90,6 +90,8 @@ export interface UpRoughTingDesktopProps {
   onPunch?: (punch: number, pressure: number) => void;
   /** Chop to Pads: the sample of the chosen pad in `parts` equal parts onto the pads after it */
   onChop?: (parts: number) => void;
+  /** Bounce to Pad: the chosen pad, printed with the main effects and their tails, as a new sample on an empty pad */
+  onBounce?: () => void;
   live?: TingLive;
 }
 
@@ -453,13 +455,13 @@ const LivePlate: React.FC<{ width: number; live?: TingLive }> = ({ width, live: 
   );
 };
 
-/** Planned: nothing here reaches the instrument yet. */
-const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: boolean) => void; onChop?: (parts: number) => void }> = ({ width, repeat, onRepeat, onChop }) => {
+const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: boolean) => void; onChop?: (parts: number) => void; onBounce?: () => void }> = ({ width, repeat, onRepeat, onChop, onBounce }) => {
   const d = useDesk();
-  const [armed, setArmed] = useState('');
   const [parts, setParts] = useState(8);
   const second = Math.max(168, width - 106), name = d.name(d.pad);
-  const arm = (what: string) => setArmed((a) => (a === what ? '' : what));
+  // the same function as the bounce itself: the key says beforehand which pad gets the print, or why none does
+  const bounce = withTingBounce(d.config, d.pad);
+  const lands = bounce.problem ?? `The print goes to ${tingPadName(bounce.pad)}`;
   // the same function as the chop itself: the plate says beforehand which pads it fills, or why it cannot
   const chop = withTingChop(d.config, d.pad, parts);
   const fills = chop.problem ?? `Fills ${tingPadName(chop.pads[0])} to ${tingPadName(chop.pads[parts - 1])}`;
@@ -467,7 +469,7 @@ const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: bool
     <Plate width={width} height={120} title="Pad tools">
       <KeyCap x={10} y={30} width={92} height={26} text="Note Repeat" label="Note repeat: a held pad repeats at the Timing, in time with the song" on={repeat} onPress={() => onRepeat(!repeat)} />
       <Dial id={REPEAT_TIMING} cx={130} cy={42} r={10} />
-      <KeyCap x={second} y={30} width={96} height={26} text="Bounce to Pad" label={`Bounce ${name} with its effect to a pad: then click the pad`} on={armed === 'bounce'} quiet onPress={() => arm('bounce')} />
+      <KeyCap x={second} y={30} width={96} height={26} text="Bounce to Pad" label={`Bounce ${name} to a pad: its sound with the main effects and their tails becomes a new sample on an empty pad, which plays it dry. ${lands}`} onPress={() => onBounce?.()} />
       <KeyCap x={10} y={75} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in ${parts} equal parts onto the pads after it. ${fills}`} onPress={() => onChop?.(parts)} />
       {CHOP_PARTS.map((n, i) => <KeyCap key={n} x={108 + i * 21} y={75} width={17} height={26} text={String(n)} label={`Chop in ${n} parts`} on={parts === n} onPress={() => setParts(n)} />)}
       <g data-chop-fills>{print(10, 115, fills)}</g>
@@ -622,7 +624,7 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
   );
 };
 
-export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, waiting = [], onTapPads, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice, onPunch, onChop, live }) => {
+export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, change, pad, onChoosePad, sounding, waiting = [], onTapPads, onPad, onNote, onKeys, onSoundList, onLoad, display, playing, recording, voice, onPunch, onChop, onBounce, live }) => {
   /** plan values: no place in the config yet */
   const [local, setLocal] = useState<Record<string, number>>({});
   const [measured, setMeasured] = useState(1300);
@@ -695,13 +697,13 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
                 <KeysPlate width={W - 500 - 300 - 270 - 24} onKeys={onKeys} onNote={onNote} />
                 <PunchPlate width={500} onPunch={onPunch} />
                 <LivePlate width={300} live={live} />
-                <ToolsPlate width={270} repeat={repeat} onRepeat={setRepeat} onChop={onChop} />
+                <ToolsPlate width={270} repeat={repeat} onRepeat={setRepeat} onChop={onChop} onBounce={onBounce} />
               </div>
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
                   <KeysPlate width={W - 300 - 8} onKeys={onKeys} onNote={onNote} />
-                  <ToolsPlate width={300} repeat={repeat} onRepeat={setRepeat} onChop={onChop} />
+                  <ToolsPlate width={300} repeat={repeat} onRepeat={setRepeat} onChop={onChop} onBounce={onBounce} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <PunchPlate width={W - 300 - 8} onPunch={onPunch} />

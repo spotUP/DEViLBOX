@@ -18,7 +18,7 @@ const BLOCKS: readonly UpRoughTingBlock[] = ['pad', 'group', 'master', 'synth'];
 const ROWS = BLOCKS.flatMap((block) => UP_ROUGH_TING_PARAMS[block].map((p) => `${block}.${p.key}`)).filter((row) => row !== 'master.tempo');
 
 let config: UpRoughTingConfig = {};
-const calls = { choose: vi.fn(), pad: vi.fn(), tap: vi.fn(), note: vi.fn(), keys: vi.fn(), list: vi.fn(), load: vi.fn(), chop: vi.fn() };
+const calls = { choose: vi.fn(), pad: vi.fn(), tap: vi.fn(), note: vi.fn(), keys: vi.fn(), list: vi.fn(), load: vi.fn(), chop: vi.fn(), bounce: vi.fn() };
 const voice: UpRoughTingDesktopProps['voice'] = {
   preset: 0, slot: 1, playing: false, microphone: false, shaking: false, level: 0.5, handle: 0,
   onPreset: () => {}, onSlot: () => {}, onPlay: () => {}, onMicrophone: () => {}, onShake: () => {}, onLevel: () => {}, onHandle: () => {},
@@ -31,7 +31,7 @@ const Desk: React.FC<{ start: UpRoughTingConfig; sounding?: readonly number[]; w
   const [pad, setPad] = useState(0);
   useEffect(() => { config = now; }, [now]);
   return <UpRoughTingDesktop config={now} change={(edit) => setNow(edit)} pad={pad} onChoosePad={(p) => { calls.choose(p); setPad(p); }} sounding={sounding} waiting={waiting} onTapPads={calls.tap}
-    onPad={calls.pad} onNote={calls.note} onKeys={calls.keys} onSoundList={calls.list} onLoad={calls.load} onChop={calls.chop} display={display} playing={false} recording={false} voice={voice} />;
+    onPad={calls.pad} onNote={calls.note} onKeys={calls.keys} onSoundList={calls.list} onLoad={calls.load} onChop={calls.chop} onBounce={calls.bounce} display={display} playing={false} recording={false} voice={voice} />;
 };
 const rowsOf = (container: HTMLElement): Set<string> => new Set([...container.querySelectorAll('[data-row]')].map((el) => el.getAttribute('data-row')!));
 /** The rows that carry the hollow ring: the row of the nearest control around each ring. */
@@ -349,6 +349,19 @@ describe('Up Rough Ting desktop view: pad tools and output', () => {
     cleanup();
     render(<Desk start={SYNTH_PAD} />);
     expect(tools().textContent).toContain('A synth pad has no sample to chop');
+  });
+
+  it('Bounce to Pad says which pad gets the print, or why none does, and asks the panel for the bounce', () => {
+    render(<Desk start={SAMPLE_PAD} />);
+    // the chosen pad is the lowest of group A and holds the sample: the first empty pad is the one after it
+    const key = screen.getByRole('button', { name: /^Bounce one to a pad: its sound with the main effects and their tails becomes a new sample on an empty pad/ });
+    expect(key.getAttribute('aria-label') ?? key.textContent).toContain('The print goes to A 0');
+    expect(key.querySelector('title')?.textContent ?? '').not.toContain('no sound yet');
+    fireEvent.click(key);
+    expect(calls.bounce).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(<Desk start={{ sounds: [SOUND] }} />);
+    expect(screen.getByRole('button', { name: /^Bounce .* No sound on this pad$/ })).toBeTruthy();
   });
 
   it('Note Repeat: a held pad repeats at the Timing at the song tempo, and stops when it is let go, cancelled, or the focus is lost', () => {

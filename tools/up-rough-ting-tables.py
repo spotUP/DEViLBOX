@@ -74,6 +74,6 @@ with open(os.path.join(ROOT, "up-rough-ting/core/ur_curves.h"), "w") as f:
     ):
         f.write(f"/* {note} */\nstatic const {kind} {name}[{len(values)}] = {{\n{rows(values)}\n}};\n")
 with open(os.path.join(ROOT, "src/engine/upRoughTing/upRoughTingTables.ts"), "w") as f:
-    f.write(f"/** {HEAD}\n * Attack and Release, 0 to 255, to the time byte of the Hybrid core: the tables of up-rough-ting/core/ur_curves.h. */\n")
-    for name, values in (("TING_ATTACK", attack), ("TING_RELEASE", release), ("TING_KEY_RELEASE", key_release)):
+    f.write(f"/** {HEAD}\n * Attack and Release, 0 to 255, to the time byte of the Hybrid core, and Amplitude, 0 to 200, 16384 = the sound as it is: the tables of up-rough-ting/core/ur_curves.h. */\n")
+    for name, values in (("TING_ATTACK", attack), ("TING_RELEASE", release), ("TING_KEY_RELEASE", key_release), ("TING_LEVEL", level)):
         f.write(f"export const {name}: readonly number[] = [\n{rows(values)},\n];\n")

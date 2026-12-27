@@ -49,7 +49,7 @@ function loopStart(config: UpRoughTingConfig, block: UpRoughTingBlock, index: nu
   const pad = config.pad?.[index], sound = pad?.playMode === TING_PLAY_LOOP ? config.sounds?.find((s) => s.number === pad.sound) : undefined;
   if (!sound) return undefined;
   if (key === 'timeMode') return TIME_TEMPO;
-  const left = framesOf(sound) - (pad?.trimStart ?? 0), frames = Math.min(pad?.trimLength || left, left);
+  const left = tingFrames(sound) - (pad?.trimStart ?? 0), frames = Math.min(pad?.trimLength || left, left);
   if (!(frames > 0)) return undefined;
   const oneBeat = 60 * sound.rate / frames, { min, max } = tingParam('pad', key)!;
   let tempo = oneBeat * 100 * 2 ** Math.round(Math.log2(useTransportStore.getState().bpm / oneBeat));
@@ -59,7 +59,7 @@ function loopStart(config: UpRoughTingConfig, block: UpRoughTingBlock, index: nu
 }
 
 const bytesIn = (base64: string): number => base64.length / 4 * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
-const framesOf = (sound: UpRoughTingSound): number => Math.floor(bytesIn(sound.pcm) / 2 / sound.channels);
+export const tingFrames = (sound: UpRoughTingSound): number => Math.floor(bytesIn(sound.pcm) / 2 / sound.channels);
 
 export const tingSoundOf = (config: UpRoughTingConfig, pad: number): UpRoughTingSound | undefined =>
   config.sounds?.find((s) => s.number === tingValue(config, 'pad', pad, 'sound'));
@@ -68,7 +68,7 @@ export const tingSoundOf = (config: UpRoughTingConfig, pad: number): UpRoughTing
 export function tingRange(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string): [min: number, max: number] {
   if (block === 'pad' && (key === 'trimStart' || key === 'trimLength')) {
     const sound = tingSoundOf(config, index);
-    return [0, sound ? framesOf(sound) : 0];
+    return [0, sound ? tingFrames(sound) : 0];
   }
   const p = tingParam(block, key);
   return p ? [p.min, p.max] : [0, 0];
@@ -111,7 +111,7 @@ export function tingPosition(config: UpRoughTingConfig, block: UpRoughTingBlock,
 export interface OpenTingPack { pack: TingPack; numbers: readonly number[] }
 
 const isPackSound = (s: UpRoughTingSound, sound: TingPackSound): boolean =>
-  s.name === sound.name && s.rate === sound.rate && s.channels === sound.channels && framesOf(s) === sound.frames;
+  s.name === sound.name && s.rate === sound.rate && s.channels === sound.channels && tingFrames(s) === sound.frames;
 
 /** The open pack with numbers that fit the kit, after Undo or Redo put another kit back: a number must not name two sounds. */
 export function refitTingPack(config: UpRoughTingConfig, open: OpenTingPack): OpenTingPack {
@@ -201,7 +201,7 @@ export function withTingChop(config: UpRoughTingConfig, pad: number, parts: numb
   const sound = tingSoundOf(config, pad);
   if (!sound) return no('No sample on this pad');
   if (!(parts >= 1) || pad + parts >= UP_ROUGH_TING_BLOCKS.pad) return no(`Needs ${parts} pads after this one`);
-  const from = tingValue(config, 'pad', pad, 'trimStart'), left = framesOf(sound) - from;
+  const from = tingValue(config, 'pad', pad, 'trimStart'), left = tingFrames(sound) - from;
   const frames = Math.min(tingValue(config, 'pad', pad, 'trimLength') || left, left), length = Math.floor(frames / parts);
   if (length < 1) return no('The sample is shorter than the parts');
   const { trimStart: _start, trimLength: _length, playMode: _mode, timeMode: _time, sampleTempo: _tempo, bars: _bars, slices: _slices, ...kept } = config.pad?.[pad] ?? {};
@@ -209,6 +209,36 @@ export function withTingChop(config: UpRoughTingConfig, pad: number, parts: numb
   // the last part takes the frames the division left over
   pads.forEach((p, i) => { next[p] = { ...kept, sound: sound.number, trimStart: from + i * length, trimLength: i === parts - 1 ? frames - i * length : length }; });
   return { config: { ...config, pad: next }, pads };
+}
+
+/** A printed sound: 16 bit frames, and the Amplitude and Pan at which a pad plays it as the printed pad sounded. */
+export interface TingPrint { rate: number; channels: 1 | 2; frames: Int16Array; amplitude: number; pan: number }
+/** Bounce to Pad: the pad the print goes to (-1: none) and the kit with it, or why nothing changed. */
+export interface TingBounce { config: UpRoughTingConfig; pad: number; problem?: string }
+
+/**
+ * Bounce to Pad: where the print of `pad` goes, and with `print` the kit that holds it as a sound of the kit, as a pack sound is.
+ * It goes to the first empty pad by rising number, from the pad's own group on and around, in a group whose Effect Send is 0.
+ * The send is a mix from the sound alone (0) to the effect alone (255), ur_kit.c: on such a pad the print plays dry, so the
+ * effect that is printed in it is not on it a second time. A pad with a sample or a synth is never taken.
+ */
+export function withTingBounce(config: UpRoughTingConfig, pad: number, open?: OpenTingPack | null, print?: TingPrint & { name: string }): TingBounce {
+  const no = (problem: string): TingBounce => ({ config, pad: -1, problem });
+  const value = (p: number, key: string): number => tingValue(config, 'pad', p, key), all = UP_ROUGH_TING_BLOCKS.pad;
+  if (value(pad, 'source') !== 1 && !tingSoundOf(config, pad)) return no('No sound on this pad');
+  const first = Math.floor(pad / TING_GROUP_PADS) * TING_GROUP_PADS;
+  const empty = Array.from({ length: all }, (_, i) => (first + i) % all).filter((p) => !value(p, 'sound') && value(p, 'source') !== 1);
+  if (!empty.length) return no('No pad is empty. Nothing was changed');
+  const to = empty.find((p) => !tingValue(config, 'group', Math.floor(p / TING_GROUP_PADS), 'effectSend'));
+  if (to === undefined) return no('Every empty pad is in a group with Effect Send up, where the print would get the effect a second time. Turn the Effect Send of such a group to 0');
+  // a number of the open pack stays the pack's, so the list does not name two sounds with it
+  const taken = new Set([...(config.sounds ?? []).map((s) => s.number), ...(open?.numbers ?? [])]);
+  let number = 1;
+  while (taken.has(number)) number++;
+  if (number > MAX_SOUND) return no('No sound number is left');
+  if (!print) return { config, pad: to };
+  const { name, rate, channels, frames, amplitude, pan } = print;
+  return { config: { ...config, pad: { ...config.pad, [to]: { sound: number, amplitude, ...(pan && { pan }) } }, sounds: [...(config.sounds ?? []), { number, name, rate, channels, pcm: littleEndianBase64(frames) }] }, pad: to };
 }
 
 /** Makes a pad a synth pad that plays `preset` (1 to 12). Its sample and what was turned on the pad stay. */
@@ -257,7 +287,7 @@ export interface TingListSound { number: number; name: string; seconds: number; 
 export const TING_SYNTH_SOUNDS: readonly TingListSound[] = TING_SYNTH_NAMES.map((name, i) => ({ number: TING_FIRST_SYNTH_NUMBER + i, name, seconds: 0, synth: i + 1 }));
 export function listTingSounds(config: UpRoughTingConfig, open?: OpenTingPack | null): TingListSound[] {
   const all = new Map<number, TingListSound>();
-  for (const s of config.sounds ?? []) all.set(s.number, { number: s.number, name: s.name, seconds: framesOf(s) / s.rate });
+  for (const s of config.sounds ?? []) all.set(s.number, { number: s.number, name: s.name, seconds: tingFrames(s) / s.rate });
   open?.pack.sounds.forEach((s, i) => {
     if (open.numbers[i]) all.set(open.numbers[i], { number: open.numbers[i], name: s.name, seconds: s.frames / s.rate, loop: s.mode ? s.mode === 'loop' : undefined, tempo: s.tempo });
   });

@@ -40,7 +40,7 @@ export function upRoughTingValues(config: UpRoughTingConfig): ControlValue[] {
 const TEMPO = UP_ROUGH_TING_PARAMS.master.findIndex((p) => p.key === 'tempo');
 
 /** The same with the tempo of the song: the tracker's, never a stored one. */
-function playedValues(config: UpRoughTingConfig): ControlValue[] {
+export function playedValues(config: UpRoughTingConfig): ControlValue[] {
   const { min, max } = UP_ROUGH_TING_PARAMS.master[TEMPO];
   const tempo = Math.min(max, Math.max(min, Math.round(useTransportStore.getState().bpm * 100)));
   return upRoughTingValues(config).map((v) => (v[0] === PLAYED.indexOf('master') && v[2] === TEMPO ? [v[0], v[1], v[2], tempo] : v));

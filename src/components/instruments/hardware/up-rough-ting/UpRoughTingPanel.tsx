@@ -14,7 +14,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPackTempo, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
-  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingChop, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
+  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingBounce, withTingChop, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
 } from '@engine/upRoughTing/upRoughTingKit';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
@@ -22,6 +22,7 @@ import {
   withTingVoicePresetNumber, withTingVoiceValue,
 } from '@engine/upRoughTing/upRoughTingVoice';
 import type { UpRoughTingSynth } from '@engine/upRoughTing/UpRoughTingSynth';
+import { printTingPad, tingOfflineHost } from '@engine/upRoughTing/upRoughTingBounce';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
@@ -203,6 +204,20 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const pastKeys = (asPad: boolean): UpRoughTingSynth | undefined => {
     const now = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.upRoughTing;
     return asPad && tingKeys(now ?? {}).on ? synthOf() : undefined;
+  };
+
+  /** Bounce to Pad: the print takes a moment, so it lands in the kit of that moment. One undo step; no filled pad is taken. */
+  const bounce = (): void => {
+    const { problem } = withTingBounce(config, pad, openPack());
+    if (problem) { notify.warning(`Bounce to Pad: ${problem}`); return; }
+    const from = tingPadName(pad);
+    void tingOfflineHost().then((host) => printTingPad(host, config, pad)).then((print) => {
+      if (!print) { notify.warning(`Bounce to Pad: pad ${from} made no sound`); return; }
+      let done = withTingBounce(config, pad, openPack());
+      replaceKit(`Bounce pad ${from} to a pad`, (now) => (done = withTingBounce(now, pad, openPack(), { ...print, name: `Bounce of ${from}` })).config);
+      if (done.problem) notify.warning(`Bounce to Pad: ${done.problem}`);
+      else notify.success(`Printed pad ${from} with its effects onto pad ${tingPadName(done.pad)}, which plays it dry. Undo takes it away`);
+    }).catch(() => notify.error('Bounce to Pad: the sound could not be printed'));
   };
 
   /** Chop to Pads: it overwrites pads, so it is one undo step, as a pack is. */
@@ -480,7 +495,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
           onPad={(p, down) => hold(100 + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true)} onNote={(key, down) => hold(200 + key, key, down)} onKeys={onKeys}
           onSoundList={openList} onLoad={() => fileInput.current?.click()}
           display={display} playing={playing} recording={recording} voice={voice}
-          onPunch={sendPunch} onChop={chop} live={{ ...live, onLive, onWindow: onLiveWindow }}
+          onPunch={sendPunch} onChop={chop} onBounce={bounce} live={{ ...live, onLive, onWindow: onLiveWindow }}
         />
       ) : (
       <UpRoughTingHardware
