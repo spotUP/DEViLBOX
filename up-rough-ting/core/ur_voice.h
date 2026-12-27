@@ -44,6 +44,7 @@ typedef struct {
   ur_line diffuse[4], line[4];
   short up[2][24];                                           /* a ring kept twice in a row */
   int newest, ahead[8][2];                                   /* place in up; what comes out before its next one */
+  int open;                                                  /* delay: how far the low pass is left out, to UR_VOICE_BLOCK */
 } ur_voice_row;
 
 typedef struct { const short *pcm; int frames, channels, rate, mode, loop, duck; } ur_voice_slot;

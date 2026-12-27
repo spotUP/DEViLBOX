@@ -186,7 +186,8 @@ tg_gain:
         rts
 
 ; ---- void tg_phaser(ur_fx_part *f, short *left, short *right, int n): the loop of phaser() ----
-; a1-a6 the six stages, d6 the last sound, d5 feedback and then the corner, d3 = ROOM, d7 = 15, d2 and d4 the sound
+; a1-a6 what went into the six stages, d6 the last sound, d5 feedback and then the corner, both >> 2, d3 = ROOM, d7 = 10,
+; d2 and d4 the sound
 F_COUNT equ     0                       ; on the stack
 F_BACK  equ     4
 F_IN    equ     8
@@ -198,10 +199,15 @@ F_F     equ     28
 F_SIZE  equ     32
 F_ARGS  equ     F_SIZE+48               ; f, left 4, right 8, n 12
 
-; one all-pass: \1 the sound in, \2 out, \3 what it keeps. d1 = \1 times the corner on the way in and \2 times the
-; corner on the way out: the next stage starts with that same product, so it is worked out once (7 for 12 a side, same bits)
+; one all-pass, y = a (x - y before) + x before with one product, mulp() of ur_fx.c: \1 the sound in, \2 out, \3 what
+; went in last, \4 what came out last (what the next stage keeps). d5 = the corner >> 2, d7 = 10, d3 = ROOM
 STAGE   macro
-        move.l  d1,\2
+        move.l  \1,\2
+        sub.l   \4,\2
+        add.l   #512,\2
+        asr.l   d7,\2
+        muls.l  d5,\2
+        asr.l   #3,\2
         add.l   \3,\2
         cmp.l   d3,\2
         ble.s   .a\@
@@ -209,10 +215,7 @@ STAGE   macro
 .a\@    cmp.l   #-ROOM,\2
         bge.s   .b\@
         move.l  #-ROOM,\2
-.b\@    move.l  \2,d1
-        MUL     d1,d5,d0
-        sub.l   d1,\1
-        move.l  \1,\3
+.b\@    move.l  \1,\3
         endm
 
 tg_phaser:
@@ -222,7 +225,7 @@ tg_phaser:
         move.l  a0,F_F(sp)
         move.l  P_R0+P_STEP(a0),F_BACKS(sp)
         move.l  P_R1+P_STEP(a0),F_INS(sp)
-        moveq   #15,d7
+        moveq   #10,d7
         move.l  #ROOM,d3
         ; left
         move.l  P_C0(a0),F_A(sp)
@@ -262,9 +265,12 @@ ph_side:
 .n      move.l  4+F_BACK(sp),d5
         add.l   4+F_BACKS(sp),d5
         move.l  d5,4+F_BACK(sp)
-        asr.l   #8,d5
+        asr.l   d7,d5                   ; >> 8 and the 2 of mulp()
         move.l  d6,d2
-        MUL     d2,d5,d0
+        add.l   #512,d2
+        asr.l   d7,d2
+        muls.l  d5,d2
+        asr.l   #3,d2
         move.l  4+F_IN(sp),d0
         add.l   4+F_INS(sp),d0
         move.l  d0,4+F_IN(sp)
@@ -286,20 +292,17 @@ ph_side:
 .r      move.l  4+F_A(sp),d5
         add.l   4+F_AS(sp),d5
         move.l  d5,4+F_A(sp)
-        asr.l   #8,d5
-        move.l  d2,d1
-        MUL     d1,d5,d0
-        STAGE   d2,d4,a1
-        STAGE   d4,d2,a2
-        STAGE   d2,d4,a3
-        STAGE   d4,d2,a4
-        STAGE   d2,d4,a5
-        STAGE   d4,d2,a6
+        asr.l   d7,d5
+        STAGE   d2,d4,a1,a2
+        STAGE   d4,d2,a2,a3
+        STAGE   d2,d4,a3,a4
+        STAGE   d4,d2,a4,a5
+        STAGE   d2,d4,a5,a6
+        STAGE   d4,d2,a6,d6
         move.l  d2,d6
         move.l  d2,d0
         add.l   #512,d0
-        asr.l   #8,d0
-        asr.l   #2,d0
+        asr.l   d7,d0
         CLAMP   d0,32767
         move.w  (a0),d1
         ext.l   d1
@@ -309,7 +312,8 @@ ph_side:
         else
         muls.l  #23170,d0               ; STILL
         endc
-        asr.l   d7,d0
+        asr.l   #8,d0
+        asr.l   #7,d0
         CLAMP   d0,32767
         move.w  d0,(a0)+
         subq.l  #1,4+F_COUNT(sp)

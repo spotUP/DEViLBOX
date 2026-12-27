@@ -38,6 +38,9 @@ static inline int mul(int a, int c) {
 static int mul(int a, int c) { return (a >> 15) * c + (((a & 32767) * c + 16384) >> 15); }
 #endif
 
+/* One product for the all-passes of the Phaser: the sound loses 10 bits, the number 2. |a| up to 2^28, |c| below 32768. */
+static inline int mulp(int a, int c) { return (((a + 512) >> 10) * (c >> 2)) >> 3; }
+
 /* base * 2^(octaves * control / 255); base up to 2^16, the result up to 2^22. A parabola between the octaves, .3 percent off. */
 static int curve(int base, int octaves, int control) {
   const int x = octaves * control * 4096 / 255, whole = x >> 12, f = x & 4095;
@@ -191,9 +194,29 @@ static void compressor(ur_fx_part *f, short *left, short *right, int n, int leve
 #endif
 }
 
+/* The loop of phaser(). y = a (x - y before) + x before: an all-pass with one product for two. stage[k] = what went into stage k
+ * last, which is what came out of the stage before it; side = what came out of the last. */
+static inline __attribute__((always_inline)) void stages(ur_fx_part *f, short *left, short *right, int n, int (*const times)(int, int)) {
+  int i, c, k;
+  for (i = 0; i < n; i++) {
+    const int back = next(f->ramp), in = next(f->ramp + 1);
+    for (c = 0; c < 2; c++) {
+      short *out = (c ? right : left) + i;
+      const int a = next(f->corner + c);
+      int x = limit(*out * in / 32 + times(f->side[c], back), -(1 << 27), 1 << 27); /* 1.0 = 2^24 */
+      for (k = 0; k < 6; k++) {
+        const int y = limit(times(x - (k < 5 ? f->stage[c][k + 1] : f->side[c]), a) + f->stage[c][k], -(1 << 27), 1 << 27);
+        f->stage[c][k] = x;
+        x = y;
+      }
+      f->side[c] = x;
+      *out = (short)limit(((*out + limit((x + 512) >> 10, -FULL, FULL)) * STILL) >> 15, -FULL, FULL);
+    }
+  }
+}
 /* ramp 0: feedback, 1: what goes in. Six all-passes of the first order, so three notches, that go from 120 Hz to 4.4 kHz. */
 static void phaser(const ur_voice *v, ur_fx_part *f, short *left, short *right, int n) {
-  int i, c, k;
+  int i, c;
   f->phase += f->turn * (ur_u32)n;
   for (c = 0; c < 2; c++) {
     /* a place in the table of the filters, 1/12.7 octave each, x 256 */
@@ -205,25 +228,14 @@ static void phaser(const ur_voice *v, ur_fx_part *f, short *left, short *right, 
     f->corner[c].goal = a;
     f->corner[c].step = (a - f->corner[c].v) / n;
   }
+  /* What mulp() rounds away keeps six stages humming for ever once the sound is over (up to 6 steps at 96 kHz, measured), so
+   * a block of silence takes the exact product and the tail ends. */
+  for (i = 0; i < n && !(left[i] | right[i]); i++);
+  if (i == n) { stages(f, left, right, n, mul); return; }
 #ifdef UR_FX_ASM
-  (void)i; (void)k;
   tg_phaser(f, left, right, n);
 #else
-  for (i = 0; i < n; i++) {
-    const int back = next(f->ramp), in = next(f->ramp + 1);
-    for (c = 0; c < 2; c++) {
-      short *out = (c ? right : left) + i;
-      const int a = next(f->corner + c);
-      int x = limit(*out * in / 32 + mul(f->side[c], back), -(1 << 27), 1 << 27); /* 1.0 = 2^24 */
-      for (k = 0; k < 6; k++) {
-        const int y = limit(mul(x, a) + f->stage[c][k], -(1 << 27), 1 << 27);
-        f->stage[c][k] = x - mul(y, a);
-        x = y;
-      }
-      f->side[c] = x;
-      *out = (short)limit(((*out + limit((x + 512) >> 10, -FULL, FULL)) * STILL) >> 15, -FULL, FULL);
-    }
-  }
+  stages(f, left, right, n, mulp);
 #endif
 }
 

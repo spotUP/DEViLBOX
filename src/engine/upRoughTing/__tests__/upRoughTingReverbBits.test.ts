@@ -1,7 +1,10 @@
 /** The filters and the Delay were made cheaper for the 68060 without a change to the sound: their numbers are the hashes of what the slower
  *  source (ur_voice.c of 0a56ec5c3a, for the Delay of c5c110d3fb) gave for the same input, so one other bit in one sample fails here.
  *  The Reverb was changed on purpose on 27 December 2026 (owner's choice by ear): its tone filters work on the one sound before the tank,
- *  at the rate of the tank. Its numbers are the hashes of that source and only guard against a change nobody meant. */
+ *  at the rate of the tank. Its numbers are the hashes of that source and only guard against a change nobody meant.
+ *  All three were changed on purpose again the same day (row 060-ONE-PRODUCT-BUILD, owner's choice by ear): one multiply for a product where
+ *  the sound is bounded (mulq), the rumble filters of Delay and Reverb by a shift at the kit's setting, the open low pass of the Delay left
+ *  out, both handed over without a click. The numbers are the hashes of that source. The overflow check of this build is what bounds mulq: keep it. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -65,12 +68,12 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 describe('Reverb, filters and Delay of Up Rough Ting', () => {
   it('give the bits on record', () => {
     expect(execFileSync(program, { encoding: 'utf8' }).trim().split('\n')).toEqual([
-      '8000 26fc712e 7be3b5f4 e8c347c6',
-      '22050 5cf3c238 22597151 b31df11b',
-      '28604 19e21bba db1d5b7e ed2f6f48',
-      '44100 4e63c354 2dfe0276 31e1ddec',
-      '48000 2ba705a9 71706675 850c0fc9',
-      '96000 c8d31403 fc49ccb4 d5935e32',
+      '8000 907dce43 7be3b5f4 29a37d2d',
+      '22050 29f46bea 22597151 b31df11b',
+      '28604 9ca282e5 db1d5b7e ed2f6f48',
+      '44100 0cfd9932 2dfe0276 31e1ddec',
+      '48000 cc40ecfb 71706675 850c0fc9',
+      '96000 231a0f76 fc49ccb4 d5935e32',
     ]);
   });
 });

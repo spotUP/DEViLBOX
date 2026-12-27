@@ -1,6 +1,8 @@
 ; tg_tank.s - one sample of the tank of the Reverb, tank() of ../core/ur_voice.c, by hand for the 68060: the 24 stages of the
 ; spring, the four all-passes, the four lines and the two sums that go up to the rate of the sound. Gives the same bits as the
 ; C (tools/up-rough-ting-fx-check.py --tank); ur_voice.c calls it with UR_FX_ASM. No 64 bit multiply and no divide.
+; One multiply for each product (mulq) where the C has it: not the damping and the way back of the four lines, and not
+; the tone filters (mul, two multiplies): with one the tail does not end.
 
         section .text
 
@@ -23,43 +25,56 @@ L_AT    equ     8
 
 ROOM    equ     $8000000
         ifd     MUTANT
-SPREAD  equ     17368
+SPREAD  equ     1086
         else
-SPREAD  equ     17367
+SPREAD  equ     17367>>4                ; the numbers of mulq() have 4 bits less
         endc
-SMEAR   equ     19661
+SMEAR   equ     19661>>4
 DEEP    equ     8
 
-; \1 = \1 * \2 / 32768 to the nearest, mul() of ur_voice.c. \2: data register or memory; \3: a spare data register;
-; d7 = 15, d6 = 32767, a5 = 16384
-MUL     macro
-        move.l  \1,\3
+; \1 = mulq(\1, c) of ur_voice.c, one product: \2 = c >> 4, a data register. d7 = 9, a5 = 256
+MULQ    macro
+        add.l   a5,\1
         asr.l   d7,\1
-        and.l   d6,\3
         muls.l  \2,\1
-        muls.l  \2,\3
-        add.l   a5,\3
-        asr.l   d7,\3
-        add.l   \3,\1
+        asr.l   #2,\1
+        endm
+; the same with c in memory; \3: a spare data register
+MULQM   macro
+        move.l  \2,\3
+        asr.l   #4,\3
+        MULQ    \1,\3
         endm
 
+; mul() of ur_voice.c, \1 = \1 * \2 / 32768 to the nearest, for the products that stay exact (the tone filters, two in
+; the loop of the tank). \2: data register or memory; \3: a spare data register; d6 = 15
+MUL     macro
+        move.l  \1,\3
+        asr.l   d6,\1
+        and.l   #32767,\3
+        muls.l  \2,\1
+        muls.l  \2,\3
+        add.l   #16384,\3
+        asr.l   d6,\3
+        add.l   \3,\1
+        endm
 ; two of them that do not need each other, side by side: 14 cycles for 18 on the 68060 (counted), the same bits.
-; \1 \2 \3 and \4 \5 \6 as above
+; \1 value, \2 data register or memory, \3 a spare data register, and \4 \5 \6 the same; d6 = 15
 MUL2    macro
         move.l  \1,\3
         move.l  \4,\6
-        asr.l   d7,\1
-        and.l   d6,\3
-        asr.l   d7,\4
-        and.l   d6,\6
+        asr.l   d6,\1
+        and.l   #32767,\3
+        asr.l   d6,\4
+        and.l   #32767,\6
         muls.l  \2,\1
         muls.l  \2,\3
         muls.l  \5,\4
         muls.l  \5,\6
-        add.l   a5,\3
-        add.l   a5,\6
-        asr.l   d7,\3
-        asr.l   d7,\6
+        add.l   #16384,\3
+        add.l   #16384,\6
+        asr.l   d6,\3
+        asr.l   d6,\6
         add.l   \3,\1
         add.l   \6,\4
         endm
@@ -84,7 +99,7 @@ SMALL   macro
         endm
 
 ; an all-pass, first half: d0 = what goes in, d2 = what its line gives times SMEAR, \2 = place in the line \1.
-; The second half is d0 = what the line gave - d0 * SMEAR; that product goes side by side with the next line's (MUL2)
+; The second half is d0 = what the line gave - d0 * SMEAR
 PASS    macro
         add.l   d2,d0
         CLAMP   d0,ROOM,-ROOM
@@ -127,7 +142,7 @@ FEED    macro
 .k\@    move.l  a0,T_LINE+\1*12+L_AT(a4)
         endm
 
-; the three tone filters in front of the tank, filter() of ur_voice.c while a filter stands still: d0 = what goes in and what
+; the two tone filters in front of the tank, filter() of ur_voice.c while a filter stands still: d0 = what goes in and what
 ; comes out. \1: place of the ur_filter from a2 (low, band, r1, r2); \2: place of the ur_tuning from a3, of which g.m is at
 ; 36, g.s 40, k.m 44, k.s 48 (0 or less), d.m 52, d.s 56 (0 or more); \3: 1 = the low pass, 0 = the high pass
 TONE    macro
@@ -194,17 +209,16 @@ TONE    macro
         endm
 
 ; ---- void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low) ----
-; the same with the three tone filters first: f[0] with the tuning behind `low` (the high pass), f[1] with `low`, f[2] with
-; the one after that; only while none of the three moves
+; the same with the two tone filters first: f[1] with `low`, f[2] with the tuning two after it; only while neither moves.
+; (f[0], the rumble, is done in C before this.)
 tg_tank_tone:
         movem.l d2-d7/a2-a6,-(sp)       ; as below, and f 64, low 68
         move.l  64(sp),a2
         move.l  68(sp),a3
-        moveq   #15,d7
-        move.l  #32767,d6
-        move.w  #16384,a5
+        moveq   #9,d7
+        moveq   #15,d6
+        move.w  #256,a5
         move.l  52(sp),d0
-        TONE    0,84,0
         TONE    16,0,1
         TONE    32,168,0
         move.l  d0,52(sp)
@@ -215,9 +229,9 @@ tg_tank_tone:
 tg_tank:
         movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: t 48, x 52, spring 56, move 60
 tank:   move.l  48(sp),a4
-        moveq   #15,d7
-        move.l  #32767,d6
-        move.w  #16384,a5
+        moveq   #9,d7
+        moveq   #15,d6
+        move.w  #256,a5
         move.l  #SPREAD,d5
         move.l  52(sp),d0               ; s
         lea     T_SPRING(a4),a0
@@ -226,7 +240,7 @@ tank:   move.l  48(sp),a4
         move.l  4(a0),d2
         move.l  d0,d3
         sub.l   d2,d3
-        MUL     d3,d5,d4
+        MULQ    d3,d5
         add.l   d1,d3
         move.l  8(a0),d1
         move.l  d0,(a0)
@@ -234,7 +248,7 @@ tank:   move.l  48(sp),a4
         addq.l  #8,a0
         move.l  d3,d0
         sub.l   d1,d0
-        MUL     d0,d5,d4
+        MULQ    d0,d5
         add.l   d2,d0
         endr
         move.l  d0,(a0)
@@ -244,7 +258,11 @@ tank:   move.l  48(sp),a4
         move.l  T_DIFF+L_AT(a4),a0      ; a3, a2: what the line of an all-pass gave
         move.l  (a0),d2
         move.l  d2,a3
-        MUL2    d0,d3,d4,d2,d5,d1       ; the spring's last product beside the first all-pass's
+        cmp.l   #32768,d3               ; all spring: s itself, for 32768 is not 1 in mulq()
+        beq.s   .all
+        asr.l   #4,d3
+        MULQ    d0,d3
+.all    MULQ    d2,d5
         add.l   52(sp),d0
         CLAMP   d0,$4000000,-$4000000
         asr.l   #3,d0
@@ -252,17 +270,19 @@ tank:   move.l  48(sp),a4
         move.l  T_DIFF+12+L_AT(a4),a1
         move.l  (a1),d2
         move.l  d2,a2
-        MUL2    d0,d5,d4,d2,d5,d1
+        MULQ    d0,d5
+        MULQ    d2,d5
         neg.l   d0
         add.l   a3,d0
         PASS    T_DIFF+12,a1
-        MUL     d0,d5,d4
+        MULQ    d0,d5
         neg.l   d0
         add.l   a2,d0
         move.l  60(sp),d2               ; the third is read between two places that a slow sine moves
         move.l  d2,d3
-        asr.l   d7,d3
-        and.l   d6,d2
+        asr.l   d6,d3
+        and.l   #32767,d2
+        asr.l   #4,d2
         move.l  T_DIFF+24+L_AT(a4),a0
         lea     (DEEP+1)*4(a0),a1
         asl.l   #2,d3
@@ -278,20 +298,21 @@ tank:   move.l  48(sp),a4
 .before move.l  -4(a2),d1
         move.l  (a1),d3
         sub.l   d3,d1
-        MUL     d1,d2,d4
+        MULQ    d1,d2
         add.l   d3,d1
         move.l  d1,a3
         move.l  d1,d2
-        MUL     d2,d5,d4
+        MULQ    d2,d5
         PASS    T_DIFF+24,a0
         move.l  T_DIFF+36+L_AT(a4),a1
         move.l  (a1),d2
         move.l  d2,a2
-        MUL2    d0,d5,d4,d2,d5,d1
+        MULQ    d0,d5
+        MULQ    d2,d5
         neg.l   d0
         add.l   a3,d0
         PASS    T_DIFF+36,a1
-        MUL     d0,d5,d4
+        MULQ    d0,d5
         neg.l   d0
         add.l   a2,d0
         CLAMP   d0,ROOM,-ROOM
@@ -319,7 +340,7 @@ tank:   move.l  48(sp),a4
         SMALL   d3
         move.w  d3,(a0)
         move.w  d3,24(a0)
-        MUL     d2,T_ALIKE(a4),d4
+        MULQM   d2,T_ALIKE(a4),d4
         add.l   a2,d2
         sub.l   a6,d2
         SMALL   d2

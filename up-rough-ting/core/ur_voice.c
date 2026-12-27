@@ -81,13 +81,21 @@ static inline int mul(int a, int c) {
 static int mul(int a, int c) { return (a >> 15) * c + (((a & 32767) * c + 16384) >> 15); }
 #endif
 
-static int scale(int a, ur_coef c) {
-  a = mul(a, c.m);
+/* One product for the two of mul(), which is what a multiplication costs on a 68060 (2 cycles, but mul() is 9): the sound
+ * loses 9 bits, half a step of the 14 bit output, to the nearest, and the number 4. |a| below 2^29, and 32768 is not 1.
+ * Never in a loop that feeds itself and must fall silent (the repeats of the Delay, the lines of the tank): what is rounded
+ * comes back and the tail does not end. thoughts/spot/reports/ting-one-product-2026-12-27.md */
+static inline int mulq(int a, int c) { return (((a + 256) >> 9) * (c >> 4)) >> 2; }
+#define ALWAYS static inline __attribute__((always_inline))
+ALWAYS int product(int a, int c, int exact) { return exact ? mul(a, c) : mulq(a, c); }
+
+ALWAYS int scale(int a, ur_coef c, int exact) {
+  a = product(a, c.m, exact);
   return c.s > 0 ? (a + (1 << (c.s - 1))) >> c.s : a * (1 << -c.s);
 }
 /* The same for an integrator: what is rounded away comes back with the next sample, so a low filter does not stop early. */
-static int step_of(int a, ur_coef c, int *rest) {
-  a = mul(a, c.m);
+ALWAYS int step_of(int a, ur_coef c, int *rest, int exact) {
+  a = product(a, c.m, exact);
   if (c.s <= 0) return a * (1 << -c.s);
   a += *rest;
   *rest = a & ((1 << c.s) - 1);
@@ -196,39 +204,49 @@ static void slide(ur_tuning *t) {
   t->now[2].s = 0;
 }
 enum { LOW, BAND, HIGH };
-static int filter(ur_filter *f, const ur_tuning *t, int x, int which) { /* |x| up to ROOM */
-  const int h = scale(x - scale(f->band, t->now[1]) - f->low, t->now[2]);
-  int step = step_of(h, t->now[0], &f->r1), y;
+ALWAYS int filter_as(ur_filter *f, const ur_tuning *t, int x, int which, int exact) { /* |x| up to ROOM */
+  /* One product only where what goes in is held to ROOM (band, b). The sum before the highs and the highs themselves can be
+   * several times ROOM, more than mulq() takes (found by the overflow check of upRoughTingReverbBits.test.ts): mul(). */
+  const int h = scale(x - scale(f->band, t->now[1], exact) - f->low, t->now[2], 1);
+  int step = step_of(h, t->now[0], &f->r1, 1), y;
   const int b = hold(f->band + step);
   f->band = hold(f->band + 2 * step);
-  step = step_of(b, t->now[0], &f->r2);
+  step = step_of(b, t->now[0], &f->r2, exact);
   y = which == HIGH ? h : which == BAND ? b : f->low + step;
   f->low = hold(f->low + 2 * step);
   return hold(y);
 }
+static int filter(ur_filter *f, const ur_tuning *t, int x, int which) { return filter_as(f, t, x, which, 0); }
+static int filter_exact(ur_filter *f, const ur_tuning *t, int x, int which) { return filter_as(f, t, x, which, 1); }
+
+/* A high pass at 0 is left out and a shift takes the rumble from f->low. What it held goes on there and it finds itself at rest
+ * when the knob comes back: no jump either way. */
+static void settle(ur_filter *f, const ur_tuning *t) {
+  if (f->band) f->low += scale(f->band, t->now[1], 1);
+  f->band = f->r1 = f->r2 = 0;
+}
 
 /* The same for n samples, up to a block, while the filter stands still, in place: most of the work of a reverb. Gives the same
  * bits as filter(). */
-#define ALWAYS static inline __attribute__((always_inline))
 ALWAYS int held(int v, int bound) { return bound ? hold(v) : v; }
 /* bound: 0 = no value can reach ROOM. up: g and g + k are 1/2 and more, so nothing is rounded away (g.s, k.s
  * up to 0). even: 1 / (1 + g(g + k)) is 1/2 and more (d.s is 0), which also happens with up, for g up to about .8. */
-ALWAYS void filter_run(ur_filter *f, const ur_tuning *t, int *x, int n, int which, int bound, int up, int even) {
+ALWAYS void filter_run(ur_filter *f, const ur_tuning *t, int *x, int n, int which, int bound, int up, int even, int exact) {
   const ur_coef g = t->now[0], k = t->now[1], d = t->now[2];
   const int mask = up ? 0 : (1 << g.s) - 1, shift = up ? -g.s : g.s, half = even ? 0 : 1 << (d.s - 1);
   int low = f->low, band = f->band, r1 = f->r1, r2 = f->r2;
   const int *end = x + n;
   do {
     int h = band, step, b;
-    h = mul(h, k.m) << -k.s;
-    h = mul(*x - h - low, d.m);
+    h = product(h, k.m, exact) << -k.s;
+    h = mul(*x - h - low, d.m); /* as in filter_as() */
     if (!even) h = (h + half) >> d.s;
     if (which == HIGH) *x++ = held(h, bound);
     step = mul(h, g.m);
     if (up) step <<= shift; else { step += r1; r1 = step & mask; step >>= shift; }
     b = held(band + step, bound);
     band = held(band + 2 * step, bound);
-    step = mul(b, g.m);
+    step = product(b, g.m, exact);
     if (up) step <<= shift; else { step += r2; r2 = step & mask; step >>= shift; }
     low += step;
     if (which == LOW) *x++ = held(low, bound);
@@ -261,28 +279,36 @@ static int small_enough(const ur_filter *f, ur_tuning *t, const int *x, int n, i
   }
   return !(all & -2 * top);
 }
-static void filter_still(ur_filter *f, ur_tuning *t, int *x, int n, int which, int peak) {
+ALWAYS void filter_still_as(ur_filter *f, ur_tuning *t, int *x, int n, int which, int peak, int exact) {
   const int up = t->now[0].s <= 0, even = !t->now[2].s;
   int i;
-  if (t->now[1].s > 0 || t->now[2].s < 0) { for (i = 0; i < n; i++) x[i] = filter(f, t, x[i], which); return; }
+  if (t->now[1].s > 0 || t->now[2].s < 0) { for (i = 0; i < n; i++) x[i] = filter_as(f, t, x[i], which, exact); return; }
   if (!small_enough(f, t, x, n, which, peak)) {
-    if (which == HIGH) filter_run(f, t, x, n, HIGH, 1, up, even); else filter_run(f, t, x, n, LOW, 1, up, even);
+    if (which == HIGH) filter_run(f, t, x, n, HIGH, 1, up, even, exact); else filter_run(f, t, x, n, LOW, 1, up, even, exact);
   } else if (which == HIGH) {
-    if (up && even) filter_run(f, t, x, n, HIGH, 0, 1, 1);
-    else if (up) filter_run(f, t, x, n, HIGH, 0, 1, 0);
-    else if (even) filter_run(f, t, x, n, HIGH, 0, 0, 1);
-    else filter_run(f, t, x, n, HIGH, 0, 0, 0);
+    if (up && even) filter_run(f, t, x, n, HIGH, 0, 1, 1, exact);
+    else if (up) filter_run(f, t, x, n, HIGH, 0, 1, 0, exact);
+    else if (even) filter_run(f, t, x, n, HIGH, 0, 0, 1, exact);
+    else filter_run(f, t, x, n, HIGH, 0, 0, 0, exact);
   } else {
-    if (up && even) filter_run(f, t, x, n, LOW, 0, 1, 1);
-    else if (up) filter_run(f, t, x, n, LOW, 0, 1, 0);
-    else if (even) filter_run(f, t, x, n, LOW, 0, 0, 1);
-    else filter_run(f, t, x, n, LOW, 0, 0, 0);
+    if (up && even) filter_run(f, t, x, n, LOW, 0, 1, 1, exact);
+    else if (up) filter_run(f, t, x, n, LOW, 0, 1, 0, exact);
+    else if (even) filter_run(f, t, x, n, LOW, 0, 0, 1, exact);
+    else filter_run(f, t, x, n, LOW, 0, 0, 0, exact);
   }
 }
 
+static void filter_still(ur_filter *f, ur_tuning *t, int *x, int n, int which, int peak) { filter_still_as(f, t, x, n, which, peak, 0); }
+/* with mul(): the Delay, whose repeats go through it */
+static void filter_still_exact(ur_filter *f, ur_tuning *t, int *x, int n, int which, int peak) { filter_still_as(f, t, x, n, which, peak, 1); }
+
 /* Both sides through the same filter, moving or not. */
-ALWAYS void filter_pair(ur_filter *f, ur_tuning *t, int *l, int *r, int n, int which, int peak) {
-  if (t->left) for (; n; n--, l++, r++) { slide(t); *l = filter(f, t, *l, which); *r = filter(f + 1, t, *r, which); }
+ALWAYS void filter_pair(ur_filter *f, ur_tuning *t, int *l, int *r, int n, int which, int peak, int exact) {
+  if (t->left) for (; n; n--, l++, r++) {
+    slide(t);
+    if (exact) { *l = filter_exact(f, t, *l, which); *r = filter_exact(f + 1, t, *r, which); }
+    else { *l = filter(f, t, *l, which); *r = filter(f + 1, t, *r, which); }
+  } else if (exact) { filter_still_exact(f, t, l, n, which, peak); filter_still_exact(f + 1, t, r, n, which, peak); }
   else { filter_still(f, t, l, n, which, peak); filter_still(f + 1, t, r, n, which, peak); }
 }
 /* to[] = x[] at this gain, or that much more with `more`; the ramp is a copy, so both sides move alike. */
@@ -299,7 +325,7 @@ static int cut_effect(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int pass = e->effect == UR_E_HIGHPASS;
   tune(v, &e->low, e->now[0], e->now[1], CUT);
   ramp(e->ramp, pass ? 32768 - 16384 * limit(e->now[1], 0, UR_ONE / 4) / (UR_ONE / 4) : 32768, n, e->fresh);
-  if (pass) filter_pair(e->f, &e->low, l, r, n, HIGH, 0); else filter_pair(e->f, &e->low, l, r, n, LOW, 0);
+  if (pass) filter_pair(e->f, &e->low, l, r, n, HIGH, 0, 1); else filter_pair(e->f, &e->low, l, r, n, LOW, 0, 1);
   if (!still(e->ramp, 32768)) { scaled(l, l, *e->ramp, n, 0); scaled(r, r, *e->ramp, n, 0); }
   return 1;
 }
@@ -315,8 +341,8 @@ static void equalizer(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   for (i = 0; i < n; i++) {
     const int gain = next(e->ramp);
     slide(&e->low);
-    l[i] += mul(filter(e->f, &e->low, l[i], BAND), gain) * 4;
-    r[i] += mul(filter(e->f + 1, &e->low, r[i], BAND), gain) * 4;
+    l[i] += mul(filter_exact(e->f, &e->low, l[i], BAND), gain) * 4;
+    r[i] += mul(filter_exact(e->f + 1, &e->low, r[i], BAND), gain) * 4;
   }
 }
 
@@ -343,10 +369,10 @@ static void drive(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
     const int gain = next(e->ramp) >> 4, out = next(e->ramp + 1), mix = next(e->ramp + 2);
     int x;
     slide(&e->high); slide(&e->low);
-    x = filter(e->f, &e->high, (l[i] + r[i]) / 2, HIGH);
+    x = filter_exact(e->f, &e->high, (l[i] + r[i]) / 2, HIGH);
     x = limit((limit(x, -4 * ONE, 4 * ONE) >> 7) * gain, -(1 << 23), 1 << 23) >> 8;
     x = (x * ((98304 - ((x * x) >> 15)) >> 1)) >> 15; /* 1.5x - .5x^3, x 2^15 */
-    x = filter(e->f + 1, &e->low, mul(x * 512, out), LOW);
+    x = filter_exact(e->f + 1, &e->low, mul(x * 512, out), LOW);
     x = limit(x, -2 * ONE, 2 * ONE);
     e->block += mul(x * 16 - e->block, slow);
     x -= e->block >> 4;
@@ -430,6 +456,27 @@ static void harmony(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   }
 }
 
+/* The low pass of the delay. Open, as the kit holds it, it only took a little above 10 kHz from each repeat and is left out.
+ * It holds the sound back by half a sample, so it comes and goes over a block of samples, or it clicks. */
+static void open_low(ur_voice_row *e, int x[2][UR_VOICE_BLOCK], int n, int open) {
+  int side, i, way = e->open;
+  if (e->fresh) way = e->open = open ? UR_VOICE_BLOCK : 0;
+  if (!open || way != UR_VOICE_BLOCK) {
+    int plain[2][UR_VOICE_BLOCK];
+    if (open || way) memcpy(plain, x, sizeof plain);
+    filter_pair(e->f, &e->low, x[0], x[1], n, LOW, 0, 1);
+    if (open || way) for (side = 0; side < 2; side++) for (way = e->open, i = 0; i < n; i++) {
+      way = limit(way + (open ? 1 : -1), 0, UR_VOICE_BLOCK);
+      x[side][i] += (plain[side][i] - x[side][i]) / UR_VOICE_BLOCK * way;
+    }
+    e->open = way;
+  }
+  if (way == UR_VOICE_BLOCK) for (side = 0; side < 2; side++) { /* where it starts when the knob comes back */
+    e->f[side].low = x[side][n - 1];
+    e->f[side].band = e->f[side].r1 = e->f[side].r2 = 0;
+  }
+}
+
 #define DELAY_LENGTH(rate) ((rate) * 11 / 10 + 4)
 static int tap_of(const short *m, int length, int at, int back) { /* back: samples x 4096 */
   int p = at * 4096 - back, i, f;
@@ -479,7 +526,7 @@ static int delay(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
       scaled(back[side], old[side], *echo, piece, 0);
       if (!still(cross, 0)) scaled(back[side], old[!side], *cross, piece, 1);
     }
-    filter_pair(e->f, &e->low, back[0], back[1], piece, LOW, 0);
+    open_low(e, back, piece, now[DE_LOW] == UR_ONE && !e->low.left);
     for (side = 0; side < 2; side++) {
       const ur_ramp *in = e->ramp + 4 + side;
       const int *x = side ? r : l, *y = back[side], *const stop = y + piece;
@@ -492,7 +539,13 @@ static int delay(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
     if ((e->at += piece) >= length) e->at -= length;
     {
       int (*const out)[UR_VOICE_BLOCK] = e->whole ? old : back;
-      filter_pair(e->f + 2, &e->high, out[0], out[1], piece, HIGH, e->whole);
+      if (!now[DE_HIGH] && !e->high.left) for (side = 0; side < 2; side++) { /* as the kit holds it: the rumble goes by a shift, 18 Hz at 6 dB an octave */
+        int *x = out[side], low;
+        settle(e->f + 2 + side, &e->high);
+        low = e->f[2 + side].low;
+        for (i = 0; i < piece; i++) { low += (x[i] - low) >> 8; x[i] -= low; }
+        e->f[2 + side].low = low;
+      } else filter_pair(e->f + 2, &e->high, out[0], out[1], piece, HIGH, e->whole, 1);
       for (side = 0; side < 2; side++) {
         int *x = side ? r : l;
         if (whole) memcpy(x, out[side], (size_t)piece * sizeof *x);
@@ -523,9 +576,9 @@ static inline void line(ur_line *d, int x) {
   d->at = at == d->end ? d->at0 : at;
 }
 static inline int diffuse(ur_line *d, int x, int old) {
-  const int in = limit(x + mul(old, SMEAR), -ROOM, ROOM);
+  const int in = limit(x + mulq(old, SMEAR), -ROOM, ROOM);
   line(d, in);
-  return old - mul(in, SMEAR);
+  return old - mulq(in, SMEAR);
 }
 #ifdef UR_FX_ASM
 /* ../amiga/tg_tank.s: the same bits (tools/up-rough-ting-fx-check.py --tank). It knows these places from `count` on. */
@@ -534,7 +587,7 @@ void tg_tank(int *t, int x, int spring, int move);
 typedef char tank_places[TANK_PLACE(alike) == 4 && TANK_PLACE(spring) == 8 && TANK_PLACE(damp) == 108 && TANK_PLACE(back) == 124
   && TANK_PLACE(clear) == 140 && TANK_PLACE(diffuse) == 156 && TANK_PLACE(line) == 204 && TANK_PLACE(up) == 252
   && TANK_PLACE(newest) == 348 && sizeof(ur_line) == 12 && __builtin_offsetof(ur_line, end) == 4 && __builtin_offsetof(ur_line, at) == 8 ? 1 : -1];
-void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low); /* the three tone filters first */
+void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low); /* the two tone filters behind the rumble first */
 typedef char tone_places[sizeof(ur_tuning) == 84 && __builtin_offsetof(ur_tuning, now) == 36 && sizeof(ur_filter) == 16
   && __builtin_offsetof(ur_voice_row, high) - __builtin_offsetof(ur_voice_row, low) == 84
   && __builtin_offsetof(ur_voice_row, tone) - __builtin_offsetof(ur_voice_row, low) == 168 ? 1 : -1];
@@ -546,13 +599,13 @@ static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
   int i, s = x, y[4], sum = 0, *z = e->spring, was = *z;
   WRITE_OUT(12)
   for (i = 0; i < 12; i++, z += 2) { /* two of the 24 stages; what goes into one came out of the one before, so it is kept once */
-    const int one = z[1], two = z[2], out = mul(s - one, SPREAD) + was;
+    const int one = z[1], two = z[2], out = mulq(s - one, SPREAD) + was;
     z[0] = s; z[1] = out;
-    s = mul(out - two, SPREAD) + one;
+    s = mulq(out - two, SPREAD) + one;
     was = two;
   }
   *z = s;
-  x += mul(s - x, spring);
+  x = spring == 32768 ? s : x + mulq(s - x, spring);
   x = limit(x, -4 * ONE, 4 * ONE) >> 3; /* room for a long tail; also the level of the wet sound */
   x = diffuse(e->diffuse, x, *e->diffuse[0].at);
   x = diffuse(e->diffuse + 1, x, *e->diffuse[1].at);
@@ -562,19 +615,19 @@ static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
     const int *a = d->at + DEEP + 1 - (move >> 15), *b;
     if (a >= d->end) a -= d->end - d->at0;
     b = (a == d->at0 ? d->end : a) - 1;
-    x = diffuse(d, x, *a + mul(*b - *a, move & 32767));
+    x = diffuse(d, x, *a + mulq(*b - *a, move & 32767));
   }
   x = hold(diffuse(e->diffuse + 3, x, *e->diffuse[3].at));
   for (i = 0; i < 4; i++) {
     const int damp = e->damp[i] += mul(*e->line[i].at - e->damp[i], e->clear[i]);
-    sum += y[i] = mul(damp, e->back[i]);
+    sum += y[i] = mul(damp, e->back[i]); /* these two stay mul(): with one product the tail is 6 to 16 % shorter or never ends (measured) */
   }
   x -= sum / 2;
   for (i = 0; i < 4; i++) line(e->line + i, hold(x + y[i]));
   e->newest = e->newest ? e->newest - 1 : 11;
   for (i = 0; i < 2; i++) {
     short *up = e->up[i] + e->newest;
-    up[0] = up[12] = small(i ? y[1] - y[3] + mul(y[0] + y[2], e->alike) : y[0] + y[2]);
+    up[0] = up[12] = small(i ? y[1] - y[3] + mulq(y[0] + y[2], e->alike) : y[0] + y[2]);
   }
 }
 #endif
@@ -599,7 +652,7 @@ static inline int weigh(const short *x, const short *t) { /* 12 of them */
 static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int *now = e->now, down = v->down, taps = 12 * down;
   const int spring = part(now[RE_SPRING]);
-  int i, k, side, whole, room[2][UR_VOICE_BLOCK], *wet[2], count = e->count;
+  int i, k, side, whole, rumble, room[2][UR_VOICE_BLOCK], *wet[2], count = e->count;
   short *mem = e->mem, *at = mem + e->at;
 #ifdef UR_FX_ASM
   int stands;
@@ -609,8 +662,10 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   tune_from(v->tank_cutoffs, &e->high, now[RE_HIGH], 0, CUT);
   tune_from(v->tank_cutoffs, &e->low, now[RE_TONE_LOW], 0, CUT);
   tune_from(v->tank_cutoffs, &e->tone, now[RE_TONE_HIGH], 0, CUT);
+  rumble = !now[RE_HIGH] && !e->high.left;
+  if (rumble) settle(e->f, &e->high);
 #ifdef UR_FX_ASM
-  stands = TONE_STANDS(e->high) && TONE_STANDS(e->low) && TONE_STANDS(e->tone); /* a filter that stands does so for the block */
+  stands = TONE_STANDS(e->low) && TONE_STANDS(e->tone); /* a filter that stands does so for the block */
 #endif
   ramp(e->ramp, part(now[RE_DRY]), n, e->fresh);
   ramp(e->ramp + 1, part(now[RE_WET]), n, e->fresh);
@@ -626,13 +681,16 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
       count = 0;
       for (; t != end; z += 12, t += 12) sum += weigh(z, t);
       sum >>= 5;
+      /* the rumble, at 0 as the kit holds it: by a shift */
+      if (rumble) { e->f[0].low += (sum - e->f[0].low) >> 7; sum -= e->f[0].low; }
+      else { slide(&e->high); sum = filter_exact(e->f, &e->high, sum, HIGH); }
 #ifdef UR_FX_ASM
       if (stands) tg_tank_tone(&e->count, sum, spring, TANK_MOVE(v, e), e->f, &e->low); else
 #endif
       {
-        slide(&e->high); sum = filter(e->f, &e->high, sum, HIGH);
-        slide(&e->low); sum = filter(e->f + 1, &e->low, sum, LOW);
-        slide(&e->tone); sum = filter(e->f + 2, &e->tone, sum, HIGH);
+        /* with mul(): with one product they never come to rest, and the tank keeps what they leave (measured: no silence) */
+        slide(&e->low); sum = filter_exact(e->f + 1, &e->low, sum, LOW);
+        slide(&e->tone); sum = filter_exact(e->f + 2, &e->tone, sum, HIGH);
         tank(v, e, sum, spring);
       }
       e->phase += v->turn;
