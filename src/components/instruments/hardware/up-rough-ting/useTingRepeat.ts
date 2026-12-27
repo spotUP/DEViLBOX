@@ -31,12 +31,12 @@ export function useTingRepeat(play: (pad: number, down: boolean) => void, on: bo
   const now = useRef({ play, on, timing });
   useEffect(() => { now.current = { play, on, timing }; });
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
-  /** the last row of the song: its beat and when it sounds, in milliseconds of performance.now() */
-  const song = useRef<{ at: number; beat: number } | null>(null);
+  /** the last row of the song: its beat, its real tempo and when it sounds, in milliseconds of performance.now() */
+  const song = useRef<{ at: number; beat: number; bpm: number } | null>(null);
 
   const stop = (pad: number): void => { clearTimeout(timers.current.get(pad)); timers.current.delete(pad); };
   const wait = (pad: number): void => {
-    const { bpm, isPlaying } = useTransportStore.getState(), row = isPlaying ? song.current : null;
+    const state = useTransportStore.getState(), row = state.isPlaying ? song.current : null, bpm = row?.bpm ?? state.bpm;
     const beat = row ? row.beat + (clock() - row.at) * bpm / 60000 : null;
     timers.current.set(pad, setTimeout(() => {
       now.current.play(pad, false);
@@ -52,7 +52,7 @@ export function useTingRepeat(play: (pad: number, down: boolean) => void, on: bo
     const off = onSongRow((row) => {
       let ahead = 0;
       try { ahead = (row.time - getDevilboxAudioContext().currentTime) * 1000; } catch { /* no audio yet: the row is now */ }
-      song.current = { at: clock() + (Number.isFinite(ahead) ? ahead : 0), beat: row.beat };
+      song.current = { at: clock() + (Number.isFinite(ahead) ? ahead : 0), beat: row.beat, bpm: row.bpm };
     });
     // a pad let go outside the window never tells us
     window.addEventListener('blur', end);

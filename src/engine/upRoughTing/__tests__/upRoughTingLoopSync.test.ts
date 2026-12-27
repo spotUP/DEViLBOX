@@ -236,6 +236,22 @@ describe('Up Rough Ting, loop layers and the beat', () => {
     expect(rows.map((r) => r.sure)).toEqual([true, false, false, false, false, false]);
   });
 
+  it('tells the tempo the beats really have, when the song alternates its speed', () => {
+    useTransportStore.setState({ bpm: 125, speed: 12 });
+    const rows: SongRow[] = [], off = onSongRow((r) => rows.push(r));
+    let time = 50;
+    const play = (count: number, second: number): void => {
+      for (let i = 0; i < count; i++) { songRow(i % 64, time + Math.sin(i * 7) * 0.004); time += i % 2 ? second : 0.24; }
+    };
+    play(130, 0.14); // rows of 12 and 7 ticks, told up to 4 ms early or late, through the end of a pattern
+    expect(rows[0].bpm).toBe(125);
+    for (const r of rows.slice(4)) expect(r.bpm).toBeCloseTo(60 / 0.38, 6);
+    time += 9; rows.length = 0; // Stop, then Play of a song with even rows
+    play(130, 0.24);
+    expect(new Set(rows.map((r) => r.bpm))).toEqual(new Set([125]));
+    off();
+  });
+
   it('a sound added to the kit leaves a running loop alone; the whole kit again ends it', async () => {
     const beat = loop(120, 4, [0, 1, 2, 3]), more = { number: 9, rate: FILE_RATE, channels: 1, pcm: loop(120, 1, [0]) };
     const r = await rig({ pad: { 0: pad(1, 120) } }, [beat]);

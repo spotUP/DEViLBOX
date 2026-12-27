@@ -380,13 +380,15 @@ describe('X/Y pad sample banks', () => {
     const { p, states } = recorded(2);
     expect(states()).toEqual(['playing', 'empty', 'empty', 'empty']);
     const out = run(p, silence(400));
-    for (const n of [1000, 9000, 20000]) {
-      expect(indexOf(out[n])).toBe(n);
+    const late = QUANTUM * 200 - BEAT; // the second press came this long after the beat: the loop is that far in, so it stays on the beat
+    for (const n of [4000, 9000, 20000]) {
+      expect(indexOf(out[n])).toBe(n + late);
       expect(out[n + BEAT]).toBe(out[n]);
     }
+    expect(Math.abs(out[0])).toBeLessThan(1e-3); // it comes in with a ramp
     // The seam is a fade down and up, never a step.
-    expect(Math.abs(out[BEAT - 1])).toBeLessThan(1e-3);
-    expect(Math.abs(out[BEAT])).toBeLessThan(1e-3);
+    expect(Math.abs(out[BEAT - late - 1])).toBeLessThan(1e-3);
+    expect(Math.abs(out[BEAT - late])).toBeLessThan(1e-3);
   });
 
   it('goes on to the next whole beat when the second press comes early, 16 beats at most', () => {
@@ -416,11 +418,12 @@ describe('X/Y pad sample banks', () => {
     expect(states()[0]).toBe('recording');
     send(p, { type: 'bank', bank: 0, do: 'finish' });
     expect(states()[0]).toBe('playing');
-    const first = indexOf(run(p, silence(20))[1000]) - 1000; // the sample of the input the bank begins with
-    expect(Math.abs(first - (1000 + SONG_BEAT - 6400))).toBeLessThanOrEqual(QUANTUM);
+    const first = Math.round((1000 + SONG_BEAT - 6400) / QUANTUM) * QUANTUM; // the sample of the input the bank begins with: the beat
+    expect(indexOf(run(p, silence(29))[3600]) - 3600).toBe(QUANTUM * 320 - SONG_BEAT); // it goes on in step with the song
 
     send(p, { type: 'bank', bank: 0, do: 'stop' });
-    run(p, silence(20)); // 52480 samples on: the next bar (beat 4) is 17640 samples away
+    run(p, silence(11)); // its fade out
+    // 52480 samples on: the next bar (beat 4) is 17640 samples away
     send(p, { type: 'bank', bank: 0, do: 'play' });
     expect(states()[0]).toBe('waiting');
     const out = run(p, silence(200));
@@ -428,6 +431,27 @@ describe('X/Y pad sample banks', () => {
     expect(Array.from(out.subarray(0, 17000)).every((v) => v === 0)).toBe(true);
     const began = 19000 - (indexOf(out[19000]) - first);
     expect(Math.abs(began - (1000 + 3 * SONG_BEAT - 52480))).toBeLessThanOrEqual(QUANTUM);
+  });
+
+  it('while the song plays, a beat is as long as the beats of the song, not as its BPM says; a deck keeps its own', () => {
+    const { p, states } = banks(23);
+    const real = RATE * 0.38; // rows of 12 and 7 ticks at 125 BPM
+    send(p, { type: 'set', bpm: 125, song: { time: frame / RATE, beat: 0, bpm: 60 / 0.38, beatsPerBar: 4 } });
+    send(p, { type: 'bank', bank: 0, do: 'record' });
+    run(p, counter(QUANTUM * 300)); // two beats and 1920 samples
+    send(p, { type: 'bank', bank: 0, do: 'finish' });
+    expect(states()[0]).toBe('playing');
+    const out = run(p, silence(600));
+    expect(indexOf(out[4000])).toBe(4000 + QUANTUM * 300 - 2 * real);
+    expect(out[5000 + 2 * real]).toBe(out[5000]);
+    expect(out[5000 + real]).not.toBe(out[5000]);
+
+    send(p, { type: 'bank', bank: 0, do: 'clear' });
+    send(p, { type: 'bank', bank: 1, do: 'record', now: true });
+    run(p, counter(QUANTUM * 200));
+    send(p, { type: 'bank', bank: 1, do: 'finish' });
+    const deck = run(p, silence(400));
+    expect(deck[5000 + SONG_BEAT]).toBe(deck[5000]);
   });
 
   it('while the song is stopped, record and play start at the press', () => {

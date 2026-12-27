@@ -555,10 +555,14 @@ class XyPadBanks extends AudioWorkletProcessor {
     return Math.round(from + (Math.ceil(place / unit - 1e-6) * unit - s.beat) * beat);
   }
 
+  /** The samples of a beat: the song's while it runs, whose beats can be shorter than its BPM says; a deck has its own tempo. */
+  beatOf(b) { return Math.round((sampleRate * 60) / (this.song && !b.deck ? this.song.bpm : this.bpm)); }
+
   /** Record or play from this block on. */
-  start(b, act) {
+  start(b, act, deck = false) {
+    b.deck = deck;
     if (act === 'record') {
-      const beat = Math.round((sampleRate * 60) / this.bpm);
+      const beat = this.beatOf(b);
       b.cap = Math.max(1, Math.min(16, Math.floor((BANK_SECONDS * sampleRate) / beat))) * beat;
       b.l = new Float32Array(b.cap);
       b.r = new Float32Array(b.cap);
@@ -577,17 +581,17 @@ class XyPadBanks extends AudioWorkletProcessor {
     }
     const b = d.type === 'bank' ? this.set.banks[d.bank] : null;
     if (!b) return;
-    const beat = Math.round((sampleRate * 60) / this.bpm);
     const starts = d.do === 'record' || (d.do === 'play' && b.len > 0 && (b.state === 'stopped' || b.state === 'playing'));
     if (b.wait != null && (starts || d.do === 'cancel')) {
       b.wait = null; // the second press while it waits
     } else if (starts) {
       // `now`: the pad plays something that is not the song (a deck), so nothing to wait for.
       const at = d.now ? null : this.nextStart(d.do === 'play');
-      if (at == null || at < currentFrame + 64) this.start(b, d.do);
+      if (at == null || at < currentFrame + 64) this.start(b, d.do, !!d.now);
       else { b.wait = at; b.waitDo = d.do; }
     } else if (d.do === 'finish' && b.state === 'recording') {
       // To the nearest whole beat: on to it when it lies ahead, back to it when it has passed.
+      const beat = this.beatOf(b);
       const want = Math.min(b.cap, Math.max(1, Math.round(b.len / beat)) * beat);
       b.after = d.play === false ? 'stopped' : 'playing';
       if (want <= b.len) this.end(b, want); else b.stopAt = want;
@@ -601,8 +605,9 @@ class XyPadBanks extends AudioWorkletProcessor {
     this.tell();
   }
 
-  /** The recording is `n` samples long: fade its two ends, so its seam and its start are no click. */
+  /** The recording is `n` samples long: fade its two ends, so its seam and its start are no click. A press after the beat plays on from that late. */
   end(b, n) {
+    const late = n > 0 ? (b.len - n) % n : 0;
     b.len = n;
     const fade = Math.min(SEAM, n >> 1);
     for (let i = 0; i < fade; i++) {
@@ -610,9 +615,9 @@ class XyPadBanks extends AudioWorkletProcessor {
       b.l[i] *= g; b.r[i] *= g;
       b.l[n - 1 - i] *= g; b.r[n - 1 - i] *= g;
     }
-    b.pos = 0;
     b.state = n > 0 ? b.after : 'empty';
-    b.gain = b.state === 'playing' ? 1 : 0;
+    b.pos = b.state === 'playing' ? late : 0;
+    b.gain = b.state === 'playing' && !late ? 1 : 0; // in the middle of the sound: a ramp
   }
 
   process(inputs, outputs) {

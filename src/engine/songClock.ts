@@ -2,11 +2,25 @@
 import { useTransportStore } from '@/stores/useTransportStore';
 import { TICKS_PER_QUARTER } from '@/lib/dub/musicalClock';
 
-/** `beat` is the place in the bar, `time` its audio context seconds. `sure`: the row begins a beat; swing may have moved any other row. */
+/** `beat` is the place in the bar, `time` its audio context seconds. `sure`: the row begins a beat; swing may have moved any other row.
+ * `bpm` is the tempo the beats really have: a song that alternates its speed (12 and 7 ticks a row) has shorter beats than its BPM says. */
 export interface SongRow { time: number; beat: number; sure: boolean; bpm: number; beatsPerBar: number }
 
 const listeners = new Set<(row: SongRow) => void>();
 let last = { row: -2, ticks: 0 };
+/** The last row that began a beat, and the ticks counted since. `real`: the ticks a beat takes by the clock, `seen`: those of the newest beat. */
+const beat = { time: NaN, since: 0, real: TICKS_PER_QUARTER, seen: TICKS_PER_QUARTER };
+
+/** Row times come a few milliseconds early or late, so a beat is measured in whole ticks, and a new length counts when two beats in a row have it. */
+function measureBeat(time: number, bpm: number): void {
+  const ticks = Math.round((time - beat.time) / (2.5 / bpm));
+  if (beat.since === TICKS_PER_QUARTER && ticks >= TICKS_PER_QUARTER / 4 && ticks <= TICKS_PER_QUARTER * 4) {
+    if (ticks === beat.seen) beat.real = ticks;
+    beat.seen = ticks;
+  } else if (beat.since > 0) beat.real = beat.seen = TICKS_PER_QUARTER; // a jump, or Play after Stop: maybe another song
+  beat.time = time;
+  beat.since = 0;
+}
 
 export function onSongRow(listener: (row: SongRow) => void): () => void {
   listeners.add(listener);
@@ -17,7 +31,10 @@ export function onSongRow(listener: (row: SongRow) => void): () => void {
 export function songRow(row: number, time: number): void {
   const { speed, bpm, timeSignature } = useTransportStore.getState(), beatsPerBar = timeSignature[0];
   const ticks = row === last.row + 1 && row > 0 ? last.ticks + speed : row === last.row ? last.ticks : row * speed;
+  if (row !== last.row) beat.since += row === last.row + 1 || row === 0 ? speed : NaN; // row 0 also follows the end of a pattern
   last = { row, ticks };
-  const at: SongRow = { time, beat: (ticks / TICKS_PER_QUARTER) % beatsPerBar, sure: ticks % TICKS_PER_QUARTER === 0, bpm, beatsPerBar };
+  const sure = ticks % TICKS_PER_QUARTER === 0;
+  if (sure) measureBeat(time, bpm);
+  const at: SongRow = { time, beat: (ticks / TICKS_PER_QUARTER) % beatsPerBar, sure, bpm: (bpm * TICKS_PER_QUARTER) / beat.real, beatsPerBar };
   listeners.forEach((listener) => listener(at));
 }
