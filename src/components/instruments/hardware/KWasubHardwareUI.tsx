@@ -12,7 +12,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_KWASUB } from '@/engine/kwasub/kwasubParams';
 import { loadKWasubWasmData, type KWasubWasmData } from '@/engine/kwasub/kwasubWasm';
 import {
-  KWASUB_BUTTONS, KWASUB_CLOSE_WORDS, KWASUB_ENC, KWASUB_SCREEN, loadKWasubUi, type KWasubButton, type KWasubUi,
+  KWASUB_BUTTONS, KWASUB_CLOSE_WORDS, KWASUB_STOP_WORD, KWASUB_ENC, KWASUB_SCREEN, loadKWasubUi, type KWasubButton, type KWasubUi,
 } from '@/engine/kwasub/kwasubUiWasm';
 import { KWasubSynth } from '@/engine/kwasub/KWasubSynth';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -41,8 +41,9 @@ export const KWasubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
   // One engine plays the panel's music: the instrument's own, not its copies on the tracker's channels
   const soundRef = useRef<KWasubSynth | null>(null);
   const waitingRef = useRef<number[] | null>(null);   // the words given while the instrument is being made
-  const forward = useCallback((ui: KWasubUi) => {
+  const forward = useCallback((ui: KWasubUi, stop = false) => {
     const words = ui.commands();
+    if (stop) { words.push(KWASUB_STOP_WORD); ui.stop(); }   // ui.stop() rests the screen only and reports no word
     if (instrumentId === undefined || !words.length) return;
     if (waitingRef.current) { for (const w of words) waitingRef.current.push(w); return; }
     const engine = getToneEngine();
@@ -83,6 +84,7 @@ export const KWasubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     // the store's params are sparse over its preset: load the preset first, the hook then pushes the params
     onReady: ui => ui.loadPreset(configRef.current?.preset ?? DEFAULT_KWASUB.preset),
   });
+  const [stopDown, setStopDown] = useState(false);
   const buttonDown = (b: KWasubButton, latch: boolean) => down(bit(b), latch);
   const buttonUp = (b: KWasubButton) => up(bit(b));
 
@@ -155,8 +157,11 @@ export const KWasubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
           kRow={VIBE_K_ROW.map(({ b, led }) => fm1(b, led))}
           transport={[
             fm1('OCT-'), fm1('OCT+'), fm1('REC', VIBE_REC_LED),
-            // the FM-1 has one PLAY/STOP key: STOP presses it only while the firmware plays (its PLAY lamp may blink)
-            { name: 'Stop', down: !!(held.buttons & bit('PLAY')), onDown: (latch) => { if (uiRef.current?.playing()) buttonDown('PLAY', latch); }, onUp: () => buttonUp('PLAY') },
+            // the FM-1 has one PLAY/STOP key, and in the MORPH A/B window it moves the morph: STOP asks the sequencer itself
+            {
+              name: 'Stop', down: stopDown, onUp: () => setStopDown(false),
+              onDown: () => { setStopDown(true); const ui = uiRef.current; if (ui?.playing()) forward(ui, true); },
+            },
             fm1('PLAY'),
           ]}
           litKeys={lit.keys} onKey={onKey}

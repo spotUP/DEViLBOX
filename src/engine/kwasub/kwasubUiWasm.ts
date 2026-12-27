@@ -19,6 +19,8 @@ export const KWASUB_NKEYS = 27;
 /** kwasub_relay.h RL_CLOSE: the panel's sequencer stops, the echo rings on, and the panel's own state (patterns, ARP,
  * FX LIVE) goes with it, since the next panel starts from the factory state */
 export const KWASUB_CLOSE_WORDS = [0x40];
+/** ksub_dsp.c EV_SEQ with 0: the sequencer stops */
+export const KWASUB_STOP_WORD = 4;
 
 interface KWasubUiRaw {
   HEAPU8: Uint8Array;

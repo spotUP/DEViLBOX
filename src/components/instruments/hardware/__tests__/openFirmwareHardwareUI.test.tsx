@@ -321,6 +321,43 @@ describe('open-firmware hardware UIs', () => {
     getToneEngine().instruments.delete(1);
   });
 
+  // FM1-PANEL-STOP-MISSES: in the MORPH A/B window the firmware's PLAY moves the morph and leaves the sequencer alone
+  it('K-WASUB: Stop ends the music in the MORPH A/B window too, for the instrument as well', async () => {
+    const got: number[] = [];
+    const synth = Object.create(KWasubSynth.prototype) as KWasubSynth;
+    synth.panelCommands = words => { got.push(...words); };
+    getToneEngine().instruments.set(1, synth);
+    mount('KWasub', { kwasub: DEFAULT_KWASUB });
+    await waitFor(() => expect(kwBox.ui?.blits()).toBeGreaterThan(0));
+    const ui = kwBox.ui!;
+    const frames = () => act(() => new Promise<void>(done => {
+      const tick = ui.tick;
+      let left = 60;
+      ui.tick = ms => { tick(ms); left -= ms; if (left <= 0) { ui.tick = tick; done(); } };
+    }));
+    const click = async (name: string) => {
+      const button = screen.getByRole('button', { name });
+      fireEvent.pointerDown(button); await frames(); fireEvent.pointerUp(button); await frames();
+    };
+    const PLAY = VIBE_BUTTON_NAME.PLAY;
+    for (let i = 0; i < 2 && !ui.playing(); i++) await click(PLAY);   // the start screen takes the first touch
+    // SEL walks the windows; MORPH A/B is the one where PLAY does not stop the sequencer
+    let inMorph = false;
+    for (let i = 0; i < 20 && !inMorph; i++) {
+      await click(VIBE_BUTTON_NAME.SEL);
+      await click(PLAY);
+      inMorph = ui.playing();
+      if (!inMorph) await click(PLAY);
+    }
+    expect(inMorph).toBe(true);
+    const plays = () => got.filter(w => (w & 0xff) === 4 && w < 0x80000000).map(w => (w >>> 8) & 1);
+    expect(plays().slice(-1)).toEqual([1]);
+    await click('Stop');
+    expect(ui.playing()).toBe(false);
+    expect(plays().slice(-1)).toEqual([0]);
+    getToneEngine().instruments.delete(1);
+  }, 20000);
+
   it('DUB-1: a chosen set loads into the pieces at once, of two quick choices only the last', async () => {
     uiBox.ui = null;
     mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
