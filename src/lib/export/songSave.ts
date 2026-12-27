@@ -26,7 +26,7 @@ type OpenMptFormat = 'mod' | 'xm' | 'it' | 's3m';
 const isOpenMptFormat = (f: string | null): f is OpenMptFormat => f === 'mod' || f === 'xm' || f === 'it' || f === 's3m';
 
 function writeDbx(): string {
-  exportSong({ prettify: true });
+  exportSong();
   return '.dbx';
 }
 

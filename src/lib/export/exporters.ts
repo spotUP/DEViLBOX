@@ -373,15 +373,15 @@ export interface ExportOptions {
  * (snapshotSong), in the 'devilbox-song' envelope. Its two callers assembled
  * the song by hand, one without the groove (2026-09-29 audit).
  */
-export function exportSong(options: ExportOptions = {}): void {
+export function exportSong(): void {
   // Saved as .dbx: the song is a DEViLBOX project now, before the snapshot so the file carries it.
   useFormatStore.getState().setProjectDocument(true);
-  const { bytes, filename } = songDbxBytes(options);
+  const { bytes, filename } = songDbxBytes();
   saveAs(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), filename);
 }
 
 /** The .dbx bytes and file name of the current song; exportSong downloads them, Share uploads them. */
-export function songDbxBytes(options: ExportOptions = {}): { bytes: Uint8Array; filename: string } {
+export function songDbxBytes(): { bytes: Uint8Array; filename: string } {
   const song = snapshotSong();
   const songData: SongExport = {
     format: 'devilbox-song',
@@ -392,7 +392,7 @@ export function songDbxBytes(options: ExportOptions = {}): { bytes: Uint8Array; 
     userSoundFonts: embeddedUserSoundFonts(song.instruments.flatMap((i) => [i.fluidsynth?.userSoundFont?.hash, i.sfizz?.userSfz?.hash].filter((h): h is string => !!h))),
   } as SongExport;
 
-  const json = savedSongToJson(songData, options.prettify);
+  const json = savedSongToJson(songData);
   return { bytes: new Uint8Array(compressProject(json)), filename: `${sanitizeFilename(song.metadata.name)}.dbx` };
 }
 

@@ -90,7 +90,7 @@ async function captureExport(pattern: unknown): Promise<Record<string, unknown>>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   useTrackerStore.setState({ patterns: [pattern as any], patternOrder: [0] } as never);
   useProjectStore.getState().setMetadata({ name: 'test-song' });
-  exportSong({});
+  exportSong();
   expect(captured.blob, 'saveAs should have been called with a Blob').toBeTruthy();
   const { decompressProject } = await import('@/lib/projectCompression');
   const buffer = await captured.blob!.arrayBuffer();

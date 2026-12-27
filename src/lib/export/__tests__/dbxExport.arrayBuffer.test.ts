@@ -24,7 +24,7 @@ describe('.dbx keeps instrument ArrayBuffers', () => {
     useInstrumentStore.setState({ instruments: [inst] } as never);
     useProjectStore.getState().setMetadata({ name: 'ab-song' });
 
-    exportSong({});
+    exportSong();
     expect(captured.blob).toBeTruthy();
     const file = new File([await captured.blob!.arrayBuffer()], 'ab-song.dbx');
     const data = await importSong(file);

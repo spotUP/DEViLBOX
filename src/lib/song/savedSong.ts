@@ -94,10 +94,10 @@ function flattenNestedAutomation(nested: Record<string, unknown>): AutomationCur
  * (SunVox patchData) that JSON turns into `{}`; every .dbx writer goes through
  * here so they are tagged. savedSongToApply is the matching reader.
  */
-export function savedSongToJson(song: object, prettify = false): string {
+export function savedSongToJson(song: object): string {
   const instruments = (song as { instruments?: unknown }).instruments;
   const tagged = Array.isArray(instruments) ? { ...song, instruments: toTypedJson(instruments) } : song;
-  return prettify ? JSON.stringify(tagged, null, 2) : JSON.stringify(tagged);
+  return JSON.stringify(tagged);
 }
 
 /** The song a saved project or .dbx describes. Migrates old pattern/instrument formats in place. */

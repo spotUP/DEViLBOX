@@ -7,9 +7,11 @@
  * - Backward compatibility with raw JSON input
  * - NanoExporter LZMA round-trip
  * - Compression actually reduces size
+ * - A song made from a module stores the module and its samples once
  */
 
 import { describe, it, expect } from 'vitest';
+import pako from 'pako';
 import { compressProject, decompressProject, isCompressedProject } from '@/lib/projectCompression';
 import { NanoExporter } from '@/lib/export/NanoExporter';
 import type { Pattern, TrackerCell } from '@/types/tracker';
@@ -95,6 +97,83 @@ describe('projectCompression — DVBZ format', () => {
     const json = JSON.stringify({ name: '🎵 Tëst Sóng 日本語', author: 'Ünïcödë' });
     const compressed = compressProject(json);
     expect(decompressProject(compressed)).toBe(json);
+  });
+
+  // The owner, 2026-12-26: "bambam.dbx is bigger than bambam.mod". The file held the module twice and every
+  // converted instrument's sample up to three times.
+  describe('a song whose instruments were turned into synths', () => {
+    // Noise, so deflate finds nothing by itself: whatever stands in the file twice counts twice.
+    let seed = 1;
+    const noise = (length: number) => Uint8Array.from({ length }, () => (seed = (seed * 48271) % 2147483647) >> 8 & 0xff);
+    const module = noise(40000);
+    const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+
+    /** The WAV the MOD import makes of 8-bit module samples; a loop stands in a smpl chunk before the PCM. */
+    const wavOf = (samples: Uint8Array, loop: boolean): Uint8Array => {
+      const smpl = loop ? 68 : 0;
+      const wav = Buffer.alloc(44 + smpl + 2 * samples.length);
+      wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+      if (loop) { wav.write('smpl', 36); wav.writeUInt32LE(60, 40); wav[70] = 7; }
+      wav.write('data', 36 + smpl); wav.writeUInt32LE(2 * samples.length, 40 + smpl);
+      samples.forEach((v, i) => { wav[44 + smpl + 2 * i + 1] = v; });
+      return wav;
+    };
+    const instrument = (id: number, wav: Uint8Array) => {
+      const url = `data:audio/wav;base64,${base64(wav)}`;
+      return { id, synthType: 'MonoSynth', metadata: { preservedSample: { url, baseNote: 'C3' } }, parameters: { sampleUrl: url } };
+    };
+    const song = (instruments: unknown[]) => JSON.stringify({
+      originalModuleData: { base64: base64(module), format: 'MOD' },
+      nativeEngineData: { libopenmptFileData: base64(module) },
+      instruments,
+    });
+    const fromModule = [
+      instrument(1, wavOf(module.subarray(2000, 12000), false)),
+      instrument(2, wavOf(module.subarray(12000, 30000), true)),
+    ];
+
+    it('gives back the same text, samples included', () => {
+      const json = song(fromModule);
+      const file = compressProject(json);
+      expect(new Uint8Array(file)[4]).toBe(3);
+      expect(decompressProject(file)).toBe(json);
+    });
+
+    it('gives back a big song too, which is deflated', () => {
+      const json = JSON.stringify({ song: song(fromModule), nativeEngineData: { bytes: base64(noise(600 * 1024)) } });
+      const file = compressProject(json);
+      expect(new Uint8Array(file)[4]).toBe(2);
+      expect(decompressProject(file)).toBe(json);
+    });
+
+    it('holds the module once and takes the old samples from it', () => {
+      // LZMA alone adds 581 bytes to this noise; a second copy of the smaller sample would add 10000.
+      expect(compressProject(song(fromModule)).byteLength).toBeLessThan(module.length + 1500);
+    });
+
+    it('keeps a sample the module does not hold, once', () => {
+      const own = noise(5000);
+      const json = song([instrument(1, wavOf(own, false))]);
+      const file = compressProject(json);
+      expect(decompressProject(file)).toBe(json);
+      expect(file.byteLength).toBeGreaterThan(module.length + own.length);
+      expect(file.byteLength).toBeLessThan(module.length + 2 * own.length);
+    });
+
+    it('opens a file written before the module was stored once (version 1)', () => {
+      const json = song(fromModule);
+      const body = pako.deflate(new TextEncoder().encode(json));
+      const file = new Uint8Array(9 + body.length);
+      file.set([0x44, 0x56, 0x42, 0x5a, 1]);
+      file.set(body, 9);
+      expect(decompressProject(file.buffer)).toBe(json);
+    });
+
+    it('says so when the file comes from a newer version', () => {
+      const file = compressProject('{}');
+      new Uint8Array(file)[4] = 4;
+      expect(() => decompressProject(file)).toThrow('newer DEViLBOX');
+    });
   });
 });
 

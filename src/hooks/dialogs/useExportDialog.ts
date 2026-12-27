@@ -277,9 +277,9 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   // ── Shared handler: export song ─────────────────────────────────────────────
 
   const handleExportSong = useCallback((onClose: () => void) => {
-    exportSong(options);
+    exportSong();
     onClose();
-  }, [options]);
+  }, []);
 
   // ── Shared handler: export SFX ──────────────────────────────────────────────
 
