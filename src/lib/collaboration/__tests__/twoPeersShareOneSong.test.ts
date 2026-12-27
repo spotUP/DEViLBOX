@@ -691,10 +691,16 @@ describe('two people share one song', { timeout: 60_000 }, () => {
       expect(joiner.hybrid.readHybridSong(m, saved!), 'the saved file holds what plays').toEqual(await blocks(joiner));
       return Promise.all(keys.map((k) => value(creator, k)));
     };
-    /** An undo writes the file after two imports. */
+    /** Undo or redo, in the file of this browser only until its message is delivered. The tracker store imports the song edits at that moment: see stepCurves. */
     const undo = async (b: Browser, step: 'undoEdit' | 'redoEdit' = 'undoEdit') => {
+      const other = b === creator ? joiner : creator;
+      const [mine, theirs] = [file(b), file(other)];
+      vi.doMock('@/lib/song/amigaHybridSongEdits', () => b.hybrid);
       b.tracker()[step]();
-      await new Promise((r) => setTimeout(r, 60));
+      await vi.dynamicImportSettled();
+      vi.doUnmock('@/lib/song/amigaHybridSongEdits');
+      await vi.waitFor(() => expect(file(b), 'the undo writes the file of its own browser').not.toBe(mine));
+      expect(file(other), 'and not the file of the other').toBe(theirs);
     };
 
     const joinHybrid = async () => {
