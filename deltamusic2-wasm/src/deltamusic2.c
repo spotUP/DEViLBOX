@@ -665,6 +665,26 @@ static void play_tick(Dm2Module* m) {
 // Initialize sound
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// The player's init (0x36c-0x3aa) gives every voice the first instrument, and each tick switches its DMA on (0x7e8), so
+// a voice sounds before its first note. Init leaves these fields as they were saved in the file's voice records.
+static void dm2_start_voice(Dm2Module* m, Dm2ChannelInfo* ch, int voice) {
+    static const uint16_t records[4] = { 0x878, 0x8b4, 0x904, 0x954 };
+    const uint8_t* v = m->original_data + records[voice]; // dm2_load has read past 0xbca
+
+    ch->instrument = m->instruments[0];
+    ch->retrigger_sound = true; // the first table write starts the voice; a sample instrument has no address to play yet
+    ch->sound_table_delay = v[22];
+    ch->sound_table_position = v[23] & 0x3f;
+    ch->final_period = (uint16_t)(v[24] << 8 | v[25]);
+    ch->period = (uint16_t)(v[26] << 8 | v[27]);
+    ch->note = v[28];
+    ch->vibrato_direction = v[39] != 0;
+    ch->vibrato_period = (uint16_t)(v[40] << 8 | v[41]);
+    ch->vibrato_delay = v[42];
+    ch->vibrato_position = v[52] / 3 > 4 ? 4 : v[52] / 3; // 3 bytes per entry (0x6ae)
+    ch->vibrato_sustain = v[53];
+}
+
 static void initialize_sound(Dm2Module* m) {
     m->playing_info.global_volume = 63;
     m->playing_info.play_speed = m->start_speed;
@@ -717,6 +737,9 @@ static void initialize_sound(Dm2Module* m) {
         ch->position_fp = 0;
         ch->active = false;
         ch->muted = false;
+
+        if (!m->preview && m->original_data)
+            dm2_start_voice(m, ch, i);
     }
 
     // Default tick rate: 50 Hz (PAL CIA timer)

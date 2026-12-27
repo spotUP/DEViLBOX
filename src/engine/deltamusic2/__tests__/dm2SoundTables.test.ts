@@ -4,6 +4,8 @@
  * a volume that falls to the last level reads on past its table (0x6fa); a sample plays once in full before its repeat, which is set a tick later (0x4a6-0x4e4); the loop position of a
  * track counts bytes, two per entry (0x528). The player wrapped at 48, masked the delay with 7, held the last volume level, cut the sample at the
  * end of its repeat and read the loop position as entries.
+ * Init (0x36c-0x3aa) gives every voice the first instrument and leaves the rest of its record as saved, so a voice
+ * sounds before its first note. The player kept it silent until then.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -13,22 +15,28 @@ import { emscriptenTransform } from '@/components/instruments/curves/__tests__/w
 
 const TRACKS = 0xbca + 64 * 16 + 16;
 
-interface Song { data: Uint8Array; view: DataView; blocks: number; inst: number; waves: number; samples: number }
+interface Song { data: Uint8Array; view: DataView; blocks: number; first: number; inst: number; waves: number; samples: number }
 
-/** anthrox_intro.dm2 emptied: channel 1 plays block 0 once and then the empty block 1; instrument 1 is a held synth. */
-async function play(ticks: number, edit: (song: Song) => void): Promise<Float32Array> {
+/**
+ * anthrox_intro.dm2 emptied: channel 1 plays block 0 once and then the empty block 1; instrument 2 is a held synth.
+ * The first instrument, which every voice has until its first note, is silent. Instrument 1 is that same record: the
+ * offsets start at number 1 (0x56c) and its offset is 0, so a played instrument of its own starts at number 2.
+ */
+async function load(edit: (song: Song) => void) {
   const data = new Uint8Array(readFileSync('public/data/songs/delta-music-2/anthrox_intro.dm2'));
   const view = new DataView(data.buffer, data.byteOffset);
   const trackBytes = [0, 1, 2, 3].map((i) => view.getUint16(TRACKS - 14 + i * 4));
   const blocks = TRACKS + trackBytes.reduce((a, b) => a + b, 0) + 4;
   const offsets = blocks + view.getUint32(blocks - 4);
-  const inst = offsets + 256 + view.getUint16(offsets);
+  const first = offsets + 256;
+  const inst = first + view.getUint16(offsets + 2);
   const waves = offsets + 256 + view.getUint16(offsets + 254) + 4;
   const samples = waves + view.getUint32(waves - 4) + 64 + 32;
   for (let at = TRACKS; at < blocks - 4; at += 2) data.set([1, 0], at);
   data[TRACKS] = 0;
   data.fill(0, blocks, offsets);
-  data.set([37, 1, 0, 0], blocks);
+  data.set([37, 2, 0, 0], blocks);
+  data.fill(0, first, first + 88);
   data.fill(0, inst, inst + 88);
   view.setUint16(inst, 16);
   data.fill(255, inst + 6, inst + 21); // full level at once, held
@@ -37,12 +45,30 @@ async function play(ticks: number, edit: (song: Song) => void): Promise<Float32A
     data.fill(level, at, at + 16);
     data.fill(256 - level, at + 16, at + 32);
   }
-  edit({ data, view, blocks, inst, waves, samples });
+  expect(inst).toBeGreaterThanOrEqual(first + 88); // a record of its own
+  edit({ data, view, blocks, first, inst, waves, samples });
   loadSharedWorkletScripts();
   const { proc, send } = await startWorklet('deltamusic2', 'DeltaMusic2', emscriptenTransform);
   await send({ type: 'loadModule', moduleData: data.buffer });
+  return { proc, send, buffer: data.buffer };
+}
+
+async function play(ticks: number, edit: (song: Song) => void): Promise<Float32Array> {
+  const { proc, send } = await load(edit);
   await send({ type: 'play' });
   return renderTicks(proc, ticks);
+}
+
+const VOICE_4 = 0x954; // its record in the player, which init resets only in part
+
+/** No note anywhere; the first instrument is a held synth, and voice 4 was saved on note 49. */
+function noNotes({ data, view, blocks, first }: Song): void {
+  data.fill(0, blocks, blocks + 4);
+  view.setUint16(first, 16);
+  data.fill(255, first + 6, first + 21);
+  data[first + 39] = 255; // one table step for the whole test
+  data.set([1, 2, 0xff, 1], first + 40);
+  data[VOICE_4 + 28] = 49;
 }
 
 const peak = (pcm: Float32Array): number => pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -130,10 +156,58 @@ describe('Delta Music 2 tables and samples', () => {
       expect([view.getUint16(TRACKS - 16), view.getUint16(TRACKS - 14)]).toEqual([36, 40]); // entry 18 of 20
       data[0xbbb] = 0; // a row every tick
       data[TRACKS + 36] = 2;
-      data.set([49, 1, 0, 0], blocks + 2 * 64);
+      data.set([49, 2, 0, 0], blocks + 2 * 64);
       data.set([1, 0xff, 0], inst + 40);
     });
     const edges = (from: number): number => risingEdges(pcm.subarray(from * FPT, (from + 12) * FPT));
     expect(edges(323) / edges(2)).toBeCloseTo(2, 1); // after the wrap still the octave of entry 18
+  });
+
+  it('a voice without a note yet plays the first instrument at the note saved in the file', async () => {
+    const pcm = await play(50, noNotes);
+    expect(Math.abs(risingEdges(pcm) - 3546895 / 428 / 32)).toBeLessThan(5); // one second at period 428, a wave of 32 bytes
+  });
+
+  it('a voice without a note yet goes on from the table step and vibrato saved in the file', async () => {
+    const clean = await play(50, noNotes);
+    const saved = await play(50, (song) => {
+      noNotes(song);
+      song.data[VOICE_4 + 23] = 1; // table step 1: the louder wave
+      song.view.setUint16(VOICE_4 + 40, 428); // vibrato: period 428 + 428, an octave down
+    });
+    expect(peak(clean)).toBeGreaterThan(0);
+    expect(peak(saved) / peak(clean)).toBeCloseTo(2.5, 1);
+    expect(risingEdges(saved) / risingEdges(clean)).toBeCloseTo(0.5, 1);
+  });
+
+  it('a voice without a note yet stays silent when the first instrument is at volume 0', async () => {
+    const pcm = await play(50, (song) => {
+      noNotes(song);
+      song.data.fill(0, song.first + 6, song.first + 21);
+      song.view.setUint16(VOICE_4 + 32, 255); // a saved volume is not kept: init clears it (0x38a)
+    });
+    expect(peak(pcm)).toBe(0);
+  });
+
+  it('after a stop the song starts with the same voices again', async () => {
+    const { proc, send } = await load(noNotes);
+    await send({ type: 'play' });
+    const before = renderTicks(proc, 50);
+    await send({ type: 'stop' });
+    await send({ type: 'play' });
+    expect(peak(before)).toBeGreaterThan(0);
+    expect(renderTicks(proc, 50)).toEqual(before);
+  });
+
+  it('a keyboard note does not bring in the first instrument', async () => {
+    const { proc, send, buffer } = await load((song) => {
+      noNotes(song);
+      song.data.fill(0, song.inst + 6, song.inst + 21); // instrument 2 is silent
+    });
+    await send({ type: 'previewLoad', buffer });
+    await send({ type: 'noteOn', key: 2, instrument: 2, note: 49 });
+    expect(peak(renderTicks(proc, 30))).toBe(0);
+    await send({ type: 'noteOn', key: 0, instrument: 0, note: 49 });
+    expect(peak(renderTicks(proc, 30))).toBeGreaterThan(0);
   });
 });
