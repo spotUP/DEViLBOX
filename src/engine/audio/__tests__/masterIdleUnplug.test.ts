@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createIdleUnplug, masterActionIsIntent, IDLE_RECHECK_MS, installMasterIdleUnplug, followMasterPlug, wakeMaster } from '../masterIdle';
+import { createIdleUnplug, masterActionIsIntent, MASTER_IDLE_MS, installMasterIdleUnplug, followMasterPlug, wakeMaster } from '../masterIdle';
 import { _setSignalWatchedForTest, _setSoundingForTest } from '../signalPresence';
 
 function rig(opts: { watched?: boolean; busy?: boolean } = {}) {
@@ -28,7 +28,7 @@ describe('master idle unplug', () => {
   it('unplugs once the first window passes in silence', () => {
     const { idle, calls } = rig();
     expect(idle.pluggedIn).toBe(true);
-    vi.advanceTimersByTime(IDLE_RECHECK_MS);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
     expect(idle.pluggedIn).toBe(false);
     expect(calls).toEqual(['unplug']);
   });
@@ -38,43 +38,45 @@ describe('master idle unplug', () => {
     idle.wake();
     report(false);
     expect(idle.pluggedIn).toBe(true);
-    vi.advanceTimersByTime(IDLE_RECHECK_MS);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
     expect(idle.pluggedIn).toBe(false);
   });
 
   it('never unplugs while sounding', () => {
     const { idle, report } = rig();
     report(true);
-    vi.advanceTimersByTime(IDLE_RECHECK_MS * 4);
+    vi.advanceTimersByTime(MASTER_IDLE_MS * 4);
     expect(idle.pluggedIn).toBe(true);
     report(false);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
     expect(idle.pluggedIn).toBe(false);
   });
 
   it('never unplugs before the presence tap is installed', () => {
     const { idle } = rig({ watched: false });
-    vi.advanceTimersByTime(IDLE_RECHECK_MS * 4);
+    vi.advanceTimersByTime(MASTER_IDLE_MS * 4);
     expect(idle.pluggedIn).toBe(true);
   });
 
   it('never unplugs while busy (transport playing)', () => {
     const { idle, state, report } = rig({ busy: true });
-    vi.advanceTimersByTime(IDLE_RECHECK_MS * 2);
+    vi.advanceTimersByTime(MASTER_IDLE_MS * 2);
     report(false);
     expect(idle.pluggedIn).toBe(true);
     state.busy = false;
     report(false);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
     expect(idle.pluggedIn).toBe(false);
   });
 
   it('an intent plugs back in synchronously and holds the window', () => {
     const { idle, calls } = rig();
-    vi.advanceTimersByTime(IDLE_RECHECK_MS);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
     idle.wake();
     expect(idle.pluggedIn).toBe(true);
     expect(calls).toEqual(['unplug', 'plug']);
     idle.wake(); // already in: no second plug
-    vi.advanceTimersByTime(IDLE_RECHECK_MS - 1);
+    vi.advanceTimersByTime(MASTER_IDLE_MS - 1);
     expect(idle.pluggedIn).toBe(true);
     vi.advanceTimersByTime(1);
     expect(idle.pluggedIn).toBe(false);
@@ -83,7 +85,7 @@ describe('master idle unplug', () => {
 
   it('dispose plugs back in', () => {
     const { idle, calls } = rig();
-    vi.advanceTimersByTime(IDLE_RECHECK_MS);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
     idle.dispose();
     expect(calls).toEqual(['unplug', 'plug']);
   });
@@ -104,7 +106,7 @@ describe('master idle unplug', () => {
     const master = installMasterIdleUnplug(() => calls.push('master+'), () => calls.push('master-'), () => false);
     const unfollow = followMasterPlug(() => calls.push('ka+'), () => calls.push('ka-'));
     expect(calls).toEqual(['ka+']);
-    vi.advanceTimersByTime(IDLE_RECHECK_MS);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
     expect(calls).toEqual(['ka+', 'master-', 'ka-']);
     wakeMaster();
     expect(calls).toEqual(['ka+', 'master-', 'ka-', 'master+', 'ka+']);

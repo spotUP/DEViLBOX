@@ -1,5 +1,6 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { wakeMaster } from '@engine/audio/masterIdle';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -250,6 +251,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
   /** Convert text to phonemes and speak it through the vocal tract */
   public async speak(text: string): Promise<void> {
     if (!text.trim()) return;
+    wakeMaster(); // the Speak button keys no note: in a silent app the master is out of the graph
     console.log('[PinkTrombone] speak() called with:', text);
 
     const phonemes = simpleTextToPhonemes(text);

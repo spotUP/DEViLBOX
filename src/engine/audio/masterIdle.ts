@@ -7,10 +7,9 @@
  * behind the master (instrument chains, master effects, the dub insert, the
  * limiter) still cost ~28 % of the audio thread (measured 2026-10-13).
  * ctx.suspend() is excluded (resume adds device-start latency), so the master
- * edge to the destination is cut instead once the app has been silent past
- * the signal gate's ~2 s hangover (signalPresence.ts). Below -80 dBFS for two
- * seconds, the cut cannot click, and the frozen graph holds a silent state, so
- * plugging it back cannot click either.
+ * edge to the destination is cut instead once the app has been silent for a
+ * minute (MASTER_IDLE_MS). Below -80 dBFS that long, the cut cannot click, and
+ * the frozen graph holds a silent state, so plugging it back cannot click either.
  *
  * An unplugged master cannot make the sound that would wake the signal gate,
  * so the wake comes from intent: wakeMaster() plugs it back synchronously,
@@ -30,14 +29,23 @@
 
 import { isSignalWatched, isSounding, subscribeSounding } from './signalPresence';
 
-/** Past the signal gate's ~2 s hangover: a wake that made no sound unplugs again. */
+/** Past the signal gate's ~2 s hangover: a DJ deck's wake that made no sound unplugs again. */
 export const IDLE_RECHECK_MS = 2500;
+
+/**
+ * Silence this long is an idle app; anything shorter may be a rest. The cut also stops the instruments (nothing pulls
+ * them), so one that plays by itself - a firmware's sequencer, a plugin, a held arpeggio - could never play its next
+ * hit, and third-party firmwares and plugins do not say whether they run.
+ * shortcut: a rest over a minute still goes quiet; an instrument that needs it calls holdMasterAwake while it plays.
+ */
+export const MASTER_IDLE_MS = 60_000;
 
 export interface IdleUnplugOptions {
   plug: () => void;
   unplug: () => void;
   /** Something that must keep the output in (a playing transport, ...). */
   isBusy?: () => boolean;
+  /** How long silence must last, after a wake or a sound. */
   recheckMs?: number;
   /** Injected for tests; defaults to signalPresence. */
   signal?: {
@@ -51,19 +59,19 @@ export interface IdleUnplugOptions {
 export interface IdleUnplug {
   /** Plug back in (synchronously) and stay in for at least the recheck window. */
   wake(): void;
-  /** Unplug now if nothing keeps the output in. Called on silence and after a wake's window. */
+  /** Unplug now if nothing keeps the output in. Called at the end of a window. */
   recheck(): void;
   readonly pluggedIn: boolean;
   dispose(): void;
 }
 
 /**
- * The state machine: starts plugged, unplugs on the signal gate's silence
- * report (or a wake window ending in silence) unless busy, plugs on wake().
+ * The state machine: starts plugged, unplugs once a full window after the last
+ * sound or wake passed in silence, unless busy; plugs on wake().
  */
 export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
   const signal = opts.signal ?? { isSounding, isWatched: isSignalWatched, subscribe: subscribeSounding };
-  const recheckMs = opts.recheckMs ?? IDLE_RECHECK_MS;
+  const recheckMs = opts.recheckMs ?? MASTER_IDLE_MS;
   const now = opts.now ?? (() => Date.now());
   let plugged = true;
   let disposed = false;
@@ -78,6 +86,11 @@ export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
       if (left > 0) arm(left);
       else recheck();
     }, ms);
+  };
+
+  const startWindow = () => {
+    awakeUntil = now() + recheckMs;
+    arm(recheckMs);
   };
 
   function recheck(): void {
@@ -95,15 +108,13 @@ export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
       try { opts.plug(); } catch { /* node gone */ }
       plugged = true;
     }
-    awakeUntil = now() + recheckMs;
-    arm(recheckMs);
+    startWindow();
   }
 
-  const unsub = signal.subscribe(() => { if (!signal.isSounding()) recheck(); });
+  const unsub = signal.subscribe(() => { if (plugged && !signal.isSounding()) startWindow(); });
   // An app that never sounds never sends a silence report: check once the
   // first window has passed.
-  awakeUntil = now() + recheckMs;
-  arm(recheckMs);
+  startWindow();
 
   return {
     wake,
@@ -151,7 +162,7 @@ export function masterActionIsIntent(name: string): boolean {
 // ── The app's master ────────────────────────────────────────────────────────
 
 let master: IdleUnplug | null = null;
-const holds = new Set<string>();
+const holds = new Set<string | object>();
 
 interface Follower { plug: () => void; unplug: () => void }
 /** Other edges into the destination that leave and come back with the master. */
@@ -193,8 +204,8 @@ export function wakeMaster(): void {
   master?.wake();
 }
 
-/** Keep the master in while `on` (the playing transport); recheck after release. */
-export function holdMasterAwake(key: string, on: boolean): void {
+/** Keep the master in while `on` (the playing transport, a synth that plays by itself: pass the synth); recheck after release. */
+export function holdMasterAwake(key: string | object, on: boolean): void {
   if (on) {
     holds.add(key);
     master?.wake();

@@ -14,6 +14,7 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { DEFAULT_FM1AMB, FM1AMB_P, fm1ambTempoFromBpm, type Fm1AmbConfig, type Fm1AmbTransport } from './fm1ambParams';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { holdMasterAwake, wakeMaster } from '@engine/audio/masterIdle';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
 const toMidi = (frequency: number | string): number =>
@@ -133,7 +134,12 @@ export class Fm1AmbSynth implements DevilboxSynth {
 
   /** The panel's transport buttons; `on` for play and freeze */
   transport(action: Fm1AmbTransport, on = true): void {
-    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'transport', action, value: on ? 1 : 0 });
+    if (!this._worklet || !this.isInitialized) return;
+    // no tracker note: in a silent app the master is out of the graph, and a rest in the piece would take it out again
+    wakeMaster();
+    if (action === 'play') holdMasterAwake(this, on);
+    else if (action === 'panic') holdMasterAwake(this, false);
+    this._worklet.port.postMessage({ type: 'transport', action, value: on ? 1 : 0 });
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {
@@ -145,6 +151,7 @@ export class Fm1AmbSynth implements DevilboxSynth {
     if (frequency !== undefined) {
       this._worklet.port.postMessage({ type: 'noteOff', note: toMidi(frequency), time });
     } else {
+      holdMasterAwake(this, false);
       this._worklet.port.postMessage({ type: 'allNotesOff', time });
     }
     return this;
@@ -171,6 +178,7 @@ export class Fm1AmbSynth implements DevilboxSynth {
 
   dispose(): void {
     this.disposed = true;
+    holdMasterAwake(this, false);
     if (this._worklet) {
       endWorklet(this._worklet);
       this._worklet = null;

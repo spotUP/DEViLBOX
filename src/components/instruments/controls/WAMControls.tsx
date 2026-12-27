@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { getToneEngine } from '@engine/ToneEngine';
 import { WAMSynth } from '@engine/wam/WAMSynth';
+import { wakeMaster } from '@engine/audio/masterIdle';
 import { Globe, RefreshCw, AlertCircle, Sliders, ChevronDown } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { InstrumentConfig, WAMConfig } from '@typedefs/instrument';
@@ -344,6 +345,9 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
         </div>
         <div
           ref={guiContainerRef}
+          // the plugin's own keys and Play go straight to it, not through ToneEngine
+          onPointerDownCapture={wakeMaster}
+          onKeyDownCapture={wakeMaster}
           className="flex-1 bg-dark-bg rounded-lg border border-dark-border overflow-x-hidden overflow-y-auto relative min-h-[300px]"
         />
       </div>

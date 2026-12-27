@@ -7,6 +7,7 @@
 
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { holdMasterAwake, wakeMaster } from '@engine/audio/masterIdle';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
@@ -331,10 +332,12 @@ export class GTUltraEngine {
   // --- Playback ---
 
   play(songNum = this.song, fromPos = 0, fromRow = 0): void {
+    holdMasterAwake(this, true); // GoatTracker has its own transport: nothing else keeps the master in the graph
     this.post({ type: 'play', songNum, fromPos, fromRow, latencyFrames: outputLatencyFrames(this.context) });
   }
 
   stop(): void {
+    holdMasterAwake(this, false);
     this.post({ type: 'stop' });
     useOscilloscopeStore.getState().clear();
   }
@@ -418,6 +421,7 @@ export class GTUltraEngine {
    * With a time, the worklet keys it at that audio-clock frame.
    */
   playTestNote(channel: number, note: number, instrument: number, time?: number, slide = false): void {
+    wakeMaster(); // the GoatTracker keys come here directly, not through ToneEngine
     // slide: glide the channel's held jam note to this one (gt_play_test_note_slide), no new attack
     this.post({ type: 'playTestNote', channel, note, instrument, time, slide });
   }
@@ -642,6 +646,7 @@ export class GTUltraEngine {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    holdMasterAwake(this, false);
     if (this.workletNode) {
       this.workletNode.port.postMessage({ type: 'disableOsc' });
       useOscilloscopeStore.getState().clear();

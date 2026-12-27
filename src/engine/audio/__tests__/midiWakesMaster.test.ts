@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installMasterIdleUnplug, isMasterPluggedIn, IDLE_RECHECK_MS } from '../masterIdle';
+import { installMasterIdleUnplug, isMasterPluggedIn, MASTER_IDLE_MS } from '../masterIdle';
 import { _setSignalWatchedForTest, _setSoundingForTest } from '../signalPresence';
 import { getMIDIManager } from '@/midi/MIDIManager';
 import type { MIDIMessage, MIDIMessageType } from '@/midi/types';
@@ -14,7 +14,7 @@ describe('MIDI input wakes the unplugged master', () => {
     _setSignalWatchedForTest(true);
     _setSoundingForTest(false);
     installMasterIdleUnplug(() => {}, () => {}, () => false);
-    vi.advanceTimersByTime(IDLE_RECHECK_MS);
+    vi.advanceTimersByTime(MASTER_IDLE_MS);
   });
   afterEach(() => { vi.useRealTimers(); });
 
