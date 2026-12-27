@@ -348,6 +348,9 @@ export function floorChrome<T extends Partial<ThemeColors>>(c: T): T {
 }
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+/** Channel spread from which a surface counts as coloured, not grey. */
+export const TINTED = 0x30;
+const spread = (hex: string) => Math.max(...rgb(hex)) - Math.min(...rgb(hex));
 const lum = (hex: string) => rgb(hex).reduce((a, b) => a + b, 0);
 
 /**
@@ -375,7 +378,15 @@ function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>, ow
   if (!v || !panel || !HEX_COLOR.test(panel)) return layers;
   const out: Record<`--ft-${string}`, string> = { ...v };
   const side = v['--ft-side-bg'];
-  if (side && HEX_COLOR.test(side)) out['--ft-side-bg'] = floorSurface(side);
+  if (side && HEX_COLOR.test(side)) {
+    // The floor keeps a tint but a black or grey list has none: lifted, it stood neutral grey in a coloured panel
+    // (owner 2026-12-27, Delta Music 2: "grey bg should match the blue theme"). Such a list takes the panel colour.
+    const lifted = floorSurface(side);
+    const swap = lifted !== side && spread(lifted) < TINTED && spread(panel) >= TINTED;
+    out['--ft-side-bg'] = swap ? panel : lifted;
+    const sideText = v['--ft-side-text'];
+    if (swap && sideText && HEX_COLOR.test(sideText)) out['--ft-side-text'] = fit(sideText, [panel], TEXT_CONTRAST, layers.palette, colors.text ?? sideText);
+  }
   const btnBg = v['--ft-btn-bg'] && HEX_COLOR.test(v['--ft-btn-bg']) ? stepAbove(v['--ft-btn-bg'], panel, ownPanel && HEX_COLOR.test(ownPanel) ? ownPanel : undefined) : undefined;
   if (btnBg) out['--ft-btn-bg'] = btnBg;
   // The panel may have been lifted under the label colour the look chose: keep the label readable on it.

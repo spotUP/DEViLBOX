@@ -504,3 +504,36 @@
 [data-format-treatments] body [data-ui="button-spinner"] {
   display: none;
 }
+
+/*
+ * Native range sliders in the looks drawn in pixels (owner 2026-12-27, InStereo Dub Deck: Rvb and Swp kept the round
+ * thumb). pt23-components.css gives the ProTracker 2.3 look its own; here every other pixel-grid, bevel or handheld look gets a
+ * square handle in the button face on a square groove. Not the vector screen, and not the 303 themes (no treatment).
+ */
+:is([data-format-treatments~="pixelGrid"], [data-format-treatments~="bevel"], [data-format-device]):not([data-format-treatments~="panelBevel"], [data-format-treatments~="vector"]) input[type="range"]::-webkit-slider-runnable-track {
+  background: var(--color-text-muted); /* fitted to read on the panel in every look; a bevel colour was lost in 27 */
+  border-radius: 0;
+  height: 2px;
+}
+:is([data-format-treatments~="pixelGrid"], [data-format-treatments~="bevel"], [data-format-device]):not([data-format-treatments~="panelBevel"], [data-format-treatments~="vector"]) input[type="range"]::-webkit-slider-thumb {
+  background: var(--ft-control-bg, var(--color-bg-active));
+  border: 1px solid var(--color-text);
+  border-radius: 0;
+  box-shadow: none;
+  width: 8px;
+  height: 12px;
+  margin-top: -5px;
+}
+:is([data-format-treatments~="pixelGrid"], [data-format-treatments~="bevel"], [data-format-device]):not([data-format-treatments~="panelBevel"], [data-format-treatments~="vector"]) input[type="range"]::-moz-range-track {
+  background: var(--color-text-muted); /* fitted to read on the panel in every look; a bevel colour was lost in 27 */
+  border-radius: 0;
+  height: 2px;
+}
+:is([data-format-treatments~="pixelGrid"], [data-format-treatments~="bevel"], [data-format-device]):not([data-format-treatments~="panelBevel"], [data-format-treatments~="vector"]) input[type="range"]::-moz-range-thumb {
+  background: var(--ft-control-bg, var(--color-bg-active));
+  border: 1px solid var(--color-text);
+  border-radius: 0;
+  box-shadow: none;
+  width: 8px;
+  height: 12px;
+}
