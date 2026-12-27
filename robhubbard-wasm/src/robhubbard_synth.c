@@ -216,36 +216,22 @@ static void rh_player_tick(RHPlayer *p) {
     p->basePeriod = p->currentPeriod;
   }
 
-  /* ── Wobble oscillator: RHPlayer hiPos / loPos morphing ── */
+  /* ── Wobble: a write position moves between the limits and rewrites the sample, 0 on the way up and 0x3C on the
+   * way down (run_ferris_wheel in third-party/nuade/players/robhubbard/robhubbard.c) ── */
   if (p->ins.hiPos > 0 && p->ins.sampleData != NULL) {
-    int synthPos = p->synthPos;
-    int loPos    = (int)p->ins.loPos;
-    int hiPos    = (int)p->ins.hiPos;
-
-    if (p->wobbleDir == 1) {
-      /* backward */
-      synthPos--;
-      if (synthPos <= loPos) {
-        p->wobbleDir = 0;
-        /* Set a "click" at this position — per RHPlayer.js: memory[pointer + synthPos] = 60 */
-        if (synthPos >= 0 && synthPos < p->ins.sampleLen) {
-          p->ins.sampleData[synthPos] = 60;
-        }
-      }
-    } else {
-      /* forward */
-      synthPos++;
-      if (synthPos > hiPos) {
+    int8_t fill = 0;
+    if (p->wobbleDir == 0) {
+      if (++p->synthPos > (int)p->ins.hiPos) {
         p->wobbleDir = 1;
-        if (synthPos >= 0 && synthPos < p->ins.sampleLen) {
-          p->ins.sampleData[synthPos] = 60;
-        }
+        fill = 0x3C;
       }
+    } else if (--p->synthPos > (int)p->ins.loPos) {
+      fill = 0x3C;
+    } else {
+      p->wobbleDir = 0;
     }
-
-    p->synthPos = synthPos;
-    if (p->synthPos < 0)                    p->synthPos = 0;
-    if (p->synthPos >= p->ins.sampleLen)    p->synthPos = p->ins.sampleLen - 1;
+    /* The player writes past the sample too; that memory is not here */
+    if (p->synthPos >= 0 && p->synthPos < p->ins.sampleLen) p->ins.sampleData[p->synthPos] = fill;
   }
 }
 

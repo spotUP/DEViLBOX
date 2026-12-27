@@ -1034,7 +1034,8 @@ export const DEFAULT_ROB_HUBBARD: RobHubbardConfig = {
   vibratoIdx: 0,
   hiPos: 0,
   loPos: 0,
-  vibTable: [],
+  // the first vibrato wave of budokan.rh and skateordie.rh; -124 starts it again
+  vibTable: [0, 1, 2, 1, 0, -1, -2, -1, -124],
   sampleData: Array.from({ length: 32 }, (_, i) => i * 8 - 128),
 };
 

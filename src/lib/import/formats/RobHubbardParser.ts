@@ -54,7 +54,7 @@ import type { RobHubbardConfig, UADEChipRamInfo } from '@/types/instrument';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { DEFAULT_ROB_HUBBARD } from '@/types/instrument';
 import { robHubbardEncoder } from '@/engine/uade/encoders/RobHubbardEncoder';
-import { loadRhModule, rhCommandLength, walkRobHubbard, RH_WALK, type RhWalk } from './rhWalk';
+import { loadRhModule, readRhInstruments, rhCommandLength, walkRobHubbard, RH_RECORD, RH_WALK, type RhInstrumentRecord, type RhWalk } from './rhWalk';
 import { chooseFileSubsong, fileSubsongFormatByKey, fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { buildRHGridFromWalk, type RHCellSource, type RhGrid } from './robHubbardGrid';
 
@@ -205,16 +205,13 @@ function findSampleTable(buf: Uint8Array): { tableOffset: number; count: number 
  *
  * Each sample blob layout (big-endian):
  *   +0  uint32  pcmLen   — PCM data length in bytes
- *   +4  uint8   vol      — possible volume byte (0–64 range), from blob header
- *   +5  uint8   unused
+ *   +4  uint16  freq     — the sample's frequency word
  *   +6  int8[]  PCM data — signed 8-bit PCM, pcmLen bytes
  *
  * Total blob size = pcmLen + 6.
  *
- * All synth parameters other than sampleData/sampleVolume/sampleLen are set to
- * safe defaults (relative=1024 → identity period, divider=0 → no vibrato, etc.)
- * because the exact synth parameters are encoded in 68k machine code and cannot
- * be extracted without emulation.
+ * Volume, vibrato and wobble are not here but in the instrument records the player
+ * reads (readRhInstruments in rhWalk.ts); parseRobHubbardFile lays them over these defaults.
  */
 interface SampleBlobResult {
   config: RobHubbardConfig;
@@ -260,9 +257,9 @@ function parseSampleBlobs(
       loopOffset:    -1,    // no loop — loop info is encoded in 68k code
       sampleVolume:  sampleVolume || 64,
       relative:      1024,  // identity: period = PERIODS[note] * 1024 >> 10 = PERIODS[note]
-      divider:       0,     // no vibrato — divider stored in 68k code, not extractable
+      divider:       0,
       vibratoIdx:    0,
-      hiPos:         0,     // no wobble
+      hiPos:         0,
       loPos:         0,
       vibTable:      [],
       sampleData,
@@ -437,8 +434,7 @@ export function buildRobHubbardGrid(buf: Uint8Array, tune = 0): (RHVariableResul
  *   - Falls back to silent placeholder instruments for any unextracted slots
  *
  * Actual synthesis is handled by RobHubbardSynth / RobHubbardEngine (WASM).
- * Synth parameters that require 68k emulation (relative, divider, vibTable,
- * hiPos/loPos) are set to safe defaults.
+ * Volume, vibrato and wobble come from the module's instrument records.
  *
  * @param buffer     Raw file bytes (ArrayBuffer)
  * @param filename   Original filename (used to derive module name)
@@ -472,17 +468,42 @@ export async function parseRobHubbardFile(
   }
 
   const extractedCount = blobResults.length;
+  const rhModule = loadRhModule(buf);
+  const { records, vibTable } = rhModule ? readRhInstruments(buf, rhModule) : { records: new Map<number, RhInstrumentRecord>(), vibTable: [] };
 
   // ── Build instrument list ─────────────────────────────────────────────────
   const instruments: InstrumentConfig[] = [];
 
-  for (let i = 0; i < MAX_INSTRUMENTS; i++) {
-    if (i < extractedCount) {
+  // The wave instruments lie after the samples, past the player's sample count
+  const slots = Math.max(MAX_INSTRUMENTS, ...[...records.keys()].map((i) => i + 1));
+  for (let i = 0; i < slots; i++) {
+    const record = records.get(i);
+    const fromRecord: Partial<RobHubbardConfig> | undefined = record && {
+      sampleVolume: Math.min(64, record.volume), divider: record.divider, vibratoIdx: record.vibratoIdx,
+      hiPos: record.hiPos, loPos: record.loPos, vibTable: [...vibTable],
+    };
+    // Where the running player reads the same values (RobHubbardControls writes them there)
+    const recordSections = record && {
+      instrumentRecord: moduleBase + record.offset,
+      vibratoWaves: moduleBase + rhModule!.vibratoWaves,
+      vibratoWavesEnd: moduleBase + rhModule!.vibratoWaves + vibTable.length,
+    };
+    if (i >= extractedCount && record?.wave) {
+      // A wave instrument: a short sample the player loops whole and the wobble rewrites
+      instruments.push({
+        id: i + 1, name: '', type: 'synth' as const, synthType: 'RobHubbardSynth' as const,
+        effects: [], volume: 0, pan: 0,
+        robHubbard: { ...DEFAULT_ROB_HUBBARD, ...fromRecord, loopOffset: 0, sampleLen: record.wave.length, sampleData: Array.from(record.wave) },
+        uadeChipRam: {
+          moduleBase, moduleSize: buffer.byteLength, instrBase: moduleBase + record.offset, instrSize: RH_RECORD.size,
+          sections: recordSections!,
+        },
+      } as InstrumentConfig);
+    } else if (i < extractedCount) {
       // Real PCM data extracted from the binary
       const { config: cfg, blobOffset, blobSize } = blobResults[i];
 
-      // Blob layout: [u32BE pcmLen][u8 vol][u8 unused][pcmLen bytes PCM]
-      // The sampleVolume byte is at blobOffset+4 within the file.
+      // Blob layout: [u32BE pcmLen][u16BE frequency][pcmLen bytes PCM]
       const chipRam: UADEChipRamInfo = {
         moduleBase,
         moduleSize: buffer.byteLength,
@@ -490,6 +511,7 @@ export async function parseRobHubbardFile(
         instrSize:  blobSize,
         sections: {
           sampleTable: moduleBase + (tableResult?.tableOffset ?? 0),
+          ...recordSections,
         },
       };
 
@@ -501,7 +523,7 @@ export async function parseRobHubbardFile(
         effects:     [],
         volume:      0,
         pan:         0,
-        robHubbard:  cfg,
+        robHubbard:  { ...cfg, ...fromRecord },
         uadeChipRam: chipRam,
       } as InstrumentConfig);
     } else {

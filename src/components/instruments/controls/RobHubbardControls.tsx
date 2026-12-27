@@ -13,6 +13,7 @@ import { SectionLabel, SequenceEditor, WaveformThumbnail } from '@components/ins
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
+import { RH_RECORD, RH_VIBRATO_RESTART } from '@/lib/import/formats/rhWalk';
 
 interface RobHubbardControlsProps {
   config: RobHubbardConfig;
@@ -20,6 +21,11 @@ interface RobHubbardControlsProps {
   /** Present when this instrument was loaded via UADE's native RobHubbard parser. */
   uadeChipRam?: UADEChipRamInfo;
 }
+
+/** The word of the player's instrument record each knob sets. */
+const RECORD_WORD: Partial<Record<keyof RobHubbardConfig, number>> = {
+  sampleVolume: RH_RECORD.volume, divider: RH_RECORD.vibratoDivisor, vibratoIdx: RH_RECORD.wave, hiPos: RH_RECORD.wobbleMax, loPos: RH_RECORD.wobbleMin,
+};
 
 type RHTab = 'main' | 'vibwave' | 'sample';
 
@@ -41,9 +47,27 @@ export const RobHubbardControls: React.FC<RobHubbardControlsProps> = ({ config, 
 
   const upd = useCallback(<K extends keyof RobHubbardConfig>(key: K, value: RobHubbardConfig[K]) => {
     onChange({ [key]: value } as Partial<RobHubbardConfig>);
-    // Write sampleVolume (byte at blob+4) back to chip RAM when loaded via UADE.
-    if (key === 'sampleVolume' && uadeChipRam) {
-      void getEditor().writeBytes(uadeChipRam.instrBase + 4, new Uint8Array([value as number]));
+    const { instrumentRecord, vibratoWaves, vibratoWavesEnd } = uadeChipRam?.sections ?? {};
+    if (!uadeChipRam || !instrumentRecord || !vibratoWaves) return;
+    const write = async (address: number, bytes: Uint8Array): Promise<void> => {
+      const base = await getEditor().getModuleBase();
+      const inFile = address - uadeChipRam.moduleBase;
+      if (base) await getEditor().writeBytes(base + inFile, bytes, inFile);
+    };
+    const word = RECORD_WORD[key];
+    if (key === 'vibTable') {
+      // Other data follows the waves, and the last wave must end inside them
+      const room = vibratoWavesEnd - vibratoWaves;
+      const waves = Uint8Array.from((value as number[]).slice(0, room), (v) => v & 0xff);
+      if (waves.length === room) waves[room - 1] = RH_VIBRATO_RESTART;
+      void write(vibratoWaves, waves);
+    } else if (word !== undefined) {
+      const { vibTable, sampleData } = configRef.current;
+      let number = value as number;
+      // The player checks neither: a start on or past the last restart byte has no end, and the wobble writes into the sample
+      if (key === 'vibratoIdx' && (vibTable[number] === undefined || (vibTable[number] & 0xff) === RH_VIBRATO_RESTART)) number = 0;
+      if (key === 'hiPos' || key === 'loPos') number = Math.min(number, Math.max(0, sampleData.length - 1));
+      void write(instrumentRecord + word, new Uint8Array([(number >> 8) & 0xff, number & 0xff]));
     }
   }, [onChange, uadeChipRam, getEditor]);
 

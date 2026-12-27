@@ -60,13 +60,17 @@ export interface RhModule {
   /** File offsets of the sample header table and of the wave header table (0: none). */
   samplesHeaders: number;
   wavesHeaders: number;
+  /** File offset of the vibrato waves (0: this player build has no vibrato and no wobble). */
+  vibratoWaves: number;
+  /** File offset of the three u32 file offsets of the wave samples (0: none). */
+  wavesPointers: number;
 }
 
 /** The player's loader scan, ported from RHPlayer.js loader(): the tables of the module. Null when it does not find them. */
 export function loadRhModule(buf: Uint8Array): RhModule | null {
   const s = new Cursor(buf);
   let samplesData = 0, samplesHeaders = 0, samplesLen = 0, songsHeaders = 0, periods = 0;
-  let wavesPointers = 0, wavesHeaders = 0;
+  let wavesPointers = 0, wavesHeaders = 0, vibratoWaves = 0;
   s.pos = 44;
   while (s.pos < 1024 && s.pos < buf.length) {
     let value = s.u16();
@@ -103,7 +107,7 @@ export function loadRhModule(buf: Uint8Array): RhModule | null {
     } else if (value === 0x346d) {                          // movea.w x(a5),a2
       s.pos += 2;
       value = s.u16();
-      if (value === 0x49fa) s.pos += 2;                     // lea $x,a4 (the vibrato table; the walk does not read it)
+      if (value === 0x49fa) vibratoWaves = s.pos + s.u16(); // lea $x,a4 (the walk does not read the waves)
     } else if (value === 0x4240) {                          // clr.w d0
       value = s.u16();
       if (value === 0x45fa) { periods = s.pos + s.u16(); break; } // lea $x,a2
@@ -140,7 +144,6 @@ export function loadRhModule(buf: Uint8Array): RhModule | null {
       s.pos += 2 * 5;
       samples[i] = { relative, length, wave: true };
     }
-    void wavesPointers;
   }
 
   const songs: RhSongHeader[] = [];
@@ -170,7 +173,61 @@ export function loadRhModule(buf: Uint8Array): RhModule | null {
       else if (v === 0x0087) variant = 3;                   // -121
     }
   }
-  return { songs, samples, periods, variant, samplesHeaders, wavesHeaders };
+  return { songs, samples, periods, variant, samplesHeaders, wavesHeaders, vibratoWaves, wavesPointers };
+}
+
+/**
+ * The instrument record the player reads while a note sounds (32 bytes; field offsets as in
+ * third-party/nuade/players/robhubbard/rh_module.c).
+ */
+export const RH_RECORD = { size: 32, volume: 0x0e, vibratoDivisor: 0x10, wave: 0x12, wobbleMax: 0x14, wobbleMin: 0x16 } as const;
+/** The wave byte that sends the vibrato back to the start of its wave. */
+export const RH_VIBRATO_RESTART = 0x84;
+
+export interface RhInstrumentRecord {
+  /** File offset of the record. */
+  offset: number;
+  volume: number;
+  divider: number;
+  /** Offset of the instrument's wave in the vibrato waves. */
+  vibratoIdx: number;
+  hiPos: number;
+  loPos: number;
+  /** The three wave instruments only: their sample, which the player loops whole. */
+  wave?: Int8Array;
+}
+
+/** The records of the module's samples and wave instruments, and the vibrato waves up to the end of the last one a record names. */
+export function readRhInstruments(buf: Uint8Array, mod: RhModule): { records: Map<number, RhInstrumentRecord>; vibTable: number[] } {
+  const records = new Map<number, RhInstrumentRecord>();
+  if (!mod.vibratoWaves) return { records, vibTable: [] };
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const firstWave = mod.wavesHeaders ? (mod.wavesHeaders - mod.samplesHeaders) / RH_RECORD.size : mod.samples.length;
+  let tableEnd = 0;
+  mod.samples.forEach((sample, i) => {
+    const offset = mod.samplesHeaders + i * RH_RECORD.size;
+    // A place between the samples and the wave instruments: the player's init leaves it empty
+    if ((sample.wave && i < firstWave) || offset + RH_RECORD.size > buf.length) return;
+    const record: RhInstrumentRecord = {
+      offset,
+      volume: view.getUint16(offset + RH_RECORD.volume) & 0x7f,
+      divider: view.getUint16(offset + RH_RECORD.vibratoDivisor),
+      vibratoIdx: view.getInt16(offset + RH_RECORD.wave),
+      hiPos: view.getUint16(offset + RH_RECORD.wobbleMax),
+      loPos: view.getUint16(offset + RH_RECORD.wobbleMin),
+    };
+    if (sample.wave && mod.wavesPointers) {
+      const at = view.getUint32(mod.wavesPointers + 4 * (i - firstWave));
+      const length = view.getUint16(offset + 8) * 2;
+      if (length > 0 && at + length <= buf.length) record.wave = new Int8Array(buf.slice(at, at + length).buffer);
+    }
+    records.set(i, record);
+    const end = buf.indexOf(RH_VIBRATO_RESTART, mod.vibratoWaves + record.vibratoIdx);
+    if (record.vibratoIdx >= 0 && end >= 0) tableEnd = Math.max(tableEnd, end + 1 - mod.vibratoWaves);
+  });
+  // 256: what a voice of robhubbard-wasm holds
+  const table = buf.subarray(mod.vibratoWaves, mod.vibratoWaves + Math.min(tableEnd, 256));
+  return { records, vibTable: Array.from(table, (b) => (b << 24) >> 24) };
 }
 
 /** Bytes a stream command occupies; the argument of -121 / -122 is read only by the command set that has it. */
