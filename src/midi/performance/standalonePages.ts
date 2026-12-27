@@ -18,7 +18,7 @@ import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayou
 import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
 import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
-import { AEOLUS_STOPS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
+import { AEOLUS_STOPS, AEOLUS_TEMPERAMENTS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
 import { DEFAULT_TUNEFISH, type TunefishInstrumentConfig } from '@typedefs/tunefishInstrument';
 
 const { SYNTHESIS, FILTER, ENVELOPE, LFO, EFFECTS, MODULATION, SEQUENCER, MIXER, OUTPUT } = NKSSection;
@@ -440,6 +440,10 @@ const AEOLUS_ROWS: Row[] = [
   ...knobs(EFFECTS, 0, 1, [['reverbAmount', 'Reverb', 0.3], ['reverbSize', 'Reverb Size', 0.5]]),
   ...stopRows('Great', AEOLUS_STOPS.great), ...stopRows('Swell', AEOLUS_STOPS.swell), ...stopRows('Pedal', AEOLUS_STOPS.pedal),
   ...knobs(SYNTHESIS, 415, 466, [['tuning', 'Tuning', 440]]),
+  // the rest of the engine's 32 parameters (AEOLUS_ENGINE_PARAM); start values as DEFAULT_AEOLUS
+  ...knobs(OUTPUT, 0, 1, [['pedalExpression', 'Pedal Expression', 1], ['azimuth', 'Position', 0.5], ['stereoWidth', 'Stereo Width', 0.8], ['directLevel', 'Direct Sound', 0.56], ['reflectLevel', 'Reflections', 0.25]]),
+  ...knobs(EFFECTS, 0, 1, [['reverbDelay', 'Reverb Delay', 0.04 / 0.14], ['reverbBassTime', 'Reverb Bass Time', 4 / 14], ['reverbTrebleTime', 'Reverb Treble Time', 1.5 / 4.5]]),
+  choice(SYNTHESIS, 'temperament', 'Temperament', 5, AEOLUS_TEMPERAMENTS),
 ];
 
 const V2_SPEECH_ROWS: Row[] = [

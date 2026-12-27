@@ -36,6 +36,18 @@ export interface AeolusConfig {
   windPressure?: number;
   swellExpression?: number;
   greatExpression?: number;
+  pedalExpression?: number;
+  /** Reverb: 0-1 over 10-150 ms, 1-15 s (below 250 Hz) and 0.5-5 s (above 4 kHz); reverbSize is the middle time, 1-10 s. */
+  reverbDelay?: number;
+  reverbBassTime?: number;
+  reverbTrebleTime?: number;
+  /** Number of the temperament, 0-10 (AEOLUS_TEMPERAMENTS). */
+  temperament?: number;
+  /** Audio section: position 0-1 (0.5 = centre), stereo width, direct sound and early reflections. */
+  azimuth?: number;
+  stereoWidth?: number;
+  directLevel?: number;
+  reflectLevel?: number;
   couplerSwellGreat?: number;
   couplerGreatPedal?: number;
   couplerSwellPedal?: number;
@@ -52,6 +64,9 @@ export const DEFAULT_AEOLUS: AeolusConfig = {
   volume: 0.8, tuning: 440, windPressure: 0.5,
   swellExpression: 0.7, greatExpression: 1.0,
   couplerSwellGreat: 0, couplerGreatPedal: 0, couplerSwellPedal: 0, couplerSwellOctave: 0,
+  // the engine's own start values (aeolus_create, Asection and Reverb::init), so older songs sound as before
+  pedalExpression: 1, reverbDelay: 0.04 / 0.14, reverbBassTime: 4 / 14, reverbTrebleTime: 1.5 / 4.5,
+  temperament: 5, azimuth: 0.5, stereoWidth: 0.8, directLevel: 0.56, reflectLevel: 0.25,
 };
 
 export const AEOLUS_PRESETS: Record<string, AeolusConfig> = {
@@ -163,43 +178,33 @@ export const AEOLUS_PRESETS: Record<string, AeolusConfig> = {
   },
 };
 
-const CONFIG_KEYS: (keyof AeolusConfig)[] = [
-  'greatStop0', 'greatStop1', 'greatStop2', 'greatStop3',
-  'greatStop4', 'greatStop5', 'greatStop6',
-  'swellStop0', 'swellStop1', 'swellStop2', 'swellStop3',
-  'pedalStop0', 'pedalStop1', 'pedalStop2',
-  'tremulantSpeed', 'tremulantDepth', 'tremulantOn',
-  'reverbAmount', 'reverbSize',
-  'volume', 'tuning', 'windPressure',
-  'swellExpression', 'greatExpression',
-  'couplerSwellGreat', 'couplerGreatPedal', 'couplerSwellPedal', 'couplerSwellOctave',
-];
+/**
+ * Config key -> number of aeolus_set_param (enum in aeolus-wasm/src/aeolus_bridge.cpp): all 32 engine parameters.
+ * windPressure and the four couplers have no engine parameter: the engine has one keyboard that plays all three
+ * divisions, and no wind model. They stay stored, as before.
+ */
+export const AEOLUS_ENGINE_PARAM = {
+  greatStop0: 0, greatStop1: 1, greatStop2: 2, greatStop3: 3, greatStop4: 4, greatStop5: 5, greatStop6: 6,
+  swellStop0: 7, swellStop1: 8, swellStop2: 9, swellStop3: 10,
+  pedalStop0: 11, pedalStop1: 12, pedalStop2: 13,
+  greatExpression: 14, swellExpression: 15, pedalExpression: 16,
+  tremulantSpeed: 17, tremulantDepth: 18, tremulantOn: 19,
+  reverbAmount: 20, reverbDelay: 21, reverbSize: 22, reverbBassTime: 23, reverbTrebleTime: 24,
+  volume: 25,
+  // tuning before temperament: a new temperament rebuilds the pipes at the tuning the engine then holds
+  tuning: 26, temperament: 27,
+  azimuth: 28, stereoWidth: 29, directLevel: 30, reflectLevel: 31,
+} as const satisfies Partial<Record<keyof AeolusConfig, number>>;
 
-// Maps CONFIG_KEYS index → WASM aeolus_set_param index.
-// WASM has 32 params (enum in aeolus_bridge.cpp):
-//   0-13:  14 stops (Great 0-6, Swell 7-10, Pedal 11-13)
-//   14-16: Expression (Great, Swell, Pedal)
-//   17-19: Tremulant (speed, depth, enable)
-//   20-24: Reverb (amount, delay, time, bass_time, treble_time)
-//   25:    Master Volume
-//   26:    Tuning
-//   27:    Temperament
-//   28-31: Azimuth, Stereo Width, Direct Level, Reflection Level
-// CONFIG_KEYS entries with no WASM equivalent (windPressure 21, couplers 24-27) are omitted.
-const WASM_PARAM_INDEX: Record<number, number> = {
-  // Stops
-  0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6,
-  7: 7, 8: 8, 9: 9, 10: 10,
-  11: 11, 12: 12, 13: 13,
-  // tremulantSpeed, tremulantDepth, tremulantOn
-  14: 17, 15: 18, 16: 19,
-  // reverbAmount, reverbSize (the reverb time)
-  17: 20, 18: 22,
-  // volume, tuning
-  19: 25, 20: 26,
-  // swellExpression, greatExpression
-  22: 15, 23: 14,
-};
+/**
+ * What the worklet gets for a stored value. The engine reads the tuning as 0-1 over 392-494 Hz and the temperament
+ * as its number / 10; the song stores Hz and the number. (Until 2026-12-27 the Hz value went out raw.)
+ */
+export function aeolusEngineMessage(key: string, value: number): { index: number; value: number } | undefined {
+  const index = (AEOLUS_ENGINE_PARAM as Record<string, number | undefined>)[key];
+  if (index === undefined) return undefined;
+  return { index, value: key === 'tuning' ? (value - 392) / 102 : key === 'temperament' ? Math.round(value) / 10 : value };
+}
 
 export class AeolusSynthEngine implements DevilboxSynth {
   readonly name = 'AeolusSynthEngine';
@@ -287,11 +292,11 @@ export class AeolusSynthEngine implements DevilboxSynth {
   /** Every value to the worklet, whether or not it changed. */
   private sendAllParams(): void {
     if (!this._worklet || !this.isInitialized) return;
-    CONFIG_KEYS.forEach((key, i) => {
+    for (const key of Object.keys(AEOLUS_ENGINE_PARAM) as (keyof AeolusConfig)[]) {
       const value = this.config[key];
-      const wasmIdx = WASM_PARAM_INDEX[i];
-      if (value !== undefined && wasmIdx !== undefined) this._worklet!.port.postMessage({ type: 'setParam', index: wasmIdx, value });
-    });
+      const message = value === undefined ? undefined : aeolusEngineMessage(key, value);
+      if (message) this._worklet.port.postMessage({ type: 'setParam', ...message });
+    }
   }
 
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
@@ -326,14 +331,10 @@ export class AeolusSynthEngine implements DevilboxSynth {
   }
 
   set(param: string, value: number): void {
-    const configIdx = CONFIG_KEYS.indexOf(param as keyof AeolusConfig);
-    if (configIdx >= 0) {
-      (this.config as Record<string, number>)[param] = value;
-      const wasmIdx = WASM_PARAM_INDEX[configIdx];
-      if (wasmIdx !== undefined && this._worklet && this.isInitialized) {
-        this._worklet.port.postMessage({ type: 'setParam', index: wasmIdx, value });
-      }
-    }
+    if (!(param in DEFAULT_AEOLUS)) return;
+    (this.config as Record<string, number>)[param] = value;
+    const message = aeolusEngineMessage(param, value);
+    if (message && this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'setParam', ...message });
   }
 
   get(param: string): number | undefined {

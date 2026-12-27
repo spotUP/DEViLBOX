@@ -28,3 +28,9 @@ export const AEOLUS_STOPS = {
     { key: 'pedalStop2', name: "Trompete 8'", on: 0 },
   ],
 } as const satisfies Record<string, readonly AeolusStop[]>;
+
+/** The names of the engine's temperaments, in its order (scales[] in aeolus-wasm/src/scales.cc). */
+export const AEOLUS_TEMPERAMENTS = [
+  'Pythagorean', 'Meantone 1/4', 'Werckmeister III', 'Kirnberger III', 'Well Tempered', 'Equally Tempered',
+  'Vogel/Ahrend', 'Vallotti', 'Kellner', 'Lehman', 'Pure C/F/G',
+] as const;

@@ -7,7 +7,8 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import { Knob } from '@components/controls/Knob';
 import type { AeolusConfig } from '@/engine/aeolus/AeolusSynth';
 import { DEFAULT_AEOLUS } from '@/engine/aeolus/AeolusSynth';
-import { AEOLUS_STOPS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { AEOLUS_STOPS, AEOLUS_TEMPERAMENTS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
 
 import { Button } from '../../ui/Button';
 interface AeolusControlsProps {
@@ -41,6 +42,13 @@ const StopBank: React.FC<{
     </div>
   </div>
 );
+
+const TEMPERAMENT_OPTIONS = AEOLUS_TEMPERAMENTS.map((label, value) => ({ value: String(value), label }));
+/** The engine parameters the page lacked until 2026-12-27; ranges 0-1, start values as DEFAULT_AEOLUS. */
+const MORE_KNOBS: Array<[title: string, knobs: Array<[key: keyof AeolusConfig, label: string]>]> = [
+  ['Reverb Times', [['reverbDelay', 'Delay'], ['reverbBassTime', 'Bass Time'], ['reverbTrebleTime', 'Treble Time']]],
+  ['Audio', [['azimuth', 'Position'], ['stereoWidth', 'Stereo Width'], ['directLevel', 'Direct Sound'], ['reflectLevel', 'Reflections'], ['pedalExpression', 'Pedal Expression']]],
+];
 
 export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange }) => {
   const configRef = useRef(config);
@@ -95,6 +103,24 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
           <Knob label="Size" value={merged.reverbSize ?? 0.5} min={0} max={1} defaultValue={0.5}
             onChange={(v) => updateParam('reverbSize', v)} color="var(--color-warning)" />
         </div>
+      </div>
+
+      {MORE_KNOBS.map(([title, knobs]) => (
+        <div key={title} className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">
+          <h3 className="text-[11px] font-medium mb-2 text-accent-warning">{title}</h3>
+          <div className="flex flex-wrap gap-4 justify-center">
+            {knobs.map(([key, label]) => (
+              <Knob key={key} label={label} value={merged[key]} min={0} max={1} defaultValue={DEFAULT_AEOLUS[key]}
+                onChange={(v) => updateParam(key, v)} color="var(--color-warning)" />
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">
+        <h3 className="text-[11px] font-medium mb-2 text-accent-warning">Temperament</h3>
+        <CustomSelect value={String(merged.temperament)} options={TEMPERAMENT_OPTIONS}
+          onChange={(v) => updateParam('temperament', Number(v))} title="The temperament the pipes are tuned in" />
       </div>
 
       {/* Master */}

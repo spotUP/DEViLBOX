@@ -71,6 +71,7 @@ struct AeolusEngine {
     float        trem_speed;
     float        trem_depth;
     float        reverb_amount;
+    int          retune_frames;  // > 0: frames left until the pipes are rebuilt at the new tuning
 
     // Audio output buffers
     float        out_W[PERIOD];
@@ -310,14 +311,22 @@ EXPORT void aeolus_set_param(void *handle, int param, float value)
     case PARAM_MASTER_VOLUME:
         e->master_vol = value;
         break;
-    case PARAM_TUNING:
-        e->fbase = 392.0f + value * 102.0f;  // 0-1 → 392-494 Hz
+    case PARAM_TUNING: {
+        float f = 392.0f + value * 102.0f;  // 0-1 → 392-494 Hz
+        if (fabsf(f - e->fbase) > 0.01f) {
+            e->fbase = f;
+            // The pipes hold their pitch in the wave tables. Rebuilding all of them is heavy, so it waits until
+            // the knob has rested a quarter of a second (aeolus_process), as the Retune button of Aeolus does.
+            e->retune_frames = (int)(e->fsamp * 0.25f);
+        }
         break;
+    }
     case PARAM_TEMPERAMENT: {
         int idx = (int)(value * 10.99f);
         if (idx < 0) idx = 0;
         if (idx >= NSCALES) idx = NSCALES - 1;
         if (idx != e->temperament) {
+            e->retune_frames = 0;  // this rebuild takes the new tuning with it
             e->temperament = idx;
             e->scale = scales[idx]._data;
             // Regenerate waves with new temperament
@@ -392,6 +401,13 @@ EXPORT void aeolus_process(void *handle, float *out_L, float *out_R, int nframes
         memset(out_L, 0, nframes * sizeof(float));
         memset(out_R, 0, nframes * sizeof(float));
         return;
+    }
+
+    if (e->retune_frames > 0 && (e->retune_frames -= nframes) <= 0) {
+        e->retune_frames = 0;
+        for (int s = 0; s < NUM_STOPS; s++) {
+            e->ranks[s]->gen_waves(e->synths[s], e->fsamp, e->fbase, e->scale);
+        }
     }
 
     int pos = 0;

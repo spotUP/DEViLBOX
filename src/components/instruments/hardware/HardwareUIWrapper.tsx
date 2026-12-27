@@ -22,6 +22,7 @@ import { JX10Hardware } from './JX10Hardware';
 import { MelodicaHardware } from './MelodicaHardware';
 import { WurlitzerHardware } from './WurlitzerHardware';
 import { SetBfreeHardware, TonewheelOrganHardware } from './HammondConsole';
+import { AeolusHardware } from './AeolusHardware';
 import { MinimoogHardware } from './MinimoogHardware';
 import { ESQ1Hardware } from './ESQ1Hardware';
 import { MirageHardware } from './MirageHardware';
@@ -126,6 +127,7 @@ export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWC
   MdaJX10: JX10Hardware,        // MDA JX10 polyphonic synthesizer: drawn front, all 24 engine parameters, plots behind the glass
   Melodica: MelodicaHardware,   // drawn melodica: mouthpiece, 37 keys, all 10 engine parameters
   OpenWurli: WurlitzerHardware, // Wurlitzer 200A: drawn lid and controls, all 5 engine parameters
+  Aeolus: AeolusHardware,       // pipe organ console: stop tabs by division, tremulant, swell, all 32 engine parameters
   SetBfree: SetBfreeHardware,   // Hammond B-3 console: drawbars, tablets, rotary speaker
   TonewheelOrgan: TonewheelOrganHardware, // the same console drawing with this engine's 17 parameters
   ZynAddSubFX: ZynAddSubFXHardware, // drawn after its own interface (Zyn-Fusion): every engine parameter

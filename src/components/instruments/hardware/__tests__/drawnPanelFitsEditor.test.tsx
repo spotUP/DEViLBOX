@@ -15,11 +15,11 @@ vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 afterEach(() => { cleanup(); setVibeView('editor'); vi.unstubAllGlobals(); });
 
 const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'TR909', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings',
-  'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'ZynAddSubFX'];
+  'Aeolus', 'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'ZynAddSubFX'];
 
 // Regression PANELS-FULL-WIDTH (owner 2026-12-26: "the test rhodes pannel isnt full width"): an instrument's front panel
 // grows with the editor; the modules keep their drawn size.
-const FILLS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'ZynAddSubFX', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'TR909'];
+const FILLS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'ZynAddSubFX', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'Aeolus', 'MdaEPiano', 'MdaJX10', 'Melodica', 'OpenWurli', 'SetBfree', 'TonewheelOrgan', 'Synare', 'MAMETMS5220', 'TR909'];
 
 describe('a drawn panel fits the instrument editor', () => {
   for (const synthType of PANELS) {

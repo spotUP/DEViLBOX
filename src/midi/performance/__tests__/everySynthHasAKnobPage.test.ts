@@ -42,7 +42,7 @@ import { HELM_PARAMETER_ORDER } from '@/lib/helmPresetLoader';
 import { OBXF_PARAMETER_ORDER } from '@/engine/vstbridge/obxfParams';
 import { MELODICA_PARAMETER_ORDER, TONEWHEEL_PARAMETER_ORDER } from '@/engine/vstbridge/reedAndOrganParams';
 import { DEFAULT_AMSYNTH } from '@/engine/amsynth/AMSynthSynth';
-import { DEFAULT_AEOLUS } from '@/engine/aeolus/AeolusSynth';
+import { AEOLUS_ENGINE_PARAM, DEFAULT_AEOLUS } from '@/engine/aeolus/AeolusSynth';
 import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -135,13 +135,8 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
       .flatMap((s) => s.controls).map((c) => [c.key, c as Known]));
     return Object.fromEntries(Object.entries(DEFAULT_AMSYNTH).map(([k, def]) => [k, { min: panel.get(k)?.min, max: panel.get(k)?.max, def: Number(def) }]));
   },
-  // Only the keys that have an index in the wasm; wind pressure and the couplers have none
-  Aeolus: () => {
-    const source = readFileSync('src/engine/aeolus/AeolusSynth.ts', 'utf8').replace(/\/\/.*$/gm, '');
-    const keys = [...source.split('CONFIG_KEYS: (keyof AeolusConfig)[] = [')[1].split('];')[0].matchAll(/'(\w+)'/g)].map((m) => m[1]);
-    const read = [...source.split('WASM_PARAM_INDEX: Record<number, number> = {')[1].split('};')[0].matchAll(/(\d+):\s*\d+/g)].map((m) => keys[Number(m[1])]);
-    return defaults(Object.fromEntries(read.map((k) => [k, DEFAULT_AEOLUS[k as keyof typeof DEFAULT_AEOLUS]])));
-  },
+  // Only the keys the engine reads; wind pressure and the couplers have no engine parameter
+  Aeolus: () => defaults(Object.fromEntries(Object.keys(AEOLUS_ENGINE_PARAM).map((k) => [k, DEFAULT_AEOLUS[k as keyof typeof DEFAULT_AEOLUS]]))),
   V2Speech: () => defaults(DEFAULT_V2_SPEECH),
   Buzz4FM2F: () => buzz(BuzzmachineType.MADBRAIN_4FM2F),
   BuzzKick: () => buzz(BuzzmachineType.FSM_KICK),

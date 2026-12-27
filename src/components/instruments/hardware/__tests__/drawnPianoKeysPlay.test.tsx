@@ -22,7 +22,7 @@ const released = () => engine.triggerNoteRelease.mock.calls.map((c) => (c as unk
 
 /** Panels with a drawn piano of named keys: [synth, keys, lowest, highest]. Each one is played below. */
 const PIANOS: Array<[SynthType, number, string, string]> = [
-  ['MdaEPiano', 73, 'E1', 'E7'], ['MdaJX10', 61, 'C2', 'C7'], ['Melodica', 37, 'F3', 'F6'],
+  ['MdaEPiano', 73, 'E1', 'E7'], ['MdaJX10', 61, 'C2', 'C7'], ['Melodica', 37, 'F3', 'F6'], ['Aeolus', 61, 'C2', 'C7'],
   ['OpenWurli', 64, 'A1', 'C7'], ['SetBfree', 61, 'C2', 'C7'], ['TonewheelOrgan', 61, 'C2', 'C7'],
   ['D50', 61, 'C2', 'C7'], ['MAMEES5503', 61, 'C2', 'C7'], ['CZ101', 49, 'C2', 'C6'], ['ZynAddSubFX', 97, 'C0', 'C8'],
 ];
