@@ -9793,7 +9793,7 @@
    },
    "pass": "clean2",
    "pick": "plain",
-   "verdict": "live synth without a wavetable: 4.26 dB off, level -1.4 dB, repeats itself 0.13 (sample 0.4); the wavetable fluttered (owner, 2026-12-27)"
+   "verdict": "keep the sample: the synth without a wavetable is a noise oscillator where the sample is a chord (flatness 150 Hz to 4 kHz 0.19 against 0.10, periodicity 0.34 against 0.42); the owner heard it as noise answering the skanks (2026-12-27); the wavetable fluttered"
   },
   "11": {
    "notes": {
@@ -12415,7 +12415,7 @@
    },
    "pass": "pass2",
    "pick": "plain",
-   "verdict": "passable: 5.9 dB off, no false tone, 2.3 dB quieter, tail twice as long. It plays without a wavetable: the player takes 8 in a song and this song wanted 9; this instrument loses least without one (5.9 dB against 4.5 with it). If a sample is kept elsewhere, it can have its wavetable back"
+   "verdict": "keep the sample: the synth without a wavetable is a noise oscillator where the sample is a chord (flatness 150 Hz to 4 kHz 0.41 against 0.10, periodicity 0.24 against 0.50); the owner heard it as noise answering the skanks (2026-12-27)"
   }
  },
  "seconds": 45.3,
