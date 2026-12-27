@@ -18,6 +18,8 @@ import { SpeakAndSpellHardware } from './SpeakAndSpellHardware';
 import { TB303Hardware } from './TB303Hardware';
 import { MKS20Hardware } from './MKS20Hardware';
 import { RhodesHardware } from './RhodesHardware';
+import { JX10Hardware } from './JX10Hardware';
+import { MelodicaHardware } from './MelodicaHardware';
 import { WurlitzerHardware } from './WurlitzerHardware';
 import { SetBfreeHardware, TonewheelOrganHardware } from './HammondConsole';
 import { MinimoogHardware } from './MinimoogHardware';
@@ -121,6 +123,8 @@ export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWC
   RaffoSynth: MinimoogHardware, // Minimoog Model D clone (Raffo): drawn panel, all 32 engine parameters
   MAMERSA: MKS20Hardware,       // Roland MKS-20 SA piano module (1986): drawn rack panel, every chip parameter
   MdaEPiano: RhodesHardware,    // Rhodes-style electric piano: drawn name rail, all 12 engine parameters
+  MdaJX10: JX10Hardware,        // MDA JX10 polyphonic synthesizer: drawn front, all 24 engine parameters, plots behind the glass
+  Melodica: MelodicaHardware,   // drawn melodica: mouthpiece, 37 keys, all 10 engine parameters
   OpenWurli: WurlitzerHardware, // Wurlitzer 200A: drawn lid and controls, all 5 engine parameters
   SetBfree: SetBfreeHardware,   // Hammond B-3 console: drawbars, tablets, rotary speaker
   TonewheelOrgan: TonewheelOrganHardware, // the same console drawing with this engine's 17 parameters

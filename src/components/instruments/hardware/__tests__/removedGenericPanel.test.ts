@@ -45,13 +45,13 @@ const NOT_IN_ENGINE: Partial<Record<SynthType, string[]>> = {
 describe('the synths of the removed generic panel', () => {
   // RaffoSynth has its own drawn Minimoog panel since 2026-12-26 (minimoogPanelReachesConfig.test.tsx);
   // MdaEPiano (Rhodes) and SetBfree (Hammond console) theirs too (keyboardPanelsReachConfig.test.tsx)
-  it.each([...SYNTHS.map(([type]) => type).filter((type) => !['RaffoSynth', 'MdaEPiano', 'SetBfree'].includes(type)), 'Vital', 'Melodica', 'Sorcer', 'Open303', 'ToneAM', 'Buzzmachine', 'BuzzDTMF', 'BuzzFreqBomb', 'BuzzKick',
+  it.each([...SYNTHS.map(([type]) => type).filter((type) => !['RaffoSynth', 'MdaEPiano', 'MdaJX10', 'SetBfree'].includes(type)), 'Vital', 'Sorcer', 'Open303', 'ToneAM', 'Buzzmachine', 'BuzzDTMF', 'BuzzFreqBomb', 'BuzzKick',
     'BuzzKickXP', 'BuzzNoise', 'BuzzTrilok', 'Buzz4FM2F', 'BuzzDynamite6', 'BuzzM3', 'Buzz3o3', 'Buzz3o3DF', 'BuzzM4'] as SynthType[])(
     '%s has no Hardware UI, so it opens in its normal controls', (type) => {
       expect(hasHardwareUI(type)).toBe(false);
     });
 
-  it.each(['D50', 'Surge', 'Odin2', 'Helm', 'DX7', 'Monique', 'Amsynth', 'OBXf', 'RaffoSynth', 'MdaEPiano', 'SetBfree'] as SynthType[])('%s keeps its own drawn panel', (type) => {
+  it.each(['D50', 'Surge', 'Odin2', 'Helm', 'DX7', 'Monique', 'Amsynth', 'OBXf', 'RaffoSynth', 'MdaEPiano', 'MdaJX10', 'Melodica', 'SetBfree'] as SynthType[])('%s keeps its own drawn panel', (type) => {
     expect(hasHardwareUI(type)).toBe(true);
   });
 

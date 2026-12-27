@@ -38,7 +38,15 @@ export interface KnobControl extends ControlBase {
 /** A rocker tablet with two positions: stored 0 and 1. */
 export interface TabletControl extends ControlBase { kind: 'tablet'; states: readonly [string, string] }
 /** A row of buttons with a lamp each: stored value = the option's index. */
-export interface SelectControl extends ControlBase { kind: 'select'; options: readonly string[] }
+export interface SelectControl extends ControlBase {
+  kind: 'select';
+  options: readonly string[];
+  /** The stored value of each option, where it is not the option's index; `indexOf` then reads a stored value back. */
+  values?: readonly number[];
+  indexOf?: (stored: number) => number;
+  /** The text drawn under each button, where it differs from the option's name (a line break). */
+  print?: readonly string[];
+}
 /** An organ drawbar, 0-8. */
 export interface DrawbarControl extends ControlBase { kind: 'drawbar'; color: string }
 export type PanelControl = KnobControl | TabletControl | SelectControl | DrawbarControl;
@@ -138,7 +146,7 @@ export const PanelControlView: React.FC<ControlViewProps> = ({ control: c, x, y,
   }
 
   if (c.kind === 'select') {
-    const current = Math.round(stored);
+    const current = c.indexOf ? c.indexOf(stored) : Math.round(stored);
     const left = x - (SELECT_STEP * (c.options.length - 1)) / 2;
     return (
       <g>
@@ -146,8 +154,8 @@ export const PanelControlView: React.FC<ControlViewProps> = ({ control: c, x, y,
         {c.options.map((option, i) => (
           <g key={option}>
             <RealLamp cx={left + i * SELECT_STEP} cy={y - 18} r={3.5} color={LAMP_ON} lit={current === i} />
-            <PushButton cx={left + i * SELECT_STEP} cy={y + 2} label={`${c.name}: ${option}`} onClick={() => onParamChange(c.key, i)} />
-            <PanelLabel x={left + i * SELECT_STEP} y={y + 26} text={option} inverse={inverse} />
+            <PushButton cx={left + i * SELECT_STEP} cy={y + 2} label={`${c.name}: ${option}`} onClick={() => onParamChange(c.key, c.values?.[i] ?? i)} />
+            <PanelLabel x={left + i * SELECT_STEP} y={y + 26} text={c.print?.[i] ?? option} inverse={inverse} />
           </g>
         ))}
       </g>

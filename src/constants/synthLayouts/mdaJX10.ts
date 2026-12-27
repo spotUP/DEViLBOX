@@ -3,6 +3,20 @@ import { jx10Curves } from '@/components/instruments/curves/jx10Curves';
 
 const curves = jx10Curves();
 
+/**
+ * The six glide modes and the value each is stored as. The engine reads `mode = (int)(7.9 * value)`: 0-1 Poly,
+ * 2 Poly Legato, 3 Poly Glide, 4-5 Mono, 6 Mono Legato, 7 Mono Glide (third-party/mda-lv2/src/mdaJX10.cpp, update()
+ * and getParameterDisplay). Poly Legato was stored as 0.2 here, which the engine plays as Poly.
+ */
+export const JX10_GLIDE_MODES = [
+  { value: 0, label: 'Poly' }, { value: 0.3, label: 'Poly Legato' }, { value: 0.4, label: 'Poly Glide' },
+  { value: 0.6, label: 'Mono' }, { value: 0.8, label: 'Mono Legato' }, { value: 1, label: 'Mono Glide' },
+] as const;
+/** The engine's mode number for a stored value. */
+export const jx10EngineMode = (value: number): number => Math.min(7, Math.max(0, Math.floor(7.9 * value)));
+/** Index into JX10_GLIDE_MODES of the mode the engine plays for a stored value. */
+export const jx10GlideMode = (value: number): number => [0, 0, 1, 2, 3, 3, 4, 5][jx10EngineMode(value)];
+
 const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
 
 export const MDA_JX10_LAYOUT: SynthPanelLayout = {
@@ -24,11 +38,7 @@ export const MDA_JX10_LAYOUT: SynthPanelLayout = {
     {
       label: 'GLIDE',
       controls: [
-        { type: 'select', key: 'glide', label: 'MODE', options: [
-          { value: '0', label: 'Poly' }, { value: '0.2', label: 'P-Legato' },
-          { value: '0.4', label: 'P-Glide' }, { value: '0.6', label: 'Mono' },
-          { value: '0.8', label: 'M-Legato' }, { value: '1', label: 'M-Glide' },
-        ]},
+        { type: 'select', key: 'glide', label: 'MODE', options: JX10_GLIDE_MODES.map((m) => ({ value: String(m.value), label: m.label })) },
         { type: 'knob', key: 'glideRate', label: 'RATE', color: '#33ccff', min: 0, max: 1, defaultValue: 0.32, formatValue: fmtPct },
         { type: 'knob', key: 'glideBend', label: 'BEND', color: '#33ccff', min: 0, max: 1, defaultValue: 0.5, bipolar: true, formatValue: (v) => `${Math.round((v - 0.5) * 100)}%` },
       ],

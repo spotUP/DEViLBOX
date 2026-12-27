@@ -4235,7 +4235,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {/* Native/Visual UI Toggle */}
+                  <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+                  {uiMode !== 'hardware' && (
                   <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
@@ -4250,6 +4251,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
+                  )}
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
@@ -4275,7 +4277,14 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
-            {vstUiMode === 'custom' ? (
+            {uiMode === 'hardware' ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={instrument.parameters as Record<string, number> ?? {}}
+                onParamChange={(key, value) => handleChange({ parameters: { ...latestInstrument.current.parameters, [key]: value } })}
+                instrumentId={instrument.id}
+              />
+            ) : vstUiMode === 'custom' ? (
               <MelodicaControls
                 instrument={instrument}
                 onChange={handleChange}

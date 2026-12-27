@@ -184,7 +184,7 @@ export const JX10_PRESETS: Record<string, MdaJX10Config> = {
   'Squelchy Frog': { oscMix: 0.5, oscTune: 0.41, oscFine: 0.23, glide: 0.45, glideRate: 0.77, glideBend: 0.0, vcfFreq: 0.4, vcfReso: 0.65, vcfEnv: 0.95, vcfLfo: 0.0, vcfVel: 0.5, vcfAtt: 0.33, vcfDec: 0.5, vcfSus: 0.0, vcfRel: 0.25, envAtt: 0.0, envDec: 0.7, envSus: 0.65, envRel: 0.18, lfoRate: 0.32, vibrato: 1.0, noise: 0.0, octave: 0.06, tuning: 0.5 },
 };
 
-const CONFIG_KEYS: (keyof MdaJX10Config)[] = [
+export const CONFIG_KEYS: (keyof MdaJX10Config)[] = [
   'oscMix', 'oscTune', 'oscFine', 'glide', 'glideRate', 'glideBend',
   'vcfFreq', 'vcfReso', 'vcfEnv', 'vcfLfo', 'vcfVel',
   'vcfAtt', 'vcfDec', 'vcfSus', 'vcfRel',
