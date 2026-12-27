@@ -117,8 +117,34 @@ static void jump(ur_punch_stage *p, ur_u32 to) {
   p->head.part = 0;
 }
 
-/* Stutter and beat repeat play the last whole slice again, at once and on its place in the beat, so a pad that is hit late is
- * still in time. A slice is a beat, 1/2, 1/4 or 1/8 of it; stutter 1/4 to 1/32. Harder = half as long. The shorter one wins.
+/* How much sound there is. shortcut: each fourth sample, so a lone tone of exactly R / 4 can be misjudged; read all if one matters. */
+static ur_u32 loudness(const ur_record *r, ur_u32 from, ur_u32 n) {
+  const ur_u32 mask = r->frames - 1;
+  ur_u32 sum = 0, i;
+  for (i = 0; i < n; i += 4) {
+    const short *a = r->memory + ((from + i) & mask) * 2;
+    sum += (ur_u32)(a[0] < 0 ? -a[0] : a[0]) + (ur_u32)(a[1] < 0 ? -a[1] : a[1]);
+  }
+  return sum;
+}
+
+/* The first of `count` slices, `way` apart, that no other one is more than twice as loud as. */
+static ur_u32 loud_slice(const ur_record *r, ur_u32 from, int way, ur_u32 length, ur_u32 count, ur_u32 *level) {
+  ur_u32 best = from;
+  *level = loudness(r, from, length);
+  while (--count) {
+    ur_u32 is;
+    from += (ur_u32)way;
+    is = loudness(r, from, length);
+    if (is / 2 > *level) { best = from; *level = is; }
+  }
+  return best;
+}
+
+/* Stutter and beat repeat play the last slice of the last beat that holds a hit again, on its place in the beat, so a pad that is
+ * hit late is still in time. At once; only when the hit is in the slice that runs, that one goes on to its end first. Which slice
+ * the box takes is not known.
+ * A slice is a beat, 1/2, 1/4 or 1/8 of it; stutter 1/4 to 1/32. Harder = half as long, the part with the hit. The shorter one wins.
  * Gives the samples until the slice begins again, at most n. */
 static int slice(ur_punch_stage *p, ur_u32 beat, ur_u32 step, int n) {
   const int stutter = p->press[UR_PUNCH_STUTTER], repeat = p->press[UR_PUNCH_BEAT_REPEAT];
@@ -127,7 +153,7 @@ static int slice(ur_punch_stage *p, ur_u32 beat, ur_u32 step, int n) {
   if (stutter && 2 + (stutter >> 6) > parts) parts = 2 + (stutter >> 6);
   if (parts < 0) {
     if (p->looping && p->slowing) jump(p, p->tape.at);
-    p->looping = 0;
+    p->looping = p->waits = 0;
     if (p->slowing || !p->mix[READ]) p->keep = 0;
     return n;
   }
@@ -137,12 +163,26 @@ static int slice(ur_punch_stage *p, ur_u32 beat, ur_u32 step, int n) {
   while (length > UR_PUNCH_FRAMES / 2 || (p->looping && length > p->tape.at - p->from)) { mask >>= 1; length >>= 1; }
   place = (beat & mask) / step;
   if (!p->looping) {
-    if (p->tape.filled >= place + length) {
-      p->from = p->tape.at - place - length;
-      p->looping = p->keep = 1;
-      jump(p, p->from + place);
+    if (p->tape.filled >= place + length && (!p->waits || (beat & mask) < (p->was & mask))) {
+      const ur_u32 whole = (p->tape.filled - place) / length, count = 0xffffffffu / mask;
+      ur_u32 level;
+      p->from = loud_slice(&p->tape, p->tape.at - place - length, -(int)length, length, count < whole ? count : whole, &level);
+      p->waits = loudness(&p->tape, p->tape.at - place, place) / 2 > level;
+      if (!p->waits) {
+        p->looping = p->keep = 1;
+        p->caught = p->mask = mask;
+        p->part = 0;
+        jump(p, p->from + place);
+      }
     }
-  } else if ((beat & mask) < (p->was & mask) && !p->cross) jump(p, p->from + place);
+  } else if ((beat & mask) < (p->was & mask) && !p->cross) {
+    if (mask != p->mask) {
+      ur_u32 level;
+      p->part = mask < p->caught ? loud_slice(&p->tape, p->from, (int)length, length, p->caught / mask, &level) - p->from : 0;
+      p->mask = mask;
+    }
+    jump(p, p->from + p->part + place);
+  }
   until = (mask - (beat & mask)) / step + 1;
   return until < (ur_u32)n ? (int)until : n;
 }

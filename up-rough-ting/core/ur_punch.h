@@ -40,7 +40,9 @@ typedef struct {
   ur_record tape;               /* what came in */
   /* stutter, beat repeat, tape */
   int looping, keep, slowing;   /* keep: the recording from `from` on is still needed */
-  ur_u32 from;                  /* where the slice begins */
+  int waits;                    /* the hit is in the slice that runs: caught at its end */
+  ur_u32 from, part;            /* where the caught slice begins, and from there the part that is heard */
+  ur_u32 caught, mask;          /* the lengths of both in the beat */
   ur_head head, old;
   int cross, speed;             /* cross: samples in which `old` is still heard */
   /* pitch fall, octave shift */
