@@ -311,11 +311,22 @@ describe('Delta Music 2: a drawn wave in an exported file', () => {
   });
 });
 
-/**
- * Controls the replayer reads while a note sounds. Not every one is: InStereo! 2 and Sonic Arranger copy the volume at
- * the note's start (is2_set_synth_instrument, set_instrument), and a held Delta Music 2 key waits at the volume table's
- * sustain (dm2_volume_handler, `hold`).
- */
+describe('Delta Music 2: a key with no song loaded', { timeout: 180000 }, () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  it('plays every wave of its sound table, as in the song', async () => {
+    (globalThis as { self?: unknown }).self = { location: { href: '' } };
+    const row = ROWS.find((r) => r.record === 'deltaMusic2')!;
+    const song = await parseModuleToSong(new File([songBuffer(`public/data/songs/${row.module}`)], row.module.split('/')[1]));
+    const synths = song.instruments.filter((i) => i.deltaMusic2?.isSample === false);
+    expect(synths.length).toBeGreaterThan(1);
+    for (const inst of synths) {
+      const own = await render(row, inst, null);
+      expect(difference(await render(row, inst, song.deltaMusic2FileData!), own), `instrument ${inst.id}`).toBeLessThan(1e-5);
+    }
+  });
+});
+
+/** Controls the replayer reads while a note sounds. The volumes it copies at the note's start have their own test below. */
 const HELD_EDITS: Record<Row['record'], Values> = {
   deltaMusic1: { volume: 5 }, inStereo1: { volume: 5 },
   // The Table Delay knob: dm2_sound_table_handler takes it at each step of the sound table.
@@ -326,9 +337,15 @@ const HELD_EDITS: Record<Row['record'], Values> = {
   // do_vibrato reads the speed and the level at each tick.
   sonicArranger: { vibratoSpeed: 20, vibratoLevel: 10 },
 };
-/** The copy made from the instrument has one wave under every number its sound table names (its config holds one), so the
- *  table's pace is not heard there; dm2_process_channel reads the pitch bend at each tick. */
-const HELD_EDITS_OWN_COPY = { ...HELD_EDITS, deltaMusic2: { pitchBend: 3 } };
+/** A quarter of the instrument's volume. */
+const quieter = (inst: InstrumentConfig): typeof HELD_EDITS => {
+  const volume = (c?: { volume: number }) => ({ volume: (c?.volume ?? 0) >> 2 });
+  return {
+    deltaMusic1: volume(inst.deltaMusic1), inStereo1: volume(inst.inStereo1), inStereo2: volume(inst.inStereo2),
+    digMug: volume(inst.digMug), sonicArranger: volume(inst.sonicArranger),
+    deltaMusic2: { volTable: (inst.deltaMusic2?.volTable ?? []).map((e) => ({ ...e, level: e.level >> 2 })) },
+  };
+};
 const HELD: Array<Pick<Row, 'name' | 'dir' | 'stem' | 'engine' | 'synthType' | 'module' | 'record' | 'file'>> = [
   ...ROWS,
   { name: 'Digital Mugician', dir: 'digmug', stem: 'DigMug', engine: DigMugEngine, synthType: 'DigMugSynth', module: 'digital-mugician/believe.dmu', record: 'digMug', file: 'digMugFileData' },
@@ -364,7 +381,6 @@ describe.each(HELD)('$name: a held key follows an edit of its instrument', { tim
   it('on the copy of the song and on the copy made from the instrument, from the store and from a lane', async () => {
     const { file, instruments } = await load();
     for (const [copy, data] of [['song', file], ['own', null]] as const) {
-      const edits = data ? HELD_EDITS : HELD_EDITS_OWN_COPY;
       let store = 0, lane = 0;
       for (const inst of instruments.slice(0, 8)) {
         const key = (edit: () => void, asFile = false) => render(row, inst, data, asFile, async (voice, play) => {
@@ -373,14 +389,31 @@ describe.each(HELD)('$name: a held key follows an edit of its instrument', { tim
         });
         const plain = await key(() => {});
         if (data) expect(difference(plain, await key(() => {}, true)), `unedited instrument ${inst.id}`).toBe(0);
-        store = Math.max(store, difference(plain, await key(inStore(inst, edits))));
-        lane = Math.max(lane, difference(plain, await key(inLane(inst, edits))));
+        store = Math.max(store, difference(plain, await key(inStore(inst))));
+        lane = Math.max(lane, difference(plain, await key(inLane(inst))));
         if (store > 0.005 && lane > 0.005 && copy === 'own') break;
       }
       console.log(`[MEASURED] ${row.name} held key, ${copy} copy: store ${store.toFixed(4)}, lane ${lane.toFixed(4)}`);
       expect.soft(store, `${copy} copy, store`).toBeGreaterThan(0.005);
       expect.soft(lane, `${copy} copy, lane`).toBeGreaterThan(0.005);
     }
+  });
+
+  it.runIf(['deltaMusic2', 'inStereo2', 'sonicArranger'].includes(row.record))('gets quieter when its volume is turned down', async () => {
+    const { file, instruments } = await load();
+    const level = (a: Float32Array) => Math.sqrt(a.subarray(-100 * 256).reduce((sum, v) => sum + v * v, 0) / (100 * 256));
+    let heard = 0;
+    for (const inst of instruments.slice(0, 8)) {
+      const key = async (edit: () => void) => level(await render(row, inst, file, false, async (voice, play) => {
+        await play(() => voice.triggerAttack('C3'), 200);
+        await play(edit, 300, true);
+      }));
+      const plain = await key(() => {});
+      if (plain < 0.005) continue; // it has died away by itself
+      heard++;
+      expect.soft(await key(inStore(inst, quieter(inst))) / plain, `instrument ${inst.id}`).toBeLessThan(0.6);
+    }
+    expect(heard).toBeGreaterThan(0);
   });
 
   // Sonic Arranger has one keyboard voice, so there only the newest key can be edited.
@@ -396,8 +429,8 @@ describe.each(HELD)('$name: a held key follows an edit of its instrument', { tim
         await play(() => { if (both) other.triggerAttack('C3'); }, 40, !both);
         await play(edit, 300, true);
       });
-      const alone = minus(await keys(false, inStore(first, HELD_EDITS_OWN_COPY)), await keys(false, () => {}));
-      const together = minus(await keys(true, inStore(first, HELD_EDITS_OWN_COPY)), await keys(true, () => {}));
+      const alone = minus(await keys(false, inStore(first)), await keys(false, () => {}));
+      const together = minus(await keys(true, inStore(first)), await keys(true, () => {}));
       expect(difference(alone, together), `instruments ${first.id} and ${second.id}`).toBeLessThan(1e-5);
       most = Math.max(most, difference(alone, new Float32Array(alone.length)));
     }

@@ -422,13 +422,17 @@ export async function exportDeltaMusic2(
     const wave = drawnWaveBytes(dm2);
     if (wave) waveformMap.set(deltaMusic2WaveNumber(dm2!), wave);
   }
+  // Then the waves of the song the instrument comes from.
+  for (const { deltaMusic2: dm2 } of song.instruments.slice(0, maxInstruments)) {
+    for (const [n, wave] of Object.entries(dm2?.waves ?? {})) if (!waveformMap.has(Number(n))) waveformMap.set(Number(n), Uint8Array.from(wave));
+  }
 
   for (let i = 0; i < maxInstruments; i++) {
     const inst = song.instruments[i];
     const dm2 = inst?.deltaMusic2;
     if (!dm2 || dm2.isSample) continue;
 
-    // If this synth instrument has sample data (or its config's waveform PCM), use it as the waveform
+    // A number without a wave of a song gets the one wave the instrument has: its sample data or its config's waveform PCM
     if (inst?.sample?.audioBuffer || dm2.waveformPCM) {
       const pcm = inst?.sample?.audioBuffer ? extractPCMFromWav(inst.sample.audioBuffer) : Int8Array.from(dm2.waveformPCM!);
       if (pcm) {

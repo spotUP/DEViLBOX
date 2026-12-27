@@ -339,6 +339,9 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       inst.dm2Config.waveformPCM = Array.from(waveforms[clamped]);
       inst.dm2Config.waveNumber = clamped;
     }
+    // Without them an instrument taken out of its song has no wave sequence.
+    const named = [...new Set(inst.table)].filter((n) => n !== 0xff && n < waveforms.length);
+    inst.dm2Config.waves = Object.fromEntries(named.map((n) => [n, Array.from(waveforms[n])]));
   }
 
   // ── Skip 64 unknown bytes ─────────────────────────────────────────────

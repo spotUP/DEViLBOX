@@ -2520,7 +2520,12 @@ void sa_set_instrument_param(SaModule* module, int inst, const char* param, floa
     if (strcmp(param, "waveformNumber") == 0)    { in->waveform_number = v; return; }
     if (strcmp(param, "waveformLength") == 0)    { in->waveform_length = v; return; }
     if (strcmp(param, "repeatLength") == 0)      { in->repeat_length = v; return; }
-    if (strcmp(param, "volume") == 0)            { in->volume = v; return; }
+    if (strcmp(param, "volume") == 0) {
+        in->volume = v;
+        // The replayer copies the volume at the note's start; a held key follows the knob. Never in a song.
+        if (module->preview && module->voices[0].instrument_info == in) module->voices[0].current_volume = v;
+        return;
+    }
     if (strcmp(param, "fineTuning") == 0)        { in->fine_tuning = sv; return; }
     if (strcmp(param, "portamentoSpeed") == 0)   { in->portamento_speed = v; return; }
     if (strcmp(param, "vibratoDelay") == 0)      { in->vibrato_delay = v; return; }

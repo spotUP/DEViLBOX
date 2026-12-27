@@ -296,6 +296,8 @@ export interface DeltaMusic2Config {
   waveNumber?: number;
   /** The waveform was drawn in the editor: it replaces the song's own. */
   waveDrawn?: boolean;
+  /** Every wave of the song that the sound table names, by wave number (256 signed bytes each). */
+  waves?: Record<number, number[]>;
   /** Bytes of the waveform the player loops (synth instruments of a loaded module). */
   waveLength?: number;
   /** Ticks between two steps of the sound table, 0-255 (synth instruments; the same byte is a sample's number). */

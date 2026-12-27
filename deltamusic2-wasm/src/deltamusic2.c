@@ -119,6 +119,7 @@ typedef struct Dm2ChannelInfo {
     short actual_volume;
     uint16_t volume_position;
     uint8_t volume_sustain;
+    uint16_t volume_stage;     // keyboard preview: the volume table entry whose level sounds during the sustain
     uint8_t portamento;
     bool vibrato_direction;
     uint16_t vibrato_period;
@@ -475,6 +476,7 @@ static void dm2_volume_handler(Dm2ChannelInfo* channel, Dm2Instrument* inst) {
         const uint32_t at = channel->volume_position * 3u;
         const Dm2VolumeInfo entry = { dm2_volume_byte(inst, at), dm2_volume_byte(inst, at + 1), dm2_volume_byte(inst, at + 2) };
         const Dm2VolumeInfo* info = &entry;
+        channel->volume_stage = channel->volume_position;
 
         if (channel->actual_volume > info->level) {
             channel->actual_volume -= info->speed;
@@ -1223,6 +1225,14 @@ void dm2_set_instrument_param(Dm2Module* module, int inst, const char* param, fl
     if (strcmp(param, "repeatLength") == 0)    { in->repeat_length = v; return; }
     if (strcmp(param, "pitchBend") == 0)       { in->pitch_bend = v; return; }
     if (strcmp(param, "sampleNumber") == 0)    { in->sample_number = b; return; }
+
+    // The replayer reads a level once, so a held key would wait out its sustain at the old one. Never in a song.
+    if (module->preview) {
+        Dm2ChannelInfo* ch = &module->channels[0];
+        int stage = dm2_param_index(param, "volLevel", 5);
+        if (stage >= 0 && ch->instrument == in && ch->hold && ch->volume_sustain != 0 && ch->volume_stage == stage)
+            ch->actual_volume = b;
+    }
 
     // Volume table
     if (strcmp(param, "volSpeed0") == 0)   { in->volume_table[0].speed = b; return; }

@@ -385,6 +385,8 @@ function renameNotes(
       if (inst.deltaMusic2 && inst.deltaMusic2.tableDelay === undefined && fresh?.deltaMusic2?.tableDelay !== undefined && !inst.deltaMusic2.isSample) {
         inst.deltaMusic2.tableDelay = fresh.deltaMusic2.tableDelay;
       }
+      // Saved with one wave only: the file's own.
+      if (inst.deltaMusic2 && !inst.deltaMusic2.waves && fresh?.deltaMusic2?.waves) inst.deltaMusic2.waves = fresh.deltaMusic2.waves;
       if (inst.synthType !== 'DeltaMusic2Synth' || !inst.deltaMusic2 || inst.deltaMusic2.waveLength !== undefined || !fresh?.deltaMusic2?.waveLength) continue;
       inst.deltaMusic2.waveLength = fresh.deltaMusic2.waveLength;
       if (inst.metadata?.modPlayback && fresh.metadata?.modPlayback) inst.metadata.modPlayback = fresh.metadata.modPlayback;

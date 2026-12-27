@@ -1685,7 +1685,12 @@ void is2_set_instrument_param(Is2Module* module, int inst, const char* param, fl
     uint8_t v8 = (uint8_t)value;
 
     if (strcmp(param, "waveformLength") == 0)    { in->waveform_length = v; return; }
-    if (strcmp(param, "volume") == 0)            { in->volume = v8; return; }
+    if (strcmp(param, "volume") == 0) {
+        in->volume = v8;
+        // The replayer copies the volume at the note's start; a held key follows the knob. Never in a song.
+        if (module->preview && module->voices[0].transposed_instrument == inst + 1) module->voices[0].current_volume = v8;
+        return;
+    }
     if (strcmp(param, "vibratoDelay") == 0)      { in->vibrato_delay = v8; return; }
     if (strcmp(param, "vibratoSpeed") == 0)      { in->vibrato_speed = v8; return; }
     if (strcmp(param, "vibratoLevel") == 0)      { in->vibrato_level = v8; return; }
