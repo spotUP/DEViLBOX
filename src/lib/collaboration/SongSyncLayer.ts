@@ -11,7 +11,9 @@
 import { useTrackerStore, useTransportStore } from '@stores';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
+import { useFormatStore } from '@/stores/useFormatStore';
 import { useAutomationStore } from '@/stores/useAutomationStore';
+import { getAmigaHybridWasm, peekAmigaHybridWasm } from '@/lib/import/formats/amigaHybridWasm';
 import { openSavedSong } from '@/lib/song/openSong';
 import { reopenSavedSong } from '@/lib/song/savedSong';
 import { snapshotSong } from '@/lib/song/snapshotSong';
@@ -70,7 +72,7 @@ function touchedParts(msg: DataChannelMsg): string[] {
     case 'full_pattern': case 'pattern_add': return of(msg.pattern.id);
     case 'pattern_list':
       return of(...msg.removed, ...msg.added.map((p) => p.id), ...msg.changed.map((c) => c.from.id), ...msg.moved.flatMap((m) => [m.from, m.to]));
-    case 'bpm': case 'speed': case 'groove': case 'automation': case 'mixer': case 'instrument': case 'instrument_delete':
+    case 'bpm': case 'speed': case 'groove': case 'automation': case 'mixer': case 'instrument': case 'instrument_delete': case 'hybrid_song':
       return touchedSettings(msg);
     default: return [];
   }
@@ -183,6 +185,7 @@ async function openSyncedSong(project: SavedProject): Promise<void> {
     await openSavedSong({ name: project.metadata?.name || 'shared song', source: 'sync', song });
     // loadPatterns names the channels in a timer; without this turn the naming goes to the peer as a whole pattern.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await loadHybridReader();
   } finally {
     stopWatching();
   }
@@ -338,7 +341,7 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
   }
   if (outOfSync || awaitingSong) return;
   const isSetting = msg.type === 'bpm' || msg.type === 'speed' || msg.type === 'instrument' || msg.type === 'instrument_delete' || msg.type === 'mixer'
-    || msg.type === 'groove' || msg.type === 'automation';
+    || msg.type === 'groove' || msg.type === 'automation' || msg.type === 'hybrid_song';
   if (isSetting || msg.type === 'settle') flushSettings(); // a change made here that still waits goes out before the peer's value replaces it
   noteCrossing(msg);
   seenN = msg.n ?? seenN;
@@ -392,6 +395,7 @@ export function applyRemotePatch(msg: DataChannelMsg): void {
     if (patterns !== store.patterns || listChanged) markPeerEdit(listChanged);
     if (msg.type === 'settle') markPeerEdit(false);
     else if (msg.type === 'automation') markPeerEdit(false, (step) => step.curves !== undefined);
+    else if (msg.type === 'hybrid_song') markPeerEdit(false, (step) => step.hybridSong !== undefined);
     else if (msg.type === 'instrument' || msg.type === 'instrument_delete') {
       markPeerEdit(false, (step) => step.modulators?.instrumentId === msg.id || !!step.instruments?.some((i) => i.id === msg.id));
     }
@@ -528,6 +532,20 @@ function settingsAreShared(): void {
   sharedSettings = readSettings();
 }
 
+/** The effects of an Amiga Hybrid song are read with its module, which a song from a saved project has not loaded yet. */
+async function loadHybridReader(): Promise<void> {
+  if (!useFormatStore.getState().amigaHybridFileData || peekAmigaHybridWasm()) return;
+  try {
+    await getAmigaHybridWasm();
+  } catch (err) {
+    console.error('[SongSync] the effects of the Amiga Hybrid song are not shared:', err);
+    return;
+  }
+  if (!activeClient || applyingRemote || outOfSync || awaitingSong) return;
+  if (settingsTimer) flushSettings();
+  else settingsAreShared();
+}
+
 /** Send the settings changed here since the last time, if any wait. */
 function flushSettings(): void {
   if (!settingsTimer || !activeClient || !sharedSettings) return;
@@ -557,6 +575,7 @@ export function startSongSync(client: CollaborationClient, awaitSong = false): v
   rowMoves = [];
   awaitingSong = awaitSong;
   settingsAreShared();
+  void loadHybridReader();
   // Subscribe to tracker store — detect pattern changes via Immer ref equality
   unsubscribeTracker = useTrackerStore.subscribe((state, prev) => {
     if (applyingRemote || outOfSync || awaitingSong) return;
@@ -566,6 +585,11 @@ export function startSongSync(client: CollaborationClient, awaitSong = false): v
   // The other stores change with every row played; only the shared parts of them count.
   unsubscribeSettings = [
     useTransportStore.subscribe((s, prev) => { if (s.bpm !== prev.bpm || s.speed !== prev.speed || s.grooveTemplateId !== prev.grooveTemplateId) onSettingsChange(); }),
+    useFormatStore.subscribe((s, prev) => {
+      if (s.amigaHybridFileData === prev.amigaHybridFileData) return;
+      void loadHybridReader();
+      onSettingsChange();
+    }),
     useAutomationStore.subscribe((s, prev) => { if (s.curves !== prev.curves) onSettingsChange(); }),
     useInstrumentStore.subscribe((s, prev) => { if (s.instruments !== prev.instruments) onSettingsChange(); }),
     useMixerStore.subscribe((s, prev) => {

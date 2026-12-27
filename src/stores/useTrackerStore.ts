@@ -907,8 +907,8 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
       setProTrekkrTrackState(position, track, dir === 'undo' ? before : after));
   }
   if (action.hybridSong) {
-    const blocks = dir === 'undo' ? action.hybridSong.before : action.hybridSong.after;
-    void import('@/lib/song/amigaHybridSongEdits').then(({ restoreHybridSong }) => restoreHybridSong(blocks));
+    const [from, to] = dir === 'undo' ? [action.hybridSong.after, action.hybridSong.before] : [action.hybridSong.before, action.hybridSong.after];
+    void import('@/lib/song/amigaHybridSongEdits').then(({ restoreHybridSong }) => restoreHybridSong(to, from));
   }
   if (action.modulators) {
     const { instrumentId, before, after } = action.modulators;

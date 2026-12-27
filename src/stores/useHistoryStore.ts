@@ -336,7 +336,7 @@ export const useHistoryStore = create<HistoryStore>()(
     pushHybridSongAction: (description, hybridSong, coalesceKey) =>
       set((state) => {
         const top = state.undoStack[state.undoStack.length - 1];
-        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey && top.hybridSong) {
+        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey && top.hybridSong && !top.peerEdited) {
           top.hybridSong.after = hybridSong.after;
           state.redoStack = [];
           return;

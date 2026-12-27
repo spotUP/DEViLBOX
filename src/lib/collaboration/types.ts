@@ -7,6 +7,7 @@ import type { RowMove } from '@/lib/tracker/patternMerge';
 import type { MixerChannelState, SendBusState } from '@/stores/useMixerStore';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { MixerGroupState } from '@/lib/mixer/mixerRouting';
+import type { HybridSongState } from '@/stores/useHistoryStore';
 import type { SongSettings } from './songSettings';
 
 // ─── Signaling messages (WebSocket ↔ server) ──────────────────────────────────
@@ -74,7 +75,7 @@ export interface SettleMsg {
   order: string[];
   /** The touched patterns; all of them, in sequence, when ids repeat. */
   patterns: Pattern[];
-  /** Tempo, groove, curves and mixer, as far as touched. */
+  /** Tempo, groove, curves, mixer and the blocks of an Amiga Hybrid song, as far as touched. */
   settings: Partial<Omit<SongSettings, 'instruments'>>;
   /** Every instrument id, and the touched fields as saved. */
   instruments?: { ids: number[]; changed: Array<{ id: number; changes: Record<string, unknown>; removed: string[] }> };
@@ -115,6 +116,8 @@ export type DataChannelMsg = MsgNumbers & (
   | { type: 'groove'; value: string }
   /** The automation curves that are new or changed, whole, and the ids of the deleted ones. */
   | { type: 'automation'; curves: AutomationCurve[]; removed: string[] }
+  /** The effects and settings of an Amiga Hybrid song before and after a change: only the controls that differ go in. A peer on an older version ignores it. */
+  | { type: 'hybrid_song'; from: HybridSongState; to: HybridSongState }
   | { type: 'peer_view'; patternIndex: number }
   | { type: 'peer_cursor'; patternIndex: number; channelIndex: number; rowIndex: number }
   | { type: 'peer_mouse'; nx: number; ny: number }

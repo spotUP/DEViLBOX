@@ -2,7 +2,9 @@
  * Two whole copies of the stores and the sync layer, joined by a wire: what one person of a session does to the pattern
  * list, the cells, the instruments or the song settings is what the other one has, also while a song is still opening.
  */
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import type { Pattern } from '@typedefs';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { AutomationCurve } from '@/types/automation';
@@ -45,11 +47,16 @@ async function browser() {
   const { useAutomationStore } = await import('@/stores/useAutomationStore');
   const { useSongLoadStore } = await import('@/stores/useSongLoadStore');
   const { useHistoryStore } = await import('@/stores/useHistoryStore');
+  const { useFormatStore } = await import('@/stores/useFormatStore');
   const modulators = await import('@/stores/instrumentModulators');
+  const hybrid = {
+    ...await import('@/lib/song/amigaHybridSongEdits'), ...await import('@/engine/amigahybrid/amigaHybridParams'),
+    ...await import('@/lib/import/formats/amigaHybridWasm'), ...await import('@/lib/import/formats/AmigaHybridParser'),
+  };
   const sync = await import('../SongSyncLayer');
   const inbox: DataChannelMsg[] = [];
   return {
-    sync, inbox, modulators, history: useHistoryStore, cursor: useCursorStore, trackerStore: useTrackerStore, automationStore: useAutomationStore,
+    sync, inbox, modulators, hybrid, formatStore: useFormatStore, history: useHistoryStore, cursor: useCursorStore, trackerStore: useTrackerStore, automationStore: useAutomationStore,
     tracker: () => useTrackerStore.getState(),
     instruments: () => useInstrumentStore.getState(),
     mixer: () => useMixerStore.getState(),
@@ -656,6 +663,154 @@ describe('two people share one song', { timeout: 60_000 }, () => {
       });
     }
   }
+
+  // ─── The effects and settings of an Amiga Hybrid song, which live in the bytes of its file ───
+  describe('an Amiga Hybrid song', () => {
+    let restoreFetch = (): void => {};
+    beforeAll(() => { restoreFetch = installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid']]); });
+    afterAll(() => restoreFetch());
+
+    const file = (b: Browser) => b.formatStore.getState().amigaHybridFileData!;
+    const blocks = async (b: Browser) => b.hybrid.readHybridSong(await b.hybrid.getAmigaHybridWasm(), file(b));
+    const value = async (b: Browser, key: string) => b.hybrid.hybridSongValue(await blocks(b), b.hybrid.hybridSongParam(key)!);
+    const turn = (b: Browser, key: string, v: number) => b.hybrid.setHybridSongValue(b.hybrid.hybridSongParam(key)!, v);
+    const both = async (...keys: string[]) => {
+      expect(await blocks(joiner), 'both hold the same effects and settings').toEqual(await blocks(creator));
+      const saved = joiner.formatStore.getState().uadeEditableFileData;
+      const m = await joiner.hybrid.getAmigaHybridWasm();
+      expect(joiner.hybrid.readHybridSong(m, saved!), 'the saved file holds what plays').toEqual(await blocks(joiner));
+      return Promise.all(keys.map((k) => value(creator, k)));
+    };
+    /** An undo writes the file after two imports. */
+    const undo = async (b: Browser, step: 'undoEdit' | 'redoEdit' = 'undoEdit') => {
+      b.tracker()[step]();
+      await new Promise((r) => setTimeout(r, 60));
+    };
+
+    const joinHybrid = async () => {
+      const bytes = new Uint8Array(readFileSync('public/data/songs/amiga-hybrid/test-song-effects.hyb'));
+      const song = await creator.hybrid.parseAmigaHybridFile(bytes.slice().buffer, 'test.hyb');
+      creator.formatStore.setState({
+        amigaHybridFileData: song.amigaHybridFileData, uadeEditableFileData: song.uadeEditableFileData,
+        uadeEditableFileName: 'test.hyb', uadePatternLayout: song.uadePatternLayout, songFormat: 'AmigaHybrid',
+      } as never);
+      creator.tracker().loadPatterns(song.patterns, song.songPositions);
+      creator.instruments().loadInstruments(song.instruments);
+      await new Promise((r) => setTimeout(r, 30));
+      creator.history.getState().clearHistory();
+      joiner.formatStore.setState({ amigaHybridFileData: null });
+      creator.sync.sendFullSync(wireTo(joiner));
+      deliver(joiner);
+      await vi.waitFor(() => expect(file(joiner)).toBeTruthy(), { timeout: 20_000 });
+      await vi.waitFor(() => expect(joiner.loading()).toBe(0), { timeout: 20_000 });
+      await new Promise((r) => setTimeout(r, 30));
+      await settle();
+      expect(joiner.hybrid.loadedHybridSong(), 'the joiner can read the effects before any edit').toBeTruthy();
+      await both();
+    };
+
+    for (const [a, b] of [['creator', 'joiner'], ['joiner', 'creator']] as const) {
+      it(`undo by the ${a} keeps the effect the ${b} changed since, on both sides`, async () => {
+        await joinHybrid();
+        const [one, other] = a === 'creator' ? [creator, joiner] : [joiner, creator];
+        const [level, decay] = await both('masterLevel', 'reverbDecay');
+        await turn(one, 'masterLevel', 77);
+        await settle();
+        expect(await both('masterLevel', 'reverbDecay'), 'the edit is on both sides').toEqual([77, decay]);
+        await turn(other, 'reverbDecay', 33);
+        await settle();
+        expect(await both('masterLevel', 'reverbDecay')).toEqual([77, 33]);
+        await undo(one);
+        await settle();
+        expect(await both('masterLevel', 'reverbDecay')).toEqual([level, 33]);
+        await undo(one, 'redoEdit');
+        await settle();
+        expect(await both('masterLevel', 'reverbDecay')).toEqual([77, 33]);
+      });
+    }
+
+    it('undo of a switch keeps the switch beside it, and the same knob stays as the other person set it', async () => {
+      await joinHybrid();
+      const [reverb, chorus] = await both('reverbOn', 'chorusOn');
+      await turn(creator, 'reverbOn', 1 - reverb);
+      await settle();
+      await turn(joiner, 'chorusOn', 1 - chorus); // a bit of the same byte
+      await settle();
+      await undo(creator);
+      await settle();
+      expect(await both('reverbOn', 'chorusOn')).toEqual([reverb, 1 - chorus]);
+      await turn(creator, 'masterLevel', 77);
+      await settle();
+      await turn(joiner, 'masterLevel', 88);
+      await settle();
+      await undo(creator);
+      await settle();
+      expect(await both('masterLevel')).toEqual([88]);
+    });
+
+    it('a knob turned on after the other person\'s change is a step of its own', async () => {
+      await joinHybrid();
+      const [level] = await both('masterLevel');
+      await turn(creator, 'masterLevel', 77);
+      await settle();
+      await turn(joiner, 'reverbDecay', 33);
+      await settle();
+      await turn(creator, 'masterLevel', 78);
+      await settle();
+      await undo(creator);
+      await settle();
+      expect(await both('masterLevel', 'reverbDecay')).toEqual([77, 33]);
+      await undo(creator);
+      await settle();
+      expect(await both('masterLevel', 'reverbDecay')).toEqual([level, 33]);
+    });
+
+    it('undo of the mix rate keeps the tempo the other person set since', async () => {
+      await joinHybrid();
+      await turn(creator, 'mixRate', 1);
+      await settle();
+      await turn(joiner, 'tempo', 90);
+      await settle();
+      const [tempo] = await both('tempo');
+      await undo(creator);
+      await settle();
+      const [rate, kept] = await both('mixRate', 'tempo');
+      expect(rate).toBe(0);
+      expect(Math.abs(kept - tempo)).toBeLessThanOrEqual(1); // whole samples per tick
+    });
+
+    it('undo of a delay time leaves a delay the other person has switched on since playable', async () => {
+      await joinHybrid();
+      const was = await blocks(creator);
+      const off = { ...was, effects: was.effects.map((v, i) => (i === 4 ? 0 : v)), song: was.song.map((v, i) => (i === 8 ? v & ~2 : v)) };
+      await creator.hybrid.restoreHybridSong(off);
+      await settle();
+      expect(await both('delay2On', 'delay2Left')).toEqual([0, 0]);
+      await turn(creator, 'delay2Left', 9);
+      await settle();
+      await turn(joiner, 'delay2On', 1);
+      await settle();
+      await undo(creator);
+      await settle();
+      expect(await both('delay2On', 'delay2Left')).toEqual([1, 1]);
+    });
+
+    const crossed: [string, [string, number], [string, number]][] = [
+      ['the same knob', ['masterLevel', 77], ['masterLevel', 88]],
+      ['two knobs', ['masterLevel', 77], ['reverbDecay', 33]],
+      ['the mix rate and the tempo', ['mixRate', 1], ['tempo', 90]],
+    ];
+    for (const [name, one, other] of crossed) {
+      it(`${name}, changed by both at the same moment: both hold the same`, async () => {
+        await joinHybrid();
+        await Promise.all([turn(creator, one[0], one[1]), turn(joiner, other[0], other[1])]);
+        await new Promise((r) => setTimeout(r, 130));
+        await quiet();
+        await both();
+        if (name === 'two knobs') expect(await both('masterLevel', 'reverbDecay')).toEqual([77, 33]);
+      });
+    }
+  });
 
   it('a long run of edits by both, with messages arriving late and in part, ends in the same song', async () => {
     await join();

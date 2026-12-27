@@ -480,7 +480,7 @@ export const HYBRID_SONG_PARAMS: readonly HybridSongParam[] = [
 ];
 
 export const hybridSongParam = (key: string): HybridSongParam | undefined => HYBRID_SONG_PARAMS.find((p) => p.key === key);
-export const hybridSongPeriod = (blocks: HybridSongBlocks): 124 | 161 => (blocks.song[1] ? 161 : 124);
+export const hybridSongPeriod = (blocks: Pick<HybridSongBlocks, 'song'>): 124 | 161 => (blocks.song[1] ? 161 : 124);
 /** The restart position ends at the last order, the duck source at the last track. */
 export const hybridSongMax = (blocks: HybridSongBlocks, def: HybridSongParam): number => 
   (def.key === 'restart' ? blocks.orders - 1 : def.key === 'duckSource' ? blocks.tracks : def.max);
@@ -495,6 +495,39 @@ export function hybridSongValue(blocks: HybridSongBlocks, def: HybridSongParam):
   if (def.min < 0) return byte > 127 ? byte - 256 : byte;
   const value = def.word ? byte * 256 + (bytes[def.offset + 1] ?? 0) : byte;
   return def.unit === 'tempo' ? tempoSwap(value, hybridSongPeriod(blocks)) : value;
+}
+
+/** The player counts a delay time of 0 as 1, and refuses 0 in a delay that is on: the effects with 1 there. `on`: byte 8 of the song settings. */
+export const withDelayTimes = (effects: number[], on: number): number[] =>
+  effects.map((time, at) => (((at < 2 && on & 1) || ((at === 4 || at === 5) && on & 2)) ? Math.max(1, time) : time));
+
+/** The tempo word of `song` for the mix rate of `next`: a tick keeps its time at another rate. */
+const tempoAtRateOf = (song: number[], next: number[]): number => Math.max(1, Math.round(
+  ((song[TEMPO_AT] * 256 + song[TEMPO_AT + 1]) * hybridSongPeriod({ song })) / hybridSongPeriod({ song: next })));
+
+/** `now` with the change from `from` to `to`, control by control; a control that someone changed since `from` stays. */
+export function mergeHybridSong(
+  now: Pick<HybridSongBlocks, 'effects' | 'song'>, from: Pick<HybridSongBlocks, 'effects' | 'song'>, to: Pick<HybridSongBlocks, 'effects' | 'song'>,
+): Pick<HybridSongBlocks, 'effects' | 'song'> {
+  const next = { effects: [...now.effects], song: [...now.song] };
+  let ownTempo = false;
+  for (const def of HYBRID_SONG_PARAMS) {
+    const block = def.block ? 'song' : 'effects';
+    const mask = def.bit === undefined ? 255 : 1 << def.bit;
+    const places = def.word ? [def.offset, def.offset + 1] : [def.offset];
+    const same = (a: typeof now, b: typeof now): boolean => places.every((at) => ((a[block][at] ^ b[block][at]) & mask) === 0);
+    const kept = !same(now, from);
+    if (def.key === 'tempo') ownTempo = kept;
+    if (kept || same(from, to)) continue;
+    for (const at of places) next[block][at] = (next[block][at] & ~mask) | (to[block][at] & mask);
+  }
+  if (ownTempo && next.song[1] !== now.song[1]) {
+    const samples = tempoAtRateOf(now.song, next.song);
+    next.song[TEMPO_AT] = samples >> 8;
+    next.song[TEMPO_AT + 1] = samples & 255;
+  }
+  next.effects = withDelayTimes(next.effects, next.song[8]);
+  return next;
 }
 
 /** The blocks with one control set, held inside its range, and with what must follow it. */
@@ -513,15 +546,8 @@ export function withHybridSongValue(blocks: HybridSongBlocks, def: HybridSongPar
   };
   starts(DUCK_SOURCE, 27, HYBRID_DUCKING_START);
   starts(COMPRESSOR_RATIO, 20, HYBRID_COMPRESSOR_START);
-  // A tick keeps its time at another rate.
-  if (def.key === 'mixRate' && v !== blocks.song[1]) {
-    const samples = blocks.song[TEMPO_AT] * 256 + blocks.song[TEMPO_AT + 1];
-    word(TEMPO_AT, Math.max(1, Math.round((samples * hybridSongPeriod(blocks)) / hybridSongPeriod(next))));
-  }
-  // The player counts a delay time of 0 as 1, and refuses 0 in a delay that is on.
-  for (const [bit, at] of [[0, 0], [1, 4]]) {
-    if ((next.song[8] >> bit) & 1) for (const time of [at, at + 1]) next.effects[time] = Math.max(1, next.effects[time]);
-  }
+  if (def.key === 'mixRate' && v !== blocks.song[1]) word(TEMPO_AT, tempoAtRateOf(blocks.song, next.song));
+  next.effects = withDelayTimes(next.effects, next.song[8]);
   return next;
 }
 

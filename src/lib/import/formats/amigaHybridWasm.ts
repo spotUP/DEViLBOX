@@ -53,6 +53,10 @@ export interface AmigaHybridSong {
 export const HYBRID_CELL = 6;
 
 let loading: Promise<AmigaHybridWasmModule> | null = null;
+let loaded: AmigaHybridWasmModule | null = null;
+
+/** The module once it is there: a parsed .hyb song has loaded it, a saved project may not have. */
+export const peekAmigaHybridWasm = (): AmigaHybridWasmModule | null => loaded;
 
 export function getAmigaHybridWasm(): Promise<AmigaHybridWasmModule> {
   loading ??= (async () => {
@@ -62,19 +66,19 @@ export function getAmigaHybridWasm(): Promise<AmigaHybridWasmModule> {
       fetch(`${base}.wasm`).then((r) => r.arrayBuffer()),
     ]);
     const factory = new Function(js + '; return createAmigaHybrid;')() as (o: Record<string, unknown>) => Promise<AmigaHybridWasmModule>;
-    return factory({ wasmBinary, print: () => {}, printErr: () => {} });
+    return (loaded = await factory({ wasmBinary, print: () => {}, printErr: () => {} }));
   })().catch((err) => { loading = null; throw err; });
   return loading;
 }
 
-/** `bytes` in wasm memory while `use` runs, with `room` bytes behind them for an answer. */
-function withBytes<T>(m: AmigaHybridWasmModule, bytes: Uint8Array, room: number, use: (at: number, answer: number) => T): T {
+/** `bytes` in wasm memory while `run` runs, with `room` bytes behind them for an answer. */
+function withBytes<T>(m: AmigaHybridWasmModule, bytes: Uint8Array, room: number, run: (at: number, answer: number) => T): T {
   const answer = (bytes.length + 3) & ~3;
   const at = m._malloc(answer + room);
   if (!at) throw new Error('Amiga Hybrid: out of memory');
   try {
     m.HEAPU8.set(bytes, at);
-    return use(at, at + answer);
+    return run(at, at + answer);
   } finally {
     m._free(at);
   }

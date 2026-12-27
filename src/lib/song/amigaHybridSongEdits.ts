@@ -5,16 +5,17 @@
  */
 import { create } from 'zustand';
 import {
-  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_WAVETABLES, hybridFreezeStart, hybridSongMax, hybridSongParam, hybridSongValue, withHybridSongValue, withHybridWaveValue,
+  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_WAVETABLES, hybridFreezeStart, hybridSongMax, hybridSongParam, hybridSongValue, mergeHybridSong, withDelayTimes, withHybridSongValue,
+  withHybridWaveValue,
   type AmigaHybridConfig, type HybridSongBlocks, type HybridSongParam, type HybridWaveParam, type HybridWavetable,
 } from '@/engine/amigahybrid/amigaHybridParams';
 import {
-  describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, readHybridWavetables, withHybridSample, withHybridWavetables, writeHybridBlock,
+  describeAmigaHybrid, getAmigaHybridWasm, peekAmigaHybridWasm, readHybridBlock, readHybridWavetables, withHybridSample, withHybridWavetables, writeHybridBlock,
   type AmigaHybridWasmModule,
 } from '@/lib/import/formats/amigaHybridWasm';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { useFormatStore } from '@stores/useFormatStore';
-import { useHistoryStore } from '@stores/useHistoryStore';
+import { useHistoryStore, type HybridSongState } from '@stores/useHistoryStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
@@ -26,10 +27,25 @@ export function readHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer): Hyb
   return { effects: [...readHybridBlock(m, bytes, 0)], song: [...readHybridBlock(m, bytes, -2)], orders: orders.length, tracks };
 }
 
-/** The file with both blocks, the effects first (a delay needs its time before it is on); null when the player refuses them. */
+const blocksOf = new WeakMap<ArrayBuffer, HybridSongState>();
+/** The effects and settings of the loaded song; the same object until its file changes. Null without an Amiga Hybrid song. */
+export function loadedHybridSong(): HybridSongState | null {
+  const file = useFormatStore.getState().amigaHybridFileData;
+  const m = peekAmigaHybridWasm();
+  if (!file || !m) return null;
+  let blocks = blocksOf.get(file);
+  if (!blocks) {
+    const bytes = new Uint8Array(file);
+    blocksOf.set(file, blocks = { effects: [...readHybridBlock(m, bytes, 0)], song: [...readHybridBlock(m, bytes, -2)] });
+  }
+  return blocks;
+}
+
+/** The file with both blocks; null when the player refuses them. A delay has a time while it goes on or off, so the effects go in twice. */
 function writeHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer, { effects, song }: Pick<HybridSongBlocks, 'effects' | 'song'>): ArrayBuffer | null {
-  const first = writeHybridBlock(m, new Uint8Array(file), 0, effects);
-  return (first && writeHybridBlock(m, first, -2, song)?.slice().buffer) ?? null;
+  const timed = writeHybridBlock(m, new Uint8Array(file), 0, withDelayTimes(effects, 3));
+  const set = timed && writeHybridBlock(m, timed, -2, song);
+  return (set && writeHybridBlock(m, set, 0, effects)?.slice().buffer) ?? null;
 }
 
 /** The edited file takes the place of the loaded one: for saving, the next Play, and the song that plays. */
@@ -76,9 +92,17 @@ async function putHybridSong(m: AmigaHybridWasmModule, blocks: Pick<HybridSongBl
   return true;
 }
 
-/** Undo and redo of a song edit. shortcut: tracks that left Four Channels come back on their side, not on a pan of their own. */
-export async function restoreHybridSong(blocks: Pick<HybridSongBlocks, 'effects' | 'song'>): Promise<void> {
-  if (!await putHybridSong(await getAmigaHybridWasm(), blocks)) notify.warning('The song settings could not be put back');
+/** The change from `from` to `to` in the loaded song; what was changed since `from` stays. The stores have it when this returns. */
+export async function applyHybridSongChange(from: HybridSongState, to: HybridSongState): Promise<void> {
+  const m = peekAmigaHybridWasm();
+  const now = loadedHybridSong();
+  if (!m || !now || !await putHybridSong(m, mergeHybridSong(now, from, to))) notify.warning('The song settings could not be changed');
+}
+
+/** Undo and redo of a song edit; with `from`, the blocks on the other side of the step, later changes stay. shortcut: tracks that left Four Channels come back on their side, not on a pan of their own. */
+export async function restoreHybridSong(to: HybridSongState, from?: HybridSongState): Promise<void> {
+  await getAmigaHybridWasm();
+  await applyHybridSongChange(from ?? loadedHybridSong() ?? to, to);
 }
 
 /** One undo step for an edit of a patch or its freeze settings on the panel; a knob turned on and on is one step. Call it before the store has the edit. */
