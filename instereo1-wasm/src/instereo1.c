@@ -164,6 +164,7 @@ typedef struct Is1MixChannel {
     bool active;
     bool muted;
     int8_t* sample_data;
+    int8_t* next_data;     // AUDxLC as last written: the pass after the current one
     uint32_t sample_length;
     uint32_t loop_start;
     uint32_t loop_length;
@@ -302,6 +303,7 @@ static void reader_read_signed(Is1Reader* r, int8_t* out, size_t count) {
 
 static void mix_play_sample(Is1MixChannel* mc, int16_t samp_num, int8_t* addr, uint32_t offset, uint32_t length) {
     mc->sample_data = addr + offset;
+    mc->next_data = mc->sample_data;
     mc->sample_length = length;
     mc->loop_start = 0;
     mc->loop_length = 0;
@@ -315,17 +317,27 @@ static void mix_set_loop(Is1MixChannel* mc, uint32_t start, uint32_t length) {
     mc->loop_length = length;
 }
 
-static void mix_set_loop_with_addr(Is1MixChannel* mc, int8_t* addr, uint32_t start, uint32_t length) {
-    mc->sample_data = addr;
-    mc->loop_start = start;
+// AUDxLC written without DMACON (player 0x34e, called at 0xc0e): the current pass plays to its end first.
+static void mix_set_next_pass(Is1MixChannel* mc, int8_t* addr, uint32_t length) {
+    mc->next_data = addr;
+    mc->loop_start = 0;
     mc->loop_length = length;
-    mc->sample_length = start + length;
 }
 
-static void mix_set_sample(Is1MixChannel* mc, int8_t* addr, uint32_t offset, uint32_t length) {
-    // SetSample with address: change sample data without retrigger
-    mc->sample_data = addr + offset;
-    mc->sample_length = length;
+// Paula takes the registers for the next pass where the current pass ends; the position keeps its fraction there.
+static void mix_advance(Is1MixChannel* mc, double step) {
+    mc->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
+    uint64_t end = (uint64_t)mc->sample_length << SAMPLE_FRAC_BITS;
+    if (mc->position_fp < end)
+        return;
+    if (mc->loop_length == 0) {
+        mc->active = false;
+        return;
+    }
+    mc->sample_data = mc->next_data;
+    mc->sample_length = mc->loop_start + mc->loop_length;
+    mc->position_fp = ((uint64_t)mc->loop_start << SAMPLE_FRAC_BITS)
+        + (mc->position_fp - end) % ((uint64_t)mc->loop_length << SAMPLE_FRAC_BITS);
 }
 
 static void mix_set_sample_number(Is1MixChannel* mc, int16_t num) {
@@ -516,10 +528,7 @@ static void do_egc(Is1Module* m, Is1VoiceInfo* vi, Is1MixChannel* mc) {
         else
             synth_buf = vi->synth_sample1;
 
-        // SetSample with addr
-        mix_set_sample(mc, synth_buf, 0, instr->waveform_length);
-        // SetLoop with addr
-        mix_set_loop_with_addr(mc, synth_buf, 0, instr->waveform_length);
+        mix_set_next_pass(mc, synth_buf, instr->waveform_length);
         mix_set_sample_number(mc, (int16_t)(vi->transposed_instrument - 1));
 
         memcpy(synth_buf, waveform, instr->waveform_length);
@@ -712,6 +721,15 @@ static void play_row(Is1Module* m, Is1VoiceInfo* vi, Is1MixChannel* mc) {
                         for (int i = 0; i < instr->egc_offset; i++)
                             vi->synth_sample1[i] = (int8_t)-vi->synth_sample1[i];
                     }
+                }
+                else {
+                    // The note starts the DMA (player 0xa36) on the buffer AUDxLC still holds; the generator's
+                    // first buffer follows in the next pass.
+                    // shortcut: after a sample note the first pass is the old buffer, not the sample's loop
+                    int8_t* held = mc->next_data == vi->synth_sample2 ? vi->synth_sample2 : vi->synth_sample1;
+                    uint32_t length = instr->waveform_length > 256 ? 256 : instr->waveform_length;
+                    mix_play_sample(mc, instr_num, held, 0, length);
+                    mix_set_loop(mc, 0, length);
                 }
 
                 vi->current_volume = instr->volume;
@@ -1134,30 +1152,7 @@ size_t is1_render(Is1Module* module, float* interleaved_stereo, size_t frames) {
             else
                 right += sample;
 
-            // Advance position
-            c->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
-            uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
-
-            // Handle loop / end
-            if (new_pos >= c->sample_length) {
-                if (c->loop_length > 0) {
-                    while (new_pos >= c->sample_length) {
-                        uint32_t overshoot = new_pos - c->sample_length;
-                        new_pos = c->loop_start + overshoot;
-                        c->sample_length = c->loop_start + c->loop_length;
-
-                        if (new_pos >= c->sample_length && c->loop_length > 0) {
-                            uint32_t loop_offset = (new_pos - c->loop_start) % c->loop_length;
-                            new_pos = c->loop_start + loop_offset;
-                            break;
-                        }
-                    }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
-                }
-                else {
-                    c->active = false;
-                }
-            }
+            mix_advance(c, step);
         }
 
         // Scale output
@@ -1214,30 +1209,7 @@ size_t is1_render_multi(Is1Module* module, float* ch0, float* ch1, float* ch2, f
             // Write to per-channel buffer
             if (ch_out[ch]) ch_out[ch][f] = sample * 0.5f;
 
-            // Advance position
-            c->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
-            uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
-
-            // Handle loop / end
-            if (new_pos >= c->sample_length) {
-                if (c->loop_length > 0) {
-                    while (new_pos >= c->sample_length) {
-                        uint32_t overshoot = new_pos - c->sample_length;
-                        new_pos = c->loop_start + overshoot;
-                        c->sample_length = c->loop_start + c->loop_length;
-
-                        if (new_pos >= c->sample_length && c->loop_length > 0) {
-                            uint32_t loop_offset = (new_pos - c->loop_start) % c->loop_length;
-                            new_pos = c->loop_start + loop_offset;
-                            break;
-                        }
-                    }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
-                }
-                else {
-                    c->active = false;
-                }
-            }
+            mix_advance(c, step);
         }
 
         frames_written++;

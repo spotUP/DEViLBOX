@@ -132,6 +132,7 @@ typedef struct Dm2ChannelInfo {
 
     // Mixer state
     int8_t* ch_sample_data;
+    int8_t* ch_next_data;        // AUDxLC as last written: the pass after the current one
     uint32_t ch_sample_length;
     uint32_t ch_loop_start;
     uint32_t ch_loop_length;
@@ -263,6 +264,7 @@ struct Dm2Module {
 
 static void ch_play_sample(Dm2ChannelInfo* ch, short sample_number, int8_t* sample_data, uint32_t start_offset, uint32_t length) {
     ch->ch_sample_data = sample_data;
+    ch->ch_next_data = sample_data;
     ch->ch_sample_length = length;
     ch->ch_loop_start = 0;
     ch->ch_loop_length = 0;
@@ -271,16 +273,33 @@ static void ch_play_sample(Dm2ChannelInfo* ch, short sample_number, int8_t* samp
     (void)sample_number;
 }
 
-static void ch_set_sample_data(Dm2ChannelInfo* ch, int8_t* sample_data, uint32_t start_offset, uint32_t length) {
-    ch->ch_sample_data = sample_data;
-    ch->ch_sample_length = length;
-    ch->position_fp = (uint64_t)start_offset << SAMPLE_FRAC_BITS;
+// AUDxLC/AUDxLEN written without DMACON (player 0x65e, 0x662): the current pass plays to its end first.
+static void ch_set_next_pass(Dm2ChannelInfo* ch, int8_t* sample_data, uint32_t length) {
+    ch->ch_next_data = sample_data;
+    ch->ch_loop_start = 0;
+    ch->ch_loop_length = length;
 }
 
 static void ch_set_loop(Dm2ChannelInfo* ch, uint32_t start_offset, uint32_t length) {
     ch->ch_loop_start = start_offset;
     ch->ch_loop_length = length;
     ch->ch_sample_length = start_offset + length;
+}
+
+// Paula takes the registers for the next pass where the current pass ends; the position keeps its fraction there.
+static void ch_advance(Dm2ChannelInfo* ch, double step) {
+    ch->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
+    uint64_t end = (uint64_t)ch->ch_sample_length << SAMPLE_FRAC_BITS;
+    if (ch->position_fp < end)
+        return;
+    if (ch->ch_loop_length == 0) {
+        ch->active = false;
+        return;
+    }
+    ch->ch_sample_data = ch->ch_next_data;
+    ch->ch_sample_length = ch->ch_loop_start + ch->ch_loop_length;
+    ch->position_fp = ((uint64_t)ch->ch_loop_start << SAMPLE_FRAC_BITS)
+        + (ch->position_fp - end) % ((uint64_t)ch->ch_loop_length << SAMPLE_FRAC_BITS);
 }
 
 static void ch_set_amiga_volume(Dm2ChannelInfo* ch, uint16_t vol) {
@@ -399,10 +418,8 @@ static void dm2_sound_table_handler(Dm2Module* m, int channel_number, Dm2Channel
 
                 channel->retrigger_sound = false;
             } else {
-                if (inst->sample_length > 0) {
-                    ch_set_sample_data(channel, m->waveforms[data], 0, inst->sample_length);
-                    ch_set_loop(channel, 0, inst->sample_length);
-                }
+                if (inst->sample_length > 0)
+                    ch_set_next_pass(channel, m->waveforms[data], inst->sample_length);
             }
 
             channel->sound_table_position++;
@@ -669,6 +686,7 @@ static void initialize_sound(Dm2Module* m) {
         ch->vibrato_sustain = 0;
 
         ch->ch_sample_data = nullptr;
+        ch->ch_next_data = nullptr;
         ch->ch_sample_length = 0;
         ch->ch_loop_start = 0;
         ch->ch_loop_length = 0;
@@ -898,27 +916,7 @@ size_t dm2_render(Dm2Module* module, float* interleaved_stereo, size_t frames) {
             else
                 right += sample;
 
-            c->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
-            uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
-
-            if (new_pos >= c->ch_sample_length) {
-                if (c->ch_loop_length > 0) {
-                    while (new_pos >= c->ch_sample_length) {
-                        uint32_t overshoot = new_pos - c->ch_sample_length;
-                        new_pos = c->ch_loop_start + overshoot;
-                        c->ch_sample_length = c->ch_loop_start + c->ch_loop_length;
-
-                        if (new_pos >= c->ch_sample_length && c->ch_loop_length > 0) {
-                            uint32_t loop_offset = (new_pos - c->ch_loop_start) % c->ch_loop_length;
-                            new_pos = c->ch_loop_start + loop_offset;
-                            break;
-                        }
-                    }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
-                } else {
-                    c->active = false;
-                }
-            }
+            ch_advance(c, step);
         }
 
         *out++ = left * 0.5f;
@@ -968,27 +966,7 @@ size_t dm2_render_multi(Dm2Module* module, float* ch0, float* ch1, float* ch2, f
 
             if (ch_out[ch]) ch_out[ch][f] = sample * 0.5f;
 
-            c->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
-            uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
-
-            if (new_pos >= c->ch_sample_length) {
-                if (c->ch_loop_length > 0) {
-                    while (new_pos >= c->ch_sample_length) {
-                        uint32_t overshoot = new_pos - c->ch_sample_length;
-                        new_pos = c->ch_loop_start + overshoot;
-                        c->ch_sample_length = c->ch_loop_start + c->ch_loop_length;
-
-                        if (new_pos >= c->ch_sample_length && c->ch_loop_length > 0) {
-                            uint32_t loop_offset = (new_pos - c->ch_loop_start) % c->ch_loop_length;
-                            new_pos = c->ch_loop_start + loop_offset;
-                            break;
-                        }
-                    }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
-                } else {
-                    c->active = false;
-                }
-            }
+            ch_advance(c, step);
         }
 
         frames_written++;

@@ -1,0 +1,53 @@
+diff --color -ruN a/include/nuade/players/deltamusic1.h b/include/nuade/players/deltamusic1.h
+--- a/include/nuade/players/deltamusic1.h	2026-12-27 07:14:46
++++ b/include/nuade/players/deltamusic1.h	2026-12-27 07:14:46
+@@ -156,6 +156,7 @@
+     uint16_t ch_volume;
+     uint16_t ch_period;
+     bool play_pending; // the sample (re)starts at ch_start_offset
++    bool wave_pending; // AUDxLC/AUDxLEN written while the DMA runs: the wave of the next pass
+     bool active;
+ } Dm1ChannelInfo;
+ 
+diff --color -ruN a/players/deltamusic1/deltamusic1.c b/players/deltamusic1/deltamusic1.c
+--- a/players/deltamusic1/deltamusic1.c	2026-12-27 07:13:05
++++ b/players/deltamusic1/deltamusic1.c	2026-12-27 07:14:46
+@@ -103,7 +103,7 @@
+     ch->ch_data_size = inst->sample_data_size;
+     ch->ch_sample_length = length;
+     ch->ch_start_offset = start_offset;
+-    ch->play_pending = true;
++    ch->wave_pending = true;
+ }
+ 
+ static void ch_set_loop(Dm1ChannelInfo* ch, uint32_t start_offset, uint32_t length) {
+@@ -653,6 +653,7 @@
+         ch->ch_period = 0;
+         ch->ch_start_offset = 0;
+         ch->play_pending = false;
++        ch->wave_pending = false;
+         ch->active = false;
+         ch->ch_data_size = 0;
+     }
+@@ -819,8 +820,21 @@
+                                      .loop_start = c->ch_loop_start,
+                                      .loop_length = c->ch_loop_length };
+         nuade_voice_play(m->voices, index, &sample, c->ch_start_offset);
++    } else if (c->wave_pending) {
++        // The replayer writes no DMACON here: Paula takes the wave when the current pass ends. Past the end of the
++        // instrument there is no data: silence, with the channel still running.
++        static const int8_t zeros[65536];
++        const uint32_t room = c->ch_start_offset < c->ch_data_size ? c->ch_data_size - c->ch_start_offset : 0;
++        const uint32_t length = room != 0 && room < c->ch_loop_length ? room : c->ch_loop_length;
++        const NuadeSample sample = { .data = room != 0 ? c->ch_sample_data + c->ch_start_offset : zeros,
++                                     .format = NuadeSampleFormat_S8,
++                                     .length = length,
++                                     .loop_start = 0,
++                                     .loop_length = length };
++        nuade_voice_queue(m->voices, index, &sample);
+     }
+     c->play_pending = false;
++    c->wave_pending = false;
+ 
+     const bool silent = c->ch_period == 0;
+     nuade_voice_set_pitch(m->voices, index, silent ? 0.0 : nuade_paula_period_hz(c->ch_period));
