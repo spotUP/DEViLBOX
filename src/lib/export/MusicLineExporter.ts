@@ -24,6 +24,7 @@ import { parseMusicLineFile } from '@/lib/import/formats/MusicLineParser';
 import type { Pattern } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Sequential binary writer ───────────────────────────────────────────────
 
@@ -264,10 +265,10 @@ function getInstVolumeML(inst: InstrumentConfig): number {
  *
  * All Amiga runtime pointers (smplPointer, smplRepPointer) are written as 0.
  *
- * @param smplIdx  0-based SMPL index this instrument references
+ * @param smplNumber  1-based SMPL chunk this instrument plays, 0 = none (Mline116.asm:5500 counts from 1; real files: drax.ml)
  * @param pcmLen   byte length of the PCM data (for smplLength in words)
  */
-function buildInstData(inst: InstrumentConfig, smplIdx: number, pcmLen: number): Uint8Array {
+function buildInstData(inst: InstrumentConfig, smplNumber: number, pcmLen: number): Uint8Array {
   const vol = getInstVolumeML(inst);
   const smplLenWords = Math.floor(pcmLen / 2);
   const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcmLen);
@@ -277,7 +278,7 @@ function buildInstData(inst: InstrumentConfig, smplIdx: number, pcmLen: number):
 
   const w = new ByteWriter();
   w.writeStr(inst.name ?? '', 32);  // title[32]
-  w.writeU8(smplIdx);               // smplNumber[1] (0-based SMPL index)
+  w.writeU8(smplNumber);            // smplNumber[1] (1-based)
   w.writeU8(smplType);              // smplType[1]   (0=PCM; 1-5=waveform loop size)
   w.writeU32BE(0);                  // smplPointer[4]    (Amiga RAM — write 0)
   w.writeU16BE(smplLenWords);       // smplLength[2]     (total sample length in words)
@@ -519,7 +520,8 @@ function patchLoadedSource(song: TrackerSong): Uint8Array | null {
   const pristine = parseMusicLineFile(src.slice(0));
   if (!pristine) return null;
   // An instrument added or removed (merge/remove unused wavesamples) renumbers the INST/SMPL chunks: only the rebuild writes that.
-  if (pristine.instruments.length !== song.instruments.length) return null;
+  if (pristine.instruments.length !== song.instruments.length
+    || pristine.instruments.some((inst, i) => inst.id !== song.instruments[i].id)) return null;
   const edits: SourceEdit[] = [...tuneEdits(song, pristine, src), ...instrumentEdits(song, pristine, src)];
   for (let i = 0; i < Math.min(song.patterns.length, lay.filePatternAddrs.length); i++) {
     const addr = lay.filePatternAddrs[i];
@@ -583,6 +585,7 @@ function patchLoadedSource(song: TrackerSong): Uint8Array | null {
 export function exportMusicLineFile(song: TrackerSong): Uint8Array {
   const patched = patchLoadedSource(song);
   if (patched) return patched;
+  song = withInstrumentSlots(song);
   const w = new ByteWriter();
   let numChannels = Math.max(1, Math.min(8, song.numChannels));
 
@@ -675,7 +678,7 @@ export function exportMusicLineFile(song: TrackerSong): Uint8Array {
     const pcmLen = evenPcm.length;
 
     // INST chunk (206 bytes)
-    const instData = buildInstData(inst, i, pcmLen); // smplIdx = i (0-based)
+    const instData = buildInstData(inst, i + 1, pcmLen);
     w.writeChunkId('INST');
     w.writeU32BE(instData.length);
     w.writeBytes(instData);
@@ -730,7 +733,7 @@ export function exportMusicLineInstrument(inst: InstrumentConfig): Uint8Array {
   w.writeBytes(buildVersChunk());
 
   // INST chunk
-  const instData = buildInstData(inst, 0, pcmLen); // smplIdx = 0 (only one SMPL follows)
+  const instData = buildInstData(inst, 1, pcmLen); // the one SMPL that follows
   w.writeChunkId('INST');
   w.writeU32BE(instData.length);
   w.writeBytes(instData);

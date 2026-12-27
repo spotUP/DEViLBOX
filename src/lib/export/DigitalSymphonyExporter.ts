@@ -23,6 +23,7 @@ import type { TrackerCell } from '@/types';
 import { compressDSymLZW, decompressDSymLZW } from '@/lib/compression/DSymLZW';
 import { parseDigitalSymphonyFile } from '@/lib/import/formats/DigitalSymphonyParser';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -211,6 +212,7 @@ function patchLoadedSource(song: TrackerSong): Uint8Array | null {
  * Returns the binary data as an ArrayBuffer.
  */
 export function exportDigitalSymphony(song: TrackerSong): ArrayBuffer {
+  song = withInstrumentSlots(song);
   const patched = patchLoadedSource(song);
   if (patched) return patched.buffer.slice(patched.byteOffset, patched.byteOffset + patched.byteLength) as ArrayBuffer;
   const numChannels = song.numChannels;
@@ -545,12 +547,13 @@ function extractPCM8FromWAV(wavBuf: ArrayBuffer): Uint8Array | null {
     if (dataSize === 0) return null;
 
     // Assume 16-bit PCM (parser writes 16-bit WAV)
-    const numSamples = dataSize >> 1;
+    // Even: the file holds half the length and the next sample starts right behind it.
+    const numSamples = (dataSize >> 1) & ~1;
     const pcm8 = new Uint8Array(numSamples);
     for (let i = 0; i < numSamples; i++) {
       const s16 = view.getInt16(dataOffset + i * 2, true);
-      // Convert to unsigned 8-bit (DSym type 2 expects signed-ish bytes)
-      pcm8[i] = ((s16 >> 8) + 128) & 0xFF;
+      // Packing type 2 is signed 8-bit (OpenMPT Load_dsym)
+      pcm8[i] = (s16 >> 8) & 0xFF;
     }
     return pcm8;
   } catch {

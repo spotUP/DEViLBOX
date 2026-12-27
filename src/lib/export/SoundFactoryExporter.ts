@@ -27,6 +27,7 @@ import { writeSoundFactory } from '@/lib/import/formats/soundFactoryEdits';
 import {
   soundFactoryOpcodeFor, SOUND_FACTORY_EMPTY_INSTRUMENT, type SoundFactoryPitchParams,
 } from '@/lib/import/formats/soundFactoryPitch';
+import { withInstrumentSlots } from './instrumentSlots';
 
 const HEADER_SIZE = 276; // 4 + 16 + 256
 const PAL_CLOCK = 3546895;
@@ -314,6 +315,7 @@ const CELL_FX_SLOTS = [['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3
 export async function exportSoundFactory(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const NUM_CHANNELS = 4;
 

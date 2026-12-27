@@ -26,6 +26,7 @@ import type { SoundMonConfig } from '@/types/instrument/exotic';
 import { noteToBpNote, soundMonStepIndex } from '@/lib/import/formats/SoundMonNotes';
 import { positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 export interface SoundMonExportResult {
   data: Blob;
@@ -301,6 +302,7 @@ export async function writeEditsIntoSoundMonModule(
 // ── Main export ─────────────────────────────────────────────────────────
 
 export function exportSongToSoundMon(song: TrackerSong): SoundMonExportResult {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const ROWS_PER_BLOCK = 16;
   const CHANNELS = 4;
@@ -398,6 +400,8 @@ export function exportSongToSoundMon(song: TrackerSong): SoundMonExportResult {
       if (inst.sample?.audioBuffer) {
         try { pcm = extractPCM8FromWAV(inst.sample.audioBuffer); }
         catch { warnings.push(`Instrument ${i + 1}: PCM extraction failed.`); }
+        // The file holds the length in words and the next sample starts right behind it.
+        if (pcm.length & 1) pcm = pcm.slice(0, -1);
       }
       const lp = exportLoopPoints(inst.sample, pcm.length);
       const loop = lp.loopStart;

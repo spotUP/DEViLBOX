@@ -31,6 +31,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { exportLoopPoints } from './exportLoopPoints';
 import { encodeDTM204Cell } from '@/engine/uade/encoders/DTMEncoder';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -195,6 +196,7 @@ function extractSample(inst: TrackerSong['instruments'][0]): DTMSampleData | nul
 export async function exportDTM(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const numChannels = Math.min(32, song.numChannels);
   const numPatterns = song.patterns.length;

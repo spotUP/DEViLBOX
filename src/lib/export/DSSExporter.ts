@@ -26,6 +26,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -136,6 +137,7 @@ function extractPCM(inst: { sample?: { audioBuffer?: ArrayBuffer } }): Uint8Arra
 export async function exportDSS(
   song: TrackerSong
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // ── Song positions ──────────────────────────────────────────────────────

@@ -31,6 +31,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeNRUCell } from '@/engine/uade/encoders/NRUEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -152,6 +153,7 @@ function extractPCM(inst: TrackerSong['instruments'][0]): Uint8Array | null {
 export async function exportNRU(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // Edits patch the pattern cells of the module the song was loaded from: headers, order list and

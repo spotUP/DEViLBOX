@@ -23,6 +23,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { parseDigiBoosterProFile, DBM_RAW_EFFECT_BASE } from '@/lib/import/formats/DigiBoosterProParser';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -304,6 +305,7 @@ function patchSourceBytes(song: TrackerSong, src: Uint8Array): Uint8Array | null
 export async function exportDigiBoosterPro(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   if (song.digiBoosterProFileData) {
     const patched = patchSourceBytes(song, song.digiBoosterProFileData);

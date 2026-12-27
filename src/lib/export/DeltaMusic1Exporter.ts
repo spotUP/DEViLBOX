@@ -24,6 +24,7 @@ import { dm1WaveShift, DM1_WAVE_BYTES, noteToDM1Index, gridEffectToDm1 } from '@
 import { parseDeltaMusic1File } from '@/lib/import/formats/DeltaMusic1Parser';
 import { patchInstrumentHeaders, patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // -- Constants ---------------------------------------------------------------
 
@@ -87,6 +88,7 @@ function writeInstrumentFields(header: Uint8Array, c: DeltaMusic1Config): void {
 export async function exportDeltaMusic1(
   song: TrackerSong,
 ): Promise<DeltaMusic1ExportResult> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // A loaded DM1 module: its bytes with the grid edits written into the shared blocks and the instrument edits into its headers (byte-exact when unedited).

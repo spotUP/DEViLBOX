@@ -17,6 +17,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeQCCell } from '@/engine/uade/encoders/QuadraComposerEncoder';
 import { patchModuleByLayout } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // -- Binary helpers -----------------------------------------------------------
 
@@ -139,6 +140,7 @@ function writeOrderInPlace(bytes: Uint8Array, positions: number[]): boolean {
 export async function exportQuadraComposer(
   song: TrackerSong,
 ): Promise<QuadraComposerExportResult> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // A loaded module: its own bytes with each edited cell written where the parser's layout puts it. The rebuild below

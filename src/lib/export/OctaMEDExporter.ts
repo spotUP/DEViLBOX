@@ -41,6 +41,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeOctaMEDCell } from '@/engine/uade/encoders/OctaMEDEncoder';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Result type ─────────────────────────────────────────────────────────────
 
@@ -64,6 +65,7 @@ function writeU32BE(view: DataView, off: number, val: number): void {
 export async function exportOctaMED(
   song: TrackerSong,
 ): Promise<OctaMEDExportResult> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   const nChannels = Math.min(64, Math.max(1, song.numChannels));

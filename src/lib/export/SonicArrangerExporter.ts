@@ -22,6 +22,7 @@ import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { SonicArrangerConfig } from '@/types/instrument';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // -- Binary write helpers (big-endian) ----------------------------------------
 
@@ -147,6 +148,7 @@ function xmEffectToSA(
 export async function exportSonicArranger(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const numChannels = 4;
 

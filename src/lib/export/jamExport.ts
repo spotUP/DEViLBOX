@@ -17,6 +17,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { encodeJCCell } from '@/engine/uade/encoders/JamCrackerEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 export interface JamExportResult {
   data: Blob;
@@ -93,6 +94,7 @@ export function exportSongToJam(song: TrackerSong): JamExportResult {
 export function buildJamBytes(
   song: Pick<TrackerSong, 'instruments' | 'patterns' | 'songPositions'>,
 ): { bytes: Uint8Array<ArrayBuffer>; warnings: string[] } {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const MAX_INSTRUMENTS = 255;
   const MAX_ORDERS = 256;

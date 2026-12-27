@@ -18,6 +18,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeGameMusicCreatorCell } from '@/engine/uade/encoders/GameMusicCreatorEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -42,6 +43,7 @@ export interface GameMusicCreatorExportResult {
 export async function exportGameMusicCreator(
   song: TrackerSong,
 ): Promise<GameMusicCreatorExportResult> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // ── Collect sample PCM data ────────────────────────────────────────────────

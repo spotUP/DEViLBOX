@@ -66,10 +66,11 @@ export async function exportSidMon1(song: TrackerSong): Promise<SidMon1ExportRes
 
   // Instrument record fields.
   const records = loaded.instruments;
-  song.instruments.forEach((inst, i) => {
+  song.instruments.forEach((inst) => {
+    const record = records.find((r) => r.id === inst.id);
     const now = inst.sidmon1 as SidMon1Config | undefined;
-    const was = records[i]?.sidmon1 as SidMon1Config | undefined;
-    const base = records[i]?.uadeChipRam?.instrBase;
+    const was = record?.sidmon1 as SidMon1Config | undefined;
+    const base = record?.uadeChipRam?.instrBase;
     if (!now || !was || base === undefined) return;
     for (const [key, off] of RECORD_FIELDS) {
       const v = now[key];
@@ -77,7 +78,7 @@ export async function exportSidMon1(song: TrackerSong): Promise<SidMon1ExportRes
     }
     if (now.finetune !== was.finetune) out[base + 30] = Math.max(0, Math.min(15, Math.round((now.finetune ?? 0) / 67)));
     now.arpeggio?.forEach((v, k) => { if (v !== was.arpeggio?.[k]) out[base + 4 + k] = v & 0xFF; });
-    if (now.mainWave?.some((v, k) => v !== was.mainWave?.[k])) warnings.push(`instrument ${i + 1}: waveform edits are not exported`);
+    if (now.mainWave?.some((v, k) => v !== was.mainWave?.[k])) warnings.push(`instrument ${inst.id}: waveform edits are not exported`);
   });
   // Notes on blank rows. Each insertion moves what follows it, so the module is parsed again after every one.
   let module: Uint8Array = out;

@@ -24,6 +24,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encode669Cell } from '@/engine/uade/encoders/Composer667Encoder';
 import { patchModuleByLayout } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // -- Constants ----------------------------------------------------------------
 
@@ -175,6 +176,7 @@ export async function exportComposer667(
 async function buildComposer667(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // -- Collect samples --------------------------------------------------------

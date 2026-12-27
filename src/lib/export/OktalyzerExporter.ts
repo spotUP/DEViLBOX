@@ -8,6 +8,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeOktalyzerCell } from '@/engine/uade/encoders/OktalyzerEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 function writeStr(view: DataView, offset: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
@@ -54,6 +55,7 @@ function patchOktalyzerModule(song: TrackerSong): ArrayBuffer | null {
 }
 
 export function exportOktalyzer(song: TrackerSong): ArrayBuffer {
+  song = withInstrumentSlots(song);
   const patched = patchOktalyzerModule(song);
   if (patched) return patched;
   const chunks: Uint8Array[] = [];

@@ -24,6 +24,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { ST_FX_BASE } from '../import/formats/commandStreamEffectGlyphs';
 import { parseSawteethFile, sawteethGridLayout } from '../import/formats/SawteethParser';
 import type { SawteethStored, SawteethPart } from '../import/formats/SawteethParser';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -324,7 +325,7 @@ export async function exportSawteeth(
   edited: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
-  const song = withCarrier(edited);
+  const song = withInstrumentSlots(withCarrier(edited));
   const carried = planFromCarrier(song);
   let layout: Layout;
   if (typeof carried === 'string') {

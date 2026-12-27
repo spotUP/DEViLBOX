@@ -17,6 +17,7 @@ import { ownFramesWav, pcm8ToWAV } from '@/lib/import/formats/AmigaUtils';
 import { wavFrames } from './STXExporter';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 export interface ULTExportResult {
   data: Uint8Array;
@@ -129,7 +130,7 @@ const putText = (b: Uint8Array, at: number, n: number, s: string, pad: number): 
 export async function exportULT(input: TrackerSong): Promise<ULTExportResult> {
   const breakWarnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break on its last row; ULTParser reads it back.
-  const song = withPatternBreaks(input, breakWarnings);
+  const song = withInstrumentSlots(withPatternBreaks(input, breakWarnings));
   const srcBuf = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!srcBuf) throw new Error('UltraTracker export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);

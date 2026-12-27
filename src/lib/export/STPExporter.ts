@@ -55,6 +55,7 @@ import { reverseSTPEffect } from '@/engine/uade/encoders/STPEncoder';
 import { gridNoteToStpByte } from '@/lib/import/formats/stpPitch';
 import { patchModuleByLayout } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────────
 
@@ -169,6 +170,7 @@ export async function exportSTP(
 async function buildSTP(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // ── Gather song parameters ────────────────────────────────────────────────

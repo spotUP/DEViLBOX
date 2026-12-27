@@ -28,6 +28,7 @@ import { patchModuleByLayout } from './layoutPatch';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { withPatternBreaks, padTo64Rows } from '@/lib/formats/patternBreakLength';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 const NUM_SAMPLES = 16;
 const HEADER_SIZE = 144;
@@ -140,7 +141,7 @@ export async function exportTCBTracker(
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break on its last row; TCBTrackerParser reads it back.
-  const song = withPatternBreaks(input, warnings);
+  const song = withInstrumentSlots(withPatternBreaks(input, warnings));
 
   // A loaded module: its own bytes with each edited cell written where the parser's layout puts it (encodeOverStored keeps
   // the stored effect nibble). The rebuild below writes format 1 from the grid: m-demo3 3.tcb is format 2 ("AN COOL."),

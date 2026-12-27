@@ -29,6 +29,7 @@ import { patchModuleByLayout } from './layoutPatch';
 import { noteValueToPitch } from '@/lib/tracker/noteValue';
 import { SYN_NOTE_STOP } from '@/engine/uade/encoders/SynthesisEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Utility ────────────────────────────────────────────────────────────────
 
@@ -96,6 +97,7 @@ function extractPCM(audioBuffer: ArrayBuffer): Uint8Array {
 export async function exportSynthesis(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const numChannels = 4;
 

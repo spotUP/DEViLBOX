@@ -10,6 +10,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { MED_NOTE_BASE_TRANSPOSE } from '@/lib/import/formats/MEDParser';
 import { unpackMmdc, repackMmdc } from '@/lib/import/formats/mmdcCodec';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 function writeU16BE(view: DataView, off: number, val: number): void {
   view.setUint16(off, val, false);
@@ -106,6 +107,7 @@ export function patchMmdcModule(song: TrackerSong): ArrayBuffer | null {
 }
 
 export function exportMED(song: TrackerSong): ArrayBuffer {
+  song = withInstrumentSlots(song);
   const patched = patchMmdcModule(song) ?? patchMedModule(song);
   if (patched) return patched;
   const nChannels = Math.min(4, song.numChannels);

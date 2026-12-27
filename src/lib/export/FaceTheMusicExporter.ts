@@ -40,6 +40,7 @@ import { encodeFtmEventStream, ftmMaxMeasures } from '@/engine/uade/encoders/Fac
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { FTM_TEMPO_CLOCK, parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // -- Constants ---------------------------------------------------------------
 
@@ -235,6 +236,7 @@ function extractSample(
 export async function exportFaceTheMusic(
   song: TrackerSong,
 ): Promise<FaceTheMusicExportResult> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const baseName = (song.name || 'untitled').replace(/[^a-zA-Z0-9_\- ]/g, '').trim() || 'untitled';
   const filename = `${baseName}.ftm`;

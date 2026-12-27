@@ -16,6 +16,7 @@ import type { Pattern } from '../../types/tracker';
 import type { InstrumentConfig } from '../../types/instrument';
 import type { V2InstrumentConfig } from '../../types/v2Instrument';
 import { v2ConfigToBytes, DEFAULT_V2_GLOBALS } from '../../types/v2Instrument';
+import { instrumentsBySlot } from './instrumentSlots';
 
 /**
  * Options for V2M export
@@ -100,6 +101,7 @@ export function exportV2M(
   instruments: InstrumentConfig[],
   options: V2MExportOptions = {}
 ): Uint8Array {
+  instruments = instrumentsBySlot(instruments);
   const {
     timediv = 192, // Standard MIDI resolution
   } = options;

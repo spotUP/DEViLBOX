@@ -27,6 +27,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -81,9 +82,8 @@ function extractSample(inst: TrackerSong['instruments'][number]): SampleInfo | n
   const wav = new DataView(wavBuf);
   const dataLen = wav.getUint32(40, true);
   const bitsPerSample = wav.getUint16(34, true);
-  const frames = bitsPerSample === 16
-    ? Math.floor(dataLen / 2)
-    : dataLen;
+  // Even: the file holds the length in words and the next sample starts right behind it.
+  const frames = (bitsPerSample === 16 ? Math.floor(dataLen / 2) : dataLen) & ~1;
 
   if (frames === 0) return null;
 
@@ -242,6 +242,7 @@ function patchKRIS(song: TrackerSong, src: ArrayBuffer): { data: Uint8Array<Arra
 export async function exportKRIS(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   const loaded = song.uadeEditableFileData;

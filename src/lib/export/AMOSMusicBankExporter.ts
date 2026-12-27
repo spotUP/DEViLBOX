@@ -15,6 +15,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Amiga period table (same as AmigaUtils.ts) ─────────────────────────────
 // Index 0..35 → C-1 to B-3
@@ -246,6 +247,7 @@ function extractPCM(inst: { sample?: { audioBuffer?: ArrayBuffer } }): Uint8Arra
  * Export a TrackerSong to AMOS Music Bank (.abk) binary format.
  */
 export function exportAMOSMusicBank(song: TrackerSong): ArrayBuffer {
+  song = withInstrumentSlots(song);
   const numPatterns = song.patterns.length;
   const numInstr = Math.min(song.instruments.length, 255);
 

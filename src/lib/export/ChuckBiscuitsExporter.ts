@@ -33,6 +33,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeCBACell } from '@/engine/uade/encoders/ChuckBiscuitsEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -154,6 +155,7 @@ function deltaEncode(pcm: Uint8Array): Uint8Array {
 export async function exportChuckBiscuits(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // ── Determine dimensions ──────────────────────────────────────────────────

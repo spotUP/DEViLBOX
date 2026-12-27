@@ -19,6 +19,7 @@ import type { TrackerCell } from '@/types/tracker';
 import { encodeXMFCell } from '@/engine/uade/encoders/XMFEncoder';
 import { parseXMFFile } from '@/lib/import/formats/XMFParser';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -164,7 +165,7 @@ export async function exportXMF(
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break on its last row; XMFParser reads it back.
-  const song = withPatternBreaks(input, warnings);
+  const song = withInstrumentSlots(withPatternBreaks(input, warnings));
   if (song.xmfFileData) return exportFromSource(song, song.xmfFileData, warnings);
 
   // ── Determine channel count ────────────────────────────────────────────

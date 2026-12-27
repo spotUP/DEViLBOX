@@ -17,6 +17,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { parseUNICFile } from '@/lib/import/formats/UNICParser';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -122,6 +123,7 @@ export async function exportUNIC(
 async function buildUNIC(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // ── Determine pattern count from order list ───────────────────────────────

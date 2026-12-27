@@ -65,6 +65,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument/defaults';
 import { encodeSoundFXCell } from '@/engine/uade/encoders/soundfxCellCodec';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 export interface SoundFXExportResult {
   data: Blob;
@@ -93,6 +94,7 @@ function extractPCM8(audioBuffer: ArrayBuffer): Int8Array {
 export async function exportSoundFX(
   song: TrackerSong,
 ): Promise<SoundFXExportResult> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const NUM_CHANNELS = 4;
   const ROWS_PER_PATTERN = 64;

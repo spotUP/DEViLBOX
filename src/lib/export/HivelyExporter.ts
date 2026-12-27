@@ -13,6 +13,7 @@ import type { TrackerCell, HivelyNativeData } from '../../types/tracker';
 import type { HivelyConfig } from '../../types/instrument';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { hivelyNoteFromCell } from '@/lib/amiga/periodNotes';
+import { withInstrumentSlots } from './instrumentSlots';
 
 export interface HivelyExportOptions {
   format?: 'hvl' | 'ahx';
@@ -81,6 +82,7 @@ export function exportAsHively(
   song: TrackerSong,
   options: HivelyExportOptions = {}
 ): HivelyExportResult {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   let exportFormat = options.format ?? 'hvl';
   const moduleName = options.moduleName ?? song.name ?? 'Untitled';

@@ -25,6 +25,7 @@ import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import type { DeltaMusic2Config } from '@/types/instrument';
 import { patchInstrumentHeaders, patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Standard DM2 period table (85 entries, index 0 = no note) ────────────
 const DM2_PERIODS: number[] = [
@@ -264,6 +265,7 @@ function patchInstruments(bytes: Uint8Array, source: Uint8Array, song: TrackerSo
 export async function exportDeltaMusic2(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const baseName = (song.name || 'untitled').replace(/[^a-zA-Z0-9_\- ]/g, '_');
 

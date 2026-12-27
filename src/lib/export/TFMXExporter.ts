@@ -29,6 +29,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { editedCells, getGridBaseline, getGridBaselineExtra } from '@/lib/song/gridBaseline';
 import { moduleOfOtherInsertSide } from './tfmxInsertNote';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -96,6 +97,7 @@ export function writeEditedTFMXCells(
 }
 
 export async function exportTFMX(song: TrackerSong): Promise<TFMXExportResult> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // The module as loaded with each edited command word written in place (the layout's own cell writer, the one a live edit uses).

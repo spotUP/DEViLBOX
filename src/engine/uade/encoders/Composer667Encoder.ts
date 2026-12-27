@@ -76,10 +76,13 @@ function encode669Cell(cell: TrackerCell): Uint8Array {
   } else {
     // Has note (and possibly volume)
     const rawNote = Math.max(0, Math.min(63, note - 25));
-    const instrHi = instr & 0x03;
+    // 6-bit sample index from 0: bits 5-4 in byte 0, bits 3-0 in byte 1, as Composer667Parser reads it. The format has no
+    // "no instrument" beside a note, so 0 is written as the first sample.
+    const sample = Math.min(63, Math.max(0, instr - 1));
+    const instrHi = sample >> 4;
     out[0] = (rawNote << 2) | instrHi;
 
-    const instrLo = (instr >> 2) & 0x0F;
+    const instrLo = sample & 0x0F;
     const rawVol = hasVolume ? Math.min(15, Math.round(volume * 15 / 64)) : 0;
     out[1] = (instrLo << 4) | (rawVol & 0x0F);
   }

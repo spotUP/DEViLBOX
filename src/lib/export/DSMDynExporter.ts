@@ -27,6 +27,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -76,7 +77,8 @@ function extractPCM8(inst: TrackerSong['instruments'][0]): Uint8Array {
   if (wav.byteLength < 44) return new Uint8Array(0);
   const dataLen = wav.getUint32(40, true);
   const bitsPerSample = wav.getUint16(34, true);
-  const frames = bitsPerSample === 16 ? Math.floor(dataLen / 2) : dataLen;
+  // Even: the file holds the length in words and the next sample starts right behind it.
+  const frames = (bitsPerSample === 16 ? Math.floor(dataLen / 2) : dataLen) & ~1;
   const pcm = new Uint8Array(frames);
 
   if (bitsPerSample === 16) {
@@ -100,7 +102,7 @@ export async function exportDSMDyn(
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break on its last row; DSMParser reads it back.
-  const song = withPatternBreaks(input, warnings);
+  const song = withInstrumentSlots(withPatternBreaks(input, warnings));
 
   const numChannels = Math.min(16, song.numChannels);
   const numSamples = Math.min(255, song.instruments.length);

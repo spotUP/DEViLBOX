@@ -10,6 +10,7 @@ import { originalSampleIfUnchanged } from '../import/InstrumentConverter';
 import { XM_BODY_OFFSET, writeXMInstrumentBody, type XMInstrumentBody } from '../import/formats/xmInstrumentBody';
 import { extractPCM8 } from './modExport';
 import { exportLoopPoints } from './exportLoopPoints';
+import { instrumentsBySlot } from './instrumentSlots';
 // EnvelopeConverter import removed - not currently used but available for future envelope export
 
 export interface XMExportOptions {
@@ -67,7 +68,7 @@ export async function exportAsXM(
 
   // Convert instruments
   const xmInstruments: XMInstrumentData[] = [];
-  for (const inst of instruments) {
+  for (const inst of instrumentsBySlot(instruments)) {
     if (inst.synthType !== 'Sampler' && bakeSynthsToSamples) {
       warnings.push(`Synth instrument "${inst.name}" exported as silent placeholder (live synth audio cannot be baked at export time).`);
       xmInstruments.push(createEmptyXMInstrument(inst.name));
@@ -327,8 +328,8 @@ async function convertSamplerToXMInstrument(
   // Try to use the live SampleConfig audio buffer
   const sampleCfg = inst.sample;
   if (sampleCfg?.audioBuffer && sampleCfg.audioBuffer.byteLength > 0) {
-    // Convert AudioBuffer (Float32 PCM) to 8-bit signed PCM for XM
-    const rawPCM = convertFloat32To8BitPCM(sampleCfg.audioBuffer);
+    // The buffer is a WAV file, as every importer and the sample editor store it.
+    const rawPCM = (await extractPCM8(inst)).slice().buffer;
 
     // Volume: inst.volume is dB (-60..0) → convert to 0-64
     const volume = dbToXMVolume(inst.volume);
@@ -375,31 +376,6 @@ async function convertSamplerToXMInstrument(
 
   // No audio data available — write empty instrument placeholder
   return createEmptyXMInstrument(inst.name);
-}
-
-/**
- * Convert Float32 PCM ArrayBuffer to 8-bit signed PCM ArrayBuffer.
- * If the buffer appears to already be 8-bit (byteLength matches expected frame
- * count from metadata) we use it as-is; otherwise we treat it as Float32.
- * The heuristic: if byteLength is divisible by 4 and > 0, assume Float32.
- */
-function convertFloat32To8BitPCM(buffer: ArrayBuffer): ArrayBuffer {
-  const byteLen = buffer.byteLength;
-
-  // Try to interpret as Float32 (4 bytes per sample)
-  if (byteLen % 4 === 0 && byteLen >= 4) {
-    const floats = new Float32Array(buffer);
-    const out = new Int8Array(floats.length);
-    for (let i = 0; i < floats.length; i++) {
-      // Clamp and scale to -128..+127
-      const v = Math.max(-1, Math.min(1, floats[i]));
-      out[i] = Math.round(v * 127);
-    }
-    return out.buffer;
-  }
-
-  // Already appears to be byte data — return as-is
-  return buffer;
 }
 
 /**

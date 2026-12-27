@@ -22,6 +22,7 @@ import { NT_FULL_SIZE, writeAMBlock, writeNTHeader } from '@/engine/startrekker-
 import { DEFAULT_STARTREKKER_AM } from '@/types/instrument/defaults';
 import { encodeStartrekkerAMCell } from '@/engine/uade/encoders/StartrekkerAMEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -66,6 +67,7 @@ function sanitizeName(name: string): string {
 // ── Build NT file ───────────────────────────────────────────────────────────
 
 export function buildNTFile(song: TrackerSong): Uint8Array {
+  song = withInstrumentSlots(song);
   // The song's own .nt is the base (keeps the words no editor field covers); an AM instrument's
   // block is rewritten from its config. song.instruments[i] is MOD instrument i+1, at 24 + (i+1)*120.
   const src = song.startrekkerAMNtData ? new Uint8Array(song.startrekkerAMNtData) : null;
@@ -84,6 +86,7 @@ export function buildNTFile(song: TrackerSong): Uint8Array {
 // ── Build MOD file ──────────────────────────────────────────────────────────
 
 function buildMODFile(song: TrackerSong): Uint8Array {
+  song = withInstrumentSlots(song);
   const numPatterns = Math.max(1, song.patterns.length);
 
   // MOD header: 20 (title) + 31×30 (samples) + 1 (songlen) + 1 (restart) + 128 (order) + 4 (tag) = 1084

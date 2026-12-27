@@ -37,6 +37,7 @@ import { exportLoopPoints } from './exportLoopPoints';
 import { xmToSc3xNote } from '@/engine/uade/encoders/SoundControlEncoder';
 import { soundControlStepMs } from '@/lib/import/formats/SoundControlParser';
 import { isPitchedNote } from '@/lib/tracker/noteValue';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Binary write helpers ────────────────────────────────────────────────────
 
@@ -132,6 +133,7 @@ const NUM_CHANNELS = 6;
 export async function exportSoundControl(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // The module as loaded with each edited note written into its 4-byte event (the layout's own cell writer, the one a live

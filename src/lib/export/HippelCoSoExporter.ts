@@ -30,6 +30,7 @@ import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { isCoSo, rebuildHippelSong } from '@/engine/hippel/rebuildHippelModule';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
+import { withInstrumentSlots } from './instrumentSlots';
 
 export interface HippelCoSoExportResult {
   data: Blob;
@@ -114,6 +115,7 @@ function instrumentSampleBank(song: TrackerSong): { headers: Uint8Array; pcm: Ui
 }
 
 function buildCoSoFile(song: TrackerSong): { data: Uint8Array; warnings: string[] } {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
   const CHANNELS = 4;
   // COSO header (32 bytes) + TFMX count block at 0x20 (32 bytes); the decoder

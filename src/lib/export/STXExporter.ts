@@ -15,6 +15,7 @@ import type { Pattern } from '@/types';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 export interface STXExportResult {
   data: Uint8Array;
@@ -98,7 +99,7 @@ const readName = (b: Uint8Array, at: number, n: number): string => {
 export async function exportSTX(input: TrackerSong): Promise<STXExportResult> {
   const warnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break on its last row; STXParser reads it back.
-  const song = withPatternBreaks(input, warnings);
+  const song = withInstrumentSlots(withPatternBreaks(input, warnings));
   const srcBuf = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!srcBuf) throw new Error('STX export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);

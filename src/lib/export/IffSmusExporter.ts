@@ -31,6 +31,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { applyIffSmusGridEdits } from '@lib/import/formats/iffSmusEdits';
 import { applyStoreEditsToSonixSidecars } from '@engine/sonix/sonixSampleFile';
+import { withInstrumentSlots } from './instrumentSlots';
 
 /** One extra file emitted alongside the `.smus` (e.g. an updated `Instruments/*.instr`). */
 export interface IffSmusCompanion {
@@ -217,6 +218,7 @@ function makeChunk(id: string, data: Uint8Array): Uint8Array {
 export async function exportIffSmus(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[]; companions?: IffSmusCompanion[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   // A song opened from a .smus keeps its bytes: write the grid's note and instrument edits into them (iffSmusEdits.ts)

@@ -28,6 +28,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeC67Pattern } from '@/engine/uade/encoders/CDFM67Encoder';
 import { exportLoopPoints } from './exportLoopPoints';
 import { composerToOPLRegisters, encodeOPLRegisters, moduleOPLInstrument, oplToComposerRegisters } from '@/lib/import/formats/oplRegisters';
+import { withInstrumentSlots } from './instrumentSlots';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -66,6 +67,7 @@ function writeString(buf: Uint8Array, off: number, str: string, maxLen: number):
 export async function exportCDFM67(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
+  song = withInstrumentSlots(song);
   const warnings: string[] = [];
 
   const speed = Math.max(1, Math.min(15, song.initialSpeed ?? 6));

@@ -29,6 +29,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { fcVolSeqIndex, fcVolSequence } from '@/engine/uade/chipRamEncoders';
 import { exportLoopPoints } from './exportLoopPoints';
+import { withInstrumentSlots } from './instrumentSlots';
 
 function writeU16BE(view: DataView, off: number, val: number): void {
   view.setUint16(off, val, false);
@@ -103,6 +104,7 @@ function writeEditedVolMacros(out: Uint8Array, original: ArrayBuffer, instrument
 }
 
 export function exportFC(song: TrackerSong): ArrayBuffer {
+  song = withInstrumentSlots(song);
   // A loaded FC module: its bytes with the grid edits written into the shared patterns (byte-exact when unedited).
   const layout = song.uadePatternLayout;
   if (song.futureComposerFileData && layout?.formatId === 'futureComposer') {
