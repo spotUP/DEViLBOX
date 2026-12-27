@@ -59,12 +59,14 @@ export interface RecordedNote {
   volume?: number;
   /** none: the shown pattern */
   patternIndex?: number;
+  /** Up Rough Ting: the note is the pad itself also with Keys on (a pad of the desktop view) */
+  tingPad?: boolean;
 }
 
 let lastWarning = ''; // the same format warning is told once
 
 /** Writes the note with everything that belongs to it. False when the format cannot hold it. The caller moves the cursor. */
-export function recordNote({ note, instrumentId, channel, row, noteColumn, volume, patternIndex }: RecordedNote): boolean {
+export function recordNote({ note, instrumentId, channel, row, noteColumn, volume, patternIndex, tingPad }: RecordedNote): boolean {
   if (limitedEntry('note', note) === null) return false;
   const tracker = useTrackerStore.getState();
   const editor = useEditorStore.getState();
@@ -81,7 +83,7 @@ export function recordNote({ note, instrumentId, channel, row, noteColumn, volum
   const newTfmxNote = macro !== undefined && !!cell && !getColumnField(cell, noteColumn, 'note') && !getColumnField(cell, noteColumn, 'volume');
   const typedVolume = volume ?? (newTfmxNote ? tfmxTypedVolume(format.tfmxNative, macro) * 4 : undefined);
   // Up Rough Ting in Keys mode: the cell holds the pad as its note and the played key as effect K
-  const ting = instrument?.synthType === 'UpRoughTing' ? tingNotePatch(instrument.upRoughTing ?? {}, note, cell?.effTyp) : null;
+  const ting = instrument?.synthType === 'UpRoughTing' ? tingNotePatch(instrument.upRoughTing ?? {}, note, cell?.effTyp, tingPad) : null;
   const patch: Partial<TrackerCell> = {
     ...ting,
     ...columnPatchAt(channel, row, noteColumn, {

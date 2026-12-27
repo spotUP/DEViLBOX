@@ -404,10 +404,11 @@ export function tingPlayed(config: UpRoughTingConfig, midi: number): { pad: numb
 /**
  * What record mode writes for a played key (a note value of the grid): in Keys mode the pad as the note and the key as
  * effect K, so nobody types the pitch. With Keys off the note is the pad, and a K the cell held before goes.
+ * `asPad`: the note is the pad itself also in Keys mode, as the pads of the desktop view play.
  * shortcut: K goes into the first effect column and replaces what is there; choose a free column when that is reported
  */
-export function tingNotePatch(config: UpRoughTingConfig, noteValue: number, effectNow?: number): Pick<TrackerCell, 'note'> & Partial<Pick<TrackerCell, 'effTyp' | 'eff'>> {
-  const midi = noteValueToMidi(noteValue), key = midi === null ? null : tingPlayed(config, midi);
+export function tingNotePatch(config: UpRoughTingConfig, noteValue: number, effectNow?: number, asPad = false): Pick<TrackerCell, 'note'> & Partial<Pick<TrackerCell, 'effTyp' | 'eff'>> {
+  const midi = noteValueToMidi(noteValue), key = midi === null || asPad ? null : tingPlayed(config, midi);
   if (key) return { note: midiToNoteValue(UP_ROUGH_TING_FIRST_NOTE + key.pad), effTyp: TING_FX.key, eff: key.pitch };
   return effectNow === TING_FX.key ? { note: noteValue, effTyp: 0, eff: 0 } : { note: noteValue };
 }

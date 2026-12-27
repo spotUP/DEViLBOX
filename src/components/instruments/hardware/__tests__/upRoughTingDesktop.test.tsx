@@ -198,20 +198,28 @@ describe('Up Rough Ting desktop view', () => {
     expect(calls.pad).not.toHaveBeenCalled();
   });
 
-  it('a bank with nothing remembered turns on every loop pad that holds a sound, and the logo sits in the right column', () => {
+  it('a bank with nothing remembered turns on every loop pad that holds a sound, and the logo sits in the top row, on the Output plate between its controls', () => {
     const loop = { sound: 1, playMode: 3 };
     const { container } = render(<Desk start={{ pad: { 24: loop, 26: loop, 27: { sound: 1 }, 28: { playMode: 3 } }, sounds: [SOUND] }} />);
     fireEvent.click(screen.getByRole('button', { name: /^Loops of C / }));
     expect(calls.tap).toHaveBeenLastCalledWith([24, 26]);
     const logos = container.querySelectorAll('[data-logo]');
     expect(logos.length).toBe(1);
-    const plate = logos[0].closest('svg')!, row = plate.parentElement!;
-    expect(plate.textContent).toContain('Pad tools');
-    expect(row.lastElementChild).toBe(plate);
+    const plate = logos[0].closest('[role="group"]')!, row = plate.parentElement!;
+    expect(plate.getAttribute('aria-label')).toBe('Output');
+    expect(row.parentElement!.firstElementChild).toBe(row);
+    // between the dials and Layer Out at every width the desk is drawn at, and never taller than the room above Sidechain allows
+    const logo = logos[0].querySelector('svg')!, width = Number(plate.getAttribute('width'));
+    const x = Number(logo.getAttribute('x')), w = Number(logo.getAttribute('width')), h = Number(logo.getAttribute('height'));
+    expect(width).toBeGreaterThan(400);
+    expect(w).toBeGreaterThan(0);
+    expect(x).toBeGreaterThanOrEqual(208);
+    expect(x + w).toBeLessThanOrEqual(width - 180);
+    expect(h).toBeLessThanOrEqual(56);
     expect(screen.getAllByRole('img', { name: /Up Rough/ }).length).toBe(1);
   });
 
-  it('plays the drawn keyboard only with Keys on, and then a pad only chooses', () => {
+  it('plays the drawn keyboard only with Keys on, and then the pads and the bank keys still play the pads', () => {
     const off = render(<Desk start={SAMPLE_PAD} />);
     fireEvent.pointerDown(off.container.querySelector('[data-note="60"]')!);
     expect(calls.note).not.toHaveBeenCalled();
@@ -227,7 +235,13 @@ describe('Up Rough Ting desktop view', () => {
     expect(calls.note).toHaveBeenLastCalledWith(61, false);
     fireEvent.pointerDown(on.container.querySelector('[data-pad="13"]')!);
     expect(calls.choose).toHaveBeenCalledWith(13);
-    expect(calls.pad).not.toHaveBeenCalled();
+    expect(calls.pad).toHaveBeenLastCalledWith(13, true);
+    cleanup();
+    render(<Desk start={withTingKeys({ pad: { 12: { sound: 1, playMode: 3 } }, sounds: [SOUND] }, { on: true, pad: 0 })} />);
+    const bank = screen.getByRole('button', { name: /^Loops of B Bass on or off/ });
+    expect(bank.getAttribute('aria-label')).not.toContain('Not while Keys is on');
+    fireEvent.click(bank);
+    expect(calls.tap).toHaveBeenLastCalledWith([12]);
   });
 
   it('opens the sound list and the sample file of the pad only when asked, and has no Load Pack of its own', () => {

@@ -176,6 +176,26 @@ describe('Up Rough Ting pads in record mode', () => {
     expect(cell(0, 0).eff).toBeGreaterThan(0);
   });
 
+  it('a pad and a bank key of the desktop view play and write the pad itself with Keys on, past the Keys pad', async () => {
+    setup(withTingKeys({ pad: { 0: { sound: 1, playMode: LOOP } } }, { on: true, pad: 2 }));
+    const padAttack = vi.fn(), triggerAttack = vi.fn();
+    engine.synth = { sounding: [0, 0, 0, 0], waiting: [0, 0, 0, 0], watchers: new Set(), applyConfig: () => {}, triggerAttack, padAttack, triggerRelease: () => {} };
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Desktop view' }));
+    const first = document.querySelector('[role="button"][data-pad="9"]')!;
+    fireEvent.pointerDown(first);
+    await act(async () => { await engine.ready; });
+    fireEvent.pointerUp(first);
+    // pad 9 is note 45 (A2): the pad itself, not pad 2 at key 45
+    expect(padAttack.mock.calls.map((c) => c[0])).toEqual(['A2']);
+    expect(cell(0, 0)).toMatchObject({ note: PAD7, effTyp: 0 });
+    fireEvent.click(screen.getByRole('button', { name: /^Loops of A Drums on or off/ }));
+    await act(async () => { await engine.ready; });
+    expect(padAttack.mock.calls.map((c) => c[0])).toEqual(['A2', 'C2']);
+    expect(written()).toContain(`0:1:${midiToNoteValue(36)}`);
+    expect(cell(0, 1).effTyp).toBe(0);
+  });
+
   it('writes a Loop pad at the bar where it starts and its note off in the same channel', () => {
     setup({ pad: { 9: { sound: 1, playMode: LOOP } } });
     render(<UpRoughTingPanel instrumentId={ID} />);

@@ -314,6 +314,12 @@ export class UpRoughTingSynth implements DevilboxSynth {
     return this;
   }
 
+  /** A pad pressed by hand that plays itself also with Keys on: the pads and bank keys of the desktop view. The hand lets it go as any note. */
+  padAttack(frequency: number | string, time?: number, velocity?: number): void {
+    const midi = toMidi(frequency);
+    this.begin(HAND, midi, { note: midi, time }, velocity);
+  }
+
   /**
    * A note of the song: a Loop pad starts from its beginning every time and stops with the note off. Its note names the pad, `keyPitch`
    * the key, `channel` who plays it: `releaseNote` with the same channel ends it.

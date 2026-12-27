@@ -199,6 +199,12 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     return () => { shown.current = false; watched.current?.watchers.delete(look); };
   }, [instrumentId, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** With Keys on the synth plays a hand note as the Keys pad: a pad that plays itself goes to the synth past that. Keys off: the note path. */
+  const pastKeys = (asPad: boolean): UpRoughTingSynth | undefined => {
+    const now = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.upRoughTing;
+    return asPad && tingKeys(now ?? {}).on ? synthOf() : undefined;
+  };
+
   /** Chop to Pads: it overwrites pads, so it is one undo step, as a pack is. */
   const chop = (parts: number): void => {
     const { pads: filled, problem } = withTingChop(config, pad, parts);
@@ -207,15 +213,20 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     notify.success(`Chopped pad ${tingPadName(pad)} onto ${tingPadName(filled[0])} to ${tingPadName(filled[parts - 1])}. Undo brings the pads back`);
   };
 
-  const note = (key: number, down: boolean): void => {
-    tingRecord(`front:${instrumentId}:${key}`, instrumentId, key, down); // first: a Loop pad is switched by what sounds until now
+  /** `asPad`: a pad of the desktop view, which plays itself also with Keys on. */
+  const note = (key: number, down: boolean, asPad = false): void => {
+    tingRecord(`front:${instrumentId}:${key}`, instrumentId, key, down, undefined, asPad); // first: a Loop pad is switched by what sounds until now
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
     if (!instrument) return;
     const engine = getToneEngine(), name = noteName(key);
     if (!down) { engine.triggerNoteRelease(instrumentId, name, Tone.now(), instrument); return; }
     void engine.ensureInstrumentReady(instrument).then(() => {
       // Let go before the synth was ready: starting now would leave the note on
-      if ([...held.current.values()].includes(key)) engine.triggerNoteAttack(instrumentId, name, Tone.now(), 0.8, instrument);
+      if ([...held.current.values()].includes(key)) {
+        const past = pastKeys(asPad);
+        if (past) past.padAttack(name, Tone.now(), 0.8);
+        else engine.triggerNoteAttack(instrumentId, name, Tone.now(), 0.8, instrument);
+      }
       watch();
     });
   };
@@ -223,13 +234,14 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const tapPads = (pads: number[]): void => {
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
     if (!instrument) return;
-    tingRecordTogether(instrumentId, pads.map((p) => UP_ROUGH_TING_FIRST_NOTE + p)); // first, as in `note`
+    tingRecordTogether(instrumentId, pads.map((p) => UP_ROUGH_TING_FIRST_NOTE + p), true); // first, as in `note`
     const engine = getToneEngine();
     void engine.ensureInstrumentReady(instrument).then(() => {
-      const at = Tone.now();
+      const at = Tone.now(), past = pastKeys(true);
       for (const p of pads) {
         const name = noteName(UP_ROUGH_TING_FIRST_NOTE + p);
-        engine.triggerNoteAttack(instrumentId, name, at, 0.8, instrument);
+        if (past) past.padAttack(name, at, 0.8);
+        else engine.triggerNoteAttack(instrumentId, name, at, 0.8, instrument);
         engine.triggerNoteRelease(instrumentId, name, at, instrument);
       }
       watch();
@@ -288,9 +300,9 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   };
 
   /** The desktop view: a pad or a key of the drawn keyboard starts its own note. `slot` is past the twelve front pads. */
-  const hold = (slot: number, key: number, down: boolean): void => {
-    if (down) { held.current.set(slot, key); note(key, true); return; }
-    if (held.current.delete(slot)) note(key, false);
+  const hold = (slot: number, key: number, down: boolean, asPad = false): void => {
+    if (down) { held.current.set(slot, key); note(key, true, asPad); return; }
+    if (held.current.delete(slot)) note(key, false, asPad);
   };
 
   /** Loops change pitch with the song tempo, so a song without notes takes the tempo of the pack. One with notes keeps its own. */
@@ -465,7 +477,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       {view === 'desktop' ? (
         <UpRoughTingDesktop
           config={config} change={change} pad={pad} onChoosePad={(next) => choosePad(instrumentId, next)} sounding={sounding} waiting={waiting} onTapPads={tapPads}
-          onPad={(p, down) => hold(100 + p, UP_ROUGH_TING_FIRST_NOTE + p, down)} onNote={(key, down) => hold(200 + key, key, down)} onKeys={onKeys}
+          onPad={(p, down) => hold(100 + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true)} onNote={(key, down) => hold(200 + key, key, down)} onKeys={onKeys}
           onSoundList={openList} onLoad={() => fileInput.current?.click()}
           display={display} playing={playing} recording={recording} voice={voice}
           onPunch={sendPunch} onChop={chop} live={{ ...live, onLive, onWindow: onLiveWindow }}

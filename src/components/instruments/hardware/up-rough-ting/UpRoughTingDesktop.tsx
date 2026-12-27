@@ -217,10 +217,10 @@ const Dial: React.FC<{ id: string; cx: number; cy: number; r?: number; label?: s
   );
 };
 
-interface PadsProps { sounding: readonly number[]; waiting: readonly number[]; keysOn: boolean; onTapPads: (pads: number[]) => void; onChoosePad: (pad: number) => void; onPad: (pad: number, down: boolean) => void; onSoundList: () => void }
+interface PadsProps { sounding: readonly number[]; waiting: readonly number[]; onTapPads: (pads: number[]) => void; onChoosePad: (pad: number) => void; onPad: (pad: number, down: boolean) => void; onSoundList: () => void }
 
 /* ── Plates ── */
-const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth: number }> = ({ group, width, padWidth: pw, sounding, waiting, keysOn, onTapPads, onChoosePad, onPad, onSoundList }) => {
+const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth: number }> = ({ group, width, padWidth: pw, sounding, waiting, onTapPads, onChoosePad, onPad, onSoundList }) => {
   const d = useDesk();
   const ph = 58, top = 32, strip = top + 4 * (ph + 6) + 4;
   const target = d.get(`group.${group}.faderTarget`), targetId = `group.${group}.${GROUP_KEYS[target]}`;
@@ -234,7 +234,6 @@ const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth:
   const on = (sounding[group] ?? 0) & loops, coming = (waiting[group] ?? 0) & loops;
   const kept = useRef(0);
   const bank = () => {
-    if (keysOn) return;
     const bits = on | coming ? (kept.current = on | coming) : (kept.current & loops) || loops;
     onTapPads(Array.from({ length: TING_GROUP_PADS }, (_, place) => first + place).filter((p) => bits >> (p - first) & 1));
   };
@@ -244,7 +243,7 @@ const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth:
       {print(38, 20, TING_GROUPS[group], { size: 11, weight: 500, color: current ? TING_ACCENT : TING_DARK })}
       <g role="status" aria-label={`${TING_GROUPS[group]} ${sounding[group] ? 'sounds' : 'is silent'}`}><RealLamp cx={width - 14} cy={15} r={3.5} color={TING_ACCENT} lit={!!sounding[group]} /></g>
       <KeyCap x={width - 78} y={5} width={50} height={18} text={on ? 'On' : coming ? 'Waits' : 'Off'} on={on !== 0} onPress={bank}
-        label={`Loops of ${TING_GROUPS[group]} on or off. Off: its loops that sound go silent and run on. On: the same loops come back in time, or with none remembered every loop pad that holds a sound. Other pads are not started${keysOn ? '. Not while Keys is on' : ''}`} />
+        label={`Loops of ${TING_GROUPS[group]} on or off. Off: its loops that sound go silent and run on. On: the same loops come back in time, or with none remembered every loop pad that holds a sound. Other pads are not started. Also with Keys on`} />
       {TING_PAD_LABELS.map((label, i) => {
         const place = TING_KEY_PLACES[i], pad = group * TING_GROUP_PADS + place, x = 8 + (i % 3) * (pw + 5), y = top + Math.floor(i / 3) * (ph + 6);
         const full = d.get(`pad.${pad}.sound`) > 0, source = d.get(`pad.${pad}.source`), mode = d.get(`pad.${pad}.playMode`), name = d.name(pad);
@@ -336,6 +335,8 @@ const EffectPlate: React.FC<{ width: number }> = ({ width }) => {
 const OutputPlate: React.FC<{ width: number }> = ({ width }) => {
   const d = useDesk();
   const targets = d.get('master.0.duckTargets'), layerOut = d.get('master.0.layerOut'), step = Math.min(64, (width - 64) / 3), x0 = 8 + step / 2;
+  // the logo fills the free middle of the plate, between the dials and Layer Out: it shrinks with the plate and is at most 56 high
+  const free = width - 180 - (8 + 3 * step + 8), logoWidth = Math.max(0, Math.min(56 * UP_ROUGH_TING_LOGO_RATIO, free)), logoHeight = logoWidth / UP_ROUGH_TING_LOGO_RATIO;
   return (
     <Plate width={width} height={150} title="Output">
       <Dial id="master.0.volume" cx={x0} cy={50} look={KNOB_DARK} />
@@ -356,6 +357,7 @@ const OutputPlate: React.FC<{ width: number }> = ({ width }) => {
         <KeyCap key={letter} x={width - 52 + (g % 2) * 24} y={98 + Math.floor(g / 2) * 23} width={20} height={19} text={letter} label={`Sidechain ducks ${TING_GROUPS[g]}`} row="master.duckTargets"
           on={(targets & (1 << g)) !== 0} onPress={() => d.set('master.0.duckTargets', targets ^ (1 << g))} />
       ))}
+      <g data-logo><UpRoughTingLogo x={8 + 3 * step + 8 + (free - logoWidth) / 2} y={75 - logoHeight / 2} width={logoWidth} height={logoHeight} ink={TING_DARK} accent={TING_ACCENT} /></g>
     </Plate>
   );
 };
@@ -392,7 +394,7 @@ const KeysPlate: React.FC<{ width: number; onKeys: (on: boolean) => void; onNote
   };
   return (
     <Plate width={width} height={120} title="Keys">
-      <KeyCap x={10} y={30} width={56} height={28} text={keys.on ? 'Keys on' : 'Keys off'} label="Keys: the chosen pad plays as notes" on={keys.on} onPress={() => onKeys(!keys.on)} />
+      <KeyCap x={10} y={30} width={56} height={28} text={keys.on ? 'Keys on' : 'Keys off'} label="Keys: the keyboard, MIDI and the computer keys play the chosen pad as notes. The pads go on playing their own sounds" on={keys.on} onPress={() => onKeys(!keys.on)} />
       <Dial id="keys.0.scale" cx={98} cy={44} r={11} />
       <Dial id="keys.0.key" cx={146} cy={44} r={11} />
       <Dial id="keys.0.octave" cx={194} cy={44} r={11} />
@@ -469,7 +471,6 @@ const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: bool
       <KeyCap x={10} y={75} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in ${parts} equal parts onto the pads after it. ${fills}`} onPress={() => onChop?.(parts)} />
       {CHOP_PARTS.map((n, i) => <KeyCap key={n} x={108 + i * 21} y={75} width={17} height={26} text={String(n)} label={`Chop in ${n} parts`} on={parts === n} onPress={() => setParts(n)} />)}
       <g data-chop-fills>{print(10, 115, fills)}</g>
-      <g data-logo><UpRoughTingLogo x={width - 8 - 40 * UP_ROUGH_TING_LOGO_RATIO} y={70} width={40 * UP_ROUGH_TING_LOGO_RATIO} height={40} ink={TING_DARK} accent={TING_ACCENT} /></g>
     </Plate>
   );
 };
@@ -664,9 +665,8 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
   const [repeat, setRepeat] = useState(false);
   const repeatPad = useTingRepeat(onPad, repeat, desk.get(REPEAT_TIMING));
   const pads: PadsProps = {
-    sounding, waiting, keysOn: keys.on, onTapPads, onChoosePad, onSoundList,
-    // shortcut: with Keys on the synth plays every note as the Keys pad, so a pad only chooses; play the pad itself when the synth has a way past Keys
-    onPad: (p, down) => { if (!down || !keys.on) repeatPad(p, down); }, // a release always: the pad can be held from before Keys went on
+    sounding, waiting, onTapPads, onChoosePad, onSoundList,
+    onPad: repeatPad, // also with Keys on: here only the keyboard, MIDI and the computer keys play the Keys pad
   };
 
   return (
