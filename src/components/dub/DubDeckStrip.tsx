@@ -20,6 +20,7 @@ import { useDubStore } from '@/stores/useDubStore';
 import { setAutoDubPower, setDubBusPower } from '@/lib/dub/dubPower';
 import { anySendAudible } from '@/lib/dub/sendAudibility';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
+import { holdChannelSend } from '@/lib/dub/dubChannelTransient';
 import { useMixerStore } from '@/stores/useMixerStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useChannelColorOf } from '@/hooks/useChannelColorOf';
@@ -973,15 +974,10 @@ export const DubDeckStrip: React.FC = () => {
       setHeldChannels(prev => { const n = new Set(prev); n.delete(channelId); return n; });
       try { release?.(); } catch { /* ok */ }
     } else {
-      const priorSend = useMixerStore.getState().channels[channelId]?.dubSend ?? 0;
-      setChannelDubSend(channelId, 1.0);
-      heldReleasers.current.set(channelId, () => {
-        // Restore the user's prior fader value on release.
-        setChannelDubSend(channelId, priorSend);
-      });
+      heldReleasers.current.set(channelId, holdChannelSend(channelId));
       setHeldChannels(prev => new Set(prev).add(channelId));
     }
-  }, [setChannelDubSend]);
+  }, []);
 
   // Trigger handler — single click fires one-shot.
   const fireTrigger = useCallback((moveId: string, channelId?: number) => {

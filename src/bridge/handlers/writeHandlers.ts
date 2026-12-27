@@ -1356,7 +1356,12 @@ export async function fireDubMove(params: Record<string, unknown>): Promise<Reco
   const channelId = params.channelId as number | undefined;
   const source = (params.source as 'live' | 'lane' | undefined) ?? 'live';
   const moveParams = (params.params as Record<string, number> | undefined) ?? {};
-  const disposer = fire(moveId, channelId, moveParams, source);
+  // Throw Quantize can hold the move back to the next grid line; the answer waits for it.
+  let disposer = null as ReturnType<typeof fire>;
+  const refused = await new Promise<string | null>((resolve) => {
+    disposer = fire(moveId, channelId, moveParams, source, { onOutcome: resolve });
+  });
+  if (refused !== null) return { ok: false, fired: false, reason: refused, heldHandle: null };
   if (!disposer) return { ok: true, fired: true, heldHandle: null };
   _dubHeldCounter += 1;
   const handle = `dh${_dubHeldCounter}`;
@@ -3147,7 +3152,9 @@ export async function exportWav(params: Record<string, unknown>): Promise<Record
     }
 
     const scope = params.scope === 'pattern' ? 'pattern' : 'song';
-    const { exportAudio } = await import('../../lib/export/audioExportService');
+    const { exportAudio, rawRenderMethod, NO_RAW_RENDER } = await import('../../lib/export/audioExportService');
+    const method = params.raw === true ? await rawRenderMethod() : 'live-capture';
+    if (!method) return { error: NO_RAW_RENDER };
     const captureId = crypto.randomUUID();
     const entry: CaptureEntry = { status: 'capturing', startedAt: Date.now() };
     _liveCaptures.set(captureId, entry);
@@ -3170,7 +3177,7 @@ export async function exportWav(params: Record<string, unknown>): Promise<Record
       ok: true,
       captureId,
       status: 'capturing',
-      method: params.raw === true ? 'uade-raw' : 'live-capture',
+      method,
       scope,
       format,
       instructions: `Poll with ${pollTool}(captureId: "${captureId}") until status is "done"`,

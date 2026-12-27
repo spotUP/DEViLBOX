@@ -53,6 +53,18 @@ export function endDubTransient(channelId: number): void {
 }
 
 /**
+ * The deck's Hold button: open a channel's send fully, and return the release.
+ * The release is a stored value put back, so it still reaches the channel when
+ * the pattern on screen has fewer channels by then.
+ */
+export function holdChannelSend(channelId: number): () => void {
+  const store = useMixerStore.getState();
+  const prior = store.channels[channelId]?.dubSend ?? 0;
+  store.setChannelDubSend(channelId, 1);
+  return () => useMixerStore.getState().setChannelDubSend(channelId, prior, { stored: true });
+}
+
+/**
  * Hand every held channel back to the user, whatever is holding it.
  *
  * Transport stop, AutoDub disable, panic. A gesture is a shape in time; after

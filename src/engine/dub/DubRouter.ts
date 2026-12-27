@@ -225,6 +225,12 @@ export function subscribeDubRelease(fn: ReleaseSubscriber): () => void {
   };
 }
 
+/** Moves that hand back no handle when they start. Any other move without a handle did nothing. */
+const ONE_SHOT_MOVES: ReadonlySet<string> = new Set([
+  'backwardReverb', 'delayTimeThrow', 'radioRiser', 'reverseEcho', 'snareCrack',
+  'sonarPing', 'springKick', 'springSlam', 'subSwell',
+]);
+
 /**
  * Fire a move. Returns the move's disposer (null for pure one-shots), so the
  * caller can cancel a held move on release or bail out on panic.
@@ -246,16 +252,20 @@ export function fire(
     origin?: DubFireOrigin;
     /** Instrument part the move is aimed at; handed to the move unchanged. */
     part?: DubMoveContext['part'];
+    /** Told once whether the move started: null, or why it did not. After the wait for a quantized fire. */
+    onOutcome?: (refused: string | null) => void;
   },
 ): DubMoveHandle | null {
   wakeMaster(); // the dub bus returns into the master chain
   const move = MOVES[moveId];
   if (!move) {
     console.warn(`[DubRouter] unknown moveId "${moveId}" — ignoring`);
+    opts?.onOutcome?.(`unknown move "${moveId}"`);
     return null;
   }
   if (!_bus) {
     console.warn(`[DubRouter] no bus registered — "${moveId}" ignored (tracker view not mounted?)`);
+    opts?.onOutcome?.('the dub bus is not running');
     return null;
   }
 
@@ -295,14 +305,19 @@ function deferFire(
   merged: Record<string, number>,
   bpm: number,
   source: 'live' | 'lane',
-  opts: { deckId?: import('../dj/DeckEngine').DeckId } | undefined,
+  opts: Parameters<typeof fire>[4],
   waitMs: number,
 ): DubMoveHandle {
   let landed: DubMoveHandle | null = null;
   let cancelled = false;
   const timer = setTimeout(() => {
     if (cancelled) return;
-    landed = executeNow(moveId, move, channelId, merged, bpm, source, opts);
+    try {
+      landed = executeNow(moveId, move, channelId, merged, bpm, source, opts);
+    } catch (err) {
+      opts?.onOutcome?.(`the move failed: ${(err as Error).message}`);
+      throw err;
+    }
   }, waitMs);
   return {
     update(p: Record<string, number>) { landed?.update?.(p); },
@@ -323,16 +338,17 @@ function executeNow(
   merged: Record<string, number>,
   bpm: number,
   source: 'live' | 'lane',
-  opts: {
-    deckId?: import('../dj/DeckEngine').DeckId;
-    preQuantized?: boolean;
-    origin?: DubFireOrigin;
-    part?: DubMoveContext['part'];
-  } | undefined,
+  opts: Parameters<typeof fire>[4],
 ): DubMoveHandle | null {
-  if (!_bus) return null;
+  if (!_bus) {
+    opts?.onOutcome?.('the dub bus is not running');
+    return null;
+  }
   // Every caller passes here. A DJ deck's channels are its own song's, not the tracker's.
-  if (channelId !== undefined && !opts?.deckId && channelId >= liveDubChannelCount()) return null;
+  if (channelId !== undefined && !opts?.deckId && channelId >= liveDubChannelCount()) {
+    opts?.onOutcome?.(`the current pattern has ${liveDubChannelCount()} channels, there is no channel index ${channelId}`);
+    return null;
+  }
   const rawRow = currentRow();
   const quantize = useDubStore.getState().quantize;
   const row = quantize ? Math.round(rawRow) : rawRow;
@@ -345,7 +361,10 @@ function executeNow(
   const echoKey = { moveId, channelId, row };
   const nowMs = performance.now();
   if (source === 'lane') {
-    if (_liveEcho.isEcho(echoKey, nowMs)) return null;
+    if (_liveEcho.isEcho(echoKey, nowMs)) {
+      opts?.onOutcome?.('a lane replay of the live press just made');
+      return null;
+    }
   } else {
     _liveEcho.noteLive(echoKey, nowMs);
   }
@@ -372,6 +391,9 @@ function executeNow(
   );
 
   const disposer = move.execute(ctx);
+  opts?.onOutcome?.(disposer || ONE_SHOT_MOVES.has(moveId) ? null
+    : channelId === undefined ? 'the move found nothing to act on; it may need a channelId'
+    : `the move found nothing to act on in channel index ${channelId}`);
 
   const invocationId = nextInvocationId();
   // An unlabelled fire is a hand: the user's surfaces (pads, keys, MIDI, MCP)

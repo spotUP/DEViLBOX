@@ -25,7 +25,7 @@ const rootClasses = (): string => {
 };
 /** The box sized by the expanded deck's content, which scrolls past the cap. */
 const contentClasses = (): string => {
-  const m = SRC.match(/contentClassName=\{\s*deckHidden\s*\? '[^']+'\s*: '([^']+)'/);
+  const m = SRC.match(/contentClassName=\{\s*(?:foldedIntoBar \? 'hidden' : )?deckHidden\s*\? '[^']+'\s*: '([^']+)'/);
   expect(m, 'the deck content box moved').not.toBeNull();
   return m![1];
 };
