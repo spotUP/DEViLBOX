@@ -21,7 +21,7 @@ import type { ProjectMetadata } from '@/types/project';
 import type { MixerSnapshot } from '@stores/useMixerStore';
 import type { DubBusSettings } from '@/types/dub';
 import { needsMigration, migrateProject } from '@/lib/migration';
-import { migrateAscEnvelopeLanes, migrateGridOctaveBias, migrateHivelyNoteNames, migrateKs0164ReleaseLanes, migrateNoteColumns, migrateStoredInstrument, migrateSunVoxModularInstruments, migrateVl1TempoLanes, migrateZynStagesLanes, migrateZsg2EnvelopeLanes } from '@/lib/persistence/migrations';
+import { migrateAscEnvelopeLanes, migrateGridOctaveBias, migrateHivelyNoteNames, migrateKs0164ReleaseLanes, migrateNoteColumns, migrateStoredInstrument, migrateSunVoxModularInstruments, migrateVl1RangeLanes, migrateVl1TempoLanes, migrateZynStagesLanes, migrateZsg2EnvelopeLanes } from '@/lib/persistence/migrations';
 import { base64ToBuffer, decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
@@ -165,8 +165,10 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   const zsg2Curves = (data.schemaVersion ?? 0) < 36 ? migrateZsg2EnvelopeLanes(tempoCurves) : tempoCurves;
   const ascCurves = (data.schemaVersion ?? 0) < 37 ? migrateAscEnvelopeLanes(zsg2Curves) : zsg2Curves;
 
+  const stagesCurves = (data.schemaVersion ?? 0) < 38 ? migrateZynStagesLanes(ascCurves) : ascCurves;
+
   const extras: ProjectExtras = {
-    automation: (data.schemaVersion ?? 0) < 38 ? migrateZynStagesLanes(ascCurves) : ascCurves,
+    automation: (data.schemaVersion ?? 0) < 40 ? migrateVl1RangeLanes(stagesCurves) : stagesCurves,
     padSetup: readPadSetup(data.padSetup) ?? undefined,
     masterEffects: data.masterEffects,
     masterGainCompensationDb: data.masterGainCompensationDb,

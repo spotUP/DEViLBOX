@@ -15,7 +15,7 @@
 import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 import { hashCell } from '@/lib/song/gridBaseline';
-import type { AutomationCurve, AutomationHandle, AutomationPoint } from '@/types/automation';
+import { interpolateAutomationValue, type AutomationCurve, type AutomationHandle, type AutomationPoint } from '@/types/automation';
 import type { HivelyNativeData, Pattern } from '@/types/tracker';
 
 /**
@@ -35,7 +35,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 39;
+export const CURRENT_SCHEMA = 40;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -177,6 +177,15 @@ export function migrateSavedProject(
   if (fromVersion < 39) {
     const p = project as { instruments?: object[] };
     if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateWavetableVolume);
+  }
+
+  // 39 -> 40: the VL-Tone Tune knob covers the 0 to 1 the engine takes (it was 0.5 to 1.5) and the Rhythm knob reaches all ten
+  //          rhythms. The curves on both keep what they play (migrateVl1RangeLanes); stored instrument values mean what they
+  //          did. savedSongToApply does the same for song files.
+  if (fromVersion < 40) {
+    const p = project as { automation?: unknown; automationCurves?: unknown };
+    if (p.automation) p.automation = migrateVl1RangeLanes(p.automation);
+    if (p.automationCurves) p.automationCurves = migrateVl1RangeLanes(p.automationCurves);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -548,6 +557,60 @@ export function migrateZynStagesLanes<T>(automation: T): T {
     ...p, value: (7 * (1 + 63 * p.value) - 1) / 4,
     ...(p.handleIn && { handleIn: bend(p.handleIn) }), ...(p.handleOut && { handleOut: bend(p.handleOut) }),
   }));
+  return { ...automation, points };
+}
+
+/**
+ * A 0-1 Rhythm value of before schema 40 that picks the same rhythm now. The old knob stored tenths and the engine reads ninths,
+ * so its places 5 and 6 were both the sixth rhythm and every later place was one rhythm lower.
+ */
+const VL1_RHYTHM_KNOTS = [1 / 2, 13 / 18];
+const vl1RhythmTurn = (old: number): number =>
+  old <= VL1_RHYTHM_KNOTS[0] ? old : old >= VL1_RHYTHM_KNOTS[1] ? old - 1 / 9 : 0.5 + (old - 0.5) / 2;
+
+/**
+ * The curves on the VL-Tone Tune and Rhythm of a song from before schema 40.
+ * - Tune gave 0.5 + v and gives v now, held at 1 by the engine: old curves go above the top of the lane to keep their path.
+ *   Adding lanes keep their value, because the width of the knob is the same. Multiplying lanes are exact for the start value
+ *   of the knob (1), where they gave 0.5 + 0.5 v.
+ * - Rhythm: step lanes and straight lines keep their points, other shapes become straight lines from row to row. Lanes that add
+ *   to or multiply the knob stay, as in migrateVl1TempoLanes.
+ * Not repeatable: call it for older data only.
+ */
+export function migrateVl1RangeLanes<T>(automation: T): T {
+  if (Array.isArray(automation)) return automation.map(migrateVl1RangeLanes) as T;
+  if (!automation || typeof automation !== 'object') return automation;
+  const curve = automation as Partial<AutomationCurve>;
+  if (!Array.isArray(curve.points)) {
+    return Object.fromEntries(Object.entries(automation).map(([key, inner]) => [key, migrateVl1RangeLanes(inner)])) as T;
+  }
+  const blend = curve.blend ?? 'replace';
+  const old = curve.points;
+  if (curve.parameter === 'vl1.tune' && blend !== 'add') {
+    const scale = blend === 'multiply' ? 0.5 : 1;
+    const bend = (h: AutomationHandle): AutomationHandle => ({ ...h, value: h.value * scale });
+    return { ...automation, points: old.map((p) => ({
+      ...p, value: 0.5 + p.value * scale, ...(p.handleIn && { handleIn: bend(p.handleIn) }), ...(p.handleOut && { handleOut: bend(p.handleOut) }),
+    })) };
+  }
+  if (curve.parameter !== 'vl1.rhythm' || blend !== 'replace') return automation;
+  const points = old.flatMap((p, i): AutomationPoint[] => {
+    const { handleIn: _in, handleOut: _out, ...bare } = p;
+    const turned = { ...bare, value: vl1RhythmTurn(p.value) };
+    const next = old[i + 1];
+    if (!next || curve.mode === 'steps') return [turned];
+    if (drawsLine(curve, p)) {
+      const between = VL1_RHYTHM_KNOTS.filter((knot) => (knot - p.value) * (knot - next.value) < 0).map((knot) => ({
+        row: p.row + ((next.row - p.row) * (knot - p.value)) / (next.value - p.value), value: vl1RhythmTurn(knot), ...(p.curveType && { curveType: p.curveType }),
+      }));
+      return [turned, ...between.sort((a, b) => a.row - b.row)];
+    }
+    const rows = [{ ...turned, curveType: 'linear' as const }];
+    for (let row = Math.floor(p.row) + 1; row < next.row; row++) {
+      rows.push({ row, value: vl1RhythmTurn(interpolateAutomationValue([p, next], row, curve.interpolation, curve.mode)!), curveType: 'linear' });
+    }
+    return rows;
+  });
   return { ...automation, points };
 }
 

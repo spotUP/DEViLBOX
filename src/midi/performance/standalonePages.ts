@@ -19,6 +19,7 @@ import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
 import { BUZZMACHINE_INFO, BuzzmachineType } from '@/engine/buzzmachines/BuzzmachineEngine';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
 import { AEOLUS_STOPS, AEOLUS_TEMPERAMENTS, type AeolusStop } from '@/engine/aeolus/aeolusStops';
+import { VL1_RHYTHM_NAMES, VL1_SOUND_NAMES } from '@/engine/vl1/VL1Synth';
 import { DEFAULT_TUNEFISH, type TunefishInstrumentConfig } from '@typedefs/tunefishInstrument';
 
 const { SYNTHESIS, FILTER, ENVELOPE, LFO, EFFECTS, MODULATION, SEQUENCER, MIXER, OUTPUT } = NKSSection;
@@ -37,7 +38,7 @@ interface Row {
   log?: true;
   /** Choice names, in order from min. */
   choices?: readonly string[];
-  /** The engine takes the page value divided by this (VL-1 choices are 0, 0.1, 0.2 ...). */
+  /** The engine takes the page value divided by this (VL-1 sounds are 0, 0.1, 0.2 ...). */
   divide?: number;
 }
 
@@ -243,14 +244,15 @@ const NARRATOR_ROWS: Row[] = [
 ];
 
 const VL1_ROWS: Row[] = [
-  choice(SYNTHESIS, 'sound', 'Sound', 0, ['Piano', 'Fantasy', 'Violin', 'Flute', 'Guitar 1', 'Guitar 2', 'English Horn', 'Cello', 'Trumpet', 'Clarinet'], 10),
+  choice(SYNTHESIS, 'sound', 'Sound', 0, VL1_SOUND_NAMES, 10),
   ...knobs(ENVELOPE, 0, 1, [['attack', 'Attack', 0], ['decay', 'Decay', 0.4], ['sustainLevel', 'Sustain Level', 0.5], ['sustainTime', 'Sustain Time', 0.3], ['release', 'Release', 0.2]]),
   ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.7], ['balance', 'Balance', 0.5]]),
   ...knobs(MODULATION, 0, 1, [['vibrato', 'Vibrato', 0], ['tremolo', 'Tremolo', 0]]),
   choice(SYNTHESIS, 'octave', 'Octave', 1, ['Low', 'Mid', 'High'], 2),
-  ...knobs(SYNTHESIS, 0.5, 1.5, [['tune', 'Tune', 1]]),
+  // VL1.worklet.js holds every value to 0..1 and reads the rhythm in ninths
+  ...knobs(SYNTHESIS, 0, 1, [['tune', 'Tune', 1]]),
   choice(SEQUENCER, 'rhythmOn', 'Rhythm', 0, OFF_ON),
-  choice(SEQUENCER, 'rhythm', 'Rhythm Pattern', 0, ['Off', 'March', 'Waltz', '4 Beat', 'Swing', 'Rock 1', 'Rock 2', 'Bossanova', 'Samba', 'Rhumba'], 10),
+  choice(SEQUENCER, 'rhythm', 'Rhythm Pattern', 0, VL1_RHYTHM_NAMES, 9),
   ...knobs(SEQUENCER, 0, 1, [['tempo', 'Tempo', 1]]),
 ];
 

@@ -39,9 +39,7 @@ describe('MIDI routes of the VL-1 and VFX fronts', () => {
   });
 
   it.each(VL1_SLIDES.map((s) => s.key))('a controller moves vl1.%s in the song and in the engine', (key) => {
-    // Tune is a pitch multiplier; its route starts at 0.5 and VL1.worklet.js holds every value to 0..1
-    const heard = key === 'tune' ? [0.5, 0.75, 1, 1] : [0, 0.25, 0.5, 1];
-    [0, 0.25, 0.5, 1].forEach((turn, i) => {
+    [0, 0.25, 0.5, 1].forEach((turn) => {
       applied.length = 0;
       useInstrumentStore.setState({
         instruments: [{ id: 1, name: 'x', type: 'synth', synthType: 'VL1', volume: -12, pan: 0, effects: [], vl1: { [key]: 0.123 } } as unknown as InstrumentConfig],
@@ -50,7 +48,7 @@ describe('MIDI routes of the VL-1 and VFX fronts', () => {
       routeParameterToEngine(`vl1.${key}`, turn, 1);
       const run = frames; frames = []; run.forEach((f) => f(0));
       const sent = applied.at(-1)?.[key];
-      expect(Math.min(1, sent!)).toBeCloseTo(heard[i], 9);
+      expect(sent).toBeCloseTo(turn, 9);
       expect((useInstrumentStore.getState().instruments[0].vl1 as Record<string, number>)[key]).toBe(sent);
     });
   });
