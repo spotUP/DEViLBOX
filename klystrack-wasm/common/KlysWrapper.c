@@ -160,6 +160,14 @@ void klys_init(Uint32 sampleRate)
     memset(g_mus_note_starts, 0, sizeof(Uint32) * MUS_MAX_CHANNELS);
 
     cyd_init(&g_cyd, sampleRate, CYD_MAX_CHANNELS);
+    // cyd_init takes the rate as a Uint16: 96000 arrives as 30464. Set the real one again.
+    if (g_cyd.sample_rate != sampleRate) {
+        g_cyd.sample_rate = sampleRate;
+        for (int i = 0; i < CYD_MAX_FX_CHANNELS; i++) {
+            cydfx_deinit(&g_cyd.fx[i]);
+            cydfx_init(&g_cyd.fx[i], sampleRate);
+        }
+    }
     g_cyd.flags |= CYD_SINGLE_THREAD;
     mus_init_engine(&g_mus, &g_cyd);
 
