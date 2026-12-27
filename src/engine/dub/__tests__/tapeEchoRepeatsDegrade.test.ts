@@ -88,8 +88,6 @@ function table(name: string, r: Repeat[]): string {
 interface WasmCase {
   name: string; dir: string; stem: string; prefix: string;
   params: Record<string, number>; delaySec: number; burstSec: number;
-  /** Repeat compared against repeat 1; default 4. */
-  last?: number;
 }
 
 /** The parameters each dub-bus adapter sets at the default bus (300 ms, intensity 0.62). */
@@ -103,11 +101,11 @@ const WASM_CASES: WasmCase[] = [
     params: { delay_time: 300, feedback: 0.62 * 0.55, gain: 1, lowpass: 4000, highpass: 350, flutter_freq: 3.5, flutter_depth: 0.002, wow_freq: 0.3, wow_depth: 0.001, reverb_enabled: 0 },
   },
   {
-    // The bus's 300 ms clamps to the RE-Tape Echo's longest head time, 94 ms.
-    name: 'RE-Tape Echo', dir: 're-tape-echo', stem: 'RETapeEcho', prefix: 're_tape_echo', delaySec: 0.094, burstSec: 0.04,
-    // Its repeats drop 40 dB a pass at the bus intensity: repeat 3 is already under the hiss floor.
-    last: 2,
-    params: { mode: 3, repeat_rate: 0, intensity: 0.5708, echo_volume: 0.85, wow: 0.3, flutter: 0.25, dirt: 0.15, playhead_filter: 1 },
+    // The bus's 300 ms clamps to the RE-Tape Echo's longest head time, 155 ms.
+    name: 'RE-Tape Echo', dir: 're-tape-echo', stem: 'RETapeEcho', prefix: 're_tape_echo', delaySec: 0.1551, burstSec: 0.04,
+    // Steady tape speed, unlike the bus (wow 0.3, flutter 0.25, dirt 0.15): flutter and dirt spread the 4 kHz
+    // tone into 5.2-7.8 kHz (-33 dB on repeat 1 against -54 dB of hiss), which would be read as noise riding on it.
+    params: { mode: 3, repeat_rate: 0, intensity: 0.5708, echo_volume: 0.85, wow: 0, flutter: 0, dirt: 0, playhead_filter: 1 },
   },
 ];
 
@@ -171,7 +169,7 @@ describe('tape echoes wear each repeat', () => {
       const y = await renderWasm(c, burst(c.burstSec), c.delaySec * 7 + 0.5);
       const r = readRepeats(y, 0, c.delaySec, c.burstSec, 5);
       console.log(table(c.name, r));
-      expectWear(c.name, r, c.last ?? 4);
+      expectWear(c.name, r, 4);
     }, 60000);
 
     it(`${c.name}: an echo that was fed nothing stays silent`, async () => {

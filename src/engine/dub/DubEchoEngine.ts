@@ -16,6 +16,7 @@ import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { RE201Effect } from '../effects/RE201Effect';
 import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
+import { reTapeEchoMsToRate } from '../effects/reTapeEchoRate';
 import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { TapeDelayEffect, TAPE_ECHO_PARAMS, type TapeEchoParam } from '../effects/TapeDelayEffect';
 import { watchBuiltInEffect } from '../factories/effectLoadNotice';
@@ -306,7 +307,7 @@ export class RETapeEchoAdapter implements DubEchoEngine {
   constructor(settings: DubBusSettings) {
     this.fx = watchBuiltInEffect(new RETapeEchoEffect({
       mode: 3,
-      repeatRate: this.msToRepeatRate(settings.echoRateMs),
+      repeatRate: reTapeEchoMsToRate(settings.echoRateMs), // head 1 reaches 155 ms at most
       intensity: reTapeEchoIntensity(settings.echoIntensity),
       echoVolume: 0.85,
       wow: 0.3,
@@ -318,17 +319,8 @@ export class RETapeEchoAdapter implements DubEchoEngine {
     this.fx.setWetPathGain(trimGain('reTapeEcho'));
   }
 
-  /**
-   * RETapeEcho formula: delay_ms = (1 - rate*2.3 + 1) * 47 = (2 - rate*2.3) * 47
-   * Inverse: rate = (2 - ms/47) / 2.3
-   */
-  private msToRepeatRate(ms: number): number {
-    const rate = (2 - ms / 47) / 2.3;
-    return Math.max(0, Math.min(1, rate));
-  }
-
   setRate(ms: number): void {
-    this.fx.setRepeatRate(this.msToRepeatRate(ms));
+    this.fx.setRepeatRate(reTapeEchoMsToRate(ms));
   }
 
   setIntensity(amount: number): void { this.fx.setIntensity(reTapeEchoIntensity(amount)); }

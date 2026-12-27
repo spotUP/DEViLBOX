@@ -50,25 +50,26 @@ struct NoiseGen {
 // ============================================================
 // 1-pole filter (lowpass / highpass)
 // ============================================================
+// In double: at 0.1 Hz a 32-bit cosine rounds to 1, a0 became 0 and the
+// output never moved; a 32-bit state would also stop short of its target.
 struct OnePole {
-  float z1;
-  float a0, b1;
+  double z1;
+  double a0, b1;
 
-  OnePole() : z1(0.0f), a0(1.0f), b1(0.0f) {}
+  OnePole() : z1(0.0), a0(1.0), b1(0.0) {}
 
-  void setLowpass(float freqHz, float sr) {
-    float w = TWO_PI * freqHz / sr;
-    float cosw = cosf(w);
-    b1 = 2.0f - cosw - sqrtf((2.0f - cosw) * (2.0f - cosw) - 1.0f);
-    a0 = 1.0f - b1;
+  void setLowpass(double freqHz, double sr) {
+    double c = 2.0 - cos(2.0 * 3.14159265358979323846 * freqHz / sr);
+    b1 = c - sqrt(c * c - 1.0);
+    a0 = 1.0 - b1;
   }
 
   float processLP(float x) {
     z1 = x * a0 + z1 * b1;
-    return z1;
+    return (float)z1;
   }
 
-  void reset() { z1 = 0.0f; }
+  void reset() { z1 = 0.0; }
 };
 
 // ============================================================
@@ -297,6 +298,7 @@ struct RETapeEchoInstance {
 
   OnePole paramSmooth;           // Parameter smoothing for delay time
   float smoothedDelay;           // Current smoothed delay value
+  bool started = false;          // A block has been processed
 
   PlayheadEQ eq;                 // Speed-dependent EQ
 
@@ -345,8 +347,12 @@ struct RETapeEchoInstance {
     eq.init((float)sr);
 
     updateMode();
+    snapDelay();
+  }
+
+  // Put the tape at its set speed at once, without the glide.
+  void snapDelay() {
     smoothedDelay = calcBaseDelaySamples();
-    // Initialize filter state to target so echoes start immediately
     paramSmooth.z1 = smoothedDelay;
   }
 
@@ -363,10 +369,10 @@ struct RETapeEchoInstance {
   }
 
   float calcBaseDelaySamples() const {
-    // From Pd: offset = 1 - (repeatrate * 2.3), delay_ms = (offset + 1) * 47
-    // But we work in samples: delay_samples = delay_ms * sr / 1000
-    float offset = 1.0f - (repeatRate * 2.3f);
-    float delay_ms = (offset + 1.0f) * 47.0f;
+    // From Pd (pd tapespeed): delay_ms = ((1 - repeatrate) * 2.3 + 1) * 47,
+    // 155.1 ms at the slowest tape down to 47 ms at the fastest.
+    // Same law in src/engine/effects/reTapeEchoRate.ts.
+    float delay_ms = ((1.0f - repeatRate) * 2.3f + 1.0f) * 47.0f;
     return delay_ms * (float)sampleRate / 1000.0f;
   }
 
@@ -382,6 +388,7 @@ struct RETapeEchoInstance {
   }
 
   void processBlock(float* inL, float* inR, float* outL, float* outR, int numSamples) {
+    started = true;
     float fbGain = calcFeedbackGain();
     hiss.prepare((float)sampleRate);
 
@@ -455,7 +462,7 @@ struct RETapeEchoInstance {
       if (loopAmount > 0.001f) {
         // Tape loop read position scales with delay time
         float tapeDelaySamples = smoothedDelay * (6919.3f / 47.0f);
-        tapeDelaySamples = std::max(1.0f, std::min(tapeDelaySamples, (float)(sampleRate * 22)));
+        tapeDelaySamples = std::max(1.0f, std::min(tapeDelaySamples, (float)(sampleRate * 23)));
         tapeGhost = tapeLoopDelay.readInterp(tapeDelaySamples) * 0.005f * loopAmount;
       }
 
@@ -536,6 +543,8 @@ void re_tape_echo_set_repeat_rate(int handle, float rate) {
   auto* inst = getInstance(handle);
   if (!inst) return;
   inst->repeatRate = std::max(0.0f, std::min(rate, 1.0f));
+  // A saved speed set before the first sound is where the tape starts.
+  if (!inst->started) inst->snapDelay();
 }
 
 EMSCRIPTEN_KEEPALIVE

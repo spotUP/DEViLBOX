@@ -5,6 +5,8 @@
  * No Tone.js or React dependencies.
  */
 
+import { reTapeEchoMsToRate, reTapeEchoRateToMs } from './effects/reTapeEchoRate';
+
 // All supported musical subdivisions
 export type SyncDivision =
   | '1/1' | '1/2' | '1/4' | '1/8' | '1/16' | '1/32'
@@ -67,15 +69,15 @@ export const SYNC_DIVISIONS: { value: SyncDivision; label: string; category: 'St
 
 /**
  * Maps effect types to their syncable parameter(s).
- * unit: 'seconds' | 'ms' | 'hz' | 'normalized'
+ * unit: 'seconds' | 'ms' | 'hz' | 'normalized' | 'reTapeEchoRate'
  */
-export const SYNCABLE_EFFECT_PARAMS: Record<string, { param: string; unit: 'seconds' | 'ms' | 'hz' | 'normalized' }[]> = {
+export const SYNCABLE_EFFECT_PARAMS: Record<string, { param: string; unit: 'seconds' | 'ms' | 'hz' | 'normalized' | 'reTapeEchoRate' }[]> = {
   Delay:          [{ param: 'time', unit: 'seconds' }],
   FeedbackDelay:  [{ param: 'time', unit: 'seconds' }],
   PingPongDelay:  [{ param: 'time', unit: 'seconds' }],
   SpaceEcho:      [{ param: 'rate', unit: 'ms' }],
   SpaceyDelayer:  [{ param: 'firstTap', unit: 'ms' }],
-  RETapeEcho:     [{ param: 'repeatRate', unit: 'normalized' }],
+  RETapeEcho:     [{ param: 'repeatRate', unit: 'reTapeEchoRate' }],
   RE201:          [{ param: 'repeatRate', unit: 'normalized' }],
   AnotherDelay:   [{ param: 'delayTime', unit: 'ms' }],
   Chorus:         [{ param: 'frequency', unit: 'hz' }],
@@ -104,7 +106,7 @@ export const SYNCABLE_EFFECT_PARAMS: Record<string, { param: string; unit: 'seco
 export function computeSyncedValue(
   bpm: number,
   division: SyncDivision,
-  unit: 'seconds' | 'ms' | 'hz' | 'normalized',
+  unit: 'seconds' | 'ms' | 'hz' | 'normalized' | 'reTapeEchoRate',
 ): number {
   switch (unit) {
     case 'seconds':
@@ -114,8 +116,14 @@ export function computeSyncedValue(
     case 'hz':
       return bpmToHz(bpm, division);
     case 'normalized':
-      // RETapeEcho: ms / 1000, clamped 0-1
+      // RE201: ms / 1000, clamped 0-1
       return Math.min(1, Math.max(0, bpmToMs(bpm, division) / 1000));
+    case 'reTapeEchoRate': {
+      // The head stops at 155 ms: halve a longer note until it fits, so the repeats stay on the beat.
+      let ms = bpmToMs(bpm, division);
+      while (ms > reTapeEchoRateToMs(0)) ms /= 2;
+      return reTapeEchoMsToRate(ms);
+    }
     default:
       return bpmToMs(bpm, division);
   }

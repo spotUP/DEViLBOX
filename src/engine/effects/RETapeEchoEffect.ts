@@ -28,6 +28,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { rampDryWet } from './rampParam';
+import { reTapeEchoRateToMs } from './reTapeEchoRate';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModule, fetchFile, loadOnce } from '@engine/audio/loadOnce';
@@ -107,10 +108,7 @@ export class RETapeEchoEffect extends Tone.ToneAudioNode {
 
   /** Convert repeatRate (0-1) to delay time in seconds */
   private rateToDelaySec(): number {
-    // Match the WASM formula: offset = 1 - (rate * 2.3), delay_ms = (offset + 1) * 47
-    const offset = 1 - (this._options.repeatRate * 2.3);
-    const delayMs = (offset + 1) * 47;
-    return Math.max(0.01, Math.min(delayMs / 1000, 0.5));
+    return reTapeEchoRateToMs(this._options.repeatRate) / 1000;
   }
 
   /** JS fallback using native WebAudio DelayNode — runs immediately */
