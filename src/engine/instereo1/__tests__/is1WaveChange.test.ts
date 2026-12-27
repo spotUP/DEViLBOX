@@ -13,7 +13,7 @@ const LEVEL = 100;
 const STILL = 1, MOVING = 2; // instruments: generator off, generator on
 
 /** fantasi8.is with only the given rows [note, instrument] on channel 1; the generator flips 8, then 24 bytes of a flat wave. */
-async function play(rows: [number, number][], length: number): Promise<Float32Array> {
+async function play(rows: [number, number][], length: number, generator = [8, 24], steps = 64): Promise<Float32Array> {
   const data = new Uint8Array(readFileSync('public/data/songs/instereo!/fantasi8.is'));
   const view = new DataView(data.buffer, data.byteOffset);
   const [positions, trackRows] = [view.getUint16(8), view.getUint16(10)];
@@ -24,7 +24,7 @@ async function play(rows: [number, number][], length: number): Promise<Float32Ar
   const wave = arpeggios + 256 + subSongs * 14 + 14;
   const position = wave + waves * 256;
   const track = position + positions * 16;
-  for (let i = 0; i < 128; i++) data[tables + i] = i % 2 ? 24 : 8;
+  for (let i = 0; i < 128; i++) data[tables + i] = generator[i % generator.length];
   for (const n of [STILL, MOVING]) {
     const at = inst + (n - 1) * 28;
     data.fill(0, at, at + 28);
@@ -33,7 +33,7 @@ async function play(rows: [number, number][], length: number): Promise<Float32Ar
     data[at + 6] = 64;
     data[at + 20] = 0xff; // no vibrato
     data[at + 22] = 1;
-    if (n === MOVING) { data[at + 24] = 2; view.setUint16(at + 26, 64); } else data[at + 23] = length / 2;
+    if (n === MOVING) { data[at + 24] = 2; view.setUint16(at + 26, steps); } else data[at + 23] = length / 2;
   }
   data.fill(0, arpeggios, arpeggios + 256);
   data.fill(256 - LEVEL, wave, wave + 256);
@@ -64,6 +64,13 @@ describe('InStereo! 1.0 envelope generator', () => {
 
   it('a note of an instrument with the generator on sounds on a silent channel', async () => {
     expect(Math.max(...await play([[49, MOVING]], 32))).toBeGreaterThan(0.1);
+  });
+
+  it('the step at the table length is played too (0xc58 wraps only past it)', async () => {
+    const pcm = await play([[49, MOVING]], 32, [8, 8, 24, 16], 2);
+    const starts = Array.from(pcm.keys()).filter((i) => i > 0 && pcm[i] > 0 && pcm[i - 1] <= 0);
+    const high = starts.slice(1).map((end, i) => Math.round(32 * pcm.subarray(starts[i], end).filter((v) => v > 0).length / (end - starts[i])));
+    expect(new Set(high)).toEqual(new Set([8, 24]));
   });
 
   // [note, period of that note]

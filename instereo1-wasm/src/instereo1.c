@@ -543,7 +543,7 @@ static void do_egc(Is1Module* m, Is1VoiceInfo* vi, Is1MixChannel* mc) {
 
         vi->egc_position++;
 
-        if (vi->egc_position >= instr->egc_table_length) {
+        if (vi->egc_position > instr->egc_table_length) { // the step at the length itself is played (0xc58: ble)
             if (vi->egc_mode == IS1_EGC_ONES)
                 vi->egc_mode = IS1_EGC_OFF;
             else
@@ -955,7 +955,8 @@ static bool load_module(Is1Module* m, const uint8_t* data, size_t size) {
         return false;
 
     // Read envelope generator tables
-    m->eg_tables = (uint8_t*)calloc(num_eg_tables * ENVELOPE_GENERATOR_TABLE_LENGTH, sizeof(uint8_t));
+    // One byte more: a table of the full 128 steps also plays the byte after it.
+    m->eg_tables = (uint8_t*)calloc(num_eg_tables * ENVELOPE_GENERATOR_TABLE_LENGTH + 1, sizeof(uint8_t));
     if (!m->eg_tables && num_eg_tables > 0) return false;
 
     reader_read_bytes(&reader, m->eg_tables, num_eg_tables * ENVELOPE_GENERATOR_TABLE_LENGTH);

@@ -94,7 +94,7 @@ typedef struct Dm2Instrument {
     uint16_t pitch_bend;
     bool is_sample;
     uint8_t sample_number;
-    uint8_t table[48];
+    uint8_t table[64]; // the player wraps at 64 (0x66a): 48 bytes of its own, then the 16 that follow in the file
 
     int8_t* sample_data;
 } Dm2Instrument;
@@ -108,6 +108,7 @@ typedef struct Dm2ChannelInfo {
     uint16_t block_position;
     short current_track_position;
     uint16_t next_track_position;
+    bool sample_started;
     uint8_t sound_table_delay;
     uint8_t sound_table_position;
     uint16_t final_period;
@@ -397,13 +398,15 @@ static void dm2_sound_table_handler(Dm2Module* m, int channel_number, Dm2Channel
 
             uint8_t data = inst->table[channel->sound_table_position];
             if (data == 0xff) {
-                // An edited table can end on 0xff or jump past its 48 bytes.
-                uint8_t target = channel->sound_table_position < 47 ? inst->table[channel->sound_table_position + 1] : 0;
-                channel->sound_table_position = target < 48 ? target : 0;
+                // An edited table can end on 0xff or jump past its 64 bytes.
+                uint8_t target = channel->sound_table_position < 63 ? inst->table[channel->sound_table_position + 1] : 0;
+                if (target >= 64)
+                    target = 0;
 
-                data = inst->table[channel->sound_table_position];
+                data = inst->table[target];
                 if (data == 0xff)
-                    return;
+                    return; // a jump to a jump: the position stays (0x650)
+                channel->sound_table_position = target;
             }
             if (data >= m->num_waveforms)
                 return;
@@ -422,9 +425,7 @@ static void dm2_sound_table_handler(Dm2Module* m, int channel_number, Dm2Channel
                     ch_set_next_pass(channel, m->waveforms[data], inst->sample_length);
             }
 
-            channel->sound_table_position++;
-            if (channel->sound_table_position >= 48)
-                channel->sound_table_position = 0;
+            channel->sound_table_position = (channel->sound_table_position + 1) & 0x3f;
         }
     }
 }
@@ -454,24 +455,33 @@ static void dm2_vibrato_handler(Dm2ChannelInfo* channel, Dm2Instrument* inst) {
     }
 }
 
+// Byte i of the volume table. A fall that ends on the last entry steps past it (0x6fa has no wrap, only a rise wraps
+// at 0x718), so the record is read on: vibrato table, pitch bend, sample flag and number, sound table.
+static uint8_t dm2_volume_byte(const Dm2Instrument* inst, uint32_t i) {
+    if (i < 15) return ((const uint8_t*)inst->volume_table)[i];
+    if (i < 30) return ((const uint8_t*)inst->vibrato_table)[i - 15];
+    if (i < 32) return (uint8_t)(i == 30 ? inst->pitch_bend >> 8 : inst->pitch_bend);
+    if (i == 32) return inst->is_sample ? 0xff : 0;
+    if (i == 33) return inst->sample_number;
+    return i < 34 + sizeof(inst->table) ? inst->table[i - 34] : 0; // shortcut: 0 past the bytes kept, keep more when a song gets there
+}
+
 static void dm2_volume_handler(Dm2ChannelInfo* channel, Dm2Instrument* inst) {
     if (channel->volume_sustain != 0) {
         if (!channel->hold)
             channel->volume_sustain--;
     }
     else {
-        Dm2VolumeInfo* info = &inst->volume_table[channel->volume_position];
+        const uint32_t at = channel->volume_position * 3u;
+        const Dm2VolumeInfo entry = { dm2_volume_byte(inst, at), dm2_volume_byte(inst, at + 1), dm2_volume_byte(inst, at + 2) };
+        const Dm2VolumeInfo* info = &entry;
 
-        if (channel->actual_volume >= info->level) {
+        if (channel->actual_volume > info->level) {
             channel->actual_volume -= info->speed;
 
-            if (channel->actual_volume < info->level) {
+            if (channel->actual_volume <= info->level) { // 0x6f0 cmp.w, bmi: reaching the level ends the fall
                 channel->actual_volume = info->level;
-
                 channel->volume_position++;
-                if (channel->volume_position == 5)
-                    channel->volume_position = 4;
-
                 channel->volume_sustain = info->sustain;
             }
         } else {
@@ -534,6 +544,16 @@ static void dm2_process_channel(Dm2Module* m, int channel_number, Dm2ChannelInfo
 
     Dm2Instrument* inst = channel->instrument;
 
+    // The tick after a sample note: its first word is cleared and AUDxLC/AUDxLEN get the repeat, so the whole
+    // sample plays once first (0x4a6-0x4e4).
+    if (channel->sample_started) {
+        channel->sample_started = false;
+        if (inst->sample_data != nullptr && inst->sample_length >= 2)
+            inst->sample_data[0] = inst->sample_data[1] = 0;
+        bool inside = (uint32_t)inst->repeat_start + inst->repeat_length <= inst->sample_length;
+        ch_set_next_pass(channel, inst->sample_data + (inside ? inst->repeat_start : 0), inside ? inst->repeat_length : 0);
+    }
+
     if (m->playing_info.tick == 0) {
         if (channel->block_position == 0) {
             if (m->preview && channel->current_track_position == (short)channel->track_length - 1) {
@@ -563,12 +583,11 @@ static void dm2_process_channel(Dm2Module* m, int channel_number, Dm2ChannelInfo
             channel->period = dm2_periods[channel->note + channel->transpose];
 
             inst = channel->instrument = m->instruments[block->instrument];
+            channel->sample_started = inst != nullptr && inst->is_sample;
             if (inst != nullptr) {
                 if (inst->is_sample) {
                     ch_play_sample(channel, inst->number, inst->sample_data, 0, inst->sample_length);
-
-                    if (inst->repeat_length > 1)
-                        ch_set_loop(channel, inst->repeat_start, inst->repeat_length);
+                    ch_set_loop(channel, 0, inst->sample_length);
                 } else {
                     channel->retrigger_sound = true;
                 }
@@ -673,6 +692,7 @@ static void initialize_sound(Dm2Module* m) {
         ch->max_volume = 63;
         ch->retrigger_sound = false;
         ch->block = nullptr;
+        ch->sample_started = false;
         ch->sound_table_delay = 0;
         ch->sound_table_position = 0;
         ch->final_period = 0;
@@ -736,7 +756,7 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
     // Read tracks
     uint16_t track_lengths[4];
     for (int i = 0; i < 4; i++) {
-        m->track_infos[i].loop_position = reader_read_b_uint16(&reader);
+        m->track_infos[i].loop_position = reader_read_b_uint16(&reader) / 2; // bytes in the file (0x528), two per entry
         track_lengths[i] = reader_read_b_uint16(&reader);
     }
 
@@ -821,13 +841,16 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
 
         inst->pitch_bend = reader_read_b_uint16(&reader);
         inst->is_sample = reader_read_uint8(&reader) == 0xff;
-        inst->sample_number = (uint8_t)(reader_read_uint8(&reader) & 0x7);
+        inst->sample_number = reader_read_uint8(&reader); // a synth's table delay uses the whole byte (0x624)
 
         size_t bytes_read = reader_read(&reader, inst->table, 48);
         if (bytes_read < 48) {
             free(inst);
             return false;
         }
+        size_t record_end = reader.pos;
+        reader_read(&reader, inst->table + 48, 16);
+        reader_seek(&reader, record_end);
 
         m->instruments[i] = inst;
         m->num_instruments = i + 1;
@@ -861,7 +884,7 @@ static bool dm2_load(Dm2Module* m, const uint8_t* data, size_t size) {
         if (inst == nullptr) continue;
         if (!inst->is_sample) continue;
 
-        reader_seek(&reader, start_offset + sample_offsets[inst->sample_number]);
+        reader_seek(&reader, start_offset + sample_offsets[inst->sample_number & 0x7]);
 
         inst->sample_data = (int8_t*)malloc(inst->sample_length);
         size_t read_bytes = reader_read(&reader, inst->sample_data, inst->sample_length);

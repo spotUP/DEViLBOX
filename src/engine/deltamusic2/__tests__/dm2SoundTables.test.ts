@@ -1,0 +1,106 @@
+/**
+ * Regression: what the replayer inside every Delta Music 2 song reads (addresses are those of that replayer).
+ * The sound table wraps at 64 (0x66a), so it runs on into the next record; the table delay is a whole byte (0x624);
+ * a volume that falls to the last level reads on past its table (0x6fa); a sample plays once in full before its repeat, which is set a tick later (0x4a6-0x4e4); the loop position of a
+ * track counts bytes, two per entry (0x528). The player wrapped at 48, masked the delay with 7, held the last volume level, cut the sample at the
+ * end of its repeat and read the loop position as entries.
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { renderTicks, risingEdges, FPT, SR } from '@/engine/__tests__/keyboardPreviewHarness';
+import { loadSharedWorkletScripts, startWorklet } from '@/engine/__tests__/workletHarness';
+import { emscriptenTransform } from '@/components/instruments/curves/__tests__/wasmRig';
+
+const TRACKS = 0xbca + 64 * 16 + 16;
+
+interface Song { data: Uint8Array; view: DataView; blocks: number; inst: number; waves: number; samples: number }
+
+/** anthrox_intro.dm2 emptied: channel 1 plays block 0 once and then the empty block 1; instrument 1 is a held synth. */
+async function play(ticks: number, edit: (song: Song) => void): Promise<Float32Array> {
+  const data = new Uint8Array(readFileSync('public/data/songs/delta-music-2/anthrox_intro.dm2'));
+  const view = new DataView(data.buffer, data.byteOffset);
+  const trackBytes = [0, 1, 2, 3].map((i) => view.getUint16(TRACKS - 14 + i * 4));
+  const blocks = TRACKS + trackBytes.reduce((a, b) => a + b, 0) + 4;
+  const offsets = blocks + view.getUint32(blocks - 4);
+  const inst = offsets + 256 + view.getUint16(offsets);
+  const waves = offsets + 256 + view.getUint16(offsets + 254) + 4;
+  const samples = waves + view.getUint32(waves - 4) + 64 + 32;
+  for (let at = TRACKS; at < blocks - 4; at += 2) data.set([1, 0], at);
+  data[TRACKS] = 0;
+  data.fill(0, blocks, offsets);
+  data.set([37, 1, 0, 0], blocks);
+  data.fill(0, inst, inst + 88);
+  view.setUint16(inst, 16);
+  data.fill(255, inst + 6, inst + 21); // full level at once, held
+  for (const [wave, level] of [[1, 40], [2, 100]]) { // square waves
+    const at = waves + wave * 256;
+    data.fill(level, at, at + 16);
+    data.fill(256 - level, at + 16, at + 32);
+  }
+  edit({ data, view, blocks, inst, waves, samples });
+  loadSharedWorkletScripts();
+  const { proc, send } = await startWorklet('deltamusic2', 'DeltaMusic2', emscriptenTransform);
+  await send({ type: 'loadModule', moduleData: data.buffer });
+  await send({ type: 'play' });
+  return renderTicks(proc, ticks);
+}
+
+const peak = (pcm: Float32Array): number => pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+/** The first tick that is louder than wave 1 can be, counted from the first sound; -1 when there is none. */
+function firstLoudTick(pcm: Float32Array): number {
+  const start = pcm.findIndex((v) => v !== 0), quiet = peak(pcm.subarray(start, start + 2 * FPT));
+  const loud = pcm.findIndex((v) => Math.abs(v) > quiet * 1.5);
+  return loud < 0 ? -1 : (loud - start) / FPT;
+}
+
+describe('Delta Music 2 tables and samples', () => {
+  it('the sound table runs on to step 64, into the record that follows', async () => {
+    const at = firstLoudTick(await play(70, ({ data, inst }) => {
+      data.fill(1, inst + 40, inst + 88);
+      data.fill(2, inst + 88, inst + 104);
+    }));
+    expect(at).toBeGreaterThan(47);
+    expect(at).toBeLessThan(49.5);
+  });
+
+  it('a table delay above 7 is kept', async () => {
+    const at = firstLoudTick(await play(40, ({ data, inst }) => {
+      data[inst + 39] = 20;
+      data.set([1, 2, 0xff, 1], inst + 40);
+    }));
+    expect(at).toBeGreaterThan(20);
+    expect(at).toBeLessThan(22.5);
+  });
+
+  it('a fall to the last volume level goes on into the vibrato table', async () => {
+    const pcm = await play(70, ({ data, inst }) => {
+      data.set([255, 255, 0, 20, 200, 0, 20, 150, 0, 20, 100, 0, 20, 60, 0, 8, 200, 0], inst + 6);
+      data.set([1, 0xff, 0], inst + 40);
+    });
+    expect(peak(pcm.subarray(60 * FPT)) / peak(pcm)).toBeCloseTo(50 / 63, 1); // level 200, not 60
+  });
+
+  it('a sample plays to its end before the repeat takes over', async () => {
+    const pcm = await play(40, ({ data, view, inst, samples }) => {
+      view.setUint16(inst, 500);
+      view.setUint16(inst + 4, 1); // the usual "no repeat": one word, which the replayer clears
+      data[inst + 38] = 0xff;
+      data.fill(100, samples, samples + 1000);
+    });
+    const heard = pcm.filter((v) => Math.abs(v) > 0.01).length / SR;
+    expect(heard).toBeCloseTo(1000 / (3546895 / 856), 2);
+    expect(peak(pcm.subarray(30 * FPT))).toBe(0);
+  });
+
+  it('a track loops to its loop position, given in bytes', async () => {
+    const pcm = await play(350, ({ data, view, blocks, inst }) => {
+      expect([view.getUint16(TRACKS - 16), view.getUint16(TRACKS - 14)]).toEqual([36, 40]); // entry 18 of 20
+      data[0xbbb] = 0; // a row every tick
+      data[TRACKS + 36] = 2;
+      data.set([49, 1, 0, 0], blocks + 2 * 64);
+      data.set([1, 0xff, 0], inst + 40);
+    });
+    const edges = (from: number): number => risingEdges(pcm.subarray(from * FPT, (from + 12) * FPT));
+    expect(edges(323) / edges(2)).toBeCloseTo(2, 1); // after the wrap still the octave of entry 18
+  });
+});
