@@ -78,7 +78,25 @@ export interface PitchContourOptions {
   declination: number;
   /** Extra adjustment applied to the LAST voiced run: negative = final fall, positive = question rise. */
   finalAdjust: number;
+  /**
+   * Pitch index every voiced run is anchored to. Without it the anchor is the
+   * median of this stream, which is right for one long utterance but wrong for
+   * a chain of separately built words: each word then sits where its own
+   * phonemes were recorded.
+   */
+  baseline?: number;
 }
+
+/**
+ * The Speak & Spell voice's own register: median pitch index of its recorded
+ * words (tools/tms5220-audit/textPathAudit.ts --score: median 17, 10%..90% of
+ * words 13..21). Words built from mined pieces are anchored here. Before, a
+ * word took the median of its own pieces: AM came out at index 9-10 and CATS
+ * at 6-7 (150 Hz) next to words at 16-18 (95 Hz), a leap of most of an octave
+ * inside one sentence, far larger than the 2 index sentence melody.
+ * shortcut: measured on the stock snspell ROM pair, derive it from the loaded ROM if other voices are added.
+ */
+export const VOICE_BASELINE_PITCH = 17;
 
 interface VoicedRun { start: number; end: number; median: number }
 
@@ -120,12 +138,12 @@ function findVoicedRuns(frames: TMS5220Frame[]): VoicedRun[] {
  */
 export function applyPitchContour(
   frames: TMS5220Frame[],
-  { baseOffset, declination, finalAdjust }: PitchContourOptions,
+  { baseOffset, declination, finalAdjust, baseline }: PitchContourOptions,
 ): TMS5220Frame[] {
   const runs = findVoicedRuns(frames);
   if (runs.length === 0) return frames;
 
-  const streamMedian = median(runs.flatMap(r =>
+  const streamMedian = baseline ?? median(runs.flatMap(r =>
     frames.slice(r.start, r.end).map(f => f.pitch)));
   const lastRun = runs[runs.length - 1];
   const denom = Math.max(1, frames.length - 1);

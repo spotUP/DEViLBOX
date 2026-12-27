@@ -874,10 +874,63 @@ export function buildFramesFromROMLibrary(
     segments.push({ code: token.code, pClass, frames, romSourced });
   }
 
+  // Step 6b: let the word die away. The last segment before a pause or the end
+  // of the stream takes the release the recordings have.
+  for (let s = 0; s < segments.length; s++) {
+    const seg = segments[s];
+    if (seg.pClass === 'pause') continue;
+    if (s === segments.length - 1 || segments[s + 1].pClass === 'pause') {
+      seg.frames = applyWordFinalRelease(seg.frames, seg.pClass);
+    }
+  }
+
   // Step 7: Insert coarticulation transitions between phoneme pairs. Only
   // bridge pairs that involve a static-sourced segment — authentic ROM frames
   // already contain the real transition into their neighbours.
   return insertTransitions(segments);
+}
+
+/**
+ * Energy of the last frames of a word, by the class of its last phoneme.
+ * `drop` is relative to the loudest frame of the last segment, `ceiling` is an
+ * absolute energy index; both list the final frames, oldest first.
+ *
+ * Measured, not chosen: tools/tms5220-audit/textPathAudit.ts --score rebuilds
+ * 128 ROM words from text and compares the last four frames with the real
+ * recording. Recordings fade (vowel 11.2 10.4 8.9 6.7, nasal 9.6 9.5 9.0 7.5,
+ * liquid 10.6 10.4 9.5 5.7, fricative 6.3 6.1 5.0 3.7, affricate 6.8 7.0 7.3
+ * 4.8, stop 4.1 5.8 7.2 5.5). The drops are set so the rebuilt words land on
+ * those numbers (after: vowel 10.0 9.0 7.0 at the last three frames). Spliced phoneme runs did not: a vowel ended at
+ * 11.6 11.6 11.8 11.3 and was cut to silence from full level, a final
+ * fricative hissed at 8.7 8.9 8.6 7.4, about twice the recorded amplitude.
+ */
+export const WORD_FINAL_RELEASE: Partial<Record<PhonemeClass, { drop?: number[]; ceiling?: number[] }>> = {
+  vowel: { drop: [3, 4, 6] },
+  diphthong: { drop: [3, 4, 6] },
+  nasal: { drop: [1, 1, 3] },
+  liquid: { drop: [0, 1, 5] },
+  glide: { drop: [0, 1, 5] },
+  fricative: { ceiling: [6, 6, 5, 4] },
+  affricate: { ceiling: [7, 7, 7, 5] },
+  stop: { drop: [0, 2] },
+};
+
+/**
+ * Fade the last frames of a word-final segment. Energy only ever goes down and
+ * silence stays silence. A segment with a single sounding frame is left alone:
+ * that frame is the whole burst of a mined closure + burst stop.
+ */
+export function applyWordFinalRelease(frames: TMS5220Frame[], pClass: PhonemeClass): TMS5220Frame[] {
+  const rule = WORD_FINAL_RELEASE[pClass];
+  if (!rule || frames.filter(f => f.energy > 0).length < 2) return frames;
+  const peak = Math.max(...frames.map(f => f.energy));
+  const limits = rule.ceiling ?? rule.drop!.map(d => peak - d);
+  const first = frames.length - limits.length;
+  return frames.map((f, i) => {
+    const limit = limits[i - first];
+    if (limit === undefined || f.energy <= 0 || f.energy <= limit) return f;
+    return { ...f, k: [...f.k], energy: Math.max(1, limit) };
+  });
 }
 
 // ============================================================================

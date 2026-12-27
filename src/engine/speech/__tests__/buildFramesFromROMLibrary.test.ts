@@ -135,7 +135,8 @@ describe('buildFramesFromROMLibrary synthesis path', () => {
     // the whole mining path dead code at runtime, because the static table
     // answers for all 54 SAM codes.
     const staticAA = { ...VOWEL, k: [17, 15, 9, 9, 6, 10, 7, 5, 4, 4] };
-    const frames = buildFramesFromROMLibrary([token('AA')], library(), () => staticAA);
+    // Two tokens: the last sound of a word takes the word-final release.
+    const frames = buildFramesFromROMLibrary([token('AA'), token('AA')], library(), () => staticAA);
     // The 4-frame mined AA run has k2=18 and energies 8,9,10,11; the static
     // entry has k2=15. Mined data must be what comes out.
     expect(frames.slice(0, 4).map(f => f.energy)).toEqual([8, 9, 10, 11]);

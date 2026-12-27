@@ -8,7 +8,7 @@
  * each frame's clamped delta from its own run's median.
  */
 import { describe, it, expect } from 'vitest';
-import { applyPitchContour, CONTOUR_DELTA_CLAMP } from '../sentenceProsody';
+import { applyPitchContour, CONTOUR_DELTA_CLAMP, VOICE_BASELINE_PITCH } from '../sentenceProsody';
 import type { TMS5220Frame } from '../tms5220PhonemeMap';
 
 const voiced = (pitch: number): TMS5220Frame => ({
@@ -71,5 +71,22 @@ describe('applyPitchContour', () => {
     const frames = [voiced(16), voiced(16)];
     const out = applyPitchContour(frames, { baseOffset: -4, declination: 0, finalAdjust: 0 });
     expect(out[0].pitch).toBe(12);
+  });
+});
+
+describe('voice baseline', () => {
+  // AM is built from pieces recorded at index 9-10, ROBOT from pieces at 15-18.
+  // Spoken one after the other they leapt most of an octave.
+  it('puts separately built words in the same register', () => {
+    const opts = { baseOffset: 0, declination: 0, finalAdjust: 0, baseline: VOICE_BASELINE_PITCH };
+    const am = applyPitchContour([voiced(9), voiced(10), voiced(9)], opts);
+    const robot = applyPitchContour([voiced(18), voiced(17), voiced(16)], opts);
+    expect(am.map(f => f.pitch)).toEqual([17, 17, 17]);
+    expect(Math.abs(robot[1].pitch - am[1].pitch)).toBeLessThanOrEqual(CONTOUR_DELTA_CLAMP);
+  });
+
+  it('keeps the stream median when no baseline is given', () => {
+    const out = applyPitchContour([voiced(9), voiced(9), voiced(9)], { baseOffset: 0, declination: 0, finalAdjust: 0 });
+    expect(out.map(f => f.pitch)).toEqual([9, 9, 9]);
   });
 });

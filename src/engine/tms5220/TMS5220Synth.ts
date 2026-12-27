@@ -8,7 +8,7 @@ import { type VSMWord, parseVSMDirectory, scanVSMForWords } from '@engine/speech
 import { shouldAuditionRomSelection } from '@engine/speech/romSpeechRouting';
 import { buildRomWordIndex, lookupRomWord } from '@engine/speech/romWordLookup';
 import { buildCompletePhonemeLibrary, buildFramesFromROMLibrary } from '@engine/speech/ROMPhonemeExtractor';
-import { buildWordPitchOffsets, offsetFramesPitch, applyPitchContour, WORD_DECLINATION } from '@engine/speech/sentenceProsody';
+import { buildWordPitchOffsets, offsetFramesPitch, applyPitchContour, WORD_DECLINATION, VOICE_BASELINE_PITCH } from '@engine/speech/sentenceProsody';
 import { packFrameBuffer } from '@engine/speech/tms5220FrameBuffer';
 import { applySpeechParamOffsets } from '@engine/tms5220/speechParamOffsets';
 import { IMPORTED_RECORDINGS } from '@generated/tms5220Recordings';
@@ -741,6 +741,7 @@ export class TMS5220Synth extends MAMEBaseSynth {
         baseOffset: 0,
         declination: 2,
         finalAdjust: isQuestion(text) ? 4 : -2,
+        baseline: VOICE_BASELINE_PITCH,
       });
 
       this._sendFrameBufferAndSpeak(frames, () => {
@@ -763,6 +764,7 @@ export class TMS5220Synth extends MAMEBaseSynth {
         baseOffset: pitchOffset,
         declination: WORD_DECLINATION,
         finalAdjust: 0,
+        baseline: VOICE_BASELINE_PITCH,
       });
       if (frames.length === 0) { onDone(); return; }
 
