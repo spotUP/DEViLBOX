@@ -186,7 +186,7 @@ class Sc68Processor extends AudioWorkletProcessor {
         }
       }
 
-      // SC68 uses hardcoded 48kHz internally — no setSampleRate needed
+      this.module._sc68_wasm_set_sample_rate?.(sampleRate); // before the load: the core renders at this rate
 
       this.updateBufferViews();
       this.initialized = true;

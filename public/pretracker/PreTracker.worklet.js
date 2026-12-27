@@ -196,8 +196,8 @@ class PreTrackerProcessor extends AudioWorkletProcessor {
     this.updateBufferViews();
     if (!this.interleavedBuf) return;
     m._player_set_subsong(this.subsong || 0);
-    // Cap: about 30 minutes of audio at 48 kHz, so a target the song never reaches cannot hang the audio thread.
-    const maxBlocks = Math.ceil((30 * 60 * 48000) / this.bufferSize);
+    // Cap: about 30 minutes of audio, so a target the song never reaches cannot hang the audio thread.
+    const maxBlocks = Math.ceil((30 * 60 * sampleRate) / this.bufferSize);
     for (let i = 0; i < maxBlocks; i++) {
       if (m._player_get_position() === songPos && m._player_get_row() === row) break;
       if (m._player_render(this.interleavedPtr, this.bufferSize) <= 0) break;

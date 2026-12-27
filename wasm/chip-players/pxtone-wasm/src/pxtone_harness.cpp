@@ -2,7 +2,7 @@
  * PxTone WASM harness — PxTone Collage (.ptcop) / PxTone Tune (.pttune)
  *
  * Wraps libpxtone for Emscripten/AudioWorklet.
- * Outputs interleaved stereo F32 at 48000 Hz.
+ * Outputs interleaved stereo F32 at the rate given to pxtone_set_sample_rate (48000 Hz until then).
  */
 
 #include "pxtone/pxtnService.h"
@@ -19,8 +19,9 @@
 #define EXPORT extern "C"
 #endif
 
-#define PXTONE_SAMPLE_RATE 48000
 #define PXTONE_CHANNELS 2
+
+static int g_sample_rate = 48000; /* output rate, set by the host before pxtone_init */
 
 /* ---- Memory-based I/O for pxtnService ---- */
 
@@ -182,7 +183,7 @@ EXPORT int pxtone_init(const uint8_t *data, uint32_t size) {
     }
 
     /* Before tones_ready(): envelopes and delays are built at _dst_sps. */
-    if (!g_pxtn->set_destination_quality(PXTONE_CHANNELS, PXTONE_SAMPLE_RATE)) {
+    if (!g_pxtn->set_destination_quality(PXTONE_CHANNELS, g_sample_rate)) {
         delete g_pxtn;
         g_pxtn = nullptr;
         return -6;
@@ -300,8 +301,15 @@ EXPORT const char *pxtone_get_unit_name(int u) {
     return name ? name : "";
 }
 
+/* Call before pxtone_init: envelopes and delays are built at this rate. Refused while a song is loaded. */
+EXPORT int pxtone_set_sample_rate(int rate) {
+    if (g_pxtn || rate <= 0) return -1;
+    g_sample_rate = rate;
+    return 0;
+}
+
 EXPORT int pxtone_get_sample_rate(void) {
-    return PXTONE_SAMPLE_RATE;
+    return g_sample_rate;
 }
 
 /* ---- Event access (EVERECORD: clock, unit, kind, value) ---- */
@@ -385,7 +393,7 @@ EXPORT int pxtone_set_events(const int32_t *rec, int n) {
     memset(&prep, 0, sizeof(prep));
     prep.flags = pxtnVOMITPREPFLAG_loop | pxtnVOMITPREPFLAG_unit_mute;
     if (tempo > 0 && bclock > 0)
-        prep.start_pos_sample = (int32_t)((double)now * 60.0 * PXTONE_SAMPLE_RATE / ((double)tempo * bclock));
+        prep.start_pos_sample = (int32_t)((double)now * 60.0 * g_sample_rate / ((double)tempo * bclock));
     prep.master_volume = 0.8f;
     if (!g_pxtn->moo_preparation(&prep)) return -2;
     return added;
@@ -517,7 +525,7 @@ EXPORT int pxtone_note_on(int woice, int note, int velocity) {
     if (!g_pxtn || !g_keys) return -1;
     g_playing = false;
     if (g_pxtn->Unit_Num() < 1 || woice < 0 || woice >= g_pxtn->Woice_Num()) return -1;
-    const double beat_samples = 60.0 * PXTONE_SAMPLE_RATE / g_pxtn->master->get_beat_tempo();
+    const double beat_samples = 60.0 * g_sample_rate / g_pxtn->master->get_beat_tempo();
     g_pxtn->evels->Clear();
     if (pxtone_add_event(0, 0, EVENTKIND_VOICENO, woice) != 0 ||
         pxtone_add_event(0, 0, EVENTKIND_KEY, (note + 38) * 256) != 0 ||
@@ -542,7 +550,7 @@ EXPORT void pxtone_note_off(void) {
     if (g_key_off) return;
     pxtnUnit *u = g_pxtn->Unit_Get_variable(0);
     const pxtnWoice *w = u->get_woice();
-    const int32_t tail = PXTONE_SAMPLE_RATE / 250;
+    const int32_t tail = g_sample_rate / 250;
     for (int v = 0; w && v < w->get_voice_num(); v++) {
         pxtnVOICETONE *t = u->get_tone(v);
         if (t->life_count <= 0 || t->on_count <= tail) continue;

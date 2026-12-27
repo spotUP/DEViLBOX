@@ -18,6 +18,9 @@ static int g_playing = 0;
 static uint8_t* g_raw_file_data = NULL;
 static uint32_t g_raw_file_size = 0;
 
+/* Output rate. The host sets it once, before any song is loaded, so every load must apply it. */
+static uint32_t g_sample_rate = 48000;
+
 /* Channel gain (applied as post-mix volume scaling) */
 static float g_channel_gains[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 
@@ -65,7 +68,7 @@ EXPORT int player_init(const uint8_t* module_data, uint32_t module_size) {
     g_song = pre_song_create(module_data, module_size);
     if (!g_song) return -1;
 
-    pre_song_set_sample_rate(g_song, 48000);
+    pre_song_set_sample_rate(g_song, g_sample_rate);
     pre_song_set_interp_mode(g_song, PRE_INTERP_BLEP);
     pre_song_start(g_song);
     g_playing = 1;
@@ -99,8 +102,10 @@ EXPORT void player_stop(void) {
 }
 
 EXPORT void player_set_sample_rate(int rate) {
+    if (rate <= 0) return;
+    g_sample_rate = (uint32_t)rate;
     if (g_song) {
-        pre_song_set_sample_rate(g_song, (uint32_t)rate);
+        pre_song_set_sample_rate(g_song, g_sample_rate);
     }
 }
 

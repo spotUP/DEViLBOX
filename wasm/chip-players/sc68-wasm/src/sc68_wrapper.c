@@ -30,12 +30,19 @@ static api68_t *g_sc68 = NULL;
 static api68_init_t g_init;
 static int g_playing = 0;
 static int g_first_init = 1;
+static int g_sample_rate = 48000; /* output rate, set by the host before sc68_wasm_init */
 
 /* Per-channel gain for YM2149 (3 channels). 1.0 = full, 0.0 = muted. */
 static float g_channel_gain[3] = {1.0f, 1.0f, 1.0f};
 
 /* SC68 renders signed 16-bit stereo PCM (interleaved). We convert to float. */
 static int g_pcm_buf[1024]; /* 256 frames * 2 channels * 2 bytes fits in 256 ints */
+
+/* Takes effect at the next sc68_wasm_init. */
+EMSCRIPTEN_KEEPALIVE
+void sc68_wasm_set_sample_rate(int rate) {
+    if (rate > 0) g_sample_rate = rate;
+}
 
 EMSCRIPTEN_KEEPALIVE
 int sc68_wasm_init(uint8_t *data, int len) {
@@ -57,7 +64,7 @@ int sc68_wasm_init(uint8_t *data, int len) {
     memset(&g_init, 0, sizeof(g_init));
     g_init.alloc = malloc;
     g_init.free = free;
-    g_init.sampling_rate = 48000;
+    g_init.sampling_rate = g_sample_rate;
 
     g_sc68 = api68_init(&g_init);
     if (!g_sc68) {

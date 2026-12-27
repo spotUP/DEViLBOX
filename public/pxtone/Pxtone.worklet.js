@@ -264,6 +264,8 @@ class PxtoneProcessor extends AudioWorkletProcessor {
         }
       }
 
+      this.module._pxtone_set_sample_rate?.(sampleRate); // before the load: the core renders at this rate
+
       this.updateBufferViews();
       this.initialized = true;
       this.initializing = false;

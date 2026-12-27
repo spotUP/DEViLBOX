@@ -78,6 +78,7 @@ target_include_directories(sc68_wasm PRIVATE
 
 target_compile_definitions(sc68_wasm PRIVATE
     ONDEMAND=1
+    SAMPLING_RATE_MAX=192000       # the vendored default clamps at 96000
     EMSCRIPTEN=1
 )
 
@@ -99,7 +100,7 @@ set_target_properties(sc68_wasm PROPERTIES
     LINK_FLAGS "\
         -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket] \
         -s EXPORT_NAME='createSc68' \
-        -s EXPORTED_FUNCTIONS='[\"_malloc\",\"_free\",\"_sc68_wasm_init\",\"_sc68_wasm_render\",\"_sc68_wasm_stop\",\"_sc68_wasm_set_channel_gain\"]' \
+        -s EXPORTED_FUNCTIONS='[\"_malloc\",\"_free\",\"_sc68_wasm_set_sample_rate\",\"_sc68_wasm_init\",\"_sc68_wasm_render\",\"_sc68_wasm_stop\",\"_sc68_wasm_set_channel_gain\"]' \
         -s EXPORTED_RUNTIME_METHODS='[\"ccall\",\"cwrap\",\"HEAPU8\",\"HEAPF32\"]' \
         -s ALLOW_MEMORY_GROWTH=1 \
         -s INITIAL_MEMORY=16777216 \
