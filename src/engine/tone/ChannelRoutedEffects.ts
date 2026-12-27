@@ -2275,7 +2275,7 @@ const SWITCHES: ChannelIsolationStatus = { engine: null, reason: null, switches:
 
 const NO_ISOLATION: ChannelIsolationStatus = {
   engine: null,
-  reason: 'The playing engine mixes all channels together, so an effect cannot be aimed at one. It processes the whole mix.',
+  reason: 'The song plays as normal. This effect works on the whole song: it cannot be set to one channel here.',
 };
 
 export async function resolveChannelIsolation(): Promise<ChannelIsolationStatus> {
