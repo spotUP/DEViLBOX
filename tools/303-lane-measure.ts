@@ -53,7 +53,7 @@ async function main(): Promise<void> {
 
   const now = async (character: string, lane: Lane, kit: Kit, cell: number, trim?: number): Promise<Float32Array> =>
     through(NOW.channelChain(character, lane, BPM, kit, trim) as unknown as Fx[], scaled(stems[kit][lane], vol(cell) - NOW.DRUM_INPUT[kit][lane]), false);
-  const kick = async (character: string, kit: Kit): Promise<Float32Array> => through(NOW.drumChain(character, 'kick', BPM, kit) as unknown as Fx[], stems[kit].kick, false);
+  const kick = async (character: string, kit: Kit): Promise<Float32Array> => through(NOW.channelChain(character, 'kick', BPM, kit).slice(1) as unknown as Fx[], stems[kit].kick, false);
   const passed = scaled(await through(NOW.drumChain(MARK[0], 'hats', BPM, MARK[1], 0) as unknown as Fx[], stems[MARK[1]].hats, false), vol(MARK[2]));
   const mark = rms(passed) - rms(await kick(MARK[0], MARK[1]));
   result.mark = { hatsRms: rms(passed), hatsPeak: peak(passed), hatsAgainstKickRms: r1(mark) };

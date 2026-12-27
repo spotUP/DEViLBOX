@@ -214,59 +214,60 @@ export const DRUM_INPUT: Record<Kit, Record<DrumLane, number>> = {
   TR808: { kick: -3.2, snare: -8.1, hats: -2.3, perc: -7.5 },
 };
 /**
- * dB at the end of each chain (an EQ3 with the three bands alike) that puts the lane's peak back where the bare drum
- * machine had it, or lower when its RMS would rise more than 3 dB. Measured offline through the real drum machine
- * and effects, never computed. A voice without a number has no chain built: the builder refuses it.
- * Hats, from 2026-12-23: a flat level step (channelChain), no EQ3. The owner passed the hats of Tidal Lathe (Dirty), and
+ * dB at the end of each chain, a flat level step (`gain`). Until 2026-12-27 it was an EQ3 with the three bands alike, which is
+ * no level step: at -10 dB it cut 50 Hz by 1.7, 1 kHz by 15.2 and 10 kHz by 3.4 dB, so every lane lost or gained its mids.
+ * Kick, snare and percussion hold the flat step that leaves the lane at the RMS it had with that EQ3 (the level the owner
+ * tuned the songs at). Measured offline through the real drum machine and effects, never computed. A voice without a number has no chain built: the builder refuses it.
+ * Hats, from 2026-12-23: the owner passed the hats of Tidal Lathe (Dirty), and
  * every profile and drum machine has its hats at that song's level against the kick: RMS 12.1 dB under the kick's at
  * cell volume 43, with the cell volume in front of the chain (tools/303-lane-measure.ts,
- * thoughts/shared/research/one-drum-instrument-2026-12-23.md). drumChain still reads a hats number as an EQ3, so its callers pass their own.
+ * thoughts/shared/research/one-drum-instrument-2026-12-23.md). drumChain still ends in an EQ3, so its callers pass their own numbers.
  */
 export const DRUM_TRIM: Record<string, Record<Kit, Record<DrumVoice, number>>> = {
   chicago808: {
-    TR909: { kick: -9.9, snare: -12.8, hats: -2.6, perc: -13.1, snareWet: -12.1, percWet: -13 },
-    TR808: { kick: -1.6, snare: 3.7, hats: 3, perc: 1.3, snareWet: 4.4, percWet: 2.7 },
+    TR909: { kick: -3.5, snare: -8.5, hats: -2.6, perc: -13.8, snareWet: -8.1, percWet: -13.8 },
+    TR808: { kick: -0.6, snare: 3.5, hats: 3, perc: 1.6, snareWet: 4.1, percWet: 3.4 },
   },
   london909: {
-    TR909: { kick: -12.6, snare: -17, hats: -0.8, perc: -16.3, snareWet: -17.1, percWet: -17.3 },
-    TR808: { kick: -4.7, snare: -1, hats: 3.9, perc: -3, snareWet: -1, percWet: -2.8 },
+    TR909: { kick: -3.8, snare: -9.7, hats: -0.8, perc: -15, snareWet: -9.7, percWet: -15.4 },
+    TR808: { kick: -1.6, snare: -0.7, hats: 3.9, perc: -3.7, snareWet: -0.6, percWet: -3.5 },
   },
   warehouse: {
-    TR909: { kick: -8.6, snare: -11.8, hats: -2.2, perc: -14.8, snareWet: -11.5, percWet: -13.9 },
-    TR808: { kick: 0.4, snare: 4.6, hats: 3.5, perc: -0.6, snareWet: 5, percWet: 0.9 },
+    TR909: { kick: -3, snare: -7.9, hats: -2.2, perc: -15.4, snareWet: -7.8, percWet: -14.7 },
+    TR808: { kick: 0.1, snare: 4.4, hats: 3.5, perc: -0.7, snareWet: 4.7, percWet: 1.1 },
   },
   dubby: {
-    TR909: { kick: -9, snare: -12.9, hats: -2.3, perc: -13.9, snareWet: -12, percWet: -13.2 },
-    TR808: { kick: -1.2, snare: 3.3, hats: 3.3, perc: 1.6, snareWet: 4.7, percWet: 3.5 },
+    TR909: { kick: -3, snare: -8.8, hats: -2.3, perc: -14.5, snareWet: -8.3, percWet: -13.8 },
+    TR808: { kick: -0.4, snare: 3.3, hats: 3.3, perc: 2, snareWet: 4.7, percWet: 4.4 },
   },
   distorted: {
-    TR909: { kick: -13.2, snare: -19.5, hats: -4.8, perc: -17.9, snareWet: -19.4, percWet: -18.3 },
-    TR808: { kick: -3.2, snare: -3.3, hats: 1.1, perc: -3.8, snareWet: -3.3, percWet: -4 },
+    TR909: { kick: -4.4, snare: -11.3, hats: -4.8, perc: -19.1, snareWet: -11.2, percWet: -19.3 },
+    TR808: { kick: -1.1, snare: -2, hats: 1.1, perc: -4.7, snareWet: -2.2, percWet: -5 },
   },
   // The six dirty profiles (thoughts/spot/303-drums-report.md, "Dirty drums"), measured 2026-12-23 with the same rule.
   rawChicago808: {
-    TR909: { kick: -0.1, snare: -15.4, hats: 2.8, perc: -12, snareWet: -15.2, percWet: -11.7 },
-    TR808: { kick: -2, snare: -6.2, hats: 4.8, perc: 5.2, snareWet: -6.1, percWet: 5.2 },
+    TR909: { kick: 0, snare: -5.5, hats: 2.8, perc: -5.9, snareWet: -5.3, percWet: -5.4 },
+    TR808: { kick: -1.4, snare: -4.5, hats: 4.8, perc: 6.5, snareWet: -4.4, percWet: 6.5 },
   },
   chicago909Acid: {
-    TR909: { kick: -9.6, snare: -17.4, hats: -1.2, perc: -16.8, snareWet: -17.1, percWet: -16.6 },
-    TR808: { kick: -6, snare: -8.4, hats: 1.8, perc: 0.1, snareWet: -8.2, percWet: -0.3 },
+    TR909: { kick: -1.8, snare: -11.8, hats: -1.2, perc: -16.3, snareWet: -11.6, percWet: -16.1 },
+    TR808: { kick: -2.1, snare: -5.2, hats: 1.8, perc: 0.1, snareWet: -5.1, percWet: -0.4 },
   },
   dirtyWarehouse: {
-    TR909: { kick: -7, snare: -18.5, hats: 1.3, perc: -10.6, snareWet: -18.1, percWet: -10.2 },
-    TR808: { kick: -7.5, snare: -10.2, hats: 4.1, perc: 4.4, snareWet: -10, percWet: 4.6 },
+    TR909: { kick: -2, snare: -10.1, hats: 1.3, perc: -11.8, snareWet: -9.9, percWet: -11.3 },
+    TR808: { kick: -2.5, snare: -4.8, hats: 4.1, perc: 5.5, snareWet: -5.3, percWet: 5.7 },
   },
   hardAcidTechno: {
-    TR909: { kick: -7.7, snare: -18.8, hats: -6.9, perc: -19, snareWet: -18.7, percWet: -18.9 },
-    TR808: { kick: -7.3, snare: -10.2, hats: -3.5, perc: -1.9, snareWet: -10.1, percWet: -2 },
+    TR909: { kick: -2.2, snare: -11.3, hats: -6.9, perc: -15.5, snareWet: -11.2, percWet: -15.4 },
+    TR808: { kick: -2.3, snare: -4.5, hats: -3.5, perc: -2.4, snareWet: -5, percWet: -2.5 },
   },
   lofiHouse: {
-    TR909: { kick: 3, snare: -13.8, hats: -0.3, perc: -11.9, snareWet: -13.5, percWet: -11.6 },
-    TR808: { kick: 3, snare: 1.6, hats: 2.4, perc: 3.9, snareWet: 2, percWet: 4 },
+    TR909: { kick: 1.4, snare: -9.5, hats: -0.3, perc: -13, snareWet: -9.3, percWet: -12.7 },
+    TR808: { kick: 1.1, snare: 1.6, hats: 2.4, perc: 4.9, snareWet: 2, percWet: 5 },
   },
   raw909Jam: {
-    TR909: { kick: -0.4, snare: -11.2, hats: 3.3, perc: -11.8, snareWet: -11.1, percWet: -11.6 },
-    TR808: { kick: -0.4, snare: 0.9, hats: 5, perc: 3.4, snareWet: 1.1, percWet: 3.5 },
+    TR909: { kick: -0.2, snare: -7.3, hats: 3.3, perc: -12.9, snareWet: -7.2, percWet: -12.7 },
+    TR808: { kick: -0.1, snare: 0.7, hats: 5, perc: 4.2, snareWet: 0.9, percWet: 4.4 },
   },
 };
 
@@ -275,7 +276,7 @@ const effectList = (list: Fx[], prefix: string, bpm: number): EffectConfig[] => 
   parameters: beats === undefined ? parameters : { time: Math.round(Number(beats) * 60000 / bpm) / 1000, ...parameters },
 } as EffectConfig));
 
-/** The chain of one drum voice as the app's effect list; delay times follow the tempo. */
+/** The chain of one drum voice on an instrument; delay times follow the tempo. Its trim is an EQ3, not a level step: the electro song's own trims were measured with it. */
 export function drumChain(character: string, voice: DrumVoice, bpm: number, kit: Kit, trim = DRUM_TRIM[character]?.[kit]?.[voice]): EffectConfig[] {
   if (trim === undefined) throw new Error(`drum character ${character} has no measured trim for ${kit} ${voice}`);
   return effectList([...DRUM_CHARACTERS[character].chains[voice], ['EQ3', 100, { low: trim, mid: trim, high: trim, lowFrequency: 250, highFrequency: 3500 }]], voice, bpm);
@@ -284,14 +285,13 @@ export function drumChain(character: string, voice: DrumVoice, bpm: number, kit:
 /**
  * The chain of one drum voice on its mixer channel, for a song with one drum machine on all lanes: the lane's input
  * level first (DRUM_INPUT, which was the instrument volume while every lane had its own instrument), then the chain,
- * then the trim. The hats trim is a flat level step (DRUM_TRIM hats); the other lanes keep their EQ3 trim, whose sound the owner passed.
+ * then the trim. The trim is a flat level step on every lane.
  * At most 8 effects: the mixer drops a ninth without a word (MAX_INSERT_EFFECTS in src/lib/mixer/mixerRouting.ts).
  */
 export function channelChain(character: string, voice: DrumVoice, bpm: number, kit: Kit, trim = DRUM_TRIM[character]?.[kit]?.[voice]): EffectConfig[] {
   if (trim === undefined) throw new Error(`drum character ${character} has no measured trim for ${kit} ${voice}`);
   const lane = voice.replace('Wet', '') as DrumLane;
-  const out: Fx = lane === 'hats' ? gain(trim) : ['EQ3', 100, { low: trim, mid: trim, high: trim, lowFrequency: 250, highFrequency: 3500 }];
-  const list = [gain(DRUM_INPUT[kit][lane]), ...DRUM_CHARACTERS[character].chains[voice], out];
+  const list = [gain(DRUM_INPUT[kit][lane]), ...DRUM_CHARACTERS[character].chains[voice], gain(trim)];
   if (list.length > 8) throw new Error(`drum character ${character} ${voice}: ${list.length} effects, a mixer channel holds 8`);
   return effectList(list, voice, bpm);
 }
