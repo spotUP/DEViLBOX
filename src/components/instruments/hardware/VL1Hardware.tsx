@@ -9,6 +9,7 @@
 
 import React, { useCallback, useRef, useEffect, useMemo } from 'react';
 import { PanelFill } from './PanelFill';
+import { DEFAULT_VL1, VL1_RHYTHM_NAMES as RHYTHM_NAMES, VL1_SOUND_NAMES as SOUND_NAMES } from '@/engine/vl1/VL1Synth';
 
 interface VL1HardwareProps {
   parameters: Record<string, number>;
@@ -47,17 +48,7 @@ const COLORS = {
   darkText: '#222',
 };
 
-// ── Sound names (matching VL1 hardware labels) ───────────────────────────────
-
-const SOUND_NAMES = [
-  'Piano', 'Fantasy', 'Violin', 'Flute', 'Guitar',
-  'Guitar 2', 'Eng.Horn', 'E.Piano', 'E.Fantasy', 'E.Violin',
-];
-
-const RHYTHM_NAMES = [
-  'March', 'Waltz', 'Swing', '4 Beat', 'Rock 1',
-  'Rock 2', 'Bossa', 'Samba', 'Rhumba', 'Beguine',
-];
+// Sound and rhythm names come from the engine's own tables: the panel's own lists had Swing and 4 Beat swapped.
 
 const ADSR_PARAMS = ['attack', 'decay', 'sustainLevel', 'sustainTime', 'release'] as const;
 
@@ -349,7 +340,7 @@ const VL1Hardware: React.FC<VL1HardwareProps> = ({ parameters, onParamChange }) 
           }}>
             OCTAVE
           </div>
-          {['LOW', 'MID', 'HIGH'].map((name, i) => (
+          {['Low', 'Middle', 'High'].map((name, i) => (
             <VL1Button
               key={name}
               label={name}
@@ -365,7 +356,7 @@ const VL1Hardware: React.FC<VL1HardwareProps> = ({ parameters, onParamChange }) 
         <div style={{ display: 'flex', gap: 6 }}>
           <ADSRSlider
             label="TUNE"
-            value={parameters.tune ?? 0.5}
+            value={parameters.tune ?? DEFAULT_VL1.tune!}
             onChange={(v) => update('tune', v)}
           />
           <ADSRSlider
@@ -412,7 +403,7 @@ const VL1Hardware: React.FC<VL1HardwareProps> = ({ parameters, onParamChange }) 
         {/* Rhythm On/Off */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <VL1Button
-            label={rhythmOn ? '■ STOP' : '▶ START'}
+            label={rhythmOn ? 'Stop' : 'Start'}
             active={rhythmOn}
             color={rhythmOn ? 'orange' : 'black'}
             onClick={() => update('rhythmOn', rhythmOn ? 0 : 1)}

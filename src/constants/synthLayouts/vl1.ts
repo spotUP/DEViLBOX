@@ -1,21 +1,11 @@
 import type { SynthPanelLayout } from '@/types/synthPanel';
+import { VL1_RHYTHM_NAMES, VL1_SOUND_NAMES } from '@/engine/vl1/VL1Synth';
 
 const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
 
-const SOUND_OPTIONS = [
-  { value: '0', label: 'Piano' }, { value: '0.1', label: 'Fantasy' },
-  { value: '0.2', label: 'Violin' }, { value: '0.3', label: 'Flute' },
-  { value: '0.4', label: 'Guitar 1' }, { value: '0.5', label: 'Guitar 2' },
-  { value: '0.6', label: 'English Horn' }, { value: '0.7', label: 'Cello' },
-  { value: '0.8', label: 'Trumpet' }, { value: '0.9', label: 'Clarinet' },
-];
-const RHYTHM_OPTIONS = [
-  { value: '0', label: 'Off' }, { value: '0.1', label: 'March' },
-  { value: '0.2', label: 'Waltz' }, { value: '0.3', label: '4 Beat' },
-  { value: '0.4', label: 'Swing' }, { value: '0.5', label: 'Rock 1' },
-  { value: '0.6', label: 'Rock 2' }, { value: '0.7', label: 'Bossanova' },
-  { value: '0.8', label: 'Samba' }, { value: '0.9', label: 'Rhumba' },
-];
+// Values are the ones the worklet decodes (sound: tenths, rhythm: ninths); names are the engine's own.
+const SOUND_OPTIONS = VL1_SOUND_NAMES.map((label, i) => ({ value: String(i / 10), label }));
+const RHYTHM_OPTIONS = VL1_RHYTHM_NAMES.map((label, i) => ({ value: String(i / 9), label }));
 const OCTAVE_OPTIONS = [
   { value: '0', label: 'Low' }, { value: '0.5', label: 'Mid' }, { value: '1', label: 'High' },
 ];
@@ -31,7 +21,7 @@ export const VL1_LAYOUT: SynthPanelLayout = {
         { type: 'select', key: 'octave', label: 'OCTAVE', options: OCTAVE_OPTIONS },
         { type: 'knob', key: 'volume', label: 'VOLUME', color: '#00ff99', min: 0, max: 1, defaultValue: 0.7, formatValue: fmtPct },
         { type: 'knob', key: 'balance', label: 'BALANCE', color: '#66ccff', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
-        { type: 'knob', key: 'tune', label: 'TUNE', color: '#ffcc00', min: 0.5, max: 1.5, defaultValue: 1, formatValue: (v) => `${v.toFixed(2)}x` },
+        { type: 'knob', key: 'tune', label: 'TUNE', color: '#ffcc00', min: 0, max: 1, defaultValue: 1, formatValue: (v) => `${v.toFixed(2)}x` },
       ],
     },
     {

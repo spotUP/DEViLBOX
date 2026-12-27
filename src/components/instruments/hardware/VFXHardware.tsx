@@ -99,16 +99,25 @@ const VFXButton: React.FC<{
   active?: boolean;
   onClick?: () => void;
   small?: boolean;
-}> = ({ label, active = false, onClick, small = false }) => {
+  /** Why the engine cannot serve this button; it is then drawn dim and writes nothing (as on the D-50 panel). */
+  inactive?: string;
+  name?: string;
+}> = ({ label, active = false, onClick, small = false, inactive, name = label }) => {
   return (
     <button
-      onClick={onClick}
-      className={`${small ? 'text-[8px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-primary'} hover:brightness-110 font-bold rounded border border-dark-border shadow-md transition-all ${active ? 'shadow-lg' : ''}`}
+      onClick={inactive ? undefined : onClick}
+      aria-label={name}
+      aria-disabled={inactive ? true : undefined}
+      data-inactive={inactive}
+      title={inactive ? `${name}: ${inactive}` : name}
+      className={`${small ? 'text-[9px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-primary'} ${inactive ? 'opacity-50 cursor-default' : 'hover:brightness-110'} font-normal rounded border border-dark-border shadow-md ${active ? 'shadow-lg' : ''}`}
     >
       {label}
     </button>
   );
 };
+
+const NO_PAGES = 'the engine has no display pages; every value it takes is a knob on this panel';
 
 /**
  * VFX Hardware Panel
@@ -221,14 +230,14 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
               size="medium"
             />
             <VFXKnob
-              label="Env Amt"
+              label="Envelope Amount"
               value={parameters.filter_env ?? VFX_PARAM_DEFAULTS.filter_env}
               onChange={(value) => onParamChange('filter_env', value)}
               paramKey="mamevfx.filter_env"
               size="medium"
             />
             <VFXKnob
-              label="Vel Amt"
+              label="Velocity Amount"
               value={parameters.filter_vel ?? VFX_PARAM_DEFAULTS.filter_vel}
               onChange={(value) => onParamChange('filter_vel', value)}
               paramKey="mamevfx.filter_vel"
@@ -317,20 +326,20 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
 
         {/* Control Buttons */}
         <div className="grid grid-cols-4 gap-2 mt-6 pt-4 border-t border-dark-border">
-          <VFXButton label="PROGRAM" />
-          <VFXButton label="EDIT" />
-          <VFXButton label="SEQ" />
-          <VFXButton label="SONG" />
-          <VFXButton label="FX" />
-          <VFXButton label="CART" />
-          <VFXButton label="MIDI" />
-          <VFXButton label="MASTER" />
+          <VFXButton label="Program" inactive={NO_PAGES} />
+          <VFXButton label="Edit" inactive={NO_PAGES} />
+          <VFXButton label="Sequencer" inactive="the tracker is the sequencer" />
+          <VFXButton label="Song" inactive="the tracker is the sequencer" />
+          <VFXButton label="Effects" inactive={NO_PAGES} />
+          <VFXButton label="Cartridge" inactive="the engine has no cartridge slot" />
+          <VFXButton label="MIDI" inactive="MIDI is set up in the app, not per instrument" />
+          <VFXButton label="Master" inactive={NO_PAGES} />
         </div>
 
         {/* Program Select */}
         <div className="grid grid-cols-8 gap-1 mt-3">
           {Array.from({ length: 8 }, (_, i) => i + 1).map((num) => (
-            <VFXButton key={num} label={num.toString()} small />
+            <VFXButton key={num} label={num.toString()} name={`Program ${num}`} small inactive="the engine stores no factory programs" />
           ))}
         </div>
       </div>
