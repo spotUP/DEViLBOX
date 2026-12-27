@@ -41,3 +41,36 @@ The time is that of the whole sound interrupt's work: keys, song, kit and effect
 
 Big endian. `URTK`, number of controls (16 bits), number of sounds (16 bits). A control is block, index, number, 0 (bytes) and a
 32-bit value, as `ur_set` takes them. A sound is its number (16 bits), rate (16 bits), length (32 bits) and 8-bit samples, padded to 4.
+
+## The program that runs beside the system
+
+`python3 tools/up-rough-ting-amiga.py --work <folder> --multitask <file>` also writes a second program (`tw_head.s`, `tw_main.c`) and its icon.
+It is the same kit, song, test voices and core, and the tool fails unless it makes every byte of the disk's sound. It needs the C headers of
+the NDK 3.2 (`NDK_INCLUDE`, the `Include_H` folder), Kickstart 2.04, a 68020 or better and 3 MB.
+
+AmigaOS keeps running: the four channels are asked from audio.device (precedence -50) and every block is a write to each of them, two blocks
+ahead; the blocks are made in the program's own task at priority 5; keys and numbers are in a window on the Workbench, drawn by a second
+task at priority 0 (drawing it takes 0.2 to 0.4 s on the A1200; in the sound task that was a missed block at every drawing). Nothing of the
+hardware is touched directly. Esc, the close gadget or Ctrl-C end it, and all is given back.
+
+From a shell it needs no key and shows no requester:
+
+    UpRoughTingMT EFFECTS=25 VOICES=8 SENT=3 SECONDS=30 SONG
+
+`EFFECTS` takes the digits of F1 to F7 (25 = Reverb and Filter), `VOICES` and `SENT` are the arrow keys, `SONG` is F9, and after `SECONDS`
+it ends by itself (without it: until Esc). `AHEAD` is the number of blocks made before they sound, 2 to 8, 2 without it: a key is heard
+`AHEAD` - 1 to `AHEAD` blocks of 20 ms later (20 to 40 ms at 2), and each block more lets another task hold the processor 20 ms longer. The result is printed and written to `T:UpRoughTing-Result.txt`; an error is one line
+`FAILED: ...` in the same file and return code 20.
+
+The load here is the time from the start to the end of the work for a block, read from the E clock (1.4 microseconds a step), against the
+time a block sounds. Interrupts and tasks of a higher priority that ran meanwhile are in it, so it reads the same as the disk's meter or
+higher, never lower; the disk counts the same work in raster lines of 64 microseconds with the system stopped. "Time outside the work
+for blocks" is spare time only when no block was missed: after a missed block the program waits, so a load over 100 % still shows time
+outside the work. A missed block is not Paula repeating a block as on the disk: the channels ran dry, and the program pauses 20 ms for
+the other tasks and starts the channels again together. The result also names the longest time between two wake-ups of the sound task,
+from a wake-up to waiting again and for drawing the window, the fewest blocks waiting at a wake-up and the numbers of the first ten
+missed blocks.
+
+On the A1200 (68060, AmigaOS 3.2, 27 December 2026, 8 voices, 15 s each, 2 blocks ahead): no effect 16.2 % average and 25.9 % highest,
+Delay 54.7 and 62.5, Filter 52.6 and 58.3, Chorus 44.3 and 48.1, no missed block in any. The sound task once woke 13.5 ms late (33.5 ms
+between two wake-ups); at 2 blocks ahead a block is missed when that and the work for a block pass 20 ms together.
