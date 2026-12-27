@@ -600,6 +600,11 @@ export class SunVoxEngine extends WASMSingletonBase {
     if (this._songClock.handle >= 0) this.play(this._songClock.handle, false, line);
   }
 
+  /** Hold playback inside song lines `start`..`end` (end excluded): the worklet wraps on the sample. null = play the song. */
+  setLineLoop(loop: { start: number; end: number } | null): void {
+    this.sendMessage({ type: 'setLineLoop', loop });
+  }
+
   /** Drive the playhead from the line SunVox plays. */
   subscribeToCoordinator(coordinator: PlaybackCoordinator, song: TrackerSong): () => void {
     this._onSongLine = (line, audioTime) => {

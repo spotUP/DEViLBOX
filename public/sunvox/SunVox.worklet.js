@@ -52,8 +52,12 @@ class SunVoxProcessor extends AudioWorkletProcessor {
     this.handles = {};
 
     this._playReceived = false;
-    /** The song whose line is reported: {handle, playId, start, stale, last, latency, queue}. Null: no reports. */
+    /** The song whose line is reported: {handle, playId, waiting, last, latency, queue}. Null: no reports. */
     this._linePosition = null;
+    /** Play Pattern: song lines { start, end } playback stays in (end excluded), null = play the song. */
+    this._lineLoop = null;
+    /** Where the reported song is: { line, left, carry }, left = frames to the next line (null = tempo not read yet), carry in 1/256 frames. */
+    this._lineClock = null;
     this._debuggedNonZero = false;
     this._debugZeroCount = 0;
     this._warnedNoHeap = false;
@@ -584,17 +588,14 @@ class SunVoxProcessor extends AudioWorkletProcessor {
           // Do NOT call sv_stop before sv_play — a double-stop puts the engine in
           // standby mode (no audio). sv_play_from_beginning already resets state.
           m._sv_volume(data.handle, 256); // max volume (0-256)
-          if (this._linePosition?.handle === data.handle) this._linePosition = null;
+          if (this._linePosition?.handle === data.handle) this._linePosition = this._lineClock = null;
           if (Number.isFinite(data.line)) {
             // Start at a line of the song and report the lines as they are heard.
-            if (!m._sv_end_of_song(data.handle)) m._sv_stop(data.handle); // playing: a seek silences the old notes
             this._linePosition = {
-              handle: data.handle, playId: data.playId, start: data.line, last: null, queue: [],
-              stale: m._sv_get_current_line(data.handle), // SunVox still names this line for a block or two
+              handle: data.handle, playId: data.playId, waiting: true, last: null, queue: [],
               latency: data.latencyFrames > 0 ? data.latencyFrames / sampleRate : 0,
             };
-            m._sv_rewind(data.handle, data.line);
-            m._sv_play(data.handle);
+            this._startAtLine(data.handle, data.line);
           } else if (data.fromBeginning) {
             m._sv_stop(data.handle);
             m._sv_play_from_beginning(data.handle);
@@ -609,9 +610,13 @@ class SunVoxProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'setLineLoop':
+        this._lineLoop = data.loop;
+        break;
+
       case 'stop':
         this.noteEvents.cancelFrom(-Infinity, (e) => e.handle === data.handle);
-        if (this._linePosition?.handle === data.handle) this._linePosition = null;
+        if (this._linePosition?.handle === data.handle) this._linePosition = this._lineClock = null;
         if (m) m._sv_stop(data.handle);
         break;
 
@@ -869,13 +874,50 @@ class SunVoxProcessor extends AudioWorkletProcessor {
     }
   }
 
+  _startAtLine(handle, line) {
+    const m = this.svlib;
+    if (!m._sv_end_of_song(handle)) m._sv_stop(handle); // playing: a seek silences the old notes
+    m._sv_rewind(handle, line);
+    m._sv_play(handle);
+    this._lineClock = { line, left: null, carry: 0 };
+    this._linePosition.waiting = true; // SunVox names lines from before the start for a block or two
+    this._linePosition.last = null;
+  }
+
+  /**
+   * Count the frames of the song's lines, so that a segment ends where a line ends and Play Pattern goes back to its
+   * first line on that sample. SunVox has no pattern loop, and its current line is known only after the line sounds.
+   * A tick lasts floor(rate * 60 * 256 / (bpm * 24)) / 256 frames; a line that changes the tempo already runs at the new one.
+   */
+  _advanceLineClock(frames) {
+    const clock = this._lineClock;
+    const pos = this._linePosition;
+    if (!clock || !pos || !this.handles[pos.handle]) return;
+    const m = this.svlib;
+    if (clock.left === null) {
+      const tick = Math.floor(sampleRate * 640 / m._sv_get_song_bpm(pos.handle));
+      const length = m._sv_get_song_tpl(pos.handle) * tick + clock.carry;
+      clock.left = Math.ceil(length / 256);
+      clock.carry = length - clock.left * 256;
+    }
+    clock.left -= frames;
+    if (clock.left > 0) return;
+    clock.left = null;
+    clock.line++;
+    if (clock.line === this._lineLoop?.end) this._startAtLine(pos.handle, this._lineLoop.start);
+    else if (clock.line >= m._sv_get_song_length_lines(pos.handle)) clock.line = 0;
+  }
+
   /** After a rendered segment [from, to) in context seconds: note a new song line, post the lines now heard. */
   _reportLine(from, to) {
     const pos = this._linePosition;
     if (!pos || !this.handles[pos.handle]) return;
     const line = this.svlib._sv_get_current_line(pos.handle);
-    if (line !== pos.stale || line === pos.start) pos.stale = null;
-    if (pos.stale === null && line >= 0 && line !== pos.last) {
+    const loop = this._lineLoop;
+    // At a line's last sample SunVox already names the next one, which the loop never plays.
+    const nextPattern = line === loop?.end && this._lineClock.line === loop.end - 1;
+    if (line === this._lineClock.line) pos.waiting = false;
+    if (!pos.waiting && !nextPattern && line >= 0 && line !== pos.last) {
       pos.last = line;
       pos.queue.push({ type: 'position', handle: pos.handle, playId: pos.playId, line, audioTime: from });
     }
@@ -911,9 +953,10 @@ class SunVoxProcessor extends AudioWorkletProcessor {
         const now = currentTime + done / sampleRate;
         this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));
         const at = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
-        const len = Math.min(at > 0 ? at : numSamples - done, this._renderBufFrames);
+        const len = Math.min(at > 0 ? at : numSamples - done, this._renderBufFrames, this._lineClock?.left ?? Infinity);
         m._sv_audio_callback(this._renderBuf, len, 0, m._sv_get_ticks());
         this._reportLine(now, now + len / sampleRate);
+        this._advanceLineClock(len);
         for (let i = 0; i < len; i++) {
           outputL[done + i] = heapF32[off + i * 2];
           outputR[done + i] = heapF32[off + i * 2 + 1];

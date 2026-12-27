@@ -1213,6 +1213,16 @@ export class TrackerReplayer {
     return this.song ? sunVoxPositionToLine(this.songPos, this.pattPos, this.song) : undefined;
   }
 
+  /** Tell a playing SunVox the Play Pattern loop, in song lines (none = the whole song). */
+  private sendSunvoxLoop(): void {
+    if (!this._sunvoxClock || !this.song) return;
+    const { songPositions, patterns } = this.song;
+    const start = this.patternLoopActive ? sunVoxPositionToLine(this.patternLoopStartPos, 0, this.song) : undefined;
+    const last = patterns[songPositions[this.patternLoopEndPos]];
+    this._sunvoxClock.engine.setLineLoop(start === undefined || last?.sunvoxStartLine === undefined ? null
+      : { start, end: last.sunvoxStartLine + last.length });
+  }
+
   /** Get total song positions */
   getTotalPositions(): number { return this.song?.songLength ?? 0; }
 
@@ -1354,6 +1364,7 @@ export class TrackerReplayer {
       DavidWhittakerEngine.getInstance().setPatternLoop({ start: startPos, end: endPos });   // the worklet wraps on the render position (its reports never reach enforcePatternLoopOnEngine)
     }
     if (this.useLibopenmptPlayback) getLibopenmptSync()?.getInstance().setPatternLoop({ start: startPos, end: endPos });   // the worklet wraps on the sample; enforcePatternLoopOnEngine only catches what it missed
+    this.sendSunvoxLoop();
     setNativePatternLoop({ start: startPos, end: endPos }, this.song ?? undefined);   // registry WASM replayers (FC, MusicLine, Nuade) loop inside the replayer
     if (this.slipEnabled) {
       this.slipSongPos = this.songPos;
@@ -1367,8 +1378,8 @@ export class TrackerReplayer {
    * The TS scheduler honours `patternLoopStartPos/EndPos` itself, but engines
    * that drive their own sequencer (libopenmpt and friends) do not — they walk
    * the module's real order and just report where they are. Seek them back
-   * when they leave the range. The seek comes blocks late, so libopenmpt wraps
-   * in its worklet and this only catches a loop change the worklet missed.
+   * when they leave the range. The seek comes blocks late, so libopenmpt and
+   * SunVox wrap in their worklets and this only catches a loop change the worklet missed.
    *
    * Only engines that can actually be seeked qualify. For the rest this returns
    * false and playback simply carries on through the song: the displayed
@@ -1405,6 +1416,7 @@ export class TrackerReplayer {
     this.patternLoopActive = false;
     if (DavidWhittakerEngine.hasInstance()) DavidWhittakerEngine.getInstance().setPatternLoop(null);
     if (this.useLibopenmptPlayback) getLibopenmptSync()?.getInstance().setPatternLoop(null);
+    this.sendSunvoxLoop();
     setNativePatternLoop(null);
     this.patternLoopStartPos = -1;
     this.patternLoopEndPos = -1;
@@ -3209,6 +3221,7 @@ export class TrackerReplayer {
         if (SunVoxEngine.hasInstance()) {
           const engine = SunVoxEngine.getInstance();
           this._sunvoxClock = { engine, unsubscribe: engine.subscribeToCoordinator(this.coordinator, this.song) };
+          this.sendSunvoxLoop();
           this.coordinator.markDispatchActive();
         }
       }

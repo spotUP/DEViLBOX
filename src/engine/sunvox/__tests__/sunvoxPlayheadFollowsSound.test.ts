@@ -204,3 +204,50 @@ describe.each(SONGS)('the grid follows the sound of $file', ({ file, lines }) =>
     heardAndShown(paused, 'resume');
   });
 });
+
+/**
+ * Play Pattern went back from the main thread, after SunVox had run into the next pattern: every pass was some blocks
+ * too long and began with a blip of that pattern.
+ */
+describe('Play Pattern loops on the sample', () => {
+  type Rewinds = { _sv_rewind(slot: number, line: number): number; _sv_audio_callback(buf: number, frames: number, latency: number, time: number): number };
+
+  it.each([
+    { what: 'one pattern', from: 1, to: 1 },
+    { what: 'a range of two patterns', from: 1, to: 2 },
+    { what: 'the last pattern, whose end is the song end', from: -1, to: -1 },
+  ])('repeats $what after its own length', { timeout: 120000 }, async ({ from, to }) => {
+    await open(SONGS[0].file);
+    const start = from < 0 ? lineStarts.length - 1 : from, end = to < 0 ? start : to;
+    const first = lineStarts[start], past = lineStarts[end + 1] ?? SONGS[0].lines;
+    const pass = (past - first) * LINE_FRAMES;
+    replayer.setPatternLoop(start, end);
+    replayer.seekTo(start, 0);
+    await replayer.play();
+
+    // Frames SunVox has rendered at each jump back to the first line: the length of the passes, on the sample.
+    const lib = (processor as unknown as { svlib: Rewinds }).svlib;
+    const { _sv_rewind: rewind, _sv_audio_callback: render } = lib;
+    const jumps: { line: number; at: number }[] = [];
+    const rows = new Set<number>();
+    let rendered = 0;
+    lib._sv_rewind = (slot, line) => { jumps.push({ line, at: rendered }); return rewind(slot, line); };
+    lib._sv_audio_callback = (buf, frames, latency, time) => { rendered += frames; rows.add(shown); return render(buf, frames, latency, time); };
+    try {
+      listen(3 * (past - first) + 2, first, SONGS[0].lines);
+    } finally {
+      lib._sv_rewind = rewind;
+      lib._sv_audio_callback = render;
+    }
+    expect(jumps).toEqual([1, 2, 3].map((n) => ({ line: first, at: n * pass })));
+    expect([...rows].filter((line) => line < first || line >= past), 'rows shown outside the loop').toEqual([]);
+
+    // Loop off: the song goes on past the pattern.
+    replayer.clearPatternLoop();
+    jumps.length = 0;
+    lib._sv_rewind = (slot, line) => { jumps.push({ line, at: 0 }); return rewind(slot, line); };
+    listen(past - first, first, SONGS[0].lines);
+    lib._sv_rewind = rewind;
+    expect(jumps).toEqual([]);
+  });
+});
