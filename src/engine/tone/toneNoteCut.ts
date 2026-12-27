@@ -131,3 +131,17 @@ export function cutToneNote(instrument: object, time: number): void {
     else poly.context.setTimeout(() => cutPolyVoices(poly, time), delay);
   }
 }
+
+/**
+ * Release one note on a Tone-built instrument with the arguments it takes. A Tone voice, and a stand-in or wrapper that
+ * says `kind` 'mono' or 'noise', takes (time); every other wrapper takes (note, time) as a PolySynth does. A time in
+ * the note slot releases nothing on the second kind, or releases at once instead of at the time.
+ */
+export function releaseToneNote(instrument: unknown, note: string | undefined, time: number): void {
+  const synth = instrument as { kind?: string; triggerRelease?(...args: unknown[]): void };
+  const takesTimeOnly = synth.kind === 'mono' || synth.kind === 'noise'
+    || [Tone.Synth, Tone.MonoSynth, Tone.DuoSynth, Tone.FMSynth, Tone.AMSynth, Tone.MetalSynth, Tone.NoiseSynth, Tone.PluckSynth]
+      .some((voice) => instrument instanceof voice);
+  if (takesTimeOnly) synth.triggerRelease?.(time);
+  else synth.triggerRelease?.(note, time);
+}

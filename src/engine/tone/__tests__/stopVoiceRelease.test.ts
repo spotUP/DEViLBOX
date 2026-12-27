@@ -12,9 +12,14 @@ describe('stopping a DX7 voice releases the note instead of sending noteOff with
     stopVoice({ instrument, nodes: nodes() } as unknown as VoiceState, 84.132);
     expect(triggerRelease).toHaveBeenCalledWith(undefined, 84.132);
   });
-  it('a Tone instrument still gets triggerRelease(time)', () => {
+  it('a stand-in for a monophonic Tone synth gets triggerRelease(time)', () => {
     const triggerRelease = vi.fn();
-    stopVoice({ instrument: { triggerRelease }, nodes: nodes() } as unknown as VoiceState, 5.5);
-    expect(triggerRelease).toHaveBeenCalledWith(5.5);
+    stopVoice({ instrument: { kind: 'mono', triggerRelease }, note: 'C4', nodes: nodes() } as unknown as VoiceState, 5.5);
+    expect(triggerRelease.mock.calls).toEqual([[5.5]]);
+  });
+  it('a ChipSynth-like wrapper gets the note it plays, not the time in the note slot', () => {
+    const triggerRelease = vi.fn();
+    stopVoice({ instrument: { triggerRelease }, note: 'C4', nodes: nodes() } as unknown as VoiceState, 5.5);
+    expect(triggerRelease.mock.calls).toEqual([['C4', 5.5]]);
   });
 });

@@ -104,6 +104,7 @@ export function createDuoSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       try { synth.triggerRelease(time); } catch { /* ignore */ }
       synth.triggerAttack(note, time, velocity);
     },
+    kind: 'mono', // releaseToneNote: takes (time), no note
     triggerRelease: (time?: number) => synth.triggerRelease(time),
     releaseAll: () => { try { synth.triggerRelease(); } catch { /* ignore */ } },
     connect: (dest: Tone.InputNode) => synth.connect(dest),

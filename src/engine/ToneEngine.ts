@@ -40,7 +40,7 @@ import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setS
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
-import { cutToneNote } from './tone/toneNoteCut';
+import { cutToneNote, releaseToneNote } from './tone/toneNoteCut';
 import { createToneSynthNode, toneVoiceTypeOf } from './tone/toneSynthKnobs';
 import { createSuperSawMono } from './factories/ToneJSSynthFactory';
 import { SleepingSynth } from './tone/sleepingSynth';
@@ -457,6 +457,9 @@ export class ToneEngine {
 
   // Active slice players for reference-based slicing (keyed by "instrumentId-note")
   private slicePlayersMap: Map<string, Tone.Player> = new Map();
+
+  /** The key each channel plays on a shared synth that can set the level of one key. */
+  private channelKeys?: Map<number, { synth: DevilboxSynth; midi: number; time: number }>;
 
   // Per-channel last note state for slide/portamento effects (non-TB303 synths)
   // Tracks the last triggered note frequency so slides can glide to the new note
@@ -3858,7 +3861,6 @@ export class ToneEngine {
         config.synthType === 'DuoSynth' ||
         config.synthType === 'MetalSynth' ||
         config.synthType === 'MembraneSynth' ||
-        config.synthType === 'DrumMachine' ||
         config.synthType === 'TR808' ||
         config.synthType === 'TR909' ||
         config.synthType === 'TB303' ||
@@ -3900,20 +3902,8 @@ export class ToneEngine {
       ) {
         // These synths use triggerRelease(time) - no note parameter
         (instrument as any).triggerRelease(safeTime);
-      } else if (
-        // Tone.js monophonic synths (when NOT wrapped in PolySynth)
-        // These track the current note internally and don't need note parameter
-        instrument instanceof Tone.MonoSynth ||
-        instrument instanceof Tone.DuoSynth ||
-        instrument instanceof Tone.FMSynth ||
-        instrument instanceof Tone.AMSynth ||
-        (instrument instanceof SleepingSynth && instrument.kind === 'mono')
-      ) {
-        // MonoSynth-style: triggerRelease(time)
-        instrument.triggerRelease(safeTime);
       } else {
-        // PolySynth and others use triggerRelease(note, time)
-        (instrument as any).triggerRelease(note, safeTime);
+        releaseToneNote(instrument, note, safeTime);
       }
     } catch (error) {
       console.error(`[ToneEngine] Error in triggerNoteRelease for ${config.synthType}:`, error);
@@ -4266,8 +4256,7 @@ export class ToneEngine {
       if (isMonoStyle) {
         (instrument as any).triggerRelease(safeTime);
       } else {
-        // PolySynth and others take note parameter
-        (instrument as any).triggerRelease(note, safeTime);
+        releaseToneNote(instrument, note, safeTime);
       }
     } catch {
       // Fallback: try without note if with note fails
@@ -4354,6 +4343,7 @@ export class ToneEngine {
     if (instrument instanceof D50Synth) instrument.setChannel(channelIndex);
     
     if (channelIndex !== undefined) {
+      this.keepChannelKey(channelIndex, instrument, note, safeTime);
       // 1. Handle Past Note Actions (NNA)
       let voices = this.activeVoices.get(channelIndex) || [];
 
@@ -5972,6 +5962,19 @@ export class ToneEngine {
     const t = this.getSafeTime(time) ?? Tone.now();
     _setChannelVolume(this._channelCtx, channelIndex, volumeDb, t);
     setChannelSynthLaneLevel(this._laneCtx, channelIndex, channelVolumeDbToGain(volumeDb), t);
+    // A shared native synth plays past both. The note already carries the volume of its own row in its velocity.
+    const key = this.channelKeys?.get(channelIndex);
+    if (key && t > key.time) key.synth.setKeyLevel?.(key.midi, channelVolumeDbToGain(volumeDb), t);
+  }
+  /** Remember the key a channel plays on a synth that can set the level of one key (setKeyLevel). */
+  private keepChannelKey(channelIndex: number, instrument: Tone.ToneAudioNode | DevilboxSynth, note: string, time: number): void {
+    this.channelKeys?.delete(channelIndex);
+    if (!isDevilboxSynth(instrument) || !instrument.setKeyLevel) return;
+    const keys = this.channelKeys ??= new Map();
+    const midi = noteToMidi(note);
+    // The synth has one voice per key: the newest note took it, so the older channel must not set its level any more.
+    for (const [channel, key] of keys) if (key.synth === instrument && key.midi === midi) keys.delete(channel);
+    keys.set(channelIndex, { synth: instrument, midi, time });
   }
   /**
    * Whether setChannelVolume sets the level of this instrument's notes on the channel: a Tone-built synth plays
@@ -5983,7 +5986,7 @@ export class ToneEngine {
     return !!instrument && !isDevilboxSynth(instrument);
   }
   /** Every per-channel synth lane back to unity: playback stopped, nothing carries into the next song. */
-  public resetChannelVolumes(): void { resetChannelSynthLaneLevels(this._laneCtx); }
+  public resetChannelVolumes(): void { resetChannelSynthLaneLevels(this._laneCtx); this.channelKeys?.clear(); }
   public setChannelFilterCutoff(channelIndex: number, cutoff: number): void { _setChannelFilterCutoff(this._channelCtx, channelIndex, cutoff); }
   public setChannelFilterResonance(channelIndex: number, resonance: number): void { _setChannelFilterResonance(this._channelCtx, channelIndex, resonance); }
   public setChannelPan(channelIndex: number, pan: number | null | undefined): void { _setChannelPan(this._channelCtx, channelIndex, pan); }

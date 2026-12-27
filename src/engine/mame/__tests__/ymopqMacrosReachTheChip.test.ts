@@ -24,6 +24,7 @@ interface Synth {
 interface Chip {
   initialize(rate: number): void;
   noteOn(note: number, velocity: number): void;
+  setNoteVolume(note: number, velocity: number): void;
   setParameter(id: number, value: number): void;
   process(left: number, right: number, frames: number): void;
 }
@@ -37,6 +38,22 @@ function sent(play: (s: Synth) => void): Message[] {
   }) as unknown as Synth;
   play(synth);
   return messages;
+}
+
+/** The shipped chip, with its memory. */
+async function loadChip(): Promise<{ m: ChipModule; memory: WebAssembly.Memory }> {
+  const dir = resolve(process.cwd(), 'public/mame');
+  const js = readFileSync(resolve(dir, 'YMOPQ.js'), 'utf8').replace(/export default \w+;?/, '').replaceAll('import.meta.url', '"file:///x.js"');
+  let memory!: WebAssembly.Memory;
+  const m = await (new Function(`${js}; return createYMOPQModule;`)() as (o: object) => Promise<ChipModule>)({
+    instantiateWasm(imports: WebAssembly.Imports, done: (i: WebAssembly.Instance) => void) {
+      const instance = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(resolve(dir, 'YMOPQ.wasm'))), imports);
+      memory = Object.values(instance.exports).find((e): e is WebAssembly.Memory => e instanceof WebAssembly.Memory)!;
+      done(instance);
+      return instance.exports;
+    },
+  });
+  return { m, memory };
 }
 
 // The knob with the same meaning sends the chip's own value; the setter must send the same message.
@@ -60,17 +77,7 @@ describe('YMOPQ macros and operator setters', () => {
   });
 
   it('a total level macro in the middle of its range makes the note quieter, not full', async () => {
-    const dir = resolve(process.cwd(), 'public/mame');
-    const js = readFileSync(resolve(dir, 'YMOPQ.js'), 'utf8').replace(/export default \w+;?/, '').replaceAll('import.meta.url', '"file:///x.js"');
-    let memory!: WebAssembly.Memory;
-    const m = await (new Function(`${js}; return createYMOPQModule;`)() as (o: object) => Promise<ChipModule>)({
-      instantiateWasm(imports: WebAssembly.Imports, done: (i: WebAssembly.Instance) => void) {
-        const instance = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(resolve(dir, 'YMOPQ.wasm'))), imports);
-        memory = Object.values(instance.exports).find((e): e is WebAssembly.Memory => e instanceof WebAssembly.Memory)!;
-        done(instance);
-        return instance.exports;
-      },
-    });
+    const { m, memory } = await loadChip();
     const loudness = (level: number) => {
       const chip = new m.YMOPQSynth();
       chip.initialize(48000);
@@ -87,5 +94,28 @@ describe('YMOPQ macros and operator setters', () => {
     const full = loudness(0);
     expect(full).toBeGreaterThan(0.01);
     expect(loudness(64)).toBeLessThan(full / 10);   // 64 steps of 0.75 dB
+  });
+
+  it('the level of one key leaves the other sounding key as it was', async () => {
+    const { m, memory } = await loadChip();
+    const render = (play: (chip: Chip) => void): number[] => {
+      const chip = new m.YMOPQSynth();
+      chip.initialize(48000);
+      play(chip);
+      const l = m._malloc(512), r = m._malloc(512);
+      const out: number[] = [];
+      for (let block = 0; block < 90; block++) {
+        chip.process(l, r, 128);
+        out.push(...new Float32Array(memory.buffer, l, 128));
+      }
+      return out;
+    };
+    const rms = (x: number[]) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+    const alone = render((c) => c.noteOn(57, 127));
+    const both = render((c) => { c.noteOn(57, 127); c.noteOn(64, 127); });
+    const lowered = render((c) => { c.noteOn(57, 127); c.noteOn(64, 127); c.setNoteVolume(64, 0); });
+    const distance = (x: number[]) => rms(x.map((v, i) => v - alone[i])) / rms(alone);
+    expect(distance(both)).toBeGreaterThan(0.3);
+    expect(distance(lowered)).toBeLessThan(0.01);
   });
 });

@@ -10,6 +10,7 @@ import { SongSeparationStage } from '../songSeparation';
 import { connectAudio } from './connectAudio';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { endWorklet } from '../audio/endWorklet';
+import { releaseToneNote } from './toneNoteCut';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
 
 // Voice state type (mirrors ToneEngine.ts interface)
@@ -572,7 +573,7 @@ export function releaseVoice(voice: VoiceState, time: number): void {
     // A DevilboxSynth takes (note?, time?). Tone's triggerRelease(time) put the time in the note slot:
     // a DX7 received noteOff 84.13, never released the real note, and the voice kept sounding.
     voice.instrument.triggerRelease?.(undefined, time);
-  } else if ((voice.instrument as any).triggerRelease) (voice.instrument as any).triggerRelease(time);
+  } else releaseToneNote(voice.instrument, voice.note, time);
 }
 
 /** An IT voice filters through a raw worklet node, which has no dispose(): every note left one running. */
