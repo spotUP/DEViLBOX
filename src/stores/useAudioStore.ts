@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+import type { Draft } from 'immer';
 import type * as Tone from 'tone';
 import type { EffectConfig, AudioEffectType as EffectType } from '@typedefs/instrument';
 import type { ToneEngine } from '@engine/ToneEngine';
@@ -14,6 +15,17 @@ import { getDefaultEffectWet } from '@engine/factories/EffectFactory';
 import { createBatchedSet } from '@/utils/batchedSet';
 import { withUniqueEffectIds } from './instrument/effectsChainOps';
 import { targetsChannels } from '@engine/tone/sidechainKey';
+
+/** The Master FX quick switch, remembered in this browser: off stays off over reloads and songs (owner, 2026-12-27). */
+const MASTER_FX_OFF_KEY = 'devilbox-master-fx-off';
+
+function loadMasterFxOff(): boolean {
+  try {
+    return localStorage.getItem(MASTER_FX_OFF_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 interface AudioStore {
   // State
@@ -83,7 +95,7 @@ export function repairNonFiniteEffectValues(effect: EffectConfig): EffectConfig 
 
 export const useAudioStore = create<AudioStore>()(
   immer((set, get) => {
-    const batch = createBatchedSet<AudioStore>(set as any);
+    const batch = createBatchedSet<Draft<AudioStore>>(set);
 
     return {
     // Initial state
@@ -104,7 +116,7 @@ export const useAudioStore = create<AudioStore>()(
     fftNode: null,
     toneEngineInstance: null,
     masterEffects: [],
-    masterEffectsBypassed: false,
+    masterEffectsBypassed: loadMasterFxOff(),
     presetGainCompensationDb: 0,
 
     // Actions
@@ -195,7 +207,10 @@ export const useAudioStore = create<AudioStore>()(
       }),
 
     // Engine rebuild handled by the views' useEffect on their master chain key.
-    setMasterEffectsBypassed: (bypassed) => set((state) => { state.masterEffectsBypassed = bypassed; }),
+    setMasterEffectsBypassed: (bypassed) => {
+      set((state) => { state.masterEffectsBypassed = bypassed; });
+      try { localStorage.setItem(MASTER_FX_OFF_KEY, String(bypassed)); } catch { /* storage blocked: kept for this visit */ }
+    },
 
     setMasterLimiterEnabled: (enabled) => {
       const engine = get().toneEngineInstance;

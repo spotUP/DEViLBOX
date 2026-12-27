@@ -15,6 +15,7 @@ import { FX_PRESETS, type FxPreset, type FxTag } from '@/constants/fxPresets';
 import { AVAILABLE_EFFECTS, type AvailableEffect } from '@/constants/unifiedEffects';
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
 import { useAudioStore } from '@/stores/useAudioStore';
+import { MasterFxSwitch } from '@components/effects/MasterFxSwitch';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useMasterFxUserPresetStore, type UserMasterFxPreset } from '@/stores/useMasterFxUserPresetStore';
 import type { EffectConfig, AudioEffectType } from '@typedefs/instrument';
@@ -80,17 +81,19 @@ export const DJFxQuickPresets: React.FC = () => {
   const masterEffects = useAudioStore((s) => s.masterEffects);
   const setMasterEffects = useAudioStore((s) => s.setMasterEffects);
   const addMasterEffectConfig = useAudioStore((s) => s.addMasterEffectConfig);
+  const effectsOff = useAudioStore((s) => s.masterEffectsBypassed);
   const user = useAuthStore((s) => s.user);
 
-  // Reset search/filter when dropdown closes
+  // Every close goes through here, so the list always opens unfiltered
+  const closeMenu = useCallback(() => {
+    setIsOpen(false);
+    setSearchQuery('');
+    setActiveTag(null);
+  }, []);
+
+  // Focus search input when opened
   useEffect(() => {
-    if (!isOpen) {
-      setSearchQuery('');
-      setActiveTag(null);
-    } else {
-      // Focus search input when opened
-      requestAnimationFrame(() => searchInputRef.current?.focus());
-    }
+    if (isOpen) requestAnimationFrame(() => searchInputRef.current?.focus());
   }, [isOpen]);
 
   // Filter presets by search query and active tag
@@ -149,9 +152,11 @@ export const DJFxQuickPresets: React.FC = () => {
       // activePresetName is derived from masterEffects via fingerprint match,
       // so setting the effects is enough — the button updates itself.
       setMasterEffects(newEffects, gainCompensationDb);
-      setIsOpen(false);
+      // A preset chosen by hand is meant to be heard: the remembered switch goes on with it.
+      useAudioStore.getState().setMasterEffectsBypassed(false);
+      closeMenu();
     },
-    [setMasterEffects],
+    [setMasterEffects, closeMenu],
   );
 
   const applyFactoryPreset = useCallback(
@@ -186,13 +191,14 @@ export const DJFxQuickPresets: React.FC = () => {
 
   const clearPresets = useCallback(() => {
     setMasterEffects([], 0);
-    setIsOpen(false);
-  }, [setMasterEffects]);
+    closeMenu();
+  }, [setMasterEffects, closeMenu]);
 
   // ── Add individual effect from unified registry ───────────────────────
   const handleAddEffect = useCallback(
     (availableEffect: AvailableEffect) => {
       addMasterEffectConfig(buildEffectConfigFromAvailable(availableEffect, DYNAMICS_EFFECTS.has((availableEffect.type as AudioEffectType) || 'Distortion') ? 100 : 50));
+      useAudioStore.getState().setMasterEffectsBypassed(false);
       // activePresetName auto-recomputes from the new masterEffects chain.
       // Don't close — let user add multiple effects
     },
@@ -207,11 +213,11 @@ export const DJFxQuickPresets: React.FC = () => {
       if (!target) return;
       if (wrapperRef.current?.contains(target)) return;
       if (menuRef.current?.contains(target)) return;
-      setIsOpen(false);
+      closeMenu();
     };
     document.addEventListener('pointerdown', handler);
     return () => document.removeEventListener('pointerdown', handler);
-  }, [isOpen]);
+  }, [isOpen, closeMenu]);
 
   // Compute portal position from the trigger button's bounding rect
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -230,23 +236,24 @@ export const DJFxQuickPresets: React.FC = () => {
   // ── Render ─────────────────────────────────────────────────────────────
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div ref={wrapperRef} className="relative flex items-center gap-1">
       {/* Trigger button */}
       <Button
         ref={buttonRef}
         variant="ghost"
         size="md"
-        className={activePresetName ? 'btn-on' : ''}
-        onClick={() => setIsOpen(!isOpen)}
+        className={activePresetName && !effectsOff ? 'btn-on' : ''}
+        onClick={() => (isOpen ? closeMenu() : setIsOpen(true))}
       >
         <span
           className="truncate max-w-[180px]"
-          title={activePresetName ?? 'No preset — click to load FX presets'}
+          title={effectsOff ? `Master effects are off${activePresetName ? ` (${activePresetName})` : ''}. Turn the switch on, or choose a preset, to hear them` : activePresetName ?? 'No preset, click to load effect presets'}
         >
-          {activePresetName || 'FX Presets'}
+          {effectsOff ? 'Effects off' : activePresetName || 'FX Presets'}
         </span>
         <ChevronDown size={12} className={`shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </Button>
+      <MasterFxSwitch onEmptyChain={() => setIsOpen(true)} />
 
       {/* Dropdown menu — rendered via portal so parent overflow:hidden can't clip it */}
       {isOpen && createPortal(

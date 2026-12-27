@@ -18,6 +18,7 @@ import { decompressProject } from '@/lib/projectCompression';
 import { applySong } from '@/lib/song/applySong';
 import { instrumentChannelUsage } from '@/lib/song/instrumentChannelUsage';
 import { reopenSavedSong } from '@/lib/song/savedSong';
+import { useAudioStore } from '@/stores/useAudioStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import type { OfflinePage } from './offlinePage';
@@ -47,7 +48,8 @@ export async function renderSong(
   let refusal: string | null = null;
   useNotificationStore.subscribe((state) => { refusal ??= state.notifications.find((n) => n.type === 'error')?.message ?? null; });
   await applySong({ ...song, engine: { ...song.engine, projectDocument: true } }, 'project');
-  // The listener's own fader and mute belong to the tracker, not to the record.
+  // The listener's own fader, mute and Master FX switch belong to the tracker, not to the record.
+  useAudioStore.setState({ masterEffectsBypassed: false });
   engine.setMasterVolume(0);
   engine.setMasterMute(false);
 

@@ -99,3 +99,26 @@ describe('Auto effects and a song with master effects of its own', () => {
     expect(gain()).toBe(3);
   });
 });
+
+describe('Auto effects off and a song with master effects of its own', () => {
+  beforeEach(() => {
+    useAutoFxStore.getState().setEnabled(false);
+    useAudioStore.getState().setMasterEffects([], 0);
+  });
+
+  it('they leave with the song, an effect the user added stays', async () => {
+    await open('project', { masterEffects: [fx('song-eq')], masterGainCompensationDb: 3 });
+    expect(own()).toEqual(['song-eq']);
+    useAudioStore.getState().addMasterEffect('Chorus');
+    await open('import');
+    expect(chain().map((e) => e.type)).toEqual(['Chorus']);
+    expect(gain()).toBe(0);
+  });
+
+  it('a chain the user made is kept by an import', async () => {
+    useAudioStore.getState().setMasterEffects([fx('mine', 'Chorus')], 2.5);
+    await open('import');
+    expect(own()).toEqual(['mine']);
+    expect(gain()).toBe(2.5);
+  });
+});

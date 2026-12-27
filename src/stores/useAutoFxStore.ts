@@ -37,6 +37,8 @@ interface AutoFxStore {
   saved: AutoFxSnapshot | null;
   /** Make-up gain (dB) of the master effects the loaded song brought while Auto was on; null when it brought none. */
   songGainDb: number | null;
+  /** Ids of the master effects the loaded song brought: they leave with it, also while Auto is off. */
+  songFxIds: string[];
   setEnabled: (on: boolean) => void;
 }
 
@@ -169,6 +171,7 @@ export const useAutoFxStore = create<AutoFxStore>()(
       enabled: false,
       saved: null,
       songGainDb: null,
+      songFxIds: [],
       setEnabled: (on) => {
         if (on === get().enabled) return;
         if (on) {
@@ -223,6 +226,7 @@ export function restoreSongChain(effects: EffectConfig[], gainCompensationDb?: n
   const { enabled, saved } = useAutoFxStore.getState();
   const own = ownEffects(effects);
   const hasAuto = own.length < effects.length;
+  if (!sameSession) useAutoFxStore.setState({ songFxIds: own.map((e) => e.id) });
   if (enabled) {
     if (!sameSession) {
       // A gain saved with an auto chain was measured for that chain, not for the song's own effects.
@@ -244,11 +248,16 @@ export function restoreSongChain(effects: EffectConfig[], gainCompensationDb?: n
   }
 }
 
-/** A song without a master chain of its own was loaded: with Auto on, the previous song's effects leave. */
+/** A song without a master chain of its own was loaded: the effects the previous song brought leave. With Auto on every effect but the automatic ones does; with Auto off the user's own stay. */
 export function dropPreviousSongChain(): void {
-  const { enabled, songGainDb } = useAutoFxStore.getState();
-  if (!enabled) return;
+  const { enabled, songGainDb, songFxIds } = useAutoFxStore.getState();
   const audio = useAudioStore.getState();
+  useAutoFxStore.setState({ songFxIds: [] });
+  if (!enabled) {
+    const kept = audio.masterEffects.filter((e) => !songFxIds.includes(e.id));
+    if (kept.length < audio.masterEffects.length) audio.setMasterEffects(kept);
+    return;
+  }
   const auto = audio.masterEffects.filter((e) => e.id?.startsWith(AUTO_ID));
   if (auto.length < audio.masterEffects.length) {
     audio.setMasterEffects(auto, audio.presetGainCompensationDb - (songGainDb ?? 0));

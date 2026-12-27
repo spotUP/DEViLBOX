@@ -11,7 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Columns2, Library, Mic, SlidersVertical } from 'lucide-react';
 import { useUIStore } from '@stores';
-import { useAudioStore, selectMasterFxSwitchOn } from '@stores/useAudioStore';
+import { useAudioStore } from '@stores/useAudioStore';
 import { masterFxButtonState } from '@/lib/audio/masterFxButtonState';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useMixerStore } from '@stores/useMixerStore';
@@ -27,7 +27,7 @@ import { hasOwnGridEditor, trackerViewFits } from '@lib/formats/songCapabilities
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Fader } from '@components/controls/Fader';
-import { Toggle } from '@components/controls/Toggle';
+import { MasterFxSwitch } from '@components/effects/MasterFxSwitch';
 import { SongTimeReadout } from './FT2Toolbar/SongTimeReadout';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { GROOVE_TEMPLATES } from '@typedefs/audio';
@@ -80,8 +80,6 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   // DOM-only: UI store for view-mode switching and groove dialog command
   const modalOpen = useUIStore(s => s.modalOpen);
   const masterFxBypassed = useAudioStore(s => s.masterEffectsBypassed);
-  const setMasterFxBypassed = useAudioStore(s => s.setMasterEffectsBypassed);
-  const masterFxSwitchOn = useAudioStore(selectMasterFxSwitchOn);
   const libraryOpen = usePatternLibraryStore((st) => st.panelOpen);
   const mixerOpen = useMixerStore((s) => s.domPanelVisible);
   const splitOpen = useSplitPatternStore((s) => s.open);
@@ -92,12 +90,15 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const dialogOpen = useUIStore(s => s.dialogOpen);
   const closeDialogCommand = useUIStore(s => s.closeDialogCommand);
 
-  // Handle groove-settings dialog command from keyboard shortcuts
+  // Handle groove-settings dialog command from keyboard shortcuts. The command is
+  // cleared at once (here and in TrackerView), so the open dialog is kept locally.
+  const [lastDialogCommand, setLastDialogCommand] = useState<typeof dialogOpen>(null);
+  if (dialogOpen !== lastDialogCommand) {
+    setLastDialogCommand(dialogOpen);
+    if (dialogOpen === 'groove-settings') setShowGrooveSettings(true);
+  }
   useEffect(() => {
-    if (dialogOpen === 'groove-settings') {
-      setShowGrooveSettings(true);
-      closeDialogCommand();
-    }
+    if (dialogOpen === 'groove-settings') closeDialogCommand();
   }, [dialogOpen, closeDialogCommand]);
 
   const caps = useSongCapabilities();
@@ -166,15 +167,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         >
           {masterFx.label}
         </Button>
-        <Toggle
-          label="Master effects"
-          hideLabel
-          size="sm"
-          value={masterFxSwitchOn}
-          // Empty chain: nothing to switch on, so open the panel to add an effect.
-          onChange={(on) => { if (!masterFxSwitchOn && !masterFxBypassed) { useUIStore.getState().openModal('masterFx'); } else { setMasterFxBypassed(!on); } }}
-          title={masterFxBypassed ? 'Master effects bypassed, click to turn them back on' : masterFxSwitchOn ? 'Master effects on, click to bypass' : 'No master effects, click to add one'}
-        />
+        <MasterFxSwitch onEmptyChain={() => useUIStore.getState().openModal('masterFx')} />
 
         {/* Channel Selector (grid and piano roll views) */}
         {(viewMode === 'grid' || viewMode === 'pianoroll') && (

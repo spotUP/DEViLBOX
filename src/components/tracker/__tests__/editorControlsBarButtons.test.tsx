@@ -27,6 +27,8 @@ vi.mock('@hooks/views/useEditorControls', () => ({
 }));
 
 import { EditorControlsBar } from '../EditorControlsBar';
+import { useAudioStore } from '@stores/useAudioStore';
+import { useUIStore } from '@stores/useUIStore';
 
 afterEach(cleanup);
 
@@ -55,5 +57,17 @@ describe('EditorControlsBar uses the design-system Button', () => {
     expect(screen.queryByText('Cleanup')).toBeNull();
     expect(screen.queryByTitle('Toggle Advanced Edit Panel')).toBeNull();
     expect(handleToggleRecord).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the Master FX switch with an empty chain', () => {
+  it.each([true, false])('one click turns it on and opens the panel to add an effect (remembered off: %s)', (off) => {
+    useAudioStore.getState().setMasterEffects([], 0);
+    useAudioStore.getState().setMasterEffectsBypassed(off);
+    useUIStore.getState().closeModal();
+    render(<EditorControlsBar viewMode="tracker" onViewModeChange={() => {}} gridChannelIndex={0} onGridChannelChange={() => {}} onToggleVoicePanel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Master effects' }));
+    expect(useAudioStore.getState().masterEffectsBypassed).toBe(false);
+    expect(useUIStore.getState().modalOpen).toBe('masterFx');
   });
 });
