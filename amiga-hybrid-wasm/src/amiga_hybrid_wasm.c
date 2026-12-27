@@ -43,6 +43,14 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define HV_VOLUME 132u
 #define EFFECT_PARAMS 0x80u
 #define HV_KIND 0x48u
+#define HV_POS 20u /* of a subtractive voice: the phases, their steps in HV_STEP and HV_STEP2 */
+#define HV_FRAC 24u
+#define HV_STEP 28u
+#define HV_END 32u
+#define HV_LOOP 36u
+#define HV_STEP2 HV_LOOP
+#define HV_CHARGE 92u /* of an acid voice: empties while the voice is off */
+#define PATCH_GLIDE 19u
 #define HV_GLIDEFROM 0x4Eu
 #define HV_GLIDE 0x54u
 #define HV_PENV 0x58u
@@ -69,6 +77,15 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define STATE_VOWEL 1976 /* ran_vowel */
 #define STATE_FROZEN 2044 /* ran_frozenDirect: five counters */
 #define MOVE_CARRY 0x3E2Eu /* move.w hs_carry(a6),d7: behind the last voice of a slice */
+/* Places of the core where a chase turns off or takes note, see skip_mixing. */
+#define TST_ON 0x4A6Au /* tst.w hv_on(a2), then a branch, */
+#define MOVE_CHARGE 0x202Au /* move.l hv_charge(a2),d0 and 10 bytes on bra.w to the next voice */
+#define ADD_KIND 0xD06Au /* add.w hv_kind(a2),d0: the control work of a sounding voice is done, its samples come next */
+#define MOVE_BUS 0x322Eu /* move.w hs_carry(a6),d1 and lea hs_sendbus(a6),a1: the buses are cleared next */
+#define LEA_A1 0x43EEu
+#define LEA_VOICES (0x45EE0000u | VOICES) /* lea hs_voices(a6),a2: 4 bytes behind the bsr.w that follows the clearing */
+#define CMP_FROZEN 0x0C69u /* cmp.w #KIND_FROZEN,hv_kind(a1): a note has started its voice afresh */
+#define TST_CAPTURE 0x4AAEu /* tst.l hs_capture(a6), beq.s, bsr.w, bra.w behind the output work: all voices are done */
 #define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
 
 static uint32_t g_work, g_state, g_out, g_length;
@@ -84,6 +101,20 @@ static int g_order, g_row;         /* the song position at its end */
 static int g_making, g_slices, g_cost;
 static double g_owed;              /* slices this call should have made */
 static unsigned char g_changed[8 * 64]; /* frames of the wavetables that have new levels and wait for the builder */
+/* A start in the middle of the song, see hy_wasm_seek. */
+enum { AT_PLACE, FIRST, SOUND, LOOK, TICKS }; /* g_chase; it goes LOOK, TICKS, SOUND, FIRST */
+#define KEEP_BLOCKS 32     /* the last ones are mixed, to fill the filters and the echoes */
+#define MOST_BLOCKS 60000  /* 20 minutes */
+#define CHASE_SLICES 150   /* per call of render(): awake.hyb 20/5 takes 1027 calls at 100, 2.7 s of silence */
+#define CHARGE_BLOCKS 250  /* an accent of an acid voice is forgotten by then */
+#define NOTES_KEPT 0x10000u
+static int g_chase, g_to_order, g_to_row, g_blocks, g_sound_blocks, g_there;
+static uint32_t g_next;    /* where the mixer goes on to the next voice */
+static struct { uint16_t block; uint8_t track, acid; } g_note[NOTES_KEPT]; /* the last notes that start a voice afresh */
+static uint32_t g_notes;
+static int g_from[256];    /* the block from which the control work of a track counts */
+static int g_keep_at;
+static struct { int blocks; unsigned char work[VOICES + 255 * VOICE_SIZE]; } g_keep;
 static int g_ran, g_build, g_extra; /* slices of the last call, of the dearest frame, and of the frame before this block */
 
 #define SCOPES 32
@@ -238,20 +269,82 @@ static void count_voice(uint32_t voice) {
   if (kind == KIND_ACID) g_count[COUNT_ACID_SENT] += count;
 }
 
+/* What the sample loops do to a voice besides its sound: its place moves on, and a sample without a loop ends.
+ * shortcut: the phases of unison, wavetable and acid oscillators stay, and a noise voice stands elsewhere in its random
+ * series (the core draws a new place every slice of control work). Compute them if a start must match bit for bit. */
+static void pass_voice(uint32_t voice) {
+  const uint32_t kind = ah_rd16(voice + HV_KIND), count = ah_rd16(g_work + HS_COUNT), step = ah_rd32(voice + HV_STEP);
+  if (kind == KIND_ACID) return;
+  if (kind == KIND_SYNTH) {
+    ah_wr32(voice + HV_POS, ah_rd32(voice + HV_POS) + count * step);
+    ah_wr32(voice + HV_FRAC, ah_rd32(voice + HV_FRAC) + count * ah_rd32(voice + HV_STEP2));
+    return;
+  }
+  const uint64_t end = (uint64_t)ah_rd32(voice + HV_END) << 16, loop = (uint64_t)ah_rd32(voice + HV_LOOP) << 16;
+  uint64_t at = (uint64_t)ah_rd32(voice + HV_POS) << 16 | ah_rd16(voice + HV_FRAC);
+  for (uint32_t n = 0; n < count; n++, at += step) {
+    while (at >= end && loop) at -= loop;
+    if (at >= end) { ah_wr16(voice, 0); break; }
+  }
+  ah_wr32(voice + HV_POS, (uint32_t)(at >> 16));
+  ah_wr16(voice + HV_FRAC, (uint16_t)at);
+}
+
+/* Does the control work of this track change what is heard at the place? */
+static int counts(uint32_t track) {
+  const uint32_t voice = g_work + VOICES + track * VOICE_SIZE;
+  return g_chase == TICKS && g_blocks >= g_from[track] && (ah_rd16(voice) || ah_rd32(voice + HV_CHARGE) >> 7);
+}
+
+/* On the way to a place far off the core runs its ticks as ever, and the control work, envelopes included, of the voices
+ * that count, but jumps over the clearing of the buses, the sample loops, the effects and the output. */
+static void skip_mixing(uint32_t addr, uint32_t ppc) {
+  if (addr < g_work || addr >= g_out) return; /* the core reads its own code */
+  const uint32_t at = addr - (g_work + VOICES), op = ah_rd16(ppc);
+  if (op == MOVE_BUS && addr == g_work + HS_CARRY && ah_rd16(ppc + 4) == LEA_A1) {
+    static uint32_t voices; /* the core is the same for every song */
+    if (!voices) for (voices = ppc; ah_rd32(voices) != LEA_VOICES;) voices += 2;
+    m68k_set_reg(M68K_REG_PC, voices - 4);
+  } else if (op == TST_ON && ah_rd16(ppc + 6) == MOVE_CHARGE) {
+    uint32_t track = at / VOICE_SIZE;
+    g_next = ppc + 18 + (uint32_t)(int16_t)ah_rd16(ppc + 18);
+    if (at == 0 && ah_rd16(g_state + STATE_ORDER) == g_to_order && ah_rd16(g_state + STATE_ROW) == g_to_row) g_there = 1;
+    if (counts(track)) return;
+    while (++track < (uint32_t)g_tracks && !counts(track)) {}
+    const int none = track >= (uint32_t)g_tracks;
+    m68k_set_reg(M68K_REG_A2, g_work + VOICES + (none ? (uint32_t)g_tracks - 1 : track) * VOICE_SIZE);
+    m68k_set_reg(M68K_REG_PC, none ? g_next : ppc);
+  } else if (op == ADD_KIND && at % VOICE_SIZE == HV_KIND) {
+    pass_voice(addr - HV_KIND);
+    m68k_set_reg(M68K_REG_PC, g_next);
+  } else if (op == CMP_FROZEN && g_chase == LOOK && at % VOICE_SIZE == HV_KIND) {
+    /* A glide starts from what the control work made of the note before: such a note does not count as afresh. */
+    const uint32_t voice = addr - HV_KIND, kind = ah_rd16(addr);
+    if ((kind == KIND_SYNTH || kind == KIND_FROZEN) && ah_ram[voice + HV_PATCH + PATCH_GLIDE]) return;
+    const uint32_t n = g_notes++ % NOTES_KEPT;
+    g_note[n].block = (uint16_t)g_blocks;
+    g_note[n].track = (uint8_t)(at / VOICE_SIZE);
+    g_note[n].acid = kind == KIND_ACID;
+  } else if (op == TST_CAPTURE && ah_rd16(ppc + 6) == 0x6100 && ah_rd16(ppc + 10) == 0x6000) {
+    m68k_set_reg(M68K_REG_PC, ppc + 12 + (uint32_t)(int16_t)ah_rd16(ppc + 12));
+  }
+}
+
 /* The core reads the volume of a voice just before it adds that voice to the bus, and hs_carry into d7 behind the last one.
  * A muted track reads volume 0 where its gain is made: it plays on unheard, sends included.
  * shortcut: mask and scopes reach tracks 1 to 32, widen them when a song has more. */
 static int read16(uint32_t addr, uint32_t ppc, uint16_t *v) {
+  if (g_chase >= LOOK) { skip_mixing(addr, ppc); return 0; }
   const uint32_t at = addr - (g_work + VOICES + HV_VOLUME);
   if (at < (uint32_t)g_tracks * VOICE_SIZE && at % VOICE_SIZE == 0 && ah_rd16(ppc) == MULU_VOLUME) {
-    voice_ends();
+    if (g_chase < SOUND) voice_ends(); /* unheard: no scopes, no costs */
     g_voice = (int)(at / VOICE_SIZE);
-    count_voice(addr - HV_VOLUME);
+    if (g_chase < SOUND) count_voice(addr - HV_VOLUME);
     if (g_voice >= SCOPES || g_mask >> g_voice & 1) return 0;
     *v = 0;
     return 1;
   }
-  if (addr == g_work + HS_CARRY && ah_rd16(ppc) == MOVE_CARRY) {
+  if (g_chase < SOUND && addr == g_work + HS_CARRY && ah_rd16(ppc) == MOVE_CARRY) {
     voice_ends();
     memset(g_bus, 0, sizeof g_bus); /* the core clears the bus for the next slice */
     g_voice = -1;
@@ -313,7 +406,7 @@ const char *hy_wasm_check(const unsigned char *file, unsigned long length) { ret
 /* Loads a song from its start. 0, or -1 refused by the validator, -2 too large, -3 the core did not answer. */
 int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate) {
   static const AhHooks hooks = {read16, NULL, NULL, NULL};
-  g_loaded = g_making = 0;
+  g_loaded = g_making = g_chase = 0;
   if (hy_validate(file, length)) return -1;
   if (length > AH_RAM_SIZE - SONG - STACK_SIZE) return -2;
   ah_reset(sampleRate);
@@ -428,25 +521,105 @@ int hy_wasm_replace(const unsigned char *file, unsigned long length) {
   return g_loaded ? 0 : -2;
 }
 
-/* order -1: the song stops, its voices go on */
-void hy_wasm_set_pos(int order, int row) {
-  finish_block();
-  if (order >= (int)w16(ah_ram + SONG + 0x14)) order = row = 0; /* the order list got shorter: the core would stop */
-  if (g_loaded) call(HY_SET_POS, g_work, 0, (uint32_t)order, (uint32_t)row, 0);
-}
-
-/* Play from a position as a song just loaded would: no note, echo or block of the old place sounds on. */
-void hy_wasm_seek(int order, int row) {
-  finish_block();
-  if (!g_loaded) return;
+static void from_start(void) {
   memset(ah_ram + g_work, 0, g_out - g_work);
   call(HY_INIT, SONG, g_work, 0, 0, 0);
   call(HY_WAVE_ATTACH, g_work, g_waves, 0, 0, 0);
   call(HY_FREEZE_ATTACH, g_work, g_frozen, 0, 0, 0);
-  hy_wasm_set_pos(order, row);
+}
+
+static void keep(void) {
+  g_keep.blocks = g_blocks;
+  memcpy(g_keep.work, ah_ram + g_work, VOICES + (uint32_t)g_tracks * VOICE_SIZE);
+}
+
+/* At the place: its row starts with the next block. */
+static void arrive(void) {
+  g_chase = AT_PLACE;
   g_making = 0;
+  g_order = g_to_order;
+  g_row = g_to_row;
+  call(HY_SET_POS, g_work, 0, (uint32_t)g_to_order, (uint32_t)g_to_row, 0);
   g_phase = g_block;
+  g_owed = 0;
   forget_counts();
+}
+
+/* The way is known now. A track counts from its last fresh note before the mixed blocks, or from the start of the song. */
+static void look_back(void) {
+  const uint32_t kept = g_notes < NOTES_KEPT ? g_notes : NOTES_KEPT;
+  g_keep_at = g_blocks > KEEP_BLOCKS ? g_blocks - KEEP_BLOCKS : 0;
+  memset(g_from, 0, sizeof g_from);
+  for (uint32_t i = g_notes - kept; i != g_notes; i++) {
+    const uint32_t n = i % NOTES_KEPT;
+    if (g_note[n].block + (g_note[n].acid ? CHARGE_BLOCKS : 0) < g_keep_at) g_from[g_note[n].track] = g_note[n].block;
+  }
+}
+
+static void set_out(int chase) {
+  from_start();
+  g_making = g_blocks = g_order = g_there = 0;
+  g_chase = chase;
+  keep();
+}
+
+/* One slice of the way to the place. */
+static void chase_step(void) {
+  if (g_making == MIXING || g_making == BUILDING) { advance(); return; }
+  if (!g_loaded) { g_chase = AT_PLACE; return; }
+  if (g_chase == FIRST) { g_chase = AT_PLACE; return; } /* its block is ready */
+  if (g_making == READY && g_chase == SOUND) g_sound_blocks--;
+  if (g_making == READY && g_chase >= LOOK) {
+    const int order = ah_rd16(g_state + STATE_ORDER);
+    if (g_there && g_chase == LOOK) {
+      look_back();
+      set_out(TICKS);
+    } else if (g_there) {
+      /* The effect lines are still empty: nothing sounded. So the voices and the head are all there is to take back. */
+      memcpy(ah_ram + g_work, g_keep.work, VOICES + (uint32_t)g_tracks * VOICE_SIZE);
+      g_sound_blocks = g_blocks - g_keep.blocks;
+      g_chase = SOUND;
+    } else if (order < g_order || ++g_blocks > MOST_BLOCKS) { /* it goes round without the place */
+      from_start();
+      arrive();
+      return;
+    } else {
+      g_order = order;
+      if (g_chase == TICKS && g_blocks == g_keep_at) keep();
+    }
+  }
+  g_making = 0;
+  if (g_chase == SOUND && g_sound_blocks <= 0) {
+    arrive();
+    g_chase = FIRST; /* the first block is dear too */
+    begin_block();
+  } else begin_mix();
+}
+
+/* order -1: the song stops, its voices go on */
+void hy_wasm_set_pos(int order, int row) {
+  finish_block();
+  if (g_chase > FIRST) { from_start(); arrive(); }
+  g_chase = AT_PLACE;
+  if (order >= (int)w16(ah_ram + SONG + 0x14)) order = row = 0; /* the order list got shorter: the core would stop */
+  if (g_loaded) call(HY_SET_POS, g_work, 0, (uint32_t)order, (uint32_t)row, 0);
+}
+
+/* Play from a position as the song itself gets there: the notes held since earlier rows, the instruments, volumes, tempo and
+ * parameters. No note, echo or block of the old place sounds on. The song runs from its start twice without sound: first only
+ * its ticks, to find the last fresh note of each track, then with the control work from those notes on. The last two thirds
+ * of a second are mixed unheard. render() is silent on the way and shares the work out over its calls: the audio thread must
+ * not stall. */
+void hy_wasm_seek(int order, int row) {
+  finish_block();
+  if (!g_loaded) return;
+  if (order < 0 || order >= (int)w16(ah_ram + SONG + 0x14)) order = row = 0;
+  g_to_order = order;
+  g_to_row = row;
+  if (!order && !row) { from_start(); arrive(); return; }
+  g_notes = 0;
+  memset(g_view, 0, sizeof g_view);
+  set_out(LOOK);
 }
 
 /* track from 0, instrument from 1, note 1-96, volume 0-64 */
@@ -465,6 +638,11 @@ void hy_wasm_note_off(int track) {
 /* `frames` stereo pairs at the output rate; the frames made. */
 int hy_wasm_render(float *out, int frames) {
   if (!g_loaded) return 0;
+  if (g_chase) {
+    for (int n = 0; g_chase && n < CHASE_SLICES; n++) chase_step();
+    memset(out, 0, (size_t)frames * 2 * sizeof *out);
+    return g_loaded ? frames : 0;
+  }
   const double step = AH_PAULA_HZ / g_period / g_rate;
   for (int n = 0; n < frames; n++) {
     double left = 0, right = 0, need = step;
@@ -503,12 +681,13 @@ int hy_wasm_render(float *out, int frames) {
 }
 
 /* The order and row at the end of the block that sounds. */
-int hy_wasm_order(void) { return g_loaded ? g_order : -1; }
-int hy_wasm_row(void) { return g_loaded ? g_row : -1; }
+int hy_wasm_order(void) { return !g_loaded ? -1 : g_chase ? g_to_order : g_order; }
+int hy_wasm_row(void) { return !g_loaded ? -1 : g_chase ? g_to_row : g_row; }
 
 /* One block exactly as the core leaves it, 4 x block bytes, for the comparison
  * with the Musashi reference (tests). Not to be mixed with render(). */
 int hy_wasm_mix_block(unsigned char *out) {
+  while (g_chase) chase_step();
   if (!g_loaded) return 0;
   if (!g_making) begin_block();
   finish_block();
