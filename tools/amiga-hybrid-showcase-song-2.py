@@ -43,6 +43,9 @@ peak for 270 to 350 ms of a 537 ms beat (a clipped, flat block), 20 dB down only
 short. The long 808 is dropped. The kick is now a tight, dry machine hit that is gone before the bass note two rows after
 the beat (HALO_KICK, made by tools/amiga-hybrid-halo-kicks.py from the kit's own kick); the bass fills the space behind it.
 
+Eighth version, after "the frozen chords could be a little further back": pad and stab levels lowered (PAD byte 0 from 64
+to 45, STAB byte 0 from 156 to 110), measured 2.1 to 2.7 dB in the mix. Passed by ear as mix round 7.
+
 Bars: 0 intro, 8 hook, 24 verse (half time), 40 build, 44 drop, 52 break (two bars of tails, then bell, one pad voice,
 the low voice), 64 build, 68 last hook, 76 peak (both voices together, lead an octave up), 84 way out.
 
@@ -75,7 +78,7 @@ bar = lambda n: n * BAR
 # lead's delay send 100 to 56 (a send byte is the level of the first echo: byte / 256 of the dry line, so 13 dB under it, was 8), both
 # feedbacks lower (110 to 80, 100 to 75), the kick ducks pads, bass and stab deeper (140 to 175), and the drums are up by about 2 dB
 # in level only: the kit itself is the approved one and is not touched.
-PAD = {0: 64, 5: 80, 6: 200, 8: 60, 10: 255, 11: 110, 12: 2, 13: 0, 14: 128, 20: 2, 21: 100, 22: 90, 26: 255, 28: 128, 30: 50, 33: 30, 37: 7, 38: 90, 39: 255}
+PAD = {0: 45, 5: 80, 6: 200, 8: 60, 10: 255, 11: 110, 12: 2, 13: 0, 14: 128, 20: 2, 21: 100, 22: 90, 26: 255, 28: 128, 30: 50, 33: 30, 37: 7, 38: 90, 39: 255}
 PADS = [{**PAD, 1: pan} for pan in (80, 128, 176)]
 # Distorted bass: three saws on one side, filter envelope and drive. No sends: it stays dry and close.
 BASS = {0: 18, 1: 128, 10: 255, 11: 10, 12: 6, 13: 0, 14: 128, 21: 110, 22: 110, 23: 110, 25: 45, 26: 40, 28: 128, 29: 210, 37: 3, 38: 35}
@@ -84,7 +87,7 @@ VOX = {0: 170, 4: 50, 5: 85, 6: 200, 8: 2, 10: 255, 11: 18, 13: 0, 14: 128, 26: 
 VOX_A = {**VOX, 1: 100, 30: 110, 44: 0, 47: 50}
 VOX_I = {**VOX, 0: 255, 1: 160, 30: 150, 44: 128, 47: 40}
 # Stab: seven saws, wide, low pass with a short envelope.
-STAB = {0: 156, 4: 75, 6: 150, 10: 255, 11: 30, 12: 2, 13: 0, 14: 128, 21: 170, 22: 60, 23: 70, 25: 60, 26: 90, 28: 128, 37: 7, 38: 55, 39: 255}
+STAB = {0: 110, 4: 75, 6: 150, 10: 255, 11: 30, 12: 2, 13: 0, 14: 128, 21: 170, 22: 60, 23: 70, 25: 60, 26: 90, 28: 128, 37: 7, 38: 55, 39: 255}
 # Bell: a sine, its phase moved by a second sine a twelfth above; the live volume envelope lets it ring out.
 # Softer (owner 2026-12-25: "the flat beepy instrument is a bit too harsch"; measured: of all channels the bell had the strongest
 # narrow peaks between 1 and 5 kHz, at 2.6, 3.3 and 3.95 kHz, 41 dB over the median of that range, and more level in them than in
