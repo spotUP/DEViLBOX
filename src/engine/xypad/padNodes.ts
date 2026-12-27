@@ -179,7 +179,7 @@ async function createLooperThen(ctx: AudioContext, program: PadProgram, recordFe
   };
 }
 
-async function createEffectNode(program: PadProgram, wet = 1): Promise<PadSlotNode> {
+async function createEffectNode(program: PadProgram, wet = program.wet ?? 1): Promise<PadSlotNode> {
   const type = program.effectType as EffectConfig['type'];
   const node = await buildEffect(`xy-pad-${program.id}`, type, program.parameters, wet);
   // The program's second effect, behind the first.

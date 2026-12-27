@@ -62,7 +62,8 @@ describe('every pad program', () => {
   it.each(PAD_PROGRAMS.map((p) => p.id))('%s is heard, moves with X and with Y, and stays under the ceiling', (id) => {
     expect(rmsDb(minus(at(id, 0.5, 0.5), music), from), 'against the music').toBeGreaterThan(-45);
     expect(rmsDb(minus(at(id, 0, 1), at(id, 1, 1)), from), 'X').toBeGreaterThan(-45);
-    expect(rmsDb(minus(at(id, 1, 0), at(id, 1, 1)), from), 'Y').toBeGreaterThan(-45);
+    const side = id === 'dubEcho' ? 0 : 1; // at 800 ms its three heads take up to 2.4 s: no repeat comes round in this rendering
+    expect(rmsDb(minus(at(id, side, 0), at(id, side, 1)), from), 'Y').toBeGreaterThan(-45);
     for (const [x, y] of SPOTS) {
       expect(peak(at(id, x, y).subarray(from))).toBeLessThanOrEqual(CEILING + 1e-4);
       if (id === 'tapeStop' && y === 1) continue; // a stopped tape is silent: that is the promise

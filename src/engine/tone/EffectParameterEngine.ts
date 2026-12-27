@@ -78,6 +78,21 @@ import { applyRebirthEffectParams, type RebirthParams } from '@engine/rebirtheff
 
 export const EFFECT_RAMP_TIME = 0.02;
 
+/** Tone.Chorus sets its depth by moving the delay lines in one step, which clicks. The same sums as its setter, as a glide. */
+function glideChorusDepth(chorus: Tone.Chorus, depth: number, seconds: number): void {
+  type Sweep = { _scaler: { _min: number; _max: number; _add: Tone.Signal; _mult: Tone.Signal } };
+  const inside = chorus as unknown as { _depth: number; _delayTime: number; _lfoL: Sweep; _lfoR: Sweep };
+  inside._depth = depth;
+  const at = chorus.context.currentTime;
+  const min = Math.max(inside._delayTime * (1 - depth), 0), max = inside._delayTime * (1 + depth);
+  for (const { _scaler: scaler } of [inside._lfoL, inside._lfoR]) {
+    scaler._min = min;
+    scaler._max = max;
+    scaler._add.rampTo(min, seconds, at);
+    scaler._mult.rampTo(max - min, seconds, at);
+  }
+}
+
 /**
  * Set an effect's wet level (0-1). Tone.js effects carry a wet Signal; the
  * custom WASM effects (SwedishChainsaw, MoogFilter, MVerb...) a plain number
@@ -129,7 +144,7 @@ export function applyEffectParametersDiff(
     case 'Chorus':
       if (node instanceof Tone.Chorus) {
         if ('frequency' in changed) node.frequency.rampTo(changed.frequency as number, R);
-        if ('depth' in changed) node.depth = changed.depth as number;
+        if ('depth' in changed) glideChorusDepth(node, changed.depth as number, R);
       }
       break;
 

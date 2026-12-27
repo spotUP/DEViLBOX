@@ -71,6 +71,11 @@ export interface PadProgram {
   space?: readonly [echo: number, reverb: number];
   /** Hz: a low pass behind the effect, for one whose highs fizz. */
   soften?: number;
+  /**
+   * How much of the first effect stands in its sound (0..1, default 1), where the effect is the beat between it and the
+   * plain sound: a phaser or a chorus alone only turns the phase, and nobody hears that.
+   */
+  wet?: number;
   /** Laid over the effect's default parameters (looper: fixed looper fields). */
   parameters: Record<string, number | string>;
   /** A second effect behind the first, in the same slot. `wet` (0..1, default 1) is how much of it lies over the first. */
@@ -133,29 +138,30 @@ export const PAD_PROGRAMS: PadProgram[] = [
     y: { param: 'speed', label: 'Stop at', min: 0.5, max: 0, unit: 'x' } },
   { id: 'halfSpeed', label: 'Half speed', group: 'loop', looper: 'tape', space: [0.25, 0.4], parameters: {},
     x: { param: 'glide', label: 'Slow down time', min: 1, max: 0.02, unit: 's' },
-    y: { param: 'speed', label: 'Speed', min: 1, max: 0.5, unit: 'x' } },
+    y: { param: 'speed', label: 'Speed', min: 0.85, max: 0.5, unit: 'x' } },
 
   // Resonance is the peak in dB of each of the filter's two stages: 12 was a 24 dB whistle that sat on
   // the limiter. 7 is a 14 dB peak, and the slot comes down 4 dB at the top to make room for it.
   { id: 'lowPass', label: 'Low pass filter', group: 'filter', effectType: 'Filter', space: [0.45, 0.4], parameters: { type: 'lowpass', rolloff: -24 },
-    x: { param: 'frequency', label: 'Cutoff', min: 80, max: 16000, curve: 'exp', unit: 'Hz' },
+    x: { param: 'frequency', label: 'Cutoff', min: 80, max: 8000, curve: 'exp', unit: 'Hz' },
     y: { param: 'Q', label: 'Resonance', min: 0.7, max: 5, lift: -4 } },
   { id: 'highPass', label: 'High pass filter', group: 'filter', effectType: 'Filter', space: [0.45, 0.45], parameters: { type: 'highpass', rolloff: -24 },
-    x: { param: 'frequency', label: 'Cutoff', min: 40, max: 8000, curve: 'exp', unit: 'Hz' },
+    x: { param: 'frequency', label: 'Cutoff', min: 80, max: 4000, curve: 'exp', unit: 'Hz' },
     y: { param: 'Q', label: 'Resonance', min: 0.7, max: 7, lift: -4 } },
-  // Not below 4 bits or fully wet: rounding would turn quiet music into silence.
+  // Above 4 bits the noise hides under the music. Never fully wet: rounding turns quiet music into silence, and the plain
+  // share (a quarter of the mix is 8 dB down) is what is left of it.
   { id: 'bitCrusher', label: 'Bit crusher', group: 'dirt', effectType: 'BitCrusher', space: [0.3, 0.35], soften: 7000, parameters: {},
-    x: { param: 'bits', label: 'Bits', min: 16, max: 4 },
-    y: { param: 'wet', label: 'Mix', min: 30, max: 90, unit: '%' } },
+    x: { param: 'bits', label: 'Bits', min: 4, max: 3 },
+    y: { param: 'wet', label: 'Mix', min: 55, max: 75, unit: '%' } },
   { id: 'ringModulator', label: 'Ring modulator', group: 'dirt', effectType: 'RingMod', space: [0.35, 0.45], soften: 7000, parameters: {},
     x: { param: 'frequency', label: 'Frequency', min: 40, max: 4000, curve: 'exp', unit: 'Hz' },
-    y: { param: 'mix', label: 'Mix', min: 0, max: 100, unit: '%', lift: -3 } },
-  { id: 'tapeDirt', label: 'Tape dirt', group: 'dirt', effectType: 'TapeDegradation', hiss: true, space: [0.2, 0.35], parameters: {},
-    x: { param: 'wow', label: 'Wow', min: 0, max: 100, unit: '%' },
-    y: { param: 'saturation', label: 'Saturation', min: 0, max: 100, unit: '%', lift: 12 } },
+    y: { param: 'mix', label: 'Mix', min: 35, max: 100, unit: '%', lift: -3 } },
+  { id: 'tapeDirt', label: 'Tape dirt', group: 'dirt', effectType: 'TapeDegradation', hiss: true, trim: 3.6, space: [0.2, 0.35], parameters: {},
+    x: { param: 'wow', label: 'Wow', min: 40, max: 100, unit: '%' },
+    y: { param: 'saturation', label: 'Saturation', min: 30, max: 100, unit: '%', lift: 8.4 } },
   { id: 'frequencyShifter', label: 'Frequency shifter', group: 'dirt', effectType: 'FrequencyShifter', space: [0.4, 0.45], soften: 9000, parameters: {},
     x: { param: 'frequency', label: 'Shift', min: -500, max: 500, unit: 'Hz' },
-    y: { param: 'wet', label: 'Mix', min: 0, max: 100, unit: '%' } },
+    y: { param: 'wet', label: 'Mix', min: 40, max: 100, unit: '%' } },
 
   // The RE-201, not RETapeEcho: that one's head stands at 40 ms whatever its Repeat rate says, so its echo is gone before
   // the hand is off. One head without the spring, 602 to 245 ms; at most 0.9 x 0.85 of a repeat comes back, so it cannot howl.
@@ -166,8 +172,8 @@ export const PAD_PROGRAMS: PadProgram[] = [
     x: { param: 'rate', label: 'Delay time', min: 50, max: 800, unit: 'ms' },
     y: { param: 'intensity', label: 'Feedback', min: 0, max: 1 } },
   { id: 'springReverb', label: 'Spring reverb', group: 'reverb', effectType: 'SpringReverb', adds: true, space: [0.2, 0], parameters: { mix: 1 },
-    x: { param: 'decay', label: 'Decay', min: 0.1, max: 1, lift: -10.5 },
-    y: { param: 'level', label: 'Mix', min: 0, max: 1 } },
+    x: { param: 'decay', label: 'Decay', min: 0.1, max: 1, lift: -7 },
+    y: { param: 'level', label: 'Mix', min: 0.75, max: 1 } },
 
   // Freeze 2 takes grains of the live sound; scatter and spray reach the whole half second it keeps.
   { id: 'grainCloud', label: 'Grain cloud', group: 'cloud', effectType: 'GranularFreeze', adds: true, trim: -6, space: [0.15, 0.3], parameters: { freeze: 2, density: 20, scatter: 50, spray: 100 },
@@ -183,11 +189,11 @@ export const PAD_PROGRAMS: PadProgram[] = [
     parameters: { ...CLOUDS_BASE, playbackMode: 0, density: 0.8 },
     x: { param: 'position', label: 'Position', min: 0, max: 1 },
     y: { param: 'size', label: 'Grain size', min: 0.2, max: 1 } },
-  { id: 'cloudsStretch', label: 'Time stretch', group: 'cloud', effectType: 'Clouds', adds: true, space: [0.1, 0.3],
+  { id: 'cloudsStretch', label: 'Time stretch', group: 'cloud', effectType: 'Clouds', adds: true, trim: 6, space: [0.1, 0.3],
     parameters: { ...CLOUDS_BASE, playbackMode: 1 },
     x: { param: 'position', label: 'Position', min: 0, max: 1 },
     y: { param: 'pitch', label: 'Pitch', min: -12, max: 12, unit: 'st' } },
-  { id: 'cloudsDelay', label: 'Looping delay', group: 'cloud', effectType: 'Clouds', adds: true, space: [0.1, 0.3],
+  { id: 'cloudsDelay', label: 'Looping delay', group: 'cloud', effectType: 'Clouds', adds: true, trim: 6, space: [0.1, 0.3],
     parameters: { ...CLOUDS_BASE, playbackMode: 2 },
     x: { param: 'position', label: 'Delay time', min: 0, max: 1 },
     y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.7 } },
@@ -195,7 +201,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
     parameters: { ...CLOUDS_BASE, playbackMode: 3 },
     // Not Position: on a live sound it changes nothing that can be measured in this mode.
     x: { param: 'pitch', label: 'Pitch', min: -12, max: 12, unit: 'st' },
-    y: { param: 'texture', label: 'Texture', min: 0, max: 1 } },
+    y: { param: 'texture', label: 'Texture', min: 0.3, max: 1 } },
 
   // Mutable Instruments Warps. Level 1 is the drive of the carrier input, or the pitch of the internal
   // oscillator when one is on; in the hidden frequency shifter Algorithm is the shift and Level 1 the feedback.
@@ -223,7 +229,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
     x: { ...CUTOFF, min: 100, max: 5000 },
     y: { param: 'Q', label: 'Width', min: 0.7, max: 4 } },
   { id: 'steepLowPass', label: 'Steep low pass filter', group: 'filter', effectType: 'Filter', space: [0.45, 0.4], parameters: { type: 'lowpass', rolloff: -48 },
-    x: { ...CUTOFF, min: 80, max: 16000 },
+    x: { ...CUTOFF, min: 80, max: 8000 },
     y: { param: 'Q', label: 'Resonance', min: 0.7, max: 4, lift: -6 } },
   { id: 'isolator', label: 'Isolator', group: 'filter', effectType: 'EQ3', space: [0.4, 0.4], parameters: {},
     x: { param: 'low', label: 'Bass', min: -40, max: 3, unit: 'dB' },
@@ -231,24 +237,24 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'lowPassDelay', label: 'Low pass with delay', group: 'filter', effectType: 'Filter', space: [0.2, 0.4], parameters: { type: 'lowpass', rolloff: -24, Q: 3 },
     then: { effectType: 'SpaceEcho', wet: 0.4, parameters: { intensity: 0.5 } },
     x: echoTime('then.rate'),
-    y: { ...CUTOFF, min: 100, max: 16000 } },
+    y: { ...CUTOFF, min: 100, max: 8000 } },
   { id: 'highPassDelay', label: 'High pass with delay', group: 'filter', effectType: 'Filter', space: [0.2, 0.4], parameters: { type: 'highpass', rolloff: -24, Q: 3 },
     then: { effectType: 'SpaceEcho', wet: 0.4, parameters: { intensity: 0.5 } },
     x: echoTime('then.rate'),
-    y: { ...CUTOFF, min: 40, max: 2000 } },
+    y: { ...CUTOFF, min: 80, max: 1600 } },
   { id: 'lowPassReverb', label: 'Low pass with reverb', group: 'filter', effectType: 'Filter', space: [0.3, 0.1], parameters: { type: 'lowpass', rolloff: -24, Q: 3 },
     then: { effectType: 'DragonflyHall', wet: 0.3, parameters: {} },
     x: { param: 'then.decay', label: 'Reverb length', min: 10, max: 100, unit: '%' },
-    y: { ...CUTOFF, min: 100, max: 16000 } },
+    y: { ...CUTOFF, min: 100, max: 8000 } },
   { id: 'highPassReverb', label: 'High pass with reverb', group: 'filter', effectType: 'Filter', space: [0.3, 0.1], parameters: { type: 'highpass', rolloff: -24, Q: 3 },
     then: { effectType: 'DragonflyHall', wet: 0.3, parameters: {} },
     x: { param: 'then.decay', label: 'Reverb length', min: 10, max: 100, unit: '%' },
-    y: { ...CUTOFF, min: 40, max: 2000 } },
+    y: { ...CUTOFF, min: 80, max: 1600 } },
 
   // Motion: the speed is a length in beats, so every sweep and chop lands on the song's tempo.
   { id: 'sweepLowPass', label: 'Sweeping low pass', group: 'motion', effectType: 'AutoFilter', space: [0.4, 0.4], parameters: { filterType: 'lowpass', octaves: 5 },
     x: turn(SWEEP, 'Sweep length'),
-    y: { param: 'baseFrequency', label: 'Lowest', min: 80, max: 1200, curve: 'exp', unit: 'Hz' } },
+    y: { param: 'baseFrequency', label: 'Lowest', min: 80, max: 600, curve: 'exp', unit: 'Hz' } },
   { id: 'sweepHighPass', label: 'Sweeping high pass', group: 'motion', effectType: 'AutoFilter', trim: 3, space: [0.4, 0.4], parameters: { filterType: 'highpass', octaves: 3 },
     x: turn(SWEEP, 'Sweep length'),
     y: { param: 'baseFrequency', label: 'Lowest', min: 60, max: 500, curve: 'exp', unit: 'Hz' } },
@@ -262,64 +268,65 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'jet', label: 'Jet', group: 'motion', effectType: 'Flanger', space: [0.3, 0.4], parameters: { rate: 0.01, depth: 0, mix: 50 },
     x: { param: 'delay', label: 'Delay', min: 0.3, max: 10, curve: 'exp', unit: 'ms' },
     y: { param: 'feedback', label: 'Feedback', min: 0, max: 90, unit: '%' } },
-  { id: 'phaser', label: 'Phaser', group: 'motion', effectType: 'Phaser', space: [0.3, 0.4], parameters: { octaves: 3, baseFrequency: 400 },
+  { id: 'phaser', label: 'Phaser', group: 'motion', effectType: 'Phaser', wet: 0.5, trim: -2, space: [0.3, 0.4], parameters: { octaves: 3, baseFrequency: 400 },
     x: turn(SWEEP, 'Sweep length'),
-    y: { param: 'Q', label: 'Resonance', min: 1, max: 12 } },
-  { id: 'handPhaser', label: 'Hand phaser', group: 'motion', effectType: 'Phaser', space: [0.3, 0.4], parameters: { frequency: 0, octaves: 0 },
+    y: { param: 'Q', label: 'Resonance', min: 1, max: 5 } },
+  { id: 'handPhaser', label: 'Hand phaser', group: 'motion', effectType: 'Phaser', wet: 0.5, trim: -1.5, space: [0.3, 0.4], parameters: { frequency: 0, octaves: 0 },
     x: { param: 'baseFrequency', label: 'Frequency', min: 150, max: 6000, curve: 'exp', unit: 'Hz' },
-    y: { param: 'Q', label: 'Resonance', min: 1, max: 12 } },
+    y: { param: 'Q', label: 'Resonance', min: 1, max: 5 } },
   { id: 'autoPan', label: 'Auto pan', group: 'motion', effectType: 'AutoPanner', space: [0.3, 0.4], parameters: {},
     x: turn(CHOP),
-    y: { param: 'depth', label: 'Width', min: 0, max: 1 } },
+    y: { param: 'depth', label: 'Width', min: 0.7, max: 1 } },
   { id: 'slicer', label: 'Slicer', group: 'motion', effectType: 'Pulsator', space: [0.5, 0.45], soften: 9000, parameters: { waveform: 2, stereoPhase: 0, mix: 1 },
     x: { param: 'rate', label: 'Slice length', min: 0, max: 0, beats: CHOP, per: 'Hz' },
-    y: { param: 'depth', label: 'Depth', min: 0.2, max: 0.9 } },
-  { id: 'chorus', label: 'Chorus', group: 'motion', effectType: 'Chorus', space: [0.25, 0.4], parameters: {},
-    x: { param: 'frequency', label: 'Speed', min: 0.1, max: 8, curve: 'exp', unit: 'Hz' },
-    y: { param: 'depth', label: 'Depth', min: 0, max: 1 } },
+    y: { param: 'depth', label: 'Depth', min: 0.6, max: 0.9 } },
+  { id: 'chorus', label: 'Chorus', group: 'motion', effectType: 'Chorus', wet: 0.5, trim: 1.5, space: [0.25, 0.4], parameters: { delayTime: 7 },
+    x: { param: 'frequency', label: 'Speed', min: 0.3, max: 6, curve: 'exp', unit: 'Hz' },
+    y: { param: 'depth', label: 'Depth', min: 0.2, max: 0.8 } },
   { id: 'rotary', label: 'Rotary speaker', group: 'motion', effectType: 'Leslie', space: [0.25, 0.4], parameters: {},
     x: { param: 'speed', label: 'Speed', min: 0, max: 1 },
-    y: { param: 'hornDepth', label: 'Depth', min: 0, max: 1 } },
+    y: { param: 'hornDepth', label: 'Depth', min: 0.5, max: 1 } },
 
   // Dirt.
   { id: 'overdrive', label: 'Overdrive', group: 'dirt', effectType: 'Overdrive', trim: -5, space: [0.3, 0.4], soften: 9000, parameters: { mix: 100 },
     x: { param: 'tone', label: 'Tone', min: 0, max: 100, unit: '%' },
     y: { param: 'drive', label: 'Drive', min: 0, max: 100, unit: '%' } },
-  { id: 'pitchShifter', label: 'Pitch shifter', group: 'dirt', effectType: 'PitchShift', space: [0.3, 0.4], parameters: {},
+  { id: 'pitchShifter', label: 'Pitch shifter', group: 'dirt', effectType: 'PitchShift', trim: -1, space: [0.3, 0.4], parameters: {},
     x: { param: 'pitch', label: 'Pitch', min: -12, max: 12, unit: 'st' },
-    y: { param: 'wet', label: 'Mix', min: 0, max: 100, unit: '%' } },
+    y: { param: 'wet', label: 'Mix', min: 50, max: 100, unit: '%' } },
   // The threshold stays put: Tone ramps a decibel value as a ratio and refuses one below zero.
   { id: 'squeeze', label: 'Compressor', group: 'dirt', effectType: 'Compressor', space: [0.2, 0.3], parameters: { threshold: -30, attack: 0.003 },
-    x: { param: 'ratio', label: 'Ratio', min: 1, max: 20, lift: 1.5 },
+    x: { param: 'ratio', label: 'Ratio', min: 4, max: 20, lift: 1.5 },
     y: { param: 'release', label: 'Release', min: 0.02, max: 0.6, unit: 's' } },
 
-  // Echoes on the beat, on the dub echo's tape. They lie over the music, all wet.
-  { id: 'beatDelay', label: 'Beat delay', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0.25], parameters: {},
-    x: echoTime(),
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.8, lift: -8 } },
-  { id: 'reverseDelay', label: 'Reverse delay', group: 'echo', effectType: 'ReverseDelay', adds: true, trim: -6, space: [0, 0.25], parameters: { mix: 1 },
-    x: { param: 'time', label: 'Delay time', min: 0, max: 0, beats: [0.5, 1, 2], per: 'ms' },
-    y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.7, lift: -9.5 } },
-  { id: 'singleEcho', label: 'Single echo', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0.3], parameters: { intensity: 0 },
+  // Echoes on the beat, on the dub echo's tape. They lie over the music, all wet. Feedback ends where the repeats are still
+  // apart: above that they pile up into the music's own sound, and the corner needs so much taken off that nobody hears them.
+  { id: 'beatDelay', label: 'Beat delay', group: 'echo', effectType: 'SpaceEcho', adds: true, trim: 3.9, space: [0, 0.25], parameters: {},
+    x: { ...echoTime(), lift: -7.4 },
+    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.5, lift: -4 } },
+  { id: 'reverseDelay', label: 'Reverse delay', group: 'echo', effectType: 'ReverseDelay', adds: true, trim: -2, space: [0, 0.25], parameters: { mix: 1 },
+    x: { param: 'time', label: 'Delay time', min: 0, max: 0, beats: [0.5, 1, 2], per: 'ms', lift: -2.5 },
+    y: { param: 'feedback', label: 'Feedback', min: 0, max: 0.4, lift: -5 } },
+  { id: 'singleEcho', label: 'Single echo', group: 'echo', effectType: 'SpaceEcho', adds: true, trim: 1, space: [0, 0.3], parameters: { intensity: 0 },
     then: { effectType: 'Filter', parameters: { type: 'highpass', rolloff: -12 } },
     x: echoTime(),
-    y: { param: 'then.frequency', label: 'Low cut', min: 40, max: 4000, curve: 'exp', unit: 'Hz' } },
-  { id: 'brokenEcho', label: 'Broken echo', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0.3], soften: 6000, parameters: {},
+    y: { param: 'then.frequency', label: 'Low cut', min: 40, max: 1000, curve: 'exp', unit: 'Hz', lift: 5 } },
+  { id: 'brokenEcho', label: 'Broken echo', group: 'echo', effectType: 'SpaceEcho', adds: true, trim: 4.2, space: [0, 0.3], soften: 6000, parameters: {},
     then: { effectType: 'BitCrusher', parameters: { bits: 6 } },
-    x: echoTime(),
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.8, lift: -8 } },
-  { id: 'delayReverb', label: 'Delay into reverb', group: 'echo', effectType: 'SpaceEcho', adds: true, space: [0, 0], parameters: {},
-    then: { effectType: 'MVerb', wet: 0.5, parameters: {} },
-    x: echoTime(),
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.75, lift: -7.5 } },
+    x: { ...echoTime(), lift: -7.7 },
+    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.5, lift: -4.7 } },
+  { id: 'delayReverb', label: 'Delay into reverb', group: 'echo', effectType: 'SpaceEcho', adds: true, trim: 3, space: [0, 0], parameters: {},
+    then: { effectType: 'MVerb', wet: 0.5, parameters: { mix: 1 } },
+    x: { ...echoTime(), lift: -5.6 },
+    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.45, lift: -5 } },
 
   // Reverbs, all wet over the music.
-  { id: 'hallReverb', label: 'Hall reverb', group: 'reverb', effectType: 'DragonflyHall', adds: true, space: [0.1, 0], parameters: {},
-    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -6 },
-    y: { param: 'level', label: 'Mix', min: 0, max: 1 } },
-  { id: 'plateReverb', label: 'Plate reverb', group: 'reverb', effectType: 'DragonflyPlate', adds: true, space: [0.2, 0], parameters: {},
-    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -7 },
-    y: { param: 'level', label: 'Mix', min: 0, max: 1 } },
+  { id: 'hallReverb', label: 'Hall reverb', group: 'reverb', effectType: 'DragonflyHall', adds: true, trim: 3, space: [0.1, 0], parameters: {},
+    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -2 },
+    y: { param: 'level', label: 'Mix', min: 0.7, max: 1 } },
+  { id: 'plateReverb', label: 'Plate reverb', group: 'reverb', effectType: 'DragonflyPlate', adds: true, trim: 1.5, space: [0.2, 0], parameters: {},
+    x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -1 },
+    y: { param: 'level', label: 'Mix', min: 0.7, max: 1 } },
   { id: 'shimmerReverb', label: 'Shimmer reverb', group: 'reverb', effectType: 'ShimmerReverb', adds: true, space: [0.1, 0], parameters: {},
     x: { param: 'shimmer', label: 'Shimmer', min: 0, max: 100, unit: '%' },
     y: { param: 'decay', label: 'Decay', min: 20, max: 95, unit: '%', lift: -2 } },
@@ -327,7 +334,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
   // Looper moves. The loop is the last beats before the touch, as in the first five programs.
   { id: 'slicePicker', label: 'Slice picker', group: 'loop', looper: 'loop', space: [0.4, 0.45], parameters: { dir: 1 },
     x: { param: 'slice', label: 'Slices back', min: 8, max: 1, whole: true },
-    y: { param: 'beats', label: 'Length', min: 0, max: 0, beats: [1, 0.5, 0.25, 0.125] } },
+    y: { param: 'beats', label: 'Length', min: 0, max: 0, beats: [0.75, 0.5, 0.25, 0.125] } },
   { id: 'breakLoop', label: 'Break loop', group: 'loop', looper: 'loop', space: [0.4, 0.5], parameters: { dir: 1 },
     x: { param: 'beats', label: 'Length', min: 0, max: 0, beats: LONG },
     y: { param: 'brake', label: 'Brake', min: 0.3, max: 0.95 } },
@@ -447,11 +454,11 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'loopLowPass', label: 'Loop with low pass', group: 'loop', looper: 'loop', space: [0.3, 0.4], parameters: { dir: 1 },
     then: { effectType: 'Filter', parameters: { type: 'lowpass', rolloff: -24, Q: 3 } },
     x: { param: 'beats', label: 'Length', min: 0, max: 0, beats: LONG },
-    y: { ...CUTOFF, param: 'then.frequency', min: 100, max: 16000 } },
+    y: { ...CUTOFF, param: 'then.frequency', min: 100, max: 8000 } },
   { id: 'loopHighPass', label: 'Loop with high pass', group: 'loop', looper: 'loop', space: [0.3, 0.4], parameters: { dir: 1 },
     then: { effectType: 'Filter', parameters: { type: 'highpass', rolloff: -24, Q: 3 } },
     x: { param: 'beats', label: 'Length', min: 0, max: 0, beats: LONG },
-    y: { ...CUTOFF, param: 'then.frequency', min: 40, max: 2000 } },
+    y: { ...CUTOFF, param: 'then.frequency', min: 80, max: 1600 } },
   { id: 'loopFlanger', label: 'Loop with flanger', group: 'loop', looper: 'loop', space: [0.3, 0.4], parameters: { dir: 1 },
     then: { effectType: 'Flanger', parameters: { depth: 80, delay: 3, mix: 50 } },
     x: { param: 'beats', label: 'Length', min: 0, max: 0, beats: LONG },
@@ -460,11 +467,11 @@ export const PAD_PROGRAMS: PadProgram[] = [
     then: { effectType: 'PitchShift', parameters: {} },
     x: { param: 'beats', label: 'Length', min: 0, max: 0, beats: LONG },
     y: { param: 'then.pitch', label: 'Pitch', min: -12, max: 12, unit: 'st' } },
-  // Not below 4 bits or fully wet, as on the bit crusher.
+  // Never fully wet, as on the bit crusher.
   { id: 'loopCrusher', label: 'Loop with bit crusher', group: 'loop', looper: 'loop', space: [0.3, 0.35], soften: 7000, parameters: { dir: 1 },
     then: { effectType: 'BitCrusher', wet: 0.7, parameters: {} },
     x: { param: 'beats', label: 'Length', min: 0, max: 0, beats: LONG },
-    y: { param: 'then.bits', label: 'Bits', min: 16, max: 4 } },
+    y: { param: 'then.bits', label: 'Bits', min: 4, max: 3 } },
   // The grain shifter with a fixed effect behind it: both axes stay the grain shifter's. The cutoff and the bits are ours, Korg's list names none.
   { id: 'grainHighPass', label: 'Grain shifter with high pass', group: 'loop', looper: 'grain', space: [0.4, 0.45],
     parameters: {}, then: { effectType: 'Filter', parameters: { type: 'highpass', rolloff: -24, Q: 3, frequency: 300 } },
@@ -488,14 +495,14 @@ export const PAD_PROGRAMS: PadProgram[] = [
     then: { effectType: 'SpaceEcho', wet: 0.5, parameters: { intensity: 0.5 } },
     x: { param: 'rate', label: 'Sweep length', min: 0, max: 0, beats: SWEEP, per: 'Hz' },
     y: { param: 'feedback', label: 'Feedback', min: 0, max: 85, unit: '%' } },
-  { id: 'phaserDelay', label: 'Phaser with delay', group: 'motion', effectType: 'Phaser', trim: 4, space: [0.1, 0.4], parameters: { octaves: 3, baseFrequency: 400 },
+  { id: 'phaserDelay', label: 'Phaser with delay', group: 'motion', effectType: 'Phaser', wet: 0.5, trim: 2, space: [0.1, 0.4], parameters: { octaves: 3, baseFrequency: 400 },
     then: { effectType: 'SpaceEcho', wet: 0.5, parameters: { intensity: 0.5 } },
     x: turn(SWEEP, 'Sweep length'),
-    y: { param: 'Q', label: 'Resonance', min: 1, max: 12 } },
+    y: { param: 'Q', label: 'Resonance', min: 1, max: 5 } },
   { id: 'pitchHighPass', label: 'Pitch shifter with high pass', group: 'dirt', effectType: 'PitchShift', space: [0.3, 0.4], parameters: {},
     then: { effectType: 'Filter', parameters: { type: 'highpass', rolloff: -24, Q: 3 } },
     x: { param: 'pitch', label: 'Pitch', min: -12, max: 12, unit: 'st' },
-    y: { ...CUTOFF, param: 'then.frequency', min: 40, max: 1200 } },
+    y: { ...CUTOFF, param: 'then.frequency', min: 80, max: 1000 } },
 ];
 
 /** Values in a pad sweep's wave: one for saw and square (a turn), sixteen for random, eight stairs for step. */

@@ -2,6 +2,7 @@
  * The X/Y pad rendered offline with its real nodes (realPadDeps: registry effects, worklets, WASM),
  * one pad per lane, all in one context so the effects load once. Nothing reaches a device.
  */
+import { seededRng } from '@/lib/dub/simulator';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
 import { getPadProgram, type PadSlot } from '@/lib/xypad/padPrograms';
 import type { XyPadEngine } from '../XyPadEngine';
@@ -92,7 +93,11 @@ async function renderLanes(lanes: Lane[], music: Float32Array, touchAt: number, 
   const merger = ctx.createChannelMerger(lanes.length);
   merger.connect(ctx.destination);
   const pads: XyPadEngine[] = [];
-  for (const [i, lane] of lanes.entries()) {
+  // The tape echo draws its wow speed and the noise of its reverb by chance, which moves a level by up to 0.4 dB from
+  // render to render. Every pad gets the same draws here. Never one constant: that is silence as reverb noise.
+  const { random } = Math;
+  try { for (const [i, lane] of lanes.entries()) {
+    Math.random = seededRng(1);
     const pad = new Engine(deps);
     pad.setSpace(lane.space ?? 0);
     await pad.setSlots(lane.slots);
@@ -102,7 +107,7 @@ async function renderLanes(lanes: Lane[], music: Float32Array, touchAt: number, 
     left.connect(merger, 0, i);
     pads.push(pad);
   }
-  await audioLoadsSettled(400, 20000);
+  await audioLoadsSettled(400, 20000); } finally { Math.random = random; }
   await realDelay(1000); // a WASM worklet answers 'ready' and the effect splices it in
   const at = (seconds: number, act: (pad: XyPadEngine, lane: Lane) => void): void => {
     void ctx.suspend(seconds).then(async () => {
