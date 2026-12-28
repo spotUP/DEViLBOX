@@ -2087,10 +2087,50 @@ control:
 .notlow cmp.l   #CUT_TOP*256,d0
         ble.s   .cutoff
         move.l  #CUT_TOP*256,d0
-.cutoff move.l  d0,d1
+; Damping first: with the cutoff it is all the coefficients are made from.
+.cutoff moveq   #0,d4
+        move.b  pb_type(a5),d4
+        move.w  d4,hv_type(a2)
+        lsl.w   #8,d4
+        move.b  pb_resonance(a5),d4
+        lea     tab_damping(pc),a0
+        moveq   #0,d6
+        move.w  (a0,d4.l*2),d6          ; k x 256
+        move.l  d0,d1
         lsr.l   #8,d1
+        move.l  d1,d2                   ; the place in tab_cutoff
+        sub.w   #255,d1
+        ble.s   .ring
+        lsr.w   #1,d1                   ; a low pass above 4767 Hz would ring
+        add.w   d1,d6                   ; past the two bits of room
+.ring   move.l  d6,hv_fk(a2)
+
+; A steady filter: the same cutoff (17 bits) and damping (15 bits) as in the
+; last slice give the same coefficients, and hv_ffine still has them. The two
+; spare words of the envelopes hold that pair, inverted: never 0, so cleared
+; memory holds none. Only this place writes them and hv_ffine.
+        tst.w   d6
+        bmi.s   .nokey                  ; no room for this damping
+        move.l  d6,d7
+        swap    d7
+        add.l   d7,d7
+        or.l    d0,d7
+        not.l   d7
+        cmp.w   hv_fenv+en_pad(a2),d7
+        bne.s   .newkey
+        swap    d7
+        cmp.w   hv_amp+en_pad(a2),d7
+        bne.s   .newhigh
+        movem.w hv_ffine(a2),d0-d1/d4/d7
+        bra.w   .steady
+.nokey  moveq   #0,d7
+.newkey swap    d7
+.newhigh
+        move.w  d7,hv_amp+en_pad(a2)
+        swap    d7
+        move.w  d7,hv_fenv+en_pad(a2)
         lea     tab_cutoff(pc),a0
-        lea     (a0,d1.l*4),a0
+        lea     (a0,d2.l*4),a0
         move.l  (a0)+,d5
         move.l  (a0),d2
         sub.l   d5,d2
@@ -2098,19 +2138,6 @@ control:
         muls.l  d0,d2
         asr.l   #8,d2
         add.l   d2,d5                   ; g = tan(pi x cutoff / rate) x 2^24
-        moveq   #0,d0
-        move.b  pb_type(a5),d0
-        move.w  d0,hv_type(a2)
-        lsl.w   #8,d0
-        move.b  pb_resonance(a5),d0
-        lea     tab_damping(pc),a0
-        moveq   #0,d6
-        move.w  (a0,d0.l*2),d6          ; k x 256
-        sub.w   #255,d1
-        ble.s   .ring
-        lsr.w   #1,d1                   ; a low pass above 4767 Hz would ring
-        add.w   d1,d6                   ; past the two bits of room
-.ring   move.l  d6,hv_fk(a2)
 
 ; The filter loops solve the filter exactly for each sample, with
 ; A = g / (1 + g(g + k)), B = A(g + k) and G = g. All three are words with one
@@ -2141,6 +2168,7 @@ control:
         lsr.l   d2,d1                   ; B
         mulu.w  d4,d0
         lsr.l   d2,d0                   ; A
+.steady
         lea     hv_fnext(a2),a0
         movem.l hv_ffine(a2),d3/d5
         movem.l d3/d5,hv_fnow-hv_fnext(a0)
