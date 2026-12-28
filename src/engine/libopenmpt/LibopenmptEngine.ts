@@ -382,13 +382,21 @@ export class LibopenmptEngine {
 
   private _pendingData: ArrayBuffer | null = null;
 
+  /** Each control's own factor, multiplied into the one the worklet plays, so one moving never undoes another:
+   *  `start` = the song's start BPM against the one in the module's file, `bpm` = a BPM typed while playing against
+   *  the song's start BPM, `slider` = the pitch slider with the scratch, `tape` = a tape stop. */
+  private _tempoFactors = { start: 1, bpm: 1, slider: 1, tape: 1 };
+  private _pitchFactors = { slider: 1, tape: 1 };
+
   /**
    * Scale playback tempo without changing pitch. Factor 1.0 = normal speed;
    * 0.5 = half speed (same pitch); 2.0 = double. Uses libopenmpt's
    * `play.tempo_factor` ctl which adjusts tick rate at the sequencer level.
    */
-  setTempoFactor(factor: number): void {
-    const clamped = Math.max(0.05, Math.min(4.0, factor));
+  setTempoFactor(factor: number, source: 'bpm' | 'slider' | 'tape' = 'bpm'): void {
+    this._tempoFactors[source] = factor;
+    const { start, bpm, slider, tape } = this._tempoFactors;
+    const clamped = Math.max(0.05, Math.min(4.0, start * bpm * slider * tape));
     this.workletNode?.port.postMessage({ cmd: 'setTempo', val: clamped });
   }
 
@@ -397,8 +405,10 @@ export class LibopenmptEngine {
    * 0.5 = octave down; 2.0 = octave up. Together with setTempoFactor this
    * gives a real tape-stop (tempo and pitch drop together).
    */
-  setPitchFactor(factor: number): void {
-    const clamped = Math.max(0.05, Math.min(4.0, factor));
+  setPitchFactor(factor: number, source: 'slider' | 'tape' = 'slider'): void {
+    this._pitchFactors[source] = factor;
+    const { slider, tape } = this._pitchFactors;
+    const clamped = Math.max(0.05, Math.min(4.0, slider * tape));
     this.workletNode?.port.postMessage({ cmd: 'setPitch', val: clamped });
   }
 
@@ -585,6 +595,11 @@ export class LibopenmptEngine {
     this.workletNode.port.postMessage({ cmd: 'setMuteMask', val: mask });
   }
 
+  /** Mixer fader of a channel (0 = silent, 1 = as the song has it), on top of the song's own volume commands. */
+  setChannelGain(channel: number, gain: number): void {
+    this.workletNode?.port.postMessage({ cmd: 'setChannelGain', val: { channel, gain } });
+  }
+
   /** Module instruments a synth plays instead of their sample: the sample stays silent until a later list leaves it out. */
   setSilentInstruments(ids: number[]): void {
     this.workletNode?.port.postMessage({ cmd: 'setSilentInstruments', val: ids });
@@ -758,6 +773,12 @@ export class LibopenmptEngine {
     this.workletNode?.port.postMessage({ cmd: 'config', val: { loopStartOrder: opts.loopStartOrder === undefined ? -1 : (this._orders?.toSlot(opts.loopStartOrder) ?? opts.loopStartOrder) } });
 
     this.setPatternLoop(opts.patternLoop ?? null);
+
+    // The worklet resets a fresh module to factor 1. The tracker sends the slider again right after this start,
+    // and `start` goes out with it: the file still holds its own tempo when the user typed another one.
+    const { initialBPM, libopenmptStartBpm } = opts.song;
+    this._tempoFactors = { start: libopenmptStartBpm ? initialBPM / libopenmptStartBpm : 1, bpm: 1, slider: 1, tape: 1 };
+    this._pitchFactors = { slider: 1, tape: 1 };
 
     // Start playback unless the replayer is muted (paused-on-load case).
     if (!opts.startMuted) {

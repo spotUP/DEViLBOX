@@ -125,8 +125,8 @@ function applyToLibopenmpt(tempoFactor: number, pitchFactor: number): void {
   void import('@engine/libopenmpt/LibopenmptEngine').then(({ LibopenmptEngine }) => {
     if (!LibopenmptEngine.hasInstance()) return;
     const mpt = LibopenmptEngine.getInstance();
-    mpt.setTempoFactor(libopenmptFactors.tempo);
-    mpt.setPitchFactor(libopenmptFactors.pitch);
+    mpt.setTempoFactor(libopenmptFactors.tempo, 'slider');
+    mpt.setPitchFactor(libopenmptFactors.pitch, 'slider');
   }).catch(() => { /* engine not loadable here */ });
 }
 

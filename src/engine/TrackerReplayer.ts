@@ -623,6 +623,8 @@ export interface TrackerSong {
   symphonieFileData?: ArrayBuffer;
   /** Raw module binary for libopenmpt WASM playback (MOD/XM/IT/S3M) */
   libopenmptFileData?: ArrayBuffer;
+  /** The BPM libopenmptFileData itself starts at; initialBPM differs from it once the user typed another start tempo. */
+  libopenmptStartBpm?: number;
   /** Raw ASAP file data for AsapEngine WASM playback (SAP/CMC/RMT/TMC/DLT/MPT etc.) */
   asapFileData?: ArrayBuffer;
   /** Original filename for ASAP format detection (extension determines format) */
@@ -813,7 +815,10 @@ export class TrackerReplayer {
     const startBpm = this.song.initialBPM;
     if (!(startBpm > 0) || !(bpm > 0)) return;
     const Mpt = getLibopenmptSync();
-    if (Mpt?.hasInstance()) Mpt.getInstance().setTempoFactor(bpm / startBpm);
+    if (!Mpt?.hasInstance()) return;
+    Mpt.getInstance().setTempoFactor(bpm / startBpm);
+    // Seen now: typing the start tempo again is an edit too, and Stop still keeps the typed one.
+    this._editedStartBpm = this._transportBpmSeen = bpm;
   }
 
   // FT2 XM period mode: true = linear periods, false = amiga periods

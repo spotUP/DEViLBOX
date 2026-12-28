@@ -66,6 +66,8 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     initialSpeed: transport.speed ?? 6,
     initialBPM: transport.bpm ?? 125,
     linearPeriods: useEditorStore.getState().linearPeriods,
+    // Only beside a loaded file: a module built at Play starts at the transport's BPM.
+    libopenmptStartBpm: fmt.libopenmptFileData ? fmt.libopenmptStartBpm ?? undefined : undefined,
     // Native models and per-format metadata the store holds beside the bytes.
     hivelyNative: fmt.hivelyNative ?? undefined,
     hivelyMeta: fmt.hivelyMeta ?? undefined,

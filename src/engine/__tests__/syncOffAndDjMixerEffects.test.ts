@@ -138,6 +138,16 @@ describe.each(Object.entries(PLACES))('an echo %s', (_place, build) => {
     await engine.updateBpmSyncedEffects(120); // what the stores do after Sync goes on
     expect(time(node())).toBeCloseTo(eighth(120), 3);
   }, 60_000);
+
+  it('follows the tempo down and back up again', async () => {
+    const { useTransportStore } = await import('@/stores/useTransportStore');
+    const { node } = await build(echo());
+    for (const bpm of [125, 90, 125]) {
+      useTransportStore.getState().setBPM(bpm);
+      engine.setBPM(bpm);
+      expect(time(node())).toBeCloseTo(eighth(bpm), 3);
+    }
+  }, 60_000);
 });
 
 it('an echo whose time was never set goes back to the default time', async () => {

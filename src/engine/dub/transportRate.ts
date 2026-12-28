@@ -38,7 +38,7 @@ export async function getTransportRateTarget(): Promise<TransportRateTarget | nu
       return {
         engineName: 'LibOpenMPT',
         setRate(factor) {
-          try { eng.setTempoFactor(factor); eng.setPitchFactor(factor); } catch { /* engine went away */ }
+          try { eng.setTempoFactor(factor, 'tape'); eng.setPitchFactor(factor, 'tape'); } catch { /* engine went away */ }
         },
       };
     }

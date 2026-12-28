@@ -289,6 +289,8 @@ export interface FormatStore {
   /** David Whittaker: the row clock the parser walked (TrackerSong.davidWhittakerClock); the engine maps its played ticks onto the grid with it (position reports, Play Pattern seek and loop). */
   davidWhittakerClock: { speedChanges: { tick: number; speed: number }[]; passTicks: number } | null;
   libopenmptFileData: ArrayBuffer | null;
+  /** The transport BPM as the song was applied (TrackerSong.libopenmptStartBpm). */
+  libopenmptStartBpm: number | null;
   hivelyMeta: { stereoMode: number; mixGain: number; speedMultiplier: number; version: number } | null;
   furnaceSubsongs: FurnaceSubsongPlayback[] | null;
   furnaceActiveSubsong: number;
@@ -916,6 +918,7 @@ export const useFormatStore = create<FormatStore>()(
     uadePlayerFirstTick: null,
     davidWhittakerClock: null,
     libopenmptFileData: null,
+    libopenmptStartBpm: null,
     hivelyMeta: null,
     furnaceSubsongs: null,
     furnaceActiveSubsong: 0,

@@ -301,6 +301,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   const transport = useTransportStore.getState();
   useTransportStore.setState({ beatTicks: TICKS_PER_QUARTER }); // measured anew in this song
   transport.setBPM(song.bpm);
+  useFormatStore.setState({ libopenmptStartBpm: useTransportStore.getState().bpm }); // as the transport clamped it
   transport.setSpeed(song.speed);
   useProjectStore.getState().setMetadata({
     name: song.metadata.name,

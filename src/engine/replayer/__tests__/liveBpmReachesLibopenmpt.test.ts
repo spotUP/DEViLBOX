@@ -13,9 +13,12 @@ vi.mock('@engine/libopenmpt/LibopenmptEngine', () => ({
 import { TrackerReplayer } from '@/engine/TrackerReplayer';
 
 type Internals = {
-  song: { initialBPM: number };
+  song: { initialBPM: number; initialSpeed?: number };
   _playing: boolean; useLibopenmptPlayback: boolean; isDJDeck: boolean; _transportBpmSeen: number;
+  _transportSpeedSeen: number; _editedStartSpeed: number | null; _editedStartBpm: number | null;
   applyLiveTransportBPM(bpm: number): void;
+  putTransportBPM(bpm: number): void;
+  settleStartTempo(): void;
 };
 
 function libopenmptPlayingAt(bpm: number): Internals {
@@ -43,5 +46,24 @@ describe('live BPM under libopenmpt', () => {
     r._playing = false;
     r.applyLiveTransportBPM(180);
     expect(setTempoFactor).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the start tempo when that is typed after another one, and Stop keeps it', async () => {
+    await vi.dynamicImportSettled();
+    const { useTransportStore } = await import('@/stores/useTransportStore');
+    const r = libopenmptPlayingAt(125);
+    r._editedStartSpeed = r._editedStartBpm = null;
+    r._transportSpeedSeen = r.song.initialSpeed = useTransportStore.getState().speed;
+    const type = (bpm: number): void => { useTransportStore.getState().setBPM(bpm); r.applyLiveTransportBPM(bpm); };
+    setTempoFactor.mockClear();
+    type(90);
+    type(125);
+    type(90);
+    type(125);
+    expect(setTempoFactor.mock.calls.flat()).toEqual([90 / 125, 1, 90 / 125, 1]);
+    type(90);
+    r.putTransportBPM(150); // a later tempo command of the song
+    r.settleStartTempo();
+    expect(r.song.initialBPM).toBe(90);
   });
 });
