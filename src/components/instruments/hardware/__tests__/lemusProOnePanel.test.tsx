@@ -9,7 +9,8 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import { LEMUS_MACHINES, lemusValues, type LemusConfig } from '@engine/lemus/lemusMachines';
 import { HardwareUIWrapper } from '../HardwareUIWrapper';
 import { setVibeView } from '../vibeView';
-import { LemusControls, LEMUS_SOURCE_URL, DEVILBOX_SOURCE_URL } from '../../controls/LemusControls';
+import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
+import { LemusControls } from '../../controls/LemusControls';
 
 const MACHINE = LEMUS_MACHINES.LemusProOne;
 const lemusOf = () => useInstrumentStore.getState().instruments.find((i) => i.id === 1)?.lemus;

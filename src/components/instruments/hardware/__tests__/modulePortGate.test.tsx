@@ -8,6 +8,8 @@ import { HardwareUIWrapper } from '../HardwareUIWrapper';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CloudsEditor, WarpsEditor } from '@components/effects/editors/CloudsWarpsEditors';
+import { Bbe362Editor } from '@components/effects/editors/Bbe362Editor';
+import { BBE362_PARAMS } from '@engine/lemus/lemusEffects';
 import { CLOUDS_PARAMS, WARPS_PARAMS, type MutableParam } from '@constants/cloudsWarps';
 import { hasRoute } from '@/midi/performance/parameterRouter';
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
@@ -31,10 +33,11 @@ describe('module-view port gate', () => {
 
 describe('effect module port gate', () => {
   const effects = [
-    ['Clouds', CloudsEditor, CLOUDS_PARAMS as readonly MutableParam[]],
-    ['Warps', WarpsEditor, WARPS_PARAMS as readonly MutableParam[]],
+    ['Clouds', 'clouds', CloudsEditor, CLOUDS_PARAMS as readonly MutableParam[]],
+    ['Warps', 'warps', WarpsEditor, WARPS_PARAMS as readonly MutableParam[]],
+    ['LemusBbe362', 'bbe362', Bbe362Editor, BBE362_PARAMS as readonly MutableParam[]],
   ] as const;
-  for (const [type, Editor, params] of effects) {
+  for (const [type, route, Editor, params] of effects) {
     it(`${type}: a drawn panel, every parameter named in both views, a MIDI route for each`, () => {
       const effect = { id: `${type}-1`, category: 'wasm', type, enabled: true, wet: 100, parameters: {} } as EffectConfig;
       const { container, getByText } = render(
@@ -46,7 +49,7 @@ describe('effect module port gate', () => {
       for (const p of params) if (!inBlend.includes(p.key)) expect(shown(), `faceplate ${p.key}`).toContain(p.label);
       fireEvent.click(getByText('Show Knobs'));
       for (const p of params) expect(shown(), `editor ${p.key}`).toContain(p.label);
-      for (const p of params) expect(hasRoute(`${type.toLowerCase()}.${p.key}`), p.key).toBe(true);
+      for (const p of params) expect(hasRoute(`${route}.${p.key}`), p.key).toBe(true);
     });
   }
 

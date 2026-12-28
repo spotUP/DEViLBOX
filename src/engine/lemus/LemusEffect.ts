@@ -27,8 +27,6 @@ export class LemusEffect extends Tone.ToneAudioNode {
   readonly name: string;
   readonly input = new Tone.Gain(1);
   readonly output = new Tone.Gain(1);
-  /** The machine's lamps changed; what the bits mean is in lemusEffects.ts */
-  onLamps?: (lamps: number) => void;
 
   private readonly dryGain: Tone.Gain;
   private readonly wetGain: Tone.Gain;
@@ -38,6 +36,8 @@ export class LemusEffect extends Tone.ToneAudioNode {
   private node: AudioWorkletNode | null = null;
   private ready = false;
   private ended = false;
+  private lampBits = 0;
+  private readonly lampWatchers = new Set<(lamps: number) => void>();
   private _wet: number;
   private wetPathGain = 1;
 
@@ -66,6 +66,16 @@ export class LemusEffect extends Tone.ToneAudioNode {
     if (this.ready) this.node?.port.postMessage({ type: 'setParam', index, value: this.values[index] });
   }
 
+  /**
+   * Hear the machine's lamps (the bits are in lemusEffects.ts): once now, then at each change. The worklet reports changes
+   * only, so a panel opened later gets the lamps as they stand from here. Returns the end of the watch.
+   */
+  watchLamps(watcher: (lamps: number) => void): () => void {
+    this.lampWatchers.add(watcher);
+    watcher(this.lampBits);
+    return () => { this.lampWatchers.delete(watcher); };
+  }
+
   get wet(): number { return this._wet; }
   set wet(value: number) {
     this._wet = clamp(value, 0, 1);
@@ -89,8 +99,10 @@ export class LemusEffect extends Tone.ToneAudioNode {
       const node = new AudioWorkletNode(context, 'lemus-processor', { outputChannelCount: [2] });
       this.node = node;
       node.port.onmessage = ({ data }) => {
-        if (data.type === 'lamps') this.onLamps?.(data.lamps);
-        else if (data.type === 'error') console.error(`[${this.name}] worklet error:`, data.message);
+        if (data.type === 'lamps') {
+          this.lampBits = data.lamps;
+          this.lampWatchers.forEach((watcher) => watcher(data.lamps));
+        } else if (data.type === 'error') console.error(`[${this.name}] worklet error:`, data.message);
         else if (data.type === 'ready') {
           this.ready = true;
           node.port.postMessage({ type: 'setParams', values: this.values });
@@ -108,6 +120,7 @@ export class LemusEffect extends Tone.ToneAudioNode {
 
   dispose(): this {
     this.ended = true;
+    this.lampWatchers.clear();
     if (this.node) {
       endWorklet(this.node);
       this.node = null;

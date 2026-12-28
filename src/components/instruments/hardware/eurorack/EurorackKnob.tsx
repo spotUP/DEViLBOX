@@ -4,7 +4,7 @@
  * double click or right click to the default, and the MIDI CC fast path (useKnobImperative turns the pointer without a render).
  * The value is 0..1. Drag writes are batched to one per animation frame (docs/CONTROL_PATTERNS.md).
  */
-import React from 'react';
+import React, { useCallback } from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
 import { usePanelDrag } from './usePanelDrag';
 import type { KnobLook } from '../realParts';
@@ -28,14 +28,14 @@ export interface EurorackKnobProps {
   look?: KnobLook;
   /** Stepped knob (an encoder, a model switch): the arrow keys move one of this many steps. */
   steps?: number;
+  /** Degrees from the lowest to the highest value, for a panel whose printed scale is not the usual 300. */
+  sweep?: number;
 }
 
-const SWEEP = 300;
-const toRotation = (n: number): number => n * SWEEP - SWEEP / 2;
-
 export const EurorackKnob: React.FC<EurorackKnobProps> = ({
-  cx, cy, radius, value, onChange, label, paramKey, defaultValue, formatValue, variant = 'cap', steps, look,
+  cx, cy, radius, value, onChange, label, paramKey, defaultValue, formatValue, variant = 'cap', steps, look, sweep = 300,
 }) => {
+  const toRotation = useCallback((n: number): number => n * sweep - sweep / 2, [sweep]);
   const pointerRef = useKnobImperative<SVGGElement>({ paramKey, toRotation });
   const { shown, handlers } = usePanelDrag({
     turn: value, onTurn: onChange, defaultTurn: defaultValue, paramKey,
