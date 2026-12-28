@@ -14,6 +14,7 @@ import { TR707Hardware } from './TR707Hardware';
 import { TR808Hardware } from './TR808Hardware';
 import { TR909Hardware } from './TR909Hardware';
 import { SynareHardware } from './SynareHardware';
+import { ProOneHardware } from './lemus/ProOneHardware';
 import { SpeakAndSpellHardware } from './SpeakAndSpellHardware';
 import { TB303Hardware } from './TB303Hardware';
 import { MKS20Hardware } from './MKS20Hardware';
@@ -107,6 +108,7 @@ export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWC
   // DrumMachine is not mapped: TR808Hardware's io-808 kit keys (kick_tone, ...) do not exist in DrumMachineConfig.
   TR808: TR808Hardware,         // Roland TR-808 (io-808 synth engine)
   TR909: TR909Hardware,         // Roland TR-909: drawn panel, every knob of the engine, keys play the drums
+  LemusProOne: ProOneHardware as unknown as React.ComponentType<HWComponentProps>, // lemus Pro-One: the measured panel, wheels and 37 keys; writes instrument.lemus itself
   Synare: SynareHardware,       // Star Instruments Synare 3: the pad plays, every knob of the engine around it
   MAMETMS5220: SpeakAndSpellHardware, // Texas Instruments Speak & Spell: letter keys speak through the speech chip
 

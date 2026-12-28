@@ -206,6 +206,7 @@ export function getEditorMode(
   if (synthType === 'Braids') return 'braids';
   if (synthType === 'UpRoughTing') return 'uproughting';
   if (synthType === 'Plaits') return 'plaits';
+  if (synthType === 'LemusProOne') return 'lemus';
   if (synthType === 'Elements') return 'elements';
   if (synthType === 'Rings') return 'rings';
   if (synthType === 'Lace') return 'lace';

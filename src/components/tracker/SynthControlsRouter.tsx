@@ -125,6 +125,9 @@ const ElementsControls = lazy(() =>
 const RingsControls = lazy(() =>
   import('@components/instruments/controls/RingsControls').then(m => ({ default: m.RingsControls }))
 );
+const LemusControls = lazy(() =>
+  import('@components/instruments/controls/LemusControls').then(m => ({ default: m.LemusControls }))
+);
 const PlaitsControls = lazy(() =>
   import('@components/instruments/controls/PlaitsControls').then(m => ({ default: m.PlaitsControls }))
 );
@@ -538,6 +541,9 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <ChordismControls config={cfg} onChange={(u) => onUpdate({ chordism: { ...cfg, ...u } })} />;
     }
     // ── Plaits and Braids (macro oscillators) ───────────────────────────
+    if (synthType === 'LemusProOne') {
+      return <LemusControls config={instrument.lemus ?? {}} onChange={(lemus) => onUpdate({ lemus })} instrumentId={instrument.id} />;
+    }
     if (synthType === 'Plaits') {
       const cfg = { ...DEFAULT_PLAITS, ...(instrument.plaits || {}) };
       return <PlaitsControls config={cfg} onChange={(u) => onUpdate({ plaits: { ...cfg, ...u } })} />;
