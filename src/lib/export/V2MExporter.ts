@@ -1,343 +1,218 @@
 /**
  * V2M Exporter
- * 
- * Exports DEViLBOX patterns back to V2M format for use in 4k/64k intros.
- * 
- * V2M binary format (from v2mconv.cpp):
- * - Header: timediv (U32), maxtime (U32), gdnum (U32)
- * - Global timing data: gdnum * 10 bytes
- * - Per channel (16): note events, program changes, pitch bends, 7 CC types
- * - Globals size (U32) + globals data
- * - Patch size (U32) + patch offset table + patch data
- * - Optional speech size (U32) + speech data
+ *
+ * Writes the grid into the .v2m it was loaded from. The file is the carrier: event times between rows, controllers, pitch
+ * bends, tempo, globals, patches and speech stay as they are, and only the cells that differ from the imported grid
+ * change events. An unchanged grid gives the source bytes.
+ *
+ * Every byte column of an event stream is stored as the difference to the event before, in 8 bits, as the player adds it
+ * (third-party/v2redux/src/v2seq.cpp, V2MPlayer::Tick).
  */
 
-import type { Pattern } from '../../types/tracker';
+import type { Pattern, TrackerCell } from '../../types/tracker';
 import type { InstrumentConfig } from '../../types/instrument';
 import type { V2InstrumentConfig } from '../../types/v2Instrument';
-import { v2ConfigToBytes, DEFAULT_V2_GLOBALS } from '../../types/v2Instrument';
+import { v2ConfigToBytes, v2ConfigToInstrument } from '../../types/v2Instrument';
+import { parseV2M, patchBytesToConfig, programAt, v2mSpans, getV2MActiveChannels } from '../import/V2MParser';
+import type { V2MChannel, V2MFile, V2MNoteEvent, V2MProgramChange, V2MSpan } from '../import/V2MParser';
+import { importV2M, V2_NOTE_OFFSET, V2_ROWS_PER_BEAT } from '../import/V2MToPattern';
+import { cellNoteColumns, getColumnField, maxNoteColumns } from '../tracker/noteColumns';
 import { instrumentsBySlot } from './instrumentSlots';
 
-/**
- * Options for V2M export
- */
-export interface V2MExportOptions {
-  /** BPM (affects timediv calculation) */
-  bpm?: number;
-  /** Speed/ticks per row */
-  speed?: number;
-  /** Target timediv (ticks per beat, default: 192) */
-  timediv?: number;
+const V2_CHANNELS = 16;
+
+type Rows = (TrackerCell | undefined)[];
+interface CellNote { note: number; instrument: number; volume: number }
+
+const u32 = (value: number): Uint8Array => {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setUint32(0, value, true);
+  return out;
+};
+
+const concat = (parts: Uint8Array[]): Uint8Array => {
+  const out = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+};
+
+/** One event stream: the count, the time difference in three byte columns, then a column of differences per value. */
+function encodeStream(times: number[], ...values: number[][]): Uint8Array {
+  const n = times.length;
+  const out = new Uint8Array(4 + (3 + values.length) * n);
+  out.set(u32(n));
+  for (let i = 0; i < n; i++) {
+    const delta = times[i] - (i ? times[i - 1] : 0);
+    if (delta > 0xffffff) throw new Error('V2M cannot store a gap this long between two events');
+    for (let b = 0; b < 3; b++) out[4 + b * n + i] = (delta >> (8 * b)) & 0xff;
+    values.forEach((v, k) => { out[4 + (3 + k) * n + i] = v[i] - (i ? v[i - 1] : 0); });
+  }
+  return out;
 }
 
-/**
- * Note event in export format
- */
-interface ExportNoteEvent {
-  time: number;
-  note: number;
-  velocity: number;
+/** The bytes of a channel; its pitch bends and controllers are copied as stored. */
+export function encodeV2MChannel(channel: V2MChannel): Uint8Array {
+  const { notes, programChanges: pcs } = channel;
+  if (notes.length === 0) return u32(0); // the player reads nothing more for a channel without notes
+  return concat([
+    encodeStream(notes.map((n) => n.time), notes.map((n) => n.note), notes.map((n) => n.velocity)),
+    encodeStream(pcs.map((p) => p.time), pcs.map((p) => p.program)),
+    channel.controllersAt ? channel.bytes.subarray(channel.controllersAt) : new Uint8Array(8 * 4),
+  ]);
 }
 
-/**
- * Program change in export format
- */
-interface ExportProgramChange {
-  time: number;
-  program: number;
+function cellNote(cell: TrackerCell | undefined, col: number): CellNote {
+  const field = (f: 'note' | 'instrument' | 'volume') => (cell && getColumnField(cell, col, f)) || 0;
+  return { note: field('note'), instrument: field('instrument'), volume: field('volume') };
 }
 
-/**
- * Convert DEViLBOX note value (1-96) to MIDI number
- */
-function noteValueToMidi(noteValue: number): number | null {
-  if (noteValue === 0 || noteValue === 97) return null; // Empty or note-off
-  // DEViLBOX 1-96 -> MIDI + 12 offset
-  return noteValue - 1 + 12;
+const isNote = (note: number) => note >= 1 && note <= 96;
+
+/** The first row after `row` that ends a note of this column: another note, or a note off. */
+function endRow(rows: Rows, col: number, row: number): number {
+  let r = row + 1;
+  while (r < rows.length && !cellNote(rows[r], col).note) r++;
+  return r;
 }
 
-/**
- * Convert global effects to bytes
- */
-function globalsToBytes(): Uint8Array {
-  const g = DEFAULT_V2_GLOBALS;
-  const bytes = new Uint8Array(32);
-  let i = 0;
-  
-  bytes[i++] = g.reverbTime;
-  bytes[i++] = g.reverbHighCut;
-  bytes[i++] = g.reverbLowCut;
-  bytes[i++] = g.reverbVolume;
-  bytes[i++] = g.delayVolume;
-  bytes[i++] = g.delayFeedback;
-  bytes[i++] = g.delayL;
-  bytes[i++] = g.delayR;
-  bytes[i++] = g.delayModRate;
-  bytes[i++] = g.delayModDepth;
-  bytes[i++] = g.delayModPhase;
-  bytes[i++] = g.lowCut;
-  bytes[i++] = g.highCut;
-  
-  // Sum compressor
-  bytes[i++] = ['off', 'peak', 'rms'].indexOf(g.sumCompressor.mode);
-  bytes[i++] = g.sumCompressor.stereoLink ? 1 : 0;
-  bytes[i++] = g.sumCompressor.autoGain ? 1 : 0;
-  bytes[i++] = g.sumCompressor.lookahead;
-  bytes[i++] = g.sumCompressor.threshold;
-  bytes[i++] = g.sumCompressor.ratio;
-  bytes[i++] = g.sumCompressor.attack;
-  bytes[i++] = g.sumCompressor.release;
-  bytes[i++] = g.sumCompressor.outGain;
-  
-  return bytes.slice(0, i);
+/** The channel with the changed cells of `edited` applied to its events, or the channel itself when no note cell changed. */
+function editChannel(channel: V2MChannel, base: Rows, edited: Rows, ticksPerRow: number, maxTime: number, warn: (w: string) => void): V2MChannel {
+  const cols = Math.max(maxNoteColumns(base), maxNoteColumns(edited));
+  const length = Math.max(base.length, edited.length);
+  let changed = false;
+  for (let row = 0; row < length && !changed; row++) {
+    const n = Math.max(1, ...[base[row], edited[row]].map((c) => (c ? cellNoteColumns(c) : 1)));
+    for (let col = 0; col < n && !changed; col++) {
+      const a = cellNote(base[row], col), b = cellNote(edited[row], col);
+      changed = a.note !== b.note || a.instrument !== b.instrument || a.volume !== b.volume;
+    }
+  }
+  if (!changed) return channel;
+
+  const spans = new Map<string, V2MSpan>(v2mSpans(channel, ticksPerRow).map((s) => [`${s.row}:${s.col}`, s]));
+  const kept = new Map<V2MNoteEvent, V2MNoteEvent>(); // source event to the event written in its place
+  const newOffs: V2MNoteEvent[] = [], newOns: V2MNoteEvent[] = [];
+  const programs: V2MProgramChange[] = [];
+
+  for (let col = 0; col < cols; col++) {
+    let lastProgram = 0;
+    for (let row = 0; row < edited.length; row++) {
+      const b = cellNote(edited[row], col);
+      if (!isNote(b.note)) continue;
+      const a = cellNote(base[row], col);
+      const span = spans.get(`${row}:${col}`);
+      // What the cell still shows unchanged keeps its exact value
+      const on: V2MNoteEvent = {
+        time: span?.on.time ?? Math.ceil(row * ticksPerRow),
+        note: span && a.note === b.note ? span.on.note : b.note + V2_NOTE_OFFSET,
+        velocity: span && a.volume === b.volume ? span.on.velocity
+          : b.volume >= 0x10 && b.volume <= 0x50 ? Math.max(1, Math.round(((b.volume - 0x10) / 0x40) * 127)) : 127,
+      };
+      lastProgram = b.instrument ? b.instrument - 1 : span && !a.instrument ? programAt(channel, on.time) : lastProgram;
+      programs.push({ time: on.time, program: lastProgram });
+      if (span) kept.set(span.on, on); else newOns.push(on);
+
+      const end = endRow(edited, col, row);
+      const endsInRow = !!span?.off && span.off.time < (row + 1) * ticksPerRow;
+      if (span && (endsInRow || endRow(base, col, row) === end)) {
+        if (span.off) kept.set(span.off, { ...span.off, note: on.note });
+      } else {
+        // A source note may start later than its row does
+        const next = isNote(cellNote(edited[end], col).note) ? spans.get(`${end}:${col}`)?.on.time : undefined;
+        newOffs.push({ time: Math.min(next ?? Math.ceil(end * ticksPerRow), maxTime), note: on.note, velocity: 0 });
+      }
+    }
+  }
+
+  // Events of one tick are played in file order: a note has to end before the next one starts
+  const paired = new Set([...spans.values()].flatMap((s) => (s.off ? [s.on, s.off] : [s.on])));
+  const source = channel.notes.flatMap((e) => kept.get(e) ?? (paired.has(e) ? [] : [e]));
+  const notes = [...newOffs, ...source, ...newOns].sort((x, y) => x.time - y.time);
+
+  programs.sort((x, y) => x.time - y.time);
+  let programChanges = channel.programChanges;
+  if (programs.some((p) => programAt(channel, p.time) !== p.program)) {
+    programChanges = programs.filter((p, i) => i === 0 || (p.program !== programs[i - 1].program && p.time !== programs[i - 1].time));
+    if (programs.some((p, i) => i > 0 && p.time === programs[i - 1].time && p.program !== programs[i - 1].program)) {
+      warn('A V2 channel plays one instrument at a time: notes that start together all use the first one.');
+    }
+  }
+  return { ...channel, notes, programChanges };
 }
 
-/**
- * Export patterns to V2M format
- */
+/** The patch section with changed instruments written in, or null when every instrument is as it was loaded. */
+function editPatches(v2m: V2MFile, instruments: InstrumentConfig[], count: number, warn: (w: string) => void): Uint8Array | null {
+  // Files of an older V2 have shorter patches, which patchBytesToConfig does not read right: those are never rewritten
+  const current = v2m.patches.every((p) => String(v2ConfigToBytes(patchBytesToConfig(p))) === String(p));
+  let changed = count > v2m.patches.length;
+  const patches = Array.from({ length: count }, (_, i) => {
+    const source = v2m.patches[i];
+    const v2 = instruments[i]?.v2 as unknown as V2InstrumentConfig | undefined;
+    if (!v2) {
+      if (source) return source;
+      throw new Error(`Instrument ${i + 1} is not a V2 instrument, a .v2m cannot hold it`);
+    }
+    if (source && JSON.stringify(v2) === JSON.stringify(patchBytesToConfig(source))) return source;
+    if (!current) {
+      if (!source) throw new Error('This .v2m is of an older V2 version: new instruments cannot be written into it');
+      warn('This .v2m is of an older V2 version: changed instrument settings are not written.');
+      return source;
+    }
+    changed = true;
+    return v2ConfigToBytes(typeof v2.osc1?.mode === 'string' ? v2 : v2ConfigToInstrument(v2 as unknown as Parameters<typeof v2ConfigToInstrument>[0]));
+  });
+  if (!changed) return null;
+  let at = 4 * count;
+  const table = patches.map((p) => { const offset = u32(at); at += p.length; return offset; });
+  return concat([u32(at), ...table, ...patches]);
+}
+
+/** Write the grid into `source`, the .v2m it was imported from. */
 export function exportV2M(
   patterns: Pattern[],
   patternSequence: number[],
   instruments: InstrumentConfig[],
-  options: V2MExportOptions = {}
-): Uint8Array {
-  instruments = instrumentsBySlot(instruments);
-  const {
-    timediv = 192, // Standard MIDI resolution
-  } = options;
-  
-  // Calculate timing
-  const ticksPerRow = timediv / 4; // Assume 4 rows per beat
-  
-  // Collect events per channel (max 16 channels)
-  const channelNotes: ExportNoteEvent[][] = Array.from({ length: 16 }, () => []);
-  const channelPrograms: ExportProgramChange[][] = Array.from({ length: 16 }, () => []);
-  
-  // Track current instrument per channel for program changes
-  const currentInstrument = new Array(16).fill(-1);
-  
-  // Process pattern sequence
-  let globalTime = 0;
-  
-  for (const patternIdx of patternSequence) {
-    const pattern = patterns[patternIdx];
-    if (!pattern) continue;
-    
-    const numChannels = Math.min(pattern.channels.length, 16);
-    
-    for (let row = 0; row < pattern.length; row++) {
-      const time = globalTime + row * ticksPerRow;
-      
-      for (let ch = 0; ch < numChannels; ch++) {
-        const cell = pattern.channels[ch].rows[row];
-        if (!cell) continue;
-        
-        const midi = noteValueToMidi(cell.note);
-        if (midi !== null) {
-          // Check for instrument change
-          const inst = cell.instrument > 0 ? cell.instrument - 1 : currentInstrument[ch];
-          if (inst !== currentInstrument[ch] && inst >= 0) {
-            channelPrograms[ch].push({ time, program: inst });
-            currentInstrument[ch] = inst;
-          }
-          
-          // Add note event - convert volume column to velocity
-          let velocity = 100;
-          if (cell.volume >= 0x10 && cell.volume <= 0x50) {
-            velocity = Math.round(((cell.volume - 0x10) / 0x40) * 127);
-          }
-          
-          channelNotes[ch].push({
-            time,
-            note: midi,
-            velocity: Math.min(127, Math.max(1, velocity)),
-          });
-        }
-      }
-    }
-    
-    globalTime += pattern.length * ticksPerRow;
-  }
-  
-  const maxTime = globalTime;
-  
-  // Build V2M binary
-  const chunks: Uint8Array[] = [];
-  
-  // Header
-  const header = new Uint8Array(12);
-  const headerView = new DataView(header.buffer);
-  headerView.setUint32(0, timediv, true);
-  headerView.setUint32(4, maxTime, true);
-  headerView.setUint32(8, 0, true); // gdnum = 0 (no global timing data)
-  chunks.push(header);
-  
-  // Per-channel data
-  for (let ch = 0; ch < 16; ch++) {
-    const notes = channelNotes[ch];
-    const programs = channelPrograms[ch];
-    
-    if (notes.length === 0) {
-      // Empty channel - just note count = 0
-      const empty = new Uint8Array(4);
-      new DataView(empty.buffer).setUint32(0, 0, true);
-      chunks.push(empty);
-      continue;
-    }
-    
-    // Note count
-    const noteCount = new Uint8Array(4);
-    new DataView(noteCount.buffer).setUint32(0, notes.length, true);
-    chunks.push(noteCount);
-    
-    // Note data (delta-encoded)
-    // Format: 3 bytes delta time, 1 byte note, 1 byte velocity (interleaved)
-    const noteData = new Uint8Array(5 * notes.length);
-    let lastTime = 0;
-    
-    for (let i = 0; i < notes.length; i++) {
-      const dt = notes[i].time - lastTime;
-      lastTime = notes[i].time;
-      
-      // Delta time in 3 separate arrays
-      noteData[i] = dt & 0xFF;
-      noteData[notes.length + i] = (dt >> 8) & 0xFF;
-      noteData[2 * notes.length + i] = (dt >> 16) & 0xFF;
-      noteData[3 * notes.length + i] = notes[i].note;
-      noteData[4 * notes.length + i] = notes[i].velocity;
-    }
-    chunks.push(noteData);
-    
-    // Program changes
-    const pcCount = new Uint8Array(4);
-    new DataView(pcCount.buffer).setUint32(0, programs.length, true);
-    chunks.push(pcCount);
-    
-    if (programs.length > 0) {
-      const pcData = new Uint8Array(4 * programs.length);
-      lastTime = 0;
-      let lastProg = 0;
-      
-      for (let i = 0; i < programs.length; i++) {
-        const dt = programs[i].time - lastTime;
-        lastTime = programs[i].time;
-        
-        pcData[i] = dt & 0xFF;
-        pcData[programs.length + i] = (dt >> 8) & 0xFF;
-        pcData[2 * programs.length + i] = (dt >> 16) & 0xFF;
-        pcData[3 * programs.length + i] = programs[i].program - lastProg;
-        lastProg = programs[i].program;
-      }
-      chunks.push(pcData);
-    }
-    
-    // Pitch bends (empty)
-    const pbCount = new Uint8Array(4);
-    new DataView(pbCount.buffer).setUint32(0, 0, true);
-    chunks.push(pbCount);
-    
-    // 7 CC types (all empty)
-    for (let cc = 0; cc < 7; cc++) {
-      const ccCount = new Uint8Array(4);
-      new DataView(ccCount.buffer).setUint32(0, 0, true);
-      chunks.push(ccCount);
-    }
-  }
-  
-  // Globals
-  const globalsData = globalsToBytes();
-  const globalsHeader = new Uint8Array(4);
-  new DataView(globalsHeader.buffer).setUint32(0, globalsData.length, true);
-  chunks.push(globalsHeader);
-  chunks.push(globalsData);
-  
-  // Patches
-  const patchBytes: Uint8Array[] = [];
-  const usedInstruments = new Set<number>();
-  
-  for (const ch of channelPrograms) {
-    for (const pc of ch) {
-      usedInstruments.add(pc.program);
-    }
-  }
-  
-  // Also add instrument 0 if no program changes
-  if (usedInstruments.size === 0) {
-    usedInstruments.add(0);
-  }
-  
-  const maxInstrument = Math.max(...usedInstruments) + 1;
-  
-  for (let i = 0; i < maxInstrument; i++) {
-    const inst = instruments[i];
-    if (inst && inst.synthType === 'V2' && inst.v2) {
-      patchBytes.push(v2ConfigToBytes(inst.v2 as unknown as V2InstrumentConfig));
-    } else {
-      // Default patch
-      patchBytes.push(v2ConfigToBytes({} as V2InstrumentConfig));
-    }
-  }
-  
-  // Calculate patch offsets
-  const patchOffsets = new Uint32Array(patchBytes.length);
-  let offset = patchBytes.length * 4; // Offset table size
-  for (let i = 0; i < patchBytes.length; i++) {
-    patchOffsets[i] = offset;
-    offset += patchBytes[i].length;
-  }
-  
-  const patchSize = offset;
-  const patchSizeHeader = new Uint8Array(4);
-  new DataView(patchSizeHeader.buffer).setUint32(0, patchSize, true);
-  chunks.push(patchSizeHeader);
-  
-  // Patch offset table
-  const offsetTable = new Uint8Array(patchOffsets.buffer);
-  chunks.push(offsetTable);
-  
-  // Patch data
-  for (const patch of patchBytes) {
-    chunks.push(patch);
-  }
-  
-  // Speech data (none)
-  const speechHeader = new Uint8Array(4);
-  new DataView(speechHeader.buffer).setUint32(0, 0, true);
-  chunks.push(speechHeader);
-  
-  // Combine all chunks
-  const totalSize = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const result = new Uint8Array(totalSize);
-  let writeOffset = 0;
-  
-  for (const chunk of chunks) {
-    result.set(chunk, writeOffset);
-    writeOffset += chunk.length;
-  }
-  
-  return result;
-}
+  source: ArrayBuffer,
+): { data: Uint8Array; warnings: string[] } {
+  const v2m = parseV2M(source);
+  const bytes = new Uint8Array(source);
+  const imported = importV2M(source, { createInstruments: false }).patterns;
+  const ticksPerRow = v2m.timediv / V2_ROWS_PER_BEAT;
+  const warnings = new Set<string>();
 
-/**
- * Create a downloadable V2M file
- */
-export function downloadV2M(
-  patterns: Pattern[],
-  patternSequence: number[],
-  instruments: InstrumentConfig[],
-  filename: string,
-  options?: V2MExportOptions
-): void {
-  const data = exportV2M(patterns, patternSequence, instruments, options);
-  // Create blob from Uint8Array - cast buffer to ArrayBuffer for TypeScript
-  const blob = new Blob([new Uint8Array(data)], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename.endsWith('.v2m') ? filename : `${filename}.v2m`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const order = patternSequence.flatMap((p) => patterns[p] ?? []);
+  const rowsOf = (list: Pattern[], ch: number): Rows =>
+    list.flatMap((p) => Array.from({ length: p.length }, (_, r) => p.channels[ch]?.rows[r]));
+  const rowCount = (list: Pattern[]) => list.reduce((sum, p) => sum + p.length, 0);
+  const maxTime = rowCount(order) === rowCount(imported) ? v2m.maxTime : Math.ceil(rowCount(order) * ticksPerRow);
+
+  // Grid channels are the file's channels with notes, in order; a channel added to the grid takes the next free one
+  const active = getV2MActiveChannels(v2m);
+  const slots = [...active, ...Array.from({ length: V2_CHANNELS }, (_, i) => i).filter((i) => !active.includes(i))];
+  const gridChannels = Math.max(0, ...order.map((p) => p.channels.length));
+  if (gridChannels > V2_CHANNELS) warnings.add(`V2M has ${V2_CHANNELS} channels: the channels after that are left out.`);
+
+  const channels = [...v2m.channels];
+  slots.forEach((slot, ch) => {
+    const base = rowsOf(imported, ch), edited = rowsOf(order, ch);
+    channels[slot] = editChannel(channels[slot], base, edited, ticksPerRow, maxTime, (w) => warnings.add(w));
+    if (edited.some((c, r) => (c?.effTyp ?? 0) !== (base[r]?.effTyp ?? 0) || (c?.eff ?? 0) !== (base[r]?.eff ?? 0))) {
+      warnings.add('Effect commands are not written to .v2m.');
+    }
+  });
+
+  const programs = channels.flatMap((c, i) => (c === v2m.channels[i] ? [] : c.programChanges.map((p) => p.program + 1)));
+  const patches = editPatches(v2m, instrumentsBySlot(instruments), Math.max(v2m.patches.length, ...programs), (w) => warnings.add(w));
+  const globalsEnd = v2m.channelsEnd + 4 + v2m.globals.length;
+  const patchesEnd = globalsEnd + 4 + new DataView(source).getUint32(globalsEnd, true);
+
+  const data = concat([
+    bytes.subarray(0, 4), u32(maxTime), bytes.subarray(8, v2m.channelsStart),
+    ...channels.map((c, i) => (c === v2m.channels[i] ? c.bytes : encodeV2MChannel(c))),
+    bytes.subarray(v2m.channelsEnd, globalsEnd),
+    patches ?? bytes.subarray(globalsEnd, patchesEnd),
+    bytes.subarray(patchesEnd),
+  ]);
+  return { data, warnings: [...warnings] };
 }

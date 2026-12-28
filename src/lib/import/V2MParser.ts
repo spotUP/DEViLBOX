@@ -9,7 +9,9 @@
  * - Patch/instrument data
  * - Global effects
  * 
- * Based on v2mconv.cpp format documentation.
+ * Events are decoded as the player does it (third-party/v2redux/src/v2seq.cpp, V2MPlayer::Tick): every byte column of
+ * an event stream (note, velocity, program, both bend bytes, controller value) is a difference to the event before,
+ * added in 8 bits.
  */
 
 import type { V2InstrumentConfig, V2GlobalEffects } from '../../types/v2Instrument';
@@ -20,9 +22,8 @@ import { DEFAULT_V2_INSTRUMENT, DEFAULT_V2_GLOBALS } from '../../types/v2Instrum
  */
 export interface V2MNoteEvent {
   time: number;      // Absolute time in ticks
-  note: number;      // MIDI note number
-  velocity: number;  // 0-127
-  duration: number;  // Duration in ticks
+  note: number;      // Note byte sent to the V2 (60 sounds at 130.8 Hz)
+  velocity: number;  // 0 = note off
 }
 
 /**
@@ -38,7 +39,7 @@ export interface V2MProgramChange {
  */
 export interface V2MPitchBend {
   time: number;
-  value: number;     // 0-16383
+  value: number;     // 0-16383, centre 8192; the V2 ignores it
 }
 
 /**
@@ -46,7 +47,7 @@ export interface V2MPitchBend {
  */
 export interface V2MControlChange {
   time: number;
-  controller: number; // CC number (1-7 mapped to specific controls)
+  controller: number; // CC number as the player sends it (1-7)
   value: number;
 }
 
@@ -54,9 +55,12 @@ export interface V2MControlChange {
  * V2M channel data
  */
 export interface V2MChannel {
-  notes: V2MNoteEvent[];
+  notes: V2MNoteEvent[];     // Every note event in file order, note offs included
   programChanges: V2MProgramChange[];
   pitchBends: V2MPitchBend[];
+  /** The channel's bytes as stored, and where its pitch bends and controllers start in them. */
+  bytes: Uint8Array;
+  controllersAt: number;
   controlChanges: V2MControlChange[][];  // 7 CC types per channel
 }
 
@@ -67,6 +71,9 @@ export interface V2MFile {
   timediv: number;           // Ticks per beat
   maxTime: number;           // Song length in ticks
   channels: V2MChannel[];    // 16 MIDI channels
+  channelsStart: number;     // Byte range of the channel data in the file
+  channelsEnd: number;
+  tempos: { time: number; usecPerBeat: number }[];
   patches: Uint8Array[];     // Raw patch data
   globals: Uint8Array;       // Global effects data
   speechData?: Uint8Array;   // Optional speech synth data
@@ -88,19 +95,28 @@ export function parseV2M(data: ArrayBuffer): V2MFile {
   const gdnum = view.getUint32(offset, true);
   offset += 4;
 
-  // Skip global timing data
+  // Global events, 10 bytes each: 3 delta time, 4 microseconds per beat, then bar and beat layout
+  const tempos: V2MFile['tempos'] = [];
+  for (let i = 0, time = 0; i < gdnum; i++) {
+    time += bytes[offset + i] + bytes[offset + gdnum + i] * 0x100 + bytes[offset + 2 * gdnum + i] * 0x10000;
+    tempos.push({ time, usecPerBeat: view.getUint32(offset + 3 * gdnum + 4 * i, true) });
+  }
   offset += gdnum * 10;
+  const channelsStart = offset;
 
   // Parse 16 channels
   const channels: V2MChannel[] = [];
   
   for (let ch = 0; ch < 16; ch++) {
+    const channelStart = offset;
     const notenum = view.getUint32(offset, true);
     offset += 4;
 
     const channel: V2MChannel = {
       notes: [],
       programChanges: [],
+      bytes: bytes.subarray(0, 0),
+      controllersAt: 0,
       pitchBends: [],
       controlChanges: [[], [], [], [], [], [], []],
     };
@@ -112,24 +128,17 @@ export function parseV2M(data: ArrayBuffer): V2MFile {
 
       // Parse notes
       let time = 0;
+      let note = 0, velocity = 0;
       for (let i = 0; i < notenum; i++) {
         const dt = bytes[notePtr + i] + 
                    bytes[notePtr + notenum + i] * 0x100 + 
                    bytes[notePtr + 2 * notenum + i] * 0x10000;
-        const note = bytes[notePtr + 3 * notenum + i];
-        const velocity = bytes[notePtr + 4 * notenum + i];
+        note = (note + bytes[notePtr + 3 * notenum + i]) & 0xff;
+        velocity = (velocity + bytes[notePtr + 4 * notenum + i]) & 0xff;
         
         time += dt;
         
-        // Velocity 0 is note-off, skip
-        if (velocity > 0) {
-          channel.notes.push({
-            time,
-            note,
-            velocity,
-            duration: 0, // Will be computed later
-          });
-        }
+        channel.notes.push({ time, note, velocity });
       }
 
       // Program changes - 4 bytes each
@@ -147,27 +156,29 @@ export function parseV2M(data: ArrayBuffer): V2MFile {
         const pgmDelta = bytes[pcPtr + 3 * pcnum + i];
         
         time += dt;
-        program += pgmDelta;
+        program = (program + pgmDelta) & 0xff;
         
         channel.programChanges.push({ time, program });
       }
 
       // Pitch bends - 5 bytes each
+      channel.controllersAt = offset - channelStart;
       const pbnum = view.getUint32(offset, true);
       offset += 4;
       const pbPtr = offset;
       offset += 5 * pbnum;
 
       time = 0;
+      let bendLow = 0, bendHigh = 0;
       for (let i = 0; i < pbnum; i++) {
         const dt = bytes[pbPtr + i] + 
                    bytes[pbPtr + pbnum + i] * 0x100 + 
                    bytes[pbPtr + 2 * pbnum + i] * 0x10000;
-        const pbValue = bytes[pbPtr + 3 * pbnum + i] + 
-                        bytes[pbPtr + 4 * pbnum + i] * 0x100;
+        bendLow = (bendLow + bytes[pbPtr + 3 * pbnum + i]) & 0xff;
+        bendHigh = (bendHigh + bytes[pbPtr + 4 * pbnum + i]) & 0xff;
         
         time += dt;
-        channel.pitchBends.push({ time, value: pbValue });
+        channel.pitchBends.push({ time, value: bendLow + bendHigh * 0x80 });
       }
 
       // 7 control change types
@@ -178,20 +189,24 @@ export function parseV2M(data: ArrayBuffer): V2MFile {
         offset += 4 * ccnum;
 
         time = 0;
+        let value = 0;
         for (let i = 0; i < ccnum; i++) {
           const dt = bytes[ccPtr + i] + 
                      bytes[ccPtr + ccnum + i] * 0x100 + 
                      bytes[ccPtr + 2 * ccnum + i] * 0x10000;
-          const value = bytes[ccPtr + 3 * ccnum + i];
+          value = (value + bytes[ccPtr + 3 * ccnum + i]) & 0xff;
           
           time += dt;
-          channel.controlChanges[cc].push({ time, controller: cc, value });
+          channel.controlChanges[cc].push({ time, controller: cc + 1, value });
         }
       }
     }
 
+    channel.bytes = bytes.slice(channelStart, offset);
     channels.push(channel);
   }
+
+  const channelsEnd = offset;
 
   // Globals
   const globSize = view.getUint32(offset, true);
@@ -244,6 +259,9 @@ export function parseV2M(data: ArrayBuffer): V2MFile {
     timediv,
     maxTime,
     channels,
+    channelsStart,
+    channelsEnd,
+    tempos,
     patches,
     globals,
     speechData,
@@ -497,13 +515,53 @@ function numberToModSource(n: number): V2ModSource {
   return sources[n] ?? 'velocity';
 }
 
-/**
- * Get song duration in seconds
- */
+/** Song length in seconds over the file's tempo changes; the player starts at 120 BPM. */
 export function getV2MDuration(v2m: V2MFile): number {
-  // timediv is ticks per beat, assuming 120 BPM default
-  const ticksPerSecond = (v2m.timediv * 120) / 60;
-  return v2m.maxTime / ticksPerSecond;
+  let seconds = 0, from = 0, usec = 500000;
+  for (const t of [...v2m.tempos, { time: v2m.maxTime, usecPerBeat: 0 }]) {
+    const to = Math.min(t.time, v2m.maxTime);
+    seconds += ((to - from) / v2m.timediv) * (usec / 1e6);
+    from = to;
+    usec = t.usecPerBeat;
+  }
+  return seconds;
+}
+
+/** The program a note at `time` plays: the player sends one program change per tick, before that tick's notes. */
+export function programAt(channel: V2MChannel, time: number): number {
+  let program = 0;
+  for (const pc of channel.programChanges) {
+    if (pc.time > time) break;
+    program = pc.program;
+    if (pc.time === time) break;
+  }
+  return program;
+}
+
+/** A note, the event that ends it, and the grid place it is shown at. */
+export interface V2MSpan { on: V2MNoteEvent; off?: V2MNoteEvent; row: number; col: number }
+
+/**
+ * The notes of a channel. A note off ends the first sounding note of its pitch. Each note holds its note column until the
+ * row it ends in, so a column never carries two sounding notes.
+ */
+export function v2mSpans(channel: V2MChannel, ticksPerRow: number): V2MSpan[] {
+  const spans: V2MSpan[] = [];
+  for (const e of channel.notes) {
+    if (e.velocity > 0) {
+      spans.push({ on: e, row: Math.floor(e.time / ticksPerRow), col: 0 });
+    } else {
+      const span = spans.find((s) => !s.off && s.on.note === e.note);
+      if (span) span.off = e;
+    }
+  }
+  const last: V2MSpan[] = []; // the latest note of each column
+  for (const span of spans) {
+    const free = last.findIndex((s) => s.row < span.row && s.off && s.off.time <= span.on.time);
+    span.col = free < 0 ? last.length : free;
+    last[span.col] = span;
+  }
+  return spans;
 }
 
 /**

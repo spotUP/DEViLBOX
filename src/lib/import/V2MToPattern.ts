@@ -6,8 +6,9 @@
  */
 
 import type { Pattern, ChannelData, TrackerCell } from '../../types/tracker';
+import { getColumnField, setColumnField } from '../tracker/noteColumns';
 import type { InstrumentConfig } from '../../types/instrument';
-import { parseV2M, patchBytesToConfig, globalBytesToEffects, getV2MActiveChannels } from './V2MParser';
+import { parseV2M, patchBytesToConfig, globalBytesToEffects, getV2MActiveChannels, getV2MDuration, programAt, v2mSpans } from './V2MParser';
 import type { V2MFile } from './V2MParser';
 
 /**
@@ -16,7 +17,7 @@ import type { V2MFile } from './V2MParser';
 export interface V2MImportOptions {
   /** Target rows per pattern (default: 64) */
   rowsPerPattern?: number;
-  /** BPM to use (V2M doesn't store BPM, default: 120) */
+  /** BPM to use instead of the file's own first tempo */
   bpm?: number;
   /** Speed/ticks per row (default: 6) */
   speed?: number;
@@ -37,14 +38,20 @@ export interface V2MImportResult {
   v2m: V2MFile;
 }
 
-/**
- * Convert MIDI note number to DEViLBOX note value (1-96)
- */
-function midiToNoteValue(midi: number): number {
-  // MIDI 0-127, DEViLBOX 1-96 (C-0 to B-7)
-  // Clamp to valid range
-  const clamped = Math.max(0, Math.min(95, midi - 12)); // Shift down an octave
-  return clamped + 1; // 1-based
+/** Note byte minus grid note: byte 60 sounds at 130.8 Hz, which is C-3 (37). */
+export const V2_NOTE_OFFSET = 23;
+export const V2_ROWS_PER_BEAT = 4;
+const NOTE_OFF = 97;
+
+function setNote(cell: TrackerCell, col: number, note: number, instrument: number, volume: number): void {
+  setColumnField(cell, col, 'note', note);
+  setColumnField(cell, col, 'instrument', instrument);
+  setColumnField(cell, col, 'volume', volume);
+}
+
+/** Bytes outside C-0 to B-7 show the nearest end of the grid; the exporter keeps the byte unless the cell is changed. */
+function byteToNoteValue(byte: number): number {
+  return Math.max(1, Math.min(96, byte - V2_NOTE_OFFSET));
 }
 
 /**
@@ -110,13 +117,14 @@ function createPattern(id: string, numRows: number, numChannels: number): Patter
 export function importV2M(data: ArrayBuffer, options: V2MImportOptions = {}): V2MImportResult {
   const {
     rowsPerPattern = 64,
-    bpm = 120,
     speed = 6,
     createInstruments = true,
   } = options;
 
   // Parse the V2M file
   const v2m = parseV2M(data);
+  const startTempo = v2m.tempos.filter((t) => t.time === 0).pop();
+  const bpm = options.bpm ?? 60e6 / (startTempo?.usecPerBeat ?? 500000);
   
   // Get active channels
   const activeChannels = getV2MActiveChannels(v2m);
@@ -124,11 +132,11 @@ export function importV2M(data: ArrayBuffer, options: V2MImportOptions = {}): V2
   
   // Calculate timing
   // V2M timediv is ticks per beat
-  const ticksPerRow = v2m.timediv / 4 * (speed / 6); // Adjusted for speed
+  const ticksPerRow = v2m.timediv / V2_ROWS_PER_BEAT * (speed / 6); // Adjusted for speed
   
   // Calculate total rows needed
   const totalTicks = v2m.maxTime;
-  const totalRows = Math.ceil(totalTicks / ticksPerRow);
+  const totalRows = Math.floor(totalTicks / ticksPerRow) + 1;
   const numPatterns = Math.ceil(totalRows / rowsPerPattern);
   
   // Create channel mapping (V2M channel -> DEViLBOX channel)
@@ -148,65 +156,31 @@ export function importV2M(data: ArrayBuffer, options: V2MImportOptions = {}): V2
     const dbChannel = channelMap.get(v2mChannel)!;
     const channel = v2m.channels[v2mChannel];
     
-    // Track current program (instrument) for this channel
-    let currentProgram = 0;
-    let programIdx = 0;
-    
-    // Sort notes by time
-    const sortedNotes = [...channel.notes].sort((a, b) => a.time - b.time);
-    
-    for (const note of sortedNotes) {
-      // Find current program at this time
-      while (programIdx < channel.programChanges.length - 1 &&
-             channel.programChanges[programIdx + 1].time <= note.time) {
-        programIdx++;
-      }
-      if (channel.programChanges.length > 0 && 
-          channel.programChanges[programIdx].time <= note.time) {
-        currentProgram = channel.programChanges[programIdx].program;
-      }
-      
-      // Calculate row position
-      const row = Math.floor(note.time / ticksPerRow);
-      const patternIdx = Math.floor(row / rowsPerPattern);
-      const rowInPattern = row % rowsPerPattern;
-      
-      if (patternIdx >= patterns.length) continue;
-      
-      const pattern = patterns[patternIdx];
-      const cell = pattern.channels[dbChannel].rows[rowInPattern];
-      
-      // Set note (1-96 range)
-      cell.note = midiToNoteValue(note.note);
-      cell.instrument = currentProgram + 1; // 1-based instrument
-      
-      // Map velocity to volume (0-127 -> 0x10-0x50 volume column)
-      if (note.velocity > 0 && note.velocity < 127) {
-        cell.volume = 0x10 + Math.round((note.velocity / 127) * 0x40);
-      }
+    const cellAt = (row: number) => patterns[Math.floor(row / rowsPerPattern)]?.channels[dbChannel].rows[row % rowsPerPattern];
+    const spans = v2mSpans(channel, ticksPerRow);
+
+    for (const { on, row, col } of spans) {
+      const cell = cellAt(row);
+      if (!cell) continue;
+      // Velocity to the volume column (0x10-0x50); empty = full
+      const volume = on.velocity < 127 ? 0x10 + Math.round((on.velocity / 127) * 0x40) : 0;
+      setNote(cell, col, byteToNoteValue(on.note), programAt(channel, on.time) + 1, volume);
     }
-    
-    // Add pitch bends as effects
-    for (const pb of channel.pitchBends) {
-      const row = Math.floor(pb.time / ticksPerRow);
-      const patternIdx = Math.floor(row / rowsPerPattern);
-      const rowInPattern = row % rowsPerPattern;
-      
-      if (patternIdx >= patterns.length) continue;
-      
-      const pattern = patterns[patternIdx];
-      const cell = pattern.channels[dbChannel].rows[rowInPattern];
-      
-      // Convert pitch bend (0-16383, center=8192) to effect
-      // Use E/F effects for fine slide up/down
-      const centered = pb.value - 8192;
-      if (centered !== 0) {
-        const effType = centered > 0 ? 0x01 : 0x02; // 1=slide up, 2=slide down
-        const amount = Math.min(Math.abs(centered) >> 6, 0xFF);
-        cell.effTyp = effType;
-        cell.eff = amount;
-      }
+    // A note off shows in its note's column, unless another note starts there
+    for (const { off, row, col } of spans) {
+      const offRow = off ? Math.floor(off.time / ticksPerRow) : row;
+      const cell = offRow > row ? cellAt(offRow) : undefined;
+      if (cell && !getColumnField(cell, col, 'note')) setNote(cell, col, NOTE_OFF, 0, 0);
     }
+    const noteCols = 1 + Math.max(0, ...spans.map((s) => s.col));
+    if (noteCols > 1) for (const p of patterns) p.channels[dbChannel].channelMeta!.noteCols = noteCols;
+  }
+
+  // Tempo changes after the start
+  for (const t of v2m.tempos) {
+    const row = Math.floor(t.time / ticksPerRow);
+    const cell = t.time > 0 ? patterns[Math.floor(row / rowsPerPattern)]?.channels[0].rows[row % rowsPerPattern] : undefined;
+    if (cell) { cell.effTyp = 0x0f; cell.eff = Math.max(0x20, Math.min(0xff, Math.round(60e6 / t.usecPerBeat))); }
   }
   
   // Create instruments from patches
@@ -260,15 +234,11 @@ export function getV2MSummary(data: ArrayBuffer): {
   
   let noteCount = 0;
   for (const ch of activeChannels) {
-    noteCount += v2m.channels[ch].notes.length;
+    noteCount += v2m.channels[ch].notes.filter((n) => n.velocity > 0).length;
   }
   
-  // Estimate duration at 120 BPM
-  const ticksPerSecond = (v2m.timediv * 120) / 60;
-  const duration = v2m.maxTime / ticksPerSecond;
-  
   return {
-    duration,
+    duration: getV2MDuration(v2m),
     activeChannels,
     patchCount: v2m.patches.length,
     noteCount,

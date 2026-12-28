@@ -446,13 +446,12 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       }
       return { data: new Uint8Array(s.goatTrackerData!.slice(0)), filename: `${baseName}.sng`, warnings: [] };
     } },
-  // V2M: an unedited song is its source bytes; an edited grid goes through the V2M writer.
+  // V2M: an unedited song is its source bytes; an edited grid is written into the events of the source file.
   { id: 'v2m', matches: (s) => !!s.v2mFileData,
     run: async (s, baseName) => {
       if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.v2mFileData!.slice(0)), filename: `${baseName}.v2m`, warnings: [] };
       const { exportV2M } = await import('./V2MExporter');
-      const data = exportV2M(s.patterns, s.songPositions, s.instruments, { bpm: s.initialBPM });
-      return { data, filename: `${baseName}.v2m`, warnings: [] };
+      return { ...exportV2M(s.patterns, s.songPositions, s.instruments, s.v2mFileData!), filename: `${baseName}.v2m` };
     } },
   // TD-3 .seq: an unedited song is its source bytes; an edited grid is written as one .seq record per pattern
   // in its source slot (the loader's TD3_FILE_BASE_OCTAVE). shortcut: TS writer, the WASM-importer rule gap is in the ledger.

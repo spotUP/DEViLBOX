@@ -903,7 +903,6 @@ export async function loadV2MFile(file: File, mode: 'edit' | 'play' = 'edit'): P
     // Import to DEViLBOX format
     const result = importV2M(arrayBuffer, {
       rowsPerPattern: 64,
-      bpm: 120,
       speed: 6,
       createInstruments: true,
     });

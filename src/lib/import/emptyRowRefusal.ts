@@ -108,8 +108,8 @@ export function formatOfHeldModule(holder: object): string | null {
 
 /**
  * Why no edit of the loaded song can reach its player, or null. The engine plays the loaded file and nothing writes the grid
- * into it: the scope view songs (SAP, S98: a player program or a register log), V2M (V2MExporter rebuilds the song from
- * rows, not its events) and the AdLib Tracker 2 versions without an encoder.
+ * into it: the scope view songs (SAP, S98: a player program or a register log), V2M (V2MExporter writes
+ * a file, the running player is not reloaded with it) and the AdLib Tracker 2 versions without an encoder.
  */
 export function noWriterRefusal(holder: { editorMode?: string; v2mFileData?: ArrayBuffer | null; adplugFileData?: ArrayBuffer | null }): string | null {
   return isNonEditableMode(holder.editorMode) || holder.v2mFileData || isUnwritableA2m(holder.adplugFileData)
