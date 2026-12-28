@@ -1,7 +1,7 @@
 /* tw_main.c - Up Rough Ting on the Amiga beside the system: the engine test of tg_main.c as a program that multitasks.
  * The same kit, song, test voices and core (tg_play.c), so the same bytes for Paula; the check of tools/up-rough-ting-amiga.py proves it.
  * Sound: the four channels are asked from audio.device and each block is a CMD_WRITE on each of them, AHEAD blocks ahead (2). The blocks are
- * made in this task at priority PRIORITY. Keys and numbers: a window on the Workbench, drawn by a second task at priority 0. From a shell it needs no key (TEMPLATE) and
+ * made in this task at priority 5 (PRIORITY). Keys and numbers: a window on the Workbench, drawn by a second task at priority 0. From a shell it needs no key (TEMPLATE) and
  * writes NAME. Built for a 68060 without a C library; the structures are those of the NDK, the calls go through tw_call (tw_head.s).
  * Page: up-rough-ting/amiga/README.md */
 #include <string.h>
@@ -19,9 +19,8 @@
 #include "tg_play.h"
 
 #define NAME "T:UpRoughTing-Result.txt"
-#define TEMPLATE "EFFECTS/K,VOICES/K/N,SENT/K/N,SECONDS/K/N,SONG/S,AHEAD/K/N,KEEP/S"
+#define TEMPLATE "EFFECTS/K,VOICES/K/N,SENT/K/N,SECONDS/K/N,SONG/S,AHEAD/K/N,KEEP/S,PRIORITY/K/N"
 enum { ARENA = 0x200000, STACK = 0x10000, MOST = 8, CHIP = MOST * TG_CHANNELS * TG_BLOCK, QUEUE = 32, SETTLE = 8, LETTERS = 2048, ROWS = 16, COLUMNS = 76 };
-enum { PRIORITY = 5 };     /* over the shells and the Workbench (0), under input.device (20): the pointer and the network stay alive */
 enum { PRECEDENCE = -50 }; /* what the ROM Kernel Manual names for music: a program that asks higher gets the channels */
 enum { D0, D1, D2, D3, A0, A1, A2, A3 };
 
@@ -89,6 +88,8 @@ static struct MsgPort *port;
 static struct IOAudio control, io[MOST][TG_CHANNELS];
 static int sent[MOST];       /* the block is with audio.device */
 static int ahead = 2;        /* AHEAD: blocks made before they sound, 2 to MOST. A key is heard `ahead` - 1 to `ahead` blocks of 20 ms later */
+static int priority = 5;     /* PRIORITY: over the shells and the Workbench (0), under input.device (20): the pointer and the network stay alive. Over 20 only to measure:
+                              * what is then left of the highest load over the average is interrupts, not tasks */
 static ur_u8 *chip;          /* channels 0 to 3 of block 0, then of block 1, ... */
 static ur_u32 step;          /* what a block lasts, in steps of the E clock (709379 Hz on a PAL machine): a sample is `period` colour clocks, the E clock 5 */
 static ur_u32 sum, blocks, highest, missed, settle; /* as in tg_main.c, in steps of the E clock; sum and blocks are halved when they grow */
@@ -338,7 +339,7 @@ static const char *session(visit *v) {
   const ur_u32 tags[] = {WA_Title, (ur_u32)"Up Rough Ting", WA_InnerWidth, COLUMNS * font->tf_XSize + 8u, WA_InnerHeight, ROWS * font->tf_YSize + 4u,
     WA_IDCMP, IDCMP_RAWKEY | IDCMP_CLOSEWINDOW, WA_Flags, WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_CLOSEGADGET | WFLG_ACTIVATE | WFLG_NOCAREREFRESH, TAG_END};
   const ur_u32 child[] = {NP_Entry, (ur_u32)draw, NP_Name, (ur_u32)"Up Rough Ting window", NP_Priority, 0, NP_StackSize, 4 * LETTERS, TAG_END};
-  ur_u32 arg[7] = {0}, ran = 0, file;
+  ur_u32 arg[8] = {0}, ran = 0, file;
   struct Task *me = FindTask(0);
   struct Window *w;
   const char *why, *s;
@@ -349,6 +350,7 @@ static const char *session(visit *v) {
   why = "THE KIT DOES NOT FIT IN MEMORY";
   if (!tg_setup(v->arena, v->file, tg_kit_length)) goto out;
   if (arg[5]) ahead = count((const ur_u32 *)arg[5], MOST) < 2 ? 2 : count((const ur_u32 *)arg[5], MOST);
+  if (arg[7]) priority = count((const ur_u32 *)arg[7], 30);
   header = play.kit.ram + play.kit.base; /* the song header the kit has made, see amiga-hybrid/amiga/hy_amiga.s */
   chip = v->chip;
   step = TG_BLOCK * (header[8] << 8 | header[9]) / 5;
@@ -384,7 +386,7 @@ static const char *session(visit *v) {
     drawing = 1;
     if (!CreateNewProc(child)) drawing = 0; /* then the window stays empty; the sound and the result do not need it */
     Delay(25); /* Intuition draws the opening and activating of the window in input.device at priority 20, over the sound task: let it end first. shortcut: reasoned, not measured apart from the other changes; drop it if a run without it misses no block */
-    before = SetTaskPri(me, PRIORITY);
+    before = SetTaskPri(me, priority);
     why = run(w, (ur_u32)count((const ur_u32 *)arg[3], 3600), &ran);
     quiet();
     SetTaskPri(me, before);
@@ -394,7 +396,7 @@ static const char *session(visit *v) {
   }
   CloseDevice(&control);
   if (!why) {
-    ADD(to, "Up Rough Ting on the Amiga, beside the system. Task priority %ld, memory of the core: %s, 68060 known to the system: %s\n", (ur_u32)PRIORITY,
+    ADD(to, "Up Rough Ting on the Amiga, beside the system. Task priority %ld, memory of the core: %s, 68060 known to the system: %s\n", (ur_u32)priority,
         (ur_u32)(TypeOfMem(v->arena) & MEMF_FAST ? "fast" : "NOT FAST"), (ur_u32)(SysBase->AttnFlags & 128 ? "yes" : "no"));
     ADD(to, "Ran %ld seconds, %ld blocks ahead: a key is heard %ld to %ld ms later\n", ran, (ur_u32)ahead, (ahead - 1) * 20u, ahead * 20u);
     to = figures(to);

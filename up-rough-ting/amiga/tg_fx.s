@@ -14,6 +14,7 @@
         xdef    tg_side_split
         xdef    tg_side_join
         xdef    tg_add
+        xdef    tg_unpack
         xdef    tg_filter
         xdef    tg_in
         xdef    tg_out
@@ -893,6 +894,50 @@ tg_scaled:
         SCALED  0
 tg_scaled_more:
         SCALED  1
+
+; ---- void tg_unpack(const ur_u8 *high, const ur_u8 *low, short *to, int n): one side of unpack() of ../core/ur_kit.c ----
+; to = high * 64 + low, four samples a turn. a0 high, a1 low, a2 to, d0 and d2 two samples, d1 and d3 their low bytes, d4 turns.
+; Two samples stand side by side so that their steps pair. Same bytes: tools/up-rough-ting-amiga.py --check.
+UNPACK2 macro
+        move.b  (a0)+,d0
+        move.b  (a0)+,d2
+        ext.w   d0
+        move.b  (a1)+,d1
+        lsl.w   #6,d0
+        move.b  (a1)+,d3
+        ext.w   d2
+        add.w   d1,d0
+        lsl.w   #6,d2
+        move.w  d0,(a2)+
+        add.w   d3,d2
+        move.w  d2,(a2)+
+        endm
+
+tg_unpack:
+        movem.l d2-d5/a2,-(sp)
+        movem.l 24(sp),a0-a2
+        move.l  36(sp),d5
+        moveq   #0,d1
+        moveq   #0,d3
+        move.l  d5,d4
+        asr.l   #2,d4
+        ble.s   .rest
+.next   UNPACK2
+        UNPACK2
+        subq.l  #1,d4
+        bne.s   .next
+.rest   and.l   #3,d5
+        beq.s   .out
+.one    move.b  (a0)+,d0
+        ext.w   d0
+        lsl.w   #6,d0
+        move.b  (a1)+,d1
+        add.w   d1,d0
+        move.w  d0,(a2)+
+        subq.l  #1,d5
+        bne.s   .one
+.out    movem.l (sp)+,d2-d5/a2
+        rts
 
 ; ---- void tg_add(ur_u8 *high, ur_u8 *low, const short *effect, int n, loud): add() of ../core/ur_kit.c at full level ----
 ; The effect onto one side of the 14 bit output. a2 high, a3 low, a4 effect, d3 n, d4 wet, d5 2 * KNEE, d6 the low byte.

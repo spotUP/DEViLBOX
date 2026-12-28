@@ -402,6 +402,25 @@ static ur_u32 take(ur_kit *k, ur_u32 frames) {
   return at;
 }
 
+/* Frames before the first hit: up to an eighth of the peak of the first 60 ms. More than 30 ms is part of the rhythm. */
+static ur_u32 first_hit(const ur_kit *k, ur_u32 at, ur_u32 frames, int rate) {
+  const ur_u32 near = (ur_u32)rate * 60 / 1000, before = (ur_u32)rate / 2000;
+  ur_u32 i;
+  int peak = 0;
+  for (i = 0; i < near && i < frames; i++) { const int s = (signed char)k->ram[at + i], size = s < 0 ? -s : s; if (size > peak) peak = size; }
+  for (i = 0; i < near && i < frames; i++) { const int s = (signed char)k->ram[at + i]; if ((s < 0 ? -s : s) * 8 >= peak) break; }
+  return !peak || i > near / 2 || i <= before ? 0 : i - before;
+}
+
+/* The same, read once for a piece of a sound: the two loops over 60 ms cost 49,000 counted instructions for each loop that started,
+ * inside its first block of sound.
+ * shortcut: one piece kept for a sound, so pads that play one sound with different trims or directions in turn read it again; keep
+ * it by pad if that shows in a load. */
+static ur_u32 lead_of(const ur_kit *k, ur_loaded *s, ur_u32 at, ur_u32 frames) {
+  if (s->lead_frames != frames || s->lead_at != at) { s->lead = first_hit(k, at, frames, s->rate); s->lead_at = at; s->lead_frames = frames; }
+  return s->lead;
+}
+
 int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate) {
   ur_u32 i, n, at, step = 1;
   if (sound < 1 || sound >= UR_SOUNDS || !frames || rate < 1 || channels < 1 || channels > 2) return 0;
@@ -420,6 +439,8 @@ int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int ch
   k->sound[sound].frames = n;
   k->sound[sound].rate = rate;
   k->sound[sound].back = 0;
+  k->sound[sound].lead_frames = 0; /* new bytes: read here, outside the sound */
+  lead_of(k, k->sound + sound, at, n);
   return 1;
 }
 
@@ -446,16 +467,6 @@ static ur_u32 backwards(ur_kit *k, ur_loaded *s) {
     k->ram[s->back + s->frames] = 0;
   }
   return s->back;
-}
-
-/* Frames before the first hit: up to an eighth of the peak of the first 60 ms. More than 30 ms is part of the rhythm. */
-static ur_u32 lead_of(const ur_kit *k, ur_u32 at, ur_u32 frames, int rate) {
-  const ur_u32 near = (ur_u32)rate * 60 / 1000, before = (ur_u32)rate / 2000;
-  ur_u32 i;
-  int peak = 0;
-  for (i = 0; i < near && i < frames; i++) { const int s = (signed char)k->ram[at + i], size = s < 0 ? -s : s; if (size > peak) peak = size; }
-  for (i = 0; i < near && i < frames; i++) { const int s = (signed char)k->ram[at + i]; if ((s < 0 ? -s : s) * 8 >= peak) break; }
-  return !peak || i > near / 2 || i <= before ? 0 : i - before;
 }
 
 static int is_loop(const ur_kit *k, int v) { return k->pad[k->voice[v].pad][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP; }
@@ -610,7 +621,7 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
   at = s->at + start;
   if (p[UR_PAD_TIME_MODE] == UR_TIME_REVERSE && backwards(k, s)) at = s->back + s->frames - start - length;
   voice->rate = s->rate; voice->frames = length;
-  voice->lead = mode == UR_PLAY_LOOP ? lead_of(k, at, length, s->rate) : 0;
+  voice->lead = mode == UR_PLAY_LOOP ? lead_of(k, s, at, length) : 0;
   fit(k, v);
   start = at;
   at = k->base + INSTRUMENTS + (ur_u32)v * INSTRUMENT_SIZE;
@@ -1118,10 +1129,18 @@ void ur_live(ur_kit *k, int state) { ur_live_set(&k->live, state); caught(k); }
 void ur_live_window(ur_kit *k, int size, int start) { ur_live_piece(&k->live, size, start); }
 
 /* The output as two sides of 14 bit, and back. */
+#ifdef UR_FX_ASM /* by hand for the 68060, ../amiga/tg_fx.s: the same bits */
+void tg_unpack(const ur_u8 *high, const ur_u8 *low, short *to, int n);
+static void unpack(const ur_u8 *out, ur_u32 line, short *left, short *right, int n) {
+  tg_unpack(out, out + 3 * line, left, n);
+  tg_unpack(out + line, out + 2 * line, right, n);
+}
+#else
 static void unpack(const ur_u8 *out, ur_u32 line, short *left, short *right, int n) {
   int i;
   for (i = 0; i < n; i++) { left[i] = (short)read14(out + i, out + 3 * line + i); right[i] = (short)read14(out + line + i, out + 2 * line + i); }
 }
+#endif
 static void pack(ur_u8 *out, ur_u32 line, const short *left, const short *right, int n) {
   int i;
   for (i = 0; i < n; i++) {

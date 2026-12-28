@@ -18,7 +18,9 @@ typedef unsigned long long ur_beats; /* musical time and its lengths: 2^40 = one
 #define UR_BEAT (1ull << 40)
 #define UR_ECHO_LENGTH(rate) ((rate) / 10 * 11) /* samples, a beat from 55 BPM on */
 
-typedef struct { ur_u32 at, frames, back; int rate; } ur_loaded; /* back: the same backwards, made when a pad asks for it */
+/* back: the same backwards, made when a pad asks for it. lead: the answer of lead_of for the piece at lead_at of lead_frames
+ * frames (0 = none kept), so a loop that starts does not read 60 ms of its sound inside a block of sound. */
+typedef struct { ur_u32 at, frames, back; int rate; ur_u32 lead_at, lead_frames, lead; } ur_loaded;
 typedef struct {
   int pad, note, velocity, held;
   int root;     /* started without a key: its note is the pad's Root Note and moves with it */

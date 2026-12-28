@@ -72,7 +72,7 @@ From a shell it needs no key and shows no requester:
 
 `EFFECTS` takes the digits of F1 to F7 (25 = Reverb and Filter), `VOICES` and `SENT` are the arrow keys, `SONG` is F9, `KEEP` switches the overload rule off (Help), and after `SECONDS`
 it ends by itself (without it: until Esc). `AHEAD` is the number of blocks made before they sound, 2 to 8, 2 without it: a key is heard
-`AHEAD` - 1 to `AHEAD` blocks of 20 ms later (20 to 40 ms at 2), and each block more lets another task hold the processor 20 ms longer. The result is printed and written to `T:UpRoughTing-Result.txt`; an error is one line
+`AHEAD` - 1 to `AHEAD` blocks of 20 ms later (20 to 40 ms at 2), and each block more lets another task hold the processor 20 ms longer. `PRIORITY` is the task priority of the sound, 5 without it; 21 keeps input.device out of the measured time, for measuring only. The result is printed and written to `T:UpRoughTing-Result.txt`; an error is one line
 `FAILED: ...` in the same file and return code 20.
 
 The load here is the time from the start to the end of the work for a block, read from the E clock (1.4 microseconds a step), against the
