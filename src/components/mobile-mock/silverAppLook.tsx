@@ -16,16 +16,16 @@ import { createJSONStorage } from 'zustand/middleware';
 import { modernTheme, showExclusiveTheme, useThemeStore, type Theme, type ThemeColors } from '@stores/useThemeStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
-import { washOn } from '@stores/instrumentCategoryColors';
-import { instrumentColorTable } from '@hooks/useInstrumentCategoryColor';
+import { COLOUR_CATEGORIES, panelCategoryColors, washOn } from '@stores/instrumentCategoryColors';
+import { instrumentColorTable, synthCardStyle } from '@hooks/useInstrumentCategoryColor';
 import { contrastRatio } from '@components/ui/controlColor';
 import { setKnobFace } from '@components/controls/knobFace';
 import { capPaint, DB303_CAP_STOPS, DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
 import type { CapStops } from './Db303SilverLook';
-import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
+import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_PLATE_POOL, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
-import { nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
+import { EDITORS, nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
 import { silverVisualizerCss } from './silverVisualizerLook';
 
 export { SILVER_THEME_ID };
@@ -143,6 +143,20 @@ function pianoRollVars(night: boolean): Record<string, string> {
   return Object.fromEntries(Object.entries(vars).map(([name, value]) => [`--piano-roll-${name}`, value]));
 }
 
+/** The lamp's wash at the pool's peak on `surface`, mixed the way the browser does it (sRGB values). */
+const litAtPeak = (surface: string, rig: LightRig): string =>
+  `#${rig['--hwl-wash-rgb'].split(' ').map((v, i) => Math.round(Number(v) * POOL_PEAK + parseInt(surface.slice(1 + i * 2, 3 + i * 2), 16) * (1 - POOL_PEAK)).toString(16).padStart(2, '0')).join('')}`;
+let brightestPlate: string | undefined;
+/** The brightest plate any category's lamp makes: a synth's name can stand on every one of them (its card, an editor in another colour). */
+function litPlatePeak(): string {
+  if (!brightestPlate) {
+    const night = silverTheme('night');
+    const plates = Object.values(panelCategoryColors(night)).map(([color]) => litAtPeak(night.colors.bgTertiary, lightRig(color)));
+    brightestPlate = plates.reduce((a, b) => (contrastRatio(a, '#000000') >= contrastRatio(b, '#000000') ? a : b));
+  }
+  return brightestPlate;
+}
+
 export function silverTheme(light: SilverLight, color: string | null = null): Theme {
   const rig = light === 'day' ? null : lightRig(light === 'colour' ? color : null);
   return {
@@ -150,6 +164,7 @@ export function silverTheme(light: SilverLight, color: string | null = null): Th
     id: `${SILVER_THEME_ID}${light}${light === 'colour' && color ? `-${color}` : ''}`,
     name: light === 'day' ? 'Silver' : 'Silver Night',
     colors: { ...modernTheme.colors, ...(rig ? nightPrint({ ...modernTheme.colors, ...tokenColors(NIGHT_TOKENS, rig), ...nightTracker(rig) }, rig) : { ...tokenColors(DB303_SILVER as Record<string, string>, null), ...DAY_PRINT, ...DAY_TRACKER }) },
+    ...(light === 'colour' ? { litPanel: litPlatePeak() } : {}),
     // The scopes strip draws on the window with the window's print (its existing one-trace input).
     layers: { cssVars: { '--ft-scope-trace': rig ? LCD_NIGHT.display : LCD_DAY.print, ...pianoRollVars(rig !== null) } },
   };
@@ -672,22 +687,46 @@ ${LCD_GLASS}{position:relative}
 ${LCD_GLASS}::after{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;border-radius:2px;box-shadow:inset 0 0 0 1px ${edge},${sunk}}`;
 }
 
-function lookCss(theme: Theme, rig: LightRig | null, worn: boolean): string {
+/** Which light falls on the metal; inherited, so everything inside a lit plate shows the plate's light. */
+const lightVars = (pool: string, unlit: string): string => `--silver-pool:${pool};--silver-unlit:${unlit}`;
+const SYNTH_CARD = `${ROOT} [data-synth-card][data-lamp]`;
+/**
+ * Night Colour: synth editors and synth browser cards stand in the lamp's beam (NIGHT_PLATE_POOL) instead of the room's
+ * falloff to black. An editor takes the lamp of the selected instrument. A card names its synth's category in `data-lamp`
+ * and takes that category's own lamp, with the print that goes with it. Color By palettes go by instrument number, which
+ * a synth type has not, so cards always show the category. `neutral` (Instrument Colors off): one neutral lamp for all.
+ */
+export function litPlateCss(neutral: boolean): string {
+  const panel = panelCategoryColors(silverTheme('night'));
+  const lamps = neutral ? [] : COLOUR_CATEGORIES.map((category) => {
+    const [color] = panel[category];
+    const { text, textSecondary, textMuted } = silverTheme('colour', color).colors;
+    const vars = Object.entries({ ...lightRig(color), '--color-text': text, '--color-text-secondary': textSecondary, '--color-text-muted': textMuted });
+    return `${SYNTH_CARD}[data-lamp=${category}]{${vars.map(([name, value]) => `${name}:${value}`).join(';')}}`;
+  });
+  return `/* Plates in the lamp's beam (litPlateCss). */
+${ROOT} ${EDITORS},${EDITOR},${SYNTH_CARD}{${lightVars(NIGHT_PLATE_POOL, 'none')}}
+${SYNTH_CARD}{box-shadow:${synthCardStyle('var(--hwl-key)').boxShadow}!important}
+${lamps.join('\n')}`;
+}
+
+function lookCss(theme: Theme, rig: LightRig | null, worn: boolean, plates: string): string {
   const paint = (css: string): string => (worn ? scratched(css) : css);
   const vars = Object.entries(theme.colors)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
     .map(([key, value]) => `--color-${kebab(key)}:${value}!important`);
   // background-image only: each surface keeps its own background-color, so hover and active fills still work.
   const metal = paint(rig
-    ? `background-image:${NIGHT_POOL},${NIGHT_UNLIT},${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE};background-size:auto,auto,auto,160px 160px;background-attachment:fixed,fixed,scroll,scroll`
+    ? `background-image:var(--silver-pool),var(--silver-unlit),${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE};background-size:auto,auto,auto,160px 160px;background-attachment:fixed,fixed,scroll,scroll`
     : `background-image:${FLAKE_IMAGE},${SILVER_POOL},${SILVER_SHADE};background-size:160px 160px,auto,auto;background-attachment:scroll,fixed,fixed`);
-  return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
+  return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? `${lightVars(NIGHT_POOL, NIGHT_UNLIT)};` : ''}${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
 ${SURFACES},${MORE_SURFACES}{${metal}}
 ${INLINE_SURFACES}{${metal.replace(/;/g, '!important;')}!important}
 ${lcdCss(rig !== null)}
 ${silverVisualizerCss(rig !== null)}
 ${EDITOR},${ROOT} .synth-editor-container{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
 ${ROOT} .synth-editor-container{border-color:${rig ? '#000' : '#85787d'}!important}
+${plates}
 ${controlCss(rig !== null, worn)}`;
 }
 
@@ -710,7 +749,7 @@ export function applySilverLook(light: SilverLight): void {
   currentLight = light;
   const color = light === 'colour' ? instrumentLamp() : null;
   current = silverTheme(light, color);
-  style.textContent = lookCss(current, light === 'day' ? null : lightRig(color), useThemeStore.getState().silverWornFinish);
+  style.textContent = lookCss(current, light === 'day' ? null : lightRig(color), useThemeStore.getState().silverWornFinish, light === 'colour' ? litPlateCss(!useSettingsStore.getState().instrumentColors) : '');
   style.disabled = false;
   document.documentElement.setAttribute('data-silver-look', light);
   // The store shows it alone: the format theme, device look, skin stylesheet and theme mode are off while it is current.

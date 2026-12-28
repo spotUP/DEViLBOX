@@ -47,7 +47,7 @@ export function useInstrumentColorTable(): InstrumentColorTable {
 
 /** A synth type's NKS category colour for the synth browser. */
 export function useSynthTypeColor(): (type: SynthType) => string {
-  useThemeStore((s) => { const c = s.getCurrentTheme().colors; return [c.bgSecondary, c.bgTertiary, c.textSecondary, c.accent, c.accentGlow].join(); });
+  useThemeStore((s) => { const { colors: c, litPanel } = s.getCurrentTheme(); return [litPanel, c.bgSecondary, c.bgTertiary, c.textSecondary, c.accent, c.accentGlow].join(); });
   return (type) => synthTypeColor(type, useThemeStore.getState().getCurrentTheme());
 }
 

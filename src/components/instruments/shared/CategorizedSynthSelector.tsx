@@ -6,6 +6,7 @@
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { useSynthThumbs } from '@hooks/useSynthThumbs';
 import { synthCardStyle, useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
+import { synthTypeCategory } from '@stores/instrumentCategoryColors';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { SYNTH_CATEGORIES, getSynthInfo, type SynthInfo } from '@constants/synthCategories';
@@ -307,6 +308,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
         key={synth.name}
         data-synth-type={synth.type}
         data-synth-card={isSelected ? undefined : ''}
+        data-lamp={synthTypeCategory(synth.type)}
         onClick={() => handleSelectSynth(synth.type)}
         title={synthLock.disabledReason(synth.type) || undefined}
         aria-disabled={!synthLock.isAllowed(synth.type)}
@@ -405,6 +407,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                 key={synth.name}
                 data-synth-type={synth.type}
                 data-synth-card={isSelected ? undefined : ''}
+                data-lamp={synthTypeCategory(synth.type)}
                 onClick={() => handleSelectSynth(synth.type)}
                 disabled={!synthLock.isAllowed(synth.type)}
                 title={synthLock.disabledReason(synth.type) || undefined}

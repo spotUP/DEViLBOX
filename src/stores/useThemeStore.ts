@@ -115,6 +115,8 @@ export interface Theme {
   layers?: FormatThemeLayers;
   /** Only the tokens the active format palette set. Unset in every user theme. */
   formatColors?: Partial<ThemeColors>;
+  /** The brightest a panel gets under the look's own light, when that is brighter than `bgTertiary`; print on panels is fitted to it. */
+  litPanel?: string;
 }
 
 // DEViLBOX Modern Theme — Ableton-inspired, warm amber accent, spacious layout
