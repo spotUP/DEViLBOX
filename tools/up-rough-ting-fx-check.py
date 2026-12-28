@@ -12,7 +12,11 @@ thoughts/spot/patches/ting-fx-asm-core-2026-12-27.patch is applied to a copy. Ne
 
 --tank: the same for tg_tank.s and tg_delay.s against the Reverb and the Delay of up-rough-ting/core/ur_voice.c
 (tg_tank_check.c): the whole voice section runs, with its own tables; one seed in four turns only the knobs the kit has. The
-hash covers the sound, the row and its lines. --mutant: one number in each file is one step off.
+hash covers the sound, the row and its lines. --mutant: one number in each file is one step off. --mutant 2, --mutant 3: the low
+pass of the Reverb up from the tank's rate, down to it (tg_tank_rate) is wrong instead; the Delay's number is off in all.
+The row Filter is the effect Filter (low pass, then high pass, both knobs in the middle for the cost) against tg_filter of
+tg_fx.s; its mutant adds 1 to the lows it keeps. Without --tank, --mutant 2 puts the wrong number of the Chorus in the loop
+for ramps that stand.
 """
 import argparse, math, os, struct, subprocess, sys
 
@@ -21,7 +25,7 @@ HERE, CORE = (os.path.join(ROOT, p) for p in ("up-rough-ting/amiga", "up-rough-t
 MUSASHI, HOST, RUNTIME = (os.path.join(ROOT, p) for p in ("third-party/musashi", "musashi-host", "tools/asm68k-to-c/runtime"))
 PATCH = os.path.join(ROOT, "thoughts/spot/patches/ting-fx-asm-core-2026-12-27.patch")
 BASE, TABLES, RAM, RATE = 0x10000, 0x200000, 0x800000, 28604
-TANK = [("Delay", 1), ("Reverb", 2)]
+TANK = [("Delay", 1), ("Reverb", 2), ("Filter", 3)]
 KINDS = [("Distortion (bend)", 3), ("Chorus", 4), ("Compressor", 6), ("Output compressor", 0), ("Phaser", 7)]
 
 
@@ -31,16 +35,16 @@ def run(*args, **more):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--tank", action="store_true"); p.add_argument("--work", required=True); p.add_argument("--seeds", type=int, default=12); p.add_argument("--mutant", action="store_true")
+    p.add_argument("--tank", action="store_true"); p.add_argument("--work", required=True); p.add_argument("--seeds", type=int, default=12); p.add_argument("--mutant", type=int, nargs="?", const=1, default=0)
     o = p.parse_args()
     work = os.path.abspath(o.work); gen = os.path.join(work, "gen")
     os.makedirs(gen, exist_ok=True)
-    kinds, check, loops = (TANK, "tg_tank_check.c", ["tg_tank", "tg_delay"]) if o.tank else (KINDS, "tg_fx_check.c", ["tg_fx"])
+    kinds, check, loops = (TANK, "tg_tank_check.c", ["tg_tank", "tg_delay", "tg_fx"]) if o.tank else (KINDS, "tg_fx_check.c", ["tg_fx"])
     source = open(os.path.join(CORE, "ur_fx.c")).read()
     if o.tank: pass
     elif "UR_FX_ASM" in source: open(os.path.join(work, "ur_fx.c"), "w").write(source)
     else: run("patch", "-s", "-o", os.path.join(work, "ur_fx.c"), os.path.join(CORE, "ur_fx.c"), PATCH)
-    for name in loops: run("vasmm68k_mot", "-quiet", "-m68060", "-Felf", *(["-DMUTANT=1"] if o.mutant else []), "-o", os.path.join(work, name + ".o"), os.path.join(HERE, name + ".s"))
+    for name in loops: run("vasmm68k_mot", "-quiet", "-m68060", "-Felf", *(["-DMUTANT=%d" % o.mutant] if o.mutant else []), "-o", os.path.join(work, name + ".o"), os.path.join(HERE, name + ".s"))
     flags = ["-std=gnu99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
              "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-Wno-unused-function", "-I" + work, "-I" + HERE, "-I" + CORE, "-c", os.path.join(HERE, check)]
     names = lambda x: ["-Dur_%s=%s_%s" % (n, x, n) for n in (["voice_" + m for m in "effects presets init preset chain set get target lfo handle shake sample trigger render".split()]

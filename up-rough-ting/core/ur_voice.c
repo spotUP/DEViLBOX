@@ -279,10 +279,22 @@ static int small_enough(const ur_filter *f, ur_tuning *t, const int *x, int n, i
   }
   return !(all & -2 * top);
 }
+#ifdef UR_FX_ASM
+/* filter_run() with mul() by hand for the 68060, ../amiga/tg_fx.s: the same bits. flags: 1 HIGH, 2 bound, 4 up, 8 even. */
+void tg_filter(ur_filter *f, const ur_tuning *t, int *x, int n, int flags);
+typedef char filter_places[sizeof(ur_filter) == 16 && __builtin_offsetof(ur_tuning, now) == 36 && sizeof(ur_coef) == 8 ? 1 : -1];
+#endif
 ALWAYS void filter_still_as(ur_filter *f, ur_tuning *t, int *x, int n, int which, int peak, int exact) {
   const int up = t->now[0].s <= 0, even = !t->now[2].s;
   int i;
   if (t->now[1].s > 0 || t->now[2].s < 0) { for (i = 0; i < n; i++) x[i] = filter_as(f, t, x[i], which, exact); return; }
+#ifdef UR_FX_ASM
+  /* what a filter keeps is held to ROOM by every path but settle(); tg_filter counts on it where it holds values */
+  if (exact && (unsigned)(f->low + ROOM) <= 2u * ROOM && (unsigned)(f->band + ROOM) <= 2u * ROOM) {
+    tg_filter(f, t, x, n, (which == HIGH) | (small_enough(f, t, x, n, which, peak) ? 0 : 2) | up << 2 | even << 3);
+    return;
+  }
+#endif
   if (!small_enough(f, t, x, n, which, peak)) {
     if (which == HIGH) filter_run(f, t, x, n, HIGH, 1, up, even, exact); else filter_run(f, t, x, n, LOW, 1, up, even, exact);
   } else if (which == HIGH) {
@@ -582,18 +594,21 @@ static inline int diffuse(ur_line *d, int x, int old) {
 }
 #ifdef UR_FX_ASM
 /* ../amiga/tg_tank.s: the same bits (tools/up-rough-ting-fx-check.py --tank). It knows these places from `count` on. */
-void tg_tank(int *t, int x, int spring, int move);
+void tg_tank(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold); /* the last three: 0 */
 #define TANK_PLACE(m) ((int)(__builtin_offsetof(ur_voice_row, m) - __builtin_offsetof(ur_voice_row, count)))
 typedef char tank_places[TANK_PLACE(alike) == 4 && TANK_PLACE(spring) == 8 && TANK_PLACE(damp) == 108 && TANK_PLACE(back) == 124
   && TANK_PLACE(clear) == 140 && TANK_PLACE(diffuse) == 156 && TANK_PLACE(line) == 204 && TANK_PLACE(up) == 252
-  && TANK_PLACE(newest) == 348 && sizeof(ur_line) == 12 && __builtin_offsetof(ur_line, end) == 4 && __builtin_offsetof(ur_line, at) == 8 ? 1 : -1];
-void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low); /* the two tone filters behind the rumble first */
+  && TANK_PLACE(newest) == 348 && TANK_PLACE(ahead) == 352 && sizeof(ur_line) == 12 && __builtin_offsetof(ur_line, end) == 4 && __builtin_offsetof(ur_line, at) == 8 ? 1 : -1];
+void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold); /* the two tone filters behind the rumble first; fold: 0 */
+/* All of a sample of the tank at half the rate of the sound, the kit's case: the low pass down to the tank over z[0..23], the
+ * rumble by its shift, the two tone filters, the tank, and the low pass back up into `ahead`. fold: what fold_taps() made. */
+void tg_tank_rate(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold);
 typedef char tone_places[sizeof(ur_tuning) == 84 && __builtin_offsetof(ur_tuning, now) == 36 && sizeof(ur_filter) == 16
   && __builtin_offsetof(ur_voice_row, high) - __builtin_offsetof(ur_voice_row, low) == 84
   && __builtin_offsetof(ur_voice_row, tone) - __builtin_offsetof(ur_voice_row, low) == 168 ? 1 : -1];
 #define TANK_MOVE(v, e) ((32768 + sine(v, (e)->phase)) * (DEEP / 2))
 #define TONE_STANDS(t) (!(t).left && (t).now[1].s <= 0 && (t).now[2].s >= 0)
-static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) { tg_tank(&e->count, x, spring, TANK_MOVE(v, e)); }
+static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) { tg_tank(&e->count, x, spring, TANK_MOVE(v, e), 0, 0, 0); }
 #else
 static inline void tank(ur_voice *v, ur_voice_row *e, int x, int spring) {
   int i, s = x, y[4], sum = 0, *z = e->spring, was = *z;
@@ -649,13 +664,38 @@ static inline int weigh(const short *x, const short *t) { /* 12 of them */
   return x[0] * t[0] + x[1] * t[1] + x[2] * t[2] + x[3] * t[3] + x[4] * t[4] + x[5] * t[5]
     + x[6] * t[6] + x[7] * t[7] + x[8] * t[8] + x[9] * t[9] + x[10] * t[10] + x[11] * t[11];
 }
+#ifdef UR_FX_ASM
+/* The low pass between the two rates reads the same from both ends, but for one tap that the rounding left one step off. So
+ * two samples share a multiplication, 12 for 24 on the way down; on the way up the two places between samples are each
+ * other's mirror, and their sum and their difference take 12 for 24 on each side. The pair that does not mirror gets its
+ * difference times its sample added: the same bits, sums of whole numbers in another order. 1 = made; 0 = more than one pair
+ * differs, or a sum could pass 2^30 (twice it is formed), and the C runs. fold: 12 taps, 6 sums and differences of the even
+ * taps, then for the way down and the way up: where the sample of the odd pair lies (bytes from the end of the first half
+ * read), and the difference.
+ * shortcut: made again in each block of 32 samples (about 5 cycles a sample); into ur_voice at init when its layout is free. */
+static int fold_taps(const short *t, int *fold) {
+  int i, size = 0;
+  fold[24] = fold[25] = fold[26] = fold[27] = 0;
+  for (i = 0; i < 12; i++) {
+    const int more = t[23 - i] - t[i], odd = i & 1 ? i : 23 - i;
+    fold[i] = t[i];
+    size += t[2 * i] < 0 ? -t[2 * i] : t[2 * i]; /* the even taps: the first place between samples, and the mirror of the second */
+    if (!more) continue;
+    if (fold[25]) return 0;
+    fold[24] = 2 * (23 - i) - 24; fold[25] = more;           /* down: z[23 - i] has `more` than its mirror */
+    fold[26] = odd - 1 - 12; fold[27] = i & 1 ? -more : more; /* up: sample (odd - 1) / 2 of the second place */
+  }
+  for (i = 0; i < 6; i++) { fold[12 + 2 * i] = t[2 * i] + t[22 - 2 * i]; fold[13 + 2 * i] = t[2 * i] - t[22 - 2 * i]; }
+  return size < 32768; /* a sample is 32768 at most */
+}
+#endif
 static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int *now = e->now, down = v->down, taps = 12 * down;
   const int spring = part(now[RE_SPRING]);
   int i, k, side, whole, rumble, room[2][UR_VOICE_BLOCK], *wet[2], count = e->count;
   short *mem = e->mem, *at = mem + e->at;
 #ifdef UR_FX_ASM
-  int stands;
+  int stands, fold[28], folded;
 #endif
   if (e->fresh || e->block != now[RE_TIME]) { tank_time(v, e); e->block = now[RE_TIME]; }
   /* The three tone filters work on the one sound that goes into the tank, at its rate, not on left and right behind it. */
@@ -666,6 +706,7 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   if (rumble) settle(e->f, &e->high);
 #ifdef UR_FX_ASM
   stands = TONE_STANDS(e->low) && TONE_STANDS(e->tone); /* a filter that stands does so for the block */
+  folded = stands && rumble && down == 2 && fold_taps(v->taps, fold);
 #endif
   ramp(e->ramp, part(now[RE_DRY]), n, e->fresh);
   ramp(e->ramp + 1, part(now[RE_WET]), n, e->fresh);
@@ -679,13 +720,21 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
       const short *z = at, *t = v->taps, *end = t + taps;
       int sum = 0;
       count = 0;
+#ifdef UR_FX_ASM
+      if (folded) {
+        tg_tank_rate(&e->count, at, spring, TANK_MOVE(v, e), e->f, &e->low, fold);
+        e->phase += v->turn;
+        wet[0][i] = e->ahead[0][0]; wet[1][i] = e->ahead[0][1];
+        continue;
+      }
+#endif
       for (; t != end; z += 12, t += 12) sum += weigh(z, t);
       sum >>= 5;
       /* the rumble, at 0 as the kit holds it: by a shift */
       if (rumble) { e->f[0].low += (sum - e->f[0].low) >> 7; sum -= e->f[0].low; }
       else { slide(&e->high); sum = filter_exact(e->f, &e->high, sum, HIGH); }
 #ifdef UR_FX_ASM
-      if (stands) tg_tank_tone(&e->count, sum, spring, TANK_MOVE(v, e), e->f, &e->low); else
+      if (stands) tg_tank_tone(&e->count, sum, spring, TANK_MOVE(v, e), e->f, &e->low, 0); else
 #endif
       {
         /* with mul(): with one product they never come to rest, and the tank keeps what they leave (measured: no silence) */

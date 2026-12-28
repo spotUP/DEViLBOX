@@ -1,4 +1,5 @@
-; tg_fx.s - the loops over the samples of Distortion, Chorus, Compressor and Phaser of ../core/ur_fx.c, by hand for the 68060.
+; tg_fx.s - the loops over the samples of Distortion, Chorus, Compressor and Phaser of ../core/ur_fx.c and of the exact filter
+; of ../core/ur_voice.c (the Filter, the low pass of the Distortion, the filters of the Delay), by hand for the 68060.
 ; Each gives the same bits as the C loop it stands for (tools/up-rough-ting-fx-check.py); ur_fx.c calls them with UR_FX_ASM
 ; and keeps what happens once in a block. One side after the other, so that what a side keeps stays in registers; no 64 bit
 ; multiply and no divide, which a 68060 does not have or does slowly. n is 1 to UR_VOICE_BLOCK.
@@ -11,6 +12,7 @@
         xdef    tg_gain
         xdef    tg_phaser
         xdef    tg_add
+        xdef    tg_filter
 
 ; places in ur_fx_part; ur_fx.c refuses to compile when they move
 P_FRESH equ     0
@@ -322,7 +324,7 @@ ph_side:
 
 ; ---- void tg_chorus(short *lines, int length, int middle, ur_fx_part *f, short *left, short *right, int n) ----
 ; a1 the line of the side, a2 its length, a3 the middle, a4 how far the copies are from it, a5 the place in the line,
-; d6 the lows x 4096, d2 the highs, d3 the lows, d4 and d5 the two copies, d7 = 15
+; a6 the lows x 4096, d2 the highs, d3 the lows, d4 and d5 the two copies, d6 = 12, d7 = 15
 C_COUNT equ     0
 C_BACK  equ     4
 C_IN    equ     8
@@ -332,7 +334,8 @@ C_AWAYS equ     20
 C_G3    equ     24
 C_T     equ     28
 C_F     equ     32
-C_SIZE  equ     36
+C_BK    equ     36                      ; feedback >> 8 while its ramp stands; C_T is then `in` / 2
+C_SIZE  equ     40
 C_ARGS  equ     C_SIZE+48               ; lines, length 4, middle 8, f 12, left 16, right 20, n 24
 
 ; \2 = the copy at the middle plus or minus (\1) the distance, between two samples of the line
@@ -340,8 +343,7 @@ TAP     macro
         move.l  a3,d0
         \1      a4,d0
         move.l  d0,d1
-        asr.l   #8,d1
-        asr.l   #4,d1
+        asr.l   d6,d1
         neg.l   d1
         add.l   a5,d1
         bpl.s   .x\@
@@ -356,30 +358,29 @@ TAP     macro
         sub.l   \2,d1
         and.l   #4095,d0
         muls.l  d0,d1
-        asr.l   #8,d1
-        asr.l   #4,d1
+        asr.l   d6,d1
         add.l   d1,\2
         endm
 
-; the loop of a side. \1 = 1: the product that goes into the line is one multiply
+; the loop of a side. \1 = 1: the product that goes into the line and the one of THIRD are one multiply each; \2 = 1: the
+; ramps of feedback and `in` stand for the block, C_T and C_BK hold what they give
 CHLOOP  macro
 .n\@      add.l   4+C_AWAYS(sp),a4
         move.w  (a0),d2
         ext.l   d2
         move.l  d2,d0
-        asl.l   #8,d0
-        asl.l   #4,d0
-        sub.l   d6,d0
+        asl.l   d6,d0
+        sub.l   a6,d0
         MUL     d0,4+C_G3(sp),d1
-        add.l   d0,d6
-        move.l  d6,d3
+        add.l   d0,a6
+        move.l  a6,d3
         bpl.s   .lp\@                     ; / 4096 towards zero
         add.l   #4095,d3
-.lp\@     asr.l   #8,d3
-        asr.l   #4,d3
+.lp\@     asr.l   d6,d3
         sub.l   d3,d2
         TAP     add.l,d4
         TAP     sub.l,d5
+        ifeq    \2
         move.l  4+C_IN(sp),d1
         add.l   4+C_INS(sp),d1
         move.l  d1,4+C_IN(sp)
@@ -387,10 +388,15 @@ CHLOOP  macro
         bpl.s   .ip\@                     ; / 2 towards zero
         addq.l  #1,d1
 .ip\@     asr.l   #1,d1
+        endc
         move.l  d2,d0
         add.l   d0,d0
         ifne    \1
+        ifeq    \2
         muls.l  d1,d0                   ; exact as one product: see ch_side
+        else
+        muls.l  4+C_T(sp),d0
+        endc
         ifd     MUTANT                  ; for the check of the check
         add.l   #16385,d0
         else
@@ -401,10 +407,14 @@ CHLOOP  macro
         move.l  d1,4+C_T(sp)
         MUL     d0,4+C_T(sp),d1
         endc
+        ifeq    \2
         move.l  4+C_BACK(sp),d1
         add.l   4+C_BACKS(sp),d1
         move.l  d1,4+C_BACK(sp)
         asr.l   #8,d1
+        else
+        move.l  4+C_BK(sp),d1
+        endc
         muls.l  d4,d1
         bpl.s   .bp\@                     ; / 32768 towards zero
         add.l   #32767,d1
@@ -415,7 +425,18 @@ CHLOOP  macro
         move.l  d2,d0
         add.l   d4,d0
         add.l   d5,d0
+        ifne    \1
+        ifd     MUTANT                  ; for the check of the check
+        muls.l  #9459+(MUTANT&1),d0
+        else
+        muls.l  #9459,d0                ; THIRD / 2, so one product: see ch_side
+        endc
+        add.l   #8192,d0
+        asr.l   d6,d0
+        asr.l   #2,d0
+        else
         MUL     d0,#18918,d1            ; THIRD
+        endc
         add.l   d3,d0
         CLAMP   d0,32767
         move.w  d0,(a0)+
@@ -437,28 +458,29 @@ tg_chorus:
         move.l  P_R1+P_STEP(a0),C_INS(sp)
         move.l  P_GOAL3(a0),C_G3(sp)
         moveq   #15,d7
+        moveq   #12,d6
         move.l  C_ARGS(sp),a1
         move.l  C_ARGS+4(sp),a2
         move.l  C_ARGS+8(sp),a3
         ; left
         move.l  P_C0(a0),a4
         move.l  P_C0+P_STEP(a0),C_AWAYS(sp)
-        move.l  P_SIDE(a0),d6
+        move.l  P_SIDE(a0),a6
         move.l  C_ARGS+16(sp),a0
         bsr     ch_side
         move.l  C_F(sp),a0
-        move.l  d6,P_SIDE(a0)
+        move.l  a6,P_SIDE(a0)
         move.l  a4,P_C0(a0)
         ; right
         add.l   a2,a1
         add.l   a2,a1
         move.l  P_C1(a0),a4
         move.l  P_C1+P_STEP(a0),C_AWAYS(sp)
-        move.l  P_SIDE+4(a0),d6
+        move.l  P_SIDE+4(a0),a6
         move.l  C_ARGS+20(sp),a0
         bsr     ch_side
         move.l  C_F(sp),a0
-        move.l  d6,P_SIDE+4(a0)
+        move.l  a6,P_SIDE+4(a0)
         move.l  a4,P_C1(a0)
         move.l  a5,P_AT(a0)
         move.l  C_BACK(sp),P_R0(a0)
@@ -474,19 +496,21 @@ ch_side:
         move.l  4+C_ARGS+24(sp),4+C_COUNT(sp)
         tst.l   P_FRESH(a5)
         beq.s   .old
-        move.w  (a0),d6                 ; the lows start at the first sound
-        ext.l   d6
-        asl.l   #8,d6
-        asl.l   #4,d6
+        move.w  (a0),d0                 ; the lows start at the first sound
+        ext.l   d0
+        asl.l   d6,d0
+        move.l  d0,a6
 .old    move.l  P_AT(a5),a5
 ; One product for mul(high * 2, in / 2) gives the same bits when |high * 2 * (in / 2)| + 16384 < 2^31, for
 ; (a * c + 16384) >> 15 is what mul() works out in two halves. Proof for this block, checked here:
-;  - the lows d6 are within +-2^27 and 0 <= goal 3 <= 32767: then each step moves d6 towards sound * 4096 and never past it
-;    (|round(d * g / 32768)| <= |d|, same sign), so |d6| <= 2^27 all block, |low| <= 32768, and since the sound is
+;  - the lows a6 are within +-2^27 and 0 <= goal 3 <= 32767: then each step moves d6 towards sound * 4096 and never past it
+;    (|round(d * g / 32768)| <= |d|, same sign), so |a6| <= 2^27 all block, |low| <= 32768, and since the sound is
 ;    -32768..32767, high * 2 is -131072..131070;
 ;  - the ramp of `in` is a straight line and both its ends are 0..32768 x 256 (+255): in / 2 is 0..16384.
 ;  So the product is -2^31 .. 131070 * 16384 = 2147450880, and + 16384 stays below 2^31. Else the two-product loop runs.
-        move.l  d6,d0
+; mul(a, THIRD) is (a * 18918 + 16384) >> 15 = (a * 9459 + 8192) >> 14, both halved. With |low| <= 32768 as above the highs are
+; within +-65536, a copy lies between two samples of the line, so |a| <= 131072 and a * 9459 + 8192 < 2^31: one product.
+        move.l  a6,d0
         add.l   #ROOM,d0
         cmp.l   #2*ROOM,d0
         bhi     ch_two
@@ -501,8 +525,177 @@ ch_side:
         add.l   d1,d0
         cmp.l   #$8000ff,d0
         bhi     ch_two
-        CHLOOP  1
-ch_two: CHLOOP  0
+        tst.l   4+C_INS(sp)             ; both ramps stand, as they do while no knob moves: what they give, once
+        bne     ch_move
+        tst.l   4+C_BACKS(sp)
+        bne     ch_move
+        move.l  4+C_IN(sp),d0
+        asr.l   #8,d0                   ; 0 and up here, so / 2 is a shift
+        asr.l   #1,d0
+        move.l  d0,4+C_T(sp)
+        move.l  4+C_BACK(sp),d0
+        asr.l   #8,d0
+        ifd     MUTANT
+        ifeq    MUTANT-2                ; --mutant 2: only the loop for standing ramps is wrong
+        addq.l  #1,d0
+        endc
+        endc
+        move.l  d0,4+C_BK(sp)
+        CHLOOP  1,1
+ch_move:
+        CHLOOP  1,0
+ch_two: CHLOOP  0,0
+
+; ---- void tg_filter(ur_filter *f, const ur_tuning *t, int *x, int n, int flags) ----
+; filter_run() of ../core/ur_voice.c with mul() for every product, n samples in place. flags: 1 the highs come out (else the
+; lows), 2 every value is held to ROOM, 4 `up` (g is 1/2 and more: nothing is rounded away), 8 `even` (d.s is 0); the caller
+; has seen to k.s <= 0 and d.s >= 0, and with 2 that low and band come in within ROOM (so half way is within it too). a1 = t->now (g, k, d as m and s), a4 low, a5 band, d5 and d6 what the two steps rounded
+; away, d2 the shift of g, d3 of k, d4 of d, a6 half a step of d, (sp) the mask of g, a3 the end, d7 = 15
+T_NOW   equ     36
+
+FRUN    macro                           ; \1 highs, \2 held, \3 up, \4 even
+.s\@    move.l  a5,d0
+        MUL     d0,8(a1),d1
+        lsl.l   d3,d0
+        neg.l   d0
+        add.l   (a0),d0
+        sub.l   a4,d0
+        MUL     d0,16(a1),d1
+        ifeq    \4
+        add.l   a6,d0
+        asr.l   d4,d0
+        endc
+        ifne    \1
+        ifne    \2
+        move.l  d0,d1
+        CLAMP   d1,ROOM
+        move.l  d1,(a0)+
+        else
+        move.l  d0,(a0)+
+        endc
+        endc
+        MUL     d0,(a1),d1
+        ifne    \3
+        lsl.l   d2,d0
+        else
+        add.l   d5,d0
+        move.l  d0,d5
+        and.l   (sp),d5
+        asr.l   d2,d0
+        endc
+        add.l   d0,a5
+        move.l  a5,d1                   ; band + step, into the second step
+        add.l   d0,a5
+        ifne    \2
+        cmp.l   #ROOM,a5                ; band + 2 steps within ROOM: band + step, half way from the band, is too
+        bgt     .fb\@
+        cmp.l   #-ROOM,a5
+        blt     .fb\@
+.gb\@
+        endc
+        MUL     d1,(a1),d0
+        ifne    \3
+        lsl.l   d2,d1
+        else
+        add.l   d6,d1
+        move.l  d1,d6
+        and.l   (sp),d6
+        asr.l   d2,d1
+        endc
+        ifne    \1
+        lea     (a4,d1.l*2),a4
+        ifne    \2
+        CLAMP   a4,ROOM
+        endc
+        else
+        add.l   d1,a4
+        ifne    \2
+        move.l  a4,d0
+        add.l   d1,a4
+        cmp.l   #ROOM,a4                ; as the band: the lows that come out lie half way
+        bgt     .fl\@
+        cmp.l   #-ROOM,a4
+        blt     .fl\@
+.gl\@    move.l  d0,(a0)+
+        else
+        move.l  a4,(a0)+
+        add.l   d1,a4
+        endc
+        endc
+        cmp.l   a0,a3
+        bne     .s\@
+        bra     fl_out
+        ifne    \2
+.fb\@    CLAMP   d1,ROOM
+        CLAMP   a5,ROOM
+        bra     .gb\@
+        ifeq    \1
+.fl\@    CLAMP   d0,ROOM
+        CLAMP   a4,ROOM
+        bra     .gl\@
+        endc
+        endc
+        endm
+
+tg_filter:
+        movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: f 48, t 52, x 56, n 60, flags 64
+        move.l  48(sp),a2
+        move.l  52(sp),a1
+        lea     T_NOW(a1),a1
+        move.l  56(sp),a0
+        move.l  60(sp),d0
+        lea     (a0,d0.l*4),a3
+        moveq   #15,d7
+        move.l  (a2),a4
+        move.l  4(a2),a5
+        move.l  8(a2),d5
+        move.l  12(a2),d6
+        move.l  4(a1),d2                ; up: << -g.s; else >> g.s and the rest kept
+        bpl.s   .g
+        neg.l   d2
+.g      moveq   #1,d0
+        lsl.l   d2,d0
+        subq.l  #1,d0
+        move.l  d0,-(sp)                ; flags 68
+        move.l  12(a1),d3
+        neg.l   d3
+        move.l  20(a1),d4
+        moveq   #1,d0
+        lsl.l   d4,d0
+        lsr.l   #1,d0
+        move.l  d0,a6
+        move.l  68(sp),d0
+        move.w  fl_tab(pc,d0.l*2),d0
+        jmp     fl_tab(pc,d0.w)
+fl_tab: dc.w    fl_0-fl_tab,fl_1-fl_tab,fl_2-fl_tab,fl_3-fl_tab,fl_4-fl_tab,fl_5-fl_tab,fl_6-fl_tab,fl_7-fl_tab
+        dc.w    fl_8-fl_tab,fl_9-fl_tab,fl_10-fl_tab,fl_11-fl_tab,fl_12-fl_tab,fl_13-fl_tab,fl_14-fl_tab,fl_15-fl_tab
+fl_out:
+        ifd     MUTANT                  ; for the check of the check
+        addq.l  #1,a4
+        endc
+        move.l  a4,(a2)
+        move.l  a5,4(a2)
+        move.l  d5,8(a2)
+        move.l  d6,12(a2)
+        addq.l  #4,sp
+        movem.l (sp)+,d2-d7/a2-a6
+        rts
+fl_0:   FRUN    0,0,0,0
+fl_1:   FRUN    1,0,0,0
+fl_2:   FRUN    0,1,0,0
+fl_3:   FRUN    1,1,0,0
+fl_4:   FRUN    0,0,1,0
+fl_5:   FRUN    1,0,1,0
+fl_6:   FRUN    0,1,1,0
+fl_7:   FRUN    1,1,1,0
+fl_8:   FRUN    0,0,0,1
+fl_9:   FRUN    1,0,0,1
+fl_10:  FRUN    0,1,0,1
+fl_11:  FRUN    1,1,0,1
+fl_12:  FRUN    0,0,1,1
+fl_13:  FRUN    1,0,1,1
+fl_14:  FRUN    0,1,1,1
+fl_15:  FRUN    1,1,1,1
 
 ; ---- void tg_add(ur_u8 *high, ur_u8 *low, const short *effect, int n, loud): add() of ../core/ur_kit.c at full level ----
 ; The effect onto one side of the 14 bit output. a2 high, a3 low, a4 effect, d3 n, d4 wet, d5 2 * KNEE, d6 the low byte.

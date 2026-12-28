@@ -8,6 +8,7 @@
 
         xdef    tg_tank
         xdef    tg_tank_tone
+        xdef    tg_tank_rate
 
 ; places from `count` on in ur_voice_row; ur_voice.c refuses to compile when they move
 T_ALIKE equ     4
@@ -19,12 +20,18 @@ T_DIFF  equ     156                     ; 4 lines: start, end, place
 T_LINE  equ     204
 T_UP    equ     252                     ; 2 x 24 words
 T_NEWEST equ    348
+T_AHEAD equ     352                     ; 2 sides of the first sample, 2 of the second
 L_START equ     0
 L_END   equ     4
 L_AT    equ     8
 
 ROOM    equ     $8000000
-        ifd     MUTANT
+        ifd     MUTANT                  ; 1: a number of the tank; 2, 3: of the low pass up, down
+MUTATE  equ     MUTANT
+        else
+MUTATE  equ     0
+        endc
+        ifeq    MUTATE-1
 SPREAD  equ     1086
         else
 SPREAD  equ     17367>>4                ; the numbers of mulq() have 4 bits less
@@ -208,6 +215,96 @@ TONE    macro
         CLAMP   d0,ROOM,-ROOM
         endm
 
+; one side of the way up from the tank, for two samples of the sound to one of the tank: \1 = where its 12 newest lie
+; from a0, \2 = its place in `ahead`, d7 = 12 numbers: sum and difference of the taps that mirror each other, then at 56
+; and 60 the one that does not. The two samples are half of (sum + difference) and half of (sum - difference) of the
+; products: 12 multiplies for 24.
+UP      macro
+        lea     \1(a0),a1
+        lea     \1+24(a0),a2
+        move.l  d7,a3
+        move.w  (a1)+,a5
+        move.w  -(a2),a6
+        move.l  a5,d2
+        move.l  a5,d3
+        add.l   a6,d2
+        sub.l   a6,d3
+        muls.l  (a3)+,d2
+        muls.l  (a3)+,d3
+        rept    5
+        move.w  (a1)+,a5
+        move.w  -(a2),a6
+        move.l  a5,d0
+        move.l  a5,d1
+        add.l   a6,d0
+        sub.l   a6,d1
+        muls.l  (a3)+,d0
+        muls.l  (a3)+,d1
+        add.l   d0,d2
+        add.l   d1,d3
+        endr
+        move.l  d2,d0
+        add.l   d3,d0
+        sub.l   d3,d2
+        asr.l   #6,d0                   ; half, and the 5 of the C
+        asr.l   #1,d2
+        move.l  8(a3),d1                ; the tap that does not mirror: its sample times the difference
+        move.w  (a1,d1.l),d1
+        muls.w  14(a3),d1
+        add.l   d1,d2
+        ifeq    MUTATE-2
+        asr.l   #4,d2
+        else
+        asr.l   #5,d2
+        endc
+        CLAMP   d0,$1000000,-$1000000
+        CLAMP   d2,$1000000,-$1000000
+        add.l   d0,d0                   ; times `down`
+        add.l   d2,d2
+        move.l  d0,\2(a4)
+        move.l  d2,\2+8(a4)
+        endm
+
+; ---- void tg_tank_rate(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold) ----
+; A whole sample of the tank when the sound has twice its rate: the low pass down over z[0..23] (two samples that mirror
+; share a tap: fold[0..11]; fold[24], fold[25]: the pair that does not mirror), the rumble by its shift on f[0], then all of tg_tank_tone, then the low pass up into `ahead`
+; (fold[12..23]). The other two entries are called with fold = 0 and leave the way up to the C.
+tg_tank_rate:
+        movem.l d2-d7/a2-a6,-(sp)       ; as below, and fold 72
+        move.l  52(sp),a0
+        move.l  72(sp),a3
+        lea     48(a0),a1
+        move.w  (a0)+,a5
+        add.w   -(a1),a5                ; to an address register: all 32 bits
+        move.l  a5,d0
+        muls.l  (a3)+,d0
+        rept    11
+        move.w  (a0)+,a5
+        add.w   -(a1),a5
+        move.l  a5,d1
+        muls.l  (a3)+,d1
+        add.l   d1,d0
+        endr
+        move.l  48(a3),d1               ; the tap that does not mirror
+        move.w  (a1,d1.l),d1
+        muls.w  54(a3),d1
+        add.l   d1,d0
+        ifeq    MUTATE-3
+        asr.l   #4,d0
+        else
+        asr.l   #5,d0
+        endc
+        move.l  64(sp),a2
+        move.l  68(sp),a3
+        move.l  (a2),d1                 ; the rumble: low += (x - low) >> 7, x -= low
+        move.l  d0,d2
+        sub.l   d1,d2
+        asr.l   #7,d2
+        add.l   d2,d1
+        move.l  d1,(a2)
+        sub.l   d1,d0
+        bra.s   tone
+
 ; ---- void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tuning *low) ----
 ; the same with the two tone filters first: f[1] with `low`, f[2] with the tuning two after it; only while neither moves.
 ; (f[0], the rumble, is done in C before this.)
@@ -215,10 +312,10 @@ tg_tank_tone:
         movem.l d2-d7/a2-a6,-(sp)       ; as below, and f 64, low 68
         move.l  64(sp),a2
         move.l  68(sp),a3
-        moveq   #9,d7
+        move.l  52(sp),d0
+tone:   moveq   #9,d7
         moveq   #15,d6
         move.w  #256,a5
-        move.l  52(sp),d0
         TONE    16,0,1
         TONE    32,168,0
         move.l  d0,52(sp)
@@ -346,5 +443,10 @@ tank:   move.l  48(sp),a4
         SMALL   d2
         move.w  d2,48(a0)
         move.w  d2,72(a0)
-        movem.l (sp)+,d2-d7/a2-a6
+        move.l  72(sp),d7               ; the way up, for tg_tank_rate only
+        beq     .out
+        add.l   #48,d7
+        UP      0,T_AHEAD
+        UP      48,T_AHEAD+4
+.out    movem.l (sp)+,d2-d7/a2-a6
         rts
