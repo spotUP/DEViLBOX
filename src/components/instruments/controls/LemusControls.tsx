@@ -12,6 +12,7 @@ import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
 import { LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusParam } from '@engine/lemus/lemusMachines';
+import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { lemusProOnePlots, type LemusProOnePlotSection } from '../curves/lemusProOneCurves';
@@ -23,9 +24,6 @@ export interface LemusControlsProps {
   /** The instrument whose live voice reports the lamp and the recorded sequence */
   instrumentId?: number;
 }
-
-export const LEMUS_SOURCE_URL = 'https://github.com/lemus-dev/lemus';
-export const DEVILBOX_SOURCE_URL = 'https://github.com/spotUP/DEViLBOX';
 
 const MACHINE = LEMUS_MACHINES.LemusProOne;
 const SECTIONS = [...new Set(MACHINE.params.map((p) => p.section))];
