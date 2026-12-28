@@ -689,12 +689,22 @@ ${LCD_GLASS}::after{content:"";position:absolute;inset:0;z-index:30;pointer-even
 
 /** Which light falls on the metal; inherited, so everything inside a lit plate shows the plate's light. */
 const lightVars = (pool: string, unlit: string): string => `--silver-pool:${pool};--silver-unlit:${unlit}`;
-const SYNTH_CARD = `${ROOT} [data-synth-card][data-lamp]`;
+const CARD = `${ROOT} [data-synth-card]`;
+const HELD_CARD = `${ROOT} [data-lamp-selected]`;
+/** How much more of the lamp the card of the instrument in hand takes than the plates around it. */
+export const HELD_LIFT = 0.12;
+/** The night metal of a plate, for elements the surface rules skip (a card can be a button). */
+const plateMetal = (lift: number): string =>
+  `background-image:linear-gradient(rgb(var(--hwl-wash-rgb)/${lift}),rgb(var(--hwl-wash-rgb)/${lift})),var(--silver-pool),${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE}!important;background-size:auto,auto,auto,160px 160px!important;background-attachment:scroll,fixed,scroll,scroll!important`;
 /**
- * Night Colour: synth editors and synth browser cards stand in the lamp's beam (NIGHT_PLATE_POOL) instead of the room's
- * falloff to black. An editor takes the lamp of the selected instrument. A card names its synth's category in `data-lamp`
- * and takes that category's own lamp, with the print that goes with it. Color By palettes go by instrument number, which
- * a synth type has not, so cards always show the category. `neutral` (Instrument Colors off): one neutral lamp for all.
+ * Night Colour, one idea: the room has one lamp, in the colour of the instrument in hand. What belongs to that instrument
+ * stands in its beam (NIGHT_PLATE_POOL, never black): the editor column with the strip above the editor (`data-lit-plate`),
+ * the synth editors, and the card of its synth in the browser (`data-lamp-selected`), which takes a little more light
+ * (HELD_LIFT) and a rim in the lamp's colour. The other cards are on the shelf: a card that names its synth's category in
+ * `data-lamp` glows in that category's own lamp, a card without one (a sample pack) takes the room's. Print marked
+ * `data-lamp-print` and the tile `data-lamp-tile` take the colour of the lamp they stand under, so the name on a card, the
+ * name in the editor and the light on both always agree. Color By palettes go by instrument number, which a synth type has
+ * not: they colour the room's lamp, and shelf cards keep the category. `neutral` (Instrument Colors off): one neutral lamp.
  */
 export function litPlateCss(neutral: boolean): string {
   const panel = panelCategoryColors(silverTheme('night'));
@@ -702,12 +712,17 @@ export function litPlateCss(neutral: boolean): string {
     const [color] = panel[category];
     const { text, textSecondary, textMuted } = silverTheme('colour', color).colors;
     const vars = Object.entries({ ...lightRig(color), '--color-text': text, '--color-text-secondary': textSecondary, '--color-text-muted': textMuted });
-    return `${SYNTH_CARD}[data-lamp=${category}]{${vars.map(([name, value]) => `${name}:${value}`).join(';')}}`;
+    return `${CARD}[data-lamp=${category}]{${vars.map(([name, value]) => `${name}:${value}`).join(';')}}`;
   });
+  const edge = synthCardStyle('var(--hwl-key)').boxShadow;
   return `/* Plates in the lamp's beam (litPlateCss). */
-${ROOT} ${EDITORS},${EDITOR},${SYNTH_CARD}{${lightVars(NIGHT_PLATE_POOL, 'none')}}
-${SYNTH_CARD}{box-shadow:${synthCardStyle('var(--hwl-key)').boxShadow}!important}
-${lamps.join('\n')}`;
+${ROOT} ${EDITORS},${EDITOR},${ROOT} [data-lit-plate],${CARD},${HELD_CARD}{${lightVars(NIGHT_PLATE_POOL, 'none')}}
+${ROOT} [data-synth-browser-ground]{${lightVars(NIGHT_POOL, NIGHT_UNLIT)}}
+${CARD}{${plateMetal(0)};background-color:var(--color-bg-secondary)!important;border-color:#000!important;color:var(--color-text)!important;box-shadow:${edge}!important}
+${HELD_CARD}{${plateMetal(HELD_LIFT)};background-color:var(--color-bg-secondary)!important;border-color:var(--hwl-key)!important;color:var(--color-text)!important;box-shadow:${edge},0 0 0 1px var(--hwl-key),0 0 16px rgb(var(--hwl-wash-rgb)/.55)!important}
+${lamps.join('\n')}
+${ROOT} [data-lamp-print]{color:var(--hwl-key)!important}
+${ROOT} [data-lamp-tile]{background-image:linear-gradient(to bottom right,var(--hwl-key),var(--hwl-rim))!important;color:#0b0b0e!important}`;
 }
 
 function lookCss(theme: Theme, rig: LightRig | null, worn: boolean, plates: string): string {
