@@ -516,7 +516,6 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
                 effect={effect}
                 onApply={onUpdateParameters}
                 onUpdateParameter={onUpdateParameter}
-                color={enc.accent}
               />
             </div>
           </div>
