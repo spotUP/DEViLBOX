@@ -47,6 +47,10 @@ unsigned RUN(unsigned seed, int kind, int go) {
       loud = (int)(rnd(&seed) & 3);
     }
     if (b == 40 && !(go & 2)) f.part[kind].fresh = 1; /* as after a long silence */
+    if (kind == 7 && !(go & 2) && b % 9 == 3) { /* the Phaser's stages as after sound at the top of their room: the holding is reached */
+      for (i = 0; i < 12; i++) f.part[kind].stage[i / 6][i % 6] = rnd(&seed) & 1 ? 1 << 27 : -(1 << 27);
+      for (i = 0; i < 2; i++) f.part[kind].side[i] = rnd(&seed) & 1 ? 1 << 27 : -(1 << 27);
+    }
     for (i = 0; i < n; i++) {
       const unsigned x = rnd(&seed), y = rnd(&seed);
       l[i] = (short)(!loud ? 0 : x % 61 == 0 ? (x & 64 ? 32767 : -32768) : (short)x >> (loud == 1 ? 7 : loud == 2 ? 2 : 0));

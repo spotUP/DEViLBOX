@@ -18,7 +18,7 @@
         xdef    tg_scaled
         xdef    tg_scaled_more
 
-        ifnd    RMUTANT                 ; 1 to 3: for the check of the check of tg_in, tg_out, tg_scaled
+        ifnd    RMUTANT                 ; 1 to 3: for the check of the check of tg_in, tg_out, tg_scaled; 7, 8, 9: of tg_phaser
 RMUTANT equ     0
         endc
 
@@ -196,8 +196,9 @@ tg_gain:
         rts
 
 ; ---- void tg_phaser(ur_fx_part *f, short *left, short *right, int n): the loop of phaser() ----
-; a1-a6 what went into the six stages, d6 the last sound, d5 feedback and then the corner, both >> 2, d3 = ROOM, d7 = 10,
-; d2 and d4 the sound
+; a1-a6 what went into the six stages, d6 the last sound, d5 feedback and then the corner, both >> 2, d3 the sample that
+; came in, d7 = 10, d2 and d4 the sound. In the loop the sound, the six stages and d6 are kept ROOM higher than they are:
+; -ROOM .. ROOM is then 0 .. 2 ROOM, one compare without sign holds both ends, and the holding itself is out of the loop.
 F_COUNT equ     0                       ; on the stack
 F_BACK  equ     4
 F_IN    equ     8
@@ -206,26 +207,112 @@ F_BACKS equ     16
 F_INS   equ     20
 F_AS    equ     24
 F_F     equ     28
-F_SIZE  equ     32
+F_BK    equ     32                      ; feedback >> 10 and what goes in >> 8, while both ramps stand
+F_IC    equ     36
+F_SIZE  equ     40
 F_ARGS  equ     F_SIZE+48               ; f, left 4, right 8, n 12
 
 ; one all-pass, y = a (x - y before) + x before with one product, mulp() of ur_fx.c: \1 the sound in, \2 out, \3 what
-; went in last, \4 what came out last (what the next stage keeps). d5 = the corner >> 2, d7 = 10, d3 = ROOM
+; went in last, \4 what came out last (what the next stage keeps), \5 the name of its place. d5 = the corner >> 2, d7 = 10
 STAGE   macro
         move.l  \1,\2
-        sub.l   \4,\2
+        sub.l   \4,\2                   ; both ROOM higher: the difference is the true one
         add.l   #512,\2
         asr.l   d7,\2
         muls.l  d5,\2
         asr.l   #3,\2
-        add.l   \3,\2
-        cmp.l   d3,\2
-        ble.s   .a\@
-        move.l  d3,\2
-.a\@    cmp.l   #-ROOM,\2
-        bge.s   .b\@
-        move.l  #-ROOM,\2
-.b\@    move.l  \1,\3
+        add.l   \3,\2                   ; ROOM higher again
+        cmp.l   #2*ROOM,\2
+        bhi     ph_f\5
+ph_b\5: move.l  \1,\3
+        endm
+; the sound \1 is outside 0 .. 2 ROOM: hold it and go back to \2
+HOLD    macro
+ph_f\2: tst.l   \1
+        bmi.s   .low\@
+        ifeq    RMUTANT-7               ; --mutant 10: only the holding at the top is wrong
+        move.l  #2*ROOM+1024,\1
+        else
+        move.l  #2*ROOM,\1
+        endc
+        bra     ph_b\2
+.low\@  moveq   #0,\1
+        ifeq    RMUTANT-9               ; --mutant 12: only the holding at the bottom is wrong
+        move.l  #1024,\1
+        endc
+        bra     ph_b\2
+        endm
+; the loop over the samples of a side. \1: s = both ramps stand, their values are read; r = they move
+PH_LOOP macro
+ph_n\1:
+        ifc     \1,s
+        move.l  4+F_BK(sp),d5
+        else
+        move.l  4+F_BACK(sp),d5
+        add.l   4+F_BACKS(sp),d5
+        move.l  d5,4+F_BACK(sp)
+        asr.l   d7,d5                   ; >> 8 and the 2 of mulp()
+        endc
+        move.l  d6,d2
+        add.l   #512-ROOM,d2
+        asr.l   d7,d2
+        muls.l  d5,d2
+        asr.l   #3,d2
+        move.w  (a0),d3
+        ext.l   d3
+        ifc     \1,s
+        move.l  4+F_IC(sp),d0
+        else
+        move.l  4+F_IN(sp),d0
+        add.l   4+F_INS(sp),d0
+        move.l  d0,4+F_IN(sp)
+        asr.l   #8,d0
+        endc
+        muls.l  d3,d0
+        bpl.s   .p\@                    ; / 32 towards zero
+        moveq   #31,d1
+        add.l   d1,d0
+.p\@    asr.l   #5,d0
+        add.l   d0,d2
+        add.l   #ROOM,d2
+        cmp.l   #2*ROOM,d2
+        bhi     ph_f0\1
+ph_b0\1:
+        move.l  4+F_A(sp),d5
+        add.l   4+F_AS(sp),d5
+        move.l  d5,4+F_A(sp)
+        asr.l   d7,d5
+        STAGE   d2,d4,a1,a2,1\1
+        STAGE   d4,d2,a2,a3,2\1
+        STAGE   d2,d4,a3,a4,3\1
+        STAGE   d4,d2,a4,a5,4\1
+        STAGE   d2,d4,a5,a6,5\1
+        STAGE   d4,d2,a6,d6,6\1
+        move.l  d2,d6
+        move.l  d2,d0
+        add.l   #512-ROOM,d0
+        asr.l   d7,d0
+        CLAMP   d0,32767
+        add.l   d3,d0
+        ifd     MUTANT                  ; for the check of the check: one number one step off
+        muls.l  #23171,d0
+        else
+        muls.l  #23170,d0               ; STILL
+        endc
+        asr.l   #8,d0
+        asr.l   #7,d0
+        CLAMP   d0,32767
+        move.w  d0,(a0)+
+        subq.l  #1,4+F_COUNT(sp)
+        bne     ph_n\1
+        bra     ph_end
+        HOLD    d2,0\1
+        HOLD    d4,1\1
+        HOLD    d2,2\1
+        HOLD    d4,3\1
+        HOLD    d2,4\1
+        HOLD    d4,5\1
+        HOLD    d2,6\1
         endm
 
 tg_phaser:
@@ -236,7 +323,6 @@ tg_phaser:
         move.l  P_R0+P_STEP(a0),F_BACKS(sp)
         move.l  P_R1+P_STEP(a0),F_INS(sp)
         moveq   #10,d7
-        move.l  #ROOM,d3
         ; left
         move.l  P_C0(a0),F_A(sp)
         move.l  P_C0+P_STEP(a0),F_AS(sp)
@@ -272,62 +358,36 @@ ph_side:
         move.l  P_R1(a0),4+F_IN(sp)
         move.l  d1,a0
         move.l  4+F_ARGS+12(sp),4+F_COUNT(sp)
-.n      move.l  4+F_BACK(sp),d5
-        add.l   4+F_BACKS(sp),d5
-        move.l  d5,4+F_BACK(sp)
-        asr.l   d7,d5                   ; >> 8 and the 2 of mulp()
-        move.l  d6,d2
-        add.l   #512,d2
-        asr.l   d7,d2
-        muls.l  d5,d2
-        asr.l   #3,d2
-        move.l  4+F_IN(sp),d0
-        add.l   4+F_INS(sp),d0
-        move.l  d0,4+F_IN(sp)
-        asr.l   #8,d0
-        move.w  (a0),d1
-        ext.l   d1
-        muls.l  d1,d0
-        bpl.s   .p                      ; / 32 towards zero
-        moveq   #31,d1
-        add.l   d1,d0
-.p      asr.l   #5,d0
-        add.l   d0,d2
-        cmp.l   d3,d2
-        ble.s   .q
-        move.l  d3,d2
-.q      cmp.l   #-ROOM,d2
-        bge.s   .r
-        move.l  #-ROOM,d2
-.r      move.l  4+F_A(sp),d5
-        add.l   4+F_AS(sp),d5
-        move.l  d5,4+F_A(sp)
-        asr.l   d7,d5
-        STAGE   d2,d4,a1,a2
-        STAGE   d4,d2,a2,a3
-        STAGE   d2,d4,a3,a4
-        STAGE   d4,d2,a4,a5
-        STAGE   d2,d4,a5,a6
-        STAGE   d4,d2,a6,d6
-        move.l  d2,d6
-        move.l  d2,d0
-        add.l   #512,d0
+        move.l  #ROOM,d0
+        add.l   d0,d6
+        add.l   d0,a1
+        add.l   d0,a2
+        add.l   d0,a3
+        add.l   d0,a4
+        add.l   d0,a5
+        add.l   d0,a6
+        move.l  4+F_BACKS(sp),d0
+        or.l    4+F_INS(sp),d0
+        bne     ph_nr
+        move.l  4+F_BACK(sp),d0
         asr.l   d7,d0
-        CLAMP   d0,32767
-        move.w  (a0),d1
-        ext.l   d1
-        add.l   d1,d0
-        ifd     MUTANT                  ; for the check of the check: one number one step off
-        muls.l  #23171,d0
-        else
-        muls.l  #23170,d0               ; STILL
-        endc
+        move.l  d0,4+F_BK(sp)
+        move.l  4+F_IN(sp),d0
         asr.l   #8,d0
-        asr.l   #7,d0
-        CLAMP   d0,32767
-        move.w  d0,(a0)+
-        subq.l  #1,4+F_COUNT(sp)
-        bne     .n
+        ifeq    RMUTANT-8               ; --mutant 11: only the loop for standing ramps is wrong
+        addq.l  #1,d0
+        endc
+        move.l  d0,4+F_IC(sp)
+        PH_LOOP s
+        PH_LOOP r
+ph_end: move.l  #ROOM,d0
+        sub.l   d0,d6
+        sub.l   d0,a1
+        sub.l   d0,a2
+        sub.l   d0,a3
+        sub.l   d0,a4
+        sub.l   d0,a5
+        sub.l   d0,a6
         rts
 
 ; ---- void tg_chorus(short *lines, int length, int middle, ur_fx_part *f, short *left, short *right, int n) ----

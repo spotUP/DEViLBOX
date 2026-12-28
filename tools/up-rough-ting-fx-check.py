@@ -19,6 +19,8 @@ tg_fx.s; its mutant adds 1 to the lows it keeps. Without --tank, --mutant 2 puts
 for ramps that stand.
 The row Distortion low pass is the one low pass ur_fx.c runs behind the bend, its knob in the middle for the cost. --mutant 4, 5,
 6: only the way into ur_voice_render (tg_in), the way out (tg_out) or the gain loop (tg_scaled) of tg_fx.s is wrong.
+Without --tank, --mutant 10, 11, 12: only the holding of the Phaser's sound to the top of its room, its loop for ramps that
+stand, or the holding to the bottom is wrong. Every ninth block the check sets the Phaser's stages to the ends of the room.
 --tank --mutant 7, 8, 9: only the loop of the Reverb around the tank (tg_reverb), the making small of a sample (SMALL) or the
 spring (its 24 stages as they are written now) of tg_tank.s is wrong.
 """
