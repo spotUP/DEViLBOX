@@ -16,6 +16,7 @@ import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 import { hashCell } from '@/lib/song/gridBaseline';
 import { interpolateAutomationValue, type AutomationCurve, type AutomationHandle, type AutomationPoint } from '@/types/automation';
+import type { InstrumentModulators } from '@/types/instrument/modulators';
 import type { HivelyNativeData, Pattern } from '@/types/tracker';
 
 /**
@@ -35,7 +36,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 40;
+export const CURRENT_SCHEMA = 41;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -186,6 +187,15 @@ export function migrateSavedProject(
     const p = project as { automation?: unknown; automationCurves?: unknown };
     if (p.automation) p.automation = migrateVl1RangeLanes(p.automation);
     if (p.automationCurves) p.automationCurves = migrateVl1RangeLanes(p.automationCurves);
+  }
+
+  // 40 -> 41: the VL-Tone Tune goes a half tone down and up around normal pitch; it was the pitch factor itself, 0 (silent) to 1
+  //          (migrateVl1Tune). The curves and modulators on that knob turn with it. savedSongToApply does the same for song files.
+  if (fromVersion < 41) {
+    const p = project as { instruments?: object[]; automation?: unknown; automationCurves?: unknown };
+    if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateVl1Tune);
+    if (p.automation) p.automation = migrateVl1TuneLanes(p.automation);
+    if (p.automationCurves) p.automationCurves = migrateVl1TuneLanes(p.automationCurves);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
@@ -614,6 +624,79 @@ export function migrateVl1RangeLanes<T>(automation: T): T {
   return { ...automation, points };
 }
 
+/**
+ * Before schema 41 the VL-Tone Tune was the pitch factor, held to 0..1 by the engine. The Tune that plays the same pitch now:
+ * 0.5 is normal pitch and the bottom is 100 cents below it, which is also the nearest pitch for every lower factor.
+ */
+const vl1TuneTurn = (factor: number): number => (factor >= 1 ? 0.5 : factor <= 0 ? 0 : Math.max(0, 0.5 + 6 * Math.log2(factor)));
+
+/**
+ * A VL-Tone from before schema 41 keeps its pitch down to a half tone below normal; what was lower goes to that bottom.
+ * A macro or modulator on Tune keeps the pitch of its furthest swing. One that only pushed up did nothing, because the knob
+ * ended at normal pitch, so its amount becomes 0. Not repeatable: call it for older data only.
+ */
+export function migrateVl1Tune<I extends object>(instrument: I): I {
+  const { synthType, vl1, modulators } = (instrument ?? {}) as { synthType?: string; vl1?: { tune?: unknown }; modulators?: InstrumentModulators };
+  if (synthType !== 'VL1') return instrument;
+  const old = Math.min(1, typeof vl1?.tune === 'number' ? vl1.tune : 1); // 1 was the start value
+  const moves = (amount: number): number => vl1TuneTurn(old + amount) - vl1TuneTurn(old);
+  const routes = modulators?.routes?.map((route) => {
+    if (route.parameter !== 'vl1.tune') return route;
+    // An LFO swings both ways: where the way up was closed, its way down counts
+    const lfo = modulators.sources.find((s) => s.id === route.sourceId)?.kind === 'lfo';
+    return { ...route, amount: moves(route.amount) || (lfo && -moves(-route.amount)) || 0 };
+  });
+  return {
+    ...instrument,
+    ...(typeof vl1?.tune === 'number' && { vl1: { ...vl1, tune: vl1TuneTurn(vl1.tune) } }),
+    ...(routes && { modulators: { ...modulators, routes } }),
+  };
+}
+
+/** Pitch factors 25 cents apart over the new range below normal: a straight line gets points there, to keep its path within 0.1 cent. */
+const VL1_TUNE_KNOTS = [100, 75, 50, 25, 0].map((cents) => 2 ** (-cents / 1200));
+
+/**
+ * The curves on the VL-Tone Tune of a song from before schema 41 keep their pitch, by the rules of migrateVl1Tune. Step lanes and
+ * straight lines keep their points, other shapes become straight lines from row to row. Lanes that add to or multiply the
+ * knob are exact for the start value of the knob, as in migrateVl1RangeLanes. Not repeatable: call it for older data only.
+ */
+export function migrateVl1TuneLanes<T>(automation: T): T {
+  if (Array.isArray(automation)) return automation.map(migrateVl1TuneLanes) as T;
+  if (!automation || typeof automation !== 'object') return automation;
+  const curve = automation as Partial<AutomationCurve>;
+  if (!Array.isArray(curve.points)) {
+    return Object.fromEntries(Object.entries(automation).map(([key, inner]) => [key, migrateVl1TuneLanes(inner)])) as T;
+  }
+  if (curve.parameter !== 'vl1.tune') return automation;
+  // Over the old start value 1 an adding lane gave 2 v and a multiplying one v; over the new one, 0.5, they give 2 v - 0.5 and v / 2.
+  const adds = curve.blend === 'add';
+  const turn = (v: number): number => {
+    const tune = vl1TuneTurn(adds ? 2 * v : v);
+    return adds ? 0.25 + tune / 2 : curve.blend === 'multiply' ? 2 * tune : tune;
+  };
+  const knots = adds ? VL1_TUNE_KNOTS.map((knot) => knot / 2) : VL1_TUNE_KNOTS;
+  const old = curve.points;
+  const points = old.flatMap((p, i): AutomationPoint[] => {
+    const { handleIn: _in, handleOut: _out, ...bare } = p;
+    const turned = { ...bare, value: turn(p.value) };
+    const next = old[i + 1];
+    if (!next || curve.mode === 'steps') return [turned];
+    if (drawsLine(curve, p)) {
+      const between = knots.filter((knot) => (knot - p.value) * (knot - next.value) < 0).map((knot) => ({
+        row: p.row + ((next.row - p.row) * (knot - p.value)) / (next.value - p.value), value: turn(knot), ...(p.curveType && { curveType: p.curveType }),
+      }));
+      return [turned, ...between.sort((a, b) => a.row - b.row)];
+    }
+    const rows = [{ ...turned, curveType: 'linear' as const }];
+    for (let row = Math.floor(p.row) + 1; row < next.row; row++) {
+      rows.push({ row, value: turn(interpolateAutomationValue([p, next], row, curve.interpolation, curve.mode)!), curveType: 'linear' });
+    }
+    return rows;
+  });
+  return { ...automation, points };
+}
+
 /** What the Wavetable synth added before schema 39: a registry offset of 5 dB and an output gain of 2. */
 const WAVETABLE_OLD_BOOST_DB = 5 + 20 * Math.log10(2);
 
@@ -643,7 +726,8 @@ export function migrateStoredInstrument<I extends object>(instrument: I, schemaV
   const zsg2 = from < 36 ? migrateZsg2Envelope(vl1) : vl1;
   const asc = from < 37 ? migrateAscEnvelope(zsg2) : zsg2;
   const stages = from < 38 ? migrateZynStagesAndChorus(asc) : asc;
-  return from < 39 ? migrateWavetableVolume(stages) : stages;
+  const wavetable = from < 39 ? migrateWavetableVolume(stages) : stages;
+  return from < 41 ? migrateVl1Tune(wavetable) : wavetable;
 }
 
 /** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */

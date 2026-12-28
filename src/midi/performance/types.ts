@@ -60,6 +60,7 @@ export interface NKSParameter {
   // Display formatting
   unit?: string;                 // e.g., "Hz", "dB", "%"
   formatString?: string;         // e.g., "%.1f Hz"
+  displayRange?: readonly [low: number, high: number]; // What min and max read as, when the stored value has no unit of its own
 
   // Enumerated values (for SELECTOR type)
   valueStrings?: string[];

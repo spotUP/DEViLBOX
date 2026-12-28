@@ -5,10 +5,10 @@
  * envelope, vibrato and tremolo as digits of the calculator memory; here each digit is a slide, 0 to 9.
  * Not drawn: the calculator keys (no sound function) and the 29 note buttons (open owner question): the strip
  * along the bottom is their place and stays empty.
- * Tune keeps the engine's law (owner decision): the stored value is the pitch multiplier, top = normal pitch.
+ * Tune is no digit: it stands in the middle at normal pitch and moves a half tone either way.
  */
 import React from 'react';
-import { DEFAULT_VL1, VL1_RHYTHM_NAMES, VL1_SOUND_NAMES } from '@/engine/vl1/VL1Synth';
+import { DEFAULT_VL1, VL1_RHYTHM_NAMES, VL1_SOUND_NAMES, vl1TuneText } from '@/engine/vl1/VL1Synth';
 import { MODULE_PANEL_HOST, ModulePanel, PanelLabel } from './eurorack/ModulePanel';
 import { usePanelDrag } from './eurorack/usePanelDrag';
 import type { KeyboardPanelProps } from './keyboardPanelParts';
@@ -22,11 +22,11 @@ const ORANGE = '#e0672a';
 const SLOT = { width: 16, height: 84 };
 const DEFAULTS = DEFAULT_VL1 as Record<string, number | undefined>;
 
-/** The eleven slides, in the order they stand on the case. Every value is 0..1 and shows as the digit 0..9. */
-export const VL1_SLIDES: ReadonlyArray<{ key: string; name: string }> = [
+/** The eleven slides, in the order they stand on the case. Every value is 0..1 and shows as the digit 0..9, Tune in cents. */
+export const VL1_SLIDES: ReadonlyArray<{ key: string; name: string; text?: (value: number) => string; scale?: readonly [low: string, high: string] }> = [
   { key: 'attack', name: 'Attack' }, { key: 'decay', name: 'Decay' }, { key: 'sustainLevel', name: 'Sustain Level' },
   { key: 'sustainTime', name: 'Sustain Time' }, { key: 'release', name: 'Release' }, { key: 'vibrato', name: 'Vibrato' },
-  { key: 'tremolo', name: 'Tremolo' }, { key: 'tune', name: 'Tune' }, { key: 'volume', name: 'Volume' },
+  { key: 'tremolo', name: 'Tremolo' }, { key: 'tune', name: 'Tune', text: vl1TuneText, scale: ['-100', '+100'] }, { key: 'volume', name: 'Volume' },
   { key: 'balance', name: 'Balance' }, { key: 'tempo', name: 'Tempo' },
 ];
 export const VL1_OCTAVES = ['Low', 'Middle', 'High'] as const;
@@ -40,7 +40,7 @@ const RING = 'opacity-0 group-focus-visible:opacity-100';
 
 /** An upright slide: the cap follows the pointer 1:1, arrow keys move it, a double click puts it back. */
 // shortcut: no MIDI fast path (useKnobImperative turns a knob, not a cap; same as the ESQ-1 slider); a controller moves the cap through the store. Add one if that lags.
-const Slide: React.FC<{ cx: number; y: number; name: string; paramKey: string; value: number; start: number; onChange: (v: number) => void }> = ({ cx, y, name, paramKey, value, start, onChange }) => {
+const Slide: React.FC<{ cx: number; y: number; name: string; paramKey: string; value: number; start: number; text?: (value: number) => string; scale?: readonly [low: string, high: string]; onChange: (v: number) => void }> = ({ cx, y, name, paramKey, value, start, text = digit, scale = ['0', '9'], onChange }) => {
   const { shown, handlers } = usePanelDrag({
     turn: value, onTurn: onChange, defaultTurn: start, paramKey, keyStep: 0.01, shiftStep: 1 / 9,
     // RealSlide's cap is 42% of the slot; the group is the slot plus its 2 px rim
@@ -51,16 +51,16 @@ const Slide: React.FC<{ cx: number; y: number; name: string; paramKey: string; v
       <PanelLabel x={cx} y={y - 12} text={name} />
       <g
         role="slider" tabIndex={0} aria-label={name} aria-orientation="vertical"
-        aria-valuemin={0} aria-valuemax={1} aria-valuenow={shown} aria-valuetext={digit(shown)}
+        aria-valuemin={0} aria-valuemax={1} aria-valuenow={shown} aria-valuetext={text(shown)}
         {...handlers} className={FOCUS} style={{ cursor: 'ns-resize', touchAction: 'none' }}
       >
-        <title>{`${name}: ${digit(shown)}`}</title>
+        <title>{`${name}: ${text(shown)}`}</title>
         <rect x={cx - 14} y={y - 5} width={28} height={SLOT.height + 10} rx={4} fill="none" stroke="currentColor" strokeWidth={2} className={RING} />
         <RealSlide x={cx - SLOT.width / 2} y={y} width={SLOT.width} height={SLOT.height} position={1 - shown} color={ORANGE} />
       </g>
       {/* the printed scale beside the slot */}
-      {[0, 9].map((n) => (
-        <text key={n} x={cx + 22} y={y + (n ? 14 : SLOT.height - 4)} fontSize={11} textAnchor="middle" fill={INK} opacity={0.7} style={{ pointerEvents: 'none' }}>{n}</text>
+      {scale.map((n, i) => (
+        <text key={n} x={cx + (n.length > 1 ? 26 : 22)} y={y + (i ? 14 : SLOT.height - 4)} fontSize={11} textAnchor="middle" fill={INK} opacity={0.7} style={{ pointerEvents: 'none' }}>{n}</text>
       ))}
     </g>
   );
@@ -141,7 +141,7 @@ export const VL1FrontPanel: React.FC<KeyboardPanelProps> = ({ parameters, onPara
         {VL1_SLIDES.map((s, i) => (
           <Slide
             key={s.key} cx={28 + (i + 0.5) * slideStep} y={226} name={s.name} paramKey={`vl1.${s.key}`}
-            value={get(s.key)} start={DEFAULTS[s.key] ?? 0} onChange={(v) => onParamChange(s.key, v)}
+            value={get(s.key)} start={DEFAULTS[s.key] ?? 0} text={s.text} scale={s.scale} onChange={(v) => onParamChange(s.key, v)}
           />
         ))}
 

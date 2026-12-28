@@ -371,7 +371,7 @@ export const usePresetStore = create<PresetStore>()(
     }),
     {
       name: 'devilbox-user-presets',
-      version: 11,
+      version: 12,
       partialize: ({ userPresets, rippedPresets, recentPresetIds }) => (
         rippedInDatabase ? { userPresets, recentPresetIds } : { userPresets, rippedPresets, recentPresetIds }
       ),
@@ -392,7 +392,7 @@ export const usePresetStore = create<PresetStore>()(
           );
         }
         if (version < 3) migrateUserPresetsV3(state);
-        return version < 11 ? migrateUserPresetsV4(state) : state;
+        return version < 12 ? migrateUserPresetsV4(state) : state;
       },
     }
   )

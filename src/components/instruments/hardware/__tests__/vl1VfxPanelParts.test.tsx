@@ -2,7 +2,7 @@
  * VL-1 and VFX panels say what the engine does.
  *
  * VL-1: the panel had its own rhythm list with Swing and 4 Beat swapped, so the button named Swing played 4 Beat;
- * and an unset Tune showed the slider in the middle while the engine plays it at the top (1 = no detune).
+ * and an unset Tune showed another place than the engine plays (now the middle: 0 cents, vl1TuneSchema41.test.ts).
  * VFX: sixteen drawn buttons did nothing and said nothing; they now carry the reason, as on the D-50 panel.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
@@ -39,7 +39,7 @@ describe('VL-1 panel', () => {
 
   it('shows an unset Tune where the engine plays it', () => {
     const { getByLabelText } = render(<VL1Hardware parameters={{}} onParamChange={() => {}} />);
-    expect(getByLabelText('Tune').getAttribute('aria-valuetext')).toBe('9');
+    expect(getByLabelText('Tune').getAttribute('aria-valuetext')).toBe('0 cents');
   });
 
   it('the knob editor names the same rhythms and sounds', () => {

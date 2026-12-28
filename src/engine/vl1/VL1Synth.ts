@@ -69,7 +69,7 @@ export interface VL1Config {
   vibrato?: number;       // 0-1 (0=off, higher=slower LFO)
   tremolo?: number;       // 0-1 (0=off, higher=slower LFO)
   octave?: number;        // 0-1 (0=low, 0.5=mid, 1=high)
-  tune?: number;          // 0-1 (0.5=center)
+  tune?: number;          // 0-1, a half tone down to a half tone up (0.5 = normal pitch)
   volume?: number;        // 0-1
   balance?: number;       // 0-1 (synth vs rhythm)
   tempo?: number;         // 0-1, slowest to fastest
@@ -87,12 +87,18 @@ export const DEFAULT_VL1: VL1Config = {
   vibrato: 0.0,       // Off
   tremolo: 0.0,       // Off
   octave: 0.5,        // Middle
-  tune: 1.0,          // Center (tune is a multiplier, 1.0 = no detune)
+  tune: 0.5,          // Normal pitch
   volume: 0.7,
   balance: 0.5,       // Centered
   tempo: 1,           // Fastest
   rhythm: 0.0,        // March
   rhythmOn: 0,        // Rhythm off
+};
+
+/** A stored Tune in words: cents from normal pitch. The range is that of VL1.worklet.js, a half tone either way. */
+export const vl1TuneText = (tune: number): string => {
+  const cents = Math.round((2 * tune - 1) * 100);
+  return `${cents > 0 ? '+' : ''}${cents} cents`;
 };
 
 // ─── Presets (based on VL1 factory presets + custom) ──────────────────────────

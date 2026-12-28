@@ -21,6 +21,9 @@ const PI = Math.PI;
 const TWO_PI = 2.0 * Math.PI;
 const LFO_BASE_FREQ = 35.0;
 const EPSILON = 1.0e-15;
+// Pitch control of the VL-1: a half tone either way (Casio VL-1 operation manual, specifications: +-1/2 tone, +-100 cents).
+// The C++ emulator never finished its Tune: it is on its to-do list, and it multiplied the pitch by the stored value.
+const TUNE_RANGE_SEMITONES = 1.0;
 
 // Note durations in trigger counts
 const WHOLE = 32;
@@ -815,8 +818,8 @@ class VL1Processor extends AudioWorkletProcessor {
       case 8: // octave (0-1 → 0/1/2)
         this.voice.octave = value;
         break;
-      case 9: // tune
-        this.voice.tune = value;
+      case 9: // tune (0.5 = normal pitch, equal cents per step)
+        this.voice.tune = Math.pow(2.0, (2.0 * value - 1.0) * TUNE_RANGE_SEMITONES / 12.0);
         break;
       case 10: // volume
         this.volume = value;
