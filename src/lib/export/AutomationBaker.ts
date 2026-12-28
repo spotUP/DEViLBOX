@@ -23,7 +23,7 @@
  * - Multi-slot fallback: tries all available effect columns (up to effTyp8 for IT)
  */
 
-import { SONG_LANE_PATTERN_ID, interpolateAutomationValue, isBlended } from '@/types/automation';
+import { SONG_LANE_PATTERN_ID, interpolateAutomationValue, isBlended, songCurves } from '@/types/automation';
 import type { AutomationCurve } from '@/types/automation';
 import type { Pattern, TrackerCell } from '@/types/tracker';
 import { FORMAT_LIMITS, type FormatConstraints } from '@/lib/formatCompatibility';
@@ -1023,7 +1023,7 @@ export function bakeLanesForExport(
 
 /** Global (bus-wide, channelIndex -1) lanes live only in .dbx; no pattern format has a column for them. */
 function exportableLanes(curves: readonly AutomationCurve[]): AutomationCurve[] {
-  return curves.filter((c) => c.enabled && c.points.length > 0 && c.channelIndex >= 0);
+  return songCurves([...curves]).filter((c) => c.enabled && c.points.length > 0 && c.channelIndex >= 0);
 }
 
 /**

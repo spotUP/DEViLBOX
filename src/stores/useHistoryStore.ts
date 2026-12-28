@@ -7,7 +7,7 @@ import type { InstrumentModulators } from '@typedefs/instrument/modulators';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type { Pattern, InstrumentConfig, CursorPosition } from '@typedefs';
-import type { AutomationCurve } from '@typedefs/automation';
+import { songCurves, type AutomationCurve } from '@typedefs/automation';
 import type { KlysNativeData } from '@/types/tracker';
 // Through the storeAccess leaf: importing useCursorStore would pull TrackerReplayer into the store import cycle.
 import { getCursorStoreRef } from './storeAccess';
@@ -307,7 +307,16 @@ export const useHistoryStore = create<HistoryStore>()(
       }),
 
     pushCurvesAction: (description, before, after) =>
-      set((state) => pushSideAction(state, { type: 'AUTOMATION_EDIT', description, curves: { before, after } })),
+      set((state) => {
+        // A lane drawn from the cells has put its edit on the stack as a pattern edit; this is the end of that gesture.
+        const top = state.undoStack[state.undoStack.length - 1];
+        if (top?.coalesceKey?.startsWith('lane|')) delete top.coalesceKey;
+        const was = songCurves(before), now = songCurves(after);
+        if (was !== before || now !== after) {
+          if (was.length === now.length && was.every((c, i) => c === now[i])) return;
+        }
+        pushSideAction(state, { type: 'AUTOMATION_EDIT', description, curves: { before: was, after: now } });
+      }),
 
     pushPatternListAction: (type, description, patternList, order) =>
       set((state) => pushSideAction(state, {

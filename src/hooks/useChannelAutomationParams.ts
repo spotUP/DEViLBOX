@@ -39,6 +39,9 @@ import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automat
 import { PAD_ON_LANE, PAD_X_LANE, PAD_Y_LANE, padLaneRest } from '@/lib/automation/padLanes';
 import { DEFAULT_MODULATORS, macroParameter } from '@typedefs/instrument/modulators';
 import { ownKnobLanes } from '@/midi/performance/parameterRouter';
+import { HYBRID_PARAMS } from '@/engine/amigahybrid/amigaHybridParams';
+import { HYBRID_LANE } from '@/lib/automation/hybridKnobLane';
+import { hybridLaneSeed } from '@/lib/automation/hybridLanes';
 import { laneLabel } from '@/lib/automation/laneNames';
 import { hasAftertouch, hasPitchBend } from '@/engine/pitchWheel';
 import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
@@ -228,6 +231,14 @@ function knobLaneParams(instrumentId: number | null): AutomatableParamInfo[] {
     { key: id, name, shortLabel: makeShortLabel(name), section, color: laneColor(id), min, max })) : [];
 }
 
+/** The knobs of an Amiga Hybrid instrument: the replayer plays the song, and the cells of the track hold these lanes as commands. */
+function hybridLaneParams(instrumentId: number | null): AutomatableParamInfo[] {
+  const patch = instrumentId === null ? undefined : useInstrumentStore.getState().getInstrument(instrumentId)?.amigaHybrid;
+  if (!patch || !useFormatStore.getState().amigaHybridFileData) return [];
+  return HYBRID_PARAMS[patch.kind].filter((def) => def.bit === undefined).map(({ key, label, min, max }) => (
+    { key: HYBRID_LANE + key, name: label, shortLabel: makeShortLabel(label), section: 'Amiga Hybrid', color: laneColor(HYBRID_LANE + key), min, max }));
+}
+
 /** The player's hand on the keyboard: offered for every instrument, with a note where the engine cannot take it. */
 const PERFORMANCE_PARAMS: AutomatableParamInfo[] = [
   { key: PITCH_BEND_LANE, name: 'Pitch Bend', shortLabel: 'Pit' },
@@ -278,7 +289,7 @@ export function getAutomatableParamsForChannel(
     editorMode: useFormatStore.getState().editorMode,
     songEngineSynthType: getSongEngineSynthType(),
     dynamicParams: knobLaneParams(instrumentId),
-  }), ...(instrument?.modulators ? MACRO_PARAMS : []), ...(instrument ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS, ...(instrument ? instrumentFxAutomationGroups(instrument).flatMap((g) => g.params) : [])];
+  }), ...hybridLaneParams(instrumentId), ...(instrument?.modulators ? MACRO_PARAMS : []), ...(instrument ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS, ...(instrument ? instrumentFxAutomationGroups(instrument).flatMap((g) => g.params) : [])];
 }
 
 /** Picker entries for lanes whose effect is gone; they play nothing. */
@@ -377,7 +388,7 @@ export function isChannelAutomationParamActive(channelIndex: number, patternId: 
 export function laneSeedValue(key: string, channelIndex: number): number {
   // An effect lane starts where its knob stands: at full, a feedback or a gain would jump up at once.
   const knob = key.startsWith(INSTRUMENT_FX_PREFIX) ? readLaneBase(key, channelIndex, null) : null;
-  return performanceRest(key) ?? padLaneRest(key) ?? knob ?? 1;
+  return performanceRest(key) ?? padLaneRest(key) ?? knob ?? hybridLaneSeed(key, channelIndex) ?? 1;
 }
 
 /**
@@ -392,7 +403,8 @@ export function toggleChannelAutomationParam(channelIndex: number, patternId: st
     // Un-picking a curve that holds only its seed point removes it; drawn
     // points stay (remove those from the lane's right-click menu).
     const curve = s.curves.find(c => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === paramKey && c.points.length > 0);
-    if (curve && curve.points.length <= 1) s.removeCurve(curve.id);
+    // The one point of a lane drawn from the cells is a command of the song, and closing the lane keeps it.
+    if (curve && !curve.fromCells && curve.points.length <= 1) s.removeCurve(curve.id);
     return;
   }
   // A master effect not in the chain yet is added here; the curve binds to its id.
@@ -488,7 +500,7 @@ export function useChannelAutomationParams(channelIndex: number): {
       // VST Bridge synths expose hundreds of params from the live instance.
       dynamicParams: instrumentId !== null && synthType
         ? [...(getDynamicParamsForInstrument(instrumentId) ?? []), ...knobLaneParams(instrumentId)] : null,
-    }), ...(instrumentInfo?.macros ? MACRO_PARAMS : []), ...(synthType ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
+    }), ...hybridLaneParams(instrumentId), ...(instrumentInfo?.macros ? MACRO_PARAMS : []), ...(synthType ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
 
     const instrument = instrumentId === null ? undefined : useInstrumentStore.getState().getInstrument(instrumentId);
     const fxGroups = instrument ? instrumentFxAutomationGroups(instrument) : [];

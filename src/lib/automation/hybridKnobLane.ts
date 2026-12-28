@@ -10,7 +10,11 @@
  */
 import type { TrackerCell } from '@/types';
 import { interpolateAutomationValue, type AutomationCurve, type AutomationPoint } from '@/types/automation';
+import type { HybridParam } from '@/engine/amigahybrid/amigaHybridParams';
 import { HYBRID_MAX_COLUMNS, HYBRID_SET_PARAMETER, HYBRID_SLIDE_PARAMETER, hybridClearedColumn, hybridColumnBytes, hybridColumnFields, hybridFreeColumn } from '@/engine/amigahybrid/amigaHybridCommands';
+
+/** The lane of a knob of the patch is named this plus the key of the knob. */
+export const HYBRID_LANE = 'amigaHybrid.';
 
 const NOTE_DELAY = 0x09; // the cell plays on the tick of the second byte
 const SET_SPEED = 0x0d;
@@ -20,6 +24,8 @@ export interface HybridKnob {
   parameter: number;
   /** The limit the player holds the knob to. */
   max: number;
+  /** The byte counts from -128 to 127, and the middle of the lane is 0. The player slides it as 0 to 255, so a slope is written as Sets. */
+  signed?: boolean;
   /** The value when the first row begins: where the row before left the knob. */
   start: number;
   /** The ticks of each row, see hybridRowTicks. */
@@ -44,6 +50,18 @@ interface KnobCommand { command: number; p2: number; /** The effect column it wa
 
 const signed = (byte: number): number => (byte > 127 ? byte - 256 : byte);
 const held = (value: number, max: number): number => Math.max(0, Math.min(max, value));
+
+/** The part of a HybridKnob that its place in the patch gives. */
+export const hybridKnobLimits = (def: HybridParam): Pick<HybridKnob, 'parameter' | 'max' | 'signed'> =>
+  (def.min < 0 ? { parameter: def.offset, max: 255, signed: true } : { parameter: def.offset, max: def.max });
+
+/** The value of a byte in the lane, 0 to 1. */
+export const hybridLaneValue = (byte: number, knob: Pick<HybridKnob, 'max' | 'signed'>): number =>
+  (knob.signed ? (signed(byte) + 128) / 255 : byte / (knob.max || 1));
+
+/** The byte of a value in the lane. */
+const laneByte = (value: number, knob: Pick<HybridKnob, 'max' | 'signed'>): number =>
+  (knob.signed ? (held(Math.round(value * 255), 255) - 128) & 0xff : held(Math.round(value * knob.max), knob.max));
 
 /** Ticks of each row. `rows` holds the cells of all tracks, `speed` counts until a Set Speed; the last track with one wins. */
 export function hybridRowTicks(rows: readonly (readonly TrackerCell[])[], speed: number): number[] {
@@ -118,7 +136,7 @@ function lineCommand(at: number, perRow: number, now: number, ticks: number): Kn
   return step ? { command: HYBRID_SLIDE_PARAMETER, p2: step & 0xff } : null;
 }
 
-const byteOf = (point: AutomationPoint, knob: HybridKnob): number => held(Math.round(point.value * knob.max), knob.max);
+const byteOf = (point: AutomationPoint, knob: HybridKnob): number => laneByte(point.value, knob);
 
 /** The command that `row` needs between point `p` and the next one, `q`. */
 function segmentCommand(lane: HybridLane, p: HybridLanePoint, q: HybridLanePoint | undefined, row: number, now: number, knob: HybridKnob): KnobCommand | null {
@@ -128,7 +146,7 @@ function segmentCommand(lane: HybridLane, p: HybridLanePoint, q: HybridLanePoint
   const slope = (q.value - p.value) / (q.row - p.row);
   let straight = true;
   for (let r = Math.floor(p.row) + 1; straight && r < q.row; r++) straight = Math.abs(at(r) - (p.value + slope * (r - p.row))) < 1e-6;
-  if (!straight) return { command: HYBRID_SET_PARAMETER, p2: held(Math.round(at(row) * knob.max), knob.max) };
+  if (!straight || (knob.signed && byteOf(p, knob) !== byteOf(q, knob))) return { command: HYBRID_SET_PARAMETER, p2: laneByte(at(row), knob) };
   const perRow = (byteOf(q, knob) - from) / (q.row - p.row);
   return lineCommand(from + perRow * (row - p.row), perRow, now, ticks);
 }
@@ -173,7 +191,7 @@ export function laneFromCells(cells: readonly TrackerCell[], knob: HybridKnob): 
   const commands = cells.map((cell) => knobCommand(cell, knob));
   const begin = (row: number): number => (row ? played[row - 1].at(-1) ?? knob.start : knob.start);
   const points: HybridLanePoint[] = [];
-  const value = (byte: number): number => byte / (knob.max || 1);
+  const value = (byte: number): number => hybridLaneValue(byte, knob);
 
   /** A knob that stands still up to `point` gets a point on the row before it, so the lane does not draw a ramp there. */
   const add = (point: HybridLanePoint): void => {
@@ -187,6 +205,7 @@ export function laneFromCells(cells: readonly TrackerCell[], knob: HybridKnob): 
   };
   const isLine = (a: number, b: number): boolean => {
     const from = held(commands[a]!.p2, knob.max), perRow = (held(commands[b]!.p2, knob.max) - from) / (b - a);
+    if (knob.signed && perRow) return false;
     for (let row = a + 1; row < b; row++) {
       const want = lineCommand(from + perRow * (row - a), perRow, afterCell(begin(row), cells[row], knob, 0), knob.ticks[row]);
       if (want?.command !== commands[row]?.command || want?.p2 !== commands[row]?.p2) return false;

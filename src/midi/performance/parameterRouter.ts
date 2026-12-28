@@ -13,7 +13,8 @@ import { vfxEffectDefaults, vfxEffectFromUnit, vfxKnownEffect } from '@/engine/v
 import type { TingKeysControl } from '@/engine/upRoughTing/upRoughTingKit';
 import type { UpRoughTingSynth } from '@/engine/upRoughTing/UpRoughTingSynth';
 import type { UpRoughTingBlock, UpRoughTingConfig } from '@/engine/upRoughTing/upRoughTingParams';
-import { hybridFreezeParam, hybridFreezeStart, hybridParam, hybridSongParam, hybridWaveParam, withHybridFreezeValue, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
+import { HYBRID_LANE, hybridKnobLimits, hybridLaneValue } from '@/lib/automation/hybridKnobLane';
+import { HYBRID_PARAMS, hybridFreezeParam, hybridFreezeStart, hybridParam, hybridSongParam, hybridWaveParam, withHybridFreezeValue, withHybridValue } from '@/engine/amigahybrid/amigaHybridParams';
 import { instrumentIdFromKey } from '@engine/instrumentKey';
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { getTrackerStoreRef } from '../../stores/storeAccess';
@@ -1578,9 +1579,16 @@ function macroMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ par
     s.kind === 'macro' && s.value !== knobValue(macroParameter(s.id), prev) ? [{ param: macroParameter(s.id), value: s.value }] : []));
 }
 
+/** The knobs of an Amiga Hybrid patch that an edit moved; a switch is a bit of a byte and has no lane. */
+function hybridMoves(prev: InstrumentConfig['amigaHybrid'], next: InstrumentConfig['amigaHybrid']): Array<{ param: string; value: number }> {
+  if (!prev || !next || prev.kind !== next.kind || prev.params === next.params) return [];
+  return HYBRID_PARAMS[next.kind].flatMap((def) => (def.bit !== undefined || prev.params[def.offset] === next.params[def.offset] ? []
+    : [{ param: HYBRID_LANE + def.key, value: hybridLaneValue(next.params[def.offset] ?? 0, hybridKnobLimits(def)) }]));
+}
+
 /** The lanes an edit of an instrument moved, with their 0-1 values: the way back from a stored config to its lanes. */
 export function knobLaneMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
-  const moves = prev.modulators === next.modulators ? [] : macroMoves(prev, next);
+  const moves = [...(prev.modulators === next.modulators ? [] : macroMoves(prev, next)), ...hybridMoves(prev.amigaHybrid, next.amigaHybrid)];
   if (isToneParameterSynth(next.synthType)) return [...moves, ...toneParameterMoves(prev, next)];
   for (const { id } of getNKSParametersForSynth(knobPageOf(next))) {
     const route = namedRoute(id, next) ?? PARAMETER_ROUTES[withoutPrefix(id)];

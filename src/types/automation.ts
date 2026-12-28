@@ -57,7 +57,15 @@ export interface AutomationCurve {
   enabled: boolean;
   /** Absent (every song saved before 2026-12-22) = replace. */
   blend?: LaneBlend;
+  /** The lane is a view of effect commands in the cells of its track (lib/automation/hybridLanes.ts): never saved, sent or played itself. */
+  fromCells?: true;
+  /** Of such a lane: the rows that were drawn but had no free effect column. */
+  refused?: number[];
 }
+
+/** The lanes that belong to the song beside its cells; the same list when that is all of them. */
+export const songCurves = <T extends Pick<AutomationCurve, 'fromCells'>>(curves: T[]): T[] =>
+  (curves.some((c) => c.fromCells) ? curves.filter((c) => !c.fromCells) : curves);
 
 export type AutomationShape =
   | 'rampUp'

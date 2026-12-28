@@ -26,6 +26,7 @@ import {
 } from '@/lib/export/exporters';
 import { useXyPadStore } from '@/stores/useXyPadStore';
 import { hasPadLanes } from '@/lib/automation/padLanes';
+import { songCurves } from '@/types/automation';
 import { CURRENT_SCHEMA } from '@/lib/persistence/migrations';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { SavedSongFields } from './savedSong';
@@ -91,7 +92,7 @@ export function snapshotSong(): SavedSongFields {
     patterns: trackerState.patterns,
     patternOrder: trackerState.patternOrder,
     instruments: instrumentState.instruments.map(instrumentToSave),
-    automation: automationState.curves,
+    automation: songCurves(automationState.curves),
     // The effect pad belongs to the user, not the song, unless the song plays it.
     ...(hasPadLanes(automationState.curves) ? {
       padSetup: automationState.padSetup ?? { slots: useXyPadStore.getState().slots, space: useXyPadStore.getState().space },

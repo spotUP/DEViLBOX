@@ -16,7 +16,7 @@ import type {
   AutomationParameter,
   InterpolationType,
 } from '@typedefs/automation';
-import { AUTOMATION_PRESETS, SONG_LANE_PATTERN_ID, interpolateAutomationValue } from '@typedefs/automation';
+import { AUTOMATION_PRESETS, SONG_LANE_PATTERN_ID, interpolateAutomationValue, songCurves } from '@typedefs/automation';
 import { useAudioStore } from './useAudioStore';
 import { rebindMasterFxCurves } from '@engine/automation/MasterFxAutomationParams';
 
@@ -175,10 +175,41 @@ interface AutomationStore {
   reset: () => void;
 }
 
+/** The lanes that are a view of effect commands (lib/automation/hybridLanes.ts, which cannot be imported here: it reads this store). */
+export interface CellLanes {
+  /** The id of the lane when the cells of the track hold this parameter, else null. */
+  idOf: (patternId: string, channelIndex: number, parameter: string) => string | null;
+  /** Put an edited lane into the cells. */
+  write: (curve: AutomationCurve) => void;
+  /** Draw the lanes from the cells again, soon. */
+  refresh: () => void;
+}
+let cellLanes: CellLanes | null = null;
+export const setCellLanes = (lanes: CellLanes | null): void => { cellLanes = lanes; };
+
+/** An empty lane, or one with `points`. */
+function newCurve(patternId: string, channelIndex: number, parameter: string, points: AutomationPoint[] = []): AutomationCurve {
+  const cellId = cellLanes?.idOf(patternId, channelIndex, parameter);
+  return {
+    // Unique, not a timestamp: two curves made in the same millisecond (the
+    // dub-lane conversion makes them in a loop) shared an id, and every
+    // later edit to the second landed on the first (2026-09-29).
+    id: cellId ?? `curve-${crypto.randomUUID()}`,
+    patternId,
+    channelIndex,
+    parameter,
+    mode: laneMode(parameter),
+    interpolation: 'linear',
+    points,
+    enabled: true,
+    ...(cellId ? { fromCells: true as const } : {}),
+  };
+}
+
 /** Rebuild the denormalized automation index from the curves array */
 function rebuildAutomationIndex(state: { automation: AutomationData; curves: AutomationCurve[] }): void {
   state.automation = {};
-  state.curves.forEach((c) => {
+  songCurves(state.curves).forEach((c) => {
     if (!state.automation[c.patternId]) state.automation[c.patternId] = {};
     if (!state.automation[c.patternId][c.channelIndex]) state.automation[c.patternId][c.channelIndex] = {};
     state.automation[c.patternId][c.channelIndex][c.parameter] = c;
@@ -193,6 +224,11 @@ function rebuildAutomationIndex(state: { automation: AutomationData; curves: Aut
  * Lazy import to avoid circular dependency at module load time.
  */
 function syncCurveToTracker(curveId: string): void {
+  const own = useAutomationStore.getState().curves.find((c) => c.id === curveId);
+  if (own?.fromCells) {
+    cellLanes?.write(own);
+    return;
+  }
   // Use dynamic import to avoid circular dependency
   void (async () => {
     try {
@@ -245,7 +281,10 @@ export const useAutomationStore = create<AutomationStore>()(
       // have no native-effect-command equivalent and only live inside .dbx,
       // so the bake check is meaningless for them — skip it.
       // Song lanes have no pattern whose cells could hold them, so they are the same.
-      const limits = channelIndex === -1 || patternId === SONG_LANE_PATTERN_ID ? null : getActiveFormatLimits();
+      // A lane that is a view of commands in the cells is saved with them.
+      const added = newCurve(patternId, channelIndex, parameter);
+      if (get().curves.some((c) => c.id === added.id)) return added.id;
+      const limits = channelIndex === -1 || patternId === SONG_LANE_PATTERN_ID || added.fromCells ? null : getActiveFormatLimits();
       if (limits) {
         const canBake = canBakeParameter(parameter, limits);
         if (!canBake && !isViolationConfirmed('automation')) {
@@ -256,29 +295,18 @@ export const useAutomationStore = create<AutomationStore>()(
         }
         // Parameter CAN be baked on export — no warning needed
       }
-      const newCurve: AutomationCurve = {
-        // Unique, not a timestamp: two curves made in the same millisecond (the
-        // dub-lane conversion makes them in a loop) shared an id, and every
-        // later edit to the second landed on the first (2026-09-29).
-        id: `curve-${crypto.randomUUID()}`,
-        patternId,
-        channelIndex,
-        parameter,
-        mode: laneMode(parameter),
-        interpolation: 'linear',
-        points: [],
-        enabled: true,
-      };
       set((state) => {
-        state.curves.push(newCurve);
-        state.selectedCurveId = newCurve.id;
+        state.curves.push(added);
+        state.selectedCurveId = added.id;
         // Rebuild automation data
         rebuildAutomationIndex(state);
       });
-      return newCurve.id;
+      return added.id;
     },
 
     removeCurve: (curveId) => {
+      const own = get().curves.find((c) => c.id === curveId);
+      if (own?.fromCells) cellLanes?.write({ ...own, points: [] });
       set((state) => {
         const index = state.curves.findIndex((c) => c.id === curveId);
         if (index !== -1) {
@@ -501,7 +529,9 @@ export const useAutomationStore = create<AutomationStore>()(
       };
     },
 
-    setAutomation: (patternId, channelIndex, parameter, curve) => {
+    setAutomation: (patternId, channelIndex, parameter, given) => {
+      const own = newCurve(patternId, channelIndex, parameter);
+      const curve: AutomationCurve = own.fromCells ? { ...given, id: own.id, fromCells: true } : given;
       set((state) => {
         // Find existing curve
         const existingIndex = state.curves.findIndex(
@@ -528,7 +558,8 @@ export const useAutomationStore = create<AutomationStore>()(
       const state = get();
       const data: AutomationData = {};
 
-      state.curves.forEach((curve) => {
+      // The commands in the cells play the lanes that are drawn from them.
+      songCurves(state.curves).forEach((curve) => {
         if (!data[curve.patternId]) {
           data[curve.patternId] = {};
         }
@@ -544,7 +575,8 @@ export const useAutomationStore = create<AutomationStore>()(
     // Import/Export
     restoreCurves: (curves) =>
       set((state) => {
-        state.curves = curves;
+        // Lanes drawn from the cells follow the cells, which have their own undo.
+        state.curves = [...songCurves(curves), ...state.curves.filter((c) => c.fromCells)];
         rebuildAutomationIndex(state);
       }),
 
@@ -554,10 +586,11 @@ export const useAutomationStore = create<AutomationStore>()(
         forgetAllCurveBakes();
       });
       set((state) => {
-        state.curves = newCurves;
+        state.curves = songCurves(newCurves);
         state.selectedCurveId = null;
         rebuildAutomationIndex(state);
       });
+      cellLanes?.refresh();
     },
 
     getCurves: () => get().curves,
@@ -649,20 +682,14 @@ export const useAutomationStore = create<AutomationStore>()(
           if (curve) curve.points = [...points];
           rebuildAutomationIndex(s);
         });
+        if (existing.fromCells) syncCurveToTracker(existing.id);
       } else {
+        const pasted = newCurve(patternId, channelIndex, parameter, [...points]);
         set((s) => {
-          s.curves.push({
-            id: crypto.randomUUID(),
-            patternId,
-            channelIndex,
-            parameter,
-            mode: laneMode(parameter),
-            interpolation: 'linear',
-            points: [...points],
-            enabled: true,
-          });
+          s.curves.push(pasted);
           rebuildAutomationIndex(s);
         });
+        if (pasted.fromCells) syncCurveToTracker(pasted.id);
       }
     },
 
@@ -813,24 +840,14 @@ export const useAutomationStore = create<AutomationStore>()(
         state.recordMode = enabled;
       }),
 
-    recordPoint: (patternId, channelIndex, parameter, row, value) =>
+    recordPoint: (patternId, channelIndex, parameter, row, value) => {
       set((state) => {
         let curve = state.curves.find(
           c => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === parameter
         );
 
         if (!curve) {
-          const newCurve: AutomationCurve = {
-            id: crypto.randomUUID(),
-            patternId,
-            channelIndex,
-            parameter,
-            mode: laneMode(parameter),
-            interpolation: 'linear',
-            points: [],
-            enabled: true,
-          };
-          state.curves.push(newCurve);
+          state.curves.push(newCurve(patternId, channelIndex, parameter));
           curve = state.curves[state.curves.length - 1];
         }
 
@@ -843,14 +860,17 @@ export const useAutomationStore = create<AutomationStore>()(
         }
 
         rebuildAutomationIndex(state);
-      }),
+      });
+      const recorded = get().curves.find((c) => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === parameter);
+      if (recorded?.fromCells) syncCurveToTracker(recorded.id);
+    },
 
     // Reset to initial state (for new project/tab)
     // NOTE: Use direct set({}) rather than an Immer producer, so the fresh Map
     // is handed out unproxied. A consumer that stores identities out of the Map
     // (a renderer keeping node references, say) gets the real objects back
     // rather than draft proxies that stop matching after the next produce.
-    reset: () =>
+    reset: () => {
       set({
         curves: [],
         selectedCurveId: null,
@@ -862,7 +882,9 @@ export const useAutomationStore = create<AutomationStore>()(
         focusChannel: null,
         padSetup: null,
         recordMode: false,
-      }),
+      });
+      cellLanes?.refresh();
+    },
   }))
 );
 

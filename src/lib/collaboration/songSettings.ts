@@ -8,6 +8,7 @@ import { useTransportStore } from '@stores';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
 import { useAutomationStore } from '@/stores/useAutomationStore';
+import { songCurves } from '@/types/automation';
 import { applyHybridSongChange, loadedHybridSong } from '@/lib/song/amigaHybridSongEdits';
 import { instrumentToSave } from '@/lib/song/snapshotSong';
 import { fromTypedJson, toTypedJson } from '@/lib/persistence/typedJson';
@@ -20,7 +21,7 @@ export type SettingsMsg = Extract<DataChannelMsg, { type: 'bpm' | 'speed' | 'ins
 
 export function readSettings() {
   const { bpm, speed, grooveTemplateId } = useTransportStore.getState();
-  const { curves } = useAutomationStore.getState();
+  const curves = songCurves(useAutomationStore.getState().curves); // a lane drawn from the cells goes to the peer with the cells
   const { instruments } = useInstrumentStore.getState();
   const { channels, sendBuses, groups, delayCompensation } = useMixerStore.getState();
   return { bpm, speed, grooveTemplateId, curves, instruments, channels, sendBuses, groups, delayCompensation, hybridSong: loadedHybridSong(), ...readFormatOrders() };
@@ -232,7 +233,7 @@ export function applySettledSettings({ settings, instruments: theirs }: SettleMs
   }
   for (const msg of settingsChanges(now, mine)) applySettingsChange(msg);
   // The messages say what is in the lists, not the sequence.
-  if (settings.curves && !sameJson(settings.curves, useAutomationStore.getState().curves)) useAutomationStore.getState().restoreCurves(settings.curves);
+  if (settings.curves && !sameJson(settings.curves, songCurves(useAutomationStore.getState().curves))) useAutomationStore.getState().restoreCurves(settings.curves);
   const { instruments } = useInstrumentStore.getState();
   const place = new Map(theirs?.ids.map((id, i) => [id, i]));
   if (theirs && instruments.some((inst, i) => place.get(inst.id) !== i)) {

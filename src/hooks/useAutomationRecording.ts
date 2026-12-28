@@ -12,6 +12,7 @@ import { useTrackerStore } from '@stores';
 import { getManualOverrideManager } from '@/engine/ManualOverrideManager';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { startHybridLanes } from '@/lib/automation/hybridLanes';
 import { startPadLaneRecorder } from '@engine/automation/padLaneRecorder';
 import { knobLaneMoves } from '@/midi/performance/parameterRouter';
 import {
@@ -125,6 +126,9 @@ export function useAutomationRecording(): void {
       getManualOverrideManager().setRecordCallback(null);
     };
   }, [recordMode]);
+
+  // The lanes of an Amiga Hybrid song are drawn from its cells and written into them.
+  useEffect(() => startHybridLanes(), []);
 
   // Instrument editor knobs write the instrument store: each changed value that has a lane is a knob in the hand.
   // Lane playback never writes this store, so its own values do not come back here.

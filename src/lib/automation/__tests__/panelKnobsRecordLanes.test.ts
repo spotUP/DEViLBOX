@@ -58,9 +58,13 @@ const knobs: Knob[] = Object.entries(SYNTH_LAYOUTS).flatMap(([layout, panel]) =>
   return [...byPath.values()];
 });
 
-const instrumentOf = ({ layout, type }: Pick<Knob, 'layout' | 'type'>): InstrumentConfig => buildInstrumentConfig(1, {
-  ...getInitialConfig(type), ...(layout in SYNTH_INFO ? catalogSynthConfig(layout as SynthType) : {}), synthType: type, type: 'synth',
-} as Partial<InstrumentConfig>);
+const instrumentOf = ({ layout, type }: Pick<Knob, 'layout' | 'type'>): InstrumentConfig => {
+  const config = buildInstrumentConfig(1, {
+    ...getInitialConfig(type), ...(layout in SYNTH_INFO ? catalogSynthConfig(layout as SynthType) : {}), synthType: type, type: 'synth',
+  } as Partial<InstrumentConfig>);
+  // The listed V2 Speech layout is that of the SAM voice; a new instrument speaks with the V2 voice, which shows another one.
+  return type === 'V2Speech' && config.v2Speech ? { ...config, v2Speech: { ...config.v2Speech, engine: undefined } } : config;
+};
 
 const turned = (config: InstrumentConfig, { path, min, max }: Knob, place: number): InstrumentConfig =>
   replacedAt(config, path.split('.'), min + (max - min) * place) as InstrumentConfig;
