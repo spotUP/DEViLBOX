@@ -16,6 +16,10 @@ import { UP_ROUGH_TING_LOGO_RATIO, UpRoughTingLogo } from '@components/ui/UpRoug
 import { TING_GROUP_LABELS } from '@/engine/upRoughTing/upRoughTingKit';
 import { usePressHold } from './usePressHold';
 import { UpRoughTingDisplay, type UpRoughTingDisplayProps } from './UpRoughTingDisplay';
+import {
+  TING_ACCENT as ACCENT, TING_CASE as CASE, TING_CASE_SHADE, TING_DARK as DARK, TING_GLASS as GLASS, TING_KEY_COLOR as KEY, TING_MATERIALS,
+  TING_PALE as PALE, TING_WHITE as WHITE,
+} from './tingMaterials';
 
 /** The box is 176 x 240 mm in the pictures' proportion (0.733); the switch stands above its top edge. */
 // 528 wide: at the label size of the house (11) every full word then fits its key, measured in Chrome
@@ -35,13 +39,6 @@ const DISPLAY_BOTTOM = Math.round(0.435 * BOX);
 const FADER = { top: Math.round(0.712 * BOX), bottom: Math.round(0.856 * BOX), cap: TING_FADER_CAP };
 
 /** Colours of the box in the pictures: cream case, white plate and pads, orange and dark green. */
-const CASE = '#e9e2d0';
-const KEY = '#ece6d6';
-const WHITE = '#f8f6f0';
-const ACCENT = '#f4511e';
-const DARK = '#0f4a3d';
-const GLASS = '#3fc48f';
-const PALE = '#f8f6f0';
 const inkOn = (color: string): string => (color === DARK || color === ACCENT ? PALE : DARK);
 /** The pads are printed as the number pad of the box, row by row. */
 export const TING_PAD_LABELS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Dot', '0', 'Enter'] as const;
@@ -226,7 +223,7 @@ const SocketStrip: React.FC = () => {
       <rect x={Math.round(0.363 * WIDTH)} y={2} width={Math.round(0.227 * WIDTH)} height={PLATE.top - 2} fill={DARK} aria-hidden="true" />
       {print(Math.round(0.42 * WIDTH), PLATE.top - 6, 'Sync', PALE)}
       {print(Math.round(0.533 * WIDTH), PLATE.top - 6, 'MIDI', PALE)}
-      {tab(COLUMNS[5], PAD, 'USB', '#ddd5bf')}
+      {tab(COLUMNS[5], PAD, 'USB', TING_CASE_SHADE)}
       {print(COLUMNS[6], PLATE.top - 6, 'Power')}
     </g>
   );
@@ -256,7 +253,7 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
   return (
     <ModulePanel bare width={WIDTH} height={BOX + TOP} title="Up Rough Ting">
       <RealDefs />
-      <g transform={`translate(0 ${TOP})`}>
+      <g transform={`translate(0 ${TOP})`} style={TING_MATERIALS}>
         <RealSurface width={WIDTH} height={BOX} rx={5} material="plastic" color={CASE} />
         <SocketStrip />
 
@@ -437,7 +434,7 @@ export const UpRoughTingVoiceFront: React.FC<UpRoughTingVoiceFrontProps> = (p) =
   return (
     <ModulePanel bare width={MIC.width} height={MIC.height} title="Up Rough Ting voice section">
       <RealDefs />
-      <g data-voice-front>
+      <g data-voice-front style={TING_MATERIALS}>
         <Lever value={p.handle} onChange={p.onHandle} />
         {side(0.13, ACCENT, `Voice Preset: ${p.preset ? p.preset : 'Off'}`, { onPress: p.onPreset })}
         {side(0.35, DARK, `Voice Sample: ${p.slot}`, { onPress: p.onSlot })}

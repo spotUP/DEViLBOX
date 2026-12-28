@@ -7,6 +7,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   TING_FADER_TARGETS, TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingFront, UpRoughTingVoiceFront, type UpRoughTingFrontProps, type UpRoughTingVoiceFrontProps,
 } from '../up-rough-ting/UpRoughTingFront';
+import { TING_ACCENT, TING_MATERIAL_SETS } from '../up-rough-ting/tingMaterials';
+import { contrastRatio } from '@/components/ui/controlColor';
+import { useThemeStore } from '@stores/useThemeStore';
+import { MODERN_LIGHT_THEME_ID } from '@/lib/persistence/migrations/themeFormatThemesV2';
 
 afterEach(cleanup);
 
@@ -130,5 +134,37 @@ describe('Up Rough Ting front', () => {
     fireEvent.keyDown(screen.getByRole('slider', { name: /Voice Level/ }), { key: 'ArrowDown' });
     expect(vi.mocked(voice.onHandle).mock.calls[0][0]).toBeGreaterThan(0);
     expect(vi.mocked(voice.onLevel).mock.calls[0][0]).toBeLessThan(0.5);
+  });
+
+  it('draws the cream box in a light theme and its dark edition in a dark theme, from one table', () => {
+    const { container } = render(<><UpRoughTingFront {...props()} /><UpRoughTingVoiceFront {...({ preset: 0, slot: 1, playing: false, microphone: false, shaking: false, level: 0.5, handle: 0, onPreset: vi.fn(), onSlot: vi.fn(), onPlay: vi.fn(), onMicrophone: vi.fn(), onShake: vi.fn(), onLevel: vi.fn(), onHandle: vi.fn() } as UpRoughTingVoiceFrontProps)} /></>);
+    // both drawings carry both sets; the browser picks by the colour scheme of the document
+    const roots = [...container.querySelectorAll<SVGGElement>('g')].filter((g) => g.style.getPropertyValue('--ting-case'));
+    expect(roots.length).toBe(2);
+    for (const root of roots) {
+      expect(root.style.getPropertyValue('--ting-case')).toBe('light-dark(#e9e2d0, #2e2f32)');
+      expect(root.style.getPropertyValue('--ting-ink')).toBe('light-dark(#0f4a3d, #e9e2d0)');
+    }
+    // no part is painted with a fixed cream or a fixed dark green
+    const paints = [...container.querySelectorAll('[fill], [stroke]')].flatMap((el) => [el.getAttribute('fill'), el.getAttribute('stroke')]);
+    expect(paints).toContain('var(--ting-case)');
+    expect(paints).toContain('var(--ting-ink)');
+    expect(paints.filter((p) => p && ['#e9e2d0', '#ece6d6', '#ebe7db', '#0f4a3d', '#ddd5bf'].includes(p))).toEqual([]);
+    // the theme sets the scheme, and a change of theme switches it with nothing remounted
+    useThemeStore.getState().setTheme('modern');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    useThemeStore.getState().setTheme(MODERN_LIGHT_THEME_ID);
+    expect(document.documentElement.style.colorScheme).toBe('light');
+    useThemeStore.getState().setTheme('modern');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    // print against its ground, both sets
+    const m = TING_MATERIAL_SETS;
+    for (const set of [0, 1] as const) {
+      for (const ground of [m.case, m.key, m.white, m.knob]) expect(contrastRatio(m.ink[set], ground[set])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(m.pale[set], m.ink[set])).toBeGreaterThanOrEqual(4.5);
+    }
+    // the dark edition prints dark on the accent and carries accent print on its plate
+    expect(contrastRatio(m.pale[1], TING_ACCENT)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(TING_ACCENT, m.white[1])).toBeGreaterThanOrEqual(4.5);
   });
 });

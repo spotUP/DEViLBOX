@@ -26,7 +26,7 @@ import { isPress } from './usePressHold';
 import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat, type TingPlayPad } from './useTingRepeat';
 import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
-  TING_KEY_COLOR, TING_PALE, TING_WELL, clamp01, grip, print, tingSilent, wrap,
+  TING_KEY_COLOR, TING_PALE, TING_CASE_SHADOW, TING_MATERIALS, TING_WELL, clamp01, grip, print, tingSilent, wrap,
 } from './tingParts';
 import { tingPlots, tingTrim } from '@components/instruments/curves/upRoughTingCurves';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
@@ -676,8 +676,8 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
     <DeskContext.Provider value={desk}>
       <div ref={host} className="w-full min-w-0 overflow-x-auto">
         <svg width={0} height={0} className="absolute" aria-hidden="true"><RealDefs /></svg>
-        <div data-drawn-picture className="flex flex-col gap-2.5" style={{ width: cw, fontFamily: 'Inter, sans-serif', textTransform: 'none', '--theme-font-sans': 'Inter' } as React.CSSProperties}>
-          <div className="flex flex-col gap-2 p-3.5 rounded-lg" style={{ width: W + 28, background: TING_CASE, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -3px 0 rgba(0,0,0,0.14), 0 2px 6px rgba(0,0,0,0.45)' }}>
+        <div data-drawn-picture className="flex flex-col gap-2.5" style={{ width: cw, fontFamily: 'Inter, sans-serif', textTransform: 'none', '--theme-font-sans': 'Inter', ...TING_MATERIALS } as React.CSSProperties}>
+          <div className="flex flex-col gap-2 p-3.5 rounded-lg" style={{ width: W + 28, background: TING_CASE, boxShadow: TING_CASE_SHADOW }}>
             <div className="flex flex-wrap gap-2">
               <BrandPlate width={112} />
               <svg width={526} height={150} viewBox="0 0 526 150" className="shrink-0 block" role="status" aria-label="Display">
