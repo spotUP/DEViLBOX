@@ -89,6 +89,8 @@ export async function editedModuleForPlay(
     try {
       const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
       const out = await exportNativeSong(null, {});
+      // parseModuleToSong does not open a .v2m: the exported file is what its player loads
+      if (out && desc.key === 'V2M') return carriesEdit(out.data) ? out.data : null;
       if (out) {
         const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
         const name = song.uadeEditableFileName ?? out.filename;

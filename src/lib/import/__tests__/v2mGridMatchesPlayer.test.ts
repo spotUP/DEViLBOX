@@ -9,11 +9,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { getV2MActiveChannels, parseV2M, patchBytesToConfig, type V2MChannel } from '../V2MParser';
+import { getV2MActiveChannels, parseV2M, upgradeGlobals, upgradePatch, type V2MChannel } from '../V2MParser';
 import { importV2M } from '../V2MToPattern';
 import { encodeV2MChannel, exportV2M } from '../../export/V2MExporter';
 import { cellNoteColumns, getColumnField } from '../../tracker/noteColumns';
-import { v2ConfigToBytes } from '../../../types/v2Instrument';
 import type { Pattern } from '../../../types/tracker';
 
 const PLAYER: Record<number, Record<'notes' | 'programs' | 'controllers' | 'bends', string>> = {
@@ -150,17 +149,17 @@ describe('.v2m export', () => {
 
   it('writes a changed instrument into its patch, and says so when the file is too old to hold it', () => {
     // The song with its patches in the present layout, as a new V2 writes them
-    const patches = v2m.patches.map((p) => v2ConfigToBytes(patchBytesToConfig(p)));
+    const patches = v2m.patches.map((p) => upgradePatch(p, v2m.version));
     const sizes = new Uint32Array(patches.length + 1);
     sizes[1] = 4 * patches.length;
     for (let i = 1; i < patches.length; i++) sizes[i + 1] = sizes[i] + patches[i - 1].length;
     sizes[0] = sizes[patches.length] + patches[patches.length - 1].length;
     const newer = Buffer.concat([
-      file.subarray(0, v2m.channelsEnd + 4 + v2m.globals.length), new Uint8Array(sizes.buffer), ...patches, new Uint8Array(4),
+      file.subarray(0, v2m.channelsEnd), Uint8Array.of(23, 0, 0, 0), upgradeGlobals(v2m.globals, v2m.version), new Uint8Array(sizes.buffer), ...patches, new Uint8Array(4),
     ]);
     for (const [source, written] of [[buffer(newer), true], [song, false]] as const) {
       const r = importV2M(source);
-      (r.instruments[2].v2 as unknown as { voice: { panning: number } }).voice.panning = 5;
+      r.instruments[2].v2!.voice!.panning = 5 - 64;
       const { data, warnings } = exportV2M(r.patterns, r.patterns.map((_, i) => i), r.instruments, source);
       const before = parseV2M(source).patches, after = parseV2M(buffer(data)).patches;
       if (written) before[2][0] = 5;

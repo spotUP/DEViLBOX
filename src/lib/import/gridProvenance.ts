@@ -739,7 +739,7 @@ export const SCOPE_GRIDS: Record<string, string> = {
   qsf: 'QsfParser: Z80 program + ROM; engine only',
   fmp: 'FmplayerParser: raw binary to engine, empty grid',
   zxtune: 'ZxtuneParser: minimal shell for PT2/STC/VTX/SQT/ASC...; ZXTune engine plays (PT3 has its own key)',
-  v2m: 'no parser; V2 synth engine plays',
+  v2m: 'V2MParser decodes the events as the V2M player does (v2seq.cpp Tick); V2 synth engine plays',
   uax: 'UAXParser: Unreal sound ripper, samples + one empty pattern (no song)',
   uade_fw: 'Generated UADE-only alias for the fw. prefix (formatRegistryData.ts uade_ list); the forgottenWorlds entry claims the same fw. prefix and .fw extension with its own native parser (DIRECT), so this key has no grid of its own',
   uade_cus: 'UADE cannot run the player, no oracle can exist (plan D2)',

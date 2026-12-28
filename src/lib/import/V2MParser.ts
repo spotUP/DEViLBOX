@@ -17,6 +17,65 @@
 import type { V2InstrumentConfig, V2GlobalEffects } from '../../types/v2Instrument';
 import { DEFAULT_V2_INSTRUMENT, DEFAULT_V2_GLOBALS } from '../../types/v2Instrument';
 
+/** The V2 format version whose patch and globals layout the V2 plays. */
+export const V2M_CURRENT_VERSION = 6;
+
+// third-party/v2redux/src/v2load.h, kPatchParmVer: the format version that added each patch parameter. An older file lacks the byte.
+const PATCH_PARAM_VERSION = [
+  0, 2,
+  0, 2, 0, 0, 0, 0,  0, 2, 0, 0, 0, 0,  0, 2, 0, 0, 0, 0,
+  0, 0, 0,  0, 0, 0,  0, 3,
+  0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 5, 0,  0, 0, 0, 0, 0, 5, 0,
+  0, 0, 6, 6, 6, 6, 0, 0, 0, 1,
+  0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 1, 1,
+  0,
+];
+// kPatchDefaults: what the loader plays for a parameter the file lacks
+const PATCH_DEFAULTS = [
+  64, 64,
+  1, 0, 64, 64, 0, 127,  0, 0, 64, 64, 32, 127,  0, 0, 64, 64, 32, 127,
+  1, 127, 0,  0, 64, 0,  0, 64,
+  0, 32, 0, 64,
+  0, 64, 127, 64, 80, 0,  0, 64, 127, 64, 80, 64,
+  1, 1, 0, 64, 2, 0, 0,  1, 1, 0, 64, 2, 0, 127,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 32, 100, 64,
+  64, 64, 32, 32, 0, 0, 64,
+  0, 0, 1, 2, 90, 32, 20, 64, 64,
+  1,
+];
+// kGlobalParmVer and kGlobalDefaults
+const GLOBAL_PARAM_VERSION = [0, 0, 4, 0,  0, 0, 0, 0, 0, 0, 0,  0, 0,  1, 1, 1, 1, 1, 1, 1, 1, 1,  6];
+const GLOBAL_DEFAULTS = [64, 64, 32, 127,  100, 80, 64, 64, 0, 0, 64,  0, 127,  0, 0, 1, 2, 90, 32, 20, 64, 64,  0];
+
+const paramCount = (table: number[], version: number): number => table.filter((v) => v <= version).length;
+
+/** The parameters of `raw` over the defaults, as the loader fills them in. */
+const upgradeParams = (raw: Uint8Array, version: number, table: number[], defaults: number[]): number[] => {
+  let at = 0;
+  return defaults.map((d, i) => (table[i] <= version ? raw[at++] : d));
+};
+
+/** Global effect bytes of a file of format `version` in the present layout (v2load.cpp, v2loadCanonicalize). */
+export function upgradeGlobals(raw: Uint8Array, version: number): Uint8Array {
+  return Uint8Array.from(upgradeParams(raw, version, GLOBAL_PARAM_VERSION, GLOBAL_DEFAULTS));
+}
+
+/** Patch bytes of a file of format `version` in the present layout: parameters, modulation count, modulations (v2loadCanonicalize). */
+export function upgradePatch(raw: Uint8Array, version: number): Uint8Array {
+  const mods = raw.slice(paramCount(PATCH_PARAM_VERSION, version));
+  for (let m = 0; m < mods[0]; m++) {
+    // The loader moves a destination past every parameter added below it; its bound grows with the value
+    const at = 3 + 3 * m;
+    for (let k = 0; k <= mods[at]; k++) if (PATCH_PARAM_VERSION[k] > version) mods[at]++;
+  }
+  return Uint8Array.from([...upgradeParams(raw, version, PATCH_PARAM_VERSION, PATCH_DEFAULTS), ...mods.subarray(0, 1 + 3 * mods[0])]);
+}
+
 /**
  * V2M note event
  */
@@ -74,9 +133,37 @@ export interface V2MFile {
   channelsStart: number;     // Byte range of the channel data in the file
   channelsEnd: number;
   tempos: { time: number; usecPerBeat: number }[];
-  patches: Uint8Array[];     // Raw patch data
+  version: number;           // V2 format version 0-6 of patches and globals, -1 when the loader would refuse the file
+  patches: Uint8Array[];     // Raw patch data, in the layout of `version`
   globals: Uint8Array;       // Global effects data
   speechData?: Uint8Array;   // Optional speech synth data
+}
+
+/** Patches the program changes reach, counted as the loader does (v2load.cpp, countUsedPatches). */
+function usedPatches(channels: V2MChannel[]): number {
+  let used = 0;
+  for (const { notes, programChanges } of channels) {
+    if (!notes.length) continue;
+    let program = 0, next = 0, noteTime = 0;
+    for (const change of programChanges) {
+      if (change.time > noteTime) used = Math.max(used, program + 1);
+      program = change.program;
+      while (next < notes.length && noteTime <= change.time) noteTime = notes[next++].time;
+    }
+    if (next < notes.length) used = Math.max(used, program + 1);
+  }
+  return used;
+}
+
+/** The newest format version whose sizes fit the globals and the used patches, or -1 (v2load.cpp, detectVersion). */
+function detectVersion(used: number, globals: Uint8Array, patches: Uint8Array[]): number {
+  if (!used || used > patches.length) return -1;
+  for (let v = V2M_CURRENT_VERSION; v >= 0; v--) {
+    const params = paramCount(PATCH_PARAM_VERSION, v);
+    if (globals.length === paramCount(GLOBAL_PARAM_VERSION, v)
+      && patches.slice(0, used - 1).every((p) => p.length === params + 1 + 3 * p[params])) return v;
+  }
+  return -1;
 }
 
 /**
@@ -262,6 +349,7 @@ export function parseV2M(data: ArrayBuffer): V2MFile {
     channelsStart,
     channelsEnd,
     tempos,
+    version: detectVersion(usedPatches(channels), globals, patches),
     patches,
     globals,
     speechData,
@@ -269,16 +357,17 @@ export function parseV2M(data: ArrayBuffer): V2MFile {
 }
 
 /**
- * Parse raw patch bytes to V2InstrumentConfig
+ * Parse the raw patch bytes of a file of format `version` to V2InstrumentConfig
  */
-export function patchBytesToConfig(patchData: Uint8Array): V2InstrumentConfig {
+export function patchBytesToConfig(raw: Uint8Array, version: number): V2InstrumentConfig {
   // Start with defaults
   const config: V2InstrumentConfig = structuredClone(DEFAULT_V2_INSTRUMENT);
   
-  if (patchData.length < 89) {
-    console.warn('[V2M] Patch data too short:', patchData.length);
+  if (version < 0 || raw.length <= paramCount(PATCH_PARAM_VERSION, version)) {
+    console.warn('[V2M] Patch of an unknown layout:', raw.length, 'bytes');
     return config;
   }
+  const patchData = upgradePatch(raw, version);
 
   let i = 0;
 
@@ -422,15 +511,16 @@ export function patchBytesToConfig(patchData: Uint8Array): V2InstrumentConfig {
 }
 
 /**
- * Parse global effects bytes to V2GlobalEffects
+ * Parse the raw global effects bytes of a file of format `version` to V2GlobalEffects
  */
-export function globalBytesToEffects(globData: Uint8Array): V2GlobalEffects {
+export function globalBytesToEffects(raw: Uint8Array, version: number): V2GlobalEffects {
   const effects: V2GlobalEffects = structuredClone(DEFAULT_V2_GLOBALS);
   
-  if (globData.length < 22) {
-    console.warn('[V2M] Global data too short:', globData.length);
+  if (version < 0) {
+    console.warn('[V2M] Globals of an unknown layout:', raw.length, 'bytes');
     return effects;
   }
+  const globData = upgradeGlobals(raw, version);
 
   let i = 0;
 

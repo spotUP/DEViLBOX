@@ -105,12 +105,12 @@ describe('a song whose player never gets the grid refuses its edits', () => {
   it.each([
     ['SAP', () => ({ editorMode: 'sc68', asapFileData: file('sap/warhawk.sap') })],
     ['S98', () => ({ editorMode: 'sc68', s98FileData: file('s98/ys2x105.s98') })],
-    ['V2M', () => ({ v2mFileData: file('v2/gamma projection.v2m') })],
     ['AdLib Tracker 2 version 9', () => ({ adplugFileData: file('ad-lib/AdLib Tracker 2/Benjamin Gerardin/song100.a2m') })],
     ['AdLib Tracker 2 version 11', () => ({ adplugFileData: file('ad-lib/AdLib Tracker 2/NAB622/rainbow factory.a2m') })],
   ])('%s', (_name, state) => expect(edit(state())).toEqual(refused));
 
-  it('AdLib Tracker 2 version 5 and a song without a file take them', () => {
+  it('V2M, AdLib Tracker 2 version 5 and a song without a file take them', () => {
+    expect(edit({ v2mFileData: file('v2/gamma projection.v2m') })).toEqual(taken);
     expect(edit({ adplugFileData: file('ad-lib/AdLib Tracker 2/DJ Speedstar/come to dance.a2m') })).toEqual(taken);
     expect(edit({})).toEqual(taken);
   });

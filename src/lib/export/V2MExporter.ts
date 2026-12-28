@@ -11,9 +11,8 @@
 
 import type { Pattern, TrackerCell } from '../../types/tracker';
 import type { InstrumentConfig } from '../../types/instrument';
-import type { V2InstrumentConfig } from '../../types/v2Instrument';
-import { v2ConfigToBytes, v2ConfigToInstrument } from '../../types/v2Instrument';
-import { parseV2M, patchBytesToConfig, programAt, v2mSpans, getV2MActiveChannels } from '../import/V2MParser';
+import { v2ConfigToBytes, v2ConfigToInstrument, v2InstrumentToConfig } from '../../types/v2Instrument';
+import { parseV2M, patchBytesToConfig, programAt, v2mSpans, getV2MActiveChannels, V2M_CURRENT_VERSION } from '../import/V2MParser';
 import type { V2MChannel, V2MFile, V2MNoteEvent, V2MProgramChange, V2MSpan } from '../import/V2MParser';
 import { importV2M, V2_NOTE_OFFSET, V2_ROWS_PER_BEAT } from '../import/V2MToPattern';
 import { cellNoteColumns, getColumnField, maxNoteColumns } from '../tracker/noteColumns';
@@ -143,24 +142,24 @@ function editChannel(channel: V2MChannel, base: Rows, edited: Rows, ticksPerRow:
 
 /** The patch section with changed instruments written in, or null when every instrument is as it was loaded. */
 function editPatches(v2m: V2MFile, instruments: InstrumentConfig[], count: number, warn: (w: string) => void): Uint8Array | null {
-  // Files of an older V2 have shorter patches, which patchBytesToConfig does not read right: those are never rewritten
-  const current = v2m.patches.every((p) => String(v2ConfigToBytes(patchBytesToConfig(p))) === String(p));
+  // The player picks the sound of the V2 version by the layout of the file, so the patches of an older file are never rewritten
+  const current = v2m.version === V2M_CURRENT_VERSION;
   let changed = count > v2m.patches.length;
   const patches = Array.from({ length: count }, (_, i) => {
     const source = v2m.patches[i];
-    const v2 = instruments[i]?.v2 as unknown as V2InstrumentConfig | undefined;
+    const v2 = instruments[i]?.v2;
     if (!v2) {
       if (source) return source;
       throw new Error(`Instrument ${i + 1} is not a V2 instrument, a .v2m cannot hold it`);
     }
-    if (source && JSON.stringify(v2) === JSON.stringify(patchBytesToConfig(source))) return source;
+    if (source && JSON.stringify(v2) === JSON.stringify(v2InstrumentToConfig(patchBytesToConfig(source, v2m.version)))) return source;
     if (!current) {
       if (!source) throw new Error('This .v2m is of an older V2 version: new instruments cannot be written into it');
       warn('This .v2m is of an older V2 version: changed instrument settings are not written.');
       return source;
     }
     changed = true;
-    return v2ConfigToBytes(typeof v2.osc1?.mode === 'string' ? v2 : v2ConfigToInstrument(v2 as unknown as Parameters<typeof v2ConfigToInstrument>[0]));
+    return v2ConfigToBytes(v2ConfigToInstrument(v2));
   });
   if (!changed) return null;
   let at = 4 * count;

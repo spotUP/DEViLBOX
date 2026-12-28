@@ -711,7 +711,7 @@ function modSourceToNumber(source: V2ModSource): number {
 // Import types from tonejs — we can't import directly due to circular deps,
 // so we use a structural type for the input
 type V2ConfigInput = {
-  voice?: { panning?: number; transpose?: number; maxPoly?: number; boost?: number; reverb?: number; delay?: number; auxASend?: number; auxBSend?: number; auxARecv?: number; auxBRecv?: number; keySync?: number; fxRoute?: number };
+  voice?: { panning?: number; transpose?: number; maxPoly?: number; boost?: number; reverb?: number; delay?: number; auxASend?: number; auxBSend?: number; auxARecv?: number; auxBRecv?: number; keySync?: number; fxRoute?: number; channelVolume?: number };
   osc1?: { mode?: number; ringMod?: boolean; transpose?: number; detune?: number; color?: number; level?: number };
   osc2?: { mode?: number; ringMod?: boolean; transpose?: number; detune?: number; color?: number; level?: number };
   osc3?: { mode?: number; ringMod?: boolean; transpose?: number; detune?: number; color?: number; level?: number };
@@ -738,6 +738,33 @@ const LFO_POLARITIES: V2LFOPolarity[] = ['positive', 'negative', 'bipolar'];
 const COMP_MODES: Array<'off' | 'peak' | 'rms'> = ['off', 'peak', 'rms'];
 const MOD_SOURCES: V2ModSource[] = ['velocity', 'modulation', 'breath', 'ctl3', 'ctl4', 'ctl5', 'ctl6', 'volume', 'ampEG', 'eg2', 'lfo1', 'lfo2', 'note'];
 
+/** The inverse of v2ConfigToInstrument: a full instrument in the V2Config shape that the V2 synth and its panels take. */
+export function v2InstrumentToConfig(v2: V2InstrumentConfig) {
+  const osc = (o: V2InstrumentConfig['osc1']) => ({
+    mode: OSC_MODES.indexOf(o.mode), ringMod: o.ringmod, transpose: o.transpose - 64, detune: o.detune - 64, color: o.color, level: o.volume,
+  });
+  const { amplify: depth, ...lfo1 } = v2.lfo1;
+  return {
+    voice: {
+      ...v2.voice, panning: v2.voice.panning - 64, transpose: v2.voice.transpose - 64,
+      keySync: keySyncToNumber(v2.voice.keySync), fxRoute: v2.voice.fxRoute === 'chorusThenDist' ? 1 : 0,
+    },
+    osc1: osc(v2.osc1), osc2: osc(v2.osc2), osc3: osc(v2.osc3),
+    filter1: { ...v2.filter1, mode: FILTER_MODES.indexOf(v2.filter1.mode) },
+    filter2: { ...v2.filter2, mode: FILTER_MODES.indexOf(v2.filter2.mode) },
+    routing: { mode: FILTER_ROUTINGS.indexOf(v2.filterRouting), balance: v2.filterBalance },
+    voiceDistortion: { ...v2.voiceDistortion, mode: DIST_MODES.indexOf(v2.voiceDistortion.mode) },
+    envelope: { ...v2.ampEnvelope },
+    envelope2: { ...v2.modEnvelope },
+    lfo1: { ...lfo1, depth, mode: LFO_MODES.indexOf(lfo1.mode), polarity: lfoPolarityToNumber(lfo1.polarity) },
+    lfo2: { ...v2.lfo2, mode: LFO_MODES.indexOf(v2.lfo2.mode), polarity: lfoPolarityToNumber(v2.lfo2.polarity) },
+    channelDistortion: { ...v2.channelDistortion, mode: DIST_MODES.indexOf(v2.channelDistortion.mode) },
+    chorusFlanger: { ...v2.chorusFlanger },
+    compressor: { ...v2.compressor, mode: compModeToNumber(v2.compressor.mode) },
+    modMatrix: v2.modMatrix.map((m) => ({ ...m, source: modSourceToNumber(m.source) })),
+  };
+}
+
 /**
  * Convert V2Config (UI/preset numeric format) to V2InstrumentConfig (full typed format).
  * V2Config uses numeric mode indices and `level` for volumes; V2InstrumentConfig uses
@@ -761,7 +788,7 @@ export function v2ConfigToInstrument(cfg: V2ConfigInput): V2InstrumentConfig {
       ...d.voice,
       panning: cfg.voice?.panning !== undefined ? toUnsigned(cfg.voice.panning, d.voice.panning) : d.voice.panning,
       transpose: cfg.voice?.transpose !== undefined ? toUnsigned(cfg.voice.transpose, d.voice.transpose) : d.voice.transpose,
-      channelVolume: 127,
+      channelVolume: cfg.voice?.channelVolume ?? 127,
       maxPoly: cfg.voice?.maxPoly ?? d.voice.maxPoly,
       boost: cfg.voice?.boost ?? d.voice.boost,
       reverb: cfg.voice?.reverb ?? d.voice.reverb,

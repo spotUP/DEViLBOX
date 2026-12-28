@@ -10,6 +10,7 @@ import { getColumnField, setColumnField } from '../tracker/noteColumns';
 import type { InstrumentConfig } from '../../types/instrument';
 import { parseV2M, patchBytesToConfig, globalBytesToEffects, getV2MActiveChannels, getV2MDuration, programAt, v2mSpans } from './V2MParser';
 import type { V2MFile } from './V2MParser';
+import { v2InstrumentToConfig } from '../../types/v2Instrument';
 
 /**
  * Options for V2M import
@@ -189,15 +190,13 @@ export function importV2M(data: ArrayBuffer, options: V2MImportOptions = {}): V2
   if (createInstruments) {
     for (let i = 0; i < v2m.patches.length; i++) {
       const patchData = v2m.patches[i];
-      const v2config = patchBytesToConfig(patchData);
       
       instruments.push({
         id: i + 1, // 1-indexed
         name: `V2 Patch ${i}`,
         type: 'synth',
         synthType: 'V2',
-        // V2InstrumentConfig is more detailed than V2Config, cast for compatibility
-        v2: v2config as unknown as InstrumentConfig['v2'],
+        v2: v2InstrumentToConfig(patchBytesToConfig(patchData, v2m.version)),
         effects: [],
         volume: 0,
         pan: 0,
@@ -206,7 +205,7 @@ export function importV2M(data: ArrayBuffer, options: V2MImportOptions = {}): V2
   }
   
   // Parse global effects
-  const globalEffects = globalBytesToEffects(v2m.globals);
+  const globalEffects = globalBytesToEffects(v2m.globals, v2m.version);
   
   return {
     patterns,

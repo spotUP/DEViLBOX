@@ -83,7 +83,7 @@ const FIELD_STORE: Readonly<Record<string, FieldStore>> = {
   // Rows without a note: hold, a raw note byte, and in the fixed-row variant the break and the speed. Portamento and legato are note flags.
   soundMaster: { instrument: 'withNote', effTyp: [3, 13, 15, SM_FX.hold, SM_FX.legato, SM_FX.rawNote], onNote: [3, SM_FX.legato] },
   robHubbard: { instrument: 'withNote', effect: 'never' }, tfmMusicMaker: { instrument: 'withNote', effect: 'never' },
-  c67: { effect: 'never' }, sidMon2: { effect: 'never' },
+  v2m: { instrument: 'withNote', effect: 'never' }, c67: { effect: 'never' }, sidMon2: { effect: 'never' },
   organya: { instrument: 'never', effect: 'withEvent' },
   piyoPiyo: { instrument: 'never', effTyp: [], effTyp2: [8] }, // the pan byte of the record
   soundControl: WITH_NOTE, // rows between two events are a wait count
@@ -100,7 +100,7 @@ const FIELD_STORE: Readonly<Record<string, FieldStore>> = {
 };
 
 /** Formats that carry neither a pattern layout nor a registered id: the module field their exporter is chosen by. */
-const FORMAT_OF_FIELD = { dtlFileData: 'dtl', dssFileData: 'dss', tfmFileData: 'tfmMusicMaker', maxTraxFileData: 'maxTrax' } as const;
+const FORMAT_OF_FIELD = { dtlFileData: 'dtl', dssFileData: 'dss', tfmFileData: 'tfmMusicMaker', maxTraxFileData: 'maxTrax', v2mFileData: 'v2m' } as const;
 export function formatOfHeldModule(holder: object): string | null {
   for (const [field, id] of Object.entries(FORMAT_OF_FIELD)) if (moduleHeldIn(holder, field)) return id;
   return null;
@@ -108,11 +108,11 @@ export function formatOfHeldModule(holder: object): string | null {
 
 /**
  * Why no edit of the loaded song can reach its player, or null. The engine plays the loaded file and nothing writes the grid
- * into it: the scope view songs (SAP, S98: a player program or a register log), V2M (V2MExporter writes
- * a file, the running player is not reloaded with it) and the AdLib Tracker 2 versions without an encoder.
+ * into it: the scope view songs (SAP, S98: a player program or a register log) and the AdLib
+ * Tracker 2 versions without an encoder.
  */
-export function noWriterRefusal(holder: { editorMode?: string; v2mFileData?: ArrayBuffer | null; adplugFileData?: ArrayBuffer | null }): string | null {
-  return isNonEditableMode(holder.editorMode) || holder.v2mFileData || isUnwritableA2m(holder.adplugFileData)
+export function noWriterRefusal(holder: { editorMode?: string; adplugFileData?: ArrayBuffer | null }): string | null {
+  return isNonEditableMode(holder.editorMode) || isUnwritableA2m(holder.adplugFileData)
     ? 'Pattern edits cannot be saved in this file, so they would not be heard' : null;
 }
 
