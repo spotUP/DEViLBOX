@@ -179,3 +179,20 @@ wil-gerard's nine projects are the best material known, and their author says th
 
 Searched: GitHub repositories and code, two general web searches and the EP PatchStudio help. GitHub code search does not index
 binary files, and forum attachments were not reachable by search, so a shared project may exist that this page does not know.
+
+# A Reddit post from the owner, read 2026-12-29
+
+"EP-40 Riddim backup file analysis", r/teenageengineering, post 1ozqpcb, by gspor, November 2025. The text came from the owner; the
+backup itself is not in the post. The analysis was written by a language model from a device backup (firmware 1.0.4, pak_version 1,
+pak_release 1.2.0) and holds one real record in hex.
+
+- **New:** a real EP-40 on firmware 1.0.4 uses the same file sizes as we read: pad 29, `scenes` 712, `settings` 222, `live` 48,
+  `fx_settings` 160 bytes, and up to 8 patterns in a project.
+- **The pad record fits our layout.** `00 38 03 00 00 00 00 00 d5 fc 03 00 00 00 aa 42 64 00 00 00 0f 01 01 03 3c 00 00 07 58` gives
+  sound 824 (u16 at 1), start 0, length 261333 frames, tempo 85.0 (float at 12), level 100 (at 16), release 15 (at 20), root 60.
+- **Wrong in the post:** it reads the sound number as one byte (56) and the numbers as 1 to 503. Its own list has sounds such as 886
+  and 871, so one byte is not enough. Its reading of the `fx_settings` floats does not use the little-endian order that its tempo
+  example (`00 00 9e 42` = 79.0) needs.
+- **Nothing on patterns:** no pattern or scene bytes, no velocity, length or scene order. It says "8 scenes per project" without
+  proof. No verdict above changes.
+- Comments: several owners could not restore a backup or reset the box to factory state at that time. No tools or format facts.
