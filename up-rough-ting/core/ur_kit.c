@@ -12,8 +12,13 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_SIZE = 0x3D0 };
 #define INSTRUMENT_SIZE 24
 #define VOICE_RECORDS 0x834u
-#define VOICE_SIZE 332u
+#define VOICE_SIZE 352u
+/* hs_voices and hv_sizeof of hy_core.s. A build that reads them out of the core (tools/up-rough-ting-amiga.py) stops here when they differ. */
+#if (defined(HS_VOICES) && HS_VOICES != 0x834) || (defined(HV_SIZE) && HV_SIZE != 352)
+#error "VOICE_RECORDS or VOICE_SIZE differs from hy_core.s"
+#endif
 #define VOICE_VOLUME 132u /* hv_volume: a second factor on the volume byte, 64 = 1; a note on sets it to 64 */
+#define VOICE_KEY 332u /* hv_skey: while it stands, the core leaves out the control work of a steady voice; 0 = work it out */
 #define MASTER_LEVEL (0x80 + 16)
 #define VOICE_PATCH 140u  /* hv_patch: the voice's own copy of its patch */
 #define VOICE_BEND 136u   /* hv_bend: added to the pitch, 1/64 semitones; a kit has no song ticks, so it stays until it is written */
@@ -160,9 +165,16 @@ static int sounds_on(const ur_kit *k, int v) {
 /* The core has the release of this voice: it ends. */
 static int let_go(const ur_kit *k, int v) { return r32(k, record_of(k, v) + VOICE_LEVEL + 4) >> 16 == 4; }
 
+/* The word for VOICE_VOLUME. split() wrote the volume byte into the record behind the core's back, and the core does not compare
+ * that byte for its steady voices, so the key goes: without this a duck, a fade or a gate that only moves the byte is not heard. */
+static void write_volume(ur_kit *k, ur_u32 record, int second, int fade) {
+  w16(k, record + VOICE_VOLUME, (ur_u32)(second * fade + 64) >> 7);
+  w32(k, record + VOICE_KEY, 0);
+}
+
 static void second_volume(ur_kit *k, int v, int value) {
   k->voice[v].second = value;
-  w16(k, record_of(k, v) + VOICE_VOLUME, (ur_u32)(value * k->voice[v].fade + 64) >> 7);
+  write_volume(k, record_of(k, v), value, k->voice[v].fade);
 }
 
 /* The loop a sound of this length belongs in: the nearest whole number of bars; a short one, beats that fill the bar evenly, or a
@@ -807,7 +819,7 @@ static int place(ur_kit *k, ur_kit_voice *voice, ur_u32 record, ur_beats pace, i
   }
   if (voice->timed == 1) { w32(k, at, pos); w32(k, at + 4, part << 16); }
   w32(k, at + 12, end);
-  if (fade != voice->fade) { voice->fade = fade; w16(k, record + VOICE_VOLUME, (ur_u32)(voice->second * fade + 64) >> 7); }
+  if (fade != voice->fade) { voice->fade = fade; write_volume(k, record, voice->second, fade); }
   return most;
 }
 
@@ -927,7 +939,7 @@ static int go_out(ur_kit *k, int v, int most) {
     if (most > SOFT_STEP) most = SOFT_STEP;
   }
   voice->second = split(share_of(k, voice, 0), k->ram + record + VOICE_PATCH + P_VOLUME);
-  w16(k, record + VOICE_VOLUME, (ur_u32)(voice->second * voice->fade + 64) >> 7);
+  write_volume(k, record, voice->second, voice->fade);
   return most;
 }
 
@@ -976,7 +988,7 @@ static int go_again(ur_kit *k, int v, ur_beats pace, int most) {
   if (soft < SOFT && most > SOFT_STEP) most = SOFT_STEP;
   a->level = k->clock < a->on ? 0 : limit(soft, 0, SOFT) * 1024 / SOFT; /* what nobody heard has no echo */
   a->second = split(gain_of(k, a), k->ram + record + VOICE_PATCH + P_VOLUME);
-  w16(k, record + VOICE_VOLUME, (ur_u32)(a->second * a->fade + 64) >> 7);
+  write_volume(k, record, a->second, a->fade);
   return most;
 }
 
@@ -1022,7 +1034,7 @@ static int send_levels(ur_kit *k) {
     const int gain = sounds_on(k, v) ? share_of(k, k->voice + v, 1) : 0;
     if (!gain) { w16(k, to, 0); continue; }
     w16(k, to, 1);
-    w16(k, to + VOICE_VOLUME, (ur_u32)(split(gain, k->ram + to + VOICE_PATCH + P_VOLUME) * k->voice[v].fade + 64) >> 7);
+    write_volume(k, to, split(gain, k->ram + to + VOICE_PATCH + P_VOLUME), k->voice[v].fade);
     fed = 1;
   }
   return fed;

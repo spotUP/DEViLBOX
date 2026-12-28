@@ -25,7 +25,7 @@ const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
 /** Offsets in hy_core.s: hs_voices, and the voice record hv_*. */
-const VOICES = 0x834, VOICE_SIZE = 332;
+const VOICES = 0x834, VOICE_SIZE = 352;
 const HV = { on: 0, gainl: 4, step: 28, step2: 36, amp: 48, width: 92, filterNext: 124, acidStep: 220 };
 /** The loop statistics of the public state, from offset 8. */
 const LOOPS = ['directPlain', 'directInterpolated', 'sourcePlain', 'sourceInterpolated', 'sourceOneOscillator', 'sourceTwoOscillators',
@@ -93,6 +93,13 @@ function song(voices: Voice[], block = BLOCK, coreAt = 0x1000): Buffer {
   });
   return ram;
 }
+/** The core made from changed source text. */
+const CORE_DIR = resolve(ROOT, 'amiga-hybrid/core');
+const assemble = (name: string, text: string) => {
+  writeFileSync(join(dir, `${name}.s`), text);
+  execFileSync(VASM, ['-quiet', '-m68020', '-no-opt', '-Fbin', `-I${CORE_DIR}`, '-o', join(dir, name), join(dir, `${name}.s`)]);
+  return readFileSync(join(dir, name));
+};
 const init = (at = 0x1000) => [at + ENTRY.init, SONG, WORK];
 const noteOn = (track: number, instrument: number, note: number, at = 0x1000) => [at + ENTRY.noteOn, WORK, 0, 0, 0, 0, track, instrument, note];
 const noteOff = (track: number) => [0x1000 + ENTRY.noteOff, WORK, 0, 0, 0, 0, track];
@@ -2149,17 +2156,11 @@ describe.skipIf(!TOOLS)('Amiga hybrid frozen voice on the Musashi host', () => {
  * core without the four picks runs the stereo loops of before 2026-12-27; every pan has to give their bytes.
  */
 describe.skipIf(!TOOLS)('Amiga hybrid centre voices on the Musashi host', () => {
-  const CORE_DIR = resolve(ROOT, 'amiga-hybrid/core');
   const PICK = /^\s+beq\.[sw]\s+\.\w+Centre\b.*\n/gm, OTHER = /add\.l\s+d\d,\((a\d)\)\+\s+; the other side/g;
   /** In the order of hy_core.s: the loop each "other side" write belongs to. */
   const WRITES = ['postDriveCentre', 'directPlainCentre', 'directInterpolatedCentre', 'postGainCentre'];
   let before: Buffer;
   const broken: Buffer[] = [];
-  const assemble = (name: string, text: string) => {
-    writeFileSync(join(dir, `${name}.s`), text);
-    execFileSync(VASM, ['-quiet', '-m68020', '-no-opt', '-Fbin', `-I${CORE_DIR}`, '-o', join(dir, name), join(dir, `${name}.s`)]);
-    return readFileSync(join(dir, name));
-  };
   beforeAll(() => {
     const text = readFileSync(join(CORE_DIR, 'hy_core.s'), 'utf8');
     expect(text.match(PICK)?.length).toBe(WRITES.length);
@@ -2204,5 +2205,40 @@ describe.skipIf(!TOOLS)('Amiga hybrid centre voices on the Musashi host', () => 
       expect(bytes(broken[k], patch, send, CENTRE).equals(old(CENTRE)), `${name} wrong, centre`).toBe(name !== loop);
       expect(bytes(broken[k], patch, send, NEAR).equals(old(NEAR)), `${name} wrong, beside`).toBe(true);
     });
+  });
+});
+
+/**
+ * A steady voice leaves out its control work (`settle` in hy_core.s). The core whose `settle` never calls a voice
+ * steady has to give the same bytes; each case is heard when one test of `settle` is missing.
+ */
+describe.skipIf(!TOOLS)('Amiga hybrid steady voices on the Musashi host', () => {
+  const set = (byte: number, value: number) => [0x1000 + ENTRY.setParam, WORK, 0, 0, 0, 0, 0, byte, value];
+  const FILTER = 2, LATER = 6, POSITION_ENVELOPE = 42; // the bytes of filter and envelope are 6 further on in a synth voice
+  const STAGE = 'cmp.w   #3,hv_fenv+en_stage(a2)';
+  it.each([
+    ['A and B of the filter', { switches: FILTER, cutoff: 100 }, {}, [], [set(PATCH.resonance + LATER, 200)], 'cmp.l   hv_fnow(a2),d1'],
+    // one step of the sustain level moves G here, and neither A nor B
+    ['G of the filter', { switches: FILTER, cutoff: 250, filterEnvelope: 1, filterSustain: 60 }, {}, [], [set(PATCH.filterSustain + LATER, 60 + 1)], 'cmp.l   hv_fnow+4(a2),d1'],
+    ['a glide', {}, { glide: 200 }, [], [noteOn(0, 1, 61)], 'tst.l   hv_glide(a2)'],
+    ['a filter envelope without a filter', { filterAttack: 170, filterDecay: 150, filterSustain: 60, filterEnvelope: 60, cutoff: 60 }, {}, [set(POSITION_ENVELOPE, 100)], [set(PATCH.switches, FILTER)], STAGE],
+  ] as const)('%s', (_, patch, synth, first, then, test) => {
+    const text = readFileSync(join(CORE_DIR, 'hy_core.s'), 'utf8'), at = text.indexOf('\nsettle:\n') + 9;
+    expect(at).toBeGreaterThan(9);
+    const from = text.indexOf(test, at), to = text.indexOf('\n', text.indexOf('\n', from) + 1); // the test and its branch
+    expect(text.slice(from, to)).toMatch(/\n\s+bne\.w\s+\.moves$/);
+    const played = (using: Buffer) => {
+      const keep = core;
+      core = using;
+      try {
+        const mixed = (b: number) => [0x1000 + ENTRY.mixBlock, WORK, ...OUT.map((o) => o + b * BLOCK)];
+        const r = run(song([{ sample: [0], loop: 0, patch, synth: { wave1: SAW, ...synth } }]),
+          [init(), noteOn(0, 1, 40), ...first.map((c) => [...c]), mixed(0), mixed(1), ...then.map((c) => [...c]), ...[2, 3, 4, 5].map(mixed)]);
+        return Buffer.concat(OUT.map((o) => r.ram.subarray(o, o + 6 * BLOCK)));
+      } finally { core = keep; }
+    };
+    const always = played(assemble('always', `${text.slice(0, at)}        moveq   #1,d0\n        rts\n${text.slice(at)}`));
+    expect(played(core!).equals(always), 'the bytes of a voice that never skips').toBe(true);
+    expect(played(assemble('missing', `${text.slice(0, from)}nop${text.slice(to)}`)).equals(always), 'without the test').toBe(false);
   });
 });

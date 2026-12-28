@@ -1126,6 +1126,27 @@
       ],
       "total": { "68060": 5, "68040": 21, "68030": 49, "68020": 51 }
     },
+    "sendFour": {
+      "name": "Four sends of one voice in one loop",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a0)+,d0", "class": "load" },
+        { "op": "move.w d0,d1", "class": "move" },
+        { "op": "muls.w d4,d1", "class": "mulsW" },
+        { "op": "add.l d1,(a1)+", "class": "addToMemory" },
+        { "op": "move.w d0,d2", "class": "move" },
+        { "op": "muls.w d5,d2", "class": "mulsW" },
+        { "op": "add.l d2,SEND_BUS-4(a1)", "class": "addToMemory" },
+        { "op": "move.w d0,d1", "class": "move" },
+        { "op": "muls.w d6,d1", "class": "mulsW" },
+        { "op": "add.l d1,2*SEND_BUS-4(a1)", "class": "addToMemory" },
+        { "op": "muls.w d7,d0", "class": "mulsW" },
+        { "op": "add.l d0,3*SEND_BUS-4(a1)", "class": "addToMemory" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 17, "68040": 75, "68030": 157, "68020": 162 }
+    },
     "delay": {
       "name": "Delay, both sides",
       "written": true,

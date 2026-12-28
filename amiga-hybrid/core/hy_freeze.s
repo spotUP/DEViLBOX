@@ -552,8 +552,7 @@ frozen_control:
         bsr.w   pitch_step
         move.l  d0,hv_step(a2)
 .pitched
-        moveq   #1,d0
-        rts
+        bra.w   settle                  ; hy_core.s: d0 = 1, and the steady key
 
 ; One slice of a frozen voice: into the bus when it has no send, else into
 ; hs_scratch (its right side into the second half of hs_sides).

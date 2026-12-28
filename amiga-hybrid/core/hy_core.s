@@ -270,6 +270,17 @@ hv_wobble       rs.b    1               ; speed and depth of cmd_period_vibrato
 hv_loops        rs.b    1               ; pattern loop: rounds left
 hv_looprow      rs.w    1               ; and its first row
 hv_start        rs.w    1               ; last sample start, in 256 bytes (commands $0a and $1b)
+; The steady key, see control and settle: what the last settled slice was made
+; from. hv_skey = 0: none, so cleared memory holds none.
+hv_skey         rs.l    1               ; its hv_pitch + $80000000
+hv_svolume      rs.w    1               ; its hv_volume and hv_slide, as one long,
+hv_sslide       rs.w    1
+hv_sbend        rs.w    1               ; hv_bend, hv_note and hv_pan,
+hv_snote        rs.w    1
+hv_span         rs.w    1
+hv_ssend        rs.w    1               ; and what it left in hs_sendgain
+hv_sgainl       rs.w    1               ; hv_gainl: the loops of a voice with two sides leave it 0
+hv_spad         rs.w    1               ; longs stay on long addresses
 hv_sizeof       rs.b    0
 SIDE_PHASES     equ     12
 UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
@@ -1850,8 +1861,42 @@ second_gains:
 ; gains, hv_drive, hv_type and what the oscillators need; for a filter
 ; d5 = frequency, d6 = damping.
 ; Uses d0-d7/a0-a1/a4-a5
+; A steady voice: settle left a key when a slice ended with nothing on the move.
+; While every value below is as it was then, this whole routine would write
+; what the record already holds, and it is left out. Every change of the patch,
+; of the instrument and every note on sets hv_pitch to NO_PITCH, a note on or
+; off moves the envelope stage, and the commands, the tick and the host reach
+; the voice through the five words compared here. Nothing has to clear the key.
 control:
-        lea     tab_env(pc),a4
+        move.l  hv_skey(a2),d0
+        beq.s   .work
+        bchg    #31,d0
+        cmp.l   hv_pitch(a2),d0
+        bne.s   .woke
+        cmp.w   #3,hv_amp+en_stage(a2)
+        bne.s   .woke
+        move.l  hv_volume(a2),d0        ; and hv_slide
+        cmp.l   hv_svolume(a2),d0
+        bne.s   .woke
+        move.w  hv_bend(a2),d0
+        cmp.w   hv_sbend(a2),d0
+        bne.s   .woke
+        move.w  hv_note(a2),d0
+        cmp.w   hv_snote(a2),d0
+        bne.s   .woke
+        move.w  hv_pan(a2),d0
+        cmp.w   hv_span(a2),d0
+        bne.s   .woke
+        tst.w   hs_second(a6)
+        bne.s   .woke
+        tst.l   hs_duck(a6)
+        bne.s   .woke
+.skip   move.w  hv_ssend(a2),hs_sendgain(a6)
+        move.w  hv_sgainl(a2),hv_gainl(a2)
+        moveq   #1,d0
+        rts
+.woke   clr.l   hv_skey(a2)             ; this slice is made anew: its key is void
+.work   lea     tab_env(pc),a4
         lea     hv_amp(a2),a0
         lea     pb_attack(a5),a1
         bsr.w   envelope
@@ -2047,9 +2092,8 @@ control:
         lea     pb_fattack(a5),a1
         bsr.w   envelope
 .plain
-        moveq   #1,d0
         btst    #SW_FILTER,hv_patch+pb_switches(a2)
-        beq.w   .exit
+        beq.w   settle
 
 ; cutoff + envelope x amount + LFO x depth + key follow -> d0, 256 = one step
 ; of tab_cutoff. Cutoff 0-232 is that step; the last 23 go on to the table end.
@@ -2195,8 +2239,82 @@ control:
         lsr.w   d2,d6
         movem.w d3/d5-d6,hv_fnow-hv_fnext(a0)
 .ends   movem.w d0-d1/d4/d7,(a0)
-        moveq   #1,d0
+        bra.s   settle
 .exit   rts
+
+; The end of control for a sample, synth or frozen voice that sounds. Leaves the
+; steady key when a second run of control on this record would change nothing
+; in it: both envelopes hold their sustain level (a pure product of the patch),
+; no LFO, pitch envelope, glide, noise, wavetable or vowel filter runs, the
+; ducker and the second work memory are off and the filter has the same
+; coefficients at both ends of the slice. a2 voice -> d0 = 1; uses d1
+settle:
+        moveq   #1,d0
+        cmp.w   #3,hv_amp+en_stage(a2)
+        bne.w   .moves
+        tst.w   hs_second(a6)
+        bne.w   .moves
+        tst.l   hs_duck(a6)
+        bne.w   .moves
+        move.w  hv_kind(a2),d1
+        subq.w  #KIND_SYNTH,d1
+        bmi.s   .sample
+        bne.s   .glide                  ; a frozen voice has only its glide
+        move.b  hv_patch+ps_poslfo(a2),d1
+        or.b    hv_patch+ps_lfowidth(a2),d1
+        or.b    hv_patch+ps_vowellfo(a2),d1
+        or.b    hv_patch+ps_vowelamount(a2),d1
+        bne.w   .moves
+        tst.w   hv_patch+SYNTH_SHIFT+pb_lfopitch(a2) ; both depths
+        bne.w   .moves
+        cmp.b   #WAVE_NOISE,hv_patch+ps_wave1(a2)
+        bhs.w   .moves                  ; noise or a wavetable
+        cmp.b   #WAVE_NOISE,hv_patch+ps_wave2(a2)
+        beq.w   .moves
+        tst.b   hv_patch+ps_penvamount(a2)
+        beq.s   .nopenv
+        tst.l   hv_penv(a2)
+        bne.w   .moves
+.nopenv btst    #SW_FILTER,hv_patch+pb_switches(a2)
+        bne.s   .glide
+        move.b  hv_patch+ps_posenv(a2),d1 ; these two move the filter envelope
+        or.b    hv_patch+ps_vowelenv(a2),d1 ; without a filter
+        beq.s   .glide
+        cmp.w   #3,hv_fenv+en_stage(a2)
+        bne.w   .moves
+.glide  tst.w   hv_glidefrom(a2)
+        beq.s   .filter
+        tst.l   hv_glide(a2)
+        bne.w   .moves
+        bra.s   .filter
+.sample tst.w   hv_patch+pb_lfopitch(a2)
+        bne.w   .moves
+.filter cmp.w   #KIND_FROZEN,hv_kind(a2)
+        beq.s   .key
+        btst    #SW_FILTER,hv_patch+pb_switches(a2)
+        beq.s   .key
+        cmp.w   #3,hv_fenv+en_stage(a2)
+        bne.w   .moves
+        move.l  hv_ffine(a2),d1
+        cmp.l   hv_fnow(a2),d1
+        bne.w   .moves
+        cmp.l   hv_fnext(a2),d1
+        bne.w   .moves
+        move.l  hv_ffine+4(a2),d1
+        cmp.l   hv_fnow+4(a2),d1
+        bne.w   .moves
+        cmp.l   hv_fnext+4(a2),d1
+        bne.w   .moves
+.key    move.l  hv_pitch(a2),d1
+        bchg    #31,d1
+        move.l  d1,hv_skey(a2)
+        move.l  hv_volume(a2),hv_svolume(a2)
+        move.w  hv_bend(a2),hv_sbend(a2)
+        move.w  hv_note(a2),hv_snote(a2)
+        move.w  hv_pan(a2),hv_span(a2)
+        move.w  hs_sendgain(a6),hv_ssend(a2)
+        move.w  hv_gainl(a2),hv_sgainl(a2)
+.moves  rts
 
 ; Steps, tables, pulse width, level and noise of a subtractive voice.
 ; a2 voice, d0 pitch, d7 LFO; keeps d3, d7 and a5; uses d0-d2/d4/a0
@@ -4575,6 +4693,18 @@ ACIDMOVE        set     ACIDMOVE+4
         ACID    Stereo,Twice,Loud
         ACID    Mono,Twice,Loud
 
+; The gain of one send, as .sendto makes it: the next byte of d1, 0-256, times d2.
+FOURGAIN macro
+        rol.l   #8,d1
+        moveq   #0,\1
+        move.b  d1,\1
+        move.w  \1,d0
+        lsr.w   #7,d0
+        add.w   d0,\1
+        mulu.w  d2,\1
+        lsr.l   #8,\1
+        endm
+
 ; The mono voice in hs_scratch into the bus of every send that is not 0. A
 ; voice at full level is worth 8192 here, see SEND_RETURN: the acid loop leaves
 ; half, a filter without drive a quarter of what the other loops leave.
@@ -4610,6 +4740,45 @@ ACIDMOVE        set     ACIDMOVE+4
         moveq   #0,d3
         move.w  hs_count(a6),d3
         movea.l hs_sendto(a6),a5
+
+; All four sends on: one loop reads the sample once and adds the same four
+; products to the four buses that four turns of sendLoop add.
+        move.l  d5,d0
+        moveq   #3,d1
+.allfour
+        tst.b   d0
+        beq.w   .sendto
+        lsr.l   #8,d0
+        dbra    d1,.allfour
+        move.l  d5,d1
+        FOURGAIN d4
+        FOURGAIN d5
+        FOURGAIN d6
+        FOURGAIN d7
+        lea     hs_scratch(a6),a0
+        movea.l a5,a1
+        lea     (a1,d3.l*4),a4
+        lsl.l   #2,d3
+        add.l   d3,ran_send(a6)         ; four sends, as sendLoop counts them
+
+; cost table: sendFour
+.sendFour
+        move.w  (a0)+,d0
+        move.w  d0,d1
+        muls.w  d4,d1
+        add.l   d1,(a1)+
+        move.w  d0,d2
+        muls.w  d5,d2
+        add.l   d2,SEND_BUS-4(a1)
+        move.w  d0,d1
+        muls.w  d6,d1
+        add.l   d1,2*SEND_BUS-4(a1)
+        muls.w  d7,d0
+        add.l   d0,3*SEND_BUS-4(a1)
+        cmpa.l  a4,a1
+        bne.s   .sendFour
+        bra.w   .next
+
 .sendto rol.l   #8,d5
         moveq   #0,d4
         move.b  d5,d4

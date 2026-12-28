@@ -83,7 +83,7 @@ describe('Amiga hybrid cost table', () => {
     const dir = mkdtempSync(join(tmpdir(), 'hy-cost-'));
     try {
       // the later parts name their loops and exits
-      const src = ['hs_vowele', 'hs_vowelwet', 'hs_voweldry', 'FROZEN_RIGHT'].map((s, i) => `${s} equ ${i * 16 + 16}\n`).join('') + written.map(([name, l]) =>
+      const src = ['hs_vowele', 'hs_vowelwet', 'hs_voweldry', 'FROZEN_RIGHT', 'SEND_BUS'].map((s, i) => `${s} equ ${i * 16 + 16}\n`).join('') + written.map(([name, l]) =>
         `${name}:\n.loop\n.${name}\n${l.instructions.map((i) => ` ${i.op}`).join('\n')}\n${['high', 'low', 'clip', 'higher2', 'higher3', 'higher4', `${name}_high`].map((s) => `.${s}\n`).join('')} rts\n`).join('\n');
       writeFileSync(join(dir, 'loops.s'), src);
       execFileSync('/opt/homebrew/bin/vasmm68k_mot',
@@ -119,7 +119,7 @@ describe('Amiga hybrid cost table', () => {
     expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directBoth', 'directInterpolated',
       'directInterpolatedCentre', 'directInterpolatedMono', 'directPlain', 'directPlainCentre', 'directPlainMono', 'frozenDirect', 'frozenMono', 'frozenScratch', 'frozenSides', 'frozenStereo', 'mixGain', 'mixPeak', 'mixPreDelay', 'mixWidth', 'postDrive', 'postDriveMono', 'postFilter',
       'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainCentre', 'postGainMono', 'postSecond',
-      'reverbAllpass', 'reverbComb', 'reverbCombMotion', 'reverbInput', 'sendLoop', 'sourceInterpolated',
+      'reverbAllpass', 'reverbComb', 'reverbCombMotion', 'reverbInput', 'sendFour', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators',
       'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo', 'vowel',
       'waveBuild', 'waveModulator', 'waveMorph', 'waveMorphPhase', 'wavePhase', 'wavePhasePulse', 'waveSecond']);
