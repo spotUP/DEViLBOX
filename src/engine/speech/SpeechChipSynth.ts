@@ -3,7 +3,9 @@
  *  - a key down in sing mode starts the words, or the next vowel of the sequence, at that note;
  *  - a key struck while the words run, or right after the last key up, carries the words on at its own pitch;
  *  - the newest key up ends the sound, and the next key after a gap starts the words again;
- *  - Stop is silent and leaves no timer behind.
+ *  - Stop is silent and leaves no timer behind;
+ *  - all of it happens at the time of the note. The tracker hands notes over up to a quarter of a second early, and
+ *    the words are timed on this thread, so a key waits here and not in the worklet.
  * With sing mode off a key speaks the words once, to their end.
  */
 import { getDevilboxAudioContext } from '@/utils/audio-context';
@@ -21,6 +23,25 @@ export abstract class SpeechChipSynth extends MAMEBaseSynth {
   /** Next word of a stored phrase. */
   protected _phraseTimer: ReturnType<typeof setTimeout> | undefined;
   private _keyUpTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Keys handed over before their time, in the order they sound. */
+  private _waiting: Array<{ time: number; run: () => void }> = [];
+  private _waitTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    super();
+    // Every chip has its own writeKeyOn, so the wait goes around it here
+    const strike = this.writeKeyOn;
+    this.writeKeyOn = (note, velocity, time) => {
+      // A retrigger has no time of its own: it belongs to the newest note
+      const at = time ?? this.noteStartAudioTime;
+      this.atNoteTime(at, () => {
+        // What the strike posts carries the time of its own note, not of a newer one handed over since
+        const newest = this.noteStartAudioTime;
+        this.noteStartAudioTime = at;
+        try { strike.call(this, note, velocity, time); } finally { this.noteStartAudioTime = newest; }
+      });
+    };
+  }
 
   abstract get isSpeaking(): boolean;
   abstract stopSpeaking(): void;
@@ -45,16 +66,35 @@ export abstract class SpeechChipSynth extends MAMEBaseSynth {
   }
 
   protected speechKeyUp(time: number | undefined, note: number): void {
-    if (note !== this._sungKey) return;
-    const wait = time === undefined ? 0 : Math.max(0, time - getDevilboxAudioContext().currentTime) * 1000;
-    clearTimeout(this._keyUpTimer);
-    this._keyUpTimer = setTimeout(() => {
-      this._sungKey = null;
-      this.stopSpeaking();
-    }, wait + CARRY_ON_MS);
+    this.atNoteTime(time ?? this.noteStartAudioTime, () => {
+      if (note !== this._sungKey) return;
+      clearTimeout(this._keyUpTimer);
+      this._keyUpTimer = setTimeout(() => {
+        this._sungKey = null;
+        this.stopSpeaking();
+      }, CARRY_ON_MS);
+    });
+  }
+
+  /** Runs a key at once when its time has come, else at its time, after the keys that come before it. */
+  private atNoteTime(time: number, run: () => void): void {
+    const after = this._waiting.findIndex((key) => key.time > time);
+    this._waiting.splice(after < 0 ? this._waiting.length : after, 0, { time, run });
+    this.runDueKeys();
+  }
+
+  private runDueKeys(): void {
+    clearTimeout(this._waitTimer);
+    const { currentTime } = getDevilboxAudioContext();
+    while (this._waiting.length > 0 && this._waiting[0].time <= currentTime) this._waiting.shift()!.run();
+    if (this._waiting.length > 0) {
+      this._waitTimer = setTimeout(() => this.runDueKeys(), Math.max(1, (this._waiting[0].time - currentTime) * 1000));
+    }
   }
 
   private endSpeech(): void {
+    clearTimeout(this._waitTimer);
+    this._waiting = [];
     clearTimeout(this._keyUpTimer);
     clearTimeout(this._phraseTimer);
     this._sungKey = null;
