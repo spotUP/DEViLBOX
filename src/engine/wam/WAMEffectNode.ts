@@ -13,6 +13,7 @@ import * as Tone from 'tone';
 import { getDevilboxAudioContext, getNativeAudioNode } from '@/utils/audio-context';
 import { WAMSynth } from './WAMSynth';
 import { engageWamPluginStatus } from './wamPluginStatus';
+import { importPlugin, importPluginGui, requestPlugin } from './pluginGate';
 
 /** Minimal WAM 2.0 plugin instance interface */
 interface WAMInstance {
@@ -64,6 +65,12 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
   private _wet = 1;
   private _wetPathGain = 1;
   private _loadFailed = false;
+  /** Not loaded because the person has not allowed it: the dry signal passes. */
+  private _waiting = false;
+  private _stopWaiting: () => void = () => {};
+  private _disposed = false;
+  /** Parameters set before the plugin was there */
+  private _waitingParams: Record<string, number> = {};
 
   // WAM state
   private _wamInstance: WAMInstance | null = null;
@@ -114,12 +121,25 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
     return this._isInitialized;
   }
 
+  get loadFailed(): boolean {
+    return this._loadFailed;
+  }
+
   /**
    * Initialize the WAM effect plugin
    */
   private async _initialize(): Promise<void> {
     if (!this._moduleUrl) {
       console.warn('[WAMEffectNode] No module URL provided');
+      return;
+    }
+
+    const { allowed, stopWaiting } = requestPlugin(this._moduleUrl, () => { this._initPromise = this._initialize(); });
+    this._stopWaiting = stopWaiting;
+    if (!allowed) {
+      console.warn('[WAMEffectNode] Plugin not loaded: it is on another server and was not allowed. Dry passthrough.');
+      this._waiting = true;
+      this.setWet(this._wet);
       return;
     }
 
@@ -134,12 +154,14 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
       if (WAMEffectNode._wamModuleCache.has(this._moduleUrl)) {
         WAMExport = WAMEffectNode._wamModuleCache.get(this._moduleUrl);
       } else {
-        const mod = await import(/* @vite-ignore */ this._moduleUrl);
+        const mod = await importPlugin(this._moduleUrl);
         WAMExport = mod.default;
         if (WAMExport) {
           WAMEffectNode._wamModuleCache.set(this._moduleUrl, WAMExport);
         }
       }
+
+      if (this._disposed) return;
 
       if (!WAMExport || typeof WAMExport !== 'function') {
         throw new Error('Invalid WAM: Default export is not a constructor or factory function');
@@ -191,6 +213,9 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
       // wetGain → output already connected in constructor via Tone.js connect
 
       this._isInitialized = true;
+      this._waiting = false;
+      this.setWet(this._wet);
+      for (const [id, value] of Object.entries(this._waitingParams)) await this.setParameter(id, value);
 
       const descriptor = this._wamInstance?.descriptor;
       console.log(`[WAMEffectNode] Loaded: ${descriptor?.name || this._moduleUrl}`);
@@ -220,12 +245,10 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
 
     // 2. Fallback: try to load gui.js relative to the module URL
     if (this._moduleUrl) {
-      const baseUrl = this._moduleUrl.replace(/\/[^/]*$/, '/');
       const guiCandidates = ['gui.js', 'Gui/index.js', 'gui/index.js'];
       for (const guiFile of guiCandidates) {
-        const guiUrl = baseUrl + guiFile;
         try {
-          const guiModule = await import(/* @vite-ignore */ guiUrl);
+          const guiModule = await importPluginGui(this._moduleUrl, guiFile);
           if (typeof guiModule.createElement === 'function') {
             const gui = await guiModule.createElement(this._wamInstance);
             if (gui) return gui as HTMLElement;
@@ -258,7 +281,7 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
    * Set a WAM parameter
    */
   async setParameter(id: string, value: number): Promise<void> {
-    if (!this._wamInstance || !this._wamNode) return;
+    if (!this._wamInstance || !this._wamNode) { this._waitingParams[id] = value; return; }
     try {
       if (this._setParamsDirect) {
         await this._setParamsDirect({ [id]: { value } });
@@ -274,8 +297,8 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
   setWet(wet: number): void {
     const w = Math.max(0, Math.min(1, wet));
     this._wet = w;
-    this.wetGain.gain.value = this._loadFailed ? 0 : w * this._wetPathGain;
-    this.dryGain.gain.value = this._loadFailed ? 1 : 1 - w;
+    this.wetGain.gain.value = this._loadFailed || this._waiting ? 0 : w * this._wetPathGain;
+    this.dryGain.gain.value = this._loadFailed || this._waiting ? 1 : 1 - w;
   }
 
   /** Number wet, the contract setEffectWet uses for every effect node (mix knob, slot rebuild). */
@@ -327,6 +350,8 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
   }
 
   dispose(): this {
+    this._disposed = true;
+    this._stopWaiting();
     this._paramListeners.clear();
     try {
       if (this._wamNode) {

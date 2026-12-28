@@ -25,12 +25,14 @@ vi.mock('../WAMSynth', () => ({
 }));
 
 import { WAMEffectNode } from '../WAMEffectNode';
+import { usePluginPermissionStore } from '@/stores/usePluginPermissionStore';
 
 type Gains = { dryGain: { gain: { value: number } }; wetGain: { gain: { value: number } } };
 
 describe('WAM effect whose plugin fails to load', () => {
   it('passes the dry signal at wet 100% and stays dry when wet is set again', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    usePluginPermissionStore.getState().allow('https://example.invalid/plugin/dist/index.js');
     const node = new WAMEffectNode({ moduleUrl: 'https://example.invalid/plugin/dist/index.js', wet: 1 });
     await node.ensureInitialized();
     const g = node as unknown as Gains;

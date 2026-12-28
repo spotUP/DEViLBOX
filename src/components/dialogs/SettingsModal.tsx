@@ -36,6 +36,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import type { InstrumentColorMode } from '@stores/instrumentCategoryColors';
 import { AIKeysPanel } from '@components/ai/AIKeysPanel';
 import { PlaybackEnginesPanel } from '@components/dialogs/PlaybackEnginesPanel';
+import { AllowedPluginsSettings } from '@components/plugins/AllowedPluginsSettings';
 import { SettingsSection, SettingRow, SettingsVisibleSectionsContext } from '@components/dialogs/SettingsSection';
 import { notify } from '@stores/useNotificationStore';
 import { showConfirm } from '@stores/useConfirmStore';
@@ -184,6 +185,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     Clear Dismissed Files
                   </Button>
                 </SettingRow>
+              </SettingsSection>
+
+              <SettingsSection id="plugins" title="Plugins">
+                <AllowedPluginsSettings />
               </SettingsSection>
 
               <SettingsSection id="danger-zone" title="Reset">

@@ -32,6 +32,8 @@ import { DexedHardwareUI } from '../DexedHardwareUI';
 import { Odin2HardwareUI } from '../Odin2HardwareUI';
 import { SurgeHardwareUI } from '../SurgeHardwareUI';
 import { WAMControls } from '../../controls/WAMControls';
+import { usePluginPermissionStore } from '@stores/usePluginPermissionStore';
+import { WAM_SYNTH_URLS } from '@constants/wamPlugins';
 import { WAMSynth } from '@engine/wam/WAMSynth';
 import { DX7Synth } from '@engine/dx7/DX7Synth';
 import { updateWAMParameters } from '@engine/tone/SynthParameterUpdates';
@@ -317,11 +319,12 @@ describe('a knob turned in a hardware view is saved with the song', () => {
       ensureInitialized: () => Promise.resolve(), createGui: () => Promise.resolve(null), descriptor: { name: 'x' }, setParameter,
       getParameters: () => Promise.resolve({ gain: { minValue: 0, maxValue: 1, defaultValue: 0.5 } }),
     }).map(([k, value]) => [k, { value }])));
-    put({ synthType, wam: { moduleUrl: 'http://localhost/x.js', pluginState: null } });
+    usePluginPermissionStore.setState({ allowed: ['https://plugins.invalid/x.js', ...Object.values(WAM_SYNTH_URLS)] });
+    put({ synthType, wam: { moduleUrl: 'https://plugins.invalid/x.js', pluginState: null } });
     const view = () => <WAMControls instrument={stored()} onChange={(u) => useInstrumentStore.getState().updateInstrument(ID, u)} />;
     render(view());
     fireEvent.click(await screen.findByTestId('knob'));
-    expect(stored().wam).toMatchObject({ moduleUrl: 'http://localhost/x.js', parameterValues: { gain: 0.75 } });
+    expect(stored().wam).toMatchObject({ moduleUrl: 'https://plugins.invalid/x.js', parameterValues: { gain: 0.75 } });
     expect(engine.live).toHaveBeenCalledWith(ID, expect.objectContaining({ parameterValues: { gain: 0.75 } }));
     expect(engine.rebuild).not.toHaveBeenCalled();
     saveAndReopen();

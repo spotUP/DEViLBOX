@@ -13,6 +13,7 @@ import { loadOnce } from '@engine/audio/loadOnce';
 import type { WAMConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
+import { importPlugin, importPluginGui, requestPlugin } from './pluginGate';
 
 // ── WAM 2.0 SDK inline (from wam-sdk-master/src/) ──────────────────────
 
@@ -161,6 +162,8 @@ export class WAMSynth implements DevilboxSynth {
   private _config: WAMConfig;
   private _isInitialized = false;
   private _initPromise: Promise<void>;
+  private _disposed = false;
+  private _stopWaiting: () => void = () => {};
   private _releaseTimers: Set<ReturnType<typeof setTimeout>> = new Set();
   private _activeNotes: Set<number> = new Set();
   private _audioContext: AudioContext;
@@ -195,7 +198,8 @@ export class WAMSynth implements DevilboxSynth {
     this._audioContext = getDevilboxAudioContext();
     this.output = this._audioContext.createGain();
     this.output.gain.value = 1;
-    this._config = config;
+    // A copy: the song's own settings stay as they are, also while the plugin waits for permission.
+    this._config = { ...config };
     this._initPromise = this._initialize();
   }
 
@@ -222,6 +226,16 @@ export class WAMSynth implements DevilboxSynth {
       return;
     }
 
+    const { allowed, stopWaiting } = requestPlugin(this._config.moduleUrl, () => {
+      this._initPromise = this._initialize();
+      this._initPromise.catch(() => { /* the panel shows it, from ensureInitialized() */ });
+    });
+    this._stopWaiting = stopWaiting;
+    if (!allowed) {
+      console.warn('[WAMSynth] Plugin not loaded: it is on another server and was not allowed. The instrument is silent.');
+      return;
+    }
+
     try {
       console.log(`[WAMSynth] Initializing module from URL: ${this._config.moduleUrl}`);
       const ctx = this._audioContext;
@@ -231,11 +245,14 @@ export class WAMSynth implements DevilboxSynth {
 
       // 2. Import the WAM module
       console.log(`[WAMSynth] Importing module: ${this._config.moduleUrl}`);
-      const { default: WAMExport } = await import(/* @vite-ignore */ this._config.moduleUrl);
+      const { default: exported } = await importPlugin(this._config.moduleUrl);
+      if (this._disposed) return;
 
-      if (!WAMExport || typeof WAMExport !== 'function') {
+      if (typeof exported !== 'function') {
         throw new Error('Invalid WAM: Default export is not a constructor or factory function');
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const WAMExport = exported as any;
 
       // 3. Create WAM instance using the SDK-standard pattern
       const isClass = /^class\s/.test(WAMExport.toString());
@@ -558,7 +575,11 @@ export class WAMSynth implements DevilboxSynth {
    * @param value Normalized value (0-1)
    */
   async setParameter(id: string | number, value: number): Promise<void> {
-    if (!this._isInitialized || !this._wamInstance) return;
+    if (!this._isInitialized || !this._wamInstance) {
+      // Kept for the moment the plugin loads, over the plug-in state.
+      this._config.parameterValues = { ...this._config.parameterValues, [id]: value };
+      return;
+    }
 
     if (typeof this._wamInstance.setParameterValues === 'function') {
       // WAM 2.0 standard
@@ -601,12 +622,10 @@ export class WAMSynth implements DevilboxSynth {
 
     // 2. Fallback: try to load gui.js relative to the module URL
     if (this._config.moduleUrl) {
-      const baseUrl = this._config.moduleUrl.replace(/\/[^/]*$/, '/');
       const guiCandidates = ['gui.js', 'Gui/index.js', 'gui/index.js'];
       for (const guiFile of guiCandidates) {
-        const guiUrl = baseUrl + guiFile;
         try {
-          const guiModule = await import(/* @vite-ignore */ guiUrl);
+          const guiModule = await importPluginGui(this._config.moduleUrl, guiFile);
           if (typeof guiModule.createElement === 'function') {
             const gui = await guiModule.createElement(inst);
             if (gui) return gui as HTMLElement;
@@ -639,6 +658,8 @@ export class WAMSynth implements DevilboxSynth {
    * Dispose of resources
    */
   dispose(): void {
+    this._disposed = true;
+    this._stopWaiting();
     this._releaseTimers.forEach(timer => clearTimeout(timer));
     this._releaseTimers.clear();
     this._activeNotes.clear();

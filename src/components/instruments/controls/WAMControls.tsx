@@ -5,7 +5,11 @@ import { wakeMaster } from '@engine/audio/masterIdle';
 import { Globe, RefreshCw, AlertCircle, Sliders, ChevronDown } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { InstrumentConfig, WAMConfig } from '@typedefs/instrument';
-import { WAM_SYNTH_PLUGINS, type WAMPluginEntry } from '@constants/wamPlugins';
+import { WAM_SYNTH_PLUGINS, WAM_SYNTH_URLS, type WAMPluginEntry } from '@constants/wamPlugins';
+import { pluginAddress } from '@engine/wam/pluginAddress';
+import { usePluginPermissionStore } from '@stores/usePluginPermissionStore';
+import { PluginPermissionNotice } from '@components/plugins/PluginPermissionNotice';
+import { usePluginLoadState } from '@components/plugins/usePluginLoadState';
 import { Knob } from '@components/controls/Knob';
 
 import { Button } from '../../ui/Button';
@@ -34,6 +38,12 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
   const [pluginWarning, setPluginWarning] = useState<string | null>(null);
   const guiContainerRef = useRef<HTMLDivElement>(null);
   const engine = getToneEngine();
+  // What the person typed into the address field. The field starts with the song's address, which nobody typed.
+  const typedUrl = useRef<string | null>(null);
+  // A named plugin (OB-Xd...) has its address in our list, whatever the song says.
+  const pluginUrl = WAM_SYNTH_URLS[instrument.synthType] ?? instrument.wam?.moduleUrl ?? '';
+  const { state: loadState } = usePluginLoadState(pluginUrl);
+  const blocked = pluginUrl !== '' && loadState !== 'load';
 
   // Handle parameter change from fallback sliders
   const handleParamChange = useCallback((id: string, value: number) => {
@@ -62,13 +72,15 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
       setHasNativeGui(false);
       setPluginWarning(null);
 
-      if (!instrument.wam?.moduleUrl) {
+      if (!pluginUrl) {
         console.log('[WAMControls] No URL provided yet');
         return;
       }
+      setError(null);
+      if (blocked) return;
 
       try {
-        console.log(`[WAMControls] Attempting to mount GUI for ${instrument.wam.moduleUrl}`);
+        console.log(`[WAMControls] Attempting to mount GUI for ${pluginUrl}`);
         setIsLoading(true);
         setError(null);
 
@@ -190,12 +202,19 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
         currentGui.parentElement.removeChild(currentGui);
       }
     };
-  }, [instrument.id, instrument.wam?.moduleUrl, engine]);
+  }, [instrument.id, pluginUrl, engine, blocked]);
 
   const handleUrlSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedUrl = url.trim();
     if (!trimmedUrl) return;
+    const address = pluginAddress(trimmedUrl);
+    if (address.kind === 'refused') { setError(address.reason); return; }
+    setError(null);
+    const permissions = usePluginPermissionStore.getState();
+    // Typing an address and pressing Load is the permission. The song's own address in the field is not.
+    if (typedUrl.current === url) permissions.allow(trimmedUrl);
+    else permissions.decide(trimmedUrl);
 
     onChange({
       wam: {
@@ -210,12 +229,14 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
     engine.invalidateInstrument(instrument.id);
   };
 
-  const loadPlugin = useCallback((pluginUrl: string) => {
-    setUrl(pluginUrl);
+  const loadPlugin = useCallback((chosenUrl: string) => {
+    setUrl(chosenUrl);
+    typedUrl.current = null;
+    usePluginPermissionStore.getState().request(chosenUrl);
     onChange({
       wam: {
         ...instrument.wam,
-        moduleUrl: pluginUrl,
+        moduleUrl: chosenUrl,
         pluginState: null,
         parameterValues: undefined,
       } as WAMConfig
@@ -280,7 +301,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
                 <input
                   type="text"
                   value={url}
-                  onChange={(e) => setUrl(e.target.value)}
+                  onChange={(e) => { typedUrl.current = e.target.value; setUrl(e.target.value); }}
                   placeholder="https://example.com/my-wam-plugin/index.js"
                   className="flex-1 bg-dark-bg border border-dark-border rounded px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
                 />
@@ -299,6 +320,13 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
             </div>
           </details>
         </div>
+      )}
+
+      {blocked && (
+        <PluginPermissionNotice
+          moduleUrl={pluginUrl}
+          meanwhile="Until then this instrument is silent. Its settings stay in the song."
+        />
       )}
 
       {/* Error State */}
@@ -331,7 +359,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
       {/* GUI Container — always rendered so the ref stays stable during async WAM loading */}
       <div
         className={`flex-1 flex flex-col min-h-0 ${
-          !isLoading && !error && instrument.wam?.moduleUrl && (hasNativeGui || !fallbackParams) ? '' : 'hidden'
+          !isLoading && !error && !blocked && pluginUrl && (hasNativeGui || !fallbackParams) ? '' : 'hidden'
         }`}
       >
         <div className="flex items-center justify-between mb-2">
@@ -390,7 +418,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
       )}
 
       {/* Placeholder when no URL */}
-      {!instrument.wam?.moduleUrl && !isLoading && (
+      {!pluginUrl && !isLoading && (
         <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center p-8 bg-dark-bg/10 rounded-xl border border-dark-border border-dashed">
           <div className="p-4 rounded-full bg-dark-bgTertiary text-text-muted">
             <Globe size={48} />
