@@ -23,7 +23,7 @@ import { UpRoughTingVoicePlates } from './UpRoughTingVoicePlates';
 import { TingEffectDrawing } from './upRoughTingEffectDrawings';
 import { tingPointerPressure, useTingPunch } from './useTingPunch';
 import { isPress } from './usePressHold';
-import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat } from './useTingRepeat';
+import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat, type TingPlayPad } from './useTingRepeat';
 import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
   TING_KEY_COLOR, TING_PALE, TING_WELL, clamp01, grip, print, tingSilent, wrap,
@@ -74,7 +74,7 @@ export interface UpRoughTingDesktopProps {
   /** pads (0..47) pressed and let go together, at one time: the switch of a bank */
   onTapPads: (pads: number[]) => void;
   /** a pad (0..47) played as itself */
-  onPad: (pad: number, down: boolean) => void;
+  onPad: TingPlayPad;
   /** a key of the drawn keyboard (MIDI number): with Keys on it plays the Keys pad at that note */
   onNote: (midi: number, down: boolean) => void;
   onKeys: (on: boolean) => void;

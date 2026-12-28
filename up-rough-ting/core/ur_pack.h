@@ -60,6 +60,7 @@ typedef struct {
   int has_pan, has_pitch;
   int tempo;           /* hundredths of BPM, 0 = not known */
   int timed;           /* time.mode is bpm */
+  int slices;          /* Beat Slices, our own key: only packs made in DEViLBOX have it; UR_NONE = not in the file */
   int loopstart, loopend; /* frames, loopend 0 = none */
   int regions;
   ur_region region[UR_REGIONS];
@@ -71,7 +72,9 @@ typedef struct {
 typedef struct {
   char name[UR_NAME];
   int sound[UR_PROJECT_PADS];     /* sound number, 0 = the pad holds no sound of this pack */
-  int synths;                     /* pads that play a built-in synth of the box (numbers 1000 to 1009) */
+  int synth[UR_PROJECT_PADS];     /* 1 to 10 = the pad plays that built-in synth of the box (numbers 1000 to 1009), 0 = none */
+  int level[UR_PROJECT_PADS], release[UR_PROJECT_PADS]; /* the pad's own, over those of the sound or synth; UR_NONE = no usable value */
+  int start[UR_PROJECT_PADS], length[UR_PROJECT_PADS];  /* the part of the sound that plays, in frames; both 0 = all of it */
   int other;                      /* pads whose sound is not in this pack or does not fit it; an empty pad is not counted */
   int has_starts;                 /* the project has a list of loops that start with it */
   ur_u8 starts[UR_PROJECT_PADS];  /* 1 = this loop starts with the project */

@@ -424,6 +424,7 @@ function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: 
       else if (key === 'start') ting.liveWindow({ start: Math.round(normalized * 255) });
       return;
     }
+    if (field === 'master.tempo') { kit.turnTingTempo(normalized); return; }
     const pad = useUpRoughTingStore.getState().pads[id] ?? 0;
     const now = (_pendingConfigUpdates.get(id)?.upRoughTing ?? instrument.upRoughTing ?? {}) as UpRoughTingConfig;
     // `synth.<key>`: the preset of the chosen pad; a sample pad has none, and a control without use stays as it is

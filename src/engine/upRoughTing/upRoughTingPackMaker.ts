@@ -132,6 +132,8 @@ export async function makeTingPack(config: UpRoughTingConfig, tempo: number): Pr
       'sound.playmode': MODES[value('playMode')], 'sound.rootnote': value('rootNote'), 'sound.amplitude': value('amplitude'),
       'sound.pitch': value('pitch') / 100, 'sound.pan': value('pan'), 'envelope.attack': value('attack'), 'envelope.release': value('release'),
       'time.mode': loop ? 'bpm' : 'off', ...(loop && { 'sound.bpm': Math.round(loop * 100) / 100 }),
+      // our own key: the box has no slices
+      ...(value('playMode') === TING_PLAY_LOOP && value('slices') && { 'sound.slices': value('slices') }),
     };
     // the stored frames are little-endian 16 bit already
     const data = base64ToBytes(sound.pcm).slice(from * frame, to * frame);

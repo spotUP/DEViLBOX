@@ -382,6 +382,7 @@ static void read_settings(ur_pack *p, json *j, ur_sound *s) {
       else if (!strcmp(k, "sound.amplitude")) { to = &s->amplitude; high = 200; }
       else if (!strcmp(k, "envelope.attack")) to = &s->attack;
       else if (!strcmp(k, "envelope.release")) to = &s->release;
+      else if (!strcmp(k, "sound.slices")) { to = &s->slices; high = 64; } /* our own, not of the box */
       else if (!strcmp(k, "sound.pan")) { low = -16; high = 16; }
       else if (strcmp(k, "sound.pitch") && strcmp(k, "sound.bpm")) { say(p, "Settings of a sound: \"", k, "\" is not known, left out.", (char *)0); skip(j, 0); continue; }
       if (!number(j, &v)) { say(p, s->name, ": ", k, " is not a number, left out.", (char *)0); continue; }
@@ -492,7 +493,7 @@ static ur_sound *add_sound(ur_pack *p, int entry) {
     memset(s, 0, sizeof *s);
     entry_name(e, s->name, UR_NAME, 0);
     s->entry = entry;
-    s->slot = s->number = s->mode = s->root = s->amplitude = s->attack = s->release = UR_NONE;
+    s->slot = s->number = s->slices = s->mode = s->root = s->amplitude = s->attack = s->release = UR_NONE;
     b = unpack(e, have);
     if (!b) break;
     ok = walk(p, b, have, e->size, s, &w);
@@ -745,7 +746,8 @@ static int read_meta(ur_pack *p, int entry) {
 
 /* A project is a tar of small files. Of pads/<a-d>/p<01-12>, 29 bytes, bytes 1-2 are the sound number (0 = empty, 1000 to
  * 1009 = a built-in synth) and bytes 8-11 a length that is never longer than that sound; a pad that does not fit both is
- * counted, not read. `live` has one byte for each pad: 1 = this loop starts with the project. */
+ * counted, not read. Also read: bytes 4-7 where in the sound it starts, 16 its level and, of a pad with a sound, 20 its release.
+ * Not proven, so not read: pitch, pan, attack, choke, MIDI channel, and the two knobs of a synth pad (27 and 28). `live` has one byte for each pad: 1 = this loop starts with the project. */
 static void read_project(ur_pack *p, int entry) {
   const struct ur_entry *e = p->entry + entry;
   ur_u8 *tar = unpack(e, e->size);
@@ -773,11 +775,16 @@ static void read_project(ur_pack *p, int entry) {
     i += (n[5] - 'a') * 12 - 1;
     number = size == 29 ? r[1] | r[2] << 8 : UR_NONE;
     if (!number) continue;
-    if (number >= 1000 && number <= 1009) { j->synths++; continue; }
+    j->level[i] = size == 29 && r[16] <= 200 ? r[16] : UR_NONE;
+    j->release[i] = size == 29 ? r[20] : UR_NONE;
+    if (number >= 1000 && number <= 1009) { j->synth[i] = number - 999; continue; }
     s = p->sounds;
     if (number != UR_NONE) for (s = 0; s < p->sounds && p->sound[s].number != number; s++) {}
-    if (s < p->sounds && le32(r + 8) <= (ur_u32)p->sound[s].frames) j->sound[i] = p->sound[s].number;
-    else j->other++;
+    if (s < p->sounds && le32(r + 8) <= (ur_u32)p->sound[s].frames && (p->sound[s].regions || le32(r + 4) <= p->sound[s].frames - le32(r + 8))) {
+      j->sound[i] = p->sound[s].number;
+      /* with key zones the two numbers are those of one zone: the zones say what plays */
+      if (!p->sound[s].regions && (int)le32(r + 8) < p->sound[s].frames) { j->start[i] = (int)le32(r + 4); j->length[i] = (int)le32(r + 8); }
+    } else j->other++;
   }
   /* Only a loop can stand in the list, and only one that was read can start. */
   for (i = 0; i < UR_PROJECT_PADS; i++) {
@@ -844,7 +851,7 @@ ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   }
   if (projects && (p->project = (ur_project *)calloc((size_t)projects, sizeof *p->project)) != 0) {
     for (i = 0; i < p->entries; i++) if (taken[i] == 2) read_project(p, i);
-    say(p, text(projects), " projects: only the sound of each pad and the loops that start with the project are read. What a pad changes on its sound, the patterns, scenes, effects and settings are not read.", (char *)0);
+    say(p, text(projects), " projects: only the sound of each pad with its level, trim and release, and the loops that start with the project are read. The pitch, pan, attack and choke of a pad, the patterns, scenes, effects and settings are not read.", (char *)0);
   }
   if (p->sounds) p->kind |= UR_HAS_SOUNDS;
   free(taken);

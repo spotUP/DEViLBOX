@@ -484,6 +484,13 @@ describe('Up Rough Ting panel', () => {
     expect(said()).toContain('Effect Off');
   });
 
+  it('the MIDI route of Tempo turns the tempo of the song and stores none', async () => {
+    useTransportStore.getState().setBPM(120);
+    routeParameterToEngine('upRoughTing.master.tempo', 0.25, ID); // 40 to 300 BPM
+    await waitFor(() => expect(useTransportStore.getState().bpm).toBe(105));
+    expect(stored().master?.[0]?.tempo).toBeUndefined();
+  });
+
   it('the MIDI route of Main Effect sets the bits the core reads', async () => {
     useInstrumentStore.setState((s) => ({ instruments: s.instruments.map((i) => (i.id === ID ? { ...i, upRoughTing: { ...i.upRoughTing, master: { 0: { effects: 0b11 } } } } : i)) }));
     routeParameterToEngine('upRoughTing.master.effect', 3 / 7, ID);

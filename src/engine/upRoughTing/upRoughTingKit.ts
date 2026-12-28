@@ -12,6 +12,7 @@ import { mergeValue } from '@/lib/tracker/patternMerge';
 import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
 import type { TrackerCell } from '@/types/tracker';
 import { useTransportStore } from '@/stores/useTransportStore';
+import { songBeatBpm } from '@/engine/songClock';
 
 /** Pads in a group: lowest note first, dot 0 ENTER 1 2 3 4 5 6 7 8 9. */
 export const TING_GROUP_PADS = 12;
@@ -229,7 +230,7 @@ const PLAY_MODES: Partial<Record<NonNullable<TingPackSound['mode']>, number>> = 
 function padValuesOf(sound: TingPackSound): Record<string, number> {
   const given = {
     playMode: sound.mode && PLAY_MODES[sound.mode], rootNote: sound.root, pitch: sound.pitch, pan: sound.pan, amplitude: sound.amplitude,
-    attack: sound.attack, release: sound.release, sampleTempo: sound.tempo && sound.tempo * 100, timeMode: sound.followsTempo ? 1 : undefined,
+    attack: sound.attack, release: sound.release, sampleTempo: sound.tempo && sound.tempo * 100, timeMode: sound.followsTempo ? 1 : undefined, slices: sound.slices,
   };
   return Object.fromEntries(Object.entries(given).flatMap(([key, value]) => {
     const p = tingParam('pad', key)!;
@@ -357,17 +358,24 @@ export const tingFilePad = (filePad: number): number => {
 };
 
 /**
- * A project of a .pak on the pads: each pad gets the sound the project names for it, with the sound's own settings, and the
+ * A project of a .pak on the pads: each pad gets the sound the project names for it, with the sound's own settings and over
+ * them the level, trim and release the project gives the pad, and the
  * other pads become empty. Keys goes off: each pad plays its own sound.
  */
 export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, project: TingPackProject): UpRoughTingConfig {
   let next = withTingKeys(config, { on: false });
   for (let filePad = 0; filePad < UP_ROUGH_TING_BLOCKS.pad; filePad++) {
-    const own = project.pads.find((p) => p.pad === filePad)?.sound;
+    const { pad: _pad, sound: own, ...settings } = project.pads.find((p) => p.pad === filePad) ?? {};
     const pad = tingFilePad(filePad);
     const at = own ? open.pack.sounds.findIndex((s) => s.number === own) : -1;
     if (tingSynthOf(next, pad)) next = withTingValue(next, 'pad', pad, 'source', 0); // the pads of a project replace a synth pad too, also with an empty one
     next = soundOnPad(next, pad, at >= 0 ? open.numbers[at] : 0, open);
+    if (at >= 0) next = { ...next, pad: { ...next.pad, [pad]: { ...next.pad?.[pad], ...settings } } };
+  }
+  for (const { pad: filePad, synth, amplitude } of project.synths ?? []) {
+    const pad = tingFilePad(filePad);
+    next = withTingSynth(next, pad, synth);
+    if (amplitude !== undefined) next = withTingValue(next, 'pad', pad, 'amplitude', amplitude);
   }
   return withSends(next);
 }
@@ -465,8 +473,14 @@ export function loadTingPack(config: UpRoughTingConfig, pad: number, pack: TingP
   places.forEach((place, i) => { if (place !== undefined) next = soundOnPad(next, place, open.numbers[i], open); });
   const left = pack.sounds.filter((_, i) => places[i] === undefined).map((s) => s.name);
   const notices = left.length
-    ? [`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no pad, all ${pads} are in use${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST}`] : [];
+    ? [`${left.length} ${left.length === 1 ? 'sound' : 'sounds'} of the pack found no pad, all ${pads} are in use${left.length <= 3 ? `: ${left.join(', ')}` : ''}. ${TO_THE_LIST} The song keeps only the sounds that are on a pad: after a reload, load the pack again for the others.`] : [];
   return { config: withSends(next), open, pad: Math.min(pads, ...places.map((place) => place ?? pads)) % pads, whole: true, notices };
+}
+
+/** A turn of Tempo, 0 to 1 over its range. The synth plays the tempo of the song, never a stored one, so that is what turns. */
+export function turnTingTempo(position: number): void {
+  const { min, max } = tingParam('master', 'tempo')!;
+  useTransportStore.getState().setBPM((min + position * (max - min)) / 100 / songBeatBpm(1));
 }
 
 /** The tempo most of the sounds that follow the song were made at, in BPM. */

@@ -126,6 +126,7 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     if (s->amplitude >= 0) number("amplitude", s->amplitude);
     if (s->attack >= 0) number("attack", s->attack);
     if (s->release >= 0) number("release", s->release);
+    if (s->slices >= 0) number("slices", s->slices);
     if (s->tempo) number("tempo", s->tempo);
     if (s->timed) put("\"followsTempo\":true,");
     if (s->loopend) { number("loopStart", s->loopstart); number("loopEnd", s->loopend); }
@@ -149,14 +150,27 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     put("{");
     string("name", g_pack->project[i].name);
     number("other", g_pack->project[i].other);
-    if (g_pack->project[i].synths) number("synths", g_pack->project[i].synths);
+    put("\"synths\":[");
+    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].synth[n]) {
+      put("{"); number("pad", n); number("synth", g_pack->project[i].synth[n]);
+      if (g_pack->project[i].level[n] >= 0) number("amplitude", g_pack->project[i].level[n]);
+      close("},");
+    }
+    close("],");
     if (g_pack->project[i].has_starts) {
       put("\"starts\":[");
       for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].starts[n]) digits(n);
       close("],");
     }
     put("\"pads\":[");
-    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) { put("{"); number("pad", n); number("sound", g_pack->project[i].sound[n]); close("},"); }
+    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) {
+      const ur_project *j = g_pack->project + i;
+      put("{"); number("pad", n); number("sound", j->sound[n]);
+      if (j->level[n] >= 0) number("amplitude", j->level[n]);
+      if (j->release[n] >= 0) number("release", j->release[n]);
+      if (j->length[n]) { number("trimStart", j->start[n]); number("trimLength", j->length[n]); }
+      close("},");
+    }
     close("],");
     close("},");
   }

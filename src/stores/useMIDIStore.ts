@@ -41,7 +41,7 @@ import { midiToXMNote } from '../lib/xmConversions';
 let midiNoteHandlerRegistered = false;
 
 /** A MIDI velocity as the volume column holds it: 0x10 to 0x50. */
-const midiVolumeColumn = (velocity: number): number => {
+export const midiVolumeColumn = (velocity: number): number => {
   const volume = Math.min(64, Math.round((velocity / 127) * 64));
   return volume > 0 ? 0x10 + volume : 0;
 };

@@ -92,7 +92,7 @@ group that have it on. A Loop under a One-shot is only muted: it runs on unheard
 
 Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
 hand waits for the next bar. The place in a loop is worked out from the clock, not counted up, so layers cannot drift. Tempo
-(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. In the page a pad that is made a Loop pad starts with 8 slices (`TING_LOOP_SLICES`), so its pitch can be turned; stored pads and pack loops keep what they have. Silence
+(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. In the page a pad that is made a Loop pad starts with 8 slices (`TING_LOOP_SLICES`), so its pitch can be turned; stored pads keep what they have, and a pack loop has slices only when the pack was made in DEViLBOX (`sound.slices`, our own key). Silence
 before the first hit is played ahead of the beat only when it makes the file longer than its beats; else a late first hit is how it was played. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
 
 Layer Out (master) is how a loop leaves that the hand switches off. `ur_sounding` calls it off at once, its place runs on, and a
@@ -127,7 +127,7 @@ A value in use = value + depth x handle + depth x shake + depth x LFO, limited t
 | zip with `config.json` that has `presets`, or that file alone | four effect presets; the samples stay |
 | zip with `config.json` that has `samples` | sounds with voice slot 0-3 and play mode; the effects stay |
 | zip with WAV files only, or one WAV | sounds without a slot: the user puts them on slots or pads |
-| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project only the sound of each pad; patterns, scenes and what a pad changes on its sound are not read |
+| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project the sound of each pad with its level, trim and release, the synth of a synth pad with its level, and the loops that start with it; pitch, pan, attack and choke of a pad, the two knobs of a synth pad, patterns and scenes are not read |
 
 Everything the reader does not know is a line in `notices`, which the user sees. Nothing of a pack is stored in the
 repository or on the site.

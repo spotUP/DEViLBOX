@@ -405,12 +405,20 @@ describe('Up Rough Ting desktop view: pad tools and output', () => {
         calls.pad.mockClear();
         fireEvent.pointerDown(pad);
         run(125 * 3 + 10); // Sixteenth at 120 BPM: every 125 ms
-        expect(calls.pad.mock.calls).toEqual([[9, true], [9, false], [9, true], [9, false], [9, true], [9, false], [9, true]]);
+        expect(calls.pad.mock.calls).toEqual([[9, true], [9, false], [9, true, 0], [9, false], [9, true, 0], [9, false], [9, true, 0]]);
         letGo();
         run(1000);
         expect(calls.pad.mock.calls).toHaveLength(8);
         expect(calls.pad.mock.calls[7]).toEqual([9, false]);
       }
+      // a pen gives each repeat the pressure of that moment
+      calls.pad.mockClear();
+      fireEvent.pointerDown(pad, { pointerType: 'pen', pressure: 0.2 });
+      run(130);
+      fireEvent.pointerMove(pad, { pointerType: 'pen', pressure: 0.8 });
+      run(125);
+      fireEvent.pointerUp(pad);
+      expect(calls.pad.mock.calls).toEqual([[9, true], [9, false], [9, true, 51], [9, false], [9, true, 204], [9, false]]);
       // switched off while a pad is held: the repeats end, the pad stays down
       calls.pad.mockClear();
       fireEvent.pointerDown(pad);

@@ -63,6 +63,8 @@ export interface TingPackSound {
   /** Beats a minute. */
   tempo?: number;
   followsTempo?: boolean;
+  /** Beat Slices: only in a pack made in DEViLBOX. */
+  slices?: number;
   loopStart?: number;
   /** The frame behind the last one of the loop. */
   loopEnd?: number;
@@ -74,12 +76,13 @@ export interface TingPackProject {
   name: string;
   /** Pads whose sound is not in this pack or does not fit it. Empty pads are not counted. */
   other: number;
-  /** Pads that play a built-in synth of the box, not built yet. Not there = none. */
-  synths?: number;
+  /** Pads that play a built-in synth of the box: `synth` 1 to 10 in the order of the box, which our presets keep. `pad` as in `pads`. */
+  synths?: { pad: number; synth: number; amplitude?: number }[];
   /** The loops that start with the project. Not there when the project has no such list. */
   starts?: number[];
-  /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack. */
-  pads: { pad: number; sound: number }[];
+  /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack.
+   *  The rest is what the project sets on the pad itself, over the settings of the sound; trim in frames, not there = the whole sound. */
+  pads: { pad: number; sound: number; amplitude?: number; release?: number; trimStart?: number; trimLength?: number }[];
 }
 export interface TingPack {
   name: string;
