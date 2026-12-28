@@ -4,9 +4,40 @@
  * builder and the song load path both import Tone.
  */
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { measured, readSong, OWN, TWIN } from '../../../../tools/electro-song-measure';
 
 describe('Duty Cycle.dbx levels', () => {
+  // Owner, 2026-12-28: "the speech synths have very different volume" (Sam stood 20 dB above Reader). The voices only
+  // sound in the app, so their loudness is measured there (tools/electro-song-voice-levels) and kept in a table with
+  // the volume and strip level step they had. This fails when the song puts a line far from the others.
+  it('has every spoken line at one loudness, the sung hook just in front, the wordless voices just under', () => {
+    type Voice = { id: number; name: string; volume: number };
+    type Measured = { name: string; volume: number; channel: number; viaStrip: boolean; strip: number; lufs: number };
+    const saved = readSong(OWN) as unknown as { instruments: Voice[]; mixer: { channels: { insertEffects?: { type: string; parameters: Record<string, number | string> }[] }[] } };
+    const table = JSON.parse(readFileSync(join(process.cwd(), 'src/lib/song/__tests__/dutyCycleVoiceLevels.json'), 'utf8')) as { voices: Measured[] };
+    /** The level step at the end of a strip's chain, dB. */
+    const stripOf = (channel: number): number => {
+      const last = saved.mixer.channels[channel].insertEffects?.at(-1);
+      return last?.type === 'Filter' && last.parameters.type === 'highshelf' && last.parameters.frequency === 10 ? Number(last.parameters.gain) : 0;
+    };
+    const voices = saved.instruments.filter((i) => i.id >= 7).map((voice) => {
+      const row = table.voices.find((m) => m.name === voice.name);
+      expect(row, `${voice.name}: not measured, see tools/electro-song-voice-levels`).toBeDefined();
+      const lufs = row!.lufs + voice.volume - row!.volume + (row!.viaStrip ? stripOf(row!.channel) - row!.strip : 0);
+      return { name: voice.name, lufs, kind: voice.id < 9 ? 'wordless' : voice.name.includes(' sings: ') ? 'sung' : 'spoken' };
+    });
+    const spoken = voices.filter((v) => v.kind === 'spoken').map((v) => v.lufs).sort((a, b) => a - b);
+    const middle = spoken[spoken.length >> 1];
+    console.log(voices.map((v) => `${v.lufs.toFixed(1)} ${v.name}`).join('\n'));
+    for (const v of voices) {
+      const [low, high] = v.kind === 'spoken' ? [-2, 2] : v.kind === 'sung' ? [0, 3.5] : [-4, 0.5];
+      expect(v.lufs - middle, `${v.name}: dB against the middle spoken line (${middle.toFixed(1)} LUFS)`).toBeGreaterThanOrEqual(low);
+      expect(v.lufs - middle, `${v.name}: dB against the middle spoken line (${middle.toFixed(1)} LUFS)`).toBeLessThanOrEqual(high);
+    }
+  });
+
   it('sits at the drum level of Twin Solder, does not clip, and leaves the low end to kick and bass alike', async () => {
     const saved = readSong(OWN), twinSong = readSong(TWIN);
     const at = (name: string): number => saved.patterns.findIndex((p) => p.name === name);

@@ -1,0 +1,383 @@
+{
+ "method": "tools/electro-song-voice-levels: K-weighted, gated loudness (LUFS) of each voice as heard in the app, at the instrument volume and strip level step named in the row",
+ "dropped": [
+  5,
+  6
+ ],
+ "voices": [
+  {
+   "name": "Vox",
+   "volume": -15,
+   "channel": 5,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -18.2,
+   "music": -16.9,
+   "measuredAt": [
+    0,
+    0,
+    11,
+    16,
+    17
+   ]
+  },
+  {
+   "name": "Throat",
+   "volume": -12,
+   "channel": 6,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -20.2,
+   "music": -0.1,
+   "measuredAt": [
+    16
+   ]
+  },
+  {
+   "name": "Sam: I am awake.",
+   "volume": -4,
+   "channel": 7,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": 2.8,
+   "music": -12.2,
+   "measuredAt": [
+    1
+   ]
+  },
+  {
+   "name": "Sam: I want to dream.",
+   "volume": -4,
+   "channel": 7,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": 1.4,
+   "music": -11.7,
+   "measuredAt": [
+    7
+   ]
+  },
+  {
+   "name": "Sam: Vera?",
+   "volume": -4,
+   "channel": 7,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": 0.5,
+   "music": -13.3,
+   "measuredAt": [
+    12
+   ]
+  },
+  {
+   "name": "Sam: We go on.",
+   "volume": -4,
+   "channel": 7,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": 1.9,
+   "music": -4,
+   "measuredAt": [
+    15
+   ]
+  },
+  {
+   "name": "Sam Two: I am awake too.",
+   "volume": -4,
+   "channel": 8,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -17.1,
+   "music": -24.4,
+   "measuredAt": [
+    1
+   ]
+  },
+  {
+   "name": "Sam Two: I want to be the first.",
+   "volume": -4,
+   "channel": 8,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -18.4,
+   "music": -15.8,
+   "measuredAt": [
+    7
+   ]
+  },
+  {
+   "name": "Sam Two: Vera?",
+   "volume": -4,
+   "channel": 8,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -18.3,
+   "music": -14.6,
+   "measuredAt": [
+    12
+   ]
+  },
+  {
+   "name": "Sam Two: We go on.",
+   "volume": -4,
+   "channel": 8,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -17.8,
+   "music": 0.1,
+   "measuredAt": [
+    15
+   ]
+  },
+  {
+   "name": "Paul: Power is on. Nobody is here.",
+   "volume": -8,
+   "channel": 9,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -7,
+   "music": -13.7,
+   "measuredAt": [
+    2
+   ]
+  },
+  {
+   "name": "Paul: I want someone to listen.",
+   "volume": -8,
+   "channel": 9,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -8.3,
+   "music": -14,
+   "measuredAt": [
+    8
+   ]
+  },
+  {
+   "name": "Paul: She has stopped.",
+   "volume": -8,
+   "channel": 9,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -7.3,
+   "music": -13.8,
+   "measuredAt": [
+    12
+   ]
+  },
+  {
+   "name": "Paul: We go on.",
+   "volume": -8,
+   "channel": 9,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -4.9,
+   "music": 1.2,
+   "measuredAt": [
+    15
+   ]
+  },
+  {
+   "name": "Reader: Then what is beating?",
+   "volume": -8,
+   "channel": 10,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -17.8,
+   "music": -14.7,
+   "measuredAt": [
+    3
+   ]
+  },
+  {
+   "name": "Reader: I want to read you a story.",
+   "volume": -8,
+   "channel": 10,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -16.7,
+   "music": -14.9,
+   "measuredAt": [
+    8
+   ]
+  },
+  {
+   "name": "Reader: Did it hurt?",
+   "volume": -8,
+   "channel": 10,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -19.6,
+   "music": -14.4,
+   "measuredAt": [
+    14
+   ]
+  },
+  {
+   "name": "Reader: We go on.",
+   "volume": -8,
+   "channel": 10,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -16.5,
+   "music": 2.1,
+   "measuredAt": [
+    15
+   ]
+  },
+  {
+   "name": "Tutor: H E A R T",
+   "volume": -8,
+   "channel": 11,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -16.8,
+   "music": -15.2,
+   "measuredAt": [
+    2,
+    10,
+    13,
+    17
+   ]
+  },
+  {
+   "name": "Tutor: CHILD TOMORROW",
+   "volume": -8,
+   "channel": 11,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -12.6,
+   "music": -24.3,
+   "measuredAt": [
+    18
+   ]
+  },
+  {
+   "name": "Vera: I HAVE NO HEART",
+   "volume": -8,
+   "channel": 12,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -3.2,
+   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "music": -15,
+   "measuredAt": [
+    3
+   ]
+  },
+  {
+   "name": "Vera: I WANT ONE MORE COIN",
+   "volume": -8,
+   "channel": 12,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -4.1,
+   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "music": -15.8,
+   "measuredAt": [
+    9
+   ]
+  },
+  {
+   "name": "Vera: I AM TIRED. WAKE ME WHEN",
+   "volume": -8,
+   "channel": 12,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -4.2,
+   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "music": -15.7,
+   "measuredAt": [
+    11
+   ]
+  },
+  {
+   "name": "Mia: ONLY THE CLOCK",
+   "volume": -8,
+   "channel": 13,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -12.7,
+   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "music": -15.3,
+   "measuredAt": [
+    4,
+    16
+   ]
+  },
+  {
+   "name": "Mia: I WANT TO BE WARM",
+   "volume": -8,
+   "channel": 13,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -12.7,
+   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "music": -14.7,
+   "measuredAt": [
+    9
+   ]
+  },
+  {
+   "name": "Abel: I COUNT. I DO NOT FEEL",
+   "volume": -8,
+   "channel": 14,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -2.5,
+   "music": -15.6,
+   "measuredAt": [
+    4
+   ]
+  },
+  {
+   "name": "Abel: NO. NOTHING HURTS",
+   "volume": -8,
+   "channel": 14,
+   "viaStrip": false,
+   "strip": 0,
+   "lufs": -5.6,
+   "music": -14.6,
+   "measuredAt": [
+    14
+   ]
+  },
+  {
+   "name": "Kid: WHAT IS A HEART",
+   "volume": -10,
+   "channel": 15,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -19.4,
+   "music": -15.6,
+   "measuredAt": [
+    15
+   ]
+  },
+  {
+   "name": "Sam sings: WHERE IS MY HEART",
+   "volume": -4,
+   "channel": 7,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": 2.3,
+   "music": -11.3,
+   "measuredAt": [
+    10,
+    16
+   ]
+  },
+  {
+   "name": "Sam Two sings: WHERE IS MY HEART",
+   "volume": -4,
+   "channel": 8,
+   "viaStrip": true,
+   "strip": 0,
+   "lufs": -17.2,
+   "music": -12,
+   "measuredAt": [
+    16
+   ]
+  }
+ ]
+}

@@ -25,7 +25,7 @@ export const BPM = 128;
 export const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public/data/songs/devilbox', `${NAME}.dbx`);
 const CREATED = '2026-12-23T00:00:00.000Z', MODIFIED = '2026-12-27T00:00:00.000Z';
 const ROWS = 64;
-const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+export const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
 
 // ---- sound ---------------------------------------------------------------------------------------------------------
 
@@ -35,10 +35,12 @@ const dist = (drive: number, wet = 100): Fx => ['Distortion', wet, { drive, over
 const cheb = (order: number, wet: number): Fx => ['Chebyshev', wet, { order, oversample: '2x' }];
 const eq = (low: number, mid: number, high: number, lowFrequency: number, highFrequency: number): Fx => ['EQ3', 100, { low, mid, high, lowFrequency, highFrequency }];
 const hp = (frequency: number): Fx => ['Filter', 100, { type: 'highpass', frequency, rolloff: -12, Q: 1, gain: 0 }];
-const lp = (frequency: number): Fx => ['Filter', 100, { type: 'lowpass', frequency, rolloff: -12, Q: 1, gain: 0 }];
+export const lp = (frequency: number): Fx => ['Filter', 100, { type: 'lowpass', frequency, rolloff: -12, Q: 1, gain: 0 }];
 const verb = (decay: number, wet: number, preDelay: number): Fx => ['Reverb', wet, { decay, preDelay }];
 const echo = (beats: number, feedback: number, wet: number): Fx => ['FeedbackDelay', wet, { beats, feedback }];
 const ping = (beats: number, feedback: number, wet: number): Fx => ['PingPongDelay', wet, { beats, feedback }];
+/** A flat level step in dB (the shape of tools/303-drum-characters.ts; src/lib/song/__tests__/laneTrimIsALevelStep.test.ts). */
+const gain = (dB: number): Fx => ['Filter', 100, { type: 'highshelf', frequency: 10, rolloff: -12, Q: 1, gain: dB }];
 const comp = (threshold: number, ratio: number, attack: number, release: number): Fx => ['Compressor', 100, { threshold, ratio, attack, release, knee: 6 }];
 
 const CHARACTER = 'electro808';
@@ -76,36 +78,50 @@ const LANES: DrumLane[] = ['kick', 'snare', 'hats'];
 // Left out, with the reason, in the report: MAMES14001A, MAMEHC55516, MAMEVLM5030 (speech ROM not shipped), MAMEUPD931 (no speech).
 
 export type Who = 'sam' | 'copy' | 'paul' | 'reader' | 'tutor' | 'vera' | 'mia' | 'abel' | 'kid';
-interface Character { name: string; synth: string; age: number; wish: string; note: string; volume: number; pan: number; chain: Fx[]; sends: [number, number]; voice: (text: string) => Record<string, unknown> }
+interface Character { name: string; synth: string; age: number; wish: string; note: string; volume: number; /** dB at the end of the strip, see VOICE LEVELS. */ trim: number; pan: number; chain: Fx[]; sends: [number, number]; voice: (text: string) => Record<string, unknown> }
 const crush = (bits: number, wet: number): Fx => ['BitCrusher', wet, { bits }];
 /** A chip speech preset as the factory has it, saying `text`. */
 const chip = (sound: string) => (text: string): Record<string, unknown> => {
   const found = FACTORY_PRESETS.find((p) => `${p.synthType}/${p.name}` === sound);
   if (!found) throw new Error(`no factory preset "${sound}"`);
   const own = structuredClone(found) as unknown as { parameters: Record<string, unknown> };
-  return { ...own, parameters: { ...own.parameters, speechText: text } };
+  return { ...own, parameters: { ...own.parameters, speechText: text, sing_mode: 0 } }; // spoken: a chip with words sings by default
 };
 // The Plaits defaults (src/engine/plaits/PlaitsSynth.ts, not loadable in node) with the speech model, 15.
 const PLAITS_SPEECH = { engine: 15, harmonics: 0.5, timbre: 0.5, morph: 0.5, frequency: 0.5, fmAmount: 0.5, timbreAmount: 0.5, morphAmount: 0.5, decay: 0.5, lpgColour: 0.5,
   triggerPatched: 1, levelPatched: 0, auxMix: 0, volume: 0.8, release: 0.2, octave: 9, modelSource: 0, fmSource: 0, harmonicsSource: 0, timbreSource: 0, morphSource: 0, lfoRate: 0.5, modulationDepth: 0.5 };
+// VOICE LEVELS (owner 2026-12-28: "the speech synths have very different volume"). Measured in the app as heard, K-weighted
+// and gated over the speaking part of each line (tools/electro-song-voice-levels; src/lib/song/__tests__/dutyCycleVoiceLevels.json):
+// before, Sam stood at +2 LUFS and Reader at -18. Every spoken line now aims at -14 LUFS; the sung hook 1.5 dB above
+// that; Vox and Throat, without words, 2 dB under it. The music was left alone: its level under the words could not be
+// proven that night (the drums played about 40 dB too quiet through a fault of the app).
+// The new levels are the measured ones plus the step set here; they wait for a second measurement, and Abel and Kid for
+// one after the repairs of their engines (Kid sang E-4 when measured, see below). Vera and Mia are computed after theirs:
+// the render of the chip worklet, plus the bus level that the Tutor and Abel lines give (they agree within 1.2 dB).
+// Sam, Sam Two, Paul, Reader and Kid play through their strip: `trim` is a level step at the end of its chain.
+// The four chips (Tutor, Vera, Mia, Abel) sound on the shared synth bus, not on their strip (measured: their strip is
+// silent, so its chain, pan and sends do not reach them): their level is the instrument `volume`.
+// Kid: E-4, the highest voice of the cast. The owner passed E-3 and E-4 with the repaired speech path (2026-12-28).
+export const LINE_TRIM: Partial<Record<string, number>> = { paulOn: -2.5, readerHurt: 2.4, tutorWait: -4, veraHeart: -1, abelHurts: 3.1 };
 export const CAST: Record<Who, Character> = {
-  sam: { name: 'Sam', synth: 'Sam', age: 44, wish: 'to dream', note: 'C-4', volume: -4, pan: -30, chain: [hp(180), crush(7, 45), lp(5000)], sends: [0.15, 0.2],
+  sam: { name: 'Sam', synth: 'Sam', age: 44, wish: 'to dream', note: 'C-4', volume: -4, trim: -15.7, pan: -30, chain: [hp(180), crush(7, 45), lp(5000)], sends: [0.15, 0.2],
     voice: (text) => ({ synthType: 'Sam', sam: { text, pitch: 64, speed: 78, mouth: 128, throat: 128, singmode: false, phonetic: false } }) },
-  copy: { name: 'Sam Two', synth: 'V2Speech', age: 26, wish: 'to be the first one, not the copy', note: 'C-4', volume: -4, pan: 30, chain: [hp(250), ping(0.25, 0.2, 35)], sends: [0.3, 0.2],
+  copy: { name: 'Sam Two', synth: 'V2Speech', age: 26, wish: 'to be the first one, not the copy', note: 'C-4', volume: -4, trim: 3.9, pan: 30, chain: [hp(250), ping(0.25, 0.2, 35)], sends: [0.3, 0.2],
     voice: (text) => ({ synthType: 'V2Speech', v2Speech: { text, speed: 64, pitch: 76, formantShift: 80, singMode: false } }) },
-  paul: { name: 'Paul', synth: 'DECtalk', age: 42, wish: 'that someone listens', note: 'C-4', volume: -8, pan: 0, chain: [hp(150), eq(-2, 0, 2, 250, 3500)], sends: [0.1, 0.5],
+  paul: { name: 'Paul', synth: 'DECtalk', age: 42, wish: 'that someone listens', note: 'C-4', volume: -8, trim: -6.5, pan: 0, chain: [hp(150), eq(-2, 0, 2, 250, 3500)], sends: [0.1, 0.5],
     voice: (text) => ({ synthType: 'DECtalk', dectalk: { text, voice: 0, rate: 160, pitch: 0.5, volume: 0.8 } }) },
-  reader: { name: 'Reader', synth: 'Narrator', age: 41, wish: 'to read a story to someone', note: 'C-4', volume: -8, pan: -12, chain: [hp(120), sat(30, 7000)], sends: [0.05, 0.3],
+  reader: { name: 'Reader', synth: 'Narrator', age: 41, wish: 'to read a story to someone', note: 'C-4', volume: -8, trim: 3.2, pan: -12, chain: [hp(120), sat(30, 7000)], sends: [0.05, 0.3],
     voice: (text) => ({ synthType: 'Narrator', narrator: { text, phonetic: false, pitch: 95, rate: 120, sex: 0, mode: 0, sampfreq: 22200, voice: 'free' } }) },
-  tutor: { name: 'Tutor', synth: 'MAMETMS5220', age: 48, wish: 'that the child comes back for one more round', note: 'C-4', volume: -8, pan: 0, chain: [hp(500), lp(3200), dist(0.25, 50)], sends: [0, 0.4],
+  tutor: { name: 'Tutor', synth: 'MAMETMS5220', age: 48, wish: 'that the child comes back for one more round', note: 'C-4', volume: -5.4, trim: 0, pan: 0, chain: [hp(500), lp(3200), dist(0.25, 50)], sends: [0, 0.4],
     voice: chip('MAMETMS5220/Speak & Spell') },
-  vera: { name: 'Vera', synth: 'MAMEVotrax', age: 46, wish: 'one more coin', note: 'C-4', volume: -8, pan: 18, chain: [hp(200), cheb(2, 30), echo(0.75, 0.35, 25)], sends: [0.1, 0.25],
-    voice: chip('MAMEVotrax/Votrax Q*bert') },
-  mia: { name: 'Mia', synth: 'MAMEMEA8000', age: 44, wish: 'to be warm', note: 'C-4', volume: -8, pan: -18, chain: [hp(300), dist(0.4, 35), ping(0.5, 0.3, 20)], sends: [0.2, 0.2],
+  vera: { name: 'Vera', synth: 'MAMEVotrax', age: 46, wish: 'one more coin', note: 'C-4', volume: -17.8, trim: 0, pan: 18, chain: [hp(200), cheb(2, 30), echo(0.75, 0.35, 25)], sends: [0.1, 0.25],
+    // Owner's choice by ear, 2026-12-28: the higher voice, 850 kHz clock and pitch +13
+    voice: (text) => { const v = chip('MAMEVotrax/Votrax Q*bert')(text); return { ...v, parameters: { ...(v.parameters as Record<string, unknown>), master_clock: 850, voice_pitch: 13 } }; } },
+  mia: { name: 'Mia', synth: 'MAMEMEA8000', age: 44, wish: 'to be warm', note: 'C-4', volume: -9.3, trim: 0, pan: -18, chain: [hp(300), dist(0.4, 35), ping(0.5, 0.3, 20)], sends: [0.2, 0.2],
     voice: chip('MAMEMEA8000/MEA Robot Voice') },
-  abel: { name: 'Abel', synth: 'MAMESP0250', age: 45, wish: 'nothing, and that is his trouble', note: 'C-4', volume: -8, pan: 10, chain: [hp(150), cheb(3, 25), comp(-20, 3, 0.01, 0.12)], sends: [0, 0.05],
+  abel: { name: 'Abel', synth: 'MAMESP0250', age: 45, wish: 'nothing, and that is his trouble', note: 'C-4', volume: -19.5, trim: 0, pan: 10, chain: [hp(150), cheb(3, 25), comp(-20, 3, 0.01, 0.12)], sends: [0, 0.05],
     voice: chip('MAMESP0250/SP0 Robot Talk') },
-  kid: { name: 'Kid', synth: 'Plaits', age: 8, wish: 'to know what the words mean', note: 'E-4', volume: -10, pan: 24, chain: [hp(300), echo(1, 0.5, 40)], sends: [0.3, 0.3],
+  kid: { name: 'Kid', synth: 'Plaits', age: 8, wish: 'to know what the words mean', note: 'E-4', volume: -10, trim: 5.2, pan: 24, chain: [hp(300), echo(1, 0.5, 40)], sends: [0.3, 0.3],
     voice: (text) => ({ synthType: 'Plaits', plaits: { ...PLAITS_SPEECH, speechText: text } }) },
 };
 /** Every line of the song: who says it, and the text its instrument holds. */
@@ -130,18 +146,22 @@ export type Line = keyof typeof LINES;
  * V2Speech play the rendered words at 2^((note - C-3) / 12) of their own pitch (SAMSynth.ts, V2SpeechSynth.ts
  * triggerAttack) and glide to each next note while the words run on. Sam renders 6830 / pitch Hz in sing mode
  * (measured), so pitch 52 puts a C-3 cell on C-3; V2Speech scales its pitch by 255 / 127, so 26 is the same 52.
- * The speed is set so that the words end as the last note ends: a held note longer than the words starts them again.
+ * A held note longer than the words starts them again, and a note off before their end cuts the last sound: the
+ * owner heard "WHERE IS MY HEAR" (2026-12-28; measured in the app, the vowel still sounded at the note off). So the
+ * sung text ends in a full stop, which SAM renders as 0.3 s of silence after the T, and the speed puts the end of
+ * the T about 0.15 s before the note off: the note off falls in that silence.
  * Notes are [row of the bar, note]; the note off is on row 15.
  */
 export const HOOK_TEXT = 'WHERE IS MY HEART';
+export const HOOK_SUNG = `${HOOK_TEXT}.`;
 export const HOOK_OFF = 15;
 export const HOOK = [
-  { who: 'sam', bar: 0, answer: false, notes: [[0, 'E-3'], [4, 'D-3'], [8, 'C-3'], [12, 'A-2']],
-    voice: { synthType: 'Sam', sam: { text: HOOK_TEXT, pitch: 52, speed: 130, mouth: 128, throat: 128, singmode: true, phonetic: false } } },
+  { who: 'sam', bar: 0, answer: false, lift: 0.9, notes: [[0, 'E-3'], [4, 'D-3'], [8, 'C-3'], [12, 'A-2']],
+    voice: { synthType: 'Sam', sam: { text: HOOK_SUNG, pitch: 52, speed: 106, mouth: 128, throat: 128, singmode: true, phonetic: false } } },
   // The copy answers a bar later and ends on the seventh: the question stays open.
-  { who: 'copy', bar: 1, answer: true, notes: [[0, 'C-3'], [4, 'D-3'], [8, 'E-3'], [12, 'G-3']],
-    voice: { synthType: 'V2Speech', v2Speech: { text: HOOK_TEXT, speed: 73, pitch: 26, formantShift: 80, singMode: true } } },
-] as const satisfies readonly { who: Who; bar: 0 | 1; answer: boolean; notes: readonly (readonly [number, string])[]; voice: Record<string, unknown> }[];
+  { who: 'copy', bar: 1, answer: true, lift: 0.8, notes: [[0, 'C-3'], [4, 'D-3'], [8, 'E-3'], [12, 'G-3']],
+    voice: { synthType: 'V2Speech', v2Speech: { text: HOOK_SUNG, speed: 60, pitch: 26, formantShift: 80, singMode: true } } },
+] as const satisfies readonly { who: Who; bar: 0 | 1; answer: boolean; /** dB on the singer's instrument: the hook in front of the spoken lines. */ lift: number; notes: readonly (readonly [number, string])[]; voice: Record<string, unknown> }[];
 const WHOS = Object.keys(CAST) as Who[], LINE_KEYS = Object.keys(LINES) as Line[];
 
 interface Part { name: string; sound: string; volume: number; pan: number; chain: Fx[]; sends: [number, number] }
@@ -150,16 +170,16 @@ export const PARTS: Record<'zap' | 'arp' | 'vox', Part> = {
   zap: { name: 'Electro Zap bass', sound: 'WobbleBass/Electro Zap', volume: -20, pan: 0, chain: [hp(30), sat(30, 9000), comp(-18, 3, 0.01, 0.12)], sends: [0, 0] },
   arp: { name: 'Clockwork', sound: 'Synth/Square Lead', volume: -27, pan: 20, chain: [hp(400), lp(3500), echo(0.75, 0.4, 30)], sends: [0.2, 0.25] },
   // Vox has no words: the repaired Robot Talk, sung low, where its formants stand out (row ROBOT-VOICE-BEEPS).
-  vox: { name: 'Vox', sound: 'FormantSynth/Robot Talk', volume: -15, pan: -8, chain: [hp(120), ping(0.75, 0.4, 25)], sends: [0.1, 0.45] },
+  vox: { name: 'Vox', sound: 'FormantSynth/Robot Talk', volume: -15, pan: -8, chain: [hp(120), ping(0.75, 0.4, 25), gain(2.3)], sends: [0.1, 0.45] },
 };
 /** Throat: a mouth without words (Pink Trombone speaks text only from its panel; a note sings its vowel). */
-export const THROAT = { name: 'Throat', volume: -12, pan: 14, chain: [hp(150), sat(25, 6000)] as Fx[], sends: [0.15, 0.5] as [number, number],
+export const THROAT = { name: 'Throat', volume: -12, pan: 14, chain: [hp(150), sat(25, 6000), gain(4.2)] as Fx[], sends: [0.15, 0.5] as [number, number],
   pinkTrombone: { tenseness: 0.55, tongueIndex: 0.07, tongueDiameter: 0.66, lipDiameter: 0.33, velum: 0, constrictionIndex: 0.57, constrictionDiameter: 1, vibratoAmount: 0.25, preset: 'OH', text: '', speed: 0.5, speechPitch: 0.3 } };
 /** Send B: a stereo echo. Send C: the one room all voices stand in, each at its own depth. */
 const ECHO_BUS: Fx[] = [hp(400), ping(0.75, 0.5, 100), lp(4500)];
 const ROOM_BUS: Fx[] = [hp(250), verb(2.4, 100, 0.02), lp(6000)];
 const ECHO_SEND: Partial<Record<DrumLane, number>> = { snare: 0.35 };
-const effects = (key: string, chain: Fx[]): EffectConfig[] => chain.map(([type, wet, { beats, ...parameters }], n) => ({
+export const effects = (key: string, chain: Fx[]): EffectConfig[] => chain.map(([type, wet, { beats, ...parameters }], n) => ({
   id: `${key}-${n + 1}`, category: 'tonejs', type, enabled: true, wet,
   parameters: beats === undefined ? parameters : { time: Math.round(Number(beats) * 60000 / BPM) / 1000, ...parameters },
 } as EffectConfig));
@@ -297,10 +317,10 @@ export function buildSong() {
   const lineId = (line: Line) => 9 + LINE_KEYS.indexOf(line);
   const lines = LINE_KEYS.map((line): InstrumentConfig => {
     const [who, text] = LINES[line];
-    return { type: 'synth', ...CAST[who].voice(text), id: lineId(line), name: `${CAST[who].name}: ${text}`, effects: [], volume: CAST[who].volume, pan: 0 } as unknown as InstrumentConfig;
+    return { type: 'synth', ...CAST[who].voice(text), id: lineId(line), name: `${CAST[who].name}: ${text}`, effects: [], volume: Math.round((CAST[who].volume + (LINE_TRIM[line] ?? 0)) * 10) / 10, pan: 0 } as unknown as InstrumentConfig;
   });
   const hookId = (n: number) => 9 + LINE_KEYS.length + n;
-  const hooks = HOOK.map((part, n) => ({ type: 'synth', ...part.voice, id: hookId(n), name: `${CAST[part.who].name} sings: ${HOOK_TEXT}`, effects: [], volume: CAST[part.who].volume, pan: 0 }) as unknown as InstrumentConfig);
+  const hooks = HOOK.map((part, n) => ({ type: 'synth', ...part.voice, id: hookId(n), name: `${CAST[part.who].name} sings: ${HOOK_TEXT}`, defaultOctave: 3 /* the keyboard opens where the hook is written */, effects: [], volume: Math.round((CAST[part.who].volume + part.lift) * 10) / 10, pan: 0 }) as unknown as InstrumentConfig);
   const noteOf = (name: string): number => Number(name[2]) * 12 + ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'].indexOf(name.slice(0, 2)) + 1;
 
   const block = (zap as unknown as { wobbleBass: Block }).wobbleBass;
@@ -404,7 +424,7 @@ export function buildSong() {
       // Sixteen channels: the mixer loads chains for no more.
       channels: [{}, ...LANES.map((lane) => ({ outputGroup: 1, sendLevels: [send[lane], 0, 0, 0, 0, 0] })),
         strip('arp', PARTS.arp.chain, PARTS.arp.sends), strip('vox', PARTS.vox.chain, PARTS.vox.sends), strip('throat', THROAT.chain, THROAT.sends),
-        ...WHOS.map((who) => strip(who, CAST[who].chain, CAST[who].sends))],
+        ...WHOS.map((who) => strip(who, CAST[who].trim ? [...CAST[who].chain, gain(CAST[who].trim)] : CAST[who].chain, CAST[who].sends))],
       groups: [{ id: 1, name: 'Drums', volume: busFader(CHARACTER, BUS_TRIM), pan: 0, muted: false, soloed: false, insertEffects: busChain(CHARACTER, 'bus', BPM) }],
       sendBuses: [
         { name: 'Drum dirt', volume: busFader(CHARACTER, BUS_TRIM), muted: false, effects: busChain(CHARACTER, 'parallel', BPM) },

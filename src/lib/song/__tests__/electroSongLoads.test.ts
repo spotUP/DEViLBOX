@@ -17,7 +17,7 @@ import { toneParameterEdit } from '@/engine/tone/toneParameterPath';
 import SamJs from '@engine/sam/samjs';
 import { renderNarrator } from '@/engine/narrator/narratorRender';
 import type { EffectConfig, InstrumentConfig } from '@/types/instrument';
-import { buildSong, BPM, CAST, LINES, LINE_ROWS, NAME, PARTS, SECTIONS, SLOT_ROWS, THROAT, type Who, HOOK, HOOK_TEXT, HOOK_OFF, TUTOR_ROM_WORDS } from '../../../../tools/build-electro-song';
+import { buildSong, BPM, CAST, LINES, LINE_ROWS, NAME, PARTS, SECTIONS, SLOT_ROWS, THROAT, type Who, HOOK, HOOK_SUNG, HOOK_OFF, TUTOR_ROM_WORDS } from '../../../../tools/build-electro-song';
 
 const SONGS = join(process.cwd(), 'public/data/songs/devilbox');
 const raw = (file: string): ReturnType<typeof buildSong> => {
@@ -170,7 +170,7 @@ describe('Duty Cycle.dbx', () => {
       const v2 = instrument.v2Speech;
       const voice = v2 ? { pitch: Math.round(v2.pitch / 127 * 255), speed: Math.round(v2.speed / 127 * 255), mouth: Math.round(128 + (v2.formantShift - 64) / 64 * 50), throat: Math.round(128 - (v2.formantShift - 64) / 64 * 50), singmode: v2.singMode, phonetic: false } : instrument.sam!;
       expect(voice.singmode, instrument.name).toBe(true);
-      const pcm = new (SamJs as unknown as new (o: object) => { buf32(text: string, phonetic: boolean): Float32Array })(voice).buf32(HOOK_TEXT, false);
+      const pcm = new (SamJs as unknown as new (o: object) => { buf32(text: string, phonetic: boolean): Float32Array })(voice).buf32(HOOK_SUNG, false);
       // A C-3 cell plays the words as rendered; every other cell at an exact ratio of that.
       const cents = 1200 * Math.log2(pitchOf(pcm) / C3);
       expect(Math.abs(cents), `${instrument.name}: cents off its cell`).toBeLessThan(30);
@@ -181,8 +181,13 @@ describe('Duty Cycle.dbx', () => {
       const used = part.notes.reduce((sum, [row], k) => sum + ((part.notes[k + 1]?.[0] ?? HOOK_OFF) - row) * rowSeconds * 2 ** ((cells[k].note - C3_CELL) / 12), 0);
       const words = pcm.length / RATE;
       report.push(`${instrument.name}: C-3 cell sounds ${cents.toFixed(0)} cents from C-3; words ${words.toFixed(2)} s, the notes use ${used.toFixed(2)} s of them`);
-      expect(words, `${instrument.name}: words start again inside the bar`).toBeGreaterThanOrEqual(used);
-      expect(words - used, `${instrument.name}: words cut short`).toBeLessThan(0.4);
+      // The last sound, the T of HEART, ends before the note off, which falls in the silence after it (owner 2026-12-28: "WHERE IS MY HEAR").
+      let last = pcm.length - 1;
+      while (last > 0 && Math.abs(pcm[last]) < 0.01) last--;
+      const spoken = last / RATE;
+      report.push(`${instrument.name}: the T ends at ${spoken.toFixed(2)} s`);
+      expect(used - spoken, `${instrument.name}: the note off cuts the last sound`).toBeGreaterThan(0.1);
+      expect(words - used, `${instrument.name}: words start again inside the bar`).toBeGreaterThan(0.1);
     });
     console.log(report.join('\n'));
   });
