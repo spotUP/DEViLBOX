@@ -363,6 +363,8 @@ export interface InstrumentConfig {
   fm1amb?: import('../../engine/fm1amb/fm1ambParams').Fm1AmbConfig;
   upRoughTing?: import('../../engine/upRoughTing/upRoughTingParams').UpRoughTingConfig;
   chordism?: import('../../engine/chordism/chordismParams').ChordismConfig;
+  /** Every lemus machine; which one follows from the synth type */
+  lemus?: import('../../engine/lemus/lemusMachines').LemusConfig;
   monk?: import('../../engine/monk/monkParams').MonkConfig;
   amsynth?: import('../../engine/amsynth/AMSynthSynth').AMSynthConfig;
   raffo?: import('../../engine/raffo/RaffoSynth').RaffoSynthConfig;

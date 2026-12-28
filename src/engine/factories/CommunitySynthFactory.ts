@@ -57,6 +57,8 @@ import { MiniTone303Synth } from '../minitone303/MiniTone303Synth';
 import { Atek303Synth } from '../atek303/Atek303Synth';
 import { UpRoughTingSynth } from '../upRoughTing/UpRoughTingSynth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
+import { LemusSynth } from '../lemus/LemusSynth';
+import type { LemusSynthType } from '../lemus/lemusMachines';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
 import { DubplateSynth } from '../dubplate/DubplateSynth';
@@ -1018,6 +1020,15 @@ export function createAtek303(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createUpRoughTing(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new UpRoughTingSynth(config.upRoughTing || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('UpRoughTing', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create a synth of the lemus project (WASM; one module per instrument). The machine follows from the synth type.
+ */
+export function createLemus(config: InstrumentConfig & { synthType: LemusSynthType }): Tone.ToneAudioNode {
+  const synth = new LemusSynth(config.lemus, config.synthType);
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume(config.synthType, config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

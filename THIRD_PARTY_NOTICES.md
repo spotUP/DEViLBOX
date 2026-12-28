@@ -7,7 +7,8 @@ Copyright (C) 2025-2026 spotUP
 
 DEViLBOX incorporates code, libraries, and assets from many open-source projects.
 This document gives credit to their authors and lists applicable licenses.
-All third-party components are compatible with GPL-3.0-or-later.
+All third-party components are compatible with GPL-3.0-or-later. Components under AGPL-3.0 combine with it under version 3
+(section 13 of both licenses): the combined work must offer its complete source to users over a network.
 
 ---
 
@@ -151,6 +152,12 @@ All third-party components are compatible with GPL-3.0-or-later.
 - **Source:** retromulator / openWurliLib
 - **License:** GPL-3.0
 - **Used for:** Wurlitzer electric piano emulation (TypeScript port)
+
+### lemus (Pro-One)
+- **Author:** the lemus project
+- **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied unchanged into `lemus-wasm/upstream/`)
+- **License:** AGPL-3.0 (`lemus-wasm/upstream/LICENSE`)
+- **Used for:** Pro-One circuit emulation (compiled to WASM). Not affiliated with Sequential.
 
 ### Pink Trombone
 - **Author:** Neil Thapen

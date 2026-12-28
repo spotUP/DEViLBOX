@@ -59,6 +59,7 @@ robhubbard-wasm/build/
 klystrack-wasm/build/
 gearmulator-wasm/build/
 gearmulator-wasm/build-native/
+lemus-wasm/build-native/
 public/rdpiano/roms/
 public/onnx-wasm/
 

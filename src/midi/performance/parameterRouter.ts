@@ -354,8 +354,8 @@ function routeSid303Parameter(key: string, value: number): void {
 }
 
 /**
- * A knob of a synth whose config is one integer table (`params[]`): DUB-1 (`fm1dub.<index>`, ranges from
- * the shipped wasm's own table), AMB-1 (`fm1amb.<index>`, likewise), Chordism (`chordism.<key>`, CHORDISM_PARAMS) and Monk (`monk.<key>`, MONK_PARAMS).
+ * A knob of a synth whose config is one table (`params[]`, whole numbers unless the row says `continuous`): DUB-1 (`fm1dub.<index>`, ranges from
+ * the shipped wasm's own table), AMB-1 (`fm1amb.<index>`, likewise), Chordism (`chordism.<key>`, CHORDISM_PARAMS), Monk (`monk.<key>`, MONK_PARAMS) and the lemus machines (`lemus.<key>`, LEMUS_MACHINES by synth type).
  * The value goes through the store only; the store's fm1dub/chordism/monk update path applies it to the engine, so the synth never sees a
  * normalized 0..1 in its integer set().
  */
@@ -623,7 +623,7 @@ function routeAmigaHybridKnob(key: string, normalized: number, instrumentId?: nu
 
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
-  const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk';
+  const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk' | 'lemus';
   const field = param.slice(dot + 1);
   const ranges = configKey === 'fm1dub'
     ? import('@/engine/fm1dub/fm1dubWasm').then(m => m.loadFm1DubWasmData()).then(d => ({ index: Number(field), defs: d.params }))
@@ -637,6 +637,12 @@ function routeParamTableKnob(param: string, normalized: number, instrumentId?: n
     ? import('@/engine/fm1amb/fm1ambWasm').then(m => m.loadFm1AmbWasmData()).then(d => ({ index: Number(field), defs: d.params }))
     : configKey === 'monk'
     ? import('@/engine/monk/monkParams').then(m => ({ index: m.monkParamIndex(field), defs: m.MONK_PARAMS }))
+    : configKey === 'lemus'
+    ? import('@/engine/lemus/lemusMachines').then(m => {
+      const store = useInstrumentStore.getState();
+      const defs = m.lemusMachineOf(store.instruments.find(i => i.id === (instrumentId ?? store.currentInstrumentId))?.synthType)?.params ?? [];
+      return { index: defs.findIndex(d => d.key === field), defs };
+    })
     : import('@/engine/chordism/chordismParams').then(m => ({ index: m.CHORDISM_PARAMS.findIndex(d => d.key === field), defs: m.CHORDISM_PARAMS }));
   void ranges.then(({ index, defs }) => {
     const def = defs[index];
@@ -651,7 +657,8 @@ function routeParamTableKnob(param: string, normalized: number, instrumentId?: n
     const params = [...(pending?.params ?? current?.params ?? [])];
     for (let i = params.length; i <= index; i++) params[i] = defs[i]?.def ?? 0;
     const n = Math.min(1, Math.max(0, normalized));
-    params[index] = Math.round(def.min + n * (def.max - def.min));
+    const value = def.min + n * (def.max - def.min);
+    params[index] = 'continuous' in def && def.continuous ? value : Math.round(value);
     scheduleConfigUpdate(id, { [configKey]: { ...current, ...pending, params } });
   });
 }
@@ -1730,8 +1737,8 @@ export function routeParameterToEngine(
     return;
   }
 
-  // DUB-1, Chordism and Monk knobs: `fm1dub.<index>` / `chordism.<key>` / `monk.<key>` into the engine's integer param table.
-  if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('kwasub.') || param.startsWith('loafbreaker.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
+  // DUB-1, Chordism, Monk and lemus knobs: `fm1dub.<index>` / `chordism.<key>` / `monk.<key>` / `lemus.<key>` into the engine's param table.
+  if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('kwasub.') || param.startsWith('loafbreaker.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('lemus.') || param.startsWith('monk.')) {
     routeParamTableKnob(param, normalizedValue, instrumentId);
     return;
   }

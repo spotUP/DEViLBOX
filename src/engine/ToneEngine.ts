@@ -2259,7 +2259,7 @@ export class ToneEngine {
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
       'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular', 'VoodooWasmSynth', 'MusicMakerSynth', 'MusicAssemblerSynth', 'T0astWasmSynth', 'BeRoTrackerWasmSynth', 'RobHubbardSTSynth',
       // Zynthian WASM synths — shared instances
-      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
+      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'LemusProOne', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
       'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
       'ZynAddSubFX', 'Monique', 'VL1',
       'DX7', 'OPL3', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909',
@@ -2923,6 +2923,7 @@ export class ToneEngine {
       case 'MiniTone303':
       case 'Atek303':
       case 'UpRoughTing':
+      case 'LemusProOne':
       case 'Chordism':
       case 'Monk':
       case 'Fm1Amb':
@@ -3926,7 +3927,7 @@ export class ToneEngine {
     'SuperSaw', 'PolySynth', 'Organ', 'ChipSynth', 'PWMSynth',
     'StringMachine', 'FormantSynth', 'Wavetable', 'WobbleBass',
     // Zynthian WASM synths (polyphony handled internally by WASM)
-    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'ToneAM',
+    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'LemusProOne', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'ToneAM',
     'Amsynth', 'RaffoSynth', 'CalfMono', 'SetBfree', 'SynthV1',
     'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
     'ZynAddSubFX', 'Monique', 'VL1',

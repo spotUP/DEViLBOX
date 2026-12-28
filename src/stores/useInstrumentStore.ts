@@ -809,7 +809,7 @@ export function routeEngineUpdate(
 
   // Zynthian WASM synths — all use DevilboxSynth.applyConfig() pattern
   const zynthianConfigMap: Record<string, string> = {
-    MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Plaits: 'plaits', Elements: 'elements', Rings: 'rings', Lace: 'lace', VibeHost: 'vibeHost', Tulle: 'tulle', Bass303: 'bass303', DfdAcid: 'dfdAcid', MiniTone303: 'miniTone303', Atek303: 'atek303', UpRoughTing: 'upRoughTing', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate', KWasub: 'kwasub', LoafBreaker: 'loafbreaker',
+    MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Plaits: 'plaits', Elements: 'elements', Rings: 'rings', Lace: 'lace', VibeHost: 'vibeHost', Tulle: 'tulle', Bass303: 'bass303', DfdAcid: 'dfdAcid', MiniTone303: 'miniTone303', Atek303: 'atek303', UpRoughTing: 'upRoughTing', LemusProOne: 'lemus', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate', KWasub: 'kwasub', LoafBreaker: 'loafbreaker',
     Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
     SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
     TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
@@ -1263,6 +1263,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         updates.bass303 || updates.dfdAcid || updates.miniTone303 || updates.atek303 ||
         updates.upRoughTing ||
         updates.chordism ||
+        updates.lemus ||
         updates.monk ||
         updates.fm1dub ||
         updates.dubplate ||
@@ -1428,7 +1429,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         // full WASM rebuild. Only invalidate when synthType actually changes or preset loads.
         const updatedInst = get().instruments.find((inst) => inst.id === id);
         const applyConfigSynthTypes = [
-          'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'UpRoughTing', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
+          'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'UpRoughTing', 'LemusProOne', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
           'SetBfree', 'SynthV1', 'Monique', 'VL1', 'TalNoizeMaker', 'Aeolus',
           'FluidSynth', 'Sfizz',
           'TunefishSynth', 'OidosSynth', 'WaveSabreSynth', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'OPL3', 'DX7',

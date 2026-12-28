@@ -34,7 +34,7 @@ describe('a parameter the instrument does not store', () => {
     ['chordism/Chordism', '_chordism_set_param'], ['dubplate/Dubplate', '_dubplate_set_param'],
     ['fm1amb/Fm1Amb', '_fm1amb_set_param'], ['fm1dub/Fm1Dub', '_fm1dub_set_param'],
     ['kwasub/KWasub', '_kwasub_set_param'], ['loafbreaker/LoafBreaker', '_loafbreaker_set_param'],
-    ['monk/Monk', '_monk_set_param'],
+    ['monk/Monk', '_monk_set_param'], ['lemus/Lemus', '_lemus_set_param'],
   ])('is left at the engine default by %s', async (file, setter) => {
     const processor = await processorOf(`${file}.worklet.js`);
     const set: Array<[number, number]> = [];

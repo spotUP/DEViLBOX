@@ -75,6 +75,8 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // Measured 2026-12-27: the core keeps one pad 6 dB under full scale, so at 0 a loop left at -26 LUFS / -18 dBFS peak,
   // 15 dB under the same loop in the Sampler. +10 is the Sampler's own offset; the core's soft limit keeps the peak at -2 dBFS.
   'UpRoughTing': 10,
+  // Measured 2026-12-28 (proone.wasm in node, 48 kHz, C3 held 2 s): Default -18.3 dBFS RMS, peak -10.9. +1.7 puts it on Braids' -16.6.
+  'LemusProOne': 1.7,
   'Chordism': 4,         // Estimate, not measured: phase 1a smoke run gave Init -19.4 dBFS RMS (other presets -28 to -39) against Braids' -12.6 - 4
   'Monk': 8,             // Measured (monk host test, Jerry at A3): -20.4 dBFS RMS against Braids' -12.6
   'MdaDX10': 4,          // Initial estimate

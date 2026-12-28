@@ -13,6 +13,7 @@ import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
 import { BRAIDS_MODEL_NAMES, BRAIDS_SETTINGS, BRAIDS_SOURCE_NAMES, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import { ELEMENTS_MODEL_NAMES, ELEMENTS_SOURCE_NAMES } from '@/engine/elements/ElementsSynth';
+import { LEMUS_MACHINES, type LemusMachine } from '@/engine/lemus/lemusMachines';
 import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES, RINGS_SOURCE_NAMES } from '@/engine/rings/RingsSynth';
 import {
   TR808_NKS_PARAMETERS, TR909_NKS_PARAMETERS,
@@ -1055,6 +1056,28 @@ export const MONK_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// LEMUS (every machine's page is its own table; ids match the router's `lemus.<key>`, normalized onto the control's range)
+// ============================================================================
+const LEMUS_NKS_SECTIONS: Record<string, NKSSection> = {
+  Mixer: NKSSection.MIXER, Filter: NKSSection.FILTER, 'Filter Envelope': NKSSection.ENVELOPE, 'Amplifier Envelope': NKSSection.ENVELOPE,
+  LFO: NKSSection.LFO, Modulation: NKSSection.MODULATION, 'Sequencer and Arpeggiator': NKSSection.SEQUENCER, Output: NKSSection.OUTPUT,
+};
+const LEMUS_CC: Record<string, number> = { mod_wheel: 1, resonance: 71, amp_r: 72, amp_a: 73, cutoff: 74 };
+const lemusKnobPage = (machine: LemusMachine): NKSParameter[] => machine.params.map((p, i) => ({
+  id: `lemus.${p.key}`,
+  name: p.name,
+  section: LEMUS_NKS_SECTIONS[p.section] ?? NKSSection.SYNTHESIS,
+  type: NKSParameterType.FLOAT,
+  min: 0,
+  max: 1,
+  defaultValue: (p.def - p.min) / (p.max - p.min),
+  page: Math.floor(i / 8),
+  index: i % 8,
+  ...(p.key in LEMUS_CC && { ccNumber: LEMUS_CC[p.key] }),
+  isAutomatable: true,
+}));
+
+// ============================================================================
 // CHORDISM (chord synth; ids match the router's `chordism.<key>`, normalized onto the CHORDISM_PARAMS integer range)
 // ============================================================================
 export const CHORDISM_NKS_PARAMETERS: NKSParameter[] = [
@@ -1740,6 +1763,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Rings': RINGS_NKS_PARAMETERS,
   'Lace': LACE_NKS_PARAMETERS,
   'Monk': MONK_NKS_PARAMETERS,
+  'LemusProOne': lemusKnobPage(LEMUS_MACHINES.LemusProOne),
   'Chordism': CHORDISM_NKS_PARAMETERS,
   'Tulle': TULLE_NKS_PARAMETERS,
   'Bass303': BASS303_NKS_PARAMETERS,

@@ -112,6 +112,7 @@ import {
   createAtek303,
   createUpRoughTing,
   createChordism,
+  createLemus,
   createMonk,
   createFm1Dub,
   createDubplate,
@@ -450,6 +451,10 @@ export class InstrumentFactory {
       case 'UpRoughTing':
         instrument = createUpRoughTing(config);
         break;
+      case 'LemusProOne':
+        instrument = createLemus({ ...config, synthType: config.synthType });
+        break;
+
       case 'Chordism':
         instrument = createChordism(config);
         break;

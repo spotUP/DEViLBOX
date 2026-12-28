@@ -309,6 +309,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Drum',
     color: 'text-accent-highlight',
   },
+  LemusProOne: {
+    type: 'LemusProOne',
+    categories: ['juce-synths'],
+    name: 'Pro-One (Analog Mono Synth)',
+    shortName: 'Pro-One',
+    description: 'Circuit emulation of the Pro-One by the lemus project (AGPL-3.0): two oscillators, resonant filter, modulation matrix, arpeggiator, two-sequence memory. Not affiliated with Sequential.',
+    bestFor: ['Bass', 'Leads', 'Sync sweeps', 'Sequences'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   Chordism: {
     type: 'Chordism',
     categories: ['open-firmware'],
