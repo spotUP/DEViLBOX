@@ -156,7 +156,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && dismissible) {
+        // The sheet is the topmost thing: Escape ends here and does not go on to close what lies under it
+        // (the instrument editor closed together with its list sheet).
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -181,8 +184,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       }
     };
 
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    // On the document, not the window: after a field inside the sheet had its say (Escape ends a rename there), and
+    // before the window listener of a dialog underneath.
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
   }, [isOpen, dismissible, onClose]);
 
   if (!isOpen) return null;
