@@ -65,7 +65,8 @@ describe('mixer panel', () => {
   it('opens the effect window of the strip that was clicked', () => {
     render(<MixerDock />);
     fireEvent.click(screen.getAllByRole('button', { name: /^Send F, effects 1: Empty$/ })[0]);
-    expect(screen.getByText('Send F effects')).toBeTruthy();
+    // the one effects editor, opened on that strip
+    expect(screen.getByTitle(/^Choose the chain to edit/).textContent).toBe('Send F');
   });
 
   it('says why inserts are not available and disables them', () => {

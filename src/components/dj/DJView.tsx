@@ -307,7 +307,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   useDJKeyboardHandler();
 
   // ── Sync master FX presets to DJ mixer ──────────────────────────────────
-  // When user selects an FX preset via DJFxQuickPresets or MasterEffectsModal,
+  // When user selects an FX preset via DJFxQuickPresets or EffectsEditor,
   // useAudioStore.masterEffects updates. We watch that and rebuild the DJ mixer's
   // FX chain (inserted between masterGain and limiter).
   const masterEffects = useAudioStore((s) => s.masterEffects);
@@ -344,7 +344,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   //   (c) a mid-session cloud restore of the playlist re-apply them as if
   //       they were user-curated.
   // Only manually-applied master FX (from DJFxQuickPresets /
-  // MasterEffectsModal — no persong- prefix) should persist to the playlist.
+  // EffectsEditor — no persong- prefix) should persist to the playlist.
   const activePlaylistId = useDJPlaylistStore((s) => s.activePlaylistId);
   useEffect(() => {
     if (!activePlaylistId) return;

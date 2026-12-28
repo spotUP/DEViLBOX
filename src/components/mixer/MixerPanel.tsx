@@ -15,7 +15,7 @@ import { Fader } from '@components/controls/Fader';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
-import { ChannelInsertEffectsModal } from '@components/effects/ChannelInsertEffectsModal';
+import { EffectsEditor } from '@components/effects/EffectsEditor';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useChannelIsolation, useFaderReachesSamples } from '@/hooks/useChannelIsolation';
@@ -331,7 +331,7 @@ export const MixerPanel: React.FC = () => {
           <MasterStrip meters={meters} />
         </div>
       </div>
-      {chain && <ChannelInsertEffectsModal isOpen onClose={() => setChain(null)} target={chain} />}
+      {chain && <EffectsEditor isOpen onClose={() => setChain(null)} target={chain} />}
     </div>
   );
 };

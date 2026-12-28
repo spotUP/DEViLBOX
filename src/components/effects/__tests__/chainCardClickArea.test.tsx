@@ -9,7 +9,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, screen } from '@testing-library/react';
 import { DndContext } from '@dnd-kit/core';
 import { SortableContext } from '@dnd-kit/sortable';
-import { SortableEffectItem } from '../MasterEffectsModal';
+import { SortableEffectItem } from '../EffectChainCard';
 
 afterEach(cleanup);
 
@@ -82,7 +82,7 @@ describe('master chain card on an engine that cannot isolate channels', () => {
     );
     const button = screen.getByTitle('Channel 2') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect((screen.getByText('NO DRUMS') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText('No drums') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);
     expect(onChannelSelect).not.toHaveBeenCalled();
     expect(screen.getByText('The playing engine mixes all channels together.')).toBeTruthy();
