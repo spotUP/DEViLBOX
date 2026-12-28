@@ -107,7 +107,7 @@ const ExportDialog = lazy(() => import('@lib/export/ExportDialog').then(m => ({ 
 // Not React.lazy: that suspends on first render even when preloaded, and React
 // then delays the reveal 300 ms (see lazyNoSuspend).
 const EditInstrumentModal = lazyNoSuspend(() => import('@components/instruments/EditInstrumentModal').then(m => ({ default: m.EditInstrumentModal })));
-const MasterEffectsModal = lazy(() => import('@components/effects').then(m => ({ default: m.MasterEffectsModal })));
+const EffectsEditor = lazy(() => import('@components/effects').then(m => ({ default: m.EffectsEditor })));
 const InstrumentEffectsModal = lazy(() => import('@components/effects').then(m => ({ default: m.InstrumentEffectsModal })));
 const EffectParameterEditor = lazy(() => import('@components/effects').then(m => ({ default: m.EffectParameterEditor })));
 const TD3PatternDialog = lazy(() => import('@components/midi/TD3PatternDialog').then(m => ({ default: m.TD3PatternDialog })));
@@ -1129,7 +1129,7 @@ function App() {
         {modalOpen === 'help' && <HelpModal isOpen={true} onClose={closeModal} initialTab={(modalData?.initialTab as any) || 'shortcuts'} />}
         {modalOpen === 'export' && <ExportDialog isOpen={true} onClose={closeModal} />}
         {modalOpen === 'instruments' && <EditInstrumentModal isOpen={true} onClose={closeModal} />}
-        {modalOpen === 'masterFx' && <MasterEffectsModal isOpen={true} onClose={closeModal} />}
+        {modalOpen === 'masterFx' && <EffectsEditor isOpen={true} onClose={closeModal} />}
         {modalOpen === 'instrumentFx' && <InstrumentEffectsModal isOpen={true} onClose={closeModal} />}
         {showTD3Pattern && <TD3PatternDialog isOpen={showTD3Pattern} onClose={closePatternDialog} />}
         {modalOpen === 'drumpads' && <DrumPadManager onClose={closeModal} />}
@@ -1271,7 +1271,7 @@ function App() {
             width={1000}
             height={800}
           >
-            <MasterEffectsModal isOpen={true} onClose={() => setPanelPoppedOut('master-effects', false)} />
+            <EffectsEditor isOpen={true} onClose={() => setPanelPoppedOut('master-effects', false)} />
           </PopOutWindow>
         </Suspense>
       )}

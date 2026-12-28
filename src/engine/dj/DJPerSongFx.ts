@@ -14,7 +14,7 @@
  * experiences as "some FX is active when I play the songs". We detect our
  * own per-song chains by the "persong-" id prefix and clear only those,
  * leaving manually-applied master FX (DJ FX presets button,
- * MasterEffectsModal, cloud-restored environment) alone.
+ * EffectsEditor, cloud-restored environment) alone.
  */
 
 import { FX_PRESETS } from '@/constants/fxPresets';
@@ -39,7 +39,7 @@ export const DJ_FX_PRESETS = [
 
 /** Our per-song FX apply path tags every effect id with this prefix so a
  *  later track-load can tell "I put this chain here" from "user picked this
- *  via DJFxQuickPresets / MasterEffectsModal". */
+ *  via DJFxQuickPresets / EffectsEditor". */
 const PER_SONG_ID_PREFIX = 'persong-';
 
 /** Apply (or clear) the per-song master FX override for the given track.

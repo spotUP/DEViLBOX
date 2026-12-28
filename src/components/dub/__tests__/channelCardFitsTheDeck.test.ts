@@ -35,7 +35,7 @@ describe('the channel card fits the deck', () => {
   it('keeps the ops at full size — the deck grew instead ("let the dub deck be taller")', () => {
     const cards = DECK.match(/moveButtonProps\(op\.color, active, 'w-full text-center', 'md', op\.moveId\)/g) ?? [];
     expect(cards.length, 'the shared op panel').toBe(1);
-    expect(DECK).toContain('max-h-[75cqh]');
+    expect(DECK, 'the cap every bottom panel shares').toContain("py-1 ' + BOTTOM_PANEL_MAX_HEIGHT");
   });
 
   /**

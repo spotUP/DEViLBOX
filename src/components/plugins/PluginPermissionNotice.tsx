@@ -25,7 +25,7 @@ export const PluginPermissionNotice: React.FC<PluginPermissionNoticeProps> = ({ 
             : `This plugin comes from another server and needs your permission first. ${meanwhile}`}
         </p>
         {address.kind !== 'refused' && (
-          <Button variant="default" size="sm" onClick={() => usePluginPermissionStore.getState().decide(moduleUrl)}>
+          <Button variant="default" size="sm" className="[@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:px-4" onClick={() => usePluginPermissionStore.getState().decide(moduleUrl)}>
             Review Plugin
           </Button>
         )}

@@ -39,16 +39,17 @@ describe('Instrument FX panel (hideHeader, as in the instrument editor)', () => 
   });
 });
 
-describe('Instrument FX modal (the Master Effects editor pointed at the instrument)', () => {
+describe('Instrument FX modal (the effects editor opened on the instrument)', () => {
   it('adding 3 effects through its browser leaves 3 in the instrument chain, with no channel scope', () => {
     render(<InstrumentEffectsModal isOpen onClose={() => {}} />);
     for (const label of ['Compressor', 'Reverb', 'Compressor']) {
+      fireEvent.click(screen.getByRole('button', { name: 'Add effect' }));
       const buttons = screen.getAllByTitle(`Add ${label}`) as HTMLButtonElement[];
       fireEvent.click(buttons[buttons.length - 1]);
     }
     const types = useInstrumentStore.getState().instruments[0].effects.map((fx) => fx.type);
     expect(types).toEqual(['Compressor', 'Reverb', 'Compressor']);
-    expect(screen.getByText('Effect Chain')).toBeTruthy();
+    expect(screen.getByText('Chain')).toBeTruthy();
     expect(screen.queryByText('Apply to')).toBeNull();
   });
 });

@@ -103,6 +103,16 @@ export const PanelBarButtons: React.FC = () => {
   return <WindowButtons id={controls.id} onPopOut={controls.onPopOut} onHide={controls.onHide} className="items-center" />;
 };
 
+/**
+ * Claims the window buttons and draws none: for a panel that is closed but stays mounted (the Dub Deck owns the bus
+ * wiring). Without it the closed deck kept a 27px row of three buttons under the pattern, and over the open Mixer.
+ */
+export const ClaimPanelButtons: React.FC = () => {
+  const claim = useContext(PanelControlsContext)?.claim;
+  useLayoutEffect(() => claim?.(), [claim]);
+  return null;
+};
+
 export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, claimed, onHome, onPopOut, onClose, onHide }) => {
   if (!moved) {
     if (claimed) return null;

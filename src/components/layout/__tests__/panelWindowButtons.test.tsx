@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { DockHost } from '@components/layout/dock/DockHost';
-import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
+import { ClaimPanelButtons, PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { setPanelPoppedOut, useDockLayoutStore } from '@stores/useDockLayoutStore';
 
@@ -64,6 +64,14 @@ describe('window buttons of a panel at home', () => {
       expect(buttons).toHaveLength(1);
       expect(screen.getByTestId('bar').contains(buttons[0])).toBe(true);
     }
+  });
+
+  it('a closed panel that stays mounted draws no button row', () => {
+    // Measured 2026-12-28: the closed Dub Deck kept a 27px row of three buttons under the pattern and over the Mixer.
+    scopes(<div data-testid="closed"><ClaimPanelButtons /></div>);
+    expect(screen.getByTestId('closed')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.querySelector('[data-dock-buttons]')).toBeNull();
   });
 
   it('a moved panel has no box of its own and keeps one group in its header row', () => {

@@ -230,14 +230,17 @@ describe('touch sizes and tablet columns', () => {
   const css = readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const selectors = (declaration: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, selector, body]) => selector.includes('instrument-touch') && body.includes(declaration)).map((m) => m[1].trim());
-  // happy-dom reads `:not(:is(a, b) *)` wrongly, so "not inside a or b" is asked with closest().
-  const outside = /:not\(:is\(([^)]*)\) \*\)/;
-  const hit = (el: Element, declaration: string) => selectors(declaration).some((selector) =>
-    el.matches(selector.replace(outside, '')) && !(outside.test(selector) && el.parentElement!.closest(outside.exec(selector)![1])));
+  // happy-dom reads `:not(:is(a, b) *, c)` wrongly, so "not inside a or b" is asked with closest() and "not c" with matches().
+  const outside = /:not\(:is\(([^)]*)\) \*(?:, ([^)]*))?\)/;
+  const hit = (el: Element, declaration: string) => selectors(declaration).some((selector) => {
+    if (!el.matches(selector.replace(outside, ''))) return false;
+    const [, around, self] = outside.exec(selector) ?? [];
+    return !(around && el.parentElement!.closest(around)) && !(self && el.matches(self));
+  });
   const page = (rootClass: string) => {
     const { container } = render(
       <div className={rootClass}>
-        <div data-testid="flow" className="synth-controls-flow"><div data-testid="card"><div className="grid grid-cols-8"><button>Wave 1</button></div><button>Plain</button></div></div>
+        <div data-testid="flow" className="synth-controls-flow"><div data-testid="card"><div className="grid grid-cols-8"><button>Wave 1</button></div><button>Plain</button><button className="toggle-switch">Slide</button></div></div>
         <div data-testid="wide" className="synth-controls-flow synth-controls-flow--wide" />
         <div data-faceplate-frame><button>Drawn</button></div>
         <div className="db303-editor"><button>Drawn 303</button></div>
@@ -264,6 +267,7 @@ describe('touch sizes and tablet columns', () => {
     expect(hit(p.getByText('Plain'), 'min(44px, 100%)')).toBe(false);
     expect(hit(p.getByText('Wave 1'), 'min(44px, 100%)')).toBe(true);
     for (const name of ['Drawn', 'Drawn 303']) for (const d of ['min-height: 44px', 'min-width: 44px']) expect(hit(p.getByText(name), d), name).toBe(false);
+    for (const d of ['min-height: 44px', 'min-width: 44px']) expect(hit(p.getByText('Slide'), d), 'the slide switch has its own finger size').toBe(false);
     expect(hit(p.getByTestId('card'), 'overflow-x: auto'), 'a dense row scrolls in its card').toBe(true);
   });
 });

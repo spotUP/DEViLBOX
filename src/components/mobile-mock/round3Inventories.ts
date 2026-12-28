@@ -131,11 +131,11 @@ export const DUB_DECK_CONTROLS: readonly ViewControl[] = [
   deck('all-none', 'All or None', 'button', 'channels', 'Zero all channel sends', { section: 'Dub sends' }),
 
   // Bus page.
-  deck('bass', 'Bass', 'fader', 'bus', 'label="BASS"', { section: 'Master: shapes the whole mix' }),
-  deck('mid', 'Mid', 'fader', 'bus', 'label="MID"', { section: 'Master: shapes the whole mix' }),
-  deck('width', 'Width', 'fader', 'bus', 'label="WIDTH"', { section: 'Master: shapes the whole mix' }),
-  deck('sweep', 'Sweep', 'fader', 'bus', 'label="SWEEP"', { section: 'Sweep' }),
-  deck('sweep-rate', 'Sweep Rate', 'fader', 'bus', 'label="RATE"', { section: 'Sweep' }),
+  deck('bass', 'Bass', 'fader', 'bus', 'label="Bass"', { section: 'Master: shapes the whole mix' }),
+  deck('mid', 'Mid', 'fader', 'bus', 'label="Mid"', { section: 'Master: shapes the whole mix' }),
+  deck('width', 'Width', 'fader', 'bus', 'label="Width"', { section: 'Master: shapes the whole mix' }),
+  deck('sweep', 'Sweep', 'fader', 'bus', 'label="Sweep"', { section: 'Sweep' }),
+  deck('sweep-rate', 'Sweep Rate', 'fader', 'bus', 'label="Rate"', { section: 'Sweep' }),
   deck('sweep-mode', 'Sweep Mode', 'select', 'bus', 'Sweep mode — Phaser or Comb', { section: 'Sweep', options: ['Phaser', 'Comb'] }),
   deck('equalizer', 'Open the Return Equalizer', 'button', 'bus', 'Fil4EqPanel', { section: 'Equalizer' }),
 
@@ -343,8 +343,10 @@ export const SAVE_CONTROLS: readonly ViewControl[] = [
  */
 // DubDeckStrip 54 -> 52 (2026-12-28): its Expand button is now the Dub Deck button in tracker/EditorControlsBar.tsx
 // (phone: the panel bar button the strip registers), its Collapse button is BottomPanelClose in ui/BottomPanel.tsx.
+// 52 -> 53 (2026-12-28): the Layer A and B button of a controller shape came into the deck's header from
+// ControllerShapedDeck.tsx; it is drawn only with a controller shape that has a second layer.
 export const REAL_CONTROL_TAGS: Readonly<Record<string, number>> = {
-  'dub/DubDeckStrip.tsx': 52, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
+  'dub/DubDeckStrip.tsx': 53, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
   'tracker/PianoRollView.tsx': 1, 'arrangement/PatternMatrix.tsx': 1, 'arrangement/PatternOrderSidebar.tsx': 2,
   'dialogs/SongMetadataModal.tsx': 11, 'help/HelpModal.tsx': 10, 'help/ManualTab.tsx': 7, 'dialogs/FileBrowser.tsx': 23,
 };

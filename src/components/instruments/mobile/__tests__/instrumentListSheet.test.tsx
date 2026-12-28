@@ -1,4 +1,4 @@
-/** Row MOBILE-TABLET-ALL-VIEWS: on a phone the instrument list was not drawn at all. The header button "Instruments" opens it. */
+/** Row MOBILE-TABLET-ALL-VIEWS: on a phone the instrument list was not drawn at all. The header opens it: since 2026-12-28 through the instrument's name, the middle of the one-row phone header. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -25,11 +25,11 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const button = () => screen.queryByTitle('Choose, add, rename or delete an instrument');
 
-it('a phone opens the list from the header, and choosing an instrument selects it and closes the list', async () => {
+it('a phone opens the list from the name in the header, and choosing an instrument selects it and closes the list', async () => {
   Object.assign(size, { isPhone: true, isCoarsePointer: true, width: 390, height: 844 });
   render(<EditInstrumentModal isOpen onClose={() => {}} />);
   expect(screen.queryByText(/Lead line/), 'the list is not open yet').toBeNull();
-  expect(button()!.textContent).toBe('Instruments');
+  expect(button()!.querySelector('[data-instrument-name]')!.textContent).toBe('Bass line');
   fireEvent.click(button()!);
   fireEvent.click(await screen.findByText(/Lead line/));
   await waitFor(() => expect(useInstrumentStore.getState().currentInstrumentId).toBe(2));

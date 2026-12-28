@@ -2447,13 +2447,13 @@ const RecordButton: React.FC<{
   );
 };
 
-/** Lazy-loaded MasterEffectsModal so we don't pull it into every Sample Editor */
+/** Lazy-loaded EffectsEditor (opens on the master bus) so we don't pull it into every Sample Editor */
 const RecordingEffectsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [Modal, setModal] = useState<React.ComponentType<{ isOpen: boolean; onClose: () => void }> | null>(null);
   useEffect(() => {
     let mounted = true;
-    import('@components/effects/MasterEffectsModal').then((m) => {
-      if (mounted) setModal(() => m.MasterEffectsModal);
+    import('@components/effects/EffectsEditor').then((m) => {
+      if (mounted) setModal(() => m.EffectsEditor);
     });
     return () => { mounted = false; };
   }, []);
