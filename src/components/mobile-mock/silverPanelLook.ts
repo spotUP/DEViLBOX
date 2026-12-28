@@ -30,6 +30,9 @@ export const nightEdge = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${e
 const wash = nightEdge;
 const fill = (alpha: number): string => `rgb(var(--hwl-fill-rgb)/${edgeAlpha(alpha)})`;
 
+/** The three homes of a synth's controls: the shared editor, a format synth's own controls, the docked knob panel. */
+export const EDITORS = ':is(.synth-editor-container,.synth-controls-flow,.tb303-knob-panel)';
+
 type Side = 'b' | 't' | 'r' | 'l';
 const SIDE_NAME: Record<Side, string> = { b: 'bottom', t: 'top', r: 'right', l: 'left' };
 /** An offset along the side's axis: `at('b', 2)` is 2px up from the lower edge, as a box-shadow offset pair. */
@@ -122,8 +125,6 @@ export function silverPanelCss(night: boolean): string {
   const cutAcross = `0 -1px ${shaded},0 1px ${lit}`;
   const cutDown = `-1px 0 ${shaded},1px 0 ${lit}`;
   const BOX = `${ROOT} :is(.border,.border-2)${LINE}:not(${KEEP})`;
-  // The three homes of a synth's controls: the shared editor, a format synth's own controls, the docked knob panel.
-  const EDITORS = ':is(.synth-editor-container,.synth-controls-flow,.tb303-knob-panel)';
   // A section inside a synth editor. Its line colour is an inline style (or an accent class), so LINE cannot see it and
   // only !important beats it. A round one is a jack or a lamp.
   const SECTION = `${ROOT} ${EDITORS} :is(.rounded,.rounded-md,.rounded-lg):is(.border,.backdrop-blur-sm):not(${LINE},.db303-editor *,${KEEP})`;

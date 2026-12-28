@@ -488,7 +488,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
           </div>}
 
           {/* Main Content Area */}
-          <div className="flex-1 flex flex-col min-w-0">
+          <div data-lit-plate className="flex-1 flex flex-col min-w-0">
             {currentInstrument ? (
               <>
                 {/* Header with integrated Sound/Effects tabs */}
@@ -503,7 +503,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                       <ChevronLeft size={20} />
                     </Button>
 
-                    <div className={`p-2 rounded-lg bg-dark-bg ${synthInfo?.color || 'text-text-primary'}`}>
+                    <div data-lamp-print className={`p-2 rounded-lg bg-dark-bg ${synthInfo?.color || 'text-text-primary'}`}>
                       <SynthIconDisplay iconName={synthInfo.icon} size={20} />
                     </div>
                     <div>

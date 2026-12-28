@@ -80,6 +80,13 @@ export const POOL_PEAK = 0.26;
 const LAMP_X = 0.5;
 /** The lamp on the casing: a pool at the top middle of the room. */
 const POOL = roomEllipse(0.9, 1.3, LAMP_X, 0, `${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%`);
+/** The least light on a plate in the beam (PLATE_POOL). */
+export const PLATE_FLOOR = 0.2;
+/**
+ * The same lamp on a plate that stands in its beam (a synth card, a synth editor): the pool's place and peak, but it
+ * falls to PLATE_FLOOR and never to black. It takes the place of POOL and UNLIT, so a plate is never brighter than POOL_PEAK.
+ */
+const PLATE_POOL = roomEllipse(0.9, 1.3, LAMP_X, 0, `${wash(POOL_PEAK)} 0%,${wash(PLATE_FLOOR)} 60%`);
 /** Outside the pool the paint grain gets no light. */
 const UNLIT = roomEllipse(0.95, 1.35, LAMP_X, 0, 'rgba(7,7,10,0) 0%,rgba(7,7,10,.35) 45%,rgba(7,7,10,.6) 80%');
 /**
@@ -127,7 +134,7 @@ export const NIGHT_TOKENS = {
   '--color-error': '#ff7a70',
   '--color-success': '#7fe0a0',
 } as const;
-export { POOL as NIGHT_POOL, UNLIT as NIGHT_UNLIT };
+export { POOL as NIGHT_POOL, UNLIT as NIGHT_UNLIT, PLATE_POOL as NIGHT_PLATE_POOL };
 /** Night paint for the drawn DB303 knob and switch SVG under scope selector `S`. */
 export const nightDrawnCss = (S: string): string => `${S} [stroke="#121214"],${S} [stroke="#1c1c1e"]{stroke:var(--hwl-ink)}
 ${S} [fill="#121214"]{fill:var(--hwl-ink)}

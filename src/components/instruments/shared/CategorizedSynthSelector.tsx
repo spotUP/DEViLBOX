@@ -6,6 +6,7 @@
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { useSynthThumbs } from '@hooks/useSynthThumbs';
 import { synthCardStyle, useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
+import { synthTypeCategory } from '@stores/instrumentCategoryColors';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { SYNTH_CATEGORIES, getSynthInfo, type SynthInfo } from '@constants/synthCategories';
@@ -307,6 +308,8 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
         key={synth.name}
         data-synth-type={synth.type}
         data-synth-card={isSelected ? undefined : ''}
+        data-lamp={synthTypeCategory(synth.type)}
+        data-lamp-selected={isSelected ? '' : undefined}
         onClick={() => handleSelectSynth(synth.type)}
         title={synthLock.disabledReason(synth.type) || undefined}
         aria-disabled={!synthLock.isAllowed(synth.type)}
@@ -336,11 +339,11 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
 
         {/* Icon + Name row */}
         <div className="flex items-center gap-3 mb-2">
-          <div className={`p-2 rounded-md bg-dark-bgTertiary ${synth.color}`} style={{ color: synthColor(synth.type) }}>
+          <div data-lamp-print className={`p-2 rounded-md bg-dark-bgTertiary ${synth.color}`} style={{ color: synthColor(synth.type) }}>
             <IconComponent size={18} />
           </div>
           <div className="min-w-0">
-            <h4 className="font-medium text-text-primary break-words" style={{ color: synthColor(synth.type) }}>{synth.name}</h4>
+            <h4 data-lamp-print className="font-medium text-text-primary break-words" style={{ color: synthColor(synth.type) }}>{synth.name}</h4>
             <p className="text-xs text-text-muted break-words">{synth.shortName}</p>
           </div>
         </div>
@@ -405,6 +408,8 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                 key={synth.name}
                 data-synth-type={synth.type}
                 data-synth-card={isSelected ? undefined : ''}
+                data-lamp={synthTypeCategory(synth.type)}
+        data-lamp-selected={isSelected ? '' : undefined}
                 onClick={() => handleSelectSynth(synth.type)}
                 disabled={!synthLock.isAllowed(synth.type)}
                 title={synthLock.disabledReason(synth.type) || undefined}
@@ -421,9 +426,9 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                 {thumbs[synth.type] ? (
                   <img src={thumbs[synth.type]} alt={synth.name} loading="lazy" className="w-8 h-5 shrink-0 rounded-sm object-cover object-top bg-dark-bgTertiary" />
                 ) : (
-                  <IconComponent size={14} className={synth.color} style={{ color: synthColor(synth.type) }} />
+                  <IconComponent data-lamp-print size={14} className={synth.color} style={{ color: synthColor(synth.type) }} />
                 )}
-                <span className={`text-sm truncate ${isSelected ? 'text-accent-primary' : 'text-text-secondary'}`} style={isSelected ? undefined : { color: synthColor(synth.type) }}>
+                <span data-lamp-print className={`text-sm truncate ${isSelected ? 'text-accent-primary' : 'text-text-secondary'}`} style={isSelected ? undefined : { color: synthColor(synth.type) }}>
                   {synth.shortName}
                 </span>
               </Button>
