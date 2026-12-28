@@ -60,7 +60,7 @@ export const TING_MODES = {
   main: { label: 'Main', x: 'Input gain', y: 'Input send' },
   commit: { label: 'Commit' },
   tempo: { label: 'Tempo', x: 'BPM', y: 'Metronome' },
-  loop: { label: 'Loop', x: 'Length', y: 'Slide' },
+  loop: { label: 'Loop', x: 'Length', y: 'Start' },
   sample: { label: 'Sample', x: 'Level', y: 'Threshold' },
   chop: { label: 'Chop', x: 'In point', y: 'Out point' },
   timing: { label: 'Timing', y: 'Swing' },

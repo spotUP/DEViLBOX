@@ -23,7 +23,7 @@ import { UpRoughTingVoicePlates } from './UpRoughTingVoicePlates';
 import { TingEffectDrawing } from './upRoughTingEffectDrawings';
 import { tingPointerPressure, useTingPunch } from './useTingPunch';
 import { isPress } from './usePressHold';
-import { useTingRepeat } from './useTingRepeat';
+import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat } from './useTingRepeat';
 import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
   TING_KEY_COLOR, TING_PALE, TING_WELL, clamp01, grip, print, tingSilent, wrap,
@@ -134,13 +134,14 @@ const PLAN: readonly UpRoughTingParam[] = [
   row('x', 'Knob X', 0, 255, 150),
   row('y', 'Knob Y', 0, 255, 90),
 ];
-/** Kept in the view and working: no ring. The order of Timing is TING_REPEAT_PER_QUARTER (useTingRepeat.ts). */
+/** Kept in the view and working: no ring. The Timing choices are those of useTingRepeat.ts, which the box view steps through too. */
 const TOOLS: readonly UpRoughTingParam[] = [
-  row('repeatTiming', 'Timing', 0, 5, 3, ['Quarter', 'Eighth', 'Eighth Triplet', 'Sixteenth', 'Sixteenth Triplet', 'Thirty-second']),
+  row('repeatTiming', 'Timing', 0, TING_REPEAT_NAMES.length - 1, TING_REPEAT_DEFAULT, TING_REPEAT_NAMES),
 ];
 const REPEAT_TIMING = 'tools.0.repeatTiming';
-/** The parts Chop to Pads offers. */
-const CHOP_PARTS: readonly number[] = [4, 8, 12];
+/** The parts Chop to Pads offers, in both views. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const TING_CHOP_PARTS: readonly number[] = [4, 8, 12];
 const TABLE_BLOCKS: readonly string[] = ['pad', 'group', 'master', 'synth'];
 
 /** A control by its id `<block>.<index>.<key>`: pad, group, master (the table), synth (a preset: its patch and the table), keys, plan (planned). */
@@ -294,7 +295,6 @@ const BrandPlate: React.FC<{ width: number }> = ({ width }) => (
     <SourceGlyph x={17} y={67} source={1} />{print(30, 71, 'Synth')}
     <ModeGlyph x={17} y={90} mode={3} />{print(30, 93, 'Loop')}
     <ChokeGlyph x={17} y={111} />{print(30, 115, 'Mute group')}
-    <circle cx={17} cy={133} r={2.6} fill="none" stroke={TING_DARK} strokeWidth={1.2} opacity={0.75} />{print(30, 137, 'No sound yet')}
   </Plate>
 );
 
@@ -472,7 +472,7 @@ const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: bool
       <Dial id={REPEAT_TIMING} cx={130} cy={42} r={10} />
       <KeyCap x={second} y={30} width={96} height={26} text="Bounce to Pad" label={`Bounce ${name} to a pad: its sound with the main effects and their tails becomes a new sample on an empty pad, which plays it dry. ${lands}`} onPress={() => onBounce?.()} />
       <KeyCap x={10} y={75} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in ${parts} equal parts onto the pads after it. ${fills}`} onPress={() => onChop?.(parts)} />
-      {CHOP_PARTS.map((n, i) => <KeyCap key={n} x={108 + i * 21} y={75} width={17} height={26} text={String(n)} label={`Chop in ${n} parts`} on={parts === n} onPress={() => setParts(n)} />)}
+      {TING_CHOP_PARTS.map((n, i) => <KeyCap key={n} x={108 + i * 21} y={75} width={17} height={26} text={String(n)} label={`Chop in ${n} parts`} on={parts === n} onPress={() => setParts(n)} />)}
       <g data-chop-fills>{print(10, 115, fills)}</g>
     </Plate>
   );

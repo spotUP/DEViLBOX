@@ -39,7 +39,9 @@ import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
 import { UpRoughTingKeysEditor } from './UpRoughTingKeysEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
 import { songHasNoNotes, tingRecord, tingRecordTogether, writeTingStarts } from './tingRecord';
-import { TingViewSwitch, UpRoughTingDesktop, tingPadName, useTingView, type TingLive } from './UpRoughTingDesktop';
+import { TING_CHOP_PARTS, TING_LIVE_SIZES, TING_LIVE_STATES, TingViewSwitch, UpRoughTingDesktop, tingPadName, useTingView, type TingLive } from './UpRoughTingDesktop';
+import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat } from './useTingRepeat';
+import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTingPunch } from './useTingPunch';
 
 /** `voice`: a control of the voice section (upRoughTingVoice.ts). */
@@ -95,6 +97,12 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const [punching, setPunching] = useState(false);
   // shortcut: size and start are kept here because the synth keeps its own private; a MIDI move of them is not shown. Read them from the synth once it gives them.
   const [live, setLive] = useState<Pick<TingLive, 'state' | 'size' | 'start'>>({ state: 0, size: 0, start: 0 });
+  // The box view: the parts the Chop key cuts to, and Note Repeat with its Timing, on the Timing key
+  const [parts, setParts] = useState(TING_CHOP_PARTS[0]);
+  const [repeat, setRepeat] = useState(false);
+  const [timing, setTiming] = useState(TING_REPEAT_DEFAULT);
+  const canUndo = useHistoryStore((s) => s.undoStack.length > 0);
+  const emptyPattern = useTrackerStore((s) => !s.patterns[s.currentPatternIndex]?.channels.some((c) => c.rows.some((r) => r.note)));
   const [lit, setLit] = useState<readonly number[]>([]);
   /** Which pads sound, from the synth: 12 bits a group. */
   const [sounding, setSounding] = useState<readonly number[]>([]);
@@ -323,6 +331,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     note(key, false);
     setLit((now) => now.filter((p) => p !== front));
   };
+  /** Note Repeat of the box view. A pad that punches an effect in is held, never repeated. */
+  const repeatPad = useTingRepeat(onPad, repeat && !punching, timing);
 
   /** The desktop view: a pad or a key of the drawn keyboard starts its own note. `slot` is past the twelve front pads. */
   const hold = (slot: number, key: number, down: boolean, asPad = false): void => {
@@ -450,13 +460,21 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     }
     else if (mode === 'effect') change((now) => withOnlyTingEffect(now, tingShownEffect(now) + direction));
     else if (mode === 'sample') { if (direction > 0) fileInput.current?.click(); }
+    else if (mode === 'loop') onLive(direction > 0 ? 1 : 2); // Plus catches the last bar, Minus leaves on the next bar line
+    else if (mode === 'chop') setParts(TING_CHOP_PARTS[Math.min(TING_CHOP_PARTS.length - 1, Math.max(0, TING_CHOP_PARTS.indexOf(parts) + direction))]);
+    else if (mode === 'timing') setTiming(Math.min(TING_REPEAT_NAMES.length - 1, Math.max(0, timing + direction)));
     else if (pages && pages.length > 1) setPage((page + direction + pages.length) % pages.length);
   };
 
   const sound = tingSoundOf(config, pad), preset = tingSynthOf(config, pad);
+  /** In the Loop mode knobs X and Y are the length and the start of the live loop, as the two knobs of the desktop plate. */
+  const liveKnobs = mode === 'loop';
   const middle = punching ? 'Punch: hold a pad. Effect again: back' : told ? told : mode === 'sample' ? 'Plus: open a sample for this pad, or a pack for all pads'
+    : mode === 'loop' ? `Live loop ${TING_LIVE_STATES[live.state]}  X ${TING_LIVE_SIZES[live.size]}  Y Start ${live.start}  Plus: catch the last bar  Minus: leave on the bar  Loop again: leave now`
+    : mode === 'commit' ? 'Commit again: print this pad with its effects to an empty pad'
+    : mode === 'timing' ? `Note Repeat ${repeat ? 'On' : 'Off'}  Timing ${TING_REPEAT_NAMES[timing]}  Minus Plus: Timing  Timing again: Note Repeat ${repeat ? 'Off' : 'On'}`
     : mode === 'effect' && !x ? 'Effect Off. Plus: next effect. Effect again: punch'
-      : x ? [mode === 'effect' && tingParam('master', 'effect')!.options![effect], `X ${say(x)}`, y && `Y ${say(y)}`, mode === 'sound' && 'Sound again: list', mode === 'effect' && 'Effect again: punch'].filter(Boolean).join('  ')
+      : x ? [mode === 'effect' && tingParam('master', 'effect')!.options![effect], `X ${say(x)}`, y && `Y ${say(y)}`, mode === 'sound' && 'Sound again: list', mode === 'effect' && 'Effect again: punch', mode === 'chop' && `${parts} parts  Minus Plus: parts  Chop again: chop to pads`].filter(Boolean).join('  ')
         : `${TING_MODES[mode].label} has no function here: use the tracker`;
   const screen = [
     `${TING_GROUPS[group]} ${TING_PAD_LABELS[TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)]}  ${preset ? `Synth ${preset} ${TING_SYNTH_NAMES[preset - 1]}` : sound ? `${sound.number} ${sound.name}` : 'empty'}`,
@@ -474,6 +492,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     groupLevels: TING_GROUPS.map((_, g) => tingPosition(config, 'group', g, 'level')),
     groupSounding: TING_GROUPS.map((_, g) => !!sounding[g]),
     loaded: !!sound || preset > 0, noSoundYet: [x, y, fader].some(silent),
+    emptyPattern, undo: canUndo, compressor: tingValue(config, 'master', 0, 'masterDrive') > 0, synthPad: preset > 0, loop: live.state !== 0,
+    stretch: !preset && !!sound && [1, 2].includes(tingValue(config, 'pad', pad, 'timeMode')), channels: preset ? 0 as const : sound?.channels ?? 0 as const,
   };
 
   const voice: UpRoughTingVoiceFrontProps = {
@@ -518,24 +538,29 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       <UpRoughTingHardware
         group={group} mode={mode} faderTarget={tingValue(config, 'group', group, 'faderTarget')} choosingTarget={choosingTarget}
         keys={keys.on} fine={fine} recording={recording} playing={playing}
-        volume={position(['master', 'volume'])} x={keys.on ? keys.scale / (TING_SCALES.length - 1) : position(x)} y={keys.on ? keys.key / 11 : position(y)} fader={position(fader)} display={display}
+        volume={position(['master', 'volume'])} x={keys.on ? keys.scale / (TING_SCALES.length - 1) : liveKnobs ? live.size / (TING_LIVE_SIZES.length - 1) : position(x)} y={keys.on ? keys.key / 11 : liveKnobs ? live.start / 255 : position(y)} fader={position(fader)} display={display}
         litPads={punching ? punch.held : TING_KEY_PLACES.flatMap((place, front) => (lit.includes(front) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
         punches={punching ? TING_PAD_LABELS.map((_, i) => UP_ROUGH_TING_PUNCHES[i] ?? '') : undefined}
         chosenPad={TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)}
         onGroup={(next) => choosePad(instrumentId, next * TING_GROUP_PADS + pad % TING_GROUP_PADS)}
         onMode={(next) => {
           if (next === 'sound' && mode === 'sound') openList();
+          // a key pressed again does its second function, as Sound and Effect do: one pointer cannot hold two keys
+          if (next === mode && mode === 'loop') onLive(0);
+          if (next === mode && mode === 'chop') chop(parts);
+          if (next === mode && mode === 'commit') bounce();
+          if (next === mode && mode === 'timing') setRepeat(!repeat);
           for (const p of punch.held) punch.hold(p, false);
           setPunching(next === 'effect' && mode === 'effect' && !punching);
           setMode(next); setPage(0); setTold('');
         }}
-        onPad={onPad}
+        onPad={repeatPad}
         onFaderTarget={(target) => { change((now) => withTingValue(now, 'group', group, 'faderTarget', target)); setChoosingTarget(false); }}
         onChoosingTarget={setChoosingTarget} onKeys={onKeys} onFine={setFine}
         onRecord={() => useEditorStore.getState().toggleRecordMode()}
         onPlay={() => { if (playing) stopPlayback(); else playSong(); }}
         onStep={onStep}
-        onVolume={turn(['master', 'volume'])} onX={keys.on ? (v) => change((now) => withTingKeysPosition(now, 'scale', v)) : turn(x)} onY={keys.on ? (v) => change((now) => withTingKeysPosition(now, 'key', v)) : turn(y)} onFader={turn(fader)}
+        onVolume={turn(['master', 'volume'])} onX={keys.on ? (v) => change((now) => withTingKeysPosition(now, 'scale', v)) : liveKnobs ? (v) => onLiveWindow({ size: Math.round(v * (TING_LIVE_SIZES.length - 1)) }) : turn(x)} onY={keys.on ? (v) => change((now) => withTingKeysPosition(now, 'key', v)) : liveKnobs ? (v) => onLiveWindow({ start: Math.round(v * 255) }) : turn(y)} onFader={turn(fader)}
         voice={voice}
       >
         <div className="w-full max-w-3xl"><HybridPlotRow plots={tingPlots(config, pad, PLOT_HUES.map((hue) => resolveColor(`var(--hue-${hue})`)))} /></div>

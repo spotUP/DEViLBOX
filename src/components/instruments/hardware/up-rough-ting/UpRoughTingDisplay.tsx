@@ -50,6 +50,20 @@ export interface UpRoughTingDisplayProps {
   loaded: boolean;
   /** crossed speaker mark: a control shown now does not reach the sound yet */
   noSoundYet: boolean;
+  /** empty pattern mark: the pattern of the song that is open holds no note */
+  emptyPattern?: boolean;
+  /** undo mark: there is a step to take back */
+  undo?: boolean;
+  /** compressor mark: the Master Compressor Drive is above 0 */
+  compressor?: boolean;
+  /** synth pad mark: the chosen pad plays a synth */
+  synthPad?: boolean;
+  /** loop mark: the live loop holds a bar */
+  loop?: boolean;
+  /** stretch mark: the sample of the chosen pad is stretched to the tempo or to bars */
+  stretch?: boolean;
+  /** mono and stereo marks: the channels of the sample of the chosen pad, one ring each; 0 lights none */
+  channels?: 0 | 1 | 2;
   /** the text lines, each from a new line and wrapped whole: never cut. Screen readers read exactly these. */
   lines: readonly string[];
 }
@@ -130,6 +144,21 @@ function cellsOf(readout: string): { segments: string; point: boolean }[] {
 // ── marks: each drawn in a 20 x 20 box ───────────────────────────────────────
 const ring = (cx: number, cy: number, r: number): string => `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0z`;
 const MARKS = {
+  // a pattern frame with a stroke through it
+  emptyPattern: { color: PALE, d: 'M1,2h18v16h-18zM3,4h14v12h-14zM14.2,5.2l1.2,1.2l-9.6,8.4l-1.2,-1.2z' },
+  // an arrow that turns back
+  undo: { color: PALE, d: 'M1,7L8,2v3.6h4.5a6,6 0 0 1 0,12h-7v-2.6h7a3.4,3.4 0 0 0 0,-6.8h-4.5v3.8z' },
+  // two arrows that press on a bar
+  compressor: { color: GOLD, d: 'M2,8.8h16v2.4h-16zM10,7.4L5.5,2.5h3.3v-2h2.4v2h3.3zM10,12.6L5.5,17.5h3.3v2h2.4v-2h3.3z' },
+  // the pad frame of the sound mark with a square wave in it
+  synthPad: { color: PALE, d: 'M3,1h14a2,2 0 0 1 2,2v14a2,2 0 0 1 -2,2h-14a2,2 0 0 1 -2,-2v-14a2,2 0 0 1 2,-2zM3,3h14v14h-14zM4.2,7h1.6v6h-1.6zM5.8,7h3.4v1.6h-3.4zM9.2,7h1.6v6h-1.6zM10.8,11.4h3.4v1.6h-3.4zM14.2,7h1.6v6h-1.6z' },
+  // a closed track with a play head in it
+  loop: { color: GOLD, d: 'M6,4h8a6,6 0 0 1 0,12h-8a6,6 0 0 1 0,-12zM6,6.6h8a3.4,3.4 0 0 1 0,6.8h-8a3.4,3.4 0 0 1 0,-6.8zM8.2,8L12.4,10L8.2,12z' },
+  // an arrow that pulls to both sides
+  stretch: { color: PALE, d: 'M0.5,10L6,5.2v3.6h8v-3.6L19.5,10L14,14.8v-3.6h-8v3.6z' },
+  // one ring for each channel, side by side in one place: one lit is mono, both lit is stereo
+  channelOne: { color: PALE, d: `${ring(5.5, 10, 4.5)}${ring(5.5, 10, 2.6)}` },
+  channelTwo: { color: PALE, d: `${ring(14.5, 10, 4.5)}${ring(14.5, 10, 2.6)}` },
   recording: { color: RED, d: `${ring(10, 10, 8.5)}${ring(10, 10, 6.2)}${ring(10, 10, 4.4)}` },
   playing: { color: PALE, d: 'M4.5,2.5L17.5,10L4.5,17.5z' },
   // a pad with a wave in it. Not a disc: on the box that inspired ours a disc stands for group D
@@ -143,7 +172,13 @@ const MARKS = {
   noSoundYet: { color: RED, d: 'M1,7h4L10.5,2.5v15L5,13h-4zM12.3,6.6l1.3,-1.3l2.4,2.4l2.4,-2.4l1.3,1.3l-2.4,2.4l2.4,2.4l-1.3,1.3l-2.4,-2.4l-2.4,2.4l-1.3,-1.3l2.4,-2.4z' },
 } as const;
 type MarkName = keyof typeof MARKS;
-const MARK_PLACES: readonly MarkName[] = ['recording', 'playing', 'loaded', 'noSoundYet', 'keys', 'fine', 'choosingTarget'];
+/** Three rows of five places. The two channel rings share the second to last place, the page marks take the last. */
+const MARK_PLACES: readonly MarkName[] = [
+  'recording', 'playing', 'emptyPattern', 'undo', 'keys',
+  'loaded', 'synthPad', 'stretch', 'loop', 'compressor',
+  'fine', 'choosingTarget', 'noSoundYet', 'channelOne', 'channelTwo',
+];
+const MARK_COLUMNS = 5, LAST_MARK_PLACE = 13, MARK_SCALE = 0.7;
 
 /** A speaker box of the sound system: the lamp over a level column. */
 const BOX_LAMP = `M0,0h14.4v7.8h-14.4z${ring(7.2, 3.9, 2.4)}`;
@@ -196,13 +231,15 @@ export const UpRoughTingDisplay: React.FC<UpRoughTingDisplayProps> = (p) => {
           );
         })}
 
-        {/* marks, two rows of four places; the page marks take the last place */}
-        {MARK_PLACES.map((name, i) => (
-          <path key={name} data-mark={name} d={MARKS[name].d} fillRule="evenodd" transform={`translate(${329 + (i % 4) * 25} ${8 + Math.floor(i / 4) * 24})`} {...mark(p[name], MARKS[name].color)} {...edge(p[name] && MARKS[name].color !== RED)} />
-        ))}
+        {/* marks, three rows of five places; the page marks take the last place */}
+        {MARK_PLACES.map((name, i) => {
+          const place = Math.min(i, LAST_MARK_PLACE);
+          const lit = name === 'channelOne' ? (p.channels ?? 0) >= 1 : name === 'channelTwo' ? p.channels === 2 : !!p[name];
+          return <path key={name} data-mark={name} d={MARKS[name].d} fillRule="evenodd" transform={`translate(${329 + (place % MARK_COLUMNS) * 19} ${8 + Math.floor(place / MARK_COLUMNS) * 17}) scale(${MARK_SCALE})`} {...mark(lit, MARKS[name].color)} {...edge(lit && MARKS[name].color !== RED)} />;
+        })}
         {Array.from({ length: 6 }, (_, i) => {
           const there = p.pages > 1 && i < p.pages, lit = there && i === p.page;
-          return <rect key={i} data-page={i} data-lit={lit} x={405 + (i % 3) * 6.6} y={34 + Math.floor(i / 3) * 9.4} width={5} height={7.4} rx={1} fill={INK} opacity={lit ? 1 : there ? 0.38 : FAINT} />;
+          return <rect key={i} data-page={i} data-lit={lit} x={405 + (i % 3) * 4.9} y={42 + Math.floor(i / 3) * 7.4} width={3.7} height={6} rx={0.8} fill={INK} opacity={lit ? 1 : there ? 0.38 : FAINT} />;
         })}
 
         {/* level bars: the Level each group is set to, named so; the speaker box above lights while the group sounds */}

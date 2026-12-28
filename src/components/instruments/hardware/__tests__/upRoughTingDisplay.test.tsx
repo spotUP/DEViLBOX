@@ -27,7 +27,7 @@ describe('Up Rough Ting display', () => {
     const container = draw();
     const svg = container.querySelector('svg')!;
     expect([svg.getAttribute('width'), svg.getAttribute('height')]).toEqual([String(TING_DISPLAY.width), String(TING_DISPLAY.height)]);
-    expect(container.querySelectorAll('[data-mark]')).toHaveLength(7);
+    expect(container.querySelectorAll('[data-mark]')).toHaveLength(15);
     expect(container.querySelectorAll('[data-mark][data-lit="true"]')).toHaveLength(0);
     expect(container.querySelectorAll('[data-digit] polygon')).toHaveLength(4 * 7);
     expect(container.querySelectorAll('[data-pad]')).toHaveLength(12);
@@ -48,9 +48,26 @@ describe('Up Rough Ting display', () => {
   });
 
   it('lights each mark from its own prop only', () => {
-    for (const name of ['recording', 'playing', 'keys', 'fine', 'choosingTarget', 'loaded', 'noSoundYet'] as const) {
+    for (const name of ['recording', 'playing', 'keys', 'fine', 'choosingTarget', 'loaded', 'noSoundYet', 'emptyPattern', 'undo', 'compressor', 'synthPad', 'loop', 'stretch'] as const) {
       expect(lit(draw({ [name]: true }), 'mark')).toEqual([name]);
       cleanup();
+    }
+  });
+
+  it('lights one ring for a mono sound, both for a stereo sound, and none without a sample', () => {
+    expect(lit(draw({ channels: 1 }), 'mark')).toEqual(['channelOne']);
+    cleanup();
+    expect(lit(draw({ channels: 2 }), 'mark')).toEqual(['channelOne', 'channelTwo']);
+    cleanup();
+    expect(lit(draw({ channels: 0 }), 'mark')).toEqual([]);
+  });
+
+  it('gives every mark its own place inside the window, above the text, except the two channel rings, which share one', () => {
+    const places = [...draw().querySelectorAll('[data-mark]')].map((e) => /translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/.exec(e.getAttribute('transform') ?? '')!.slice(1).map(Number));
+    expect(new Set(places.map(([x, y]) => `${x} ${y}`)).size).toBe(14);
+    for (const [x, y, scale] of places) {
+      expect(x + 20 * scale).toBeLessThanOrEqual(432); // the Level word begins there
+      expect(y + 20 * scale).toBeLessThanOrEqual(60); // the text field begins there
     }
   });
 

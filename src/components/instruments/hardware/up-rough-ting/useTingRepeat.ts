@@ -1,5 +1,5 @@
 /**
- * useTingRepeat.ts - Note Repeat of the Up Rough Ting desktop view: a held pad is let go and pressed again at the Timing.
+ * useTingRepeat.ts - Note Repeat of Up Rough Ting, both views: a held pad is let go and pressed again at the Timing.
  * Every repeat goes through the same call as a pad press, so the sound and the pattern recording are those of a press.
  * The song plays: the repeats fall on the grid of the song clock (songClock.ts). The song is stopped: they run at the
  * song tempo from the press. It stops on release (the pad sends one on pointer up, cancel and lost focus), when the
@@ -12,6 +12,9 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 
 /** Repeats in a quarter note, by the Timing choice: Quarter, Eighth, Eighth Triplet, Sixteenth, Sixteenth Triplet, Thirty-second. */
 export const TING_REPEAT_PER_QUARTER: readonly number[] = [1, 2, 3, 4, 6, 8];
+/** The Timing choices by name, in that order, and the one a view starts with. */
+export const TING_REPEAT_NAMES: readonly string[] = ['Quarter', 'Eighth', 'Eighth Triplet', 'Sixteenth', 'Sixteenth Triplet', 'Thirty-second'];
+export const TING_REPEAT_DEFAULT = 3;
 
 /**
  * Milliseconds to the next repeat. `beat`: where the song is now, in quarter notes, or null when it is stopped.

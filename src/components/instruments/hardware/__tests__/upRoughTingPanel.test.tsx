@@ -317,7 +317,9 @@ describe('Up Rough Ting panel', () => {
 
   it('the drawn display follows the instrument: group, pad, sound, mode, levels and marks', () => {
     const { container } = render(<UpRoughTingPanel instrumentId={ID} />);
-    const lit = (what: string): (string | null)[] => [...container.querySelectorAll(`[data-ting-display] [data-${what}][data-lit="true"]`)].map((e) => e.getAttribute(`data-${what}`));
+    // of the marks, the ones this test moves; the marks of the pattern, undo, compressor, synth, loop, stretch and channels are in upRoughTingBoxCombinations.test.tsx
+    const moved = ['recording', 'playing', 'loaded', 'noSoundYet', 'keys', 'fine', 'choosingTarget'];
+    const lit = (what: string): (string | null)[] => [...container.querySelectorAll(`[data-ting-display] [data-${what}][data-lit="true"]`)].map((e) => e.getAttribute(`data-${what}`)).filter((name) => what !== 'mark' || moved.includes(name ?? ''));
     const digits = (): number[] => [...container.querySelectorAll('[data-digit]')].map((d) => d.querySelectorAll('polygon[data-lit="true"]').length);
     // pad 0 of group A (the key Dot, ninth on the front) holds sound 1
     expect([lit('group'), lit('mode'), lit('readout'), lit('mark')]).toEqual([['Drums'], ['Sound'], ['Sound'], ['loaded']]);
