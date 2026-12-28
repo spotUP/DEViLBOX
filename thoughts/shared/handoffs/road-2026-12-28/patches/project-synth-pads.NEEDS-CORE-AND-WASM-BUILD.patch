@@ -1,0 +1,121 @@
+diff -ru a/src/components/instruments/hardware/up-rough-ting/UpRoughTingPanel.tsx b/src/components/instruments/hardware/up-rough-ting/UpRoughTingPanel.tsx
+--- a/src/components/instruments/hardware/up-rough-ting/UpRoughTingPanel.tsx	2026-12-28 14:35:18
++++ b/src/components/instruments/hardware/up-rough-ting/UpRoughTingPanel.tsx	2026-12-28 14:35:18
+@@ -398,11 +398,11 @@
+     if (!opened) return;
+     synthOf()?.triggerRelease();
+     try { replaceKit(`Open project ${project.name}`, (now) => withTingProject(now, opened, project)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
+-    const { synths = 0, starts = [], other } = project;
++    const { synths = [], starts = [], other } = project;
+     const written = writeTingStarts(instrumentId, starts);
+     setTold([
+       `${project.name}: ${project.pads.length} pads read`,
+-      ...(synths ? [`${synths} synth pads left empty`] : []),
++      ...(synths.length ? [`${synths.length} synth pads with our own sounds`] : []),
+       ...(other ? [`${other} pads without their sound`] : []),
+       ...(starts.length ? [`${written} of ${starts.length} start loops written on row 0`] : []),
+     ].join(', ') + '. Patterns, scenes, pad changes: not read');
+diff -ru a/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts
+--- a/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts	2026-12-28 14:35:18
++++ b/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts	2026-12-28 14:35:18
+@@ -168,6 +168,7 @@
+     const before = withTingSynth(withTingSynth({}, 9, 3), 5, 4);
+     const open = numberTingPack(before, pack([{ number: 824 }]));
+     const config = withTingProject(before, open, { name: 'P01', other: 0, pads: [{ pad: 0, sound: 824 }] });
++    expect(tingSynthOf(withTingProject(before, open, { name: 'P02', other: 0, pads: [], synths: [{ pad: 0, synth: 6 }] }), 9)).toBe(6);
+     expect([5, 9].map((p) => [tingSynthOf(config, p), tingValue(config, 'pad', p, 'sound')])).toEqual([[0, 0], [0, 824]]);
+   });
+ 
+diff -ru a/src/engine/upRoughTing/__tests__/upRoughTingPacks.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingPacks.test.ts
+--- a/src/engine/upRoughTing/__tests__/upRoughTingPacks.test.ts	2026-12-28 14:35:18
++++ b/src/engine/upRoughTing/__tests__/upRoughTingPacks.test.ts	2026-12-28 14:35:18
+@@ -136,7 +136,7 @@
+       // sound 335 on a p01 and, with a length the sound does not have, on b p02; a number the pack has no sound for; a file that is no pad
+       'x/projects/P01.tar': tar({ 'pads/a/p01': padOf(335, 4), 'pads/b/p02': padOf(335, 5), 'pads/d/p12': padOf(1005, 0), 'pads/d/p11': padOf(335, 3), patterns: new Uint8Array(40), 'pads/a/p13': padOf(335, 4) }),
+     }), 'x.pak');
+-    expect(pack.projects).toEqual([{ name: 'P02', other: 0, pads: [] }, { name: 'P01', other: 1, synths: 1, pads: [{ pad: 0, sound: 335 }, { pad: 46, sound: 335 }] }]);
++    expect(pack.projects).toEqual([{ name: 'P02', other: 0, synths: [], pads: [] }, { name: 'P01', other: 1, synths: [{ pad: 47, synth: 6 }], pads: [{ pad: 0, sound: 335 }, { pad: 46, sound: 335 }] }]);
+     expect(pack.pak).toBe(true);
+     expect(pack.sounds).toEqual([{
+       name: '335 ours.wav', rate: 22050, channels: 1, bits: 16, frames: 4, number: 335, mode: 'legato', root: 48, pitch: -50, pan: -3, amplitude: 90,
+@@ -161,7 +161,7 @@
+     }), 'x.pak');
+     expect(pack.projects.map((p) => p.starts)).toEqual([[0, 13], [13], undefined, undefined]);
+     expect(pack.projects[0]).toMatchObject({ other: 1 });
+-    expect(pack.projects[0].synths).toBeUndefined();
++    expect(pack.projects[0].synths).toEqual([]);
+     const said = pack.notices.join('\n');
+     for (const part of ['P02: 2 pads in its list', 'P03: its list of loops', 'P04: its list of loops']) expect(said).toContain(part);
+   });
+diff -ru a/src/engine/upRoughTing/upRoughTingKit.ts b/src/engine/upRoughTing/upRoughTingKit.ts
+--- a/src/engine/upRoughTing/upRoughTingKit.ts	2026-12-28 14:35:18
++++ b/src/engine/upRoughTing/upRoughTingKit.ts	2026-12-28 14:35:18
+@@ -359,6 +359,7 @@
+     if (tingSynthOf(next, pad)) next = withTingValue(next, 'pad', pad, 'source', 0); // the pads of a project replace a synth pad too, also with an empty one
+     next = soundOnPad(next, pad, at >= 0 ? open.numbers[at] : 0, open);
+   }
++  for (const { pad, synth } of project.synths ?? []) next = withTingSynth(next, tingFilePad(pad), synth);
+   return withSends(next);
+ }
+ 
+diff -ru a/src/engine/upRoughTing/upRoughTingPacks.ts b/src/engine/upRoughTing/upRoughTingPacks.ts
+--- a/src/engine/upRoughTing/upRoughTingPacks.ts	2026-12-28 14:35:18
++++ b/src/engine/upRoughTing/upRoughTingPacks.ts	2026-12-28 14:35:18
+@@ -74,8 +74,8 @@
+   name: string;
+   /** Pads whose sound is not in this pack or does not fit it. Empty pads are not counted. */
+   other: number;
+-  /** Pads that play a built-in synth of the box, not built yet. Not there = none. */
+-  synths?: number;
++  /** Pads that play a built-in synth of the box: `synth` 1 to 10 in the order of the box, which our presets keep. `pad` as in `pads`. */
++  synths?: { pad: number; synth: number }[];
+   /** The loops that start with the project. Not there when the project has no such list. */
+   starts?: number[];
+   /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack. */
+diff -ru a/up-rough-ting/core/ur_pack.c b/up-rough-ting/core/ur_pack.c
+--- a/up-rough-ting/core/ur_pack.c	2026-12-28 14:34:57
++++ b/up-rough-ting/core/ur_pack.c	2026-12-28 14:35:18
+@@ -745,7 +745,7 @@
+ 
+ /* A project is a tar of small files. Of pads/<a-d>/p<01-12>, 29 bytes, bytes 1-2 are the sound number (0 = empty, 1000 to
+  * 1009 = a built-in synth) and bytes 8-11 a length that is never longer than that sound; a pad that does not fit both is
+- * counted, not read. `live` has one byte for each pad: 1 = this loop starts with the project. */
++ * counted, not read. The two knobs of a synth pad (bytes 27 and 28) are not read. `live` has one byte for each pad: 1 = this loop starts with the project. */
+ static void read_project(ur_pack *p, int entry) {
+   const struct ur_entry *e = p->entry + entry;
+   ur_u8 *tar = unpack(e, e->size);
+@@ -773,7 +773,7 @@
+     i += (n[5] - 'a') * 12 - 1;
+     number = size == 29 ? r[1] | r[2] << 8 : UR_NONE;
+     if (!number) continue;
+-    if (number >= 1000 && number <= 1009) { j->synths++; continue; }
++    if (number >= 1000 && number <= 1009) { j->synth[i] = number - 999; continue; }
+     s = p->sounds;
+     if (number != UR_NONE) for (s = 0; s < p->sounds && p->sound[s].number != number; s++) {}
+     if (s < p->sounds && le32(r + 8) <= (ur_u32)p->sound[s].frames) j->sound[i] = p->sound[s].number;
+diff -ru a/up-rough-ting/core/ur_pack.h b/up-rough-ting/core/ur_pack.h
+--- a/up-rough-ting/core/ur_pack.h	2026-12-28 14:34:57
++++ b/up-rough-ting/core/ur_pack.h	2026-12-28 14:35:18
+@@ -71,7 +71,7 @@
+ typedef struct {
+   char name[UR_NAME];
+   int sound[UR_PROJECT_PADS];     /* sound number, 0 = the pad holds no sound of this pack */
+-  int synths;                     /* pads that play a built-in synth of the box (numbers 1000 to 1009) */
++  int synth[UR_PROJECT_PADS];     /* 1 to 10 = the pad plays that built-in synth of the box (numbers 1000 to 1009), 0 = none */
+   int other;                      /* pads whose sound is not in this pack or does not fit it; an empty pad is not counted */
+   int has_starts;                 /* the project has a list of loops that start with it */
+   ur_u8 starts[UR_PROJECT_PADS];  /* 1 = this loop starts with the project */
+diff -ru a/up-rough-ting-wasm/src/up_rough_ting_wasm.c b/up-rough-ting-wasm/src/up_rough_ting_wasm.c
+--- a/up-rough-ting-wasm/src/up_rough_ting_wasm.c	2026-12-28 14:34:57
++++ b/up-rough-ting-wasm/src/up_rough_ting_wasm.c	2026-12-28 14:35:18
+@@ -149,7 +149,9 @@
+     put("{");
+     string("name", g_pack->project[i].name);
+     number("other", g_pack->project[i].other);
+-    if (g_pack->project[i].synths) number("synths", g_pack->project[i].synths);
++    put("\"synths\":[");
++    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].synth[n]) { put("{"); number("pad", n); number("synth", g_pack->project[i].synth[n]); close("},"); }
++    close("],");
+     if (g_pack->project[i].has_starts) {
+       put("\"starts\":[");
+       for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].starts[n]) digits(n);

@@ -1,0 +1,102 @@
+--- a/amiga-hybrid/core/hy_core.s
++++ b/amiga-hybrid/core/hy_core.s
+@@ -430,7 +430,8 @@
+ ran_waveSecond  rs.l    1
+ hs_modulation   rs.l    SLICE+1         ; how far oscillator 2 bends the phase;
+                                         ; the loops read one too many
+-                rs.l    4               ; free
++hs_mute         rs.l    1               ; hy_mute: bit n = track n is silent
++                rs.l    3               ; free
+ hs_vowelstep    rs.l    1               ; step 6, vowel filter
+                 rs.w    1               ; free
+ hs_voweldry     rs.w    1
+@@ -481,6 +482,7 @@
+         bra.w   hy_freeze_build
+         bra.w   hy_freeze_attach
+         bra.w   hy_mix_two
++        bra.w   hy_mute
+ 
+ ; a0 song -> d0 bytes of work memory
+ hy_size:
+@@ -1929,7 +1931,17 @@
+         beq.s   .noduck
+         bsr.w   mix_duck
+ .noduck
+-        move.w  #128,d2
++        tst.l   hs_mute(a6)
++        beq.s   .sounds
++        move.l  a2,d1                   ; the track of this voice
++        sub.l   a6,d1
++        sub.l   #hs_voices,d1
++        divu.w  #hv_sizeof,d1
++        move.l  hs_mute(a6),d2
++        btst    d1,d2
++        beq.s   .sounds
++        moveq   #0,d0                   ; it runs on in silence, its sends too
++.sounds move.w  #128,d2
+         move.w  d2,d3
+         btst    #FL_FOUR,hs_flags+1(a6)
+         bne.s   .panned                 ; four channels have no pan
+@@ -3800,6 +3812,19 @@
+         clr.w   hs_second(a1)
+         clr.w   hs_second(a0)
+         movem.l (sp)+,a0/a5
++        rts
++
++; a0 work memory, d0 the tracks to silence, bit n = track n, for the first 32.
++; Between two blocks. The voices run on, so a track comes back where it would
++; have been. Solo is the mask of all the other tracks. Uses d0/d1/a0.
++hy_mute:
++        move.l  d0,hs_mute(a0)
++        move.w  hs_tracks(a0),d1
++        lea     hs_voices(a0),a0
++        bra.s   .next
++.voice  clr.l   hv_skey(a0)             ; control makes the gains anew
++        lea     hv_sizeof(a0),a0
++.next   dbf     d1,.voice
+         rts
+ 
+ ; a0 work memory, a1-a4 buffers of Paula channels 0-3, one block each:
+--- a/src/engine/__tests__/amigaHybridCore.test.ts
++++ b/src/engine/__tests__/amigaHybridCore.test.ts
+@@ -20,7 +20,7 @@
+ 
+ const SONG = 0x40000, SAMPLE = 0x50000, WORK = 0x60000;
+ const OUT = [0x7c000, 0x7d000, 0x7e000, 0x7f000]; // behind the work area of 255 voices
+-const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, setParam: 20, setPos: 24, state: 28 };
++const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, setParam: 20, setPos: 24, state: 28, mute: 60 };
+ const BLOCK = 572, SLICE = 32;
+ const MIX_RATE = 3546895 / 124;
+ const GUARD = 0x55;
+@@ -435,6 +435,31 @@
+     expect(out[0]).toEqual(repeat([10, 20, 40, 10, 30, 40, 20, 30]));
+   });
+ 
++  it('a muted track is silent and comes back where it would have been', () => {
++    const voices: Voice[] = [
++      { sample: saw, loop: 1024, patch: { volume: 60 } },
++      { sample: [0], loop: 0, synth: { wave1: SAW }, patch: { volume: 60 } },
++      { sample: [0], loop: 0, acid: { cutoff: 128, decay: 64, slide: 40 }, patch: { volume: 60 } },
++      // Its level stands still, so control skips it until the mask changes.
++      { sample: [50, -50, 20], loop: 3, patch: { volume: 60 } },
++    ];
++    const all = 15;
++    const mute = (mask: number) => [0x1000 + ENTRY.mute, WORK, 0, 0, 0, 0, mask];
++    // The tracks in `on` play; four blocks before `calls`, one block after.
++    const last = (on: number, calls: number[][] = []) => {
++      const { ram } = run(song(voices), [init(), ...voices.flatMap((v, i) => (on >> i) & 1 ? [noteOn(i, i + 1, v.note ?? BASE)] : []), ...times(4, block()), ...calls, block()]);
++      return OUT.map((o) => ram.subarray(o, o + BLOCK).toString('hex'));
++    };
++    const quiet = last(0);
++    for (let track = 0; track < voices.length; track++) {
++      const others = all & ~(1 << track);
++      expect(last(1 << track), `track ${track} sounds`).not.toEqual(quiet);
++      expect(last(all, [mute(1 << track)]), `mute ${track}`).toEqual(last(others));
++      expect(last(all, [mute(others)]), `solo ${track}`).toEqual(last(1 << track));
++      expect(last(all, [mute(1 << track), mute(0)]), `back ${track}`).toEqual(last(all));
++    }
++  });
++
+   it('adds voices and clips a loud sum instead of wrapping', () => {
+     // 100 + 20 = 120; -100 - 20 = -120; 16 voices of 127 clip at $7FFF, of -128 at $8000
+     const two = mix([
