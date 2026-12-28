@@ -75,6 +75,7 @@ typedef struct {
    * stages for 24, its moving line is read at the nearest place, its two tone filters have one pole, and a tank at half the
    * rate of its sound has no low pass before and behind it: two samples averaged in, a straight line out. mono, set after it: only the left side is read, worked and written. */
   int cheap, mono;
+  int clean; /* 1 = the memory is kept zeroed by the owner (ur_fx.c clears it ahead of time): a new chain does not clear it */
 } ur_voice;
 
 enum { UR_VOICE_HANDLE, UR_VOICE_SHAKE, UR_VOICE_LFO };

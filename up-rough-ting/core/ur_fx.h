@@ -41,6 +41,7 @@ typedef struct {
   int rate;              /* of the sound; the effects, and so the hosts, run at half of it */
   int odd;               /* 1 = the next sample that comes in is the second of a pair */
   short before[2][14], behind[2][7], over[2]; /* the last sound in, the last of the effects, and a sample made too early */
+  int stale[8];          /* by UR_FX_*: the first so many bytes of its lines hold old sound; the rest is zero */
 } ur_fx;
 
 /* `memory` holds UR_FX_MEMORY(rate) bytes, aligned to 4, and stays the caller's. rate: 16000 at least, for a voice section

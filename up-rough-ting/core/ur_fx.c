@@ -257,10 +257,29 @@ void ur_fx_init(ur_fx *f, void *memory, int full) {
   ur_voice_init_cheap(f->host + REVERB, at + delay_bytes, UR_FX_MEMORY(rate) - delay_bytes - chorus_bytes, rate);
   ur_voice_init_cheap(f->host + COLOUR, at, 0, rate); /* filters need none */
   ur_voice_init_cheap(f->host + FILTER, at, 0, rate);
+  memset(memory, 0, (size_t)UR_FX_MEMORY(rate)); /* once, here: a start in the middle of the sound has no time for it */
+  f->host[DELAY].clean = f->host[REVERB].clean = 1;
   f->host[COLOUR].mono = f->host[FILTER].mono = 1;
   f->line = (short *)(at + UR_FX_MEMORY(rate) - chorus_bytes);
   f->rate = full;
   f->end = f->quiet = full / 10 * 12; /* longer than the delay line */
+}
+
+/* The lines of Delay, Reverb and Chorus, 61 kB at 22 kHz. Clearing them in the block where the effect starts was a third
+ * of that block's extra load on the Amiga, so they are cleared ahead: all at the start, and after an effect has gone off a
+ * little in every call. A start finds zeroes either way, so the sound is the same. */
+static ur_u8 *lines(ur_fx *f, int kind) {
+  return kind == UR_FX_DELAY ? f->host[DELAY].memory : kind == UR_FX_REVERB ? f->host[REVERB].memory : kind == UR_FX_CHORUS ? (ur_u8 *)f->line : 0;
+}
+static void sweep(ur_fx *f, int bytes) {
+  static const signed char with[3] = {UR_FX_DELAY, UR_FX_REVERB, UR_FX_CHORUS};
+  int i;
+  for (i = 0; i < 3 && bytes; i++) {
+    const int kind = with[i], n = f->stale[kind] < bytes ? f->stale[kind] : bytes;
+    if (!n || f->mix[kind] || f->on >> (kind - 1) & 1) continue; /* it still sounds */
+    f->stale[kind] -= n; bytes -= n;
+    memset(lines(f, kind) + f->stale[kind], 0, (size_t)n);
+  }
 }
 
 /* An effect that comes in knows nothing of the last time it was on. */
@@ -270,11 +289,13 @@ static void begin(ur_fx *f, int kind) {
     {FILTER, 2, {UR_E_LOWPASS, UR_E_HIGHPASS}}, {-1, 0, {0}}, {-1, 0, {0}}};
   memset(f->part + kind, 0, sizeof f->part[kind]);
   f->part[kind].fresh = 1;
-  if (kind == UR_FX_CHORUS) memset(f->line, 0, (size_t)CHORUS_LENGTH(f->host[0].rate) * 4);
+  if (lines(f, kind)) memset(lines(f, kind), 0, (size_t)f->stale[kind]); /* what sweep() has not reached yet */
+  if (kind == UR_FX_CHORUS) f->stale[kind] = CHORUS_LENGTH(f->host[0].rate) * 4;
   if (chain[kind].host >= 0) {
     ur_voice *v = f->host + chain[kind].host;
     v->rows = 0; /* or it would lead the old sound over */
     ur_voice_chain(v, chain[kind].rows, chain[kind].effect, 0);
+    f->stale[kind] = v->used;
   }
 }
 
@@ -409,28 +430,50 @@ void ur_fx_set(ur_fx *f, const int *master) {
   if (on) f->live = 1;
 }
 
+static void side_split(short *left, short *right, int n);
+static void side_join(short *left, short *right, int n);
 /* One block of an effect that may be on its way in or out: from how far it is in to `goal`, in 10 ms at most. */
 static void blend(ur_fx *f, int kind, int goal, short *const side[2], int n) {
-  const int speed = WHOLE / (rate_of(f, kind) / 100), one = ONE_SIDE(kind);
-  short dry[2][UR_VOICE_BLOCK], in[UR_VOICE_BLOCK];
-  int i, c, mix = f->mix[kind];
+  const int speed = WHOLE / (rate_of(f, kind) / 100), one = ONE_SIDE(kind), keeps = KEEPS_SIDE(kind);
+  short dry[2][UR_VOICE_BLOCK], in[UR_VOICE_BLOCK], *const left = side[0], *const right = side[1];
+  int i, moving, held, rest, mix = f->mix[kind];
   if (!mix && !goal) return;
-  if (mix == goal && goal == WHOLE && !one) { work(f, kind, side[0], side[1], n); return; }
-  /* what goes in fades too: a line that starts in the middle of a sound would give that edge back later. The output has no line. */
-  for (i = 0; i < n; i++) {
-    in[i] = mix = mix < goal ? limit(mix + speed, 0, goal) : limit(mix - speed, goal, WHOLE);
-    for (c = 0; c < 2; c++) { dry[c][i] = side[c][i]; if (kind != UR_FX_OFF) side[c][i] = (short)((side[c][i] * mix) >> 14); }
-    if (one) { /* the sum goes in, and comes out to both sides; the side waits on the right */
-      const int middle = (dry[0][i] + dry[1][i]) >> 1;
-      side[0][i] = (short)((middle * mix) >> 14);
-      side[1][i] = (short)(KEEPS_SIDE(kind) ? ((dry[0][i] - middle) * mix) >> 14 : 0);
+  if (mix == goal && goal == WHOLE && !one) { work(f, kind, left, right, n); return; }
+  /* what goes in fades too: a line that starts in the middle of a sound would give that edge back later. The output has no line.
+   * Only the first `moving` samples are on the way. Behind them the effect is all the way in or out, where the mix is the wet
+   * or the dry sound itself and needs no multiplication: the block of a start was 16 points dearer than the others on the Amiga. */
+  for (i = 0; i < n && mix != goal; i++) in[i] = (short)(mix = mix < goal ? limit(mix + speed, 0, goal) : limit(mix - speed, goal, WHOLE));
+  moving = goal == WHOLE || !goal ? i : n; /* the output's compressor may stay part of the way in */
+  for (; i < n; i++) in[i] = (short)goal;
+  held = goal == WHOLE ? moving : n; rest = n - moving;
+  memcpy(dry[0], left, (size_t)held * 2); memcpy(dry[1], right, (size_t)held * 2);
+  if (one) { /* the sum goes in, and comes out to both sides; the side waits on the right */
+    for (i = 0; i < moving; i++) {
+      const int middle = (left[i] + right[i]) >> 1;
+      right[i] = (short)(keeps ? ((left[i] - middle) * in[i]) >> 14 : 0);
+      left[i] = (short)((middle * in[i]) >> 14);
     }
+    if (rest && !goal) { memset(left + moving, 0, (size_t)rest * 2); memset(right + moving, 0, (size_t)rest * 2); }
+    else if (rest && keeps) side_split(left + moving, right + moving, rest);
+    else if (rest) { for (i = moving; i < n; i++) left[i] = (short)((left[i] + right[i]) >> 1); memset(right + moving, 0, (size_t)rest * 2); }
+  } else if (kind != UR_FX_OFF) {
+    for (i = 0; i < moving; i++) { left[i] = (short)((left[i] * in[i]) >> 14); right[i] = (short)((right[i] * in[i]) >> 14); }
+    if (rest && !goal) { memset(left + moving, 0, (size_t)rest * 2); memset(right + moving, 0, (size_t)rest * 2); }
   }
-  work(f, kind, side[0], side[1], n);
-  for (i = 0; i < n; i++) {
-    const int wet = side[0][i], kept = side[1][i];
-    for (c = 0; c < 2; c++) side[c][i] = (short)((dry[c][i] * (WHOLE - in[i]) + (one ? limit(c ? wet - kept : wet + kept, -FULL, FULL) : side[c][i]) * in[i]) >> 14);
+  work(f, kind, left, right, n);
+  /* dry x (WHOLE - in) + wet x in, as dry x WHOLE + (wet - dry) x in: the same bits with one multiplication */
+  if (one) {
+    for (i = 0; i < moving; i++) {
+      const int wet = left[i], kept = right[i];
+      left[i] = (short)(dry[0][i] + (((limit(wet + kept, -FULL, FULL) - dry[0][i]) * in[i]) >> 14));
+      right[i] = (short)(dry[1][i] + (((limit(wet - kept, -FULL, FULL) - dry[1][i]) * in[i]) >> 14));
+    }
+    if (rest && goal) side_join(left + moving, right + moving, rest);
+  } else for (i = 0; i < moving; i++) {
+    left[i] = (short)(dry[0][i] + (((left[i] - dry[0][i]) * in[i]) >> 14));
+    right[i] = (short)(dry[1][i] + (((right[i] - dry[1][i]) * in[i]) >> 14));
   }
+  if (rest && !goal) { memcpy(left + moving, dry[0] + moving, (size_t)rest * 2); memcpy(right + moving, dry[1] + moving, (size_t)rest * 2); }
   f->mix[kind] = mix;
 }
 
@@ -500,6 +543,7 @@ int ur_fx_master(ur_fx *f, short *left, short *right, int frames) {
 int ur_fx_render(ur_fx *f, short *left, short *right, int frames, int fed) {
   const int speed = WHOLE / (f->rate / 100); /* 10 ms */
   int i, k, c, done, n, sound = 0, alive = 0;
+  sweep(f, frames * 8); /* 3.5 kB in a block of 20 ms: all lines in a third of a second */
   if (!f->live) return 0;
   if (f->quiet >= f->end) {
     if (!fed) { /* nothing sounds that they would have to fade over: the next sound finds them all the way in */
@@ -546,10 +590,11 @@ int ur_fx_render(ur_fx *f, short *left, short *right, int frames, int fed) {
     if (leads) {
       int goal = f->on ? WHOLE : 0;
       for (k = 1; k < 8; k++) if (f->mix[k]) goal = WHOLE; /* each goes by itself first */
-      for (i = 0; i < n; i++) {
+      for (i = 0; i < n && f->way != goal; i++) { /* behind the way there it is the bus itself, or the sound that came in */
         const int way = f->way = f->way < goal ? limit(f->way + speed, 0, goal) : limit(f->way - speed, goal, WHOLE);
-        for (c = 0; c < 2; c++) { short *at = (c ? right : left) + done + i; *at = (short)((dry[c][i] * (WHOLE - way) + *at * way) >> 14); }
+        for (c = 0; c < 2; c++) { short *at = (c ? right : left) + done + i; *at = (short)(dry[c][i] + (((*at - dry[c][i]) * way) >> 14)); }
       }
+      if (!goal) for (c = 0; c < 2; c++) memcpy((c ? right : left) + done + i, dry[c] + i, (size_t)(n - i) * 2);
     }
   }
   if (!fed) for (i = 0; i < frames && !sound; i++) sound = left[i] | right[i];

@@ -829,7 +829,7 @@ static void *room(ur_voice *v, int bytes) {
   bytes = (bytes + 3) & ~3;
   if (bytes > v->bytes - v->used) return 0;
   v->used += bytes;
-  memset(at, 0, (size_t)bytes);
+  if (!v->clean) memset(at, 0, (size_t)bytes);
   return at;
 }
 static int make_row(ur_voice *v, int n, int effect, int bus) {
