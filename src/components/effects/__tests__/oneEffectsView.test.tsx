@@ -203,16 +203,15 @@ describe('one effects view: opening from each place', () => {
   it('a mixer strip opens it on that strip: channel, group and send', () => {
     useUIStore.setState({ bottomPanel: 'mixer' });
     render(<MixerDock />);
-    const open = (region: string | number, slot: RegExp): string => {
-      const strip = typeof region === 'number' ? screen.getAllByRole('region')[region] : screen.getByRole('region', { name: region });
-      fireEvent.click(within(strip).getAllByRole('button', { name: slot })[0]);
+    const open = (button: string): string => {
+      fireEvent.click(screen.getByRole('button', { name: button }));
       const text = trigger().textContent ?? '';
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
       return text;
     };
-    expect(open(0, /, inserts 1/)).toBe('Channel 1');
-    expect(open('Group 1', /, inserts 1/)).toBe('Group 1');
-    expect(open('Send A', /, effects 1/)).toBe('Send A');
+    expect(open('Channel 1, add insert')).toBe('Channel 1');
+    expect(open('Group 1, add insert')).toBe('Group 1');
+    expect(open('Send A, add effect')).toBe('Send A');
   });
 });
 
