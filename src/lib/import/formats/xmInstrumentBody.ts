@@ -136,6 +136,34 @@ export function readXmInstrumentBodies(data: ArrayBuffer): Map<number, XMInstrum
   return out;
 }
 
+/** `code`: how the file spells it, reversed ('.APS' is OpenMPT's 'SPA.'). */
+function songProperty(tail: Uint8Array, code: string): number | null {
+  const text = new TextDecoder('latin1').decode(tail);
+  const at = text.indexOf(code, Math.max(0, text.indexOf('STPM')));
+  if (at < 0 || at + 10 > tail.length) return null;
+  return new DataView(tail.buffer, tail.byteOffset + at + 6, 4).getUint32(0, true);
+}
+
+/** OpenMPT's MixLevels::CompatibleFT2, the mix mode of a song FastTracker 2 made. */
+const MIX_LEVELS_FT2 = 5;
+const MIX_LEVELS_COMPATIBLE = 4;
+
+/**
+ * The level at which libopenmpt plays a full-scale centred sample at volume 64, read from an .xm the OpenMPT soundlib
+ * wrote (its song extension names the pre-amp and the mix mode). The mixer takes pre-amp / 256; FastTracker 2's pan law
+ * puts a centred note 3 dB higher. Null for another mix mode or an .xm without the extension.
+ */
+export function xmVoiceLevel(data: ArrayBuffer): number | null {
+  const bytes = new Uint8Array(data);
+  const found = instrumentSpans(bytes);
+  if (!found) return null;
+  const tail = bytes.subarray(found.end);
+  const preAmp = songProperty(tail, '.APS');
+  const mix = songProperty(tail, '.MMP');
+  if (!preAmp || (mix !== MIX_LEVELS_COMPATIBLE && mix !== MIX_LEVELS_FT2)) return null;
+  return (preAmp / 256) * (mix === MIX_LEVELS_FT2 ? Math.SQRT2 : 1);
+}
+
 /** An instrument without samples (29-byte header). */
 const emptyInstrument = (): Uint8Array => { const b = new Uint8Array(29); b[0] = 29; return b; };
 

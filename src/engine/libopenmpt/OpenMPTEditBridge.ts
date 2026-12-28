@@ -23,7 +23,7 @@ import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { bcdToRow } from '@/lib/tracker/flowRules';
 import { foldEffectColumnsForXM } from '@/lib/tracker/volumeColumn';
 import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
-import { patchXmInstruments, type XMInstrumentPatch } from '@/lib/import/formats/xmInstrumentBody';
+import { patchXmInstruments, xmVoiceLevel, type XMInstrumentPatch } from '@/lib/import/formats/xmInstrumentBody';
 import { ownFramesWav } from '@/lib/import/formats/AmigaUtils';
 import { capInstrumentName } from '@/lib/formats/songCapabilities';
 import { noteToMidi, xmNoteToToneJS } from '@/lib/xmConversions';
@@ -83,6 +83,11 @@ let _samplerSeen = new Map<number, { source: ArrayBuffer | string; volume: numbe
 let _bodies = new Map<number, InstrumentConfig>();
 /** The module has the pre-amp of builtSongSamplePreAmp. shortcut: false for a reopened XM that DEViLBOX built, whose added samples then play up to 10 dB over the key; read the pre-amp from the module if that matters. */
 let _holdsHeadroom = false;
+/**
+ * What is missing of a rendered take's level (SampleConfig.songLevel) once its sample is at full scale, per instrument
+ * id: songVolumeGain gives it to the instrument's isolation slot.
+ */
+let _levelRest = new Map<number, number>();
 /** The .xm block of an .xi instrument per config: a pattern edit must not encode its samples again. */
 const _xiBlocks = new WeakMap<InstrumentConfig, Uint8Array>();
 /** Every module write runs on this chain, so a structural change and the cell edits after it land in order. */
@@ -455,6 +460,7 @@ export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?
   _samplerSlots = new Map();
   _samplerSeen = new Map();
   _bodies = new Map();
+  _levelRest = new Map();
   _holdsHeadroom = false;
   scanModule();
 }
@@ -500,6 +506,7 @@ export function clearSampleSlot(id: number): void {
   _heldAtLoad.delete(id);
   _samplerSlots.delete(id);
   _samplerSeen.delete(id);
+  _levelRest.delete(id);
   void queueWrite(async (osl) => {
     if (!(await osl.instrumentHasAudio(id))) return;
     if (await osl.clearInstrument(id)) { _needsRebuild = true; markEdited(); }
@@ -528,6 +535,8 @@ export function isDirty(): boolean {
 
 /** An edit reached the module: hot-reload it, and play it (not the import bytes) from now on. */
 function markEdited(): void {
+  // A MOD turned XM plays each sample as one copy per channel pan, so an edit in place would name the wrong copy.
+  if (_playXm) _needsRebuild = true;
   _dirty = true;
   _edited = true;
   scheduleHotReload();
@@ -878,11 +887,11 @@ export async function createModuleForSong(
   if (!foreign) return enqueue(() => buildModule(osl, song, cancelled));
   return enqueue(async () => {
     const saved = _loaded ? await osl.saveModule(liveFormat()) : null;
-    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies, _holdsHeadroom };
+    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies, _levelRest, _holdsHeadroom };
     try {
       return await buildModule(osl, song, cancelled);
     } finally {
-      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies, _holdsHeadroom } = state);
+      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen, _bodies, _levelRest, _holdsHeadroom } = state);
       // A module that cannot be restored is gone: the bridge must not claim it.
       if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
       else if (_loaded && _playXm) await osl.changeModTypeToXm(); // the XM file drops the MOD's channel panning
@@ -1061,10 +1070,92 @@ async function writeSamplerInstrument(osl: Soundlib, inst: InstrumentConfig): Pr
   if (source === null) return false;
   _samplerSeen.set(inst.id, { source, volume: inst.volume });
   if (!_samplerSlots.has(inst.id) && await osl.instrumentHasAudio(inst.id)) return false;
-  if (!(await writeSamplerSlot(osl, inst, _format, samplerSampleGain(inst, _holdsHeadroom)))) return false;
+  await readyModForSample(osl, inst.sample!);
+  const take = await takeGain(osl, inst.id, inst.sample!, Math.pow(10, inst.volume / 20));
+  if (!(await writeSamplerSlot(osl, inst, _format, take?.gain ?? samplerSampleGain(inst, _holdsHeadroom)))) return false;
   _samplerSlots.set(inst.id, source);
+  setLevelRest(inst.id, take?.rest ?? 1);
   return true;
 }
+
+/** Load_mod.cpp: the sample pre-amp of a MOD, 256 / channels within 32 to 128. */
+const modVoiceLevel = (channels: number): number => Math.min(128, Math.max(32, Math.floor(256 / channels))) / 256;
+
+/**
+ * A rendered take plays in the pattern as loud as on the key: the gain over its sample data that makes up for the
+ * module's mixer and the slot's own volume, as far as 16 bits hold it, and the rest. Null for any other sample, and
+ * for a module whose mix level is not known (S3M, IT): those play at the level of the file's samples.
+ */
+async function takeGain(osl: Soundlib, instrumentId: number, sample: SampleConfig, volume = 1): Promise<{ gain: number; rest: number } | null> {
+  if (sample.songLevel === undefined || (_saveAs !== 'mod' && _saveAs !== 'xm')) return null;
+  const slot = await osl.ensureInstrument(instrumentId);
+  const saved = _saveAs === 'xm' ? await osl.saveModule('xm') : null;
+  const mixer = _saveAs === 'mod' ? modVoiceLevel(await osl.getNumChannels()) : saved && xmVoiceLevel(saved);
+  const wav = await samplerSamplePcm(sample);
+  if (!slot || !mixer || !wav) return null;
+  const { defaultVol, globalVol } = await osl.getSampleInfo(slot);
+  const wanted = (sample.songLevel * volume) / (mixer * (defaultVol / 256) * (globalVol / 64));
+  if (!(wanted > 0) || !Number.isFinite(wanted)) return null;
+  const gain = Math.min(wanted, 1 / wav.pcm.reduce((peak, v) => Math.max(peak, Math.abs(v)), 1e-4));
+  return { gain, rest: wanted / gain };
+}
+
+/** The gain an instrument's isolation slot adds for a rendered take louder than one full-scale sample of the module. */
+export const levelRest = (instrumentId: number): number => _levelRest.get(instrumentId) ?? 1;
+
+function setLevelRest(instrumentId: number, rest: number): void {
+  if (rest === levelRest(instrumentId)) return;
+  if (rest === 1) _levelRest.delete(instrumentId);
+  else _levelRest.set(instrumentId, rest);
+  void import('@engine/instrumentSongVolume')
+    .then((m) => m.moveLevelRest(instrumentId))
+    .catch((error) => console.warn('[OpenMPTEditBridge] Take level not moved:', error));
+}
+
+/** The highest rate a MOD's finetune reaches from its 8287 Hz, and the lowest: -8 to +7 eighths of a semitone. */
+const modHoldsRate = (rate: number): boolean => {
+  const eighths = 96 * Math.log2(rate / 8287);
+  return eighths > -8.5 && eighths < 7.5;
+};
+const MOD_SAMPLE_BYTES = 0xffff * 2;
+
+/**
+ * Make a loaded MOD take a sample of the editor. Its empty slots often have the default volume 0, which no soundlib
+ * call sets, so the volume is written in the saved file and read back. And it holds a sample's finetune only, no rate
+ * (syncSampleEdit): a sample at another rate or too long for it is played from the module turned XM.
+ */
+async function readyModForSample(osl: Soundlib, sample: SampleConfig): Promise<void> {
+  if (_saveAs !== 'mod' || _playXm) return;
+  await openSilentModSlots(osl);
+  const wav = await samplerSamplePcm(sample);
+  if (!wav || (modHoldsRate(samplerC5Speed(wav.sampleRate, sample.baseNote, _format)) && wav.pcm.length <= MOD_SAMPLE_BYTES)) return;
+  _playXm = await osl.changeModTypeToXm();
+}
+
+/** Give every empty sample slot at volume 0 the volume 64. The slots hold two silent frames while the file is read back: a MOD with empty slots at 64 reads as another tracker's. */
+async function openSilentModSlots(osl: Soundlib): Promise<void> {
+  const { numSamples } = await osl.getModuleInfo();
+  const slots: number[] = [];
+  for (let i = 1; i <= numSamples; i++) {
+    const { length, defaultVol } = await osl.getSampleInfo(i);
+    if (length === 0 && defaultVol === 0) slots.push(i);
+  }
+  if (slots.length === 0) return;
+  const names = await osl.getSampleNames();
+  for (const slot of slots) await osl.setSampleData(slot, new Int8Array(2), 8287, false);
+  const file = await osl.saveModule('mod');
+  const opened = file?.slice(0) ?? null;
+  if (opened) for (const slot of slots) new Uint8Array(opened)[MOD_SAMPLE_HEADERS + (slot - 1) * 30 + 25] = 64;
+  if (!opened || !(await osl.loadModule(opened).catch(() => false))) {
+    if (!file || !(await osl.loadModule(file).catch(() => false))) { clearState(); return; }
+  }
+  for (const slot of slots) {
+    await osl.clearInstrument(slot);
+    if (names[slot - 1]) { await osl.ensureInstrument(slot); await osl.setInstrumentName(slot, names[slot - 1]); }
+  }
+}
+/** The 31 sample headers of a MOD follow its 20-byte title. */
+const MOD_SAMPLE_HEADERS = 20;
 
 /**
  * Give the module the samples of Sampler instruments added or reloaded in the
@@ -1136,6 +1227,7 @@ export async function syncSampleEdit(instrumentId: number, sample: SampleConfig,
   _dirty = true;
   _needsRebuild = true;
   return queueWrite(async (osl) => {
+    if (edit.data && sample.songLevel !== undefined) await readyModForSample(osl, sample);
     const slot = await osl.getInstrumentSample(instrumentId);
     if (!slot) return;
     // Loop frames are at sample.sampleRate (the rate the original plays at its pitch, see
@@ -1146,7 +1238,10 @@ export async function syncSampleEdit(instrumentId: number, sample: SampleConfig,
     const wav = bytes ? await samplerPcm(bytes) : null;
     if (wav && wav.pcm.length > 0) {
       const origRate = sample.sampleRate || 8363;
-      let pcm: Int16Array = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
+      const take = await takeGain(osl, instrumentId, sample);
+      setLevelRest(instrumentId, take?.rest ?? 1);
+      const level = 32767 * (take?.gain ?? 1);
+      let pcm: Int16Array = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * level))));
       let c5 = wav.sampleRate;
       // A MOD stores finetune only, no rate, so SaveMod drops the rate the WAV needs (the player would
       // play it octaves low). The module becomes an XM in memory instead, which keeps the 16-bit data
@@ -1185,7 +1280,7 @@ export async function serialize(): Promise<ArrayBuffer | null> {
   }
 
   const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-  const result = await enqueue(() => osl.saveModule(liveFormat()).then(withInstrumentEdits));
+  const result = await enqueue(() => savePlayable(osl));
   if (result) {
     _dirty = false;
     _owned.add(result);
@@ -1258,6 +1353,7 @@ function clearState(): void {
   _samplerSlots = new Map();
   _samplerSeen = new Map();
   _bodies = new Map();
+  _levelRest = new Map();
   _holdsHeadroom = false;
   _moduleHasInstruments = false;
   _heldAtLoad = new Set();
