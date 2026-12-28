@@ -82,7 +82,7 @@ describe('the controller deck keeps every part inside its own column', () => {
   });
 
   it('a channel strip gives its selects and Aim the whole width, and stacks reverb over sweep', () => {
-    expect(deck).toContain('flex flex-col items-stretch gap-1.5 px-1.5 py-1.5 rounded border ${widthClass} transition-colors');
+    expect(deck).toContain('flex flex-col items-stretch gap-0.5 px-1.5 py-0.5 rounded border ${widthClass} transition-colors');
     const card = deck.slice(deck.indexOf('const renderChannelCard'), deck.indexOf('const renderMasterStrip'));
     expect(card).not.toContain('<div className="flex gap-1 w-full">');
     expect(card.indexOf('paramKey={`dub.channelSend.ch${i}`}')).toBeLessThan(card.lastIndexOf('<Button'));

@@ -343,8 +343,10 @@ export const SAVE_CONTROLS: readonly ViewControl[] = [
  */
 // DubDeckStrip 54 -> 52 (2026-12-28): its Expand button is now the Dub Deck button in tracker/EditorControlsBar.tsx
 // (phone: the panel bar button the strip registers), its Collapse button is BottomPanelClose in ui/BottomPanel.tsx.
+// 52 -> 53 (2026-12-28): the Layer A and B button of a controller shape came into the deck's header from
+// ControllerShapedDeck.tsx; it is drawn only with a controller shape that has a second layer.
 export const REAL_CONTROL_TAGS: Readonly<Record<string, number>> = {
-  'dub/DubDeckStrip.tsx': 52, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
+  'dub/DubDeckStrip.tsx': 53, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
   'tracker/PianoRollView.tsx': 1, 'arrangement/PatternMatrix.tsx': 1, 'arrangement/PatternOrderSidebar.tsx': 2,
   'dialogs/SongMetadataModal.tsx': 11, 'help/HelpModal.tsx': 10, 'help/ManualTab.tsx': 7, 'dialogs/FileBrowser.tsx': 23,
 };

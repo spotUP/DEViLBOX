@@ -62,7 +62,7 @@ export const DubBusPresetBar: React.FC = () => {
   };
 
   return (
-    <div className="flex items-center gap-2 text-[11px] font-mono text-text-secondary">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-text-secondary">
       <span className="w-24 shrink-0">Bus preset</span>
       {/* Fixed width, never content-sized: a move that drives the echo rate
           (delay preset, skank echo throw) breaks the preset match for its

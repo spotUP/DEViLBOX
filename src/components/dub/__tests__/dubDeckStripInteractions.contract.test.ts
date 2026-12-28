@@ -308,7 +308,8 @@ describe('DubDeckStrip — the header row stays reachable', () => {
   });
 
   it('keeps the most-used controls first, so what wraps is what is reached for least', () => {
-    const order = ['<BottomPanelTitle>Dub Deck', '          Bus\n', 'STYLE', 'ECHO', '          Auto Dub\n'];
+    // Since 2026-12-28 the header holds only what is played; the settings follow in the Bus tab, in their old order.
+    const order = ['<BottomPanelTitle>Dub Deck', '          Bus\n', '          Auto Dub\n', 'data-testid="dub-deck-tabs"', 'data-testid="dub-bus-settings"', 'STYLE', 'ECHO'];
     let at = 0;
     for (const label of order) {
       const i = SOURCE.indexOf(label, at);
