@@ -14,6 +14,8 @@ Up Rough Ting does what the EP-40 does (`ting-gap-plan-2026-12-26.md`, status in
 - `buildq` and the hooks in `~/.claude` exist only on the Mac. In the cloud run `npm run type-check` and `npx vitest run <files>` directly.
 - The browser tools and the DEViLBOX MCP server need the Mac. Anything that needs the page, the speakers or an Amiga waits, or is tested by the owner on the live site.
 
+- OWNER 2026-12-28: Fable does all UI and design work (agents: model fable). Other work keeps the session's model.
+
 ## Files
 - `open-todos.md`: all open rows. Tick them here; they are carried back to the Mac later.
 - `triage-A-2026-12-28.md`, `triage-B-2026-12-28.md`: which rows to take first.
