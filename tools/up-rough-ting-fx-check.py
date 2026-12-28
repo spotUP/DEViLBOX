@@ -17,6 +17,10 @@ pass of the Reverb up from the tank's rate, down to it (tg_tank_rate) is wrong i
 The row Filter is the effect Filter (low pass, then high pass, both knobs in the middle for the cost) against tg_filter of
 tg_fx.s; its mutant adds 1 to the lows it keeps. Without --tank, --mutant 2 puts the wrong number of the Chorus in the loop
 for ramps that stand.
+The row Distortion low pass is the one low pass ur_fx.c runs behind the bend, its knob in the middle for the cost. --mutant 4, 5,
+6: only the way into ur_voice_render (tg_in), the way out (tg_out) or the gain loop (tg_scaled) of tg_fx.s is wrong.
+--tank --mutant 7, 8, 9: only the loop of the Reverb around the tank (tg_reverb), the making small of a sample (SMALL) or the
+spring (its 24 stages as they are written now) of tg_tank.s is wrong.
 """
 import argparse, math, os, struct, subprocess, sys
 
@@ -25,7 +29,7 @@ HERE, CORE = (os.path.join(ROOT, p) for p in ("up-rough-ting/amiga", "up-rough-t
 MUSASHI, HOST, RUNTIME = (os.path.join(ROOT, p) for p in ("third-party/musashi", "musashi-host", "tools/asm68k-to-c/runtime"))
 PATCH = os.path.join(ROOT, "thoughts/spot/patches/ting-fx-asm-core-2026-12-27.patch")
 BASE, TABLES, RAM, RATE = 0x10000, 0x200000, 0x800000, 28604
-TANK = [("Delay", 1), ("Reverb", 2), ("Filter", 3)]
+TANK = [("Delay", 1), ("Reverb", 2), ("Filter", 3), ("Distortion low pass", 4)]
 KINDS = [("Distortion (bend)", 3), ("Chorus", 4), ("Compressor", 6), ("Output compressor", 0), ("Phaser", 7)]
 
 
@@ -44,7 +48,7 @@ def main():
     if o.tank: pass
     elif "UR_FX_ASM" in source: open(os.path.join(work, "ur_fx.c"), "w").write(source)
     else: run("patch", "-s", "-o", os.path.join(work, "ur_fx.c"), os.path.join(CORE, "ur_fx.c"), PATCH)
-    for name in loops: run("vasmm68k_mot", "-quiet", "-m68060", "-Felf", *(["-DMUTANT=%d" % o.mutant] if o.mutant else []), "-o", os.path.join(work, name + ".o"), os.path.join(HERE, name + ".s"))
+    for name in loops: run("vasmm68k_mot", "-quiet", "-m68060", "-Felf", *(["-DRMUTANT=%d" % (o.mutant - 3)] if o.mutant > 3 else ["-DMUTANT=%d" % o.mutant] if o.mutant else []), "-o", os.path.join(work, name + ".o"), os.path.join(HERE, name + ".s"))
     flags = ["-std=gnu99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
              "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-Wno-unused-function", "-I" + work, "-I" + HERE, "-I" + CORE, "-c", os.path.join(HERE, check)]
     names = lambda x: ["-Dur_%s=%s_%s" % (n, x, n) for n in (["voice_" + m for m in "effects presets init preset chain set get target lfo handle shake sample trigger render".split()]

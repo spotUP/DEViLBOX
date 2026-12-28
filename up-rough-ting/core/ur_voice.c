@@ -148,6 +148,9 @@ static void ramp(ur_ramp *r, int gain, int n, int fresh) {
   r->v = r->goal;
   r->goal = gain * 256;
   if (fresh) r->v = r->goal;
+#ifdef UR_FX_ASM /* a ramp that stands: no divide on the 68060, the same 0 */
+  if (r->goal == r->v) { r->step = 0; return; }
+#endif
   r->step = (r->goal - r->v) / n;
 }
 static int next(ur_ramp *r) { r->v += r->step; return r->v >> 8; }
@@ -271,6 +274,9 @@ static int small_enough(const ur_filter *f, ur_tuning *t, const int *x, int n, i
   else if (spare >= t->grow) top = ONE;
   else if (spare >= t->grow >> 2) top = ONE / 2;
   else return 0;
+#ifdef UR_FX_ASM
+  if (peak == 2 && top >= ONE) return 1; /* a short x 512 lies in -1.0 to below 1.0: nothing to look at */
+#endif
   if (peak && top == 2 * ONE) return 1;
   {
     int i;
@@ -324,8 +330,23 @@ ALWAYS void filter_pair(ur_filter *f, ur_tuning *t, int *l, int *r, int n, int w
   else { filter_still(f, t, l, n, which, peak); filter_still(f + 1, t, r, n, which, peak); }
 }
 /* to[] = x[] at this gain, or that much more with `more`; the ramp is a copy, so both sides move alike. */
+#ifdef UR_FX_ASM
+/* the loop of scaled() for a gain that stands, ../amiga/tg_fx.s: the same bits */
+void tg_scaled(int *to, const int *x, int gain, int n);
+void tg_scaled_more(int *to, const int *x, int gain, int n);
+/* the way in and out of ur_voice_render: to[] = in[] * 512; out[] = (x[] + 256) >> 9 held to a short */
+void tg_in(int *to, const short *in, int n);
+void tg_out(short *out, const int *x, int n);
+/* 2 for the first row: it hears what came in, a short x 512 (the lead only makes it smaller), which small_enough() need not read */
+#define STRAIGHT(v, e) ((e) == (v)->row ? 2 : 0)
+#else
+#define STRAIGHT(v, e) 0
+#endif
 ALWAYS void scaled(int *to, const int *x, ur_ramp r, int n, int more) {
   const int *const end = x + n, gain = r.v >> 8;
+#ifdef UR_FX_ASM
+  if (!r.step) { if (more) tg_scaled_more(to, x, gain, n); else tg_scaled(to, x, gain, n); return; }
+#endif
   if (r.step) for (; x != end; x++, to++) { const int y = mul(*x, next(&r)); *to = more ? *to + y : y; }
   else for (; x != end; x++, to++) { const int y = mul(*x, gain); *to = more ? *to + y : y; }
 }
@@ -337,7 +358,7 @@ static int cut_effect(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   const int pass = e->effect == UR_E_HIGHPASS;
   tune(v, &e->low, e->now[0], e->now[1], CUT);
   ramp(e->ramp, pass ? 32768 - 16384 * limit(e->now[1], 0, UR_ONE / 4) / (UR_ONE / 4) : 32768, n, e->fresh);
-  if (pass) filter_pair(e->f, &e->low, l, r, n, HIGH, 0, 1); else filter_pair(e->f, &e->low, l, r, n, LOW, 0, 1);
+  if (pass) filter_pair(e->f, &e->low, l, r, n, HIGH, STRAIGHT(v, e), 1); else filter_pair(e->f, &e->low, l, r, n, LOW, STRAIGHT(v, e), 1);
   if (!still(e->ramp, 32768)) { scaled(l, l, *e->ramp, n, 0); scaled(r, r, *e->ramp, n, 0); }
   return 1;
 }
@@ -603,6 +624,10 @@ void tg_tank_tone(int *t, int x, int spring, int move, ur_filter *f, const ur_tu
 /* All of a sample of the tank at half the rate of the sound, the kit's case: the low pass down to the tank over z[0..23], the
  * rumble by its shift, the two tone filters, the tank, and the low pass back up into `ahead`. fold: what fold_taps() made. */
 void tg_tank_rate(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold);
+/* The loop of reverb() over a block with tg_tank_rate in it: the sound into the ring, the sine for the moving line, the wet
+ * sound out of `ahead`. z, move: 0. t[0] is the count, and *at and *phase move on. */
+void tg_reverb(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold,
+  int *l, int *r, int *wet_l, int *wet_r, int n, short *mem, short **at, const short *sine, ur_u32 *phase, ur_u32 turn);
 typedef char tone_places[sizeof(ur_tuning) == 84 && __builtin_offsetof(ur_tuning, now) == 36 && sizeof(ur_filter) == 16
   && __builtin_offsetof(ur_voice_row, high) - __builtin_offsetof(ur_voice_row, low) == 84
   && __builtin_offsetof(ur_voice_row, tone) - __builtin_offsetof(ur_voice_row, low) == 168 ? 1 : -1];
@@ -672,7 +697,7 @@ static inline int weigh(const short *x, const short *t) { /* 12 of them */
  * differs, or a sum could pass 2^30 (twice it is formed), and the C runs. fold: 12 taps, 6 sums and differences of the even
  * taps, then for the way down and the way up: where the sample of the odd pair lies (bytes from the end of the first half
  * read), and the difference.
- * shortcut: made again in each block of 32 samples (about 5 cycles a sample); into ur_voice at init when its layout is free. */
+ * shortcut: reverb() keeps one set for the last rate it saw, outside ur_voice; into ur_voice at init when its layout is free. */
 static int fold_taps(const short *t, int *fold) {
   int i, size = 0;
   fold[24] = fold[25] = fold[26] = fold[27] = 0;
@@ -695,7 +720,8 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   int i, k, side, whole, rumble, room[2][UR_VOICE_BLOCK], *wet[2], count = e->count;
   short *mem = e->mem, *at = mem + e->at;
 #ifdef UR_FX_ASM
-  int stands, fold[28], folded;
+  static int fold[28], fold_rate, fold_good; /* the taps come from the rate alone: made once for a rate */
+  int stands, folded;
 #endif
   if (e->fresh || e->block != now[RE_TIME]) { tank_time(v, e); e->block = now[RE_TIME]; }
   /* The three tone filters work on the one sound that goes into the tank, at its rate, not on left and right behind it. */
@@ -706,12 +732,20 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
   if (rumble) settle(e->f, &e->high);
 #ifdef UR_FX_ASM
   stands = TONE_STANDS(e->low) && TONE_STANDS(e->tone); /* a filter that stands does so for the block */
-  folded = stands && rumble && down == 2 && fold_taps(v->taps, fold);
+  if (fold_rate != v->rate) { fold_good = fold_taps(v->taps, fold); fold_rate = v->rate; }
+  folded = stands && rumble && down == 2 && fold_good;
 #endif
   ramp(e->ramp, part(now[RE_DRY]), n, e->fresh);
   ramp(e->ramp + 1, part(now[RE_WET]), n, e->fresh);
   whole = still(e->ramp, 0) && still(e->ramp + 1, 32768);
   wet[0] = whole ? l : room[0]; wet[1] = whole ? r : room[1];
+#ifdef UR_FX_ASM
+  if (folded) { /* the loop below with the kit's tank in it */
+    short *place = at;
+    tg_reverb(&e->count, 0, spring, 0, e->f, &e->low, fold, l, r, wet[0], wet[1], n, mem, &place, v->sine, &e->phase, v->turn);
+    at = place; count = e->count;
+  } else
+#endif
   for (i = 0; i < n; i++) {
     if (at == mem) at += taps; /* a ring kept twice, as push() does */
     at--;
@@ -720,14 +754,6 @@ static int reverb(ur_voice *v, ur_voice_row *e, int *l, int *r, int n) {
       const short *z = at, *t = v->taps, *end = t + taps;
       int sum = 0;
       count = 0;
-#ifdef UR_FX_ASM
-      if (folded) {
-        tg_tank_rate(&e->count, at, spring, TANK_MOVE(v, e), e->f, &e->low, fold);
-        e->phase += v->turn;
-        wet[0][i] = e->ahead[0][0]; wet[1][i] = e->ahead[0][1];
-        continue;
-      }
-#endif
       for (; t != end; z += 12, t += 12) sum += weigh(z, t);
       sum >>= 5;
       /* the rumble, at 0 as the kit holds it: by a shift */
@@ -956,9 +982,19 @@ void ur_voice_trigger(ur_voice *v, int slot, int on) {
   v->gain.goal = 32768 * 256; /* the attack of the sample stays whole */
 }
 
+#ifdef UR_FX_ASM /* the 64 bit divide of per_sample() once for a speed and a rate, not in every block: the same number */
+static ur_u32 lfo_step(const ur_voice *v, int hz) {
+  static int of_hz = -1, of_rate;
+  static ur_u32 step;
+  if (hz != of_hz || v->rate != of_rate) { step = per_sample(v, hz); of_hz = hz; of_rate = v->rate; }
+  return step;
+}
+#else
+#define lfo_step per_sample
+#endif
 /* The LFO, -32768 to 32768, and one block on. */
 static int wobble(ur_voice *v, int speed, int start, int n) {
-  const ur_u32 at = v->phase + (ur_u32)(((wide)start << 32) / UR_ONE), step = per_sample(v, limit(speed, 0, 200 * UR_ONE)) * (ur_u32)n;
+  const ur_u32 at = v->phase + (ur_u32)(((wide)start << 32) / UR_ONE), step = lfo_step(v, limit(speed, 0, 200 * UR_ONE)) * (ur_u32)n;
   int y;
   switch (v->shape) {
     case UR_SHAPE_SQUARE: y = at < 0x80000000u ? 32768 : -32768; break;
@@ -974,7 +1010,11 @@ static void controls(ur_voice *v, int n) {
   int goal[UR_VOICE_ROWS][UR_VALUES], way[3], lfo[3], i, k;
   const int slow = limit(v->rate / 7031, 1, 16); /* blocks in 4.5 ms: a value moves there softly, so nothing jumps */
   const int left = v->shake_goal * 256 - v->shake, time = left > 0 ? 20 : 10; /* 50 ms up, 100 ms down */
+#ifdef UR_FX_ASM /* nothing left to go: no 64 bit divide on the 68060, the same 0 */
+  const int move = left ? (int)((wide)left * n * time / v->rate) : 0;
+#else
   const int move = (int)((wide)left * n * time / v->rate);
+#endif
   v->shake = move ? v->shake + move : v->shake_goal * 256;
   way[UR_VOICE_HANDLE] = v->handle;
   way[UR_VOICE_SHAKE] = v->shake / 256;
@@ -1030,10 +1070,18 @@ void ur_voice_render(ur_voice *v, const short *left, const short *right, short *
     int main_bus[2][UR_VOICE_BLOCK], side[2][UR_VOICE_BLOCK], apart[2][UR_VOICE_BLOCK], i, c, row;
     for (c = 0; c < 2; c++) {
       const short *in = c ? right : left;
+#ifdef UR_FX_ASM
+      if (in) tg_in(main_bus[c], in, n);
+#else
       if (in) for (i = 0; i < n; i++) main_bus[c][i] = in[i] * 512;
+#endif
       else memset(main_bus[c], 0, sizeof main_bus[c]);
     }
     for (i = 0; i < n && v->lead; i++, v->lead--) for (c = 0; c < 2; c++) main_bus[c][i] -= main_bus[c][i] / 64 * v->lead;
+#ifdef UR_FX_ASM /* no row reads the side bus when none sends to it */
+    for (i = 0, row = 0; row < v->rows; row++) i |= v->row[row].bus;
+    if (i)
+#endif
     memset(side, 0, sizeof side);
     controls(v, n);
     for (row = 0; row < v->rows; row++) {
@@ -1051,7 +1099,11 @@ void ur_voice_render(ur_voice *v, const short *left, const short *right, short *
     }
     for (c = 0; c < 2; c++) {
       short *out = c ? out_right : out_left;
+#ifdef UR_FX_ASM
+      if (!v->rest[c]) tg_out(out, main_bus[c], n);
+#else
       if (!v->rest[c]) for (i = 0; i < n; i++) out[i] = (short)limit((main_bus[c][i] + 256) >> 9, -32768, 32767);
+#endif
       else for (i = 0; i < n; i++) {
         const int y = limit((main_bus[c][i] + v->rest[c] + 256) >> 9, -32768, 32767);
         out[i] = (short)y;

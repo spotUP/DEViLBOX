@@ -18,7 +18,7 @@ void *memset(void *to, int value, size_t n) {
   while (n--) *t++ = (unsigned char)v;
   return to;
 }
-/* d0 = seed, d1 = 1 Delay, 2 Reverb, 3 Filter (a low and a high pass, as ur_fx.c chains them; tg_filter of tg_fx.s), d2: bit 0: 0 = the sound is made and hashed, but no effect runs (gives the count of
+/* d0 = seed, d1 = 1 Delay, 2 Reverb, 4 the low pass behind the Distortion, 3 Filter (a low and a high pass, as ur_fx.c chains them; tg_filter of tg_fx.s), d2: bit 0: 0 = the sound is made and hashed, but no effect runs (gives the count of
  * samples), 1 = the effect runs (gives the hash); bit 1: for the cost, full blocks of loud sound, the knobs still as the kit
  * sets them in the middle. The time of the Delay stays under 1/16 s, or no repeat would come back in the 96 blocks. */
 __asm__(".globl e_c\ne_c: move.l %d2,-(%sp)\n move.l %d1,-(%sp)\n move.l %d0,-(%sp)\n jsr run_c\n lea 12(%sp),%sp\n rts\n"
@@ -36,17 +36,18 @@ static unsigned hash(unsigned h, const void *p, int bytes) {
 }
 unsigned RUN(unsigned seed, int kind, int go) {
   static ur_voice v;
-  static const int effect[4] = {0, UR_E_DELAY, UR_E_REVERB, UR_E_LOWPASS}, pair[2] = {UR_E_LOWPASS, UR_E_HIGHPASS};
+  static const int effect[5] = {0, UR_E_DELAY, UR_E_REVERB, UR_E_LOWPASS, UR_E_LOWPASS}, pair[2] = {UR_E_LOWPASS, UR_E_HIGHPASS};
   const int rows = kind == 3 ? 2 : 1;
   /* as ur_fx.c sets them: only the wet sound; the kit's two knobs are the time and the echo, or the size and the colour */
   static const int still[3][8] = {{0}, {U / 32, U, 0, U, 0, 128 * 9500 / 255, 0, U / 2}, {0, U, U / 2, U, 0, 6 * U / 10 + 128 * 4000 / 255, 0}};
   static const int middle[2][2] = {{30147, 1606}, {1505, 1606}}; /* what ur_fx.c sets with both knobs of the Filter at 128 */
+  static const int colour[2] = {5 * U / 10 + 128 * 5000 / 255, 2500}; /* and for the low pass behind the Distortion, kind 4 */
   short l[UR_VOICE_BLOCK], r[UR_VOICE_BLOCK];
   unsigned h = 2166136261u, samples = 0;
   int b, i, row, loud = 2;
   ur_voice_init(&v, (void *)MEMORY, BYTES, 28604);
   if (!ur_voice_chain(&v, rows, kind == 3 ? pair : effect + kind, 0)) return 0xdead;
-  if (kind == 3) for (i = 0; i < 4; i++) ur_voice_set(&v, i / 2, i % 2, middle[i / 2][i % 2]);
+  if (kind >= 3) for (i = 0; i < 2 * rows; i++) ur_voice_set(&v, i / 2, i % 2, kind == 4 ? colour[i] : middle[i / 2][i % 2]);
   else for (i = 0; i < 8; i++) ur_voice_set(&v, 0, i, still[kind][i]);
   for (b = 0; b < BLOCKS; b++) {
     const int n = !(go & 2) && b % 5 == 4 ? 1 + (int)(rnd(&seed) % UR_VOICE_BLOCK) : UR_VOICE_BLOCK;
@@ -56,7 +57,7 @@ unsigned RUN(unsigned seed, int kind, int go) {
         const ur_voice_param *p = ur_voice_effects[kind == 3 ? pair[row] : effect[kind]].params + i;
         const unsigned k = rnd(&seed);
         const int kits = kind == 1 ? i == 0 || i == 5 : i == 2 || i == 5 || i == 6;
-        if (!p->key || (kind != 3 && wide_ones && !kits)) continue;
+        if (!p->key || (kind < 3 && wide_ones && !kits)) continue;
         ur_voice_set(&v, row, i, k % 8 == 0 ? p->low : k % 8 == 1 && (kind != 1 || i) ? p->high
           : p->low + (int)((long long)(k >> 3 & 0xffff) * ((kind == 1 && !i ? U / 16 : p->high) - p->low) / 65535));
       }

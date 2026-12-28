@@ -13,6 +13,14 @@
         xdef    tg_phaser
         xdef    tg_add
         xdef    tg_filter
+        xdef    tg_in
+        xdef    tg_out
+        xdef    tg_scaled
+        xdef    tg_scaled_more
+
+        ifnd    RMUTANT                 ; 1 to 3: for the check of the check of tg_in, tg_out, tg_scaled
+RMUTANT equ     0
+        endc
 
 ; places in ur_fx_part; ur_fx.c refuses to compile when they move
 P_FRESH equ     0
@@ -696,6 +704,124 @@ fl_12:  FRUN    0,0,1,1
 fl_13:  FRUN    1,0,1,1
 fl_14:  FRUN    0,1,1,1
 fl_15:  FRUN    1,1,1,1
+
+; ---- the samples of ur_voice_render and scaled() of ../core/ur_voice.c around the effect loops; n from 0 up ----
+; \1: the macro of one sample; d3 and d1 are its counts: n & 3 alone, then four in a row
+ROW     macro
+        moveq   #3,d3
+        and.l   d1,d3
+        beq.s   .f\@
+.s\@    \1      \2
+        subq.l  #1,d3
+        bne.s   .s\@
+.f\@    lsr.l   #2,d1
+        beq.s   .o\@
+.n\@    \1      \2
+        \1      \2
+        \1      \2
+        \1      \2
+        subq.l  #1,d1
+        bne.s   .n\@
+.o\@
+        endm
+
+IN1     macro
+        move.w  (a0)+,d0
+        ext.l   d0
+        lsl.l   d2,d0
+        move.l  d0,(a1)+
+        endm
+
+; void tg_in(int *to, const short *in, int n): to[] = in[] * 512
+tg_in:
+        movem.l d2-d3,-(sp)
+        move.l  12(sp),a1
+        move.l  16(sp),a0
+        move.l  20(sp),d1
+        ifeq    RMUTANT-1
+        moveq   #8,d2
+        else
+        moveq   #9,d2
+        endc
+        ROW     IN1
+        movem.l (sp)+,d2-d3
+        rts
+
+; a number outside a short is rare: the word, made long again, is then another number
+OUT1    macro
+        move.l  (a0)+,d0
+        add.l   d4,d0
+        asr.l   d2,d0
+        move.w  d0,a2
+        cmp.l   d0,a2
+        beq.s   .k\@
+        tst.l   d0
+        smi     d0
+        ext.w   d0
+        eor.w   #$7fff,d0               ; -32768 or 32767
+.k\@    move.w  d0,(a1)+
+        endm
+
+; void tg_out(short *out, const int *x, int n): out[] = (x[] + 256) >> 9 held to a short; |x| is ROOM at most
+tg_out:
+        movem.l d2-d4/a2,-(sp)
+        move.l  20(sp),a1
+        move.l  24(sp),a0
+        move.l  28(sp),d1
+        moveq   #9,d2
+        ifeq    RMUTANT-2
+        move.l  #257,d4
+        else
+        move.l  #256,d4
+        endc
+        ROW     OUT1
+        movem.l (sp)+,d2-d4/a2
+        rts
+
+; \1: 1 = added to what is there
+SC1     macro
+        move.l  (a0)+,d0
+        MUL     d0,d2,d1
+        ifne    \1
+        add.l   d0,(a1)+
+        else
+        move.l  d0,(a1)+
+        endc
+        endm
+
+; void tg_scaled(int *to, const int *x, int gain, int n), tg_scaled_more: to[] = or += mul(x[], gain); to may be x
+SCALED  macro
+        movem.l d2-d4/d7,-(sp)
+        move.l  20(sp),a1
+        move.l  24(sp),a0
+        move.l  28(sp),d2
+        move.l  32(sp),d4
+        moveq   #15,d7
+        ifeq    RMUTANT-3
+        addq.l  #1,d2
+        endc
+        moveq   #3,d3
+        and.l   d4,d3
+        beq.s   .f\@
+.s\@    SC1     \1
+        subq.l  #1,d3
+        bne.s   .s\@
+.f\@    lsr.l   #2,d4
+        beq     .o\@
+.n\@    SC1     \1
+        SC1     \1
+        SC1     \1
+        SC1     \1
+        subq.l  #1,d4
+        bne     .n\@
+.o\@    movem.l (sp)+,d2-d4/d7
+        rts
+        endm
+
+tg_scaled:
+        SCALED  0
+tg_scaled_more:
+        SCALED  1
 
 ; ---- void tg_add(ur_u8 *high, ur_u8 *low, const short *effect, int n, loud): add() of ../core/ur_kit.c at full level ----
 ; The effect onto one side of the 14 bit output. a2 high, a3 low, a4 effect, d3 n, d4 wet, d5 2 * KNEE, d6 the low byte.

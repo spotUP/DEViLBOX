@@ -9,6 +9,7 @@
         xdef    tg_tank
         xdef    tg_tank_tone
         xdef    tg_tank_rate
+        xdef    tg_reverb
 
 ; places from `count` on in ur_voice_row; ur_voice.c refuses to compile when they move
 T_ALIKE equ     4
@@ -35,6 +36,9 @@ MUTATE  equ     0
 SPREAD  equ     1086
         else
 SPREAD  equ     17367>>4                ; the numbers of mulq() have 4 bits less
+        endc
+        ifnd    RMUTANT                 ; 4: the loop of tg_reverb, 5: SMALL, 6: the spring (for the check of the check)
+RMUTANT equ     0
         endc
 SMEAR   equ     19661>>4
 DEEP    equ     8
@@ -97,12 +101,22 @@ CLAMP   macro
 .l\@
         endm
 
-; small() of ur_voice.c
+; small() of ur_voice.c, the low word of \1 only: with 2.0 added first every value in range gives 0 .. 65535, so one
+; compare finds both ends; what lies outside becomes 0 or 65535, and 32768 comes off again as a word. \1 below 2^30.
 SMALL   macro
-        CLAMP   \1,$2000000-1024,-$2000000
-        add.l   #512,\1
+        ifeq    RMUTANT-5
+        add.l   #$2000201,\1
+        else
+        add.l   #$2000200,\1
+        endc
         asr.l   #8,\1
         asr.l   #2,\1
+        cmp.l   #65535,\1
+        bls.s   .s\@
+        tst.l   \1
+        spl     \1
+        ext.w   \1
+.s\@    add.w   #$8000,\1
         endm
 
 ; an all-pass, first half: d0 = what goes in, d2 = what its line gives times SMEAR, \2 = place in the line \1.
@@ -110,6 +124,10 @@ SMALL   macro
 PASS    macro
         add.l   d2,d0
         CLAMP   d0,ROOM,-ROOM
+        PUT     \1,\2
+        endm
+; the line \1 takes d0 at its place \2
+PUT     macro
         move.l  d0,(\2)+
         cmp.l   \1+L_END(a4),\2
         bne.s   .k\@
@@ -319,34 +337,35 @@ tone:   moveq   #9,d7
         TONE    16,0,1
         TONE    32,168,0
         move.l  d0,52(sp)
-        bra.s   tank
+        bra.s   sprung                  ; d0, d6, d7 and a5 are what the tank begins with
 
 ; ---- void tg_tank(int *t, int x, int spring, int move) ----
 ; t: `count` of the row; move: where the moving line is read, samples x 32768
 tg_tank:
         movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: t 48, x 52, spring 56, move 60
-tank:   move.l  48(sp),a4
-        moveq   #9,d7
+tank:   moveq   #9,d7
         moveq   #15,d6
         move.w  #256,a5
-        move.l  #SPREAD,d5
         move.l  52(sp),d0               ; s
+sprung: move.l  48(sp),a4
+        move.l  #SPREAD,d5
         lea     T_SPRING(a4),a0
         move.l  (a0),d1                 ; was
-        rept    12                      ; two stages; what goes into one came out of the one before
-        move.l  4(a0),d2
-        move.l  d0,d3
-        sub.l   d2,d3
-        MULQ    d3,d5
-        add.l   d1,d3
-        move.l  8(a0),d1
-        move.l  d0,(a0)
-        move.l  d3,4(a0)
-        addq.l  #8,a0
-        move.l  d3,d0
+        rept    12                      ; two stages; what goes into one came out of the one before: each is
+        move.l  d0,(a0)+                ; written as the place moves on, and worked on where it lies (18 for 23)
+        move.l  (a0),d2
+        sub.l   d2,d0
+        MULQ    d0,d5
+        add.l   d1,d0
+        move.l  d0,(a0)+
+        move.l  (a0),d1
         sub.l   d1,d0
         MULQ    d0,d5
+        ifeq    RMUTANT-6
+        add.l   d1,d0
+        else
         add.l   d2,d0
+        endc
         endr
         move.l  d0,(a0)
         sub.l   52(sp),d0
@@ -363,7 +382,8 @@ tank:   move.l  48(sp),a4
         add.l   52(sp),d0
         CLAMP   d0,$4000000,-$4000000
         asr.l   #3,d0
-        PASS    T_DIFF,a0
+        add.l   d2,d0                   ; no hold: 1/16 of ROOM and .6 of what a line holds stay inside ROOM
+        PUT     T_DIFF,a0
         move.l  T_DIFF+12+L_AT(a4),a1
         move.l  (a1),d2
         move.l  d2,a2
@@ -449,4 +469,87 @@ tank:   move.l  48(sp),a4
         UP      0,T_AHEAD
         UP      48,T_AHEAD+4
 .out    movem.l (sp)+,d2-d7/a2-a6
+        rts
+
+; ---- void tg_reverb(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold,
+;        int *l, int *r, int *wet_l, int *wet_r, int n, short *mem, short **at, const short *sine, ur_u32 *phase, ur_u32 turn) ----
+; The loop of reverb() of ur_voice.c over n samples of the sound when tg_tank_rate does the tank (fold made, the tank at
+; half the rate): l + r made small into the ring `mem` kept twice (at: the place in it), for every second sample the place
+; of the moving line from the sine and tg_tank_rate, and the wet sound from `ahead`. The first seven lie as tg_tank_rate
+; takes them; z and move are filled in here. t[0] = count, 0 or 1. wet_l, wet_r may be l, r.
+tg_reverb:
+        movem.l d2-d7/a2-a6,-(sp)
+        rept    7
+        move.l  72(sp),-(sp)            ; the seven again, for the calls: t 0, z 4, move 12
+        endr                            ; l 104, r 108, wet 112 116, n 120, mem 124, at 128, sine 132, phase 136, turn 140
+        move.l  120(sp),d7
+        ble     .none
+        move.l  104(sp),a2
+        move.l  108(sp),a3
+        move.l  112(sp),a4
+        move.l  116(sp),a5
+        move.l  128(sp),a0
+        move.l  (a0),a6
+        move.l  124(sp),d5
+        move.l  136(sp),a0
+        move.l  (a0),d4
+        move.l  (sp),a0
+        move.l  (a0),d6
+.next   cmp.l   d5,a6
+        bne.s   .room
+        lea     48(a6),a6
+.room   move.l  (a2)+,d0
+        add.l   (a3)+,d0
+        SMALL   d0
+        move.w  d0,-(a6)
+        move.w  d0,48(a6)
+        bchg    #0,d6
+        beq.s   .between                ; count was 0: no sample of the tank yet
+        move.l  a6,4(sp)
+        move.l  d4,d0                   ; sine() of ur_voice.c
+        moveq   #22,d1
+        lsr.l   d1,d0
+        move.l  132(sp),a1
+        lea     (a1,d0.l*2),a1
+        move.w  (a1)+,d0
+        ext.l   d0
+        move.w  (a1),d1
+        ext.l   d1
+        sub.l   d0,d1
+        move.l  d4,d2
+        lsr.l   #7,d2
+        and.l   #32767,d2
+        muls.l  d2,d1
+        moveq   #15,d2
+        asr.l   d2,d1
+        add.l   d1,d0
+        add.l   #32768,d0
+        ifeq    RMUTANT-4
+        asl.l   #1,d0
+        else
+        asl.l   #2,d0                   ; DEEP / 2
+        endc
+        move.l  d0,12(sp)
+        bsr     tg_tank_rate
+        add.l   140(sp),d4
+        move.l  (sp),a0
+        move.l  T_AHEAD(a0),(a4)+
+        move.l  T_AHEAD+4(a0),(a5)+
+        subq.l  #1,d7
+        bne     .next
+        bra.s   .done
+.between
+        move.l  (sp),a0
+        move.l  T_AHEAD+8(a0),(a4)+
+        move.l  T_AHEAD+12(a0),(a5)+
+        subq.l  #1,d7
+        bne     .next
+.done   move.l  (sp),a0
+        move.l  d6,(a0)
+        move.l  136(sp),a0
+        move.l  d4,(a0)
+        move.l  128(sp),a0
+        move.l  a6,(a0)
+.none   lea     28(sp),sp
+        movem.l (sp)+,d2-d7/a2-a6
         rts
