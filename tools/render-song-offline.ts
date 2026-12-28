@@ -1,15 +1,19 @@
 /**
  * render-song-offline.ts - renders a song to a WAV file under Node, with the worklet and WASM the app ships.
  *
- *   npx tsx tools/render-song-offline.ts <song> <out.wav> [--seconds N]
+ *   npx tsx tools/render-song-offline.ts <song> <out.wav> [--seconds N] [--passes N] [--peak DB]
  *
  * <song> is one of
  *   *.hyb                          an Amiga Hybrid song: from its start until it repeats, or N seconds
  *   up-rough-ting/amiga/tg_play.c  the song of the Up Rough Ting engine test (F9 on the Amiga) with the kit of
  *                                  tools/up-rough-ting-amiga.py: twice dry, then twice with each effect, F1 to F7
+ *   *.dbx                          the Up Rough Ting instruments of a DEViLBOX song, each at its instrument level, driven by
+ *                                  the app's replayer (ting-song-messages.ts); as many whole passes as fit N seconds.
+ *                                  What else is in the song is not played, and listed
  *
  * The WAV has 16 bits, stereo, at 48000 Hz: the output of the worklet as the page gets it, before any mixer or master
- * effect. Nothing is levelled, faded or limited; samples over full scale are clipped and counted.
+ * effect. Nothing is faded or limited; samples over full scale are clipped and counted. Only --peak levels: the whole
+ * sound gets one gain, so that its peak is at DB (-6 for example); the gain is in the notes.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, startWorklet, type WorkletProc } from '../src/engine/__tests__/workletHarness';
+import type { TingSongMessages } from './ting-song-messages';
 
 export const RATE = 48000; // of workletHarness.ts
 const CALL = 128;
@@ -157,11 +162,73 @@ async function renderTingSong(seconds: number): Promise<Render> {
   return { ...sound, notes: ['0.0 s dry', ...TING_EFFECTS.map((f, i) => `${((2 + i * 2) * pass).toFixed(1)} s ${f}`)] };
 }
 
-export async function renderSong(path: string, seconds: number): Promise<Render> {
+/** The Ting instruments of a .dbx song: their worklets get what the app sent them, each message at its time. */
+export async function playTingSong({ parts, seconds, info, notPlayed }: TingSongMessages): Promise<Render> {
+  const clock = globalThis as { __workletClock?: number };
+  let sum: Omit<Render, 'notes'> | null = null;
+  for (const { gainDb, messages } of parts) {
+    clock.__workletClock = 0;
+    const { proc, send, posted } = await startWorklet('up-rough-ting', 'UpRoughTing', undefined, 'UpRoughTing', true);
+    let next = 0;
+    const sound = await run(proc, Math.round(seconds * RATE), async (from) => {
+      clock.__workletClock = from / RATE;
+      for (; next < messages.length && messages[next].at < (from + CALL) / RATE; next++) await send(messages[next].message);
+    });
+    failOn(posted);
+    const gain = 10 ** (gainDb / 20), into: Omit<Render, 'notes'> = sum ?? { left: new Float32Array(sound.left.length), right: new Float32Array(sound.left.length) };
+    for (let i = 0; i < into.left.length; i++) { into.left[i] += sound.left[i] * gain; into.right[i] += sound.right[i] * gain; }
+    sum = into;
+  }
+  return { ...sum!, notes: [...info, ...parts.map((p) => `${p.name}: instrument level ${p.gainDb.toFixed(1)} dB`), ...(notPlayed.length ? notPlayed.map((n) => `NOT PLAYED: ${n}`) : ['nothing of the song is left out'])] };
+}
+
+/** ting-song-messages.ts loaded through Vite, as the app is built: plain Node finds only Tone's bundle without its names. */
+async function tingMessagesOf(file: Buffer, seconds: number, passes?: number): Promise<TingSongMessages> {
+  const [{ createServer }, { Window }] = await Promise.all([import('vite'), import('happy-dom')]);
+  const page = new Window({ url: 'http://localhost/' }) as unknown as Record<string, unknown>, g = globalThis as unknown as Record<string, unknown>;
+  g.window = g.self = globalThis; // Tone looks for the audio classes on `self`
+  for (const name of Object.getOwnPropertyNames(page)) if (!(name in g)) try { g[name] = page[name]; } catch { /* a getter that needs a real page */ }
+  const paths = ['components', 'hooks', 'stores', 'engine', 'utils', 'constants', 'lib', 'generated', 'contexts'];
+  // A CommonJS package whose names Node does not see (Vitest and the bundler do): its export becomes the module's names
+  const commonJs = (names: Record<string, string[]>) => ({
+    name: 'commonjs-names', enforce: 'pre' as const,
+    resolveId: (id: string) => (id in names ? `\0names:${id}` : null),
+    load: (id: string) => {
+      const name = id.startsWith('\0names:') ? id.slice(7) : '';
+      return name ? `import { createRequire } from 'node:module';\nconst m = createRequire(${JSON.stringify(import.meta.url)})(${JSON.stringify(name)});\nexport default m;\n${names[name].map((n) => `export const ${n} = m.${n};`).join('\n')}` : null;
+    },
+  });
+  const vite = await createServer({
+    plugins: [commonJs({ 'file-saver': ['saveAs'] })],
+    configFile: false, root: ROOT, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true },
+    ssr: { noExternal: ['tone', 'file-saver'] },
+    resolve: { alias: [{ find: '@typedefs', replacement: resolve(ROOT, 'src/types') }, ...paths.map((p) => ({ find: `@${p}`, replacement: resolve(ROOT, 'src', p) })), { find: /^@\//, replacement: `${resolve(ROOT, 'src')}/` }] },
+  });
+  // The app logs to the console; this tool prints one line
+  const { log, warn } = console;
+  console.log = console.warn = () => {};
+  try {
+    (await vite.ssrLoadModule('/src/test/audio/realWebAudio.ts')).installRealWebAudio(); // before Tone
+    const { tingSongMessages } = await vite.ssrLoadModule('/tools/ting-song-messages.ts') as typeof import('./ting-song-messages');
+    return await tingSongMessages(Uint8Array.from(file).buffer, seconds, passes);
+  } finally { Object.assign(console, { log, warn }); await vite.close(); }
+}
+
+/** One gain for the whole sound, so that its peak is at `peakDb`. */
+export function level({ left, right, notes }: Render, peakDb: number): Render {
+  let peak = 0;
+  for (let i = 0; i < left.length; i++) peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
+  if (!peak) return { left, right, notes };
+  const gain = 10 ** (peakDb / 20) / peak;
+  return { left: left.map((v) => v * gain), right: right.map((v) => v * gain), notes: [...notes, `levelled by ${(20 * Math.log10(gain)).toFixed(1)} dB to a peak of ${peakDb} dB`] };
+}
+
+export async function renderSong(path: string, seconds: number, passes?: number): Promise<Render> {
   const full = resolve(path);
   if (full === TING_SONG) return renderTingSong(seconds);
   if (/\.hyb$/i.test(full)) return renderHybrid(full, seconds);
-  throw new Error(`${path}: only .hyb songs and up-rough-ting/amiga/tg_play.c are rendered; other songs need the audio graph of the page`);
+  if (/\.dbx$/i.test(full)) return playTingSong(await tingMessagesOf(readFileSync(full), seconds, passes));
+  throw new Error(`${path}: only .hyb, the Up Rough Ting part of .dbx and up-rough-ting/amiga/tg_play.c are rendered; other songs need the audio graph of the page`);
 }
 
 const to16 = (v: number): number => Math.max(-32768, Math.min(32767, Math.round(v * 32768)));
@@ -197,10 +264,18 @@ export function measure({ left, right }: Pick<Render, 'left' | 'right'>, rate = 
 }
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2), at = args.indexOf('--seconds');
-  const seconds = at < 0 ? 120 : Number(args.splice(at, 2)[1]);
-  if (args.length !== 2 || !(seconds > 0)) throw new Error('usage: render-song-offline.ts <song> <out.wav> [--seconds N]');
-  const sound = await renderSong(args[0], seconds);
+  const args = process.argv.slice(2);
+  const option = (name: string): number | undefined => {
+    const at = args.indexOf(name);
+    if (at < 0) return undefined;
+    const value = Number(args.splice(at, 2)[1]);
+    if (!Number.isFinite(value)) throw new Error(`${name} needs a number`);
+    return value;
+  };
+  const seconds = option('--seconds') ?? 120, passes = option('--passes'), peak = option('--peak');
+  if (args.length !== 2 || !(seconds > 0) || (passes !== undefined && !(passes >= 1))) throw new Error('usage: render-song-offline.ts <song> <out.wav> [--seconds N] [--passes N] [--peak DB]');
+  if (passes !== undefined && !/\.dbx$/i.test(args[0])) throw new Error('--passes is for .dbx songs');
+  const made = await renderSong(args[0], seconds, passes), sound = peak === undefined ? made : level(made, peak);
   writeFileSync(args[1], wav(sound));
   console.log(JSON.stringify({ file: resolve(args[1]), ...measure(sound), notes: sound.notes }));
 }
