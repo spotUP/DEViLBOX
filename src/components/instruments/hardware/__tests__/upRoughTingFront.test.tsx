@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   TING_FADER_TARGETS, TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingFront, UpRoughTingVoiceFront, type UpRoughTingFrontProps, type UpRoughTingVoiceFrontProps,
 } from '../up-rough-ting/UpRoughTingFront';
-import { TING_ACCENT, TING_MATERIAL_SETS } from '../up-rough-ting/tingMaterials';
+import { TING_ACCENT, TING_DIM, TING_MATERIAL_SETS } from '../up-rough-ting/tingMaterials';
 import { contrastRatio } from '@/components/ui/controlColor';
 import { useThemeStore } from '@stores/useThemeStore';
 import { MODERN_LIGHT_THEME_ID } from '@/lib/persistence/migrations/themeFormatThemesV2';
@@ -166,5 +166,31 @@ describe('Up Rough Ting front', () => {
     // the dark edition prints dark on the accent and carries accent print on its plate
     expect(contrastRatio(m.pale[1], TING_ACCENT)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(TING_ACCENT, m.white[1])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Owner 2026-12-29, page check of the dark look: 13 lamp labels stood at 1.06:1 (a fixed panel ink on the dark case),
+  // and "Gain", "X", "Empty", the pad numbers and the "A" of the lit red tile stood under 4.5:1.
+  it('prints every label of the dark look at 4.5:1 or more, from the colours the parts are drawn with', () => {
+    const { container } = render(<UpRoughTingFront {...props()} />);
+    const m = TING_MATERIAL_SETS;
+    /** the two colours of a fill: a material of the table, or a fixed colour */
+    const sets = (paint: string): readonly [string, string] => {
+      const name = /^var\(--ting-([a-z-]+)\)$/.exec(paint)?.[1].replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+      return name ? m[name as keyof typeof m] : [paint, paint];
+    };
+    const texts = [...container.querySelectorAll('text')];
+    const fillOf = (word: string): string => texts.find((t) => t.textContent === word)!.getAttribute('fill')!;
+    // the lamp labels: the left-set print of the label size
+    const lamps = texts.filter((t) => t.getAttribute('text-anchor') === 'start' && ['Group', 'Level', 'Pitch', 'Time', 'Low Pass', 'High Pass', 'Send', 'Attack', 'Release', 'Pan', 'Tune', 'Velocity', 'Modulation'].includes(t.textContent ?? ''));
+    expect(lamps.length).toBe(13);
+    for (const fill of [...lamps.map((t) => t.getAttribute('fill')!), fillOf('Gain'), fillOf('X')]) expect(contrastRatio(sets(fill)[1], m.case[1]), fill).toBeGreaterThanOrEqual(4.5);
+    // a dim print on a key (Empty, the pad numbers of the desktop view) is the ink at TING_DIM over the key
+    const over = (top: string, under: string, alpha: number): string =>
+      `#${[1, 3, 5].map((at) => Math.round(parseInt(top.slice(at, at + 2), 16) * alpha + parseInt(under.slice(at, at + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`;
+    for (const set of [0, 1] as const) expect(contrastRatio(over(m.ink[set], m.key[set], TING_DIM), m.key[set])).toBeGreaterThanOrEqual(4.5);
+    // the letter of the lit group tile in the display, against the tile
+    const letter = texts.find((t) => t.textContent === 'A' && t.getAttribute('font-size') === '22')!;
+    expect(letter.getAttribute('opacity')).toBe('1');
+    expect(contrastRatio(letter.getAttribute('fill')!, letter.previousElementSibling!.getAttribute('fill')!)).toBeGreaterThanOrEqual(4.5);
   });
 });

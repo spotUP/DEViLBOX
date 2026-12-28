@@ -142,7 +142,8 @@ describe('silver night: every control stands in the room light', () => {
     const lit = level(roomLit('#26262b', shade));
     expect(ROOM_BEVEL).toBeGreaterThanOrEqual(2);
     expect(lit * (roomShare(0.9, rightWall, shade) - roomShare(0.9, leftWall, shade))).toBeGreaterThanOrEqual(20);
-    expect(lit * (roomShare(0.9, 0.5 - ROOM_TILT, shade) - roomShare(0.9, 0.5 + ROOM_TILT, shade))).toBeGreaterThanOrEqual(5);
+    // Owner check 2026-12-29: a fall of 9 of 255 across the face showed only on zoom.
+    expect(lit * (roomShare(0.9, 0.5 - ROOM_TILT, shade) - roomShare(0.9, 0.5 + ROOM_TILT, shade))).toBeGreaterThanOrEqual(15);
     // The middle of the face under the lamp is the key colour itself.
     expect(Math.abs(lit * roomShare(0.5, 0.5, shade) - 0x26)).toBeLessThanOrEqual(1);
   });
@@ -162,6 +163,25 @@ describe('silver night: every control stands in the room light', () => {
     const lit = css.split('\n').filter((line) => /\[aria-pressed=(true|false)\]|\[aria-selected=true\]/.test(line) && line.includes('radial-gradient(circle at calc(100% - 4px) 4px') && !line.includes('.db303-editor') && !line.includes('[data-lit]'));
     expect(lit.length).toBeGreaterThanOrEqual(6);
     for (const line of lit) expect(roomPaint(line), line.slice(0, 80)).toContain(POOL_LAYER);
+  });
+
+  // Owner 2026-12-29: the label of the active view key ("Tracker", "DJ") was #0b0b0e on the nearly black down face. The
+  // nav bar reverses its print with `!text-text-inverse`, which beat the look's plain `color` on a down key.
+  it('a down key prints in the key ink even when the key reverses its own print', () => {
+    const css = sheet('colour');
+    const down = css.split('\n').filter((line) => line.includes(':active:not(:disabled){--color-text:'));
+    expect(down.length).toBe(2);
+    for (const line of down) expect(line, line.slice(0, 80)).toContain('color:var(--hwl-ink)!important');
+    // the active view key of the nav bar is one of them
+    const key = document.createElement('button');
+    key.setAttribute('data-ui', 'button');
+    key.setAttribute('aria-pressed', 'true');
+    key.className = 'btn-ghost btn-md h-7 px-2 !rounded-sm !bg-text-primary !text-text-inverse';
+    document.body.append(key);
+    expect(down.some((line) => key.matches(line.slice(0, line.indexOf('{'))))).toBe(true);
+    key.remove();
+    // the ink on the down face (top and bottom of its fall), under the lamp of the owner's theme and the neutral one
+    for (const color of [null, '#70a3d7']) for (const face of ['#131316', '#202025']) expect(contrastRatio(lightRig(color)['--hwl-ink'], face), `${color} ${face}`).toBeGreaterThanOrEqual(4.5);
   });
 
   it('only a declared transform puts a surface in its own space', () => {

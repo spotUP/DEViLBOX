@@ -29,6 +29,8 @@ export const TING_MATERIAL_SETS = {
   /** the brim and the crown of a plain knob */
   knob: ['#ebe7db', '#3b3c40'],
   knobCrown: ['#f8f6f0', '#4a4b50'],
+  /** print in the accent's colour on the case: the dark case needs the accent's lighter crown to be read */
+  accentPrint: ['#f4511e', '#ff6a36'],
   /** the lit edge of a cap */
   edge: ['#ffffff', '#8e9096'],
   /** the lit top edge of the case */
@@ -55,6 +57,9 @@ export const TING_WELL = material('well');
 export const TING_KNOB = material('knob');
 export const TING_KNOB_CROWN = material('knobCrown');
 export const TING_EDGE = material('edge');
+export const TING_ACCENT_PRINT = material('accentPrint');
+/** The faintest a print may be on a key or a pad and still be read (4.5:1 in both sets). */
+export const TING_DIM = 0.8;
 /** The shadow of the case as a box of the page. */
 export const TING_CASE_SHADOW = `inset 0 1px 0 ${material('lit')}, inset 0 -3px 0 rgba(0,0,0,0.14), 0 2px 6px rgba(0,0,0,0.45)`;
 export const TING_ACCENT = '#f4511e';

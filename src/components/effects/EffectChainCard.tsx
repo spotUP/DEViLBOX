@@ -266,24 +266,16 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
           <Button variant="default" size="sm"
             onClick={(e) => { e.stopPropagation(); onChannelSelect(undefined); }}
             disabled={!isolationSupported}
-            className={`px-1.5 py-0.5 text-[10px] font-normal rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${touch ? 'min-h-[44px] min-w-[44px] ' : ''}${
-              allChannels
-                ? 'text-text-primary border'
-                : 'text-text-muted hover:text-text-secondary border border-transparent'
-            }`}
-            style={allChannels ? { background: `color-mix(in srgb, ${enc.accent} 19%, transparent)`, borderColor: `color-mix(in srgb, ${enc.accent} 38%, transparent)` } : {}}
+            aria-pressed={allChannels}
+            className={`px-1.5 text-[10px] disabled:opacity-40 disabled:cursor-not-allowed ${touch ? 'min-h-[44px] min-w-[44px] ' : ''}${allChannels ? 'btn-selected' : ''}`}
           >
             All
           </Button>
           <Button variant="default" size="sm"
             onClick={(e) => { e.stopPropagation(); onChannelRole(nonDrums ? undefined : 'nonDrums'); }}
             disabled={!isolationSupported}
-            className={`px-1.5 py-0.5 text-[10px] font-normal rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${touch ? 'min-h-[44px] min-w-[44px] ' : ''}${
-              nonDrums
-                ? 'text-text-primary border'
-                : 'text-text-muted hover:text-text-secondary border border-transparent'
-            }`}
-            style={nonDrums ? { background: `color-mix(in srgb, ${enc.accent} 19%, transparent)`, borderColor: `color-mix(in srgb, ${enc.accent} 38%, transparent)` } : {}}
+            aria-pressed={nonDrums}
+            className={`px-1.5 text-[10px] disabled:opacity-40 disabled:cursor-not-allowed ${touch ? 'min-h-[44px] min-w-[44px] ' : ''}${nonDrums ? 'btn-selected' : ''}`}
             title="Every channel except the drums, found for each song"
           >
             No drums
@@ -315,12 +307,8 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
                   onChannelSelect(toggleChannelTarget(sel, i, numChannels));
                 }}
                 disabled={!isolationSupported}
-                className={`px-1.5 whitespace-nowrap text-[10px] font-normal rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${touch ? 'min-h-[44px] min-w-[44px]' : 'h-5'}`}
-                style={{
-                  background: isOn ? `color-mix(in srgb, ${enc.accent} 19%, transparent)` : 'var(--color-bg-tertiary)',
-                  border: isOn ? `1px solid color-mix(in srgb, ${enc.accent} 38%, transparent)` : '1px solid var(--color-border-light)',
-                  color: isOn ? `${enc.accent}` : 'var(--color-text-secondary)',
-                }}
+                aria-pressed={isOn}
+                className={`px-1.5 whitespace-nowrap text-[10px] font-normal rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${touch ? 'min-h-[44px] min-w-[44px]' : 'h-5'} ${isOn ? 'btn-selected' : ''}`}
                 title={`Channel ${channelLabels?.[i] ?? i + 1}`}
               >
                 {channelLabels?.[i] ?? i + 1}

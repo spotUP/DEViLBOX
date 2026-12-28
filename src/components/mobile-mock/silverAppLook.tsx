@@ -275,10 +275,14 @@ ${SMALL}:focus-visible{${smallDown}}`;
 export const KEY_SIDE_EDGE = 0.12;
 /** The width of a control's side walls, in px. */
 export const ROOM_BEVEL = 2;
-/** How far the light falls across a face: its two ends stand this far from the middle of the side map. */
-export const ROOM_TILT = 0.2;
+/**
+ * How far the light falls across a face: its two ends stand this far from the middle of the side map. The fall across
+ * the whole face is what shows at normal size (the 2 px walls only show on zoom, owner check 2026-12-29); the raised
+ * shade stays above 0.4, where the lit wall of the slide cap reaches KEY_SIDE_EDGE.
+ */
+export const ROOM_TILT = 0.35;
 /** What a wall that faces away from the lamp keeps of the lit colour: a raised part, and the deeper wall of a sunk one. */
-export const ROOM_SHADE = { raised: 0.45, sunk: 0.25 } as const;
+export const ROOM_SHADE = { raised: 0.41, sunk: 0.25 } as const;
 /** How much of its own colour the floor of a sunk part keeps; the rest is the room's light on it. */
 export const ROOM_FLOOR = 0.75;
 /**
@@ -487,12 +491,13 @@ ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px',
   return `${night ? `/* Keys on a surface in its own space take a flat share of the lamp (OWN_SPACE). */
 ${ROOT} :is(${OWN_SPACE},.toggle-on){--silver-far:linear-gradient(${wash(0.08)},${wash(0.08)});--silver-far-side:linear-gradient(#808080,#808080);--silver-far-shade:none}
 ` : ''}${BUTTON}{${key};color:${ink};transition:none}
-/* Down = on or held, never the variant: a primary action at rest (Play Song) is a raised key (owner 2026-12-22). */
-${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary),${BUTTON}:active:not(:disabled){--color-text:${lit};color:${lit};${down}}
+/* Down = on or held, never the variant: a primary action at rest (Play Song) is a raised key (owner 2026-12-22).
+   The print of a down key is set !important: a key that reverses its own print (!text-text-inverse, the active view key) printed dark on the dark down face. */
+${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary),${BUTTON}:active:not(:disabled){--color-text:${lit};color:${lit}!important;${down}}
 ${SMALL}{${key};transition:none}
 /* A key that sets a border in its own style (a currentColor frame) would draw it round the key face: the key has no frame. */
 :is(${BUTTON},${SMALL})[style*="border"]{border-color:transparent!important}
-${SMALL}${ON},${SMALL}${FILLED},${SMALL}:active:not(:disabled){--color-text:${lit};color:${lit};${down}}
+${SMALL}${ON},${SMALL}${FILLED},${SMALL}:active:not(:disabled){--color-text:${lit};color:${lit}!important;${down}}
 /* The lit lamp. :active:not(:disabled) and the filled classes stay out of :is() lists above: inside one they raised its weight over this rule, and a key that was on showed no lamp at all. */
 :is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{${paint(true, lampOn)}}
 /* Key print is plain: no bold, no forced capitals, no spread letters. */

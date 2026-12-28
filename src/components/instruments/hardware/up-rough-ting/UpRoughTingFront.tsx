@@ -6,7 +6,7 @@
  * Props in, callbacks out: no store, no engine. The sound core is wired by its own glue later.
  */
 import React from 'react';
-import { MODULE_PANEL_HOST, ModulePanel, PANEL_INK, PANEL_TEXT } from '../eurorack/ModulePanel';
+import { MODULE_PANEL_HOST, ModulePanel, PANEL_TEXT } from '../eurorack/ModulePanel';
 import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { usePanelDrag } from '../eurorack/usePanelDrag';
 import { RealDefs, RealGlass, RealLamp, RealScrew, RealSurface } from '../realParts';
@@ -17,7 +17,7 @@ import { TING_GROUP_LABELS } from '@/engine/upRoughTing/upRoughTingKit';
 import { usePressHold } from './usePressHold';
 import { UpRoughTingDisplay, type UpRoughTingDisplayProps } from './UpRoughTingDisplay';
 import {
-  TING_ACCENT as ACCENT, TING_CASE as CASE, TING_CASE_SHADE, TING_DARK as DARK, TING_GLASS as GLASS, TING_KEY_COLOR as KEY, TING_MATERIALS,
+  TING_ACCENT as ACCENT, TING_ACCENT_PRINT as ACCENT_PRINT, TING_CASE as CASE, TING_CASE_SHADE, TING_DARK as DARK, TING_GLASS as GLASS, TING_KEY_COLOR as KEY, TING_MATERIALS,
   TING_PALE as PALE, TING_WHITE as WHITE,
 } from './tingMaterials';
 
@@ -286,7 +286,7 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
         {print(COLUMNS[5], Math.round(0.45 * BOX) + 4, 'BPM')}
         {print(COLUMNS[6], Math.round(0.45 * BOX) + 4, 'Metronome')}
         {/* a bracket ties each knob to the key under it: Gain from X to Sample, Swing from Y to Timing */}
-        {([[COLUMNS[5], -1, ACCENT, 'Gain'], [COLUMNS[6], 1, DARK, 'Swing']] as const).map(([column, side, color, word]) => {
+        {([[COLUMNS[5], -1, ACCENT_PRINT, 'Gain'], [COLUMNS[6], 1, DARK, 'Swing']] as const).map(([column, side, color, word]) => {
           const bx = column + side * (PAD / 2 + 12), stub = column + side * (PAD / 2 + 3), key = ROWS[1] - KEY_HEIGHT / 2, mid = (ROWS[0] + key) / 2;
           return (
             <g key={word} aria-hidden="true">
@@ -296,7 +296,7 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
           );
         })}
 
-        <text x={COLUMNS[5]} y={Math.round(0.55 * BOX) + 6} fontSize={17} fontWeight={700} textAnchor="middle" fill={ACCENT}>X</text>
+        <text x={COLUMNS[5]} y={Math.round(0.55 * BOX) + 6} fontSize={17} fontWeight={700} textAnchor="middle" fill={ACCENT_PRINT}>X</text>
         <text x={COLUMNS[6]} y={Math.round(0.55 * BOX) + 6} fontSize={17} fontWeight={700} textAnchor="middle" fill={DARK}>Y</text>
 
         <EurorackKnob cx={COLUMNS[0]} cy={ROWS[0]} radius={KNOB} value={p.volume} onChange={p.onVolume} label="Volume" look={KNOB_WHITE} defaultValue={0.8} formatValue={percent} />
@@ -326,7 +326,7 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
         <Cap cx={COLUMNS[0]} cy={Math.round(0.917 * BOX)} height={KEY_HEIGHT} label="Fine" pressed={p.fine} onPress={() => p.onFine(!p.fine)} />
 
         {/* group pads with their lights, under their heading */}
-        {print(COLUMNS[1] - 4, LIGHT_ROWS[0] + 4, 'Group', PANEL_INK, 'start')}
+        {print(COLUMNS[1] - 4, LIGHT_ROWS[0] + 4, 'Group', DARK, 'start')}
         {TING_GROUPS.map((name, i) => (
           <g key={name}>
             <RealLamp cx={COLUMNS[1] - 11} cy={LIGHT_ROWS[i]} r={3.5} color={ACCENT} lit={p.group === i} />
@@ -342,7 +342,7 @@ export const UpRoughTingFront: React.FC<UpRoughTingFrontProps> = (p) => {
           return (
             <g key={target}>
               <RealLamp cx={cx - 11} cy={LIGHT_ROWS[row]} r={3.5} color={ACCENT} lit={lit} />
-              {print(cx - 4, LIGHT_ROWS[row] + 4, target, PANEL_INK, 'start')}
+              {print(cx - 4, LIGHT_ROWS[row] + 4, target, DARK, 'start')}
               {p.choosingTarget
                 ? <Cap cx={cx} cy={ROWS[row + 1]} label={`Pad ${name}: fader moves ${target}`} text={face} big={face.length === 1} top ink={face === 'Enter' ? ACCENT : undefined} color={WHITE} pressed={p.faderTarget === i} onPress={() => p.onFaderTarget(i)} />
                 : <Cap cx={cx} cy={ROWS[row + 1]} label={p.punches ? `Pad ${name}: ${p.punches[i] ? `${p.punches[i]}, hold to punch in` : 'no punch effect'}` : `Pad ${name}`} text={face} big={face.length === 1} top ink={face === 'Enter' ? ACCENT : undefined} color={WHITE} onHold={(down) => p.onPad(i, down)} />}
