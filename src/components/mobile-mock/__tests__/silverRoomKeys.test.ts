@@ -4,12 +4,17 @@
  * Cause: the night key was one opaque grey face with a top edge and a shadow that are the same everywhere, so the lamp
  * that lights every panel never reached a control. Each kind of control now takes the room's pool on its face and its
  * side edges from a map fixed to the window (roomKeyPaint).
+ *
+ * Round 2 (owner 2026-12-29): the light was right in direction but too weak to see at normal size (a 1 px strip at
+ * 0.12), and slide switches, fader caps, slots, windows and scrollbars were still flat. The light now comes from the
+ * form: walls of ROOM_BEVEL px, light falling across the face, and a dark wall on the side away from the lamp
+ * (roomLayers), and the same layers paint every raised and sunk part.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { contrastRatio } from '@components/ui/controlColor';
 import { COLOUR_CATEGORIES, panelCategoryColors } from '@stores/instrumentCategoryColors';
 import { lightRig, POOL_PEAK } from '../hardwareLight';
-import { applySilverLook, KEY_SIDE_EDGE, OWN_SPACE, roomKeyPaint, silverTheme, startSilverLook } from '../silverAppLook';
+import { applySilverLook, KEY_SIDE_EDGE, OWN_SPACE, ROOM_BEVEL, ROOM_SHADE, ROOM_TILT, roomKeyPaint, roomLit, roomShare, silverTheme, startSilverLook } from '../silverAppLook';
 import type { SilverLight } from '../mobileMockFlag';
 
 const ROOT = 'html[data-silver-look]';
@@ -43,30 +48,64 @@ const KINDS: Record<string, RegExp> = {
   'pad': /^html\[data-silver-look\] :is\(\.dub-move-button[^{]*\{border:0/,
   'inline key': /^html\[data-silver-look\] \[data-ui=key\]\{/,
 };
+/** The kinds that round 1 left flat: [start of the rule, the part is sunk]. */
+const PARTS: Record<string, [RegExp, boolean]> = {
+  'slide switch slot': [/^html\[data-silver-look\] \.toggle-switch\{/, true],
+  'slide switch cap': [/^html\[data-silver-look\] \.toggle-switch>\.toggle-thumb\{/, false],
+  'three-way switch slot': [/^html\[data-silver-look\] \.switch3way-track\{/, true],
+  'three-way switch cap': [/^html\[data-silver-look\] \.switch3way-indicator\{/, false],
+  'fader slot': [/^html\[data-silver-look\] \[data-ui=fader-slot\]\{/, true],
+  'fader track': [/^html\[data-silver-look\] \[data-ui=fader-track\]\{/, true],
+  'fader cap': [/^html\[data-silver-look\] \[data-ui=fader-cap\]\{/, false],
+  'range thumb': [/^html\[data-silver-look\] input\[type=range\][^{]*::-webkit-slider-thumb\{-webkit-appearance/, false],
+  'text field and number window': [/^html\[data-silver-look\] :is\(input:not\(\[type\]\),input\[type=text\],input\[type=number\][^{]*\{color:/, true],
+  'scrollbar track': [/^html\[data-silver-look\] :not\(\.scrollbar-hidden\)::-webkit-scrollbar-track\{/, true],
+  'scrollbar thumb': [/^html\[data-silver-look\] :not\(\.scrollbar-hidden\)::-webkit-scrollbar-thumb\{/, false],
+};
 const ruleOf = (css: string, start: RegExp): string => css.split('\n').find((line) => start.test(line)) ?? '';
+const wall = (sunk: boolean): string => `linear-gradient(${sunk ? 270 : 90}deg,#fff ${ROOM_BEVEL}px,`;
+const level = (hex: string): number => parseInt(hex.slice(1, 3), 16);
 
 describe('silver night: every control stands in the room light', () => {
   beforeAll(() => startSilverLook('day'));
 
   for (const light of ['night', 'colour'] as const) {
     for (const [kind, start] of Object.entries(KINDS)) {
-      it(`${light}: the ${kind} takes the pool on its face and its side edges from the window`, () => {
+      it(`${light}: the ${kind} takes the pool on its face and its walls from the window`, () => {
         const paint = roomPaint(ruleOf(sheet(light), start));
         const images = layers(paint, 'image');
         const attachments = layers(paint, 'attachment');
-        // Old code: one image (the grey sheen), no attachment list at all.
+        const blends = layers(paint, 'blend-mode');
         expect(images).toHaveLength(6);
         for (const property of ['size', 'position', 'attachment', 'blend-mode']) expect(layers(paint, property)).toHaveLength(images.length);
-        // The face light is the panels' own pool, fixed to the window.
+        // The face light is the panels' own pool and shade, fixed to the window: near the lamp a key is lit more.
         expect(images[0]).toBe(POOL_LAYER);
-        expect(attachments[0]).toBe('fixed');
-        // The side map is fixed to the window too; the key's own strip is laid over it as a difference, on the left while the key is up.
+        expect(images[1]).toBe('var(--silver-far-shade,var(--silver-unlit))');
+        expect(attachments.slice(0, 2)).toEqual(['fixed', 'fixed']);
+        // The side map is fixed to the window; the key's own form (walls and a tilted face over its whole width, not a
+        // 1 px strip) is laid over it as an exclusion, and the lit colour is multiplied by the result.
         expect(images[5]).toContain('var(--silver-far-side,linear-gradient(90deg,#fff 0,#808080 50%,#000 100%))');
         expect(attachments[5]).toBe('fixed');
-        expect(layers(paint, 'blend-mode')[4]).toBe('difference');
-        expect(layers(paint, 'position')[4]).toBe('left');
-        // The edge takes the colour of the lamp in use.
-        expect(images[3]).toContain('var(--hwl-wash-rgb)');
+        expect(images[4].startsWith(wall(false))).toBe(true);
+        expect(layers(paint, 'size')[4]).toBe('auto');
+        expect(blends[4]).toBe('exclusion');
+        expect(blends[2]).toBe('multiply');
+      });
+    }
+
+    for (const [kind, [start, sunk]] of Object.entries(PARTS)) {
+      it(`${light}: the ${kind} is ${sunk ? 'sunk' : 'raised'} in the same room light`, () => {
+        const rule = ruleOf(sheet(light), start);
+        expect(rule, 'rule found').not.toBe('');
+        const paint = roomPaint(rule);
+        const images = layers(paint, 'image');
+        for (const property of ['size', 'position', 'attachment', 'blend-mode']) expect(layers(paint, property)).toHaveLength(images.length);
+        expect(images).toContain(POOL_LAYER);
+        expect(images[images.length - 1]).toContain('var(--silver-far-side,');
+        expect(layers(paint, 'attachment')[images.length - 1]).toBe('fixed');
+        // A raised part is lit on the lamp side, a sunk part on its far wall: the form is turned round.
+        expect(images[images.length - 2].startsWith(wall(sunk))).toBe(true);
+        expect(layers(paint, 'blend-mode')[images.length - 2]).toBe('exclusion');
       });
     }
 
@@ -76,22 +115,46 @@ describe('silver night: every control stands in the room light', () => {
       expect(chip).toContain('background-attachment:fixed!important');
     });
 
-    it(`${light}: keys on a surface in its own space take a flat share, never a pool each`, () => {
-      expect(sheet(light)).toContain(`${ROOT} ${OWN_SPACE}{--silver-far:linear-gradient(`);
-      expect(sheet(light)).toContain('--silver-far-side:linear-gradient(#808080,#808080)}');
+    it(`${light}: keys on a surface in its own space take a flat share, never a pool, shade or map each`, () => {
+      const rule = ruleOf(sheet(light), /^html\[data-silver-look\] :is\(:is\(\[data-own-space\]/);
+      expect(rule).toContain('--silver-far:linear-gradient(');
+      expect(rule).toContain('--silver-far-side:linear-gradient(#808080,#808080)');
+      expect(rule).toContain('--silver-far-shade:none');
+      // The cap of a switched-on Toggle is moved by a transform.
+      expect(rule).toContain('.toggle-on');
+    });
+
+    it(`${light}: a key with a border in its own style draws no frame round its face`, () => {
+      expect(sheet(light)).toMatch(/\)\[style\*="border"\]\{border-color:transparent!important\}/);
     });
   }
 
-  it('a key that is down is a pit: the lit wall is the far one, and its lamp is one more layer with every list in step', () => {
-    const up = roomKeyPaint('linear-gradient(#111,#222)', false);
-    const down = roomKeyPaint('linear-gradient(#111,#222)', true, 'radial-gradient(circle at 4px 4px,#fff 0,#000 3px)');
-    expect(layers(up, 'position')[4]).toBe('left');
-    expect(layers(down, 'position')[5]).toBe('right');
+  it('a key left of the lamp and a key right of it are lit from different sides, strongly enough to see', () => {
+    const shade = ROOM_SHADE.raised;
+    const [leftWall, rightWall] = [1, 0];
+    // Left of the lamp (map 0.9) the wall that faces right is lit; right of the lamp (map 0.1) the wall that faces left.
+    expect(roomShare(0.9, rightWall, shade)).toBeGreaterThan(roomShare(0.9, leftWall, shade));
+    expect(roomShare(0.1, leftWall, shade)).toBeGreaterThan(roomShare(0.1, rightWall, shade));
+    // Under the lamp both walls and the face are equal.
+    expect(roomShare(0.5, leftWall, shade)).toBeCloseTo(roomShare(0.5, rightWall, shade));
+    // Strength at normal size: the two walls of a key at a tenth of the window stand at least 20 of 255 apart (the old
+    // strip was 1 px wide at 0.12 of the lamp's colour under a veil), and the face itself falls across its width.
+    const lit = level(roomLit('#26262b', shade));
+    expect(ROOM_BEVEL).toBeGreaterThanOrEqual(2);
+    expect(lit * (roomShare(0.9, rightWall, shade) - roomShare(0.9, leftWall, shade))).toBeGreaterThanOrEqual(20);
+    expect(lit * (roomShare(0.9, 0.5 - ROOM_TILT, shade) - roomShare(0.9, 0.5 + ROOM_TILT, shade))).toBeGreaterThanOrEqual(5);
+    // The middle of the face under the lamp is the key colour itself.
+    expect(Math.abs(lit * roomShare(0.5, 0.5, shade) - 0x26)).toBeLessThanOrEqual(1);
+  });
+
+  it('a key that is down is a pit: its form is turned round, and its lamp is one more layer with every list in step', () => {
+    const up = roomKeyPaint(['#111111', '#222222'], false);
+    const down = roomKeyPaint(['#111111', '#222222'], true, 'radial-gradient(circle at 4px 4px,#fff 0,#000 3px)');
+    expect(layers(up, 'image')[4].startsWith(wall(false))).toBe(true);
+    expect(layers(down, 'image')[5].startsWith(wall(true))).toBe(true);
     for (const property of ['image', 'size', 'position', 'attachment', 'blend-mode']) expect(layers(down, property)).toHaveLength(7);
     // The key's own lamp stays with the key.
     expect(layers(down, 'attachment')[0]).toBe('scroll');
-    // The face is opaque and covers the edge layers; only one pixel on each side shows them.
-    expect(layers(up, 'size')[1]).toBe('calc(100% - 2px) 100%');
   });
 
   it('pressed, chosen and lamp states keep the room light', () => {
@@ -101,16 +164,39 @@ describe('silver night: every control stands in the room light', () => {
     for (const line of lit) expect(roomPaint(line), line.slice(0, 80)).toContain(POOL_LAYER);
   });
 
-  it('the side edge is no stronger than the key\'s top edge (owner 2026-12-21: edge light halved)', () => {
-    expect(KEY_SIDE_EDGE).toBeLessThanOrEqual(0.12);
+  it('only a declared transform puts a surface in its own space', () => {
+    const matches = (attributes: Record<string, string>): boolean => {
+      const node = document.createElement('div');
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      return node.matches(OWN_SPACE);
+    };
+    // The Master FX rack: a transition on transform transforms nothing (old code matched it, 7 surfaces with 19 keys each).
+    expect(matches({ style: 'opacity: 1; transition: transform linear;' })).toBe(false);
+    expect(matches({ class: 'px-2 active:scale-95 transition-transform' })).toBe(false);
+    expect(matches({ style: 'transform: translateX(3px);' })).toBe(true);
+    expect(matches({ style: 'opacity: 1; transform: scale(0.9);' })).toBe(true);
+    expect(matches({ class: 'absolute -translate-x-1/2' })).toBe(true);
+    expect(matches({ class: 'scale-95' })).toBe(true);
+    expect(matches({ 'data-own-space': '' })).toBe(true);
   });
 
-  it('the key print reads at 4.5:1 on the face at the pool\'s peak, under every lamp', () => {
+  it('a lit wall stands no further above its face than the old edge (owner 2026-12-21: edge light halved)', () => {
+    expect(KEY_SIDE_EDGE).toBeLessThanOrEqual(0.12);
+    // The key, the cap of the slide switch, and the walls of a slot.
+    for (const [face, shade] of [['#26262b', ROOM_SHADE.raised], ['#484851', ROOM_SHADE.raised], ['#1c1c21', ROOM_SHADE.sunk]] as const) {
+      expect((level(roomLit(face, shade)) - level(face)) / 255, face).toBeLessThanOrEqual(KEY_SIDE_EDGE);
+    }
+  });
+
+  it('the key print reads at 4.5:1 on the face under every lamp, at the pool\'s peak and on the brightest end of a face', () => {
     const panel = panelCategoryColors(silverTheme('night'));
+    // Under the lamp the face is the key colour; at the wall of the room its lit end is the brightest face there is, with no pool on it.
+    const brightest = Math.round(level(roomLit('#26262b', ROOM_SHADE.raised)) * roomShare(1, 0.5 - ROOM_TILT, ROOM_SHADE.raised)).toString(16).padStart(2, '0');
     for (const color of [null, ...COLOUR_CATEGORIES.map((category) => panel[category][0])]) {
       const rig = lightRig(color);
       const face = `#${rig['--hwl-wash-rgb'].split(' ').map((v, i) => Math.round(Number(v) * POOL_PEAK + parseInt('26262b'.slice(i * 2, i * 2 + 2), 16) * (1 - POOL_PEAK)).toString(16).padStart(2, '0')).join('')}`;
       expect(contrastRatio(rig['--hwl-ink'], face), `${color}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(rig['--hwl-ink'], `#${brightest}${brightest}${brightest}`), `${color} far end`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
