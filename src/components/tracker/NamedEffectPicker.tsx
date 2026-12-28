@@ -12,7 +12,7 @@ import { Button } from '@components/ui/Button';
 import { useTrackerStore } from '@stores';
 import { notify } from '@/stores/useNotificationStore';
 import {
-  HYBRID_FIRST_COLUMN_ONLY, hybridColumnBytes, hybridColumnFields, hybridGridSlot, hybridIsKnob, hybridCommandChoices, hybridCommandWords, hybridFieldValue, hybridTypedValue, withHybridFieldValue,
+  hybridColumnBytes, hybridGridSlot, hybridPlacedCommand, hybridIsKnob, hybridCommandChoices, hybridCommandWords, hybridFieldValue, hybridTypedValue, withHybridFieldValue,
   type HybridCommandChoice,
 } from '@/engine/amigahybrid/amigaHybridCommands';
 import { namedTrackPatch } from '@/lib/tracker/namedEffectColumn';
@@ -36,9 +36,10 @@ const PickerBody: React.FC<{ channelIndex: number; rowIndex: number; column: num
     const { patterns, currentPatternIndex } = useTrackerStore.getState();
     const channel = patterns[currentPatternIndex].channels[channelIndex];
     const patch = namedTrackPatch(channel, rowIndex);
-    const slot = hybridGridSlot(channel.rows[rowIndex], column);
-    const [command, p1, p2] = hybridColumnBytes(channel.rows[rowIndex], slot);
-    const here = hybridCommandChoices(patch).filter((c) => (slot === 0 || !HYBRID_FIRST_COLUMN_ONLY.has(c.command)) && hybridIsKnob(c.command) === (column === 0));
+    const cell = channel.rows[rowIndex];
+    const slot = hybridGridSlot(cell, column);
+    const [command, p1, p2] = hybridColumnBytes(cell, slot);
+    const here = hybridCommandChoices(patch).filter((c) => hybridPlacedCommand(cell, slot, [c.command, 0, 0]) !== null && hybridIsKnob(c.command) === (column === 0));
     return { choices: [NO_COMMAND, ...here], slot, stored: [p1, p2] as Bytes, current: hybridCommandWords(command, p1, p2, patch)?.choice ?? null };
   });
   // Enter or a digit on a cell that has a command goes straight to its value; a letter searches the list.
@@ -58,8 +59,9 @@ const PickerBody: React.FC<{ channelIndex: number; rowIndex: number; column: num
   }, [choices, query]);
 
   const write = (choice: HybridCommandChoice, [p1, p2]: Bytes) => {
-    const fields = hybridColumnFields(slot);
-    if (fields) useTrackerStore.getState().setCell(channelIndex, rowIndex, { [fields[0]]: choice.command, [fields[1]]: p1, [fields[2]]: p2, ...(slot ? {} : { effTyp2: 0 }) });
+    const { patterns, currentPatternIndex, setCell } = useTrackerStore.getState();
+    const placed = slot < 0 ? null : hybridPlacedCommand(patterns[currentPatternIndex].channels[channelIndex].rows[rowIndex], slot, [choice.command, p1, p2]);
+    if (placed) setCell(channelIndex, rowIndex, { ...placed, ...(slot ? {} : { effTyp2: 0 }) });
     else notify.warning('This row has no free command place: a row holds four commands.');
     closeNamedEffectPicker();
   };

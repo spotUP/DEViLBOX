@@ -437,6 +437,18 @@ export function hybridGridSlot(cell: FlagCell | undefined, gridColumn: number): 
 }
 
 /**
+ * The fields that write a command in place `place`. A first-place command meant for place 1 beside a knob code in place 0
+ * takes place 0 and the knob code moves to place 1: the player reads a knob code from any place, and the grid shows both
+ * where they were. Null when another command holds the place it needs.
+ */
+export function hybridPlacedCommand(cell: FlagCell, place: number, bytes: readonly [number, number, number]): FlagCell | null {
+  const write = (to: number, values: readonly number[]): FlagCell => Object.fromEntries((hybridColumnFields(to) ?? []).map((field, i) => [field, values[i]]));
+  if (place === 0 || !HYBRID_FIRST_COLUMN_ONLY.has(bytes[0])) return write(place, bytes);
+  const first = hybridColumnBytes(cell, 0);
+  return place === 1 && hybridIsKnob(first[0]) ? { ...write(0, bytes), ...write(1, first) } : null;
+}
+
+/**
  * hybridTypedColumn for a grid column. The knob column takes knob codes only and the effect columns none, so a typed code
  * never jumps to another column; a key typed beside a knob code goes to the next command place and the knob code stays.
  * A text says why a key that means something cannot be taken (the caller shows it); null is a key that says nothing.
@@ -448,8 +460,12 @@ export function hybridTypedGrid(
   if (slot < 0) return gridColumn === 0 && column !== 'effTyp' ? null : 'This row has no free command place: a row holds four commands.';
   const typed = hybridTypedColumn(cell, slot, column, digit, key);
   if (!typed) {
-    const first = column === 'effTyp' && slot > 0 ? hybridTypedCode({ effTyp: 0, eff: 0, eff2: 0 }, column, digit, key) : null;
-    return first && HYBRID_FIRST_COLUMN_ONLY.has(first.effTyp) ? 'The player reads this command from the first command place of a row only, and another command holds that place.' : null;
+    const [command, p1, p2] = hybridColumnBytes(cell, slot);
+    const first = column === 'effTyp' && slot > 0 ? hybridTypedCode({ effTyp: command, eff: p1, eff2: p2 }, column, digit, key) : null;
+    if (!first || !HYBRID_FIRST_COLUMN_ONLY.has(first.effTyp)) return null;
+    const patch = gridColumn > 0 ? hybridPlacedCommand(cell, slot, [first.effTyp, first.eff, first.eff2]) : null;
+    if (patch) return { patch, wide: false }; // behind the code the cursor goes to the first digit
+    return 'The player reads this command from the first command place of a row only, and another command holds that place.';
   }
   const after = { ...cell, ...typed.patch };
   if (gridColumn === 0) {

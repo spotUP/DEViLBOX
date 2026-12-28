@@ -257,6 +257,18 @@ describe('copy, cut and paste of whole commands', () => {
     expect(row(8)).toEqual([...B, ...B, ...NONE]);
   });
 
+  it('a first-column command pasted beside a knob code takes the first place, and the knob code stays', () => {
+    start();
+    put(4, [0x09, 0, 2, ...NONE, ...NONE]);
+    copyColumns(1);
+    for (const paste of ['paste', 'pasteMix'] as const) {
+      put(8, [...B, ...NONE, ...NONE]);
+      cursorTo(8, 'effTyp', 1);
+      tracker()[paste]();
+      expect(row(8)).toEqual([0x09, 0, 2, ...B, ...NONE]);
+    }
+  });
+
   it('a channel of another notation keeps its pairs of effect and value', () => {
     start(false);
     copyCell();
@@ -288,7 +300,20 @@ describe('the knob column', () => {
     expect(hybridTypedGrid(full, 4, 'effTyp', 0, 'A')).toMatch(/no free command place/);
     expect(hybridTypedGrid({}, 0, 'effTyp', 0, 'A')).toMatch(/knob column takes S/);
     expect(hybridTypedGrid({}, 1, 'effTyp', 0, 'S')).toMatch(/type them in the knob column/);
-    expect(hybridTypedGrid(knob, 1, 'effTyp', 0, '3')).toMatch(/first command place/);
+    expect(hybridTypedGrid({ effTyp: 0x17, eff2: 1 }, 2, 'effTyp', 0, '3')).toMatch(/first command place/);
+    expect(hybridTypedGrid({ ...knob, effTyp3: 0x17, eff4: 1 }, 2, 'effTyp', 0, '3')).toMatch(/first command place/);
+  });
+  it('a command of the first place goes there beside a knob code, which moves to the next place and stays in its column', () => {
+    for (const { command, code } of HYBRID_CODE_ROWS.filter((r) => HYBRID_FIRST_COLUMN_ONLY.has(r.command))) {
+      let cell: Cell = { ...knob, effTyp5: 0x17, eff6: 1 };
+      for (const [column, digit, key] of [['effTyp', 0, code], ['effParam', 0, '0'], ['effParam', 1, '4']] as const) {
+        cell = { ...cell, ...patch(hybridTypedGrid(cell, 1, column, digit, key)) };
+      }
+      expect(cell).toMatchObject({ effTyp: command, effTyp3: 0x10, eff3: 0x2b, eff4: 0x5c, effTyp5: 0x17, eff6: 1 });
+      expect([0, 1, 2].map((column) => hybridGridSlot(cell, column))).toEqual([1, 0, 2]);
+    }
+    // Typed over the effect that stood beside the knob code: that effect is replaced, the knob code is not.
+    expect(patch(hybridTypedGrid({ ...knob, effTyp3: 0x17, eff4: 9 }, 1, 'effTyp', 0, '3'))).toEqual({ effTyp: 0x15, eff: 0, eff2: 9, effTyp3: 0x10, eff3: 0x2b, eff4: 0x5c });
   });
 });
 
@@ -330,5 +355,16 @@ describe('save and load', { timeout: 60_000 }, () => {
     expect(back.patterns[0].channels[1].rows[2]).toMatchObject({ effTyp: 0x17, eff2: 0x0f, effTyp3: 0, effTyp5: 0x08, eff5: 0, eff6: 0x05 });
     expect(columns(back).every((tracks) => tracks.every((n, track) => n === (track === 1 ? 3 : 1)))).toBe(true);
     expect(Buffer.from((await exportAmigaHybrid(back)).data).equals(Buffer.from(saved.data))).toBe(true);
+  });
+  it('a ProTracker slide to the note typed beside a knob code is saved and loaded with the knob code', async () => {
+    const song = await load(template());
+    const cell = song.patterns[0].channels[1].rows[2];
+    Object.assign(cell, { effTyp: 0x10, eff: 0x0f, eff2: 0x40 });
+    const typed = hybridTypedGrid(cell as unknown as Cell, 1, 'effTyp', 0, '3');
+    expect(typed).toBeTypeOf('object');
+    Object.assign(cell, (typed as { patch: object }).patch, { eff2: 0x08 });
+    const saved = await exportAmigaHybrid(song);
+    expect(saved.warnings).toEqual([]);
+    expect((await load(saved.data)).patterns[0].channels[1].rows[2]).toMatchObject({ effTyp: 0x15, eff: 0, eff2: 8, effTyp3: 0x10, eff3: 0x0f, eff4: 0x40 });
   });
 });

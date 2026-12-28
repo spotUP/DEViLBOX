@@ -28,7 +28,7 @@ export { MASK_NOTE, MASK_INSTRUMENT, MASK_VOLUME, MASK_EFFECT, MASK_EFFECT2 };
 
 import { isFullCellSelection, isSparseColumnSelection } from '@/lib/tracker/clipboardSelectionScope';
 import { EFFECT_FIELDS, effectTypeAt, effectValueAt } from '@/lib/tracker/shownEffectColumns';
-import { HYBRID_FIRST_COLUMN_ONLY, HYBRID_GRID_COLUMNS, HYBRID_MAX_COLUMNS, hybridColumnBytes, hybridColumnFields, hybridFreeColumn, hybridGridSlot } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_FIRST_COLUMN_ONLY, HYBRID_GRID_COLUMNS, HYBRID_MAX_COLUMNS, hybridColumnBytes, hybridColumnFields, hybridFreeColumn, hybridGridSlot, hybridPlacedCommand } from '@/engine/amigahybrid/amigaHybridCommands';
 
 const hasMaskBit = (mask: number, bit: number): boolean => (mask & bit) !== 0;
 
@@ -79,6 +79,8 @@ function copyCommand(target: TrackerCell, source: TrackerCell, from: number, to 
   const bytes = hybridColumnBytes(source, from);
   if (mix && (!bytes.some(Boolean) || hybridColumnBytes(target, to).some(Boolean))) return false;
   if (to > 0 && HYBRID_FIRST_COLUMN_ONLY.has(bytes[0])) {
+    const placed = hybridPlacedCommand(target, to, bytes);
+    if (placed) { Object.assign(target, placed); return false; }
     if (hybridColumnBytes(target, 0).some(Boolean)) return true;
     clearCommand(target, to);
     to = 0;

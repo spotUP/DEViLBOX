@@ -86,6 +86,23 @@ describe('NamedEffectPicker', () => {
     expect(cell(row)).toMatchObject({ effTyp: 0x17, eff: 0, eff2: 0x0f, effTyp3: 0x04, eff3: 7, eff4: 12 });
   });
 
+  it('offers a first-column command beside a knob code, and keeps the knob code', async () => {
+    const row = await open();
+    // A Note Delay needs a note: the store refuses one on a row without it.
+    useTrackerStore.getState().setCell(0, row, { note: 49, instrument: 1, effTyp: 0x10, eff: 0x0f, eff2: 0x40 });
+    cursorAt(row, 'effTyp');
+    openNamedEffectPicker('v');
+    render(<NamedEffectPicker />);
+    const search = screen.getByLabelText('Search commands and knobs');
+    fireEvent.change(search, { target: { value: 'note delay' } });
+    expect(screen.getAllByRole('option')[0].textContent).toBe('Note Delay');
+    fireEvent.keyDown(search, { key: 'Enter' });
+    const [ticks] = screen.getAllByRole('textbox');
+    fireEvent.change(ticks, { target: { value: '2' } });
+    fireEvent.keyDown(ticks, { key: 'Enter' });
+    expect(cell(row)).toMatchObject({ effTyp: 0x09, eff: 0, eff2: 2, effTyp3: 0x10, eff3: 0x0f, eff4: 0x40 });
+  });
+
   it('Escape leaves the cell as it was', async () => {
     const row = await open();
     const before = { ...cell(row) };
