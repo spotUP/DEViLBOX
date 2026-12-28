@@ -22,7 +22,7 @@ file(GLOB A3630_CORE CONFIGURE_DEPENDS "${UP}/a3630/core/*.cpp")
 if(LEMUS_MUSL_DIR AND NOT EMSCRIPTEN)
   set(MUSL_MATH)
   foreach(f exp exp_data log log_data pow pow_data __math_oflow __math_uflow __math_xflow __math_divzero __math_invalid
-      sin cos tan __sin __cos __tan __rem_pio2 __rem_pio2_large tanh expm1 log1p sinh asinh __expo2 exp2 log10)
+      sin cos tan __sin __cos __tan __rem_pio2 __rem_pio2_large tanh expm1 log1p sinh asinh __expo2 exp2 log10 atan cbrt)
     list(APPEND MUSL_MATH "${LEMUS_MUSL_DIR}/src/math/${f}.c")
   endforeach()
   file(WRITE "${CMAKE_BINARY_DIR}/musl/endian.h" "#define __BYTE_ORDER 1234\n#define __LITTLE_ENDIAN 1234\n#define __BIG_ENDIAN 4321\n")
