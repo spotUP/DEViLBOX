@@ -7,6 +7,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { getToneEngine } from '@engine/ToneEngine';
 import { WAMEffectNode } from '@engine/wam/WAMEffectNode';
+import { WAM_EFFECT_URLS } from '@constants/wamPlugins';
+import { PluginPermissionNotice } from '@components/plugins/PluginPermissionNotice';
+import { usePluginLoadState } from '@components/plugins/usePluginLoadState';
 import { SectionHeader, type VisualEffectEditorProps } from './shared';
 import { createWamGuiFitState, wamFitNeeded, wamNoScaleHeight } from './wamGuiFit';
 import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
@@ -113,6 +116,9 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
   const guiContainerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasGui, setHasGui] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const pluginUrl = WAM_EFFECT_URLS[effect.type] ?? '';
+  const blocked = usePluginLoadState(pluginUrl).state !== 'load';
   // Bumped when the engine replaces this effect's node (any chain rebuild), so the GUI rebinds.
   const [nodeGeneration, setNodeGeneration] = useState(0);
   const updateRef = useRef({ onUpdateParameter, onUpdateParameters });
@@ -133,6 +139,8 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
       // Drop the previous fit's height: a GUI that fills its container would measure it as natural and grow each remount.
       guiContainerRef.current.style.height = '';
       setHasGui(false);
+      setLoadFailed(false);
+      if (blocked) { setIsLoading(false); return; }
       setIsLoading(true);
 
       try {
@@ -167,6 +175,7 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         await node.ensureInitialized();
         if (!isMounted) return;
 
+        setLoadFailed(node.loadFailed);
         const gui = await node.createGui();
         if (!gui || !isMounted || !guiContainerRef.current) {
           if (isMounted) setIsLoading(false);
@@ -350,7 +359,7 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         currentGui.parentElement.removeChild(currentGui);
       }
     };
-  }, [effect.id, nodeGeneration]);
+  }, [effect.id, nodeGeneration, blocked]);
 
   return (
     <div className="space-y-4">
@@ -365,9 +374,12 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
           Loading plugin interface...
         </div>
       )}
-      {!hasGui && !isLoading && (
+      {blocked && (
+        <PluginPermissionNotice moduleUrl={pluginUrl} meanwhile="Until then the sound passes through this effect unchanged." />
+      )}
+      {!hasGui && !isLoading && !blocked && (
         <div className="text-center text-text-muted text-xs py-4">
-          Plugin did not provide a native GUI.
+          {loadFailed ? 'The plugin did not load. The sound passes through unchanged.' : 'Plugin did not provide a native GUI.'}
         </div>
       )}
       {/* Mix knob */}

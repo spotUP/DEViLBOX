@@ -34,6 +34,7 @@ export function filterSettingsEntries(
 export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { id: 'startup', tab: 'general', section: 'Startup', keywords: ['Startup Jingle', 'Disable when using MCP', 'Welcome Dialog', 'Tips and what is new at start'] },
   { id: 'modland', tab: 'general', section: 'Modland Integration', keywords: ['Contribution modal for unknown modules', 'Clear dismissed files'] },
+  { id: 'plugins', tab: 'general', section: 'Plugins', keywords: ['Allowed plugins', 'Web Audio Module', 'WAM', 'Remove permission', 'other servers'] },
   { id: 'danger-zone', tab: 'general', section: 'Reset', keywords: ['Danger Zone', 'Clear all state', 'reset to factory defaults', 'reload'] },
   { id: 'theme', tab: 'appearance', section: 'Theme', keywords: ['Theme', 'Modern Dark', 'Modern Light', 'Dark mode', 'Light mode', 'Silver 303', 'Silver 303 Day', 'Silver 303 Night', 'Silver 303 Night Colour', 'Worn finish', 'Grit', 'Wear', 'Format theme', 'Follow the song', 'Keep format theme', 'Dark', 'Light', 'Copy colors from', 'custom colors'] },
   { id: 'display', tab: 'appearance', section: 'Pattern Display', keywords: ['Number Format', 'Hexadecimal', 'Decimal', 'Blank Empty Cells', 'Hide empty rows', 'Ghost Patterns', 'Show adjacent patterns dimmed behind current', 'Smooth Scrolling', 'Interpolated scrolling instead of stepped rows', 'Fade Pattern Edges', 'Edge Fade', 'Barrel effect: top and bottom rows fade out'] },

@@ -42,6 +42,8 @@ vi.mock('../shared', () => ({ SectionHeader: () => null }));
 
 import { WAMEffectNode } from '@engine/wam/WAMEffectNode';
 import { WAMEffectEditor } from '../WAMEffectEditor';
+import { usePluginPermissionStore } from '@stores/usePluginPermissionStore';
+import { WAM_EFFECT_URLS } from '@constants/wamPlugins';
 import type { VisualEffectEditorProps } from '../shared';
 
 const FakeNode = WAMEffectNode as unknown as new () => object;
@@ -50,6 +52,8 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
+
+usePluginPermissionStore.setState({ allowed: Object.values(WAM_EFFECT_URLS) });
 
 describe('WAM editor when the engine replaces the node (effect toggled off and on)', () => {
   it('keeps one GUI and the same container height', async () => {

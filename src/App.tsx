@@ -50,6 +50,7 @@ import { openShareHash, openAuthorHash } from '@lib/share/shareService';
 import { watchShareInbox } from '@lib/share/shareInbox';
 import { UpdateNotification } from '@components/ui/UpdateNotification';
 import { SynthErrorDialog } from '@components/ui/SynthErrorDialog';
+import { PluginPermissionDialog } from '@components/plugins/PluginPermissionDialog';
 import { USBSIDWizard } from '@components/dialogs/USBSIDWizard';
 import { MIDIControllerWizard } from '@components/dialogs/MIDIControllerWizard';
 import { MIDIMapperModal } from '@components/midi/MIDIMapperModal';
@@ -1336,6 +1337,9 @@ function App() {
 
       {/* Synth Error Dialog - Shows when synth initialization fails */}
       <SynthErrorDialog />
+
+      {/* Asks before a plugin from another server is loaded */}
+      <PluginPermissionDialog />
 
       {/* USB-SID-Pico Setup Wizard */}
       <USBSIDWizard />
