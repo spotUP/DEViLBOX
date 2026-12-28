@@ -128,6 +128,9 @@ const WET_PATH_GAIN_DB: Record<string, number> = {
   // Modulation
   BiPhase: -5.3, Leslie: +7.1, CalfPhaser: -1.3, Flanger: +2.3, JunoChorus: +3.1, MultiChorus: +4.5,
   RingMod: +4.3,
+  // Distortion pedal: its Volume at noon is far under the input (headless, shipped wasm, defaults, pink noise at -18 dBFS
+  // RMS -13.1 dB, a drum, bass and chord loop -12.3 dB, 2026-12-28)
+  LemusRat: +13.1,
 };
 // TapeDelay keeps its dry signal at 1 at every wet (additive); it read +3.9 dB
 // with the dry in, so its wet alone is +1.6 dB.

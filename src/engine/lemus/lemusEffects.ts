@@ -26,8 +26,22 @@ export const bbe362Lamps = (bits: number) => ({
   functionOut: (bits & 0x200) !== 0,
 });
 
+/** Knobs as the pedal turns them, 0 to 10; Filter gets darker to the right. Input is lemus' own gain in front of the pedal. */
+export const RAT_PARAMS = [
+  { key: 'distortion', label: 'Distortion', min: 0, max: 10, def: 5 },
+  { key: 'filter', label: 'Filter', min: 0, max: 10, def: 4 },
+  { key: 'volume', label: 'Volume', min: 0, max: 10, def: 5 },
+  { key: 'on', label: 'On', min: 0, max: 1, def: 1, step: true },
+  { key: 'input', label: 'Input', min: -12, max: 24, def: 0 },
+] as const satisfies readonly MutableParam[];
+
+export type RatParamKey = (typeof RAT_PARAMS)[number]['key'];
+/** The footswitch is a true bypass; the 1984 pedal has no lamp that shows it. */
+export const RAT_ON = ['Bypassed', 'On'] as const;
+
 export const LEMUS_EFFECTS = {
   LemusBbe362: { id: 'bbe362', params: BBE362_PARAMS as readonly MutableParam[] },
+  LemusRat: { id: 'rat', params: RAT_PARAMS as readonly MutableParam[] },
 } as const;
 
 export type LemusEffectType = keyof typeof LEMUS_EFFECTS;

@@ -3,79 +3,18 @@
  * worklet, the lamps show what the machine reports, and each parameter has a MIDI route.
  * Inventory: thoughts/shared/research/lemus-bbe362-parameter-audit-2026-12-28.md
  */
-import React, { useState } from 'react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { EffectConfig } from '@typedefs/instrument';
-import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch } from '@/test/audio/realWebAudio';
-import { BBE362_PARAMS, type Bbe362ParamKey } from '@engine/lemus/lemusEffects';
-import type { LemusEffect } from '@engine/lemus/LemusEffect';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/react';
+import { BBE362_PARAMS } from '@engine/lemus/lemusEffects';
+import { control, lemusPanelRig } from './lemusPanelRig';
 
 const live = vi.hoisted(() => ({ nodes: [] as unknown[] }));
 vi.mock('@engine/ToneEngine', () => ({ getToneEngine: () => ({ getEffectNodes: () => live.nodes }) }));
 
-type Message = { type: string; index?: number; value?: number };
-type Port = { postMessage: (m: Message) => void; onmessage: (e: { data: unknown }) => void };
-let Bbe362Editor: typeof import('../../editors/Bbe362Editor').Bbe362Editor;
-let applyDiff: typeof import('@engine/tone/EffectParameterEngine').applyEffectParametersDiff;
-let Effect: typeof import('@engine/lemus/LemusEffect').LemusEffect;
-let route: typeof import('@/midi/performance/parameterRouter').routeParameterToEngine;
-let store: typeof import('@stores/useInstrumentStore').useInstrumentStore;
-
-beforeAll(async () => {
-  installRealWebAudio();
-  resolveWorkletsFromPublic();
-  servePublicToFetch();
-  const Tone = await import('tone');
-  Tone.setContext(new Tone.Context(new OfflineAudioContext(2, 48000, 48000) as unknown as AudioContext));
-  ({ LemusEffect: Effect } = await import('@engine/lemus/LemusEffect'));
-  ({ applyEffectParametersDiff: applyDiff } = await import('@engine/tone/EffectParameterEngine'));
-  ({ Bbe362Editor } = await import('../../editors/Bbe362Editor'));
-  ({ routeParameterToEngine: route } = await import('@/midi/performance/parameterRouter'));
-  ({ useInstrumentStore: store } = await import('@stores/useInstrumentStore'));
-}, 120000);
-
-const portOf = (effect: LemusEffect) => (effect as unknown as { node: { port: Port } | null }).node?.port;
-const isReady = (effect: LemusEffect) => (effect as unknown as { ready: boolean }).ready;
-let effect: LemusEffect;
-let sent: Message[] = [];
+const rig = lemusPanelRig('LemusBbe362', 'bbe362', live, async () => (await import('../../editors/Bbe362Editor')).Bbe362Editor);
+const { Slot, reached } = rig;
 /** The machine reports its lamps, as the worklet posts them */
-const lamps = (bits: number) => act(() => portOf(effect)!.onmessage({ data: { type: 'lamps', lamps: bits } }));
-
-beforeEach(async () => {
-  effect = new Effect('LemusBbe362');
-  await vi.waitFor(() => expect(isReady(effect)).toBe(true), { timeout: 30000 });
-  sent = [];
-  vi.spyOn(portOf(effect)!, 'postMessage').mockImplementation((m) => { sent.push(m); });
-  live.nodes = [effect];
-}, 60000);
-afterEach(() => { cleanup(); effect.dispose(); live.nodes = []; });
-
-/** The effect slot of the app: an edit is stored, and what changed goes to the running machine */
-let stored: Record<string, number | string> = {};
-const Slot: React.FC<{ parameters?: Record<string, number> }> = ({ parameters = {} }) => {
-  const [values, setValues] = useState<Record<string, number | string>>(parameters);
-  return (
-    <Bbe362Editor
-      effect={{ id: 'fx', category: 'wasm', type: 'LemusBbe362', enabled: true, wet: 100, parameters: values } as EffectConfig}
-      onUpdateParameter={(key, value) => {
-        stored = { ...stored, [key]: value };
-        setValues((v) => ({ ...v, [key]: value }));
-        applyDiff(effect, 'LemusBbe362', { [key]: value });
-      }}
-      onUpdateWet={() => undefined}
-    />
-  );
-};
-beforeEach(() => { stored = {}; });
-
-const index = (key: Bbe362ParamKey) => BBE362_PARAMS.findIndex((p) => p.key === key);
-const reached = (key: Bbe362ParamKey, value: number) => {
-  expect(stored[key]).toBe(value);
-  expect(effect.getParam(key)).toBe(value);
-  expect(sent.at(-1)).toEqual({ type: 'setParam', index: index(key), value });
-};
-const control = (container: HTMLElement, key: string) => container.querySelector<SVGElement>(`svg [data-param="${key}"]`)!;
+const lamps = (bits: number) => rig.report({ type: 'lamps', lamps: bits });
 
 describe('the drawn BBE 362', () => {
   it('has exactly one control for each parameter and shows its three lamps', () => {
@@ -86,7 +25,7 @@ describe('the drawn BBE 362', () => {
 
   it.each(['lo', 'process', 'input'] as const)('the %s knob reaches the machine at both ends, and a double click returns it', (key) => {
     const { container } = render(<Slot />);
-    const p = BBE362_PARAMS[index(key)];
+    const p = rig.find(key);
     const knob = control(container, key).querySelector('[role="slider"]')!;
     fireEvent.keyDown(knob, { key: 'End' });
     reached(key, p.max);
@@ -111,7 +50,7 @@ describe('the drawn BBE 362', () => {
     const { container } = render(<Slot />);
     fireEvent.keyDown(control(container, 'lo').querySelector('[role="slider"]')!, { key: 'End' });
     fireEvent.keyDown(control(container, 'process').querySelector('[role="slider"]')!, { key: 'Home' });
-    expect(stored).toEqual({ lo: 9, process: 1 });
+    expect(rig.stored()).toEqual({ lo: 9, process: 1 });
   });
 
   it('points each knob at the first and the last printed dot at its ends', () => {
@@ -160,7 +99,7 @@ describe('the BBE 362 editor', () => {
     fireEvent.click(getByText('Show Knobs'));
     expect(container.querySelector('svg[aria-label$="front panel"]')).toBeNull();
     for (const key of ['lo', 'process', 'input'] as const) {
-      const p = BBE362_PARAMS[index(key)];
+      const p = rig.find(key);
       fireEvent.doubleClick(getByRole('slider', { name: p.label }));
       reached(key, p.def);
     }
@@ -175,11 +114,5 @@ describe('the BBE 362 editor', () => {
 });
 
 describe('BBE 362 by MIDI', () => {
-  it.each(BBE362_PARAMS.map((p) => [p.key, p] as const))('bbe362.%s sets the effect of the instrument', (key, p) => {
-    const fx = { id: 'fx', category: 'wasm', type: 'LemusBbe362', enabled: true, wet: 100, parameters: {} };
-    const updateEffect = vi.spyOn(store.getState(), 'updateEffect').mockImplementation(() => undefined);
-    store.setState({ instruments: [{ id: 1, name: 'Test', synthType: 'Synth', effects: [fx] } as never], currentInstrumentId: 1, updateEffect });
-    route(`bbe362.${key}`, 1, 1);
-    expect(updateEffect).toHaveBeenCalledWith(1, 'fx', { parameters: { [key]: p.max } });
-  });
+  it.each(BBE362_PARAMS.map((p) => [p.key, p.max] as const))('bbe362.%s sets the effect of the instrument', (key, max) => rig.routes(key, max));
 });

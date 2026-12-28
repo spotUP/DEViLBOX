@@ -39,7 +39,7 @@ export class LemusEffect extends Tone.ToneAudioNode {
   private lampBits = 0;
   private readonly lampWatchers = new Set<(lamps: number) => void>();
   private _wet: number;
-  private wetPathGain = 1;
+  private _wetPathGain = 1;
 
   constructor(type: LemusEffectType, options: Readonly<Record<string, number>> = {}) {
     super();
@@ -79,22 +79,26 @@ export class LemusEffect extends Tone.ToneAudioNode {
   get wet(): number { return this._wet; }
   set wet(value: number) {
     this._wet = clamp(value, 0, 1);
-    this.wetGain.gain.value = this._wet * this.wetPathGain;
+    this.wetGain.gain.value = this._wet * this._wetPathGain;
     this.dryGain.gain.value = 1 - this._wet;
   }
 
   /** Level calibration of the wet signal (effect factory). */
   setWetPathGain(gain: number): void {
-    this.wetPathGain = gain;
+    this._wetPathGain = gain;
     this.wet = this._wet;
+  }
+
+  /** The files of this machine. The effect factory joins this load, to tell the user when it fails (effectLoadNotice.ts). */
+  async ensureLoaded(context: BaseAudioContext): Promise<MachineFiles> {
+    const base = `${import.meta.env.BASE_URL || '/'}lemus/`;
+    return (await Promise.all([loadMachine(base, this.machine.id), addWorkletModuleOnce(context, `${base}Lemus.worklet.js`)]))[0];
   }
 
   private async start(): Promise<void> {
     try {
       const context = Tone.getContext().rawContext as AudioContext;
-      const base = `${import.meta.env.BASE_URL || '/'}lemus/`;
-      const { id } = this.machine;
-      const [{ wasmBinary, jsCode }] = await Promise.all([loadMachine(base, id), addWorkletModuleOnce(context, `${base}Lemus.worklet.js`)]);
+      const { wasmBinary, jsCode } = await this.ensureLoaded(context);
       if (this.ended) return;
       const node = new AudioWorkletNode(context, 'lemus-processor', { outputChannelCount: [2] });
       this.node = node;
@@ -112,7 +116,7 @@ export class LemusEffect extends Tone.ToneAudioNode {
           connectKeepalive(node, context);
         }
       };
-      node.port.postMessage({ type: 'init', machine: id, wasmBinary, jsCode, sampleRate: context.sampleRate });
+      node.port.postMessage({ type: 'init', machine: this.machine.id, wasmBinary, jsCode, sampleRate: context.sampleRate });
     } catch (err) {
       console.error(`[${this.name}] worklet did not start:`, err);
     }

@@ -1,6 +1,6 @@
 // Native render of a machine behind lemus_abi.h: reads an event script, writes raw 32-bit floats, a block of the left channel
 // and a block of the right in turn.
-//   <id>-reference <script> <out.f32> [<in.f32>]      in: the input signal, laid out like out
+//   <id>-reference <script> <out.f32> [<in.f32>]      in: a block of each input in turn: left, right, side chain left, side chain right
 //   script lines: rate <hz> | set <param> <value> | on <note> | off <note> | render <blocks of 128>
 #include "lemus_abi.h"
 
@@ -32,7 +32,7 @@ int main(int argc, char **argv)
 		else if (op == "off")
 			lemus_note_off(int(a));
 		else if (op == "render") {
-			float l[kLemusBlock], r[kLemusBlock], plugged[2 * kLemusBlock];
+			float l[kLemusBlock], r[kLemusBlock], plugged[4 * kLemusBlock];
 			for (int i = 0; i < int(a); ++i, ++blocks) {
 				if (argc == 4 && !in.read(reinterpret_cast<char *>(plugged), sizeof plugged))
 					return 4;

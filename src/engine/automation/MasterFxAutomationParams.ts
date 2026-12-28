@@ -160,6 +160,11 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
     lin('lo', 'Lo Contour', 1, 9, ''), lin('process', 'Process', 1, 9, ''), lin('input', 'Input', -12, 24, 'dB'),
     MIX,
   ],
+  LemusRat: [
+    lin('distortion', 'Distortion', 0, 10, ''), lin('filter', 'Filter', 0, 10, ''), lin('volume', 'Volume', 0, 10, ''),
+    lin('input', 'Input', -12, 24, 'dB'),
+    MIX,
+  ],
 };
 
 /** Every master effect type the Global lane can drive. */
