@@ -18,7 +18,7 @@
  
  ; a0 song -> d0 bytes of work memory
  hy_size:
-@@ -1929,7 +1931,17 @@
+@@ -1929,7 +1931,19 @@
          beq.s   .noduck
          bsr.w   mix_duck
  .noduck
@@ -29,6 +29,8 @@
 +        sub.l   a6,d1
 +        sub.l   #hs_voices,d1
 +        divu.w  #hv_sizeof,d1
++        cmp.w   #32,d1                  ; btst counts from 0 again at 32
++        bhs.s   .sounds
 +        move.l  hs_mute(a6),d2
 +        btst    d1,d2
 +        beq.s   .sounds
@@ -37,15 +39,16 @@
          move.w  d2,d3
          btst    #FL_FOUR,hs_flags+1(a6)
          bne.s   .panned                 ; four channels have no pan
-@@ -3800,6 +3812,19 @@
+@@ -3800,6 +3814,20 @@
          clr.w   hs_second(a1)
          clr.w   hs_second(a0)
          movem.l (sp)+,a0/a5
 +        rts
 +
 +; a0 work memory, d0 the tracks to silence, bit n = track n, for the first 32.
-+; Between two blocks. The voices run on, so a track comes back where it would
-+; have been. Solo is the mask of all the other tracks. Uses d0/d1/a0.
++; Later tracks always sound, as in the wasm host. Between two blocks. The voices
++; run on, so a track comes back where it would have been. Solo is the mask of all
++; the other tracks. hy_mix_two: only in this work memory. Uses d0/d1/a0.
 +hy_mute:
 +        move.l  d0,hs_mute(a0)
 +        move.w  hs_tracks(a0),d1
@@ -68,7 +71,7 @@
  const BLOCK = 572, SLICE = 32;
  const MIX_RATE = 3546895 / 124;
  const GUARD = 0x55;
-@@ -435,6 +435,31 @@
+@@ -435,6 +435,41 @@
      expect(out[0]).toEqual(repeat([10, 20, 40, 10, 30, 40, 20, 30]));
    });
  
@@ -95,6 +98,16 @@
 +      expect(last(all, [mute(others)]), `solo ${track}`).toEqual(last(1 << track));
 +      expect(last(all, [mute(1 << track), mute(0)]), `back ${track}`).toEqual(last(all));
 +    }
++  });
++
++  it('a mask reaches the first 32 tracks only, as in the wasm host', () => {
++    const voices: Voice[] = Array.from({ length: 33 }, () => ({ sample: saw, loop: 1024, patch: { volume: 60 } }));
++    const last = (tracks: number[], mask: number) => {
++      const { ram } = run(song(voices), [init(), ...tracks.map((t) => noteOn(t, t + 1, BASE)), ...times(4, block()), [0x1000 + ENTRY.mute, WORK, 0, 0, 0, 0, mask], block()]);
++      return OUT.map((o) => ram.subarray(o, o + BLOCK).toString('hex'));
++    };
++    expect(last([0, 32], 1), 'track 1 is silent, track 33 is not').toEqual(last([32], 0));
++    expect(last([32], 1)).not.toEqual(last([], 0));
 +  });
 +
    it('adds voices and clips a loud sum instead of wrapping', () => {
