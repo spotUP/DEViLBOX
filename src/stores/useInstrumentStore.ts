@@ -73,7 +73,11 @@ import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } fro
 import { FurnaceParser } from '@/lib/import/formats/FurnaceParser';
 import { deepMerge, ensureCompleteInstrumentConfig } from '@/lib/migration';
 import { getDefaultSonixParams } from '@engine/sonix/sonixInstrument';
-import { WaveformProcessor } from '@/lib/audio/WaveformProcessor';
+import { bufferToWav } from '@/utils/audio/SampleProcessing';
+import { arrayBufferToBase64 } from '@/lib/import/InstrumentConverter';
+import { withoutBlobPrints } from '@/lib/song/bakedPrint';
+import { xmNoteToToneJS } from '@/lib/xmConversions';
+import { getNormalizedVolume } from '@engine/factories/volumeNormalization';
 
 /** The DX7 live-edit surface used by the store: every method is optional because older builds lack some. */
 interface DX7LiveSynth {
@@ -299,21 +303,54 @@ interface InstrumentStore {
  * Scan patterns for unique notes used by a specific instrument
  */
 function getUniqueNotesForInstrument(patterns: Array<{ channels: Array<{ rows: Array<{ instrument: number; note: number }> }> }>, instrumentId: number): string[] {
-  const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  const notes = new Set<string>();
+  const used = new Set<number>();
   patterns.forEach(pattern => {
     pattern.channels.forEach(channel => {
       channel.rows.forEach(cell => {
-        if (cell.instrument === instrumentId && cell.note > 0 && cell.note <= 96) {
-          const noteIndex = (cell.note - 1) % 12;
-          const octave = Math.floor((cell.note - 1) / 12);
-          const noteName = noteNames[noteIndex];
-          notes.add(noteName.includes('#') ? `${noteName}${octave}` : `${noteName}-${octave}`);
-        }
+        if (cell.instrument === instrumentId) used.add(cell.note);
       });
     });
   });
-  return Array.from(notes).sort();
+  // Tone's own spelling ("C4"): it reads the tracker's "C-4" as octave -4
+  return [...used].sort((a, b) => a - b).map(xmNoteToToneJS).filter((note) => note !== null);
+}
+
+/**
+ * Print a synth for a baked sampler: one C4 (Lite), or every note the song plays with it (Pro; a C4 when it plays none).
+ * Undefined when the synth runs in its own live engine and `live` is false: only a real-time recording can print it.
+ */
+async function printInstrument(config: InstrumentConfig, bakeType: 'lite' | 'pro', live: boolean): Promise<{ url: string; multiMap?: Record<string, string> } | undefined> {
+  const engine = getToneEngine();
+  const loaded = engine.getInstrument(config.id, config);
+  const isLiveSynth = !!loaded && isDevilboxSynth(loaded);
+  if (isLiveSynth && !live) return undefined;
+
+  const print = async (note: string): Promise<string> => {
+    const buffer = isLiveSynth
+      ? await engine.liveBakeInstrument(config.id, config, 4, note)
+      : await engine.bakeInstrument(config, 2, note);
+    // The sampler applies the instrument volume and its own offset when it plays, so take both out of the print.
+    const gain = Math.pow(10, -getNormalizedVolume('Sampler', config.volume) / 20);
+    const level = Number.isFinite(gain) ? gain : 1;
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).map((v) => v * level));
+    const wav = bufferToWav({
+      numberOfChannels: channels.length, sampleRate: buffer.sampleRate, length: buffer.length, getChannelData: (c) => channels[c],
+    }, channels.some((channel) => channel.some((v) => Math.abs(v) > 1))); // a loud print (hi-hats) would clip in 16 bits
+    // A recording cannot be made again on load, so its audio goes into the song; the others are printed anew.
+    return isLiveSynth
+      ? `data:audio/wav;base64,${arrayBufferToBase64(wav)}`
+      : URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+  };
+
+  if (bakeType === 'lite') return { url: await print('C4') };
+  const { useTrackerStore } = await import('./useTrackerStore');
+  const used = getUniqueNotesForInstrument(useTrackerStore.getState().patterns, config.id);
+  const multiMap: Record<string, string> = {};
+  for (const note of used.length > 0 ? used : ['C4']) multiMap[note] = await print(note);
+  if (used.length === 0 && live) {
+    notify.warning(`No pattern plays "${config.name}", so Bake Pro printed only the note C-4. Bake again after you add notes.`);
+  }
+  return { url: '', multiMap };
 }
 
 /** A slice source's audio: its stored bytes (a file dropped on the app keeps only these, url ''), else its url. */
@@ -1828,105 +1865,42 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const preservedConfig = structuredClone(instrument);
         delete preservedConfig.metadata; // Avoid recursion
 
-        if (bakeType === 'pro') {
-          // PRO BAKE: Scan patterns for used notes and bake each one
-          const trackerState = (await import('./useTrackerStore')).useTrackerStore.getState();
-          const usedNotes = getUniqueNotesForInstrument(trackerState.patterns, id);
-          
-          if (usedNotes.length === 0) {
-            console.warn(`[InstrumentStore] No notes found for instrument ${id}, falling back to Lite bake.`);
-            return get().bakeInstrument(id, 'lite');
+        const print = await printInstrument(preservedConfig, bakeType, true);
+
+        set((state) => {
+          const inst = state.instruments.find((i) => i.id === id);
+          if (inst) {
+            inst.metadata = {
+              ...inst.metadata,
+              preservedSynth: {
+                synthType: inst.synthType,
+                config: preservedConfig,
+                bakeType
+              }
+            };
+            inst.synthType = 'Sampler';
+            inst.sample = {
+              url: '', // Pro has a multiMap instead
+              ...print,
+              baseNote: 'C4',
+              detune: 0,
+              loop: false,
+              loopStart: 0,
+              loopEnd: 0,
+              reverse: false,
+              playbackRate: 1,
+            };
+            // Clear configs
+            inst.tb303 = undefined; inst.dubSiren = undefined; inst.spaceLaser = undefined;
+            inst.synare = undefined; inst.furnace = undefined; inst.chipSynth = undefined;
+            inst.pwmSynth = undefined; inst.wobbleBass = undefined;
           }
-
-          const multiMap: Record<string, string> = {};
-
-          // Detect if this is a WASM synth that needs live baking
-          const loadedInst = engine.getInstrument(instrument.id, instrument);
-          const needsLiveBake = loadedInst && isDevilboxSynth(loadedInst);
-
-          for (const note of usedNotes) {
-            // Create a config that forces this specific note for baking
-            // (Note: triggerAttack in bakeInstrument will use this frequency)
-            const buffer = needsLiveBake
-              ? await engine.liveBakeInstrument(instrument.id, instrument, 4, note)
-              : await engine.bakeInstrument(instrument, 2, note);
-            const wavData = await WaveformProcessor.bufferToWav(buffer);
-            const blob = new Blob([wavData], { type: 'audio/wav' });
-            multiMap[note] = URL.createObjectURL(blob);
-          }
-
-          set((state) => {
-            const inst = state.instruments.find((i) => i.id === id);
-            if (inst) {
-              inst.metadata = {
-                ...inst.metadata,
-                preservedSynth: {
-                  synthType: inst.synthType,
-                  config: preservedConfig,
-                  bakeType: 'pro'
-                }
-              };
-              inst.synthType = 'Sampler';
-              inst.sample = {
-                url: '', // Not used in multiMap mode
-                multiMap,
-                baseNote: 'C4',
-                detune: 0,
-                loop: false,
-                loopStart: 0,
-                loopEnd: 0,
-                reverse: false,
-                playbackRate: 1,
-              };
-              // Clear configs
-              inst.tb303 = undefined; inst.dubSiren = undefined; inst.spaceLaser = undefined;
-              inst.synare = undefined; inst.furnace = undefined; inst.chipSynth = undefined;
-              inst.pwmSynth = undefined; inst.wobbleBass = undefined;
-            }
-          });
-        } else {
-          // LITE BAKE: Standard C-4 render
-          const loadedInst = engine.getInstrument(instrument.id, instrument);
-          const needsLiveBake = loadedInst && isDevilboxSynth(loadedInst);
-          const buffer = needsLiveBake
-            ? await engine.liveBakeInstrument(instrument.id, instrument, 4, 'C4')
-            : await engine.bakeInstrument(instrument, 2, 'C4');
-          const wavData = await WaveformProcessor.bufferToWav(buffer);
-          const blob = new Blob([wavData], { type: 'audio/wav' });
-          const url = URL.createObjectURL(blob);
-
-          set((state) => {
-            const inst = state.instruments.find((i) => i.id === id);
-            if (inst) {
-              inst.metadata = {
-                ...inst.metadata,
-                preservedSynth: {
-                  synthType: inst.synthType,
-                  config: preservedConfig,
-                  bakeType: 'lite'
-                }
-              };
-              inst.synthType = 'Sampler';
-              inst.sample = {
-                url,
-                baseNote: 'C4',
-                detune: 0,
-                loop: false,
-                loopStart: 0,
-                loopEnd: 0,
-                reverse: false,
-                playbackRate: 1,
-              };
-              inst.tb303 = undefined; inst.dubSiren = undefined; inst.spaceLaser = undefined;
-              inst.synare = undefined; inst.furnace = undefined; inst.chipSynth = undefined;
-              inst.pwmSynth = undefined; inst.wobbleBass = undefined;
-            }
-          });
-        }
+        });
 
         engine.invalidateInstrument(id);
       } catch (error) {
         console.error('[InstrumentStore] Failed to bake instrument:', error);
+        notify.error(`Could not bake "${instrument.name}". It is still the synth it was.`);
       } finally {
         // Release the baking lock
         bakingInstruments.delete(id);
@@ -1970,57 +1944,32 @@ export const useInstrumentStore = create<InstrumentStore>()(
     },
 
     autoBakeInstruments: async () => {
-      const state = get();
-      const instrumentsToBake = state.instruments.filter(
-        (inst) => inst.metadata?.preservedSynth && (!inst.sample?.url && !inst.sample?.multiMap)
+      const instrumentsToBake = get().instruments.filter(
+        (inst) => inst.metadata?.preservedSynth && !inst.sample?.url && !inst.sample?.multiMap && !bakingInstruments.has(inst.id)
       );
-
-      if (instrumentsToBake.length === 0) return;
-
 
       for (const inst of instrumentsToBake) {
         const preserved = inst.metadata!.preservedSynth!;
-        const tempConfig = { ...inst, ...preserved.config, synthType: preserved.synthType };
-        const bakeType = preserved.bakeType || 'lite';
-        
+        const tempConfig = { ...inst, ...preserved.config, id: inst.id, synthType: preserved.synthType } as InstrumentConfig;
+        bakingInstruments.add(inst.id);
         try {
           const engine = getToneEngine();
-          
-          if (bakeType === 'pro') {
-            const trackerState = (await import('./useTrackerStore')).useTrackerStore.getState();
-            const usedNotes = getUniqueNotesForInstrument(trackerState.patterns, inst.id);
-            const multiMap: Record<string, string> = {};
-
-            for (const note of usedNotes) {
-              const buffer = await engine.bakeInstrument(tempConfig as InstrumentConfig, 2, note);
-              const wavData = await WaveformProcessor.bufferToWav(buffer);
-              const blob = new Blob([wavData], { type: 'audio/wav' });
-              multiMap[note] = URL.createObjectURL(blob);
-            }
-
-            set((state) => {
-              const currentInst = state.instruments.find((i) => i.id === inst.id);
-              if (currentInst && currentInst.sample) {
-                currentInst.sample.multiMap = multiMap;
-              }
-            });
-          } else {
-            const buffer = await engine.bakeInstrument(tempConfig as InstrumentConfig, 2, "C4");
-            const wavData = await WaveformProcessor.bufferToWav(buffer);
-            const blob = new Blob([wavData], { type: 'audio/wav' });
-            const url = URL.createObjectURL(blob);
-
-            set((state) => {
-              const currentInst = state.instruments.find((i) => i.id === inst.id);
-              if (currentInst && currentInst.sample) {
-                currentInst.sample.url = url;
-              }
-            });
+          engine.invalidateInstrument(inst.id); // the silent sampler, so printInstrument sees the synth
+          const print = await printInstrument(tempConfig, preserved.bakeType || 'lite', false);
+          if (!print) {
+            // An older song that lost the recording of a live synth: play the synth itself
+            get().unbakeInstrument(inst.id);
+            continue;
           }
-          
+          set((state) => {
+            const currentInst = state.instruments.find((i) => i.id === inst.id);
+            if (currentInst?.metadata?.preservedSynth && currentInst.sample) Object.assign(currentInst.sample, print);
+          });
           engine.invalidateInstrument(inst.id);
         } catch (error) {
           console.error(`[InstrumentStore] Failed to auto-bake instrument ${inst.id}:`, error);
+        } finally {
+          bakingInstruments.delete(inst.id);
         }
       }
     },
@@ -2240,7 +2189,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const effectIds = new Set<string>();
       const migratedInstruments = newInstruments.map(inst => {
         // Ensure complete config for the synthType
-        const completeInst = ensureCompleteInstrumentConfig(inst);
+        const completeInst = ensureCompleteInstrumentConfig(withoutBlobPrints(inst));
 
         // Sanitize out-of-range or duplicate IDs to valid 1-128 range
         if (completeInst.id < 1 || completeInst.id > 128 || usedIds.has(completeInst.id)) {

@@ -99,7 +99,7 @@ import { setSongSeparation } from './songSeparation';
 import { AlignDelay } from './tone/AlignDelay';
 import { computeAlignment, anythingSoloed, MAX_ALIGN_DELAY_SEC, type AlignableMixer, type MixerGroupState } from '@/lib/mixer/mixerRouting';
 import { getNormalizedVolume } from './factories/volumeNormalization';
-import { setInstrumentVolumeOn, restoreInstrumentOutputGain, fadeOutThenRestoreInstrumentOutput } from './instrumentOutputLevel';
+import { setInstrumentVolumeOn, restoreInstrumentOutputGain, restoreToneVolume, fadeOutThenRestoreInstrumentOutput } from './instrumentOutputLevel';
 
 // Extracted modules
 import { applyEffectParametersDiff as _applyEffectParamsDiff } from './tone/EffectParameterEngine';
@@ -2450,7 +2450,8 @@ export class ToneEngine {
         // Detect potentially stale blob URLs — blob URLs don't survive page
         // refreshes. But if audioBuffer exists alongside the blob URL, the URL
         // was likely created this session (e.g., baked chord) and is still valid.
-        if (sampleUrl && sampleUrl.startsWith('blob:') && !storedBuffer) {
+        // A baked instrument's prints are blobs of this session too: saving and loading drop them (bakedPrint.ts).
+        if (sampleUrl && sampleUrl.startsWith('blob:') && !storedBuffer && !config.metadata?.preservedSynth) {
           console.warn(`[ToneEngine] Sampler ${instrumentId} has stale blob URL (won't survive page refresh). Re-import the module to fix.`);
           sampleUrl = undefined; // Clear invalid URL
         }
@@ -2544,11 +2545,12 @@ export class ToneEngine {
           }
         }
 
-        // If no instrument created from stored buffer, try URL
-        if (!instrument && sampleUrl) {
+        // If no instrument created from stored buffer, try URL. Pro Bake has one print per note and no single URL.
+        const multiMap = Object.keys(config.sample?.multiMap ?? {}).length > 0 ? config.sample?.multiMap : undefined;
+        if (!instrument && (sampleUrl || multiMap)) {
           const usePeriodPlayback = config.metadata?.modPlayback?.usePeriodPlayback;
 
-          if (usePeriodPlayback || hasLoop) {
+          if (sampleUrl && (usePeriodPlayback || hasLoop)) {
             const playerRef = new Tone.Player({
               url: sampleUrl,
               loop: hasLoop,
@@ -2569,10 +2571,7 @@ export class ToneEngine {
             this.instrumentSynthTypes.set(key, 'Player');
           } else {
             // Use multi-map if available, otherwise single sample
-            const urls: Record<string, string> = (config.sample?.multiMap || {}) as Record<string, string>;
-            if (!config.sample?.multiMap && sampleUrl) {
-              urls[baseNote] = sampleUrl;
-            }
+            const urls: Record<string, string> = multiMap ?? (sampleUrl ? { [baseNote]: sampleUrl } : {});
 
             const sampleBad = new Set<number>();
             instrument = new Tone.Sampler({
@@ -4933,7 +4932,7 @@ export class ToneEngine {
             this.releaseRestores.delete(key);
             try {
               if (instAny.volume) {
-                instAny.volume.value = currentVolume;
+                restoreToneVolume(instAny.volume, currentVolume);
               }
             } catch {
               // Instrument may be disposed
@@ -5314,11 +5313,11 @@ export class ToneEngine {
 
       // Trigger the specific note
       if ((instrument as any).triggerAttack) {
-        (instrument as any).triggerAttack(note, 0);
+        // Noise has no note: its triggerAttack takes the time first
+        if (instrument instanceof Tone.NoiseSynth) instrument.triggerAttack(0);
+        else (instrument as any).triggerAttack(note, 0);
         // Release after 1 second to allow for decay/release
-        if ((instrument as any).triggerRelease) {
-          (instrument as any).triggerRelease(1);
-        }
+        releaseToneNote(instrument, note, 1);
       }
 
       // Wait for the duration

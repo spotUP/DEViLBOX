@@ -300,6 +300,9 @@ export function servePublicToFetch(root = process.cwd()): void {
   const patched = ((input: RequestInfo | URL, init?: RequestInit) => track(serve(input, init), String(input instanceof Request ? input.url : input))) as typeof fetch;
   const serve = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    // Node's fetch refuses blob: links; a browser reads them.
+    const blob = raw.startsWith('blob:') ? resolveObjectURL(raw) : undefined;
+    if (blob) return new Response(await blob.arrayBuffer(), { status: 200, headers: { 'content-type': blob.type } });
     const url = new URL(raw, 'http://localhost:3000');
     if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
       const body = await readFile(join(root, 'public', decodeURIComponent(url.pathname)));

@@ -55,6 +55,19 @@ export function restoreInstrumentOutputGain(synth: unknown, gain: OutputGainPara
 }
 
 /**
+ * Puts a Tone `volume` Param (dB) back at a level after a fade. Tone's own setter only schedules the
+ * value, and Chrome applies a schedule only while the node is rendered: a TR808 whose last voice ended
+ * inside the fade kept its gain at -60 dB. The native write lands at once.
+ */
+export function restoreToneVolume(volume: ParamLike, levelDb: number): void {
+  volume.value = levelDb;
+  const native = (volume as { _param?: OutputGainParam })._param;
+  if (!native) return;
+  native.cancelScheduledValues(0);
+  native.value = Tone.dbToGain(levelDb);
+}
+
+/**
  * Stop-time fade for a DevilboxSynth: ramp the output gain to silence over
  * fadeSec, then after restoreMs put it back at the instrument's level so the
  * next play starts at the configured volume. Returns the restore timer so the

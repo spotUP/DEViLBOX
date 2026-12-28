@@ -297,13 +297,13 @@ export async function bufferToDataUrl(buffer: AudioBuffer): Promise<string> {
 }
 
 /**
- * Simple WAV encoder for AudioBuffer
+ * Simple WAV encoder for AudioBuffer: 16-bit PCM, or 32-bit float to keep samples above full scale.
  */
-export function bufferToWav(buffer: Pick<AudioBuffer, 'numberOfChannels' | 'sampleRate' | 'length' | 'getChannelData'>): ArrayBuffer {
+export function bufferToWav(buffer: Pick<AudioBuffer, 'numberOfChannels' | 'sampleRate' | 'length' | 'getChannelData'>, float = false): ArrayBuffer {
   const numChannels = buffer.numberOfChannels;
   const sampleRate = buffer.sampleRate;
-  const format = 1; // PCM
-  const bitDepth = 16;
+  const format = float ? 3 : 1; // IEEE float or PCM
+  const bitDepth = float ? 32 : 16;
   
   const bytesPerSample = bitDepth / 8;
   const blockAlign = numChannels * bytesPerSample;
@@ -340,9 +340,13 @@ export function bufferToWav(buffer: Pick<AudioBuffer, 'numberOfChannels' | 'samp
   for (let i = 0; i < bufferLength; i++) {
     for (let channel = 0; channel < numChannels; channel++) {
       let sample = channelData[channel][i];
-      sample = Math.max(-1, Math.min(1, sample));
-      view.setInt16(offset + index, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
-      index += 2;
+      if (float) {
+        view.setFloat32(offset + index, sample, true);
+      } else {
+        sample = Math.max(-1, Math.min(1, sample));
+        view.setInt16(offset + index, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+      }
+      index += bytesPerSample;
     }
   }
   

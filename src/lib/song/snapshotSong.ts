@@ -29,16 +29,14 @@ import { hasPadLanes } from '@/lib/automation/padLanes';
 import { CURRENT_SCHEMA } from '@/lib/persistence/migrations';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { SavedSongFields } from './savedSong';
+import { withoutBlobPrints } from './bakedPrint';
 import { getGridBaseline, getGridBaselineExtra, getLoadedOrder, instrumentIsEdited, sampleIsEdited } from './gridBaseline';
 
 /** An instrument as every save and every peer of a shared session gets it: without raw sample buffers and dead blob URLs. */
 export function instrumentToSave(inst: InstrumentConfig): InstrumentConfig {
   // Don't save blob URLs for baked instruments — re-calculated on load
-  if (inst.metadata?.preservedSynth && inst.sample?.url?.startsWith('blob:')) {
-    const cleanedInst = { ...inst };
-    cleanedInst.sample = { ...inst.sample, url: '' };
-    return cleanedInst;
-  }
+  const printed = withoutBlobPrints(inst);
+  if (printed !== inst) return printed;
   // Strip raw ArrayBuffer fields before saving — data URLs (sample.url) are
   // the serializable equivalent and survive both IDB and JSON round-trips.
   const needsClean =
