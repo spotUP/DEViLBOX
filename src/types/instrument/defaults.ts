@@ -252,6 +252,12 @@ export interface SampleConfig {
   reverse: boolean;
   playbackRate: number; // 0.25-4x
 
+  /**
+   * Render Pattern to Sample: the gain over the sample data a full-volume note of the song's pattern has, before the
+   * instrument's volume, so it is as loud as the key. Unset: the level the module's own mixer gives the sample.
+   */
+  songLevel?: number;
+
   // Beat slicer data
   slices?: BeatSlice[];
   sliceConfig?: BeatSliceConfig;

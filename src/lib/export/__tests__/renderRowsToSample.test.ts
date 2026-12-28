@@ -19,7 +19,8 @@ beforeAll(async () => {
   await import('@/stores/useTrackerStore');
   await import('@/lib/audio/persistSampleBuffer');
   await import('@engine/registry/builtin'); // the Sampler's normalization offset
-}, 120000);
+  await import('@/engine/keyboard/commands/misc');
+}, 300000);
 
 const ROW = 0.12;
 const at = (position: number, row: number, audioTime: number, extra: Partial<RowStart> = {}): RowStart =>

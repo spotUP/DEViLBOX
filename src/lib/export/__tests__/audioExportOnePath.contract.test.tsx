@@ -267,7 +267,11 @@ describe('one audio export (U3a)', () => {
   }, 5000);
 
   it('a pattern export renders that pattern alone on the page', async () => {
+    useTransportStore.setState({ bpm: 125, speed: 3 });
     const result = await exportAudio({ scope: 'pattern', patternIndex: 0 });
+    useTransportStore.setState({ speed: 6 });
+    // 60 ms a row at speed 3, and the 2 s tail.
+    expect(page.requests[0].seconds).toBeCloseTo(useTrackerStore.getState().patterns[0].length * 0.06 + 2, 6);
     expect(result.method).toBe('offline');
     expect(page.requests.map((r) => r.asExport?.patternIndex)).toEqual([0]);
     expect(tap.connects).toBe(0);

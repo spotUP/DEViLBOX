@@ -9,6 +9,9 @@
  */
 import type { RowStart } from '@engine/PlaybackCoordinator';
 import type { RelayBatch } from '@/lib/audio/loudnessSession';
+import { playbackStatsOf } from '@engine/audio/playbackSilenceReader';
+import { DamagedTakeError, TakeGuard } from './takeGuard';
+import type { SampleKeyLevel } from '@engine/tone/sampleKeyLevel';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { BlockSelection } from '@typedefs/tracker';
 
@@ -132,11 +135,15 @@ export function overdubBuffers(base: AudioBuffer, take: AudioBuffer): { buffer: 
   return { buffer, gain };
 }
 
-/** The take turned down to fit a sample where it is over full scale, and the instrument volume (dB) at which a key plays it as loud as it was recorded. */
-function fitTake(take: AudioBuffer, offsetDb: number): { buffer: AudioBuffer; volume: number } {
-  let peak = 1;
+/**
+ * The take scaled to fit a sample, and the instrument volume (dB) at which a key plays it as loud as it was recorded.
+ * What the key takes off by itself (a tracker sample's default volume) is put into the sample as far as it reaches.
+ */
+function fitTake(take: AudioBuffer, key: SampleKeyLevel): { buffer: AudioBuffer; volume: number } {
+  let peak = 0;
   for (let c = 0; c < take.numberOfChannels; c++) for (const v of take.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
-  return { buffer: peak > 1 ? scaled(take, 1 / peak) : take, volume: 20 * Math.log10(peak) - offsetDb };
+  const gain = Math.min(Math.max(1, 1 / key.base), 1 / (peak || 1));
+  return { buffer: gain === 1 ? take : scaled(take, gain), volume: key.volumeFor(1 / (gain * key.base)) };
 }
 
 function scaled(sound: AudioBuffer, gain: number): AudioBuffer {
@@ -159,6 +166,12 @@ export interface RenderTarget extends RowSpan {
   channelCount: number;
 }
 
+/** Where the song plays the pattern, the current position first; -1 when it never does. */
+export function positionOfPattern(patternIndex: number, patternOrder: readonly number[], currentPosition: number): number {
+  return patternOrder[currentPosition] === patternIndex ? currentPosition : patternOrder.indexOf(patternIndex);
+}
+export const PATTERN_NOT_IN_ORDER = 'This pattern is not in the song order, so the song never plays it. Add it to the order first.';
+
 /** What Render to Sample records now: the selected block, else the whole current pattern. A string says why it cannot. */
 export async function currentRenderTarget(): Promise<RenderTarget | string> {
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
@@ -166,8 +179,8 @@ export async function currentRenderTarget(): Promise<RenderTarget | string> {
   const { patterns, patternOrder, currentPatternIndex, currentPositionIndex } = useTrackerStore.getState();
   const pattern = patterns[currentPatternIndex];
   if (!pattern || pattern.channels.length === 0) return 'There is no pattern to record.';
-  const position = patternOrder[currentPositionIndex] === currentPatternIndex ? currentPositionIndex : patternOrder.indexOf(currentPatternIndex);
-  if (position < 0) return 'This pattern is not in the song order, so the song never plays it. Add it to the order first.';
+  const position = positionOfPattern(currentPatternIndex, patternOrder, currentPositionIndex);
+  if (position < 0) return PATTERN_NOT_IN_ORDER;
   const sel: BlockSelection | null = useCursorStore.getState().selection;
   const lastRow = pattern.length - 1;
   const lastChannel = pattern.channels.length - 1;
@@ -193,9 +206,13 @@ async function until(done: () => boolean, timeoutMs: number, signal?: AbortSigna
   }
 }
 
-/** Plays the span once through the transport and returns its sound. Playback, position, loop, mutes and metronome go back after. */
+/**
+ * Plays the span once through the transport and returns its sound. Playback, position, loop, mutes and metronome go back after.
+ * `tap`: record this node, which hears the rows `delaySec` late, instead of what enters the master effects (a pattern
+ * export). A take that lost sound is rejected (TakeGuard).
+ */
 export async function recordRows(
-  target: RenderTarget, { signal, onRow }: { signal: AbortSignal; onRow?: (row: number) => void },
+  target: RenderTarget, { signal, onRow, tap: given, delaySec = 0 }: { signal: AbortSignal; onRow?: (row: number) => void; tap?: AudioNode; delaySec?: number },
 ): Promise<AudioBuffer> {
   const [{ useTransportStore }, { useTrackerStore }, { useMixerStore }, { getTrackerReplayer }, { getToneEngine },
     { getNativeAudioNode }, { createFrameRelay }, { endWorklet }, { startTransportForCapture }] = await Promise.all([
@@ -203,11 +220,13 @@ export async function recordRows(
     import('@engine/TrackerReplayer'), import('@engine/ToneEngine'), import('@utils/audio-context'),
     import('@/lib/audio/loudnessSession'), import('@engine/audio/endWorklet'), import('./audioExport'),
   ]);
-  const tap = getNativeAudioNode(getToneEngine().masterEffectsInput);
+  const tap = given ?? getNativeAudioNode(getToneEngine().masterEffectsInput);
   if (!tap) throw new Error('The audio engine is not running.');
   const ctx = tap.context;
   const batches: RelayBatch[] = [];
-  const relay = await createFrameRelay(ctx, (b) => { batches.push(b); });
+  const guard = new TakeGuard();
+  const relay = await createFrameRelay(ctx, (b) => { guard.block(b.frame, b.l.length); batches.push(b); });
+  const underrunBefore = playbackStatsOf(ctx)?.underrunDuration ?? 0;
   const replayer = getTrackerReplayer();
   const song = useTrackerStore.getState();
   const tracker = new RowSpanTracker(target, patternLoopRows(song.patterns[target.patternIndex].channels));
@@ -252,7 +271,7 @@ export async function recordRows(
       if (!anyRow && performance.now() > givenUpAt) throw new Error('This song\'s player does not report its rows, so the take cannot be cut on them.');
       if (tracker.times) {
         // The row that ends the take is reported ahead of its sound.
-        const endFrame = Math.round(tracker.times.end * ctx.sampleRate);
+        const endFrame = Math.round((tracker.times.end + delaySec) * ctx.sampleRate);
         const last = batches[batches.length - 1];
         if ((last && last.frame + last.l.length >= endFrame) || ctx.currentTime * ctx.sampleRate > endFrame + ctx.sampleRate / 4) break;
       }
@@ -262,7 +281,9 @@ export async function recordRows(
     useTransportStore.getState().stop();
     await engineStopped();
     const length = Math.max(1, Math.round((end - start) * ctx.sampleRate));
-    const [left, right] = cutBatches(batches, Math.round(start * ctx.sampleRate), length);
+    const fault = guard.verdict(ctx.sampleRate, end - start, (playbackStatsOf(ctx)?.underrunDuration ?? 0) - underrunBefore);
+    if (fault) throw new DamagedTakeError(fault);
+    const [left, right] = cutBatches(batches, Math.round((start + delaySec) * ctx.sampleRate), length);
     const take = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: ctx.sampleRate });
     take.getChannelData(0).set(left);
     take.getChannelData(1).set(right);
@@ -302,7 +323,8 @@ export async function storeTake(
 ): Promise<{ id: number; gain: number } | null> {
   const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
-  const { getNormalizedVolume, instrumentOffsetDb } = await import('@engine/factories/volumeNormalization');
+  const { sampleKeyLevel } = await import('@engine/tone/sampleKeyLevel');
+  const { amigaPeriodSong } = (await import('@engine/ToneEngine')).getToneEngine();
   const take = mono ? toMono(recorded) : recorded;
   const store = useInstrumentStore.getState();
   const find = (id: number): InstrumentConfig | undefined => useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
@@ -311,7 +333,8 @@ export async function storeTake(
 
   if (destination === 'new') {
     const { bufferToDataUrl } = await import('@utils/audio/SampleProcessing');
-    const { buffer, volume } = fitTake(take, instrumentOffsetDb('Sampler'));
+    const key = sampleKeyLevel({ synthType: 'Sampler', volume: 0 }, amigaPeriodSong);
+    const { buffer, volume } = fitTake(take, key);
     const url = await bufferToDataUrl(buffer);
     const { useEditorStore } = await import('@/stores/useEditorStore');
     const prior = new Map(store.instruments.map((inst) => [inst.id, inst]));
@@ -320,7 +343,7 @@ export async function storeTake(
       sample: {
         // The Z key plays the take at its recorded speed, whatever octave the song opened the keyboard at.
         url, baseNote: `C${useEditorStore.getState().currentOctave}`, detune: 0, loop: false, loopType: 'off', loopStart: 0, loopEnd: 0,
-        sampleRate: take.sampleRate, reverse: false, playbackRate: 1,
+        sampleRate: take.sampleRate, reverse: false, playbackRate: 1, songLevel: key.base,
       },
       parameters: {
         sampleUrl: url,
@@ -340,17 +363,24 @@ export async function storeTake(
   if (destination === 'overdub') {
     // The loop and the rate stay the sample's own: its start does not move, so its loop still falls on the same sound.
     // The instrument's level comes on top of the sum, so the take goes in without it.
-    const level = 10 ** (getNormalizedVolume(before.synthType, before.volume) / 20);
-    const { buffer, gain } = overdubBuffers(await decodeAt(before.sample!, take.sampleRate), scaled(take, 1 / level));
+    const key = sampleKeyLevel(before, amigaPeriodSong);
+    if (!(key.volume * key.base > 0)) throw new Error('The current instrument is at volume 0, so nothing can be mixed onto it.');
+    const { buffer, gain } = overdubBuffers(await decodeAt(before.sample!, take.sampleRate), scaled(take, 1 / (key.volume * key.base)));
     await persistSampleBuffer(before, buffer, 'Overdub');
     record('Overdub onto sample', before.id, before);
     return { id: before.id, gain };
   }
   // The tuning (rate, base note) stays the instrument's; the old loop means nothing for the take.
   const unlooped = before.sample && { ...before.sample, loop: false, loopType: 'off' as const, loopStart: 0, loopEnd: 0 };
-  const { buffer, volume } = fitTake(take, instrumentOffsetDb(before.synthType));
-  await persistSampleBuffer({ ...before, sample: unlooped }, buffer, 'Render');
-  useInstrumentStore.getState().updateInstrument(before.id, { volume });
+  // An empty slot of a MOD often has the default volume 0: a sample put there would be silent.
+  const played = before.metadata?.modPlayback;
+  const metadata = played?.defaultVolume === 0 ? { ...before.metadata, modPlayback: { ...played, defaultVolume: 64 } } : before.metadata;
+  if (metadata !== before.metadata) store.updateInstrument(before.id, { metadata });
+  const key = sampleKeyLevel({ ...before, metadata, sample: unlooped }, amigaPeriodSong);
+  const { buffer, volume } = fitTake(take, key);
+  await persistSampleBuffer({ ...before, sample: unlooped && { ...unlooped, songLevel: key.base } }, buffer, 'Render');
+  // The take holds the panning of the channels it was recorded from.
+  useInstrumentStore.getState().updateInstrument(before.id, { volume, pan: 0 });
   record('Render to sample', before.id, before);
   return { id: before.id, gain: 1 };
 }

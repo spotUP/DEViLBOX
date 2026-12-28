@@ -34,6 +34,7 @@ import {
   getUADEInstrument,
   maybeDownload,
   renderUADEToWav,
+  rowSeconds,
 } from './audioExport';
 import { renderSongOffline } from './offlineSongRender';
 import { tagAudioBlob } from './audioTags';
@@ -46,7 +47,7 @@ export type AudioExportScope = 'song' | 'pattern' | 'stems';
 export interface ExportAudioOptions {
   format?: AudioFormat;
   scope?: AudioExportScope;
-  /** scope 'pattern': the pattern whose length sets the capture window (default: the selected one). */
+  /** scope 'pattern': the pattern to export (default: the selected one). Computed offline it has a 2 s tail; recorded live it ends with its last row, because the song plays on. */
   patternIndex?: number;
   /** Capture length; default is estimated from the song (pattern scope: the pattern's rows + 2 s tail). */
   durationSec?: number;
@@ -143,8 +144,7 @@ async function patternSeconds(patternIndex: number | undefined): Promise<number>
   const idx = patternIndex ?? tr.currentPatternIndex;
   const pattern = tr.patterns[idx];
   if (!pattern) throw new Error(`Pattern ${idx} not found`);
-  const bpm = useTransportStore.getState().bpm || 125;
-  return pattern.length * (60 / bpm) * 0.25 + 2;
+  return pattern.length * rowSeconds(useTransportStore.getState()) + 2;
 }
 
 export async function exportAudio(options: ExportAudioOptions = {}): Promise<ExportAudioResult> {
@@ -181,20 +181,22 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
     };
   }
 
-  const durationSec = options.durationSec ?? (scope === 'pattern' ? await patternSeconds(options.patternIndex) : undefined);
+  const patternIndex = scope === 'pattern' ? options.patternIndex ?? (await import('@/stores/useTrackerStore')).useTrackerStore.getState().currentPatternIndex : undefined;
+  const durationSec = options.durationSec ?? (scope === 'pattern' ? await patternSeconds(patternIndex) : undefined);
   // Computed offline where the song can be: no dropout of a busy machine reaches the file. Else the guarded live take.
   let offline: AudioBuffer | null = null;
   if (!options.raw) {
     const songSec = durationSec ?? await estimateSongSeconds();
     offline = await renderSongOffline({
       unmuteAll: options.unmuteAll ?? true,
-      patternIndex: scope === 'pattern' ? options.patternIndex ?? (await import('@/stores/useTrackerStore')).useTrackerStore.getState().currentPatternIndex : undefined,
+      patternIndex,
       seconds: options.maxDurationSec && options.maxDurationSec > 0 ? Math.min(songSec, options.maxDurationSec) : songSec,
       onProgress: options.onProgress, signal: options.signal,
     });
   }
   const buffer = offline ?? await (options.raw ? captureRawEngine : captureLiveSong)({
-    durationSec,
+    durationSec: patternIndex === undefined ? durationSec : options.durationSec,
+    patternIndex,
     maxDurationSec: options.maxDurationSec,
     unmuteAll: options.unmuteAll ?? true,
     onProgress: options.onProgress,

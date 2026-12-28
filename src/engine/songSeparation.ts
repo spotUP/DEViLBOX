@@ -13,9 +13,6 @@ export class SongSeparationStage extends StereoSeparationNode {
 
   constructor(active = true) {
     super();
-    // A splitter gives a mono source no right side; explicit stereo copies it to both.
-    this.inputTone.channelCount = 2;
-    this.inputTone.channelCountMode = 'explicit';
     this.active = active;
     stages.add(this);
     this.follow();
