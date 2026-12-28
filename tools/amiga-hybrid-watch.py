@@ -2,8 +2,9 @@
 """Boot a hybrid song disk in the emulator and read the player's own variables once a second: late blocks, PROCESSOR
 percent, TOO SLOW, and with "mouse" the cutoff and the sound above 1 kHz at three mouse positions. With "keys" it presses
 F1 to F10 and Shift and compares the mask of the core, the text and colours on the screen and the loudness with what they must do.
+With "sum" it compares every output checksum the screen holds with the app's wasm (public/amiga-hybrid) playing the same song.
 
-  python3.11 tools/amiga-hybrid-watch.py DISK.adf SECONDS [mouse] [slow] [jit] [keys]      one run; PURPOSE=text names the emulator
+  python3.11 tools/amiga-hybrid-watch.py DISK.adf SECONDS [mouse] [slow] [jit] [keys] [sum]     one run; PURPOSE=text names the emulator
   python3.11 tools/amiga-hybrid-watch.py --all "FOLDER OF THE DISKS"                all runs of RUNS that have no result yet
 
 slow: the emulated processor slows down for 12 s and speeds up again; TOO SLOW must show and go. The disk must hold the
@@ -14,7 +15,7 @@ import importlib.util, json, os, re, shutil, struct, subprocess, sys, tempfile, 
 import numpy as np
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT=R+"/test-data/amiga-hybrid-watch"
 RUNS=(("Player round 3.adf","30","mouse","slow"),("Player round 3.adf","30","jit","mouse"),("Awake round 3.adf","200"))
-NAMES="hl_vars load_sum load_shown slow_for slow_shown mouse_to mouse_now mouse_works key_mask t_bank label_at bar_wide bar_count key_tracks".split()
+NAMES="hl_vars load_sum load_shown slow_for slow_shown mouse_to mouse_now mouse_works key_mask t_bank label_at bar_wide bar_count key_tracks sum_held sum_lost sum_blocks".split()
 def mod(n,p):
     sp=importlib.util.spec_from_file_location(n,R+p); m=importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
 abc=mod("abc_","/tools/adf-boot-check.py"); hd=mod("hd","/tools/amiga-hybrid-disk.py")
@@ -37,6 +38,7 @@ def symbols(adf):
         if same(disk)!=same(mine): sys.exit("%s: not the present player"%adf)
         l=open(w+"/img.lst").read()
         hd.CORE_OFFSETS=dict(MUTE="hs_mute"); core=hd.core_offsets(w)
+        global SONG; SONG=parts[1]
         return dict({n:int(re.search(r"^([0-9A-F]{8}) %s$"%n,l,re.M)[1],16) for n in NAMES},hs_mute=core["MUTE"])
     finally: shutil.rmtree(w)
 
@@ -71,12 +73,30 @@ try:
     # The recording runs in the emulator's time, not the clock's: a block is 572 samples, a late one plays the last again.
     heard=lambda: (rd(st)+rd(st+4)-at0)*572*124/3546895
     def row(tag=""):
-        r=dict(t=round(time.time()-t0,1),mixed=rd(st),late=rd(st+4),pct=rd(sym["load_shown"],2),slowfor=rd(sym["slow_for"],2),slow=rd(sym["slow_shown"],1),mouse=rd(sym["mouse_to"],2),now=rd(sym["mouse_now"],2)>>8,tag=tag); rows.append(r); return r
+        r=dict(t=round(time.time()-t0,1),mixed=rd(st),late=rd(st+4),pct=rd(sym["load_shown"],2),slowfor=rd(sym["slow_for"],2),slow=rd(sym["slow_shown"],1),sumAt=rd(sym["sum_held"]),sum=rd(sym["sum_held"]+4),sumLost=rd(sym["sum_lost"],1),mouse=rd(sym["mouse_to"],2),now=rd(sym["mouse_now"],2)>>8,tag=tag); rows.append(r); return r
     def report(name,rs):
         a,b=rs[0],rs[-1]; l=[(x["t"],y["late"]-x["late"]) for x,y in zip(rs,rs[1:]) if y["late"]>x["late"]]
         print(name,"blocks",b["mixed"]-a["mixed"],"late",b["late"]-a["late"],"late at boot",a["late"],"pct median %d max %d"%(np.median([r["pct"] for r in rs]),max(r["pct"] for r in rs)),"seconds with TOO SLOW",sum(r["slow"]>0 for r in rs),"where",l[:20],"speed %.2f"%((b["mixed"]-a["mixed"])*572*124/3546895/(b["t"]-a["t"])),flush=True)
     while time.time()-t0<secs: row(); time.sleep(.9)
     report("PLAIN",rows)
+    if "sum" in opt:
+        # a row read between the two longwords would pair a block with the sum before it: only pairs seen twice count
+        seen=[(r["sumAt"],r["sum"]) for r in rows]; held=sorted({p for p in seen if p[0] and seen.count(p)>1})
+        open(w+"/song.hyb","wb").write(SONG)
+        js="""const fs=require('fs'),m=await require(process.argv[4])({wasmBinary:fs.readFileSync(process.argv[1]+'/AmigaHybrid.wasm')});
+const song=fs.readFileSync(process.argv[2]),p=m._malloc(song.length),o=m._malloc(4096);m.HEAPU8.set(song,p);
+if(m._hy_wasm_load(p,song.length,48000))throw new Error('load');const out=[];
+let own=0x811c9dc5; // the sum made here from the blocks the wasm gives, and the wasm's own sum beside it: both must be the disk's
+for(let b=1;b<=+process.argv[3];b++){const v=new DataView(m.HEAPU8.buffer,o,4*m._hy_wasm_mix_block(o));
+ for(let i=0;i<v.byteLength;i+=4)own=Math.imul(own^v.getUint32(i),16777619);
+ if(!(b&255)){if(m._hy_wasm_sum(0)!==b||m._hy_wasm_sum(1)>>>0!==own>>>0)throw new Error('the wasm holds another sum than its blocks give at block '+b);out.push([b,own>>>0])}}
+console.log(JSON.stringify(out))"""
+        shutil.copy(R+"/public/amiga-hybrid/AmigaHybrid.js",w+"/AmigaHybrid.cjs")  # the package is "module": node takes it as CommonJS only by this name
+        host=subprocess.run(["node","-e","(async()=>{%s})()"%js,R+"/public/amiga-hybrid",w+"/song.hyb",str(max([b for b,_ in held],default=256)),w+"/AmigaHybrid.cjs"],capture_output=True,text=True)
+        want=dict(json.loads(host.stdout)) if host.returncode==0 else print("[ERROR] the wasm gave no sums:",host.stderr[-300:]) or {}
+        good=len(held)>=3 and all(want.get(b)==v for b,v in held) and not rows[-1]["sumLost"]; bad.append(not good)
+        print("[OK]" if good else "[ERROR]","output checksum: %d held sums, lost %d, summed %d of %d mixed"%(len(held),rows[-1]["sumLost"],rd(sym["sum_blocks"]),rd(st)))
+        for b,v in held: print("  block %6d  disk %08X  wasm %08X"%(b,v,want.get(b,0)),"" if want.get(b)==v else "DIFFERENT")
     if "mouse" in opt:
         marks,n0=[],len(rows)
         print("mouse_works",rd(sym["mouse_works"],1),"start",rd(sym["mouse_to"],2))
@@ -125,6 +145,7 @@ try:
         report("SLOWED",rows[n0:]); n0=len(rows); print(ipc("SET_CPU_SPEED\t-1"),ipc("SET_CONFIG\tcpu_speed\tmax"))
         for _ in range(15): row("max"); time.sleep(.9)
         report("MAX AGAIN",rows[n0:]); print("slow flag:",[r["slow"] for r in rows if r["tag"] in("slow","max")],[r["pct"] for r in rows if r["tag"] in("slow","max")])
+    if os.environ.get("PLANES"): open(os.environ["PLANES"],"wb").write(abc.dump_mem(k,hd.SCREEN,3*10240,w))  # the three bitplanes, to look at
     end=heard(); print(ipc("AUDIO_RECORD\toff")); time.sleep(.5)
     print("emulator log:",[l.strip()[-140:] for l in open(w+"/log",errors="replace") if "JIT" in l][:4])
     f=wave.open(wav); sr=f.getframerate(); x=np.frombuffer(f.readframes(f.getnframes()),"<i2").reshape(-1,f.getnchannels()).mean(1)

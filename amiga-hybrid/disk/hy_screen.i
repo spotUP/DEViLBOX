@@ -494,6 +494,7 @@ screen_frame:
         moveq   #C_TIME,d3
         bsr.w   draw_text
         bsr.w   draw_load
+        bsr.w   draw_sum
 .sameclock
 
 ; The meters. A track's level is what the mixer worked with last: envelope x
@@ -707,6 +708,52 @@ draw_load:
         bsr.w   draw_text
         lea     t_load_digits(pc),a0
         bra.w   draw_text
+
+; Once a second: the sum of the output at the last 256th block (hy_disk.s keeps it), the same number the app shows at that
+; block. Keys and mouse change the sound, and a block that was lost ends the sum: then the line says why there is none.
+; Draws only what has changed. Uses d0-d4/a0-a1.
+draw_sum:
+        movem.l sum_held(pc),d0/d4
+        lea     t_sum_lost(pc),a0
+        tst.b   sum_lost
+        bne.s   .why
+        lea     t_sum_keys(pc),a0
+        tst.b   sum_muted
+        bne.s   .why
+        lea     t_sum_mouse(pc),a0
+        tst.b   mouse_moved
+        bne.s   .why
+        lea     t_sum_wait(pc),a0
+        tst.l   d0
+        beq.s   .why
+        cmp.l   sum_drawn(pc),d0
+        beq.s   .same
+        move.l  d0,sum_drawn
+        lea     t_out_block_end(pc),a1
+        moveq   #6-1,d1
+.digit  divul.l #10,d2:d0
+        add.b   #'0',d2
+        move.b  d2,-(a1)
+        dbf     d1,.digit
+        move.l  d4,d0
+        lea     t_out_digits(pc),a1
+        bsr.w   put_hex
+        lea     t_out(pc),a0
+        moveq   #C_TEXT,d3
+        bra.s   .draw
+.why    cmp.l   sum_drawn(pc),a0
+        beq.s   .same
+        move.l  a0,sum_drawn
+        moveq   #C_DIM,d3
+.draw   lea     SCREEN,a1               ; the line before it had another colour
+        moveq   #8*LINE/4-1,d0
+.clear  clr.l   PLANE(a1)
+        clr.l   (a1)+
+        dbf     d0,.clear
+        moveq   #1,d1
+        moveq   #0,d2
+        bra.w   draw_text
+.same   rts
 
 ; Once, when the mouse first moves, beside the mixer: takes the song's own
 ; cutoff commands out of the tracks of the acid voices. A command runs inside a
@@ -965,6 +1012,7 @@ scroll_next: dc.l 0
 song_text:   dc.l 0                     ; the scroller of a processor in time
 load_seen:   dc.l 0,0                   ; load_sum a second ago
 late_seen:   dc.l 0
+sum_drawn:   dc.l 0                     ; the block or the text on the output line
 key_muted:   dc.l 0                     ; bit n = track n
 key_soloed:  dc.l 0                     ; behind key_muted, see key_down
 key_mask:    dc.l 0                     ; what both leave silent, for hy_mute
@@ -1019,6 +1067,13 @@ copper_end:
 t_logo: dc.b    'DEVILBOX',0
 t_sum:  dc.b    'SONG DATA CHECKSUM '
 t_sum_digits: dc.b '00000000 CORRECT',0
+t_out:  dc.b    'OUTPUT CHECKSUM '
+t_out_digits: dc.b '00000000 BLOCK 000000'
+t_out_block_end: dc.b 0
+t_sum_wait:  dc.b 'OUTPUT CHECKSUM COMES AT BLOCK 256    ',0
+t_sum_keys:  dc.b 'OUTPUT CHECKSUM NONE: A KEY WAS USED  ',0
+t_sum_mouse: dc.b 'OUTPUT CHECKSUM NONE: MOUSE WAS MOVED ',0
+t_sum_lost:  dc.b 'OUTPUT CHECKSUM NONE: A BLOCK WAS LOST',0
 t_chip: dc.b    'PAULA',0
 t_format: dc.b  'AMIGA HYBRID',0
 t_bank: dc.b    'BANK '

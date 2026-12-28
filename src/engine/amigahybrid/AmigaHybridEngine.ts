@@ -7,7 +7,7 @@
 
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
-import { hybridLoadPercent, useAmigaHybridLoad } from './amigaHybridCost';
+import { hybridLoadPercent, useAmigaHybridLoad, useAmigaHybridSum } from './amigaHybridCost';
 import { hybridWorkers, openedHybridSong, type HybridBuild } from './hybridBuild';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
@@ -84,6 +84,9 @@ export class AmigaHybridEngine extends WASMSingletonBase {
           break;
         case 'load':
           useAmigaHybridLoad.setState({ percent: data.counts ? hybridLoadPercent(data.counts) : null });
+          break;
+        case 'sum':
+          useAmigaHybridSum.setState({ held: { block: data.block, sum: data.sum, comparable: data.comparable } });
           break;
         case 'position':
           this._positions.emit(data);

@@ -112,3 +112,7 @@ export async function hybridOverloads(file: Uint8Array): Promise<boolean> {
 
 /** The cost of the playing song; null while none plays. */
 export const useAmigaHybridLoad = create<{ percent: number | null }>(() => ({ percent: null }));
+
+/** The output checksum of the song that plays or played last, as the wasm holds it at every 256th block (hy_wasm_sum); block 0: none yet. */
+export interface AmigaHybridSum { block: number; sum: number; comparable: boolean }
+export const useAmigaHybridSum = create<{ held: AmigaHybridSum | null }>(() => ({ held: null }));

@@ -31,6 +31,8 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.stream = null;   // the scopes of the tracks
     this.views = [];      // one Int16Array per track in the wasm heap
     this.sinceLoad = 0;   // frames since the last 'load' message
+    this.sumAt = -1;      // the block of the output checksum last sent, and whether it could be compared
+    this.sumOther = -1;
     this.mask = 0xFFFFFFFF; // the mute mask: memory copied in brings its own
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
@@ -83,6 +85,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.stream?.discontinue();
     this.views = [];
     this.sinceLoad = 0;
+    this.sumAt = this.sumOther = -1;
     if (!this.preview) this.port.postMessage({ type: 'tracks', tracks: Math.min(SCOPES, this.module._hy_wasm_tracks()) });
   }
 
@@ -119,6 +122,12 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.sinceLoad = 0;
     m._hy_wasm_load_counts(this.countPtr);
     this.port.postMessage({ type: 'load', counts: Array.from(new Int32Array(heap, this.countPtr, LOAD_COUNTS)) });
+    // The output checksum the wasm holds at every 256th block: sent when it changes, about every five seconds.
+    const at = m._hy_wasm_sum(0) >>> 0, other = m._hy_wasm_sum(2);
+    if (at === this.sumAt && other === this.sumOther) return;
+    this.sumAt = at;
+    this.sumOther = other;
+    this.port.postMessage({ type: 'sum', block: at, sum: m._hy_wasm_sum(1) >>> 0, comparable: !other });
   }
 
   async handleMessage(data) {
