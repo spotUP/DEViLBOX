@@ -13,6 +13,7 @@ import { byName } from '@lib/presets/presetGroups';
 import { visibleFactoryCategories } from '@constants/factoryPresets/visibleCategories';
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { getSynthInfo } from '@constants/synthCategories';
+import { synthTypeCategory } from '@stores/instrumentCategoryColors';
 import { getToneEngine } from '@engine/ToneEngine';
 import * as LucideIcons from 'lucide-react';
 import { X, Search, Check, Zap, Trash2, Download, Upload, Tag, FolderOpen } from 'lucide-react';
@@ -511,13 +512,14 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                     <Button variant="ghost" size="sm"
                       key={`${activeCategory}-${preset.name}-${index}`}
                       data-synth-card={isSelected ? undefined : ''}
+                      data-lamp={synthTypeCategory(preset.synthType || 'Synth')}
                       aria-pressed={isSelected}
                       onClick={() => coarsePointer ? handleLoadPreset(preset) : handleFactoryPresetClick(preset)}
                       onDoubleClick={() => handleLoadPreset(preset)}
                       className={presetCardClass(isSelected)}
                     >
                       <div className="flex items-start gap-2 w-full min-w-0">
-                        <IconComponent size={14} className={`shrink-0 mt-px ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
+                        <IconComponent data-lamp-print={isSelected ? undefined : ''} size={14} className={`shrink-0 mt-px ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
                         <span title={preset.name} className="font-medium text-xs leading-4 min-w-0 break-words line-clamp-2">
                           {preset.name}
                         </span>
@@ -562,6 +564,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                     <div
                       key={preset.id}
                       data-synth-card={isSelected ? undefined : ''}
+                      data-lamp={synthTypeCategory(preset.synthType)}
                       onClick={() => coarsePointer ? handleLoadUserPreset(preset.id, preset.config) : handleUserPresetClick(preset.id, preset.config)}
                       onDoubleClick={() => handleLoadUserPreset(preset.id, preset.config)}
                       className={`flex cursor-pointer relative ${presetCardClass(isSelected)}`}
@@ -577,7 +580,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       </Button>
 
                       <div className="flex items-start gap-2 min-w-0 pr-5">
-                        <IconComponent size={14} className={`shrink-0 mt-px ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
+                        <IconComponent data-lamp-print={isSelected ? undefined : ''} size={14} className={`shrink-0 mt-px ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
                         <span title={preset.name} className="font-medium text-xs leading-4 min-w-0 break-words line-clamp-2">
                           {preset.name}
                         </span>

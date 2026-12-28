@@ -65,7 +65,8 @@ const Switch3WayComponent = <T extends string>({
         <div
           className="switch3way-indicator"
           style={{
-            left: `${(position / 2) * 100}%`,
+            // The indicator is a third of the track wide: it stands under the chosen third (at position / 2 it left the track on the right).
+            left: `${(position / 3) * 100}%`,
             backgroundColor: color,
             boxShadow: `0 0 6px ${color}`,
           }}

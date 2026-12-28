@@ -88,7 +88,7 @@ describe('silver physical controls', () => {
       // The checkbox stays the native input: drawn by appearance and paint only, never hidden or replaced, with both states and keyboard focus shown.
       expect(css).toMatch(/input\[type=checkbox\][^{}]*\{-webkit-appearance:none;appearance:none;[^{}]*repeating-linear-gradient/);
       expect(css).not.toMatch(/input\[type=checkbox\][^{}]*\{[^{}]*(display:none|visibility:hidden|pointer-events:none)/);
-      expect(css).toMatch(/input\[type=checkbox\][^{}]*:checked\{[^{}]*background-position:calc\(100% - 3px\)/);
+      expect(css).toMatch(/input\[type=checkbox\][^{}]*:checked\{[^{}]*background-position:calc\(100% - 4px\)/);
       expect(css).toMatch(/input\[type=checkbox\][^{}]*:focus-visible\{background-image:/);
       // The grip is ridged, a hidden scrollbar stays hidden, and a focused handle shows it on the grip.
       expect(css).toMatch(/::-webkit-scrollbar-thumb\{[^{}]*repeating-linear-gradient/);

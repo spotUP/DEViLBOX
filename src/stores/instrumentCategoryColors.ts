@@ -286,17 +286,24 @@ export function instrumentCategory(inst: ColouredInstrument, classified?: Instru
   return (type && TYPE_CATEGORY[type]) ?? NKS_CATEGORY[SYNTH_TYPE_TO_NKS[inst.synthType]?.type ?? 'Sound Effects'] ?? null;
 }
 
-/** A synth type's NKS category colour on the app's panels (synth browser cards), not on the pattern rows. */
-export function synthTypeColor(synthType: InstrumentConfig['synthType'], theme: Theme): string {
+/** A synth type's NKS category; a type without one counts as a synth. */
+export const synthTypeCategory = (synthType: InstrumentConfig['synthType']): ColourCategory => instrumentCategory({ id: 0, synthType }) ?? 'synth';
+
+/** The category colours on the app's panels (synth browser cards), not on the pattern rows. */
+export function panelCategoryColors(theme: Theme): Record<ColourCategory, ColourPair> {
   const c = theme.colors;
-  const panel = {
+  return themeCategoryColors({
     ...theme,
     colors: {
-      ...c, trackerRowEven: c.bgSecondary, trackerRowOdd: c.bgTertiary, trackerRowHighlight: c.bgTertiary,
+      ...c, trackerRowEven: c.bgSecondary, trackerRowOdd: c.bgTertiary, trackerRowHighlight: theme.litPanel ?? c.bgTertiary,
       trackerRowCurrent: c.bgTertiary, trackerCursorBg: undefined, trackerNote: c.textSecondary,
     },
-  };
-  return themeCategoryColors(panel)[instrumentCategory({ id: 0, synthType }) ?? 'synth'][0];
+  });
+}
+
+/** A synth type's NKS category colour on the app's panels. */
+export function synthTypeColor(synthType: InstrumentConfig['synthType'], theme: Theme): string {
+  return panelCategoryColors(theme)[synthTypeCategory(synthType)][0];
 }
 
 /**

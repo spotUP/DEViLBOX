@@ -3055,13 +3055,19 @@ button[class*="rounded"] {
   overflow-x: auto; /* a dense row at touch size scrolls inside its section, never the page */
 }
 /* Not on a drawn panel (.db303-editor: the wide 303 panel): its buttons have fixed places, larger ones would cover each other. It zooms or scrolls instead. */
-.instrument-touch :is(button, input, select, [role="tab"], [role="switch"], [role="slider"]):not(:is([data-faceplate-frame], .db303-editor) *) {
+/* Not the Toggle's track either: it has its own finger size (TOUCH_TOGGLE, 52 x 28) and gets its 44 px from the box around it
+   and from .toggle-touch::after. With min-height on the track it became a 52 x 44 block with a square thumb and no travel. */
+.instrument-touch :is(button, input, select, [role="tab"], [role="switch"], [role="slider"]):not(:is([data-faceplate-frame], .db303-editor) *, .toggle-switch) {
   min-height: 44px;
 }
-.instrument-touch :is(button, [role="switch"], [role="slider"]):not(:is([data-faceplate-frame], .db303-editor) *) {
+.instrument-touch :is(button, [role="switch"], [role="slider"]):not(:is([data-faceplate-frame], .db303-editor) *, .toggle-switch) {
   min-width: 44px;
 }
 /* A cell of an 8 or 16 column grid can be narrower than 44 px: keep to the cell, never cover the next one. */
+/* The three-way switch's legends are 44 px buttons at finger size: the track grows with them. */
+.instrument-touch .switch3way-track {
+  height: 44px;
+}
 .instrument-touch .grid > button:not(:is([data-faceplate-frame], .db303-editor) *) {
   min-width: min(44px, 100%);
 }

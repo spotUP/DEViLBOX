@@ -16,16 +16,17 @@ import { createJSONStorage } from 'zustand/middleware';
 import { modernTheme, showExclusiveTheme, useThemeStore, type Theme, type ThemeColors } from '@stores/useThemeStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
-import { washOn } from '@stores/instrumentCategoryColors';
-import { instrumentColorTable } from '@hooks/useInstrumentCategoryColor';
+import { COLOUR_CATEGORIES, panelCategoryColors, washOn } from '@stores/instrumentCategoryColors';
+import { instrumentColorTable, synthCardStyle } from '@hooks/useInstrumentCategoryColor';
 import { contrastRatio } from '@components/ui/controlColor';
 import { setKnobFace } from '@components/controls/knobFace';
+import { TOUCH_TOGGLE } from '@components/controls/Toggle';
 import { capPaint, DB303_CAP_STOPS, DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
 import type { CapStops } from './Db303SilverLook';
-import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
+import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_PLATE_POOL, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
-import { nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
+import { EDITORS, nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
 import { silverVisualizerCss } from './silverVisualizerLook';
 
 export { SILVER_THEME_ID };
@@ -143,6 +144,20 @@ function pianoRollVars(night: boolean): Record<string, string> {
   return Object.fromEntries(Object.entries(vars).map(([name, value]) => [`--piano-roll-${name}`, value]));
 }
 
+/** The lamp's wash at the pool's peak on `surface`, mixed the way the browser does it (sRGB values). */
+const litAtPeak = (surface: string, rig: LightRig): string =>
+  `#${rig['--hwl-wash-rgb'].split(' ').map((v, i) => Math.round(Number(v) * POOL_PEAK + parseInt(surface.slice(1 + i * 2, 3 + i * 2), 16) * (1 - POOL_PEAK)).toString(16).padStart(2, '0')).join('')}`;
+let brightestPlate: string | undefined;
+/** The brightest plate any category's lamp makes: a synth's name can stand on every one of them (its card, an editor in another colour). */
+function litPlatePeak(): string {
+  if (!brightestPlate) {
+    const night = silverTheme('night');
+    const plates = Object.values(panelCategoryColors(night)).map(([color]) => litAtPeak(night.colors.bgTertiary, lightRig(color)));
+    brightestPlate = plates.reduce((a, b) => (contrastRatio(a, '#000000') >= contrastRatio(b, '#000000') ? a : b));
+  }
+  return brightestPlate;
+}
+
 export function silverTheme(light: SilverLight, color: string | null = null): Theme {
   const rig = light === 'day' ? null : lightRig(light === 'colour' ? color : null);
   return {
@@ -150,6 +165,7 @@ export function silverTheme(light: SilverLight, color: string | null = null): Th
     id: `${SILVER_THEME_ID}${light}${light === 'colour' && color ? `-${color}` : ''}`,
     name: light === 'day' ? 'Silver' : 'Silver Night',
     colors: { ...modernTheme.colors, ...(rig ? nightPrint({ ...modernTheme.colors, ...tokenColors(NIGHT_TOKENS, rig), ...nightTracker(rig) }, rig) : { ...tokenColors(DB303_SILVER as Record<string, string>, null), ...DAY_PRINT, ...DAY_TRACKER }) },
+    ...(light === 'colour' ? { litPanel: litPlatePeak() } : {}),
     // The scopes strip draws on the window with the window's print (its existing one-trace input).
     layers: { cssVars: { '--ft-scope-trace': rig ? LCD_NIGHT.display : LCD_DAY.print, ...pianoRollVars(rig !== null) } },
   };
@@ -185,7 +201,7 @@ const MORE_SURFACES = `${ROOT} :is(.bg-dark-bgHover,.bg-dark-bgActive,.bg-ft2-bg
 const INLINE_SURFACES = `${ROOT} :is([style*="background: var(--color-bg"],[style*="background-color: var(--color-bg"]):not(button,input,textarea,[data-ui])`;
 
 /** Not keys: rows, menu entries, tabs, switches, text-like buttons (see-through with no drawn edge; an outlined one is a key) and colour swatches (their inline colour is the content). */
-const NOT_KEY = '.bg-transparent:is(:not(.border),.border-transparent),.w-full,.text-left,[role=tab],[role=option],[role=menuitem],[role=switch],.toggle-switch,[data-ui=select],[style*=background]';
+const NOT_KEY = '.bg-transparent:is(:not(.border),.border-transparent),.w-full,.text-left,[role=tab],[role=option],[role=menuitem],[role=switch],.toggle-switch,.switch3way-option,[data-ui=select],[style*=background]';
 // A declared button is a key at any width (Button fullWidth, dialog actions): `.w-full` only tells a plain row from a key.
 const BUTTON = `${ROOT} [data-ui=button]:not(.btn-ghost,${NOT_KEY.replace('.w-full,', '')})`;
 /** Toolbar icon buttons, channel-header buttons and plain <button>s: the small key. */
@@ -201,6 +217,12 @@ const KNOB = `${ROOT} .knob-body svg:not(.db303-face)`;
 // The real DB303 instrument editor (JC303StyledKnobPanel).
 const EDITOR = `${ROOT} .db303-editor`;
 const NIGHT_PAINT_ID = 'silver-hwl';
+/** The slide switch: the cap's width over its height, its share of a checkbox slot, where the lamp sits in the open end (percent of the slot), and the focused cap [day, night]. */
+export const SLIDE_CAP_ASPECT = '4/3';
+export const SLIDE_CAP_SHARE = 46;
+export const SLIDE_LAMP_OFF_AT = 79;
+export const SLIDE_LAMP_ON_AT = 21;
+export const SLIDE_FOCUS = ['#c2c2c9', '#62626d'] as const;
 /** The night knob cap: the lamp's rim and wash at the top (the lamp is above the middle of the screen), the fill lamp at the bottom. */
 const NIGHT_CAP_STOPS: CapStops = [[0, 'var(--hwl-rim)'], [0.08, 'rgb(var(--hwl-wash-rgb)/.85)'], [0.24, '#1b1b20'], [0.6, '#0c0c0f'], [0.9, '#08080a'], [1, 'rgb(var(--hwl-fill-rgb)/.6)']];
 /** The night key top: the day key's mild sheen in dark grey. The cap's rim and wash squeezed into a key's top 4px read as a curved, inflated edge. */
@@ -277,13 +299,29 @@ function controlCss(night: boolean, worn: boolean): string {
   const grey = night ? '#6c6c74' : '#8a8890';
   // The fader cap: the key face with ridges milled across the travel (90 = travels sideways, 180 = up and down).
   const ridge = (deg: number): string => `repeating-linear-gradient(${deg}deg,${night ? '#000' : '#8e8995'} 0 1px,${night ? wash(0.25) : '#fff'} 1px 2px,transparent 2px 4px)`;
-  const cap = (deg: number, top = cleanKey): string => `border:0!important;border-radius:1px!important;background-color:${/background-color:([^;]+)/.exec(cleanKey)?.[1]}!important;background-image:${ridge(deg)},${image(top)}!important;background-size:calc(100% - 4px) calc(100% - 6px),100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}`;
+  const cap = (deg: number, top = cleanKey): string => `border:0!important;border-radius:1px!important;background-color:${/background-color:([^;]+)/.exec(top)?.[1]}!important;background-image:${ridge(deg)},${image(top)}!important;background-size:calc(100% - 4px) calc(100% - 6px),100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}`;
   const lamp = night ? '#e0281c' : '#c2271f';
   const slotCut = slot.split(';').map((part) => (part.endsWith('!important') ? part : `${part}!important`)).join(';');
   // Group 2 parts. A slide switch: the slot with a ridged key that sits left (off) or right (on, slot lit like a switched-on toggle).
   const keyColor = /background-color:([^;]+)/.exec(cleanKey)?.[1] ?? '';
-  const slider = (top: string): string => `${ridge(90)},${image(top)},linear-gradient(${keyColor},${keyColor})`;
-  const litSlot = `background-color:${lamp}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)!important`;
+  /**
+   * THE slide switch of the silver themes (Toggle, the native checkbox, Switch3Way): a milled slot and a ridged cap that
+   * is clearly lighter than the slot, also at night. Off: the cap is left and the open end of the slot shows an unlit lamp.
+   * On: the cap is right and the open end is a lit lamp, white hot in the middle, so on reads by place and by light, not by
+   * colour alone. The cap is a flat face (a lamp gradient on a key read as a balloon); only its upper edge takes the lamp.
+   */
+  const slideColor = night ? '#3b3b43' : keyColor;
+  const slideKey = night ? `background-color:${slideColor};background-image:linear-gradient(180deg,#484851,#35353c)` : cleanKey;
+  const slideEdge = `box-shadow:inset 0 1px 0 ${night ? nightEdge(0.5) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'},1px 0 2px rgba(0,0,0,${night ? 0.8 : 0.35})!important`;
+  const slotFloor = night ? '#000' : '#38383b';
+  const slideLampOff = `radial-gradient(circle closest-side at ${SLIDE_LAMP_OFF_AT}% 50%,#6a2436 0,#3a0c18 28%,${slotFloor} 42%,rgba(0,0,0,0) 46%)`;
+  const slideLampOn = `radial-gradient(circle closest-side at ${SLIDE_LAMP_ON_AT}% 50%,#fff 0,#fff3ec 14%,#ff7a66 34%,${lamp} 62%,#a01a14 100%)`;
+  const litSlot = `background-color:#a01a14!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)!important`;
+  const slider = (top: string, lampPaint: string, color = slideColor): string => `${ridge(90)},${image(top)},linear-gradient(${color},${color}),${lampPaint}`;
+  const sliderAt = (side: 'left' | 'right'): string => {
+    const at = (px: number): string => (side === 'left' ? `${px}px center` : `calc(100% - ${px}px) center`);
+    return `background-size:calc(${SLIDE_CAP_SHARE}% - 6px) calc(100% - 6px),${SLIDE_CAP_SHARE}% calc(100% - 2px),${SLIDE_CAP_SHARE}% calc(100% - 2px),100% 100%!important;background-position:${at(4)},${at(1)},${at(1)},0 0!important`;
+  };
   const CHECK = `${ROOT} input[type=checkbox]:not(.sr-only,.opacity-0)`;
   // A grip: the key face with ridges, as paint layers in the middle of a slot (long = the length along the slot).
   const grip = (deg: number, long: string, top = cleanKey): string => {
@@ -293,13 +331,18 @@ function controlCss(night: boolean, worn: boolean): string {
   const HANDLE = `${ROOT} [data-ui=resize-handle]`;
   const BAR = `${ROOT} :not(.scrollbar-hidden)::-webkit-scrollbar`;
   const physicalCss = `/* Checkboxes: the native input, drawn as a slide switch. */
-${CHECK}{-webkit-appearance:none;appearance:none;flex:none;width:22px!important;height:12px!important;margin-block:0;border:0!important;border-radius:1px!important;vertical-align:middle;cursor:pointer;${slotCut};background-image:${slider(cleanKey)}!important;background-size:6px 6px,10px 10px,10px 10px!important;background-repeat:no-repeat!important;background-position:3px center,1px center,1px center!important}
-${CHECK}:checked{${litSlot};background-position:calc(100% - 3px) center,calc(100% - 1px) center,calc(100% - 1px) center!important}
-${CHECK}:focus-visible{background-image:${slider(cleanDown)}!important;background-size:6px 6px,10px 12px,10px 12px!important}
-${CHECK}:disabled{cursor:default;background-image:${image(cleanKey)},linear-gradient(${keyColor},${keyColor})!important}
+${CHECK}{-webkit-appearance:none;appearance:none;flex:none;width:22px!important;height:12px!important;min-width:0!important;min-height:0!important;margin-block:0;border:0!important;border-radius:1px!important;vertical-align:middle;cursor:pointer;${slotCut};background-image:${slider(slideKey, slideLampOff)}!important;background-repeat:no-repeat!important;${sliderAt('left')}}
+${CHECK}:checked{${litSlot};background-image:${slider(slideKey, slideLampOn)}!important;${sliderAt('right')}}
+${CHECK}:focus-visible{background-image:${slider(slideKey, slideLampOff, SLIDE_FOCUS[night ? 1 : 0])}!important}
+${CHECK}:checked:focus-visible{background-image:${slider(slideKey, slideLampOn, SLIDE_FOCUS[night ? 1 : 0])}!important}
+/* Disabled: the cap has no grip. The lamp still tells the state. */
+${CHECK}:disabled{cursor:default;background-image:${slider(slideKey, slideLampOff).replace(ridge(90), 'linear-gradient(transparent,transparent)')}!important}
+${CHECK}:checked:disabled{background-image:${slider(slideKey, slideLampOn).replace(ridge(90), 'linear-gradient(transparent,transparent)')}!important}
+/* At finger size the checkbox is the Toggle's finger size, in a 44 px high place. */
+${ROOT} .instrument-touch input[type=checkbox]:not(.sr-only,.opacity-0){width:${TOUCH_TOGGLE.width}px!important;height:${TOUCH_TOGGLE.height}px!important;margin-block:${(TOUCH_TOGGLE.target - TOUCH_TOGGLE.height) / 2}px}
 /* Switch3Way: a three-position slide switch, the key under the chosen legend. */
 ${ROOT} .switch3way-track{border-radius:1px!important;${slotCut}}
-${ROOT} .switch3way-indicator{top:2px;bottom:2px;height:auto!important;${cap(90)};transition:none!important}
+${ROOT} .switch3way-indicator{top:2px;bottom:2px;height:auto!important;${cap(90, slideKey)};transition:none!important}
 ${ROOT} .switch3way-option{color:${night ? grey : '#c9c9ce'}!important;text-shadow:none!important;font-weight:400!important;text-transform:none!important;transition:none!important}
 ${ROOT} .switch3way-option-active{color:${ink}!important}
 ${ROOT} .switch3way-option:focus-visible{color:#fff!important;text-decoration:underline}
@@ -346,9 +389,10 @@ ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px',
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
   return `${BUTTON}{${cleanKey};color:${ink};transition:none}
 /* Down = on or held, never the variant: a primary action at rest (Play Song) is a raised key (owner 2026-12-22). */
-${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary,:active:not(:disabled)){--color-text:${lit};color:${lit};${cleanDown}}
+${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary),${BUTTON}:active:not(:disabled){--color-text:${lit};color:${lit};${cleanDown}}
 ${SMALL}{${cleanKey};transition:none}
-${SMALL}:is(${ON},${FILLED},:active:not(:disabled)){--color-text:${lit};color:${lit};${cleanDown}}
+${SMALL}${ON},${SMALL}${FILLED},${SMALL}:active:not(:disabled){--color-text:${lit};color:${lit};${cleanDown}}
+/* The lit lamp. :active:not(:disabled) and the filled classes stay out of :is() lists above: inside one they raised its weight over this rule, and a key that was on showed no lamp at all. */
 :is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{background-image:${lampOn},${image(cleanDown)}}
 /* Key print is plain: no bold, no forced capitals, no spread letters. */
 :is(${BUTTON},${SMALL},${PAD},${KEY}){font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
@@ -389,9 +433,13 @@ ${KEY}[data-lit][aria-pressed=true]{background-color:currentColor!important;back
 ${KEY}[data-lit][aria-pressed=true] svg{color:#1a1a1d!important}
 ${ROOT} button[data-pad-id] span{color:${ink}!important}
 ${ROOT} [data-dj-set-panel]{border-radius:2px!important;${important(`${step},${cast}`)}}
-${ROOT} .toggle-switch{${slot}}
+${ROOT} .toggle-switch{${slot};background-image:${slideLampOff}!important}
 ${ROOT} .toggle-thumb{${face};${thumbEdge}}
-${ROOT} .toggle-on{background-color:${night ? '#e0281c' : '#c2271f'}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)}
+${ROOT} .toggle-switch>.toggle-thumb{aspect-ratio:${SLIDE_CAP_ASPECT};${cap(90, slideKey).replace(thumbEdge, slideEdge)}}
+${ROOT} .toggle-on{${litSlot};background-image:${slideLampOn}!important}
+${ROOT} .toggle-touch>.toggle-thumb{aspect-ratio:1}
+${ROOT} .toggle-switch:disabled>.toggle-thumb{background-image:linear-gradient(transparent,transparent),${image(slideKey)}!important}
+${ROOT} .toggle-switch:focus-visible>.toggle-thumb{background-color:${SLIDE_FOCUS[night ? 1 : 0]}!important}
 ${KNOB}{border-radius:50%;background:${skirt};box-shadow:${night ? '3px 4px 5px rgba(0,0,0,.8)' : '2px 3px 4px rgba(10,8,16,.45)'}}
 ${KNOB} path:first-of-type{stroke:${night ? wash(0.22) : 'rgba(18,18,20,.5)'}}
 ${KNOB} circle{fill:${night ? 'url(#silver-night-cap)' : 'url(#db303-cap)'};stroke:${night ? wash(0.6) : '#77787a'}}
@@ -672,22 +720,61 @@ ${LCD_GLASS}{position:relative}
 ${LCD_GLASS}::after{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;border-radius:2px;box-shadow:inset 0 0 0 1px ${edge},${sunk}}`;
 }
 
-function lookCss(theme: Theme, rig: LightRig | null, worn: boolean): string {
+/** Which light falls on the metal; inherited, so everything inside a lit plate shows the plate's light. */
+const lightVars = (pool: string, unlit: string): string => `--silver-pool:${pool};--silver-unlit:${unlit}`;
+const CARD = `${ROOT} [data-synth-card]`;
+const HELD_CARD = `${ROOT} [data-lamp-selected]`;
+/** How much more of the lamp the card of the instrument in hand takes than the plates around it. */
+export const HELD_LIFT = 0.12;
+/** The night metal of a plate, for elements the surface rules skip (a card can be a button). */
+const plateMetal = (lift: number): string =>
+  `background-image:linear-gradient(rgb(var(--hwl-wash-rgb)/${lift}),rgb(var(--hwl-wash-rgb)/${lift})),var(--silver-pool),${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE}!important;background-size:auto,auto,auto,160px 160px!important;background-attachment:scroll,fixed,scroll,scroll!important`;
+/**
+ * Night Colour, one idea: the room has one lamp, in the colour of the instrument in hand. What belongs to that instrument
+ * stands in its beam (NIGHT_PLATE_POOL, never black): the editor column with the strip above the editor (`data-lit-plate`),
+ * the synth editors, and the card of its synth in the browser (`data-lamp-selected`), which takes a little more light
+ * (HELD_LIFT) and a rim in the lamp's colour. The other cards are on the shelf: a card that names its synth's category in
+ * `data-lamp` glows in that category's own lamp, a card without one (a sample pack) takes the room's. Print marked
+ * `data-lamp-print` and the tile `data-lamp-tile` take the colour of the lamp they stand under, so the name on a card, the
+ * name in the editor and the light on both always agree. Color By palettes go by instrument number, which a synth type has
+ * not: they colour the room's lamp, and shelf cards keep the category. `neutral` (Instrument Colors off): one neutral lamp.
+ */
+export function litPlateCss(neutral: boolean): string {
+  const panel = panelCategoryColors(silverTheme('night'));
+  const lamps = neutral ? [] : COLOUR_CATEGORIES.map((category) => {
+    const [color] = panel[category];
+    const { text, textSecondary, textMuted } = silverTheme('colour', color).colors;
+    const vars = Object.entries({ ...lightRig(color), '--color-text': text, '--color-text-secondary': textSecondary, '--color-text-muted': textMuted });
+    return `${CARD}[data-lamp=${category}]{${vars.map(([name, value]) => `${name}:${value}`).join(';')}}`;
+  });
+  const edge = synthCardStyle('var(--hwl-key)').boxShadow;
+  return `/* Plates in the lamp's beam (litPlateCss). */
+${ROOT} ${EDITORS},${EDITOR},${ROOT} [data-lit-plate],${CARD},${HELD_CARD}{${lightVars(NIGHT_PLATE_POOL, 'none')}}
+${ROOT} [data-synth-browser-ground]{${lightVars(NIGHT_POOL, NIGHT_UNLIT)}}
+${CARD}{${plateMetal(0)};background-color:var(--color-bg-secondary)!important;border-color:#000!important;color:var(--color-text)!important;box-shadow:${edge}!important}
+${HELD_CARD}{${plateMetal(HELD_LIFT)};background-color:var(--color-bg-secondary)!important;border-color:var(--hwl-key)!important;color:var(--color-text)!important;box-shadow:${edge},0 0 0 1px var(--hwl-key),0 0 16px rgb(var(--hwl-wash-rgb)/.55)!important}
+${lamps.join('\n')}
+${ROOT} [data-lamp-print]{color:var(--hwl-key)!important}
+${ROOT} [data-lamp-tile]{background-image:linear-gradient(to bottom right,var(--hwl-key),var(--hwl-rim))!important;color:#0b0b0e!important}`;
+}
+
+function lookCss(theme: Theme, rig: LightRig | null, worn: boolean, plates: string): string {
   const paint = (css: string): string => (worn ? scratched(css) : css);
   const vars = Object.entries(theme.colors)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
     .map(([key, value]) => `--color-${kebab(key)}:${value}!important`);
   // background-image only: each surface keeps its own background-color, so hover and active fills still work.
   const metal = paint(rig
-    ? `background-image:${NIGHT_POOL},${NIGHT_UNLIT},${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE};background-size:auto,auto,auto,160px 160px;background-attachment:fixed,fixed,scroll,scroll`
+    ? `background-image:var(--silver-pool),var(--silver-unlit),${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE};background-size:auto,auto,auto,160px 160px;background-attachment:fixed,fixed,scroll,scroll`
     : `background-image:${FLAKE_IMAGE},${SILVER_POOL},${SILVER_SHADE};background-size:160px 160px,auto,auto;background-attachment:scroll,fixed,fixed`);
-  return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
+  return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? `${lightVars(NIGHT_POOL, NIGHT_UNLIT)};` : ''}${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
 ${SURFACES},${MORE_SURFACES}{${metal}}
 ${INLINE_SURFACES}{${metal.replace(/;/g, '!important;')}!important}
 ${lcdCss(rig !== null)}
 ${silverVisualizerCss(rig !== null)}
 ${EDITOR},${ROOT} .synth-editor-container{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
 ${ROOT} .synth-editor-container{border-color:${rig ? '#000' : '#85787d'}!important}
+${plates}
 ${controlCss(rig !== null, worn)}`;
 }
 
@@ -710,7 +797,7 @@ export function applySilverLook(light: SilverLight): void {
   currentLight = light;
   const color = light === 'colour' ? instrumentLamp() : null;
   current = silverTheme(light, color);
-  style.textContent = lookCss(current, light === 'day' ? null : lightRig(color), useThemeStore.getState().silverWornFinish);
+  style.textContent = lookCss(current, light === 'day' ? null : lightRig(color), useThemeStore.getState().silverWornFinish, light === 'colour' ? litPlateCss(!useSettingsStore.getState().instrumentColors) : '');
   style.disabled = false;
   document.documentElement.setAttribute('data-silver-look', light);
   // The store shows it alone: the format theme, device look, skin stylesheet and theme mode are off while it is current.
