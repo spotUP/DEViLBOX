@@ -5,6 +5,7 @@
  * Uses the AdPlug C++ library compiled to WASM with Nuked OPL3 emulation.
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getDevilboxAudioContext } from '@utils/audio-context';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { getToneEngine } from '@/engine/ToneEngine';
@@ -97,7 +98,7 @@ export class AdPlugPlayer {
         jsResponse.text(),
       ]);
 
-      await this.context.audioWorklet.addModule(`${baseUrl}adplug/AdPlugPlayer.worklet.js${cb}`);
+      await addWorkletModule(this.context, `${baseUrl}adplug/AdPlugPlayer.worklet.js${cb}`);
 
       this.processNode = new AudioWorkletNode(this.context, 'adplug-player-processor', {
         numberOfInputs: 0,

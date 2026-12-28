@@ -7,6 +7,7 @@
  * Similar architecture to FurnaceChipEngine.ts
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getNativeContext } from '@utils/audio-context';
 
 export const BuzzmachineType = {
@@ -1080,7 +1081,7 @@ export class BuzzmachineEngine {
 
     // Register AudioWorklet module (use BASE_URL for GitHub Pages compatibility)
     const baseUrl = import.meta.env.BASE_URL || '/';
-    await nativeCtx.audioWorklet.addModule(`${baseUrl}Buzzmachine.worklet.js?v=${Date.now()}`);
+    await addWorkletModule(nativeCtx, `${baseUrl}Buzzmachine.worklet.js?v=${Date.now()}`);
     console.log('[BuzzmachineEngine] AudioWorklet registered');
   }
 

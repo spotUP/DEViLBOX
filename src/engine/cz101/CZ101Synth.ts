@@ -13,6 +13,7 @@
  * played is applyCzKnobs(base patch, knobs).
  */
 
+import { addWorkletModuleOnce, fetchFile } from '@engine/audio/loadOnce';
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToMidi } from '@utils/audio-context';
@@ -110,13 +111,7 @@ export class CZ101Synth implements DevilboxSynth {
 
     const baseUrl = import.meta.env.BASE_URL || '/';
 
-    try {
-      await ctx.audioWorklet.addModule(`${baseUrl}cz101/CZ101.worklet.js`);
-    } catch (err: unknown) {
-      if (!(err instanceof Error && err.message?.includes('already'))) {
-        throw err;
-      }
-    }
+    await addWorkletModuleOnce(ctx, `${baseUrl}cz101/CZ101.worklet.js`);
 
     this.workletNode = new AudioWorkletNode(ctx, 'cz101-processor', {
       numberOfOutputs: 1,
@@ -134,23 +129,19 @@ export class CZ101Synth implements DevilboxSynth {
     // Fetch WASM and its Emscripten glue on the main thread (fetch is not available
     // in AudioWorklets in some browsers); the worklet runs the glue itself.
     const [wasmResponse, jsResponse] = await Promise.all([
-      fetch(`${baseUrl}cz101/CZ101.wasm`),
-      fetch(`${baseUrl}cz101/CZ101.js`),
+      fetchFile(`${baseUrl}cz101/CZ101.wasm`),
+      fetchFile(`${baseUrl}cz101/CZ101.js`),
     ]);
     const wasmBinary = await wasmResponse.arrayBuffer();
     const jsCode = cz101Transform(await jsResponse.text());
 
-    // Wait for worklet ready
+    // Wait for worklet ready. No time limit here: a slow start is late, not failed (tone/lateSynths.ts).
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('CZ101 init timeout')), 5000);
-
       const handler = (event: MessageEvent) => {
         if (event.data.type === 'initialized' || event.data.type === 'ready') {
-          clearTimeout(timeout);
           this.workletNode?.port.removeEventListener('message', handler);
           resolve();
         } else if (event.data.type === 'error') {
-          clearTimeout(timeout);
           this.workletNode?.port.removeEventListener('message', handler);
           reject(new Error(`CZ101 worklet init failed: ${event.data.message}`));
         }

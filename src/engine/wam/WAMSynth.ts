@@ -9,7 +9,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
-import { loadOnce } from '@engine/audio/loadOnce';
+import { loadOnce, addWorkletModule } from '@engine/audio/loadOnce';
 import type { WAMConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
@@ -30,7 +30,7 @@ const addFunctionModule = (
 ): Promise<void> => {
   const text = `(${processorFunction.toString()})(${injection.map((s) => JSON.stringify(s)).join(', ')});`;
   const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
-  return audioWorklet.addModule(url);
+  return addWorkletModule({ audioWorklet }, url).finally(() => URL.revokeObjectURL(url));
 };
 
 /**

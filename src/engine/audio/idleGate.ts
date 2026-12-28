@@ -8,6 +8,8 @@
  * any order, so ordering is enforced here, once, rather than in every loader.
  */
 
+import { addWorkletModule } from './loadOnce';
+
 let gateReady: Promise<void> | null = null;
 
 export function installIdleGate(ctx: AudioContext): Promise<void> {
@@ -17,7 +19,7 @@ export function installIdleGate(ctx: AudioContext): Promise<void> {
   if (!worklet) return Promise.resolve();
   const addModule = worklet.addModule.bind(worklet);
   const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-  gateReady = addModule(`${base}worklets/idle-gate.js`).catch(() => { /* ungated audio still plays */ });
+  gateReady = addWorkletModule({ audioWorklet: { addModule } }, `${base}worklets/idle-gate.js`).catch(() => { /* ungated audio still plays */ });
   const ready = gateReady;
   worklet.addModule = (url: string | URL, options?: WorkletOptions) =>
     ready.then(() => addModule(url, options));

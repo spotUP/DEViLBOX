@@ -1,3 +1,4 @@
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import type { V2Config } from '@/types/instrument';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 import { endWorklet } from '@engine/audio/endWorklet';
@@ -9,6 +10,9 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /** The V2's oscillators sound an octave below the MIDI note (synth.asm: fcoscbase * 2^31 on a 32-bit phase). */
 const engineNote = (note: number): number => Math.max(0, Math.min(127, Math.round(note) + 12));
+
+/** One address per page load: the worklet module registers once. */
+const CACHE_BUST = `?v=${Date.now()}`;
 
 export class V2Synth implements DevilboxSynth {
   public readonly name: string = 'V2Synth';
@@ -30,6 +34,10 @@ export class V2Synth implements DevilboxSynth {
     this._config = config && structuredClone(config);
     this.output = getDevilboxAudioContext().createGain();
     this._initPromise = this._initialize();
+    this._initPromise.catch((err) => {
+      console.error('[V2Synth] Initialization failed:', err);
+      this._pendingNotes = [];
+    });
   }
 
   private async _initialize() {
@@ -39,29 +47,17 @@ export class V2Synth implements DevilboxSynth {
     // Ensure context is running before loading worklet
     if ((nativeCtx.state as string) !== 'running') {
       try { await nativeCtx.resume(); } catch { /* context may not be resumable yet */ }
-      if ((nativeCtx.state as string) !== 'running') {
-        // Wait up to 5s for context to start
-        await Promise.race([
-          new Promise<void>((resolve) => {
-            const check = () => {
-              if ((nativeCtx.state as string) === 'running') resolve();
-              else setTimeout(check, 100);
-            };
-            setTimeout(check, 100);
-          }),
-          new Promise<void>((_, reject) => setTimeout(() => reject(new Error('AudioContext not running after 5s')), 5000))
-        ]);
+      // For as long as it takes: before the person's first click there is no audio, and that may be minutes away
+      while ((nativeCtx.state as string) !== 'running') {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        if (this._disposed) return;
       }
     }
 
     // Add worklet if not already added
     const baseUrl = import.meta.env.BASE_URL || '/';
-    const cacheBuster = `?v=${Date.now()}`;
-    try {
-      await nativeCtx.audioWorklet.addModule(`${baseUrl}V2Synth.worklet.js${cacheBuster}`);
-    } catch {
-      // Worklet might already be added
-    }
+    const cacheBuster = CACHE_BUST;
+    await addWorkletModuleOnce(nativeCtx, `${baseUrl}V2Synth.worklet.js${cacheBuster}`);
 
     // Fetch WASM binary and JS code in parallel
     const [wasmResponse, jsResponse] = await Promise.all([
@@ -114,15 +110,10 @@ export class V2Synth implements DevilboxSynth {
       console.warn('[V2Synth] Keepalive connection failed:', e);
     }
 
-    // Wait for ready message with timeout
+    // Wait for ready message. No time limit here: a slow start is late, not failed (tone/lateSynths.ts).
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('V2Synth initialization timeout after 10s'));
-      }, 10000);
-
       this._worklet!.port.onmessage = (event) => {
         if (event.data.type === 'ready' || event.data.type === 'initialized') {
-          clearTimeout(timeout);
           this._initialized = true;
           this._onReady();
           // Flush any pending notes that were queued during init
@@ -131,6 +122,7 @@ export class V2Synth implements DevilboxSynth {
           resolve();
         } else if (event.data.type === 'error') {
           console.error('[V2Synth] Worklet error:', event.data.error);
+          reject(new Error(String(event.data.error))); // no-op once ready
         }
       };
 

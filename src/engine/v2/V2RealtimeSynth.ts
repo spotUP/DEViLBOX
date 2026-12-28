@@ -5,6 +5,7 @@
  * Provides real-time note-on/off, CC, patch loading, and parameter control.
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import type { V2InstrumentConfig, V2GlobalEffects } from '../../types/v2Instrument';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { v2ConfigToBytes, DEFAULT_V2_GLOBALS } from '../../types/v2Instrument';
@@ -39,7 +40,7 @@ export class V2RealtimeSynth {
   private async _doInit(): Promise<void> {
     try {
       // Register the worklet processor
-      await this.audioContext.audioWorklet.addModule('/V2Synth.worklet.js');
+      await addWorkletModule(this.audioContext, '/V2Synth.worklet.js');
 
       // Create worklet node
       this.workletNode = new AudioWorkletNode(this.audioContext, 'v2-synth-processor', {

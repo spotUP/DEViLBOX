@@ -2,6 +2,7 @@
  * micCapture.ts - the browser VoiceCapture: a 22050 Hz AudioContext with the
  * voice-recorder AudioWorklet, plus metronome clicks on the same clock.
  */
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { PITCH_SAMPLE_RATE } from './pitchNotes';
 import type { VoiceCapture, VoiceCaptureFactory } from './voiceRecorder';
 
@@ -35,7 +36,7 @@ export const createMicCapture: VoiceCaptureFactory = (stream): VoiceCapture => {
     sampleRate: PITCH_SAMPLE_RATE,
     async start(onBlock) {
       await ctx.resume();
-      await ctx.audioWorklet.addModule('/worklets/voice-recorder.worklet.js');
+      await addWorkletModule(ctx, '/worklets/voice-recorder.worklet.js');
       node = new AudioWorkletNode(ctx, 'voice-recorder', { numberOfOutputs: 0 });
       node.port.onmessage = (e: MessageEvent<Float32Array | 'flushed'>) => {
         if (e.data === 'flushed') flushed?.();

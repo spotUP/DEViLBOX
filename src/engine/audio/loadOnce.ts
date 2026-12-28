@@ -43,10 +43,10 @@ export async function importFile<M>(url: string): Promise<M> {
 
 /**
  * Register a worklet module. A failed load is tried once more under a new address, because the worklet scope
- * remembers a failed address; a processor that is already registered counts as loaded.
- * Same rule as addWorkletModule in wasm/WASMSingletonBase.ts.
+ * remembers a failed address; a processor that is already registered counts as loaded. A second failure goes to the
+ * caller, which must not swallow it. The one place that calls addModule (gate: everyWorkletLoadIsRetried.test.ts).
  */
-export async function addWorkletModule(context: BaseAudioContext, url: string): Promise<void> {
+export async function addWorkletModule(context: { audioWorklet: Pick<AudioWorklet, 'addModule'> }, url: string): Promise<void> {
   const add = async (address: string): Promise<void> => {
     try {
       await context.audioWorklet.addModule(address);
@@ -58,6 +58,7 @@ export async function addWorkletModule(context: BaseAudioContext, url: string): 
   try {
     await add(url);
   } catch (err) {
+    if (url.startsWith('blob:')) throw err; // no network in between, and an address of its own takes no query
     console.warn(`[Worklet] ${url} did not load, trying again:`, err);
     await add(`${url}${url.includes('?') ? '&' : '?'}retry=${Date.now()}`);
   }

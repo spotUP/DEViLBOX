@@ -16,6 +16,7 @@
  * reuses the loaded synth.
  */
 
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { loadGMSoundFont, GM_SOUNDFONT_FILE } from './gmSoundFont';
 import { getUserSoundFont } from './userSoundFonts';
@@ -64,8 +65,6 @@ function loadFluidSynthCode(): Promise<{ wasmBinary: ArrayBuffer; jsCode: string
   return codePromise;
 }
 
-/** addModule is per AudioContext. */
-const workletModules = new WeakMap<BaseAudioContext, Promise<void>>();
 const hosts = new Map<BaseAudioContext, FluidSynthHost>();
 
 export class FluidSynthHost {
@@ -115,8 +114,11 @@ export class FluidSynthHost {
     this.fxReturn = ctx.createGain();
     this.sfReady = new Promise<void>((resolve) => { this.resolveSf = resolve; });
     this.ready = this.initialize();
-    // ready rejecting must not hold sfReady forever.
-    this.ready.catch(() => this.resolveSf());
+    // ready rejecting must not hold sfReady forever, and the next acquire() must not get this host again.
+    this.ready.catch(() => {
+      this.resolveSf();
+      if (hosts.get(ctx) === this) hosts.delete(ctx);
+    });
   }
 
   get refCount(): number { return this.refs; }
@@ -144,13 +146,7 @@ export class FluidSynthHost {
 
   private async initialize(): Promise<void> {
     const ctx = this.ctx;
-    let mod = workletModules.get(ctx);
-    if (!mod) {
-      mod = ctx.audioWorklet.addModule(`${baseUrl()}fluidsynth/FluidSynth.worklet.js`);
-      workletModules.set(ctx, mod);
-      mod.catch(() => workletModules.delete(ctx));
-    }
-    await mod;
+    await addWorkletModuleOnce(ctx, `${baseUrl()}fluidsynth/FluidSynth.worklet.js`);
     const { wasmBinary, jsCode } = await loadFluidSynthCode();
     if (this.disposed) throw new Error('FluidSynthHost disposed during init');
 

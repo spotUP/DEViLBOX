@@ -7,6 +7,7 @@
  * each processor's process() into a SharedArrayBuffer; this installs it as
  * the context's first module and reads it back.
  */
+import { addWorkletModule } from '@engine/audio/loadOnce';
 
 const MAX_PROCESSORS = 1024;
 /** Per processor: [processMs, processCalls, worstProcessMs, messageMs, messageCalls, worstMessageMs]. */
@@ -200,7 +201,7 @@ export function installWorkletProfiler(ctx: AudioContext): Promise<void> {
   installNodeCensus();
   if (typeof SharedArrayBuffer === 'undefined') return Promise.resolve();
   const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-  installing = ctx.audioWorklet.addModule(`${base}worklets/worklet-profiler.js`).then(() => {
+  installing = addWorkletModule(ctx, `${base}worklets/worklet-profiler.js`).then(() => {
     buffer = new SharedArrayBuffer(MAX_PROCESSORS * SLOTS * Float64Array.BYTES_PER_ELEMENT);
     node = new AudioWorkletNode(ctx, 'dbx-worklet-profiler', { numberOfInputs: 0, numberOfOutputs: 1 });
     node.port.postMessage({ type: 'attach', buffer });

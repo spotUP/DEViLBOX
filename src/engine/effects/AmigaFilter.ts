@@ -10,6 +10,7 @@
  * 3. Switchable "LED" Low-pass: ~3.1kHz (12dB/octave Sallen-Key, Q~0.66)
  */
 
+import { addWorkletModule, loadOnce } from '@engine/audio/loadOnce';
 import * as Tone from 'tone';
 import { endWorklet } from '@engine/audio/endWorklet';
 
@@ -125,30 +126,8 @@ export class AmigaFilter extends Tone.ToneAudioNode {
       const cacheBuster = `?v=${Date.now()}`;
 
       // Ensure we only call addModule once per context
-      let loadPromise = AmigaFilter._loadPromises.get(workletContext);
-      if (!loadPromise) {
-        loadPromise = (async () => {
-          try {
-            await workletContext.audioWorklet.addModule(`${baseUrl}AmigaFilter.worklet.js${cacheBuster}`);
-          } catch (e: unknown) {
-            // Module might already be registered - this is fine
-            const err = e instanceof Error ? e : null;
-            const isAlreadyRegistered = err?.message?.includes('already') || err?.message?.includes('duplicate');
-            if (isAlreadyRegistered) {
-              console.log('[AmigaFilter] Worklet already registered');
-            } else {
-              // If it failed for any other reason (including InvalidStateError from a transitioning context),
-              // allow retry by deleting from map.
-              AmigaFilter._loadPromises.delete(workletContext);
-              throw e;
-            }
-          }
-        })();
-        AmigaFilter._loadPromises.set(workletContext, loadPromise);
-      }
-
-      // Wait for module to be loaded
-      await loadPromise;
+      await loadOnce(AmigaFilter._loadPromises, workletContext,
+        () => addWorkletModule(workletContext, `${baseUrl}AmigaFilter.worklet.js${cacheBuster}`));
       if (this._torndown) return;
 
       // Use native AudioWorkletNode directly (not Tone.js wrapper) since

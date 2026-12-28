@@ -11,6 +11,7 @@
  *   window.player.loadMusicFromURL(blobUrl, opts, onOk, onFail) → loads + plays SID data
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { SidStemFifo } from '../sidStemFifo';
 import type { SIDEngineType } from '../DeepSIDEngineManager';
@@ -747,8 +748,8 @@ export class ScriptNodePlayerEngine {
     if (this.engineType !== 'websid' || !old?.onaudioprocess || !ctx.audioWorklet || typeof mod?._emu_enable_stems !== 'function') return null;
     const base = import.meta.env.BASE_URL ?? '/';
     try {
-      await ctx.audioWorklet.addModule(`${base}worklets/channel-outputs.js`);
-      await ctx.audioWorklet.addModule(`${base}deepsid/SIDVoiceRouter.worklet.js`);
+      await addWorkletModule(ctx, `${base}worklets/channel-outputs.js`);
+      await addWorkletModule(ctx, `${base}deepsid/SIDVoiceRouter.worklet.js`);
     } catch (err) {
       console.warn('[ScriptNodePlayerEngine] voice router unavailable:', err);
       return null;

@@ -162,7 +162,7 @@ import { lowBandGainsFor, LOW_SAT_KNEE } from '@/lib/dub/lowBandCrossover';
 import { rideTrim, spendRide, bufferPeak } from '@/lib/dub/trimRide';
 import { RIDER_REST, type RiderState } from '@/lib/dub/gainRider';
 import { tapWhileSounding, isSounding, subscribeSounding } from '@/engine/audio/signalPresence';
-import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
+import { addWorkletModuleOnce, addWorkletModule } from '@engine/audio/loadOnce';
 
 /**
  * Loudest sample in a captured ring, so a capture can tell whether it caught
@@ -7177,7 +7177,7 @@ export class DubBus {
       try {
         const baseUrl = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/';
         const cacheBuster = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV ? `?v=${Date.now()}` : '';
-        await this.context.audioWorklet.addModule(`${baseUrl}dub/ReverseCapture.worklet.js${cacheBuster}`);
+        await addWorkletModule(this.context, `${baseUrl}dub/ReverseCapture.worklet.js${cacheBuster}`);
         const node = new AudioWorkletNode(this.context, 'reverse-capture', {
           numberOfInputs: 1,
           numberOfOutputs: 1,
@@ -7202,6 +7202,7 @@ export class DubBus {
         this.reverseCaptureSilencer = silencer;
       } catch (e) {
         console.warn('[DubBus] ReverseCapture init failed:', e);
+        this.reverseCaptureInit = null; // the next use loads again
       }
     })();
     await this.reverseCaptureInit;

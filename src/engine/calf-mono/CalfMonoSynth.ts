@@ -11,6 +11,7 @@
  * - 55 parameters
  */
 
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import type { DevilboxSynth } from '@/types/synth';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -336,7 +337,7 @@ export class CalfMonoSynthImpl implements DevilboxSynth {
       .replace(/new\s+URL\(([^,]+),\s*([^)]+)\)\.href/g, '($2 + $1)');
 
     // Load worklet
-    await ctx.audioWorklet.addModule(`${baseUrl}CalfMonoSynth.worklet.js`);
+    await addWorkletModuleOnce(ctx, `${baseUrl}CalfMonoSynth.worklet.js`);
     this.node = new AudioWorkletNode(ctx, 'calf-mono-processor', {
       numberOfInputs: 0, numberOfOutputs: 1,
       outputChannelCount: [2],

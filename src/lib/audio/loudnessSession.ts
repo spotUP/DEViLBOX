@@ -9,6 +9,7 @@
  * panel is open, costs nothing when closed". stop() disconnects everything.
  */
 
+import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import * as Tone from 'tone';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { LoudnessMeter, type LoudnessSnapshot } from './loudnessMeter';
@@ -25,18 +26,10 @@ let session: Session | null = null;
 /** One batch of master frames; `frame` is the context frame of its first sample. */
 export interface RelayBatch { l: Float32Array; r: Float32Array; frame: number }
 
-const relayLoads = new WeakMap<BaseAudioContext, Promise<void>>();
-
 /** A loudness-relay node on `ctx`: every frame that reaches it goes to `onBatch`. End it with endWorklet. */
 export async function createFrameRelay(ctx: BaseAudioContext, onBatch: (batch: RelayBatch) => void): Promise<AudioWorkletNode> {
-  let load = relayLoads.get(ctx);
-  if (!load) {
-    // Cache-bust like the other worklet loads so HMR picks up edits in dev.
-    load = ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL ?? '/'}loudness-relay.worklet.js?v=2`);
-    relayLoads.set(ctx, load);
-    load.catch(() => relayLoads.delete(ctx));
-  }
-  await load;
+  // Cache-bust like the other worklet loads so HMR picks up edits in dev.
+  await addWorkletModuleOnce(ctx, `${import.meta.env.BASE_URL ?? '/'}loudness-relay.worklet.js?v=2`);
   const node = new AudioWorkletNode(ctx, 'loudness-relay', {
     numberOfInputs: 1,
     numberOfOutputs: 0,

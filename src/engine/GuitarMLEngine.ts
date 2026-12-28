@@ -14,6 +14,7 @@
  * - DC blocking and filtering
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { neuralModelOutputGain } from '@/constants/guitarMLRegistry';
 
 export interface GuitarMLModel {
@@ -92,7 +93,7 @@ export class GuitarMLEngine {
     try {
       // Load the worklet module (use BASE_URL for proper path in dev/prod)
       const baseUrl = import.meta.env.BASE_URL || '/';
-      await this.audioContext.audioWorklet.addModule(`${baseUrl}GuitarML.worklet.js`);
+      await addWorkletModule(this.audioContext, `${baseUrl}GuitarML.worklet.js`);
 
       // Create worklet node
       this.workletNode = new AudioWorkletNode(this.audioContext, 'guitarml-processor', {

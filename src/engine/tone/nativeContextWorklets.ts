@@ -19,7 +19,7 @@
  * processor bundle again.
  */
 import * as Tone from 'tone';
-import { loadOnce } from '@engine/audio/loadOnce';
+import { loadOnce, addWorkletModule } from '@engine/audio/loadOnce';
 
 interface ToneWorkletContext {
   readonly rawContext: unknown;
@@ -57,7 +57,7 @@ export function installNativeContextWorklets(): void {
       modules = new Map();
       modulesByContext.set(raw, modules);
     }
-    return loadOnce(modules, name, () => raw.audioWorklet.addModule(url));
+    return loadOnce(modules, name, () => addWorkletModule(raw, url));
   };
 
   proto._nativeWorklets = true;

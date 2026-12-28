@@ -7,6 +7,7 @@
  * wrapping, no I/O mapping, no bank switching.
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
@@ -127,7 +128,7 @@ export class CheeseCutterEngine {
     const baseUrl = import.meta.env.BASE_URL || '/';
 
     if (!workletLoaded.has(audioCtx)) {
-      await audioCtx.audioWorklet.addModule(`${baseUrl}cheesecutter/CheeseCutter.worklet.js${CACHE_BUST}`);
+      await addWorkletModule(audioCtx, `${baseUrl}cheesecutter/CheeseCutter.worklet.js${CACHE_BUST}`);
       workletLoaded.add(audioCtx);
     }
 

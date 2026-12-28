@@ -26,6 +26,7 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import type { SlotInstruments } from '@engine/tone/ChannelRoutedEffects';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { afterVoiceSetup } from './afterVoiceSetup';
 
 /** Mutable cache stored as a static field on each subclass. */
@@ -89,28 +90,6 @@ export function defaultWASMTransform(code: string): string {
  */
 export function withoutWorkerLocation(code: string): string {
   return code.replace(/self\.location\.href/g, "'.'");
-}
-
-/**
- * Register one worklet module. A failed load is tried once more, then thrown to the caller; a module whose
- * processor is already registered in this scope counts as loaded.
- */
-async function addWorkletModule(context: AudioContext, url: string): Promise<void> {
-  const add = async (address: string) => {
-    try {
-      await context.audioWorklet.addModule(address);
-    } catch (err) {
-      const { name, message } = err as Error;
-      if (name !== 'NotSupportedError' && !/already registered/i.test(message)) throw err;
-    }
-  };
-  try {
-    await add(url);
-  } catch (err) {
-    console.warn(`[WASM] worklet module ${url} did not load, trying again:`, err);
-    // A new address: the worklet scope may remember that the first one failed.
-    await add(`${url}${url.includes('?') ? '&' : '?'}retry=${Date.now()}`);
-  }
 }
 
 /**

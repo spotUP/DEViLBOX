@@ -102,15 +102,12 @@ export function createMAMEWorkletNode(
   });
 
   const readyPromise = new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error(`${processorName} init timeout`)), 10000);
-
+    // No time limit here: a slow start is late, not failed (tone/lateSynths.ts).
     const originalOnMessage = workletNode.port.onmessage;
     workletNode.port.onmessage = (event) => {
       if (event.data.type === 'ready') {
-        clearTimeout(timeout);
         resolve();
       } else if (event.data.type === 'error') {
-        clearTimeout(timeout);
         reject(new Error(event.data.message || `${processorName} init error`));
       }
       // Forward to any handler set later

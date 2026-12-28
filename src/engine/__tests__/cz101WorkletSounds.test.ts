@@ -63,6 +63,7 @@ async function makeRig(): Promise<Rig> {
   globalThis.fetch = (async (url: string) => {
     const buf = readFileSync(resolve(ROOT, 'public', String(url).replace(/^\//, '')));
     return {
+      ok: true,
       arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
       text: async () => buf.toString('utf8'),
     };
