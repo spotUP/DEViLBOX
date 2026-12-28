@@ -16,6 +16,8 @@ import type { SynthType, InstrumentConfig } from '@typedefs/instrument';
 const STORAGE_KEY_CATEGORY = 'devilbox-synth-selector-category';
 const STORAGE_KEY_SEARCH = 'devilbox-synth-selector-search';
 const STORAGE_KEY_SCROLL = 'devilbox-synth-selector-scroll';
+/** The Category menu's value for no filter. */
+const ALL_CATEGORIES = 'all';
 import {
   DEFAULT_TB303,
   DEFAULT_DRUM_MACHINE,
@@ -38,6 +40,8 @@ import { Check, ChevronRight, Search, X } from 'lucide-react';
 import { ToneEngine } from '@engine/ToneEngine';
 
 import { Button } from '../../ui/Button';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 interface CategorizedSynthSelectorProps {
   /** Callback when synth type is selected */
   onSelect?: (synthType: SynthType) => void;
@@ -53,6 +57,8 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
   createMode = false,
 }) => {
   const synthLock = useAllowedSynthTypes();
+  // A phone, upright or sideways: synths as rows and the categories in one menu (owner 2026-12-28).
+  const { isPhone } = useResponsiveSafe();
   const thumbs = useSynthThumbs();
   const synthColor = useSynthTypeColor();
   // Use selectors for proper reactivity - don't use the getter!
@@ -303,6 +309,44 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
     if (!synth || !synth.icon) return null;
     const IconComponent = getIcon(synth.icon);
 
+    // Phone: one 48 px row per synth with icon, name and kind. Two columns of cards broke names inside a word
+    // ("HivelyTr/acker") and made each card a screen high.
+    if (isPhone) {
+      return (
+        <div
+          key={synth.name}
+          role="button"
+          tabIndex={0}
+          data-synth-type={synth.type}
+          data-synth-row=""
+          data-synth-card={isSelected ? undefined : ''}
+          data-lamp={synthTypeCategory(synth.type)}
+          data-lamp-selected={isSelected ? '' : undefined}
+          onClick={() => handleSelectSynth(synth.type)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectSynth(synth.type); } }}
+          title={synthLock.disabledReason(synth.type) || undefined}
+          aria-disabled={!synthLock.isAllowed(synth.type)}
+          aria-current={isSelected ? 'true' : undefined}
+          className={`
+            min-w-0 min-h-[48px] px-2 py-1 flex items-center gap-2.5 rounded-lg border cursor-pointer transition-all focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary
+            ${synthLock.isAllowed(synth.type) ? '' : 'opacity-40 cursor-not-allowed'}
+            ${isSelected
+              ? 'bg-accent-primary/15 border-accent-primary'
+              : 'bg-dark-bgSecondary border-dark-border'
+            }
+          `}
+          style={isSelected ? undefined : synthCardStyle(synthColor(synth.type))}
+        >
+          <span data-lamp-print className={`p-1.5 rounded-md bg-dark-bgTertiary shrink-0 ${synth.color}`} style={{ color: synthColor(synth.type) }}>
+            <IconComponent size={16} />
+          </span>
+          <span data-lamp-print data-synth-name="" className="flex-1 min-w-0 truncate text-[13px] text-text-primary" style={{ color: synthColor(synth.type) }}>{synth.name}</span>
+          <span className="shrink-0 max-w-[40%] truncate text-[11px] text-text-muted">{synth.shortName}</span>
+          {isSelected && <Check size={14} className="shrink-0 text-accent-primary" />}
+        </div>
+      );
+    }
+
     return (
       <div
         key={synth.name}
@@ -475,7 +519,21 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           )}
         </div>
 
-        {/* Category filter tabs */}
+        {/* Categories. Phone: one menu with the counts, so the synths start right below (the buttons filled a screen). */}
+        {isPhone ? (
+          <CustomSelect
+            prefix="Category"
+            title="Category"
+            value={selectedCategory ?? ALL_CATEGORIES}
+            onChange={(id) => setSelectedCategory(id === ALL_CATEGORIES ? null : id)}
+            options={[
+              { value: ALL_CATEGORIES, label: `All (${SYNTH_CATEGORIES.reduce((sum, cat) => sum + cat.synths.filter(s => s?.icon).length, 0)})` },
+              ...SYNTH_CATEGORIES.map((cat) => ({ value: cat.id, label: `${cat.name} (${cat.synths.filter(s => s?.icon).length})` })),
+            ]}
+            zIndex={100000}
+            className="w-full min-h-[44px] px-3 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] text-left"
+          />
+        ) : (
         <div className="flex flex-wrap gap-1.5">
           <Button variant="default" size="sm"
             onClick={() => setSelectedCategory(null)}
@@ -506,9 +564,10 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
             );
           })}
         </div>
+        )}
 
         {/* Results count */}
-        {(searchQuery || selectedCategory) && (
+        {(searchQuery || selectedCategory) && !isPhone && (
           <div className="text-xs text-text-muted">
             Showing {totalVisibleSynths} synth{totalVisibleSynths !== 1 ? 's' : ''}
             {searchQuery && ` matching "${searchQuery}"`}
@@ -529,7 +588,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           >
             <div>
               <h3 className="text-sm font-semibold text-text-primary">{category.name}</h3>
-              <p className="text-xs text-text-muted">{category.description}</p>
+              {!isPhone && <p className="text-xs text-text-muted">{category.description}</p>}
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-text-muted">{category.synths.length}</span>
@@ -545,7 +604,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
 
           {/* Category Synths */}
           {(expandedCategory === category.id || expandedCategory === null) && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className={isPhone ? 'grid grid-cols-1 sm:grid-cols-2 gap-1.5' : 'grid grid-cols-2 gap-3'}>
               {category.synths.map((synth) => {
                 const isSelected = currentInstrument?.synthType === synth.type;
                 return renderSynthCard(synth, isSelected);
