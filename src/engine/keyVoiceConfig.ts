@@ -38,6 +38,7 @@ export const mappedSampleConfig = (config: InstrumentConfig, note: string): Inst
   return {
     ...config,
     sample: entry.sample,
+    pan: entry.panning === undefined ? config.pan : ((entry.panning - 128) / 127) * 100,
     parameters: { ...config.parameters, sampleUrl: entry.sample.url },
     metadata: {
       ...meta,

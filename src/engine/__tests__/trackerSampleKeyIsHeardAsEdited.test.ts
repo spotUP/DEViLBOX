@@ -2,7 +2,8 @@
  * Owner test of "flo boarding - level 1.xm" (2026-12-26): the sample editor's playhead ran at the recorded speed
  * while the key played 2.6 times as fast, a volume envelope pulled down changed nothing on the keyboard, and the
  * echoes of a Delay stopped with the key. A key on a tracker sample goes through the registry's Sampler hook, and the
- * engine returned right after it, before the envelope and the speed report of its own Player branch.
+ * engine returned right after it, before the envelope and the speed report of its own Player branch. What the envelope
+ * does to the sound is measured in keysSoundAsTheSong.test.ts.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { installRealWebAudio } from '@/test/audio/realWebAudio';
@@ -68,21 +69,6 @@ describe('a key on a tracker sample', () => {
     engine.triggerPolyNoteRelease(ID, NOTE, c);
   });
 
-  it('follows the volume envelope, and only while it is on', async () => {
-    const levelOf = async (env: EnvelopePoints): Promise<number> => {
-      const c = config({ originalEnvelope: env });
-      const player = await playerFor(c);
-      press(c);
-      const level = player.volume.getValueAtTime(Tone.now() + 0.5) as number;
-      engine.triggerPolyNoteRelease(ID, NOTE, c);
-      return level;
-    };
-    const full = await levelOf(envelope(64));
-    expect(await levelOf(envelope(16))).toBeCloseTo(full - 12.04, 1);
-    expect(await levelOf(envelope(0))).toBeLessThan(-100);
-    expect(await levelOf(envelope(0, false))).toBeCloseTo(full, 3);
-  });
-
   it('plays a one-shot to its end after key-up, echoes included, until Stop', async () => {
     const c = config();
     const player = await playerFor(c);
@@ -109,17 +95,6 @@ describe('a key on a tracker sample', () => {
     expect(plain.getStateAtTime(Tone.now() + 0.3)).toBe('started');
     engine.releaseAll();
     expect(plain.getStateAtTime(Tone.now() + 0.3)).toBe('stopped');
-    engine.invalidateInstrument(ID);
-
-    const gains: ToneTypes.Gain[] = [];
-    const connect = vi.spyOn(Tone.ToneBufferSource.prototype, 'connect').mockImplementation(function (this: Source, to) {
-      if (to instanceof Tone.Gain) gains.push(to);
-      return Tone.ToneAudioNode.prototype.connect.call(this, to) as unknown as Source;
-    });
-    await keyOf(c({ originalEnvelope: envelope(0) }));
-    await keyOf(c({ originalEnvelope: envelope(16) }), 'E4');
-    connect.mockRestore();
-    expect(gains.map(g => g.gain.getValueAtTime(Tone.now() + 0.3))).toEqual([0, 0.25]);
   });
 
   it('plays the first key after an edit, while an unlooped S3M or IT sample is still decoded', async () => {

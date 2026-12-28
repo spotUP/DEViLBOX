@@ -6,10 +6,9 @@
  * live update of a Player that is already sounding both come here, so a loop edit
  * and a fresh voice cannot disagree.
  */
-import type { EnvelopePoints } from '@typedefs/tracker';
-import { TrackerEnvelope } from '../TrackerEnvelope';
 import { notifyInstrumentAttack } from '../instrumentPlaybackTracker';
 import * as Tone from 'tone';
+import { shapeKeyNote, type KeyVoice } from './keyNotes';
 import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
 import { detunedNote } from '@/utils/audio/cyclePitch';
 import { buildPingPongCycle } from '@/utils/audio/sampleLoopView';
@@ -143,68 +142,36 @@ export function setSampleNote(player: Tone.Player | Tone.GrainPlayer, config: Sa
   }
 }
 
-/** An envelope tick at tempo 125, the tempo FastTracker 2 plays a key at when no song sets another. */
-const KEY_ENVELOPE_TICK_SECONDS = 0.02;
-const KEY_ENVELOPE_TICKS = 500;
+/** The sound of the key just started: Tone keeps it inside the voice and has no public way to it. */
+function keySource(voice: KeyVoice, note: string): Tone.ToneBufferSource | undefined {
+  const { _activeSources } = voice as unknown as { _activeSources?: Set<Tone.ToneBufferSource> | Map<number, Tone.ToneBufferSource[]> };
+  if (_activeSources instanceof Map) return _activeSources.get(Tone.Frequency(detunedNote(note, 0)).toMidi())?.at(-1);
+  return _activeSources && [..._activeSources].at(-1);
+}
 
 /**
- * Run the instrument's volume envelope over a key's note. A Player: call it after setSampleNote, whose next call clears
- * the ramps. A Sampler plays several keys, so its key gets a level of its own between the sample and the output.
- * shortcut: ends after 10 seconds and a released key stops at once (no release part); a song plays the whole envelope.
+ * What every key on a sample needs once its note is started, whichever path started it: the instrument's envelopes,
+ * fadeout, auto-vibrato and pan (keyNotes), and the speed and time the note really plays at, for the editor's
+ * playhead. Looped and period-played samples (MOD, XM) are Players, the unlooped ones of S3M and IT are Samplers.
+ * `linear`: the song slides by linear periods, not Amiga ones.
  */
-function playKeyEnvelope(voice: Tone.Player | KeySource, points: EnvelopePoints | undefined, time: number, output?: Tone.OutputNode): void {
-  if (!points?.enabled || points.points.length === 0) return;
-  const env = new TrackerEnvelope(points);
-  let set: (gain: number, at: number) => void, ramp: typeof set;
-  if (voice instanceof Tone.Player) {
-    const level = Tone.dbToGain(voice.volume.value);
-    set = (gain, at) => { voice.volume.setValueAtTime(Tone.gainToDb(level * gain), at); };
-    ramp = (gain, at) => { voice.volume.linearRampToValueAtTime(Tone.gainToDb(level * gain), at); };
-  } else {
-    const node = new Tone.Gain();
-    voice.disconnect();
-    voice.connect(node);
-    if (output) node.connect(output);
-    set = (gain, at) => { node.gain.setValueAtTime(gain, at); };
-    ramp = (gain, at) => { node.gain.linearRampToValueAtTime(gain, at); };
-  }
-  let last = -1;
-  for (let i = 0; i < KEY_ENVELOPE_TICKS && !env.isFinished(); i++) {
-    const gain = env.tickNext() / 64;
-    const at = time + i * KEY_ENVELOPE_TICK_SECONDS;
-    // A flat stretch needs its end marked, or the next ramp would start from the last change.
-    (i === 0 || gain === last ? set : ramp)(gain, at);
-    last = gain;
-  }
-}
-
-/** The sound of one key inside a Tone.Sampler, which keeps them by MIDI note and has no public way to them. */
-type KeySource = Tone.ToneBufferSource;
-function samplerKeySource(sampler: Tone.Sampler, note: string): KeySource | undefined {
-  const { _activeSources } = sampler as unknown as { _activeSources?: Map<number, KeySource[]> };
-  return _activeSources?.get(Tone.Frequency(detunedNote(note, 0)).toMidi())?.at(-1);
+export function startKeySample(instrumentId: number, voice: object, note: string, config: SampleNoteConfig & Pick<InstrumentConfig, 'pan' | 'sample'>, time: number, linear: boolean): void {
+  if (!(voice instanceof Tone.Player || voice instanceof Tone.Sampler)) return;
+  const source = keySource(voice, note);
+  if (!source) return;
+  notifyInstrumentAttack(instrumentId, time, voice instanceof Tone.Player ? voice.playbackRate : source.playbackRate.value);
+  const meta = config.metadata;
+  if (meta?.modPlayback || meta?.originalEnvelope || meta?.panningEnvelope) shapeKeyNote(voice, source, note, instrumentId, config, time, linear);
 }
 
 /**
- * What every key on a sample needs once its note is started, whichever path started it: the instrument's volume
- * envelope, and the speed and time the note really plays at, for the editor's playhead. Looped and period-played
- * samples (MOD, XM) are Players, the unlooped ones of S3M and IT are Samplers.
- */
-export function startKeySample(instrumentId: number, voice: object, note: string, config: SampleNoteConfig, time: number): void {
-  const player = voice instanceof Tone.Player ? voice : null;
-  const key = player ?? (voice instanceof Tone.Sampler ? samplerKeySource(voice, note) : undefined);
-  if (!key) return;
-  playKeyEnvelope(key, config.metadata?.originalEnvelope, time, (voice as Tone.Player | Tone.Sampler).output);
-  notifyInstrumentAttack(instrumentId, time, typeof key.playbackRate === 'number' ? key.playbackRate : key.playbackRate.value);
-}
-
-/**
- * A released key leaves this tracker sample to play to its end: it has no loop, and neither an envelope nor a fade
- * that a release acts on. Cutting it at key-up took the echoes a Delay had added. Stop (releaseAll) still ends it.
+ * A released key leaves this tracker sample to play to its end: it has no loop, and neither an envelope, a fadeout nor
+ * a fade that a release acts on. Cutting it at key-up took the echoes a Delay had added. Stop (releaseAll) still ends
+ * it. With a fadeout but no volume envelope the song's player cuts the note at the key-off, and so does the key.
  */
 export function keySampleRingsOut(config: Pick<InstrumentConfig, 'synthType' | 'sample' | 'envelope' | 'metadata'>): boolean {
   return config.synthType === 'Sampler' && !!config.metadata?.modPlayback
-    && !sampleLoops(config.sample) && !config.metadata.originalEnvelope?.enabled && !sampleFades(config);
+    && !sampleLoops(config.sample) && !config.metadata.originalEnvelope?.enabled && !config.metadata.fadeout && !sampleFades(config);
 }
 
 /** The level of a player's note after its instrument moved to `volumeDb`; null for anything else. */
