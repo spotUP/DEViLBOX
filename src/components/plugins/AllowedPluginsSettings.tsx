@@ -14,7 +14,7 @@ export const AllowedPluginsSettings: React.FC = () => {
       {allowed.map((href) => (
         <div key={href} className="flex items-start justify-between gap-4">
           <span dir="ltr" className="font-mono text-xs text-text-primary break-all min-w-0">{href}</span>
-          <Button variant="default" size="sm" className="shrink-0" onClick={() => revoke(href)} aria-label={`Remove permission for ${href}`}>Remove</Button>
+          <Button variant="default" size="sm" className="shrink-0 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:px-4" onClick={() => revoke(href)} aria-label={`Remove permission for ${href}`}>Remove</Button>
         </div>
       ))}
     </div>

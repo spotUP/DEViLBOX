@@ -37,6 +37,9 @@ function useUsers(href: string | null): string {
   return listed ? `The ${listed.name} ${listed.type}` : 'A part of this song';
 }
 
+/** On a touch screen the two answers are finger sized and stand apart, so a thumb cannot answer Load by a near miss. */
+const FINGER = '[@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:px-4 [@media(pointer:coarse)]:ml-2';
+
 /** Dead for a moment, so the second click of a double click cannot answer a question that has just appeared. */
 const LoadButton: React.FC<{ onClick: () => void }> = ({ onClick }) => {
   const [ready, setReady] = useState(false);
@@ -44,7 +47,7 @@ const LoadButton: React.FC<{ onClick: () => void }> = ({ onClick }) => {
     const timer = setTimeout(() => setReady(true), 600);
     return () => clearTimeout(timer);
   }, []);
-  return <Button variant="default" size="sm" disabled={!ready} onClick={onClick}>Load Plugin</Button>;
+  return <Button variant="default" size="sm" className={FINGER} disabled={!ready} onClick={onClick}>Load Plugin</Button>;
 };
 
 export const PluginPermissionDialog: React.FC = () => {
@@ -80,7 +83,7 @@ export const PluginPermissionDialog: React.FC = () => {
         </p>
       </div>
       <ModalFooter>
-        <Button variant="primary" size="sm" onClick={refuse}>Do Not Load</Button>
+        <Button variant="primary" size="sm" className={FINGER} onClick={refuse}>Do Not Load</Button>
         <LoadButton onClick={() => allow(href)} />
       </ModalFooter>
     </Modal>
