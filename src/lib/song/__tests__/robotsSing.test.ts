@@ -6,6 +6,8 @@
  * The speech chips run their real worklet and wasm, Pink Trombone its real worklet, Sam and V2 Speech their own class on
  * an offline Web Audio context, FormantSynth through Tone.Offline. The keys are sent as on one tracker row: key up
  * of the last note, then the key down. The table is printed; thoughts/spot/reports/robots-sing-2026-12-28.md keeps it.
+ * The words patterns sing One Syllable a Note: the switch is on in every words instrument, the text has as many
+ * syllables as the pattern has notes, every note sounds, and the words are as loud as the vowels.
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 // Stores listen on window when they load; in node the real Web Audio makes the global object the window.
@@ -19,6 +21,8 @@ import { resolve } from 'node:path';
 import { realDelay } from '@/test/audio/realWebAudio';
 import { decompressProject } from '@/lib/projectCompression';
 import { ROOT, inlineWorkletImports, startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
+import * as ronan from '@/engine/v2/__tests__/ronanRig';
+import { textSyllables } from '@/engine/speech/sungSyllables';
 import { BPM, FILE, MELODY, SINGERS, VOWELS, buildSong } from '../../../../tools/build-robots-sing';
 
 const RATE = 48000, ROW = 15 / BPM, TAIL = 1.4;
@@ -34,7 +38,7 @@ vi.mock('@/utils/audio-context', async (original) => ({
 }));
 
 type Instrument = { id: number; name: string; synthType: string; volume: number } & Record<string, unknown>;
-interface Key { at: number; midi: number; instrument: Instrument }
+interface Key { at: number; until: number; midi: number; instrument: Instrument }
 interface Part { name: string; singer: string; words: boolean; keys: Key[]; end: number }
 const saved = JSON.parse(decompressProject(new Uint8Array(readFileSync(FILE)).buffer as ArrayBuffer)) as ReturnType<typeof buildSong>;
 const instruments = saved.instruments as unknown as Instrument[];
@@ -45,8 +49,12 @@ const PARTS: Part[] = saved.patterns.map((pattern) => {
   const keys: Key[] = [];
   let end = 0;
   channel.rows.forEach((cell, row) => {
+    if (!cell.note) return;
+    // A key lasts to its note off, or to the next note
+    const last = keys[keys.length - 1];
+    if (last && !last.until) last.until = row * ROW;
     if (cell.note === 97) end = row * ROW;
-    else if (cell.note) keys.push({ at: row * ROW, midi: cell.note + 11, instrument: instruments.find((i) => i.id === cell.instrument)! });
+    else keys.push({ at: row * ROW, until: 0, midi: cell.note + 11, instrument: instruments.find((i) => i.id === cell.instrument)! });
   });
   return { name: pattern.name, singer: singer.name, words: pattern.name.endsWith('words'), keys, end };
 });
@@ -59,6 +67,7 @@ let mods: {
   chips: Record<string, new () => { triggerAttack(n: number, t: number, v: number): void; releaseNote(n: number, t: number): void }>;
   SAMSynth: typeof import('@engine/sam/SAMSynth')['SAMSynth'];
   V2SpeechSynth: typeof import('@engine/v2/V2SpeechSynth')['V2SpeechSynth'];
+  V2RonanSynth: typeof import('@engine/v2/V2RonanSynth')['V2RonanSynth'];
   PinkTromboneSynth: typeof import('@engine/pinktrombone/PinkTromboneSynth')['PinkTromboneSynth'];
   PINK_TROMBONE_PRESETS: typeof import('@engine/pinktrombone/PinkTromboneSynth')['PINK_TROMBONE_PRESETS'];
 };
@@ -77,6 +86,7 @@ beforeAll(async () => {
     } as never,
     ...(await import('@engine/sam/SAMSynth')),
     ...(await import('@engine/v2/V2SpeechSynth')),
+    ...(await import('@engine/v2/V2RonanSynth')),
     ...(await import('@engine/pinktrombone/PinkTromboneSynth')),
   };
 }, 60000);
@@ -108,7 +118,15 @@ function pitch(sound: Float32Array, wanted: number): number {
 }
 
 /** The key ups and downs of a part in the order a tracker sends them. */
-const steps = (part: Part) => [...part.keys.map((key, n) => ({ at: key.at, up: part.keys[n - 1], down: key as Key | undefined })), { at: part.end, up: part.keys[part.keys.length - 1], down: undefined }];
+function steps(part: Part) {
+  const out: Array<{ at: number; up?: Key; down?: Key }> = [];
+  for (const key of part.keys) {
+    const last = out[out.length - 1];
+    if (last && last.at === key.at) last.down = key; else out.push({ at: key.at, down: key });
+    out.push({ at: key.until, up: key });
+  }
+  return out;
+}
 const frames = (part: Part) => Math.ceil((part.end + TAIL) * RATE / 128) * 128;
 
 async function renderChip(part: Part): Promise<Float32Array> {
@@ -192,6 +210,36 @@ async function renderThroat(part: Part): Promise<Float32Array> {
   } finally { random.mockRestore(); now.mockRestore(); delete g.currentTime; delete g.sampleRate; }
 }
 
+/** V2 Speech on its Ronan engine: the rig of robotsSingSameWords.test.ts. */
+async function renderRonan(part: Part): Promise<Float32Array> {
+  const node = (globalThis as Record<string, unknown>).AudioWorkletNode;
+  g.__context = ronan.context;
+  ronan.installRig();
+  try {
+    const synth = new mods.V2RonanSynth(part.keys[0].instrument.v2Speech as never);
+    await synth.ready();
+    const sound = new Float32Array(frames(part));
+    let at = 0;
+    const until = async (seconds: number) => {
+      const blocks = Math.round((seconds * RATE - at) / 128);
+      const piece = await ronan.render(blocks * 128 / RATE);
+      sound.set(piece.subarray(0, sound.length - at), at);
+      at += piece.length;
+    };
+    for (const step of steps(part)) {
+      await until(step.at);
+      if (step.up) synth.releaseNote(step.up.midi, ronan.now());
+      if (step.down) synth.triggerAttack(step.down.midi, ronan.now(), 1);
+    }
+    await until(sound.length / RATE);
+    return sound;
+  } finally {
+    g.__context = undefined;
+    delete g.currentTime; delete g.sampleRate;
+    (globalThis as Record<string, unknown>).AudioWorkletNode = node;
+  }
+}
+
 async function renderFormant(part: Part): Promise<Float32Array> {
   const { Tone } = mods;
   const buffer = await Tone.Offline(() => {
@@ -225,6 +273,26 @@ it('is the song the builder makes, with a vowel on every note and no two neighbo
   expect(MELODY.some(([, rows]) => rows * ROW >= 2)).toBe(true);
 });
 
+it('every words instrument sings one syllable a note, and its text has a syllable for every note and none over', () => {
+  const words = PARTS.filter((p) => p.words);
+  expect(words.length).toBe(SINGERS.filter((s) => s.words).length);
+  for (const part of words) {
+    const used = new Set(part.keys.map((k) => k.instrument));
+    expect(used.size, part.name).toBe(1);
+    const [instrument] = used;
+    const chip = instrument.parameters as { sing_mode?: number; syllable_mode?: number; speechText?: string } | undefined;
+    const sam = instrument.sam as { singmode?: boolean; syllableMode?: boolean; text?: string } | undefined;
+    const v2 = instrument.v2Speech as { singMode?: boolean; engine?: string; text?: string } | undefined;
+    // V2 Speech has no switch: its Ronan engine always sings syllables, the engine of before does not
+    const on = chip ? chip.sing_mode === 1 && chip.syllable_mode === 1 : sam ? sam.singmode === true && sam.syllableMode === true : v2?.singMode === true && v2.engine === 'ronan';
+    expect(on, `${instrument.name}: One Syllable a Note is on`).toBe(true);
+    const syllables = textSyllables((chip?.speechText ?? sam?.text ?? v2?.text)!);
+    expect(syllables.reduce((sum, s) => sum + 1 + s.holds, 0), `${instrument.name}: syllables against notes`).toBe(part.keys.length);
+    // The closing consonants have a row of their own
+    for (const [n, key] of part.keys.entries()) expect(key.until, `${part.name} note ${n + 1} ends before the next`).toBeLessThan(part.keys[n + 1]?.at ?? Infinity);
+  }
+});
+
 it('the mouths of the Pink Trombone vowels are the presets of the synth', () => {
   for (const i of instruments.filter((x) => x.synthType === 'PinkTrombone')) {
     const mouth = i.pinkTrombone as Record<string, unknown>;
@@ -234,13 +302,14 @@ it('the mouths of the Pink Trombone vowels are the presets of the synth', () => 
 
 it.each(PARTS.map((p) => [p.name, p] as const))('%s: in tune, held, then silent', async (_name, part) => {
   const type = part.keys[0].instrument.synthType;
-  const sound = type.startsWith('MAME') ? await renderChip(part) : type === 'PinkTrombone' ? await renderThroat(part) : type === 'FormantSynth' ? await renderFormant(part) : await renderSam(part);
+  const ronanEngine = (part.keys[0].instrument.v2Speech as { engine?: string } | undefined)?.engine === 'ronan';
+  const sound = type.startsWith('MAME') ? await renderChip(part) : type === 'PinkTrombone' ? await renderThroat(part) : type === 'FormantSynth' ? await renderFormant(part) : ronanEngine ? await renderRonan(part) : await renderSam(part);
   // FormantSynth sets its own level from the instrument; the others get theirs from the engine
   const level = dB(rms(sound.subarray(0, Math.round(part.end * RATE)))) + (type === 'FormantSynth' ? 0 : mods.getNormalizedVolume(type, part.keys[0].instrument.volume));
   levels.set(part.name, level);
   let worst = 0, held = 0;
   part.keys.forEach((key, n) => {
-    const from = Math.round(key.at * RATE), to = Math.round((part.keys[n + 1]?.at ?? part.end) * RATE);
+    const from = Math.round(key.at * RATE), to = Math.round(key.until * RATE);
     // The Speak & Spell chip sings above G-3 an octave down
     const wanted = 440 * 2 ** (((type === 'MAMETMS5220' && key.midi > 55 ? key.midi - 12 : key.midi) - 69) / 12);
     const hz = pitch(sound.subarray(from + Math.round(0.12 * RATE), to), wanted), cents = hz ? 1200 * Math.log2(hz / wanted) : NaN;
@@ -251,6 +320,8 @@ it.each(PARTS.map((p) => [p.name, p] as const))('%s: in tune, held, then silent'
     table.push(`| ${part.name} | ${n + 1} ${key.instrument.name.split(' ').pop()} | ${wanted.toFixed(1)} | ${hz.toFixed(1)} | ${cents.toFixed(0)} | ${Math.round(sounding * 100)} % | ${dB(lowest / (middle || 1e-9)).toFixed(1)} dB |`);
     if (!(Math.abs(cents) <= Math.abs(worst))) worst = cents;
     if (lowest > middle * 0.5 && middle > 1e-4) held++;
+    // A syllable for every note: the short notes of the words are too short for the pitch reader, the sister song's test reads them
+    if (part.words) expect.soft(rms(sound.subarray(from, to)), `${part.name} note ${n + 1} sounds`).toBeGreaterThan(rms(sound.subarray(0, Math.round(part.end * RATE))) * 0.1);
     if (!part.words) {
       // Pink Trombone lets its pitch drift by design, measured up to 53 cents
       expect.soft(Math.abs(cents), `${part.name} note ${n + 1}: ${hz.toFixed(1)} Hz for ${wanted.toFixed(1)}`).toBeLessThan(type === 'PinkTrombone' ? 60 : 40);
@@ -262,8 +333,8 @@ it.each(PARTS.map((p) => [p.name, p] as const))('%s: in tune, held, then silent'
   expect.soft(after, `${part.name}: silent after the last key up`).toBeLessThan(-40);
 }, 240000);
 
-it('the synths are as loud as each other: within 2 dB', () => {
-  const heard = [...levels].filter(([name]) => name.endsWith('vowels')).map(([, level]) => level);
-  expect(heard.length).toBe(SINGERS.length);
+it('the synths are as loud as each other, words and vowels: within 2 dB', () => {
+  const heard = [...levels.values()];
+  expect(heard.length).toBe(PARTS.length);
   expect(Math.max(...heard) - Math.min(...heard)).toBeLessThan(2);
 });

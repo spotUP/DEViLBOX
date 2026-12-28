@@ -4,8 +4,9 @@
  * "Daisy Bell" (Harry Dacre, 1892, public domain; the first song a computer sang), alone over a very quiet pad.
  * Run: npx tsx --tsconfig tsconfig.app.json tools/build-robots-sing.ts
  * Per synth two patterns: "vowels" (the vowel sequence, one new vowel a note, each held for its whole note, the long
- * notes two seconds) and "words" (sing mode with a text: the words run on while the notes change, at half the note
- * lengths). Pink Trombone and FormantSynth have no vowel sequence and no sung words: there every vowel is an instrument.
+ * notes two seconds) and "words" (sing mode with One Syllable a Note: the ten syllables of the text on the ten notes, at
+ * half the note lengths; every note ends one row before the next one, so that the closing consonants have their time).
+ * Pink Trombone and FormantSynth have no vowel sequence and no words pattern: there every vowel is an instrument.
  * Left out: S14001A, HC55516 and VLM5030 (their speech ROMs are not shipped), DECtalk and Narrator (they cannot follow notes).
  * Measured from the rendered sound in src/lib/song/__tests__/robotsSing.test.ts; table: the report of 2026-12-28.
  */
@@ -54,25 +55,25 @@ const voice = (who: Who, block: string, over: Sound): Sound => {
 /** A speech chip in sing mode: with a vowel sequence, or with the words. */
 const chip = (who: Who) => ({
   vowels: () => voice(who, 'parameters', { sing_mode: 1, vowelSequence: VOWELS.join(','), vowelLoopSingle: 1 }),
-  words: voice(who, 'parameters', { sing_mode: 1 }),
+  words: voice(who, 'parameters', { sing_mode: 1, syllable_mode: 1 }),
 });
 /**
  * `transpose` in semitones puts the melody in the synth's range; `volume` in dB levels the vowel patterns (measured,
  * see the test) on the offsets from before 2026-12-28: `kept` moves them to the present ones. `vowels(n)` is the
  * instrument of note n; `label(n)` names it when every vowel has its own.
- * Sam and V2 Speech play their rendered sound at 2^((note - C-3) / 12): pitch 52 (26 on V2) puts a C-3 cell on C-3,
- * and speed 200 (100) lets the words last as long as the notes of the words pattern.
+ * Sam and V2 Speech play their rendered vowels at 2^((note - C-3) / 12): pitch 52 (26 on V2) puts a C-3 cell on C-3.
+ * The words voices are those of "Robots Sing The Same Words" (V2 Speech on its Ronan engine, which sings syllables).
  */
 interface Singer { name: string; transpose: number; volume: number; wordsVolume?: number; vowels: (n: number) => Sound; label?: (n: number) => string; words?: Sound }
 export const SINGERS: Singer[] = [
-  { name: 'Sam', transpose: 0, volume: -25.3, wordsVolume: -22.4,
-    vowels: () => voice('sam', 'sam', { pitch: 52, singmode: true, vowelSequence: VOWELS, vowelLoopSingle: true }), words: voice('sam', 'sam', { text: `${TEXT}.`, pitch: 52, speed: 200, singmode: true }) },
-  { name: 'V2Speech', transpose: 0, volume: -9.4, wordsVolume: -6.4,
-    vowels: () => voice('copy', 'v2Speech', { pitch: 26, singMode: true, vowelSequence: VOWELS, vowelLoopSingle: true }), words: voice('copy', 'v2Speech', { text: `${TEXT}.`, pitch: 26, speed: 100, singMode: true }) },
-  { name: 'Votrax', transpose: 5, volume: -29, wordsVolume: -23.1, ...chip('vera') },
-  { name: 'MEA8000', transpose: 5, volume: -16.3, wordsVolume: -15.1, ...chip('mia') },
-  { name: 'SP0250', transpose: 5, volume: -28.1, wordsVolume: -24.8, ...chip('abel') },
-  { name: 'TMS5220', transpose: 0, volume: -5.5, wordsVolume: -10.8, ...chip('tutor') },
+  { name: 'Sam', transpose: 0, volume: -25.3, wordsVolume: -23.1,
+    vowels: () => voice('sam', 'sam', { pitch: 52, singmode: true, vowelSequence: VOWELS, vowelLoopSingle: true }), words: voice('sam', 'sam', { text: TEXT, pitch: 52, speed: 72, singmode: true, syllableMode: true }) },
+  { name: 'V2Speech', transpose: 0, volume: -9.4, wordsVolume: 0.7,
+    vowels: () => voice('copy', 'v2Speech', { pitch: 26, singMode: true, vowelSequence: VOWELS, vowelLoopSingle: true }), words: { synthType: 'V2Speech', v2Speech: { text: TEXT, speed: 64, pitch: 64, formantShift: 64, singMode: true, vowelSequence: [], vowelLoopSingle: true, engine: 'ronan' } } },
+  { name: 'Votrax', transpose: 5, volume: -29, wordsVolume: -23.5, ...chip('vera') },
+  { name: 'MEA8000', transpose: 5, volume: -16.3, wordsVolume: -15.8, ...chip('mia') },
+  { name: 'SP0250', transpose: 5, volume: -28.1, wordsVolume: -27.1, ...chip('abel') },
+  { name: 'TMS5220', transpose: 0, volume: -5.5, wordsVolume: -12.2, ...chip('tutor') },
   { name: 'Pink Trombone', transpose: 0, volume: -7.1, label: (n) => THROAT_VOWELS[n],
     vowels: (n) => ({ synthType: 'PinkTrombone', pinkTrombone: { ...THROAT.pinkTrombone, vibratoAmount: 0.1, ...MOUTHS[THROAT_VOWELS[n]], preset: THROAT_VOWELS[n] } }) },
   { name: 'FormantSynth', transpose: 0, volume: -17.6, label: (n) => FORMANT_VOWELS[n],
@@ -102,8 +103,9 @@ export function buildSong() {
         const instrument = idOf(name, part === 'words' ? singer.words! : singer.vowels(n), part === 'words' ? singer.wordsVolume ?? singer.volume : singer.volume);
         sung[row / scale] = { ...EMPTY, note: cellOf(midi + singer.transpose), instrument };
         row += rows;
+        if (part === 'words') sung[row / scale - 1] = { ...EMPTY, note: 97 };
       });
-      sung[row / scale] = { ...EMPTY, note: 97 };
+      if (part === 'vowels') sung[row / scale] = { ...EMPTY, note: 97 };
       pad[row / scale] = { ...EMPTY, note: 97 };
       PAD_ROOTS.forEach((root, bar) => {
         if (bar * 12 < row) pad[bar * 12 / scale] = { ...EMPTY, note: cellOf(root + singer.transpose), instrument: 1 };
@@ -119,7 +121,7 @@ export function buildSong() {
     format: 'devilbox-song', version: APP_VERSION,
     metadata: {
       id: 'robots-sing', name: NAME, author: 'DEViLBOX', createdAt: '2026-12-28T00:00:00.000Z', modifiedAt: '2026-12-28T00:00:00.000Z', version: '1.0.0',
-      description: 'Eight speech synths sing the first line of Daisy Bell (Harry Dacre, 1892), one after the other: first a vowel on every note, then the words carried over the notes.',
+      description: 'Eight speech synths sing the first line of Daisy Bell (Harry Dacre, 1892), one after the other: first a vowel on every note, then the words, one syllable a note.',
     },
     bpm: BPM, speed: 6, instruments,
     patterns, sequence: patterns.map((p) => p.id), patternOrder: patterns.map((_, i) => i),
