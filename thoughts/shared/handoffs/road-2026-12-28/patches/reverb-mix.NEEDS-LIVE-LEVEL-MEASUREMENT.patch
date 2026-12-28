@@ -1,0 +1,502 @@
+diff --git a/src/components/effects/editors/VintageEffectEditors.tsx b/src/components/effects/editors/VintageEffectEditors.tsx
+index a3f4032c5..d7f2c0d72 100644
+--- a/src/components/effects/editors/VintageEffectEditors.tsx
++++ b/src/components/effects/editors/VintageEffectEditors.tsx
+@@ -506,7 +506,7 @@ export const MVerbEditor: React.FC<VisualEffectEditorProps> = ({
+   const predelay = getParam(effect, 'predelay', 0.0);
+   const size = getParam(effect, 'size', 0.8);
+   const gain = getParam(effect, 'gain', 1.0);
+-  const mix = getParam(effect, 'mix', 0.4);
++  const mix = getParam(effect, 'mix', 1);
+   const earlyMix = getParam(effect, 'earlyMix', 0.5);
+   const { pre, post } = useEffectAnalyser(effect.id, 'waveform');
+ 
+@@ -620,7 +620,7 @@ export const SpringReverbEditor: React.FC<VisualEffectEditorProps> = ({
+   const decay = getParam(effect, 'decay', 0.6);
+   const damping = getParam(effect, 'damping', 0.4);
+   const tension = getParam(effect, 'tension', 0.5);
+-  const springMix = getParam(effect, 'mix', 0.35);
++  const springMix = getParam(effect, 'mix', 1);
+   const drip = getParam(effect, 'drip', 0.5);
+   const diffusion = getParam(effect, 'diffusion', 0.7);
+   const { pre, post } = useEffectAnalyser(effect.id, 'waveform');
+diff --git a/src/constants/fxPresets.ts b/src/constants/fxPresets.ts
+index 5622203af..d99a67489 100644
+--- a/src/constants/fxPresets.ts
++++ b/src/constants/fxPresets.ts
+@@ -291,13 +291,13 @@ export const FX_PRESETS: FxPreset[] = [
+     ] },
+   { name: 'Room Glue', description: 'Short plate reverb to glue the mix in a shared space', tags: ['Wide', 'Reverb'], gainCompensationDb: 3.2,
+     effects: [
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 15, parameters: { damping: 0.6, density: 0.5, bandwidth: 0.7, decay: 0.3, predelay: 0.0, size: 0.4, gain: 1.0, mix: 0.3, earlyMix: 0.7 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 15, parameters: { damping: 0.6, density: 0.5, bandwidth: 0.7, decay: 0.3, predelay: 0.0, size: 0.4, gain: 1.0, mix: 1, earlyMix: 0.7 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 2.5, attack: 0.01, release: 0.2 } },
+     ] },
+   { name: 'Immersive', description: 'Plate reverb + widener + chorus — large immersive soundstage', tags: ['Wide', 'Ambient'], gainCompensationDb: 4.6,
+     effects: [
+       { category: 'tonejs', type: 'Chorus', enabled: true, wet: 10, parameters: { frequency: 0.2, depth: 0.15 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 12, parameters: { damping: 0.5, density: 0.6, bandwidth: 0.6, decay: 0.4, predelay: 0.01, size: 0.6, gain: 1.0, mix: 0.35, earlyMix: 0.6 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 12, parameters: { damping: 0.5, density: 0.6, bandwidth: 0.6, decay: 0.4, predelay: 0.01, size: 0.6, gain: 1.0, mix: 1, earlyMix: 0.6 } },
+       { category: 'tonejs', type: 'StereoWidener', enabled: true, wet: 100, parameters: { width: 0.6 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 2, attack: 0.02, release: 0.25 } },
+     ] },
+@@ -402,12 +402,12 @@ export const FX_PRESETS: FxPreset[] = [
+   { name: 'Dub / Reggae', amigaCurve: 'amiga-bass-boost', description: 'Heavy subs + warm mids + spring tank', tags: ['Genre', 'Dub'], gainCompensationDb: 1.9,
+     effects: [
+       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 10.0, mid: -0.5, high: -0.5, lowFrequency: 70, highFrequency: 5000 } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 18, parameters: { decay: 0.3, damping: 0.5, tension: 0.4, mix: 0.25, drip: 0.2, diffusion: 0.6 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 18, parameters: { decay: 0.3, damping: 0.5, tension: 0.4, mix: 1, drip: 0.2, diffusion: 0.6 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -18, ratio: 3, attack: 0.01, release: 0.25 } },
+     ] },
+   { name: 'Ambient', description: 'Spacious plate + gentle compression — ethereal', tags: ['Genre', 'Ambient', 'Wide'], gainCompensationDb: 4.9,
+     effects: [
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.4, density: 0.7, bandwidth: 0.5, decay: 0.6, predelay: 0.04, size: 0.85, gain: 1.0, mix: 0.4, earlyMix: 0.4 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.4, density: 0.7, bandwidth: 0.5, decay: 0.6, predelay: 0.04, size: 0.85, gain: 1.0, mix: 1, earlyMix: 0.4 } },
+       { category: 'tonejs', type: 'StereoWidener', enabled: true, wet: 100, parameters: { width: 0.6 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -20, ratio: 2, attack: 0.03, release: 0.4 } },
+     ] },
+@@ -458,7 +458,7 @@ export const FX_PRESETS: FxPreset[] = [
+     effects: [
+       // A big room: 2026-09-30 "big room fx preset does not sound like a big room at all".
+       // It ran wet 12 with MVerb's own mix at 0.35 - about 4 % reverb, short decay.
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 25, parameters: { damping: 0.5, density: 0.6, bandwidth: 0.7, decay: 0.6, predelay: 0.02, size: 0.8, gain: 1.0, mix: 1.0, earlyMix: 0.6 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 25, parameters: { damping: 0.5, density: 0.6, bandwidth: 0.7, decay: 0.6, predelay: 0.02, size: 0.8, gain: 1.0, mix: 1, earlyMix: 0.6 } },
+       { category: 'tonejs', type: 'StereoWidener', enabled: true, wet: 100, parameters: { width: 0.6 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -22, ratio: 4, attack: 0.005, release: 0.12, knee: 8 } },
+       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 2.0, mid: -0.5, high: 1.5 } },
+@@ -521,11 +521,11 @@ export const FX_PRESETS: FxPreset[] = [
+   // ═══ SPACE ═══
+   { name: 'Small Room', description: 'Tight early reflections — drums, percussion', tags: ['Space', 'Reverb'], gainCompensationDb: 1.7,
+     effects: [
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 30, parameters: { damping: 0.7, density: 0.4, bandwidth: 0.8, decay: 0.2, predelay: 0.0, size: 0.25, gain: 1.0, mix: 0.4, earlyMix: 0.8 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 30, parameters: { damping: 0.7, density: 0.4, bandwidth: 0.8, decay: 0.2, predelay: 0.0, size: 0.25, gain: 1.0, mix: 1, earlyMix: 0.8 } },
+     ] },
+   { name: 'Plate Shimmer', description: 'Lush plate reverb — pads and vocals', tags: ['Space', 'Reverb'], gainCompensationDb: 2.2,
+     effects: [
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 45, parameters: { damping: 0.3, density: 0.8, bandwidth: 0.6, decay: 0.75, predelay: 0.02, size: 0.9, gain: 1.0, mix: 0.5, earlyMix: 0.3 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 45, parameters: { damping: 0.3, density: 0.8, bandwidth: 0.6, decay: 0.75, predelay: 0.02, size: 0.9, gain: 1.0, mix: 1, earlyMix: 0.3 } },
+     ] },
+   { name: 'Cathedral', description: 'Massive reverb — epic, cavernous sound', tags: ['Space', 'Reverb'], gainCompensationDb: -1.5,
+     effects: [
+@@ -534,7 +534,7 @@ export const FX_PRESETS: FxPreset[] = [
+     ] },
+   { name: 'Spring Tank', description: 'Classic dub spring reverb — metallic drip', tags: ['Space', 'Dub', 'Dub Reverb', 'Reverb'], gainCompensationDb: 3.1,
+     effects: [
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 50, parameters: { decay: 0.6, damping: 0.35, tension: 0.5, mix: 0.4, drip: 0.7, diffusion: 0.6 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 50, parameters: { decay: 0.6, damping: 0.35, tension: 0.5, mix: 1, drip: 0.7, diffusion: 0.6 } },
+     ] },
+   { name: 'Ping Pong Hall', description: 'Stereo bouncing delay + reverb — big stereo', tags: ['Space', 'Delay', 'Wide'], gainCompensationDb: 1.2,
+     effects: [
+@@ -547,23 +547,23 @@ export const FX_PRESETS: FxPreset[] = [
+     ] },
+   { name: 'Dark Plate', description: 'Dense, dark plate reverb — darkwave', tags: ['Space', 'Reverb'], gainCompensationDb: 2.6,
+     effects: [
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 50, parameters: { damping: 0.8, density: 0.7, bandwidth: 0.3, decay: 0.85, predelay: 0.02, size: 0.9, gain: 1.0, mix: 1.0, earlyMix: 0.3 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 50, parameters: { damping: 0.8, density: 0.7, bandwidth: 0.3, decay: 0.85, predelay: 0.02, size: 0.9, gain: 1.0, mix: 1, earlyMix: 0.3 } },
+     ] },
+   { name: 'Tight Room', description: 'Short natural room — drums, percussion', tags: ['Space', 'Reverb', 'Drums'], gainCompensationDb: 2,
+     effects: [
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 40, parameters: { damping: 0.6, density: 0.4, bandwidth: 0.7, decay: 0.3, predelay: 0.0, size: 0.3, gain: 1.0, mix: 1.0, earlyMix: 0.7 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 40, parameters: { damping: 0.6, density: 0.4, bandwidth: 0.7, decay: 0.3, predelay: 0.0, size: 0.3, gain: 1.0, mix: 1, earlyMix: 0.7 } },
+     ] },
+   { name: 'Spacey Delay', description: 'SpaceyDelayer multi-tap shimmer — celestial trails', tags: ['Space', 'Delay'], gainCompensationDb: 4,
+     effects: [
+       { category: 'tonejs', type: 'SpaceyDelayer', enabled: true, wet: 45, parameters: { firstTap: 400, tapSize: 150, feedback: 55, multiTap: 1, tapeFilter: 0 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.3, density: 0.7, bandwidth: 0.5, decay: 0.6, predelay: 0.04, size: 0.7, gain: 1.0, mix: 0.35, earlyMix: 0.3 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.3, density: 0.7, bandwidth: 0.5, decay: 0.6, predelay: 0.04, size: 0.7, gain: 1.0, mix: 1, earlyMix: 0.3 } },
+     ] },
+ 
+   // ═══ DUB ═══
+   { name: 'Dub Siren Echo', description: 'Space Echo + spring — classic dub siren', tags: ['Dub', 'Dub Siren', 'Dub Echo', 'Delay'], gainCompensationDb: 6.3,
+     effects: [
+       { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 50, parameters: { mode: 4, rate: 300, intensity: 0.65, echoVolume: 0.85, reverbVolume: 0.25, bpmSync: 1, syncDivision: '1/4' } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.4, tension: 0.45, mix: 0.35, drip: 0.6, diffusion: 0.7 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.4, tension: 0.45, mix: 1, drip: 0.6, diffusion: 0.7 } },
+     ] },
+   { name: 'King Tubby Filter', description: 'Resonant dub filter + echo — dramatic sweeps', tags: ['Dub', 'Dub Filter', 'Creative'],
+     effects: [
+@@ -581,7 +581,7 @@ export const FX_PRESETS: FxPreset[] = [
+     ] },
+   { name: 'Dub Chamber', description: 'Spring reverb + tape echo — classic dub send', tags: ['Dub', 'Dub Reverb', 'Dub Echo', 'Reverb', 'Delay'], gainCompensationDb: 6.2,
+     effects: [
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 60, parameters: { decay: 0.65, damping: 0.45, tension: 0.5, mix: 1.0, drip: 0.5, diffusion: 0.65 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 60, parameters: { decay: 0.65, damping: 0.45, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.65 } },
+       { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 40, parameters: { mode: 2, rate: 300, intensity: 0.5, echoVolume: 0.7, reverbVolume: 0.2, bass: 0.6, treble: 0.4 } },
+     ] },
+   { name: 'Aelapse Dub', description: 'Tape delay + spring reverb combo — the Aelapse dub machine', tags: ['Dub', 'Dub Echo', 'Dub Reverb', 'Delay', 'Creative'], gainCompensationDb: 1.5,
+@@ -731,7 +731,7 @@ export const FX_PRESETS: FxPreset[] = [
+   { name: 'Frozen', description: 'Plate + pitch shift + delay — glacial, crystalline', tags: ['Ambient', 'Texture'], gainCompensationDb: 2.1,
+     effects: [
+       { category: 'tonejs', type: 'PitchShift', enabled: true, wet: 20, parameters: { pitch: 12, windowSize: 0.1, delayTime: 0, feedback: 0.1 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 60, parameters: { damping: 0.2, density: 0.9, bandwidth: 0.4, decay: 0.9, predelay: 0.05, size: 1.0, gain: 1.0, mix: 0.5, earlyMix: 0.2 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 60, parameters: { damping: 0.2, density: 0.9, bandwidth: 0.4, decay: 0.9, predelay: 0.05, size: 1.0, gain: 1.0, mix: 1, earlyMix: 0.2 } },
+       { category: 'tonejs', type: 'FeedbackDelay', enabled: true, wet: 25, parameters: { time: 0.5, feedback: 0.55 } },
+     ] },
+   { name: '*Wave Landscape', description: 'Shimmer + ambient delay — complete *wave bus', tags: ['Ambient', 'Genre'], gainCompensationDb: 3.8,
+@@ -755,7 +755,7 @@ export const FX_PRESETS: FxPreset[] = [
+   { name: 'Haunted', description: 'Pitch shift down + spring + distortion — horror', tags: ['Texture', 'Creative'], gainCompensationDb: 1,
+     effects: [
+       { category: 'tonejs', type: 'PitchShift', enabled: true, wet: 30, parameters: { pitch: -5, windowSize: 0.08, delayTime: 0.05, feedback: 0.2 } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.3, tension: 0.6, mix: 0.4, drip: 0.8, diffusion: 0.5 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.3, tension: 0.6, mix: 1, drip: 0.8, diffusion: 0.5 } },
+       { category: 'tonejs', type: 'Distortion', enabled: true, wet: 15, parameters: { drive: 0.2 } },
+     ] },
+   { name: 'Cosmic', description: 'Frequency shifter + delay + reverb — alien', tags: ['Texture', 'Creative'], gainCompensationDb: 1.2,
+@@ -885,7 +885,7 @@ export const FX_PRESETS: FxPreset[] = [
+   { name: 'Clean Fender', description: 'Princeton clean — sparkling tube shimmer', tags: ['Amp', 'Guitar'], gainCompensationDb: 8.3,
+     effects: [
+       { category: 'neural', type: 'Neural', enabled: true, wet: 80, neuralModelIndex: 14, parameters: { drive: 25, level: 85, presence: 55 } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.4, damping: 0.5, tension: 0.4, mix: 0.3, drip: 0.3, diffusion: 0.6 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.4, damping: 0.5, tension: 0.4, mix: 1, drip: 0.3, diffusion: 0.6 } },
+     ] },
+   { name: 'Crunch Marshall', description: 'Blackstar HT40 clean driven — British crunch', tags: ['Amp', 'Guitar'],
+     effects: [
+@@ -901,7 +901,7 @@ export const FX_PRESETS: FxPreset[] = [
+     effects: [
+       { category: 'neural', type: 'Neural', enabled: true, wet: 85, neuralModelIndex: 15, parameters: { drive: 65, level: 80, presence: 50 } },
+       { category: 'tonejs', type: 'FeedbackDelay', enabled: true, wet: 20, parameters: { time: 0.35, feedback: 0.3 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.4, density: 0.6, bandwidth: 0.6, decay: 0.4, predelay: 0.02, size: 0.5, gain: 1.0, mix: 0.35, earlyMix: 0.5 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.4, density: 0.6, bandwidth: 0.6, decay: 0.4, predelay: 0.02, size: 0.5, gain: 1.0, mix: 1, earlyMix: 0.5 } },
+     ] },
+   { name: 'Sovtek Doom', description: 'Sovtek 50 + DOD — massive Russian tube doom', tags: ['Amp', 'Guitar', 'Loud'],
+     effects: [
+@@ -912,13 +912,13 @@ export const FX_PRESETS: FxPreset[] = [
+     effects: [
+       { category: 'neural', type: 'Neural', enabled: true, wet: 60, neuralModelIndex: 23, parameters: { drive: 10, level: 70, presence: 35 } },
+       { category: 'tonejs', type: 'Chorus', enabled: true, wet: 15, parameters: { frequency: 0.3, depth: 0.2 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 30, parameters: { damping: 0.3, density: 0.7, bandwidth: 0.5, decay: 0.5, predelay: 0.03, size: 0.6, gain: 1.0, mix: 0.4, earlyMix: 0.4 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 30, parameters: { damping: 0.3, density: 0.7, bandwidth: 0.5, decay: 0.5, predelay: 0.03, size: 0.6, gain: 1.0, mix: 1, earlyMix: 0.4 } },
+     ] },
+   { name: 'El Coyote Blues', description: 'El Coyote crunch + spring + tremolo — desert blues', tags: ['Amp', 'Guitar'], gainCompensationDb: 1.3,
+     effects: [
+       { category: 'neural', type: 'Neural', enabled: true, wet: 80, neuralModelIndex: 31, parameters: { drive: 45, level: 85, presence: 50 } },
+       { category: 'tonejs', type: 'Tremolo', enabled: true, wet: 25, parameters: { frequency: 4, depth: 0.4 } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.4, tension: 0.5, mix: 0.3, drip: 0.5, diffusion: 0.6 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.6 } },
+     ] },
+ 
+   // ═══ GUITAR ═══
+@@ -931,7 +931,7 @@ export const FX_PRESETS: FxPreset[] = [
+   { name: 'TS9 + Spring', description: 'Tube Screamer + spring — blues/rock pedalboard', tags: ['Guitar'], gainCompensationDb: 3.4,
+     effects: [
+       { category: 'neural', type: 'Neural', enabled: true, wet: 70, neuralModelIndex: 0, parameters: { drive: 50, tone: 55, level: 85 } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.5, damping: 0.4, tension: 0.5, mix: 0.35, drip: 0.5, diffusion: 0.6 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.5, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.6 } },
+     ] },
+   { name: 'Big Muff Doom', description: 'Big Muff V6 + massive reverb — fuzzy doom', tags: ['Guitar', 'Loud'], gainCompensationDb: -1.2,
+     effects: [
+@@ -1007,7 +1007,7 @@ export const FX_PRESETS: FxPreset[] = [
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 3.5, attack: 0.008, release: 0.18 } },
+       // Echo repeats keep their bass (bass +8) and lose treble, and the sub EQ sits last so it lifts the repeats and the spring too.
+       { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 45, parameters: { mode: 4, rate: 300, intensity: 0.5, echoVolume: 0.7, reverbVolume: 0.2, bass: 8, treble: -8, bpmSync: 1, syncDivision: '1/4' } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.7, damping: 0.45, tension: 0.45, mix: 0.5, drip: 0.5, diffusion: 0.6 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.7, damping: 0.45, tension: 0.45, mix: 1, drip: 0.5, diffusion: 0.6 } },
+       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 12.0, mid: -3.0, high: -4.0, lowFrequency: 60, highFrequency: 5000 } },
+     ] },
+   { name: 'Amiga Multiband', amigaCurve: 'amiga-sub-air', description: 'Multiband control — tighten lows, scoop mids, open highs', tags: ['Amiga', 'Compression', 'Loud'], gainCompensationDb: -4.9,
+@@ -1023,7 +1023,7 @@ export const FX_PRESETS: FxPreset[] = [
+       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 7, mid: 1.5, high: 0.5, lowFrequency: 90, highFrequency: 5000 } },
+       { category: 'wasm', type: 'Exciter', enabled: true, wet: 100, parameters: { frequency: 6000, amount: 0.5, blend: 0.45, ceil: 16000 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 2.5, attack: 0.015, release: 0.25 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 10, parameters: { damping: 0.5, density: 0.5, bandwidth: 0.7, decay: 0.25, predelay: 0.0, size: 0.35, gain: 1.0, mix: 0.3, earlyMix: 0.7 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 10, parameters: { damping: 0.5, density: 0.5, bandwidth: 0.7, decay: 0.25, predelay: 0.0, size: 0.35, gain: 1.0, mix: 1, earlyMix: 0.7 } },
+     ] },
+   { name: 'Paula Sings', amigaCurve: 'amiga-sub-air', description: '8-bit made gorgeous — fat low end, air restoration, tape warmth, space', tags: ['Amiga', 'Warm', 'Bass'], gainCompensationDb: 2.3,
+     effects: [
+@@ -1032,7 +1032,7 @@ export const FX_PRESETS: FxPreset[] = [
+       { category: 'wasm', type: 'Exciter', enabled: true, wet: 100, parameters: { frequency: 5500, amount: 0.35, blend: 0.3, ceil: 16000 } },
+       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 18, parameters: { drive: 20, tone: 12000 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -18, ratio: 2.5, attack: 0.01, release: 0.2 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 15, parameters: { damping: 0.4, density: 0.6, bandwidth: 0.6, decay: 0.35, predelay: 0.015, size: 0.45, gain: 1.0, mix: 0.35, earlyMix: 0.6 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 15, parameters: { damping: 0.4, density: 0.6, bandwidth: 0.6, decay: 0.35, predelay: 0.015, size: 0.45, gain: 1.0, mix: 1, earlyMix: 0.6 } },
+     ] },
+   { name: 'Retro Arcade', description: 'Bass-heavy punchy chip — transient snap, mid-presence, energetic', tags: ['Amiga', 'Loud', 'Bass'], gainCompensationDb: -5.4,
+     effects: [
+@@ -1069,14 +1069,14 @@ export const FX_PRESETS: FxPreset[] = [
+     effects: [
+       { category: 'neural', type: 'Neural', enabled: true, wet: 45, neuralModelIndex: 12, parameters: { drive: 50, level: 80, presence: 55 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -14, ratio: 4, attack: 0.003, release: 0.1 } },
+-      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.45, damping: 0.4, tension: 0.5, mix: 0.3, drip: 0.4, diffusion: 0.6 } },
++      { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.45, damping: 0.4, tension: 0.5, mix: 1, drip: 0.4, diffusion: 0.6 } },
+       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 2.0, mid: 0.5, high: 0.5 } },
+     ] },
+   { name: 'SID Stadium', description: 'Epic SID — massive plate reverb, wide stereo, arena compression', tags: ['C64', 'Wide', 'Space'], gainCompensationDb: 5.2,
+     effects: [
+       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 2.0, mid: 0.5, high: 1.5 } },
+       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -24, ratio: 3.5, attack: 0.008, release: 0.18, knee: 8 } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.35, density: 0.7, bandwidth: 0.6, decay: 0.55, predelay: 0.03, size: 0.8, gain: 1.0, mix: 0.4, earlyMix: 0.4 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.35, density: 0.7, bandwidth: 0.6, decay: 0.55, predelay: 0.03, size: 0.8, gain: 1.0, mix: 1, earlyMix: 0.4 } },
+       { category: 'tonejs', type: 'StereoWidener', enabled: true, wet: 100, parameters: { width: 0.65 } },
+     ] },
+   { name: 'SID Bass Machine', amigaCurve: 'amiga-bass-boost', description: 'SID bass made to pound — sub enhancement, saturation, tight compression', tags: ['C64', 'Bass', 'Loud'], gainCompensationDb: -3.4,
+@@ -1090,7 +1090,7 @@ export const FX_PRESETS: FxPreset[] = [
+     effects: [
+       { category: 'tonejs', type: 'BiPhase', enabled: true, wet: 30, parameters: { rateA: 0.25, depthA: 0.7, rateB: 2.5, depthB: 0.5, feedback: 0.45, routing: 0 } },
+       { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 30, parameters: { mode: 3, rate: 350, intensity: 0.5, echoVolume: 0.75, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/4d' } },
+-      { category: 'wasm', type: 'MVerb', enabled: true, wet: 18, parameters: { damping: 0.35, density: 0.6, bandwidth: 0.5, decay: 0.5, predelay: 0.025, size: 0.65, gain: 1.0, mix: 0.35, earlyMix: 0.4 } },
++      { category: 'wasm', type: 'MVerb', enabled: true, wet: 18, parameters: { damping: 0.35, density: 0.6, bandwidth: 0.5, decay: 0.5, predelay: 0.025, size: 0.65, gain: 1.0, mix: 1, earlyMix: 0.4 } },
+       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 2, mid: 0, high: 1 } },
+     ] },
+   { name: 'SID Raw Power', amigaCurve: 'amiga-bass-boost', description: 'Minimal SID authority — bass boost, hard compression, no frills', tags: ['C64', 'Loud', 'Compression'], gainCompensationDb: -1.8,
+diff --git a/src/constants/sampleFxPresets.ts b/src/constants/sampleFxPresets.ts
+index 14df6589e..eeea430e6 100644
+--- a/src/constants/sampleFxPresets.ts
++++ b/src/constants/sampleFxPresets.ts
+@@ -26,7 +26,7 @@ const DUB_PLATE_SPECIAL: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 3, mid: -2, high: -1.5 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 40, parameters: { drive: 35, frequency: 1600 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.35, tension: 0.45, mix: 0.35, drip: 0.6, diffusion: 0.7 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.35, tension: 0.45, mix: 1, drip: 0.6, diffusion: 0.7 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 35, parameters: { mode: 4, rate: 300, intensity: 0.25, echoVolume: 0.4, reverbVolume: 0.15, bpmSync: 1, syncDivision: '1/4' } },
+   ],
+ };
+@@ -37,7 +37,7 @@ const KING_TUBBYS: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4, mid: -3, high: -2 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 50, parameters: { drive: 45, frequency: 1200 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.3, tension: 0.4, mix: 0.45, drip: 0.65, diffusion: 0.8 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.3, tension: 0.4, mix: 1, drip: 0.65, diffusion: 0.8 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 45, parameters: { mode: 4, rate: 350, intensity: 0.3, echoVolume: 0.45, reverbVolume: 0.25, bpmSync: 1, syncDivision: '1/4' } },
+   ],
+ };
+@@ -48,7 +48,7 @@ const SCIENTIST_DUB: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 3.5, mid: -1.5, high: -1 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 35, parameters: { drive: 30, frequency: 2000 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.65, damping: 0.25, tension: 0.5, mix: 0.4, drip: 0.55, diffusion: 0.75 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.65, damping: 0.25, tension: 0.5, mix: 1, drip: 0.55, diffusion: 0.75 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 40, parameters: { mode: 3, rate: 250, intensity: 0.25, echoVolume: 0.4, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/8' } },
+     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -10, ratio: 6, attack: 0.003, release: 0.05 } },
+   ],
+@@ -60,7 +60,7 @@ const LEE_PERRY_BLACK_ARK: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 5, mid: -4, high: -3 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 60, parameters: { drive: 55, frequency: 1000 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 45, parameters: { decay: 0.8, damping: 0.2, tension: 0.35, mix: 0.5, drip: 0.7, diffusion: 0.85 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 45, parameters: { decay: 0.8, damping: 0.2, tension: 0.35, mix: 1, drip: 0.7, diffusion: 0.85 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 50, parameters: { mode: 4, rate: 400, intensity: 0.3, echoVolume: 0.45, reverbVolume: 0.3, bpmSync: 1, syncDivision: '1/4' } },
+   ],
+ };
+@@ -71,7 +71,7 @@ const REGGAE_SOUNDSYSTEM: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4, mid: -2, high: -2 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 45, parameters: { drive: 40, frequency: 1400 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.4, tension: 0.5, mix: 0.35, drip: 0.55, diffusion: 0.7 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.4, tension: 0.5, mix: 1, drip: 0.55, diffusion: 0.7 } },
+     // intensity 0.45 at rate 300ms → ~2s tail (tail stays below -40 dB within ~2s).
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 35, parameters: { mode: 4, rate: 300, intensity: 0.45, echoVolume: 0.45, reverbVolume: 0.15, bpmSync: 1, syncDivision: '1/4' } },
+   ],
+@@ -87,7 +87,7 @@ const TAPE_ECHO_DUB: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 45, parameters: { drive: 40, frequency: 1400 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 55, parameters: { mode: 4, rate: 280, intensity: 0.3, echoVolume: 0.45, reverbVolume: 0.1, bpmSync: 1, syncDivision: '1/4' } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.4, damping: 0.4, tension: 0.5, mix: 0.25, drip: 0.45, diffusion: 0.6 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.4, damping: 0.4, tension: 0.5, mix: 1, drip: 0.45, diffusion: 0.6 } },
+   ],
+ };
+ 
+@@ -107,7 +107,7 @@ const DUB_SIREN_ECHO: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 50, parameters: { drive: 50, frequency: 1600 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 60, parameters: { mode: 4, rate: 350, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/4' } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.45, mix: 0.35, drip: 0.6, diffusion: 0.7 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.45, mix: 1, drip: 0.6, diffusion: 0.7 } },
+   ],
+ };
+ 
+@@ -116,7 +116,7 @@ const INFINITE_ECHO: SampleFxPreset = {
+   category: 'Echo Chamber',
+   effects: [
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 65, parameters: { mode: 4, rate: 400, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.3, bpmSync: 1, syncDivision: '1/4' } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.75, damping: 0.2, tension: 0.4, mix: 0.4, drip: 0.5, diffusion: 0.8 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.75, damping: 0.2, tension: 0.4, mix: 1, drip: 0.5, diffusion: 0.8 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 40, parameters: { drive: 35, frequency: 1200 } },
+   ],
+ };
+@@ -131,7 +131,7 @@ const VINYL_DUB: SampleFxPreset = {
+   effects: [
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 2, mid: -1, high: -4 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 60, parameters: { drive: 55, frequency: 800 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.45, tension: 0.5, mix: 0.3, drip: 0.4, diffusion: 0.6 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.45, tension: 0.5, mix: 1, drip: 0.4, diffusion: 0.6 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 30, parameters: { mode: 3, rate: 300, intensity: 0.2, echoVolume: 0.35, reverbVolume: 0.15, bpmSync: 1, syncDivision: '1/4' } },
+   ],
+ };
+@@ -143,7 +143,7 @@ const ROOTS_RIDDIM: SampleFxPreset = {
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4.5, mid: -2, high: -2.5 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 55, parameters: { drive: 50, frequency: 1000 } },
+     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -12, ratio: 8, attack: 0.005, release: 0.06 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.45, damping: 0.4, tension: 0.5, mix: 0.25, drip: 0.5, diffusion: 0.65 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.45, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.65 } },
+   ],
+ };
+ 
+@@ -165,7 +165,7 @@ const SOUND_SYSTEM_BASS: SampleFxPreset = {
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 6, mid: -3, high: -4 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 50, parameters: { drive: 45, frequency: 600 } },
+     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -6, ratio: 12, attack: 0.001, release: 0.03 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.35, damping: 0.5, tension: 0.55, mix: 0.2, drip: 0.3, diffusion: 0.5 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.35, damping: 0.5, tension: 0.55, mix: 1, drip: 0.3, diffusion: 0.5 } },
+   ],
+ };
+ 
+@@ -187,7 +187,7 @@ const TIGHT_ROOM: SampleFxPreset = {
+   name: 'Tight Room',
+   category: 'Clean & Punchy',
+   effects: [
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.25, damping: 0.5, tension: 0.6, mix: 0.2, drip: 0.3, diffusion: 0.5 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.25, damping: 0.5, tension: 0.6, mix: 1, drip: 0.3, diffusion: 0.5 } },
+     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -12, ratio: 4, attack: 0.003, release: 0.06 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 20, parameters: { drive: 15, frequency: 2400 } },
+   ],
+@@ -198,7 +198,7 @@ const NATURAL_VERB: SampleFxPreset = {
+   category: 'Clean & Punchy',
+   effects: [
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 1, mid: 0, high: -0.5 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.35, tension: 0.5, mix: 0.3, drip: 0.45, diffusion: 0.65 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.35, tension: 0.5, mix: 1, drip: 0.45, diffusion: 0.65 } },
+   ],
+ };
+ 
+@@ -213,7 +213,7 @@ const SOUND_CLASH: SampleFxPreset = {
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 5, mid: -2, high: 1 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 70, parameters: { drive: 65, frequency: 1400 } },
+     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -6, ratio: 12, attack: 0.001, release: 0.03 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.2, tension: 0.35, mix: 0.45, drip: 0.7, diffusion: 0.8 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.2, tension: 0.35, mix: 1, drip: 0.7, diffusion: 0.8 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 50, parameters: { mode: 4, rate: 350, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.25, bpmSync: 1, syncDivision: '1/4' } },
+   ],
+ };
+@@ -225,7 +225,7 @@ const EARTHQUAKE_BASS: SampleFxPreset = {
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 8, mid: -5, high: -6 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 70, parameters: { drive: 60, frequency: 500 } },
+     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -4, ratio: 14, attack: 0.001, release: 0.02 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.4, mix: 0.35, drip: 0.5, diffusion: 0.7 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.4, mix: 1, drip: 0.5, diffusion: 0.7 } },
+   ],
+ };
+ 
+@@ -234,7 +234,7 @@ const DUB_DESTROYER: SampleFxPreset = {
+   category: 'Extreme FX',
+   effects: [
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 80, parameters: { drive: 75, frequency: 1000 } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 50, parameters: { decay: 0.85, damping: 0.15, tension: 0.3, mix: 0.55, drip: 0.75, diffusion: 0.9 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 50, parameters: { decay: 0.85, damping: 0.15, tension: 0.3, mix: 1, drip: 0.75, diffusion: 0.9 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 60, parameters: { mode: 4, rate: 450, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.35, bpmSync: 1, syncDivision: '1/4' } },
+     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -6, ratio: 10, attack: 0.001, release: 0.04 } },
+   ],
+@@ -247,7 +247,7 @@ const REWIND_MADNESS: SampleFxPreset = {
+     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4, mid: -1, high: 2 } },
+     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 55, parameters: { drive: 50, frequency: 1800 } },
+     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 55, parameters: { mode: 3, rate: 150, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/8' } },
+-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.55, damping: 0.3, tension: 0.45, mix: 0.4, drip: 0.6, diffusion: 0.7 } },
++    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.55, damping: 0.3, tension: 0.45, mix: 1, drip: 0.6, diffusion: 0.7 } },
+   ],
+ };
+ 
+diff --git a/src/constants/tb303Presets.ts b/src/constants/tb303Presets.ts
+index 29182e95b..84f1a5c0c 100644
+--- a/src/constants/tb303Presets.ts
++++ b/src/constants/tb303Presets.ts
+@@ -434,7 +434,7 @@ export const TB303_PRESETS: InstrumentPreset['config'][] = [
+         type: 'SpringReverb',
+         enabled: true,
+         wet: 25,
+-        parameters: { decay: 0.6, damping: 0.5, tension: 0.4, mix: 0.5, drip: 0.3 },
++        parameters: { decay: 0.6, damping: 0.5, tension: 0.4, mix: 1, drip: 0.3 },
+       },
+     ],
+     volume: 0,
+diff --git a/src/engine/automation/instrumentFxParams.json b/src/engine/automation/instrumentFxParams.json
+index 6b5fa30de..88daa7705 100644
+--- a/src/engine/automation/instrumentFxParams.json
++++ b/src/engine/automation/instrumentFxParams.json
+@@ -407,7 +407,7 @@
+     {"key":"predelay","label":"Pre-Delay","min":0,"max":1,"scale":"linear","unit":"","rest":0},
+     {"key":"earlyMix","label":"Early Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+     {"key":"gain","label":"Gain","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+-    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
++    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+     {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+   ],
+   "MadProfessorPlate": [
+@@ -727,7 +727,7 @@
+     {"key":"tension","label":"Tension","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+     {"key":"drip","label":"Drip","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
+     {"key":"diffusion","label":"Diffusion","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
+-    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.35},
++    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
+     {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
+   ],
+   "StereoWidener": [
+diff --git a/src/engine/effects/MVerbEffect.ts b/src/engine/effects/MVerbEffect.ts
+index 80ebcc537..ee2e52f0d 100644
+--- a/src/engine/effects/MVerbEffect.ts
++++ b/src/engine/effects/MVerbEffect.ts
+@@ -66,7 +66,7 @@ export class MVerbEffect extends Tone.ToneAudioNode {
+       predelay: options.predelay ?? 0.0,
+       size: options.size ?? 0.8,
+       gain: options.gain ?? 1.0,
+-      mix: options.mix ?? 0.4,
++      mix: options.mix ?? 1,
+       earlyMix: options.earlyMix ?? 0.5,
+       wet: options.wet ?? 1.0,
+     };
+diff --git a/src/engine/effects/SpringReverbEffect.ts b/src/engine/effects/SpringReverbEffect.ts
+index f4c6026fe..425b2d0f0 100644
+--- a/src/engine/effects/SpringReverbEffect.ts
++++ b/src/engine/effects/SpringReverbEffect.ts
+@@ -58,7 +58,7 @@ export class SpringReverbEffect extends Tone.ToneAudioNode {
+       decay: options.decay ?? 0.6,
+       damping: options.damping ?? 0.4,
+       tension: options.tension ?? 0.5,
+-      mix: options.mix ?? 0.35,
++      mix: options.mix ?? 1,
+       drip: options.drip ?? 0.5,
+       diffusion: options.diffusion ?? 0.7,
+       wet: options.wet ?? 1.0,
+diff --git a/src/engine/factories/effectDefaultParameters.ts b/src/engine/factories/effectDefaultParameters.ts
+index a6acd31c2..58fd74c01 100644
+--- a/src/engine/factories/effectDefaultParameters.ts
++++ b/src/engine/factories/effectDefaultParameters.ts
+@@ -70,7 +70,7 @@ switch (type) {
+   case 'MoogFilter':
+     return { cutoff: 1000, resonance: 10, drive: 1.0, model: 0, filterMode: 0 };
+   case 'MVerb':
+-    return { damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 0.4, earlyMix: 0.5 };
++    return { damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 1, earlyMix: 0.5 };
+   case 'MadProfessorPlate':
+     return { decay: 0.85, damping: 0.75, density: 0.80, predelay: 0.18, size: 0.70, hpfHz: 200, lpfHz: 5000 };
+   case 'DattorroPlate':
+@@ -78,7 +78,7 @@ switch (type) {
+   case 'Leslie':
+     return { speed: 0.0, hornRate: 6.8, drumRate: 5.9, hornDepth: 0.7, drumDepth: 0.5, doppler: 0.5, width: 0.8, acceleration: 0.5 };
+   case 'SpringReverb':
+-    return { decay: 0.6, damping: 0.4, tension: 0.5, mix: 0.35, drip: 0.5, diffusion: 0.7 };
++    return { decay: 0.6, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.7 };
+   case 'VinylNoise':
+     return { hiss: 50, dust: 58, age: 45, speed: 5.5,
+              riaa: 52, stylusResonance: 50, wornStylus: 28,
+diff --git a/src/engine/registry/effects/wasm.ts b/src/engine/registry/effects/wasm.ts
+index a0699d1e8..42128e0bc 100644
+--- a/src/engine/registry/effects/wasm.ts
++++ b/src/engine/registry/effects/wasm.ts
+@@ -60,7 +60,7 @@ const wasmEffects: EffectDescriptor[] = [
+         wet: c.wet / 100,
+       });
+     },
+-    getDefaultParameters: () => ({ damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 0.4, earlyMix: 0.5 }),
++    getDefaultParameters: () => ({ damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 1, earlyMix: 0.5 }),
+     presets: [
+       { name: 'Small Room', params: { decay: 0.3, size: 0.3, mix: 0.2, earlyMix: 0.7, predelay: 0.0 } },
+       { name: 'Concert Hall', params: { decay: 0.8, size: 0.9, mix: 0.35, earlyMix: 0.4, bandwidth: 0.7 } },
+@@ -103,7 +103,7 @@ const wasmEffects: EffectDescriptor[] = [
+         wet: c.wet / 100,
+       });
+     },
+-    getDefaultParameters: () => ({ decay: 0.6, damping: 0.4, tension: 0.5, mix: 0.35, drip: 0.5, diffusion: 0.7 }),
++    getDefaultParameters: () => ({ decay: 0.6, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.7 }),
+     presets: [
+       { name: 'Vintage Spring', params: { decay: 0.5, damping: 0.6, tension: 0.4, drip: 0.7, diffusion: 0.5 } },
+       { name: 'Surf', params: { decay: 0.8, damping: 0.2, tension: 0.7, drip: 0.9, mix: 0.5, diffusion: 0.8 } },
