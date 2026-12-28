@@ -1,0 +1,268 @@
+// @vitest-environment node
+/**
+ * "Robots Sing" (tools/build-robots-sing.ts) sings: every note of every pattern is rendered through the synth's own
+ * sound code and measured: pitch against the cell, the vowel held for the whole note, silence after the last key up,
+ * and the level of each synth. Owner, 2026-12-28: "i still see no robots singing only talking".
+ * The speech chips run their real worklet and wasm, Pink Trombone its real worklet, Sam and V2 Speech their own class on
+ * an offline Web Audio context, FormantSynth through Tone.Offline. The keys are sent as on one tracker row: key up
+ * of the last note, then the key down. The table is printed; thoughts/spot/reports/robots-sing-2026-12-28.md keeps it.
+ */
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+// Stores listen on window when they load; in node the real Web Audio makes the global object the window.
+// Tone looks for the Web Audio classes when it loads, so the real ones are there before any import
+await vi.hoisted(async () => {
+  (await import('@/test/audio/realWebAudio')).installRealWebAudio();
+  (globalThis as unknown as { addEventListener?: unknown }).addEventListener ??= () => {};
+});
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { realDelay } from '@/test/audio/realWebAudio';
+import { decompressProject } from '@/lib/projectCompression';
+import { ROOT, inlineWorkletImports, startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
+import { BPM, FILE, MELODY, SINGERS, VOWELS, buildSong } from '../../../../tools/build-robots-sing';
+
+const RATE = 48000, ROW = 15 / BPM, TAIL = 1.4;
+const g = globalThis as unknown as { __workletClock: number; __context?: unknown; currentTime?: number; sampleRate?: number; OfflineAudioContext: new (c: number, n: number, r: number) => Offline };
+interface Offline { currentTime: number; destination: unknown; suspend(t: number): Promise<void>; resume(): Promise<void>; startRendering(): Promise<{ getChannelData(c: number): Float32Array }> }
+vi.mock('@/utils/audio-context', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  // The offline context while Sam renders; else the clock of the chip worklets
+  getDevilboxAudioContext: () => (globalThis as unknown as { __context?: unknown }).__context ?? {
+    get currentTime() { return (globalThis as unknown as { __workletClock: number }).__workletClock; },
+    createGain: () => ({ connect: () => {}, gain: { value: 1 } }),
+  },
+}));
+
+type Instrument = { id: number; name: string; synthType: string; volume: number } & Record<string, unknown>;
+interface Key { at: number; midi: number; instrument: Instrument }
+interface Part { name: string; singer: string; words: boolean; keys: Key[]; end: number }
+const saved = JSON.parse(decompressProject(new Uint8Array(readFileSync(FILE)).buffer as ArrayBuffer)) as ReturnType<typeof buildSong>;
+const instruments = saved.instruments as unknown as Instrument[];
+/** The sung channel of every pattern as keys in seconds. */
+const PARTS: Part[] = saved.patterns.map((pattern) => {
+  const singer = SINGERS.find((s) => pattern.name.startsWith(`${s.name} `))!;
+  const channel = (pattern.channels as Array<{ name: string; rows: Array<{ note: number; instrument: number }> }>).find((c) => c.name === singer.name)!;
+  const keys: Key[] = [];
+  let end = 0;
+  channel.rows.forEach((cell, row) => {
+    if (cell.note === 97) end = row * ROW;
+    else if (cell.note) keys.push({ at: row * ROW, midi: cell.note + 11, instrument: instruments.find((i) => i.id === cell.instrument)! });
+  });
+  return { name: pattern.name, singer: singer.name, words: pattern.name.endsWith('words'), keys, end };
+});
+
+let mods: {
+  Tone: typeof import('tone');
+  createFormantSynth: typeof import('@engine/factories/CommunitySynthFactory')['createFormantSynth'];
+  getNormalizedVolume: typeof import('@engine/factories/volumeNormalization')['getNormalizedVolume'];
+  applyChipParameters: typeof import('@engine/registry/sdk/mame')['applyChipParameters'];
+  chips: Record<string, new () => { triggerAttack(n: number, t: number, v: number): void; releaseNote(n: number, t: number): void }>;
+  SAMSynth: typeof import('@engine/sam/SAMSynth')['SAMSynth'];
+  V2SpeechSynth: typeof import('@engine/v2/V2SpeechSynth')['V2SpeechSynth'];
+  PinkTromboneSynth: typeof import('@engine/pinktrombone/PinkTromboneSynth')['PinkTromboneSynth'];
+  PINK_TROMBONE_PRESETS: typeof import('@engine/pinktrombone/PinkTromboneSynth')['PINK_TROMBONE_PRESETS'];
+};
+beforeAll(async () => {
+  const { MAMEBaseSynth } = await import('@engine/mame/MAMEBaseSynth');
+  vi.spyOn(MAMEBaseSynth.prototype as unknown as { initSynth(): void }, 'initSynth').mockImplementation(() => {});
+  mods = {
+    Tone: await import('tone'),
+    ...(await import('@engine/factories/CommunitySynthFactory')),
+    ...(await import('@engine/factories/volumeNormalization')),
+    ...(await import('@engine/registry/sdk/mame')),
+    chips: {
+      Votrax: (await import('@engine/votrax/VotraxSynth')).VotraxSynth, MEA8000: (await import('@engine/mea8000/MEA8000Synth')).MEA8000Synth,
+      SP0250: (await import('@engine/sp0250/SP0250Synth')).SP0250Synth, TMS5220: (await import('@engine/tms5220/TMS5220Synth')).TMS5220Synth,
+    } as never,
+    ...(await import('@engine/sam/SAMSynth')),
+    ...(await import('@engine/v2/V2SpeechSynth')),
+    ...(await import('@engine/pinktrombone/PinkTromboneSynth')),
+  };
+}, 60000);
+
+const rms = (s: Float32Array) => Math.sqrt(s.reduce((sum, v) => sum + v * v, 0) / Math.max(1, s.length));
+const dB = (v: number) => 20 * Math.log10(Math.max(v, 1e-9));
+const WINDOW = 5000, LONGEST = 800;
+/** Hz by autocorrelation in the most periodic tenth of a second, 0 for silence: the reader of speechChipsSing.test.ts. */
+function pitch(sound: Float32Array, wanted: number): number {
+  let clearest = 0, hz = 0;
+  const from0 = Math.floor(RATE / wanted / 1.68), to = Math.min(LONGEST, Math.ceil(RATE / wanted * 1.68));
+  for (let from = 0; from + WINDOW <= sound.length; from += 1200) {
+    const raw = sound.subarray(from, from + WINDOW);
+    const mean = raw.reduce((sum, v) => sum + v, 0) / WINDOW;
+    const s = raw.map((v) => v - mean);
+    if (rms(s) < 1e-4) continue;
+    const match = (lag: number) => {
+      let both = 0, a = 0, b = 0;
+      for (let i = 0; i < WINDOW - LONGEST; i++) { both += s[i] * s[i + lag]; a += s[i] ** 2; b += s[i + lag] ** 2; }
+      return both / Math.sqrt(a * b || 1);
+    };
+    let best = 0, at = 0;
+    for (let lag = from0; lag <= to; lag++) { const m = match(lag); if (m > best) { best = m; at = lag; } }
+    if (best <= clearest) continue;
+    clearest = best;
+    hz = RATE / at * (match(Math.round(at / 2)) > best * 0.98 ? 2 : 1);
+  }
+  return hz;
+}
+
+/** The key ups and downs of a part in the order a tracker sends them. */
+const steps = (part: Part) => [...part.keys.map((key, n) => ({ at: key.at, up: part.keys[n - 1], down: key as Key | undefined })), { at: part.end, up: part.keys[part.keys.length - 1], down: undefined }];
+const frames = (part: Part) => Math.ceil((part.end + TAIL) * RATE / 128) * 128;
+
+async function renderChip(part: Part): Promise<Float32Array> {
+  const instrument = part.keys[0].instrument, chip = instrument.synthType.replace('MAME', '');
+  vi.useFakeTimers();
+  try {
+    g.__workletClock = 0;
+    const { proc, send } = await startWorklet('mame', chip, (js) => js.replaceAll('import.meta.url', '"file:///chip.js"'), chip, true);
+    const synth = Object.assign(new mods.chips[chip](), { _isReady: true, workletNode: { port: { postMessage: (m: unknown) => { void send(m); } } } });
+    mods.applyChipParameters(synth as never, instrument as never);
+    const sound = new Float32Array(frames(part)), todo = steps(part);
+    for (let i = 0; i < sound.length; i += 128) {
+      while (todo.length && todo[0].at <= i / RATE + 1e-6) {
+        const step = todo.shift()!;
+        if (step.up) synth.releaseNote(step.up.midi, g.__workletClock);
+        if (step.down) synth.triggerAttack(step.down.midi, g.__workletClock, 1);
+      }
+      vi.advanceTimersByTime(128 / 48);
+      await null; await null;
+      const out = stereoOutputs(1);
+      proc.process([], out);
+      sound.set(out[0][0], i);
+      g.__workletClock += 128 / RATE;
+    }
+    return sound;
+  } finally { vi.useRealTimers(); }
+}
+
+/** Sam and V2 Speech play a rendered buffer through a buffer source: the offline context stops at every key. */
+async function renderSam(part: Part): Promise<Float32Array> {
+  const context = new g.OfflineAudioContext(1, frames(part), RATE);
+  g.__context = context;
+  try {
+    const instrument = part.keys[0].instrument;
+    const synth = instrument.synthType === 'Sam' ? new mods.SAMSynth(instrument.sam as never) : new mods.V2SpeechSynth(instrument.v2Speech as never);
+    (synth.output as unknown as { connect(d: unknown): void }).connect(context.destination);
+    for (let i = 0; i < 200 && part.words && !(synth as unknown as { _buffer: unknown })._buffer; i++) await realDelay(25);
+    for (const step of steps(part)) {
+      const act = () => {
+        if (step.up) synth.releaseNote(step.up.midi, context.currentTime);
+        if (step.down) synth.triggerAttack(step.down.midi, context.currentTime, 1);
+      };
+      if (step.at === 0) act(); else void context.suspend(step.at).then(() => { act(); return context.resume(); });
+    }
+    return (await context.startRendering()).getChannelData(0).slice();
+  } finally { g.__context = undefined; }
+}
+
+interface Proc { port: { postMessage(m: unknown): void; onmessage(e: { data: unknown }): void }; process(i: unknown[], o: Float32Array[][], p: object): boolean }
+/** One worklet for each vowel instrument, summed. */
+async function renderThroat(part: Part): Promise<Float32Array> {
+  let seed = 1, frame = 0;
+  const random = vi.spyOn(Math, 'random').mockImplementation(() => (seed = seed * 48271 % 2147483647) / 2147483647);
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1); // the pitch drift is seeded from the clock
+  Object.defineProperty(g, 'currentTime', { get: () => frame / RATE, configurable: true });
+  g.sampleRate = RATE;
+  try {
+    let Processor!: new () => Proc;
+    new Function('AudioWorkletProcessor', 'registerProcessor', inlineWorkletImports(readFileSync(resolve(ROOT, 'public/pinktrombone/PinkTrombone.worklet.js'), 'utf8'), 'pinktrombone'))(
+      class { port = { postMessage: () => {}, onmessage: null }; }, (_n: string, cls: typeof Processor) => { Processor = cls; });
+    const sound = new Float32Array(frames(part));
+    for (const instrument of new Set(part.keys.map((k) => k.instrument))) {
+      const proc = new Processor();
+      const synth = Object.assign(Object.create(mods.PinkTromboneSynth.prototype), {
+        start: { isDone: true }, _workletNode: { port: { postMessage: (data: unknown) => { void proc.port.onmessage({ data }); } } }, _config: instrument.pinkTrombone,
+      }) as { _applyAllParams(): void } & Pick<InstanceType<typeof mods.PinkTromboneSynth>, 'triggerAttack' | 'releaseNote'>;
+      synth._applyAllParams();
+      const todo = steps(part), block = new Float32Array(128);
+      for (frame = 0; frame < sound.length; frame += 128) {
+        while (todo.length && todo[0].at <= frame / RATE + 1e-6) {
+          const step = todo.shift()!;
+          if (step.up?.instrument === instrument) synth.releaseNote(step.up.midi, frame / RATE);
+          if (step.down?.instrument === instrument) synth.triggerAttack(step.down.midi, frame / RATE, 1);
+        }
+        block.fill(0);
+        proc.process([], [[block, new Float32Array(128)]], {});
+        for (let i = 0; i < 128; i++) sound[frame + i] += block[i];
+      }
+    }
+    return sound;
+  } finally { random.mockRestore(); now.mockRestore(); delete g.currentTime; delete g.sampleRate; }
+}
+
+async function renderFormant(part: Part): Promise<Float32Array> {
+  const { Tone } = mods;
+  const buffer = await Tone.Offline(() => {
+    const synths = new Map<Instrument, { connect(d: unknown): void; triggerAttack(n: string, t: number, v: number): void; triggerRelease(n: string, t: number): void }>();
+    for (const step of steps(part)) {
+      const name = (key: Key) => Tone.Frequency(key.midi, 'midi').toNote();
+      if (step.up) synths.get(step.up.instrument)!.triggerRelease(name(step.up), 0.02 + step.at);
+      if (!step.down) continue;
+      if (!synths.has(step.down.instrument)) {
+        const synth = mods.createFormantSynth(step.down.instrument as never) as never as ReturnType<typeof synths.get> & object;
+        synth.connect(Tone.getDestination());
+        synths.set(step.down.instrument, synth);
+      }
+      synths.get(step.down.instrument)!.triggerAttack(name(step.down), 0.02 + step.at, 1);
+    }
+  }, frames(part) / RATE, 1, RATE);
+  return buffer.getChannelData(0).slice(Math.round(0.02 * RATE));
+}
+
+const table: string[] = ['| pattern | note | cell Hz | measured Hz | cents | sound in the note | lowest 50 ms against the middle one |', '|---|---|---|---|---|---|---|'];
+const totals: string[] = ['| pattern | level, dB RMS with the volume | volume | worst cents | notes held | 0.7 to 1.3 s after the key up |', '|---|---|---|---|---|---|'];
+const levels = new Map<string, number>();
+afterAll(() => { console.log(`\n${totals.join('\n')}\n\n${table.join('\n')}\n`); });
+
+it('is the song the builder makes, with a vowel on every note and no two neighbours alike', () => {
+  // The version is the build number of the checkout that wrote the file.
+  expect({ ...JSON.parse(JSON.stringify(buildSong())), version: saved.version }).toEqual(saved);
+  expect(PARTS.map((p) => p.name)).toEqual(SINGERS.flatMap((s) => [`${s.name} vowels`, ...(s.words ? [`${s.name} words`] : [])]));
+  for (const part of PARTS) expect(part.keys.length, part.name).toBe(MELODY.length);
+  expect(VOWELS.length).toBe(MELODY.length);
+  expect(MELODY.some(([, rows]) => rows * ROW >= 2)).toBe(true);
+});
+
+it('the mouths of the Pink Trombone vowels are the presets of the synth', () => {
+  for (const i of instruments.filter((x) => x.synthType === 'PinkTrombone')) {
+    const mouth = i.pinkTrombone as Record<string, unknown>;
+    expect(mouth, i.name).toMatchObject(mods.PINK_TROMBONE_PRESETS[mouth.preset as string]);
+  }
+});
+
+it.each(PARTS.map((p) => [p.name, p] as const))('%s: in tune, held, then silent', async (_name, part) => {
+  const type = part.keys[0].instrument.synthType;
+  const sound = type.startsWith('MAME') ? await renderChip(part) : type === 'PinkTrombone' ? await renderThroat(part) : type === 'FormantSynth' ? await renderFormant(part) : await renderSam(part);
+  // FormantSynth sets its own level from the instrument; the others get theirs from the engine
+  const level = dB(rms(sound.subarray(0, Math.round(part.end * RATE)))) + (type === 'FormantSynth' ? 0 : mods.getNormalizedVolume(type, part.keys[0].instrument.volume));
+  levels.set(part.name, level);
+  let worst = 0, held = 0;
+  part.keys.forEach((key, n) => {
+    const from = Math.round(key.at * RATE), to = Math.round((part.keys[n + 1]?.at ?? part.end) * RATE);
+    // The Speak & Spell chip sings above G-3 an octave down
+    const wanted = 440 * 2 ** (((type === 'MAMETMS5220' && key.midi > 55 ? key.midi - 12 : key.midi) - 69) / 12);
+    const hz = pitch(sound.subarray(from + Math.round(0.12 * RATE), to), wanted), cents = hz ? 1200 * Math.log2(hz / wanted) : NaN;
+    const chunks: number[] = [];
+    for (let i = from + 2400; i + 2400 <= to; i += 2400) chunks.push(rms(sound.subarray(i, i + 2400)));
+    const middle = [...chunks].sort((a, b) => a - b)[chunks.length >> 1], lowest = Math.min(...chunks);
+    const sounding = chunks.filter((c) => c > middle * 0.1 && c > 1e-4).length / chunks.length;
+    table.push(`| ${part.name} | ${n + 1} ${key.instrument.name.split(' ').pop()} | ${wanted.toFixed(1)} | ${hz.toFixed(1)} | ${cents.toFixed(0)} | ${Math.round(sounding * 100)} % | ${dB(lowest / (middle || 1e-9)).toFixed(1)} dB |`);
+    if (!(Math.abs(cents) <= Math.abs(worst))) worst = cents;
+    if (lowest > middle * 0.5 && middle > 1e-4) held++;
+    if (!part.words) {
+      // Pink Trombone lets its pitch drift by design, measured up to 53 cents
+      expect.soft(Math.abs(cents), `${part.name} note ${n + 1}: ${hz.toFixed(1)} Hz for ${wanted.toFixed(1)}`).toBeLessThan(type === 'PinkTrombone' ? 60 : 40);
+      expect.soft(lowest, `${part.name} note ${n + 1} is held to its end`).toBeGreaterThan(middle * 0.5);
+    }
+  });
+  const after = dB(rms(sound.subarray(Math.round((part.end + 0.7) * RATE), Math.round((part.end + 1.3) * RATE))) / rms(sound.subarray(0, Math.round(part.end * RATE))));
+  totals.push(`| ${part.name} | ${level.toFixed(1)} | ${part.keys[0].instrument.volume} | ${worst.toFixed(0)} | ${held} of ${part.keys.length} | ${after.toFixed(0)} dB |`);
+  expect.soft(after, `${part.name}: silent after the last key up`).toBeLessThan(-40);
+}, 240000);
+
+it('the synths are as loud as each other: within 2 dB', () => {
+  const heard = [...levels].filter(([name]) => name.endsWith('vowels')).map(([, level]) => level);
+  expect(heard.length).toBe(SINGERS.length);
+  expect(Math.max(...heard) - Math.min(...heard)).toBeLessThan(2);
+});
