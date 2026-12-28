@@ -45,16 +45,19 @@ import { S14001ASynth } from '../../s14001a/S14001ASynth';
 import { VLM5030Synth } from '../../vlm5030/VLM5030Synth';
 import { HC55516Synth } from '../../hc55516/HC55516Synth';
 
+// The speech chips (Votrax, MEA8000, SP0250, TMS5220, S14001A, VLM5030, HC55516) share one level with the other speech
+// synths, measured in speechVoicesShareALevel.test.ts. VLM5030 stays 1.6 dB under it (its peaks
+// reach full scale there), HC55516 1.5 dB (chipStartingSound.test.ts).
 const VOLUME_OFFSETS: Record<string, number> = {
   MAMEASC: 11, MAMEAstrocade: 18, MAMEC352: 17,
   MAMEES5503: 13.87, // 62 dB calibrated with the Volume knob at 1/255 of its range, minus those 48.13 dB
   MAMEICS2115: 35, MAMEK054539: 22, MAMEMEA8000: 12, MAMERF5C400: 21,
-  MAMESN76477: 5, MAMESNKWave: 8, MAMESP0250: 26, MAMETMS36XX: 6,
+  MAMESN76477: 5, MAMESNKWave: 8, MAMESP0250: 16, MAMETMS36XX: 6,
   MAMEMSM5232: 22,
   MAMETIA: 16, // measured in chipPresetsDiffer.test.ts: one key at C-4 reaches 0.43, as the SN76477 and TMS36XX do; 4 left it at 0.11
-  MAMETMS5220: 0, // the chip's own level: C-4 at -12 dB RMS, 37 put it 26 dB over full scale
+  MAMETMS5220: 5, // 37 put it 26 dB over full scale
   MAMETR707: 22, MAMEUPD931: 23, MAMEUPD933: 28,
-  MAMEVotrax: 20, MAMEYMF271: 15, MAMEYMOPQ: 19, MAMEVASynth: 11,
+  MAMEVotrax: 11, MAMEYMF271: 15, MAMEYMOPQ: 19, MAMEVASynth: 11,
   MAMECMI: 0,       // TBD — needs calibration once WASM is compiled
   MAMEFZPCM: 0,     // TBD
   MAMEPS1SPU: 21,   // measured in ps1spuRealEngine.test.ts: C-4 at -21.8 dB RMS, the other chips near -0.5 with their offsets
@@ -63,9 +66,9 @@ const VOLUME_OFFSETS: Record<string, number> = {
   MAMESWP00: 0,     // TBD
   MAMESWP20: 0,     // TBD
   MAMERolandGP: 19,  // measured in rolandGpRealEngine.test.ts with the local ROM: the starting sound, against the other chips
-  MAMES14001A: 4,
-  MAMEVLM5030: 34,
-  MAMEHC55516: 5,
+  MAMES14001A: 0,
+  MAMEVLM5030: 19,
+  MAMEHC55516: 10,
 };
 
 /**

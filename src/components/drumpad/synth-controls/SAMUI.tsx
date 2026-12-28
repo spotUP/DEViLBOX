@@ -146,6 +146,10 @@ export const SAMUI: React.FC<SAMUIProps> = ({ config, onChange }) => {
           <Toggle label="Sing Mode" hideLabel size="sm" value={sam?.singmode || false} onChange={(v) => onChange({ sam: { ...sam!, singmode: v } })} />
           <span className="text-xs">Sing Mode</span>
         </label>
+        <label className="flex items-center gap-1 text-sm text-text-primary cursor-pointer">
+          <Toggle label="One Syllable a Note" hideLabel size="sm" value={sam?.syllableMode || false} onChange={(v) => onChange({ sam: { ...sam!, syllableMode: v } })} />
+          <span className="text-xs">One Syllable a Note</span>
+        </label>
       </div>
 
       {/* Quick Tips */}

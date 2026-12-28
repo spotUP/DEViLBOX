@@ -70,6 +70,7 @@ beforeAll(async () => {
     ...(await import('@engine/factories/CommunitySynthFactory')),
     ...(await import('@engine/factories/volumeNormalization')),
     ...(await import('@engine/registry/sdk/mame')),
+    ...(await import('@engine/registry/sdk/misc')), // the offsets of Sam and V2 Speech: without it they count as 0 dB
     chips: {
       Votrax: (await import('@engine/votrax/VotraxSynth')).VotraxSynth, MEA8000: (await import('@engine/mea8000/MEA8000Synth')).MEA8000Synth,
       SP0250: (await import('@engine/sp0250/SP0250Synth')).SP0250Synth, TMS5220: (await import('@engine/tms5220/TMS5220Synth')).TMS5220Synth,

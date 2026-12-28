@@ -221,6 +221,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEMEA8000,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'syllable_mode', label: 'One Syllable a Note', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'HELLO WORLD', placeholder: 'Type text and press Speak' },
       { key: 'vowelSequence', label: 'Vowel Editor', group: 'Speech', type: 'vowelEditor', default: 0 },
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
@@ -354,6 +355,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetParameters: CHIP_PROGRAM_PARAMETERS.MAMESP0250,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'syllable_mode', label: 'One Syllable a Note', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'HELLO WORLD', placeholder: 'Type text and press Speak' },
       { key: 'vowelSequence', label: 'Vowel Editor', group: 'Speech', type: 'vowelEditor', default: 0 },
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
@@ -405,6 +407,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEVotrax,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'syllable_mode', label: 'One Syllable a Note', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'HELLO WORLD', placeholder: 'Type text and press Speak' },
       { key: 'vowelSequence', label: 'Vowel Editor', group: 'Speech', type: 'vowelEditor', default: 0 },
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
@@ -582,6 +585,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetParameters: CHIP_PROGRAM_PARAMETERS.MAMETMS5220,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'syllable_mode', label: 'One Syllable a Note', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'use_rom_words', label: 'Use ROM Words', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
       // Default ON: with it off, the voice knobs and Voice Presets are inaudible
       // on ROM words and imported recordings, which reads as "presets do nothing".

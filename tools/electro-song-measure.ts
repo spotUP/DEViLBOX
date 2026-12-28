@@ -131,11 +131,11 @@ export async function measured(label: string, song: Song, index: number, bassCha
   for (const [name, lane] of Object.entries(d.lanes)) lines.push(`  ${name.padEnd(12)} ${await figures(lane)}`);
   lines.push(`  ${'drum kit'.padEnd(12)} ${await figures(d.kit)}   dirt return against group ${Math.round(10 * (db(rms(d.parallel)) - db(rms(d.bus)))) / 10} dB`);
   const lowOf = async (x: Float32Array): Promise<number> => db(rms((await renderChain(FX_LOW, x))[0]));
-  const out = { lines, kitRms: db(rms(d.kit)), kitPeak: db(peak(d.kit)), kickLow: await lowOf(Object.values(d.lanes)[0]), bassRms: 0, bassLow: 0, mixPeak: db(peak(d.kit)), mixRms: db(rms(d.kit)) };
+  const out = { lines, kitRms: db(rms(d.kit)), kitPeak: db(peak(d.kit)), kickLow: await lowOf(Object.values(d.lanes)[0]), bassRms: 0, bassLow: 0, mixPeak: db(peak(d.kit)), mixRms: db(rms(d.kit)), /** The rendered pattern, mono. */ sound: d.kit };
   if (bassChannel === undefined) return out;
   const b = await bass(song, index, bassChannel), mix = added(d.kit, b);
   lines.push(`  ${'bass'.padEnd(12)} ${await figures(b)}`, `  ${'kit + bass'.padEnd(12)} ${await figures(mix)}`);
-  return { ...out, bassRms: db(rms(b)), bassLow: await lowOf(b), mixPeak: db(peak(mix)), mixRms: db(rms(mix)) };
+  return { ...out, bassRms: db(rms(b)), bassLow: await lowOf(b), mixPeak: db(peak(mix)), mixRms: db(rms(mix)), sound: mix };
 }
 export const readSong = (file: string): Song => JSON.parse(decompressProject(new Uint8Array(readFileSync(file)).buffer));
 export const OWN = FILE, TWIN = path.join(path.dirname(FILE), '303-dirty', 'Twin Solder (Dirty).dbx');

@@ -103,6 +103,9 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
           <div className="mt-2 flex">
             <Toggle label="Sing" value={config.singMode ?? true} onChange={(v) => pushConfig({ ...configRef.current, singMode: v })} size="sm" />
           </div>
+          <div className="mt-2 flex">
+            <Toggle label="One Syllable a Note" value={config.syllableMode ?? false} onChange={(v) => pushConfig({ ...configRef.current, syllableMode: v })} size="sm" />
+          </div>
         </div>
 
         {/* Glottis controls */}

@@ -4,6 +4,7 @@
  * test instrument is configured exactly like one the user just switched.
  */
 
+import { DEFAULT_PINK_TROMBONE } from '@engine/pinktrombone/PinkTromboneSynth';
 import { getFirstPresetForSynthType } from '@constants/factoryPresets';
 import { catalogSynthConfig } from '@constants/synthCategories';
 import { DEFAULT_VITAL_PRESET_ID, VITAL_PRESET_PARAM_KEY } from '@engine/vstbridge/vitalPreset';
@@ -14,7 +15,7 @@ import {
   DEFAULT_DUB_SIREN,
   DEFAULT_SPACE_LASER,
   DEFAULT_V2,
-  DEFAULT_SAM,
+  NEW_SAM,
   DEFAULT_NARRATOR,
   NEW_V2_SPEECH,
   DEFAULT_SYNARE,
@@ -126,7 +127,11 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
 
   // Auto-initialize Sam config when synthType changes to 'Sam'
   if (newType === 'Sam' && !instrument.sam) {
-    instrument.sam = { ...DEFAULT_SAM };
+    instrument.sam = { ...NEW_SAM };
+  }
+
+  if (newType === 'PinkTrombone' && !instrument.pinkTrombone) {
+    instrument.pinkTrombone = { ...DEFAULT_PINK_TROMBONE, syllableMode: true };
   }
 
   if (newType === 'Narrator' && !instrument.narrator) {

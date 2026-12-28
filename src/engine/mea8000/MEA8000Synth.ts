@@ -1,6 +1,7 @@
 
 import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
+import { closeScale, type SungToken } from '@engine/speech/sungSyllables';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type MEA8000Frame, SPOKEN_NOTE, phonemesToMEA8000Frames, samToMEA8000 } from '@engine/speech/mea8000PhonemeMap';
 
@@ -98,9 +99,14 @@ export class MEA8000Synth extends SpeechChipSynth {
   // MAMEBaseSynth Abstract Method Implementations
   // ===========================================================================
 
+  protected override sungText(): string | null {
+    return this._vowelSequence.length > 0 ? null : this._speechText;
+  }
+
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
+    if (this.singSyllable(note, velocity)) return;
     const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
@@ -181,14 +187,16 @@ export class MEA8000Synth extends SpeechChipSynth {
 
   /** Start speech at a specific MIDI note (avoids triggerAttack recursion) */
   private _startSpeechAtNote(text: string, note: number, velocity: number): void {
+    const phonemeStr = textToPhonemes(text);
+    this._speakTokens(phonemeStr ? parsePhonemeString(phonemeStr) : [], note, velocity);
+  }
+
+  /** `hold`: the last sound lasts until `closeSyllable`. */
+  private _speakTokens(tokens: SungToken[], note: number, velocity: number, hold = false): void {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     this.stopSpeaking();
 
-    const phonemeStr = textToPhonemes(text);
-    if (!phonemeStr) return;
-
-    const tokens = parsePhonemeString(phonemeStr);
     const frames = phonemesToMEA8000Frames(tokens);
     if (frames.length === 0) return;
 
@@ -219,7 +227,17 @@ export class MEA8000Synth extends SpeechChipSynth {
         }
       }
     );
-    this._speechSequencer.speak(speechFrames);
+    this._speechSequencer.speak(speechFrames, false, hold);
+  }
+
+  protected override saySyllable(tokens: SungToken[], note: number, velocity: number): void {
+    this._speakTokens(tokens, note, velocity, true);
+  }
+
+  protected override closeSyllable(held: SungToken[], close: SungToken[]): void {
+    const after = phonemesToMEA8000Frames([...held, ...close]).slice(phonemesToMEA8000Frames(held).length);
+    const scale = closeScale(after.reduce((ms, f) => ms + f.durationMs, 0));
+    this._speechSequencer?.release(after.map((f) => ({ data: f, durationMs: f.durationMs * scale })));
   }
 
   /** Stop current text-to-speech playback */
@@ -309,6 +327,7 @@ export class MEA8000Synth extends SpeechChipSynth {
     }
 
     if (param === 'sing_mode') this._singMode = value >= 1;
+    if (param === 'syllable_mode') this._syllableMode = value >= 1;
     if (param === 'vowelLoopSingle') this._vowelLoopSingle = value >= 1;
   }
 

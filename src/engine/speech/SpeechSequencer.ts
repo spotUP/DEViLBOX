@@ -15,6 +15,9 @@ export class SpeechSequencer<T> {
   private _timer: ReturnType<typeof setTimeout> | null = null;
   private _speaking = false;
   private _loop = false;
+  /** The last frame sounds until `release`; `_holding` once it is reached. */
+  private _hold = false;
+  private _holding = false;
   private _onFrame: ((data: T) => void) | null = null;
   private _onDone: (() => void) | null = null;
 
@@ -23,13 +26,24 @@ export class SpeechSequencer<T> {
     this._onDone = onDone ?? null;
   }
 
-  /** Queue and start speaking a sequence of frames */
-  speak(frames: SpeechFrame<T>[], loop = false): void {
+  /** Queue and start speaking a sequence of frames. `hold`: the last one sounds until `release`. */
+  speak(frames: SpeechFrame<T>[], loop = false, hold = false): void {
     this.stop();
+    this._hold = hold;
     this._queue = frames;
     this._currentIndex = 0;
     this._loop = loop;
     this._speaking = true;
+    this._playNext();
+  }
+
+  /** The key up of held speech: these frames follow, at once when the hold is reached. */
+  release(frames: SpeechFrame<T>[]): void {
+    if (!this._hold) return;
+    this._hold = false;
+    this._queue = [...this._queue, ...frames];
+    if (!this._holding) return;
+    this._holding = false;
     this._playNext();
   }
 
@@ -39,7 +53,7 @@ export class SpeechSequencer<T> {
       clearTimeout(this._timer);
       this._timer = null;
     }
-    this._speaking = false;
+    this._speaking = this._hold = this._holding = false;
     this._queue = [];
     this._currentIndex = 0;
   }
@@ -53,6 +67,9 @@ export class SpeechSequencer<T> {
     if (this._currentIndex >= this._queue.length) {
       if (this._loop && this._queue.length > 0) {
         this._currentIndex = 0;
+      } else if (this._hold) {
+        this._holding = true;
+        return;
       } else {
         this._speaking = false;
         this._onDone?.();

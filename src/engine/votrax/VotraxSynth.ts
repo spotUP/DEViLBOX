@@ -1,6 +1,7 @@
 
 import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
+import { closeScale, STOP_MS, startsWithStop, type SungToken } from '@engine/speech/sungSyllables';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type VotraxFrame, phonemesToVotraxFrames, samToVotrax } from '@engine/speech/votraxPhonemeMap';
 
@@ -80,9 +81,14 @@ export class VotraxSynth extends SpeechChipSynth {
   // MAMEBaseSynth Abstract Method Implementations
   // ===========================================================================
 
+  protected override sungText(): string | null {
+    return this._vowelSequence.length > 0 ? null : this._speechText;
+  }
+
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
+    if (this.singSyllable(note, velocity)) return;
     const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
@@ -169,14 +175,16 @@ export class VotraxSynth extends SpeechChipSynth {
 
   /** Start speech at a MIDI note, or with the chip's own pitch and inflection when note is null */
   private _startSpeechAtNote(text: string, note: number | null, velocity: number): void {
+    const phonemeStr = textToPhonemes(text);
+    this._speakTokens(phonemeStr ? parsePhonemeString(phonemeStr) : [], note, velocity);
+  }
+
+  /** `hold`: the last sound lasts until `closeSyllable`. */
+  private _speakTokens(tokens: SungToken[], note: number | null, velocity: number, hold = false): void {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     this.stopSpeaking();
 
-    const phonemeStr = textToPhonemes(text);
-    if (!phonemeStr) return;
-
-    const tokens = parsePhonemeString(phonemeStr);
     const frames = phonemesToVotraxFrames(tokens);
     if (frames.length === 0) return;
 
@@ -185,6 +193,7 @@ export class VotraxSynth extends SpeechChipSynth {
       durationMs: f.durationMs,
     }));
     if (speechFrames.length === 0) return;
+    if (hold && startsWithStop(tokens)) speechFrames[0].durationMs = STOP_MS;
 
     // Pre-set first phone before noteOn
     this.writePhone(speechFrames[0].data.phone);
@@ -208,7 +217,17 @@ export class VotraxSynth extends SpeechChipSynth {
         }
       }
     );
-    this._speechSequencer.speak(speechFrames);
+    this._speechSequencer.speak(speechFrames, false, hold);
+  }
+
+  protected override saySyllable(tokens: SungToken[], note: number, velocity: number): void {
+    this._speakTokens(tokens, note, velocity, true);
+  }
+
+  protected override closeSyllable(held: SungToken[], close: SungToken[]): void {
+    const after = phonemesToVotraxFrames([...held, ...close]).slice(phonemesToVotraxFrames(held).length);
+    const scale = closeScale(after.reduce((ms, f) => ms + f.durationMs, 0));
+    this._speechSequencer?.release(after.map((f) => ({ data: f, durationMs: f.durationMs * scale })));
   }
 
   /** Stop current text-to-speech playback */
@@ -295,6 +314,7 @@ export class VotraxSynth extends SpeechChipSynth {
     }
 
     if (param === 'sing_mode') this._singMode = value >= 1;
+    if (param === 'syllable_mode') this._syllableMode = value >= 1;
     if (param === 'vowelLoopSingle') this._vowelLoopSingle = value >= 1;
   }
 

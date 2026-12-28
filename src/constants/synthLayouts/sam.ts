@@ -17,6 +17,7 @@ export const SAM_LAYOUT: SynthPanelLayout = {
       label: 'MODE',
       controls: [
         { type: 'toggle', key: 'singmode', label: 'SING', labels: ['SPEAK', 'SING'] },
+        { type: 'toggle', key: 'syllableMode', label: 'SYLLABLES', labels: ['WORDS', 'ONE A NOTE'] },
         { type: 'toggle', key: 'phonetic', label: 'INPUT', labels: ['TEXT', 'PHON'] },
       ],
     },

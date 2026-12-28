@@ -6,16 +6,24 @@
  *  - Stop is silent and leaves no timer behind;
  *  - all of it happens at the time of the note. The tracker hands notes over up to a quarter of a second early, and
  *    the words are timed on this thread, so a key waits here and not in the worklet.
+ * In syllable mode a key sings the next syllable of the words instead (sungSyllables.ts): the vowel lasts as long as
+ * the key and the closing consonants follow the key up.
  * With sing mode off a key speaks the words once, to their end.
  */
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { SungLine, type SungToken } from './sungSyllables';
 
 /** How long the words wait after a key up for the next key, as in Sam. */
 const CARRY_ON_MS = 80;
 
 export abstract class SpeechChipSynth extends MAMEBaseSynth {
   protected _singMode = true;
+  /** One syllable a note. Off for instruments saved without the switch. */
+  protected _syllableMode = false;
+  private _line = new SungLine();
+  /** The sound that is held now. */
+  private _heldSound: SungToken[] = [];
   /** A sung vowel lasts as long as its key. The editor shows this switch on when nothing is stored. */
   protected _vowelLoopSingle = true;
   /** The key the voice sings, null when nothing is sung. */
@@ -54,6 +62,30 @@ export abstract class SpeechChipSynth extends MAMEBaseSynth {
     return running;
   }
 
+  /** The words that syllable mode sings; null where the chip has none (a vowel sequence, or no mode for it). */
+  protected sungText(): string | null { return null; }
+
+  protected get singsSyllables(): boolean {
+    return this._singMode && this._syllableMode && this.sungText() !== null;
+  }
+
+  /** Says these sounds and holds the last one. `joined`: the voice still sounds from the last note. */
+  protected saySyllable(_tokens: SungToken[], _note: number, _velocity: number, _joined: boolean): void {}
+
+  /** Lets the held sound go: these sounds follow it, then silence. */
+  protected closeSyllable(_held: SungToken[], _close: SungToken[]): void {}
+
+  /** Call first at every key down. True: the key sings a syllable, so there is nothing more to do. */
+  protected singSyllable(note: number, velocity: number): boolean {
+    const strike = this.singsSyllables ? this._line.strike(this.sungText()!, this.noteStartAudioTime) : null;
+    if (!strike) return false;
+    const running = this.speechKeyDown(note);
+    this._heldSound = strike.tokens.slice(-1);
+    if (strike.carry && running) this.carryOnAt(note, velocity);
+    else this.saySyllable(strike.tokens, note, velocity, strike.joined);
+    return true;
+  }
+
   /** The running words take the pitch of a new key. Chips that speak through a held voice strike it again. */
   protected carryOnAt(note: number, velocity: number): void {
     this.post({ type: 'allNotesOff' });
@@ -61,7 +93,8 @@ export abstract class SpeechChipSynth extends MAMEBaseSynth {
   }
 
   protected override writeKeyOff(time: number | undefined, note: number): void {
-    super.writeKeyOff(time, note);
+    // The closing consonants of a syllable come after the key up
+    if (!this.singsSyllables) super.writeKeyOff(time, note);
     this.speechKeyUp(time, note);
   }
 
@@ -69,6 +102,12 @@ export abstract class SpeechChipSynth extends MAMEBaseSynth {
     this.atNoteTime(time ?? this.noteStartAudioTime, () => {
       if (note !== this._sungKey) return;
       clearTimeout(this._keyUpTimer);
+      const close = this.singsSyllables ? this._line.release(time ?? this.noteStartAudioTime) : null;
+      if (close) {
+        this.closeSyllable(this._heldSound, close);
+        this._sungKey = null;
+        return;
+      }
       this._keyUpTimer = setTimeout(() => {
         this._sungKey = null;
         this.stopSpeaking();
@@ -98,6 +137,7 @@ export abstract class SpeechChipSynth extends MAMEBaseSynth {
     clearTimeout(this._keyUpTimer);
     clearTimeout(this._phraseTimer);
     this._sungKey = null;
+    this._line.rewind();
     this.stopSpeaking();
   }
 

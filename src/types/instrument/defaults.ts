@@ -1759,6 +1759,9 @@ export const DEFAULT_SAM: SamConfig = {
   vowelLoopSingle: true,
 };
 
+/** What a newly made Sam gets. Kept apart from DEFAULT_SAM, which saved instruments fall back to. */
+export const NEW_SAM: SamConfig = { ...DEFAULT_SAM, syllableMode: true };
+
 export const DEFAULT_WAM: WAMConfig = {
   moduleUrl: '',
   pluginState: null,

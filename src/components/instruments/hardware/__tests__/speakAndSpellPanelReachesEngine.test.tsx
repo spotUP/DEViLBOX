@@ -47,7 +47,7 @@ describe('Speak & Spell drawn panel', () => {
 
   it('has a control for every numeric parameter of the chip, and no other', () => {
     const numeric = CHIP_SYNTH_DEFS.MAMETMS5220.parameters.filter((p) => p.type !== 'text' && p.type !== 'vowelEditor').map((p) => p.key);
-    expect(numeric.length).toBe(14);
+    expect(numeric.length).toBe(15);
     expect(CONTROLS.map((c) => c.key).sort()).toEqual(numeric.sort());
   });
 

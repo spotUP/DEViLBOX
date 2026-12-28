@@ -78,6 +78,10 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
               <Toggle label="Sing" value={config.singmode} onChange={(v) => onChange({ singmode: v })} size="sm" hideLabel />
               <span className="text-[10px] text-text-muted uppercase font-bold" title="Adjusts pitch based on MIDI notes">Sing</span>
             </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <Toggle label="One Syllable a Note" value={config.syllableMode ?? false} onChange={(v) => onChange({ syllableMode: v })} size="sm" hideLabel />
+              <span className="text-[10px] text-text-muted" title="With Sing on: each note sings the next syllable, '_' holds it for one more note">One Syllable a Note</span>
+            </label>
           </div>
         </div>
         

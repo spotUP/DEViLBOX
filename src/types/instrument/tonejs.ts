@@ -774,6 +774,7 @@ export interface SamConfig {
   mouth: number;    // 0-255 (default 128)
   throat: number;   // 0-255 (default 128)
   singmode: boolean;
+  syllableMode?: boolean;       // with singmode: one syllable a note. Missing in songs saved before it existed
   phonetic: boolean;
   vowelSequence?: string[];     // e.g. ['IY', 'AH', 'OO'] — per-note vowel cycling
   vowelLoopSingle?: boolean;    // true = sustain/loop vowel while note held

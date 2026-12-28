@@ -17,6 +17,7 @@ import { APP_VERSION } from '../src/constants/version';
 import type { InstrumentConfig } from '../src/types/instrument';
 import type { TrackerCell } from '../src/types/tracker';
 import { CAST, EMPTY, THROAT, effects, lp, type Who } from './build-electro-song';
+import { kept, stepKey } from './speech-offset-step';
 import { partInstrument } from './303-demo-parts';
 
 export const NAME = 'Robots Sing';
@@ -57,13 +58,14 @@ const chip = (who: Who) => ({
 });
 /**
  * `transpose` in semitones puts the melody in the synth's range; `volume` in dB levels the vowel patterns (measured,
- * see the test). `vowels(n)` is the instrument of note n; `label(n)` names it when every vowel has its own.
+ * see the test) on the offsets from before 2026-12-28: `kept` moves them to the present ones. `vowels(n)` is the
+ * instrument of note n; `label(n)` names it when every vowel has its own.
  * Sam and V2 Speech play their rendered sound at 2^((note - C-3) / 12): pitch 52 (26 on V2) puts a C-3 cell on C-3,
  * and speed 200 (100) lets the words last as long as the notes of the words pattern.
  */
 interface Singer { name: string; transpose: number; volume: number; wordsVolume?: number; vowels: (n: number) => Sound; label?: (n: number) => string; words?: Sound }
 export const SINGERS: Singer[] = [
-  { name: 'Sam', transpose: 0, volume: -9.3, wordsVolume: -6.4,
+  { name: 'Sam', transpose: 0, volume: -25.3, wordsVolume: -22.4,
     vowels: () => voice('sam', 'sam', { pitch: 52, singmode: true, vowelSequence: VOWELS, vowelLoopSingle: true }), words: voice('sam', 'sam', { text: `${TEXT}.`, pitch: 52, speed: 200, singmode: true }) },
   { name: 'V2Speech', transpose: 0, volume: -9.4, wordsVolume: -6.4,
     vowels: () => voice('copy', 'v2Speech', { pitch: 26, singMode: true, vowelSequence: VOWELS, vowelLoopSingle: true }), words: voice('copy', 'v2Speech', { text: `${TEXT}.`, pitch: 26, speed: 100, singMode: true }) },
@@ -84,7 +86,7 @@ export function buildSong() {
   const idOf = (name: string, sound: Sound, volume: number): number => {
     const found = instruments.find((i) => i.name === name);
     if (found) return found.id;
-    instruments.push({ type: 'synth', ...sound, id: instruments.length + 1, name, defaultOctave: 3, effects: [], volume, pan: 0 } as unknown as InstrumentConfig);
+    instruments.push({ type: 'synth', ...sound, id: instruments.length + 1, name, defaultOctave: 3, effects: [], volume: kept(stepKey(sound), volume), pan: 0 } as unknown as InstrumentConfig);
     return instruments.length;
   };
   const patterns: { id: string; name: string; length: number; channels: unknown[] }[] = [];

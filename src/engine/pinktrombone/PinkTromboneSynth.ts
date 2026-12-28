@@ -4,7 +4,8 @@ import { wakeMaster } from '@engine/audio/masterIdle';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
-import { denormalize, speechSounds } from './PhonemeMap';
+import { STOP_MS, SungLine, startsWithStop } from '@engine/speech/sungSyllables';
+import { denormalize, soundsOf, speechSounds } from './PhonemeMap';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
@@ -20,6 +21,7 @@ export interface PinkTromboneConfig {
   preset: string;          // current vowel preset name
   text: string;            // a note says this text; empty: a note sings the vowel
   singMode: boolean;       // on: the words follow the played notes; off: a note speaks them once
+  syllableMode?: boolean;  // with singMode: one syllable a note. Missing in songs saved before it existed
   speed: number;           // 0-1: speech speed (0=slow, 1=fast)
   speechPitch: number;     // 0-1: MIDI note for TTS (0=deep bass, 0.5=baritone, 1=soprano)
 }
@@ -85,6 +87,9 @@ export class PinkTromboneSynth implements DevilboxSynth {
   });
   private _disposed = false;
   private _isSpeaking = false;
+  /** The place in the sung text, and the key that sings it. */
+  private _line?: SungLine;
+  private _sungKey: number | null = null;
 
   constructor(config?: Partial<PinkTromboneConfig>) {
     this.audioContext = getDevilboxAudioContext();
@@ -155,6 +160,31 @@ export class PinkTromboneSynth implements DevilboxSynth {
     return true;
   }
 
+  /** The key sings the next syllable. False when that is off or the text has none. */
+  private _sing(note: number, velocity: number, time?: number): boolean {
+    if (!this._config.singMode || !this._config.syllableMode) return false;
+    this._line ??= new SungLine();
+    const strike = this._line.strike(this._config.text, time ?? this.audioContext.currentTime);
+    if (!strike) return false;
+    this._sungKey = note;
+    const { speed } = this._config;
+    // The sound before the closing silence is the held one
+    const holdAt = soundsOf(strike.tokens, speed).length - 2;
+    const frames = soundsOf([...strike.tokens, ...(strike.close ?? [])], speed);
+    if (startsWithStop(strike.tokens)) frames[0].seconds = STOP_MS / 1000;
+    this._workletNode?.port.postMessage({
+      type: 'speak', note, key: note, velocity, time, sing: true, frames, holdAt, goesOn: strike.close === null,
+    });
+    return true;
+  }
+
+  /** The newest key ends its syllable. */
+  private _keyUp(note: number | null, time?: number): void {
+    if (this._sungKey === null || (note !== null && note !== this._sungKey)) return;
+    this._sungKey = null;
+    this._line?.release(time ?? this.audioContext.currentTime);
+  }
+
   /** Speak a text once at the speech pitch (the Speak button) */
   public async speak(text: string): Promise<void> {
     if (!text.trim()) return;
@@ -217,6 +247,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
   private attack(note: string | number, time: number | undefined, velocity: number): void {
     if (!this._workletNode) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
+    if (this._sing(midi, velocity, time)) return;
     if (this._say(this._config.text, midi, velocity, this._config.singMode, time)) return;
     // Scale tenseness with velocity for expressive playing
     const tenseness = this._config.tenseness * (0.5 + 0.5 * velocity);
@@ -235,12 +266,18 @@ export class PinkTromboneSynth implements DevilboxSynth {
 
   public releaseNote(note: string | number, time?: number): void {
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
-    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'noteOff', note: midi, time }));
+    this.whenStarted(() => {
+      this._keyUp(midi, time);
+      this._workletNode?.port.postMessage({ type: 'noteOff', note: midi, time });
+    });
   }
 
   public triggerRelease(time?: number): void {
     // Engine calls triggerRelease(time) with no note — release all voices. Spoken words run to their end
-    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'allNotesOff', time, keyUp: true }));
+    this.whenStarted(() => {
+      this._keyUp(null, time);
+      this._workletNode?.port.postMessage({ type: 'allNotesOff', time, keyUp: true });
+    });
   }
 
   public triggerAttackRelease(note: string | number, _duration: number | string, _time?: number, velocity: number = 1): void {
@@ -249,7 +286,11 @@ export class PinkTromboneSynth implements DevilboxSynth {
   }
 
   public releaseAll(): void {
-    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'allNotesOff' }));
+    this.whenStarted(() => {
+      this._sungKey = null;
+      this._line?.rewind();
+      this._workletNode?.port.postMessage({ type: 'allNotesOff' });
+    });
   }
 
   public dispose(): void {

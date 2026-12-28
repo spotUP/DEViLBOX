@@ -948,6 +948,7 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'tms5220.noise_mode': { type: 'config', path: 'parameters.noise_mode', transform: (n) => Math.round(n) },
   'tms5220.chirp_type': { type: 'config', path: 'parameters.chirp_type', transform: (n) => Math.round(n) },
   'tms5220.sing_mode': { type: 'config', path: 'parameters.sing_mode', transform: (n) => Math.round(n) },
+  'tms5220.syllable_mode': { type: 'config', path: 'parameters.syllable_mode', transform: (n) => Math.round(n) },
   'tms5220.use_rom_words': { type: 'config', path: 'parameters.use_rom_words', transform: (n) => Math.round(n) },
   'tms5220.rom_knobs': { type: 'config', path: 'parameters.rom_knobs', transform: (n) => Math.round(n) },
   // ── CEM3394: the chip's own units, Hz on a logarithmic knob ──

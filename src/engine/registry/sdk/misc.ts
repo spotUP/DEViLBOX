@@ -96,7 +96,9 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 0,
+    // The speech synths share one level, -20 LUFS for a new instrument: speechVoicesShareALevel.test.ts. This is Ronan's step; the
+    // SAM voice of older songs takes 7 dB off in V2SpeechSynth.
+    volumeOffsetDb: 15,
     create: (config) => {
       const synth = createV2SpeechSynth(config.v2Speech || undefined);
       return synth as unknown as Tone.ToneAudioNode;
@@ -109,7 +111,7 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 16,
+    volumeOffsetDb: 8, // the shared speech level, see V2Speech
     create: (config) => {
       const synth = new SAMSynth(config.sam || DEFAULT_SAM);
       return synth as unknown as Tone.ToneAudioNode;
@@ -122,9 +124,8 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    // Measured 2026-12-09: the 8-bit render peaks at -1.4..-2.3 dBFS (rms -13 dBFS), so +4 dB
-    // lands near the -10 dB house target at volume -12. The +16 copied from SAM drove peaks to +2.6 dBFS.
-    volumeOffsetDb: 4,
+    // The shared speech level, see V2Speech. The 8-bit render peaks at -1.4..-2.3 dBFS: +16 drove it to +2.6 dBFS.
+    volumeOffsetDb: 6,
     create: (config) => new NarratorSynth({ ...DEFAULT_NARRATOR, ...config.narrator }) as unknown as Tone.ToneAudioNode,
     onTriggerRelease: () => true, // one-shot: plays to completion
   },
@@ -135,7 +136,7 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 16,
+    volumeOffsetDb: 9, // the shared speech level, see V2Speech
     create: (config) => {
       const synth = new DECtalkSynth(config.dectalk || DEFAULT_DECTALK);
       return synth as unknown as Tone.ToneAudioNode;

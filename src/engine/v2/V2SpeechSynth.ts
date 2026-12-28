@@ -12,6 +12,8 @@ export interface V2SpeechConfig {
 
 export class V2SpeechSynth extends SamBufferSynth<V2SpeechConfig> {
   public readonly name: string = 'V2SpeechSynth';
+  /** The volume offset of V2 Speech fits Ronan; this voice is 7 dB louder on the same words (speechVoicesShareALevel.test.ts). */
+  protected override readonly voiceGain = 10 ** (-7 / 20);
 
   constructor(config?: Partial<V2SpeechConfig>) {
     super({

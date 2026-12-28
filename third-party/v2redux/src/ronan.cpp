@@ -420,9 +420,11 @@ extern "C" void __stdcall ronanCBTick(syWRonan *wsptr)
 
 				if (*wsptr->ptr && *wsptr->ptr!='!' && *wsptr->ptr!='_')
 				{
+					// DEViLBOX: a 0 before a name cuts its first phoneme, the closure of a stop, to one frame
+					const bool cut=*wsptr->ptr=='0';
 					wsptr->durfactor=0;
 					while (*wsptr->ptr>='0' && *wsptr->ptr<='9') wsptr->durfactor=10*wsptr->durfactor+(*wsptr->ptr++ - '0');
-					if (!wsptr->durfactor) wsptr->durfactor=1;
+					if (!wsptr->durfactor && !cut) wsptr->durfactor=1;
 
 					sInt fs,len=1,len2;
 					for (fs=0; fs<(sInt)NSYLS-1; fs++)
@@ -444,6 +446,7 @@ extern "C" void __stdcall ronanCBTick(syWRonan *wsptr)
 			wsptr->curp2=syls[wsptr->cursyl].ptab[wsptr->spos];
 			wsptr->scounter=sFtol(phonemes[wsptr->curp2].duration*wsptr->durfactor);
 			if (!wsptr->scounter) wsptr->scounter=1;
+			if (!wsptr->durfactor) wsptr->durfactor=1;
 			wsptr->invdur=1.0f/((sF32)wsptr->scounter*wsptr->framerate);
 		}
 		wsptr->scounter--;

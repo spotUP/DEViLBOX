@@ -2925,7 +2925,7 @@ const PrepareFrames = (phonemes, pitch, mouth, throat, singmode) => {
 };
 
 const CreateOutputBuffer = buffersize => {
-  const buffer = new Uint8Array(buffersize);
+  const buffer = new Uint8Array(buffersize).fill(128); // 128 is silence: the output leaves the first samples unwritten
   let bufferpos = 0;
   let oldTimeTableIndex = 0;
   // Scale by 16 and write five times.

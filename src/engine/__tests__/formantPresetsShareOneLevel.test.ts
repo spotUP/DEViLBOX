@@ -12,7 +12,8 @@ const RATE = 44100;
 const NOTES = ['C3', 'C4', 'C5'];
 /** Middle of the three notes, each the RMS of its loudest 0.3 s. */
 // 6 dB under the first level: four-note chords went up to 4.7 dB over full scale (softSynthPresetsDiffer).
-const LEVEL = -29.5;
+// 2 dB lower since 2026-12-28: the synth's offset went from -1 to -3 with the shared speech level.
+const LEVEL = -31.5;
 
 let Tone: typeof import('tone');
 let createFormantSynth: typeof import('../factories/CommunitySynthFactory')['createFormantSynth'];

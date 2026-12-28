@@ -19,6 +19,7 @@ import type { TrackerCell } from '../src/types/tracker';
 import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_VOICE_NAMES, busChain, busFader, drumChain, type DrumLane, type DrumVoice } from './303-drum-characters';
 import { partInstrument, writtenRows } from './303-demo-parts';
 import { FACTORY_PRESETS } from '../src/constants/factoryPresets';
+import { OFFSET_STEP, kept, stepKey } from './speech-offset-step';
 
 export const NAME = 'Duty Cycle';
 export const BPM = 128;
@@ -40,7 +41,7 @@ const verb = (decay: number, wet: number, preDelay: number): Fx => ['Reverb', we
 const echo = (beats: number, feedback: number, wet: number): Fx => ['FeedbackDelay', wet, { beats, feedback }];
 const ping = (beats: number, feedback: number, wet: number): Fx => ['PingPongDelay', wet, { beats, feedback }];
 /** A flat level step in dB (the shape of tools/303-drum-characters.ts; src/lib/song/__tests__/laneTrimIsALevelStep.test.ts). */
-const gain = (dB: number): Fx => ['Filter', 100, { type: 'highshelf', frequency: 10, rolloff: -12, Q: 1, gain: dB }];
+export const gain = (dB: number): Fx => ['Filter', 100, { type: 'highshelf', frequency: 10, rolloff: -12, Q: 1, gain: dB }];
 const comp = (threshold: number, ratio: number, attack: number, release: number): Fx => ['Compressor', 100, { threshold, ratio, attack, release, knee: 6 }];
 
 const CHARACTER = 'electro808';
@@ -98,13 +99,18 @@ const PLAITS_SPEECH = { engine: 15, harmonics: 0.5, timbre: 0.5, morph: 0.5, fre
 // The new levels are the measured ones plus the step set here; they wait for a second measurement, and Abel and Kid for
 // one after the repairs of their engines (Kid sang E-4 when measured, see below). Vera and Mia are computed after theirs:
 // the render of the chip worklet, plus the bus level that the Tutor and Abel lines give (they agree within 1.2 dB).
-// Sam, Sam Two, Paul, Reader and Kid play through their strip: `trim` is a level step at the end of its chain.
-// The four chips (Tutor, Vera, Mia, Abel) sound on the shared synth bus, not on their strip (measured: their strip is
-// silent, so its chain, pan and sends do not reach them): their level is the instrument `volume`.
+// Every voice plays through its strip: `trim` is a level step at the end of its chain.
+// The four chips (Tutor, Vera, Mia, Abel) were measured on the shared synth bus, where their chain, pan and sends did not
+// reach them. They have their own strip since 2026-12-28; their `trim` takes back what the chain, the pan and the sends
+// add, so each is as loud as it was on the bus (computed: src/lib/song/__tests__/electroSongChipStrips.test.ts).
+// OFFSET_STEP (tools/speech-offset-step.ts): on 2026-12-28 every speech synth got the same default loudness; this is what its volumeOffsetDb moved, new
+// minus old. The song takes the step back in the instrument volume (`kept`), so its measured levels and trims still hold.
+// Sam takes his back at the HEAD of the strip (SAM_LIFT), before the crusher: his Volume knob would pass its end at 0 dB.
 // Kid: E-4, the highest voice of the cast. The owner passed E-3 and E-4 with the repaired speech path (2026-12-28).
 export const LINE_TRIM: Partial<Record<string, number>> = { paulOn: -2.5, readerHurt: 2.4, tutorWait: -4, veraHeart: -1, abelHurts: 3.1 };
+export const SAM_LIFT = -OFFSET_STEP.Sam;
 export const CAST: Record<Who, Character> = {
-  sam: { name: 'Sam', synth: 'Sam', age: 44, wish: 'to dream', note: 'C-4', volume: -4, trim: -15.7, pan: -30, chain: [hp(180), crush(7, 45), lp(5000)], sends: [0.15, 0.2],
+  sam: { name: 'Sam', synth: 'Sam', age: 44, wish: 'to dream', note: 'C-4', volume: -4, trim: -15.7, pan: -30, chain: [gain(SAM_LIFT), hp(180), crush(7, 45), lp(5000)], sends: [0.15, 0.2],
     voice: (text) => ({ synthType: 'Sam', sam: { text, pitch: 64, speed: 78, mouth: 128, throat: 128, singmode: false, phonetic: false } }) },
   copy: { name: 'Sam Two', synth: 'V2Speech', age: 26, wish: 'to be the first one, not the copy', note: 'C-4', volume: -4, trim: 3.9, pan: 30, chain: [hp(250), ping(0.25, 0.2, 35)], sends: [0.3, 0.2],
     voice: (text) => ({ synthType: 'V2Speech', v2Speech: { text, speed: 64, pitch: 76, formantShift: 80, singMode: false } }) },
@@ -112,14 +118,14 @@ export const CAST: Record<Who, Character> = {
     voice: (text) => ({ synthType: 'DECtalk', dectalk: { text, voice: 0, rate: 160, pitch: 0.5, volume: 0.8 } }) },
   reader: { name: 'Reader', synth: 'Narrator', age: 41, wish: 'to read a story to someone', note: 'C-4', volume: -8, trim: 3.2, pan: -12, chain: [hp(120), sat(30, 7000)], sends: [0.05, 0.3],
     voice: (text) => ({ synthType: 'Narrator', narrator: { text, phonetic: false, pitch: 95, rate: 120, sex: 0, mode: 0, sampfreq: 22200, voice: 'free' } }) },
-  tutor: { name: 'Tutor', synth: 'MAMETMS5220', age: 48, wish: 'that the child comes back for one more round', note: 'C-4', volume: -5.4, trim: 0, pan: 0, chain: [hp(500), lp(3200), dist(0.25, 50)], sends: [0, 0.4],
+  tutor: { name: 'Tutor', synth: 'MAMETMS5220', age: 48, wish: 'that the child comes back for one more round', note: 'C-4', volume: -5.4, trim: -1.8, pan: 0, chain: [hp(500), lp(3200), dist(0.25, 50)], sends: [0, 0.4],
     voice: chip('MAMETMS5220/Speak & Spell') },
-  vera: { name: 'Vera', synth: 'MAMEVotrax', age: 46, wish: 'one more coin', note: 'C-4', volume: -17.8, trim: 0, pan: 18, chain: [hp(200), cheb(2, 30), echo(0.75, 0.35, 25)], sends: [0.1, 0.25],
+  vera: { name: 'Vera', synth: 'MAMEVotrax', age: 46, wish: 'one more coin', note: 'C-4', volume: -17.8, trim: -0.3, pan: 18, chain: [hp(200), cheb(2, 30), echo(0.75, 0.35, 25)], sends: [0.1, 0.25],
     // Owner's choice by ear, 2026-12-28: the higher voice, 850 kHz clock and pitch +13
     voice: (text) => { const v = chip('MAMEVotrax/Votrax Q*bert')(text); return { ...v, parameters: { ...(v.parameters as Record<string, unknown>), master_clock: 850, voice_pitch: 13 } }; } },
-  mia: { name: 'Mia', synth: 'MAMEMEA8000', age: 44, wish: 'to be warm', note: 'C-4', volume: -9.3, trim: 0, pan: -18, chain: [hp(300), dist(0.4, 35), ping(0.5, 0.3, 20)], sends: [0.2, 0.2],
+  mia: { name: 'Mia', synth: 'MAMEMEA8000', age: 44, wish: 'to be warm', note: 'C-4', volume: -9.3, trim: -0.7, pan: -18, chain: [hp(300), dist(0.4, 35), ping(0.5, 0.3, 20)], sends: [0.2, 0.2],
     voice: chip('MAMEMEA8000/MEA Robot Voice') },
-  abel: { name: 'Abel', synth: 'MAMESP0250', age: 45, wish: 'nothing, and that is his trouble', note: 'C-4', volume: -19.5, trim: 0, pan: 10, chain: [hp(150), cheb(3, 25), comp(-20, 3, 0.01, 0.12)], sends: [0, 0.05],
+  abel: { name: 'Abel', synth: 'MAMESP0250', age: 45, wish: 'nothing, and that is his trouble', note: 'C-4', volume: -19.5, trim: -4.3, pan: 10, chain: [hp(150), cheb(3, 25), comp(-20, 3, 0.01, 0.12)], sends: [0, 0.05],
     voice: chip('MAMESP0250/SP0 Robot Talk') },
   kid: { name: 'Kid', synth: 'Plaits', age: 8, wish: 'to know what the words mean', note: 'E-4', volume: -10, trim: 5.2, pan: 24, chain: [hp(300), echo(1, 0.5, 40)], sends: [0.3, 0.3],
     voice: (text) => ({ synthType: 'Plaits', plaits: { ...PLAITS_SPEECH, speechText: text } }) },
@@ -142,26 +148,92 @@ export const LINES = {
 export const TUTOR_ROM_WORDS = ['H', 'E', 'A', 'R', 'T', 'CHILD', 'TOMORROW'];
 export type Line = keyof typeof LINES;
 /**
- * The hook is sung, not spoken: one instrument holds the words, the cells give the melody. In sing mode Sam and
- * V2Speech play the rendered words at 2^((note - C-3) / 12) of their own pitch (SAMSynth.ts, V2SpeechSynth.ts
- * triggerAttack) and glide to each next note while the words run on. Sam renders 6830 / pitch Hz in sing mode
- * (measured), so pitch 52 puts a C-3 cell on C-3; V2Speech scales its pitch by 255 / 127, so 26 is the same 52.
- * A held note longer than the words starts them again, and a note off before their end cuts the last sound: the
- * owner heard "WHERE IS MY HEAR" (2026-12-28; measured in the app, the vowel still sounded at the note off). So the
- * sung text ends in a full stop, which SAM renders as 0.3 s of silence after the T, and the speed puts the end of
- * the T about 0.15 s before the note off: the note off falls in that silence.
- * Notes are [row of the bar, note]; the note off is on row 15.
+ * The hook is sung by Sam Two alone, on the V2's own speech synth (engine 'ronan': the original ronan.cpp inside the V2
+ * worklet, src/engine/v2/V2RonanSynth.ts), the singing voice of the farbrausch demos (owner 2026-12-28: "i dont hear
+ * any proper singing make v2 sing nicely"). His spoken lines keep the voice and the level the owner passed.
+ * One syllable a note. "_" keeps the syllable for one more note, so HEART is a run of notes on its "ah", and its R and
+ * T close it at the note off. Notes are [row of the two bars, note]; 'off' is a note off, one row before the next
+ * word, so that the closing consonants have their time. The line climbs E G A to its peak on HEART and sighs back
+ * down, C B A; the last time HEART climbs on to E-4, the highest sung note of the song.
+ * The V2 patch has no glide. SINGER_TONE is what it does have: two saws a few cents apart, and a vibrato that comes
+ * in on a held note (EG 2 opens LFO 1, LFO 1 moves the pitch). Measured: src/lib/song/__tests__/dutyCycleV2Sings.test.ts.
  */
 export const HOOK_TEXT = 'WHERE IS MY HEART';
-export const HOOK_SUNG = `${HOOK_TEXT}.`;
-export const HOOK_OFF = 15;
+/** Cents between the two saws; LFO 1 rate, its amount on the pitch, and the attack of EG 2 that opens it (all 0 to 127). */
+const SINGER_DETUNE = 8, SINGER_VIBRATO = { rate: 77, amount: 65, opens: 90, attack: 100 };
+/** A V2 patch in the form of the V2 panels (src/types/v2Instrument.ts v2ConfigToInstrument). Sources: 0 velocity, 7 volume, 9 EG 2, 10 LFO 1. */
+export const SINGER_TONE = {
+  voice: { maxPoly: 1 },
+  osc1: { mode: 1, transpose: 0, detune: 0, color: 0, level: 127 },
+  osc2: { mode: 1, ringMod: false, transpose: 0, detune: SINGER_DETUNE, color: 0, level: 127 },
+  osc3: { mode: 0, ringMod: false, transpose: 0, detune: 0, color: 32, level: 0 },
+  filter1: { mode: 1, cutoff: 127, resonance: 0 }, filter2: { mode: 0, cutoff: 64, resonance: 0 }, routing: { mode: 0, balance: 64 },
+  envelope: { attack: 0, decay: 64, sustain: 127, release: 80 },
+  envelope2: { attack: SINGER_VIBRATO.attack, decay: 64, sustain: 127, release: 80, amplify: 64 },
+  lfo1: { mode: 3, keySync: true, envMode: false, rate: SINGER_VIBRATO.rate, phase: 2, polarity: 2, depth: 0 },
+  modMatrix: [{ source: 0, amount: 127, dest: 37 }, { source: 7, amount: 127, dest: 59 }, { source: 9, amount: SINGER_VIBRATO.opens, dest: 50 }, { source: 10, amount: SINGER_VIBRATO.amount, dest: 1 }],
+};
+const singer = (text: string) => ({ synthType: 'V2Speech', v2Speech: { text, speed: 64, pitch: 64, formantShift: 64, singMode: true, vowelSequence: [], vowelLoopSingle: true, engine: 'ronan', voice: SINGER_TONE } });
+/** dB that SINGER_TONE is louder than the V2's plain saw on the same notes (measured in the test). */
+export const SINGER_TONE_GAIN = 3;
+/**
+ * dB of the singer's instrument, on the synth offsets of before 2026-12-28 like every level of this file (`kept` moves
+ * it to today's). Measured in the app on 2026-12-28 at the strip: at -15.8 the hook stood about -29 dB RMS, the spoken
+ * lines the owner passed about -18, the music -15. 11 dB up puts the singer level with the voices that speak.
+ */
+export const SINGER_VOLUME = Math.round((-1.8 - SINGER_TONE_GAIN) * 10) / 10;
+type Sung = readonly [row: number, note: string];
+/** Rows of a slot: two bars. */
+export const SLOT_ROWS = 32;
 export const HOOK = [
-  { who: 'sam', bar: 0, answer: false, lift: 0.9, notes: [[0, 'E-3'], [4, 'D-3'], [8, 'C-3'], [12, 'A-2']],
-    voice: { synthType: 'Sam', sam: { text: HOOK_SUNG, pitch: 52, speed: 106, mouth: 128, throat: 128, singmode: true, phonetic: false } } },
-  // The copy answers a bar later and ends on the seventh: the question stays open.
-  { who: 'copy', bar: 1, answer: true, lift: 0.8, notes: [[0, 'C-3'], [4, 'D-3'], [8, 'E-3'], [12, 'G-3']],
-    voice: { synthType: 'V2Speech', v2Speech: { text: HOOK_SUNG, speed: 60, pitch: 26, formantShift: 80, singMode: true } } },
-] as const satisfies readonly { who: Who; bar: 0 | 1; answer: boolean; /** dB on the singer's instrument: the hook in front of the spoken lines. */ lift: number; notes: readonly (readonly [number, string])[]; voice: Record<string, unknown> }[];
+  { who: 'copy', last: false, text: 'WHERE IS MY HEART__', voice: singer('WHERE IS MY HEART__'),
+    notes: [[0, 'E-3'], [3, 'off'], [4, 'G-3'], [7, 'off'], [8, 'A-3'], [15, 'off'], [16, 'C-4'], [22, 'B-3'], [24, 'A-3'], [30, 'off']] },
+  // The last time HEART does not fall: it climbs to the fifth and comes to rest on the third.
+  { who: 'copy', last: true, text: 'WHERE IS MY HEART___', voice: singer('WHERE IS MY HEART___'),
+    notes: [[0, 'E-3'], [3, 'off'], [4, 'G-3'], [7, 'off'], [8, 'A-3'], [15, 'off'], [16, 'C-4'], [20, 'D-4'], [22, 'E-4'], [28, 'C-4'], [31, 'off']] },
+] as const satisfies readonly { who: Who; /** The biggest one, sung once. */ last: boolean; text: string; notes: readonly Sung[]; voice: Record<string, unknown> }[];
+/**
+ * The sung part of the song (owner 2026-12-28: "we need more song make a stem/chorus song section as well (one robot
+ * voice not different, use v2)"): two verses and two choruses, all by the singer of the hook, on his channel, with no
+ * other voice in them. A line is two bars and one instrument, as the hook is. Verse 1 is his own story, verse 2 is
+ * Vera's, after she has stopped. The chorus is the hook, an answer line, the hook, and a second answer; the last
+ * chorus holds its last word up instead of letting it fall. The verse tune is the same in both verses: it starts
+ * near A-3, reaches D-4 in the third line and ends on the fifth of the song, which the chorus answers from E-3.
+ * A tune is "NOTE:rows" a syllable: the last of its rows is the note off, so the closing consonants have their time;
+ * "~" has no note off (the next note carries the vowel on, for a "_" of the text); ".:rows" rests. Every line ends
+ * with a rest of two rows or more, where a singer would breathe. Words: checked as phonemes (textToRonan) one by one.
+ */
+const tune = (text: string): Sung[] => {
+  const out: Sung[] = [];
+  let row = 0;
+  for (const item of text.split(' ')) {
+    const [note, length] = item.replace('~', '').split(':'), rows = Number(length);
+    if (note !== '.') out.push([row, note], ...(item.endsWith('~') ? [] : [[row + rows - 1, 'off'] as const]));
+    row += rows;
+  }
+  if (row > SLOT_ROWS) throw new Error(`"${text}" is ${row} rows`);
+  return out;
+};
+const sungLine = (text: string, notes: string) => ({ text, notes: tune(notes), voice: singer(text) });
+export const SUNG = {
+  // Verse 1, over Am F Dm Em
+  steel: sungLine('MADE OF COLD GREY STEEL_', 'A-3:4 G-3:4 A-3:4 C-4:4 B-3:6~ A-3:6 .:4'),
+  feel: sungLine('I CAN COUNT I CAN NOT FEEL_', 'F-3:2 A-3:2 C-4:8 .:4 D-4:2 C-4:2 A-3:4 G-3:3~ F-3:3 .:2'),
+  clock: sungLine('THERE IS A CLOCK IN ME_', 'F-3:4 G-3:2 A-3:2 D-4:6 .:2 C-4:4 A-3:6~ F-3:4 .:2'),
+  beat: sungLine('IT TICKS IT DOES NOT BEAT_', 'E-3:2 G-3:6 .:4 G-3:2 A-3:2 B-3:4 D-4:4~ B-3:4 .:4'),
+  // Verse 2, the same tune
+  vera: sungLine('VE-RA STOPPED TO-DAY_', 'A-3:4 G-3:4 A-3:4 C-4:4 B-3:6~ A-3:6 .:4'),
+  stay: sungLine('SHE WAS OLD SHE COULD NOT STAY_', 'F-3:2 A-3:2 C-4:8 .:4 D-4:2 C-4:2 A-3:4 G-3:3~ F-3:3 .:2'),
+  name: sungLine('I CALL HER BY HER NAME_', 'F-3:4 G-3:2 A-3:2 D-4:6 .:2 C-4:4 A-3:6~ F-3:4 .:2'),
+  wake: sungLine('I WAIT SHE DOES NOT WAKE_', 'E-3:2 G-3:6 .:4 G-3:2 A-3:2 B-3:4 D-4:4~ B-3:4 .:4'),
+  // The two answers of the chorus, over F and G; the hook itself is HOOK[0], over Am
+  gave: sungLine('THEY DID NOT GIVE ME ONE_', 'C-4:4 D-4:2 C-4:2 A-3:4 C-4:4 A-3:6~ F-3:6 .:4'),
+  want: sungLine('ALL I WANT IS ONE_', 'G-3:4 B-3:4 D-4:6 C-4:2 B-3:6~ G-3:6 .:4'),
+  // The last chorus does not let ONE fall
+  wantLast: sungLine('ALL I WANT IS ONE__', 'A-3:4 C-4:4 D-4:6 B-3:2 D-4:4~ C-4:2~ D-4:8 .:2'),
+} as const;
+export type SungKey = keyof typeof SUNG;
+const SUNG_KEYS = Object.keys(SUNG) as SungKey[];
 const WHOS = Object.keys(CAST) as Who[], LINE_KEYS = Object.keys(LINES) as Line[];
 
 interface Part { name: string; sound: string; volume: number; pan: number; chain: Fx[]; sends: [number, number] }
@@ -210,7 +282,8 @@ const arpSlot = (chord: string, mode: Mode): string => {
 /** The one idea of the song: a falling sigh of four notes, the last one long. */
 const sigh = (a: string, b: string, c: string, d: string): string => `${a} = = = = = = = ${b} = = = ${c} = = = ${d} = = = = = = = = = = = . . . .`;
 const VOX: Record<string, string> = { Am: sigh('E-3', 'D-3', 'C-3', 'A-2'), F: sigh('F-3', 'E-3', 'C-3', 'A-2'), C: sigh('G-3', 'E-3', 'D-3', 'C-3'), Em: sigh('G-3', 'E-3', 'D-3', 'B-2'), Dm: sigh('F-3', 'E-3', 'D-3', 'A-2') };
-const THROAT_SIGH: Record<string, string> = { Am: sigh('C-4', 'B-3', 'A-3', 'E-3'), Em: sigh('B-3', 'G-3', 'F-3', 'E-3') };
+/** Am lies under the last hook: chord notes below the singer's line, the long one a third under his HEART. */
+const THROAT_SIGH: Record<string, string> = { Am: sigh('C-4', 'E-3', 'C-3', 'A-3'), Em: sigh('B-3', 'G-3', 'F-3', 'E-3') };
 
 // ---- drums ---------------------------------------------------------------------------------------------------------
 // One bar per token, "steps/volumes 1 to 9". k kick, s snare, h closed hat, o open hat. Half-time: the snare is on beat three.
@@ -251,8 +324,10 @@ interface Section {
   chords: string[]; bass: Mode | Mode[]; arp: Mode | Mode[];
   /** One entry per slot. A line with ":2" starts on the second bar of the slot. */
   say: (Line | `${Line}:2`)[][]; vox?: number[]; throat?: number[];
-  /** Slots where the hook is sung; with answer, the second voice sings the second bar. */
-  hook?: number[]; answer?: boolean;
+  /** Slots where the hook is sung, two bars; with last, the biggest version. The arpeggio thins there, it sits in the singer's band. */
+  hook?: number[]; last?: boolean;
+  /** One entry per slot: the line of SUNG the singer has there, '' for none. The arpeggio is thin under every one. */
+  sing?: (SungKey | '')[];
 }
 export const SECTIONS: Section[] = [
   { name: 'Dark', patterns: 1, beat: 'none', dirt: [0.1, 0.1], hats: [0.6, 0.6], chords: ['Am', 'F'], bass: 'none', arp: 'sparse', say: [[], []], vox: [0, 1] },
@@ -264,16 +339,26 @@ export const SECTIONS: Section[] = [
     zapKnobs: { cutoff: [450, 550], fm: [40, 50] }, say: [['tutorSpell'], ['veraHeart'], ['kidHeart'], []], hook: [3] },
   { name: 'Wish', patterns: 2, beat: 'full', fills: ['drop'], dirt: [0.45, 0.5], echo: [0.2, 0.2], chords: ['F', 'G', 'Am', 'Em'], bass: 'full', arp: 'full',
     zapKnobs: { cutoff: [550, 700], fm: [50, 60], wobble: [40, 60] }, say: [['samDream'], ['copyFirst'], ['paulListen'], ['readerStory']] },
-  { name: 'Want', patterns: 2, beat: 'full', fills: ['roll'], dirt: [0.5, 0.55], echo: [0.2, 0.6], wet: true, chords: ['F', 'G', 'Am', 'Em'], bass: 'full', arp: 'full',
+  { name: 'Want', patterns: 2, beat: 'full', fills: ['roll'], dirt: [0.5, 0.55], echo: [0.2, 0.6], wet: true, chords: ['F', 'G', 'Am', 'Em'], bass: 'full', arp: ['full', 'full', 'sparse', 'full'],
     zapKnobs: { cutoff: [700, 800], fm: [60, 70] }, say: [['miaWarm'], ['veraCoin'], [], ['tutorSpell']], hook: [2] },
+  // He sings alone from here: his story, then the chorus around the hook. Nobody else has a word in these sixteen bars.
+  { name: 'Verse', patterns: 2, beat: 'half', fills: ['drop'], dirt: [0.3, 0.4], hats: [0.2, 0], chords: ['Am', 'F', 'Dm', 'Em'], bass: 'sparse', arp: 'sparse',
+    zapKnobs: { cutoff: [400, 550], fm: [30, 45], wobble: [40, 40] }, say: [[], [], [], []], sing: ['steel', 'feel', 'clock', 'beat'] },
+  { name: 'Chorus', patterns: 2, beat: 'full', fills: ['roll'], dirt: [0.5, 0.55], echo: [0.2, 0.5], wetFill: true, chords: ['Am', 'F', 'Am', 'G'], bass: 'full', arp: 'sparse',
+    zapKnobs: { cutoff: [700, 800], fm: [55, 65], wobble: [40, 60] }, say: [[], [], [], []], hook: [0, 2], sing: ['', 'gave', '', 'want'] },
   // Vera stops in the middle of a sentence. Nobody answers for two bars; Vox sings where words would be.
   { name: 'Stop', patterns: 2, beat: 'none', dirt: [0.1, 0.1], hats: [0.5, 0.5], chords: ['Dm', 'F', 'Am', 'Am'], bass: 'sparse', arp: ['sparse', 'none', 'sparse', 'sparse'],
     zapKnobs: { cutoff: [300, 200], fm: [30, 15], wobble: [40, 30] }, say: [['veraTired'], [], ['samVera', 'copyVera:2'], ['paulStopped']], vox: [1] },
   // The Tutor asks as before. The two bars where Vera answered stay empty.
   { name: 'Unanswered', patterns: 1, beat: 'gap', dirt: [0.4, 0.3], hats: [0, 0.3], chords: ['Am', 'F'], bass: ['full', 'sparse'], arp: ['full', 'none'],
     zapKnobs: { cutoff: [500, 400], fm: [40, 30] }, say: [['tutorSpell'], []] },
-  { name: 'Go on', patterns: 3, beat: 'full', fills: ['stutter'], dirt: [0.45, 0.55], echo: [0.2, 0.5], wetFill: true, hats: [0.3, 0], chords: ['C', 'Em', 'F', 'G', 'Am', 'Em'], bass: 'full', arp: 'full',
-    zapKnobs: { cutoff: [500, 800], fm: [40, 65], wobble: [40, 60] }, say: [['readerHurt'], ['abelHurts'], ['samOn', 'copyOn', 'paulOn', 'readerOn'], ['kidHeart'], [], ['miaClock']], vox: [4], throat: [4], hook: [4], answer: true },
+  // He sings of her. The last chorus is the bigger one: the snare in its room all the way, more dirt, the bass wide open, and ONE held up.
+  { name: 'Verse two', patterns: 2, beat: 'half', fills: ['stutter'], dirt: [0.3, 0.45], hats: [0.3, 0], chords: ['Am', 'F', 'Dm', 'Em'], bass: ['sparse', 'sparse', 'full', 'full'], arp: 'sparse',
+    zapKnobs: { cutoff: [400, 600], fm: [30, 50] }, say: [[], [], [], []], sing: ['vera', 'stay', 'name', 'wake'] },
+  { name: 'Last chorus', patterns: 2, beat: 'full', fills: ['roll'], dirt: [0.55, 0.65], echo: [0.3, 0.6], wet: true, chords: ['Am', 'F', 'Am', 'G'], bass: 'full', arp: 'sparse',
+    zapKnobs: { cutoff: [800, 950], fm: [60, 70], wobble: [50, 65] }, say: [[], [], [], []], hook: [0, 2], sing: ['', 'gave', '', 'wantLast'] },
+  { name: 'Go on', patterns: 3, beat: 'full', fills: ['stutter'], dirt: [0.45, 0.55], echo: [0.2, 0.5], wetFill: true, hats: [0.3, 0], chords: ['C', 'Em', 'F', 'G', 'Am', 'Em'], bass: 'full', arp: ['full', 'full', 'full', 'full', 'sparse', 'full'],
+    zapKnobs: { cutoff: [500, 800], fm: [40, 65], wobble: [40, 60] }, say: [['readerHurt'], ['abelHurts'], ['samOn', 'copyOn', 'paulOn', 'readerOn'], ['kidHeart'], [], ['miaClock']], vox: [4], throat: [4], hook: [4], last: true },
   // Vox answers in Vera's place, without words.
   { name: 'Last', patterns: 1, beat: 'heart', dirt: [0.2, 0.1], hats: [0.3, 0.5], chords: ['Dm', 'F'], bass: 'sparse', arp: 'sparse',
     zapKnobs: { cutoff: [300, 180], fm: [30, 15], wobble: [40, 30] }, say: [['tutorSpell'], []], vox: [1] },
@@ -281,7 +366,7 @@ export const SECTIONS: Section[] = [
   { name: 'Room', patterns: 1, beat: 'room', dirt: [0.1, 0.1], hats: [0.5, 0.6], chords: ['Am', 'Am'], bass: 'none', arp: ['sparse', 'none'], say: [['tutorWait'], []] },
 ];
 /** Rows of a slot, and the rows a spoken line may take: the next line starts in the clear. */
-export const SLOT_ROWS = 32, LINE_ROWS = 28;
+export const LINE_ROWS = 28;
 
 // ---- builder -------------------------------------------------------------------------------------------------------
 
@@ -312,15 +397,18 @@ export function buildSong() {
   // Ids: the bass, the drums, the clockwork, the two singers, then one instrument per spoken line.
   const melody = (part: Part, id: number) => ({ ...partInstrument({ kind: 'melody', sound: part.sound, volume: part.volume }, id), name: part.name }) as InstrumentConfig;
   const zap = { ...melody(PARTS.zap, 1), effects: effects('zap', PARTS.zap.chain) } as InstrumentConfig;
-  const arp = melody(PARTS.arp, 6), vox = melody(PARTS.vox, 7);
-  const throat = { id: 8, name: THROAT.name, type: 'synth', synthType: 'PinkTrombone', pinkTrombone: THROAT.pinkTrombone, effects: [], volume: THROAT.volume, pan: 0 } as unknown as InstrumentConfig;
+  const arp = melody(PARTS.arp, 6), vox = melody({ ...PARTS.vox, volume: kept('FormantSynth', PARTS.vox.volume) }, 7);
+  const throat = { id: 8, name: THROAT.name, type: 'synth', synthType: 'PinkTrombone', pinkTrombone: THROAT.pinkTrombone, effects: [], volume: kept('PinkTrombone', THROAT.volume), pan: 0 } as unknown as InstrumentConfig;
+  const keptLine = (who: Who, volume: number) => kept(who === 'sam' ? '' : stepKey(CAST[who].voice('')), volume); // Sam: SAM_LIFT
   const lineId = (line: Line) => 9 + LINE_KEYS.indexOf(line);
   const lines = LINE_KEYS.map((line): InstrumentConfig => {
     const [who, text] = LINES[line];
-    return { type: 'synth', ...CAST[who].voice(text), id: lineId(line), name: `${CAST[who].name}: ${text}`, effects: [], volume: Math.round((CAST[who].volume + (LINE_TRIM[line] ?? 0)) * 10) / 10, pan: 0 } as unknown as InstrumentConfig;
+    return { type: 'synth', ...CAST[who].voice(text), id: lineId(line), name: `${CAST[who].name}: ${text}`, effects: [], volume: keptLine(who, CAST[who].volume + (LINE_TRIM[line] ?? 0)), pan: 0 } as unknown as InstrumentConfig;
   });
   const hookId = (n: number) => 9 + LINE_KEYS.length + n;
-  const hooks = HOOK.map((part, n) => ({ type: 'synth', ...part.voice, id: hookId(n), name: `${CAST[part.who].name} sings: ${HOOK_TEXT}`, defaultOctave: 3 /* the keyboard opens where the hook is written */, effects: [], volume: Math.round((CAST[part.who].volume + part.lift) * 10) / 10, pan: 0 }) as unknown as InstrumentConfig);
+  const hooks = HOOK.map((part, n) => ({ type: 'synth', ...part.voice, id: hookId(n), name: `${CAST[part.who].name} sings: ${HOOK_TEXT}${part.last ? ', the last time' : ''}`, defaultOctave: 3 /* the keyboard opens where the hook is written */, effects: [], volume: kept('V2Speech', SINGER_VOLUME), pan: 0 }) as unknown as InstrumentConfig);
+  const sungId = (key: SungKey) => hookId(HOOK.length) + SUNG_KEYS.indexOf(key);
+  const sungLines = SUNG_KEYS.map((key) => ({ type: 'synth', ...SUNG[key].voice, id: sungId(key), name: `${CAST.copy.name} sings: ${SUNG[key].text.replace(/[-_]/g, '')}${key === 'wantLast' ? ', the last time' : ''}`, defaultOctave: 3, effects: [], volume: kept('V2Speech', SINGER_VOLUME), pan: 0 }) as unknown as InstrumentConfig);
   const noteOf = (name: string): number => Number(name[2]) * 12 + ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'].indexOf(name.slice(0, 2)) + 1;
 
   const block = (zap as unknown as { wobbleBass: Block }).wobbleBass;
@@ -397,11 +485,11 @@ export function buildSong() {
             rows[start + length] = { ...EMPTY, note: 97 };
           }
           HOOK.forEach((part, n) => {
-            if (part.who !== who || !section.hook?.includes(slot) || (part.answer && !section.answer)) return;
-            const bar = (slot % 2) * SLOT_ROWS + part.bar * 16;
-            for (const [row, note] of part.notes) rows[bar + row] = { ...EMPTY, note: noteOf(note), instrument: hookId(n) };
-            rows[bar + HOOK_OFF] = { ...EMPTY, note: 97 };
+            if (part.who !== who || !section.hook?.includes(slot) || part.last !== !!section.last) return;
+            for (const [row, note] of part.notes) rows[(slot % 2) * SLOT_ROWS + row] = note === 'off' ? { ...EMPTY, note: 97 } : { ...EMPTY, note: noteOf(note), instrument: hookId(n) };
           });
+          const key = section.sing?.[slot];
+          if (key && who === 'copy') for (const [row, note] of SUNG[key].notes) rows[(slot % 2) * SLOT_ROWS + row] = note === 'off' ? { ...EMPTY, note: 97 } : { ...EMPTY, note: noteOf(note), instrument: sungId(key) };
         }
         channel(CAST[who].name, lineId(LINE_KEYS.find((line) => LINES[line][0] === who)!), rows, 100, CAST[who].pan, '#34d399');
       }
@@ -415,9 +503,9 @@ export function buildSong() {
     format: 'devilbox-song', version: APP_VERSION,
     metadata: {
       id: 'duty-cycle', name: NAME, author: 'DEViLBOX', createdAt: CREATED, modifiedAt: MODIFIED, version: '2.0.0',
-      description: 'The speech synths of DEViLBOX as old machines who ask each other what a heart is. A minor, half-time electro at 128 BPM. Sam sings the hook, three times, and his copy answers the last one. One of them stops in the middle of a sentence; the oldest one has the last line.',
+      description: 'The speech synths of DEViLBOX as old machines who ask each other what a heart is. A minor, half-time electro at 128 BPM. Sam Two sings on the V2 speech synth: the hook, then a verse and a chorus of his own, and a second verse and a last chorus for the one who stops in the middle of a sentence. One of them stops in the middle of a sentence; the oldest one has the last line.',
     },
-    bpm: BPM, speed: 6, instruments: [zap, ...drums, arp, vox, throat, ...lines, ...hooks],
+    bpm: BPM, speed: 6, instruments: [zap, ...drums, arp, vox, throat, ...lines, ...hooks, ...sungLines],
     patterns, sequence: patterns.map((p) => p.id), patternOrder: patterns.map((_, i) => i),
     automationCurves, masterEffects: [],
     mixer: {

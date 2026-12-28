@@ -717,31 +717,37 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
    * The rule of the speech chips (src/engine/speech/SpeechChipSynth.ts). Spoken: a key says the words once, to their end.
    * Sung: a key struck while the words run carries them on at its pitch, the last vowel sounds while the key is down,
    * and the newest key up ends them.
+   * With `holdAt` the frames are one syllable of a sung text (src/engine/speech/sungSyllables.ts): each key starts its
+   * own, sound `holdAt` lasts while the key is down and the sounds after it follow the key up. `goesOn`: the next
+   * note holds the same syllable, so the key up waits for it.
    */
-  speak({ note, key, velocity, sing, frames }) {
+  speak({ note, key, velocity, sing, frames, holdAt, goesOn }) {
     const words = this.words;
     if (words) {
       const { voice } = words;
-      const carryOn = sing && words.sing && words.index <= words.holdAt && !words.holding;
+      const carryOn = holdAt === undefined && sing && words.sing && words.index <= words.holdAt && !words.holding;
       voice.note = note;
       voice.synth.glottis.targetFrequency = 440 * Math.pow(2, (note - 69) / 12);
       voice.velocityTarget = velocity;
       Object.assign(words, { key, sing, endIn: Infinity });
       if (carryOn) return;
-      this.startFrames(words, frames);
+      this.startFrames(words, frames, holdAt, goesOn);
       return;
     }
     const voice = this.voices.find((v) => !v.active) ?? this.voices.find((v) => v.releasing) ?? this.voices[0];
     voice.startWords(note, velocity, this.params);
     this.words = { voice, key, sing, endIn: Infinity };
-    this.startFrames(this.words, frames);
+    this.startFrames(this.words, frames, holdAt, goesOn);
     const { tract, tractShaper } = voice.synth;
     tract.diameter.set(tractShaper.targetDiameter);
     this.port.postMessage({ type: 'speaking', on: true });
   }
 
-  startFrames(words, frames) {
-    Object.assign(words, { frames, index: 0, left: frames[0].seconds, holding: false, holdAt: frames.findLastIndex((f) => f.vowel) });
+  startFrames(words, frames, holdAt, goesOn = false) {
+    Object.assign(words, {
+      frames, index: 0, left: frames[0].seconds, holding: false, syllable: holdAt !== undefined, goesOn,
+      holdAt: holdAt ?? frames.findLastIndex((f) => f.vowel),
+    });
     words.voice.shapeSound(frames[0], words.sing);
   }
 
@@ -750,8 +756,9 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
     if (!words?.sing) return;
     words.key = null;
     // Held on the last vowel: the consonants after it end the word. Else the next key may still carry the words on.
-    if (words.holding) words.left = 0;
-    else words.endIn = Math.min(words.endIn, CARRY_ON);
+    // A syllable that is not held yet is sung to its end.
+    if (words.holding && !words.goesOn) words.left = 0;
+    else if (words.goesOn || !words.syllable) words.endIn = Math.min(words.endIn, CARRY_ON);
   }
 
   endWords() {

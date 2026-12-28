@@ -162,7 +162,12 @@ interface Piece { code: string; shape: TractShape; ms: number; stress: number; v
 
 /** The sounds of a text, with the silence that ends it. Empty when the text has nothing to say. Speed 0 to 1, 0.5 is normal. */
 export function speechSounds(text: string, speed: number): SpeechSound[] {
-  const tokens = (textToTokensSmart(text) ?? [])
+  return soundsOf(textToTokensSmart(text) ?? [], speed);
+}
+
+/** The same for sounds that are already known, as the syllables of a sung text are. */
+export function soundsOf(said: ReadonlyArray<{ code: string; stress: number }>, speed: number): SpeechSound[] {
+  const tokens = said
     .map((t) => ({ ...t, code: SAME_AS[t.code] ?? t.code }))
     .filter((t, i, all) => (SHAPES[t.code] || MOVING[t.code]) && (t.code !== ' ' || (i > 0 && all[i - 1].code !== ' ')));
   while (tokens.at(-1)?.code === ' ') tokens.pop();

@@ -17,7 +17,7 @@ import { toneParameterEdit } from '@/engine/tone/toneParameterPath';
 import SamJs from '@engine/sam/samjs';
 import { renderNarrator } from '@/engine/narrator/narratorRender';
 import type { EffectConfig, InstrumentConfig } from '@/types/instrument';
-import { buildSong, BPM, CAST, LINES, LINE_ROWS, NAME, PARTS, SECTIONS, SLOT_ROWS, THROAT, type Who, HOOK, HOOK_SUNG, HOOK_OFF, TUTOR_ROM_WORDS } from '../../../../tools/build-electro-song';
+import { buildSong, BPM, CAST, LINES, LINE_ROWS, NAME, PARTS, SECTIONS, SLOT_ROWS, THROAT, type Who, HOOK, SUNG, TUTOR_ROM_WORDS } from '../../../../tools/build-electro-song';
 
 const SONGS = join(process.cwd(), 'public/data/songs/devilbox');
 const raw = (file: string): ReturnType<typeof buildSong> => {
@@ -66,7 +66,7 @@ describe('Duty Cycle.dbx', () => {
     const patterns = SECTIONS.reduce((sum, s) => sum + s.patterns, 0);
     expect(song.bpm).toBe(128);
     expect(song.speed).toBe(6);
-    expect(patterns).toBe(19); // 76 bars, 2:23
+    expect(patterns).toBe(27); // 108 bars, 3:22
     expect(song.order).toEqual(Array.from({ length: patterns }, (_, i) => i));
     expect(song.extras?.masterEffects ?? []).toEqual([]);
     expect(rowsOf(song.patterns)).toEqual(rowsOf(saved.patterns));
@@ -144,52 +144,66 @@ describe('Duty Cycle.dbx', () => {
     expect(choruses).toBe(1);
   });
 
-  it('sings the hook three times: a melody in tune with its cells, the words ending with the last note, an answer on the last one', () => {
-    const RATE = 22050, C3 = 130.8128, C3_CELL = 37, rowSeconds = 60 / BPM / 4;
-    /** Median pitch of the voiced parts, by autocorrelation. */
-    const pitchOf = (pcm: Float32Array): number => {
-      const found: number[] = [];
-      for (let at = 0; at + 2048 <= pcm.length; at += 1024) {
-        const frame = pcm.subarray(at, at + 2048);
-        if (frame.reduce((sum, v) => sum + v * v, 0) / 2048 < 1e-3) continue;
-        let best = 0, lag = 0;
-        for (let l = Math.floor(RATE / 400); l <= Math.floor(RATE / 60); l++) {
-          let c = 0, a = 0, b = 0;
-          for (let i = 0; i + l < 2048; i++) { c += frame[i] * frame[i + l]; a += frame[i] ** 2; b += frame[i + l] ** 2; }
-          const r = c / Math.sqrt(a * b + 1e-12);
-          if (r > best + 0.02) { best = r; lag = l; }
-        }
-        if (best > 0.6) found.push(RATE / lag);
-      }
-      return found.sort((x, y) => x - y)[found.length >> 1] ?? 0;
-    };
-    const report: string[] = [];
-    HOOK.forEach((part, n) => {
-      const instrument = song.instruments.find((i) => i.id === HOOK_FROM + n)! as unknown as { name: string; sam?: Record<string, number | boolean>; v2Speech?: { speed: number; pitch: number; formantShift: number; singMode: boolean } };
-      // What the synth hands to SamJs: Sam its own block, V2Speech the mapping of V2SpeechSynth.ts.
-      const v2 = instrument.v2Speech;
-      const voice = v2 ? { pitch: Math.round(v2.pitch / 127 * 255), speed: Math.round(v2.speed / 127 * 255), mouth: Math.round(128 + (v2.formantShift - 64) / 64 * 50), throat: Math.round(128 - (v2.formantShift - 64) / 64 * 50), singmode: v2.singMode, phonetic: false } : instrument.sam!;
-      expect(voice.singmode, instrument.name).toBe(true);
-      const pcm = new (SamJs as unknown as new (o: object) => { buf32(text: string, phonetic: boolean): Float32Array })(voice).buf32(HOOK_SUNG, false);
-      // A C-3 cell plays the words as rendered; every other cell at an exact ratio of that.
-      const cents = 1200 * Math.log2(pitchOf(pcm) / C3);
-      expect(Math.abs(cents), `${instrument.name}: cents off its cell`).toBeLessThan(30);
-      const cells = rowsOf(song.patterns).flatMap((pattern) => pattern.flatMap((rows) => rows.filter((c) => c.instrument === HOOK_FROM + n)));
-      expect(cells.length).toBe(part.notes.length * (part.answer ? 1 : 3));
-      expect(new Set(cells.map((c) => c.note)).size).toBe(4);
-      // The words run through the notes at each note's speed. They must not end before the note off (they would start again), nor be cut far short.
-      const used = part.notes.reduce((sum, [row], k) => sum + ((part.notes[k + 1]?.[0] ?? HOOK_OFF) - row) * rowSeconds * 2 ** ((cells[k].note - C3_CELL) / 12), 0);
-      const words = pcm.length / RATE;
-      report.push(`${instrument.name}: C-3 cell sounds ${cents.toFixed(0)} cents from C-3; words ${words.toFixed(2)} s, the notes use ${used.toFixed(2)} s of them`);
-      // The last sound, the T of HEART, ends before the note off, which falls in the silence after it (owner 2026-12-28: "WHERE IS MY HEAR").
-      let last = pcm.length - 1;
-      while (last > 0 && Math.abs(pcm[last]) < 0.01) last--;
-      const spoken = last / RATE;
-      report.push(`${instrument.name}: the T ends at ${spoken.toFixed(2)} s`);
-      expect(used - spoken, `${instrument.name}: the note off cuts the last sound`).toBeGreaterThan(0.1);
-      expect(words - used, `${instrument.name}: words start again inside the bar`).toBeGreaterThan(0.1);
+  it('sings the hook three times and in both choruses on the V2 voice of Sam Two: a syllable a note, the last time the highest, the arpeggio thinned under it', () => {
+    // The sound itself is rendered and measured in dutyCycleV2Sings.test.ts
+    const COPY = SPEECH_FROM + WHOS.indexOf('copy');
+    const patterns = rowsOf(song.patterns);
+    const tops = HOOK.map((part, n) => {
+      const instrument = song.instruments.find((i) => i.id === HOOK_FROM + n)! as unknown as { name: string; v2Speech: { engine?: string; singMode: boolean; text: string } };
+      expect(instrument.v2Speech, instrument.name).toMatchObject({ engine: 'ronan', singMode: true, text: part.text });
+      const cells = patterns.flatMap((pattern) => pattern.flatMap((rows, channel) => rows.filter((c) => c.instrument === HOOK_FROM + n).map((c) => ({ ...c, channel }))));
+      const notes = part.notes.filter(([, note]) => note !== 'off');
+      // Twice alone and twice in each chorus; the climbing one once
+      expect(cells.length, instrument.name).toBe(notes.length * (part.last ? 1 : 6));
+      expect(new Set(cells.map((c) => c.channel)), 'one mouth, on his own channel').toEqual(new Set([COPY]));
+      // Four words; every "_" is one more note on HEART
+      expect(notes.length).toBe(4 + part.text.split('_').length - 1);
+      return Math.max(...cells.map((c) => c.note));
     });
-    console.log(report.join('\n'));
+    expect(HOOK.map((part) => part.last)).toEqual([false, true]);
+    expect(tops[1]).toBeGreaterThan(tops[0]);
+    // Nobody speaks in a hook slot, and the arpeggio plays its thin form there
+    let at = 0, hooks = 0;
+    for (const section of SECTIONS) {
+      for (const slot of section.hook ?? []) {
+        hooks++;
+        expect(section.say[slot], section.name).toEqual([]);
+        expect(typeof section.arp === 'string' ? section.arp : section.arp[slot], section.name).toBe('sparse');
+        const rows = patterns[at + Math.floor(slot / 2)][COPY].slice((slot % 2) * SLOT_ROWS, (slot % 2 + 1) * SLOT_ROWS);
+        expect(rows.filter(sounding).every((c) => c.instrument >= HOOK_FROM), section.name).toBe(true);
+        expect(rows.filter(sounding).length).toBeGreaterThan(5);
+      }
+      at += section.patterns;
+    }
+    expect(hooks).toBe(7);
+  });
+
+  it('has two verses and two choruses sung by that one voice alone, the chorus built on the hook, with drums that lift in the chorus', () => {
+    const COPY = SPEECH_FROM + WHOS.indexOf('copy'), FIRST = HOOK_FROM + HOOK.length, keys = Object.keys(SUNG);
+    const patterns = rowsOf(song.patterns);
+    const sections: string[] = [];
+    let at = 0;
+    for (const section of SECTIONS) {
+      if (section.sing) {
+        sections.push(`${section.beat} ${section.sing.map((key) => key || 'hook').join(' ')}`);
+        section.sing.forEach((key, slot) => {
+          const cut = (channel: number) => patterns[at + Math.floor(slot / 2)][channel].slice((slot % 2) * SLOT_ROWS, (slot % 2 + 1) * SLOT_ROWS).filter(sounding);
+          // One voice: no other speech channel, and neither wordless singer, has a note in the slot
+          for (let channel = SPEECH_FROM - 2; channel < 16; channel++) if (channel !== COPY) expect(cut(channel), `${section.name} slot ${slot} channel ${channel + 1}`).toEqual([]);
+          const sung = cut(COPY);
+          expect(sung.every((c) => c.instrument === (key ? FIRST + keys.indexOf(key) : HOOK_FROM)), `${section.name} slot ${slot}`).toBe(true);
+          expect(sung.length, `${section.name} slot ${slot}: notes`).toBeGreaterThanOrEqual(6);
+          expect(new Set(sung.map((c) => c.note)).size, `${section.name} slot ${slot}: different notes`).toBeGreaterThanOrEqual(4);
+          expect(typeof section.arp === 'string' ? section.arp : section.arp[slot], section.name).toBe('sparse');
+        });
+      }
+      at += section.patterns;
+    }
+    expect(sections).toEqual(['half steel feel clock beat', 'full hook gave hook want', 'half vera stay name wake', 'full hook gave hook wantLast']);
+    for (const key of keys) {
+      const instrument = song.instruments.find((i) => i.id === FIRST + keys.indexOf(key))! as unknown as { v2Speech: { engine?: string; singMode: boolean; text: string } };
+      expect(instrument.v2Speech).toMatchObject({ engine: 'ronan', singMode: true, text: SUNG[key as keyof typeof SUNG].text });
+    }
   });
 
   it('gives the Tutor only words the Speak & Spell ROMs hold as recordings, and does not let it sing the hook', () => {
@@ -227,7 +241,7 @@ describe('Duty Cycle.dbx', () => {
       expect(rmsDb(pcm), instrument.name).toBeGreaterThan(-30);
     }
     console.log(report.join('\n'));
-    expect(report).toHaveLength(9);
+    expect(report).toHaveLength(8);   // the hook is no longer Sam: it is rendered in dutyCycleV2Sings.test.ts
   });
 
   it('automates only lanes the player knows, moves the Electro Zap filter, FM and wobble, and opens and closes both drum sends', () => {
@@ -244,7 +258,7 @@ describe('Duty Cycle.dbx', () => {
       const key = `${curve.channelIndex} ${curve.parameter}`;
       moved.set(key, new Set([...(moved.get(key) ?? []), ...curve.points.map((p) => p.value)]));
     }
-    expect(curves).toHaveLength(19 * 7);
+    expect(curves).toHaveLength(27 * 7);
     const sendValues = (column: 'sendA' | 'sendB'): Set<number> => new Set((saved.patterns as { channels: { rows: Record<string, number | undefined>[] }[] }[]).flatMap((p) => p.channels[2].rows.flatMap((r) => (r[column] === undefined ? [] : [r[column] as number]))));
     expect(sendValues('sendA').size).toBeGreaterThan(4);
     expect(sendValues('sendB').size).toBeGreaterThan(4);

@@ -22,7 +22,7 @@ const paramOf = (key: string) => {
   return p;
 };
 /** Print for the switches, whose full names are wider than a switch. The full name stays the accessible name. */
-const SHORT: Record<string, string> = { sing_mode: 'Sing', use_rom_words: 'Words', rom_knobs: 'Knobs', noise_mode: 'Noise', chirp_type: 'Chirp' };
+const SHORT: Record<string, string> = { sing_mode: 'Sing', syllable_mode: 'Syllables', use_rom_words: 'Words', rom_knobs: 'Knobs', noise_mode: 'Noise', chirp_type: 'Chirp' };
 
 /** A chip parameter as a panel control: range, default and names from the chip's own table. */
 function control(key: string): PanelControl {
@@ -47,7 +47,7 @@ export const SPEAK_AND_SPELL_GROUPS: PanelGroup[] = [
   group('Output', 'volume', 'cabinet', 'stereo_width'),
   group('Formants', 'brightness', 'k1_index', 'k2_index', 'k3_index'),
   group('Excitation', 'energy_index', 'pitch_index', 'noise_mode', 'chirp_type'),
-  group('Speech', 'sing_mode'),
+  group('Speech', 'sing_mode', 'syllable_mode'),
   group('ROM', 'use_rom_words', 'rom_knobs'),
 ];
 

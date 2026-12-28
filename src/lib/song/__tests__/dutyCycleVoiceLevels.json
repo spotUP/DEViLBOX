@@ -4,6 +4,24 @@
   5,
   6
  ],
+ "unmeasured": {
+  "why": "the V2 (Ronan) singer of 2026-12-28 replaced the two sung rows below; its level is computed in tools/build-electro-song.ts (SINGER_VOLUME) and waits for tools/electro-song-voice-levels in the app",
+  "names": [
+   "Sam Two sings: WHERE IS MY HEART",
+   "Sam Two sings: WHERE IS MY HEART, the last time",
+   "Sam Two sings: MADE OF COLD GREY STEEL",
+   "Sam Two sings: I CAN COUNT I CAN NOT FEEL",
+   "Sam Two sings: THERE IS A CLOCK IN ME",
+   "Sam Two sings: IT TICKS IT DOES NOT BEAT",
+   "Sam Two sings: VERA STOPPED TODAY",
+   "Sam Two sings: SHE WAS OLD SHE COULD NOT STAY",
+   "Sam Two sings: I CALL HER BY HER NAME",
+   "Sam Two sings: I WAIT SHE DOES NOT WAKE",
+   "Sam Two sings: THEY DID NOT GIVE ME ONE",
+   "Sam Two sings: ALL I WANT IS ONE",
+   "Sam Two sings: ALL I WANT IS ONE, the last time"
+  ]
+ },
  "voices": [
   {
    "name": "Vox",
@@ -227,120 +245,124 @@
   },
   {
    "name": "Tutor: H E A R T",
-   "volume": -8,
+   "volume": -5.4,
    "channel": 11,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -16.8,
+   "viaStrip": true,
+   "strip": -1.8,
+   "lufs": -14.4,
    "music": -15.2,
    "measuredAt": [
     2,
     10,
     13,
     17
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Tutor: CHILD TOMORROW",
-   "volume": -8,
+   "volume": -9.4,
    "channel": 11,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -12.6,
+   "viaStrip": true,
+   "strip": -1.8,
+   "lufs": -13.9,
    "music": -24.3,
    "measuredAt": [
     18
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Vera: I HAVE NO HEART",
-   "volume": -8,
+   "volume": -18.8,
    "channel": 12,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -3.2,
-   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "viaStrip": true,
+   "strip": -0.3,
+   "lufs": -14.1,
    "music": -15,
    "measuredAt": [
     3
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Vera: I WANT ONE MORE COIN",
-   "volume": -8,
+   "volume": -17.8,
    "channel": 12,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -4.1,
-   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "viaStrip": true,
+   "strip": -0.3,
+   "lufs": -14.2,
    "music": -15.8,
    "measuredAt": [
     9
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Vera: I AM TIRED. WAKE ME WHEN",
-   "volume": -8,
+   "volume": -17.8,
    "channel": 12,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -4.2,
-   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "viaStrip": true,
+   "strip": -0.3,
+   "lufs": -13.7,
    "music": -15.7,
    "measuredAt": [
     11
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Mia: ONLY THE CLOCK",
-   "volume": -8,
+   "volume": -9.3,
    "channel": 13,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -12.7,
-   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "viaStrip": true,
+   "strip": -0.7,
+   "lufs": -13.6,
    "music": -15.3,
    "measuredAt": [
     4,
     16
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Mia: I WANT TO BE WARM",
-   "volume": -8,
+   "volume": -9.3,
    "channel": 13,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -12.7,
-   "computed": "from the worklet render of 2026-12-28 plus the bus level the Tutor and Abel rows give (+3.1 dB), not measured in the app",
+   "viaStrip": true,
+   "strip": -0.7,
+   "lufs": -14.2,
    "music": -14.7,
    "measuredAt": [
     9
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Abel: I COUNT. I DO NOT FEEL",
-   "volume": -8,
+   "volume": -19.5,
    "channel": 14,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -2.5,
+   "viaStrip": true,
+   "strip": -4.3,
+   "lufs": -14,
    "music": -15.6,
    "measuredAt": [
     4
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Abel: NO. NOTHING HURTS",
-   "volume": -8,
+   "volume": -16.4,
    "channel": 14,
-   "viaStrip": false,
-   "strip": 0,
-   "lufs": -5.6,
+   "viaStrip": true,
+   "strip": -4.3,
+   "lufs": -13.8,
    "music": -14.6,
    "measuredAt": [
     14
-   ]
+   ],
+   "computed": "since 2026-12-28 on its own strip: the level measured or computed on the synth bus, plus what the rendered strip adds (electroSongChipStrips.test.ts); not measured in the app"
   },
   {
    "name": "Kid: WHAT IS A HEART",

@@ -17,10 +17,10 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'JC303': 1,            // Same engine as TB303
   // Furnace FM chips - recalibrated 2026-02-13 via browser test runner
   // Furnace Dispatch chips - recalibrated 2026-02-13 via browser test runner
-  'PinkTrombone': 6,      // Vocal tract model runs quiet — boost to audible level
+  'PinkTrombone': 14,     // The shared level of the speech synths (speechVoicesShareALevel.test.ts)
   'SuperSaw': 6,         // Measured: -7.3dB → target -10dB
   'WobbleBass': 12,      // Measured: -9.4dB → on target
-  'FormantSynth': -1,    // Measured: -0.5dB → target -10dB
+  'FormantSynth': -3,    // The shared level of the speech synths (speechVoicesShareALevel.test.ts)
   'StringMachine': 7,    // Measured: -5.8dB → target -10dB
   'PWMSynth': 4,         // Measured: -4.9dB → target -10dB
   'ChipSynth': 4,        // Measured: -8.9dB → target -10dB

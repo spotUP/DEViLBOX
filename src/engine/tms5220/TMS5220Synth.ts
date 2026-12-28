@@ -1,5 +1,6 @@
 
 import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
+import { startsWithStop, type SungToken } from '@engine/speech/sungSyllables';
 import { midiToFreq } from '@engine/mame/MAMEPitchUtils';
 import { textToTokensSmartAsync, isQuestion, isPhonemeNotation, splitSpeechSegments, textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
 import { preloadEspeak } from '@engine/speech/EspeakNG';
@@ -153,6 +154,9 @@ export function sungPitchIndex(freq: number): number {
   return away.indexOf(Math.min(...away)) + 1;
 }
 
+/** Frames of a held vowel. shortcut: 30 seconds of 25 ms, make the chip loop its frames when a longer note is wanted. */
+const SUNG_FRAMES = 1200;
+
 /**
  * TMS5220 (Texas Instruments) - LPC Speech Synthesizer (WASM)
  *
@@ -192,6 +196,9 @@ export class TMS5220Synth extends SpeechChipSynth {
   private _romPhonemes: Map<string, TMS5220Frame[]> | null = null;
   private _speakingChain: (() => void) | null = null;
   private _phonemeSpeechActive = false;
+  /** When the frames sent last end, in ms of Date.now(). */
+  private _runsUntil = 0;
+  private _heldFrame: TMS5220Frame | null = null;
   private _phonemeSpeechTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Guards multi-word playback. `_speakingChain` alone cannot distinguish "no chain"
@@ -388,7 +395,16 @@ export class TMS5220Synth extends SpeechChipSynth {
   // MAMEBaseSynth Abstract Method Implementations
   // ===========================================================================
 
-  protected writeKeyOn(note: number, _velocity: number): void {
+  protected override sungText(): string | null {
+    return this._vowelSequence.length > 0 ? null : this._speechText;
+  }
+
+  /** The running words move to a new key. */
+  protected override carryOnAt(note: number): void {
+    this.writeFrequency(midiToFreq(note));
+  }
+
+  protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
     // Note: the old "play ROM word on key" mode is gone — the dropdown that set
@@ -396,20 +412,62 @@ export class TMS5220Synth extends SpeechChipSynth {
     // (e.g. 2 = "two") that hijacked every key press. Keys now always speak
     // text or sing vowels.
 
+    if (this.singSyllable(note, velocity)) return;
     const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length === 0 && running) {
-      this.writeFrequency(midiToFreq(note));
+      this.carryOnAt(note);
     } else if (this._singMode) {
-      // The chip glides to a new offset, which would bend the start of the note: keep the offset where it can stay
-      const index = sungPitchIndex(midiToFreq(note));
-      if (index - this._sungOffset < 1 || index - this._sungOffset > PITCH_PERIODS.length) this._setSungOffset(0);
-      this._sungFrom = index - this._sungOffset;
+      this._startSungPitch(note);
       if (this._vowelSequence.length > 0) this._speakSingleVowel();
       else this.speakText(this._speechText);
     } else {
       this.stopSpeaking();
       this.speakText(this._speechText);
     }
+  }
+
+  /** Before the frames of a new note are sent, which take their pitch from here. */
+  private _startSungPitch(note: number): void {
+    // The chip glides to a new offset, which would bend the start of the note: keep the offset where it can stay
+    const index = sungPitchIndex(midiToFreq(note));
+    if (index - this._sungOffset < 1 || index - this._sungOffset > PITCH_PERIODS.length) this._setSungOffset(0);
+    this._sungFrom = index - this._sungOffset;
+  }
+
+  protected override saySyllable(tokens: SungToken[], note: number, _velocity: number, joined: boolean): void {
+    this._startSungPitch(note);
+    const frames = this._buildPhonemeFrames(tokens);
+    // The quiet closure of a first stop would make the note late: it starts with the burst
+    if (!joined && startsWithStop(tokens)) {
+      const stop = frames.slice(0, this._buildPhonemeFrames(tokens.slice(0, 1)).length).map((f) => f.energy);
+      frames.splice(0, stop.indexOf(Math.max(...stop)));
+    }
+    // The library's vowel swells and fades: the loudest frame of it is the one to hold
+    let at = frames.length - 1;
+    const from = Math.max(0, frames.length - this._buildPhonemeFrames(tokens.slice(-1)).length);
+    for (let i = from; i < frames.length; i++) if (frames[i].k.length > 0 && frames[i].energy > frames[at].energy) at = i;
+    if (at < 0) return;
+    this._heldFrame = { ...frames[at], durationMs: 25 };
+    this._speakOn([...frames.slice(0, at), ...Array<TMS5220Frame>(SUNG_FRAMES).fill(this._heldFrame)], joined);
+  }
+
+  protected override closeSyllable(_held: SungToken[], close: SungToken[]): void {
+    const after = this._buildPhonemeFrames(close);
+    const held = this._heldFrame;
+    // Nothing follows an open vowel: it fades from where it is
+    if (after.length === 0 && held) after.push(...[0.6, 0.3].map((level) => ({ ...held, energy: Math.round(held.energy * level) })));
+    this._speakOn(after, true);
+  }
+
+  /** While the voice still runs it takes the new frames without a stop, which would click. */
+  private _speakOn(frames: TMS5220Frame[], joined: boolean): void {
+    // The margin keeps clear of the end of the running frames: a voice that has stopped takes no new ones
+    const onward = joined && Date.now() < this._runsUntil - 50;
+    if (onward) {
+      this._chain.cancel();
+      if (this._phonemeSpeechTimer !== null) clearTimeout(this._phonemeSpeechTimer);
+    } else this.stopSpeaking();
+    this._sendFrameBufferAndSpeak(frames, () => { this._phonemeSpeechActive = false; }, true, onward);
   }
 
   /** Sung speech takes its pitch from this offset, not from the chip's bend, which only the plain voices follow. */
@@ -528,6 +586,7 @@ export class TMS5220Synth extends SpeechChipSynth {
   stopSpeaking(): void {
     this._speakingChain = null;
     this._phonemeSpeechActive = false;
+    this._runsUntil = 0;
     // Invalidate in-flight chain steps and drop their timers.
     this._chain.cancel();
     if (this._phonemeSpeechTimer !== null) {
@@ -675,7 +734,8 @@ export class TMS5220Synth extends SpeechChipSynth {
   private _sendFrameBufferAndSpeak(
     frames: TMS5220Frame[],
     onDone?: () => void,
-    applyKnobOffsets = true
+    applyKnobOffsets = true,
+    onward = false,
   ): void {
     if (!this.workletNode || this._disposed) {
       onDone?.();
@@ -700,7 +760,8 @@ export class TMS5220Synth extends SpeechChipSynth {
     );
 
     // Start speaking through MAME engine (volume already set via setParameter knob)
-    this.workletNode.port.postMessage({ type: 'speakFrameBuffer' });
+    if (!onward) this.workletNode.port.postMessage({ type: 'speakFrameBuffer' });
+    this._runsUntil = Date.now() + numFrames * 25;
 
     this._phonemeSpeechActive = true;
 
@@ -840,6 +901,7 @@ export class TMS5220Synth extends SpeechChipSynth {
     if (param === 'k3_index') this._speechKIndices[2] = value;
     if (param === 'noise_mode') this._speechNoiseMode = value >= 1 ? 1 : 0;
     if (param === 'sing_mode') this._singMode = value >= 1;
+    if (param === 'syllable_mode') this._syllableMode = value >= 1;
     if (param === 'vowelLoopSingle') this._vowelLoopSingle = value >= 1;
     if (param === 'use_rom_words') this._useRomWords = value >= 1;
     if (param === 'rom_knobs') this._romKnobs = value >= 1;
@@ -889,8 +951,7 @@ export class TMS5220Synth extends SpeechChipSynth {
     this.stopSpeaking();
 
     // Held: until the key is let go. One-shot: a short audible blip (~200 ms), not a single 25 ms frame.
-    // shortcut: 30 seconds of 25 ms, make the chip loop its frames when a longer note is wanted.
-    const frames = Array(this._vowelLoopSingle ? 1200 : 8).fill(frame);
+    const frames = Array(this._vowelLoopSingle ? SUNG_FRAMES : 8).fill(frame);
 
     this._sendFrameBufferAndSpeak(frames, () => {
       this._phonemeSpeechActive = false;

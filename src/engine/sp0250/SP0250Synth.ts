@@ -1,6 +1,7 @@
 
 import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
+import type { SungToken } from '@engine/speech/sungSyllables';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type SP0250Frame, samToSP0250 } from '@engine/speech/sp0250PhonemeMap';
 import { phonemesToSP0250LPCFrames, samToSP0250LPC, sp0250AmpByte } from '@engine/speech/sp0250FrameMap';
@@ -73,6 +74,8 @@ export class SP0250Synth extends SpeechChipSynth {
 
   private _speechSequencer: SpeechSequencer<SP0250Frame> | null = null;
   private _phonemeSpeechActive = false;
+  /** When the frames sent last end, in ms of Date.now(). */
+  private _runsUntil = 0;
   private _phonemeSpeechTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Speech mode state
@@ -96,9 +99,14 @@ export class SP0250Synth extends SpeechChipSynth {
   // MAMEBaseSynth Abstract Method Implementations
   // ===========================================================================
 
+  protected override sungText(): string | null {
+    return this._vowelSequence.length > 0 ? null : this._speechText;
+  }
+
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
+    if (this.singSyllable(note, velocity)) return;
     const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
@@ -177,11 +185,34 @@ export class SP0250Synth extends SpeechChipSynth {
     const phonemeStr = textToPhonemes(text);
     if (!phonemeStr) return;
 
-    const tokens = parsePhonemeString(phonemeStr);
-
     // Use SP0250-specific LPC frame map with per-phoneme filter coefficients
-    const lpcFrames = phonemesToSP0250LPCFrames(tokens);
-    if (lpcFrames.length === 0) return;
+    this._speakFrames(phonemesToSP0250LPCFrames(parsePhonemeString(phonemeStr)), note);
+  }
+
+  protected override saySyllable(tokens: SungToken[], note: number, _velocity: number, joined: boolean): void {
+    const frames = phonemesToSP0250LPCFrames(tokens);
+    if (frames.length === 0) return;
+    frames[frames.length - 1] = { ...frames[frames.length - 1], durationMs: SUNG_FRAMES * 25 };
+    this._speakOn(frames, note, joined);
+  }
+
+  protected override closeSyllable(held: SungToken[], close: SungToken[]): void {
+    const vowel = phonemesToSP0250LPCFrames(held);
+    const after = phonemesToSP0250LPCFrames([...held, ...close]).slice(vowel.length);
+    // Nothing follows an open vowel: it fades from where it is
+    this._speakOn(after.length > 0 ? after : vowel.slice(-1).map((f) => ({ ...f, durationMs: 25 })), this._sungKey ?? 60, true);
+  }
+
+  /** While the voice still runs it takes the new frames without a stop, which would click. */
+  private _speakOn(frames: ReturnType<typeof phonemesToSP0250LPCFrames>, note: number, joined: boolean): void {
+    // The margin keeps clear of the end of the running frames: a voice that has stopped takes no new ones
+    const onward = joined && Date.now() < this._runsUntil - 50;
+    if (!onward) this.stopSpeaking();
+    this._speakFrames(frames, note, onward);
+  }
+
+  private _speakFrames(lpcFrames: ReturnType<typeof phonemesToSP0250LPCFrames>, note: number, onward = false): void {
+    if (!this.workletNode || lpcFrames.length === 0) return;
 
     // Pack into 15-byte WASM frames: [amp, pitch, voiced, F0, B0, F1, B1, F2, B2, F3, B3, F4, B4, F5, B5]
     // Each frame is ~25ms at 10kHz LPC rate (250 samples)
@@ -221,9 +252,11 @@ export class SP0250Synth extends SpeechChipSynth {
       { type: 'loadFrameBuffer', frameData: buffer, numFrames },
       [buffer]
     );
-    this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note });
+    this.workletNode.port.postMessage({ type: onward ? 'setSpeechNote' : 'speakFrameBuffer', note });
 
+    if (this._phonemeSpeechTimer !== null) clearTimeout(this._phonemeSpeechTimer);
     this._phonemeSpeechActive = true;
+    this._runsUntil = Date.now() + numFrames * 25;
     const totalMs = numFrames * 25 + 100;
     this._phonemeSpeechTimer = setTimeout(() => {
       this._phonemeSpeechTimer = null;
@@ -238,6 +271,7 @@ export class SP0250Synth extends SpeechChipSynth {
       this._speechSequencer = null;
     }
     this._phonemeSpeechActive = false;
+    this._runsUntil = 0;
     if (this._phonemeSpeechTimer !== null) {
       clearTimeout(this._phonemeSpeechTimer);
       this._phonemeSpeechTimer = null;
@@ -318,6 +352,7 @@ export class SP0250Synth extends SpeechChipSynth {
     }
 
     if (param === 'sing_mode') this._singMode = value >= 1;
+    if (param === 'syllable_mode') this._syllableMode = value >= 1;
     if (param === 'vowelLoopSingle') this._vowelLoopSingle = value >= 1;
   }
 

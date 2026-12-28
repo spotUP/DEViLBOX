@@ -4,6 +4,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 // @ts-expect-error -- SamJs is a JavaScript library without types
 import SamJs from './samjs';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
+import { SungLine, closeScale, type SungToken } from '@engine/speech/sungSyllables';
 
 /** What the vendored SamJs renders with. */
 export interface SamOptions {
@@ -19,11 +20,37 @@ interface SungConfig {
   text: string;
   vowelSequence?: string[];
   vowelLoopSingle?: boolean;
+  /** One syllable a note. Missing in songs saved before it existed: there the words run on as one. */
+  syllableMode?: boolean;
+}
+
+/** A sung syllable: the held vowel is the loop. At the key up `tail` follows from its sample `tailFrom`. */
+interface SungBuffer { buffer: AudioBuffer; loop: [start: number, end: number] | null; tail: AudioBuffer | null; tailFrom: number }
+
+const RATE = 22050;
+/** The shortest loop of a held vowel, and how much of the wave is compared at its ends. */
+const LOOP_SAMPLES = 440;
+const MATCH_SAMPLES = 160;
+
+/** The loop inside `from` to `to` whose ends fit best, so that it turns without a click. */
+function bestLoop(wave: Float32Array, from: number, to: number): [number, number] | null {
+  let best: [number, number] | null = null;
+  let least = Infinity;
+  for (let start = from; start + LOOP_SAMPLES + MATCH_SAMPLES < to; start += 32) {
+    for (let end = start + LOOP_SAMPLES; end + MATCH_SAMPLES < to; end++) {
+      let off = 0;
+      for (let i = 0; i < MATCH_SAMPLES && off < least; i++) off += Math.abs(wave[start + i] - wave[end + i]);
+      if (off < least) { least = off; best = [start, end]; }
+    }
+  }
+  return best;
 }
 
 /** Time constant of the glide between two joined notes. */
 const GLIDE_SEC = 0.06;
 const FADE_SEC = 0.05;
+/** One source goes over into the next in this time, without a click. */
+const CROSS_SEC = 0.008;
 /** How long the words wait after a key up for the next key. */
 const CARRY_ON_SEC = 0.08;
 
@@ -45,7 +72,9 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
 
   /** The newest source, and every source that sounds or waits for its time. */
   private _source: AudioBufferSourceNode | null = null;
-  private readonly _live = new Set<AudioBufferSourceNode>();
+  private readonly _live = new Map<AudioBufferSourceNode, { fade: GainNode; outAt: number }>();
+  /** The syllable of the newest source, null for words and vowels. */
+  private _sung: SungBuffer | null = null;
   private _isPlaying = false;
   private _startedAt = 0;
   /** The rate of the newest note, the rate it glides from, and from when. */
@@ -53,6 +82,8 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
   private _rateFrom = 1;
   private _rateAt = 0;
   private _level = 1;
+  /** Gain of the whole voice. `output` holds the instrument volume, so it cannot stand there. */
+  protected readonly voiceGain: number = 1;
   /** Up to here a new key carries the sound on. */
   private _endsAt = Infinity;
 
@@ -62,6 +93,9 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
   private _renderTimer: ReturnType<typeof setTimeout> | undefined;
   private _readyPromise: Promise<void>;
   private _readyResolve!: () => void;
+
+  private readonly _line = new SungLine();
+  private readonly _sungBuffers = new Map<string, SungBuffer | null>();
 
   private _vowelIndex = 0;
   /** The vowel that sounds, null for the words. */
@@ -84,6 +118,10 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     return this.samOptions(this._config).singmode;
   }
 
+  private get _singsSyllables(): boolean {
+    return this._sings && !!this._config.syllableMode && !this._config.vowelSequence?.length;
+  }
+
   public ready(): Promise<void> {
     return this._readyPromise;
   }
@@ -96,7 +134,7 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     try {
       const samples: Float32Array | false = new SamJs(options).buf32(text, options.phonetic);
       if (!samples) return null;
-      const buffer = this.audioContext.createBuffer(1, samples.length, 22050);
+      const buffer = this.audioContext.createBuffer(1, samples.length, RATE);
       buffer.getChannelData(0).set(samples);
       return buffer;
     } catch (e) {
@@ -109,12 +147,69 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     return this._say(code, { ...this.samOptions(this._config), singmode: true, phonetic: true });
   }
 
+  /** The closing sounds behind the end of the held vowel, said fast enough to be over before the next note. */
+  private _sayClose(held: string, close: string, options: SamOptions): Pick<SungBuffer, 'tail' | 'tailFrom'> {
+    const say = (speed: number): Pick<SungBuffer, 'tail' | 'tailFrom'> => ({
+      tail: this._say(held + close, { ...options, speed }), tailFrom: this._say(held, { ...options, speed })?.length ?? 0,
+    });
+    const said = say(options.speed);
+    const scale = closeScale(((said.tail?.length ?? 0) - said.tailFrom) / RATE * 1000);
+    return scale < 1 ? say(Math.max(1, Math.floor(options.speed * scale))) : said;
+  }
+
+  /** A syllable with its vowel said twice: where the two meet the sound is steady, and there it loops. */
+  private _saySyllable(tokens: SungToken[], close: SungToken[]): SungBuffer | null {
+    const options = { ...this.samOptions(this._config), singmode: true, phonetic: true };
+    const spell = (list: SungToken[]): string => list.map(({ code }) => code.replace('*', '')).join('');
+    const held = tokens.slice(-1);
+    const key = JSON.stringify([spell(tokens), spell(close), options]);
+    const known = this._sungBuffers.get(key);
+    if (known !== undefined) return known;
+    const vowel = /^[AEIOU]/.test(held[0].code);
+    const once = this._say(spell(tokens), options);
+    const twice = vowel ? this._say(spell([...tokens, ...held]), options) : null;
+    let sung: SungBuffer | null = null;
+    if (once && twice) {
+      const length = twice.length - once.length;
+      const from = Math.max(0, twice.length - Math.round(1.5 * length));
+      const loop = bestLoop(twice.getChannelData(0), from, Math.min(twice.length, from + length));
+      if (loop) {
+        const tail = close.length > 0 ? this._sayClose(spell(held), spell(close), options) : { tail: null, tailFrom: 0 };
+        sung = { buffer: twice, loop, ...tail };
+      }
+    }
+    const whole = sung ? null : this._say(spell([...tokens, ...close]), options);
+    if (whole) sung = { buffer: whole, loop: null, tail: null, tailFrom: 0 };
+    this._sungBuffers.set(key, sung);
+    return sung;
+  }
+
+  /** The key sings the next syllable. False when the text has none. */
+  private _singSyllable(at: number, rate: number, velocity: number): boolean {
+    const strike = this._line.strike(this._config.text, at);
+    if (!strike) return false;
+    const sounds = strike.joined && this._isPlaying && at < this._endsAt;
+    if (strike.carry && sounds) {
+      this._strike(at, velocity);
+      this._glideTo(rate, at);
+      return true;
+    }
+    const sung = this._saySyllable(strike.tokens, strike.close ?? []);
+    if (!sung) return false;
+    const from = sounds ? this._rateOn(at) : rate;
+    this._vowel = null;
+    this._strike(at, velocity);
+    this._startSource(sung.buffer, at, from, sung.loop !== null, sung);
+    if (sounds) this._glideTo(rate, at);
+    return true;
+  }
+
   private async _render(): Promise<void> {
     const words = this._say(this._config.text, this.samOptions(this._config));
     if (!words) return;
     this._buffer = words;
     this._readyResolve();
-    if (this._isPlaying && this._sings && this._endsAt === Infinity) {
+    if (this._isPlaying && this._sings && !this._singsSyllables && this._endsAt === Infinity) {
       const held = this._vowel === null ? words : this._sayVowel(this._vowel);
       if (held) this._replaceHeld(held);
     }
@@ -129,17 +224,38 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     this._glideTo(rate, Math.max(at, rateAt));
   }
 
+  /** What sounds goes out at `at`, and what waits for a later time never starts. */
+  private _fadeOut(at: number, seconds = CROSS_SEC): void {
+    for (const [source, voice] of this._live) {
+      if (voice.outAt <= at) continue; // fades already
+      voice.outAt = at;
+      const { gain } = voice.fade;
+      gain.cancelScheduledValues(at);
+      gain.setValueAtTime(1, at);
+      gain.linearRampToValueAtTime(0, at + seconds);
+      try { source.stop(at + seconds); } catch { /* already stopped */ }
+    }
+  }
+
   /** The last source sounds until this one starts. */
-  private _startSource(buffer: AudioBuffer, at: number, rate: number, loop: boolean): void {
-    try { this._source?.stop(at); } catch { /* already stopped */ }
+  private _startSource(buffer: AudioBuffer, at: number, rate: number, loop: boolean, sung: SungBuffer | null = null, offset = 0): void {
+    this._fadeOut(at);
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
     source.loop = loop;
+    if (loop && sung?.loop) [source.loopStart, source.loopEnd] = sung.loop.map((sample) => sample / RATE);
     source.playbackRate.value = rate;
-    source.connect(this._playerGain);
+    const fade = this.audioContext.createGain();
+    source.connect(fade);
+    fade.connect(this._playerGain);
     source.onended = () => this._ended(source);
-    source.start(at, 0);
-    this._live.add(source);
+    source.start(at, offset);
+    if (offset > 0) {
+      fade.gain.setValueAtTime(0, at);
+      fade.gain.linearRampToValueAtTime(1, at + CROSS_SEC);
+    }
+    this._live.set(source, { fade, outAt: Infinity });
+    this._sung = sung;
     this._source = source;
     this._isPlaying = true;
     this._startedAt = this._rateAt = at;
@@ -148,8 +264,11 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
   }
 
   private _ended(source: AudioBufferSourceNode): void {
-    if (!this._live.delete(source)) return;
+    const voice = this._live.get(source);
+    if (!voice) return;
+    this._live.delete(source);
     source.disconnect();
+    voice.fade.disconnect();
     useSpeechActivityStore.getState().speechStop();
     if (this._source !== source) return;
     this._source = null;
@@ -159,7 +278,7 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
   /** Silent at once, notes that wait for their time included. */
   private _stopSource(): void {
     clearTimeout(this._fadeTimer);
-    for (const source of [...this._live]) {
+    for (const source of [...this._live.keys()]) {
       try { source.stop(); } catch { /* already stopped */ }
       this._ended(source);
     }
@@ -192,9 +311,10 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     if (after.length !== before.length || after.some((v, i) => v !== before[i])) this._vowelIndex = 0;
 
     const was = this.samOptions(old), is = this.samOptions(this._config);
-    if (this._source) this._source.loop = is.singmode && (this._vowel === null || !!vowelLoopSingle);
+    if (this._source && !this._singsSyllables) this._source.loop = is.singmode && (this._vowel === null || !!vowelLoopSingle);
 
     if (this._config.text !== old.text || (Object.keys(is) as Array<keyof SamOptions>).some((k) => is[k] !== was[k])) {
+      this._sungBuffers.clear();
       clearTimeout(this._renderTimer);
       this._renderTimer = setTimeout(() => void this._render(), 50);
     }
@@ -208,6 +328,8 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     const at = Math.max(time ?? now, now);
     const rate = Math.pow(2, (midi - 48) / 12);
     const vowels = this._config.vowelSequence ?? [];
+
+    if (this._singsSyllables && this._singSyllable(at, rate, velocity)) return;
 
     if (this._sings && vowels.length > 0) {
       const code = vowels[this._vowelIndex++ % vowels.length];
@@ -237,8 +359,8 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
   /** Takes back the fade of the last key from `at` on. */
   private _strike(at: number, velocity: number): void {
     this._playerGain.gain.cancelScheduledValues(at);
-    this._playerGain.gain.setValueAtTime(velocity, at);
-    this._level = velocity;
+    this._level = velocity * this.voiceGain;
+    this._playerGain.gain.setValueAtTime(this._level, at);
     this._endsAt = Infinity;
   }
 
@@ -258,6 +380,16 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     const now = this.audioContext.currentTime;
     const at = Math.max(time ?? now, now);
     if (this._endsAt <= at + CARRY_ON_SEC) return; // fades already
+    if (this._singsSyllables && this._line.release(at)) {
+      const sung = this._sung;
+      if (!sung?.loop) return; // said to its end
+      // A syllable that has not reached its vowel is sung up to it first
+      const from = Math.max(at, this._startedAt + sung.loop[0] / RATE / this._rate);
+      if (sung.tail) this._startSource(sung.tail, from, this._rateOn(from), false, null, sung.tailFrom / RATE);
+      else this._fadeOut(from, FADE_SEC);
+      this._sung = null;
+      return;
+    }
     this._endsAt = at + CARRY_ON_SEC;
     const { gain } = this._playerGain;
     gain.cancelScheduledValues(at);
@@ -269,6 +401,7 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
 
   /** Release all / stop playback (panic button, song stop, etc.) */
   public releaseAll(): void {
+    this._line.rewind();
     if (this._attack) releaseAfterAttack(this._attack, () => this._stopSource());
     this._stopSource();
   }

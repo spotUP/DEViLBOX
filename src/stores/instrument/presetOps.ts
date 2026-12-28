@@ -17,7 +17,7 @@ import {
   DEFAULT_DUB_SIREN,
   DEFAULT_SPACE_LASER,
   DEFAULT_V2,
-  DEFAULT_SAM,
+  NEW_SAM,
   DEFAULT_SYNARE,
   DEFAULT_REBIRTH303,
   DEFAULT_REBIRTH808,
@@ -105,7 +105,7 @@ export function getInitialConfig(synthType: string): Partial<InstrumentConfig> {
       base.v2 = { ...DEFAULT_V2 };
       break;
     case 'Sam':
-      base.sam = { ...DEFAULT_SAM };
+      base.sam = { ...NEW_SAM };
       break;
     case 'ReRebirth303':
       base.rebirth303 = { ...DEFAULT_REBIRTH303 };

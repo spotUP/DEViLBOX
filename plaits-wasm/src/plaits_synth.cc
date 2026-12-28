@@ -69,6 +69,11 @@ struct plaits_t {
   float lfo_phase;
 };
 
+/* The speech model speaks 13.5 dB under the level our other speech synths share (measured on typed words,
+   src/engine/speech/__tests__/speechVoicesShareALevel.test.ts). Per rendered block: the MODEL jack can change the model. */
+static const int kSpeechModel = 15;
+static const float kSpeechGain = 4.73f;
+
 static float clamp01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
 
 /* Jack voltage of an internal source, -1..+1 before the jack's calibration scale. */
@@ -356,8 +361,9 @@ void plaits_process(void *h, float *outL, float *outR, int n) {
         if (v->pos >= kRender) render_block(s, v);
         v->prev_o = v->cur_o;
         v->prev_a = v->cur_a;
-        v->cur_o = v->frames[v->pos].out * (1.0f / 32768.0f);
-        v->cur_a = v->frames[v->pos].aux * (1.0f / 32768.0f);
+        const float unit = (v->voice.active_engine() == kSpeechModel ? kSpeechGain : 1.0f) / 32768.0f;
+        v->cur_o = v->frames[v->pos].out * unit;
+        v->cur_a = v->frames[v->pos].aux * unit;
         v->pos++;
         v->frac -= 1.0f;
       }

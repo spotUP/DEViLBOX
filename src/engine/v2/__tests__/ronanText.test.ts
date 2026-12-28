@@ -13,7 +13,7 @@ describe('English to V2 phoneme text', () => {
   });
 
   it('holds the open part of a double vowel and speaks its glide at the note end', () => {
-    expect(textToRonan('day')).toBe('!deh_ih');
+    expect(textToRonan('day')).toBe('!0deh_ih ');
   });
 
   it('keeps letters apart that the synth would read as one sound', () => {
@@ -43,6 +43,6 @@ describe('English to V2 phoneme text', () => {
   });
 
   it('sings a vowel sequence one vowel a note', () => {
-    expect(vowelsToRonan(['AA', 'IY', 'OW'])).toBe('!aa_!iy_!oh_uh');
+    expect(vowelsToRonan(['AA', 'IY', 'OW'])).toBe('!aa_!iy_!oh_uh ');
   });
 });
