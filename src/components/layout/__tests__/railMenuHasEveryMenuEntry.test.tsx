@@ -29,6 +29,9 @@ const Rail = () => {
   return <MobileMenu onLoad={nothing} onShowExport={nothing} onShowHelp={nothing} open={open} onOpenChange={setOpen} />;
 };
 
+/** The rare groups start closed (owner 2026-12-28): one tap each opens them. */
+const openGroups = () => { for (const fold of document.querySelectorAll('[data-menu-fold][aria-expanded="false"]')) fireEvent.click(fold); };
+
 afterEach(() => { cleanup(); useFT2ToolbarActions.setState({ playSong: null, playPattern: null }); });
 
 describe('the Menu of the side rail', () => {
@@ -42,6 +45,7 @@ describe('the Menu of the side rail', () => {
     expect(entries.length).toBeGreaterThanOrEqual(29);
 
     render(<Rail />);
+    openGroups();
     const missing = entries.filter((label) => screen.queryAllByText(RAIL_NAME[label] ?? label).length !== 1);
     expect(missing).toEqual([]);
     expect(screen.getByText('Reset Layout')).toBeTruthy(); // the Panels submenu, open
@@ -49,6 +53,7 @@ describe('the Menu of the side rail', () => {
 
   it('keeps the dialog of an entry open after the Menu closes', () => {
     render(<Rail />);
+    openGroups();
     fireEvent.click(screen.getByText('Clear All Patterns'));
     expect(screen.queryByText('Generate and Up Rough')).toBeNull();
     expect(screen.getByText('Clear Project')).toBeTruthy();

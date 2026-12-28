@@ -31,7 +31,7 @@ it('Views, then Undo and Redo, then the editors and panels, then File', () => {
   expect(headings.slice(0, 4)).toEqual(['Views', 'Edit', 'Open', 'File']);
   // One "View" group only: the shared menu's. The phone's own rows of that name are the Open group now.
   expect(headings.filter((h) => h === 'View')).toHaveLength(1);
-  for (const early of ['Undo', 'Redo', 'Instrument Editor', 'Master Effects', 'Pattern Order', 'Patterns', 'Drum Pads']) {
+  for (const early of ['Undo', 'Redo', 'Instrument Editor', 'Master Effects', 'Pattern Order', 'Patterns', 'Drum Pads', 'Groove Settings', 'Settings']) {
     expect(place(early), early).toBeGreaterThan(-1);
     expect(place(early), early).toBeLessThan(place('Load'));
   }
@@ -54,4 +54,36 @@ it('Master Effects opens the master chain and closes the menu', () => {
   fireEvent.click(screen.getByText('Master Effects'));
   expect(onShowMasterFX).toHaveBeenCalledTimes(1);
   expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+// Owner 2026-12-28: "Fold the rare groups". They were four of the menu's five screens.
+it('Song, Generate, Panels and MIDI start closed and say how much they hold; one tap opens a group in place', () => {
+  menu();
+  const folds = [...document.querySelectorAll('[data-menu-fold]')];
+  expect(folds.map((f) => f.getAttribute('data-menu-fold'))).toEqual(['Song', 'Generate and Up Rough', 'Panels', 'MIDI']);
+  for (const fold of folds) expect(fold.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByText('Clear All Patterns')).toBeNull();
+  expect(screen.queryByText('Reset Layout')).toBeNull();
+  const song = document.querySelector('[data-menu-fold="Song"]')!;
+  expect(song.textContent).toBe('Song6');
+  fireEvent.click(song);
+  expect(song.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByText('Clear All Patterns')).toBeTruthy();
+  expect(screen.queryByText('Reset Layout')).toBeNull();
+  // The common things were never folded.
+  for (const shown of ['Load', 'Save', 'Share', 'Export / Import', 'Help', 'Log Viewer', 'About DEViLBOX']) expect(place(shown), shown).toBeGreaterThan(-1);
+});
+
+it('Settings and Groove Settings stand in the Open group; Groove Settings needs nobody to pass it', () => {
+  const onShowSettings = vi.fn();
+  menu({ onShowSettings });
+  const open = document.querySelector('[data-menu-open-group]')!;
+  const names = [...open.querySelectorAll('button')].map((b) => b.textContent);
+  expect(names).toEqual(['Instrument Editor', 'Master Effects', 'Pattern Order', 'Patterns', 'Effect pad', 'Drum Pads', 'Groove Settings', 'Settings']);
+  fireEvent.click(screen.getByText('Settings'));
+  expect(onShowSettings).toHaveBeenCalledTimes(1);
+  cleanup();
+  render(<MobileMenu open onOpenChange={noop} />);
+  fireEvent.click(screen.getByText('Groove Settings'));
+  expect(document.body.textContent).toMatch(/Swing/);
 });

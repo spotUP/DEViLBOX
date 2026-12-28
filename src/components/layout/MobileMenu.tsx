@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { Menu, X, Check, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
+import { Menu, X, Check, ChevronDown, ChevronRight, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
 import { useXyPadStore } from '@stores/useXyPadStore';
 import { shareCurrentSong } from '@lib/share/shareService';
 import { useHistoryStore } from '@stores/useHistoryStore';
@@ -17,6 +17,7 @@ import { haptics } from '@/utils/haptics';
 import { MIDIToolbarDropdown } from '@components/midi/MIDIToolbarDropdown';
 import { AddToHomeScreenModal } from '@components/dialogs/AddToHomeScreenModal';
 import { PasskeysModal } from '@components/dialogs/PasskeysModal';
+import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { passkeySupported } from '@lib/auth/passkey';
 import { useAuthStore } from '@stores/useAuthStore';
 import { useUIStore } from '@stores/useUIStore';
@@ -109,20 +110,49 @@ const ViewSwitcher: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 /** Entries of the shared Menu that have a row of their own here. Every other entry is drawn from the shared list. */
 const OWN_ROWS: Record<string, true> = { load: true, 'play-pattern': true, share: true, undo: true, redo: true, export: true, help: true };
 
-/** Rows for entries of the shared Menu; a submenu becomes a heading with its rows. */
-const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void }> = ({ items, onPick }) => (
-  <>
-    {items.map((item) => {
-      if (item.type === 'divider') return item.label ? <h3 key={item.label} className={HEADING}>{item.label}</h3> : null;
-      if (item.submenu) {
-        return (
-          <React.Fragment key={item.id}>
-            <h3 className={HEADING}>{item.label}</h3>
-            <SharedRows items={item.submenu} onPick={onPick} />
-          </React.Fragment>
-        );
+/** Groups that start closed: used a few times a session at most, and together four of the menu's five screens (owner 2026-12-28). */
+const FOLDED: Record<string, true> = { Song: true, 'Generate and Up Rough': true, Panels: true };
+
+/** A group behind one row: a tap opens it in place. `count` says how much is inside before it is opened. */
+const Fold: React.FC<{ label: string; count?: number; children: React.ReactNode }> = ({ label, count, children }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button data-menu-fold={label} aria-expanded={open} onClick={() => { haptics.selection(); setOpen(!open); }} className={`${ROW} !mt-3`}>
+        <span className="w-5 flex justify-center text-text-muted">{open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</span>
+        <span className="flex-1 text-text-primary">{label}</span>
+        {count !== undefined && <span className="font-mono text-[11px] text-text-muted">{count}</span>}
+      </button>
+      {open && <div data-menu-fold-rows={label} className="space-y-1.5 pl-3 border-l border-dark-borderLight ml-2.5">{children}</div>}
+    </>
+  );
+};
+
+const rowCount = (items: MenuItemType[]): number => items.filter((i) => i.type !== 'divider').length;
+
+/** Rows for entries of the shared Menu. A named group or a submenu is a heading with its rows, or a fold if it is a rare one. */
+const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void }> = ({ items, onPick }) => {
+  const out: React.ReactNode[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (item.type === 'divider') {
+      if (!item.label) continue;
+      if (FOLDED[item.label]) {
+        // Everything up to the next group belongs to this one.
+        let end = i + 1;
+        while (end < items.length && items[end].type !== 'divider') end++;
+        const inside = items.slice(i + 1, end);
+        out.push(<Fold key={item.label} label={item.label} count={rowCount(inside)}><SharedRows items={inside} onPick={onPick} /></Fold>);
+        i = end - 1;
+      } else {
+        out.push(<h3 key={item.label} className={HEADING}>{item.label}</h3>);
       }
-      return (
+    } else if (item.submenu) {
+      out.push(FOLDED[String(item.label)]
+        ? <Fold key={item.id} label={String(item.label)} count={rowCount(item.submenu)}><SharedRows items={item.submenu} onPick={onPick} /></Fold>
+        : <React.Fragment key={item.id}><h3 className={HEADING}>{item.label}</h3><SharedRows items={item.submenu} onPick={onPick} /></React.Fragment>);
+    } else {
+      out.push(
         <button
           key={item.id}
           onClick={() => onPick(item)}
@@ -133,11 +163,12 @@ const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => 
         >
           <span className={`w-5 flex justify-center ${item.danger ? 'text-accent-error' : 'text-accent-primary'}`}>{item.checked ? <Check size={20} /> : item.icon}</span>
           <span className={item.danger ? 'text-accent-error' : 'text-text-primary'}>{item.label}</span>
-        </button>
+        </button>,
       );
-    })}
-  </>
-);
+    }
+  }
+  return <>{out}</>;
+};
 
 export const MobileMenu: React.FC<MobileMenuProps> = ({
   onShowSettings,
@@ -162,6 +193,9 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   const noGridReason = caps.reason('pattern-grid') ?? undefined;
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [showPasskeys, setShowPasskeys] = useState(false);
+  // The desktop opens Groove Settings from the editor bar, which a phone keeps in a closed sheet: the menu shows the dialog itself.
+  const [showGroove, setShowGroove] = useState(false);
+  const showGrooveSettings = onShowGrooveSettings ?? (() => setShowGroove(true));
   const { user, logout, isServerAvailable } = useAuthStore();
 
   // Swipe right to close. Only a sideways swipe counts: a thumb that scrolls moves in an arc and often ends far to the
@@ -292,6 +326,16 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                     <span className="text-text-primary truncate">Drum Pads</span>
                   </button>
                 )}
+                <button onClick={() => handleMenuClick(showGrooveSettings)} className={HALF_ROW}>
+                  <Clock size={18} className="shrink-0 text-accent-primary" />
+                  <span className="text-text-primary truncate">Groove Settings</span>
+                </button>
+                {onShowSettings && (
+                  <button onClick={() => handleMenuClick(onShowSettings)} className={HALF_ROW}>
+                    <Settings size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Settings</span>
+                  </button>
+                )}
               </div>
 
               {/* File Operations */}
@@ -345,26 +389,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                 <span className="text-text-primary">Add to Home Screen</span>
               </button>
 
-              {onShowGrooveSettings && (
-                <button
-                  onClick={() => handleMenuClick(onShowGrooveSettings)}
-                  className={ROW}
-                >
-                  <Clock size={20} className="text-accent-primary" />
-                  <span className="text-text-primary">Groove Settings</span>
-                </button>
-              )}
-
-              {onShowSettings && (
-                <button
-                  onClick={() => handleMenuClick(onShowSettings)}
-                  className={ROW}
-                >
-                  <Settings size={20} className="text-accent-primary" />
-                  <span className="text-text-primary">Settings</span>
-                </button>
-              )}
-
               {onShowHelp && (
                 <button
                   onClick={() => handleMenuClick(onShowHelp)}
@@ -376,12 +400,11 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               )}
 
               {/* MIDI Settings — at bottom, not needed for most sessions */}
-              <h3 className={HEADING}>
-                MIDI
-              </h3>
-              <div className="bg-dark-bgSecondary rounded-lg p-3">
-                <MIDIToolbarDropdown inline={true} />
-              </div>
+              <Fold label="MIDI">
+                <div className="bg-dark-bgSecondary rounded-lg p-3">
+                  <MIDIToolbarDropdown inline={true} />
+                </div>
+              </Fold>
 
               {/* User Account */}
               {isServerAvailable && (
@@ -450,6 +473,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         onClose={() => setShowInstallModal(false)}
       />
       <PasskeysModal isOpen={showPasskeys} onClose={() => setShowPasskeys(false)} />
+      {showGroove && <GrooveSettingsModal onClose={() => setShowGroove(false)} />}
     </>
   );
 };

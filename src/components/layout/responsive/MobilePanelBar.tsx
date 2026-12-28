@@ -6,12 +6,21 @@
  * `phone="sheet"`, registers itself, and appears here. Phase 3 of
  * thoughts/shared/plans/2026-09-22-responsive-mobile.md.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 
+/**
+ * Panels that stand first whatever their own order says: in sight at 320 px without a swipe. The mixer was last of ten
+ * and needed a swipe of the strip first (owner 2026-12-28: "Second in that row").
+ */
+const FRONT = ['master-effects', 'mixer'];
+const front = (id: string) => { const at = FRONT.indexOf(id); return at < 0 ? FRONT.length : at; };
+
 export const MobilePanelBar: React.FC = () => {
-  const panels = useMobilePanelStore((s) => s.panels);
+  const registered = useMobilePanelStore((s) => s.panels);
+  // The store keeps them in their own order; the sort is stable, so that order holds behind the front ones.
+  const panels = useMemo(() => [...registered].sort((a, b) => front(a.id) - front(b.id)), [registered]);
   const openPanelId = useMobilePanelStore((s) => s.openPanelId);
   const togglePanel = useMobilePanelStore((s) => s.togglePanel);
 

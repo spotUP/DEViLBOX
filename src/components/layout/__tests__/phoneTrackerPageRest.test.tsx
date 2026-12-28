@@ -61,6 +61,16 @@ describe('the panel buttons on a phone', () => {
     expect(screen.queryByText('Master Effects')).toBeNull();
   });
 
+  it('the mixer stands second, whatever order its panel registers with (owner 2026-12-28)', () => {
+    const { registerPanel } = useMobilePanelStore.getState();
+    for (const [id, title, order] of [['toolbar', 'Toolbar', 10], ['pattern-order', 'Order', 30], ['pattern-library', 'Pattern Library', 70], ['mixer', 'Mixer', 80]] as const) registerPanel({ id, title, order });
+    const Page = () => { useMasterEffectsEntry(true); return <MobilePanelBar />; };
+    render(<Page />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Master Effects', 'Mixer', 'Toolbar', 'Order', 'Pattern Library']);
+    fireEvent.click(screen.getByText('Mixer'));
+    expect(useMobilePanelStore.getState().openPanelId).toBe('mixer');
+  });
+
   const strip = (scrollWidth: number, clientWidth: number, scrollLeft = 0) => {
     const el = document.querySelector('[data-panel-strip]') as HTMLElement;
     Object.defineProperties(el, {
