@@ -40,6 +40,8 @@ interface Row {
   choices?: readonly string[];
   /** The engine takes the page value divided by this (VL-1 sounds are 0, 0.1, 0.2 ...). */
   divide?: number;
+  /** Shown on a controller in these units instead of min..max. */
+  shown?: Pick<NKSParameter, 'displayRange' | 'unit' | 'formatString'>;
 }
 
 type RowTuple = [key: string | number, name: string, def: number, min?: number, max?: number];
@@ -69,6 +71,7 @@ function page(prefix: string, rows: Row[]): NKSParameter[] {
     defaultValue: r.def,
     ...(r.log ? { log: r.log } : {}),
     ...(r.choices ? { valueStrings: [...r.choices] } : {}),
+    ...r.shown,
     page: Math.floor(i / 8),
     index: i % 8,
     ...(CC[r.name.toLowerCase()] !== undefined ? { ccNumber: CC[r.name.toLowerCase()] } : {}),
@@ -250,7 +253,7 @@ const VL1_ROWS: Row[] = [
   ...knobs(MODULATION, 0, 1, [['vibrato', 'Vibrato', 0], ['tremolo', 'Tremolo', 0]]),
   choice(SYNTHESIS, 'octave', 'Octave', 1, ['Low', 'Mid', 'High'], 2),
   // VL1.worklet.js holds every value to 0..1 and reads the rhythm in ninths
-  ...knobs(SYNTHESIS, 0, 1, [['tune', 'Tune', 1]]),
+  { key: 'tune', name: 'Tune', section: SYNTHESIS, def: 0.5, min: 0, max: 1, shown: { displayRange: [-100, 100], unit: ' cents', formatString: '%.0f' } },
   choice(SEQUENCER, 'rhythmOn', 'Rhythm', 0, OFF_ON),
   choice(SEQUENCER, 'rhythm', 'Rhythm Pattern', 0, VL1_RHYTHM_NAMES, 9),
   ...knobs(SEQUENCER, 0, 1, [['tempo', 'Tempo', 1]]),

@@ -1953,7 +1953,8 @@ export function formatNKSValue(param: NKSParameter, value: number): string {
 
     case NKSParameterType.FLOAT:
     default: {
-      const scaledValue = param.log ? param.min * (param.max / param.min) ** value : value * (param.max - param.min) + param.min;
+      const [low, high] = param.displayRange ?? [param.min, param.max];
+      const scaledValue = param.log ? low * (high / low) ** value : value * (high - low) + low;
       const formatted = param.formatString
         ? param.formatString.replace('%.0f', String(Math.round(scaledValue)))
                           .replace('%.1f', scaledValue.toFixed(1))

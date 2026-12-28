@@ -1,5 +1,5 @@
 import type { SynthPanelLayout } from '@/types/synthPanel';
-import { VL1_RHYTHM_NAMES, VL1_SOUND_NAMES } from '@/engine/vl1/VL1Synth';
+import { VL1_RHYTHM_NAMES, VL1_SOUND_NAMES, vl1TuneText } from '@/engine/vl1/VL1Synth';
 
 const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -21,7 +21,7 @@ export const VL1_LAYOUT: SynthPanelLayout = {
         { type: 'select', key: 'octave', label: 'OCTAVE', options: OCTAVE_OPTIONS },
         { type: 'knob', key: 'volume', label: 'VOLUME', color: '#00ff99', min: 0, max: 1, defaultValue: 0.7, formatValue: fmtPct },
         { type: 'knob', key: 'balance', label: 'BALANCE', color: '#66ccff', min: 0, max: 1, defaultValue: 0.5, formatValue: fmtPct },
-        { type: 'knob', key: 'tune', label: 'TUNE', color: '#ffcc00', min: 0, max: 1, defaultValue: 1, formatValue: (v) => `${v.toFixed(2)}x` },
+        { type: 'knob', key: 'tune', label: 'TUNE', color: '#ffcc00', min: 0, max: 1, defaultValue: 0.5, bipolar: true, formatValue: vl1TuneText },
       ],
     },
     {

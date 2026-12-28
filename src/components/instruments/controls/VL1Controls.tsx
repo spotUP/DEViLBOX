@@ -6,7 +6,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { ParamSection } from '../shared/ParamSection';
 import type { VL1Config } from '@/engine/vl1/VL1Synth';
-import { DEFAULT_VL1, VL1_SOUND_NAMES, VL1_RHYTHM_NAMES } from '@/engine/vl1/VL1Synth';
+import { DEFAULT_VL1, VL1_SOUND_NAMES, VL1_RHYTHM_NAMES, vl1TuneText } from '@/engine/vl1/VL1Synth';
 import { Knob } from '@components/controls/Knob';
 
 interface VL1ControlsProps {
@@ -78,7 +78,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
       {/* Master */}
       <ParamSection title="Master" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
-          <Knob modulationLane="vl1.tune" value={merged.tune ?? 1} min={0.5} max={1.5}
+          <Knob modulationLane="vl1.tune" value={merged.tune ?? 0.5} min={0} max={1} defaultValue={0.5} bipolar formatValue={vl1TuneText}
             onChange={(v) => updateParam('tune', v)} label="Tune" color="#64748b" />
           <Knob modulationLane="vl1.volume" value={merged.volume ?? 0.7} min={0} max={1}
             onChange={(v) => updateParam('volume', v)} label="Volume" color="#22c55e" />

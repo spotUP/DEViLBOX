@@ -1,9 +1,10 @@
 /**
- * User presets v3 to v11: ZynAddSubFX volumes from before schema 32 (migrateZynVolumes), Buzz knobs from before schema 33
+ * User presets v3 to v12: ZynAddSubFX volumes from before schema 32 (migrateZynVolumes), Buzz knobs from before schema 33
  * (migrateBuzzKnobs), the KS0164 release from before schema 34 (migrateKs0164Release), the VL-Tone tempo from before
  * schema 35 (migrateVl1Tempo), the ZSG-2 attack and release from before schema 36 (migrateZsg2Envelope), the Apple Sound Chip
  * envelope from before schema 37 (migrateAscEnvelope), the ZynAddSubFX filter stages and chorus from before schema 38
- * (migrateZynStagesAndChorus) and the Wavetable volume from before schema 39 (migrateWavetableVolume) are converted once.
+ * (migrateZynStagesAndChorus), the Wavetable volume from before schema 39 (migrateWavetableVolume) and the VL-Tone Tune from
+ * before schema 41 (migrateVl1Tune) are converted once.
  *
  * The schema is stamped on each preset, not only on the store: presets also arrive one by one from a JSON file and from
  * the account, where a list can hold old and new ones side by side.

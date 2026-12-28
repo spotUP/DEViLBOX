@@ -55,7 +55,7 @@ describe('the drawn VL-1 front', () => {
     for (const { name } of VL1_SLIDES) expect(getByText(name).tagName.toLowerCase()).toMatch(/text|tspan/);
     const print = [...container.querySelectorAll('text')].map((t) => t.textContent);
     for (const short of ['VIB', 'TREM', 'VOL', 'BAL', 'SL', 'ST']) expect(print).not.toContain(short);
-    expect(container.querySelector('[role="slider"][aria-label="Tune"] title')!.textContent).toBe('Tune: 9');
+    expect(container.querySelector('[role="slider"][aria-label="Tune"] title')!.textContent).toBe('Tune: 0 cents');
     expect(container.querySelectorAll('button, input').length).toBe(0);
     // the place of the note buttons is there and empty (open owner question)
     expect(container.querySelector('[data-note-buttons-place]')!.querySelectorAll('[role="button"], text').length).toBe(0);

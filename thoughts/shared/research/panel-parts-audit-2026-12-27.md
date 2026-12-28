@@ -36,7 +36,7 @@ Engine: `public/vl1/VL1.worklet.js` `setParam` cases 0..14, `src/engine/vl1/VL1S
 | Attack, Decay, Sustain Level, Sustain Time, Release | yes | yes | the real unit takes these as digits of the calculator memory; drawn as sliders 0..9 |
 | Vibrato, Tremolo | yes | yes | |
 | Octave Low / Middle / High | yes | yes | |
-| Tune | yes | yes | FIXED: unset value showed the middle, engine plays 1.0. OPEN engine fault: the worklet uses Tune as a raw pitch multiplier clamped 0..1, so the slider goes from silence (0 Hz) up to normal pitch; the real trimmer is a small detune both ways. Changing the law changes saved songs, not done here |
+| Tune | yes | yes | FIXED: unset value showed the middle, engine plays 1.0. FIXED 2026-12-28 (VL1-TUNE-LAW): Tune was a raw pitch factor 0..1; it is a half tone down to a half tone up around normal pitch now (Casio VL-1 operation manual, specifications: pitch control +-1/2 tone, +-100 cents), older songs are converted (schema 41) |
 | Volume, Balance | yes | yes | |
 | Rhythm (10) | yes | yes | FIXED: panel list had Swing and 4 Beat swapped against the engine, so each button played the other. Knob editor layout (`synthLayouts/vl1.ts`) had "Off, March, ..." shifted by one and values in tenths where the engine reads ninths: FIXED, same table |
 | Rhythm Start / Stop | yes | yes | FIXED: glyph marks removed from the label |
