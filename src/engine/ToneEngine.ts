@@ -2191,7 +2191,8 @@ export class ToneEngine {
     // Time of 0 means "play immediately"
     let targetTime: number;
     if (time !== undefined && time !== null && !isNaN(time) && time > 0) {
-      targetTime = time;
+      // A busy main thread hands a row over late. A drum started in the past has already decayed, so it plays now.
+      targetTime = Math.max(time, Tone.immediate());
     } else {
       // Use base time with a tiny offset to ensure it's scheduled properly
       targetTime = baseTime + 0.001;
@@ -5290,40 +5291,25 @@ export class ToneEngine {
     }
   }
 
+  /**
+   * Render one note of a Tone synth, dry: the baked sampler keeps the instrument's effects live,
+   * so printing them too played them twice.
+   */
   public async bakeInstrument(config: InstrumentConfig, duration: number = 2, note: string = "C4"): Promise<AudioBuffer> {
     // We use Tone.Offline to render the sound
     // Note: We create a fresh factory instance inside the offline context
-    const result = await Tone.Offline(async () => {
+    const result = await Tone.Offline(() => {
       // Create the instrument in the offline context
       const instrument = InstrumentFactory.createInstrument(config) as Tone.ToneAudioNode | DevilboxSynth;
-      
-      // Create effects chain if present
-      if (config.effects && config.effects.length > 0) {
-        const effects = await InstrumentFactory.createEffectChain(config.effects);
-        let firstNode: Tone.ToneAudioNode;
-        if (isDevilboxSynth(instrument)) {
-          const bridge = new Tone.Gain(1);
-          const nativeBridge = getNativeAudioNode(bridge as any);
-          if (nativeBridge) instrument.output.connect(nativeBridge);
-          firstNode = bridge;
-        } else {
-          firstNode = instrument as Tone.ToneAudioNode;
-        }
-        let lastNode = firstNode;
-        for (const effect of effects) {
-          lastNode.connect(effect as Tone.ToneAudioNode);
-          lastNode = effect as Tone.ToneAudioNode;
-        }
-        lastNode.toDestination();
+
+      if (isDevilboxSynth(instrument)) {
+        const bridge = new Tone.Gain(1);
+        const nativeBridge = getNativeAudioNode(bridge as any);
+        if (nativeBridge) instrument.output.connect(nativeBridge);
+        bridge.toDestination();
       } else {
-        if (isDevilboxSynth(instrument)) {
-          const bridge = new Tone.Gain(1);
-          const nativeBridge = getNativeAudioNode(bridge as any);
-          if (nativeBridge) instrument.output.connect(nativeBridge);
-          bridge.toDestination();
-        } else {
-          (instrument as Tone.ToneAudioNode).toDestination();
-        }
+        // Most Tone synths are wrappers with connect() and no toDestination()
+        (instrument as Tone.ToneAudioNode).connect(Tone.getDestination());
       }
 
       // Trigger the specific note
