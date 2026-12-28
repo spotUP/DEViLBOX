@@ -23,10 +23,10 @@ import { setKnobFace } from '@components/controls/knobFace';
 import { TOUCH_TOGGLE } from '@components/controls/Toggle';
 import { capPaint, DB303_CAP_STOPS, DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
 import type { CapStops } from './Db303SilverLook';
-import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_PLATE_POOL, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
+import { LAMP_X, lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_PLATE_POOL, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
-import { EDITORS, nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
+import { edgeAlpha, EDITORS, nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
 import { silverVisualizerCss } from './silverVisualizerLook';
 
 export { SILVER_THEME_ID };
@@ -267,6 +267,38 @@ ${BUTTON}:focus-visible{${keyDown}}
 ${SMALL}:focus-visible{${smallDown}}`;
 }
 
+/** The night key's side edges at their brightest (the side that faces the lamp, at the far end of the room): the key's own top edge, no stronger. */
+export const KEY_SIDE_EDGE = 0.12;
+/**
+ * Surfaces the browser paints in their own space (a transform on them or above them): `fixed` falls back to `scroll`
+ * there, so every key would show a whole pool and a whole side map of its own. Their keys take a flat share of the lamp.
+ * shortcut: found by class and inline style, so a transform set in a stylesheet is missed; give that surface `data-own-space`.
+ */
+export const OWN_SPACE = ':is([data-own-space],[style*="transform"],[style*="scale"],[class*="translate-"],[class*="scale-"],.animate-scale-in,.animate-slide-in-up)';
+/**
+ * The night key under the room's one lamp, as paint layers of the key itself (no element, no measuring, no script).
+ * Top to bottom: the key's own lamp; the room's pool, fixed to the window like on the panels, so the face is brighter and
+ * more coloured the nearer it is to the lamp; the opaque face, one pixel short on each side; and under it the two side
+ * edges. Their light is a map fixed to the window, white at the left wall and black at the right, with a white strip on
+ * the key's own left edge laid over it as a difference: the edge that faces the lamp comes out bright, the other dark,
+ * and under the lamp both are equal. A key that is down is a pit, so the wall that faces the lamp is the far one: the
+ * strip moves to the right edge.
+ */
+export function roomKeyPaint(face: string, down: boolean, lamp?: string): string {
+  const side = edgeAlpha(KEY_SIDE_EDGE * 2);
+  const flat = (color: string): string => `linear-gradient(${color},${color})`;
+  const layers: [image: string, size: string, position: string, attachment: string, blend: string][] = [
+    ...(lamp ? [[lamp, 'auto', '0 0', 'scroll', 'normal'] as [string, string, string, string, string]] : []),
+    ['var(--silver-far,var(--silver-pool))', 'auto', '0 0', 'fixed', 'normal'],
+    [face, 'calc(100% - 2px) 100%', 'center', 'scroll', 'normal'],
+    [flat(`rgb(32 32 37/${+(1 - side).toFixed(3)})`), 'auto', '0 0', 'scroll', 'normal'],
+    [flat('rgb(var(--hwl-wash-rgb))'), 'auto', '0 0', 'scroll', 'multiply'],
+    [flat('#fff'), '1px 100%', down ? 'right' : 'left', 'scroll', 'difference'],
+    [`var(--silver-far-side,linear-gradient(90deg,#fff 0,#808080 ${LAMP_X * 100}%,#000 100%))`, 'auto', '0 0', 'fixed', 'normal'],
+  ];
+  return ['image', 'size', 'position', 'attachment', 'blend-mode'].map((name, index) => `background-${name}:${layers.map((layer) => layer[index]).join(',')}`).join(';') + ';background-repeat:no-repeat';
+}
+
 function controlCss(night: boolean, worn: boolean): string {
   const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
   const ink = night ? 'var(--hwl-ink)' : '#232126';
@@ -283,6 +315,12 @@ function controlCss(night: boolean, worn: boolean): string {
     : `background-image:linear-gradient(180deg,#cdcdd1,#dcdce0);box-shadow:inset 0 1px 2px rgba(20,18,26,.35),0 0 0 1px #77787a,${cast}`;
   const important = (css: string): string => css.split(';').map((part) => `${part}!important`).join(';');
   const image = (css: string): string => /background-image:([^;]+)/.exec(css)?.[1] ?? 'none';
+  // Every key, tab, select and pad takes the room's light at night (roomKeyPaint); the day key is lit by its own sheen. The down face is cleanDown's veil on the key colour, opaque so the edge layers stay under it.
+  const paint = (isDown: boolean, lampLayer?: string): string => (night
+    ? roomKeyPaint(isDown ? 'linear-gradient(180deg,#131316,#202025)' : image(cleanKey), isDown, lampLayer)
+    : `background-image:${lampLayer ? `${lampLayer},` : ''}${image(isDown ? cleanDown : cleanKey)}`);
+  const key = night ? `${cleanKey};${paint(false)}` : cleanKey;
+  const down = night ? `${cleanDown};${paint(true)}` : cleanDown;
   // The 303's lamp (LAMP_ON / LAMP_OFF) as a paint layer in the key's upper right corner: no element, no layout, no filter.
   const lampAt = 'circle at calc(100% - 4px) 4px';
   const lampOn = night
@@ -382,32 +420,34 @@ ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px',
     : 'color:#121214;background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none';
   const step = `border-color:${night ? '#000' : '#85787d'};box-shadow:${PANEL_STEP[night ? 1 : 0]}`;
   const chip = night
-    ? 'color:var(--hwl-ink);background:#0c0c0f;border-color:#000;border-radius:1px;box-shadow:none'
+    ? 'color:var(--hwl-ink);background:#0c0c0f;border-color:#000;border-radius:1px;box-shadow:none;background-image:var(--silver-far,var(--silver-pool));background-attachment:fixed'
     : 'color:#f4f4f6;background:#38383b;border-color:#38383b;border-radius:1px;box-shadow:none';
   const skirt = night
     ? `radial-gradient(circle closest-side,#0a0a0d 55%,#17171c 80%,${wash(0.3)} 92%,transparent 94%)`
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
-  return `${BUTTON}{${cleanKey};color:${ink};transition:none}
+  return `${night ? `/* Keys on a surface in its own space take a flat share of the lamp (OWN_SPACE). */
+${ROOT} ${OWN_SPACE}{--silver-far:linear-gradient(${wash(0.08)},${wash(0.08)});--silver-far-side:linear-gradient(#808080,#808080)}
+` : ''}${BUTTON}{${key};color:${ink};transition:none}
 /* Down = on or held, never the variant: a primary action at rest (Play Song) is a raised key (owner 2026-12-22). */
-${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary),${BUTTON}:active:not(:disabled){--color-text:${lit};color:${lit};${cleanDown}}
-${SMALL}{${cleanKey};transition:none}
-${SMALL}${ON},${SMALL}${FILLED},${SMALL}:active:not(:disabled){--color-text:${lit};color:${lit};${cleanDown}}
+${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary),${BUTTON}:active:not(:disabled){--color-text:${lit};color:${lit};${down}}
+${SMALL}{${key};transition:none}
+${SMALL}${ON},${SMALL}${FILLED},${SMALL}:active:not(:disabled){--color-text:${lit};color:${lit};${down}}
 /* The lit lamp. :active:not(:disabled) and the filled classes stay out of :is() lists above: inside one they raised its weight over this rule, and a key that was on showed no lamp at all. */
-:is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{background-image:${lampOn},${image(cleanDown)}}
+:is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{${paint(true, lampOn)}}
 /* Key print is plain: no bold, no forced capitals, no spread letters. */
 :is(${BUTTON},${SMALL},${PAD},${KEY}){font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
 /* A primary key at rest prints in the key's ink, not the theme's inverse text. */
 :is(${BUTTON},${SMALL}).btn-primary{--color-text:${lit};color:${lit}}
-:is(${BUTTON},${SMALL})[aria-pressed=false]{background-image:${lampOff},${image(cleanKey)}}
+:is(${BUTTON},${SMALL})[aria-pressed=false]{${paint(false, lampOff)}}
 /* A key that stacks a picture over its label (waveform pickers) grows to hold both; the fixed 18px of .btn-compact let them stick out. */
 ${ROOT} .btn-compact.flex-col{height:auto}
 ${DISABLED}{opacity:1!important;color:${grey}!important;--color-text:${grey}}
 ${DISABLED} *{color:inherit!important}
 ${ROOT} [data-disabled] :is(.knob-label,.knob-value,.toggle-label){color:${grey}!important}
-${noDrawnEdgeCss(cleanDown, cleanDown)}
+${noDrawnEdgeCss(down, down)}
 /* A tab is the same key as every button: the knob cap top, pressed with its lamp lit when chosen. */
-${TAB}{${cleanKey};color:${ink};transition:none}
-${TAB}[aria-selected=true]{--color-text:${lit};color:${lit};${cleanDown};background-image:${lampOn},${image(cleanDown)}}
+${TAB}{${key};color:${ink};transition:none}
+${TAB}[aria-selected=true]{--color-text:${lit};color:${lit};${cleanDown};${paint(true, lampOn)}}
 ${ROOT} :is([class*="text-accent-primary"],[class*="text-accent-error"],[style*="color: var(--color-accent)"]){color:${ink}!important}
 ${ROOT} .knob-label{color:${ink}}
 /* A chip is a printed block, the 303's reversed legend: flat, no hue, no wash. Its colours are inline or accent classes. */
@@ -416,17 +456,17 @@ ${CHIP} *{color:inherit!important}
 /* A drawn key has a frame and a cast shadow outside its box: footer keys need room for them. */
 ${ROOT} [data-pattern-footer] button:not(${NOT_KEY}){margin-inline:2px}
 ${FIELD}{${window_}}
-${SELECT}{${cleanKey};color:${ink};transition:none}
-${SELECT}:is(:focus-visible,[aria-expanded=true]){${cleanDown}}
+${SELECT}{${key};color:${ink};transition:none}
+${SELECT}:is(:focus-visible,[aria-expanded=true]){${down}}
 /* Dub move buttons and deck pads carry inline calm-palette colours: the key replaces them, the lamp shows a live one. */
-${PAD}{${important(cleanKey)};color:${ink}!important;transition:none}
-${PAD}:is(.is-active,[aria-pressed=true]){${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
+${PAD}{${important(key)};color:${ink}!important;transition:none}
+${PAD}:is(.is-active,[aria-pressed=true]){${important(`${cleanDown};${paint(true, lampOn)}`)}}
 /* Drum pad legends carry an inline pad colour; the DJ Sets panel is a 303 panel step with the shared cast. */
-${KEY}{${important(cleanKey)};transition:none!important}
+${KEY}{${important(key)};transition:none!important}
 ${KEY}:not([data-led][aria-pressed=true]){color:${ink}!important}
-${KEY}[aria-pressed=false]{background-image:${lampOff},${image(cleanKey)}!important}
-${KEY}[aria-pressed=true]{${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
-${KEY}[data-led][aria-pressed=true]{background-image:radial-gradient(${lampAt},#fff 0,currentColor 1.2px,currentColor 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px),${image(cleanDown)}!important}
+${KEY}[aria-pressed=false]{${important(paint(false, lampOff))}}
+${KEY}[aria-pressed=true]{${important(`${cleanDown};${paint(true, lampOn)}`)}}
+${KEY}[data-led][aria-pressed=true]{${important(paint(true, `radial-gradient(${lampAt},#fff 0,currentColor 1.2px,currentColor 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px)`))}}
 /* A loop or cue key lights its whole face when on: a corner lamp is too faint to read in the middle of a set. */
 ${KEY}[data-lit][aria-pressed=true]:not([data-led]){color:#ff5f56!important}
 ${KEY}[data-lit][aria-pressed=true]{background-color:currentColor!important;background-image:none!important;-webkit-text-fill-color:#1a1a1d!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.45),0 0 9px 1px currentColor!important}
