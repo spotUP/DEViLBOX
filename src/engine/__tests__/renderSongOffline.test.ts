@@ -56,7 +56,7 @@ describe('render-song-offline', () => {
   }, 60_000);
 
   it('refuses a song that needs the page', async () => {
-    await expect(renderSong('song.dbx', 1)).rejects.toThrow(/need the audio graph/);
+    await expect(renderSong('song.mod', 1)).rejects.toThrow(/need the audio graph/);
   });
 
   it('counts what is clipped and silent, and writes 16 bit stereo', () => {
