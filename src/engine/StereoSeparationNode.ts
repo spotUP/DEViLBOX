@@ -50,6 +50,9 @@ export class StereoSeparationNode {
     const ctx = Tone.getContext().rawContext;
 
     this.inputTone  = new Tone.Gain(1);
+    // A splitter gives a mono source no right side; explicit stereo copies it to both.
+    this.inputTone.channelCount = 2;
+    this.inputTone.channelCountMode = 'explicit';
     this.outputTone = new Tone.Gain(1);
 
     this.splitter = ctx.createChannelSplitter(2);
