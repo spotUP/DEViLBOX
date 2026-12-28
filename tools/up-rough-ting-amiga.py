@@ -1,6 +1,7 @@
 #!/usr/bin/env python3.11
 """Up Rough Ting on the Amiga (up-rough-ting/amiga): make the test kit, build the engine test disk, and compare its sound with the browser's.
 
+  python3.11 tools/up-rough-ting-amiga.py --kit FILE                   only the kit, for tools/render-song-offline.ts
   python3.11 tools/up-rough-ting-amiga.py --work DIR --adf OUT.adf     the disk, its sizes, and what the screen shows
   python3.11 tools/up-rough-ting-amiga.py --work DIR --program FILE    the same as a program for a drawer on a hard disk, and its icon
   python3.11 tools/up-rough-ting-amiga.py --work DIR --check           also the check; compiles Musashi with emcc, so through buildq
@@ -362,13 +363,19 @@ require(%r)().then((m) => {
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--work", required=True, help="folder for what is built on the way")
+    p.add_argument("--kit", help="only write the kit file here; needs no compiler")
+    p.add_argument("--work", help="folder for what is built on the way")
     p.add_argument("--adf", help="write the disk here")
     p.add_argument("--program", help="write the program for a drawer here, with its icon")
     p.add_argument("--multitask", help="write the program that runs beside the system here, with its icon, and compare its sound with the disk's")
     p.add_argument("--check", action="store_true")
     p.add_argument("--break", dest="broken", action="store_true")
     a = p.parse_args()
+    if a.kit:
+        open(a.kit, "wb").write(kit())
+        return
+    if not a.work:
+        p.error("--work is needed")
     a.work = os.path.abspath(a.work)
     os.makedirs(a.work, exist_ok=True)
     data = kit()
