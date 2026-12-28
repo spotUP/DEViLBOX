@@ -8,6 +8,7 @@
 import * as Tone from 'tone';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import type { InstrumentConfig } from '@typedefs/instrument';
+import type { useMixerStore as MixerStore } from '@/stores/useMixerStore';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { playbackStatsOf } from '@/engine/audio/playbackSilenceReader';
 import { renderSongOffline } from './offlineSongRender';
@@ -141,6 +142,8 @@ function writeString(view: DataView, offset: number, str: string): void {
 // Works for every format: WASM engines, OctaMED synths, Tone.js synths.
 // ==========================================================================
 
+type MixerState = ReturnType<typeof MixerStore.getState>;
+
 /**
  * Capture audio from ToneEngine's masterEffectsInput for `durationSec` seconds.
  * Returns a stereo WAV Blob.
@@ -165,6 +168,25 @@ interface CaptureOptions {
   rawTap?: AudioNode;
   /** Aborting it stops the capture and rejects with the signal's reason. */
   signal?: AbortSignal;
+}
+
+/** Unmute every channel (and with `volumes` put every fader at full) for a full render; call the result to put the mixer back. */
+function openMixer(getMixer: () => MixerState, volumes: boolean): () => void {
+  const mix = getMixer();
+  const snapshot = mix.channels.map((c) => ({ muted: c.muted, soloed: c.soloed, volume: c.volume }));
+  snapshot.forEach((s, i) => {
+    if (s.muted) mix.setChannelMute(i, false);
+    if (s.soloed) mix.setChannelSolo(i, false);
+    if (volumes && s.volume !== 1) mix.setChannelVolume(i, 1);
+  });
+  return () => {
+    const m = getMixer();
+    snapshot.forEach((s, i) => {
+      if (m.channels[i].muted !== s.muted) m.setChannelMute(i, s.muted);
+      if (m.channels[i].soloed !== s.soloed) m.setChannelSolo(i, s.soloed);
+      if (volumes && s.volume !== 1) m.setChannelVolume(i, s.volume);
+    });
+  };
 }
 
 /**
@@ -207,29 +229,7 @@ function captureAudioLiveToBuffer(
 
           const processor = ctx.createScriptProcessor(BUFFER_SIZE, 2, 2);
 
-          // Snapshot mute/solo state if we're about to override for a full render.
-          let restoreMuteState: (() => void) | null = null;
-          if (unmuteAll || rawTap) {
-            const mix = useMixerStore.getState();
-            const snapshot = mix.channels.map((c) => ({ muted: c.muted, soloed: c.soloed, volume: c.volume }));
-            const hadSoloing = mix.isSoloing;
-            snapshot.forEach((_s, i) => {
-              if (mix.channels[i].muted) mix.setChannelMute(i, false);
-              if (mix.channels[i].soloed) mix.setChannelSolo(i, false);
-              if (rawTap && mix.channels[i].volume !== 1) mix.setChannelVolume(i, 1);
-            });
-            restoreMuteState = () => {
-              const m = useMixerStore.getState();
-              snapshot.forEach((s, i) => {
-                if (m.channels[i].muted !== s.muted) m.setChannelMute(i, s.muted);
-                if (m.channels[i].soloed !== s.soloed) m.setChannelSolo(i, s.soloed);
-                if (rawTap && s.volume !== 1) m.setChannelVolume(i, s.volume);
-              });
-              // `isSoloing` is derived from the solo flags — setChannelSolo
-              // re-syncs it.
-              void hadSoloing;
-            };
-          }
+          const restoreMuteState = unmuteAll || rawTap ? openMixer(useMixerStore.getState, !!rawTap) : null;
 
           function finish() {
             if (done) return;
@@ -427,6 +427,9 @@ export async function encodeAudioBuffer(buffer: AudioBuffer, format: AudioFormat
   }
 }
 
+/** Length of a row at the transport's tempo and speed. */
+export const rowSeconds = ({ bpm, speed }: { bpm: number; speed: number }): number => ((speed || 6) * 60) / ((bpm || 125) * 24);
+
 /**
  * Length of the full song in seconds (+2 s tail): libopenmpt-backed songs ask
  * the engine, everything else sums the pattern rows at the transport's tempo.
@@ -444,11 +447,8 @@ export async function estimateSongSeconds(): Promise<number> {
       }
     } catch { /* fall through to the row estimate */ }
   }
-  const t = useTransportStore.getState();
+  const secPerRow = rowSeconds(useTransportStore.getState());
   const tr = useTrackerStore.getState();
-  const bpm = t.bpm || 125;
-  const speed = t.speed || 6;
-  const secPerRow = (speed * 60) / (bpm * 24);
   let totalRows = 0;
   for (const patIdx of tr.patternOrder) {
     const pat = tr.patterns[patIdx];
@@ -473,23 +473,71 @@ export async function captureLiveSong(options: {
   unmuteAll?: boolean;
   /** See CaptureOptions.rawTap. */
   rawTap?: AudioNode;
+  /** Record only this pattern, from its first row to the end of its last. */
+  patternIndex?: number;
   onProgress?: (progress: number) => void;
   /** Aborting it stops the song and rejects with the signal's reason. */
   signal?: AbortSignal;
 }): Promise<AudioBuffer> {
+  const take = options.patternIndex === undefined ? takeLiveSong : takeLivePattern;
   try {
-    return await takeLiveSong(options);
+    return await take(options);
   } catch (err) {
     if (!(err instanceof DamagedTakeError)) throw err;
     console.warn(`[audioExport] damaged take, recording once more: ${err.message}`);
   }
   try {
-    return await takeLiveSong(options);
+    return await take(options);
   } catch (err) {
     // Twice damaged: refused, never written.
     if (err instanceof DamagedTakeError) throw new DamagedTakeError(`${err.message} ${DAMAGED_TAKE_ADVICE}`);
     throw err;
   }
+}
+
+/** The safety limiter in front of the export tap is a DynamicsCompressorNode, which holds the sound back this long. shortcut: a master effect with a delay of its own is not in it; measure the chain if a pattern export must start tighter there. */
+const LIMITER_DELAY_SEC = 0.006;
+
+/** The song plays from the pattern's first row and is cut where its last row ends, so neither the song's start nor the next pattern is in the take. */
+async function takeLivePattern(options: Parameters<typeof captureLiveSong>[0]): Promise<AudioBuffer> {
+  const { onProgress, unmuteAll, rawTap, signal = new AbortController().signal } = options;
+  const [{ useTrackerStore }, { useMixerStore }, { recordRows, positionOfPattern, PATTERN_NOT_IN_ORDER }, { getToneEngine }, { getNativeAudioNode }] = await Promise.all([
+    import('@/stores/useTrackerStore'), import('@/stores/useMixerStore'), import('./renderRowsToSample'), import('@/engine/ToneEngine'), import('@/utils/audio-context'),
+  ]);
+  const { patterns, patternOrder, currentPositionIndex } = useTrackerStore.getState();
+  const patternIndex = options.patternIndex!;
+  const pattern = patterns[patternIndex];
+  if (!pattern) throw new Error(`Pattern ${patternIndex} not found`);
+  const position = positionOfPattern(patternIndex, patternOrder, currentPositionIndex);
+  if (position < 0) throw new Error(PATTERN_NOT_IN_ORDER);
+  const tap = rawTap ?? getNativeAudioNode(getToneEngine().exportTap);
+  if (!tap) throw new Error('Could not find exportTap native node for capture tap');
+  const channelCount = pattern.channels.length;
+  const target = { position, patternIndex, startRow: 0, endRow: pattern.length - 1, startChannel: 0, endChannel: channelCount - 1, channelCount };
+
+  signal.throwIfAborted();
+  const back: Array<() => void> = [];
+  try {
+    if (unmuteAll || rawTap) back.push(openMixer(useMixerStore.getState, !!rawTap));
+    back.push(await (await import('@/engine/automation/padLanePlayback')).loadPadForLanes());
+    // The X/Y pad on the master sits behind the tap: for the take it moves in front of it.
+    const feed = rawTap ? null : getNativeAudioNode(getToneEngine().exportTapFeed);
+    if (feed) back.push((await import('@/engine/xypad/padSession')).padIntoExport(feed, tap));
+    const take = await recordRows(target, {
+      signal, tap, delaySec: rawTap ? 0 : LIMITER_DELAY_SEC,
+      onRow: (row) => onProgress?.(Math.min(99, ((row + 1) / pattern.length) * 100)),
+    });
+    const longest = Math.min(...[options.durationSec, options.maxDurationSec].filter((sec): sec is number => !!sec && sec > 0));
+    return take.duration > longest ? firstSeconds(take, longest) : take;
+  } finally {
+    back.reverse().forEach((undo) => undo());
+  }
+}
+
+function firstSeconds(take: AudioBuffer, seconds: number): AudioBuffer {
+  const out = new AudioBuffer({ numberOfChannels: take.numberOfChannels, length: Math.max(1, Math.round(seconds * take.sampleRate)), sampleRate: take.sampleRate });
+  for (let c = 0; c < take.numberOfChannels; c++) out.getChannelData(c).set(take.getChannelData(c).subarray(0, out.length));
+  return out;
 }
 
 async function takeLiveSong(options: Parameters<typeof captureLiveSong>[0]): Promise<AudioBuffer> {

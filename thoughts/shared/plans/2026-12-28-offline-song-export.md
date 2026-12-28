@@ -126,8 +126,8 @@ Owner answers 2026-12-28: D1 (a), D4 (a). The others stand as recommended; not a
    A page that is not ready after 30 s, or silent for 120 s at work, ends the render (`DJSongRender.ts`
    `PAGE_READY_MS`, `PAGE_SILENT_MS`): the frame is removed and the export goes on as a guarded live take.
    Test: `src/engine/dj/__tests__/songRenderPageThatNeverAnswers.test.ts`.
-2. Pattern scope, stems, render rows to sample and pad lanes through the same request; TakeGuard in
-   `LiveCapture.ts` for the one-note bakes.
+2. DONE in source: pattern scope and stems through the same request (e8e7a1883). OPEN: pad lanes through it, and
+   TakeGuard in `LiveCapture.ts` for the one-note bakes. Render to Sample stays a live take, checked by TakeGuard.
 3. Audio-clock `requestAnimationFrame` and `Date.now` in `offlinePage.ts`; then dub moves and scratch
    commands offline; then module players one class at a time, each proven by two renders that match.
 4. Stream the page's blocks into the encoder (no 20 minute cap).
@@ -138,9 +138,9 @@ Owner answers 2026-12-28: D1 (a), D4 (a). The others stand as recommended; not a
   the ledger row EXPORT-RENDERS-CLEAN.
 - The mixer's mute and solo state is assumed to travel in the `.dbx` (`savedSong.ts:66` `mixer`); with
   "unmute all" off this decides whether a muted channel is silent in the file.
-- Found while reading, older than this work: a live pattern export records the START of the song for the
-  pattern's length (`startTransportForCapture` rewinds to position 0; `patternIndex` only sets the length).
-  Slice 2 renders the asked pattern offline; the live fallback still has the fault.
+- Fixed 2026-12-28: a live pattern export recorded the START of the song. It now plays the asked pattern and is cut on
+  its rows (`takeLivePattern`, through `recordRows` and its lossless relay, with TakeGuard). It has no tail, because
+  the song plays on; the offline one keeps 2 s.
 - Chrome's dropped-block behaviour of ScriptProcessorNode is from its source as remembered, not
   measured here; the guard's block arithmetic is tested, its trigger in the browser is not.
 - A late main-thread scheduler (notes placed late in a live take) is not detected by the guard. Only
