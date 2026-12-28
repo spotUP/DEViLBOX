@@ -814,6 +814,7 @@ export function routeEngineUpdate(
     SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
     TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
     Sfizz: 'sfizz', ZynAddSubFX: 'zynaddsubfx',
+    LemusSH101: 'lemus',
   };
   const zynthConfigKey = zynthianConfigMap[inst.synthType];
   if (zynthConfigKey) {
@@ -1432,6 +1433,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
           'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'UpRoughTing', 'LemusProOne', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
           'SetBfree', 'SynthV1', 'Monique', 'VL1', 'TalNoizeMaker', 'Aeolus',
           'FluidSynth', 'Sfizz',
+          'LemusSH101',
           'TunefishSynth', 'OidosSynth', 'WaveSabreSynth', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'OPL3', 'DX7',
           'PinkTrombone', 'DECtalk', 'Sam', 'Narrator', 'V2', 'V2Speech', 'Synare',
           'TB303', 'Buzz3o3', 'DubSiren', 'SpaceLaser',

@@ -6,6 +6,7 @@
  */
 
 import type { SynthType } from '@typedefs/instrument/base';
+import { SH101 } from './sh101';
 
 export interface LemusParam {
   key: string;
@@ -18,6 +19,24 @@ export interface LemusParam {
   /** A knob or wheel. Absent: whole steps, named by `choices`. */
   continuous?: true;
   choices?: readonly string[];
+  /** Only the CPU of the machine reads it: without the ROM it does nothing */
+  needsRom?: true;
+  /** A panel button: on while it is held down */
+  button?: true;
+  /** A plain sentence for the editor */
+  hint?: string;
+  /** The MIDI controller it answers to by default */
+  cc?: number;
+}
+
+/** A program the user has to bring; the machine plays without it */
+export interface LemusRom {
+  /** Name of the dump in the project's driver. It is recognised by its SHA-1, whatever the file is called. */
+  file: string;
+  size: number;
+  sha1: string;
+  /** What works without it and what does not */
+  missing: string;
 }
 
 export interface LemusPreset {
@@ -31,6 +50,19 @@ export interface LemusMachine {
   id: string;
   params: readonly LemusParam[];
   presets: readonly LemusPreset[];
+  label?: string;
+  maker?: string;
+  rom?: LemusRom;
+  /** Takes the tracker's 303 steps (td3Step.ts): a slide joins the note before */
+  steps?: true;
+  /** Accents notes from this velocity up */
+  accentVelocity?: number;
+  /** Settings that turn others with them: parameter key -> per value */
+  alongWith?: Readonly<Record<string, ReadonlyArray<Readonly<Record<string, number>>>>>;
+  /** Names of the lamp bits */
+  lamps?: readonly string[];
+  /** Lamps the CPU does not drive, lit without the ROM too */
+  ownLamps?: readonly string[];
 }
 
 export interface LemusConfig {
@@ -118,6 +150,7 @@ const PROONE_PRESETS: readonly LemusPreset[] = [
 
 export const LEMUS_MACHINES = {
   LemusProOne: { id: 'proone', params: PROONE_PARAMS, presets: PROONE_PRESETS },
+  LemusSH101: SH101,
 } as const satisfies Partial<Record<SynthType, LemusMachine>>;
 
 export type LemusSynthType = keyof typeof LEMUS_MACHINES;
@@ -136,3 +169,12 @@ export const lemusValues = (machine: LemusMachine, params: readonly (number | nu
 
 export const lemusPresetValues = (machine: LemusMachine, preset: LemusPreset): number[] =>
   machine.params.map((d) => preset.values[d.key] ?? d.def);
+
+/** `params` with one control set, and the controls that turn with it */
+export const lemusWithValue = (machine: LemusMachine, params: readonly number[], index: number, value: number): number[] => {
+  const next = [...params];
+  next[index] = value;
+  const along = machine.alongWith?.[machine.params[index].key]?.[value];
+  if (along) machine.params.forEach((p, i) => { if (p.key in along) next[i] = along[p.key]; });
+  return next;
+};

@@ -1061,6 +1061,8 @@ export const MONK_NKS_PARAMETERS: NKSParameter[] = [
 const LEMUS_NKS_SECTIONS: Record<string, NKSSection> = {
   Mixer: NKSSection.MIXER, Filter: NKSSection.FILTER, 'Filter Envelope': NKSSection.ENVELOPE, 'Amplifier Envelope': NKSSection.ENVELOPE,
   LFO: NKSSection.LFO, Modulation: NKSSection.MODULATION, 'Sequencer and Arpeggiator': NKSSection.SEQUENCER, Output: NKSSection.OUTPUT,
+  Modulator: NKSSection.LFO, 'Source Mixer': NKSSection.MIXER, 'Amplifier and Envelope': NKSSection.ENVELOPE, Bender: NKSSection.MODULATION,
+  Sequencer: NKSSection.SEQUENCER, 'Panel Keys': NKSSection.SEQUENCER,
 };
 const LEMUS_CC: Record<string, number> = { mod_wheel: 1, resonance: 71, amp_r: 72, amp_a: 73, cutoff: 74 };
 const lemusKnobPage = (machine: LemusMachine): NKSParameter[] => machine.params.map((p, i) => ({
@@ -1073,7 +1075,7 @@ const lemusKnobPage = (machine: LemusMachine): NKSParameter[] => machine.params.
   defaultValue: (p.def - p.min) / (p.max - p.min),
   page: Math.floor(i / 8),
   index: i % 8,
-  ...(p.key in LEMUS_CC && { ccNumber: LEMUS_CC[p.key] }),
+  ...((p.cc ?? LEMUS_CC[p.key]) !== undefined && { ccNumber: p.cc ?? LEMUS_CC[p.key] }),
   isAutomatable: true,
 }));
 
@@ -1763,6 +1765,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Rings': RINGS_NKS_PARAMETERS,
   'Lace': LACE_NKS_PARAMETERS,
   'Monk': MONK_NKS_PARAMETERS,
+  'LemusSH101': lemusKnobPage(LEMUS_MACHINES.LemusSH101),
   'LemusProOne': lemusKnobPage(LEMUS_MACHINES.LemusProOne),
   'Chordism': CHORDISM_NKS_PARAMETERS,
   'Tulle': TULLE_NKS_PARAMETERS,

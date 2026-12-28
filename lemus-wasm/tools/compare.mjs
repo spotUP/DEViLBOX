@@ -1,6 +1,7 @@
 // The wasm build against the native reference: the same event script through both, compared sample by sample, with the CPU share.
 //   node lemus-wasm/tools/compare.mjs <scratch folder> [machine ...]       (needs lemus-wasm/build-native/<machine>-reference)
-// The workloads are lemus machines/<machine>/tools/bench/main.cpp (rat: tools/ratgolden, a3630: tools/a3630bench).
+// The workloads are lemus machines/<machine>/tools/bench/main.cpp (rat: tools/ratgolden, a3630: tools/a3630bench). sh101
+// runs without its ROM; "test program" runs its CPU on a program of our own (test-programs.json).
 // The native build must use the compiler and C++ library of Emscripten: clang++ -stdlib=libc++ (libstdc++ has another
 // std::normal_distribution, which the machines' noise comes from). RUNS=<n> times each block n times and keeps the shortest.
 import { execFileSync } from 'node:child_process';
@@ -42,6 +43,33 @@ const chord = (t) => 0.15 * [110, 110.7, 164.8, 220.9, 277.2].reduce((v, hz, i) 
 const vu = 10 ** (-18 / 20) * Math.SQRT2;
 const pad = (t, ch) => { let v = 0; for (let h = 1; h <= 10; h++) v += (Math.sin(2 * Math.PI * (ch ? 270 : 180) * h * t) / (h * h)) * (1 + 0.5 * sine(3, t)); return 0.25 * v; };
 
+/** The benches' line of 16ths: [note or -1, accent, slides into it] per step, played as the tracker plays it. */
+const blocksOf = (seconds) => Math.round((seconds * 48000) / BLOCK);
+const line = (steps, bpm, seconds) => {
+  const step = blocksOf(60 / bpm / 4), out = ['render 19'];
+  for (let i = 0, last = -1; i < Math.floor(blocksOf(seconds) / step); i++) {
+    const [note, accent, slide] = steps[i % steps.length], next = steps[(i + 1) % steps.length];
+    if (note < 0) { out.push(`render ${step}`); last = -1; continue; }
+    out.push(`step ${note} ${accent ? 127 : 90} ${slide && last >= 0 ? 1 : 0}`);
+    if (next[2] && next[0] >= 0) out.push(`render ${step}`);
+    else out.push(`render ${Math.round(step / 2)}`, `off ${note}`, `render ${step - Math.round(step / 2)}`);
+    last = note;
+  }
+  return out;
+};
+const slidesInto = (notes, slides, accents = []) => notes.map((n, i) => [n, accents[i], slides[(i + notes.length - 1) % notes.length]]);
+const monoLine = slidesInto([48, 48, 60, 51, -1, 53, 48, 55, 58, 48, 72, 46, -1, 50, 62, 43], [0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0]);
+const acidLine = slidesInto([36, 36, 48, 39, -1, 41, 36, 43, 46, 36, 60, 34, -1, 38, 50, 31], [0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0],
+  [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0]);
+/** `line` with the settings `at(seconds)` gives before each block */
+const automated = (events, at) => {
+  let block = 0;
+  return events.flatMap((e) => (e.startsWith('render') ? Array.from({ length: Number(e.split(' ')[1]) }, () =>
+    [...Object.entries(at((block++ * BLOCK) / 48000)).map(([k, v]) => `set ${k} ${v}`), 'render 1']).flat() : [e]));
+};
+const wave = (t, rate, phase = 0) => 5 + 5 * Math.sin(t * rate + phase);
+const programs = JSON.parse(readFileSync(join(root, 'lemus-wasm/tools/test-programs.json'), 'utf8'));
+
 // machine: { workload: [rate, settings, events, input signal (seconds, channel) if the bench plugs one in, side chain signal] }
 const machines = {
   proone: {
@@ -79,6 +107,18 @@ const machines = {
     'threshold-sweep': [48000, {}, moving(1500, (t) => both({ threshold: 1 - t / 4 })), (t) => 2 * vu * sine(220, t)],
     'side-chain': [48000, { ...both({ threshold: 0.3, ratio: 1 }), a_sidechain: 1 }, ['render 1125'], pad, (t) => 0.5 * drums(t)],
     'power off and on': [48000, {}, ['render 200', 'set power 0', 'render 1500', 'set power 1', 'render 500'], (t) => vu * sine(1000, t)],
+  },
+  sh101: {
+    midi: [48000, {}, line(monoLine, 120, 8)],
+    'midi, 44.1 kHz': [44100, {}, line(monoLine, 120, 4)],
+    bright: [48000, { pulse_level: 10, saw_level: 10, sub_level: 10, noise_level: 3, cutoff: 8, resonance: 7, vcf_env: 6, sustain: 8, volume: 10 }, line(monoLine, 120, 6)],
+    'pwm-lfo-porta': [48000, { pulse_level: 10, saw_level: 0, pwm_source: 0, pulse_width: 6, vco_mod: 3, lfo_rate: 6, porta_mode: 0, portamento: 5, trigger: 2 }, line(monoLine, 120, 6)],
+    'longrun-resmax': [48000, { resonance: 10, cutoff: 6, vcf_env: 4, vcf_kybd: 10, sustain: 10 }, line(monoLine, 120, 16)],
+    automation: [48000, {}, automated(line(monoLine, 120, 8), (t) => ({ cutoff: 5 + 4 * Math.sin(t * 1.3), resonance: wave(t, 0.7, 1), vcf_env: wave(t, 0.9, 2),
+      decay: wave(t, 0.5, 3), pulse_width: wave(t, 1.1, 4), tune: Math.sin(t * 2.3), volume: 6 + 4 * Math.sin(t * 0.3) }))],
+    'idle, then asleep': [48000, {}, ['render 38', 'on 48', 'render 75', 'off 48', 'render 2900']],
+    'bend, folded notes, power': [48000, { bender: 0.4, mod_push: 1 }, ['on 24', 'render 200', 'bend 2.5', 'render 200', 'off 24', 'on 108', 'render 200', 'set power 0', 'render 400', 'set power 1', 'render 300']],
+    'test program': [48000, { sustain: 8 }, [`rom 0 ${programs.sh101}`, 'song 130 1', 'on 53', 'render 200', 'on 55', 'render 200', 'set sync 1', 'render 700', 'off 53', 'render 100']],
   },
 };
 
@@ -118,6 +158,16 @@ for (const [machine, workloads] of Object.entries(machines)) {
         else if (op === 'set') m._lemus_set_param(a, b);
         else if (op === 'on') m._lemus_note_on(a, 100);
         else if (op === 'off') m._lemus_note_off(a);
+        else if (op === 'step') m._lemus_note_step(a, b, Number(line.split(' ')[3]));
+        else if (op === 'bend') m._lemus_bend(a);
+        else if (op === 'song') m._lemus_transport(a, b);
+        else if (op === 'rom') {
+          const bytes = new Uint8Array(2048), at = m._malloc(2048);
+          bytes.set(Buffer.from(line.split(' ')[2], 'hex'));
+          m.HEAPU8.set(bytes, at);
+          if (m._lemus_set_rom(a, at, 2048) !== 0) throw new Error('ROM refused');
+          m._free(at);
+        }
         else for (let i = 0; i < a; i++, block++) {
           if (plugged) m.HEAPF32.set(plugged.subarray(4 * BLOCK * block, 4 * BLOCK * (block + 1)), inPtr >> 2);
           const t = performance.now();

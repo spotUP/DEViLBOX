@@ -162,6 +162,7 @@ const MdaJX10Controls = lazy(() => import('../controls/MdaJX10Controls').then(m 
 const MdaDX10Controls = lazy(() => import('../controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls })));
 const UpRoughTingPanel = lazy(() => import('../hardware/up-rough-ting/UpRoughTingPanel').then(m => ({ default: m.UpRoughTingPanel })));
 const BraidsControls = lazy(() => import('../controls/BraidsControls').then(m => ({ default: m.BraidsControls })));
+const LemusMachineControls = lazy(() => import('../controls/LemusMachineControls').then(m => ({ default: m.LemusMachineControls })));
 const LemusControls = lazy(() => import('../controls/LemusControls').then(m => ({ default: m.LemusControls })));
 const PlaitsControls = lazy(() => import('../controls/PlaitsControls').then(m => ({ default: m.PlaitsControls })));
 const ElementsControls = lazy(() => import('../controls/ElementsControls').then(m => ({ default: m.ElementsControls })));
@@ -3405,7 +3406,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
             <OpenFirmwareView instrument={instrument}>
-              <LemusControls config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />
+              {instrument.synthType === 'LemusSH101'
+                ? <LemusMachineControls synthType={instrument.synthType} config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />
+                : <LemusControls config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />}
             </OpenFirmwareView>
           </Suspense>
         </div>

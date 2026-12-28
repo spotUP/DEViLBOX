@@ -1,0 +1,4 @@
+{
+  "about": "Programs of our own for the CPUs, a few bytes each (the rest of the 2048 is zero), to run the ROM path without Roland's ROMs. sh101 (MCS-48): the pressed keys' matrix bits go to the pitch, GATE follows the clock input.",
+  "sh101": "23fe0209533f0223670223b0561023303a0400"
+}

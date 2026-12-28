@@ -16,13 +16,14 @@ file(GLOB PROONE_CORE CONFIGURE_DEPENDS "${UP}/proone/core/*.cpp")
 file(GLOB BBE362_CORE CONFIGURE_DEPENDS "${UP}/bbe362/core/*.cpp")
 file(GLOB RAT_CORE CONFIGURE_DEPENDS "${UP}/rat/core/*.cpp")
 file(GLOB A3630_CORE CONFIGURE_DEPENDS "${UP}/a3630/core/*.cpp")
+file(GLOB SH101_CORE CONFIGURE_DEPENDS "${UP}/sh101/core/*.cpp")
 
 # The wasm computes exp, sin and the rest with musl, macOS with its own library: the last bit differs, and a circuit solver
 # carries that on. -DLEMUS_MUSL_DIR=<emscripten>/system/lib/libc/musl gives the native reference the same functions.
 if(LEMUS_MUSL_DIR AND NOT EMSCRIPTEN)
   set(MUSL_MATH)
   foreach(f exp exp_data log log_data pow pow_data __math_oflow __math_uflow __math_xflow __math_divzero __math_invalid
-      sin cos tan __sin __cos __tan __rem_pio2 __rem_pio2_large tanh expm1 log1p sinh asinh __expo2 exp2 log10 atan cbrt)
+      sin cos tan __sin __cos __tan __rem_pio2 __rem_pio2_large tanh expm1 log1p sinh asinh __expo2 exp2 log10 atan cbrt log2 log2_data)
     list(APPEND MUSL_MATH "${LEMUS_MUSL_DIR}/src/math/${f}.c")
   endforeach()
   file(WRITE "${CMAKE_BINARY_DIR}/musl/endian.h" "#define __BYTE_ORDER 1234\n#define __LITTLE_ENDIAN 1234\n#define __BIG_ENDIAN 4321\n")
@@ -80,3 +81,4 @@ lemus_machine(proone ${PROONE_CORE})
 lemus_machine(bbe362 ${BBE362_CORE})
 lemus_machine(rat ${RAT_CORE})
 lemus_machine(a3630 ${A3630_CORE})
+lemus_machine(sh101 ${SH101_CORE})

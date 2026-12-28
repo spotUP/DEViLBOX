@@ -558,6 +558,27 @@ Famous for the iconic "SA Piano" and "EP" sounds that defined 80s pop and gospel
       'Essential for that classic 80s studio piano sound.',
     ],
   },
+  LemusSH101: {
+    overview: `A circuit emulation of the SH-101 monophonic synthesizer from the lemus project. It plays in full without a ROM.
+Its sequencer, arpeggiator, their buttons and the Random wave are a program in the CPU: load your own dump to use them.
+Source: https://github.com/lemus-dev/lemus (AGPL-3.0). DEViLBOX is open under the same terms:
+https://github.com/spotUP/DEViLBOX. Not affiliated with Roland.`,
+    keyParameters: [
+      { name: 'Source Mixer', description: 'Levels of Pulse, Sawtooth, Sub Oscillator and Noise. All of them come from one oscillator.' },
+      { name: 'Pulse Width', description: 'Set by hand, by the LFO or by the envelope (Pulse Width Source).' },
+      { name: 'Filter', description: 'Frequency and Resonance, opened by the envelope, the modulator and the keyboard. At full Resonance it whistles by itself.' },
+      { name: 'Envelope Trigger', description: 'Gate and Trigger restarts the envelope on every note, Gate only after a gap, LFO at the LFO rate.' },
+      { name: 'Portamento Mode', description: 'On glides always, Auto only between joined notes, Off never.' },
+      { name: 'Bender', description: 'The lever: how far it bends the oscillator and the filter is set by the two Bender sliders, Bender Push adds LFO vibrato.' },
+      { name: 'Sequencer and Arpeggiator', description: 'Needs the CPU ROM. Load, Play, the three arpeggio buttons, Hold and Key Transpose work as on the unit. Right-click a button to keep it down. Sync to Song clocks them from the tracker.' },
+    ],
+    tips: [
+      'Set Portamento Mode to Auto and give a row the slide flag: only that note glides into the next.',
+      'The unit has no velocity: use the volume column for dynamics.',
+      'The sequence you load into the unit is saved with the instrument.',
+    ],
+    trackerUsage: 'Monophonic: one note per row on one channel. A slide flag joins a note to the next without a gap. Pitch effects bend the oscillator. Every control has a MIDI route under lemus.<key>.',
+  },
   LemusProOne: {
     overview: `A circuit emulation of the Pro-One monophonic synthesizer from the lemus project: two oscillators, a noise
 source, a four-pole low-pass filter, two envelopes, an LFO, a modulation matrix with Wheel and Direct routes, a

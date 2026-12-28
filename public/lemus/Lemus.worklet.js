@@ -70,6 +70,15 @@ class LemusProcessor extends AudioWorkletProcessor {
       case 'loadState':
         if (this.initialized) this.loadState(data.state);
         break;
+      case 'rom':
+        if (this.initialized) this.loadRom(data.index, data.data);
+        break;
+      case 'bend':
+        if (this.initialized) this.module._lemus_bend(data.semitones);
+        break;
+      case 'transport':
+        if (this.initialized) this.module._lemus_transport(data.bpm, data.playing ? 1 : 0);
+        break;
       case 'dispose':
         this.cleanup();
         break;
@@ -183,6 +192,13 @@ class LemusProcessor extends AudioWorkletProcessor {
     this.state = this.readState();
   }
 
+  loadRom(index, bytes) {
+    const at = this.module._malloc(bytes.length);
+    this.module.HEAPU8.set(bytes, at);
+    if (this.module._lemus_set_rom(index, at, bytes.length) !== 0) this.port.postMessage({ type: 'error', message: `the machine does not take ROM ${index}` });
+    this.module._free(at);
+  }
+
   /** Lamps and memory go to the panel only when they change */
   report() {
     const lamps = this.module._lemus_lamps();
@@ -208,7 +224,11 @@ class LemusProcessor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     switch (ev.type) {
-      case 'noteOn': this.module._lemus_note_on(ev.note, ev.velocity); break;
+      case 'noteOn':
+        // `mode` (td3Step.ts Td3Articulation) only for a machine that takes the tracker's 303 steps
+        if (ev.mode === undefined) this.module._lemus_note_on(ev.note, ev.velocity);
+        else this.module._lemus_note_step(ev.note, ev.velocity, ev.mode);
+        break;
       case 'noteOff': this.module._lemus_note_off(ev.note); break;
       case 'allNotesOff': this.module._lemus_all_notes_off(); break;
     }

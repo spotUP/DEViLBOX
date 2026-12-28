@@ -309,6 +309,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Drum',
     color: 'text-accent-highlight',
   },
+  LemusSH101: {
+    type: 'LemusSH101',
+    categories: ['juce-synths'],
+    name: 'SH-101 (Lemus Circuit Model)',
+    shortName: 'Lemus SH-101',
+    description: 'Circuit emulation of the SH-101 by the lemus project (AGPL-3.0): every slider and switch, portamento, bender. Its sequencer and arpeggiator need your own CPU ROM. Not affiliated with Roland.',
+    bestFor: ['Bass', 'Leads', 'Acid', 'Effects'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   LemusProOne: {
     type: 'LemusProOne',
     categories: ['juce-synths'],
