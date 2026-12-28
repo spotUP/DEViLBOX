@@ -7,8 +7,9 @@
  */
 
 import { Button } from '@components/ui/Button';
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import type { SCWidget, SCGuiParseResult, SCColor, SCButtonState, SCRoutinePattern } from '@engine/sc/scGuiParser';
+import { scTransform } from '@engine/sc/scTransform';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -41,19 +42,8 @@ function scColorToCSS(c: SCColor | undefined, fallback?: string): string {
 // Transform evaluator
 // ---------------------------------------------------------------------------
 
-/**
- * Build a function from an SC action transform expression.
- * `transform` is a JS expression where `value` is the slider 0–1 value.
- * e.g. "((value)*(10000-50))+50" → f(0.5) = 5025
- */
-function buildTransformFn(transform: string): (value: number) => number {
-  try {
-    // eslint-disable-next-line no-new-func
-    return new Function('value', `return (${transform});`) as (v: number) => number;
-  } catch {
-    return (v: number) => v;
-  }
-}
+/** The parameter value for a widget position; null when the formula is one we cannot read, so nothing is sent. */
+const transformed = (transform: string, value: number): number | null => scTransform(transform)?.(value) ?? null;
 
 // ---------------------------------------------------------------------------
 // Individual widget renderers
@@ -96,8 +86,8 @@ const SCNumberBox: React.FC<WidgetProps> = ({ widget, onParamChange }) => {
     const v = Number(e.target.value);
     setVal(v);
     if (widget.action && onParamChange) {
-      const fn = buildTransformFn(widget.action.transform);
-      onParamChange(widget.action.param, fn(v));
+      const out = transformed(widget.action.transform, v);
+      if (out !== null) onParamChange(widget.action.param, out);
     }
   }, [widget.action, onParamChange]);
 
@@ -129,12 +119,8 @@ const SCNumberBox: React.FC<WidgetProps> = ({ widget, onParamChange }) => {
 const SCSlider: React.FC<WidgetProps> = ({ widget, onParamChange }) => {
   const initial = widget.properties.value != null ? widget.properties.value : 0;
   const [val, setVal] = useState(initial);
-  const transformRef = useRef<((v: number) => number) | null>(null);
-
-  // Memoize transform function
-  if (!transformRef.current && widget.action) {
-    transformRef.current = buildTransformFn(widget.action.transform);
-  }
+  const transform = widget.action?.transform;
+  const toParam = useMemo(() => (transform === undefined ? null : scTransform(transform)), [transform]);
 
   const step = widget.properties.step ?? 0.005;
   const isVertical = widget.properties.orientation === 'vertical';
@@ -142,10 +128,10 @@ const SCSlider: React.FC<WidgetProps> = ({ widget, onParamChange }) => {
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const v = Number(e.target.value);
     setVal(v);
-    if (widget.action && onParamChange && transformRef.current) {
-      onParamChange(widget.action.param, transformRef.current(v));
+    if (widget.action && onParamChange && toParam) {
+      onParamChange(widget.action.param, toParam(v));
     }
-  }, [widget.action, onParamChange]);
+  }, [widget.action, onParamChange, toParam]);
 
   const bg = scColorToCSS(widget.properties.background, 'var(--color-bg-tertiary, #1a1a2e)');
   const w = widget.rect?.w ?? 80;
@@ -185,8 +171,8 @@ const SCButton: React.FC<WidgetProps> = ({ widget, onParamChange }) => {
     const next = (stateIdx + 1) % states.length;
     setStateIdx(next);
     if (widget.action && onParamChange) {
-      const fn = buildTransformFn(widget.action.transform);
-      onParamChange(widget.action.param, fn(next));
+      const out = transformed(widget.action.transform, next);
+      if (out !== null) onParamChange(widget.action.param, out);
     }
   }, [stateIdx, states.length, widget.action, onParamChange]);
 
