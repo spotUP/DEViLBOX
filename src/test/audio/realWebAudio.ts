@@ -14,6 +14,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { resolveObjectURL } from 'node:buffer';
+import { registerHooks } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 /** Worklet modules and public files still loading — see `audioLoadsSettled`. */
 const inFlight = new Map<symbol, string>();
@@ -232,10 +234,11 @@ export function pruneStaleWorkletDirs(base = tmpdir()): void {
  * A worklet module's relative ES imports (`from '../shared/timedEventQueue.js'`)
  * resolve against the copy in `outDir`, so the imported files go there too,
  * at the same relative place; without them the module fails to load and its
- * processor is never registered.
+ * processor is never registered. A bare `import './x.js'` counts too: missing
+ * it kept every deck's Key Lock stretcher (DeckKeyLock.worklet.js) out of tests.
  */
 function copyRelativeImports(source: string, rel: string, root: string, outDir: string): void {
-  for (const m of source.matchAll(/\bfrom\s+['"](\.{1,2}\/[^'"]+)['"]/g)) {
+  for (const m of source.matchAll(/\b(?:from|import)\s+['"](\.{1,2}\/[^'"]+)['"]/g)) {
     const dep = join(dirname(rel), m[1]);
     const out = join(outDir, dep);
     if (existsSync(out)) continue;
@@ -244,6 +247,23 @@ function copyRelativeImports(source: string, rel: string, root: string, outDir: 
     writeFileSync(out, depSource);
     copyRelativeImports(depSource, dep, root, outDir);
   }
+}
+
+const PAGE_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?=\/)/;
+
+/**
+ * The page also imports a few main-thread modules by address
+ * (`import('http://localhost/signalsmith-stretch/SignalsmithStretch.mjs')`),
+ * which Node refuses. Answer those from `public/`, as the server does.
+ */
+function importPublicModules(root: string): void {
+  registerHooks({
+    resolve(specifier, context, next) {
+      if (!PAGE_ORIGIN.test(specifier)) return next(specifier, context);
+      const file = join(root, 'public', specifier.replace(PAGE_ORIGIN, '').split('?')[0]);
+      return { url: pathToFileURL(file).href, shortCircuit: true };
+    },
+  });
 }
 
 /**
@@ -256,6 +276,7 @@ export function resolveWorkletsFromPublic(root = process.cwd()): void {
   const proto = (webAudio as unknown as { AudioWorklet: { prototype: { addModule(url: string): Promise<void> } } }).AudioWorklet.prototype;
   const original = proto.addModule;
   if ((original as { _public?: boolean })._public) return;
+  importPublicModules(root);
   pruneStaleWorkletDirs();
   const outDir = mkdtempSync(join(tmpdir(), WORKLET_DIR_PREFIX));
   writeFileSync(join(outDir, OWNER_FILE), String(process.pid));
@@ -274,7 +295,7 @@ export function resolveWorkletsFromPublic(root = process.cwd()): void {
       }), url);
     }
     // An engine may ask with the page's origin in front (CalfMono does): the same file.
-    const path = typeof url === 'string' ? url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?=\/)/, '') : url;
+    const path = typeof url === 'string' ? url.replace(PAGE_ORIGIN, '') : url;
     if (typeof path !== 'string' || !path.startsWith('/')) return track(original.call(this, url), String(url));
     const rel = path.split('?')[0];
     const source = readFileSync(join(root, 'public', rel), 'utf8');
