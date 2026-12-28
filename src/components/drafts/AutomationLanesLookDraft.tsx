@@ -1,6 +1,6 @@
 /**
  * Draft "lanes-look": how automation lanes look in the pattern view. Today's look next to three
- * directions and an editable one-bar-per-row look (LaneBarsLook.tsx), on one real 64-row pattern, with rest, hover, editing and playing states.
+ * directions, an editable one-bar-per-row look and its folded form E (LaneBarsLook.tsx), on one real 64-row pattern, with rest, hover, editing and playing states.
  * Plan: thoughts/shared/plans/2026-12-22-automation-lanes-look.md. A mock: the real grid is a
  * WebGL worker renderer that needs a loaded song.
  */
@@ -46,6 +46,7 @@ const AutomationLanesLookDraft: React.FC = () => {
         <TabStrip tabs={STATES} active={state} onChange={setState} ariaLabel="Lane state" className="w-[520px]" />
       </div>
       <div className="flex flex-wrap items-start gap-3">
+        <LaneBarsLook fold state={state} playRow={playRow} />
         {LOOKS.map((look) => (
           <DraftSection key={look.id} title={look.title} recommended={look.recommended}>
             <div className="inline-flex rounded border border-dark-border bg-dark-bg font-mono text-[11px] select-none">
@@ -67,7 +68,9 @@ const AutomationLanesLookDraft: React.FC = () => {
           'In the 48 songs of that folder 12119 of 15018 lanes hold one value from start to end.',
         ]}
         questions={[
-          'A, B, C or D (bars)?',
+          'E (stripes of bars that open), or still A, B, C or D?',
+          'E: is a click the right way to open a lane, or should resting the pointer on a stripe open it?',
+          'E: 8 pixel stripes (seven fill today\'s slot), or narrower and less readable?',
           'D: are bars in 24 pixel lanes worth the width, or must they fit today\'s 56 pixel slot?',
           'D: is painting row by row and the Ramp tool enough, or do you miss the curve handles of the lines?',
           'A lane that holds one value: a number in the header only (as drawn), or still a line?',

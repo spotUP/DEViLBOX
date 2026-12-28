@@ -224,3 +224,33 @@ Stays: `AutomationCurve.tsx` (used by `AutomationPanel`), `useLaneEditing.tsx`,
 4. One colour per parameter, the same on every channel.
 
 Build order: part 1 = steps 1 to 4 (samples, colours, worker, renderers); part 2 = steps 5 to 7 and 9 (header, hover, editing, strip removed, song lanes, section 5 deletions); part 3 = step 8 (measure, themes). Nothing is pushed before part 2 is done, because part 1 alone shows the curves twice.
+
+## 9. Look E: stripes of bars that open (draft 2026-12-28, not decided)
+
+Owner on the draft, 2026-12-28: "a combination of c and d?" and "d dont need the line when it has the bars".
+Draft: `?drafts&draft=lanes-look`, section E, first on the page (`src/components/drafts/LaneBarsLook.tsx`, prop `fold`).
+
+What the draft shows:
+- At rest every lane is an 8 pixel stripe of one small bar per row. Seven lanes take 56 pixels, today's slot.
+- Pointer over a stripe: name and value at that row (tag and channel header). Nothing opens.
+- Click: that one lane opens to the 24 pixel bar lane of D (Paint, Ramp, Erase). It lies over what is to its right, so no channel changes width and no note moves. Click another stripe to change lane; Escape or a click outside closes.
+- Playing: stripes stay, the bar on the play row is at full strength, the header shows the value there.
+- Bars only, in D and E: no line over the bars. Set = full bar, Slide = thinner and paler bar, no command = pale bar at the held value.
+
+What the real build takes:
+1. Lane data per row. The bars need a value and a kind (Set, Slide, none) per row. Either the lanes become effect commands (the open question of this plan), or the bars are sampled from today's points with `makeLaneEvaluator` (`src/lib/automation/lanePath.ts`) and a paint writes one point per row. The draft's pure functions (`src/components/drafts/laneBarsDraftState.ts`: paint, ramp, erase, values) move to `src/lib/automation/` with their tests.
+2. Width. `src/components/tracker/automationLaneReserve.ts`: the reserve becomes 8 pixels times the lane count of the channel instead of the fixed 56 (`AUTOMATION_LANE_WIDTH`). The open lane reserves nothing.
+3. Drawing. The closed stripes are drawn where the lanes are drawn now (the page layer over the pattern, or the worker renderer `TrackerGLRenderer` if part 1 of section 4 has landed): one rect per row per lane, only the visible rows. The open lane is a DOM layer over the pattern, scrolled with it, so it can lie over the next channel.
+4. Editing. Pointer handling of the open lane replaces the point drag of today's lane editor; Paint, Ramp and Erase as one undo step per drag; the tool choice sits in the lane's right-click menu or the channel header. Keyboard: Escape closes.
+5. Header. Name and value of the lane under the pointer or the open lane, as in section 4 step 5.
+6. Tests: the moved state tests, one for the reserve width, one for open and close without a width change.
+
+What it cannot do:
+- No value between two rows: a change inside a row (tick-level sweep) cannot be drawn or shown.
+- No curve handles: a curved shape is painted row by row and changed by painting again. Only the straight ramp is one gesture.
+- An 8 pixel stripe shows about 6 steps of value: the shape, not the number. The number comes from the pointer or the header.
+- A 24 pixel open lane gives the mouse about 22 steps; exact values need typing or a wider open lane.
+- While a lane is open it hides the stripes to its right (up to 16 pixels) or the first 16 pixels of the next channel.
+- Lanes cannot lie over each other, so the channel is 8 pixels wider per lane, held lanes included unless they are hidden as in decision 2.
+
+Not measured: drawing cost of 64 rects per lane in the real renderer; how the open lane behaves at tracker zoom levels other than 100 percent.

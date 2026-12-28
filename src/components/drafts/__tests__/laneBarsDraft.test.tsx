@@ -1,6 +1,6 @@
 /** The one-bar-per-row lane look: paint, ramp and erase keep the Set / Slide / no-command form. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import AutomationLanesLookDraft from '../AutomationLanesLookDraft';
 import { barReadout, barValues, cellsFromPoints, eraseBars, paintBars, rampBars, type BarCell } from '../laneBarsDraftState';
 
@@ -50,5 +50,38 @@ describe('lane bars draft', () => {
     expect(screen.getByText('A. Behind the notes')).toBeTruthy();
     expect(screen.getByTestId('bars-TB-303').querySelectorAll('rect').length).toBeGreaterThan(64);
     expect(screen.getByTestId('bars-Kick')).toBeTruthy();
+  });
+
+  it('draws bars only: no line over the bars in D or E', () => {
+    render(<AutomationLanesLookDraft />);
+    for (const id of ['bars-TB-303', 'stripes-TB-303']) {
+      expect(screen.getByTestId(id).querySelectorAll('line[stroke-width]').length).toBe(0);
+    }
+  });
+
+  it('E comes first, opens one stripe on a click without changing the channel width or a value, and closes on Escape', () => {
+    render(<AutomationLanesLookDraft />);
+    const e = screen.getByText('E. Stripes of bars that open');
+    expect(e.compareDocumentPosition(screen.getByText('Today')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const svg = screen.getByTestId('stripes-TB-303');
+    const channel = svg.parentElement!.parentElement!;
+    const bars = () => [...svg.querySelectorAll('rect[fill-opacity]')].map((r) => r.getAttribute('fill-opacity')).join();
+    const closed = bars();
+    expect(svg.getAttribute('width')).toBe('56');
+    expect(channel.style.width).toBe('206px');
+
+    // The seventh stripe (x 48 to 56): the open lane is 24 wide and lies over the next channel.
+    fireEvent.pointerDown(svg, { clientX: 50, clientY: 5 });
+    expect(svg.getAttribute('width')).toBe('72');
+    expect(channel.style.width).toBe('206px');
+    expect(bars()).toBe(closed);
+
+    // A press inside the open lane paints a Set on that row (row 1 held a value, with no command).
+    fireEvent.pointerDown(svg, { clientX: 60, clientY: 20 });
+    fireEvent.pointerUp(svg);
+    expect(bars()).not.toBe(closed);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(svg.getAttribute('width')).toBe('56');
   });
 });
