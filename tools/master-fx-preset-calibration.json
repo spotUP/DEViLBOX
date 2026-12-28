@@ -35,12 +35,11 @@
       "MVerb",
       "Compressor"
     ],
-    "chainDb": -3.2,
-    "makeUpDb": 3.2,
-    "oldMakeUpDb": 4.3,
-    "at": "2026-09-30T05:30:49.799Z",
-    "songDb": 0.2,
-    "chain": "[[\"wasm\",\"MVerb\",true,15,[[\"bandwidth\",0.7],[\"damping\",0.6],[\"decay\",0.3],[\"density\",0.5],[\"earlyMix\",0.7],[\"gain\",1],[\"mix\",0.3],[\"predelay\",0],[\"size\",0.4]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.01],[\"ratio\",2.5],[\"release\",0.2],[\"threshold\",-16]]]]"
+    "chainDb": -0.8,
+    "makeUpDb": 0.8,
+    "oldMakeUpDb": 3.2,
+    "at": "2026-12-28T22:06:47.158Z",
+    "chain": "[[\"wasm\",\"MVerb\",true,15,[[\"bandwidth\",0.7],[\"damping\",0.6],[\"decay\",0.3],[\"density\",0.5],[\"earlyMix\",0.7],[\"gain\",1],[\"mix\",1],[\"predelay\",0],[\"size\",0.4]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.01],[\"ratio\",2.5],[\"release\",0.2],[\"threshold\",-16]]]]"
   },
   "Immersive": {
     "name": "Immersive",
@@ -50,12 +49,11 @@
       "StereoWidener",
       "Compressor"
     ],
-    "chainDb": -4.6,
-    "makeUpDb": 4.6,
-    "oldMakeUpDb": 4.2,
-    "at": "2026-09-30T05:30:59.636Z",
-    "songDb": -0.1,
-    "chain": "[[\"tonejs\",\"Chorus\",true,10,[[\"depth\",0.15],[\"frequency\",0.2]]],[\"wasm\",\"MVerb\",true,12,[[\"bandwidth\",0.6],[\"damping\",0.5],[\"decay\",0.4],[\"density\",0.6],[\"earlyMix\",0.6],[\"gain\",1],[\"mix\",0.35],[\"predelay\",0.01],[\"size\",0.6]]],[\"tonejs\",\"StereoWidener\",true,100,[[\"width\",0.6]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.02],[\"ratio\",2],[\"release\",0.25],[\"threshold\",-16]]]]"
+    "chainDb": -1.5,
+    "makeUpDb": 1.5,
+    "oldMakeUpDb": 4.6,
+    "at": "2026-12-28T22:06:57.518Z",
+    "chain": "[[\"tonejs\",\"Chorus\",true,10,[[\"depth\",0.15],[\"frequency\",0.2]]],[\"wasm\",\"MVerb\",true,12,[[\"bandwidth\",0.6],[\"damping\",0.5],[\"decay\",0.4],[\"density\",0.6],[\"earlyMix\",0.6],[\"gain\",1],[\"mix\",1],[\"predelay\",0.01],[\"size\",0.6]]],[\"tonejs\",\"StereoWidener\",true,100,[[\"width\",0.6]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.02],[\"ratio\",2],[\"release\",0.25],[\"threshold\",-16]]]]"
   },
   "Leslie Cabinet": {
     "name": "Leslie Cabinet",
@@ -136,11 +134,11 @@
       "SpringReverb",
       "Compressor"
     ],
-    "chainDb": -1.9,
-    "makeUpDb": 1.9,
-    "oldMakeUpDb": 4.5,
-    "at": "2026-09-30T05:32:08.120Z",
-    "songDb": 0.5
+    "chainDb": -0.3,
+    "makeUpDb": 0,
+    "oldMakeUpDb": 1.9,
+    "at": "2026-12-28T22:07:07.685Z",
+    "chain": "[[\"tonejs\",\"EQ3\",true,100,[[\"high\",-0.5],[\"highFrequency\",5000],[\"low\",10],[\"lowFrequency\",70],[\"mid\",-0.5]]],[\"wasm\",\"SpringReverb\",true,18,[[\"damping\",0.5],[\"decay\",0.3],[\"diffusion\",0.6],[\"drip\",0.2],[\"mix\",1],[\"tension\",0.4]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.01],[\"ratio\",3],[\"release\",0.25],[\"threshold\",-18]]]]"
   },
   "Ambient": {
     "name": "Ambient",
@@ -149,12 +147,11 @@
       "StereoWidener",
       "Compressor"
     ],
-    "chainDb": -4.9,
-    "makeUpDb": 4.9,
-    "oldMakeUpDb": 9.4,
-    "at": "2026-09-30T05:32:17.911Z",
-    "songDb": 0.5,
-    "chain": "[[\"wasm\",\"MVerb\",true,20,[[\"bandwidth\",0.5],[\"damping\",0.4],[\"decay\",0.6],[\"density\",0.7],[\"earlyMix\",0.4],[\"gain\",1],[\"mix\",0.4],[\"predelay\",0.04],[\"size\",0.85]]],[\"tonejs\",\"StereoWidener\",true,100,[[\"width\",0.6]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.03],[\"ratio\",2],[\"release\",0.4],[\"threshold\",-20]]]]"
+    "chainDb": -1.4,
+    "makeUpDb": 1.4,
+    "oldMakeUpDb": 4.9,
+    "at": "2026-12-28T22:07:17.793Z",
+    "chain": "[[\"wasm\",\"MVerb\",true,20,[[\"bandwidth\",0.5],[\"damping\",0.4],[\"decay\",0.6],[\"density\",0.7],[\"earlyMix\",0.4],[\"gain\",1],[\"mix\",1],[\"predelay\",0.04],[\"size\",0.85]]],[\"tonejs\",\"StereoWidener\",true,100,[[\"width\",0.6]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.03],[\"ratio\",2],[\"release\",0.4],[\"threshold\",-20]]]]"
   },
   "Psychedelic": {
     "name": "Psychedelic",
@@ -215,10 +212,11 @@
       "Compressor",
       "EQ3"
     ],
-    "chainDb": -4.6,
-    "makeUpDb": 4.6,
-    "oldMakeUpDb": 3.9,
-    "at": "2026-09-30T12:37:29.092Z"
+    "chainDb": 0.9,
+    "makeUpDb": -0.9,
+    "oldMakeUpDb": 4.6,
+    "at": "2026-12-28T22:07:27.926Z",
+    "chain": "[[\"wasm\",\"MVerb\",true,25,[[\"bandwidth\",0.7],[\"damping\",0.5],[\"decay\",0.6],[\"density\",0.6],[\"earlyMix\",0.6],[\"gain\",1],[\"mix\",1],[\"predelay\",0.02],[\"size\",0.8]]],[\"tonejs\",\"StereoWidener\",true,100,[[\"width\",0.6]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.005],[\"knee\",8],[\"ratio\",4],[\"release\",0.12],[\"threshold\",-22]]],[\"tonejs\",\"EQ3\",true,100,[[\"high\",1.5],[\"low\",2],[\"mid\",-0.5]]]]"
   },
   "Echo Out": {
     "name": "Echo Out",
@@ -306,24 +304,22 @@
     "types": [
       "MVerb"
     ],
-    "chainDb": -1.7,
-    "makeUpDb": 1.7,
-    "oldMakeUpDb": 3.9,
-    "at": "2026-09-30T05:34:29.007Z",
-    "songDb": 0.3,
-    "chain": "[[\"wasm\",\"MVerb\",true,30,[[\"bandwidth\",0.8],[\"damping\",0.7],[\"decay\",0.2],[\"density\",0.4],[\"earlyMix\",0.8],[\"gain\",1],[\"mix\",0.4],[\"predelay\",0],[\"size\",0.25]]]]"
+    "chainDb": -1.4,
+    "makeUpDb": 1.4,
+    "oldMakeUpDb": 1.7,
+    "at": "2026-12-28T22:07:38.075Z",
+    "chain": "[[\"wasm\",\"MVerb\",true,30,[[\"bandwidth\",0.8],[\"damping\",0.7],[\"decay\",0.2],[\"density\",0.4],[\"earlyMix\",0.8],[\"gain\",1],[\"mix\",1],[\"predelay\",0],[\"size\",0.25]]]]"
   },
   "Plate Shimmer": {
     "name": "Plate Shimmer",
     "types": [
       "MVerb"
     ],
-    "chainDb": -2.2,
-    "makeUpDb": 2.2,
-    "oldMakeUpDb": 4.7,
-    "at": "2026-09-30T05:34:38.782Z",
-    "songDb": 1,
-    "chain": "[[\"wasm\",\"MVerb\",true,45,[[\"bandwidth\",0.6],[\"damping\",0.3],[\"decay\",0.75],[\"density\",0.8],[\"earlyMix\",0.3],[\"gain\",1],[\"mix\",0.5],[\"predelay\",0.02],[\"size\",0.9]]]]"
+    "chainDb": -1.5,
+    "makeUpDb": 1.5,
+    "oldMakeUpDb": 2.2,
+    "at": "2026-12-28T22:07:48.169Z",
+    "chain": "[[\"wasm\",\"MVerb\",true,45,[[\"bandwidth\",0.6],[\"damping\",0.3],[\"decay\",0.75],[\"density\",0.8],[\"earlyMix\",0.3],[\"gain\",1],[\"mix\",1],[\"predelay\",0.02],[\"size\",0.9]]]]"
   },
   "Cathedral": {
     "name": "Cathedral",
@@ -341,12 +337,11 @@
     "types": [
       "SpringReverb"
     ],
-    "chainDb": -3.1,
-    "makeUpDb": 3.1,
-    "oldMakeUpDb": -10.2,
-    "at": "2026-09-30T05:34:58.310Z",
-    "songDb": -0.1,
-    "chain": "[[\"wasm\",\"SpringReverb\",true,50,[[\"damping\",0.35],[\"decay\",0.6],[\"diffusion\",0.6],[\"drip\",0.7],[\"mix\",0.4],[\"tension\",0.5]]]]"
+    "chainDb": -1.8,
+    "makeUpDb": 1.8,
+    "oldMakeUpDb": 3.1,
+    "at": "2026-12-28T22:07:58.326Z",
+    "chain": "[[\"wasm\",\"SpringReverb\",true,50,[[\"damping\",0.35],[\"decay\",0.6],[\"diffusion\",0.6],[\"drip\",0.7],[\"mix\",1],[\"tension\",0.5]]]]"
   },
   "Ping Pong Hall": {
     "name": "Ping Pong Hall",
@@ -389,10 +384,11 @@
       "SpaceyDelayer",
       "MVerb"
     ],
-    "chainDb": -4,
-    "makeUpDb": 4,
-    "oldMakeUpDb": 4.6,
-    "at": "2026-09-30T12:32:25.752Z"
+    "chainDb": -1.8,
+    "makeUpDb": 1.8,
+    "oldMakeUpDb": 4,
+    "at": "2026-12-28T22:08:08.501Z",
+    "chain": "[[\"tonejs\",\"SpaceyDelayer\",true,45,[[\"feedback\",55],[\"firstTap\",400],[\"multiTap\",1],[\"tapSize\",150],[\"tapeFilter\",0]]],[\"wasm\",\"MVerb\",true,20,[[\"bandwidth\",0.5],[\"damping\",0.3],[\"decay\",0.6],[\"density\",0.7],[\"earlyMix\",0.3],[\"gain\",1],[\"mix\",1],[\"predelay\",0.04],[\"size\",0.7]]]]"
   },
   "Dub Siren Echo": {
     "name": "Dub Siren Echo",
@@ -400,12 +396,11 @@
       "SpaceEcho",
       "SpringReverb"
     ],
-    "chainDb": -6.3,
-    "makeUpDb": 6.3,
-    "oldMakeUpDb": -30.8,
-    "at": "2026-09-30T05:35:47.125Z",
-    "songDb": -0.2,
-    "chain": "[[\"tonejs\",\"SpaceEcho\",true,50,[[\"bpmSync\",1],[\"echoVolume\",0.85],[\"intensity\",0.65],[\"mode\",4],[\"rate\",300],[\"reverbVolume\",0.25],[\"syncDivision\",\"1/4\"]]],[\"wasm\",\"SpringReverb\",true,25,[[\"damping\",0.4],[\"decay\",0.5],[\"diffusion\",0.7],[\"drip\",0.6],[\"mix\",0.35],[\"tension\",0.45]]]]"
+    "chainDb": -2.5,
+    "makeUpDb": 2.5,
+    "oldMakeUpDb": 6.3,
+    "at": "2026-12-28T22:08:18.674Z",
+    "chain": "[[\"tonejs\",\"SpaceEcho\",true,50,[[\"bpmSync\",1],[\"echoVolume\",0.85],[\"intensity\",0.65],[\"mode\",4],[\"rate\",300],[\"reverbVolume\",0.25],[\"syncDivision\",\"1/4\"]]],[\"wasm\",\"SpringReverb\",true,25,[[\"damping\",0.4],[\"decay\",0.5],[\"diffusion\",0.7],[\"drip\",0.6],[\"mix\",1],[\"tension\",0.45]]]]"
   },
   "King Tubby Filter": {
     "name": "King Tubby Filter",
@@ -719,10 +714,11 @@
       "MVerb",
       "FeedbackDelay"
     ],
-    "chainDb": -2.1,
-    "makeUpDb": 2.1,
-    "oldMakeUpDb": 1.6,
-    "at": "2026-09-30T12:33:14.686Z"
+    "chainDb": -1.3,
+    "makeUpDb": 1.3,
+    "oldMakeUpDb": 2.1,
+    "at": "2026-12-28T22:08:28.852Z",
+    "chain": "[[\"tonejs\",\"PitchShift\",true,20,[[\"delayTime\",0],[\"feedback\",0.1],[\"pitch\",12],[\"windowSize\",0.1]]],[\"wasm\",\"MVerb\",true,60,[[\"bandwidth\",0.4],[\"damping\",0.2],[\"decay\",0.9],[\"density\",0.9],[\"earlyMix\",0.2],[\"gain\",1],[\"mix\",1],[\"predelay\",0.05],[\"size\",1]]],[\"tonejs\",\"FeedbackDelay\",true,25,[[\"feedback\",0.55],[\"time\",0.5]]]]"
   },
   "*Wave Landscape": {
     "name": "*Wave Landscape",
@@ -757,10 +753,11 @@
       "SpringReverb",
       "Distortion"
     ],
-    "chainDb": -1,
-    "makeUpDb": 1,
-    "oldMakeUpDb": 0.6,
-    "at": "2026-09-30T12:33:24.445Z"
+    "chainDb": -0.9,
+    "makeUpDb": 0.9,
+    "oldMakeUpDb": 1,
+    "at": "2026-12-28T22:08:39.037Z",
+    "chain": "[[\"tonejs\",\"PitchShift\",true,30,[[\"delayTime\",0.05],[\"feedback\",0.2],[\"pitch\",-5],[\"windowSize\",0.08]]],[\"wasm\",\"SpringReverb\",true,40,[[\"damping\",0.3],[\"decay\",0.7],[\"diffusion\",0.5],[\"drip\",0.8],[\"mix\",1],[\"tension\",0.6]]],[\"tonejs\",\"Distortion\",true,15,[[\"drive\",0.2]]]]"
   },
   "Cosmic": {
     "name": "Cosmic",
@@ -913,11 +910,11 @@
       "Neural",
       "SpringReverb"
     ],
-    "chainDb": -8.3,
-    "makeUpDb": 8.3,
-    "oldMakeUpDb": 8.5,
-    "at": "2026-09-30T08:17:48.930Z",
-    "chain": "[[\"neural\",\"Neural\",true,80,[[\"drive\",25],[\"level\",85],[\"presence\",55]]],[\"wasm\",\"SpringReverb\",true,25,[[\"damping\",0.5],[\"decay\",0.4],[\"diffusion\",0.6],[\"drip\",0.3],[\"mix\",0.3],[\"tension\",0.4]]]]"
+    "chainDb": -2.6,
+    "makeUpDb": 2.6,
+    "oldMakeUpDb": 8.3,
+    "at": "2026-12-28T22:08:53.218Z",
+    "chain": "[[\"neural\",\"Neural\",true,80,[[\"drive\",25],[\"level\",85],[\"presence\",55]]],[\"wasm\",\"SpringReverb\",true,25,[[\"damping\",0.5],[\"decay\",0.4],[\"diffusion\",0.6],[\"drip\",0.3],[\"mix\",1],[\"tension\",0.4]]]]"
   },
   "Dumble Lead": {
     "name": "Dumble Lead",
@@ -926,10 +923,11 @@
       "FeedbackDelay",
       "MVerb"
     ],
-    "chainDb": -2.3,
-    "makeUpDb": 2.3,
-    "oldMakeUpDb": 2.2,
-    "at": "2026-09-30T12:34:07.498Z"
+    "chainDb": 0.7,
+    "makeUpDb": -0.7,
+    "oldMakeUpDb": 2.3,
+    "at": "2026-12-28T22:09:07.385Z",
+    "chain": "[[\"neural\",\"Neural\",true,85,[[\"drive\",65],[\"level\",80],[\"presence\",50]]],[\"tonejs\",\"FeedbackDelay\",true,20,[[\"feedback\",0.3],[\"time\",0.35]]],[\"wasm\",\"MVerb\",true,20,[[\"bandwidth\",0.6],[\"damping\",0.4],[\"decay\",0.4],[\"density\",0.6],[\"earlyMix\",0.5],[\"gain\",1],[\"mix\",1],[\"predelay\",0.02],[\"size\",0.5]]]]"
   },
   "BadCat Jazz": {
     "name": "BadCat Jazz",
@@ -938,11 +936,11 @@
       "Chorus",
       "MVerb"
     ],
-    "chainDb": -5.4,
-    "makeUpDb": 5.4,
-    "oldMakeUpDb": 9.1,
-    "at": "2026-09-30T08:18:57.512Z",
-    "chain": "[[\"neural\",\"Neural\",true,60,[[\"drive\",10],[\"level\",70],[\"presence\",35]]],[\"tonejs\",\"Chorus\",true,15,[[\"depth\",0.2],[\"frequency\",0.3]]],[\"wasm\",\"MVerb\",true,30,[[\"bandwidth\",0.5],[\"damping\",0.3],[\"decay\",0.5],[\"density\",0.7],[\"earlyMix\",0.4],[\"gain\",1],[\"mix\",0.4],[\"predelay\",0.03],[\"size\",0.6]]]]"
+    "chainDb": -2.2,
+    "makeUpDb": 2.2,
+    "oldMakeUpDb": 5.4,
+    "at": "2026-12-28T22:09:21.555Z",
+    "chain": "[[\"neural\",\"Neural\",true,60,[[\"drive\",10],[\"level\",70],[\"presence\",35]]],[\"tonejs\",\"Chorus\",true,15,[[\"depth\",0.2],[\"frequency\",0.3]]],[\"wasm\",\"MVerb\",true,30,[[\"bandwidth\",0.5],[\"damping\",0.3],[\"decay\",0.5],[\"density\",0.7],[\"earlyMix\",0.4],[\"gain\",1],[\"mix\",1],[\"predelay\",0.03],[\"size\",0.6]]]]"
   },
   "El Coyote Blues": {
     "name": "El Coyote Blues",
@@ -951,11 +949,11 @@
       "Tremolo",
       "SpringReverb"
     ],
-    "chainDb": -1.3,
-    "makeUpDb": 1.3,
-    "oldMakeUpDb": 2.9,
-    "at": "2026-09-30T08:19:11.235Z",
-    "chain": "[[\"neural\",\"Neural\",true,80,[[\"drive\",45],[\"level\",85],[\"presence\",50]]],[\"tonejs\",\"Tremolo\",true,25,[[\"depth\",0.4],[\"frequency\",4]]],[\"wasm\",\"SpringReverb\",true,25,[[\"damping\",0.4],[\"decay\",0.5],[\"diffusion\",0.6],[\"drip\",0.5],[\"mix\",0.3],[\"tension\",0.5]]]]"
+    "chainDb": 0.2,
+    "makeUpDb": 0,
+    "oldMakeUpDb": 1.3,
+    "at": "2026-12-28T22:09:35.706Z",
+    "chain": "[[\"neural\",\"Neural\",true,80,[[\"drive\",45],[\"level\",85],[\"presence\",50]]],[\"tonejs\",\"Tremolo\",true,25,[[\"depth\",0.4],[\"frequency\",4]]],[\"wasm\",\"SpringReverb\",true,25,[[\"damping\",0.4],[\"decay\",0.5],[\"diffusion\",0.6],[\"drip\",0.5],[\"mix\",1],[\"tension\",0.5]]]]"
   },
   "TS9 + Spring": {
     "name": "TS9 + Spring",
@@ -963,11 +961,11 @@
       "Neural",
       "SpringReverb"
     ],
-    "chainDb": -3.4,
-    "makeUpDb": 3.4,
-    "oldMakeUpDb": 4.7,
-    "at": "2026-09-30T08:19:38.672Z",
-    "chain": "[[\"neural\",\"Neural\",true,70,[[\"drive\",50],[\"level\",85],[\"tone\",55]]],[\"wasm\",\"SpringReverb\",true,30,[[\"damping\",0.4],[\"decay\",0.5],[\"diffusion\",0.6],[\"drip\",0.5],[\"mix\",0.35],[\"tension\",0.5]]]]"
+    "chainDb": -1.6,
+    "makeUpDb": 1.6,
+    "oldMakeUpDb": 3.4,
+    "at": "2026-12-28T22:09:49.866Z",
+    "chain": "[[\"neural\",\"Neural\",true,70,[[\"drive\",50],[\"level\",85],[\"tone\",55]]],[\"wasm\",\"SpringReverb\",true,30,[[\"damping\",0.4],[\"decay\",0.5],[\"diffusion\",0.6],[\"drip\",0.5],[\"mix\",1],[\"tension\",0.5]]]]"
   },
   "Big Muff Doom": {
     "name": "Big Muff Doom",
@@ -1008,16 +1006,17 @@
   "Paula Dub Sirens": {
     "name": "Paula Dub Sirens",
     "types": [
-      "EQ3",
+      "BassEnhancer",
       "Compressor",
       "SpaceEcho",
-      "SpringReverb"
+      "SpringReverb",
+      "EQ3"
     ],
-    "chainDb": -4.9,
-    "makeUpDb": 4.9,
-    "oldMakeUpDb": -3.6,
-    "at": "2026-09-30T05:44:28.468Z",
-    "songDb": 0.6
+    "chainDb": -2.1,
+    "makeUpDb": 2.1,
+    "oldMakeUpDb": 4.9,
+    "at": "2026-12-28T22:10:00.066Z",
+    "chain": "[[\"wasm\",\"BassEnhancer\",true,100,[[\"amount\",0.8],[\"drive\",0.2],[\"frequency\",60],[\"mix\",0.6]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.008],[\"ratio\",3.5],[\"release\",0.18],[\"threshold\",-16]]],[\"tonejs\",\"SpaceEcho\",true,45,[[\"bass\",8],[\"bpmSync\",1],[\"echoVolume\",0.7],[\"intensity\",0.5],[\"mode\",4],[\"rate\",300],[\"reverbVolume\",0.2],[\"syncDivision\",\"1/4\"],[\"treble\",-8]]],[\"wasm\",\"SpringReverb\",true,35,[[\"damping\",0.45],[\"decay\",0.7],[\"diffusion\",0.6],[\"drip\",0.5],[\"mix\",1],[\"tension\",0.45]]],[\"tonejs\",\"EQ3\",true,100,[[\"high\",-4],[\"highFrequency\",5000],[\"low\",12],[\"lowFrequency\",60],[\"mid\",-3]]]]"
   },
   "Chipgold": {
     "name": "Chipgold",
@@ -1028,25 +1027,27 @@
       "Compressor",
       "MVerb"
     ],
-    "chainDb": -1.8,
-    "makeUpDb": 1.8,
-    "oldMakeUpDb": -2.7,
-    "at": "2026-09-30T05:44:38.230Z",
-    "songDb": 0.5
+    "chainDb": 0.4,
+    "makeUpDb": 0,
+    "oldMakeUpDb": 1.8,
+    "at": "2026-12-28T22:10:10.283Z",
+    "chain": "[[\"wasm\",\"BassEnhancer\",true,100,[[\"amount\",0.8],[\"drive\",0.2],[\"frequency\",70],[\"mix\",0.7]]],[\"tonejs\",\"EQ3\",true,100,[[\"high\",0.5],[\"highFrequency\",5000],[\"low\",7],[\"lowFrequency\",90],[\"mid\",1.5]]],[\"wasm\",\"Exciter\",true,100,[[\"amount\",0.5],[\"blend\",0.45],[\"ceil\",16000],[\"frequency\",6000]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.015],[\"ratio\",2.5],[\"release\",0.25],[\"threshold\",-16]]],[\"wasm\",\"MVerb\",true,10,[[\"bandwidth\",0.7],[\"damping\",0.5],[\"decay\",0.25],[\"density\",0.5],[\"earlyMix\",0.7],[\"gain\",1],[\"mix\",1],[\"predelay\",0],[\"size\",0.35]]]]"
   },
   "Paula Sings": {
     "name": "Paula Sings",
     "types": [
       "BassEnhancer",
+      "EQ3",
       "Exciter",
       "TapeSaturation",
       "Compressor",
       "MVerb"
     ],
-    "chainDb": -2.3,
-    "makeUpDb": 2.3,
-    "oldMakeUpDb": -1.2,
-    "at": "2026-09-30T10:30:29.495Z"
+    "chainDb": 1.1,
+    "makeUpDb": -1.1,
+    "oldMakeUpDb": 2.3,
+    "at": "2026-12-28T22:10:20.531Z",
+    "chain": "[[\"wasm\",\"BassEnhancer\",true,100,[[\"amount\",0.5],[\"drive\",0.2],[\"frequency\",85],[\"mix\",0.45]]],[\"tonejs\",\"EQ3\",true,100,[[\"high\",6],[\"highFrequency\",5000],[\"low\",5],[\"lowFrequency\",120],[\"mid\",0]]],[\"wasm\",\"Exciter\",true,100,[[\"amount\",0.35],[\"blend\",0.3],[\"ceil\",16000],[\"frequency\",5500]]],[\"tonejs\",\"TapeSaturation\",true,18,[[\"drive\",20],[\"tone\",12000]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.01],[\"ratio\",2.5],[\"release\",0.2],[\"threshold\",-18]]],[\"wasm\",\"MVerb\",true,15,[[\"bandwidth\",0.6],[\"damping\",0.4],[\"decay\",0.35],[\"density\",0.6],[\"earlyMix\",0.6],[\"gain\",1],[\"mix\",1],[\"predelay\",0.015],[\"size\",0.45]]]]"
   },
   "Exotic Shimmer": {
     "name": "Exotic Shimmer",
@@ -1070,11 +1071,11 @@
       "SpringReverb",
       "EQ3"
     ],
-    "chainDb": -5.1,
-    "makeUpDb": 5.1,
-    "oldMakeUpDb": 5,
-    "at": "2026-10-08T18:29:21.074Z",
-    "chain": "[[\"neural\",\"Neural\",true,45,[[\"drive\",50],[\"level\",80],[\"presence\",55]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.003],[\"ratio\",4],[\"release\",0.1],[\"threshold\",-14]]],[\"wasm\",\"SpringReverb\",true,20,[[\"damping\",0.4],[\"decay\",0.45],[\"diffusion\",0.6],[\"drip\",0.4],[\"mix\",0.3],[\"tension\",0.5]]],[\"tonejs\",\"EQ3\",true,100,[[\"high\",0.5],[\"low\",2],[\"mid\",0.5]]]]"
+    "chainDb": -1,
+    "makeUpDb": 1,
+    "oldMakeUpDb": 5.1,
+    "at": "2026-12-28T22:10:34.735Z",
+    "chain": "[[\"neural\",\"Neural\",true,45,[[\"drive\",50],[\"level\",80],[\"presence\",55]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.003],[\"ratio\",4],[\"release\",0.1],[\"threshold\",-14]]],[\"wasm\",\"SpringReverb\",true,20,[[\"damping\",0.4],[\"decay\",0.45],[\"diffusion\",0.6],[\"drip\",0.4],[\"mix\",1],[\"tension\",0.5]]],[\"tonejs\",\"EQ3\",true,100,[[\"high\",0.5],[\"low\",2],[\"mid\",0.5]]]]"
   },
   "SID Stadium": {
     "name": "SID Stadium",
@@ -1084,11 +1085,11 @@
       "MVerb",
       "StereoWidener"
     ],
-    "chainDb": -5.2,
-    "makeUpDb": 5.2,
-    "oldMakeUpDb": 11.4,
-    "at": "2026-09-30T05:45:21.287Z",
-    "songDb": 0.8
+    "chainDb": -0.9,
+    "makeUpDb": 0.9,
+    "oldMakeUpDb": 5.2,
+    "at": "2026-12-28T22:10:44.919Z",
+    "chain": "[[\"tonejs\",\"EQ3\",true,100,[[\"high\",1.5],[\"low\",2],[\"mid\",0.5]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.008],[\"knee\",8],[\"ratio\",3.5],[\"release\",0.18],[\"threshold\",-24]]],[\"wasm\",\"MVerb\",true,20,[[\"bandwidth\",0.6],[\"damping\",0.35],[\"decay\",0.55],[\"density\",0.7],[\"earlyMix\",0.4],[\"gain\",1],[\"mix\",1],[\"predelay\",0.03],[\"size\",0.8]]],[\"tonejs\",\"StereoWidener\",true,100,[[\"width\",0.65]]]]"
   },
   "SID Acid Trip": {
     "name": "SID Acid Trip",
@@ -1098,11 +1099,11 @@
       "MVerb",
       "EQ3"
     ],
-    "chainDb": -3.3,
-    "makeUpDb": 3.3,
-    "oldMakeUpDb": 6.2,
-    "at": "2026-09-30T05:45:31.078Z",
-    "songDb": 0
+    "chainDb": -2.1,
+    "makeUpDb": 2.1,
+    "oldMakeUpDb": 3.3,
+    "at": "2026-12-28T22:11:09.858Z",
+    "chain": "[[\"tonejs\",\"BiPhase\",true,30,[[\"depthA\",0.7],[\"depthB\",0.5],[\"feedback\",0.45],[\"rateA\",0.25],[\"rateB\",2.5],[\"routing\",0]]],[\"tonejs\",\"SpaceEcho\",true,30,[[\"bpmSync\",1],[\"echoVolume\",0.75],[\"intensity\",0.5],[\"mode\",3],[\"rate\",350],[\"reverbVolume\",0.2],[\"syncDivision\",\"1/8\"]]],[\"wasm\",\"MVerb\",true,18,[[\"bandwidth\",0.5],[\"damping\",0.35],[\"decay\",0.5],[\"density\",0.6],[\"earlyMix\",0.4],[\"gain\",1],[\"mix\",1],[\"predelay\",0.025],[\"size\",0.65]]],[\"tonejs\",\"EQ3\",true,100,[[\"high\",1],[\"low\",2],[\"mid\",0]]]]"
   },
   "SID Neon Nights": {
     "name": "SID Neon Nights",

@@ -935,6 +935,9 @@ export async function measureMasterEffect(params: Record<string, unknown>): Prom
   const store = useAudioStore.getState();
   const saved = JSON.parse(JSON.stringify(store.masterEffects));
   const savedPresetDb = store.presetGainCompensationDb;
+  // With the Master FX switch off the engine builds an empty chain and every
+  // effect reads as "not built". Set without the setter, which would save it.
+  const savedBypass = store.masterEffectsBypassed;
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   const ctx = Tone.getContext().rawContext as AudioContext;
   const taps: Array<{ name: string; node: AudioNode; split: ChannelSplitterNode; a: AnalyserNode[] }> = [];
@@ -958,6 +961,7 @@ export async function measureMasterEffect(params: Record<string, unknown>): Prom
         wet: Number(params.wet ?? 100), parameters,
         ...(params.neuralModelIndex !== undefined ? { neuralModelIndex: params.neuralModelIndex } : {}),
       }];
+    if (savedBypass) useAudioStore.setState({ masterEffectsBypassed: false });
     store.setMasterEffects(configs as never, chain ? Number(params.gainCompensationDb ?? 0) : 0);
     for (let i = 0; i < 100 && (engine.masterEffectsRebuildVersion as number) === before; i++) await wait(50);
     await wait(settleMs);
@@ -1048,6 +1052,7 @@ export async function measureMasterEffect(params: Record<string, unknown>): Prom
     try { src?.stop(); src?.disconnect(); } catch { /* ok */ }
     for (const t of taps) { try { t.node.disconnect(t.split); } catch { /* ok */ } }
     useAudioStore.getState().setMasterEffects(saved, savedPresetDb);
+    if (savedBypass) useAudioStore.setState({ masterEffectsBypassed: true });
   }
 }
 

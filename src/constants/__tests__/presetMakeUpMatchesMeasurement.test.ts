@@ -26,40 +26,28 @@ type Row = { name: string; types: string[]; chainDb: number; makeUpDb: number; c
  * (3c9dae257) skipped them because the tool skipped any preset it had a row
  * for. `npx tsx tools/master-fx-preset-calibration.ts` now measures exactly
  * these (their rows carry no chain fingerprint), then `--write`; each one that
- * is re-measured leaves this list. Big Room among them: 4.6 dB measured with a
- * -12 dB / 30 dB-knee compressor, now -22 dB / 8 dB knee.
+ * is re-measured leaves this list.
  */
 const AWAITING_LIVE_REMEASURE = new Set([
   'VHS Tape',
   'Cassette Dub',
-  'Dub / Reggae',
   'Synthwave',
   'Garage / 2-Step',
-  'Big Room',
   'Echo Out',
   'Dub Echo',
   'Feedback Loop',
   'Cathedral',
   'Ping Pong Hall',
-  'Spacey Delay',
   'Mad Professor Cathedral',
   'Ambient Space',
   'Dreamy Haze',
   'Underwater',
-  'Frozen',
   'Radiowave',
-  'Haunted',
   'Cosmic',
   'Stereo Ping Pong',
-  'Dumble Lead',
   'RAT + Delay',
-  'Paula Dub Sirens',
   'Amiga Bass Cannon',
-  'Chipgold',
-  'Paula Sings',
   'Exotic Shimmer',
-  'SID Stadium',
-  'SID Acid Trip',
   'SID Neon Nights',
   'Warm Overdrive',
   'Tube Screamer Glow',

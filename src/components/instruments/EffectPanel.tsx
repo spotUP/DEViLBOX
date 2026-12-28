@@ -279,7 +279,7 @@ const EFFECT_PARAMETERS: Record<string, EffectParameter[]> = {
     { name: 'Predelay', key: 'predelay', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.0 },
     { name: 'Size', key: 'size', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.8 },
     { name: 'Gain', key: 'gain', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 1.0 },
-    { name: 'Mix', key: 'mix', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.4 },
+    { name: 'Mix', key: 'mix', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 1 },
     { name: 'Early Mix', key: 'earlyMix', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.5 },
   ],
   Leslie: [
@@ -296,7 +296,7 @@ const EFFECT_PARAMETERS: Record<string, EffectParameter[]> = {
     { name: 'Decay', key: 'decay', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.6 },
     { name: 'Damping', key: 'damping', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.4 },
     { name: 'Tension', key: 'tension', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.5 },
-    { name: 'Mix', key: 'mix', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.35 },
+    { name: 'Mix', key: 'mix', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 1 },
     { name: 'Drip', key: 'drip', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.5 },
     { name: 'Diffusion', key: 'diffusion', min: 0, max: 1, step: 0.01, unit: '', defaultValue: 0.7 },
   ],
