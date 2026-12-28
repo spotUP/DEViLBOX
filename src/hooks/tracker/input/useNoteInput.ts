@@ -142,7 +142,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       } else if (midiPolyphonic && instrument) {
         engine.triggerPolyNoteRelease(heldNote.instrumentId, heldNote.note, instrument);
       } else {
-        engine.releaseNote(heldNote.instrumentId, heldNote.note);
+        engine.releaseNote(heldNote.instrumentId, heldNote.note, undefined, undefined, instrument);
       }
 
       setKeyOff(heldNote.channelIndex);
