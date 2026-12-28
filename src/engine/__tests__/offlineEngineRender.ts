@@ -8,7 +8,7 @@
  */
 import { vi } from 'vitest';
 import { forgetAudioGlobals } from './forgetAudioGlobals';
-import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled } from '@/test/audio/realWebAudio';
+import { installRealWebAudio, letEnginesStart, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled } from '@/test/audio/realWebAudio';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { ToneEngine } from '@engine/ToneEngine';
 
@@ -27,12 +27,13 @@ export async function warmEngineModules(): Promise<void> {
   await Promise.all([import('tone'), import('@engine/ToneEngine'), import('@stores/useInstrumentStore'), import('@stores/instrument/presetOps')]);
 }
 
-export async function renderOnEngine(config: InstrumentConfig, play: PlayOnEngine, secs: number, sampleRate: number): Promise<Stereo> {
+export async function renderOnEngine(config: InstrumentConfig, play: PlayOnEngine, secs: number, sampleRate: number, { enginesWaitForResume = false } = {}): Promise<Stereo> {
   vi.resetModules();
   forgetAudioGlobals(); // a fresh engine on this render's OfflineAudioContext, not the previous render's
   installRealWebAudio(); resolveWorkletsFromPublic(); servePublicToFetch();
   const Tone = await import('tone');
   const ctx = new OfflineAudioContext(2, Math.ceil(sampleRate * secs), sampleRate);
+  if (enginesWaitForResume) letEnginesStart(ctx); // V2: its setup awaits resume(), which never settles here
   const offline = new Tone.OfflineContext(ctx as unknown as OfflineAudioContext);
   Tone.setContext(offline);
   const g = globalThis as unknown as Record<string, unknown>;

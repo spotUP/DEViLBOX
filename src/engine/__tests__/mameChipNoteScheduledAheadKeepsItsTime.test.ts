@@ -95,6 +95,7 @@ function wired(c: Case) {
     _disposed: false, _isReady: true, workletNode: { port: { postMessage: deliver } },
     currentNote: 60, noteOnTime: 0, noteStartAudioTime: 0, heldNotes: new Map(), isNoteOn: false, macros: new Map(), opMacros: [], _pendingCalls: [],
     effectRouter: { resetChannel: () => {} }, capabilities: { numOperators: 0 }, channelIndex: 0,
+    _waiting: [], // the keys a speech chip holds until their time (SpeechChipSynth); the constructor does not run here
   });
   return { proc, keyed, synth, deliver, chipCalls };
 }

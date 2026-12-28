@@ -33,7 +33,8 @@ const formatState: Record<string, unknown> = {};
 vi.mock('@/stores/useFormatStore', () => ({ useFormatStore: { getState: () => formatState } }));
 vi.mock('@/stores/useInstrumentStore', () => ({ useInstrumentStore: { getState: () => store } }));
 // The real store registers itself on load; synths read it through storeAccess, so the fake one must too.
-registerInstrumentStore({ getState: () => store });
+// A held key follows edits through subscribe, which every zustand store has.
+registerInstrumentStore({ getState: () => store, subscribe: () => () => {} });
 vi.mock('@/utils/audio-context', async (orig) => ({
   ...(await orig<typeof import('@/utils/audio-context')>()),
   getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }) }),

@@ -298,11 +298,11 @@ export const LEAD_PRESETS: InstrumentPreset['config'][] = [
       vowelMorph: { target: 'U', amount: 80, rate: 2, mode: 'lfo' },
       oscillator: { type: 'square' },
       formants: { ...VOWEL_FORMANTS.E, bandwidth: 120 },
-      envelope: { attack: 5, decay: 200, sustain: 50, release: 100 },
+      envelope: { attack: 5, decay: 200, sustain: 20, release: 100 },
       brightness: 80,
     },
     effects: [],
-    volume: -27.5,
+    volume: -22.9,
     pan: 0,
   },
 ];
