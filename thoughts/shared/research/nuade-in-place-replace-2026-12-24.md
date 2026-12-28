@@ -4,7 +4,9 @@ Ledger row: NUADE-IN-PLACE-OTHER-FORMATS. Brief: `thoughts/spot/briefs/nuadeinpl
 
 ## Result
 
-Update, later on 2026-12-24: 42 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, one in patch 0026, five in patch 0027, eight in patch 0028, see the second to seventh round below). 8 candidates of section 3 remain. The bullets below are the state before that.
+Final state, 2026-12-24 19:16: all 50 candidate formats are switched on. The last eight came with patch 0029 and are tested, blazing thunder (Howie Davies) and the Paul Summers song included. The next paragraph is the state before that.
+
+Update, later on 2026-12-24: 42 formats are switched on (five in patch 0020, eleven in patch 0022, six in patch 0023, six in patch 0024, one in patch 0026, five in patch 0027, eight in patch 0028, see the second to seventh round below). 8 candidates of section 3 remain; all 8 are written in patch 0029 (eighth round below), built into Nuade.wasm; its vitest run was still open when this was written. The bullets below are the state before that.
 
 - No format was switched on. The allow list is C code inside the WASM: `nw_module_replace` in `nuade-wasm/src/nuade_wasm.c` calls only `stk_replace_module` and `aps_replace_module` and returns 0 for every other player. Each new format needs C code and a WASM build, which the brief excludes.
 - No TypeScript change is needed. `public/nuade/Nuade.worklet.js` (`replaceModule`) already tries the replace for every format and falls back to the reload when it gets 0.
@@ -223,6 +225,26 @@ Patch 0028, one WASM build. Songs in the test: the end of SONGS in nuadeInPlaceF
 | markcooksey_old | command arguments (notes, rests, volumes, transpositions) | command bytes, the numbers of the called sub-sequences, tables, samples. Songs of the driver kind (mcr. with a separate mcs. file) are refused: the opened file is the player there, not the data |
 
 Remaining after this round, 8, not read yet: beathoven (3 songs), musicalenlightenment, stevebarrett, professionalsoundartists, paulsummers, howiedavies (two each), wallybeben, mikedavies (one each).
+
+## Written and built, vitest run open, eighth round (agent nuadeinplace8, 2026-12-24): the last 8 formats of section 3
+
+Patch 0029 (`nuade-wasm/patches/0029-in-place-edit-eight-more-players.patch`), calls in `nw_module_replace`. None of the eight decodes its notes at load, so none is refused. Each builds the edited module with its own create function (all checks of a load) and compares the values the player caches. Where commands differ in length, both modules are walked: every command must start where it did, and only bytes the walk marks may change.
+
+| Player | An edit may change | Must stay |
+|---|---|---|
+| professionalsoundartists | rows, pattern numbers, everything from the instruments on | title, subsong table, instrument names, table places |
+| musicalenlightenment | steps, positions, arpeggios, waves, list commands | file size, songs, instrument records, counts, start of every command list |
+| howiedavies | notes, rests, repeat counts, command operands | commands, tables, code, samples |
+| paulsummers | notes, lengths, volumes, slide values | commands, jumps, instruments, loop counts, tables |
+| stevebarrett | event bytes, pattern numbers and transpositions of the lists | event starts, pattern and list ends, tables |
+| mikedavies | notes, durations, instruments, loop counts | other commands, calls, tables |
+| beathoven | notes, lengths, command values, arpeggio notes | commands, instruments, arpeggio counts, track lists, code |
+| wallybeben | event bytes, pattern numbers and transpositions of the lists | event starts, pattern and list ends, tables |
+
+Consequence: an edit that adds, removes or moves a command, or changes any byte in the right-hand column, still takes the reload.
+
+Checked natively (clang, the patched tree, the test's own listers): every listed note edit of the ten songs is accepted (at most 400 tried per song); size +4, size -4 and an all-zero module are refused; no address or undefined-behaviour report in a sampled run that flips bytes over the whole file (both Beathoven songs in full). One replace costs 0.04 to 2.8 ms, Wally Beben 17 ms because its load proof runs again.
+Not checked natively: what is heard. That is the vitest run.
 
 ## Next step (one WASM build)
 

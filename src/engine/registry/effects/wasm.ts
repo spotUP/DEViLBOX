@@ -60,7 +60,7 @@ const wasmEffects: EffectDescriptor[] = [
         wet: c.wet / 100,
       });
     },
-    getDefaultParameters: () => ({ damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 0.4, earlyMix: 0.5 }),
+    getDefaultParameters: () => ({ damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 1, earlyMix: 0.5 }),
     presets: [
       { name: 'Small Room', params: { decay: 0.3, size: 0.3, mix: 0.2, earlyMix: 0.7, predelay: 0.0 } },
       { name: 'Concert Hall', params: { decay: 0.8, size: 0.9, mix: 0.35, earlyMix: 0.4, bandwidth: 0.7 } },
@@ -103,7 +103,7 @@ const wasmEffects: EffectDescriptor[] = [
         wet: c.wet / 100,
       });
     },
-    getDefaultParameters: () => ({ decay: 0.6, damping: 0.4, tension: 0.5, mix: 0.35, drip: 0.5, diffusion: 0.7 }),
+    getDefaultParameters: () => ({ decay: 0.6, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.7 }),
     presets: [
       { name: 'Vintage Spring', params: { decay: 0.5, damping: 0.6, tension: 0.4, drip: 0.7, diffusion: 0.5 } },
       { name: 'Surf', params: { decay: 0.8, damping: 0.2, tension: 0.7, drip: 0.9, mix: 0.5, diffusion: 0.8 } },

@@ -138,7 +138,7 @@ Names in the app are the colour words only. No source gives a paint value: the s
 | Modded out | Devil Fish plus Sub Oscillator |
 | Everything (default, also for a song with no stored front) | all 75: Modded out plus Wide Cutoff, Wide Envelope Modulation and the five pages |
 
-Sound: the engine ignores `devilFish.enabled` (`DB303Synth.ts` `enableDevilFish` is empty; the WASM always applies the Devil Fish values). A smaller front can therefore not bypass a hidden mod today without overwriting its value. Either the engine gets a bypass layer (neutral values sent in place of the hidden ones, in the config path and in each live parameter path, stored values untouched), or the smaller fronts say on the panel that hidden controls stay active.
+Sound: follows the model since 2026-12-26 (`TB303Config.model`, table in `src/engine/db303/tb303Models.ts`). `DB303Synth.setParameterByName` sends a neutral value for each control the model lacks and keeps the stored one. `devilFish.enabled` is still ignored. The switch on the panel is not drawn yet.
 
 ## Round 2 (2026-12-26): the panel is built from the silver theme's 303
 

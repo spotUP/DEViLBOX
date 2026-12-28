@@ -356,6 +356,16 @@ Forgotten Worlds and LME cells name no instrument, so their whole-song median co
 - voodoo voo8.vss [audio-context] AudioContext not initialized — ToneEngine must be created first
 - voodoo-supreme silkworm.vss [audio-context] AudioContext not initialized — ToneEngine must be created first
 
+### Measured later in the page (2026-12-24)
+
+Most songs above failed only because the headless harness has no AudioContext or worklet. In the page on localhost, 41 songs:
+
+- Do not open: ace-tracker, appetizer Drums, audio-sculpture daisy.adsc (needs `daisy.adsc.AS`), karl-morton doink.mus, paul-robotham mdtest.ssd, pollytracker, riff-raff Standard.header, stonetracker hypnosphere.sps (its .sps file is the sample part).
+- Opened at the wrong octave before the fix, now set to 3: medley (1), delitracker-custom (2), pokeynoise (2), tsm cust.amanzing (2), voodoo voo8 (4). Checked again in the page after the fix: all five open at 3.
+- Amiga formats already at 3: darius-zendeh, dave-lowe-new, digibooster, fm-tracker, hippel, instereo!, noiserunner, octamed mmd0, mmd1 and mmd3, oktalyzer, packed-etc, paul-summers, scumm, syntracker, tronic, voodoo-supreme silkworm.
+- Not Amiga, opening octave and median octave of the song: ay-strc 4 and 2, berotracker 5 and 5, deflemask 4 and 4, famitracker 3 and 3, nerdtracker-2 4 and 3, pxtone 4 and 4, pt3 4 and 4, quartet-psg 4 and 4, t0ast 4 and 4, rob-hubbard-st 2 (no grid notes).
+- No grid notes to compare with: darius-zendeh, delitracker-custom, pokeynoise, rob-hubbard-st.
+
 ## Opening octave after the fix
 
 One song per directory, from keyboardOctaveCorpus.test.ts (212 tests pass).

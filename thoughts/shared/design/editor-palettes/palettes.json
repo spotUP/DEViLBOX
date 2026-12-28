@@ -1188,7 +1188,17 @@
     "text": "#ffffff",
     "font": "topaz",
     "source": "Moved 2026-12-07 from the mockup card keys in index.html (chrome, chromeText, bevel, shadow, font); values as on the card, not re-measured"
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/HivelyTracker-instrument.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/HivelyTracker-instrument.png)"
+    },
+    {
+     "file": "shots/HivelyTracker-main.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/HivelyTracker-main.png)"
+    }
+   ]
   },
   {
    "editor": "klystrack",
@@ -1566,6 +1576,10 @@
     {
      "file": "shots/icetracker-main.png",
      "source": "Owner inbox shot 2026-12-09 (ice_tracker_main.png)"
+    },
+    {
+     "file": "shots/IceTracker-main-ref.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/IceTracker-main.png)"
     }
    ]
   },
@@ -1950,7 +1964,7 @@
    ],
    "confidence": "medium",
    "shared": "note, instrument, effect, effect parameter, row number and separator share one light lavender; AHX has no volume column",
-   "notes": "AHX pattern view from an exact-pixel emulator screenshot embedded in Kotlinski, Amiga Music Programs 1986-1995. The current row is a grey-mauve band with white text. The cursor is a blue box. Panel background outside the grid is #9b8791. No beat highlight in the shot.",
+   "notes": "AHX pattern view from an exact-pixel emulator screenshot embedded in Kotlinski, Amiga Music Programs 1986-1995. The current row is a grey-mauve band with white text. The cursor is a blue box. Panel background outside the grid is #9b8791. No beat highlight in the shot. Owner 2026-12-14: the original AHX cursor colour-cycles through rainbow colours; AHX-main.png catches it magenta, AHX-instrument-2.png tan. Palette values are unchanged.",
    "roles": {
     "rowBg": "#000000",
     "rowAltBg": "#171717",
@@ -1980,7 +1994,21 @@
     "textShadow": "#998899",
     "font": "topaz ahx",
     "source": "Moved 2026-12-07 from the mockup card keys in index.html (chrome, chromeText, bevel, shadow, font); values as on the card, not re-measured"
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/AHX-instrument-2.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/AHX-instrument-2.png)"
+    },
+    {
+     "file": "shots/AHX-instrument.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/AHX-instrument.png)"
+    },
+    {
+     "file": "shots/AHX-main.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/AHX-main.png)"
+    }
+   ]
   },
   {
    "editor": "OctaMED",
@@ -2036,7 +2064,17 @@
     "accentGlow": "rgba(0, 0, 0, 0.25)",
     "textInverse": "#cccccc",
     "vuMeter": "#e4b4b8"
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/MED-main.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/MED-main.png)"
+    },
+    {
+     "file": "shots/MED-playing.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/MED-playing.png)"
+    }
+   ]
   },
   {
    "editor": "Oktalyzer",
@@ -2181,6 +2219,14 @@
     {
      "file": "shots/future-composer-editor.png",
      "source": "Owner inbox shot 2026-12-09 (future_composer_editor.png)"
+    },
+    {
+     "file": "shots/future-composer-14-modulation-sequence-editor.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/future-composer-14-modulation-sequence-editor.png)"
+    },
+    {
+     "file": "shots/future-composer.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/future-composer.png)"
     }
    ]
   },
@@ -2286,7 +2332,25 @@
     "text": "#bbddff",
     "font": "topaz",
     "source": "Source is SidMon II (v2), shots/sidmon-ii-pattern-editor.png: v1 shot not used. Exact emulator palette (whole-frame histogram): panel  #446688@(1004,16); light  #88aacc@(20,16); dark  #113355@(16,8); text  #bbddff@(16,16). Direction: darker neighbour #224466 sits bottom-right of panel pixels (94 percent) = raised."
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/SidMon1-instrument.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/SidMon1-instrument.png)"
+    },
+    {
+     "file": "shots/SidMon1-pattern.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/SidMon1-pattern.png)"
+    },
+    {
+     "file": "shots/SidMon1-sample.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/SidMon1-sample.png)"
+    },
+    {
+     "file": "shots/SidMon1-song.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/SidMon1-song.png)"
+    }
+   ]
   },
   {
    "editor": "Delta Music",
@@ -2380,7 +2444,13 @@
     "bevelDark": "#888888",
     "font": "topaz",
     "source": "Measured 2026-12-09 by PIL on shots/fred-editor.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #888888@(624,22); font topaz."
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/fred-editor.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/fred-editor.png)"
+    }
+   ]
   },
   {
    "editor": "Sound-FX",
@@ -2548,7 +2618,13 @@
     "text": "#bdd2f0",
     "font": "topaz500",
     "source": "Moved 2026-12-07 from the mockup card keys in index.html (chrome, chromeText, bevel, shadow, font); values as on the card, not re-measured"
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/sonic-arranger.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/sonic-arranger.png)"
+    }
+   ]
   },
   {
    "editor": "InStereo!",
@@ -2556,8 +2632,7 @@
    "formats": [
     "InStereo! 2",
     "InStereo! 1",
-    "InStereo!",
-    "Synthesis"
+    "InStereo!"
    ],
    "status": "sampled",
    "method": "screenshot",
@@ -2596,7 +2671,21 @@
     "textShadow": "#8888bb",
     "font": "topaz",
     "source": "Moved 2026-12-07 from the mockup card keys in index.html (chrome, chromeText, bevel, shadow, font); values as on the card, not re-measured"
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/InStereo-pattern.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/InStereo-pattern.png)"
+    },
+    {
+     "file": "shots/InStereo-sample.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/InStereo-sample.png)"
+    },
+    {
+     "file": "shots/InStereo-sequencer.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/InStereo-sequencer.png)"
+    }
+   ]
   },
   {
    "editor": "TFMX Editor",
@@ -2663,6 +2752,10 @@
     {
      "file": "shots/tfmx-editor-pattern-editor.png",
      "source": "Owner inbox shot 2026-12-09 (tfmx_editor_pattern_editor.png)"
+    },
+    {
+     "file": "shots/TFMX-macro.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/TFMX-macro.png)"
     }
    ]
   },
@@ -2709,7 +2802,29 @@
     "textShadow": "#001133",
     "font": "topaz",
     "source": "Moved 2026-12-07 from the mockup card keys in index.html (chrome, chromeText, bevel, shadow, font); values as on the card, not re-measured"
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/DigitalMugician-pattern.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/DigitalMugician-pattern.png)"
+    },
+    {
+     "file": "shots/DigitalMugician-playing.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/DigitalMugician-playing.png)"
+    },
+    {
+     "file": "shots/DigitalMugician-sample.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/DigitalMugician-sample.png)"
+    },
+    {
+     "file": "shots/DigitalMugician-songmenu.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/DigitalMugician-songmenu.png)"
+    },
+    {
+     "file": "shots/DigitalMugician-wave.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/DigitalMugician-wave.png)"
+    }
+   ]
   },
   {
    "editor": "Art of Noise",
@@ -2765,6 +2880,10 @@
     {
      "file": "shots/art-of-noise-main.png",
      "source": "Owner inbox shot 2026-12-09 (artofnoise_main.png)"
+    },
+    {
+     "file": "shots/ArtOfNoise-synth.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/ArtOfNoise-synth.png)"
     }
    ]
   },
@@ -3135,6 +3254,9 @@
   },
   {
    "editor": "Game Music Creator",
+   "colors": {
+    "borderLight": "#ad8c73"
+   },
    "platform": "Amiga",
    "formats": [
     "Game Music Creator"
@@ -3223,7 +3345,17 @@
     "text": "#ffffdd",
     "font": "topaz",
     "source": "Measured 2026-12-08 by ImageMagick 12-bit histogram (whole frame and role crops) of the owner FS-UAE capture, sRGB-converted. Owner FS-UAE capture 2026-12-08, Face The Music (1991 MAXON), main editor (amiga-hardcore/shots/FaceTheMusic-main-editor.png, sRGB-converted macOS window capture)."
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/FaceTheMusic-effect-editor.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/FaceTheMusic-effect-editor.png)"
+    },
+    {
+     "file": "shots/FaceTheMusic-main-editor.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/FaceTheMusic-main-editor.png)"
+    }
+   ]
   },
   {
    "editor": "Sawteeth",
@@ -3663,6 +3795,10 @@
     {
      "file": "shots/stonetracker-editor.png",
      "source": "Owner inbox shot 2026-12-09 (stonetracker_editor.png)"
+    },
+    {
+     "file": "shots/stonetracker-main-right-edge.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/stonetracker-main-right-edge.png)"
     }
    ]
   },
@@ -4338,7 +4474,13 @@
     "bevelDark": "#55aaaa",
     "text": "#eeeeff",
     "source": "Measured 2026-12-08 by PIL histogram (whole frame and role crops) of the owner captures; the screen has four colours and every one is pixel-exact on the 12-bit Amiga palette. Owner FS-UAE captures 2026-12-08 of the Sound Factory instrument editor (window title \"Projectname: untitled\"): default state with a square wave (amiga-hardcore/shots/sound-factory-instrument-editor-default.png; inbox \"CleanShot 2026-12-08 at 22.44.12.png\") and with the sample \"Chris_BassDrum\" loaded (sound-factory-instrument-editor-sample-loaded.png; inbox \"CleanShot 2026-12-08 at 22.44.54.png\"). Outlines are one colour (#55aaaa), so the light and dark bevel are the same value."
-   }
+   },
+   "moreShots": [
+    {
+     "file": "shots/sound-factory-instrument-editor-default.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/sound-factory-instrument-editor-default.png)"
+    }
+   ]
   },
   {
    "editor": "Sound Master",
@@ -4509,6 +4651,10 @@
     {
      "file": "shots/multimedia-sound-effects.png",
      "source": "Owner inbox shot 2026-12-09 (multimedia_sound_effects.png)"
+    },
+    {
+     "file": "shots/multimedia-sound.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/multimedia-sound.png)"
     }
    ]
   },
@@ -5066,6 +5212,14 @@
     {
      "file": "shots/aegis-sonix-instrument-1.png",
      "source": "Owner inbox shot 2026-12-09 (aegis_sonix_instrument_1.png)"
+    },
+    {
+     "file": "shots/AegisSonix-score.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/AegisSonix-score.png)"
+    },
+    {
+     "file": "shots/AegisSonix-synth.png",
+     "source": "Owner reference shot (amiga-hardcore/shots/AegisSonix-synth.png)"
     }
    ]
   },
@@ -5262,6 +5416,7 @@
   },
   {
    "name": "Game Boy Color",
+   "logo": "logos/game-boy-color.svg",
    "font": "unscii",
    "device": "cgb",
    "plat": "Nintendo, 1998 (CGB)",
@@ -5339,7 +5494,7 @@
    "font": "msx",
    "logo": "logos/msx.svg",
    "plat": "Microsoft / ASCII, 1983",
-   "why": "Colours from MXTracker screenshots (https://shrek128.itch.io/mxtracker-zx-spectrum-next), an AY tracker; the shots show the ZX Spectrum Next build only, no MSX version. Measured by pixel count: bg, beat, cur, curText, note, ins, vol, num, numBeat, head, headText, chrome, chromeText, sideBg, sideText. MXTracker has no alternate row band (alt = bg) and draws instrument, volume and effect digits all white. Guessed: fx (yellow of the second AY chip note lanes, borrowed to keep an accent), btnBg / btnBorder / btnText (selected-field blue and divider line), scope (title green).",
+   "why": "Colours from MXTracker screenshots (https://shrek128.itch.io/mxtracker-zx-spectrum-next), an AY tracker; the shots show the ZX Spectrum Next build only, no MSX version. Measured by pixel count: bg, beat, cur, curText, note, ins, vol, num, numBeat, head, headText, chrome, chromeText, sideBg, sideText. MXTracker has no alternate row band (alt = bg) and draws instrument, volume and effect digits all white. Guessed: fx (yellow of the second AY chip note lanes, borrowed to keep an accent), btnBg / btnBorder / btnText (selected-field blue and divider line), scope (title green). Filled 2026-12-17: labelText = the measured side text #b6b6db.",
    "chrome": "#244992",
    "chromeText": "#ffffff",
    "bg": "#000024",
@@ -5360,7 +5515,8 @@
    "sideText": "#b6b6db",
    "btnBg": "#496ddb",
    "btnBorder": "#496d92",
-   "btnText": "#ffffff"
+   "btnText": "#ffffff",
+   "labelText": "#b6b6db"
   },
   {
    "name": "ZX Spectrum",
@@ -5368,7 +5524,7 @@
    "font": "zx",
    "logo": "logos/zx-spectrum.svg",
    "plat": "Sinclair, 1982",
-   "why": "Black case, rainbow stripe: red, yellow, green, cyan. Colours are the standard Spectrum palette (normal #d7 and bright #ff levels), no other values.",
+   "why": "Black case, rainbow stripe: red, yellow, green, cyan. Colours are the standard Spectrum palette (normal #d7 and bright #ff levels), no other values. Filled 2026-12-17 from the same ULA palette: sideBg black #000000, labelText normal cyan #00d7d7.",
    "chrome": "#000000",
    "chromeText": "#d7d7d7",
    "bg": "#000000",
@@ -5383,7 +5539,9 @@
    "num": "#0000ff",
    "numBeat": "#ffff00",
    "head": "#0000d7",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "sideBg": "#000000",
+   "labelText": "#00d7d7"
   },
   {
    "name": "Atari 2600",
@@ -5418,7 +5576,7 @@
    "font": "atari8",
    "logo": "logos/atari-8-bit.svg",
    "plat": "Atari, 1979 (400/800)",
-   "why": "Beige case, brown trim; tracker screen in GTIA greys with an orange cursor row (reference tracker shot).",
+   "why": "Beige case, brown trim; tracker screen in GTIA greys with an orange cursor row (reference tracker shot). Filled 2026-12-17 from the same measured shot colours (shots/platform-atari-8-bit.png): side list black, buttons dark grey #494949 with light grey #9d9d9d edge and text, labels #9d9d9d.",
    "chrome": "#494949",
    "chromeText": "#9d9d9d",
    "bg": "#000000",
@@ -5433,7 +5591,12 @@
    "num": "#494949",
    "numBeat": "#cc9350",
    "head": "#494949",
-   "headText": "#9d9d9d"
+   "headText": "#9d9d9d",
+   "sideBg": "#000000",
+   "btnBg": "#494949",
+   "btnBorder": "#9d9d9d",
+   "btnText": "#9d9d9d",
+   "labelText": "#9d9d9d"
   },
   {
    "name": "Atari ST",
@@ -5446,7 +5609,7 @@
    "font": "atarist",
    "logo": "logos/atari-st.svg",
    "plat": "Atari, 1985",
-   "why": "Grey case; Maxymizer screen: blue-grey ramp on black, pale lilac selected row.",
+   "why": "Grey case; Maxymizer screen: blue-grey ramp on black, pale lilac selected row. Filled 2026-12-17 from the same measured maxYMiser colours (shots/platform-atari-st.jpg at HEAD): side list black, buttons #49496d with #6d9292 edge, button text and labels pale lilac #dbdbff.",
    "chrome": "#496d92",
    "chromeText": "#000000",
    "bg": "#000000",
@@ -5461,7 +5624,12 @@
    "num": "#6d9292",
    "numBeat": "#dbdbff",
    "head": "#496d92",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "sideBg": "#000000",
+   "btnBg": "#49496d",
+   "btnBorder": "#6d9292",
+   "btnText": "#dbdbff",
+   "labelText": "#dbdbff"
   },
   {
    "name": "Amiga: ProTracker 2.3",
@@ -5510,7 +5678,10 @@
    "vol": "#006699",
    "fx": "#006699",
    "num": "#006699",
-   "numBeat": "#006699"
+   "numBeat": "#006699",
+   "btnBg": "#9c6c54",
+   "btnBorder": "#553310",
+   "labelText": "#030003"
   },
   {
    "name": "Amiga: NoiseTracker",
@@ -5530,7 +5701,11 @@
    "vol": "#003cd7",
    "fx": "#003cd7",
    "num": "#003cd7",
-   "numBeat": "#003cd7"
+   "numBeat": "#003cd7",
+   "btnBg": "#757575",
+   "btnBorder": "#444444",
+   "labelText": "#afafaf",
+   "sideBg": "#757575"
   },
   {
    "name": "Amiga: AHX",
@@ -5551,7 +5726,11 @@
    "num": "#cdcce0",
    "numBeat": "#cdcce0",
    "head": "#9b8791",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "btnBg": "#9c849c",
+   "btnBorder": "#090207",
+   "labelText": "#fcfcfc",
+   "sideBg": "#010002"
   },
   {
    "name": "Amiga: OctaMED",
@@ -5575,7 +5754,9 @@
    "num": "#cccccc",
    "numBeat": "#cccccc",
    "head": "#1c1c1c",
-   "headText": "#e4b4b8"
+   "headText": "#e4b4b8",
+   "labelText": "#000006",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: Oktalyzer",
@@ -5601,7 +5782,11 @@
    "num": "#ffffff",
    "numBeat": "#ffffff",
    "head": "#221144",
-   "headText": "#44ccaa"
+   "headText": "#44ccaa",
+   "btnBg": "#1d1745",
+   "btnBorder": "#44cba9",
+   "labelText": "#e7f9aa",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: Future Composer",
@@ -5648,13 +5833,15 @@
    ],
    "btnBg": "#888888",
    "btnBorder": "#444444",
-   "btnText": "#004422"
+   "btnText": "#004422",
+   "labelText": "#004422",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: Fred Editor",
    "logo": "logos/commodore-amiga.svg",
    "plat": "Commodore Amiga",
-   "why": "Pattern grid sampled from the Fred Editor screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Fred Editor screenshot. Pattern area follows the real editor: Fred Editor Track 1-4 position tables, then the single-voice pattern (Pos Note Ins Commands).",
+   "why": "Pattern grid sampled from the Fred Editor screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Fred Editor screenshot. Pattern area follows the real editor: Fred Editor Track 1-4 position tables, then the single-voice pattern (Pos Note Ins Commands). Measured 2026-12-17 (ImageMagick exact histogram and pixel rows): shots/fred-editor.png holds three colours only (#888888 panel, #000000, #bbbbaa); buttons and panels are #000000 outlines two pixels wide with no light or dark edge, so the look is flat (flat: true) and no bevel pair is set.",
    "hud": "amiga",
    "font": "topaz500",
    "grid": "fred",
@@ -5676,7 +5863,10 @@
    "num": "#000000",
    "numBeat": "#000000",
    "head": "#bbbbaa",
-   "headText": "#000000"
+   "headText": "#000000",
+   "labelText": "#010000",
+   "flat": true,
+   "shot": "shots/fred-editor.png"
   },
   {
    "name": "Amiga: Sonic Arranger",
@@ -5702,7 +5892,10 @@
    "num": "#ccccee",
    "numBeat": "#ccccee",
    "head": "#437d8b",
-   "headText": "#ccccee"
+   "headText": "#ccccee",
+   "btnBg": "#206575",
+   "btnBorder": "#000609",
+   "sideBg": "#000707"
   },
   {
    "name": "Amiga: TFMX Editor",
@@ -5731,13 +5924,15 @@
    "chromeText": "#e8ecf2",
    "btnText": "#7ab0ff",
    "shot": "shots/tfmx-editor-owner.png",
-   "font": "topaz"
+   "font": "topaz",
+   "labelText": "#ffffff",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: MusicLine Editor",
    "logo": "logos/commodore-amiga.svg",
    "plat": "Commodore Amiga",
-   "why": "Colours from the MusicLine Editor 1.16 source (Mline116.asm): 4-colour screen on the system default pens, black text on grey #aaaaaa, white highlights, no alternate or beat rows; cursor is pen 3 #6688bb (not traced in source). Pattern area follows the real editor: MusicLine 8-channel tune list (part + transpose), then the part editor with 5 effect columns.",
+   "why": "Colours from the MusicLine Editor 1.16 source (Mline116.asm): 4-colour screen on the system default pens, black text on grey #aaaaaa, white highlights, no alternate or beat rows; cursor is pen 3 #6688bb (not traced in source). Pattern area follows the real editor: MusicLine 8-channel tune list (part + transpose), then the part editor with 5 effect columns. Measured 2026-12-17 (ImageMagick exact histogram and pixel rows): shots/musicline-editor.jpg (JPEG, values snapped to the four system pens of the source): gadget faces and both lists are the grey pen #aaaaaa with black pen #000000 text and outline, selected list row pen 3 #6688bb, panel labels (PlayMode, Instruments, Tunes, Tempo) the white pen #ffffff.",
    "hud": "amiga",
    "grid": "ml",
    "bg": "#aaaaaa",
@@ -5752,7 +5947,20 @@
    "num": "#000000",
    "numBeat": "#000000",
    "head": "#aaaaaa",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "shot": "shots/musicline-editor.jpg",
+   "chrome": "#aaaaaa",
+   "chromeText": "#000000",
+   "bevel": [
+    "#ffffff",
+    "#000000"
+   ],
+   "btnBg": "#aaaaaa",
+   "btnBorder": "#000000",
+   "btnText": "#000000",
+   "sideBg": "#aaaaaa",
+   "sideText": "#000000",
+   "labelText": "#ffffff"
   },
   {
    "name": "Amiga: Symphonie Pro",
@@ -5773,7 +5981,11 @@
    "num": "#000000",
    "numBeat": "#000000",
    "head": "#aaaaaa",
-   "headText": "#000000"
+   "headText": "#000000",
+   "btnBg": "#959696",
+   "btnBorder": "#242424",
+   "labelText": "#0e0e0e",
+   "sideBg": "#959595"
   },
   {
    "name": "Amiga: Music Assembler",
@@ -5811,7 +6023,9 @@
    "btnBorder": "#000000",
    "btnText": "#ffffff",
    "shot": "shots/music-assembler-owner.png",
-   "font": "topaz"
+   "font": "topaz",
+   "labelText": "#ffffff",
+   "sideBg": "#f0303c"
   },
   {
    "name": "Amiga: MultiMedia Sound",
@@ -5847,7 +6061,9 @@
    "btnBorder": "#000000",
    "btnText": "#000000",
    "shot": "shots/multimedia-sound-owner.png",
-   "font": "topaz"
+   "font": "topaz",
+   "labelText": "#000000",
+   "sideBg": "#aaaaaa"
   },
   {
    "name": "Vectrex",
@@ -5998,7 +6214,10 @@
    ],
    "scope": "#8787ff",
    "sideBg": "#000000",
-   "echo": true
+   "echo": true,
+   "btnBg": "#000000",
+   "btnBorder": "#8787ff",
+   "labelText": "#5353ad"
   },
   {
    "name": "PC-98",
@@ -6058,7 +6277,7 @@
    "font": "pet",
    "logo": "logos/vic-20.svg",
    "plat": "Commodore, 1980",
-   "why": "Only the 16 VIC (6560/6561) colours, VICE default palette mike-pal.vpl (https://github.com/VICE-Team/svn-mirror/blob/main/vice/data/VIC20/mike-pal.vpl): blue screen, light yellow frame, white notes, light red digits, cyan row numbers.",
+   "why": "Only the 16 VIC (6560/6561) colours, VICE default palette mike-pal.vpl (https://github.com/VICE-Team/svn-mirror/blob/main/vice/data/VIC20/mike-pal.vpl): blue screen, light yellow frame, white notes, light red digits, cyan row numbers. Filled 2026-12-17 from the same mike-pal.vpl entries: buttons blue #1a34ff with black #000000 edge and white #ffffff text, labels black.",
    "chrome": "#e5de85",
    "chromeText": "#000000",
    "bevel": [
@@ -6078,7 +6297,11 @@
    "num": "#4df0ff",
    "numBeat": "#e79293",
    "head": "#000000",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "btnBg": "#1a34ff",
+   "btnBorder": "#000000",
+   "btnText": "#ffffff",
+   "labelText": "#000000"
   },
   {
    "name": "Commander X16",
@@ -6158,7 +6381,7 @@
    "font": "pet",
    "logo": "logos/commodore-pet.svg",
    "plat": "Commodore, 1977",
-   "why": "Green phosphor monitor in an off-white steel case.",
+   "why": "Green phosphor monitor in an off-white steel case. Filled 2026-12-17 from colours already on this card: buttons are screen black with the phosphor green #63925f edge and bright green #9ec898 text; labels use the case text #1a3a1a.",
    "chrome": "#d6d2c4",
    "chromeText": "#1a3a1a",
    "sideBg": "#000000",
@@ -6174,7 +6397,11 @@
    "num": "#5a8f56",
    "numBeat": "#9ec898",
    "head": "#000000",
-   "headText": "#63925f"
+   "headText": "#63925f",
+   "btnBg": "#000000",
+   "btnBorder": "#63925f",
+   "btnText": "#9ec898",
+   "labelText": "#1a3a1a"
   },
   {
    "name": "Pokemon Mini",
@@ -6201,6 +6428,7 @@
   },
   {
    "name": "FastTracker 2",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "why": "Palette from ft2-clone (source code, confidence high). Source: third-party/fast tracker 2/src/ft2_tables.c palTable preset 8 'Dark Mode' (ft2-clone default, ft2_config.h) + ft2_pattern_draw.c: pattern text PAL_PATTEXT on PAL_BCKGRND, current row bar PAL_DESKTOP with PAL_FORGRND text, every 4th row number PAL_BLCKTXT, channel numbers PAL_MOUSEPT, panels PAL_DESKTOP with PAL_DSKTOP1/PAL_DSKTOP2 bevels (ft2_gui.c drawFramework), buttons PAL_BUTTONS. FT2 has no row tint, so alt and beat stay black.",
    "labelText": "#dfdfe3",
@@ -6226,13 +6454,15 @@
     "#cbcbd3",
     "#3c3c3c"
    ],
-   "rawBlack": true
+   "rawBlack": true,
+   "sideBg": "#000000"
   },
   {
    "name": "Impulse Tracker 2",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "font": "vga",
-   "why": "Palette from Impulse Tracker 2 (source code, confidence medium). Source: https://github.com/schismtracker/schismtracker/blob/master/schism/palettes.c ('Camouflage (default)') + schism/page_patedit.c. Roles the editor does not define are derived from the measured ones.",
+   "why": "Palette from Impulse Tracker 2 (source code, confidence medium). Source: https://github.com/schismtracker/schismtracker/blob/master/schism/palettes.c ('Camouflage (default)') + schism/page_patedit.c. Roles the editor does not define are derived from the measured ones. Measured 2026-12-17 (ImageMagick exact histogram and pixel rows): shots/impulse-tracker-2.jpg: the info page shows no button; Impulse Tracker draws a button as a raised box of the panel face, so btnBg is the measured panel face #b59679 and btnBorder the measured dark box edge #76573a (same values as the editor chrome).",
    "chrome": "#7d5945",
    "chromeText": "#ebebca",
    "bg": "#000000",
@@ -6249,10 +6479,15 @@
    "head": "#7d5945",
    "headText": "#ebebca",
    "sideBg": "#000000",
-   "rawBlack": true
+   "rawBlack": true,
+   "labelText": "#0b0000",
+   "shot": "shots/impulse-tracker-2.jpg",
+   "btnBg": "#b59679",
+   "btnBorder": "#76573a"
   },
   {
    "name": "OpenMPT",
+   "logo": "logos/windows.svg",
    "plat": "Windows",
    "why": "Palette from OpenMPT (source code, confidence high). Source: third-party/openmpt-master/mptrack/TrackerSettings.cpp (GetDefaultColourScheme). Roles the editor does not define are derived from the measured ones.",
    "inBevel": true,
@@ -6268,7 +6503,11 @@
    "num": "#000000",
    "numBeat": "#000000",
    "head": "#f0f0f0",
-   "headText": "#000000"
+   "headText": "#000000",
+   "btnBg": "#faf9fa",
+   "btnBorder": "#c9c9ca",
+   "labelText": "#504f4f",
+   "sideBg": "#f8f8f8"
   },
   {
    "name": "MilkyTracker",
@@ -6290,11 +6529,13 @@
    "num": "#a7a7a7",
    "numBeat": "#7f7f80",
    "head": "#282c2c",
-   "headText": "#cccccc"
+   "headText": "#cccccc",
+   "labelText": "#adb2b5"
   },
   {
    "name": "Furnace",
    "font": "vga",
+   "logo": "logos/furnace.png",
    "plat": "cross-platform",
    "why": "Palette from Furnace (source code, confidence high). Source: third-party/furnace-master/src/gui/guiConst.cpp (GUI_COLOR_* defaults). Roles the editor does not define are derived from the measured ones.",
    "chrome": "#242424",
@@ -6316,7 +6557,8 @@
    "num": "#80ccff",
    "numBeat": "#80ccff",
    "head": "#303033",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "labelText": "#c0c0c0"
   },
   {
    "name": "FamiTracker",
@@ -6335,10 +6577,15 @@
    "num": "#00ff00",
    "numBeat": "#f0f000",
    "head": "#f0f0f0",
-   "headText": "#202020"
+   "headText": "#202020",
+   "btnBg": "#d0cecf",
+   "btnBorder": "#faf8f9",
+   "labelText": "#464449",
+   "sideBg": "#f3f3f3"
   },
   {
    "name": "GoatTracker 2",
+   "logo": "logos/goattracker-2.png",
    "plat": "cross-platform",
    "why": "Palette from GoatTracker 2 (source code, confidence medium). Source: https://github.com/leafo/goattracker2 src/palette.bin + src/gcommon.h colour indices + src/gdisplay.c. Roles the editor does not define are derived from the measured ones.",
    "font": "pet",
@@ -6365,6 +6612,7 @@
   },
   {
    "name": "SID Factory II",
+   "logo": "logos/sid-factory-2.png",
    "plat": "cross-platform",
    "why": "Palette from SID Factory II (source code, confidence high). Source: https://github.com/Chordian/sidfactory2/blob/master/SIDFactoryII/color_schemes/default.ini. Track.Background DarkBlue, Track.Background.FocusLine DarkerBlue, Tracks.EventNumbers.Background DarkerGrey with Default LightGrey and Highlight White, Sequence.Note.Value LightGrey, Sequence.Instrument.Value.Selected.Highlight LightGreen (shown in the instrument column), Sequence.Note.Gate.On LightBlue (shown in the volume column, the editor has none), Sequence.Command.Value Yellow, value text on the focus line LightYellow, Table.Text.Background DarkGrey for the side lists, Button.Default Black with White text, ScreenEdit.InfoRect DarkerGrey with LightGrey text. No row striping in the source.",
    "font": "pet",
@@ -6393,6 +6641,7 @@
   },
   {
    "name": "HivelyTracker",
+   "logo": "logos/hivelytracker.png",
    "plat": "AmigaOS 4 / cross-platform",
    "why": "Palette from HivelyTracker (source code, confidence high). Source: third-party/hivelytracker-master/Skins/SIDMonster-Light/Settings_os4 (default skin, pens PAL_* in gui.c): back 000000, bar dark 113355, position bar 446688, bar light 8899bb, text aaccee, button text ffffff with shadow 113355, F-key row highlight d6e6ff, wavemeter aaccee. Panel face 446688 is the dominant pixel value of the skin bitmaps blank.png, butbankr.png and bg_tracker.png in the same folder. All editor and list areas are true black with no row striping.",
    "sideBg": "#000000",
@@ -6412,10 +6661,12 @@
    "num": "#aaccee",
    "numBeat": "#d6e6ff",
    "head": "#446688",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "labelText": "#c9dbe7"
   },
   {
    "name": "klystrack",
+   "logo": "logos/klystrack.png",
    "plat": "cross-platform",
    "why": "Palette from klystrack (source code, confidence high). Text colours from https://github.com/kometbomb/klystrack/blob/master/themes/Default/colors.txt (background 0, pattern_normal a0c9d0, pattern_beat 619fac, pattern_instrument and pattern_command 00c8e8, pattern_volume a0c9d0, pattern_selected ffffff, button_text ffffff). Panel, button and selected-row colours are pixel values of the 16 pixel tiles in themes/Default/bevel.png, tile order from klystron src/gui/bevdefs.h and src/mybevdefs.h: BEV_BACKGROUND face 647073 with light edge 87947f and black dark edge, BEV_BUTTON face 90a7a0, BEV_SELECTED_PATTERN_ROW fill 622f5f (border bc27b3). Pattern area is true black with no row striping (src/view/pattern.c).",
    "sideBg": "#000000",
@@ -6434,7 +6685,8 @@
    "num": "#a0c9d0",
    "numBeat": "#619fac",
    "head": "#647073",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "labelText": "#feffff"
   },
   {
    "name": "Vortex Tracker II",
@@ -6457,7 +6709,10 @@
    "num": "#454455",
    "numBeat": "#414050",
    "head": "#f0f0f0",
-   "headText": "#000000"
+   "headText": "#000000",
+   "btnBg": "#f8f6f7",
+   "btnBorder": "#9c9a9c",
+   "labelText": "#59585b"
   },
   {
    "name": "Scream Tracker 3",
@@ -6544,7 +6799,9 @@
    "num": "#449933",
    "numBeat": "#449933",
    "head": "#aa8877",
-   "headText": "#000000"
+   "headText": "#000000",
+   "labelText": "#27211d",
+   "sideBg": "#a58979"
   },
   {
    "name": "Amiga: IceTracker",
@@ -6576,7 +6833,9 @@
    "num": "#445577",
    "numBeat": "#445577",
    "head": "#778899",
-   "headText": "#000000"
+   "headText": "#000000",
+   "labelText": "#a6bcce",
+   "sideBg": "#73899b"
   },
   {
    "name": "Amiga: BugMon",
@@ -6608,7 +6867,9 @@
    "headText": "#ffffff",
    "btnBg": "#bb9977",
    "btnBorder": "#775522",
-   "btnText": "#ffffff"
+   "btnText": "#ffffff",
+   "labelText": "#775522",
+   "sideBg": "#bb9977"
   },
   {
    "name": "Amiga: Music Appetizer",
@@ -6640,13 +6901,15 @@
    "headText": "#000000",
    "btnBg": "#bbccee",
    "btnBorder": "#000000",
-   "btnText": "#000000"
+   "btnText": "#000000",
+   "labelText": "#000000",
+   "sideBg": "#ffffff"
   },
   {
    "name": "Amiga: Voices-8",
    "shot": "shots/voices-8.png",
    "plat": "Amiga",
-   "why": "Colours measured by PIL histogram of the FS-UAE rig capture shots/voices-8.png (exact emulator palette); pattern screen in the shot: row bg #002222 and text #00aaaa measured, header bar #000000 with #4488ff text; the screen has only 4 colours, so cursor reuses the text colour inverted. Confidence: high.",
+   "why": "Colours measured by PIL histogram of the FS-UAE rig capture shots/voices-8.png (exact emulator palette); pattern screen in the shot: row bg #002222 and text #00aaaa measured, header bar #000000 with #4488ff text; the screen has only 4 colours, so cursor reuses the text colour inverted. Confidence: high. Measured 2026-12-17 (ImageMagick exact histogram and pixel rows): commands (LOAD SAMPLE, PLAY SONG) are plain #4488ff text on the #000000 header with no outline, so btnBorder equals the face #000000 (borderless).",
    "logo": "logos/commodore-amiga.svg",
    "hud": "amiga",
    "font": "topaz",
@@ -6665,7 +6928,46 @@
    "num": "#00aaaa",
    "numBeat": "#4488ff",
    "head": "#000000",
-   "headText": "#4488ff"
+   "headText": "#4488ff",
+   "btnBg": "#000000",
+   "labelText": "#4488ff",
+   "sideBg": "#002222",
+   "btnBorder": "#000000"
+  },
+  {
+   "name": "Amiga: Aegis Sonix",
+   "shot": "shots/aegis-sonix-owner.png",
+   "plat": "Amiga",
+   "why": "Measured 2026-12-17 by ImageMagick exact histogram of the owner FS-UAE captures shots/aegis-sonix-owner.png and shots/AegisSonix-score.png (five colours: #ffffff, #000000, #0000aa, #ffff00, red corner marker). Blue #0000aa backdrop and scroll bar; white #ffffff boxes with #000000 outline and text; buttons (Play, Repeat, Off, Ok) white face, black outline, black text, pressed state inverted; slider fill #ffff00 on black. No text sits on the blue backdrop: labelText is the title-bar text #ffffff, the only light text in the shots. Sonix has no pattern grid, grid roles as in the editor entry. Scope left unset: the Waveform box draws a #000000 trace on #ffffff and the app has no scope background key.",
+   "logo": "logos/commodore-amiga.svg",
+   "hud": "amiga",
+   "font": "topaz",
+   "rawBlack": true,
+   "chrome": "#0000aa",
+   "chromeText": "#ffffff",
+   "bevel": [
+    "#ffffff",
+    "#000000"
+   ],
+   "bg": "#0000aa",
+   "alt": "#0000aa",
+   "beat": "#0000aa",
+   "cur": "#ffffff",
+   "curText": "#000000",
+   "note": "#ffffff",
+   "ins": "#ffffff",
+   "vol": "#ffffff",
+   "fx": "#ffffff",
+   "num": "#ffff00",
+   "numBeat": "#ffffff",
+   "head": "#ffffff",
+   "headText": "#000000",
+   "btnBg": "#ffffff",
+   "btnBorder": "#000000",
+   "btnText": "#000000",
+   "sideBg": "#ffffff",
+   "sideText": "#000000",
+   "labelText": "#ffffff"
   },
   {
    "name": "Amiga: TFMX 1.6 7-voice",
@@ -6697,7 +6999,9 @@
    "headText": "#2255dd",
    "btnBg": "#ffffff",
    "btnBorder": "#444444",
-   "btnText": "#2255dd"
+   "btnText": "#2255dd",
+   "labelText": "#ffffff",
+   "sideBg": "#444444"
   },
   {
    "name": "Amiga: A.R.T.S. Soundmonitor",
@@ -6785,7 +7089,11 @@
    "num": "#008888",
    "numBeat": "#00eeee",
    "head": "#000000",
-   "headText": "#008888"
+   "headText": "#008888",
+   "btnBg": "#000000",
+   "btnBorder": "#00cccc",
+   "labelText": "#00aaaa",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: AudioSculpture",
@@ -6836,7 +7144,9 @@
      "file": "shots/audio-sculpture-speech-synth.png",
      "source": "Owner inbox shot 2026-12-09 (audio_sculpture_speech_synth.png)"
     }
-   ]
+   ],
+   "labelText": "#ffb753",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: SidMon II",
@@ -6886,7 +7196,9 @@
      "file": "shots/sidmon-ii-waveform-editor.png",
      "source": "Owner inbox shot 2026-12-09 (sidmon_ii_waveform_editor.png)"
     }
-   ]
+   ],
+   "labelText": "#bbddff",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: StarTrekker",
@@ -6918,7 +7230,9 @@
    "headText": "#000000",
    "btnBg": "#bb8866",
    "btnBorder": "#885533",
-   "btnText": "#ddbb99"
+   "btnText": "#ddbb99",
+   "labelText": "#885533",
+   "sideBg": "#bb8866"
   },
   {
    "name": "Amiga: Syntracker",
@@ -6942,7 +7256,11 @@
    "num": "#1166ee",
    "numBeat": "#00bbff",
    "head": "#000044",
-   "headText": "#bb2244"
+   "headText": "#bb2244",
+   "btnBg": "#000044",
+   "btnBorder": "#1166ee",
+   "labelText": "#0088ff",
+   "sideBg": "#000044"
   },
   {
    "name": "Amiga: MED",
@@ -6974,7 +7292,9 @@
    "headText": "#ff9999",
    "btnBg": "#9999aa",
    "btnBorder": "#555566",
-   "btnText": "#000000"
+   "btnText": "#000000",
+   "labelText": "#000000",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: Synthesis",
@@ -7078,7 +7398,9 @@
      "file": "shots/delta-music-ii-waveform-editor.png",
      "source": "Owner inbox shot 2026-12-09 (delta_music_ii_waveform_editor.png)"
     }
-   ]
+   ],
+   "labelText": "#a6bcff",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: SidMon (final, hard disk patched)",
@@ -7192,6 +7514,7 @@
   {
    "name": "Jeskola Buzz",
    "font": "vga",
+   "logo": "logos/windows.svg",
    "plat": "Windows",
    "why": "Measured from the Jeskola Buzz pattern-view screenshot shots/jeskola-buzz-pattern.jpg (https://upload.wikimedia.org/wikipedia/commons/9/93/Jeskola_Buzz-GUI-Pattern_view.jpg, JPEG); beat-16 band and cursor come from the earlier sample in palettes.json.",
    "chrome": "#f0f0f0",
@@ -7214,6 +7537,7 @@
   },
   {
    "name": "Psycle",
+   "logo": "logos/windows.svg",
    "plat": "Windows",
    "why": "Default colours from Psycle source PsycleConfig::PatternView::SetDefaultColours (https://github.com/arnaud-neny/rePlayer/blob/main/source/Replays/Psycle/psycle/src/psycle/host/PsycleConfig.cpp); chrome keys use the MachineParam defaults from the same file.",
    "bg": "#3e3e3e",
@@ -7258,10 +7582,15 @@
    "headText": "#909094",
    "listSel": "#316ac5",
    "listSelText": "#ffffff",
-   "rawBlack": false
+   "rawBlack": false,
+   "btnBg": "#eaeae8",
+   "btnBorder": "#36373b",
+   "labelText": "#545253",
+   "sideBg": "#2a292b"
   },
   {
    "name": "CheeseCutter",
+   "logo": "logos/cheesecutter.png",
    "plat": "cross-platform",
    "why": "Palette and text roles from CheeseCutter source (https://github.com/theyamo/CheeseCutter src/com/fb.d PALETTE, src/ct/base.d, src/seq/seqtable.d, src/ui/ui.d); the bar colour #342878 is palette entry 6 confirmed in shots/cheesecutter.jpg. Locked to the Pepto palette (owner 2026-12-07): the fb.d palette entries were mapped by index to Pepto (white, blue, light grey, green, light green) and the non-palette row tints became black.",
    "font": "pet",
@@ -7289,6 +7618,7 @@
   },
   {
    "name": "SID-Wizard",
+   "logo": "logos/commodore-64.svg",
    "plat": "Commodore 64",
    "why": "Measured from the SID-Wizard 1.7 screenshot shots/sid-wizard.png (https://a.fsdn.com/con/app/proj/sid-wizard/screenshots/SW-1.7-screenshot.png); all values are exact Pepto palette entries, column roles are assigned by x position. Second source: SID-Wizard source displayer2.inc DEFAULT theme (anarkiwi/sid-wizard fork, 1.9), confidence high (vol medium; cursor is a flashing sprite, unchanged). Locked to the Pepto palette (owner 2026-12-07): every value is one of the 16 Pepto entries; the shot palette was mapped by index (cyan, light grey, grey, dark grey, light green) and the non-palette row tints became black.",
    "font": "pet",
@@ -7344,7 +7674,9 @@
    "num": "#B1B1B1",
    "numBeat": "#B1B1B1",
    "head": "#555566",
-   "headText": "#000000"
+   "headText": "#000000",
+   "labelText": "#bbbbbb",
+   "sideBg": "#333344"
   },
   {
    "name": "Amiga: SoundMon",
@@ -7376,7 +7708,9 @@
    "num": "#cccccc",
    "numBeat": "#cccccc",
    "head": "#cccccc",
-   "headText": "#444444"
+   "headText": "#444444",
+   "labelText": "#cccccc",
+   "sideBg": "#444444"
   },
   {
    "name": "Amiga: SidMon",
@@ -7408,7 +7742,9 @@
    "headText": "#ffffff",
    "btnBg": "#bbbbbb",
    "btnBorder": "#777777",
-   "btnText": "#ffffff"
+   "btnText": "#ffffff",
+   "labelText": "#bbbbbb",
+   "sideBg": "#bbbbbb"
   },
   {
    "name": "Amiga: Delta Music",
@@ -7459,7 +7795,11 @@
    "num": "#0000cc",
    "numBeat": "#ff0000",
    "head": "#ffff00",
-   "headText": "#000000"
+   "headText": "#000000",
+   "btnBg": "#00ffee",
+   "btnBorder": "#ff0000",
+   "labelText": "#ff0000",
+   "sideBg": "#00ffee"
   },
   {
    "name": "Amiga: JamCracker Pro",
@@ -7485,7 +7825,11 @@
    "num": "#ff8888",
    "numBeat": "#3344ff",
    "head": "#882222",
-   "headText": "#ff8888"
+   "headText": "#ff8888",
+   "btnBg": "#000022",
+   "btnBorder": "#ff8888",
+   "labelText": "#ff8888",
+   "sideBg": "#000022"
   },
   {
    "name": "Amiga: Quadra Composer",
@@ -7506,7 +7850,11 @@
    "num": "#ffeedd",
    "numBeat": "#ffeedd",
    "head": "#bbaa99",
-   "headText": "#ffeedd"
+   "headText": "#ffeedd",
+   "btnBg": "#bbaa99",
+   "btnBorder": "#ffeedd",
+   "labelText": "#555544",
+   "sideBg": "#221100"
   },
   {
    "name": "Amiga: InStereo!",
@@ -7527,7 +7875,11 @@
    "num": "#88ffdd",
    "numBeat": "#3344ff",
    "head": "#8888bb",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "btnBg": "#8888bb",
+   "btnBorder": "#ffffff",
+   "labelText": "#ffffff",
+   "sideBg": "#8888bb"
   },
   {
    "name": "Amiga: Digital Mugician",
@@ -7548,7 +7900,11 @@
    "num": "#ffffff",
    "numBeat": "#808080",
    "head": "#556699",
-   "headText": "#112255"
+   "headText": "#112255",
+   "btnBg": "#556699",
+   "btnBorder": "#112255",
+   "labelText": "#ffffff",
+   "sideBg": "#556699"
   },
   {
    "name": "Amiga: Art of Noise",
@@ -7580,7 +7936,9 @@
    "num": "#000000",
    "numBeat": "#000000",
    "head": "#7788bb",
-   "headText": "#000000"
+   "headText": "#000000",
+   "labelText": "#000000",
+   "sideBg": "#bbbbce"
   },
   {
    "name": "Amiga: PreTracker",
@@ -7619,6 +7977,7 @@
   },
   {
    "name": "Digital Symphony",
+   "logo": "logos/acorn-archimedes.svg",
    "plat": "Acorn Archimedes",
    "why": "No source found (no Demozoo screenshot, no lossless shot, no source code). Falls back to the DEViLBOX Modern theme, src/stores/useThemeStore.ts modernTheme (owner 2026-12-07). owner 2026-12-08: no original look to match; Modern colours accepted as final.",
    "chrome": "#2c2c2c",
@@ -7667,7 +8026,8 @@
    "sideBg": "#000000",
    "sideText": "#8080ff",
    "scope": "#008000",
-   "rawBlack": true
+   "rawBlack": true,
+   "labelText": "#000000"
   },
   {
    "name": "Amiga: Puma Tracker",
@@ -7688,7 +8048,11 @@
    "num": "#4488aa",
    "numBeat": "#99ddff",
    "head": "#555555",
-   "headText": "#bbbbbb"
+   "headText": "#bbbbbb",
+   "btnBg": "#aaaaaa",
+   "btnBorder": "#888888",
+   "labelText": "#888888",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: Digital Sound Studio",
@@ -7720,7 +8084,9 @@
    "headText": "#000000",
    "btnBg": "#bbaaaa",
    "btnBorder": "#776666",
-   "btnText": "#000000"
+   "btnText": "#000000",
+   "labelText": "#000000",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: Game Music Creator",
@@ -7752,7 +8118,9 @@
    "num": "#0010bd",
    "numBeat": "#0010bd",
    "head": "#efcebd",
-   "headText": "#735a4a"
+   "headText": "#735a4a",
+   "labelText": "#00009c",
+   "sideBg": "#efcebd"
   },
   {
    "name": "Amiga: Face the Music",
@@ -7785,7 +8153,9 @@
    "numBeat": "#ffffdd",
    "head": "#ffbb33",
    "headText": "#000000",
-   "rawBlack": true
+   "rawBlack": true,
+   "labelText": "#000000",
+   "sideBg": "#ffffd9"
   },
   {
    "name": "Sawteeth",
@@ -7820,7 +8190,8 @@
    "head": "#ffcb00",
    "headText": "#000000",
    "sideText": "#000000",
-   "flat": true
+   "flat": true,
+   "labelText": "#010101"
   },
   {
    "name": "Amiga: ChipTracker",
@@ -7839,10 +8210,15 @@
    "vol": "#3344ff",
    "fx": "#3344ff",
    "num": "#2222ff",
-   "numBeat": "#3344ff"
+   "numBeat": "#3344ff",
+   "btnBg": "#777777",
+   "btnBorder": "#aaaaaa",
+   "labelText": "#aaaaaa",
+   "sideBg": "#777777"
   },
   {
    "name": "Velvet Studio",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "why": "Palette from the Velvet Studio source Code/COLORS.ASM (github.com/Patosc/VelvetStudio, VGA 6-bit values scaled by 255/63): one pattern font colour, bars, surface and bevel, confidence medium-high; alt and beat have no source entry and stay estimated.",
    "bg": "#000000",
@@ -7859,10 +8235,14 @@
    "head": "#596559",
    "headText": "#eff7ef",
    "btnBg": "#756d6d",
-   "rawBlack": true
+   "rawBlack": true,
+   "btnBorder": "#101010",
+   "labelText": "#bbc7bb",
+   "sideBg": "#000000"
   },
   {
    "name": "TCB Tracker",
+   "logo": "logos/atari-st.svg",
    "plat": "Atari ST",
    "why": "Palette from TCB Tracker (sampled, confidence low). Source: https://www.youtube.com/watch?v=cybwrk1DZaE. Roles the editor does not define are derived from the measured ones. Second source: shots/pouet-50034.png (native 320x200 Atari ST low-resolution shot, six exact ST colours), confidence medium (cursor low-medium; cursor look unproven).",
    "bg": "#000000",
@@ -7879,7 +8259,10 @@
    "head": "#804040",
    "headText": "#a06060",
    "btnBg": "#804040",
-   "rawBlack": true
+   "rawBlack": true,
+   "btnBorder": "#83443d",
+   "labelText": "#a4655f",
+   "sideBg": "#7f4039"
   },
   {
    "name": "Digital Tracker",
@@ -7941,7 +8324,9 @@
    "num": "#ffccbb",
    "numBeat": "#ffccbb",
    "head": "#888888",
-   "headText": "#ffccbb"
+   "headText": "#ffccbb",
+   "labelText": "#000000",
+   "sideBg": "#888888"
   },
   {
    "name": "JayTrax",
@@ -7973,6 +8358,7 @@
   },
   {
    "name": "MONOTONE",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
    "why": "Palette from MONOTONE (source code, confidence high). Source: https://github.com/MobyGamer/MONOTONE/blob/master/MTSRC/MT_EDIT.PAS. Roles the editor does not define are derived from the measured ones.",
@@ -7995,7 +8381,9 @@
    "rawBlack": true,
    "flat": true,
    "sideBg": "#000000",
-   "sideText": "#00AA00"
+   "sideText": "#00AA00",
+   "btnBg": "#000000",
+   "btnBorder": "#ffffff"
   },
   {
    "name": "Amiga: StoneTracker",
@@ -8027,7 +8415,9 @@
    "num": "#7788ff",
    "numBeat": "#7788ff",
    "head": "#999988",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "labelText": "#000000",
+   "sideBg": "#92928a"
   },
   {
    "name": "TFM Music Maker",
@@ -8059,6 +8449,7 @@
   },
   {
    "name": "NerdTracker II",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
    "why": "Palette from NerdTracker II (sampled, confidence medium). Source: https://www.youtube.com/watch?v=q6lZcxr2xeA. Roles the editor does not define are derived from the measured ones.",
@@ -8080,7 +8471,10 @@
    "rawBlack": true,
    "flat": true,
    "sideBg": "#01047b",
-   "sideText": "#dae4fe"
+   "sideText": "#dae4fe",
+   "btnBg": "#070370",
+   "btnBorder": "#fbfef9",
+   "labelText": "#727272"
   },
   {
    "name": "BeRoTracker",
@@ -8110,10 +8504,13 @@
    "numBeat": "#d2f3f7",
    "head": "#1e2c44",
    "headText": "#d2f3f7",
-   "numBg": "#1e2c44"
+   "numBg": "#1e2c44",
+   "labelText": "#000000",
+   "sideBg": "#ffffff"
   },
   {
    "name": "Composer 669",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
    "why": "Measured from a 640x400 text-mode capture: black pattern with a slate band every 4th row, teal row numbers and header, navy frame, cyan title text on a blue bar. Re-checked against the same shots/composer-669.png (no second shot exists): cursor values are low-medium confidence, the real edit cursor is not visible as a bar.",
@@ -8133,10 +8530,15 @@
    "head": "#007d75",
    "headText": "#00c7be",
    "labelText": "#007d75",
-   "numBg": "#000000"
+   "numBg": "#000000",
+   "btnBg": "#007d75",
+   "btnBorder": "#1c3855",
+   "sideBg": "#000000",
+   "flat": true
   },
   {
    "name": "MultiTracker",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
    "why": "Source: shots/multitracker-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/111816/), sampled per text cell, confidence high. Pattern rows have no background tint; every fourth row is marked by brighter text (#00aaff, #55aaff) instead. Row numbers are white on dark blue. The cursor colour is the selection bar of the top panel; the pattern cursor is not in the shot (guess).",
@@ -8158,10 +8560,13 @@
    "head": "#000055",
    "headText": "#00aaff",
    "sideBg": "#000055",
-   "sideText": "#00aaff"
+   "sideText": "#00aaff",
+   "btnBg": "#00aaff",
+   "btnBorder": "#00aaff"
   },
   {
    "name": "Farandole Composer",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
    "why": "Source: shots/farandole-composer-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/167265/), sampled per text cell, confidence high. All pattern text is one blue (#3996df) with dim #454575 for empty fields; every fourth row has a dark violet band. The channel header is grey-violet with black text. No cursor row is in the shot: cur is a guess taken from the top panel.",
@@ -8183,10 +8588,13 @@
    "head": "#454575",
    "headText": "#000000",
    "sideBg": "#281059",
-   "sideText": "#3996df"
+   "sideText": "#3996df",
+   "btnBg": "#28417d",
+   "btnBorder": "#000000"
   },
   {
    "name": "PolyTracker",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "why": "Source: shots/polytracker-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/335963/), sampled per text cell, confidence high. Pattern text is light grey on black, row numbers mid grey on a light grey gutter, every fourth row dark grey. The channel header is mid grey with light grey text. No cursor row is in the shot: cur is a guess (same as the beat row).",
    "labelText": "#820000",
@@ -8213,6 +8621,7 @@
   },
   {
    "name": "Ultra Tracker",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
    "why": "Source: shots/ultra-tracker-demozoo.png (Demozoo shot resized to 533x400, https://demozoo.org/productions/112101/), sampled per text cell and snapped to the VGA palette, confidence medium. The pattern is empty: fields are green on black, the first row is a blue bar with yellow text (taken as the cursor row), the row number gutter is dark grey.",
@@ -8241,6 +8650,7 @@
   },
   {
    "name": "Imago Orpheus",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "why": "Source: shots/imago-orpheus-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/371485/), sampled per text cell, confidence high. Every fourth row is #282c30 and every sixteenth #34383c; row numbers sit on the blue chrome in dark blue, bright blue on the sixteenth rows. The cursor is one cell (#458ebe with black text), confidence medium.",
    "labelText": "#24384d",
@@ -8266,6 +8676,7 @@
   },
   {
    "name": "DigiTrakker",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "why": "Source: shots/digitrakker-pattern-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/111703/), sampled per text cell, confidence high. Second shot: shots/digitrakker-demozoo.png. Pattern text is grey-green on black with blue (#557dbe) channel separators; the whole text of every highlighted row is brighter (#8eae9a), with no background tint. The cursor is a guess from the solid light grey cells on one row.",
    "labelText": "#f7cb00",
@@ -8295,6 +8706,7 @@
   },
   {
    "name": "Real Tracker",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "why": "Measured from a downscaled capture: black pattern area under VGA light-grey panels with a cyan title bar; text colours are too blurred to sample. Second source: shots/real-tracker-2-pouet.png (scaled), title bars measured, confidence medium.",
    "bg": "#000000",
@@ -8309,10 +8721,15 @@
    "num": "#514528",
    "numBeat": "#514528",
    "head": "#00a8a8",
-   "headText": "#fcfcfc"
+   "headText": "#fcfcfc",
+   "btnBg": "#a8a8a8",
+   "btnBorder": "#7b7b7b",
+   "labelText": "#000000",
+   "sideBg": "#000000"
   },
   {
    "name": "Disorder Tracker 2",
+   "logo": "logos/ms-dos.svg",
    "font": "vga",
    "plat": "DOS",
    "why": "Source: shots/disorder-tracker-2-pattern-demozoo.png (Demozoo lossless emulator shot, https://demozoo.org/productions/124265/), sampled per text cell, confidence high. Second shot: shots/disorder-tracker-2-demozoo.png. Note and volume are white, instrument grey, effect cyan. Row numbers are grey on dark blue and cyan on beat rows; the cursor row is dark grey, the beat row #202061; a marked block is #004151.",
@@ -8428,7 +8845,9 @@
    "num": "#0055aa",
    "numBeat": "#0055aa",
    "head": "#ff8800",
-   "headText": "#000022"
+   "headText": "#000022",
+   "labelText": "#0055aa",
+   "sideBg": "#0055aa"
   },
   {
    "name": "Amiga: Zound Monitor",
@@ -8482,7 +8901,11 @@
    "num": "#337799",
    "numBeat": "#3344ff",
    "head": "#889977",
-   "headText": "#000000"
+   "headText": "#000000",
+   "btnBg": "#889977",
+   "btnBorder": "#000000",
+   "labelText": "#000000",
+   "sideBg": "#337799"
   },
   {
    "name": "Amiga: Mark II Sound-System",
@@ -8503,7 +8926,11 @@
    "num": "#3344ff",
    "numBeat": "#3344ff",
    "head": "#555555",
-   "headText": "#ffffff"
+   "headText": "#ffffff",
+   "btnBg": "#777777",
+   "btnBorder": "#000000",
+   "labelText": "#ffffff",
+   "sideBg": "#777777"
   },
   {
    "name": "Buzzic",
@@ -8523,10 +8950,13 @@
    "head": "#f0f0f0",
    "headText": "#000000",
    "btnBg": "#d4d0c8",
-   "btnBorder": "#404040"
+   "btnBorder": "#404040",
+   "labelText": "#000000",
+   "sideBg": "#ffffff"
   },
   {
    "name": "AXS",
+   "logo": "logos/ms-dos.svg",
    "plat": "DOS",
    "why": "No source found (no Demozoo screenshot, no lossless shot, no source code). Falls back to the DEViLBOX Modern theme, src/stores/useThemeStore.ts modernTheme (owner 2026-12-07). owner 2026-12-08: no original look to match; Modern colours accepted as final.",
    "chrome": "#2c2c2c",
@@ -8628,7 +9058,11 @@
    "num": "#ffffff",
    "numBeat": "#3344ff",
    "head": "#ccccaa",
-   "headText": "#666644"
+   "headText": "#666644",
+   "btnBg": "#ccccaa",
+   "btnBorder": "#999977",
+   "labelText": "#666644",
+   "sideBg": "#000000"
   },
   {
    "name": "Amiga: A-Pro-Sys",
@@ -8644,16 +9078,21 @@
    "bg": "#0055aa",
    "alt": "#0055aa",
    "beat": "#0055aa",
-   "cur": "#888888",
-   "curText": "#000000",
-   "note": "#3344ff",
-   "ins": "#3344ff",
-   "vol": "#3344ff",
-   "fx": "#3344ff",
-   "num": "#3344ff",
-   "numBeat": "#3344ff",
+   "cur": "#ff8800",
+   "curText": "#000022",
+   "note": "#ffffff",
+   "ins": "#ffffff",
+   "vol": "#ffffff",
+   "fx": "#ffffff",
+   "num": "#ffffff",
+   "numBeat": "#ffffff",
    "head": "#0055aa",
-   "headText": "#000022"
+   "headText": "#ffffff",
+   "scope": "#ff8800",
+   "btnBg": "#ff8800",
+   "btnBorder": "#0055aa",
+   "labelText": "#ff8800",
+   "sideBg": "#0055aa"
   }
  ]
 }

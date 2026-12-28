@@ -130,10 +130,10 @@
   "pal": false
  },
  "going_up_a_step_at_time": {
-  "inputHash": "0b2561cfdee5",
+  "inputHash": "6845acf0b882",
   "pass": true,
   "ticks": 12289,
-  "writes": 217044,
+  "writes": 217049,
   "expWrites": 99439,
   "diffs": 0,
   "player": "player-vrc6",
@@ -614,14 +614,14 @@
   "refused": "first chip is system 152, not NES 2A03"
  },
  "delarosamazapan": {
-  "inputHash": "86a03b378cd9",
+  "inputHash": "19d0cb34f0bf",
   "pass": true,
-  "ticks": 30372,
-  "writes": 1081640,
-  "expWrites": 837100,
+  "ticks": 25308,
+  "writes": 909516,
+  "expWrites": 702324,
   "diffs": 0,
-  "player": "player-vrc7w",
-  "pal": false
+  "player": "player-vrc7w-pal",
+  "pal": true
  },
  "The Emptyness": {
   "inputHash": "b5294d530ad5",

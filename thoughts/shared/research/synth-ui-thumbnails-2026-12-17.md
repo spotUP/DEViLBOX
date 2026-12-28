@@ -60,3 +60,27 @@ Not captured, and why:
   plain knob panel (no ROM loaded / generic layout), not worth a thumbnail.
 - CZ101: hardware panel area rendered empty; DrumMachine and TR808: capture caught another instrument's editor
   (another agent changed the current instrument mid-shot). Retry these in a visible tab.
+
+## Second pass (visible window)
+Captured via a second 1280x800 Chrome window (claude-in-chrome screenshot + magick crop; instruments made through the
+instrument store, editor opened with the Edit button): OBXf, Helm, Monique, CZ101 (renders fine in a visible tab), Plaits recropped (whole faceplate, no side panel).
+Still missing:
+- Amsynth: editor never offers the Hardware UI; UnifiedInstrumentEditor.tsx:221 has the Amsynth hardware route commented out ("knobs don't respond"), so only AMSynthControls shows.
+- Surge: editor shows only the Scene/OSC tab bar, panel stays empty after 5 s, both Controls and Live toggles.
+- TR808: editor shows simple knob controls, no Hardware UI toggle offered (DrumMachine not tried).
+- TunefishSynth, OidosSynth, HivelySynth, WaveSabreSynth, V2: not attempted (tool-call budget).
+- Rings, Elements, Braids, Lace, VibeHost: not recaptured (budget); Plaits shows the method (crop faceplate x46..277 at full scale, pad to 320x180).
+
+## Not captured (agent 2026-12-17, commit 3749eb138a)
+- DrumMachine: generic "Drum Machine (Legacy)" knob panel, no hardware view (same class as TR808).
+- TunefishSynth: generic knob panel, no hardware view.
+- V2: editor oscillator panels overlap (layout bug); no thumbnail until fixed.
+- Caveats: VibeHost shot shows a black screen (no firmware loaded); WaveSabre header reads "Unknown".
+
+## Hardware-UI pass (2026-12-17), not captured
+- DrumMachine, TR808: no "Switch to Hardware UI" button; only the generic knob panel exists. No hardware UI.
+- TunefishSynth: no hardware toggle; generic knob panel only.
+- VL1: no hardware toggle; generic panel only.
+- V2: no hardware toggle; the only UI (Oscillators tab) has overlapping panels: three oscillator cards overlap and Saw/Ring controls collide. BUG in V2 editor layout; thumbnail not shipped.
+- MAMEVFX: no hardware toggle; shows ROMS MISSING register editor (needs vfx.zip), not a drawn panel.
+- Captured (7): MAMEFZPCM, MAMEPS1SPU, MAMEZSG2, MAMEKS0164, MAMESWP00, MAMESWP20, MAMERolandGP. These open with HARDWARE UI already active (generic MAME chip panel, not a drawn faceplate).

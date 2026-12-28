@@ -167,3 +167,143 @@ status: in progress
 | x68000 | no btnBg, no btnBorder, no labelText | no |
 | zound-monitor | no btnBg, no btnBorder, no sideBg, no labelText | no |
 | zx-spectrum | no sideBg, no labelText | no |
+
+## Update 2026-12-17 (after measuring from screenshots, commit 8ce1f76d1b)
+
+Flagged rows 115 -> 41 of 134 (93 clean). Per-key sources and decisions: format-theme-measure-2026-12-17.md.
+
+| theme | flags | fixed |
+|---|---|---|
+| a-pro-sys | - | yes |
+| a-r-t-s-soundmonitor | (no format key) | no |
+| aegis-sonix | no btnBg, no btnBorder, no scope, no sideBg, no labelText | no |
+| ahx | - | yes |
+| art-of-noise | - | yes |
+| atari-2600 | no sideBg, no labelText | no |
+| atari-8-bit | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| atari-st | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| audiosculpture | - | yes |
+| axs | - | yes |
+| berotracker | - | yes |
+| bugmon | - | yes |
+| buzzic | - | yes |
+| cheesecutter | - | yes |
+| chiptracker | - | yes |
+| commander-x16 | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| commodore-64 | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| commodore-pet | no btnBg, no btnBorder, no labelText | no |
+| composer-669 | - | yes |
+| deflemask | - | yes |
+| delta-music | - | yes |
+| delta-music-ii | - | yes |
+| digibooster | - | yes |
+| digital-mugician | - | yes |
+| digital-sound-studio | - | yes |
+| digital-symphony | - | yes |
+| digital-tracker | - | yes |
+| digitrakker | - | yes |
+| disorder-tracker-2 | - | yes |
+| earache | - | yes |
+| easytrax | - | yes |
+| face-the-music | - | yes |
+| famicom | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| famitracker | - | yes |
+| farandole-composer | - | yes |
+| fasttracker-2 | - | yes |
+| fm-towns | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| fm-tracker | - | yes |
+| fred-editor | flat bevel | no |
+| furnace | - | yes |
+| future-composer | - | yes |
+| future-composer-bsi | - | yes |
+| game-boy | no btnBg, no btnBorder, no labelText | no |
+| game-boy-advance | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| game-boy-color | no btnBg, no btnBorder, no labelText | no |
+| game-music-creator | - | yes |
+| goattracker-2 | - | yes |
+| graoumf-tracker | - | yes |
+| hivelytracker | - | yes |
+| icetracker | - | yes |
+| imago-orpheus | - | yes |
+| impulse-tracker-2 | no btnBg, no btnBorder | no |
+| instereo | - | yes |
+| jamcracker-pro | - | yes |
+| jaytrax | - | yes |
+| jeskola-buzz | (no format key) | no |
+| klystrack | - | yes |
+| lynx | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| madtracker-2 | - | yes |
+| mark-ii-sound-system | - | yes |
+| master-of-noise | (no format key) | no |
+| med | - | yes |
+| mega-drive | no sideBg, no labelText | no |
+| milkytracker | - | yes |
+| monotone | - | yes |
+| msx | no labelText | no |
+| multimedia-sound | - | yes |
+| multitracker | - | yes |
+| music-appetizer | - | yes |
+| music-assembler | - | yes |
+| music-maker-dire-cracks | - | yes |
+| musicline-editor | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| neo-geo | no sideBg, no labelText | no |
+| nerdtracker-ii | - | yes |
+| noisetracker | - | yes |
+| octamed | - | yes |
+| oktalyzer | - | yes |
+| openmpt | - | yes |
+| pc-98 | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| pc-engine | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| pokemon-mini | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| polytracker | - | yes |
+| pretracker | - | yes |
+| protracker-2-3 | no btnBg, no btnBorder, no scope, no sideBg, no labelText | no |
+| protracker-2-3-devilbox-layout | (no format key) | no |
+| psycle | - | yes |
+| puma-tracker | - | yes |
+| pv-1000 | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| quadra-composer | - | yes |
+| real-tracker | - | yes |
+| renoise | - | yes |
+| sawteeth | - | yes |
+| scream-tracker-2 | - | yes |
+| scream-tracker-3 | - | yes |
+| sega-mark-iii | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| sharp-x1 | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| sid-factory-ii | - | yes |
+| sid-wizard | - | yes |
+| sidmon | - | yes |
+| sidmon-final-hard-disk-patched | (no format key) | no |
+| sidmon-ii | - | yes |
+| sonic-arranger | - | yes |
+| sound-factory | - | yes |
+| sound-fx | - | yes |
+| sound-master | - | yes |
+| soundmon | - | yes |
+| soundtracker-pro-ii | - | yes |
+| soundtracker-pro-ii-devilbox-layout | (no format key) | no |
+| startrekker | - | yes |
+| stonetracker | - | yes |
+| sunvox | - | yes |
+| super-famicom | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| symphonie-pro | - | yes |
+| synthesis | (no format key) | no |
+| syntracker | - | yes |
+| t0ast | - | yes |
+| tcb-tracker | - | yes |
+| tfm-music-maker | - | yes |
+| tfmx-1-6-7-voice | - | yes |
+| tfmx-editor | - | yes |
+| the-musical-enlightenment | - | yes |
+| ultimate-soundtracker | - | yes |
+| ultra-tracker | - | yes |
+| vectrex | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| velvet-studio | - | yes |
+| vic-20 | no btnBg, no btnBorder, no labelText | no |
+| virtual-boy | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| voices-8 | no btnBorder | no |
+| vortex-tracker-ii | - | yes |
+| wonderswan | no btnBg, no btnBorder, no sideBg, no labelText | no |
+| x68000 | - | yes |
+| zound-monitor | - | yes |
+| zx-spectrum | no sideBg, no labelText | no |

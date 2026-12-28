@@ -1,8 +1,8 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 125
-- BLOCKED: owner-driven Amiga screenshot round: 16
+- done: 140
+- BLOCKED: owner-driven Amiga screenshot round: 0 (15 closed 2026-12-09 as default-theme formats; Tronic dropped)
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
 
@@ -129,27 +129,27 @@ cards 149
 | Disorder Tracker 2 | registered (palette, 15/17 measured); keys plm | - | done |
 | FM Tracker | registered (palette, 13/17 measured); keys fmtracker | - | done |
 | Amiga: Sound Factory | registered (card colours, chrome measured, 0/17 pattern roles); keys soundfactory; captures show the instrument editor only, pattern keys laid out from the four screen colours; not a ProTracker layout | - | done (owner shots 2026-12-08, shots/sound-factory-owner.png) |
-| Amiga: Sound Control | registered (card colours); keys soundcontrol | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Actionamics Sound Tool | registered (card colours); keys actionamics | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Sound Control | registered (card colours); keys soundcontrol | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Actionamics Sound Tool | registered (card colours); keys actionamics | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
 | Amiga: Sound Master | registered (palette, 12/17 measured); keys soundmaster | - | done |
 | Amiga: Zound Monitor | registered (card colours); keys zoundmonitor | - | done |
 | Amiga: The Musical Enlightenment | registered (card colours); keys tme | - | done |
-| Amiga: Time Tracker | registered (card colours); keys timetracker | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Fashion Tracker | registered (card colours); keys fashiontracker | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Leggless Music Editor | registered (card colours); keys lme | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Time Tracker | registered (card colours); keys timetracker | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Fashion Tracker | registered (card colours); keys fashiontracker | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Leggless Music Editor | registered (card colours); keys lme | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
 | Amiga: Mark II Sound-System | registered (card colours); keys markii,uade_mkiio | - | done |
-| Amiga: EMS (Editeur Musical Sequentiel) | registered (card colours); keys ems,emsv6 | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Medley Sound | registered (palette, 9/17 measured); keys medley,uade_mso | draft: Chrome measured by PIL from shots/medley-sound-editor.png (Workbench 1.3 palette): panel # | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Tronic | registered (card colours); keys tronic | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Synth Pack | registered (card colours); keys synthpack | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Professional Sound Artists | registered (card colours); keys psa | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: EMS (Editeur Musical Sequentiel) | registered (card colours); keys ems,emsv6 | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Medley Sound | registered (palette, 9/17 measured); keys medley,uade_mso | draft: Chrome measured by PIL from shots/medley-sound-editor.png (Workbench 1.3 palette): panel # | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Tronic | removed; keys tronic | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | DROPPED 2026-12-09: owner knows no Tronic tracker; default theme (2113bfbeaf) |
+| Amiga: Synth Pack | registered (card colours); keys synthpack | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Professional Sound Artists | registered (card colours); keys psa | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
 | Amiga: SunTronic | registered (card colours); keys suntronic,uade_sun | - | done (owner 2026-12-08) |
-| Amiga: Beathoven Synthesizer | registered (card colours); keys beathoven,uade_bvs | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Dynamic Synthesizer | registered (card colours); keys dynamicsynthesizer | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: SynthDream | registered (card colours); keys synthdream | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: GlueMon | registered (card colours); keys gluemon | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Speedy System | registered (card colours); keys speedysystem | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Sound Player | registered (card colours); keys soundplayer | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Beathoven Synthesizer | registered (card colours); keys beathoven,uade_bvs | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Dynamic Synthesizer | registered (card colours); keys dynamicsynthesizer | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: SynthDream | registered (card colours); keys synthdream | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: GlueMon | registered (card colours); keys gluemon | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Speedy System | registered (card colours); keys speedysystem | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
+| Amiga: Sound Player | registered (card colours); keys soundplayer | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | done (2026-12-09: no screenshot needed; editorless format, default theme since 2113bfbeaf) |
 | Buzzic | registered (palette, 13/17 measured); keys buz | low-confidence sample | OPEN: better source wanted |
 | AXS | registered (card colours); keys axs | - | done (owner 2026-12-08) |
 | T0AST | registered (card colours); keys t0ast | - | done (owner 2026-12-08) |

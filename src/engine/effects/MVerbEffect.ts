@@ -66,7 +66,7 @@ export class MVerbEffect extends Tone.ToneAudioNode {
       predelay: options.predelay ?? 0.0,
       size: options.size ?? 0.8,
       gain: options.gain ?? 1.0,
-      mix: options.mix ?? 0.4,
+      mix: options.mix ?? 1,
       earlyMix: options.earlyMix ?? 0.5,
       wet: options.wet ?? 1.0,
     };

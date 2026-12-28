@@ -393,6 +393,7 @@ export const DeckFXPads: React.FC<DeckFXPadsProps> = ({ deckId }) => {
           return (
             <button
               key={pad.id}
+              aria-pressed={active}
               onPointerDown={() => handlePadDown(pad)}
               onPointerUp={() => handlePadUp(pad)}
               onPointerLeave={() => (pad.mode === 'momentary') && handlePadUp(pad)}

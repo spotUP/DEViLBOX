@@ -272,7 +272,7 @@ names of the chosen effect's fields. Labels are the firmware's text in readable 
 - CLOSED 2026-12-27: knob-page rows for effect, output and fx1..fx12 in `src/midi/performance/standalonePages.ts` VFX_ROWS
   (named Effect Setting 1..12: the names belong to the chosen effect).
 - CLOSED 2026-12-27: `src/constants/synthHelp.ts` MAMEVFX text (clock 15.238 MHz, the effects, the firmware files).
-- CLOSED 2026-12-27, not yet run against the rebuilt wasm (ledger row VFX-PLOTS): the effect section has its plot,
+- CLOSED 2026-12-27 (69511640c8, tested against the rebuilt wasm): the effect section has its plot,
   and it is measured, not drawn from a model. Export `mame_vfx_fx_impulse` (`VfxEffects::impulse` in
   `src/engine/chips/mame/vfx_effects.h`) loads the chosen effect with the 10 stored setting bytes into a chip of its
   own, puts one full scale sample on the input pair the voices go to (Voice Output: Dry, FX1 or FX2) and returns the

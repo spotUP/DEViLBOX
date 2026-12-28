@@ -34,5 +34,6 @@
   "atari-8-bit": ["fur:POKEY", "asap-native"],
   "x68000": ["fur:MSM6258"],
   "future-composer-bsi": ["uade_bsi", "uade_fc_bsi"],
-  "pc-98": ["fur:YM2203", "fur:YM2203_EXT", "fur:YM2203_CSM", "fur:YM2608", "fur:YM2608_EXT", "fur:YM2608_CSM", "fmp"]
+  "pc-98": ["fur:YM2203", "fur:YM2203_EXT", "fur:YM2203_CSM", "fur:YM2608", "fur:YM2608_EXT", "fur:YM2608_CSM", "fmp"],
+  "synthesis": ["synthesis"]
 }

@@ -57,6 +57,31 @@ Files under web/<registryId>/. Not committed. "spec" = file-format specification
 | sidMon2, sawteeth, inStereo1, inStereo2, soundMaster, fashionTracker, ems, emsv6, musicAssembler, pt41, actionamics, futurePlayer | not found (Aminet, archive.org, web search; exotica.org.uk blocks automated fetch) | - | - | - |
 | jxs | not found (archive.org has only jaytrax_arm.exe) | - | - | - |
 | tonyWilliams, quadraComposer | not searched (budget) | - | - | - |
+| graoumfTracker2_gt2 | saved (spec) | https://ftp.modland.com/pub/documents/format_documentation/ | web/graoumfTracker2_gt2/Graoumf Tracker (.gt2, .gtk).txt | none stated |
+| graoumfTracker2_gt2, graoumfTracker2_gtk4, graoumfTracker2_gtk5 | saved (spec, copies of gt2 docs) | https://raw.githubusercontent.com/libxmp/libxmp/master/docs/formats/graoumf.txt, graoumf-effects.txt | web/graoumfTracker2_gt2/graoumf*.txt | libxmp repo (MIT) |
+| psm | saved (spec) | https://ftp.modland.com/pub/documents/format_documentation/ | web/psm/Protracker Studio Module (.psm).txt, Protracker Studio 16 (.ps16).txt | none stated |
+| psm | saved (spec) | https://raw.githubusercontent.com/libxmp/libxmp/master/docs/formats/psm-format.txt | web/psm/psm-format.txt | libxmp repo (MIT) |
+| stk | saved (spec) | https://ftp.modland.com/pub/documents/format_documentation/ | web/stk/Ultimate Soundtracker (.mod).txt, Pro-Noise-Soundtracker module format (rev 4).txt | none stated |
+| stk | saved (spec) | https://raw.githubusercontent.com/libxmp/libxmp/master/docs/formats/Ultimate_Soundtracker-format.txt | web/stk/Ultimate_Soundtracker-format.txt | libxmp repo (MIT) |
+| octamed_mmd0, octamed_mmd1 | saved (spec) | https://ftp.modland.com/pub/documents/format_documentation/ (MMD_FileFormat rev 1/4/6) | web/octamed_mmd0/MMD_FileFormat*.txt (copy in octamed_mmd1/) | none stated |
+| octamed_mmd0, octamed_mmd1 | saved (spec) | https://raw.githubusercontent.com/libxmp/libxmp/master/docs/formats/mmd1_r1.txt, mmd3_r6.txt, octamed4.00-effects.txt | web/octamed_mmd0/ (copy in octamed_mmd1/) | libxmp repo (MIT) |
+| adplug | saved (spec) | https://ftp.modland.com/pub/documents/format_documentation/ (Reality AdLib Tracker .rad, AdLib Visual Composer .rol) | web/adplug/*.txt | none stated |
+| adplug | saved (spec) | https://raw.githubusercontent.com/libxmp/libxmp/master/docs/formats/rad.txt, hsc.txt, d00.txt | web/adplug/ | libxmp repo (MIT) |
+| dsm_dyn | saved (spec) | https://ftp.modland.com/pub/documents/format_documentation/ (Digital Audio Sound Interface Kit spec (.dsm)-v0.1.txt) | web/dsm_dyn/ | none stated |
+| sidmon1, jochenHippelST, hippelCoSo | saved (spec) | https://ftp.modland.com/pub/documents/format_documentation/variousformatdocs-amore68k.netfirms.com.7z (AMoRE docs) | web/sidmon1/a002_sidmon1.txt, web/jochenHippelST/a003_hippel.txt, web/hippelCoSo/a004_hippelcoso.txt | none stated |
+| amosMusicBank, digiBoosterPro, quadraComposer, digitalSymphony, dtm_204, dtm_pt, mfp | saved (spec) | https://raw.githubusercontent.com/libxmp/libxmp/master/docs/formats/ (AMOS_Music_Bank_format.txt, DigiBoosterPro.txt, QuadraComposer.txt, digital_symphony.txt, digital-tracker-2.04.txt, digital-tracker.txt (French), mfp-format.txt) | web/<id>/ | libxmp repo (MIT) |
+| nru, gmc, gameMusicCreator, unic, kris | saved (spec, AmigaGuide of MOD packer formats) | https://raw.githubusercontent.com/libxmp/libxmp/master/docs/formats/Formats.guide | web/<id>/Formats.guide | libxmp repo (MIT) |
+| c67, composer667, etx, ims, stp, xmf, karlMorton, dsm_dyn, kris, unic, nru, gmc | saved (spec, loader source) | https://raw.githubusercontent.com/OpenMPT/openmpt/master/soundlib/Load_<x>.cpp | web/<id>/OpenMPT-Load_*.cpp | OpenMPT (BSD) |
+| digiBoosterPro | saved (manual) | https://aminet.net/mus/edit/DBPro221.lha (DigiBooster_E.guide, FAQ_E.doc extracted, text only) | web/digiBoosterPro/DigiBooster_E.guide, FAQ_E.doc | Aminet distribution |
+| monotone | saved (manual) | https://github.com/MobyGamer/MONOTONE | web/monotone/MONOTONE.TXT, README.md, KEYLIST.TXT | repo LICENSE |
+| organya | saved (manual, Japanese Shift-JIS + utf8 copies) | https://github.com/shbow/organya | web/organya/README.md, Orgena.txt, help.txt, *.utf8.txt | repo LICENSE |
+| sawteeth | saved (manual) | https://github.com/pulkomandy/Sawteeth | web/sawteeth/ReadMe.html | repo LICENSE |
+| ansiMusic | saved (spec + tutorial) | https://github.com/andyherbert/ansiplay.js/tree/master/ref | web/ansiMusic/music_code.txt, tutor.txt | repo LICENSE.txt |
+| iffSmus | saved (spec, EA IFF 85) | https://wiki.amigaos.net/wiki/SMUS_IFF_Simple_Musical_Score | web/iffSmus/SMUS_IFF_Simple_Musical_Score.html | AmigaOS wiki |
+| midiLoriciel, maximumEffect | not found (modland stub only, <60 bytes) | https://ftp.modland.com/pub/documents/format_documentation/ | - | - |
+| dtm_pt | note: modland "DigiTrekker (.dtm).txt" is Horst Beham DigiTrekker, wrong format; not saved | - | - | - |
+| jxs | not found (pachuco/jaytrax README is port notes only; archive.org exe only) | - | - | - |
+| composer-named replayers (davidWhittaker, robHubbard, benDaglish, timFollin, jeroenTel, etc.) | not found: player-only formats, no format documents exist; searched modland format_documentation, libxmp docs/formats, OpenMPT soundlib, Aminet (eagleplayer readmes only) | - | - | - |
 | goattracker | saved (manual) | https://sourceforge.net/projects/goattracker2/ (GoatTracker_2.77.zip, readme.txt) | web/goattracker/GoatTracker-2.77-readme.txt | GPL (GoatTracker release) |
 | sidfactory2 | saved (manual) | https://github.com/Chordian/sidfactory2 (dist/documentation/user_manual.pdf, pdftotext -layout) | web/sidfactory2/SIDFactoryII-user-manual.txt | repo licence (GPL) |
 | cheesecutter | not found (http://theyamo.kapsi.fi/ccutter returns 401; vendored third-party/cheesecutter-src/doc has only man pages) | - | - | - |

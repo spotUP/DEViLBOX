@@ -200,3 +200,6 @@ S6. 44 kHz output: recommended not before T1 and T3 are measured as met. 22030 H
 - Not verified in this plan: the double-precision kernel (reasoned from the Manual, never run), whether the A1200's
   68060 has its FPU, the cache mode of the board, the 70.5 cycles per E-clock tick (PAL 709379 Hz assumed), and every
   number marked ESTIMATE.
+
+
+Owner answers, 2026-12-27: S2 Reverb option E (tone filters before the tank). S5 yes: on overload the newest effect tail stops, not the block. S1 and S3 wait for measured kernels.

@@ -29,7 +29,6 @@
  */
 
 import React, { useCallback, useMemo } from 'react';
-import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
 import { Fader } from '@components/controls/Fader';
 import type { ControllerLayout, ControlDescriptor } from '@/midi/controllerLayouts';
@@ -89,7 +88,6 @@ interface ControllerShapedDeckProps {
   layout: ControllerLayout;
   /** Which hardware layer is on screen — the device's own LAYER switch. */
   layer: 'A' | 'B';
-  onLayerChange: (layer: 'A' | 'B') => void;
   /** The deck's move tables, indexed by `buildDeckMoveIndex`. */
   moves: ReadonlyMap<string, DeckMove>;
   /** Current dub send per channel, for the faders to show and ride. */
@@ -177,6 +175,13 @@ const SKIPPED_GROUPS: ReadonlySet<string> = new Set(['transport']);
  * window that shows 639, so the Mute row was cut at its lower edge (2026-12-27).
  */
 const BUTTON_ROW_TRACK = '1.5rem';
+
+/**
+ * A small knob in the deck is 63px, not 77: label 9, gap 2, body 40, gap 2, value 10.
+ * The label and the value inherit line-height 1.5 (14 and 15px lines) and `.knob-container` has a 4px gap;
+ * the height sum of 2026-12-28 counted the font sizes, and the deck was 33px higher than its panel.
+ */
+export const DECK_KNOB_TIGHT = '[&_.knob-container]:gap-0.5 [&_.knob-label]:leading-none [&_.knob-value]:leading-none';
 
 /**
  * The least width of the deck, in rem per grid unit; below it the deck scrolls sideways.
@@ -267,7 +272,6 @@ export function encoderHoldGesture(
 export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
   layout,
   layer,
-  onLayerChange,
   moves,
   channelSends,
   masterSend,
@@ -317,11 +321,6 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
       ids: new Set(zone.map((p) => p.control.id)),
     };
   }, [placements]);
-
-  const hasLayerB = useMemo(
-    () => layout.controls.some((c) => c.layer === 'B'),
-    [layout],
-  );
 
   /**
    * Is the move on this control active right now?
@@ -680,31 +679,8 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-1.5 pb-1.5 border-b border-dark-border">
-      <div className="flex items-center gap-2 text-[10px] font-mono">
-        <span className="text-text-muted">{layout.manufacturer} {layout.name}</span>
-        {hasLayerB && (
-          <div className="flex items-center gap-1">
-            <span className="text-text-muted">Layer</span>
-            {/* A plain action, so it is the design system's Button rather than
-                a hand-rolled one. The MOVE buttons below are not: they carry
-                the deck's own colour-per-move language from `moveButtonStyle`,
-                which is shared across both of the deck's layouts. */}
-            {(['A', 'B'] as const).map((l) => (
-              <Button
-                key={l}
-                variant={layer === l ? 'primary' : 'default'}
-                size="sm"
-                onClick={() => onLayerChange(l)}
-                title={`Layer ${l} — the controller's own LAYER switch; every control sends a different address`}
-              >
-                {l}
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
-
+    <div className="flex flex-col gap-1 pb-1 border-b border-dark-border">
+      {/* The layer switch is in the Dub Deck header: a row for it here cost 26px of a 380px panel. */}
       {/* The panel, as the device's TWO BLOCKS.
           One grid could not do it. The right-hand encoder block sits at the
           same descriptor rows as the three button rows, so with rows sized to
@@ -721,7 +697,7 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
               button rows share one track size so they are equal, and the fader
               row takes the room that leaves — "let the faders be taller". */}
           <div
-            className="grid gap-1.5 flex-1 min-w-0"
+            className={`grid gap-x-1.5 gap-y-0.5 flex-1 min-w-0 ${DECK_KNOB_TIGHT}`}
             style={{
               gridTemplateColumns: `repeat(${leftColumns}, minmax(0, 1fr))`,
               gridTemplateRows: leftRowTracks,

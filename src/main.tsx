@@ -174,9 +174,11 @@ import { expectRevealPart } from './lib/startup/revealGate'
 expectRevealPart('app');
 // ?drafts (development builds only): the visual drafts page takes the place of the app.
 import { Suspense } from 'react'
-import { draftsPageFor } from './components/drafts/draftsFlag'
+import { draftLook, draftsPageFor } from './components/drafts/draftsFlag'
 // ?mobile-mock (development builds only): the phone and tablet mockups, in the same slot.
 const DraftsPage = import.meta.env.DEV ? (draftsPageFor(window.location.search) ?? mobileMockPageFor(window.location.search)) : null;
+// Draft looks over the real app, dev only: ?draft-look=protracker-room
+if (import.meta.env.DEV && draftLook(window.location.search) === 'protracker-room') void import('./components/drafts/protrackerRoomDraft').then((m) => m.applyProtrackerRoomDraft());
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>

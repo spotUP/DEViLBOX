@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { draftsPageFor, isDraftsPage } from '../draftsFlag';
+import { draftLook, draftsPageFor, isDraftsPage } from '../draftsFlag';
 
 describe('drafts flag', () => {
   it('is off by default and the page is absent without it', () => {
@@ -12,5 +12,10 @@ describe('drafts flag', () => {
   it('gives the page with ?drafts', () => {
     expect(isDraftsPage('?quiet&drafts')).toBe(true);
     expect(draftsPageFor('?quiet&drafts')).not.toBeNull();
+  });
+
+  it('names a draft look only with ?draft-look', () => {
+    expect(draftLook('?quiet&drafts')).toBeNull();
+    expect(draftLook('?quiet&draft-look=protracker-room')).toBe('protracker-room');
   });
 });

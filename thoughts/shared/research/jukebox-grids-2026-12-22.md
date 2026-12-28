@@ -36,11 +36,20 @@ Limits:
 - Voices that would only meet again after 65536 ticks show the longest voice's single pass.
 - The song opens at keyboard octave 2, not 3: the notes are now named by the period they play at (428 = C-2).
 
+## PMD (PC-98): decoded from the driver, 2026-12-23
+
+`PMDGrid.ts` reads the song as `wasm/chip-players/pmdmini-wasm/src/pmdwin` does. The guessed command lengths and the invented `.m` writer are gone.
+`pmdTickExact.test.ts` compares every part with the driver at every tick: `pmd/ah01.m` 0 wrong of 8180 ticks, `ah34.m` (local Modland cache only,
+skipped elsewhere) 0 wrong of 2996, eight synthetic songs 0 wrong. Each `ah01.m` note is also named from the frequency word the driver sets.
+
+- Can be edited: a note's pitch, a note to a note-off and back, a rhythm-part drum on or off. One edit changes one byte; an unedited export is byte-identical.
+- Refused with a notice: a note on an empty row, removing a note, volume, instrument, effect, tempo, a note out of range, a note tied to a repeat byte (0x0C), the YM2608 rhythm channels (command EB).
+- Open: an edit is heard on the next play. A swap while playing needs `liveSwap` on the `Pmdmini` row of `wasmEngineRegistry.ts`, a `swapModule` in `PmdminiEngine.ts` and a worklet message.
+
 ## Still empty
 
 | Song | Notes | Cause |
 |---|---|---|
-| pmd/ah01.m | 0 | `PMDParser.ts` line 264 guesses command lengths ("safest guess"). Needs a decoder from pmdwin.cpp in `wasm/chip-players/pmdmini-wasm`. Best next candidate. |
 | kss/gradius 2.kss | 0 | Z80 program, holds no pattern data. No grid by design. |
 | organya/cave_story_-_42_-_xxxx.org | 0 | Correct: all 16 tracks have 0 events. |
 | klystrack/Ocean Loader III.kt | 0 in Node | The grid is filled from the engine's `songData` message after load, which Node cannot run. Needs the screen. |
@@ -63,7 +72,7 @@ grid-against-player test listed in `gridProvenance.ts` (WALK_GRIDS). I did not r
 | mdx/1943kaia.mdx | 9 | 1331 |
 | sidmon-2/ice7-intro.sid2 | 30 | 1862 |
 
-MultiMedia Sound, MDX and PMD are still marked RECONSTRUCTED in `gridProvenance.ts`. Music Assembler has a walk-against-player test.
+MultiMedia Sound and MDX are still marked RECONSTRUCTED in `gridProvenance.ts`. Music Assembler has a walk-against-player test.
 infogrames/bob4.ins and instereo!/fantasi8.is did not open within 150 s in Node; cause not looked at, so their grid is unknown here.
 Not opened: group 6 (furnace), and InStereo, Music Maker, Ben Daglish SID, Hippel ST and the other formats of group 2.
 

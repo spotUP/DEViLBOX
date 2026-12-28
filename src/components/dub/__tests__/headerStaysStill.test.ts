@@ -10,7 +10,10 @@ import { join } from 'node:path';
  */
 const DECK = readFileSync(join(process.cwd(), 'src/components/dub/DubDeckStrip.tsx'), 'utf-8');
 const headerStart = DECK.indexOf('{/* Header row */}');
-const HEADER = DECK.slice(headerStart, DECK.indexOf('{/* Tab bar', headerStart));
+// The header and, since 2026-12-28 ("Header to Bus tab"), the settings row of the Bus tab that came out of it.
+const settingsStart = DECK.indexOf('data-testid="dub-bus-settings"');
+const HEADER = DECK.slice(headerStart, DECK.indexOf('{/* Tab bar', headerStart))
+  + DECK.slice(settingsStart, DECK.indexOf('{/* One row of faders', settingsStart));
 
 describe('the dub deck keeps its layout when the bus switches on', () => {
   it('mounts nothing on busEnabled, micActive or the whole-mix flag', () => {

@@ -63,6 +63,8 @@ try:
         if time.time()-t>120: sys.exit("no PLAY, crumb %08x"%rd(0x400))
         time.sleep(.3)
     st=rd(sym["hl_vars"]+8); print("PLAY after %.1f s"%(time.time()-t),"config cachesize:",ipc("GET_CONFIG\tcachesize"))
+    # With the ALARM bit of CIA B a read of the line counter is not held still, so a carry between two bytes gives PROCESSOR 999.
+    alarm=rd(0xBFDF00,1)&0x80; print("[ERROR] the line counter can tear" if alarm else "[OK] the line counter is held while it is read",flush=True)
     ipc("AUDIO_RECORD\t"+wav); t0=time.time(); at0=rd(st)+rd(st+4)
     # The recording runs in the emulator's time, not the clock's: a block is 572 samples, a late one plays the last again.
     heard=lambda: (rd(st)+rd(st+4)-at0)*572*124/3546895
@@ -111,3 +113,4 @@ finally:
     except subprocess.TimeoutExpired: p.kill(); p.wait()
     if done: json.dump(rows,open(result(adf,opt)+".json","w"))
     shutil.rmtree(w); print("stopped pid",p.pid,flush=True)
+sys.exit(1 if alarm else 0)

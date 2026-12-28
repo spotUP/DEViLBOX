@@ -12,3 +12,8 @@ export function isDraftsPage(search: string): boolean {
 export function draftsPageFor(search: string): LazyExoticComponent<ComponentType> | null {
   return isDraftsPage(search) ? lazy(() => import('./DraftsPage')) : null;
 }
+
+/** ?draft-look=<id>: a draft look laid over the real app (not a page of its own). Null without the flag. */
+export function draftLook(search: string): string | null {
+  return new URLSearchParams(search).get('draft-look');
+}

@@ -506,7 +506,7 @@ export const MVerbEditor: React.FC<VisualEffectEditorProps> = ({
   const predelay = getParam(effect, 'predelay', 0.0);
   const size = getParam(effect, 'size', 0.8);
   const gain = getParam(effect, 'gain', 1.0);
-  const mix = getParam(effect, 'mix', 0.4);
+  const mix = getParam(effect, 'mix', 1);
   const earlyMix = getParam(effect, 'earlyMix', 0.5);
   const { pre, post } = useEffectAnalyser(effect.id, 'waveform');
 
@@ -620,7 +620,7 @@ export const SpringReverbEditor: React.FC<VisualEffectEditorProps> = ({
   const decay = getParam(effect, 'decay', 0.6);
   const damping = getParam(effect, 'damping', 0.4);
   const tension = getParam(effect, 'tension', 0.5);
-  const springMix = getParam(effect, 'mix', 0.35);
+  const springMix = getParam(effect, 'mix', 1);
   const drip = getParam(effect, 'drip', 0.5);
   const diffusion = getParam(effect, 'diffusion', 0.7);
   const { pre, post } = useEffectAnalyser(effect.id, 'waveform');

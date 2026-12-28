@@ -55,3 +55,8 @@ UI toolkit values: Intuition (system screen, windows or title bar; gadgets still
 | SidMon II | unknown (The MIDI Version, 1990 Turtle Byte) | waveform editor | own custom screen | [SidMonII-waveform.png](SidMonII-waveform.png) | unknown | waveform name BUFFBASS |
 | SidMon II | unknown (The MIDI Version, 1990 Turtle Byte) | pattern editor | own custom screen | [SidMonII-pattern.png](SidMonII-pattern.png) | unknown | NO / NOTE / INS / FX columns |
 | SidMon II | unknown (The MIDI Version, 1990 Turtle Byte) | song/sequence list | own custom screen | [SidMonII-song.png](SidMonII-song.png) | unknown | four channels, songname SNG.DEMO SONG 4 |
+| AHX-instrument.png | AHX instrument editor (owner shot 2026-12-13 02:44) |
+| HivelyTracker-main.png | HivelyTracker main window, original UI (owner 2026-12-14) |
+| HivelyTracker-instrument.png | HivelyTracker instrument editor (owner 2026-12-14) |
+| AHX-main.png | AHX v2.3d-sp3 position/pattern editor, original program (owner 2026-12-14 14:03); cursor magenta, colour-cycles |
+| AHX-instrument-2.png | AHX instrument editor, original program, "Filtered Bassdrum" performance list (owner 2026-12-14 14:03); cursor tan at this frame |

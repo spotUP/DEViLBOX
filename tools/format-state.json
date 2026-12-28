@@ -4937,16 +4937,19 @@
     "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
   },
   "midi": {
-    "status": "works",
-    "notes": "smoke-test PASS -- rms=0.0939 [audio=ok, inst=5/ok] (2026-04-11)",
+    "status": "",
+    "notes": "Out Of Sync — 303-pattern_3.mid · (jukebox 2026-12-18 01:47)",
     "auditStatus": "fixed",
     "rmsAvg": 0.093923,
     "instrumentCount": 5,
-    "patternQuality": "full",
+    "patternQuality": "out-of-sync",
     "synthIntegration": "sampler",
     "sampleExtraction": "full",
     "editability": "full",
-    "deepNotes": "Synthesis-based format — no PCM samples needed"
+    "deepNotes": "Synthesis-based format — no PCM samples needed",
+    "faults": [
+      "out-of-sync"
+    ]
   },
   "titanicsPacker": {
     "status": "works",
@@ -10832,16 +10835,19 @@
     "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
   },
   "infogrames": {
-    "status": "works",
-    "notes": "Alternate file works: gobliins20.dum (quiet but audible, rmsMax=0.033)",
+    "status": "",
+    "notes": "Incorrect Pattern Data — advantage tennis-intro.dum · (jukebox 2026-12-18 01:38)",
     "auditStatus": "fixed",
     "rmsAvg": 0.000223,
     "instrumentCount": 1,
-    "patternQuality": "full",
+    "patternQuality": "incorrect",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [
+      "wrong-patterns"
+    ]
   },
   "inStereo1": {
     "status": "works",
@@ -10863,15 +10869,16 @@
   },
   "jamcracker": {
     "status": "works",
-    "notes": "smoke-test PASS -- rms=0.1453 [audio=ok, inst=6/ok, export=ok] (2026-04-11)",
+    "notes": "Good — analogue_vibes.jam (jukebox 2026-12-18 01:39)",
     "auditStatus": "fixed",
     "rmsAvg": 0.145293,
     "instrumentCount": 6,
-    "patternQuality": "full",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": []
   },
   "jankoMrsicFlogel": {
     "status": "works",
@@ -11414,8 +11421,8 @@
     "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
   },
   "actionamics": {
-    "status": "silent",
-    "notes": "Silent — dynablaster.ast · (jukebox 2026-10-06 22:11)",
+    "status": "works",
+    "notes": "Good — dynablaster.ast (jukebox 2026-12-18 01:19)",
     "auditStatus": "fixed",
     "rmsAvg": 0.000093,
     "instrumentCount": 39,
@@ -11424,9 +11431,7 @@
     "sampleExtraction": "full",
     "editability": "chip-ram",
     "deepNotes": "Enhanced scan: PCM samples extracted from chip RAM at runtime",
-    "faults": [
-      "silent"
-    ],
+    "faults": [],
     "view": ""
   },
   "ams": {
@@ -11466,16 +11471,19 @@
     "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
   },
   "medley": {
-    "status": "works",
-    "notes": "UADE reload fixed (2df046105 poisoned-instance self-healing). Needs re-test.",
+    "status": "",
+    "notes": "Incorrect Pattern Data — combat.mso · (jukebox 2026-12-18 01:47)",
     "auditStatus": "fixed",
     "rmsAvg": 0.071923,
     "instrumentCount": 1,
-    "patternQuality": "full",
+    "patternQuality": "incorrect",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [
+      "wrong-patterns"
+    ]
   },
   "midiLoriciel": {
     "status": "works",
@@ -11986,15 +11994,16 @@
   },
   "psm": {
     "status": "works",
-    "notes": "smoke-test PASS -- rms=0.0561 [audio=ok, inst=31/ok, export=ok] (2026-04-11)",
+    "notes": "Good — Epic Pinball - Song 0 - Title.psm (jukebox 2026-12-18 01:57)",
     "auditStatus": "fixed",
     "rmsAvg": 0.056116,
     "instrumentCount": 31,
-    "patternQuality": "full",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": []
   },
   "ptm": {
     "status": "works",
@@ -12145,22 +12154,30 @@
   },
   "kss": {
     "status": "partial",
-    "notes": "KSS loads and plays briefly — MSX WASM engine timeout, known limitation",
+    "notes": "cleared Incorrect Pattern Data — gradius 2.kss · (jukebox 2026-12-18 01:43)",
     "auditStatus": "fixed",
-    "patternQuality": "none",
+    "patternQuality": "",
     "synthIntegration": "chip-emulator",
     "sampleExtraction": "none",
     "editability": "none",
-    "deepNotes": "MSX KSS: chip emulation — no extractable patterns (complete)"
+    "deepNotes": "MSX KSS: chip emulation — no extractable patterns (complete)",
+    "faults": [
+      "keyboard-silent"
+    ],
+    "view": "visualizer"
   },
   "mdx": {
-    "status": "works",
-    "notes": "Live audit: rms=2.1220 mode=classic. X68000 YM2151 FM via Furnace.",
-    "patternQuality": "none",
+    "status": "partial",
+    "notes": "Incorrect Pattern Data — 1943kaia.mdx · (jukebox 2026-12-18 01:46)",
+    "patternQuality": "incorrect",
     "synthIntegration": "chip-emulator",
     "sampleExtraction": "none",
     "editability": "none",
-    "deepNotes": "Sharp X68000 MDX: chip emulation — no extractable patterns (complete)"
+    "deepNotes": "Sharp X68000 MDX: chip emulation — no extractable patterns (complete)",
+    "faults": [
+      "wrong-sound",
+      "wrong-patterns"
+    ]
   },
   "nsf": {
     "status": "works",
@@ -12271,16 +12288,19 @@
     "deepNotes": "Engine-driven (complete): Ixalance: custom format — engine-driven playback"
   },
   "organya": {
-    "status": "works",
-    "notes": "Double-routing fixed (cc81c3a73). Removed uadeEditableFileData from parser.",
+    "status": "",
+    "notes": "Empty Patterns — cave_story_-_42_-_xxxx.org · (jukebox 2026-12-18 01:52)",
     "auditStatus": "fixed",
     "rmsAvg": 0.073618,
     "instrumentCount": 0,
-    "patternQuality": "none",
+    "patternQuality": "empty",
     "synthIntegration": "wasm-engine",
     "sampleExtraction": "none",
     "editability": "none",
-    "deepNotes": "Engine-driven (complete): Organya: Cave Story — engine-driven, minimal pattern display"
+    "deepNotes": "Engine-driven (complete): Organya: Cave Story — engine-driven, minimal pattern display",
+    "faults": [
+      "empty-patterns"
+    ]
   },
   "cpsycle": {
     "status": "works",
@@ -12939,14 +12959,16 @@
   },
   "custommade": {
     "auditStatus": "fixed",
-    "notes": "Incorrect Pattern Data — the viking child crack.cm · (jukebox 2026-09-24 06:47)",
+    "notes": "Good — battle squadron hiscore.cm (jukebox 2026-12-20 01:01)",
     "rmsAvg": 0,
     "instrumentCount": 9,
-    "patternQuality": "incorrect",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "darius-zende": {
     "auditStatus": "fixed",
@@ -12983,14 +13005,16 @@
   },
   "delta-music": {
     "auditStatus": "fixed",
-    "notes": "Incorrect Pattern Data — triplex1.dm · (jukebox 2026-09-24 06:49)",
+    "notes": "Good — crusaders1.dm (jukebox 2026-12-20 01:04)",
     "rmsAvg": 0.368991,
     "instrumentCount": 6,
-    "patternQuality": "incorrect",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "digital-mugi": {
     "auditStatus": "fail",
@@ -13060,14 +13084,16 @@
   },
   "earache": {
     "auditStatus": "fixed",
-    "notes": "Incorrect Pattern Data — bladerunner.ea · (jukebox 2026-09-24 06:51)",
+    "notes": "Good — bladerunner.ea (jukebox 2026-12-20 01:07)",
     "rmsAvg": 0.033558,
     "instrumentCount": 4,
-    "patternQuality": "incorrect",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "fm-tracker": {
     "auditStatus": "fail",
@@ -13249,14 +13275,16 @@
   },
   "hippel-7v": {
     "auditStatus": "fixed",
-    "notes": "Incorrect Pattern Data — lethalxcess-intro.hip7 · (jukebox 2026-10-02 21:25)",
+    "notes": "Good — ghostbattle_gameover.hip7 (jukebox 2026-12-20 01:12)",
     "rmsAvg": 0.000641,
     "instrumentCount": 20,
-    "patternQuality": "incorrect",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "UADE format — stub patterns + chip RAM editing | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "UADE format — stub patterns + chip RAM editing | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "hippel-coso": {
     "auditStatus": "fixed",
@@ -13272,18 +13300,16 @@
   },
   "hippel-st": {
     "auditStatus": "fixed",
-    "notes": "Incorrect Pattern Data — crown arabia.hst · (jukebox 2026-10-06 21:33)",
+    "notes": "Good — astaroth.sog (jukebox 2026-12-20 01:13)",
     "rmsAvg": 0.188619,
     "instrumentCount": 3,
-    "patternQuality": "incorrect",
+    "patternQuality": "",
     "synthIntegration": "HippelSynth",
     "sampleExtraction": "full",
     "editability": "chip-ram",
     "deepNotes": "WASM engine synthesizes from format data — no PCM needed",
-    "status": "",
-    "faults": [
-      "wrong-patterns"
-    ]
+    "status": "works",
+    "faults": []
   },
   "hippel-st-co": {
     "auditStatus": "fixed",
@@ -13331,14 +13357,16 @@
   },
   "howie-davies": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.1549 [audio=ok, inst=4/ok, export=ok] (2026-04-11)",
+    "notes": "Good — blazing thunder.hd (jukebox 2026-12-18 01:36)",
     "rmsAvg": 0.154924,
     "instrumentCount": 4,
-    "patternQuality": "full",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "iff-smus": {
     "auditStatus": "fixed",
@@ -13408,25 +13436,29 @@
   },
   "jason-brooke": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.0908 [audio=ok, inst=5/ok, export=ok] (2026-04-11)",
+    "notes": "Good — feud pal.jb (jukebox 2026-12-18 01:40)",
     "rmsAvg": 0.090804,
     "instrumentCount": 5,
-    "patternQuality": "full",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "jason-page": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.0388 [audio=ok, inst=18/ok, export=ok] (2026-04-11)",
+    "notes": "Good — jpn.fire and ice-1 (jukebox 2026-12-18 01:40)",
     "rmsAvg": 0.038821,
     "instrumentCount": 18,
-    "patternQuality": "full",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "jason-page-o": {
     "auditStatus": "fixed",
@@ -13441,14 +13473,18 @@
   },
   "jeroen-tel": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.0989 [audio=ok, inst=2/ok, export=ok] (2026-04-11)",
+    "notes": "Incorrect Pattern Data — insects_in_space.jt · (jukebox 2026-12-18 01:41)",
     "rmsAvg": 0.098874,
     "instrumentCount": 2,
-    "patternQuality": "full",
+    "patternQuality": "incorrect",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": ""
   },
   "jesper-olsen": {
     "auditStatus": "fixed",
@@ -13459,7 +13495,8 @@
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
+    "view": "visualizer"
   },
   "klystrack": {
     "auditStatus": "fixed",
@@ -13524,41 +13561,49 @@
   },
   "mark-cooksey": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.0872 [audio=ok, inst=64/ok, export=ok] (2026-04-11)",
+    "notes": "Incorrect Pattern Data — grand_national-title.mc · (jukebox 2026-12-18 01:45)",
     "rmsAvg": 0.087186,
     "instrumentCount": 64,
-    "patternQuality": "full",
+    "patternQuality": "incorrect",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": ""
   },
   "mark-ii": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.1836 [audio=ok, inst=4/ok, export=ok] (2026-04-11)",
+    "notes": "Incorrect Pattern Data — astarrsonix.mk2 · (jukebox 2026-12-18 01:45)",
     "rmsAvg": 0.1836,
     "instrumentCount": 4,
-    "patternQuality": "full",
+    "patternQuality": "incorrect",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
     "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
-    "view": "visualizer"
+    "view": "visualizer",
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": ""
   },
   "maxtrax": {
     "auditStatus": "fixed",
-    "notes": "Load Failed — antmusic.mxtx · (jukebox 2026-10-08 19:54)",
+    "notes": "Frozen Patterns — antmusic.mxtx · (jukebox 2026-12-18 01:46)",
     "rmsAvg": 0.000413,
     "instrumentCount": 0,
-    "patternQuality": "",
+    "patternQuality": "frozen",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "none",
     "editability": "none",
     "deepNotes": "UADE limitation — format not playable by UADE",
     "faults": [
-      "load-failed"
+      "frozen-grid"
     ],
-    "status": "crashes"
+    "status": ""
   },
   "multi-tracke": {
     "auditStatus": "fixed",
@@ -13617,14 +13662,18 @@
   },
   "octamed-mmd0": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.1879 [audio=ok, inst=3/ok, export=ok] (2026-04-11)",
+    "notes": "Out Of Sync — med.sadman · (jukebox 2026-12-18 01:51)",
     "rmsAvg": 0.187927,
     "instrumentCount": 3,
-    "patternQuality": "full",
+    "patternQuality": "out-of-sync",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [
+      "out-of-sync"
+    ],
+    "status": ""
   },
   "octamed-mmd1": {
     "auditStatus": "fixed",
@@ -13672,25 +13721,34 @@
   },
   "oktalyzer": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.0805 [audio=ok, inst=36/ok, export=ok] (2026-04-11)",
+    "notes": "Incorrect Pattern Data — 45.okta · (jukebox 2026-12-18 01:52)",
     "rmsAvg": 0.080481,
     "instrumentCount": 36,
-    "patternQuality": "full",
+    "patternQuality": "out-of-sync",
     "synthIntegration": "sampler",
     "sampleExtraction": "full",
     "editability": "full",
-    "deepNotes": "Oktalyzer: full pattern + sample extraction + editable"
+    "deepNotes": "Oktalyzer: full pattern + sample extraction + editable",
+    "faults": [
+      "out-of-sync",
+      "wrong-patterns"
+    ],
+    "status": ""
   },
   "paul-shields": {
     "auditStatus": "fixed",
-    "notes": "smoke-test PASS -- rms=0.0583 [audio=ok, inst=15/ok, export=ok] (2026-04-11)",
+    "notes": "Incorrect Pattern Data — airball-gameover.ps · (jukebox 2026-12-18 01:52)",
     "rmsAvg": 0.058305,
     "instrumentCount": 15,
-    "patternQuality": "full",
+    "patternQuality": "incorrect",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": ""
   },
   "paul-summers": {
     "auditStatus": "fixed",
@@ -13701,7 +13759,8 @@
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "view": "visualizer"
   },
   "piston-colla": {
     "auditStatus": "fixed",
@@ -15077,7 +15136,7 @@
   },
   "ay-amadeus": {
     "auditStatus": "fixed",
-    "notes": "Load Failed — aztec theme.amad · loadFile failed: aztec theme.amad: ZXAY AMAD (Amadeus) payload. The song is data for a replayer that lived in DeliAY / AY_Emul, not Z80 code, and no available player implements it; only ZXAY EMUL files play (via aylet). · (jukebox 2026-10-06 21:50)",
+    "notes": "cleared Load Failed — aztec theme.amad · (jukebox 2026-12-18 01:28)",
     "rmsAvg": 0.03635,
     "instrumentCount": 13,
     "patternQuality": "",
@@ -15085,10 +15144,9 @@
     "sampleExtraction": "full",
     "editability": "chip-ram",
     "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
-    "status": "crashes",
-    "faults": [
-      "load-failed"
-    ]
+    "status": "",
+    "faults": [],
+    "view": "visualizer"
   },
   "ay-emul": {
     "auditStatus": "fail",
@@ -15104,19 +15162,20 @@
   },
   "ay-strc": {
     "auditStatus": "fixed",
-    "notes": "Load Failed — mega mix 1.strc · loadFile failed: mega mix 1.strc: ZXAY STRC (structure) payload. The song is data for a replayer that lived in DeliAY / AY_Emul, not Z80 code, and no available player implements it; only ZXAY EMUL files play (via aylet). · (jukebox 2026-10-06 17:00)",
+    "notes": "mega mix 1.strc plays on bbmp's replayer in the aylet wasm. Grid edits are written as STRC bytes, heard on the next play and while the song plays, and saved as .strc; an unedited song saves byte for byte (strcEditHeard, strcLiveSwap, liveEditHeard tests, 2026-12-23).",
     "rmsAvg": 0.037469,
     "instrumentCount": 13,
     "patternQuality": "full",
-    "synthIntegration": "uade-generic",
-    "sampleExtraction": "full",
-    "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
-    "status": "crashes"
+    "synthIntegration": "wasm-engine",
+    "sampleExtraction": "n/a",
+    "editability": "full",
+    "deepNotes": "Codec src/lib/import/formats/strcGrid.ts, exporter src/lib/export/StrcExporter.ts",
+    "status": "works",
+    "faults": []
   },
   "ashley-hogg": {
     "auditStatus": "fixed",
-    "notes": "Good — ash.nobby the aardvark (jukebox 2026-10-06 22:11)",
+    "notes": "Good — ash.nobby the aardvark (jukebox 2026-12-20 00:58)",
     "rmsAvg": 0.000266,
     "instrumentCount": 1,
     "patternQuality": "",
@@ -15126,18 +15185,20 @@
     "deepNotes": "uadePatternLayout added — chip RAM pattern reader decodes patterns after UADE load | Enhanced scan: runtime PCM from chip RAM",
     "status": "works",
     "faults": [],
-    "view": "visualizer"
+    "view": ""
   },
   "ben-daglish": {
     "auditStatus": "fixed",
-    "notes": "Incorrect Pattern Data — motorhead-titleandingame.bd · (jukebox 2026-09-24 06:46)",
+    "notes": "Good — mickey_mouse.bd (jukebox 2026-12-20 00:58)",
     "rmsAvg": 0.03455,
     "instrumentCount": 3,
-    "patternQuality": "incorrect",
+    "patternQuality": "",
     "synthIntegration": "uade-generic",
     "sampleExtraction": "full",
     "editability": "chip-ram",
-    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM"
+    "deepNotes": "Unclassified format — defaulted to UADE stub | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
+    "faults": [],
+    "status": "works"
   },
   "chiptracker": {
     "auditStatus": "fixed",
@@ -15187,7 +15248,7 @@
   },
   "david-hanney": {
     "auditStatus": "fixed",
-    "notes": "cleared Incorrect Pattern Data — tearaway thomas unused.dh · (jukebox 2026-10-06 18:52)",
+    "notes": "Good — tearaway thomas unused.dh (jukebox 2026-12-20 01:02)",
     "rmsAvg": 0.044781,
     "instrumentCount": 1,
     "patternQuality": "",
@@ -15196,8 +15257,8 @@
     "editability": "chip-ram",
     "deepNotes": "UADE format — stub patterns + chip RAM editing | Chip RAM pattern reader active | Enhanced scan: runtime PCM from chip RAM",
     "faults": [],
-    "status": "",
-    "view": "visualizer"
+    "status": "works",
+    "view": ""
   },
   "deflemask": {
     "auditStatus": "fixed",
@@ -16151,12 +16212,10 @@
     "patternQuality": ""
   },
   "activision-pro": {
-    "notes": "cleared Wrong Sound — gettysburg.avp · (jukebox 2026-10-06 18:16)",
-    "patternQuality": "incorrect",
-    "status": "",
-    "faults": [
-      "wrong-patterns"
-    ]
+    "notes": "Good — gettysburg.avp (jukebox 2026-12-18 01:19)",
+    "patternQuality": "",
+    "status": "works",
+    "faults": []
   },
   "amigaklang": {
     "notes": "Good — JosSs-Cream.mod (jukebox 2026-10-06 18:16)",
@@ -16173,8 +16232,10 @@
     "status": "works"
   },
   "fashion-tracker": {
-    "notes": "Incorrect Pattern Data — ivory tover ii.ex · (jukebox 2026-09-24 06:51)",
-    "patternQuality": "incorrect"
+    "notes": "Good — ivory tover ii.ex (jukebox 2026-12-20 01:09)",
+    "patternQuality": "",
+    "faults": [],
+    "status": "works"
   },
   "follin-player-ii": {
     "notes": "Good — sly spy title.tf (jukebox 2026-10-07 21:05)",
@@ -16184,21 +16245,21 @@
     "view": "visualizer"
   },
   "bp-soundmon-2": {
-    "notes": "Frozen Patterns — nicktune1.bp · (jukebox 2026-10-06 14:33)",
+    "notes": "Good — aquarivs.bp (jukebox 2026-12-18 01:30)",
     "status": "works",
-    "patternQuality": "frozen"
+    "patternQuality": "",
+    "faults": []
   },
   "ben-daglish-sid": {
-    "notes": "Good — terramex.bds · (jukebox 2026-10-06 14:33)",
-    "patternQuality": "incorrect",
-    "status": "works"
+    "notes": "Good — terramex.bds (jukebox 2026-12-20 00:59)",
+    "patternQuality": "",
+    "status": "works",
+    "faults": []
   },
   "behringer-td-3": {
-    "notes": "Load Failed — Acid Pattern 1.seq · loadFile failed: Acid Pattern 1.seq requires user confirmation before loading (format dialog suppressed) · (jukebox 2026-10-07 10:27)",
-    "status": "crashes",
-    "faults": [
-      "load-failed"
-    ],
+    "notes": "Good — Acid Pattern 1.seq (jukebox 2026-12-18 01:28)",
+    "status": "works",
+    "faults": [],
     "patternQuality": ""
   },
   "bp-soundmon-3": {
@@ -16235,9 +16296,12 @@
     "patternQuality": "incorrect"
   },
   "digital-sonix-and-chrome-David Hanlon": {
-    "notes": "Incorrect Pattern Data — dragon'sbreath dbfx.dsc · (jukebox 2026-09-24 06:50)",
-    "status": "silent",
-    "patternQuality": "incorrect"
+    "notes": "cleared Silent — dragon'sbreath dbfx.dsc · (jukebox 2026-12-20 01:06)",
+    "status": "",
+    "patternQuality": "incorrect",
+    "faults": [
+      "wrong-patterns"
+    ]
   },
   "digital-symphony": {
     "notes": "Incorrect Pattern Data — binary reality.dss · (jukebox 2026-09-24 06:50)",
@@ -16288,16 +16352,20 @@
     "view": "visualizer"
   },
   "digital-mugician-2": {
-    "notes": "Silent — snickle.mug · (jukebox 2026-09-24 06:50)",
-    "status": "silent"
+    "notes": "Good — cockwise.mug (jukebox 2026-12-20 01:05)",
+    "status": "works",
+    "faults": [],
+    "patternQuality": ""
   },
   "digital-sound-studio": {
     "notes": "Good — zrimay.dss · (jukebox 2026-09-24 06:50)",
     "status": "works"
   },
   "digital-tracker-dtm": {
-    "notes": "Load Failed — sonic subspace.dtm · loadFile failed: AdPlug could not load: sonic subspace.dtm · (jukebox 2026-09-24 06:50)",
-    "status": "crashes"
+    "notes": "Good — sonic subspace.dtm (jukebox 2026-12-20 01:06)",
+    "status": "works",
+    "faults": [],
+    "patternQuality": ""
   },
   "digital-tracker-mod": {
     "notes": "Good — essai_18.mod · (jukebox 2026-09-24 06:51)",
@@ -16854,12 +16922,18 @@
     "patternQuality": "incorrect"
   },
   "instereo!-2.0": {
-    "notes": "Incorrect Pattern Data — spaceflight.is20 · (jukebox 2026-10-02 21:28)",
-    "patternQuality": "incorrect"
+    "notes": "Good — spaceflight.is20 (jukebox 2026-12-20 01:14)",
+    "patternQuality": "",
+    "faults": [],
+    "status": "works"
   },
   "multimedia-sound": {
-    "notes": "Empty Patterns — bottle popper.mms · (jukebox 2026-10-02 21:28)",
-    "patternQuality": "empty"
+    "notes": "cleared Wrong Sound — bottle popper.mms · (jukebox 2026-12-18 01:48)",
+    "patternQuality": "incorrect",
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": ""
   },
   "musicmaker-v8": {
     "notes": "Incorrect Pattern Data — roetzmegoem.mm8 · (jukebox 2026-10-02 21:29)",
@@ -16902,13 +16976,19 @@
     "status": "works"
   },
   "images-music-system": {
-    "notes": "Incorrect Pattern Data — chip5.ims · (jukebox 2026-10-04 21:09)",
+    "notes": "Out Of Sync — chip5.ims · (jukebox 2026-12-18 01:38)",
     "status": "partial",
-    "patternQuality": "incorrect"
+    "patternQuality": "out-of-sync",
+    "faults": [
+      "out-of-sync",
+      "keyboard-silent"
+    ]
   },
   "instereo!": {
-    "notes": "Good — fantasi8.is · (jukebox 2026-10-04 21:09)",
-    "status": "works"
+    "notes": "Good — fantasi8.is (jukebox 2026-12-20 01:14)",
+    "status": "works",
+    "faults": [],
+    "patternQuality": ""
   },
   "formats": {
     "auditStatus": "fixed",
@@ -17131,7 +17211,13 @@
     "notes": "Load Failed — ufo.bbsong · UADE could not play: ufo.bbsong (ret=-1) | uade: Warning: Supervisor stack may have been breached. / Warning: User stack may have been breached possibly by the supervisor stack. / uade warning: Song ended prematurely due to error: module check failed / protocol error: receiving in S state is forbidden / uadecore: Invalid input. Expected score name. / [uade-wasm] exit(1) intercepted via longjmp / [uade-wasm] exit(1) during uade_play / protocol error: sending in R state is forbidden / Can not send score name. / [uade-wasm] Cannot play file: ufo.bbsong (ret=-1) | /uade: ENV, uaerc, uade.conf, eagleplayer.conf, score, uadecore, ufo.bbsong · (jukebox 2026-10-08 19:25)"
   },
   "kris-hatlelid": {
-    "view": "visualizer"
+    "view": "",
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — fiendish freddys - songs.kh · (jukebox 2026-12-18 01:42)"
   },
   "voodoo": {
     "view": "visualizer",
@@ -17195,12 +17281,10 @@
     "notes": "Load Failed — centerbase_soft.osp · loadFile failed: UADE could not play: centerbase_soft.osp (ret=-1) | uade: Warning: Supervisor stack may have been breached. / Warning: User stack may have been breached possibly by the supervisor stack. / [uade-wasm] uade_request_amiga_file: file not found '/uade/centerbase_soft.os' / [uade-wasm] uade_request_amiga_file: file not found '/uade/SMP.set' / uade warning: Song ended prematurely due to error: score died / protocol error: receiving in S state is forbidden / uadecore: Invalid input. Expected score name. / [uade-wasm] exit(1) intercepted via longjmp / [uade-wasm] exit(1) during uade_play / protocol error: sending in R state is forbidden / Can not send score name. / [uade-wasm] Cannot play file: centerbase_soft.osp (ret=-1) | /uade: ENV, uaerc, uade.conf, eagleplayer.conf, score, uadecore, centerbase_soft.osp · (jukebox 2026-10-06 22:16)"
   },
   "piston-collage": {
-    "faults": [
-      "empty-patterns"
-    ],
-    "status": "",
-    "patternQuality": "empty",
-    "notes": "Empty Patterns — obj1263-1.ptcop · (jukebox 2026-10-06 22:17)"
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — obj1263-1.ptcop (jukebox 2026-12-18 01:54)"
   },
   "richard-joseph": {
     "faults": [
@@ -17288,52 +17372,40 @@
     "notes": "Incorrect Pattern Data — Blue_Nebula.fur · (jukebox 2026-10-07 12:25)"
   },
   "furnace-nes": {
-    "faults": [
-      "load-failed"
-    ],
-    "status": "crashes",
+    "faults": [],
+    "status": "works",
     "patternQuality": "",
-    "notes": "Load Failed — Byte-Sized Bop.fur · Failed to fetch · (jukebox 2026-10-07 12:26)"
+    "notes": "Good — Byte-Sized Bop.fur (jukebox 2026-12-18 01:35)"
   },
   "furnace-gameboy": {
-    "faults": [
-      "wrong-meters"
-    ],
-    "status": "",
+    "faults": [],
+    "status": "works",
     "patternQuality": "",
-    "notes": "Wrong Channel Meters — GB_WaitForMe.fur · (jukebox 2026-10-07 12:26)"
+    "notes": "Good — GB_WaitForMe.fur (jukebox 2026-12-18 01:33)"
   },
   "furnace-genesis": {
-    "faults": [
-      "wrong-meters"
-    ],
-    "status": "",
+    "faults": [],
+    "status": "works",
     "patternQuality": "",
-    "notes": "Wrong Channel Meters — All Good Times.fur · (jukebox 2026-10-07 12:26)"
+    "notes": "Good — All Good Times.fur (jukebox 2026-12-18 01:34)"
   },
   "furnace-lynx": {
-    "faults": [
-      "wrong-meters"
-    ],
-    "status": "",
+    "faults": [],
+    "status": "works",
     "patternQuality": "",
-    "notes": "Wrong Channel Meters — LedStorm.fur · (jukebox 2026-10-07 12:26)"
+    "notes": "Good — LedStorm.fur (jukebox 2026-12-18 01:34)"
   },
   "furnace-misc": {
-    "faults": [
-      "wrong-meters"
-    ],
-    "status": "",
+    "faults": [],
+    "status": "works",
     "patternQuality": "",
-    "notes": "Wrong Channel Meters — Back_In_Detroit_Supervision.fur · (jukebox 2026-10-07 12:26)"
+    "notes": "Good — Back_In_Detroit_Supervision.fur (jukebox 2026-12-18 01:34)"
   },
   "furnace-msx": {
-    "faults": [
-      "empty-patterns"
-    ],
-    "status": "",
-    "patternQuality": "empty",
-    "notes": "Empty Patterns — 2024 BOTB MSX-MUSIC GRINDCORE LIVE ON STAGE (MSX-MUSIC).fur · (jukebox 2026-10-07 12:26)"
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — 2024 BOTB MSX-MUSIC GRINDCORE LIVE ON STAGE (MSX-MUSIC).fur (jukebox 2026-12-18 01:34)"
   },
   "modland-uade_bsi": {
     "faults": [
@@ -17477,11 +17549,12 @@
   },
   "modland-zxtune": {
     "faults": [
-      "load-failed"
+      "silent"
     ],
-    "status": "crashes",
+    "status": "silent",
     "patternQuality": "",
-    "notes": "Load Failed — ZXTune  (Modland) · (jukebox 2026-10-08 19:28)"
+    "notes": "Silent — breed!.asc · (jukebox 2026-12-19 16:05)",
+    "view": "visualizer"
   },
   "modland-uade_tfhd1_5": {
     "faults": [
@@ -17591,10 +17664,13 @@
     "notes": "Good — battleships.rho (jukebox 2026-10-08 19:33)"
   },
   "modland-qsf": {
-    "faults": [],
-    "status": "works",
+    "faults": [
+      "silent"
+    ],
+    "status": "silent",
     "patternQuality": "",
-    "notes": "Good — qsfa.s3m (jukebox 2026-10-08 19:34)"
+    "notes": "Silent — 01 - title.miniqsf · (jukebox 2026-12-19 16:07)",
+    "view": "visualizer"
   },
   "modland-cpsycle": {
     "faults": [
@@ -17605,10 +17681,13 @@
     "notes": "Empty Patterns — chipzik (psyclefest 06).psy · (jukebox 2026-10-08 19:34)"
   },
   "modland-pt36": {
-    "faults": [],
-    "status": "works",
+    "faults": [
+      "silent"
+    ],
+    "status": "silent",
     "patternQuality": "",
-    "notes": "Good — ProTracker 3.6  (Modland) (jukebox 2026-10-08 19:35)"
+    "notes": "Silent — ProTracker 3.6  (Modland) · (jukebox 2026-12-19 16:06)",
+    "view": "visualizer"
   },
   "modland-uade_pn": {
     "view": "visualizer",
@@ -18053,10 +18132,14 @@
     "faults": [],
     "status": "works",
     "patternQuality": "",
-    "notes": "Good — finde somewhere to hide.mt2 (jukebox 2026-10-08 19:55)"
+    "notes": "Good — finde somewhere to hide.mt2 (jukebox 2026-12-18 01:44)"
   },
   "leggless-music-editor": {
-    "view": "visualizer"
+    "view": "",
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — the punisher gameover.lme (jukebox 2026-12-18 01:43)"
   },
   "furnace-vic20": {
     "faults": [
@@ -18065,5 +18148,449 @@
     "status": "partial",
     "patternQuality": "",
     "notes": "Wrong Sound — BlueBolt.fur · (jukebox 2026-10-08 19:55)"
+  },
+  "ace-tracker": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — tiny.am · Ace Tracker (Atari Falcon) modules are not playable yet · (jukebox 2026-12-19 22:55)"
+  },
+  "ad-lib-AdLib Tracker 2-unknown": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — matte-black-furnace.snm · Unsupported file format: matte-black-furnace.snm · (jukebox 2026-12-20 01:15)"
+  },
+  "ad-lib": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — astaris.imf (jukebox 2026-12-18 01:23)"
+  },
+  "amc": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — krymini jingle 1.amc (jukebox 2026-12-18 01:26)"
+  },
+  "appetizer-lieder": {
+    "faults": [
+      "silent"
+    ],
+    "status": "silent",
+    "patternQuality": "",
+    "notes": "Silent — Klassik.song · (jukebox 2026-12-18 01:25)"
+  },
+  "advanced-music-format": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — avoid.amf (jukebox 2026-12-18 01:26)"
+  },
+  "art-and-magic": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — agony-level1.aam (jukebox 2026-12-18 01:27)"
+  },
+  "berotracker": {
+    "faults": [
+      "out-of-sync"
+    ],
+    "status": "",
+    "patternQuality": "out-of-sync",
+    "notes": "Out Of Sync — wonderful-dream-landscapes.brt · (jukebox 2026-12-18 01:29)"
+  },
+  "bugmon": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — BOOM (jukebox 2026-12-18 01:31)"
+  },
+  "furnace-a2600": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — Balmeranda.fur (jukebox 2026-12-18 01:32)"
+  },
+  "furnace-amiga": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — Ibiza.fur (jukebox 2026-12-18 01:32)"
+  },
+  "furnace-arcade": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — Changsha_DnB_Inferno_NamcoNA1.fur (jukebox 2026-12-18 01:32)"
+  },
+  "furnace-ay8910": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — AY-3-8910_Jam.fur (jukebox 2026-12-18 01:32)"
+  },
+  "furnace-ay8930": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — AY8930Shuffle.fur (jukebox 2026-12-18 01:32)"
+  },
+  "furnace-c64": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — C64 junk.fur (jukebox 2026-12-18 01:33)"
+  },
+  "furnace-esfm": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — AAAA.fur (jukebox 2026-12-18 01:33)"
+  },
+  "furnace-multichip": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — 1_bit_bros.fur (jukebox 2026-12-18 01:34)"
+  },
+  "ixs": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — andes.ixs (jukebox 2026-12-18 01:39)"
+  },
+  "janko-mrsic-flogel": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — spacestation.jmf (jukebox 2026-12-18 01:40)"
+  },
+  "jaytrax": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — doodmars - death.jxs (jukebox 2026-12-18 01:41)"
+  },
+  "ken-silverman-kdm": {
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — flysong.kdm · (jukebox 2026-12-18 01:42)"
+  },
+  "major-tom": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — pseudofever.arp (jukebox 2026-12-18 01:44)"
+  },
+  "maniacs-of-noise": {
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — gyroscope.mon · (jukebox 2026-12-18 01:45)"
+  },
+  "maximum-effect": {
+    "faults": [
+      "empty-patterns"
+    ],
+    "status": "",
+    "patternQuality": "empty",
+    "notes": "Empty Patterns — MAX.DinosaurDetective complete · (jukebox 2026-12-18 01:45)"
+  },
+  "mcmd-- unknown": {
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — endless piracy crack intro.mcmd · (jukebox 2026-12-18 01:46)"
+  },
+  "michel-winogradoff": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — MIDI.Bumpy'sArcadeFantasy (jukebox 2026-12-18 01:47)"
+  },
+  "multi-tracker": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — anonymous in 4ce.mtm (jukebox 2026-12-18 01:47)"
+  },
+  "music-assembler": {
+    "faults": [
+      "out-of-sync"
+    ],
+    "status": "",
+    "patternQuality": "out-of-sync",
+    "notes": "Out Of Sync — baseheads.ma · (jukebox 2026-12-18 01:49)"
+  },
+  "music-maker-4v": {
+    "faults": [
+      "out-of-sync"
+    ],
+    "status": "",
+    "patternQuality": "out-of-sync",
+    "notes": "Out Of Sync — easystyleofmsx.mm4 · (jukebox 2026-12-18 01:49)"
+  },
+  "musicline-editor": {
+    "faults": [
+      "out-of-sync"
+    ],
+    "status": "",
+    "patternQuality": "out-of-sync",
+    "notes": "Out Of Sync — drax.ml · (jukebox 2026-12-18 01:49)"
+  },
+  "nsf-Chiptune Artists-unknown": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — SabreUNROM_Canyon.nes · Unsupported file format: SabreUNROM_Canyon.nes · (jukebox 2026-12-18 01:50)"
+  },
+  "nsf-Development-nsf": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — 8eyesHackAttempt.nsf (jukebox 2026-12-18 01:51)"
+  },
+  "nsf-Music Source Code-unknown": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — HRING.S77 · Unsupported file format: HRING.S77 · (jukebox 2026-12-18 01:51)"
+  },
+  "nsf-Music Source Code-dsm": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — TCSFXUK.DSM · UADE could not play: TCSFXUK.DSM (ret=-1) | uade: [uade-wasm] Cannot play file: TCSFXUK.DSM (ret=0) | /uade: ENV, uaerc, uade.conf, eagleplayer.conf, score, uadecore, TCSFXUK.DSM · (jukebox 2026-12-18 01:51)"
+  },
+  "nsf-NSF For Everdrive N8": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — 8Bit Music Power (Music Player) (J) [!].nes · Unsupported file format: 8Bit Music Power (Music Player) (J) [!].nes · (jukebox 2026-12-18 01:51)"
+  },
+  "nsf-NSF Players-unknown": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — GNSF.exe · Unsupported file format: GNSF.exe · (jukebox 2026-12-18 01:51)"
+  },
+  "nsf-NSFID-unknown": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — nsfid.exe · Unsupported file format: nsfid.exe · (jukebox 2026-12-18 01:51)"
+  },
+  "octamed-mmdc-Ratt": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — captain planet and the planeteers - 1.mmdc (jukebox 2026-12-18 01:52)"
+  },
+  "peter-verswyvelen": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — zarathrusta title.pvp (jukebox 2026-12-18 01:53)"
+  },
+  "pierre-adane-packer-Pierre-Eric Loriaux": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — ivanhoe - bonus.pap (jukebox 2026-12-18 01:54)"
+  },
+  "pmd-pmd": {
+    "faults": [
+      "empty-patterns"
+    ],
+    "status": "",
+    "patternQuality": "empty",
+    "notes": "Empty Patterns — ah01.m · (jukebox 2026-12-18 01:55)"
+  },
+  "pokeynoise-David Whittaker": {
+    "view": "visualizer"
+  },
+  "protracker-iff": {
+    "faults": [
+      "out-of-sync"
+    ],
+    "status": "",
+    "patternQuality": "out-of-sync",
+    "notes": "Out Of Sync — rew_vibr.ptm · (jukebox 2026-12-18 01:56)"
+  },
+  "ad-lib-FM Tracker": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — conquest of paradise (vangelis).fmt · Unsupported file format: conquest of paradise (vangelis).fmt · (jukebox 2026-12-20 00:55)"
+  },
+  "ad-lib-Ken's AdLib Music-paulRobotham": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — insts.dat · UADE could not play: insts.dat (ret=-1) | uade: [uade-wasm] Companion file written: /uade/pn.amaurote.info (501 bytes) / Warning: Supervisor stack may have been breached. / Warning: User stack may have been breached possibly by the supervisor stack. / [uade-wasm] Companion file written: /uade/pn.amaurote.info (501 bytes) / Warning: Supervisor stack may have been breached. / Warning: User stack may have been breached possibly by the supervisor stack. / Warning: Supervisor stack may have been breached. / Warning: User stack may have been breached possibly by the supervisor stack. / uade warning: Song ended prematurely due to error: module check failed / protocol error: receiving in S state is forbidden / uadecore: Invalid input. Expected score name. / [uade-wasm] exit(1) intercepted via longjmp / [uade-wasm] exit(1) during uade_play / protocol error: sending in R state is forbidden / Can not send score name. / [uade-wasm] Cannot play file: insts.dat (ret=-1) | /uade: ENV, uaerc, uade.conf, eagleplayer.conf, score, uadecore, insts.dat · (jukebox 2026-12-18 01:58)"
+  },
+  "ad-lib-MUS": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — first samurai.mus (jukebox 2026-12-20 11:25)"
+  },
+  "ad-lib-Screamtracker 3 AdLib-s3m": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — authentic adlib attempt.s3m (jukebox 2026-12-20 00:57)"
+  },
+  "ad-lib-Shadowlands": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — shadowlands (roofworlds).cal · Unsupported file format: shadowlands (roofworlds).cal · (jukebox 2026-12-20 00:57)"
+  },
+  "ad-lib-Visual Composer-unknown": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — standard.bnk · Unsupported file format: standard.bnk · (jukebox 2026-12-20 00:57)"
+  },
+  "modland-piece": {
+    "faults": [
+      "empty-patterns"
+    ],
+    "status": "",
+    "patternQuality": "empty",
+    "notes": "Empty Patterns — Final Fantasy - Opening.pmd · (jukebox 2026-12-19 16:07)"
+  },
+  "modland-monotone": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — understa.mon (jukebox 2026-12-19 16:08)"
+  },
+  "furnace-opl": {
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — Air_Combat_Over_the_Vast_Mountain.fur · (jukebox 2026-12-19 16:09)"
+  },
+  "furnace-opm": {
+    "faults": [
+      "wrong-sound"
+    ],
+    "status": "partial",
+    "patternQuality": "",
+    "notes": "Wrong Sound — hope_for_the_dream.fur · (jukebox 2026-12-19 16:09)"
+  },
+  "8 Voices": {
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — Demo-SongI · (jukebox 2026-12-19 22:55)"
+  },
+  "dirk-bialluch": {
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — tpu.timelock ingame · (jukebox 2026-12-19 22:38)"
+  },
+  "ems-emsv6": {
+    "view": "visualizer"
+  },
+  "furnace-blank": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — 5 AM Sunrise.fur (jukebox 2026-12-20 01:10)"
+  },
+  "ad-lib-Ken's AdLib Music-unknown": {
+    "faults": [
+      "load-failed"
+    ],
+    "status": "crashes",
+    "patternQuality": "",
+    "notes": "Load Failed — insts.dat · Unsupported file format: insts.dat · (jukebox 2026-12-20 00:55)"
+  },
+  "aprosys": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — action.aps (jukebox 2026-12-20 00:57)"
+  },
+  "composer-670-cdfm-cdfm67": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — amnesia_credits.c67 (jukebox 2026-12-20 00:59)"
+  },
+  "dave-lowe-Dave Lowe": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — afterburner.dl (jukebox 2026-12-20 01:01)"
+  },
+  "deflemask-DevEd": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — 7_grand_cop.dmf (jukebox 2026-12-20 01:04)"
+  },
+  "delta-music-2": {
+    "faults": [
+      "wrong-patterns"
+    ],
+    "status": "",
+    "patternQuality": "incorrect",
+    "notes": "Incorrect Pattern Data — anthrox_intro.dm2 · (jukebox 2026-12-20 01:05)"
+  },
+  "ems-ems": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — ballade.song.ems (jukebox 2026-12-20 01:08)"
+  },
+  "furnace-opz": {
+    "faults": [],
+    "status": "works",
+    "patternQuality": "",
+    "notes": "Good — '90 lost media.fur (jukebox 2026-12-20 01:11)"
   }
 }

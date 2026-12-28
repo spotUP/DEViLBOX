@@ -64,11 +64,11 @@ Most audio debug tools require the AudioContext to be running. Click anywhere in
 
 ## Agent control for users (hosted page and desktop app)
 
-Separate from the developer relay above. The agent starts the helper, `npx tsx server/src/mcp/helper.ts`, as its MCP server. The helper listens on `127.0.0.1:4013`, and the page dials it only while Settings, AI Help, "Let an AI agent control DEViLBOX" is on.
+Separate from the developer relay above. The agent starts the helper, `npx tsx server/src/mcp/helper.ts`, as its MCP server. The helper listens on `127.0.0.1:4013`, and the page dials it only while "Let an AI agent control DEViLBOX" is on. The switch is in the AI side panel (menu, AI Assistant, or Ctrl+L), part Agent Control.
 
-1. Switch agent control on in Settings.
-2. Tell the agent to call `start_pairing` and type its code in Settings. This is needed once.
-3. The top bar says which agent is in control; Disconnect ends it.
+1. Switch agent control on in the side panel, part Agent Control.
+2. Tell the agent to call `start_pairing` and type its code there. This is needed once.
+3. While an agent is connected the side panel says "Agent in control" with Disconnect at its top. With the panel closed the top bar shows a small Agent sign; a click on it opens the panel. In fullscreen the sign holds Disconnect itself.
 
 Only the tools in `src/lib/agentControl/agentTools.ts` work there. Scripts, commands by name and files by path are blocked, and a new tool stays blocked until it is added to that list. To try a local build, start the helper with `DEVILBOX_HELPER_LOCAL_PAGE=http://localhost:5174`. Threats and answers: `thoughts/shared/plans/2026-12-22-agent-control-switch.md`.
 
@@ -90,7 +90,7 @@ lsof -nP -iTCP:4003 -sTCP:LISTEN
 # 2. Check all connections on 4003
 lsof -nP -iTCP:4003
 # Should show:
-#   - Express LISTENING on *:4003
+#   - Express LISTENING on 127.0.0.1:4003 (loopback only; pages from another origin or machine are refused)
 #   - Browser ESTABLISHED connection (Chrome/Firefox process)
 #   - MCP subprocess ESTABLISHED connection (node process from mcp/index.ts)
 

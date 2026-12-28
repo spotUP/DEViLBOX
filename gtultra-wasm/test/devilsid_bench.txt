@@ -1,0 +1,4 @@
+SID3     clock 960000: 6ch dry 0.072 | 6ch 1 filt 0.092 | 6ch 1 filt+dist 0.117 | 6ch 4 filt+dist 0.185 | 1ch 1 filt 0.044 (cpu s per audio s)
+DevilSID clock 960000: 6ch dry 0.066 | 6ch 1 filt 0.090 | 6ch 1 filt+dist 0.120 | 6ch 4 filt+dist 0.189 | 1ch 1 filt 0.039 (cpu s per audio s)
+SID3     clock 240000: 6ch dry 0.017 | 6ch 1 filt 0.022 | 6ch 1 filt+dist 0.028 | 6ch 4 filt+dist 0.043 | 1ch 1 filt 0.010 (cpu s per audio s)
+DevilSID clock 240000: 6ch dry 0.016 | 6ch 1 filt 0.022 | 6ch 1 filt+dist 0.030 | 6ch 4 filt+dist 0.045 | 1ch 1 filt 0.009 (cpu s per audio s)
