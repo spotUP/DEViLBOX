@@ -18,11 +18,25 @@ static const struct { ur_u8 pad, note, velocity, length, bars; unsigned short ro
   {18, 58, 90, 2, 1, 0x2020}, {18, 62, 90, 2, 1, 0x2020}, {18, 65, 90, 2, 1, 0x2020},
 };
 
+/* The controls of the keypad, in its order. */
+static const struct { const char *name; ur_u8 id, step; } knobs[] = {
+  {"Tempo (1/100 BPM)", UR_MASTER_TEMPO, 100}, {"Volume", UR_MASTER_VOLUME, 8},
+  {"Delay Time", UR_MASTER_DELAY_TIME, 8}, {"Delay Feedback", UR_MASTER_DELAY_FEEDBACK, 8},
+  {"Reverb Size", UR_MASTER_REVERB_SIZE, 8}, {"Reverb Colour", UR_MASTER_REVERB_COLOUR, 8},
+  {"Distortion Drive", UR_MASTER_DISTORTION_DRIVE, 8}, {"Distortion Colour", UR_MASTER_DISTORTION_COLOUR, 8},
+  {"Chorus Rate", UR_MASTER_CHORUS_RATE, 8}, {"Chorus Feedback", UR_MASTER_CHORUS_FEEDBACK, 8},
+  {"Filter Cutoff", UR_MASTER_FILTER_CUTOFF, 8}, {"Filter Resonance", UR_MASTER_FILTER_RESONANCE, 8},
+  {"Compressor Drive", UR_MASTER_COMPRESSOR_DRIVE, 8}, {"Compressor Speed", UR_MASTER_COMPRESSOR_SPEED, 8},
+  {"Phaser Rate", UR_MASTER_PHASER_RATE, 8}, {"Phaser Feedback", UR_MASTER_PHASER_FEEDBACK, 8},
+};
+enum { KNOBS = sizeof knobs / sizeof *knobs, BUILT_IN = sizeof song / sizeof *song };
+
 static ur_u32 r16(const ur_u8 *at) { return (ur_u32)at[0] << 8 | at[1]; }
 static ur_u32 r32(const ur_u8 *at) { return r16(at) << 16 | r16(at + 2); }
 
 /* The file, big endian: "URTK", controls (u16), sounds (u16); a control is block, index, id, 0 (bytes) and its value (i32); a sound is
- * number (u16), rate (u16), frames (u32) and its 8-bit samples, filled up to a multiple of 4. */
+ * number (u16), rate (u16), frames (u32) and its 8-bit samples, filled up to a multiple of 4. A song may follow: "SONG", bars (u16),
+ * lanes (u16); a lane is pad, note, velocity, length (bytes, as in `song`) and for each bar its rows (u16, bit 15 = the first). */
 static int load(tg_play *t, const ur_u8 *file, ur_u32 length) {
   ur_kit *k = &t->kit;
   ur_u32 at = 8, i, n, frames;
@@ -41,6 +55,14 @@ static int load(tg_play *t, const ur_u8 *file, ur_u32 length) {
     at += 8 + ((frames + 3) & ~3u);
     if (at > length) return 0;
   }
+  t->bars = SONG_BARS;
+  t->lane_count = BUILT_IN;
+  if (length - at < 8 || r32(file + at) != 0x534F4E47) return 1;
+  t->bars = (int)r16(file + at + 4);
+  t->lane_count = (int)r16(file + at + 6);
+  t->lanes = file + (at += 8);
+  if (!t->bars || t->lane_count > TG_LANES || (ur_u32)t->lane_count * (4 + 2 * (ur_u32)t->bars) > length - at) return 0;
+  for (i = 0; i < (ur_u32)t->lane_count; i++, at += 4 + 2 * (ur_u32)t->bars) if (file[at] >= UR_PADS || file[at + 1] > 127) return 0;
   return 1;
 }
 
@@ -79,6 +101,16 @@ static void set_effects(tg_play *t, int effects) {
   run_effects(t);
 }
 
+const char *tg_knob(const tg_play *t, int *value) {
+  *value = t->kit.master[knobs[t->knob].id];
+  return knobs[t->knob].name;
+}
+
+static void turn(tg_play *t, int up) {
+  const int step = knobs[t->knob].step, value = t->kit.master[knobs[t->knob].id];
+  ur_set(&t->kit, UR_BLOCK_MASTER, 0, knobs[t->knob].id, up ? (value / step + 1) * step : value ? (value - 1) / step * step : 0); /* it keeps to the range */
+}
+
 static int key(tg_play *t, int raw) {
   ur_kit *k = &t->kit;
   const int key = raw & 127, pad = pad_of(key);
@@ -92,10 +124,17 @@ static int key(tg_play *t, int raw) {
     case 0x57: set_effects(t, 0); return 1;                       /* F8 */
     case 0x58:                                                    /* F9 */
       t->song = !t->song;
-      t->row = t->wait = 0;
+      t->row = t->bar ? (t->bar - 1) * ROWS : 0;
+      t->wait = t->carry = 0;
+      memset(t->held, 0, sizeof t->held);
       if (!t->song) ur_song_stop(k);
       return 1;
     case 0x59: return 1;                                          /* F10 */
+    case 0x3E: t->knob = (t->knob + KNOBS - 1) % KNOBS; return 0; /* keypad 8, 2: the control before, after; 4, 6: turn it down, up */
+    case 0x1E: t->knob = (t->knob + 1) % KNOBS; return 0;
+    case 0x2D: turn(t, 0); return 0;
+    case 0x2F: turn(t, 1); return 0;
+    case 0x0F: t->bar = (t->bar + 1) % (t->bars + 1); return 0;   /* keypad 0: bar 1 alone, 2, ..., the whole song */
     case 0x5F:                                                    /* Help: the overload rule off or on */
       t->keep = !t->keep;
       t->stopped = t->window = 0;
@@ -165,34 +204,54 @@ void tg_load(tg_play *t, ur_u32 took, ur_u32 whole) {
   run_effects(t);
 }
 
-static int plays(int lane, int row) { return song[lane].bars >> (SONG_BARS - 1 - row / ROWS) & 1 && song[lane].rows >> (ROWS - 1 - row % ROWS) & 1; }
+/* Lane `i`: its pad, note, velocity and length, or 0 when it does not play on this row. */
+static int plays(const tg_play *t, int i, int row, ur_u8 to[4]) {
+  const int bar = row / ROWS, bit = ROWS - 1 - row % ROWS;
+  if (t->lanes) {
+    const ur_u8 *at = t->lanes + i * (4 + 2 * t->bars);
+    memcpy(to, at, 4);
+    return r16(at + 4 + 2 * bar) >> bit & 1;
+  }
+  to[0] = song[i].pad; to[1] = song[i].note; to[2] = song[i].velocity; to[3] = song[i].length;
+  return song[i].bars >> (SONG_BARS - 1 - bar) & 1 && song[i].rows >> bit & 1;
+}
 
+/* The row that is due, and how long it lasts: a multiple of 4 samples, what is left over goes to the next. */
 static void go_song(tg_play *t) {
   ur_kit *k = &t->kit;
-  const int total = ROWS * SONG_BARS, lanes = (int)(sizeof song / sizeof *song);
+  const ur_u32 tempo = (ur_u32)k->master[UR_MASTER_TEMPO];
+  ur_u8 lane[4];
   int i;
-  if (t->wait--) return;
-  t->wait = ROW_BLOCKS - 1;
-  ur_clock(k, (ur_beats)(t->row % ROWS) * (UR_BEAT / 4), TEMPO, ROWS / 4, t->row % 4 == 0);
-  for (i = 0; i < lanes; i++)
-    if (song[i].length && plays(i, (t->row + total - song[i].length) % total)) ur_key_off(k, song[i].pad, song[i].note);
-  for (i = 0; i < lanes; i++) if (plays(i, t->row)) {
-    if (song[i].note) ur_song_key_on(k, song[i].pad, song[i].note, song[i].velocity);
-    else ur_song_on(k, song[i].pad, song[i].velocity);
+  t->carry += ROW_BLOCKS * TG_BLOCK * TEMPO;
+  t->wait = t->carry / (tempo * 4) * 4;
+  t->carry -= t->wait * tempo;
+  ur_clock(k, (ur_beats)(t->row % ROWS) * (UR_BEAT / 4), (int)tempo, ROWS / 4, t->row % 4 == 0);
+  for (i = 0; i < t->lane_count; i++) if (t->held[i] && !--t->held[i]) {
+    (void)plays(t, i, t->row, lane);
+    ur_key_off(k, lane[0], lane[1]);
   }
-  t->row = (t->row + 1) % total;
+  for (i = 0; i < t->lane_count; i++) if (plays(t, i, t->row, lane)) {
+    if (lane[1]) ur_song_key_on(k, lane[0], lane[1], lane[2]);
+    else ur_song_on(k, lane[0], lane[2]);
+    t->held[i] = lane[1] ? lane[3] : 0;
+  }
+  t->row = (t->row + 1) % (ROWS * t->bars);
+  if (t->bar && t->row % ROWS == 0) t->row = (t->bar - 1) * ROWS;
 }
 
 void tg_block(tg_play *t, ur_u8 *out) {
   ur_kit *k = &t->kit;
   ur_u32 at, c, n, line;
-  if (t->song) go_song(t);
   for (at = 0; at < TG_BLOCK; at += n) { /* the core stops early where a loop or a slice ends, so ask again for the rest */
     const ur_u8 *from;
-    k->block = (int)(TG_BLOCK - at);
-    line = (TG_BLOCK - at + 15) & ~15u;
+    n = TG_BLOCK - at;
+    if (t->song && !t->wait) go_song(t);
+    if (t->song && t->wait < n) n = t->wait; /* a row may start inside a block */
+    k->block = (int)n;
+    line = (n + 15) & ~15u;
     from = k->ram + ur_render(k);
     n = (ur_u32)k->made;
+    if (t->song) t->wait -= n;
     for (c = 0; c < TG_CHANNELS; c++) memcpy(out + c * TG_BLOCK + at, from + c * line, n);
   }
   k->block = TG_BLOCK;

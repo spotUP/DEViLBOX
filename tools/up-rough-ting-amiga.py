@@ -80,6 +80,15 @@ def kit():
     return data
 
 
+def with_song(data):
+    """The kit with the song of tg_play.c behind it, as a kit file carries a song of its own."""
+    source = open(os.path.join(HERE, "tg_play.c")).read()
+    lanes = [[int(n, 0) for n in lane.split(",")] for lane in re.findall(r"\{([^{}]*)\}", re.search(r"\} song\[\] = \{(.*?)\n\};", source, re.S).group(1))]
+    bars = int(re.search(r"SONG_BARS = (\d+)", source).group(1))
+    song = b"".join(struct.pack(">4B", *lane[:4]) + b"".join(struct.pack(">H", lane[5] if lane[4] >> bars - 1 - b & 1 else 0) for b in range(bars)) for lane in lanes)
+    return data + struct.pack(">4sHH", b"SONG", bars, len(lanes)) + song
+
+
 # --- the disk ---
 
 
@@ -267,6 +276,8 @@ def script():
     then(10, *range(0x50, 0x57))         # all seven
     then(6, *[0x4F] * 4, *[0x4D] * 6)
     then(6, 0x58), then(4, 0x45, 0x59)
+    then(20, 0x58, *[0x2F] * 6, 0x0F), then(30, 0x2D)  # the song faster, so its rows start inside blocks, and its first bar alone
+    then(12, 0x1E, *[0x2D] * 9, 0x1E, 0x2F, 0x50), then(12, *[0x3E] * 3, 0x2D), then(4, 0x57, *[0x0F] * 4, 0x45)  # softer, Delay with its time, Phaser Feedback
     then(6, 0x20, 0xA0), then(6, 0x20, 0xA0)  # a loop on and off again: main() wants no voice on the screen after it
     return keys, at
 
@@ -364,6 +375,7 @@ require(%r)().then((m) => {
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--kit", help="only write the kit file here; needs no compiler")
+    p.add_argument("--song-kit", help="only write the kit here with the song in the file, for KIT of the program beside the system")
     p.add_argument("--work", help="folder for what is built on the way")
     p.add_argument("--adf", help="write the disk here")
     p.add_argument("--program", help="write the program for a drawer here, with its icon")
@@ -373,6 +385,9 @@ def main():
     a = p.parse_args()
     if a.kit:
         open(a.kit, "wb").write(kit())
+        return
+    if a.song_kit:
+        open(a.song_kit, "wb").write(with_song(kit()))
         return
     if not a.work:
         p.error("--work is needed")
@@ -396,6 +411,9 @@ def main():
         sys.exit("FAIL: a loop that is switched off counts as a sounding voice")
     if not any(ours):
         sys.exit("FAIL: silence")
+    if from_disk(a.work, cli, disk, with_song(data))[0] != ours:
+        sys.exit("FAIL: the song out of the kit file does not sound as the same song built in")
+    print("PASS: the song out of the kit file makes the bytes of the same song built in")
     if a.multitask:
         beside = from_disk(a.work, cli, multitask(os.path.join(a.work, "multitask"), data, a.multitask), data)
         if beside[:3] != (ours, fixed, loaded):

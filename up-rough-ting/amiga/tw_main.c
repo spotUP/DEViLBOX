@@ -19,8 +19,8 @@
 #include "tg_play.h"
 
 #define NAME "T:UpRoughTing-Result.txt"
-#define TEMPLATE "EFFECTS/K,VOICES/K/N,SENT/K/N,SECONDS/K/N,SONG/S,AHEAD/K/N,KEEP/S,PRIORITY/K/N"
-enum { ARENA = 0x200000, STACK = 0x10000, MOST = 8, CHIP = MOST * TG_CHANNELS * TG_BLOCK, QUEUE = 32, SETTLE = 8, LETTERS = 2048, ROWS = 16, COLUMNS = 76 };
+#define TEMPLATE "EFFECTS/K,VOICES/K/N,SENT/K/N,SECONDS/K/N,SONG/S,AHEAD/K/N,KEEP/S,PRIORITY/K/N,KIT/K"
+enum { ARENA = 0x200000, STACK = 0x10000, MOST = 8, CHIP = MOST * TG_CHANNELS * TG_BLOCK, QUEUE = 32, SETTLE = 8, LETTERS = 2048, ROWS = 18, COLUMNS = 76 };
 enum { PRECEDENCE = -50 }; /* what the ROM Kernel Manual names for music: a program that asks higher gets the channels */
 enum { D0, D1, D2, D3, A0, A1, A2, A3 };
 
@@ -60,6 +60,8 @@ ur_u32 tw_swap(void *function, void *argument, ur_u8 *lower, ur_u8 *upper);
 #define Open(name, mode) CALL(DOSBase, -30, P(D1)(name), P(D2)(mode))
 #define Close(file) CALL(DOSBase, -36, P(D1)(file))
 #define Write(file, from, length) CALL(DOSBase, -48, P(D1)(file), P(D2)(from), P(D3)(length))
+#define Read(file, to, length) CALL(DOSBase, -42, P(D1)(file), P(D2)(to), P(D3)(length))
+#define Seek(file, at, from) ((int)CALL(DOSBase, -66, P(D1)(file), P(D2)(at), P(D3)(from)))
 #define Delay(ticks) CALL(DOSBase, -198, P(D1)(ticks))
 #define CreateNewProc(tags) ((void *)CALL(DOSBase, -498, P(D1)(tags)))
 #define ReadArgs(pattern, values, more) ((void *)CALL(DOSBase, -798, P(D1)(pattern), P(D2)(values), P(D3)(more)))
@@ -191,9 +193,13 @@ static char *figures(char *to) {
   static const char *const names[] = {"Delay ", "Reverb ", "Distortion ", "Chorus ", "Filter ", "Compressor ", "Phaser "};
   const ur_u32 average = blocks ? sum * 1000 / (blocks * step) : 0, high = highest * 1000 / step, wall = (now() - since) / 1000;
   const ur_u32 spare = !measured || !wall || busy / wall > 1000 ? 0 : 1000 - busy / wall;
-  int i;
+  const char *name;
+  int i, value;
   ADD(to, "Voices sounding %ld, test voices %ld, sent to the effect %ld, song %s\n", (ur_u32)tg_sounding(&play), (ur_u32)play.voices,
       (ur_u32)(play.sent < play.voices ? play.sent : play.voices), (ur_u32)(play.song ? "plays" : "off"));
+  name = tg_knob(&play, &value);
+  ADD(to, "Song at %ld.%02ld BPM, %s", (ur_u32)play.kit.master[UR_MASTER_TEMPO] / 100, (ur_u32)play.kit.master[UR_MASTER_TEMPO] % 100, (ur_u32)(play.bar ? "only bar" : "all bars,"));
+  ADD(to, " %ld of %ld. Control: %s %ld\n", (ur_u32)(play.bar ? play.bar : play.bars), (ur_u32)play.bars, (ur_u32)name, (ur_u32)value);
   ADD(to, "Effects: %s", (ur_u32)(play.effects ? "" : "none"));
   for (i = 0; i < 7; i++) if (play.effects >> i & 1) ADD(to, "%s", (ur_u32)names[i]);
   ADD(to, "\nStopped for overload now: %s", (ur_u32)(play.keep ? "the rule is off (Help)" : play.stopped ? "" : "none"));
@@ -217,6 +223,7 @@ static char *figures(char *to) {
 static void show(struct Window *w) {
   static const char keys[] = "\nArrow up, down: test voices. Arrow right, left: of them sent to the effect\n"
     "F1 Delay  F2 Reverb  F3 Distortion  F4 Chorus  F5 Filter  F6 Compressor\nF7 Phaser  F8 all effects off  F9 song  F10 measure anew  Help overload rule\n"
+    "Keypad 8, 2: choose a control. Keypad 4, 6: turn it. Keypad 0: loop one bar\n"
     "Pads: the key rows from 1, Q, A and Z are the groups A, B, C and D\nPads of C and D are loops: the same key stops them\n"
     "Del: silence. Esc or the close gadget: end";
   struct RastPort *rp = w->RPort;
@@ -303,7 +310,7 @@ static const char *run(struct Window *w, ur_u32 seconds, ur_u32 *ran) {
       const int code = m->Code, again = m->Qualifier & IEQUALIFIER_REPEAT;
       ReplyMsg(m);
       if (class == IDCMP_CLOSEWINDOW || (class == IDCMP_RAWKEY && code == 0x45)) return 0;
-      if (class == IDCMP_RAWKEY && !again) tg_press((code & 127) == 0x46 ? code - 1 : code); /* Del is silence, as from a drawer */
+      if (class == IDCMP_RAWKEY && (!again || code == 0x2D || code == 0x2F)) tg_press((code & 127) == 0x46 ? code - 1 : code); /* Del is silence, as from a drawer */
     }
     while (CheckIO(&io[n][TG_CHANNELS - 1])) { /* block n has played, the others sound or wait: there is their time for the next */
       for (c = 0, sent[n] = 0; c < TG_CHANNELS; c++) sent[n] |= WaitIO(&io[n][c]) != 0; /* here: one of them failed */
@@ -331,6 +338,21 @@ static const char *run(struct Window *w, ur_u32 seconds, ur_u32 *ran) {
 
 static int count(const ur_u32 *given, int most) { return !given ? 0 : *given > (ur_u32)most ? most : (int)*given; }
 
+/* The kit file of the shell's KIT. -> its memory, `length` long, or 0 */
+static ur_u8 *read_kit(const char *name, ur_u32 *length) {
+  const ur_u32 file = Open(name, MODE_OLDFILE);
+  ur_u8 *at = 0;
+  int size = 0;
+  if (!file) return 0;
+  if (Seek(file, 0, OFFSET_END) >= 0 && (size = Seek(file, 0, OFFSET_BEGINNING)) > 0 && (at = AllocMem(size, MEMF_PUBLIC)) && Read(file, at, size) != (ur_u32)size) {
+    FreeMem(at, size);
+    at = 0;
+  }
+  Close(file);
+  *length = (ur_u32)size;
+  return at;
+}
+
 static const char *session(visit *v) {
   static ur_u8 all[] = {15};
   static char text[LETTERS];
@@ -339,7 +361,9 @@ static const char *session(visit *v) {
   const ur_u32 tags[] = {WA_Title, (ur_u32)"Up Rough Ting", WA_InnerWidth, COLUMNS * font->tf_XSize + 8u, WA_InnerHeight, ROWS * font->tf_YSize + 4u,
     WA_IDCMP, IDCMP_RAWKEY | IDCMP_CLOSEWINDOW, WA_Flags, WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_CLOSEGADGET | WFLG_ACTIVATE | WFLG_NOCAREREFRESH, TAG_END};
   const ur_u32 child[] = {NP_Entry, (ur_u32)draw, NP_Name, (ur_u32)"Up Rough Ting window", NP_Priority, 0, NP_StackSize, 4 * LETTERS, TAG_END};
-  ur_u32 arg[8] = {0}, ran = 0, file;
+  ur_u32 arg[9] = {0}, ran = 0, file, length = tg_kit_length;
+  const ur_u8 *kit = v->file;
+  ur_u8 *own = 0;
   struct Task *me = FindTask(0);
   struct Window *w;
   const char *why, *s;
@@ -347,8 +371,10 @@ static const char *session(visit *v) {
   void *args = 0;
   int i, b, c, before;
   if (v->shell && !(args = ReadArgs(TEMPLATE, arg, 0))) return "THE ARGUMENTS ARE NOT UNDERSTOOD. THEY ARE " TEMPLATE;
-  why = "THE KIT DOES NOT FIT IN MEMORY";
-  if (!tg_setup(v->arena, v->file, tg_kit_length)) goto out;
+  why = "THE KIT FILE CANNOT BE READ";
+  if (arg[8] && !(kit = own = read_kit((const char *)arg[8], &length))) goto out;
+  why = "THIS IS NO KIT, OR IT DOES NOT FIT IN MEMORY";
+  if (!tg_setup(v->arena, kit, length)) goto out;
   if (arg[5]) ahead = count((const ur_u32 *)arg[5], MOST) < 2 ? 2 : count((const ur_u32 *)arg[5], MOST);
   if (arg[7]) priority = count((const ur_u32 *)arg[7], 30);
   header = play.kit.ram + play.kit.base; /* the song header the kit has made, see amiga-hybrid/amiga/hy_amiga.s */
@@ -412,6 +438,7 @@ static const char *session(visit *v) {
     if (v->shell) PutStr(text);
   }
 out:
+  if (own) FreeMem(own, length);
   if (args) FreeArgs(args);
   return why;
 }

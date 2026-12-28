@@ -100,7 +100,7 @@ int tg_setup(ur_u8 *arena, const ur_u8 *file, ur_u32 length) {
 static void put(ur_u8 *chip, int row, int column, const char *text) {
   int i;
   for (; *text; text++, column++) {
-    const int c = *text >= 32 && *text <= 96 ? *text - 32 : 0;
+    const int c = *text >= 'a' && *text <= 'z' ? *text - 64 : *text >= 32 && *text <= 96 ? *text - 32 : 0; /* the font has capitals only */
     for (i = 0; i < 8; i++) chip[SCREEN + (row * 8 + i) * WIDTH + column] = screen_font[c * 8 + i];
   }
 }
@@ -122,12 +122,13 @@ static ur_u32 tenths(ur_u32 raster, ur_u32 count) { return count ? raster * 2000
 
 static void picture(ur_u8 *chip) {
   static const char *const text[] = {
-    "UP ROUGH TING ON THE AMIGA: ENGINE TEST", "", "VOICES SOUNDING", "TEST VOICES", "SENT TO THE EFFECT", "SONG", "EFFECTS", "STOPPED FOR OVERLOAD",
+    "UP ROUGH TING ON THE AMIGA", "", "VOICES SOUNDING", "TEST VOICES", "SENT TO THE EFFECT", "SONG", "EFFECTS", "STOPPED FOR OVERLOAD",
     "CPU LOAD OF A BLOCK          AVERAGE        %     HIGHEST        %", "MISSED BLOCKS", "BLOCKS MEASURED", "",
     "ARROW UP, DOWN      MORE, FEWER TEST VOICES", "ARROW RIGHT, LEFT   MORE, FEWER OF THEM GO TO THE EFFECT",
     "F1 DELAY   F2 REVERB   F3 DISTORTION   F4 CHORUS   F5 FILTER   F6 COMPRESSOR",
     "F7 PHASER  F8 ALL EFFECTS OFF   F9 SONG   F10 MEASURE ANEW   ESC SILENCE", "",
     "PADS: THE KEY ROWS FROM 1, Q, A AND Z ARE THE GROUPS A, B, C AND D", "PADS OF C AND D ARE LOOPS: THE SAME KEY STOPS THEM",
+    "KEYPAD 8, 2: CHOOSE A CONTROL   4, 6: TURN IT   0: LOOP ONE BAR",
   };
   int i;
   memset(chip + SCREEN, 0, 256 * WIDTH);
@@ -139,8 +140,14 @@ void tg_show(ur_u8 *chip) {
   const int state = tg_quiet();
   const ur_u32 s = sum, n = blocks, h = highest, m = tg_state[1] - missed;
   const int voices = tg_sounding(&play);
-  int i, column = 23;
+  int i, column = 23, value;
+  const char *const knob = tg_knob(&play, &value);
   tg_loud(state);
+  put(chip, 12, 2, "CONTROL                                           SONG, BAR    OF     (0: ALL)");
+  put(chip, 12, 23, knob);
+  number(chip, 12, 42, (ur_u32)value, 5, 0);
+  number(chip, 12, 61, (ur_u32)play.bar, 3, 0);
+  number(chip, 12, 68, (ur_u32)play.bars, 3, 0);
   number(chip, 3, 23, (ur_u32)voices, 2, 0);
   number(chip, 4, 23, (ur_u32)play.voices, 2, 0);
   number(chip, 5, 23, (ur_u32)(play.sent < play.voices ? play.sent : play.voices), 2, 0);
@@ -176,7 +183,7 @@ static void fail(const char *text) {
   CUSTOM(0x09A) = 0x7FFF;
   CUSTOM(0x096) = 0x7FFF;
   memset(chip + SCREEN, 0, 256 * WIDTH);
-  put(chip, 1, 2, "UP ROUGH TING ON THE AMIGA: ENGINE TEST");
+  put(chip, 1, 2, "UP ROUGH TING ON THE AMIGA");
   put(chip, 4, 2, text);
   screen_on(chip);
   for (;;) {}
