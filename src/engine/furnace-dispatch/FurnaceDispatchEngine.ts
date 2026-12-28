@@ -7,6 +7,7 @@
  * - Oscilloscope data reception for visualization
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getNativeContext, getDevilboxAudioContext } from '@utils/audio-context';
 import { FurnaceEffectRouter } from './FurnaceEffectRouter';
 import { collectIns2Uploads } from './ins2Uploads';
@@ -1068,6 +1069,9 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       this.initialized = true;
     } catch (err) {
       console.error('[FurnaceDispatch] Init failed:', err);
+      // The next init() builds a new node
+      endWorklet(this.workletNode);
+      this.workletNode = null;
       throw err;
     } finally {
       this.initializing = false;
@@ -1102,8 +1106,8 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       let workletModuleLoaded = false;
       try {
         // The shared per-voice audio stream the worklet streams its scopes through.
-        await context.audioWorklet.addModule(`${baseUrl}worklets/channel-stream.js`).catch(() => { /* already loaded */ });
-        await context.audioWorklet.addModule(`${baseUrl}furnace-dispatch/FurnaceDispatch.worklet.js${cacheBuster}`);
+        await addWorkletModule(context, `${baseUrl}worklets/channel-stream.js`);
+        await addWorkletModule(context, `${baseUrl}furnace-dispatch/FurnaceDispatch.worklet.js${cacheBuster}`);
         console.log('[FurnaceDispatch] ensureModuleLoaded: worklet module added');
         workletModuleLoaded = true;
       } catch (e: unknown) {

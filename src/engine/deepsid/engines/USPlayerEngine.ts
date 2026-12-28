@@ -13,6 +13,7 @@
  * What the player offers and what is wired: thoughts/shared/research/usplayer-wiring-2026-12-25.md
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
 import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
 import { getUSBTransportKind } from '@lib/sid/USBSIDPico';
@@ -142,7 +143,7 @@ function loadProcessor(ctx: BaseAudioContext, source: string): Promise<void> {
   let ready = processorReady.get(ctx);
   if (!ready) {
     const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
-    ready = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+    ready = addWorkletModule(ctx, url).finally(() => URL.revokeObjectURL(url));
     ready.catch(() => processorReady.delete(ctx)); // the next play tries again
     processorReady.set(ctx, ready);
   }

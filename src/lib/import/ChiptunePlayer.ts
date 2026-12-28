@@ -3,6 +3,7 @@
  * Loads worklet from public folder to avoid import.meta.url issues
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getDevilboxAudioContext } from '@utils/audio-context';
 import { getToneEngine } from '@/engine/ToneEngine';
 
@@ -108,7 +109,7 @@ export class ChiptunePlayer {
 
       // Load worklet from public folder (use BASE_URL for proper path in dev/prod)
       const baseUrl = import.meta.env.BASE_URL || '/';
-      await this.context.audioWorklet.addModule(`${baseUrl}chiptune3/chiptune3.worklet.js`);
+      await addWorkletModule(this.context, `${baseUrl}chiptune3/chiptune3.worklet.js`);
 
       if (this.disposed) {
         return;

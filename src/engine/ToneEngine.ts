@@ -71,7 +71,6 @@ function isAUBridgeSynthType(synthType: string | undefined): boolean {
 }
 
 import { reportSynthError } from '../stores/useSynthErrorStore';
-import { notify } from '../stores/useNotificationStore';
 import { SYNTH_REGISTRY } from './vstbridge/synth-registry';
 import { isPerChannelNativeSynthType, perChannelInstanceChannels } from './perChannelNativeSynths';
 import {
@@ -92,6 +91,8 @@ import { showRomDialogForInstrument } from '../stores/useRomDialogStore';
 import { BlepManager } from './blep/BlepManager';
 import { preloadTR909Resources } from './tr909/TR909Synth';
 import { SynthRegistry } from './registry/SynthRegistry';
+import { addWorkletModule } from './audio/loadOnce';
+import { awaitSynthStarts, hasFailedToStart, isLateSynth, isStartingSynth, isSynthTypeMissing, joinWhenReady, synthTypeToken, SYNTH_START_LIMIT_MS, type SynthStart } from './tone/lateSynths';
 import { VoiceAllocator } from './audio/VoiceAllocator';
 import { getSendBusManager } from './SendBusManager';
 import { MixerGroupBuses } from './MixerGroupBuses';
@@ -721,8 +722,7 @@ export class ToneEngine {
        also retries the load itself as a safety net. */
     try {
       const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-      (Tone.getContext().rawContext as AudioContext).audioWorklet
-        .addModule(`${base}worklets/nan-scrubber.worklet.js`)
+      addWorkletModule(Tone.getContext().rawContext as AudioContext, `${base}worklets/nan-scrubber.worklet.js`)
         .catch((e) => {
           console.warn('[ToneEngine] nan-scrubber worklet pre-load failed (dub bus will fallback):', e);
         });
@@ -1119,7 +1119,7 @@ export class ToneEngine {
             const baseUrl = import.meta.env.BASE_URL || '/';
             // Add module to native AudioContext (not standardized-audio-context wrapper)
             // toneCreateAudioWorkletNode throws InvalidStateError with rawContext
-            await nativeCtx.audioWorklet.addModule(`${baseUrl}ITFilter.worklet.js`);
+            await addWorkletModule(nativeCtx, `${baseUrl}ITFilter.worklet.js`);
 
             const binary = await fetchDSP();
             if (binary) {
@@ -1260,16 +1260,13 @@ export class ToneEngine {
     const generation = ++this.preloadGeneration;
 
     // First, ensure lazy-loaded synths are registered
-    const lazyLoadPromises = configs
-      .map(config => SynthRegistry.ensure(config.synthType))
-      .filter(Boolean);
-    if (lazyLoadPromises.length > 0) {
-      await Promise.all(lazyLoadPromises);
-      if (generation !== this.preloadGeneration) return; // Superseded
-    }
+    const deadline = Date.now() + SYNTH_START_LIMIT_MS;
+    const allConfigs = configs;
+    configs = await this.withLoadedSynthTypes(configs, deadline, usage);
+    if (generation !== this.preloadGeneration) return; // Superseded
 
     // Then, dispose any existing instruments to start fresh
-    configs.forEach((config) => {
+    allConfigs.forEach((config) => {
       // Every instance of the id: the shared -1 key and the per-channel keys.
       if (this.instancesOf(config.id).length > 0) {
         this.disposeInstrument(config.id);
@@ -1330,12 +1327,12 @@ export class ToneEngine {
     });
 
     // Create and wait for speech synths
-    const speechReadyPromises: Promise<void>[] = [];
+    const speechStarts: SynthStart[] = [];
     speechConfigs.forEach((config) => {
       for (const channel of this.instanceChannels(config, usage)) {
         const instrument = this.getInstrument(config.id, config, channel);
-        if ((instrument as any)?.ready) {
-          speechReadyPromises.push((instrument as any).ready());
+        if (instrument && (instrument as any).ready) {
+          speechStarts.push({ name: config.name, synth: instrument, ready: () => (instrument as any).ready() });
         }
       }
     });
@@ -1359,32 +1356,16 @@ export class ToneEngine {
     }
 
     // Wait for speech synths to render
-    if (speechReadyPromises.length > 0) {
-      try {
-        await Promise.all(speechReadyPromises);
-        if (generation !== this.preloadGeneration) return; // Superseded
-      } catch (error) {
-        console.error('[ToneEngine] Some speech synths failed to render:', error);
-      }
+    if (speechStarts.length > 0) {
+      await this.awaitStarts(speechStarts, deadline);
+      if (generation !== this.preloadGeneration) return; // Superseded
     }
 
     // Wait for ALL WASM-based synths to initialize their AudioWorklet
     // This includes: MAME synths, Buzzmachine, TB303, V2, DubSiren, etc.
     await this.awaitSynthsReady(configs.flatMap((config) =>
-      this.instancesOf(config.id).map((instrument): [string, unknown] => [config.name, instrument])));
+      this.instancesOf(config.id).map((instrument): [string, unknown] => [config.name, instrument])), configs, deadline);
     if (generation !== this.preloadGeneration) return; // Superseded
-
-    // Wait for all pending instrument effect chains to connect.
-    // Without this, DevilboxSynths (TB-303, TR-909, Synare) may have no
-    // audio routing when the first note triggers after import.
-    if (this.pendingEffectChains.size > 0) {
-      try {
-        await Promise.all(this.pendingEffectChains.values());
-        if (generation !== this.preloadGeneration) return; // Superseded
-      } catch (error) {
-        console.error('[ToneEngine] Some effect chains failed to build:', error);
-      }
-    }
 
     // Prime synths that ask to be primed — and never by playing a note.
     //
@@ -1437,7 +1418,7 @@ export class ToneEngine {
         // Every instance of a chip loads the same ROM files; read whichever exists.
         const synth = this.instancesOf(config.id)[0] as any;
         const chipDef = CHIP_SYNTH_DEFS[config.synthType || ''];
-        if (!synth || !chipDef?.romConfig || synth.engineFailed) continue;
+        if (!synth || !chipDef?.romConfig || synth.engineFailed || isStartingSynth(synth)) continue;
 
         const loaded = synth.romLoaded === true;
         const inst = instStore.instruments.find((i: any) => i.id === config.id);
@@ -1463,6 +1444,8 @@ export class ToneEngine {
    */
   public async ensureWASMSynthsReady(configs: InstrumentConfig[], usage?: ReadonlyMap<number, ReadonlySet<number>>): Promise<void> {
     configs = configs.map(keyVoiceConfig);
+    const deadline = Date.now() + SYNTH_START_LIMIT_MS;
+    this.dropFailedInstruments();
     // Any synth may have a ready promise, so no list of types here: a list missed MiniTone303, Braids, DX7 and more.
     // Samples are loaded by preloadInstruments.
     const wasmConfigs = configs.filter((c) => c.synthType && c.synthType !== 'Sampler' && c.synthType !== 'Player');
@@ -1487,9 +1470,8 @@ export class ToneEngine {
       return true;
     });
 
-    await Promise.allSettled(deduped.map((c) => SynthRegistry.ensure(c.synthType)));
     const waits: Array<[string, unknown]> = [];
-    for (const config of deduped) {
+    for (const config of await this.withLoadedSynthTypes(deduped, deadline, usage)) {
       // Create the instrument if it doesn't exist yet (per channel for the
       // per-channel native types, see preloadInstruments)
       // Called without usage, a per-channel synth already built per channel (preload) is ready as it is: a
@@ -1500,17 +1482,75 @@ export class ToneEngine {
         : this.instanceChannels(config, usage).map((channel) => this.getInstrument(config.id, config, channel));
       for (const instrument of instances) waits.push([config.name, instrument]);
     }
-    await this.awaitSynthsReady(waits);
+    await this.awaitSynthsReady(waits, deduped, deadline);
   }
 
-  /** Wait for each synth's own ready promise. One that fails is named to the user and holds back no other. */
-  private async awaitSynthsReady(synths: Array<[name: string, instrument: unknown]>): Promise<void> {
-    const results = await Promise.allSettled(synths.map(([, instrument]) =>
-      (instrument as { ensureInitialized?: () => Promise<void> } | null)?.ensureInitialized?.()));
-    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [{ name: synths[i][0], reason: r.reason }] : []));
-    if (failed.length === 0) return;
-    console.error('[ToneEngine] Some synths failed to initialize:', failed);
-    notify.error(`Could not start ${[...new Set(failed.map((f) => f.name))].join(', ')}: no sound from it. Press Play to try again.`);
+  /**
+   * Wait for each synth's own ready promise, then for the effect chains still being built (without its chain a native
+   * synth reaches no output). Nothing waits past `deadline`; what is not ready then joins later (lateSynths.ts).
+   */
+  private async awaitSynthsReady(synths: Array<[name: string, instrument: unknown]>, configs: InstrumentConfig[], deadline: number): Promise<void> {
+    type Initialized = { ensureInitialized?: () => Promise<void> };
+    await this.awaitStarts(synths.flatMap(([name, instrument]) => ((instrument as Initialized | null)?.ensureInitialized
+      ? [{ name, synth: instrument as object, ready: () => (instrument as Required<Initialized>).ensureInitialized() }] : [])), deadline);
+    if (this.pendingEffectChains.size === 0) return;
+    await this.awaitStarts([...this.pendingEffectChains].flatMap(([key, chain]) => {
+      const synth = this.instruments.get(key);
+      const name = configs.find((c) => c.id === instrumentIdFromKey(key))?.name;
+      return synth && name !== undefined ? [{ name, synth, ready: () => chain }] : [];
+    }), deadline);
+  }
+
+  private async awaitStarts(starts: SynthStart[], deadline: number): Promise<void> {
+    if (starts.length === 0) return;
+    const inUse = (synth: object): boolean => [...this.instruments.values()].some((instrument) => instrument === synth);
+    await awaitSynthStarts(starts.map((start) => ({ ...start, gone: () => !inUse(start.synth) })), deadline,
+      () => !this._nativeContext || this._nativeContext.state === 'running');
+  }
+
+  /**
+   * Load the code of synth types that come on demand. Returns the instruments that can be built now. A type that is not
+   * here at the deadline gets its instruments when it arrives, and they join the song then.
+   */
+  private async withLoadedSynthTypes(configs: InstrumentConfig[], deadline: number, usage?: ReadonlyMap<number, ReadonlySet<number>>): Promise<InstrumentConfig[]> {
+    const missing = [...new Set(configs.map((c) => c.synthType))].filter((type) => type && !SynthRegistry.has(type) && SynthRegistry.knows(type));
+    if (missing.length === 0) return configs;
+    const generation = this.preloadGeneration;
+    const arrived = new Set<string>();
+    let waiting = true;
+    const join = (type: string): void => {
+      if (generation !== this.preloadGeneration) return; // another song
+      for (const config of configs.filter((c) => c.synthType === type)) {
+        for (const channel of this.instanceChannels(config, usage)) {
+          const synth = this.getInstrument(config.id, config, channel) as (object & { ensureInitialized?: () => Promise<void> }) | null;
+          if (synth) joinWhenReady({ name: config.name, synth, ready: () => synth.ensureInitialized?.(), gone: () => generation !== this.preloadGeneration });
+        }
+      }
+    };
+    await awaitSynthStarts(missing.map((type) => ({
+      name: configs.filter((c) => c.synthType === type).map((c) => c.name).join(', '),
+      synth: synthTypeToken(type),
+      ready: async () => {
+        await SynthRegistry.ensure(type);
+        if (waiting) arrived.add(type);
+        else join(type);
+      },
+      gone: () => generation !== this.preloadGeneration,
+    })), deadline, () => true);
+    waiting = false;
+    return configs.filter((c) => !missing.includes(c.synthType) || arrived.has(c.synthType));
+  }
+
+  /** A synth whose load failed does not try again by itself: forget it, so that the next use builds a new one. */
+  private dropFailedInstruments(instrumentId?: number): void {
+    for (const [key, instrument] of [...this.instruments]) {
+      if (hasFailedToStart(instrument) && (instrumentId === undefined || instrumentIdFromKey(key) === instrumentId)) this.disposeInstrumentByKey(key);
+    }
+  }
+
+  /** A note of the song (it names its tracker channel; a key of the hand does not) for a synth that is not ready yet. */
+  private isSongNoteOfLateSynth(channelIndex: number | undefined, instrument: object): boolean {
+    return channelIndex !== undefined && channelIndex < ToneEngine.LIVE_VOICE_BASE_CHANNEL && isLateSynth(instrument);
   }
 
   /**
@@ -1520,6 +1560,7 @@ export class ToneEngine {
    */
   public async ensureInstrumentReady(config: InstrumentConfig): Promise<void> {
     config = keyVoiceConfig(config);
+    this.dropFailedInstruments(config.id);
     // Lazily-registered synths (all MAME chips) are invisible to the sync
     // SynthRegistry.get inside getInstrument until their loader has run —
     // without this await, a cold-created instrument silently falls back to a
@@ -3416,6 +3457,7 @@ export class ToneEngine {
       return;
     }
 
+    if (isSynthTypeMissing(config.synthType)) return;
     if (config.synthType === 'SuperCollider') {
       console.log('[SC:ToneEngine] triggerNoteAttack called — id:', instrumentId, 'note:', note, 'channelIndex:', channelIndex);
     }
@@ -3432,6 +3474,7 @@ export class ToneEngine {
       if (keyed && isWholeSongSynth(config.synthType)) keyOnWholeSongPlayer('This format', config.synthType);
       return;
     }
+    if (this.isSongNoteOfLateSynth(channelIndex, instrument)) return;
 
     // Sync the latest config into cached SC instances. The cached synth may have
     // been created with a stale (empty) config if the React prop hadn't updated yet
@@ -3749,7 +3792,7 @@ export class ToneEngine {
     channelIndex?: number
   ): void {
     this.triggerNoteRelease(instrumentId, note, time, config, channelIndex);
-    if (!isAUBridgeSynthType(config.synthType)) {
+    if (!isAUBridgeSynthType(config.synthType) && !isSynthTypeMissing(config.synthType)) {
       const instrument = this.getInstrument(instrumentId, config, channelIndex);
       if (instrument && !isDevilboxSynth(instrument)) cutToneNote(instrument, time);
     }
@@ -3774,8 +3817,10 @@ export class ToneEngine {
       return;
     }
     if (this.releaseAfterRetry(this.getInstrumentKey(instrumentId, channelIndex), note, (at) => this.triggerNoteRelease(instrumentId, note, at, config, channelIndex))) return;
+    if (isSynthTypeMissing(config.synthType)) return;
 
     const instrument = this.getInstrument(instrumentId, config, channelIndex);
+    if (instrument && this.isSongNoteOfLateSynth(channelIndex, instrument)) return; // its attack was left out too
 
     if (!instrument || !(instrument as any).triggerRelease) {
       // Special case: Sampler instruments created as Tone.Player (looped waves/wavetables)
@@ -4341,7 +4386,9 @@ export class ToneEngine {
       return;
     }
 
+    if (isSynthTypeMissing(config.synthType)) return;
     const instrument = this.getInstrument(instrumentId, config, channelIndex);
+    if (instrument && this.isSongNoteOfLateSynth(channelIndex, instrument)) return;
     if (!instrument) {
       if (ToneEngine.NOTE_DEBUG) {
         console.warn(`[NOTE] ✗ DROPPED (no instrument) id=${instrumentId} ${config.synthType} ${note} ch=${channelIndex}`);
@@ -6273,7 +6320,7 @@ export class ToneEngine {
       instrument = this.instruments.get(legacyKey);
     }
     
-    if (!instrument) return;
+    if (!instrument || this.isSongNoteOfLateSynth(channelIndex, instrument)) return;
 
     // DevilboxSynth (WASM): convert semitone offset to frequency and use setFrequency
     if (isDevilboxSynth(instrument)) {
@@ -6357,7 +6404,7 @@ export class ToneEngine {
       instrument = this.instruments.get(legacyKey);
     }
     
-    if (!instrument) return;
+    if (!instrument || this.isSongNoteOfLateSynth(channelIndex, instrument)) return;
 
     // Read now: by the time a waiting bend runs, the next row's note may be recorded already.
     const noteHz = channelIndex === undefined ? 0 : this.getChannelLastNoteFrequency(channelIndex);

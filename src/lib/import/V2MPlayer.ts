@@ -5,6 +5,7 @@
  * This player uses the jgilje v2m-player WASM module.
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getDevilboxAudioContext } from '@utils/audio-context';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { getToneEngine } from '@/engine/ToneEngine';
@@ -91,7 +92,7 @@ export class V2MPlayer {
       ]);
 
       // Load worklet
-      await this.context.audioWorklet.addModule(`${baseUrl}V2MPlayer.worklet.js${cacheBuster}`);
+      await addWorkletModule(this.context, `${baseUrl}V2MPlayer.worklet.js${cacheBuster}`);
 
       this.processNode = new AudioWorkletNode(this.context, 'v2m-player-processor', {
         numberOfInputs: 0,

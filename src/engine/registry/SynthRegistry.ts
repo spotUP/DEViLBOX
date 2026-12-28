@@ -70,6 +70,10 @@ export class SynthRegistry {
           this.loadingPromises.set(lid, promise);
         }
       }
+      // A failed load is forgotten, so the next call loads again
+      promise.catch(() => {
+        for (const [lid, loading] of [...this.loadingPromises]) if (loading === promise) this.loadingPromises.delete(lid);
+      });
     }
 
     await promise;

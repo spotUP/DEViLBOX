@@ -5,6 +5,7 @@
  * main-thread API for the tracker UI to interact with the engine.
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { holdMasterAwake, wakeMaster } from '@engine/audio/masterIdle';
@@ -140,13 +141,11 @@ export class GTUltraEngine {
     // Load worklet module (once per context)
     if (!workletLoaded.has(this.context)) {
       // Shared per-voice stream (oscilloscopes, channel meters), before the engine's own worklet
-      await this.context.audioWorklet.addModule(`${baseUrl}worklets/channel-stream.js`);
+      await addWorkletModule(this.context, `${baseUrl}worklets/channel-stream.js`);
       // Isolation slots: slot state (channel-outputs.js) and the stem router (sidVoiceRoute)
-      await this.context.audioWorklet.addModule(`${baseUrl}worklets/channel-outputs.js`);
-      await this.context.audioWorklet.addModule(`${baseUrl}deepsid/SIDVoiceRouter.worklet.js`);
-      await this.context.audioWorklet.addModule(
-        `${baseUrl}gtultra/GTUltra.worklet.js${CACHE_BUST}`
-      );
+      await addWorkletModule(this.context, `${baseUrl}worklets/channel-outputs.js`);
+      await addWorkletModule(this.context, `${baseUrl}deepsid/SIDVoiceRouter.worklet.js`);
+      await addWorkletModule(this.context, `${baseUrl}gtultra/GTUltra.worklet.js${CACHE_BUST}`);
       workletLoaded.add(this.context);
     }
 

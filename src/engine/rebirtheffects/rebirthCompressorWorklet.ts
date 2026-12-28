@@ -5,6 +5,8 @@
  * a mean-square level detector feeding a soft-knee static curve, gain smoothed in dB.
  * The processor source is a string so it can be loaded from a Blob URL (dev, production, headless).
  */
+import { addWorkletModule } from '@engine/audio/loadOnce';
+
 export const COMPRESSOR_PROCESSOR = 'rebirth-compressor';
 
 export const COMPRESSOR_SOURCE = `
@@ -84,7 +86,7 @@ export function loadRebirthCompressor(ctx: BaseAudioContext): Promise<void> {
   const existing = pending.get(ctx);
   if (existing) return existing;
   const url = URL.createObjectURL(new Blob([`(${COMPRESSOR_SOURCE})();`], { type: 'text/javascript' }));
-  const p = ctx.audioWorklet.addModule(url).then(() => { loaded.add(ctx); }).finally(() => { URL.revokeObjectURL(url); pending.delete(ctx); });
+  const p = addWorkletModule(ctx, url).then(() => { loaded.add(ctx); }).finally(() => { URL.revokeObjectURL(url); pending.delete(ctx); });
   pending.set(ctx, p);
   return p;
 }

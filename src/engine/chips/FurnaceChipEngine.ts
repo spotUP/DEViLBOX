@@ -2,6 +2,7 @@
  * FurnaceChipEngine - Centralized manager for WASM-based chip emulators
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import { getNativeContext, getDevilboxAudioContext } from '@utils/audio-context';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
@@ -249,20 +250,8 @@ export class FurnaceChipEngine {
 
       // Add worklet module to the SAME context we'll use for AudioWorkletNode
       const workletUrl = `${baseUrl}FurnaceChips.worklet.js${cacheBuster}`;
-      try {
-        await ctxForWorklet.audioWorklet.addModule(workletUrl);
-        console.log('[FurnaceChipEngine] Worklet module loaded on', ctxForWorklet.constructor.name);
-      } catch (err: unknown) {
-        // Check if it's "already registered" vs actual error
-        const errObj = err instanceof Error ? err : null;
-        if (errObj?.message?.includes('already') || errObj?.name === 'InvalidStateError') {
-          console.log('[FurnaceChipEngine] Worklet already registered on', ctxForWorklet.constructor.name);
-        } else {
-          console.error('[FurnaceChipEngine] Worklet load failed:', workletUrl, err);
-          this.initPromise = null; // Allow retry
-          return;
-        }
-      }
+      await addWorkletModule(ctxForWorklet, workletUrl);
+      console.log('[FurnaceChipEngine] Worklet module loaded on', ctxForWorklet.constructor.name);
 
       // Fetch WASM binary and JS module to pass to worklet
       const wasmUrl = `${baseUrl}FurnaceChips.wasm${cacheBuster}`;

@@ -2,6 +2,7 @@
  * The parts of the modular synth that react to the shape of a signal, which no built-in audio node can do: clock and
  * gate edges. One processor holds them all, so a patch loads one worklet.
  */
+import { addWorkletModule } from '@engine/audio/loadOnce';
 
 const PROCESSOR = 'devilbox-modular';
 
@@ -102,7 +103,7 @@ function load(ctx: BaseAudioContext): Promise<void> {
   const existing = loads.get(ctx);
   if (existing) return existing;
   const url = URL.createObjectURL(new Blob([`(${SOURCE})();`], { type: 'text/javascript' }));
-  const loading = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+  const loading = addWorkletModule(ctx, url).finally(() => URL.revokeObjectURL(url));
   loading.then(() => loaded.add(ctx), () => loads.delete(ctx)); // after a failure a later module may try again
   loads.set(ctx, loading);
   return loading;

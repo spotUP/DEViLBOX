@@ -9,6 +9,8 @@
  * isAvailable() and let ToneEngine handle note-by-note playback instead.
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
+import { notify } from '@stores/useNotificationStore';
 import { getDevilboxAudioContext } from '@utils/audio-context';
 import { endWorklet } from '@engine/audio/endWorklet';
 import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
@@ -158,10 +160,11 @@ export class LibopenmptEngine {
     const baseUrl = import.meta.env.BASE_URL || '/';
     const cacheBuster = import.meta.env.DEV ? `?v=${Date.now()}` : '';
     try {
-      await this.context.audioWorklet.addModule(`${baseUrl}chiptune3/chiptune3.worklet.js${cacheBuster}`);
+      await addWorkletModule(this.context, `${baseUrl}chiptune3/chiptune3.worklet.js${cacheBuster}`);
     } catch (err) {
-      console.warn('[LibopenmptEngine] Failed to load worklet:', err);
-      this._ready = true;
+      console.error('[LibopenmptEngine] Failed to load worklet:', err);
+      notify.error('The module player did not load: no sound from it. Press Play to try again.');
+      this._initPromise = null; // the next ready() loads again
       this._available = false;
       return;
     }

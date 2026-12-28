@@ -8,6 +8,7 @@
  * to unwrap Tone.js wrappers and connect the native AudioWorkletNode.
  */
 
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import * as Tone from 'tone';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { getNativeAudioNode, getNativeContext } from '@/utils/audio-context';
@@ -33,7 +34,7 @@ export class BlepManager {
       const audioContext = getNativeContext(Tone.getContext());
 
       // Load the worklet module
-      await audioContext.audioWorklet.addModule('/blep/blep-processor.worklet.js');
+      await addWorkletModule(audioContext, '/blep/blep-processor.worklet.js');
 
       // Create the worklet node on the native context
       this.workletNode = new AudioWorkletNode(audioContext, 'blep-processor', {

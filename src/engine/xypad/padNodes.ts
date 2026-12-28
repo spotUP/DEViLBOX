@@ -2,6 +2,7 @@
  * The real nodes of the X/Y effect pad: registry effects, the beat looper and the limiter.
  * XyPadEngine takes these through its `deps`; tests give it plain nodes.
  */
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import * as Tone from 'tone';
 import { endWorklet } from '../audio/endWorklet';
 import { installIdleGate } from '../audio/idleGate';
@@ -22,7 +23,7 @@ function ensurePadWorklet(ctx: AudioContext): Promise<void> {
   if (!ready) {
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     // The idle gate first: it is what makes endWorklet stop a dropped processor.
-    ready = installIdleGate(ctx).then(() => ctx.audioWorklet.addModule(`${base}worklets/xy-pad.worklet.js`));
+    ready = installIdleGate(ctx).then(() => addWorkletModule(ctx, `${base}worklets/xy-pad.worklet.js`));
     ready.catch(() => { workletReady.delete(ctx); });
     workletReady.set(ctx, ready);
   }

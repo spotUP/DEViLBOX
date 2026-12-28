@@ -1,3 +1,4 @@
+import { addWorkletModule } from '@engine/audio/loadOnce';
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 
@@ -199,7 +200,7 @@ export class DeckKeyLock {
       // otherwise resolve against this bundled chunk for the dynamic import.
       const url = (file: string) => new URL(`${base}signalsmith-stretch/${file}`, document.baseURI).href;
       p = (async () => {
-        await ctx.audioWorklet.addModule(url('DeckKeyLock.worklet.js'));
+        await addWorkletModule(ctx, url('DeckKeyLock.worklet.js'));
         const mod = await import(/* @vite-ignore */ url('SignalsmithStretch.mjs')) as { default: CreateStretchNode };
         return mod.default;
       })();

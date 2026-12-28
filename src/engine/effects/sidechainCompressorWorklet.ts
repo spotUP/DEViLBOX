@@ -11,6 +11,8 @@
  * curve with a soft knee centred on the threshold (continuous at both knee edges).
  * The processor source is a string so it loads from a Blob URL (dev, production).
  */
+import { addWorkletModule } from '@engine/audio/loadOnce';
+
 export const SIDECHAIN_COMPRESSOR_PROCESSOR = 'devilbox-sidechain-compressor';
 
 export const SIDECHAIN_COMPRESSOR_SOURCE = `
@@ -72,7 +74,7 @@ export function loadSidechainCompressor(ctx: BaseAudioContext): Promise<void> {
   const existing = pending.get(ctx);
   if (existing) return existing;
   const url = URL.createObjectURL(new Blob([`(${SIDECHAIN_COMPRESSOR_SOURCE})();`], { type: 'text/javascript' }));
-  const p = ctx.audioWorklet.addModule(url).then(() => { loaded.add(ctx); }).finally(() => { URL.revokeObjectURL(url); pending.delete(ctx); });
+  const p = addWorkletModule(ctx, url).then(() => { loaded.add(ctx); }).finally(() => { URL.revokeObjectURL(url); pending.delete(ctx); });
   pending.set(ctx, p);
   return p;
 }
