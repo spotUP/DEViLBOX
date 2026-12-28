@@ -28,7 +28,7 @@ import type { InstrumentConfig } from '@/types';
 import '@lib/formats/EditableFormatRegistry.builtins';
 import { getLayoutExporters, songFormatId, songLayoutFormatId, type LayoutExporterEntry } from '@lib/formats/EditableFormatRegistry';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
-import { getLoadedOrder, gridIsEdited } from '@/lib/song/gridBaseline';
+import { getLoadedOrder, gridIsEdited, instrumentIsEdited } from '@/lib/song/gridBaseline';
 import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
 import { withOwnSampleFrames } from '@lib/import/formats/AmigaUtils';
@@ -446,10 +446,10 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       }
       return { data: new Uint8Array(s.goatTrackerData!.slice(0)), filename: `${baseName}.sng`, warnings: [] };
     } },
-  // V2M: an unedited song is its source bytes; an edited grid is written into the events of the source file.
+  // V2M: an unedited song is its source bytes; an edited grid or instrument is written into the source file.
   { id: 'v2m', matches: (s) => !!s.v2mFileData,
     run: async (s, baseName) => {
-      if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.v2mFileData!.slice(0)), filename: `${baseName}.v2m`, warnings: [] };
+      if (!gridIsEdited(s.patterns) && !instrumentIsEdited()) return { data: new Uint8Array(s.v2mFileData!.slice(0)), filename: `${baseName}.v2m`, warnings: [] };
       const { exportV2M } = await import('./V2MExporter');
       return { ...exportV2M(s.patterns, s.songPositions, s.instruments, s.v2mFileData!), filename: `${baseName}.v2m` };
     } },

@@ -187,6 +187,12 @@ function loadedFormat(): SongCapabilityInput {
   };
 }
 
+/** The .v2m exporter writes the V2 patches of its song, so the next play and the save carry the edit. */
+function markV2mPatchEdit(updates: { v2?: unknown }): void {
+  const loaded = getFormatStoreRefOrNull()?.getState() as { v2mFileData?: ArrayBuffer | null } | undefined;
+  if (updates.v2 && loaded?.v2mFileData) markInstrumentEdited();
+}
+
 /** A new or changed instrument name as the loaded format can store it. Loaded names never pass here. */
 function capName(name: string): string {
   return capInstrumentName(name, instrumentNameLimit(loadedFormat()));
@@ -1374,6 +1380,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       }
       // Its exporter writes the record, so the next play and the save carry the edit.
       if (updates.synTracker || updates.aProSys || updates.amigaHybrid) markInstrumentEdited();
+      markV2mPatchEdit(updates);
       propagateSampleEditToSong(id, editedInstrument?.sample, sampleEdit, !!editedInstrument?.uadeChipRam && editedInstrument.synthType === 'Sampler');
       // A loop-only edit reaches the keyboard voice's Players where they stand, so a held note follows
       // it; only a Player that cannot take it (a Sampler that never looped) is rebuilt below.
@@ -1480,6 +1487,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         get().updateInstrument(id, updates);
         return;
       }
+      markV2mPatchEdit(updates);
 
       // Shallow-merge nested objects (same logic as updateInstrument's set())
       const merged = { ...current } as Record<string, any>;

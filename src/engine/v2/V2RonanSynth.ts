@@ -28,6 +28,8 @@ export class V2RonanSynth extends V2Synth {
   private _speech: V2SpeechConfig;
   private _key = -1;
   private _speaking = false;
+  /** Counts the notes, so the end of an earlier note does not close the mouth of the one that sounds. */
+  private _press = 0;
 
   constructor(config?: Partial<V2SpeechConfig>) {
     super(undefined, SPEECH_CHANNEL);
@@ -86,10 +88,24 @@ export class V2RonanSynth extends V2Synth {
 
   protected _noteOn(channel: number, note: number, velocity: number, time?: number): void {
     // One mouth: the note before ends where this one starts
-    if (this._key >= 0) this._noteOff(channel, this._key, time);
+    if (this._key >= 0) super._noteOff(channel, this._key, time);
     this._key = note;
+    this._press++;
     this._setSpeaking(true);
     super._noteOn(channel, note, velocity, time);
+  }
+
+  /** The end of triggerAttackRelease, sent ahead: the key stays down and the mouth moves until that time. */
+  protected _noteOff(channel: number, note: number, time?: number): void {
+    super._noteOff(channel, note, time);
+    if (note !== this._key) return;
+    const press = this._press;
+    const wait = (time ?? 0) - (this._worklet?.context.currentTime ?? 0);
+    setTimeout(() => {
+      if (press !== this._press) return;
+      this._key = -1;
+      this._setSpeaking(false);
+    }, Math.max(0, wait * 1000));
   }
 
   public releaseNote(note: string | number, time?: number): void {
@@ -98,7 +114,7 @@ export class V2RonanSynth extends V2Synth {
       return;
     }
     if ((typeof note === 'string' ? noteToMidi(note) : note) !== this._key) return;
-    this._noteOff(this._channel, this._key, time);
+    super._noteOff(this._channel, this._key, time);
     this._key = -1;
     this._setSpeaking(false);
   }

@@ -19,14 +19,15 @@ export class V2Synth implements DevilboxSynth {
   protected _initPromise: Promise<void>;
   private _pendingNotes: Array<{note: number, vel: number, time?: number}> = [];
   private _activeNotes: Map<number, number> = new Map(); // note → velocity
-  private _config: V2Config;
+  /** Unset until somebody gives settings: the synth then plays the V2's own default patch. */
+  private _config: V2Config | undefined;
   /** The MIDI channel this synth plays on. */
   protected readonly _channel: number;
   private _disposed = false;
 
   constructor(config?: V2Config, channel = 0) {
     this._channel = channel;
-    this._config = config ? structuredClone(config) : structuredClone(DEFAULT_V2);
+    this._config = config && structuredClone(config);
     this.output = getDevilboxAudioContext().createGain();
     this._initPromise = this._initialize();
   }
@@ -147,8 +148,7 @@ export class V2Synth implements DevilboxSynth {
 
   /** Runs once the engine is up, before the notes that waited for it. */
   protected _onReady(): void {
-    // Load default patch on channel 0 so the synth produces audio immediately.
-    const patchData = v2ConfigToBytes(DEFAULT_V2_INSTRUMENT);
+    const patchData = v2ConfigToBytes(this._config ? v2ConfigToInstrument(this._config) : DEFAULT_V2_INSTRUMENT);
     this._worklet!.port.postMessage({ type: 'loadPatch', channel: 0, patchData });
     // V2 default sound has chanvol=0 routed via CC7 (volume).
     // Send CC7=127 on all channels so output is audible immediately.
@@ -270,6 +270,7 @@ export class V2Synth implements DevilboxSynth {
         const parts = param.split('.');
         if (parts.length === 2) {
           const [section, key] = parts;
+          this._config ??= structuredClone(DEFAULT_V2);
           const obj = (this._config as unknown as Record<string, unknown>)[section];
           if (obj && typeof obj === 'object') {
             (obj as Record<string, unknown>)[key] = value;
