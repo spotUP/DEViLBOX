@@ -328,8 +328,9 @@ function decompressITSamples(
 /**
  * Parse a 82-byte IT envelope into EnvelopePoints.
  * Returns undefined if the envelope is disabled or has no nodes.
+ * `centre`: the file holds a panning envelope as signed values around the middle; the app's run from 0 to 64.
  */
-function readEnvelope(v: DataView, off: number): EnvelopePoints | undefined {
+function readEnvelope(v: DataView, off: number, centre?: number): EnvelopePoints | undefined {
   const flags = u8(v, off);
   const num   = u8(v, off + 1);
   const lpb   = u8(v, off + 2);
@@ -341,7 +342,7 @@ function readEnvelope(v: DataView, off: number): EnvelopePoints | undefined {
   const points: EnvelopePoint[] = [];
   for (let i = 0; i < num && i < 25; i++) {
     const nodeOff = off + 6 + i * 3;
-    const value   = u8(v, nodeOff);
+    const value   = centre === undefined ? u8(v, nodeOff) : v.getInt8(nodeOff) + centre;
     const tick    = u16le(v, nodeOff + 1);
     points.push({ tick, value });
   }
@@ -783,7 +784,7 @@ export function parseITFile(buffer: ArrayBuffer, filename: string): TrackerSong 
       const insName  = readString(v, insOff + 0x20, 26).replace(/\0/g, '').trim() || '';
       const fadeout  = u16le(v, insOff + 0x14);
       const volEnv   = readEnvelope(v, insOff + 0x130);
-      const panEnv   = readEnvelope(v, insOff + 0x182);
+      const panEnv   = readEnvelope(v, insOff + 0x182, 32);
 
       // Keyboard map: keyboard[120+N] = 1-based sample index for note N
       // Collect all unique sample indices referenced by this instrument

@@ -288,6 +288,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   useEditorStore.getState().setCurrentOctave(
     songTypingOctave(songFormat, song.patterns, song.instruments, uadePatternLayout ?? uadeVariableLayout, openedAs));
   engine.amigaPeriodSong = songUsesAmigaPeriods(songFormat);
+  engine.linearPeriodSong = song.engine.linearPeriods ?? songFormat === 'XM';
   // GoatTracker's engine holds its own song: the GTUltra store is filled from
   // the applied song's bytes (a file open, a restore, a tab and a sync all
   // arrive here), never written beside it by an opener.

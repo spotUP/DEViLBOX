@@ -36,7 +36,8 @@ import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
 import { installReleaseConstantOnDispose } from './tone/releaseConstantOnDispose';
 import { getChannelFilterManager } from './ChannelFilterManager';
-import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, setSampleNote, startKeySample, keySampleRingsOut, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
+import { releaseKeyNote } from './tone/keyNotes';
+import { applyLoopToPlayer, playsPingPong, sampleFades, sampleLoops, sampleVoiceLoading, setSampleNote, startKeySample, keySampleRingsOut, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices, voiceSourceOf } from './tone/toneVoiceProbe';
@@ -3351,6 +3352,9 @@ export class ToneEngine {
    */
   public amigaPeriodSong = true;
 
+  /** Whether the song slides by linear periods (an XM can use Amiga ones): the auto-vibrato of a key follows it. Set beside amigaPeriodSong. */
+  public linearPeriodSong = true;
+
   /** First key after an instrument (re)creation hits an unloaded buffer: wait for the load once, then play the note instead of dropping it. */
   private retryingAttack = new Map<number, { note: string; pressedAt: number; attack: Promise<void> }>();
   private retryAfterLoad(
@@ -3492,7 +3496,7 @@ export class ToneEngine {
         });
         if (handled) {
           // A song note runs its envelopes in the replayer and reports itself (songInstrumentTriggers).
-          if (keyed) startKeySample(instrumentId, instrument, note, config, safeTime);
+          if (keyed) startKeySample(instrumentId, instrument, note, config, safeTime, this.linearPeriodSong);
           this.recordChannelNote(cachedFrequency(note), safeTime, channelIndex, instrumentId);
           return;
         }
@@ -3567,7 +3571,7 @@ export class ToneEngine {
           }
 
           startPlayerNote(player, safeTime);
-          startKeySample(instrumentId, player, note, config, safeTime);
+          startKeySample(instrumentId, player, note, config, safeTime, this.linearPeriodSong);
         } else {
           // Regular Sampler (or empty Sampler with no buffers)
           if (actualType === 'EmptySampler') return; // No sample data, skip silently
@@ -3776,6 +3780,7 @@ export class ToneEngine {
     if (this.releaseAfterRetry(this.getInstrumentKey(instrumentId, channelIndex), note, (at) => this.triggerNoteRelease(instrumentId, note, at, config, channelIndex))) return;
 
     const instrument = this.getInstrument(instrumentId, config, channelIndex);
+    if (this.releaseShapedKey(instrument, note, time, config, channelIndex)) return;
 
     if (!instrument || !(instrument as any).triggerRelease) {
       // Special case: Sampler instruments created as Tone.Player (looped waves/wavetables)
@@ -4167,14 +4172,25 @@ export class ToneEngine {
     });
   }
 
+  /** A key-up on a tracker sample whose note ends by its own envelope and fadeout. False: the release route stops it. */
+  private releaseShapedKey(voice: unknown, note: string, time: number | undefined, config: InstrumentConfig, channelIndex?: number): boolean {
+    if (channelIndex !== undefined && channelIndex !== -1) return false; // the replayer's
+    if (config.synthType !== 'Sampler' || sampleFades(config)) return false;
+    const at = config.isLive ? this.getImmediateTime() : this.getSafeTime(time);
+    return at !== null && releaseKeyNote(voice, note, at);
+  }
+
   /**
    * Release a note (simpler version without config)
    */
   public releaseNote(instrumentId: number, note: string, time?: number, channelIndex?: number, config?: InstrumentConfig): void {
-    if (config && keySampleRingsOut(mappedSampleConfig(keyVoiceConfig(config), note))) return;
+    if (config) config = mappedSampleConfig(keyVoiceConfig(config), note);
+    if (config && keySampleRingsOut(config)) return;
     // Kontakt — route noteOff to bridge (no Tone.js instrument exists for Kontakt)
     // Check instrumentSynthTypes first (fast), then fall back to instrument store
-    const key = this.getInstrumentKey(instrumentId, channelIndex);
+    const waitingKey = this.getInstrumentKey(instrumentId, channelIndex);
+    // A mapped sample of an instrument (XM, IT) has a voice of its own.
+    const key = config?.metadata?.mappedSample ? this.getInstrumentKey(instrumentId, sharedKeyChannel(config)) : waitingKey;
     const legacyKey = this.getInstrumentKey(instrumentId, -1);
     const storedSynthType = this.instrumentSynthTypes.get(key) || this.instrumentSynthTypes.get(legacyKey);
 
@@ -4196,7 +4212,7 @@ export class ToneEngine {
       });
       // Can't determine synthType synchronously — if it's a bridge type, the async path handles it
     }
-    if (this.releaseAfterRetry(key, note, (at) => this.releaseNote(instrumentId, note, at, channelIndex, config))) return;
+    if (this.releaseAfterRetry(waitingKey, note, (at) => this.releaseNote(instrumentId, note, at, channelIndex, config))) return;
 
     let instrument = this.instruments.get(key);
 
@@ -4206,6 +4222,7 @@ export class ToneEngine {
     }
 
     if (!instrument) return;
+    if (config && this.releaseShapedKey(instrument, note, time, config, channelIndex)) return;
 
     // Ensure we have a valid time
     const safeTime = this.getSafeTime(time);

@@ -2871,6 +2871,7 @@ export class TrackerReplayer {
     this.flow = flowRules(song);
     this.linearPeriods = song.linearPeriods ?? (song.format === 'XM' || song.format === 'AdPlug');
     getToneEngine().amigaPeriodSong = !this.useXMPeriods;
+    getToneEngine().linearPeriodSong = this.linearPeriods;
 
     // Set initial playback state
     this.songPos = 0;
