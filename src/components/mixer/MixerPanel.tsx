@@ -20,7 +20,7 @@ import { Plus, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import * as Tone from 'tone';
 import { Button } from '@components/ui/Button';
-import { BOTTOM_PANEL_MAX_HEIGHT, BottomPanelClose, BottomPanelTitle } from '@components/ui/BottomPanel';
+import { BOTTOM_PANEL_BAR, BOTTOM_PANEL_MAX_HEIGHT, BottomPanelClose, BottomPanelMoreBelow, BottomPanelTitle } from '@components/ui/BottomPanel';
 import { HeightGlide } from '@components/ui/HeightGlide';
 import { TabStrip } from '@components/ui/TabStrip';
 import { Fader } from '@components/controls/Fader';
@@ -55,6 +55,11 @@ const SELECT_CLASS = 'w-full h-6 bg-dark-bgTertiary text-text-primary text-[11px
  * 208px and never shrink, so many channels scroll sideways.
  */
 export const STRIP_WIDTH = 'basis-[144px] grow shrink-0 min-w-0 max-w-[208px]';
+/**
+ * The least height of a strip: a channel strip with one insert row and its fader block at 136px (bar 4, name 20,
+ * heading 15, insert row 16, Output 41, fader block 136, volume 15, delay 16, seven gaps of 4, edge 6).
+ */
+export const STRIP_MIN_HEIGHT = 'min-h-[297px]';
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 function delayText(chain: readonly EffectConfig[], sampleRate: number, unit: DelayUnit): string {
@@ -384,7 +389,7 @@ export const MixerPanel: React.FC = () => {
 
   return (
     <div data-testid="mixer-panel" className={`flex flex-col bg-dark-bg border-t border-dark-border ${BOTTOM_PANEL_MAX_HEIGHT} max-sm:max-h-none`}>
-      <div className="shrink-0 min-h-8 px-2 py-1 flex flex-wrap items-center gap-2 bg-dark-bgSecondary border-b border-dark-border text-[11px] text-text-secondary">
+      <div className={BOTTOM_PANEL_BAR}>
         {/* The phone sheet has its own title row. */}
         <span className="max-sm:hidden"><BottomPanelTitle>Mixer</BottomPanelTitle></span>
         <Button size="sm" className="shrink-0 font-normal whitespace-nowrap" disabled={groupIds.length >= MAX_MIXER_GROUPS} onClick={() => useMixerStore.getState().addGroup()}>
@@ -398,7 +403,7 @@ export const MixerPanel: React.FC = () => {
           Total <span className="font-mono text-text-primary">{!compensation ? 'Off' : unit === 'ms' ? `${(total * 1000).toFixed(1)} ms` : Math.round(total * sampleRate)}</span>
         </span>
         <TabStrip tabs={DELAY_UNITS} active={unit} onChange={setUnit} ariaLabel="Delay unit" dense />
-        <BottomPanelClose panel="mixer" title="the mixer" className="shrink-0 max-sm:hidden" />
+        <BottomPanelClose panel="mixer" title="the mixer" className="shrink-0 max-sm:hidden" corner />
       </div>
       {!isolation.usable && (
         <p role="note" className="shrink-0 px-2 py-1 text-[11px] text-accent-warning">
@@ -413,17 +418,21 @@ export const MixerPanel: React.FC = () => {
       {/* The strips are as high as this row. In an editor column of 700px or more (a container query on the
           column, not the window: side panels narrow the column, not the window) the channels scroll between the
           left edge and the returns and master; in a narrower one, and in the phone sheet, all scroll together. */}
-      <div className="flex-1 min-h-0 p-1 flex gap-1 overflow-auto [@container(min-width:700px)]:overflow-visible">
-        <div data-testid="mixer-channels" className="flex-none flex gap-1 [@container(min-width:700px)]:flex-1 [@container(min-width:700px)]:min-w-0 [@container(min-width:700px)]:overflow-auto">
+      {/* Height: a strip never gets lower than STRIP_MIN_HEIGHT. A panel lower than that scrolls up and down as
+          one (this row), and BottomPanelMoreBelow shows that there is more; before, the strips were squeezed to
+          the panel and their faders ran out under its edge. */}
+      <div data-testid="mixer-strips" className="flex-1 min-h-0 p-1 flex gap-1 overflow-auto [@container(min-width:700px)]:overflow-x-hidden">
+        <div data-testid="mixer-channels" className={`flex-none flex gap-1 ${STRIP_MIN_HEIGHT} [@container(min-width:700px)]:flex-1 [@container(min-width:700px)]:min-w-0 [@container(min-width:700px)]:overflow-x-auto [@container(min-width:700px)]:overflow-y-hidden`}>
           {channelNames.map((name, i) => <ChannelStrip key={i} index={i} name={name} routable={isolation.usable} {...strip} />)}
           {groupIds.length > 0 && <div className="shrink-0 w-px mx-1 bg-dark-borderLight" />}
           {groupIds.map((id) => <GroupStrip key={id} id={id} {...strip} />)}
         </div>
-        <div data-testid="mixer-pinned" className="shrink-0 flex gap-1">
+        <div data-testid="mixer-pinned" className={`shrink-0 flex gap-1 ${STRIP_MIN_HEIGHT}`}>
           <SendReturns count={sendCount} {...strip} />
           <MasterStrip meters={meters} />
         </div>
       </div>
+      <BottomPanelMoreBelow after />
       {chain && <ChannelInsertEffectsModal isOpen onClose={() => setChain(null)} target={chain} />}
     </div>
   );

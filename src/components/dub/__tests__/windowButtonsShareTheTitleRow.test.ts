@@ -18,7 +18,7 @@ describe('the dub deck window buttons share the row of the title', () => {
   });
 
   it('draws them in the open header row, before the title', () => {
-    expect(DECK).toMatch(/<div className="flex flex-wrap items-center [^"]*">\s*<PanelBarButtons \/>\s*<BottomPanelTitle>Dub Deck<\/BottomPanelTitle>/);
+    expect(DECK).toMatch(/<div className=\{`\$\{BOTTOM_PANEL_BAR\} [^`]*`\}>\s*<PanelBarButtons \/>\s*<BottomPanelTitle>Dub Deck<\/BottomPanelTitle>/);
   });
 });
 

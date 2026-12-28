@@ -62,15 +62,15 @@ export const DubBusPresetBar: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-text-secondary">
-      <span className="w-24 shrink-0">Bus preset</span>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-sans text-text-secondary">
+      <span className="shrink-0 text-[10px] text-text-muted">Bus preset</span>
       {/* Fixed width, never content-sized: a move that drives the echo rate
           (delay preset, skank echo throw) breaks the preset match for its
           length, so the label flips to "Custom (edited)" and back. In the
           deck's wrapping header a width change re-wrapped the row and pushed
           the deck up for a second (DUB-DECK-PT-3). */}
       <CustomSelect
-        className="w-44 shrink-0 overflow-hidden"
+        className="w-44 shrink-0 overflow-hidden bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px]"
         value={value}
         placeholder="Custom (edited)"
         title="Set the whole bus: echo, spring, filters, character, room, siren voice and levels"

@@ -94,7 +94,8 @@ describe('mixer panel', () => {
     const scroller = screen.getByTestId('mixer-channels');
     const pinned = screen.getByTestId('mixer-pinned');
     // by the width of the editor column, not of the window: open side panels narrow the column only
-    expect(scroller.className).toContain('[@container(min-width:700px)]:overflow-auto');
+    // sideways only: up and down the whole row of strips scrolls as one (mixer-strips)
+    expect(scroller.className).toContain('[@container(min-width:700px)]:overflow-x-auto');
     expect(scroller.className).toContain('[@container(min-width:700px)]:min-w-0');
     expect(scroller.className).not.toMatch(/(^|\s)(max-)?lg:/);
     expect(pinned.className).toMatch(/(^|\s)shrink-0/);
@@ -160,7 +161,7 @@ describe('mixer panel', () => {
   it('keeps its bar on one line in a narrow column: the caption gives way, no control does', () => {
     // Measured 2026-12-28 at 1280 x 720, column 492 x 432: the bar wrapped and took 28px of a 224px panel.
     render(<MixerDock />);
-    const caption = screen.getByTitle('Delay compensation', { selector: 'span' });
+    const caption = screen.getAllByTitle('Delay compensation').find((el) => el.tagName === 'SPAN')!;
     const bar = caption.parentElement!;
     // it may still wrap: in a pixel look at 513px a bar that could not ran its Delay unit tabs under the instruments
     expect(bar.classList.contains('flex-wrap')).toBe(true);

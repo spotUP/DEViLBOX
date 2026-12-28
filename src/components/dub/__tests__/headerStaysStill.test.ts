@@ -53,7 +53,7 @@ describe('nothing in the deck changes size on a timer', () => {
   const SHAPED = readFileSync(join(process.cwd(), 'src/components/dub/ControllerShapedDeck.tsx'), 'utf-8');
 
   it('gives the bus preset picker a fixed width and an always-mounted Delete', () => {
-    expect(BAR).toMatch(/<CustomSelect\s+className="w-\d+ shrink-0 overflow-hidden"/);
+    expect(BAR).toMatch(/<CustomSelect\s+className="w-\d+ shrink-0 overflow-hidden[ "]/);
     expect(BAR).not.toMatch(/\{userMatch && \(/);
     expect(BAR).toContain("className={userMatch ? undefined : 'invisible'}");
   });

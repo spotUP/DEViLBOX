@@ -33,7 +33,7 @@ describe('the BUS tab is one row of faders', () => {
   });
 
   it('labels in full English words', () => {
-    for (const label of ['BASS', 'MID', 'WIDTH', 'SWEEP', 'RATE']) {
+    for (const label of ['Bass', 'Mid', 'Width', 'Sweep', 'Rate']) {
       expect(TAB).toContain(`label="${label}"`);
     }
   });

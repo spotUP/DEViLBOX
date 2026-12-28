@@ -27,7 +27,7 @@ import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
-import { BOTTOM_PANEL_MAX_HEIGHT, BottomPanelClose, BottomPanelTitle } from '@components/ui/BottomPanel';
+import { BOTTOM_PANEL_BAR, BOTTOM_PANEL_MAX_HEIGHT, BottomPanelClose, BottomPanelMoreBelow, BottomPanelTitle } from '@components/ui/BottomPanel';
 import { ClaimPanelButtons, PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { Play, Settings } from 'lucide-react';
 import { useTransportStore } from '@/stores/useTransportStore';
@@ -253,6 +253,9 @@ const SUB_HARMONIC_MODE_OPTIONS = [
   { value: 'pulse', label: 'Pulse' },
   { value: 'continuous', label: 'Bed' },
 ];
+
+/** The captions of the deck's tabs. */
+const DECK_TAB_LABELS = { perform: 'Perform', eq: 'EQ', bus: 'Bus settings', school: 'School' } as const;
 
 export const DubDeckStrip: React.FC = () => {
   // Publish the strip's own height so the pattern editor can keep its edit row
@@ -1408,9 +1411,11 @@ export const DubDeckStrip: React.FC = () => {
               <ChannelShapeSelect channel={i} disabled={!busEnabled} />
               </div>
               <div className="flex flex-row items-stretch gap-1.5 flex-1 min-h-0">
-              {/* !w-full: the knob box is max-content wide inline, which ran its label over the fader.
+              {/* [&_.knob-value]:!min-w-0: the value keeps 50px (index.css), wider than this column, so "50%" stood
+                  right of the knob's middle.
+                  !w-full: the knob box is max-content wide inline, which ran its label over the fader.
                   !min-w-0: its least width of 60px lay 4px over the fader in a 76px card (measured). */}
-              <div className={`flex flex-col items-center gap-0.5 flex-1 min-w-0 [&_.knob-container]:!w-full [&_.knob-container]:!min-w-0 ${DECK_KNOB_TIGHT}`}>
+              <div className={`flex flex-col items-center gap-1 flex-1 min-w-0 [&_.knob-container]:!w-full [&_.knob-container]:!min-w-0 [&_.knob-value]:!min-w-0 ${DECK_KNOB_TIGHT}`}>
               {/* Shaping parameter (Amount while Off) + reverb send + sweep */}
               {(() => {
                 const reverbSend = ch?.dubReverbSend ?? 0;
@@ -1844,7 +1849,9 @@ deckHidden
           scrollbar has to be found first, which is the wrong trade live. The
           order already runs most-used first, so what wraps is what is reached
           for least. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      {/* The bar every bottom panel has (BOTTOM_PANEL_BAR), held at the top while the deck scrolls under it:
+          Bus, Kill, the tabs and Close stay in reach in a low panel. The negative margins undo the deck's padding. */}
+      <div className={`${BOTTOM_PANEL_BAR} sticky top-0 z-20 -mx-2 -mt-1`}>
         <PanelBarButtons />
         <BottomPanelTitle>Dub Deck</BottomPanelTitle>
         {/* Toggles are design-system Buttons with aria-pressed, so every card look
@@ -1953,20 +1960,20 @@ deckHidden
         )}
         {/* Tab bar: in the header's last line, not in a row of its own. That row cost 28px of a panel that is
             380px high in a 716px editor column (owner 2026-12-28: "neither dub deck nor mixer fit on the screen"). */}
-        <div data-testid="dub-deck-tabs" role="tablist" className="flex gap-0.5 text-[10px] font-mono">
+        <div data-testid="dub-deck-tabs" role="tablist" className="flex gap-0.5 text-[11px] font-sans">
           {(['perform', 'eq', 'bus', 'school'] as const).map(tab => (
             <button
               key={tab}
               role="tab"
               aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-2 sm:px-3 py-0.5 transition-colors uppercase ${
+              className={`px-2 sm:px-3 py-0.5 transition-colors ${
                 activeTab === tab
                   ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgTertiary'
                   : 'text-text-muted hover:text-text-primary'
               }`}
             >
-              {tab}
+              {DECK_TAB_LABELS[tab]}
             </button>
           ))}
         </div>
@@ -1978,7 +1985,7 @@ deckHidden
         >
           Kill
         </Button>
-        <BottomPanelClose panel="dub" title="Dub Deck" />
+        <BottomPanelClose panel="dub" title="Dub Deck" corner />
       </div>
 
 
@@ -2181,11 +2188,12 @@ deckHidden
         <div className="flex flex-col gap-1.5">
         {/* The settings that were in the header (owner 2026-12-28: "Header to Bus tab"). Wrapping, so
             none is cut at the right edge; always mounted and greyed while the bus is off. */}
-        <div data-testid="dub-bus-settings" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <div data-testid="dub-bus-settings" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
         {/* Unified style — sets both engineer bus character AND AutoDub persona. */}
-        <span className="text-text-muted ml-2">STYLE</span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Style</span>
         <CustomSelect
-          className="bg-dark-bgTertiary border border-dark-border rounded py-1 text-text-primary text-xs font-mono"
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
           value={currentStyle.id}
           onChange={applyStyle}
           options={DUB_STYLES.map(s => ({ value: s.id, label: s.label }))}
@@ -2200,9 +2208,11 @@ deckHidden
           title={`Audition ${currentStyle.label} — apply channel sends + fire the signature move`}
           aria-label={`Audition ${currentStyle.label}`}
         />
-        <span className="text-text-muted ml-2">ECHO</span>
+        </span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Echo</span>
         <CustomSelect
-          className="bg-dark-bgTertiary border border-dark-border rounded py-1 text-text-primary text-xs font-mono"
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
           value={dubBusSettings.echoEngine}
           onChange={(v) => setDubBus({ echoEngine: v as typeof dubBusSettings.echoEngine, characterPreset: dubBusSettings.characterPreset })}
           options={[
@@ -2216,6 +2226,7 @@ deckHidden
           title="Echo engine — swaps the delay effect in the dub bus chain"
           disabled={!busEnabled}
         />
+        </span>
         {/* A/B compare — swaps live settings with the snapshot captured
             the last time a character preset was loaded. Disabled until
             the first preset load. Like a hardware desk compare button. */}
@@ -2313,7 +2324,7 @@ deckHidden
           {chainOrder === 'echoSpring' ? 'Echo → Spring' : chainOrder === 'springEcho' ? 'Spring → Echo' : 'Echo + Spring'}
         </Button>
         {/* ── Mic controls ─────────────────────────────────────────────── */}
-        <div className="flex items-center gap-1.5 ml-2">
+        <div className="flex items-center gap-1.5">
           <Button
             size="sm"
             variant={micActive ? 'primary' : 'default'}
@@ -2349,7 +2360,7 @@ deckHidden
         <>
           {showLiveRowSlider('dub.returnGain') && (
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.returnGain'].label}</span>
+            <span className="text-text-muted text-[10px] font-sans shrink-0">{DUB_BUS_PARAMS['dub.returnGain'].label}</span>
             <div className="flex-1 min-w-0" {...holdLiveParam('returnGain')}>
               <Fader
                 orientation="horizontal" size="sm" fillWidth
@@ -2368,7 +2379,7 @@ deckHidden
           {/* How busy the performer is: the one control that decides whether a
               section breathes or drives. */}
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0">INTENSITY</span>
+            <span className="text-text-muted text-[10px] font-sans shrink-0">Intensity</span>
             <div className="flex-1 min-w-0">
               <Fader
                 orientation="horizontal" size="sm" fillWidth
@@ -2392,7 +2403,7 @@ deckHidden
               ten rather than a percentage. Showing "450%" here would be worse
               than the inconsistency. */}
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0">VINYL</span>
+            <span className="text-text-muted text-[10px] font-sans shrink-0">Vinyl</span>
             <div className="flex-1 min-w-0">
               <Fader
                 orientation="horizontal" size="sm" fillWidth
@@ -2411,7 +2422,7 @@ deckHidden
               dub desk, and it was behind a tab. */}
           {showLiveRowSlider('dub.echoIntensity') && (
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.echoIntensity'].label}</span>
+            <span className="text-text-muted text-[10px] font-sans shrink-0">{DUB_BUS_PARAMS['dub.echoIntensity'].label}</span>
             <div className="flex-1 min-w-0" {...holdLiveParam('echoIntensity')}>
               <Fader
                 orientation="horizontal" size="sm" fillWidth
@@ -2432,19 +2443,22 @@ deckHidden
             for least — this is set once when the controller arrives, not
             during a take. */}
         <>
-        <span className="text-text-muted ml-2">SHAPE</span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Shape</span>
         <CustomSelect
           value={dubDeckShape}
           onChange={setDubDeckShape}
           options={DECK_SHAPE_OPTIONS}
-          className="text-[10px] font-mono"
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
           title={
             deckShape.kind === 'controller'
               ? `Dub Deck shape: the ${deckShape.layout.manufacturer} ${deckShape.layout.name} panel — every control plays the dub function assigned to it`
               : 'Dub Deck shape: the generic deck — move rows and channel cards'
           }
         />
-        <span className="text-text-muted ml-2">SUB</span>
+        </span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Sub</span>
         <CustomSelect
           value={dubBusSettings.subHarmonicMode}
           onChange={(v) => setDubBus({
@@ -2452,21 +2466,24 @@ deckHidden
             characterPreset: 'custom',
           })}
           options={SUB_HARMONIC_MODE_OPTIONS}
-          className="text-[10px] font-mono"
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
           title={
             dubBusSettings.subHarmonicMode === 'continuous'
               ? 'Sub Harmonic is a continuous lowpassed sub under the bassline — weight, follows the bass, no trigger'
               : 'Sub Harmonic is a sub sine fired by the bass, pitched to the note it is playing — discrete weight on each kick'
           }
         />
-        <span className="text-text-muted ml-2">Siren voice</span>
+        </span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Siren voice</span>
         <CustomSelect
           value={dubBusSettings.sirenPreset}
           onChange={(v) => setDubBus({ sirenPreset: v })}
           options={SIREN_VOICE_OPTIONS}
-          className="text-[10px] font-mono"
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
           title="Voice the Siren pad plays on a manual fire"
         />
+        </span>
         <DubBusPresetBar />
         </>
         </div>
@@ -2477,19 +2494,19 @@ deckHidden
            (2026-09-22). `<Fader>` is the design-system control the channel
            cards already use; its width comes from `size` alone, so the row
            cannot resize under the hand (3fc982a76). */}
-        <div className="flex items-start gap-6 p-2 text-xs text-text-muted flex-wrap">
+        <div className="flex items-start gap-6 py-1 text-xs text-text-muted flex-wrap">
           {/* Two groups, because they act on two different signals. BASS,
               MID and WIDTH sit in the master insert and shape the WHOLE mix
               the moment the bus is on. The sweep is on the wet bus and is
               inaudible until something is sent — "i am testing many of the
               click buttons ... but i dont hear most of them" (2026-09-22). */}
           <div className="flex flex-col gap-1.5">
-            <div className="text-[9px] font-mono uppercase tracking-wide text-text-muted border-b border-dark-borderLight pb-0.5">
+            <div className="text-[10px] font-sans text-text-muted border-b border-dark-borderLight pb-0.5">
               Master — shapes the whole mix
             </div>
             <div className="flex items-end gap-4 px-1">
               <Fader
-                label="BASS" size="md" color="accent-primary"
+                label="Bass" size="md" color="accent-primary"
                 min={-12} max={12}
                 value={dubBusSettings.masterBassDb ?? 0}
                 onChange={(v) => setDubBus({ masterBassDb: Math.round(v * 2) / 2 })}
@@ -2499,7 +2516,7 @@ deckHidden
                 doubleClickValue={0}
               />
               <Fader
-                label="MID" size="md" color="accent-primary"
+                label="Mid" size="md" color="accent-primary"
                 min={-12} max={6}
                 value={dubBusSettings.midScoopGainDb}
                 onChange={(v) => setDubBus({ midScoopGainDb: Math.round(v * 2) / 2, characterPreset: 'custom' })}
@@ -2509,7 +2526,7 @@ deckHidden
                 doubleClickValue={0}
               />
               <Fader
-                label="WIDTH" size="md" color="accent-primary"
+                label="Width" size="md" color="accent-primary"
                 min={0} max={2}
                 value={dubBusSettings.stereoWidth}
                 onChange={(v) => setDubBus({ stereoWidth: Math.round(v * 20) / 20, characterPreset: 'custom' })}
@@ -2521,12 +2538,12 @@ deckHidden
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <div className="text-[9px] font-mono uppercase tracking-wide text-text-muted border-b border-dark-borderLight pb-0.5">
+            <div className="text-[10px] font-sans text-text-muted border-b border-dark-borderLight pb-0.5">
               Wet bus — echo and spring return only; needs a send or Auto Dub
             </div>
             <div className="flex items-end gap-4 px-1">
               <Fader
-                label="SWEEP" size="md" color="accent-primary"
+                label="Sweep" size="md" color="accent-primary"
                 min={0} max={1}
                 value={liveSweepAmount}
                 onChange={(v) => setDubBus({ sweepAmount: Math.round(v * 100) / 100, characterPreset: 'custom' })}
@@ -2535,7 +2552,7 @@ deckHidden
                 title="Sweep wet amount"
               />
               <Fader
-                label="RATE" size="md" color="accent-primary"
+                label="Rate" size="md" color="accent-primary"
                 min={0.05} max={3}
                 value={liveSweepRateHz}
                 onChange={(v) => setDubBus({ sweepRateHz: Math.round(v * 20) / 20, characterPreset: 'custom' })}
@@ -2557,6 +2574,7 @@ deckHidden
       )}
       </>
       )}
+      <BottomPanelMoreBelow className="-mt-1 -mx-2" />
       </>)}
     </HeightGlide>
     </div>

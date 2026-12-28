@@ -62,7 +62,10 @@ describe('the dub deck is sized by its content', () => {
     const cap = (column: number) => Math.max(Number(m![1]) * 16, column - Number(m![2]) * 16);
     expect(906 - BARS - cap(906), 'pattern height left on the owner screen').toBeGreaterThanOrEqual(170);
     expect(cap(906), 'room for the panel on the owner screen').toBeGreaterThanOrEqual(540);
-    expect(cap(400), 'a short window still gets a panel').toBeGreaterThanOrEqual(200);
+    expect(cap(400), 'a short window still gets a panel').toBeGreaterThanOrEqual(160);
+    // 1280 x 720: the column is 432px and the options bar under the pattern wraps to three lines, so the bars
+    // take 117px (measured). A floor of 14rem left the pattern 91px, four rows of 21px; it keeps seven.
+    expect(432 - 117 - cap(432), 'pattern height left in a 1280 x 720 window').toBeGreaterThanOrEqual(7 * 21);
     // 1800 x 1004: the column is 716px. A mixer strip with five inserts needs 425px, the controller deck 385px.
     expect(cap(716)).toBeGreaterThanOrEqual(425);
     expect(716 - BARS - cap(716), 'pattern height left in the 716px column').toBeGreaterThanOrEqual(170);

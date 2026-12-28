@@ -131,11 +131,11 @@ export const DUB_DECK_CONTROLS: readonly ViewControl[] = [
   deck('all-none', 'All or None', 'button', 'channels', 'Zero all channel sends', { section: 'Dub sends' }),
 
   // Bus page.
-  deck('bass', 'Bass', 'fader', 'bus', 'label="BASS"', { section: 'Master: shapes the whole mix' }),
-  deck('mid', 'Mid', 'fader', 'bus', 'label="MID"', { section: 'Master: shapes the whole mix' }),
-  deck('width', 'Width', 'fader', 'bus', 'label="WIDTH"', { section: 'Master: shapes the whole mix' }),
-  deck('sweep', 'Sweep', 'fader', 'bus', 'label="SWEEP"', { section: 'Sweep' }),
-  deck('sweep-rate', 'Sweep Rate', 'fader', 'bus', 'label="RATE"', { section: 'Sweep' }),
+  deck('bass', 'Bass', 'fader', 'bus', 'label="Bass"', { section: 'Master: shapes the whole mix' }),
+  deck('mid', 'Mid', 'fader', 'bus', 'label="Mid"', { section: 'Master: shapes the whole mix' }),
+  deck('width', 'Width', 'fader', 'bus', 'label="Width"', { section: 'Master: shapes the whole mix' }),
+  deck('sweep', 'Sweep', 'fader', 'bus', 'label="Sweep"', { section: 'Sweep' }),
+  deck('sweep-rate', 'Sweep Rate', 'fader', 'bus', 'label="Rate"', { section: 'Sweep' }),
   deck('sweep-mode', 'Sweep Mode', 'select', 'bus', 'Sweep mode — Phaser or Comb', { section: 'Sweep', options: ['Phaser', 'Comb'] }),
   deck('equalizer', 'Open the Return Equalizer', 'button', 'bus', 'Fil4EqPanel', { section: 'Equalizer' }),
 

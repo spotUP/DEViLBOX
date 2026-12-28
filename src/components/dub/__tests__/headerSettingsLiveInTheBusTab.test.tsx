@@ -20,8 +20,8 @@ vi.mock('@hooks/drumpad/useMIDIPadRouting', () => {
 });
 
 /** Captions of the moved settings: buttons, select labels and slider labels. */
-const MOVED = ['STYLE', 'ECHO', 'Compare', 'EQ:', 'Bus Bleed', 'Chorus', 'Club Simulator', 'Quantize', 'Echo → Spring',
-  'Microphone', 'INTENSITY', 'VINYL', 'SHAPE', 'SUB', 'Siren voice'];
+const MOVED = ['Style', 'Echo', 'Compare', 'EQ:', 'Bus Bleed', 'Chorus', 'Club Simulator', 'Quantize', 'Echo → Spring',
+  'Microphone', 'Intensity', 'Vinyl', 'Shape', 'Sub', 'Siren voice'];
 
 describe('the dub deck header holds what is played, the Bus tab holds the settings', () => {
   beforeAll(() => {
@@ -38,12 +38,12 @@ describe('the dub deck header holds what is played, the Bus tab holds the settin
     const header = tabs.parentElement as HTMLElement;
 
     const headerButtons = [...header.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'));
-    for (const kept of ['Bus', 'Record', 'Auto Dub', 'Audition', 'perform', 'bus', 'Kill', 'Close Dub Deck']) {
+    for (const kept of ['Bus', 'Record', 'Auto Dub', 'Audition', 'Perform', 'Bus settings', 'Kill', 'Close Dub Deck']) {
       expect(headerButtons, `${kept} stays in the header`).toContain(kept);
     }
     for (const caption of MOVED) expect(header.textContent, `${caption} left the header`).not.toContain(caption);
 
-    fireEvent.click(within(tabs).getByText('bus'));
+    fireEvent.click(within(tabs).getByText('Bus settings'));
     const settings = container.querySelector('[data-testid="dub-bus-settings"]') as HTMLElement;
     expect(settings, 'the Bus tab draws the settings row').not.toBeNull();
     for (const caption of MOVED) expect(settings.textContent, `${caption} is in the Bus tab`).toContain(caption);
