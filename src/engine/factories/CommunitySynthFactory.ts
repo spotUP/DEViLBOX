@@ -573,7 +573,9 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
     const toneFilter = new Tone.Filter({ type: 'lowpass', Q: 0.5 });
     const dry = new Tone.Gain(1);
     const formantMixer = new Tone.Gain(0);
-    const formantFilters = wobbleFormants(live.formant).map((frequency) => {
+    // Built when Formant is first switched on: behind a closed mixer the three filters cost as much and add no sound.
+    let formantFilters: Tone.Filter[] = [];
+    const buildFormants = () => wobbleFormants(live.formant).map((frequency) => {
       const f = new Tone.Filter({ type: 'bandpass', frequency, Q: 5 });
       lfoToFormant.connect(f.detune);
       toneFilter.chain(f, formantMixer);
@@ -695,7 +697,9 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
       // Distortion, tone, vowel
       if (changed('distortion', 'enabled', 'type', 'drive')) distortionSlot.set(createWobbleDistortion(dist), wobbleDistortionMakeup(dist));
       glide(toneFilter.frequency, 500 + (dist.tone / 100) * 15000);
-      wobbleFormants(live.formant).forEach((f, i) => glide(formantFilters[i].frequency, f));
+      if (live.formant.enabled && !formantFilters.length) formantFilters = buildFormants();
+      const formants = wobbleFormants(live.formant);
+      formantFilters.forEach((f, i) => glide(f.frequency, formants[i]));
       glide(dry.gain, WOBBLE_OUTPUT_GAIN * (live.formant.enabled ? 0.35 : 1));
       glide(formantMixer.gain, WOBBLE_OUTPUT_GAIN * (live.formant.enabled ? 2 : 0));
 
