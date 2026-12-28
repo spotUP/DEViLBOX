@@ -18,6 +18,21 @@ export type Bbe362ParamKey = (typeof BBE362_PARAMS)[number]['key'];
 export const BBE362_FUNCTION = ['Out', 'In'] as const;
 export const BBE362_POWER = ['Off', 'On'] as const;
 
+/** Our own settings (lemus ships only Default). Input takes back what the two controls add, so a preset is not simply louder. */
+export const BBE362_PRESETS: ReadonlyArray<{ name: string; values: Partial<Record<Bbe362ParamKey, number>> }> = [
+  { name: 'Default', values: {} },
+  { name: 'Full Mix Polish', values: { lo: 3.5, process: 4, input: 0.5 } },
+  { name: 'Gentle Air', values: { lo: 1, process: 4, input: 0.5 } },
+  { name: 'Vocal Clarity', values: { lo: 1.5, process: 6, input: 0 } },
+  { name: 'Crisp Drums', values: { lo: 5, process: 7.5, input: -1.5 } },
+  { name: 'Open Hi-Hats', values: { lo: 2, process: 8.5, input: -1.5 } },
+  { name: 'Dull Sample Rescue', values: { lo: 4, process: 9, input: -3 } },
+  { name: 'Club Low End', values: { lo: 8, process: 4, input: -2.5 } },
+  { name: 'Deep Bass Only', values: { lo: 9, process: 1, input: -3 } },
+  { name: 'Small Speaker', values: { lo: 7, process: 7, input: -3 } },
+  { name: 'Loud Smile', values: { lo: 9, process: 9, input: -5 } },
+];
+
 /** The lamp bits of the machine: brightness 0-1 of the CLIP lamps, and the two colours of the FUNCTION lamp. */
 export const bbe362Lamps = (bits: number) => ({
   clipA: (bits & 15) / 15,

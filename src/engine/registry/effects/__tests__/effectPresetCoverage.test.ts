@@ -19,7 +19,6 @@ const MIN_PRESETS = 6;
 const EXEMPT: Record<string, string> = {
   Neural: 'model based, parameters depend on the loaded model',
   PhonoFilter: 'one parameter with two modes',
-  LemusBbe362: 'lemus ships one factory preset, Default',
   QZfilter: 'raw biquad coefficients, arbitrary values can make the filter unstable',
   Tumult: 'no editor ranges to validate against yet',
   TapeSimulator: 'no editor ranges to validate against yet',

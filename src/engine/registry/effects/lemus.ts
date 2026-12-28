@@ -1,7 +1,7 @@
 /** The effects of the lemus project (AGPL-3.0): the table is lemusEffects.ts, the sound runs in WASM. */
 import { EffectRegistry } from '../EffectRegistry';
 import type { EffectConfig } from '@typedefs/instrument';
-import { BBE362_PARAMS } from '@engine/lemus/lemusEffects';
+import { BBE362_PARAMS, BBE362_PRESETS } from '@engine/lemus/lemusEffects';
 import { paramNumber } from './paramNumber';
 
 EffectRegistry.register({
@@ -16,6 +16,5 @@ EffectRegistry.register({
   },
   getDefaultParameters: () => Object.fromEntries(BBE362_PARAMS.map((p) => [p.key, p.def])),
   parameters: BBE362_PARAMS.map((p) => ({ key: p.key, label: p.label, type: 'knob' as const, min: p.min, max: p.max, default: p.def })),
-  // Lemus ships one preset, and it is these defaults
-  presets: [{ name: 'Default', params: Object.fromEntries(BBE362_PARAMS.map((p) => [p.key, p.def])) }],
+  presets: BBE362_PRESETS.map(({ name, values }) => ({ name, params: { ...Object.fromEntries(BBE362_PARAMS.map((p) => [p.key, p.def])), ...values } })),
 });

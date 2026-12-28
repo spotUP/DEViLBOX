@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BBE362_PARAMS, bbe362Lamps, type Bbe362ParamKey } from '../lemusEffects';
+import { BBE362_PARAMS, BBE362_PRESETS, bbe362Lamps, type Bbe362ParamKey } from '../lemusEffects';
 import { startWorklet } from '../../__tests__/workletHarness';
 
 const RATE = 48000, BLOCK = 128;
@@ -101,6 +101,28 @@ describe('BBE 362', () => {
     expect(Math.abs(process[0] - low[0])).toBeLessThan(1);
     // Next to the 1 kHz tone there is nothing: the tone did not shift
     expect(process[2]).toBeLessThan(-70);
+  });
+
+  it('has presets that differ, keep the level of the dry sound and stay clear of the Clip lamp (owner 2026-12-28: "The new fx has no presets")', async () => {
+    const measured = [];
+    for (const { name, values } of BBE362_PRESETS) {
+      const unit = await make(values);
+      const x = unit.render(1.5, chord)[0];
+      const { clipA } = unit.lamps();
+      measured.push({ name, bands: [60, 1000, 6000].map((hz) => toneDb(x, hz)), rms: 10 * Math.log10(x.subarray(RATE).reduce((s, v) => s + v * v, 0) / (x.length - RATE)), clipA });
+    }
+    const dry = 10 * Math.log10((0.1 ** 2 + 0.05 ** 2 + 0.05 ** 2) / 2);
+    if (process.env.BBE_REPORT) console.log(measured.map((m) => `${m.name}: ${m.bands.map((b) => b.toFixed(1)).join(' ')} level ${(m.rms - dry).toFixed(1)}`).join('\n'));
+    expect(measured.length).toBeGreaterThanOrEqual(10);
+    for (const [i, a] of measured.entries()) {
+      expect(Math.abs(a.rms - dry), `${a.name} against the dry level`).toBeLessThan(4);
+      expect(a.clipA, `${a.name} lights Clip`).toBe(0);
+      for (const b of measured.slice(i + 1)) {
+        // The shape counts, not the level: low and high against the middle
+        const shape = (m: typeof a) => [m.bands[0] - m.bands[1], m.bands[2] - m.bands[1]];
+        expect(Math.max(...shape(a).map((v, k) => Math.abs(v - shape(b)[k]))), `${a.name} / ${b.name}`).toBeGreaterThan(0.8);
+      }
+    }
   });
 
   it('passes the signal through unchanged in level with Function out', async () => {
