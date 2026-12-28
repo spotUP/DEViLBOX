@@ -33,6 +33,7 @@ export const GT_KEY_GROUPS: GTKeyGroup[] = [
     { keys: 'Page Up / Page Down', action: 'Move 16 rows' },
     { keys: 'Home / End', action: 'First / last row' },
     { keys: 'Tab / Shift+Tab', action: 'Next / previous channel' },
+    { keys: 'Ctrl+Shift+U', action: 'Show one channel with its automation lanes' },
   ] },
   { title: 'Pattern', bindings: [
     { keys: 'Delete', action: 'Clear the cell', original: true },
@@ -55,9 +56,10 @@ export const GT_KEY_GROUPS: GTKeyGroup[] = [
 ];
 
 /** The original GoatTracker 2 keys, as the shortcut sheet lists them: "play_song_start" -> "Play song start". */
-export const GT_ORIGINAL_BINDINGS: GTKeyBinding[] = Object.entries(goattrackerScheme.platform.pc).map(([keys, cmd]) => ({
-  keys, action: cmd.charAt(0).toUpperCase() + cmd.slice(1).replace(/_/g, ' '),
-}));
+export const GT_ORIGINAL_BINDINGS: GTKeyBinding[] = Object.entries(goattrackerScheme.platform.pc)
+  // The scheme file also holds this key of DEViLBOX itself; GT_KEY_GROUPS lists it.
+  .filter(([, cmd]) => cmd !== 'focus_channel_lanes')
+  .map(([keys, cmd]) => ({ keys, action: cmd.charAt(0).toUpperCase() + cmd.slice(1).replace(/_/g, ' ') }));
 
 /** The "?" sheet for the effective key scheme (useEffectiveKeyScheme). */
 export function gtKeyGroups(scheme: string): GTKeyGroup[] {

@@ -43,7 +43,13 @@ const claimed = (token: string): boolean | null => {
 describe('GT Ultra "?" key sheet', () => {
   it('lists exactly the keys the original GoatTracker map claims', () => {
     for (const b of GT_ORIGINAL_BINDINGS) expect(claimed(b.keys), b.keys).toBe(true);
-    expect(GT_ORIGINAL_BINDINGS.map((b) => b.keys)).toEqual(Object.keys(goattracker.platform.pc));
+    expect(GT_ORIGINAL_BINDINGS.map((b) => b.keys)).toEqual(
+      Object.entries(goattracker.platform.pc).filter(([, cmd]) => cmd !== 'focus_channel_lanes').map(([keys]) => keys));
+  });
+
+  it('lists the DEViLBOX key for one channel with its lanes once, outside the original keys', () => {
+    expect(goattracker.platform.pc['Ctrl+Shift+U']).toBe('focus_channel_lanes');
+    expect(gtKeyGroups('goattracker').slice(1).flatMap((g) => g.bindings).filter((b) => b.keys === 'Ctrl+Shift+U')).toHaveLength(1);
   });
 
   it('marks a handler binding original exactly when the original map claims one of its keys', () => {
