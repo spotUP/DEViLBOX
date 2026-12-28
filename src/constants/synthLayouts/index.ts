@@ -65,7 +65,7 @@ import { TR909_LAYOUT } from './tr909';
 import { CZ101_LAYOUT } from './cz101';
 import { D50_LAYOUT } from './d50';
 import { C64SID_LAYOUT } from './c64sid';
-import { V2SPEECH_LAYOUT } from './v2speech';
+import { V2SPEECH_LAYOUT, V2SPEECH_VOICE_LAYOUT } from './v2speech';
 import { KLYSTRACK_LAYOUT } from './klystrack';
 
 /** Map from SynthType string to layout descriptor */
@@ -259,13 +259,15 @@ export function getSynthLayout(synthType: string): SynthPanelLayout | undefined 
  * shows its info panel instead.
  */
 export function getInstrumentLayout(
-  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'parameters'>,
+  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'parameters' | 'v2Speech'>,
 ): SynthPanelLayout | undefined {
   // An 808 set to one drum shows only the knobs that drum has.
   if (instrument.synthType === 'TR808' && typeof instrument.parameters?.io808Type === 'string') {
     const column = io808Column(instrument.parameters.io808Type);
     if (column) return tr808DrumLayout(column);
   }
+  // A V2 Speech instrument on the V2 voice shows that voice's controls, not the SAM set.
+  if (instrument.synthType === 'V2Speech' && instrument.v2Speech?.engine === 'ronan') return V2SPEECH_VOICE_LAYOUT;
   for (const key of Object.keys(SYNTH_INFO) as SynthType[]) {
     if (SYNTH_INFO[key].type !== key && catalogKeyMatches(key, instrument)) return SYNTH_LAYOUTS[key];
   }

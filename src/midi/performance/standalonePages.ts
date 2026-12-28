@@ -455,7 +455,16 @@ const AEOLUS_ROWS: Row[] = [
 const V2_SPEECH_ROWS: Row[] = [
   ...whole(SYNTHESIS, [['speed', 'Speed', 64, 0, 127], ['pitch', 'Pitch', 64, 0, 127], ['formantShift', 'Formant Shift', 64, 0, 127]]),
   choice(SYNTHESIS, 'singMode', 'Sing Mode', 1, OFF_ON), choice(SYNTHESIS, 'vowelLoopSingle', 'Loop Single Vowel', 1, OFF_ON),
+  // The V2 voice only (ronan.cpp, controller 4: 0 to 62 chooses the text)
+  ...whole(SYNTHESIS, [['textNumber', 'Text Line', 0, 0, 62]]),
 ];
+/** The V2 voice's speed knob: controller 4 reads 64 (fast) to 127 (slow) as speed, so the whole travel is used. */
+const V2_RONAN_SPEED: Row = { key: 'speed', name: 'Speed', section: SYNTHESIS, def: 64, min: 64, max: 127, whole: true };
+/** The controller page of the V2 voice: its own speed range, and neither Pitch nor Loop Single Vowel (the SAM voice's). */
+export const V2_SPEECH_VOICE_PAGE: NKSParameter[] = page('v2Speech', [
+  { ...V2_RONAN_SPEED, key: 'ronanSpeed' },
+  ...V2_SPEECH_ROWS.filter((r) => r.key === 'formantShift' || r.key === 'singMode' || r.key === 'textNumber'),
+]);
 
 /** A Buzz machine's page straight from its parameter table: filter first, then envelopes, oscillators and LFOs. */
 const BUZZ_SECTIONS: NKSSection[] = [FILTER, ENVELOPE, SYNTHESIS, LFO];
@@ -589,6 +598,7 @@ export const STANDALONE_ROUTES: ReadonlyArray<[id: string, route: StandaloneRout
   ...configRoutes('amsynth', AMSYNTH_ROWS),
   ...configRoutes('aeolus', AEOLUS_ROWS),
   ...configRoutes('v2Speech', V2_SPEECH_ROWS),
+  ['v2Speech.ronanSpeed', { path: 'v2Speech.speed', transform: toEngine(V2_RONAN_SPEED) }],
   ...configRoutes('buzz4fm2f', BUZZ_4FM2F_ROWS, 'buzzmachine.parameters'),
   ...BUZZ_ROWS.flatMap(([, prefix, rows]) => configRoutes(prefix, rows, 'buzzmachine.parameters')),
   ...configRoutes('buzz3o3', BUZZ_3O3_ROWS, 'tb303'),

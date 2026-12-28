@@ -26,7 +26,8 @@ interface VowelEditorProps {
   vowelSequence: string[];
   loopSingle: boolean;
   onChange: (sequence: string[]) => void;
-  onLoopToggle: (loop: boolean) => void;
+  /** Absent: the loop switch is not drawn (the V2 Speech editor has its own, for the SAM voice only). */
+  onLoopToggle?: (loop: boolean) => void;
   accentColor?: string;
 }
 
@@ -164,7 +165,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
       )}
 
       {/* Sustain Mode Toggle - prominent, full-width */}
-      <div
+      {onLoopToggle && <div
         onClick={() => onLoopToggle(!loopSingle)}
         style={{
           display: 'flex', alignItems: 'center', gap: 8,
@@ -208,7 +209,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
             boxShadow: loopSingle ? `0 0 6px ${color}` : 'none',
           }} />
         </div>
-      </div>
+      </div>}
     </div>
   );
 };

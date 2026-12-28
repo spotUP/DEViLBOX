@@ -140,7 +140,7 @@ const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Recor
   },
   // Only the keys the engine reads; wind pressure and the couplers have no engine parameter
   Aeolus: () => defaults(Object.fromEntries(Object.keys(AEOLUS_ENGINE_PARAM).map((k) => [k, DEFAULT_AEOLUS[k as keyof typeof DEFAULT_AEOLUS]]))),
-  V2Speech: () => defaults(DEFAULT_V2_SPEECH),
+  V2Speech: () => ({ ...defaults(DEFAULT_V2_SPEECH), textNumber: { def: 0, min: 0, max: 62 } }),
   Buzz4FM2F: () => buzz(BuzzmachineType.MADBRAIN_4FM2F),
   BuzzKick: () => buzz(BuzzmachineType.FSM_KICK),
   BuzzKickXP: () => buzz(BuzzmachineType.FSM_KICKXP),
@@ -252,7 +252,9 @@ describe('knob pages', () => {
   });
 
   const typeOf = (id: string) => (ownPages.find(([, page]) => page.some((p) => p.id === id))
-    ?? (Object.entries(SYNTH_PARAMETER_MAPS) as Array<[SynthType, NKSParameter[]]>).find(([, page]) => page.some((p) => p.id === id)))![0];
+    ?? (Object.entries(SYNTH_PARAMETER_MAPS) as Array<[SynthType, NKSParameter[]]>).find(([, page]) => page.some((p) => p.id === id))
+    // a second range on a value the page already has (v2Speech.ronanSpeed): the type of its block
+    ?? (Object.entries(SYNTH_PARAMETER_MAPS) as Array<[SynthType, NKSParameter[]]>).find(([, page]) => page.some((p) => p.id.split('.')[0] === id.split('.')[0])))![0];
   it.each(STANDALONE_ROUTES.map(([id, r]): [string, typeof r] => [id, r]))('%s reaches the synth in its own units', (id, route) => {
     const synthType = typeOf(id);
     const set = vi.fn();

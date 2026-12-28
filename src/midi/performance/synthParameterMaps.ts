@@ -25,7 +25,7 @@ import {
   ORGANYA_NKS_PARAMETERS, OPENMPT_NKS_PARAMETERS,
   KLYSTRACK_NKS_PARAMETERS,
 } from './remainingParameterMaps';
-import { STANDALONE_PAGES } from './standalonePages';
+import { STANDALONE_PAGES, V2_SPEECH_VOICE_PAGE } from './standalonePages';
 import { WOBBLE_SYNC_STEPS } from '@/lib/automation/laneSteps';
 
 // ============================================================================
@@ -1791,13 +1791,16 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
 
 /** The page of a C64SID instrument with a decoded sound: a name for the page functions and displays, never a stored synth type. */
 const C64SID_VOICE_PAGE = 'C64SID Voice' as SynthType;
+/** The page of a V2 Speech instrument on the V2 voice (speed 64 to 127, text line; the SAM voice keeps the V2Speech page). */
+const V2SPEECH_VOICE_PAGE = 'V2Speech Voice' as SynthType;
 const C64SID_VOICE_PARAMETERS: NKSParameter[] = [...FURNACE_C64_NKS_PARAMETERS, { ...C64SID_SPEED, index: 7 }];
 
 /**
  * The knob page of an instrument, for every function here and in knobBanks that takes a synth type. A C64SID instrument
  * sounds on the Furnace SID only with a `furnace` block (InstrumentFactory); without one it has no filter to turn.
  */
-export function knobPageOf({ synthType, furnace }: Pick<InstrumentConfig, 'synthType' | 'furnace'>): SynthType {
+export function knobPageOf({ synthType, furnace, v2Speech }: Pick<InstrumentConfig, 'synthType' | 'furnace' | 'v2Speech'>): SynthType {
+  if (synthType === 'V2Speech' && v2Speech?.engine === 'ronan') return V2SPEECH_VOICE_PAGE;
   return synthType === 'C64SID' && furnace ? C64SID_VOICE_PAGE : synthType;
 }
 
@@ -1806,6 +1809,7 @@ export function knobPageOf({ synthType, furnace }: Pick<InstrumentConfig, 'synth
  */
 export function getNKSParametersForSynth(synthType: SynthType): NKSParameter[] {
   if (synthType === C64SID_VOICE_PAGE) return C64SID_VOICE_PARAMETERS;
+  if (synthType === V2SPEECH_VOICE_PAGE) return V2_SPEECH_VOICE_PAGE;
   return SYNTH_PARAMETER_MAPS[synthType] || GENERIC_NKS_PARAMETERS;
 }
 
@@ -2000,7 +2004,7 @@ export function inferNKS2PDI(param: NKSParameter): NKS2PDI {
       let style: NKS2PDI['style'] = count > 20 ? 'menuXL' : 'menu';
       let display_values = param.valueStrings;
 
-      // Detect waveform selectors
+      // Detect waveform selectors (LFO waveforms and shapes too)
       if (lowerName.includes('wave') || lowerName.includes('osc type') || lowerName.includes('waveform')
         || lowerName.includes('shape') || (lowerName.includes('osc') && lowerName.includes('mode'))) {
         style = 'waveform';
@@ -2013,12 +2017,6 @@ export function inferNKS2PDI(param: NKSParameter): NKS2PDI {
         style = 'filterType';
         if (param.valueStrings) {
           display_values = mapDisplayValues(param.valueStrings, FILTER_VALUE_MAP);
-        }
-      // Detect LFO waveform selectors
-      } else if (lowerName.includes('lfo') && (lowerName.includes('wave') || lowerName.includes('shape'))) {
-        style = 'waveform';
-        if (param.valueStrings) {
-          display_values = mapDisplayValues(param.valueStrings, WAVEFORM_VALUE_MAP);
         }
       }
 
@@ -2186,7 +2184,7 @@ export function buildNKS2EditGroups(nks1Params: NKSParameter[]): NKS2EditGroup[]
     sectionMap.get(key)!.push(param);
   }
 
-  const editGroups: NKS2EditGroup[] = [];
+  const editGroups: Array<NKS2EditGroup & { _order: number }> = [];
 
   for (const [sectionKey, params] of sectionMap.entries()) {
     const groupInfo = SECTION_GROUP_ORDER[sectionKey] || { order: 99, groupName: sectionKey };
@@ -2212,7 +2210,7 @@ export function buildNKS2EditGroups(nks1Params: NKSParameter[]): NKS2EditGroup[]
     // Enforce SDK limit: max 48 params per group. If over, split into numbered groups.
     const totalParams = sections.reduce((sum, s) => sum + s.parameters.length, 0);
     if (totalParams <= 48) {
-      editGroups.push({ name: groupInfo.groupName, sections, _order: groupInfo.order } as NKS2EditGroup & { _order: number });
+      editGroups.push({ name: groupInfo.groupName, sections, _order: groupInfo.order });
     } else {
       // Split sections into chunks that fit within 48 params
       let chunk: NKS2EditSection[] = [];
@@ -2220,7 +2218,7 @@ export function buildNKS2EditGroups(nks1Params: NKSParameter[]): NKS2EditGroup[]
       let groupNum = 1;
       for (const section of sections) {
         if (chunkCount + section.parameters.length > 48 && chunk.length > 0) {
-          editGroups.push({ name: `${groupInfo.groupName} ${groupNum}`, sections: chunk, _order: groupInfo.order + (groupNum - 1) * 0.01 } as NKS2EditGroup & { _order: number });
+          editGroups.push({ name: `${groupInfo.groupName} ${groupNum}`, sections: chunk, _order: groupInfo.order + (groupNum - 1) * 0.01 });
           groupNum++;
           chunk = [];
           chunkCount = 0;
@@ -2230,13 +2228,13 @@ export function buildNKS2EditGroups(nks1Params: NKSParameter[]): NKS2EditGroup[]
       }
       if (chunk.length > 0) {
         const name = groupNum > 1 ? `${groupInfo.groupName} ${groupNum}` : groupInfo.groupName;
-        editGroups.push({ name, sections: chunk, _order: groupInfo.order + (groupNum - 1) * 0.01 } as NKS2EditGroup & { _order: number });
+        editGroups.push({ name, sections: chunk, _order: groupInfo.order + (groupNum - 1) * 0.01 });
       }
     }
   }
 
   // Sort by synth-logical order (Osc → Filter → Env → LFO → FX → Output)
-  editGroups.sort((a, b) => ((a as any)._order ?? 99) - ((b as any)._order ?? 99));
+  editGroups.sort((a, b) => a._order - b._order);
 
   // Strip internal _order property
   return editGroups.map(({ name, sections }) => ({ name, sections }));
