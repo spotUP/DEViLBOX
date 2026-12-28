@@ -1434,7 +1434,7 @@ export class ToneEngine {
       const { useInstrumentStore: romInstStore } = await import('../stores/useInstrumentStore');
       const instStore = romInstStore.getState();
       for (const config of romChipConfigs) {
-        // MAME chips are shared, so there is one instance; read whichever exists.
+        // Every instance of a chip loads the same ROM files; read whichever exists.
         const synth = this.instancesOf(config.id)[0] as any;
         const chipDef = CHIP_SYNTH_DEFS[config.synthType || ''];
         if (!synth || !chipDef?.romConfig || synth.engineFailed) continue;

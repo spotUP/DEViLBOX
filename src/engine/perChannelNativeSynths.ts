@@ -19,6 +19,9 @@
  * shared instance let one channel's note-off cut another channel's note
  * (owner 2026-10-20, WobbleBass on two channels).
  *
+ * The MAME speech chips are listed: each instance has its own worklet node and WASM chip and says one word at a
+ * time. Shared, their strips (chain, pan, sends) never touched them (Duty Cycle, 2026-12-28).
+ *
  * NOT listed, on purpose:
  * - Pooled Amiga per-note replayers (`POOLED_NATIVE_SYNTH_TYPES`): one engine
  *   singleton per type with a fixed player-handle pool; per-channel instances
@@ -26,8 +29,10 @@
  * - Whole-song replayers (`WHOLE_SONG_SYNTH_TYPES`): one instance IS the song.
  * - `OPL3`: hard singleton with `setChannel`. `WAM`: one module per instance,
  *   too costly per channel. `UpRoughTing`: one kit; a mute group stops a pad on
- *   another channel, and each kit is 32 MB of WASM. MAME / Furnace / Buzzmachine / VST bridge: one chip
+ *   another channel, and each kit is 32 MB of WASM. Furnace / Buzzmachine / VST bridge: one chip
  *   emulation per instrument; a second instance per channel is unconfirmed.
+ * - The other MAME chips, CZ101, CEM3394, SCSP: still past the strip. Most set a held key's level themselves
+ *   (`setKeyLevel`), so with a lane a volume command would count twice; the wave chips need their ROM per instance.
  *
  * Leaf module: `ToneEngine` and the tests both import it; nothing here may
  * import the engine.
@@ -41,6 +46,7 @@ export const PER_CHANNEL_NATIVE_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<Sy
   'TunefishSynth', 'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
   'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz', 'ZynAddSubFX',
   'Monique', 'VL1', 'DX7', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'WobbleBass', 'UpRoughSoftsynth',
+  'MAMEVotrax', 'MAMEMEA8000', 'MAMESP0250', 'MAMETMS5220', 'MAMES14001A', 'MAMEVLM5030', 'MAMEHC55516',
 ]);
 
 /** Pooled Amiga per-note replayers: one engine singleton, fixed player pool. Shared across channels. */

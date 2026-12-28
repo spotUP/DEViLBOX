@@ -30,8 +30,12 @@ describe('per-channel native synth types', () => {
       .filter((t) => !SynthRegistry.knows(t) && !engineSource.includes(`case '${t}':`));
     expect(unknown).toEqual([]);
   });
-  it('never contains a MAME chip: those are shared by the MAME branch of getInstrument', () => {
-    expect([...PER_CHANNEL_NATIVE_SYNTH_TYPES].filter((t) => t.startsWith('MAME') || ['CZ101', 'CEM3394', 'SCSP'].includes(t))).toEqual([]);
+  // Duty Cycle, 2026-12-28: the chains, pans and sends of four chip voices did nothing.
+  it('contains every speech chip, and no chip that sets the level of a held key itself', () => {
+    const chips = SynthRegistry.getAllIds().filter((t) => t.startsWith('MAME') || ['CZ101', 'CEM3394', 'SCSP'].includes(t));
+    const listed = chips.filter((t) => PER_CHANNEL_NATIVE_SYNTH_TYPES.has(t as never)).sort();
+    console.log(`[MEASURED] chips still on the synth bus: ${chips.filter((t) => !listed.includes(t)).sort().join(' ')}`);
+    expect(listed).toEqual(['MAMEHC55516', 'MAMEMEA8000', 'MAMES14001A', 'MAMESP0250', 'MAMETMS5220', 'MAMEVLM5030', 'MAMEVotrax']);
   });
 });
 

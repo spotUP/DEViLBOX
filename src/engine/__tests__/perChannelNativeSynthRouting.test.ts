@@ -390,6 +390,41 @@ describe('Up Rough softsynth reaches its channel strip', () => {
   });
 });
 
+/** Duty Cycle, 2026-12-28: the inserts, pans and sends of the four chip voices did nothing; every chip sounded on synthBus. */
+describe('speech chips reach their channel strip', () => {
+  it.each(['MAMEVotrax', 'MAMEMEA8000', 'MAMESP0250', 'MAMETMS5220', 'MAMES14001A', 'MAMEVLM5030', 'MAMEHC55516'])(
+    '%s on channels 3 and 5 plays in both strips, each from its own instance, after a song load', async (synthType) => {
+      factory.createInstrument.mockReset();
+      const instruments: (ReturnType<typeof fakeInstrument> & { setTextParam: ReturnType<typeof vi.fn> })[] = [];
+      factory.createInstrument.mockImplementation(() => { const i = Object.assign(fakeInstrument(), { setTextParam: vi.fn() }); instruments.push(i); return i; });
+      vi.spyOn(SynthRegistry, 'knows').mockReturnValue(true);
+      vi.spyOn(SynthRegistry, 'get').mockReturnValue({ create: () => factory.createInstrument() } as never);
+      const chip = { id: 7, name: 'robot', synthType, effects: [] } as unknown as InstrumentConfig;
+      const { engine, state, strips } = makeEngine();
+
+      for (const channel of (engine as any).instanceChannels(chip, new Map([[7, new Set([5, 3])]]))) (engine as any).getInstrument(7, chip, channel);
+      await Promise.all([...state.pendingEffectChains.values()]);
+      for (const channel of [3, 5]) engine.triggerNote(7, 'C4', 0, 0, 1, chip, false, false, channel);
+      await Promise.all([...state.pendingEffectChains.values()]);
+      await flush();
+
+      const played = instruments.filter((i) => i.triggerAttack.mock.calls.length > 0);
+      expect(played, 'one instance per channel').toHaveLength(2);
+      for (const channel of [3, 5]) {
+        const own = state.instruments.get(key(7, channel)) as (typeof instruments)[number];
+        expect(own.triggerAttack).toHaveBeenCalledTimes(1);
+        expect(reaches(own.output, strips.get(channel)!.native)).toBe(true);
+        expect(reaches(own.output, strips.get(channel === 3 ? 5 : 3)!.native)).toBe(false);
+        expect(reaches(own.output, state.synthBus.native)).toBe(false);
+      }
+
+      // Words typed in the editor reach both, and make no third chip.
+      await engine.updateMAMEChipTextParam(7, 'speechText', 'HEART');
+      for (const i of played) expect(i.setTextParam).toHaveBeenCalledWith('speechText', 'HEART');
+      expect(instruments).toHaveLength(2);
+    });
+});
+
 describe('D-50 on tracker channels', () => {
   it('is told the channel before every key and release, for its Separate Channel', async () => {
     const calls: string[] = [];

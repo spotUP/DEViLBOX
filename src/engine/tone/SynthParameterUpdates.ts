@@ -274,23 +274,26 @@ async function lazyCreateInstrument(
  * Lazily creates the instrument if it hasn't been preloaded into the engine yet.
  */
 export async function updateMAMEChipTextParam(ctx: SynthUpdateContext, instrumentId: number, key: string, value: string): Promise<void> {
-  const instrumentKey = ctx.getInstrumentKey(instrumentId, -1);
-  let instrument = ctx.instruments.get(instrumentKey);
-
-  if (!instrument) {
-    instrument = await lazyCreateInstrument(ctx, instrumentId, instrumentKey, 'updateMAMEChipTextParam');
+  // Every live instance: the shared one and the per-channel ones the tracker plays.
+  const live: unknown[] = [];
+  ctx.instruments.forEach((instrument, instrumentKey) => { if (instrumentIdFromKey(instrumentKey) === instrumentId) live.push(instrument); });
+  if (live.length === 0) {
+    const created = await lazyCreateInstrument(ctx, instrumentId, ctx.getInstrumentKey(instrumentId, -1), 'updateMAMEChipTextParam');
+    if (created) live.push(created);
   }
 
-  if (!instrument) {
+  if (live.length === 0) {
     console.warn(`[ToneEngine] updateMAMEChipTextParam: no instrument config found for id=${instrumentId}`);
     return;
   }
 
-  const inst = instrument as unknown as { setTextParam?: (key: string, value: string) => void; applyConfig?: (config: Record<string, string>) => void };
-  if (typeof inst.setTextParam === 'function') {
-    inst.setTextParam(key, value);
-  } else if (typeof inst.applyConfig === 'function') {
-    inst.applyConfig({ [key]: value });
+  for (const instrument of live) {
+    const inst = instrument as { setTextParam?: (key: string, value: string) => void; applyConfig?: (config: Record<string, string>) => void };
+    if (typeof inst.setTextParam === 'function') {
+      inst.setTextParam(key, value);
+    } else if (typeof inst.applyConfig === 'function') {
+      inst.applyConfig({ [key]: value });
+    }
   }
 }
 
