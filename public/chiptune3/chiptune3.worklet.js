@@ -223,6 +223,9 @@ const MAX_ISOLATION_SLOTS = 16
 // 98 ms of every audio-thread second.
 // shortcut: a note of a just-replaced instrument still ringing at exactly zero for 1 s is taken as ended.
 const SLOT_REST_AFTER_QUANTA = 375
+// Modules owed to a playing song (buildOwedStep_) are parsed one per this many quanta (0.1 s), so the output
+// buffer refills between two parses.
+const OWED_BUILD_QUANTA = 40
 // Per-channel dub sends — lazily allocated secondary instances that solo
 // one channel each and render into output[DUB_OUTPUT_BASE + ch].
 // Must match DUB_OUTPUT_BASE + MAX_DUB_CHANNELS in ChannelRoutedEffects.ts.
@@ -339,6 +342,7 @@ class MPT extends AudioWorkletProcessor {
 			return true
 		}
 		if (!this.leftPtr || !this.rightPtr) { this._silentReason = 'no-buffers'; return true }
+		this.buildOwedStep_()
 		if (this.paused) { this._silentReason = 'paused'; this.applyLead_(outputList); return true }
 
 		const left = outputList[0][0]
@@ -602,7 +606,7 @@ class MPT extends AudioWorkletProcessor {
 				this.play(v, true, false)
 				if (this.modulePtr) {
 					this.channels = libopenmpt._openmpt_module_get_num_channels(this.modulePtr)
-					this.meta()
+					this.meta(false)
 					// The scopes cost one full module parse per channel (~21 ms
 					// for a 4-channel sample XM). Built here, nothing of the song
 					// is audible yet: the hybrid synth notes wait for this
@@ -953,6 +957,7 @@ class MPT extends AudioWorkletProcessor {
 		for (const s of this.isolationSlots) {
 			if (!s) continue
 			const plays = this.playsOf_(s.only, s.without)
+			if (!s.modulePtr) { s.owed = !this.playsNothing_(plays); continue }
 			muteInstruments(s.extPtr, plays || all)
 			if (!this.playsNothing_(plays)) {
 				// A rested slot stood still: put it on main's sample, as a slot made mid-song is.
@@ -965,6 +970,27 @@ class MPT extends AudioWorkletProcessor {
 			muteInstruments(m.extPtr, this.playsOf_() || all)
 			m.silent = ids.join()
 		}
+		this.oscOwed = !!this.oscModules && !this.playsNothing_(this.playsOf_())
+	}
+
+	/**
+	 * A slot or scope that sounds no instrument has no module (addIsolationSlot_, createOscModule_). When an
+	 * instrument sounds again its module is owed and parsed here, one at a time. Until a slot has its module its
+	 * channels stay in the main output, so the mix is complete throughout.
+	 */
+	buildOwedStep_() {
+		if (this._renderCount % OWED_BUILD_QUANTA) return
+		const i = this.isolationSlots.findIndex(s => s && s.owed)
+		if (i >= 0) {
+			const s = this.isolationSlots[i]
+			s.owed = false
+			this.addIsolationSlot_(i, s.channelMask, s.only, s.without)
+			return
+		}
+		if (!this.oscOwed) return
+		const inst = this.oscModules && this.oscModules.length < this.oscCount && this.createOscInstance_(this.oscModules.length)
+		if (inst) this.oscModules.push(inst)
+		else { this.oscOwed = false; this.oscDone = true }
 	}
 
 	/**
@@ -1124,10 +1150,11 @@ class MPT extends AudioWorkletProcessor {
 		this.lastStateOrder = -1
 		this._leadRings = {} // the old song's tail does not play into the next
 	}
-	meta() {
-		this.port.postMessage({cmd: 'meta', meta: this.getMeta()})
+	/** `cells` false leaves the pattern cells out: reading them is one wasm call per value, a stall at every Play. */
+	meta(cells = true) {
+		this.port.postMessage({cmd: 'meta', meta: this.getMeta(cells)})
 	}
-	getSong() {
+	getSong(cells = true) {
 		if (!libopenmpt.UTF8ToString || !this.modulePtr) return false
 
 		// https://lib.openmpt.org/doc/
@@ -1167,7 +1194,7 @@ class MPT extends AudioWorkletProcessor {
 				rows: [],
 			}
 			// rows
-			for(let rowIdx = 0, rowNum = libopenmpt._openmpt_module_get_pattern_num_rows(this.modulePtr, patIdx); rowIdx < rowNum; rowIdx++) {
+			for(let rowIdx = 0, rowNum = cells ? libopenmpt._openmpt_module_get_pattern_num_rows(this.modulePtr, patIdx) : 0; rowIdx < rowNum; rowIdx++) {
 				const row = []
 				// channels
 				for (let chIdx = 0; chIdx < chNum; chIdx++) {
@@ -1193,7 +1220,7 @@ class MPT extends AudioWorkletProcessor {
 
 		return song
 	}
-	getMeta() {
+	getMeta(cells = true) {
 		if (!libopenmpt.UTF8ToString || !this.modulePtr) return false
 
 		const data = {}
@@ -1209,7 +1236,7 @@ class MPT extends AudioWorkletProcessor {
 			data[keys[i]] = libopenmpt.UTF8ToString(libopenmpt._openmpt_module_get_metadata(this.modulePtr, keyNameBuffer))
 			libopenmpt._free(keyNameBuffer)
 		}
-		data.song = this.getSong()
+		data.song = this.getSong(cells)
 		data.totalOrders = data.song.orders.length	// libopenmpt._openmpt_module_get_num_orders(this.modulePtr)
 		data.totalPatterns = data.song.patterns.length// libopenmpt._openmpt_module_get_num_patterns(this.modulePtr)
 		data.songs = this.getSongs()
@@ -1325,6 +1352,13 @@ class MPT extends AudioWorkletProcessor {
 		this.removeIsolationSlot_(slotIndex)
 
 		const plays = this.playsOf_(only, without)
+		if (this.playsNothing_(plays)) {
+			// Silence needs no module. The parse cost ~9 ms of audio thread per slot, 15 slots at every Play of a
+			// synth-only song, and the output lost its first rows (owner 2026-12-28).
+			this.isolationSlots[slotIndex] = { modulePtr: 0, extPtr: 0, channelMask, only, without, paused: this.paused, rest: 2, quiet: 0, owed: false }
+			this.syncIsolatedBits_()
+			return
+		}
 		const silenced = plays && silenceModSamples(this.moduleBuffer, plays)
 		const byteArray = new Int8Array(silenced || this.moduleBuffer)
 		const ptrToFile = libopenmpt._malloc(byteArray.byteLength)
@@ -1414,7 +1448,7 @@ class MPT extends AudioWorkletProcessor {
 			without,
 			paused: this.paused,
 			// 0 renders, 1 rests once silent, 2 rests (SLOT_REST_AFTER_QUANTA)
-			rest: this.playsNothing_(plays) ? 1 : 0,
+			rest: 0,
 			quiet: 0,
 		}
 
@@ -1635,18 +1669,21 @@ class MPT extends AudioWorkletProcessor {
 		if (!libopenmpt.wasmTable || !libopenmpt.stackSave) return
 
 		const count = oscCount_(this.moduleBuffer.byteLength, this.channels)
+		// Every sample replaced by a synth: the scopes are flat lines, which need no module.
+		const silent = this.playsNothing_(this.playsOf_())
 		// The background build's set (complete or not); only the channels it has not reached are parsed here.
-		const parked = this.unparkOscModules_()
+		const parked = silent ? null : this.unparkOscModules_()
 		const modules = parked ? parked.modules : []
-		while (!(parked && parked.done) && modules.length < count) {
+		while (!silent && !(parked && parked.done) && modules.length < count) {
 			const inst = this.createOscInstance_(modules.length)
 			if (!inst) break // partial set is useless for the channels that failed, keep what exists
 			modules.push(inst)
 		}
-		if (modules.length === 0) return
+		if (modules.length === 0 && !silent) return
 
 		this.oscModules = modules
-		this.oscDone = true
+		this.oscCount = silent ? count : modules.length
+		this.oscDone = !silent
 		this.oscGain = oscVoiceGain_(this.modulePtr, this.channels)
 		this.oscEnabled = true
 		this.oscLastSendTime = 0
@@ -1742,7 +1779,7 @@ class MPT extends AudioWorkletProcessor {
 	 * song paid that again. The next load of the same bytes takes them back.
 	 */
 	parkOscModules_() {
-		if (this.oscModules && this.moduleBuffer) {
+		if (this.oscModules && this.oscModules.length && this.moduleBuffer) {
 			this.destroyParkedOsc_()
 			this.oscParked = { buffer: this.moduleBuffer, channels: this.channels, modules: this.oscModules, done: !!this.oscDone }
 			this.oscModules = null
@@ -1779,14 +1816,17 @@ class MPT extends AudioWorkletProcessor {
 		const parked = this.oscParked
 		this.oscParked = null
 		if (!parked) return null
+		const silent = this.silentInstruments.join()
 		const same = (parked.channels === this.channels || parked.channels === 0) && sameBytes_(parked.buffer, this.moduleBuffer)
-			&& parked.modules.every(m => m.silent === this.silentInstruments.join())
+			&& (parked.modules.every(m => m.silent === silent) || !silenceModSamples(this.moduleBuffer, () => true))
 		if (!same) {
 			this.oscParked = parked
 			this.destroyParkedOsc_()
 			return null
 		}
 		for (const m of parked.modules) {
+			// A background build does not know the replaced instruments: mute them now instead of parsing again.
+			if (m.silent !== silent) { muteInstruments(m.extPtr, this.playsOf_() || (() => true)); m.silent = silent }
 			libopenmpt._openmpt_module_set_repeat_count(m.modulePtr, this.config.repeatCount)
 			setLoopStart(m.modulePtr, this.config.loopStartOrder)
 			setPlayFactors(m.modulePtr, this.config)
@@ -1822,6 +1862,7 @@ class MPT extends AudioWorkletProcessor {
 			this.oscModules = null
 		}
 		this.oscEnabled = false
+		this.oscOwed = false
 		this.oscSnapshots = null
 		this.oscWritePos = null
 	}
@@ -1865,7 +1906,7 @@ class MPT extends AudioWorkletProcessor {
 			const nc = this.channels
 			const out = new Array(nc)
 			for (let i = 0; i < nc; i++) {
-				if (i >= mods.length) { out[i] = new Int16Array(0); continue } // past the capture bound: no data
+				if (i >= this.oscCount) { out[i] = new Int16Array(0); continue } // past the capture bound: no data
 				const snap = this.oscSnapshots[i]
 				const wp = this.oscWritePos[i]
 				const copy = new Int16Array(256)

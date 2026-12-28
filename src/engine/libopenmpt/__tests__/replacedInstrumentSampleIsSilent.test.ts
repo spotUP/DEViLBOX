@@ -153,19 +153,28 @@ describe('an instrument replaced by a synth', () => {
     const quantum = () => p.process([], Array.from({ length: 24 }, () => [new Float32Array(128), new Float32Array(128)]), {});
     send({ cmd: 'prebuildOsc', val: song.slice(0) });
     for (let i = 0; i < 4; i++) quantum();
-    send(silent(1, 2));
+    send(silent(2));
     send({ cmd: 'load', val: song.slice(0) });
     const lib = (globalThis as unknown as { __libopenmpt: {
       HEAPF32: Float32Array; _malloc: (n: number) => number;
       _openmpt_module_read_float_stereo: (m: number, sr: number, n: number, l: number, r: number) => number } }).__libopenmpt;
     expect(p.oscModules).toHaveLength(2);
     const l = lib._malloc(512), r = lib._malloc(512);
-    let peak = 0;
-    for (const m of p.oscModules!) for (let b = 0; b < 500; b++) {
-      lib._openmpt_module_read_float_stereo(m.modulePtr, 48000, 128, l, r);
-      for (const v of lib.HEAPF32.subarray(l >> 2, (l >> 2) + 128)) peak = Math.max(peak, Math.abs(v));
-    }
-    expect(peak).toBeLessThan(1e-4);
+    // Channel 1 plays the replaced instrument only, channel 0 plays the other one too.
+    const peaks = p.oscModules!.map((m) => {
+      let peak = 0;
+      for (let b = 0; b < 500; b++) {
+        lib._openmpt_module_read_float_stereo(m.modulePtr, 48000, 128, l, r);
+        for (const v of lib.HEAPF32.subarray(l >> 2, (l >> 2) + 128)) peak = Math.max(peak, Math.abs(v));
+      }
+      return peak;
+    });
+    expect(peaks[1]).toBeLessThan(1e-4);
+    expect(peaks[0], 'the other channel keeps its scope').toBeGreaterThan(1e-3);
+    // Every sample replaced: no scope instance at all.
+    send(silent(1, 2));
+    send({ cmd: 'load', val: song.slice(0) });
+    expect(p.oscModules).toHaveLength(0);
     send({ cmd: 'stop' });
   }, 60000);
 });
