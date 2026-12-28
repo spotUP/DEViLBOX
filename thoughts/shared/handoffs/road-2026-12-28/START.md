@@ -1,6 +1,8 @@
 # Start here: DEViLBOX from a cloud session (28 December 2026)
 
-The owner is on the road and works from the phone. The Mac is off. This folder holds what the private notes on the Mac held.
+**Newest state: read `HANDOVER.md` first. Work for the Mac: `MAC-LIST.md`.**
+
+Written when the owner was on the road with only the phone. This folder holds what the private notes on the Mac held.
 
 ## Finish line
 Up Rough Ting does what the EP-40 does (`ting-gap-plan-2026-12-26.md`, status in `ting-gap-status-2026-12-28.md`). Amiga Hybrid has no open owner faults.
