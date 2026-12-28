@@ -10,6 +10,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { unlockIOSAudio } from '@utils/ios-audio-unlock';
+import { holdPlay } from '@/lib/startup/bootRestore';
 
 /**
  * Toggle play/stop - Space bar in most trackers
@@ -25,6 +26,7 @@ export function playStopToggle(): boolean {
     // before engine.init() which does async WASM loading
     unlockIOSAudio();
     Tone.start();
+    if (holdPlay(playStopToggle, true)) return true;
 
     // Always start from the first row of the current pattern
     store.setCurrentRow(0);
@@ -66,6 +68,7 @@ export function playPattern(): boolean {
   }
   unlockIOSAudio();
   Tone.start();
+  if (holdPlay(playPattern, false)) return true;
   store.setIsLooping(true);
   store.setCurrentRow(0);
   // Fast path: if AudioContext is already running, skip async init
@@ -102,6 +105,7 @@ export function playSong(): boolean {
   }
   unlockIOSAudio();
   Tone.start();
+  if (holdPlay(playSong, false)) return true;
   store.setIsLooping(false);
   // Start at the cursor row of the current order position, not the song start.
   store.setCurrentRow(songStartRow());

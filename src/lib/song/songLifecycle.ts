@@ -44,7 +44,7 @@ export async function unloadSong(): Promise<void> {
   // outgoing song's lane kept firing ghostReverb (mute + full send) on the new song's channel.
   dubLanePlayer.setLane(null);
 
-  useTransportStore.getState().stop();
+  useTransportStore.getState().stop({ keepHeldPlay: true });
   // The Up Rough audition is a render of the outgoing song: it leaves with it.
   stopAudition();
   getToneEngine().releaseAll();

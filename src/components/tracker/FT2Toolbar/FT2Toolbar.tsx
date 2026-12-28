@@ -12,6 +12,7 @@
 import { editorOfMode } from '@lib/formats/songCapabilities';
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import * as Tone from 'tone';
+import { holdPlay } from '@/lib/startup/bootRestore';
 import { Button } from '@components/ui/Button';
 import { FT2NumericInput } from './FT2NumericInput';
 import { InstrumentSelector } from './InstrumentSelector';
@@ -245,6 +246,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
     // CRITICAL for iOS: Tone.start() MUST be called synchronously within user gesture
     // before any async work (engine.init fetches WASM). Fire-and-forget is fine.
     Tone.start();
+    if (holdPlay(() => void handlePlaySong(), true)) return;
 
     // Read the transport LIVE rather than from the render that defined this
     // handler.
@@ -315,6 +317,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   const handlePlayPattern = async () => {
     // CRITICAL for iOS: Tone.start() MUST be called synchronously within user gesture
     Tone.start();
+    if (holdPlay(() => void handlePlayPattern(), false)) return;
 
     // Live transport state — see `handlePlaySong` for why a captured value goes
     // stale once this toolbar unmounts for dub-deck fullscreen.

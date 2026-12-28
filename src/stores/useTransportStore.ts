@@ -24,6 +24,7 @@ import { useUIStore } from './useUIStore';
 import { gtUltraOwnsTransport, gtUltraPlay, gtUltraStop, gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { getFormatStoreRefOrNull } from './storeAccess';
 import { holdMasterAwake, wakeMaster } from '@engine/audio/masterIdle';
+import { dropHeldPlay, holdPlay } from '@/lib/startup/bootRestore';
 
 /** The format store's editor mode, late-bound (the format store imports this store). */
 function editorModeNow(): string | undefined {
@@ -83,7 +84,8 @@ interface TransportStore extends TransportState {
   /** `countIn: false`: a start the user did not press (export, restart, subsong switch) never counts in. */
   play: (options?: { countIn?: boolean }) => Promise<void>;
   pause: () => void;
-  stop: () => void;
+  /** `keepHeldPlay`: the unload of a song load, not a person's Stop; a Play pressed during the boot restore stays held. */
+  stop: (options?: { keepHeldPlay?: boolean }) => void;
   togglePlayPause: () => Promise<void>;
   setIsLooping: (looping: boolean) => void;
   setCurrentRow: (row: number, patternLength?: number) => void;
@@ -299,6 +301,12 @@ export const useTransportStore = create<TransportStore>()(
       }),
 
     play: async (options) => {
+      // Pressed during the boot restore: starts with the restored song. The audio unlock needs this press.
+      if (options?.countIn !== false && holdPlay(() => void _get().play(options), false)) {
+        void unlockIOSAudio();
+        void Tone.start();
+        return;
+      }
       const gen = ++_playGeneration;
       cancelCountIn();
       wakeMaster();
@@ -337,6 +345,7 @@ export const useTransportStore = create<TransportStore>()(
     },
 
     pause: () => {
+      dropHeldPlay();
       set((state) => {
         state.isPlaying = false;
         state.isPaused = true;
@@ -344,7 +353,8 @@ export const useTransportStore = create<TransportStore>()(
       setMeters('disconnectMeters');
     },
 
-    stop: () => {
+    stop: (options) => {
+      if (!options?.keepHeldPlay) dropHeldPlay();
       // Invalidate any in-flight async play() — it must not set isPlaying=true
       // after stop. play() checks _playGeneration before setting isPlaying.
       ++_playGeneration;
@@ -364,6 +374,11 @@ export const useTransportStore = create<TransportStore>()(
     },
 
     togglePlayPause: async () => {
+      if (holdPlay(() => void _get().togglePlayPause(), true)) {
+        void unlockIOSAudio();
+        void Tone.start();
+        return;
+      }
       const isPlaying = _get().isPlaying;
       if (gtUltraOwnsTransport(editorModeNow())) {
         await gtUltraTogglePlay();
