@@ -1,17 +1,20 @@
 // Regression DRAWN-PANEL-WIDTH (owner 2026-12-25, PlayStation 1 chip: "ui is cut off horizontally"). The editor flows its
 // content in two columns, so a 1240 px panel got 674 px of a 1440 px window, with a scrollbar that macOS hides.
 // jsdom has no layout: the widths below were measured in Chrome (window 1440 leaves a panel at least 1358 px, window 1180 at least 1098).
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { beforeAll, describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEDICATED_UI_MAP, HardwareUIWrapper } from '../HardwareUIWrapper';
 import { setVibeView } from '../vibeView';
+import { preloadPackagePanels } from './preloadPackagePanels';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
 import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
+beforeAll(preloadPackagePanels, 120_000);
 afterEach(() => { cleanup(); setVibeView('editor'); vi.unstubAllGlobals(); });
 
 const PANELS: SynthType[] = ['MAMEPS1SPU', 'MAMEFZPCM', 'MAMERolandGP', 'MAMERSA', 'RaffoSynth', 'MAMEDOC', 'MAMEES5503', 'TR909', 'Braids', 'Lace', 'Elements', 'Plaits', 'Rings',
@@ -91,7 +94,7 @@ const KEEPS_DRAWN_SIZE: Partial<Record<SynthType, string>> = {
 };
 // Their editor view has no columns and the picture is fitted to its width and height (or --s of the player panel).
 const FITTED_IN_OWN_VIEW: SynthType[] = ['OBXf', 'Odin2', 'Helm', 'Surge', 'TR808', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303',
-  'Atek303', 'Chordism', 'Fm1Dub', 'KWasub', 'Fm1Amb', 'Monk', 'LemusProOne'];
+  'Atek303', 'Chordism', 'Fm1Dub', 'KWasub', 'Fm1Amb', 'Monk', ...SynthRegistry.packages().map((p) => p.id)];
 
 describe('every hardware panel fills the width of the editor', () => {
   for (const synthType of Object.keys(DEDICATED_UI_MAP) as SynthType[]) {

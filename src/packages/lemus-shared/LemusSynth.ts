@@ -1,6 +1,6 @@
 /**
- * LemusSynth.ts - plays every synth of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus); the machine follows from the
- * synth type (lemusMachines.ts).
+ * LemusSynth.ts - plays every synth of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus); the package of
+ * the synth says which machine.
  *
  * DSP: lemus-wasm (upstream cores, copied unchanged) behind lemus-wasm/src/lemus_abi.h.
  * Worklet: public/lemus/Lemus.worklet.js. Integration pattern: ChordismSynth.
@@ -9,7 +9,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
-import { LEMUS_MACHINES, lemusValues, type LemusConfig, type LemusMachine, type LemusSynthType } from './lemusMachines';
+import { lemusValues, type LemusConfig, type LemusMachine } from './machine';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
@@ -35,8 +35,8 @@ export class LemusSynth implements DevilboxSynth {
 
   private _initPromise: Promise<void>;
 
-  constructor(config: Partial<LemusConfig> = {}, synthType: LemusSynthType = 'LemusProOne') {
-    this.machine = LEMUS_MACHINES[synthType];
+  constructor(machine: LemusMachine, config: Partial<LemusConfig> = {}) {
+    this.machine = machine;
     this.output = getDevilboxAudioContext().createGain();
     this.params = lemusValues(this.machine, config.params);
     this.state = config.state;

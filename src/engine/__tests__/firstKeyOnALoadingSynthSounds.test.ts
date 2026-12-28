@@ -35,6 +35,7 @@ vi.mock('@/lib/import/formats/amigaHybridWasm', async (orig) => ({
   withHybridPatches: () => ({ bytes: new Uint8Array(1) }),
 }));
 
+import type { InstrumentConfig } from '@typedefs/instrument';
 import { useFormatStore } from '@/stores/useFormatStore';
 import '@/engine/registry/sdk/misc'; // registers the two release routes below
 import { SynthRegistry } from '@/engine/registry/SynthRegistry';
@@ -211,7 +212,7 @@ const classOf = (mod: object, method: string) =>
 const label = (path: string) => path.split('/').at(-1)!.replace('.ts', '');
 
 /** Synths that queue notes until their worklet answers. */
-const queued = import.meta.glob<object>('../{tulle,vl1,atek303,braids,mda-epiano,setbfree,monk,mda-dx10,aeolus,sfizz,fm1dub,bass303,dubplate,tal-noizemaker,plaits,loafbreaker,mda-jx10,synthv1,lace,dfd-acid,elements,kwasub,fm1amb,rings,zynaddsubfx,minitone303,chordism,lemus,raffo,monique,amsynth,d50}/*Synth.ts', { eager: true });
+const queued = import.meta.glob<object>('../{tulle,vl1,atek303,braids,mda-epiano,setbfree,monk,mda-dx10,aeolus,sfizz,fm1dub,bass303,dubplate,tal-noizemaker,plaits,loafbreaker,mda-jx10,synthv1,lace,dfd-acid,elements,kwasub,fm1amb,rings,zynaddsubfx,minitone303,chordism,raffo,monique,amsynth,d50}/*Synth.ts', { eager: true });
 for (const [path, mod] of Object.entries(queued)) {
   const Synth = classOf(mod, 'triggerAttack');
   if (Synth) RIGS[label(path)] = (hear) => ({ ...ownNode(() => {
@@ -219,6 +220,11 @@ for (const [path, mod] of Object.entries(queued)) {
     if (s instanceof SynthV1Engine) void s.init(); // its factory starts it, not its constructor
     return s;
   })(hear), fail: undefined });
+}
+
+/** Packaged synths, made as the registry makes them. */
+for (const { id, create } of SynthRegistry.packages()) {
+  RIGS[id] = (hear) => ({ ...ownNode(() => create({ id: 1, synthType: id } as InstrumentConfig))(hear), fail: undefined });
 }
 
 /** Engines that post a key straight to their worklet. */

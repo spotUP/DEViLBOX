@@ -5,10 +5,12 @@
  * Supports eager and lazy loading of synth descriptors.
  */
 
-import type { SynthDescriptor } from './SynthDescriptor';
+import { SYNTH_PACKAGES } from '@/packages';
+import type { SynthDescriptor, SynthPackage } from './SynthDescriptor';
 
 export class SynthRegistry {
-  private static descriptors = new Map<string, SynthDescriptor>();
+  private static packaged: ReadonlyMap<string, SynthPackage> = new Map(SYNTH_PACKAGES.map((p) => [p.id, p]));
+  private static descriptors = new Map<string, SynthDescriptor>(this.packaged);
   private static lazyLoaders = new Map<string, () => Promise<void>>();
   private static loadingPromises = new Map<string, Promise<void>>();
 
@@ -30,6 +32,16 @@ export class SynthRegistry {
     for (const id of ids) {
       this.lazyLoaders.set(id, loader);
     }
+  }
+
+  /** The package of a synth type; undefined for a synth that is not a package. */
+  static packageOf(id: string | undefined): SynthPackage | undefined {
+    return id === undefined ? undefined : this.packaged.get(id);
+  }
+
+  /** Every packaged synth. */
+  static packages(): readonly SynthPackage[] {
+    return SYNTH_PACKAGES;
   }
 
   /**

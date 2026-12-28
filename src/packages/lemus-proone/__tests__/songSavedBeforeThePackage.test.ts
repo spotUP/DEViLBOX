@@ -4,18 +4,17 @@
  * it. Today's app must make the same of it: the stored settings, the knob page, the catalogue entry, the instances per
  * channel, every message to the worklet, and the samples the worklet renders from those messages.
  *
- * Write it again only from that commit: WRITE_PROONE_FIXTURE=1 npx vitest run <this file>.
+ * The code that wrote it is in this file at commit 003489b665b97, the last one with the old wiring.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { installRealWebAudio, realDelay } from '@/test/audio/realWebAudio';
 import { startWorklet } from '@/engine/__tests__/workletHarness';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 const FIXTURE = resolve(__dirname, 'songSavedBeforeThePackage.json');
-const WRITE = process.env.WRITE_PROONE_FIXTURE === '1';
 const TYPE = 'LemusProOne' as SynthType;
 const LANES = ['lemus.cutoff', 'lemus.osca_octave', 'lemus.pitch_wheel'];
 
@@ -56,45 +55,6 @@ beforeAll(async () => {
   await import('@/engine/registry/builtin');
   await import('@/engine/registry/sdk');
 }, 240_000);
-
-/** The song, made with the app's own store actions */
-async function makeSong(): Promise<Song> {
-  const { useInstrumentStore } = await import('@stores/useInstrumentStore');
-  const { addModulator, setMacroValue, setModulationRoute } = await import('@stores/instrumentModulators');
-  const { useAutomationStore } = await import('@stores/useAutomationStore');
-  const { useTrackerStore } = await import('@stores/useTrackerStore');
-  const { snapshotSong } = await import('@/lib/song/snapshotSong');
-  const { savedSongToJson } = await import('@/lib/song/savedSong');
-  const { LEMUS_MACHINES, lemusPresetValues } = await import(/* @vite-ignore */ '@/engine/lemus' + '/lemusMachines');
-  const machine = LEMUS_MACHINES.LemusProOne;
-  const store = useInstrumentStore.getState();
-  const id = store.createInstrument({ name: 'Sync line', type: 'synth', synthType: TYPE });
-  const params = lemusPresetValues(machine, machine.presets[2]);
-  store.updateInstrument(id, { lemus: { params, state: RECORDED }, volume: -9 });
-  store.createInstrument({ name: 'Untouched', type: 'synth', synthType: TYPE }); // no settings stored
-  const short = store.createInstrument({ name: 'Older table', type: 'synth', synthType: TYPE });
-  store.updateInstrument(short, { lemus: { params: [3, 2, 1] } });
-  const lfo = addModulator(id, 'lfo')!;
-  setModulationRoute(id, lfo, 'lemus.cutoff', 0.3);
-  setModulationRoute(id, 'macro1', 'lemus.resonance', -0.5);
-  setMacroValue(id, 'macro1', 0.7);
-  const { patterns, setCell } = useTrackerStore.getState();
-  setCell(0, 0, { note: 37, instrument: id });
-  setCell(1, 4, { note: 49, instrument: id });
-  for (const lane of LANES) for (const [row, value] of [[0, 0.2], [16, 0.9]]) useAutomationStore.getState().recordPoint(patterns[0].id, 0, lane, row, value);
-  return JSON.parse(savedSongToJson(snapshotSong())) as Song;
-}
-
-/** The memory of a machine that recorded C D# G into sequence 1 */
-let RECORDED: number[] = [];
-async function record(): Promise<number[]> {
-  const { proc, send } = await startWorklet('lemus', 'Lemus', undefined, 'proone');
-  const { LEMUS_MACHINES } = await import(/* @vite-ignore */ '@/engine/lemus' + '/lemusMachines');
-  await send({ type: 'setParams', values: LEMUS_MACHINES.LemusProOne.params.map((p: { key: string; def: number }) => ({ seq: 0, record: 1 } as Record<string, number>)[p.key] ?? p.def) });
-  const blocks = (n: number) => { for (let i = 0; i < n; i++) proc.process([[]], [[new Float32Array(128), new Float32Array(128)]]); };
-  for (const note of [48, 51, 55]) { await send({ type: 'noteOn', note, velocity: 100 }); blocks(40); await send({ type: 'noteOff', note }); blocks(40); }
-  return (proc as unknown as { readState(): number[] }).readState();
-}
 
 /** The samples the real worklet makes of the messages, a tenth of a second after each */
 async function samples(messages: Message[]): Promise<{ sha256: string; peak: number }> {
@@ -183,13 +143,6 @@ async function read(song: Song): Promise<Record<string, unknown>> {
 
 describe('a song with the Pro-One, saved before it was a package', () => {
   it('opens, plays and saves as it did', async () => {
-    if (WRITE) {
-      RECORDED = await record();
-      const song = await makeSong();
-      writeFileSync(FIXTURE, `${JSON.stringify({ song, expected: await read(song) })}\n`);
-      return; // the voices are made now: a second reading would find them instead of making them
-    }
-    expect(existsSync(FIXTURE)).toBe(true);
     const { song, expected } = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Fixture;
     const now = JSON.parse(JSON.stringify(await read(song))) as Record<string, unknown>;
     for (const key of Object.keys(expected)) expect(now[key], key).toEqual(expected[key]);

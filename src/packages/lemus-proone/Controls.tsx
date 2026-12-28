@@ -1,8 +1,7 @@
 /**
- * LemusControls.tsx - the editor of a lemus machine (the Pro-One circuit emulation today).
- * Every control is generated from the machine's table in LEMUS_MACHINES, one section per panel section, with the
- * plot of that section above its controls where lemusProOneCurves has one (both oscillators, filter, both
- * envelopes, LFO). The drawn panel (hardware/lemus/ProOneHardware) is the other view of the same config.
+ * Controls.tsx - the knob editor of the Pro-One. Every control is generated from the machine's table, one section per
+ * panel section, with the plot of that section above its controls where curves.ts has one (both oscillators, filter,
+ * both envelopes, LFO). The drawn panel (Panel.tsx) is the other view of the same config.
  *
  * Reference: thoughts/shared/research/lemus-proone-parameter-audit-2026-12-28.md
  */
@@ -11,34 +10,28 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
-import { LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusParam } from '@engine/lemus/lemusMachines';
-import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
-import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
-import { CurveCanvas } from '../curves/CurveCanvas';
-import { lemusProOnePlots, type LemusProOnePlotSection } from '../curves/lemusProOneCurves';
-import { useLemusLive } from '../hardware/lemus/useLemusLive';
+import { ParamSection, ParamKnobCell, PARAM_LABEL } from '@components/instruments/shared/ParamSection';
+import { CurveCanvas } from '@components/instruments/curves/CurveCanvas';
+import type { PackageControlsProps, PackageParam } from '@engine/registry/SynthDescriptor';
+import { lemusPresetValues, lemusValues } from '../lemus-shared/machine';
+import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '../lemus-shared/source';
+import { useLemusLive } from '../lemus-shared/useLemusLive';
+import { proOnePlots, type ProOnePlotSection } from './curves';
+import { PRO_ONE as MACHINE } from './machine';
 
-export interface LemusControlsProps {
-  config: Partial<LemusConfig>;
-  onChange: (config: LemusConfig) => void;
-  /** The instrument whose live voice reports the lamp and the recorded sequence */
-  instrumentId?: number;
-}
-
-const MACHINE = LEMUS_MACHINES.LemusProOne;
 const SECTIONS = [...new Set(MACHINE.params.map((p) => p.section))];
 const PLOT_HUES = ['cyan', 'amber', 'violet'] as const;
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 const LINK_CLASS = 'text-accent-primary underline';
 const noMarkerValue = () => 0;
-const isOnOff = (p: LemusParam): boolean => p.choices?.length === 2 && p.choices[0] === 'Off' && p.choices[1] === 'On';
+const isOnOff = (p: PackageParam): boolean => p.choices?.length === 2 && p.choices[0] === 'Off' && p.choices[1] === 'On';
 
-export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, instrumentId }) => {
+export const ProOneControls: React.FC<PackageControlsProps> = ({ config, onChange, instrumentId }) => {
   const values = lemusValues(MACHINE, config.params);
   const configRef = useRef({ ...config, params: values });
   useEffect(() => { configRef.current = { ...config, params: lemusValues(MACHINE, config.params) }; }, [config]);
   // Keeps the recorded sequence: the live voice hands it over and the hook stores it in instrument.lemus.state.
-  const lamps = useLemusLive(instrumentId);
+  const lamps = useLemusLive(MACHINE, instrumentId);
 
   const set = (index: number, value: number) => {
     const params = [...configRef.current.params];
@@ -53,12 +46,12 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, 
     onChange(configRef.current);
   };
 
-  const plots = lemusProOnePlots(
+  const plots = proOnePlots(
     (key) => values[MACHINE.params.findIndex((p) => p.key === key)] ?? 0,
     PLOT_HUES.map((hue) => resolveColor(`var(--hue-${hue})`)),
   );
 
-  const control = (p: LemusParam, index: number) => {
+  const control = (p: PackageParam, index: number) => {
     const value = values[index];
     if (!p.choices) {
       // MASTER TUNE reads from its centre, as the dial of the unit is printed
@@ -118,7 +111,7 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, 
 
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         {SECTIONS.map((section) => {
-          const plot = plots[section as LemusProOnePlotSection];
+          const plot = plots[section as ProOnePlotSection];
           return (
             <ParamSection key={section} title={section}>
               {plot && (

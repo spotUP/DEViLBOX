@@ -1,47 +1,9 @@
-/**
- * The machines of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus) that DEViLBOX plays: one table row per machine,
- * the single source for the synth, the knob pages, the MIDI routes and the presets.
- *
- * Each machine is its own wasm module, public/lemus/<id>.js + .wasm, built from lemus-wasm/ behind one C interface.
- */
-
-import type { SynthType } from '@typedefs/instrument/base';
-
-export interface LemusParam {
-  key: string;
-  name: string;
-  /** Panel section the control sits in */
-  section: string;
-  min: number;
-  max: number;
-  def: number;
-  /** A knob or wheel. Absent: whole steps, named by `choices`. */
-  continuous?: true;
-  choices?: readonly string[];
-}
-
-export interface LemusPreset {
-  name: string;
-  /** Only what differs from the defaults */
-  values: Readonly<Record<string, number>>;
-}
-
-export interface LemusMachine {
-  /** File name of the module in public/lemus */
-  id: string;
-  params: readonly LemusParam[];
-  presets: readonly LemusPreset[];
-}
-
-export interface LemusConfig {
-  /** One value per row of the machine's table, in its order and units */
-  params: number[];
-  /** The machine's battery-backed memory (the Pro-One's two recorded sequences) */
-  state?: number[];
-}
+/** The Pro-One: its parameters and presets, the single source for the synth, both views, the knob page and the MIDI routes. */
+import type { PackageParam } from '@engine/registry/SynthDescriptor';
+import type { LemusMachine, LemusPreset } from '../lemus-shared/machine';
 
 /** Same order as lemus-wasm/src/machines/proone_params.inc */
-const PROONE_PARAMS: readonly LemusParam[] = [
+const PARAMS: readonly PackageParam[] = [
   { key: 'osca_freq', name: 'Oscillator A Frequency', section: 'Oscillator A', min: 0, max: 10, def: 0, continuous: true },
   { key: 'osca_octave', name: 'Oscillator A Octave', section: 'Oscillator A', min: 0, max: 3, def: 1, choices: ['1', '2', '3', '4'] },
   { key: 'osca_saw', name: 'Oscillator A Sawtooth', section: 'Oscillator A', min: 0, max: 1, def: 1, choices: ['Off', 'On'] },
@@ -61,18 +23,18 @@ const PROONE_PARAMS: readonly LemusParam[] = [
   { key: 'mix_a', name: 'Mixer Oscillator A', section: 'Mixer', min: 0, max: 10, def: 7, continuous: true },
   { key: 'mix_b', name: 'Mixer Oscillator B', section: 'Mixer', min: 0, max: 10, def: 0, continuous: true },
   { key: 'mix_noise', name: 'Mixer Noise / External', section: 'Mixer', min: 0, max: 10, def: 0, continuous: true },
-  { key: 'cutoff', name: 'Filter Cutoff', section: 'Filter', min: 0, max: 10, def: 6, continuous: true },
-  { key: 'resonance', name: 'Filter Resonance', section: 'Filter', min: 0, max: 10, def: 0, continuous: true },
+  { key: 'cutoff', name: 'Filter Cutoff', section: 'Filter', min: 0, max: 10, def: 6, continuous: true, cc: 74 },
+  { key: 'resonance', name: 'Filter Resonance', section: 'Filter', min: 0, max: 10, def: 0, continuous: true, cc: 71 },
   { key: 'filt_env', name: 'Filter Envelope Amount', section: 'Filter', min: 0, max: 10, def: 3, continuous: true },
   { key: 'filt_kbd', name: 'Filter Keyboard Amount', section: 'Filter', min: 0, max: 10, def: 5, continuous: true },
   { key: 'filt_a', name: 'Filter Attack', section: 'Filter Envelope', min: 0, max: 10, def: 0, continuous: true },
   { key: 'filt_d', name: 'Filter Decay', section: 'Filter Envelope', min: 0, max: 10, def: 4, continuous: true },
   { key: 'filt_s', name: 'Filter Sustain', section: 'Filter Envelope', min: 0, max: 10, def: 3, continuous: true },
   { key: 'filt_r', name: 'Filter Release', section: 'Filter Envelope', min: 0, max: 10, def: 3, continuous: true },
-  { key: 'amp_a', name: 'Amplifier Attack', section: 'Amplifier Envelope', min: 0, max: 10, def: 0, continuous: true },
+  { key: 'amp_a', name: 'Amplifier Attack', section: 'Amplifier Envelope', min: 0, max: 10, def: 0, continuous: true, cc: 73 },
   { key: 'amp_d', name: 'Amplifier Decay', section: 'Amplifier Envelope', min: 0, max: 10, def: 4, continuous: true },
   { key: 'amp_s', name: 'Amplifier Sustain', section: 'Amplifier Envelope', min: 0, max: 10, def: 8, continuous: true },
-  { key: 'amp_r', name: 'Amplifier Release', section: 'Amplifier Envelope', min: 0, max: 10, def: 3, continuous: true },
+  { key: 'amp_r', name: 'Amplifier Release', section: 'Amplifier Envelope', min: 0, max: 10, def: 3, continuous: true, cc: 72 },
   { key: 'lfo_freq', name: 'LFO Frequency', section: 'LFO', min: 0, max: 10, def: 5, continuous: true },
   { key: 'lfo_saw', name: 'LFO Sawtooth', section: 'LFO', min: 0, max: 1, def: 0, choices: ['Off', 'On'] },
   { key: 'lfo_tri', name: 'LFO Triangle', section: 'LFO', min: 0, max: 1, def: 1, choices: ['Off', 'On'] },
@@ -97,7 +59,7 @@ const PROONE_PARAMS: readonly LemusParam[] = [
   { key: 'volume', name: 'Volume', section: 'Output', min: 0, max: 10, def: 7, continuous: true },
   { key: 'tune', name: 'Master Tune', section: 'Output', min: 0, max: 10, def: 5, continuous: true },
   { key: 'pitch_wheel', name: 'Pitch Wheel', section: 'Performance', min: -1, max: 1, def: 0, continuous: true },
-  { key: 'mod_wheel', name: 'Modulation Wheel', section: 'Performance', min: 0, max: 1, def: 0, continuous: true },
+  { key: 'mod_wheel', name: 'Modulation Wheel', section: 'Performance', min: 0, max: 1, def: 0, continuous: true, cc: 1 },
   { key: 'power', name: 'Power', section: 'Performance', min: 0, max: 1, def: 1, choices: ['Off', 'On'] },
 ];
 
@@ -105,7 +67,7 @@ const PROONE_PARAMS: readonly LemusParam[] = [
  * lemus ships one factory preset, Default. The others are the patches its own benchmark plays
  * (machines/proone/tools/bench/main.cpp), under the benchmark's names.
  */
-const PROONE_PRESETS: readonly LemusPreset[] = [
+const PRESETS: readonly LemusPreset[] = [
   { name: 'Default', values: {} },
   { name: 'Bass', values: { osca_pulse: 1, resonance: 6, filt_env: 6, filt_d: 3 } },
   { name: 'Sync Sweep', values: { osca_sync: 1, mod_fenv: 7, route_fenv: 1, dest_osca_freq: 2, filt_a: 6, filt_d: 7, cutoff: 8 } },
@@ -116,23 +78,5 @@ const PROONE_PRESETS: readonly LemusPreset[] = [
   { name: 'Drone Resonance', values: { drone: 1, mix_a: 0, resonance: 10, cutoff: 5 } },
 ];
 
-export const LEMUS_MACHINES = {
-  LemusProOne: { id: 'proone', params: PROONE_PARAMS, presets: PROONE_PRESETS },
-} as const satisfies Partial<Record<SynthType, LemusMachine>>;
-
-export type LemusSynthType = keyof typeof LEMUS_MACHINES;
-
-export const lemusMachineOf = (synthType: string | undefined): LemusMachine | undefined =>
-  (LEMUS_MACHINES as Partial<Record<string, LemusMachine>>)[synthType ?? ''];
-
-/** Full vector: defaults where the instrument stores nothing, the rest inside the control's range */
-export const lemusValues = (machine: LemusMachine, params: readonly (number | null | undefined)[] = []): number[] =>
-  machine.params.map((d, i) => {
-    const v = params[i];
-    if (typeof v !== 'number' || !Number.isFinite(v)) return d.def;
-    const inRange = Math.min(d.max, Math.max(d.min, v));
-    return d.continuous ? inRange : Math.round(inRange);
-  });
-
-export const lemusPresetValues = (machine: LemusMachine, preset: LemusPreset): number[] =>
-  machine.params.map((d) => preset.values[d.key] ?? d.def);
+/** The module is public/lemus/proone.js + .wasm */
+export const PRO_ONE: LemusMachine = { id: 'proone', params: PARAMS, presets: PRESETS };
