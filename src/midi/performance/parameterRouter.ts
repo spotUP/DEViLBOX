@@ -59,6 +59,7 @@ const DJActions = new Proxy({} as DJActionsModule, {
 });
 import type { MappableParameter } from '../types';
 import { CLOUDS_PARAMS, WARPS_PARAMS, fromNormalized, type MutableParam } from '../../constants/cloudsWarps';
+import { BBE362_PARAMS } from '../../engine/lemus/lemusEffects';
 import { LATCHING_MOVES } from '../../engine/dub/latchingMoves';
 import { DUB_RETURN_GAIN_MAX } from '../../types/dub';
 import { encodeChannelShapeLane, type ChannelShapeKind } from '../../lib/dub/channelShape';
@@ -1169,6 +1170,9 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   // ── FX (Mutable Instruments Clouds and Warps) ────────────────────
   ...mutableRoutes('clouds', 'Clouds', CLOUDS_PARAMS),
   ...mutableRoutes('warps', 'Warps', WARPS_PARAMS),
+
+  // ── FX (lemus BBE 362) ───────────────────────────────────────────
+  ...mutableRoutes('bbe362', 'LemusBbe362', BBE362_PARAMS),
 
   // ── FX (Bi-Phase) ────────────────────────────────────────────────
   'biphase.rateA':    { type: 'effect', effectType: 'BiPhase', param: 'rateA',    transform: n => 0.1 + (n * 9.9) },

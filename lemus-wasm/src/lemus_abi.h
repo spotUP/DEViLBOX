@@ -32,7 +32,9 @@ LEMUS_API void lemus_note_on(int note, int velocity);
 LEMUS_API void lemus_note_off(int note);
 LEMUS_API void lemus_all_notes_off();
 
-// in may be null (nothing plugged in). A mono machine writes both outputs.
+constexpr int kLemusBlock = 128;
+// frames <= kLemusBlock. in may be null (nothing plugged in); the right channel starts kLemusBlock samples after the left,
+// and a mono input reads the left only. A mono machine writes both outputs.
 LEMUS_API void lemus_process(const float *in, float *outL, float *outR, int frames);
 
 // Bit per lamp; which bit is which is the machine's own list.

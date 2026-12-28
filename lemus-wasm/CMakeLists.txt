@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.13)
-project(Lemus LANGUAGES CXX)
+project(Lemus LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,10 +9,29 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # -ffp-contract=off in both builds, so the native reference and the wasm run the same arithmetic.
 add_compile_options(-O3 -ffp-contract=off)
 # decimator.cpp uses std::fill without <algorithm>; Emscripten's library does not bring it in by the way
-add_compile_options("SHELL:-include algorithm")
+add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include algorithm>")
 set(UP "${CMAKE_SOURCE_DIR}/upstream/machines")
 
 file(GLOB PROONE_CORE CONFIGURE_DEPENDS "${UP}/proone/core/*.cpp")
+file(GLOB BBE362_CORE CONFIGURE_DEPENDS "${UP}/bbe362/core/*.cpp")
+
+# The wasm computes exp, sin and the rest with musl, macOS with its own library: the last bit differs, and a circuit solver
+# carries that on. -DLEMUS_MUSL_DIR=<emscripten>/system/lib/libc/musl gives the native reference the same functions.
+if(LEMUS_MUSL_DIR AND NOT EMSCRIPTEN)
+  set(MUSL_MATH)
+  foreach(f exp exp_data log log_data pow pow_data __math_oflow __math_uflow __math_xflow __math_divzero __math_invalid
+      sin cos tan __sin __cos __tan __rem_pio2 __rem_pio2_large tanh expm1)
+    list(APPEND MUSL_MATH "${LEMUS_MUSL_DIR}/src/math/${f}.c")
+  endforeach()
+  file(WRITE "${CMAKE_BINARY_DIR}/musl/endian.h" "#define __BYTE_ORDER 1234\n#define __LITTLE_ENDIAN 1234\n#define __BIG_ENDIAN 4321\n")
+  file(WRITE "${CMAKE_BINARY_DIR}/musl/features.h" "")
+  add_library(muslmath OBJECT ${MUSL_MATH})
+  target_include_directories(muslmath PRIVATE "${CMAKE_BINARY_DIR}/musl" "${LEMUS_MUSL_DIR}/src/internal"
+    "${LEMUS_MUSL_DIR}/arch/generic" "${LEMUS_MUSL_DIR}/arch/emscripten")
+  target_compile_options(muslmath PRIVATE -w -fno-builtin "-Dhidden=" "-Dweak_alias(a,b)=")
+  # Apple clang turns a sin and cos of one angle into its library's __sincos_stret
+  add_compile_options(-fno-builtin-sin -fno-builtin-cos)
+endif()
 
 function(lemus_machine id)
   if(EMSCRIPTEN)
@@ -41,8 +60,12 @@ function(lemus_machine id)
     add_executable(${id}-reference tools/reference.cpp src/machines/${id}.cpp ${ARGN})
     set_target_properties(${id}-reference PROPERTIES OUTPUT_NAME ${id}-reference)
     target_include_directories(${id}-reference PRIVATE src)
+    if(TARGET muslmath)
+      target_sources(${id}-reference PRIVATE $<TARGET_OBJECTS:muslmath>)
+    endif()
   endif()
 endfunction()
 
 include_directories("${UP}")
 lemus_machine(proone ${PROONE_CORE})
+lemus_machine(bbe362 ${BBE362_CORE})

@@ -120,7 +120,7 @@ class LemusProcessor extends AudioWorkletProcessor {
 
       this.outputPtrL = this.module._malloc(this.bufferSize * 4);
       this.outputPtrR = this.module._malloc(this.bufferSize * 4);
-      this.inputPtr = this.module._malloc(this.bufferSize * 4);
+      this.inputPtr = this.module._malloc(this.bufferSize * 8); // the right channel behind the left
       this.statePtr = this.module._malloc(STATE_BYTES);
       this.state = this.readState();
       this.lamps = 0;
@@ -212,7 +212,10 @@ class LemusProcessor extends AudioWorkletProcessor {
 
     // Nothing connected is an empty jack, not silence: a plug in AUDIO IN changes the circuit
     const input = inputs[0]?.[0];
-    if (input) this.module.HEAPF32.set(input.subarray(0, numSamples), this.inputPtr >> 2);
+    if (input) {
+      this.module.HEAPF32.set(input.subarray(0, numSamples), this.inputPtr >> 2);
+      this.module.HEAPF32.set((inputs[0][1] ?? input).subarray(0, numSamples), (this.inputPtr >> 2) + this.bufferSize);
+    }
 
     // Render in segments so a queued note event keys the engine at its own frame, not at the block start
     let done = 0;

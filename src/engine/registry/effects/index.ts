@@ -10,6 +10,7 @@ import { EffectRegistry } from '../EffectRegistry';
 // ── Eager registrations ───────────────────────────────────────────────────
 import './tonejs';
 import './wasm';
+import './lemus';
 import './tumult';
 import './rebirth';
 import './tapesimulator';

@@ -1,0 +1,33 @@
+/**
+ * The effects of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus), by effect type: the single source for the
+ * engine, the registry, the MIDI routes, the editor and the drawn panel. The synths are in lemusMachines.ts.
+ * A table's order is the parameter number in the machine's wasm (lemus-wasm/src/machines/<id>_params.inc).
+ */
+import type { MutableParam } from '@constants/cloudsWarps';
+
+/** Knobs in the panel's dots, 1 (MIN) to 9 (MAX). Input is no control of the hardware: lemus puts a gain in front of the unit. */
+export const BBE362_PARAMS = [
+  { key: 'lo', label: 'Lo Contour', min: 1, max: 9, def: 5 },
+  { key: 'process', label: 'Process', min: 1, max: 9, def: 5 },
+  { key: 'function', label: 'Function', min: 0, max: 1, def: 1, step: true },
+  { key: 'power', label: 'Power', min: 0, max: 1, def: 1, step: true },
+  { key: 'input', label: 'Input', min: -12, max: 24, def: 0 },
+] as const satisfies readonly MutableParam[];
+
+export type Bbe362ParamKey = (typeof BBE362_PARAMS)[number]['key'];
+export const BBE362_FUNCTION = ['Out', 'In'] as const;
+export const BBE362_POWER = ['Off', 'On'] as const;
+
+/** The lamp bits of the machine: brightness 0-1 of the CLIP lamps, and the two colours of the FUNCTION lamp. */
+export const bbe362Lamps = (bits: number) => ({
+  clipA: (bits & 15) / 15,
+  clipB: ((bits >> 4) & 15) / 15,
+  functionIn: (bits & 0x100) !== 0,
+  functionOut: (bits & 0x200) !== 0,
+});
+
+export const LEMUS_EFFECTS = {
+  LemusBbe362: { id: 'bbe362', params: BBE362_PARAMS as readonly MutableParam[] },
+} as const;
+
+export type LemusEffectType = keyof typeof LEMUS_EFFECTS;

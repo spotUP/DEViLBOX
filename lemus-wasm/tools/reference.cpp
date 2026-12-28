@@ -1,5 +1,7 @@
-// Native render of a machine behind lemus_abi.h: reads an event script, writes raw 32-bit floats (left channel).
-//   <id>-reference <script> <out.f32>      script lines: rate <hz> | set <param> <value> | on <note> | off <note> | render <blocks of 128>
+// Native render of a machine behind lemus_abi.h: reads an event script, writes raw 32-bit floats, a block of the left channel
+// and a block of the right in turn.
+//   <id>-reference <script> <out.f32> [<in.f32>]      in: the input signal, laid out like out
+//   script lines: rate <hz> | set <param> <value> | on <note> | off <note> | render <blocks of 128>
 #include "lemus_abi.h"
 
 #include <chrono>
@@ -10,10 +12,11 @@
 
 int main(int argc, char **argv)
 {
-	if (argc != 3)
+	if (argc != 3 && argc != 4)
 		return 2;
 	std::ifstream script(argv[1]);
 	std::ofstream out(argv[2], std::ios::binary);
+	std::ifstream in(argc == 4 ? argv[3] : "", std::ios::binary);
 	std::string op;
 	double a = 0, seconds = 0;
 	long blocks = 0;
@@ -29,12 +32,15 @@ int main(int argc, char **argv)
 		else if (op == "off")
 			lemus_note_off(int(a));
 		else if (op == "render") {
-			float l[128], r[128];
+			float l[kLemusBlock], r[kLemusBlock], plugged[2 * kLemusBlock];
 			for (int i = 0; i < int(a); ++i, ++blocks) {
+				if (argc == 4 && !in.read(reinterpret_cast<char *>(plugged), sizeof plugged))
+					return 4;
 				const auto t = std::chrono::steady_clock::now();
-				lemus_process(nullptr, l, r, 128);
+				lemus_process(argc == 4 ? plugged : nullptr, l, r, kLemusBlock);
 				seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count();
 				out.write(reinterpret_cast<const char *>(l), sizeof l);
+				out.write(reinterpret_cast<const char *>(r), sizeof r);
 			}
 		} else
 			return 3;

@@ -481,6 +481,7 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'BassEnhancer', label: 'Bass Enhancer', group: 'EQ & Filter', description: 'Sub-harmonic bass enhancement' },
   { category: 'tonejs', type: 'AmigaSoundEnhancer', label: 'Amiga Sound Enhancer', group: 'EQ & Filter', description: 'Resonant treble booster modelled on the Amiga Sound Enhancer circuit' },
   { category: 'wasm', type: 'PhonoFilter', label: 'Phono Filter (RIAA)', group: 'EQ & Filter', description: 'RIAA phono equalization curve' },
+  { category: 'wasm', type: 'LemusBbe362', label: 'BBE 362', group: 'EQ & Filter', description: 'BBE 362 Sonic Maximizer circuit of the lemus project: Lo Contour lifts the lows, Process lifts the highs by level (WASM)' },
 
   // ── Granular ──
   { category: 'wasm', type: 'GranularFreeze', label: 'Granular Freeze', group: 'Creative', description: 'Granular freeze/sustain effect' },

@@ -1,0 +1,123 @@
+/**
+ * An effect of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus): the original C++ in WASM, run by the worklet the
+ * lemus synths share. Passthrough until the worklet is ready. Integration pattern: CloudsWarpsEffect.
+ */
+import * as Tone from 'tone';
+import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
+import { addWorkletModuleOnce, fetchFile, loadOnce } from '@engine/audio/loadOnce';
+import type { MutableParam } from '@constants/cloudsWarps';
+import { LEMUS_EFFECTS, type LemusEffectType } from './lemusEffects';
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const fit = (p: MutableParam, v: number) => (p.step ? Math.round(clamp(v, p.min, p.max)) : clamp(v, p.min, p.max));
+
+interface MachineFiles { wasmBinary: ArrayBuffer; jsCode: string }
+const files = new Map<string, Promise<MachineFiles>>();
+
+const loadMachine = (base: string, id: string) => loadOnce(files, id, async () => {
+  const [wasm, js] = await Promise.all([fetchFile(`${base}${id}.wasm`), fetchFile(`${base}${id}.js`)]);
+  // The worklet scope has no URL; Emscripten only needs it to exist
+  const urlPolyfill = 'if(typeof URL==="undefined"){globalThis.URL=class{constructor(p,b){this.href=(b||"")+p;this.pathname=p;}};}\n';
+  return { wasmBinary: await wasm.arrayBuffer(), jsCode: urlPolyfill + (await js.text()) };
+});
+
+export class LemusEffect extends Tone.ToneAudioNode {
+  readonly name: string;
+  readonly input = new Tone.Gain(1);
+  readonly output = new Tone.Gain(1);
+  /** The machine's lamps changed; what the bits mean is in lemusEffects.ts */
+  onLamps?: (lamps: number) => void;
+
+  private readonly dryGain: Tone.Gain;
+  private readonly wetGain: Tone.Gain;
+  private readonly passthroughGain = new Tone.Gain(1);
+  private readonly machine: (typeof LEMUS_EFFECTS)[LemusEffectType];
+  private readonly values: number[];
+  private node: AudioWorkletNode | null = null;
+  private ready = false;
+  private ended = false;
+  private _wet: number;
+  private wetPathGain = 1;
+
+  constructor(type: LemusEffectType, options: Readonly<Record<string, number>> = {}) {
+    super();
+    this.name = type;
+    this.machine = LEMUS_EFFECTS[type];
+    this.values = this.machine.params.map((p) => fit(p, options[p.key] ?? p.def));
+    this._wet = clamp(options.wet ?? 1, 0, 1);
+    this.dryGain = new Tone.Gain(1 - this._wet);
+    this.wetGain = new Tone.Gain(this._wet);
+    this.input.chain(this.dryGain, this.output);
+    this.input.chain(this.passthroughGain, this.wetGain, this.output);
+    void this.start();
+  }
+
+  getParam(key: string): number | undefined { return this.values[this.machine.params.findIndex((p) => p.key === key)]; }
+
+  /** Set one parameter by key; unknown keys are ignored ('wet' sets the outer dry/wet). */
+  setParam(key: string, value: number): void {
+    if (!Number.isFinite(value)) return;
+    if (key === 'wet') { this.wet = value; return; }
+    const index = this.machine.params.findIndex((p) => p.key === key);
+    if (index < 0) return;
+    this.values[index] = fit(this.machine.params[index], value);
+    if (this.ready) this.node?.port.postMessage({ type: 'setParam', index, value: this.values[index] });
+  }
+
+  get wet(): number { return this._wet; }
+  set wet(value: number) {
+    this._wet = clamp(value, 0, 1);
+    this.wetGain.gain.value = this._wet * this.wetPathGain;
+    this.dryGain.gain.value = 1 - this._wet;
+  }
+
+  /** Level calibration of the wet signal (effect factory). */
+  setWetPathGain(gain: number): void {
+    this.wetPathGain = gain;
+    this.wet = this._wet;
+  }
+
+  private async start(): Promise<void> {
+    try {
+      const context = Tone.getContext().rawContext as AudioContext;
+      const base = `${import.meta.env.BASE_URL || '/'}lemus/`;
+      const { id } = this.machine;
+      const [{ wasmBinary, jsCode }] = await Promise.all([loadMachine(base, id), addWorkletModuleOnce(context, `${base}Lemus.worklet.js`)]);
+      if (this.ended) return;
+      const node = new AudioWorkletNode(context, 'lemus-processor', { outputChannelCount: [2] });
+      this.node = node;
+      node.port.onmessage = ({ data }) => {
+        if (data.type === 'lamps') this.onLamps?.(data.lamps);
+        else if (data.type === 'error') console.error(`[${this.name}] worklet error:`, data.message);
+        else if (data.type === 'ready') {
+          this.ready = true;
+          node.port.postMessage({ type: 'setParams', values: this.values });
+          getNativeAudioNode(this.input)!.connect(node);
+          node.connect(getNativeAudioNode(this.wetGain)!);
+          this.passthroughGain.gain.value = 0;
+          connectKeepalive(node, context);
+        }
+      };
+      node.port.postMessage({ type: 'init', machine: id, wasmBinary, jsCode, sampleRate: context.sampleRate });
+    } catch (err) {
+      console.error(`[${this.name}] worklet did not start:`, err);
+    }
+  }
+
+  dispose(): this {
+    this.ended = true;
+    if (this.node) {
+      endWorklet(this.node);
+      this.node = null;
+    }
+    this.passthroughGain.dispose();
+    this.dryGain.dispose();
+    this.wetGain.dispose();
+    this.input.dispose();
+    this.output.dispose();
+    super.dispose();
+    return this;
+  }
+}

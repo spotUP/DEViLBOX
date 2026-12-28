@@ -8,6 +8,7 @@ import { SpaceyDelayerEffect } from '../effects/SpaceyDelayerEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
 import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { CloudsEffect, WarpsEffect } from '../effects/CloudsWarpsEffect';
+import { LemusEffect } from '../lemus/LemusEffect';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { BiPhaseEffect } from '../effects/BiPhaseEffect';
 import { FilterEffect } from '../factories/dbGainFilter';
@@ -502,6 +503,12 @@ export function applyEffectParametersDiff(
         if ('shame'     in changed) node.setShame    (Number(changed.shame)     / 100);
         if ('hiss'      in changed) node.setHiss     (Number(changed.hiss)      / 100);
         if ('speed'     in changed) node.setSpeed    (Number(changed.speed)); // 0|1 integer, not /100
+      }
+      break;
+
+    case 'LemusBbe362':
+      if (node instanceof LemusEffect) {
+        for (const [key, value] of Object.entries(changed)) node.setParam(key, Number(value));
       }
       break;
 

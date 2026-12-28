@@ -156,6 +156,10 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
     lin('level1', 'Level 1', 0, 1, ''), lin('level2', 'Level 2', 0, 1, ''),
     MIX,
   ],
+  LemusBbe362: [
+    lin('lo', 'Lo Contour', 1, 9, ''), lin('process', 'Process', 1, 9, ''), lin('input', 'Input', -12, 24, 'dB'),
+    MIX,
+  ],
 };
 
 /** Every master effect type the Global lane can drive. */
