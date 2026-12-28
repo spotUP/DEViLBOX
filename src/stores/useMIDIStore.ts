@@ -24,6 +24,7 @@ import { useSettingsStore } from './useSettingsStore';
 import { useCursorStore } from './useCursorStore';
 import { useEditorStore } from './useEditorStore';
 import { useTrackerStore } from './useTrackerStore';
+import { useUIStore } from './useUIStore';
 import { KNOB_BANKS, JOYSTICK_MAP, getKnobBankForSynth, getKnobAssignmentsForPage, getKnobPageCount, getKnobPageForSection, getKnobPageName } from '../midi/knobBanks';
 import { knobPageOf } from '../midi/performance/synthParameterMaps';
 import type { KnobAssignment } from '../midi/knobBanks';
@@ -35,7 +36,6 @@ import { DJ_KNOB_BANKS, DJ_KNOB_PAGE_NAMES } from '../midi/djKnobBanks';
 import { getDJControllerMapper } from '../midi/DJControllerMapper';
 import { getHeldDrumPads } from '../hooks/drumpad/useMIDIPadRouting';
 import { midiToXMNote } from '../lib/xmConversions';
-import { useUIStore } from './useUIStore';
 
 // Guard against double handler registration (e.g., React StrictMode or HMR)
 let midiNoteHandlerRegistered = false;
@@ -95,7 +95,6 @@ interface MIDIStore {
 
   // UI State
   showPatternDialog: boolean;
-  showKnobBar: boolean;
   knobValues: Record<string, number>;  // Current values for bank knobs (param → 0-1)
 
   // Actions
@@ -118,7 +117,6 @@ interface MIDIStore {
   // UI Actions
   openPatternDialog: () => void;
   closePatternDialog: () => void;
-  setShowKnobBar: (show: boolean) => void;
   setKnobValue: (param: string, value: number) => void;
 
   // CC value handlers (set by TB303KnobPanel to receive MIDI CC updates)
@@ -402,6 +400,13 @@ const recordedMidiNotes = new Map<number, Written & { noteColumn: number }>();
 let _pendingKnobValues: Record<string, number> = {};
 let _knobRaf = 0;
 
+/** A connected controller brings the knob bank up, but never in place of an open Mixer or Dub Deck; unplugging the last one closes it. */
+function autoShowKnobBank(deviceCount: number): void {
+  const ui = useUIStore.getState();
+  if (deviceCount === 0) ui.setBottomPanelOpen('knobs', false);
+  else if (ui.bottomPanel === null) ui.setBottomPanelOpen('knobs', true);
+}
+
 export const useMIDIStore = create<MIDIStore>()(
   persist(
     immer((set, get) => ({
@@ -436,7 +441,6 @@ export const useMIDIStore = create<MIDIStore>()(
       djKnobPage: 0,
       djKnobTotalPages: DJ_KNOB_BANKS.length,
       showPatternDialog: false,
-      showKnobBar: true, // Always visible — shows parameter assignments
       knobValues: {},    // Current knob positions (param → 0-1)
       midiOutputEnabled: true, // Send CC to external hardware (TD-3-MO, etc.)
 
@@ -835,9 +839,7 @@ export const useMIDIStore = create<MIDIStore>()(
               }
               
               // Auto-show knob bar when devices are connected
-              set((state) => {
-                state.showKnobBar = state.inputDevices.length > 0;
-              });
+              autoShowKnobBank(get().inputDevices.length);
             });
 
             // Initial device refresh
@@ -859,9 +861,7 @@ export const useMIDIStore = create<MIDIStore>()(
             }
             
             // Auto-show knob bar if devices are connected
-            set((state) => {
-              state.showKnobBar = state.inputDevices.length > 0;
-            });
+            autoShowKnobBank(get().inputDevices.length);
 
             // Initialize CCMapManager for generalized MIDI Learn
             const ccMapManager = getCCMapManager();
@@ -1232,12 +1232,6 @@ export const useMIDIStore = create<MIDIStore>()(
         pushDJLabelsToController(prevPage);
       },
 
-      setShowKnobBar: (show) => {
-        set((state) => {
-          state.showKnobBar = show;
-        });
-      },
-
       setKnobValue: (param, value) => {
         // rAF-batched to avoid Immer overhead on every MIDI CC frame
         _pendingKnobValues[param] = value;
@@ -1345,7 +1339,6 @@ export const useMIDIStore = create<MIDIStore>()(
         lastDeviceName: state.lastDeviceName, // Persist device name (IDs change across sessions)
         controlledInstrumentId: state.controlledInstrumentId,
         knobBank: state.knobBank,
-        showKnobBar: state.showKnobBar,
         djKnobPage: state.djKnobPage,
         midiOutputEnabled: state.midiOutputEnabled,
         midiOctaveOffset: state.midiOctaveOffset,

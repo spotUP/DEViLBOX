@@ -473,6 +473,41 @@ export function mixerAudibleMask(channels: ReadonlyArray<Pick<MixerChannelState,
   return mask;
 }
 
+type GainOnly = { setChannelGain(ch: number, gain: number): void };
+
+/** What a channel's samples are multiplied with: its fader, 0 when mute or solo silences it or the mixer has no such channel. */
+function channelFaderGain(channels: readonly MixerChannelState[], ch: number, isSoloing: boolean): number {
+  const c = channels[ch];
+  return !c || isChannelSilenced(c.muted, c.soloed, isSoloing) ? 0 : c.volume;
+}
+
+/** Every live engine with channel gains, each once. */
+function forEachGainEngine(send: (engine: GainOnly, maxCh: number) => void): void {
+  // Globally-registered active engines take precedence — bypasses Vite
+  // module duplication where the cached class differs from the one playing.
+  const g = globalThis as {
+    __devilboxActiveHivelyEngine?: GainOnly | null;
+    __devilboxActiveKlysEngine?: GainOnly | null;
+    __devilboxActiveCinter4Engine?: GainOnly | null;
+  };
+  const sent = new Set<GainOnly>();
+  const once = (engine: GainOnly | null | undefined, maxCh: number): void => {
+    if (!engine || sent.has(engine)) return;
+    sent.add(engine);
+    send(engine, maxCh);
+  };
+  once(g.__devilboxActiveHivelyEngine, 16);
+  once(g.__devilboxActiveKlysEngine, 32);
+  once(g.__devilboxActiveCinter4Engine, 4);
+  for (const [, { Engine, maxCh }] of _gainEngineCache) {
+    try {
+      if (Engine.hasInstance()) once(Engine.getInstance() as GainOnly, maxCh);
+    } catch (e) {
+      console.warn('[Mixer] setChannelGain error:', e);
+    }
+  }
+}
+
 function forwardReplayerMuteMask(channels: readonly MixerChannelState[], isSoloing: boolean): void {
   const mask = mixerAudibleMask(channels, isSoloing);
 
@@ -504,37 +539,10 @@ function forwardReplayerMuteMask(channels: readonly MixerChannelState[], isSoloi
     }
   }
 
-  // Gain-based engines (setChannelGain)
-  // Globally-registered active engines take precedence — bypasses Vite
-  // module duplication where the cached class differs from the one playing.
-  type GainOnly = { setChannelGain(ch: number, gain: number): void };
-  const g = globalThis as {
-    __devilboxActiveHivelyEngine?: GainOnly | null;
-    __devilboxActiveKlysEngine?: GainOnly | null;
-    __devilboxActiveCinter4Engine?: GainOnly | null;
-  };
-  const broadcasted = new Set<GainOnly>();
-  const broadcast = (inst: GainOnly, maxCh: number) => {
-    if (broadcasted.has(inst)) return;
-    broadcasted.add(inst);
-    for (let ch = 0; ch < maxCh; ch++) {
-      const gain = (mask & (1 << ch)) !== 0 ? 1.0 : 0.0;
-      inst.setChannelGain(ch, gain);
-    }
-  };
-  if (g.__devilboxActiveHivelyEngine) broadcast(g.__devilboxActiveHivelyEngine, 16);
-  if (g.__devilboxActiveKlysEngine) broadcast(g.__devilboxActiveKlysEngine, 32);
-  if (g.__devilboxActiveCinter4Engine) broadcast(g.__devilboxActiveCinter4Engine, 4);
-  for (const [, { Engine, maxCh }] of _gainEngineCache) {
-    try {
-      if (Engine.hasInstance()) {
-        const inst = Engine.getInstance() as GainOnly;
-        broadcast(inst, maxCh);
-      }
-    } catch (e: any) {
-      console.warn('[Mixer] setChannelGain error:', e?.message);
-    }
-  }
+  // Gain-based engines (setChannelGain): after the mask, whose handler in some worklets writes the gains as 1 or 0.
+  forEachGainEngine((engine, maxCh) => {
+    for (let ch = 0; ch < maxCh; ch++) engine.setChannelGain(ch, channelFaderGain(channels, ch, isSoloing));
+  });
 
   // Channel on/off engines
   for (const [, { Engine, maxCh }] of _channelOnEngineCache) {
@@ -773,10 +781,6 @@ function forwardSunVoxModuleMute(channels: readonly MixerChannelState[], isSoloi
   }
 }
 
-export function muteUsesMuteMaskOnly(editorMode: string): boolean {
-  return editorMode === 'classic';
-}
-
 function forwardWasmChannelGain(ch: number, channels: readonly MixerChannelState[], isSoloing: boolean): void {
   const fmt = useFormatStore.getState();
 
@@ -801,25 +805,7 @@ function forwardWasmChannelGain(ch: number, channels: readonly MixerChannelState
     return;
   }
 
-  // LibOpenMPT / classic tracker formats mute through TrackerReplayer's
-  // channel mask path (forwardReplayerMuteMask), not through a gain-only API.
-  // Warning here only creates noise during intentional channel mutes.
-  if (muteUsesMuteMaskOnly(fmt.editorMode)) return;
-
-  // Other WASM engines use gain API (0.0 - 1.0)
-  const gainEngine = getActiveGainEngine();
-  if (gainEngine) {
-    try {
-      const c = channels[ch];
-      const effectiveMute = isChannelSilenced(c.muted, c.soloed, isSoloing);
-      const gain = effectiveMute ? 0 : c.volume;
-      gainEngine.setChannelGain(ch, gain);
-    } catch (e: any) {
-      console.warn('[Mixer] setChannelGain error:', e?.message);
-    }
-  } else {
-    console.warn(`[Mixer] forwardWasmChannelGain ch${ch}: no active gain engine — mute may not reach WASM`);
-  }
+  forEachGainEngine((engine) => engine.setChannelGain(ch, channelFaderGain(channels, ch, isSoloing)));
 }
 
 /**
@@ -851,19 +837,7 @@ function forwardAllWasmChannelGains(channels: readonly MixerChannelState[], isSo
     return;
   }
 
-  // Other WASM engines use gain API
-  const gainEngine = getActiveGainEngine();
-  if (gainEngine) {
-    try {
-      channels.forEach((c, i) => {
-        const effectiveMute = isChannelSilenced(c.muted, c.soloed, isSoloing);
-        const gain = effectiveMute ? 0 : c.volume;
-        gainEngine.setChannelGain(i, gain);
-      });
-    } catch (e: any) {
-      console.warn('[Mixer] setChannelGain-all error:', e?.message);
-    }
-  }
+  // Every other engine gets its gains from forwardReplayerMuteMask, which follows each call of this.
 }
 
 // ── Sync mute/solo state to pattern channels for visual rendering ──────────
@@ -1005,7 +979,6 @@ interface MixerStoreState {
   delayCompensation: boolean;
   /** Channels the playing engine had no isolation slot left for: their effects, sends and group are not heard. Not saved. */
   channelsWithoutSlot: number[];
-  domPanelVisible: boolean;
   isSoloing: boolean;
 }
 
@@ -1015,7 +988,6 @@ interface MixerStoreActions {
   setChannelMute: (ch: number, muted: boolean, opts?: DubWriteOrigin) => void;
   setChannelSolo: (ch: number, soloed: boolean) => void;
   setChannelEffect: (ch: number, slot: 0 | 1, type: string | null) => void;
-  toggleDomPanel: () => void;
   getInitialState: () => MixerStoreState;
 
   // Per-channel insert effects
@@ -1121,7 +1093,6 @@ function buildInitialState(): MixerStoreState {
     groups: [],
     delayCompensation: false,
     channelsWithoutSlot: [],
-    domPanelVisible: false,
     isSoloing: false,
   };
 }
@@ -1183,7 +1154,8 @@ export const useMixerStore = create<MixerStore>()(
         getToneEngine().setMixerChannelVolume(ch, toDb(vol));
       });
       const { channels, isSoloing } = strips();
-      forwardWasmChannelGain(ch, channels, isSoloing);
+      // The store write is batched, so the strip still holds the old volume here.
+      forwardWasmChannelGain(ch, channels.map((c, i) => (i === ch ? { ...c, volume: vol } : c)), isSoloing);
       // Batched store write
       batch(`ch${ch}-vol`, (state) => {
         state.channels[ch].volume = vol;
@@ -1267,12 +1239,6 @@ export const useMixerStore = create<MixerStore>()(
         if (state.channels[ch]) {
           state.channels[ch].effects[slot] = type;
         }
-      });
-    },
-
-    toggleDomPanel(): void {
-      set((state) => {
-        state.domPanelVisible = !state.domPanelVisible;
       });
     },
 

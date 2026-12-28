@@ -1469,8 +1469,8 @@ export const TOUR_SCRIPT: TourStep[] = [
     id: 'midi-knobbar',
     narration: 'The knob bar adapts to whatever synth is loaded. Page through parameter banks.',
     action: async () => {
-      const { useMIDIStore } = await import('@/stores/useMIDIStore');
-      useMIDIStore.getState().setShowKnobBar(true);
+      const { useUIStore } = await import('@/stores/useUIStore');
+      useUIStore.getState().setBottomPanelOpen('knobs', true);
     },
     postDelay: 2500,
   },
@@ -1478,8 +1478,8 @@ export const TOUR_SCRIPT: TourStep[] = [
     id: 'midi-cleanup',
     narration: '',
     action: async () => {
-      const { useMIDIStore } = await import('@/stores/useMIDIStore');
-      useMIDIStore.getState().setShowKnobBar(false);
+      const { useUIStore } = await import('@/stores/useUIStore');
+      useUIStore.getState().setBottomPanelOpen('knobs', false);
     },
     postDelay: 300,
   },

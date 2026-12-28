@@ -13,7 +13,7 @@ import { render, act, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DubDeckStrip } from '../DubDeckStrip';
-import { useDubStore } from '@/stores/useDubStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 
 // The deck wires the audio bus on mount; happy-dom has no AudioContext. Layout needs no audio.
@@ -38,7 +38,7 @@ describe('the open dub deck keeps its structure when the bus switches', () => {
   it('mounts the same elements with the same captions, bus off and bus on', () => {
     act(() => {
       useDrumPadStore.getState().setDubBus({ enabled: false });
-      useDubStore.getState().setStripCollapsed(false);
+      useUIStore.getState().setBottomPanelOpen('dub', true);
     });
     const { container } = render(<DubDeckStrip />);
     const off = structure(container);
@@ -46,11 +46,11 @@ describe('the open dub deck keeps its structure when the bus switches', () => {
 
     act(() => { useDrumPadStore.getState().setDubBus({ enabled: true }); });
     expect(structure(container)).toEqual(off);
-    expect(useDubStore.getState().stripCollapsed, 'the bus does not collapse the deck').toBe(false);
+    expect(useUIStore.getState().bottomPanel, 'the bus does not collapse the deck').toBe('dub');
 
     act(() => { useDrumPadStore.getState().setDubBus({ enabled: false }); });
     expect(structure(container)).toEqual(off);
-    expect(useDubStore.getState().stripCollapsed).toBe(false);
+    expect(useUIStore.getState().bottomPanel).toBe('dub');
     cleanup();
   });
 });

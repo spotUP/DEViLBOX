@@ -11,13 +11,13 @@ import { join } from 'node:path';
 const DECK = readFileSync(join(process.cwd(), 'src/components/dub/DubDeckStrip.tsx'), 'utf-8');
 
 describe('the dub deck window buttons share the row of the title', () => {
-  it('draws them in the collapsed bar, before the title, in a centred row', () => {
-    expect(DECK).toMatch(/\? 'flex items-center [^']*'\s*\n\s*: 'flex flex-col/);
-    expect(DECK).toMatch(/\{deckHidden \? \(<>\s*<PanelBarButtons \/>\s*<Button\b(?:(?!<\/Button>)[\s\S])*?title="Expand Dub Deck"/);
+  it('draws no bar at all while the deck is closed: its button is beside Mixer (2026-12-27)', () => {
+    expect(DECK).toMatch(/deckHidden\s*\? 'hidden'\s*\n\s*: 'flex flex-col/);
+    expect(DECK).toContain('{deckHidden ? null : (<>');
   });
 
   it('draws them in the open header row, before the title', () => {
-    expect(DECK).toMatch(/<div className="flex flex-wrap items-center [^"]*">\s*<PanelBarButtons \/>\s*<Button\b(?:(?!<\/Button>)[\s\S])*?title="Collapse Dub Deck"/);
+    expect(DECK).toMatch(/<div className="flex flex-wrap items-center [^"]*">\s*<PanelBarButtons \/>\s*<BottomPanelTitle>Dub Deck<\/BottomPanelTitle>/);
   });
 });
 

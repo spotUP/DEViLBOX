@@ -31,8 +31,7 @@ export const NKSSetupWizard: React.FC = () => {
   const nksActiveSynthType = useMIDIStore(s => s.nksActiveSynthType);
   const nextKnobPage = useMIDIStore(s => s.nextKnobPage);
   const prevKnobPage = useMIDIStore(s => s.prevKnobPage);
-  const showKnobBar = useMIDIStore(s => s.showKnobBar);
-  const setShowKnobBar = useMIDIStore(s => s.setShowKnobBar);
+  const showKnobBar = useUIStore(s => s.bottomPanel === 'knobs');
 
   const currentInstrument = useInstrumentStore(s => s.currentInstrument);
 
@@ -46,9 +45,9 @@ export const NKSSetupWizard: React.FC = () => {
   }, [isOpen]);
 
   const handleEnableKnobBar = useCallback(() => {
-    if (!showKnobBar) setShowKnobBar(true);
+    if (!showKnobBar) useUIStore.getState().setBottomPanelOpen('knobs', true);
     setStep('pages');
-  }, [showKnobBar, setShowKnobBar]);
+  }, [showKnobBar]);
 
   const handleExportInfo = useCallback(() => {
     setStep('export');

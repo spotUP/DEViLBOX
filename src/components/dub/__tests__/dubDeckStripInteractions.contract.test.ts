@@ -308,7 +308,7 @@ describe('DubDeckStrip — the header row stays reachable', () => {
   });
 
   it('keeps the most-used controls first, so what wraps is what is reached for least', () => {
-    const order = ['Collapse Dub Deck', '          Bus\n', 'STYLE', 'ECHO', '          Auto Dub\n'];
+    const order = ['<BottomPanelTitle>Dub Deck', '          Bus\n', 'STYLE', 'ECHO', '          Auto Dub\n'];
     let at = 0;
     for (const label of order) {
       const i = SOURCE.indexOf(label, at);

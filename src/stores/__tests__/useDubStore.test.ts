@@ -5,10 +5,9 @@ import { resetStore } from './_harness';
 describe('useDubStore', () => {
   beforeEach(() => resetStore(useDubStore));
 
-  it('starts disarmed with the strip collapsed', () => {
+  it('starts disarmed', () => {
     const s = useDubStore.getState();
     expect(s.armed).toBe(false);
-    expect(s.stripCollapsed).toBe(true);
     expect(s.lastCapturedAt).toBeNull();
   });
 
@@ -17,13 +16,6 @@ describe('useDubStore', () => {
     expect(useDubStore.getState().armed).toBe(true);
     useDubStore.getState().setArmed(false);
     expect(useDubStore.getState().armed).toBe(false);
-  });
-
-  it('setStripCollapsed / toggleStripCollapsed control the strip body', () => {
-    useDubStore.getState().setStripCollapsed(false);
-    expect(useDubStore.getState().stripCollapsed).toBe(false);
-    useDubStore.getState().toggleStripCollapsed();
-    expect(useDubStore.getState().stripCollapsed).toBe(true);
   });
 
   it('markCaptured stamps lastCapturedAt with a monotonically increasing number', () => {

@@ -73,7 +73,11 @@ describe('the panel buttons on a phone', () => {
     expect(source('components/tracker/TrackerView.tsx')).toMatch(/<ResponsivePanel id="editor-controls" title="Editor" phone="sheet" tablet="collapse"/);
     const deck = source('components/dub/DubDeckStrip.tsx');
     expect(deck).toMatch(/registerPanel\(\{ id: 'dub-deck', title: 'Dub Deck'[^}]*onPress: \(\) => setStripCollapsed\(false\)/);
-    expect(deck).toContain("foldedIntoBar ? 'hidden'");
+    // The closed deck draws nothing at any width (one bottom panel at a time), so the phone needs no rule of its own;
+    // on the phone its opener is the panel bar button registered above.
+    expect(deck).toContain('const foldedIntoBar = isPhone && deckHidden;');
+    expect(deck).toMatch(/contentClassName=\{\s*deckHidden\s*\? 'hidden'/);
+    expect(deck).not.toContain('title="Expand Dub Deck"');
   });
 
   it('a button with its own action runs it and opens no sheet', () => {

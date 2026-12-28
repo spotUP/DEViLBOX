@@ -169,8 +169,8 @@ export const DUB_DECK_CONTROLS: readonly ViewControl[] = [
   preset('preset-name', 'Preset Name', 'text', 'deck', 'Save Bus Preset', { section: 'Save preset sheet' }),
   preset('preset-cancel', 'Cancel', 'button', 'deck', 'setSaving(false)}>Cancel', { section: 'Save preset sheet' }),
   preset('preset-confirm', 'Save', 'button', 'deck', 'disabled={!name.trim()}>Save', { section: 'Save preset sheet' }),
-  deck('expand', 'Expand Dub Deck', 'button', 'deck', 'title="Expand Dub Deck"', { notApplicable: 'The deck is a full page here, so it has no collapsed state' }),
-  deck('collapse', 'Collapse Dub Deck', 'button', 'deck', 'title="Collapse Dub Deck"', { notApplicable: 'The deck is a full page here, so it has no collapsed state' }),
+  deck('expand', 'Expand Dub Deck', 'button', 'deck', 'setStripCollapsed(false)', { notApplicable: 'The deck is a full page here, so it has no collapsed state' }),
+  deck('collapse', 'Collapse Dub Deck', 'button', 'deck', '<BottomPanelClose panel="dub"', { notApplicable: 'The deck is a full page here, so it has no collapsed state' }),
   deck('resize', 'Resize the Dub Deck', 'fader', 'deck', 'label="Resize the Dub Deck"', { notApplicable: 'The deck is a full page here, so it has no height to drag' }),
 
   // Auto Dub page: the header's Auto Dub controls and the settings panel in one place.
@@ -341,8 +341,10 @@ export const SAVE_CONTROLS: readonly ViewControl[] = [
  * Change alarm: how many control tags each real file holds. When a real view gains or loses a control this
  * number moves, the test fails, and the list above has to be read against the file again.
  */
+// DubDeckStrip 54 -> 52 (2026-12-28): its Expand button is now the Dub Deck button in tracker/EditorControlsBar.tsx
+// (phone: the panel bar button the strip registers), its Collapse button is BottomPanelClose in ui/BottomPanel.tsx.
 export const REAL_CONTROL_TAGS: Readonly<Record<string, number>> = {
-  'dub/DubDeckStrip.tsx': 54, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
+  'dub/DubDeckStrip.tsx': 52, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
   'tracker/PianoRollView.tsx': 1, 'arrangement/PatternMatrix.tsx': 1, 'arrangement/PatternOrderSidebar.tsx': 2,
   'dialogs/SongMetadataModal.tsx': 11, 'help/HelpModal.tsx': 10, 'help/ManualTab.tsx': 7, 'dialogs/FileBrowser.tsx': 23,
 };

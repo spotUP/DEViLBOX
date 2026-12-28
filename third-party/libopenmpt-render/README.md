@@ -36,6 +36,10 @@ every libopenmpt format with (XM, S3M, IT, MPTM, ...; MOD goes to UADE).
 - `devilbox-row-frames.patch` (applied after the loop-start patch): `openmpt_module_get_row_frames(mod)`, the
   frames rendered since the current row started (0 after a seek). The tracker worklet joins a new isolation,
   dub or scope module to main with it (`joinRowAt`); `position_seconds` cannot give that offset once a song looped.
+- `devilbox-channel-gain.patch` (applied after the row-frames patch): `openmpt_module_set_channel_gain(mod, channel, gain)`,
+  the DEViLBOX mixer fader. It multiplies the voice volume after the song's own volume, pan and channel commands, before the
+  volume ramp, so a move does not click and an IT `Mxx` does not overwrite it (the ext API's `set_channel_volume` writes that
+  same channel volume). A gain of 1 leaves the numbers alone. OPL (S3M AdLib) voices do not pass it.
 - Measured 2026-10-13 (30 s renders, Node): taps on, the mix stays within
   5e-6 (-106 dBFS) of the shipped binary (each tapped channel keeps its own
   end-of-sample click-removal tail, which decays in integer steps), and the taps

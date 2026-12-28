@@ -14,7 +14,7 @@ import { useUIStore } from '@stores';
 import { useAudioStore } from '@stores/useAudioStore';
 import { masterFxButtonState } from '@/lib/audio/masterFxButtonState';
 import { useSettingsStore } from '@stores/useSettingsStore';
-import { useMixerStore } from '@stores/useMixerStore';
+import { useDrumPadStore } from '@stores/useDrumPadStore';
 import { usePatternLibraryStore } from '@stores/usePatternLibraryStore';
 import { setSplitOpen, useSplitPatternStore } from '@stores/useSplitPatternStore';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -81,7 +81,10 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const modalOpen = useUIStore(s => s.modalOpen);
   const masterFxBypassed = useAudioStore(s => s.masterEffectsBypassed);
   const libraryOpen = usePatternLibraryStore((st) => st.panelOpen);
-  const mixerOpen = useMixerStore((s) => s.domPanelVisible);
+  const bottomPanel = useUIStore((s) => s.bottomPanel);
+  const mixerOpen = bottomPanel === 'mixer';
+  const dubOpen = bottomPanel === 'dub';
+  const dubBusOn = useDrumPadStore((s) => s.dubBus.enabled);
   const splitOpen = useSplitPatternStore((s) => s.open);
   const splitStacked = useSplitPatternStore((s) => s.stacked);
   const standardGrid = useFormatStore((s) => !hasOwnGridEditor(s.editorMode));
@@ -239,13 +242,28 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         {viewMode === 'tracker' && (
           <Button
             variant="compact"
-            onClick={() => useMixerStore.getState().toggleDomPanel()}
+            onClick={() => useUIStore.getState().toggleBottomPanel('mixer')}
             className={`h-6 border-transparent ${mixerOpen ? 'bg-dark-bgActive text-text-primary' : 'bg-dark-bgSecondary text-text-secondary hover:text-text-primary'}`}
             title={mixerOpen ? 'Close the mixer' : 'Open the mixer'}
             aria-pressed={mixerOpen}
           >
             <SlidersVertical size={12} />
             <span>Mixer</span>
+          </Button>
+        )}
+
+        {/* Dub Deck panel toggle, beside Mixer: the two share one place. The light is the dub bus, which
+            keeps running with the panel closed; its switch is the Bus button inside the panel. */}
+        {viewMode === 'tracker' && (
+          <Button
+            variant="compact"
+            onClick={() => useUIStore.getState().toggleBottomPanel('dub')}
+            className={`h-6 border-transparent ${dubOpen ? 'bg-dark-bgActive text-text-primary' : 'bg-dark-bgSecondary text-text-secondary hover:text-text-primary'}`}
+            title={`${dubOpen ? 'Close the Dub Deck' : 'Open the Dub Deck'} (dub bus is ${dubBusOn ? 'on' : 'off'})`}
+            aria-pressed={dubOpen}
+          >
+            <span data-dub-bus-light={dubBusOn ? 'on' : 'off'} className={`w-2 h-2 rounded-full ${dubBusOn ? 'bg-accent-success' : 'bg-dark-borderLight'}`} />
+            <span>Dub Deck</span>
           </Button>
         )}
 

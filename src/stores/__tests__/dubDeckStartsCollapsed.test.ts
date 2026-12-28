@@ -1,18 +1,18 @@
 /**
  * Owner 2026-12-06: the Dub Deck has one size (Full) and collapses to a thin
- * handle. The collapse flag is useDubStore.stripCollapsed; it starts true so
- * every page load starts at the handle.
+ * handle. Since 2026-12-27 the deck is one of the bottom panels: open means
+ * useUIStore.bottomPanel === 'dub'; it starts null so every page load starts closed.
  */
 import { describe, it, expect } from 'vitest';
-import { useDubStore } from '@stores/useDubStore';
 import { useUIStore } from '@stores/useUIStore';
 
 describe('Dub Deck collapse', () => {
   it('starts collapsed and toggles', () => {
-    expect(useDubStore.getState().stripCollapsed).toBe(true);
-    useDubStore.getState().setStripCollapsed(false);
-    expect(useDubStore.getState().stripCollapsed).toBe(false);
-    useDubStore.getState().setStripCollapsed(true);
+    expect(useUIStore.getState().bottomPanel).toBeNull();
+    useUIStore.getState().toggleBottomPanel('dub');
+    expect(useUIStore.getState().bottomPanel).toBe('dub');
+    useUIStore.getState().toggleBottomPanel('dub');
+    expect(useUIStore.getState().bottomPanel).toBeNull();
   });
 
   it('the old size modes are gone from the UI store', () => {

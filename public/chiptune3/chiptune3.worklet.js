@@ -296,6 +296,8 @@ class MPT extends AudioWorkletProcessor {
 		// Dual mute mask tracking: user mute/solo vs isolation exclusion.
 		// The effective main mask = userMuteMask & ~isolatedBits.
 		this.userMuteMask = 0xFFFFFFFF  // all channels active (no user mute)
+		// Mixer fader per channel, on top of the song's own volumes; missing = 1.
+		this.channelGains = []
 		this.isolatedBits = 0            // no channels isolated
 		this._diagCounter = 0
 		// Output lead (see applyLead_): whole render quanta every output lags
@@ -706,6 +708,13 @@ class MPT extends AudioWorkletProcessor {
 				this.recomputeMainMask_()
 				this.reapplyIsolationMasks_()
 				break
+			case 'setChannelGain':
+				// Mixer fader. Main and slots take it alike: main is the full mix less what the slots rendered.
+				this.channelGains[v.channel] = v.gain
+				this.applyChannelGain_(this.modulePtr, v.channel)
+				this.reapplyIsolationMasks_()
+				this.dubSlots.forEach((slot) => { if (slot) this.applyChannelGain_(slot.modulePtr, v.channel) })
+				break
 			case 'addIsolation':
 				// Create a secondary module instance for per-channel effect routing.
 				// v = { slotIndex, channelMask, only?: number[], without?: number[] }: module
@@ -870,6 +879,7 @@ class MPT extends AudioWorkletProcessor {
 		const curFrames = libopenmpt._openmpt_module_get_row_frames(this.modulePtr)
 		const kept = {
 			userMuteMask: this.userMuteMask,
+			channelGains: this.channelGains,
 			isolatedBits: this.isolatedBits,
 			isolation: this.isolationSlots.map(slot => slot && { mask: slot.channelMask, only: slot.only, without: slot.without }),
 			dubChannels: this.dubSlots.map(slot => !!slot),
@@ -882,6 +892,8 @@ class MPT extends AudioWorkletProcessor {
 			// paused load skips; the masks and the scopes need it.
 			this.channels = libopenmpt._openmpt_module_get_num_channels(this.modulePtr)
 			this.userMuteMask = kept.userMuteMask
+			this.channelGains = kept.channelGains
+			this.channelGains.forEach((_, ch) => this.applyChannelGain_(this.modulePtr, ch))
 			this.isolatedBits = kept.isolatedBits
 			kept.isolation.forEach((k, i) => { if (k) this.addIsolationSlot_(i, k.mask, k.only, k.without) })
 			kept.dubChannels.forEach((on, ch) => { if (on) this.addDubSlot_(ch) })
@@ -964,6 +976,7 @@ class MPT extends AudioWorkletProcessor {
 		this.lastStateRow = -1
 		this.lastStateOrder = -1
 		this.userMuteMask = 0xFFFFFFFF  // reset mute state for new song
+		this.channelGains = []  // the mixer sends its faders before the first sample
 		this.isolatedBits = 0
 
 		// Cache the raw buffer so isolation slots can create their own module instances
@@ -1210,6 +1223,11 @@ class MPT extends AudioWorkletProcessor {
 		return true
 	}
 
+	/** Give one instance the mixer fader of a channel. */
+	applyChannelGain_(modulePtr, ch) {
+		if (modulePtr) libopenmpt._openmpt_module_set_channel_gain?.(modulePtr, ch, this.channelGains[ch] ?? 1)
+	}
+
 	/**
 	 * Make a secondary instance (isolation or dub slot) render only the channels in mask.
 	 * The user's mutes are applied as on the main module (applyMuteMask_), so main and slot
@@ -1229,6 +1247,7 @@ class MPT extends AudioWorkletProcessor {
 				const userOn = (this.userMuteMask & (1 << ch)) !== 0
 				muteFn(extPtr, ch, userOn && (active || volFn) ? 0 : 1)
 				if (volFn) volFn(extPtr, ch, active ? 1.0 : 0.0)
+				this.applyChannelGain_(libopenmpt._openmpt_module_ext_get_module(extPtr), ch)
 			} catch(e) { return false }
 		}
 		return true

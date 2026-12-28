@@ -702,21 +702,20 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             </ResponsivePanel>
           )}
 
-          {/* Dub Deck Strip — tracker-mode performance surface for the
-              shared dub bus. Rendered in both normal and editor-fullscreen
-              modes so the bus toggle + auto-fullscreen logic keeps working;
-              the strip collapses itself to a thin header by default
-              (useDubStore.stripCollapsed). */}
+          {/* The bottom panels: Dub Deck and Mixer, one open at a time in this one place
+              (useUIStore.bottomPanel; their buttons sit side by side in EditorControlsBar,
+              the knob bank is the third and lives in StatusBar for every view).
+              The Dub Deck strip is rendered in both normal and editor-fullscreen modes
+              and stays mounted while closed: it owns the dub bus wiring. */}
           {viewMode === 'tracker' && (
-            /* `keep`, not `sheet`: the strip owns the dub bus toggle and its
-               auto-fullscreen logic, and a sheet unmounts its content when it
-               closes. It already collapses itself to a thin header
-               (useDubStore.stripCollapsed); on a phone the folded strip draws
-               nothing and puts its button in MobilePanelBar (DubDeckStrip). */
+            /* `keep`, not `sheet`: the strip owns the dub bus toggle, and a sheet
+               unmounts its content when it closes. Closed, it draws nothing; on a
+               phone its button is in MobilePanelBar (DubDeckStrip). */
             <ResponsivePanel id="dub-deck" title="Dub Deck" phone="keep">
               <DubDeckStrip />
             </ResponsivePanel>
           )}
+          {!editorFullscreen && viewMode === 'tracker' && <MixerDock />}
 
         </div>
 
@@ -770,7 +769,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         )}
         <DockZone zone="right" />
       </div>
-      {!editorFullscreen && viewMode === 'tracker' && <MixerDock />}
       <DockZone zone="bottom" />
       </div>
 

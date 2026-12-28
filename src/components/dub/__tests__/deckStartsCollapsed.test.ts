@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { useDubStore } from '@stores/useDubStore';
+import { useUIStore } from '@stores/useUIStore';
 
 /**
  * "it always seem to start with the dub deck expanded though it should not"
@@ -14,7 +14,7 @@ import { useDubStore } from '@stores/useDubStore';
  */
 describe('the dub deck starts collapsed', () => {
   it('the store default is collapsed', () => {
-    expect(useDubStore.getState().stripCollapsed).toBe(true);
+    expect(useUIStore.getState().bottomPanel).toBeNull();
   });
 
   it('the bus never moves the deck: no effect expands it, and the Bus button leaves it open', () => {

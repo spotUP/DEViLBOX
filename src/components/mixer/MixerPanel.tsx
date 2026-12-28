@@ -8,6 +8,8 @@ import { Plus, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import * as Tone from 'tone';
 import { Button } from '@components/ui/Button';
+import { BottomPanelClose, BottomPanelTitle } from '@components/ui/BottomPanel';
+import { HeightGlide } from '@components/ui/HeightGlide';
 import { TabStrip } from '@components/ui/TabStrip';
 import { Fader } from '@components/controls/Fader';
 import { Knob } from '@components/controls/Knob';
@@ -16,11 +18,11 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { ChannelInsertEffectsModal } from '@components/effects/ChannelInsertEffectsModal';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
-import { useChannelIsolation } from '@/hooks/useChannelIsolation';
+import { useChannelIsolation, useFaderReachesSamples } from '@/hooks/useChannelIsolation';
+import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { effectDisplayName } from '@constants/unifiedEffects';
 import { getToneEngine } from '@engine/ToneEngine';
-import { muteUsesMuteMaskOnly, useMixerStore } from '@stores/useMixerStore';
-import { useFormatStore } from '@stores/useFormatStore';
+import { useMixerStore } from '@stores/useMixerStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useUIStore } from '@stores/useUIStore';
@@ -35,6 +37,12 @@ type MeterRegistry = Map<HTMLDivElement, MeterSource>;
 
 const DELAY_UNITS = [{ id: 'ms', label: 'Milliseconds' }, { id: 'samples', label: 'Samples' }] as const;
 const SELECT_CLASS = 'w-full h-6 bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded hover:bg-dark-bgHover';
+/**
+ * One width for channel, group, send and master strips. 144px holds a 12 letter name in the Output box in the
+ * bitmap looks (8px a letter, plus 46px of box inset, arrow and strip edge). Strips grow into free room up to
+ * 208px and never shrink, so many channels scroll sideways.
+ */
+export const STRIP_WIDTH = 'basis-[144px] grow shrink-0 min-w-0 max-w-[208px]';
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 function delayText(chain: readonly EffectConfig[], sampleRate: number, unit: DelayUnit): string {
@@ -76,7 +84,8 @@ const EffectSlots: React.FC<{ heading: string; owner: string; effects: readonly 
   </div>
 );
 
-const Meter: React.FC<{ source: MeterSource; meters: MeterRegistry }> = ({ source, meters }) => {
+/** color: the channel's own colour for a channel strip; without one the meter keeps the theme colour. */
+const Meter: React.FC<{ source: MeterSource; meters: MeterRegistry; color?: string }> = ({ source, meters, color }) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -86,7 +95,7 @@ const Meter: React.FC<{ source: MeterSource; meters: MeterRegistry }> = ({ sourc
   }, [meters, source]);
   return (
     <div className="relative w-1.5 h-[120px] rounded-sm bg-dark-bg overflow-hidden" aria-hidden="true">
-      <div ref={ref} className="absolute inset-0 origin-bottom bg-accent-success" style={{ transform: 'scaleY(0)' }} />
+      <div ref={ref} data-testid="mixer-meter" className={`absolute inset-0 origin-bottom ${color ? '' : 'bg-accent-success'}`} style={{ transform: 'scaleY(0)', backgroundColor: color }} />
     </div>
   );
 };
@@ -111,7 +120,7 @@ const DelayRow: React.FC<{ text: string }> = ({ text }) => (
 );
 
 const Strip: React.FC<{ label: string; bar: string; bus?: boolean; name: React.ReactNode; children: React.ReactNode }> = ({ label, bar, bus, name, children }) => (
-  <section aria-label={label} className={`w-[92px] shrink-0 flex flex-col gap-1.5 pb-1.5 rounded border border-dark-border ${bus ? 'bg-dark-bgTertiary' : 'bg-dark-bgSecondary'}`}>
+  <section aria-label={label} className={`${STRIP_WIDTH} flex flex-col gap-1.5 pb-1.5 rounded border border-dark-border ${bus ? 'bg-dark-bgTertiary' : 'bg-dark-bgSecondary'}`}>
     <div className={`h-1 rounded-t-sm ${bar}`} />
     <div className="px-1.5 h-5 flex items-center gap-1 text-[11px] font-medium text-text-primary">{name}</div>
     {children}
@@ -125,6 +134,9 @@ const ChannelStrip: React.FC<StripContext & { index: number; name: string; routa
   const groupOptions = useMixerStore(useShallow((s) => s.groups.map((g) => `${g.id}:${g.name}`)));
   const noSlot = useMixerStore((s) => s.channelsWithoutSlot.includes(index));
   const source = useMemo<MeterSource>(() => ({ kind: 'channel', index }), [index]);
+  const ownColor = useTrackerStore((s) => s.patterns[s.currentPatternIndex]?.channels[index]?.color);
+  // colorOf, not accentOf: a mixer channel meter always wears its channel colour (owner 2026-12-27).
+  const meterColor = useChannelColorOf().colorOf(index, ownColor);
   const options = useMemo(() => [
     { value: 'master', label: 'Master' },
     ...groupOptions.map((o) => ({ value: o.slice(0, o.indexOf(':')), label: o.slice(o.indexOf(':') + 1) })),
@@ -144,7 +156,7 @@ const ChannelStrip: React.FC<StripContext & { index: number; name: string; routa
               <div className="flex-1 min-w-0">
                 <Fader orientation="horizontal" fillWidth size="sm" value={level} min={0} max={1} disabled={!routable} title={`${name}, send ${letter}: ${percent(level)}`} onChange={(v) => st.setChannelSendLevel(index, i, v)} />
               </div>
-              <span className="w-5 text-right font-mono text-text-primary">{Math.round(level * 100)}</span>
+              <span className="w-7 text-right font-mono text-text-primary">{Math.round(level * 100)}</span>
             </div>
           );
         })}
@@ -163,23 +175,23 @@ const ChannelStrip: React.FC<StripContext & { index: number; name: string; routa
         </div>
       </div>
       {noSlot && <p className="px-1.5 text-[10px] leading-tight text-accent-warning">No free path: inserts, sends and output have no effect</p>}
-      <PanFader owner={name} pan={channel.pan} volume={channel.volume} onPan={(v) => st.setChannelPan(index, v)} onVolume={(v) => st.setChannelVolume(index, v)} source={source} meters={meters} />
+      <PanFader owner={name} pan={channel.pan} volume={channel.volume} onPan={(v) => st.setChannelPan(index, v)} onVolume={(v) => st.setChannelVolume(index, v)} source={source} meters={meters} meterColor={meterColor} />
       <MuteSolo owner={name} muted={channel.muted} soloed={channel.soloed} onMute={() => st.setChannelMute(index, !channel.muted)} onSolo={() => st.setChannelSolo(index, !channel.soloed)} />
       <DelayRow text={delayText(channel.insertEffects, sampleRate, unit)} />
     </Strip>
   );
 };
 
-const PanFader: React.FC<{ owner: string; pan: number; volume: number; onPan: (v: number) => void; onVolume: (v: number) => void; source: MeterSource; meters: MeterRegistry }> = ({ owner, pan, volume, onPan, onVolume, source, meters }) => (
+const PanFader: React.FC<{ owner: string; pan: number; volume: number; onPan: (v: number) => void; onVolume: (v: number) => void; source: MeterSource; meters: MeterRegistry; meterColor?: string }> = ({ owner, pan, volume, onPan, onVolume, source, meters, meterColor }) => (
   <>
     <div className="flex justify-center">
       <Knob label="Pan" value={Math.round(pan * 100)} min={-100} max={100} bipolar defaultValue={0} size="sm" hideValue title={`Pan of ${owner}`} onChange={(v) => onPan(v / 100)} />
     </div>
     <div className="flex justify-center items-end gap-1.5">
       <Fader size="lg" value={volume} min={0} max={1} title={`Volume of ${owner}: ${percent(volume)}`} onChange={onVolume} />
-      <Meter source={source} meters={meters} />
+      <Meter source={source} meters={meters} color={meterColor} />
     </div>
-    <span className="text-center font-mono text-[10px] text-text-primary">{percent(volume)}</span>
+    <span className="text-center text-[10px] text-text-secondary">Volume <span className="font-mono text-text-primary">{percent(volume)}</span></span>
   </>
 );
 
@@ -224,7 +236,7 @@ const SendStrip: React.FC<StripContext & { index: number }> = ({ index, sampleRa
       <div className="flex justify-center">
         <Fader size="lg" value={bus.volume} min={0} max={1} title={`Return volume of ${bus.name}: ${percent(bus.volume)}`} onChange={(v) => st.setSendBusVolume(index, v)} />
       </div>
-      <span className="text-center font-mono text-[10px] text-text-primary">{percent(bus.volume)}</span>
+      <span className="text-center text-[10px] text-text-secondary">Return <span className="font-mono text-text-primary">{percent(bus.volume)}</span></span>
       <MuteSolo owner={bus.name} muted={bus.muted} onMute={() => st.setSendBusMute(index, !bus.muted)} />
       <DelayRow text={delayText(bus.effects, sampleRate, unit)} />
     </Strip>
@@ -244,7 +256,7 @@ const MasterStrip: React.FC<Pick<StripContext, 'meters'>> = ({ meters }) => {
         <Fader size="lg" value={volume} min={-60} max={0} title={`Master volume: ${volume.toFixed(1)} dB`} onChange={(v) => useAudioStore.getState().setMasterVolume(v)} />
         <Meter source={MASTER_SOURCE} meters={meters} />
       </div>
-      <span className="text-center font-mono text-[10px] text-text-primary">{volume.toFixed(1)} dB</span>
+      <span className="text-center text-[10px] text-text-secondary">Volume <span className="font-mono text-text-primary">{volume.toFixed(1)} dB</span></span>
     </Strip>
   );
 };
@@ -275,7 +287,7 @@ export const MixerPanel: React.FC = () => {
   const sendCount = useMixerStore((s) => s.sendBuses.length);
   const compensation = useMixerStore((s) => s.delayCompensation);
   const isolation = useChannelIsolation();
-  const samplesIgnoreFader = useFormatStore((s) => muteUsesMuteMaskOnly(s.editorMode));
+  const samplesIgnoreFader = !useFaderReachesSamples();
   const [unit, setUnit] = useState<DelayUnit>('ms');
   const [chain, setChain] = useState<MixerChainTarget | null>(null);
   const [meters] = useState<MeterRegistry>(() => new Map());
@@ -287,6 +299,7 @@ export const MixerPanel: React.FC = () => {
   return (
     <div className="flex flex-col bg-dark-bg border-t border-dark-border max-h-[45vh] max-sm:max-h-none">
       <div className="shrink-0 min-h-8 px-2 py-1 flex flex-wrap items-center gap-2 bg-dark-bgSecondary border-b border-dark-border text-[11px] text-text-secondary">
+        <BottomPanelTitle>Mixer</BottomPanelTitle>
         <span className="font-medium text-text-primary">Mixer</span>
         <Button size="sm" className="font-normal" disabled={groupIds.length >= MAX_MIXER_GROUPS} onClick={() => useMixerStore.getState().addGroup()}>
           <Plus size={12} /> Add Group
@@ -297,20 +310,20 @@ export const MixerPanel: React.FC = () => {
           Total <span className="font-mono text-text-primary">{!compensation ? 'Off' : unit === 'ms' ? `${(total * 1000).toFixed(1)} ms` : Math.round(total * sampleRate)}</span>
         </span>
         <TabStrip tabs={DELAY_UNITS} active={unit} onChange={setUnit} ariaLabel="Delay unit" dense />
-        <Button size="sm" variant="ghost" className="ml-auto max-sm:hidden" aria-label="Close the mixer" onClick={() => useMixerStore.getState().toggleDomPanel()}><X size={12} /></Button>
+        <BottomPanelClose panel="mixer" title="the mixer" className="max-sm:hidden" />
       </div>
       {!isolation.usable && (
         <p role="note" className="shrink-0 px-2 py-1 text-[11px] text-accent-warning">
-          Channel inserts, sends and output are not available with this song. {isolation.reason}
+          This song plays all its channels as one mix, so channel inserts, sends and output do not work with it.
         </p>
       )}
       {samplesIgnoreFader && (
         <p role="note" className="shrink-0 px-2 py-1 text-[11px] text-text-secondary">
-          With this song type, a channel's volume and pan reach its synths only. Samples follow mute and solo.
+          With this song, a channel's {isolation.usable ? 'volume reaches' : 'volume and pan reach'} its synths only. Samples follow mute and solo.
         </p>
       )}
       <div className="flex-1 min-h-0 overflow-auto p-2">
-        <div className="flex gap-1 w-max">
+        <div className="flex gap-1 w-max min-w-full">
           {channelNames.map((name, i) => <ChannelStrip key={i} index={i} name={name} routable={isolation.usable} {...strip} />)}
           <div className="w-px mx-1 bg-dark-borderLight" />
           {groupIds.map((id) => <GroupStrip key={id} id={id} {...strip} />)}
@@ -325,11 +338,13 @@ export const MixerPanel: React.FC = () => {
 
 export const MixerDock: React.FC = () => {
   const { isPhone } = useResponsiveSafe();
-  const open = useMixerStore((s) => s.domPanelVisible);
-  if (!isPhone && !open) return null;
-  return (
+  const open = useUIStore((s) => s.bottomPanel === 'mixer');
+  const panel = (
     <ResponsivePanel id="mixer" title="Mixer" phone="sheet" order={80}>
       <MixerPanel />
     </ResponsivePanel>
   );
+  if (isPhone) return panel;
+  // The same glide as the Dub Deck: the panel slides up from the bottom edge.
+  return <HeightGlide className="shrink-0">{open && panel}</HeightGlide>;
 };

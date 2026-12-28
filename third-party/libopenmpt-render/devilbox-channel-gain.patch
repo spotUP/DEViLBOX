@@ -1,0 +1,88 @@
+diff --color -ruN a/libopenmpt/libopenmpt.h b/libopenmpt/libopenmpt.h
+--- a/libopenmpt/libopenmpt.h	2026-12-27 23:22:16
++++ b/libopenmpt/libopenmpt.h	2026-12-27 23:22:17
+@@ -1289,6 +1289,8 @@
+ LIBOPENMPT_API int openmpt_module_set_loop_start_order( openmpt_module * mod, int32_t order );
+ /* DEViLBOX: frames rendered since the current row started; 0 right after a seek. */
+ LIBOPENMPT_API int32_t openmpt_module_get_row_frames( openmpt_module * mod );
++/* DEViLBOX: mixer fader of a pattern channel, multiplied on top of the song's own volumes; 1 = untouched. */
++LIBOPENMPT_API int openmpt_module_set_channel_gain( openmpt_module * mod, int32_t channel, double gain );
+ 
+ /*! \brief Get the number of sub-songs
+  *
+diff --color -ruN a/libopenmpt/libopenmpt_c.cpp b/libopenmpt/libopenmpt_c.cpp
+--- a/libopenmpt/libopenmpt_c.cpp	2026-12-27 23:22:16
++++ b/libopenmpt/libopenmpt_c.cpp	2026-12-27 23:22:17
+@@ -1196,6 +1196,16 @@
+ 	return 0;
+ }
+ 
++int openmpt_module_set_channel_gain( openmpt_module * mod, int32_t channel, double gain ) {
++	try {
++		openmpt::interface::check_soundfile( mod );
++		return mod->impl->set_channel_gain( channel, gain );
++	} catch ( ... ) {
++		openmpt::report_exception( __func__, mod );
++	}
++	return 0;
++}
++
+ int32_t openmpt_module_get_row_frames( openmpt_module * mod ) {
+ 	try {
+ 		openmpt::interface::check_soundfile( mod );
+diff --color -ruN a/libopenmpt/libopenmpt_impl.cpp b/libopenmpt/libopenmpt_impl.cpp
+--- a/libopenmpt/libopenmpt_impl.cpp	2026-12-27 23:22:16
++++ b/libopenmpt/libopenmpt_impl.cpp	2026-12-27 23:22:17
+@@ -1507,6 +1507,12 @@
+ 	return 1;
+ }
+ 
++int module_impl::set_channel_gain( std::int32_t channel, double gain ) {
++	if ( channel < 0 || channel >= get_num_channels() || !( gain >= 0.0 ) ) return 0;
++	if ( m_sndFile->m_channelGains.size() <= static_cast<std::size_t>( channel ) ) m_sndFile->m_channelGains.resize( static_cast<std::size_t>( channel ) + 1, 1.0f );
++	m_sndFile->m_channelGains[static_cast<std::size_t>( channel )] = static_cast<float>( gain );
++	return 1;
++}
+ std::int32_t module_impl::get_row_frames() const {
+ 	return static_cast<std::int32_t>( m_sndFile->m_PlayState.m_rowSampleCount );
+ }
+diff --color -ruN a/libopenmpt/libopenmpt_impl.hpp b/libopenmpt/libopenmpt_impl.hpp
+--- a/libopenmpt/libopenmpt_impl.hpp	2026-12-27 23:22:16
++++ b/libopenmpt/libopenmpt_impl.hpp	2026-12-27 23:22:17
+@@ -253,6 +253,7 @@
+ 	int edit_set_midi_macro( int32_t index, const char * macro );
+ 	int edit_set_loop_start_order( int32_t order );
+ 	std::int32_t get_row_frames() const;
++	int set_channel_gain( std::int32_t channel, double gain );
+ 	std::size_t read_channel_tap( std::int32_t channel, std::size_t count, float * left, float * right ) const;
+ 	std::int32_t get_num_subsongs() const;
+ 	std::int32_t get_num_channels() const;
+diff --color -ruN a/soundlib/Sndfile.h b/soundlib/Sndfile.h
+--- a/soundlib/Sndfile.h	2026-12-27 23:22:16
++++ b/soundlib/Sndfile.h	2026-12-27 23:22:17
+@@ -533,6 +533,7 @@
+ 	int32 m_nRepeatCount = 0;     // -1 means repeat infinitely.
+ 	ORDERINDEX m_restartOverridePos = 0, m_maxOrderPosition = 0;
+ 	ORDERINDEX m_loopStartOrder = ORDERINDEX_INVALID;  // DEViLBOX: song end loops here (the selected order-list subsong) when set
++	std::vector<float> m_channelGains;  // DEViLBOX: mixer fader per pattern channel, on top of the song's own volumes; missing = 1
+ 	std::vector<ModChannelSettings> ChnSettings;  // Initial channels settings
+ 	CPatternContainer Patterns;
+ 	ModSequenceSet Order;  // Pattern sequences (order lists)
+diff --color -ruN a/soundlib/Sndmix.cpp b/soundlib/Sndmix.cpp
+--- a/soundlib/Sndmix.cpp	2026-12-27 23:22:16
++++ b/soundlib/Sndmix.cpp	2026-12-27 23:22:17
+@@ -2595,6 +2595,14 @@
+ 			chn.newLeftVol /= (1 << extraAttenuation);
+ 			chn.newRightVol /= (1 << extraAttenuation);
+ 
++			// DEViLBOX: the mixer fader of the pattern channel (an NNA voice follows its master channel)
++			const std::size_t faderChn = (nChn < GetNumChannels()) ? nChn : static_cast<std::size_t>(chn.nMasterChn) - 1;
++			if(faderChn < m_channelGains.size() && m_channelGains[faderChn] != 1.0f)
++			{
++				chn.newLeftVol = mpt::saturate_round<int32>(chn.newLeftVol * m_channelGains[faderChn]);
++				chn.newRightVol = mpt::saturate_round<int32>(chn.newRightVol * m_channelGains[faderChn]);
++			}
++
+ 			// Dolby Pro-Logic Surround
+ 			if(chn.dwFlags[CHN_SURROUND] && m_MixerSettings.gnChannels == 2) chn.newRightVol = -chn.newRightVol;
+ 

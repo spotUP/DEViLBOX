@@ -4,14 +4,16 @@ import { KNOB_BANKS, type KnobAssignment } from '@/midi/knobBanks';
 import type { KnobBankMode } from '@/midi/types';
 import { Disc, Activity, Settings, Sliders, Waves, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { useUIStore } from '@stores/useUIStore';
 
 export const MIDIKnobControlBar: React.FC = () => {
   const {
     knobBank, setKnobBank, isInitialized, inputDevices, selectedInputId,
-    showKnobBar, setShowKnobBar,
     nksKnobAssignments, nksKnobPage, nksKnobTotalPages, nksActiveSynthType,
     nextKnobPage, prevKnobPage,
   } = useMIDIStore();
+  const showKnobBar = useUIStore((s) => s.bottomPanel === 'knobs');
+  const setShowKnobBar = (show: boolean) => useUIStore.getState().setBottomPanelOpen('knobs', show);
 
   // Only show if MIDI is initialized and there are connected input devices
   if (!isInitialized || inputDevices.length === 0) return null;

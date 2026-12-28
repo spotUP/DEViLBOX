@@ -314,8 +314,8 @@ class TourEngine {
     });
 
     // Hide MIDI knob bar if it was shown
-    import('@/stores/useMIDIStore').then(({ useMIDIStore }) => {
-      useMIDIStore.getState().setShowKnobBar(false);
+    import('@/stores/useUIStore').then(({ useUIStore }) => {
+      useUIStore.getState().setBottomPanelOpen('knobs', false);
     });
 
     // Restore music volume if ducked

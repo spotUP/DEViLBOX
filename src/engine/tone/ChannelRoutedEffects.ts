@@ -2187,7 +2187,8 @@ let _engineRebuild: Promise<void> = Promise.resolve();
  */
 export async function settleChannelIsolationBeforeRender(): Promise<void> {
   await _engineRebuild;
-  const { rebuildWasmEffectsNow } = await import('../../stores/useMixerStore');
+  const { rebuildWasmEffectsNow, useMixerStore } = await import('../../stores/useMixerStore');
+  useMixerStore.getState().reapplyAllMutes(); // faders and mutes set before Play sound from the first sample
   await rebuildWasmEffectsNow();
 }
 
@@ -2286,7 +2287,7 @@ export interface ChannelIsolationStatus {
   engine: IsolationCapableEngine | null;
   /** Why not, in words for the panel; null when isolation works. */
   reason: string | null;
-  /** No engine yet, but aiming an effect at a channel starts the song on one that can. */
+  /** No engine yet, but the song starts on one that can: at Play, or as soon as an effect is aimed at a channel. */
   switches?: true;
 }
 
@@ -2314,7 +2315,12 @@ export async function resolveChannelIsolation(): Promise<ChannelIsolationStatus>
     // from answering for a song it has nothing to do with.
     if (supportsChannelIsolation(editorMode)) engine = await getActiveIsolationEngine();
   }
-  if (!engine || !engine.isAvailable() || !engine.getWorkletNode()) return NO_ISOLATION;
+  if (!engine || !engine.isAvailable() || !engine.getWorkletNode()) {
+    // Before the first Play no engine is registered. What is set now is built into the slots before the first
+    // sample (settleChannelIsolationBeforeRender), so the answer is the engine the song will start on.
+    const { loadedSongEngine } = await import('../../lib/mixer/loadedSongEngine');
+    return (await loadedSongEngine()).isolates ? SWITCHES : NO_ISOLATION;
+  }
   if (engine.supportsIsolationSlots?.() === false) {
     return { engine: null, reason: 'This engine renders channels for the dub sends only, so an effect cannot be taken off one channel. It processes the whole mix.' };
   }

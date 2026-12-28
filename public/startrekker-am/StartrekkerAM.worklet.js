@@ -71,6 +71,7 @@ class StartrekkerAMProcessor extends AudioWorkletProcessor {
             if (this._wasm) this._wasm._player_stop();
             break;
         case 'setChannelGain':
+            (this.channelGains ??= [])[msg.channel] = msg.gain;
             if (this._wasm && this._wasm._paula_set_channel_gain) {
                 this._wasm._paula_set_channel_gain(msg.channel, msg.gain);
             }
@@ -208,7 +209,7 @@ class StartrekkerAMProcessor extends AudioWorkletProcessor {
     applyMuteMask() {
       if (!this._wasm || typeof this._wasm._paula_set_channel_gain !== 'function') return;
       for (let ch = 0; ch < 4; ch++) {
-        this._wasm._paula_set_channel_gain(ch, (this.muteMask >>> ch) & 1 ? 1 : 0);
+        this._wasm._paula_set_channel_gain(ch, (this.muteMask >>> ch) & 1 ? this.channelGains?.[ch] ?? 1 : 0);
       }
     }
 

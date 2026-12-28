@@ -50,7 +50,6 @@ import { useHistoryStore } from '@stores/useHistoryStore';
 import { exportCurrentPatternToDb303 } from '@lib/import/Db303PatternConverter';
 
 import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
-import { useDubStore } from '@stores/useDubStore';
 import { TapTempoButton } from '@components/ui/TapTempoButton';
 import { setFormatOrderCursor, useFormatOrderCursor } from '@/lib/tracker/formatOrderPosition';
 
@@ -384,7 +383,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   const isPlayingSong = ownTransport ? gtPlaying : isPlaying;
   const isPlayingPattern = ownTransport ? false : (isPlaying && isLooping);
 
-  const stripCollapsed = useDubStore((s) => s.stripCollapsed);
+  const stripCollapsed = useUIStore((s) => s.bottomPanel !== 'dub');
 
   // Register stable handler wrappers in the actions store so NavBar can
   // invoke them when the dub deck expands and the toolbar row is hidden.

@@ -27,8 +27,9 @@ import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
+import { BottomPanelClose, BottomPanelTitle } from '@components/ui/BottomPanel';
 import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
-import { ChevronDown, ChevronUp, Play, Settings } from 'lucide-react';
+import { Play, Settings } from 'lucide-react';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getActiveBpm } from '@/engine/dub/DubActions';
 import { subscribeDubRouter, subscribeDubRelease, fire as fireDub } from '@/engine/dub/DubRouter';
@@ -270,10 +271,11 @@ export const DubDeckStrip: React.FC = () => {
   const armed = useDubStore(s => s.armed);
   const setArmed = useDubStore(s => s.setArmed);
   const lastCapturedAt = useDubStore(s => s.lastCapturedAt);
-  const stripCollapsed = useDubStore(s => s.stripCollapsed);
-  const setStripCollapsed = useDubStore(s => s.setStripCollapsed);
-  // Owner 2026-12-06: one size only, Full, and collapsible to a thin handle.
-  // stripCollapsed is not persisted and starts true, so every load starts collapsed.
+  // The deck is one of the tracker's bottom panels (useUIStore.bottomPanel, one open at a time). Closed, the
+  // strip stays mounted and draws nothing: it owns the dub bus wiring, so the bus runs on with the panel shut.
+  // Its button, with the bus light, is in EditorControlsBar beside Mixer. Not persisted: every load starts closed.
+  const stripCollapsed = useUIStore(s => s.bottomPanel !== 'dub');
+  const setStripCollapsed = useCallback((v: boolean) => useUIStore.getState().setBottomPanelOpen('dub', !v), []);
   const deckHidden = stripCollapsed;
   // Phone: the folded deck is a button in the panel bar, not a 45 px row of its own under the grid.
   const { isPhone } = useResponsiveSafe();
@@ -708,24 +710,7 @@ export const DubDeckStrip: React.FC = () => {
   // Nothing reacts to the bus becoming enabled: a restored project and AutoDub enable it after the first render, and
   // an effect on that state expanded the deck on every boot.
 
-  // Editor-fullscreen follows the strip-expanded state. Opening the Dub Deck
-  // (DUB DECK ▾) drops the editor into fullscreen mode so the performer has
-  // room to pattern + dub at once; collapsing it (DUB DECK ▸) restores the
-  // normal split layout. Runs on mount too so a persisted-expanded session
-  // reloads straight into fullscreen.
-  const prevStripCollapsedRef = useRef<boolean | null>(null);
-  useEffect(() => {
-    const isInitialMount = prevStripCollapsedRef.current === null;
-    const changed = prevStripCollapsedRef.current !== stripCollapsed;
-    prevStripCollapsedRef.current = stripCollapsed;
-    if (!changed) return;
-    const apply = () => useUIStore.getState().setEditorFullscreen(!stripCollapsed);
-    if (isInitialMount) {
-      const handle = requestAnimationFrame(apply);
-      return () => cancelAnimationFrame(handle);
-    }
-    apply();
-  }, [stripCollapsed]);
+  // Opening the deck never changes editor fullscreen (owner 2026-12-27: "neither panel goes fullscreen").
 
   useEffect(() => {
     const engine = ensureDrumPadEngine();
@@ -1834,27 +1819,15 @@ export const DubDeckStrip: React.FC = () => {
          content height took its width from the wrapping header row and the
          deck reflowed (owner 2026-12-17: "scrollbars ... pop up from time to time"). */
       contentClassName={
-foldedIntoBar ? 'hidden' : deckHidden
-          ? 'flex items-center gap-x-2 px-2 py-0.5 border-t border-dark-border font-mono'
+deckHidden
+          ? 'hidden'
           : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] max-h-[75cqh] gap-1.5 px-2 py-1.5'
       }
     >
       {/* Move, pop out and hide sit in the deck's own bar, in the title's row: a group
           beside the bar started at the strip's top edge, above the bar's top border and
           padding, so it never shared the title's middle (owner 2026-12-27). */}
-      {deckHidden ? (<>
-        <PanelBarButtons />
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<ChevronUp size={12} />}
-          onClick={() => setStripCollapsed(false)}
-          title="Expand Dub Deck"
-          className="[@media(pointer:coarse)]:min-h-[44px]"
-        >
-          Dub Deck
-        </Button>
-      </>) : (<>
+      {deckHidden ? null : (<>
       {/* Header row */}
       {/* The header row.
           It had no `flex-wrap`, and its parent scrolls vertically only, so on a
@@ -1867,15 +1840,7 @@ foldedIntoBar ? 'hidden' : deckHidden
           for least. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <PanelBarButtons />
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<ChevronDown size={12} />}
-          onClick={() => setStripCollapsed(true)}
-          title="Collapse Dub Deck"
-        >
-          Dub Deck
-        </Button>
+        <BottomPanelTitle>Dub Deck</BottomPanelTitle>
         {/* Toggles are design-system Buttons with aria-pressed, so every card look
             (ProTracker bevel included) draws their on state, and their labels
             keep one width on and off: a label that grew from "OFF" to "ON"
@@ -2255,6 +2220,7 @@ foldedIntoBar ? 'hidden' : deckHidden
         >
           Kill
         </Button>
+        <BottomPanelClose panel="dub" title="Dub Deck" />
       </div>
 
 

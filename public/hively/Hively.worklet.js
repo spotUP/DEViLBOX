@@ -536,7 +536,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
   _reapplyChannelGains() {
     if (!this.wasm || typeof this.wasm._hively_set_channel_gain !== 'function') return;
     for (let ch = 0; ch < 16; ch++) {
-      this.wasm._hively_set_channel_gain(ch, this.channelGains[ch] === 0 ? 0.0 : 1.0);
+      this.wasm._hively_set_channel_gain(ch, this.channelGains[ch]);
     }
   }
 
@@ -594,7 +594,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
       if (this.wasm._hively_set_channel_gain) {
         const nc = this.wasm._hively_get_channels ? this.wasm._hively_get_channels() : 4;
         for (let c = 0; c < nc; c++) {
-          this.wasm._hively_set_channel_gain(c, this.channelGains[c] === 0 ? 0.0 : 1.0);
+          this.wasm._hively_set_channel_gain(c, this.channelGains[c]);
         }
       }
       const samples = this.wasm._hively_decode_frame(this.decodePtrL, this.decodePtrR);
@@ -626,13 +626,10 @@ class HivelyProcessor extends AudioWorkletProcessor {
     // The gains are set to isolate channels below
 
     // 4. Render main output (with isolated channels muted).
-    // Use binary mute: 0.0 if channelGains[ch]===0 (user-muted), else 1.0.
-    // The ToneEngine's downstream channel gain node handles volume attenuation —
-    // applying channelGains directly here would double-apply the volume.
+    // The mixer fader (0 = muted) applies here as it does without slots: nothing after this mix knows the channels.
     for (let ch = 0; ch < numChannels; ch++) {
       const isolatedOut = (isolatedBits & (1 << ch)) !== 0;
-      const muted = isolatedOut || this.channelGains[ch] === 0;
-      this.wasm._hively_set_channel_gain(ch, muted ? 0.0 : 1.0);
+      this.wasm._hively_set_channel_gain(ch, isolatedOut ? 0.0 : this.channelGains[ch]);
     }
     const samples = this.wasm._hively_render_frame(this.decodePtrL, this.decodePtrR);
     this.renderStats.splitFrames++;
@@ -671,8 +668,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
       // Set gains: only channels in this slot's mask are audible, and a
       // user-muted channel stays muted here too (the slot reaches the mix).
       for (let ch = 0; ch < numChannels; ch++) {
-        const shouldPlay = (slot.channelMask & (1 << ch)) !== 0 && this.channelGains[ch] !== 0;
-        this.wasm._hively_set_channel_gain(ch, shouldPlay ? 1.0 : 0.0);
+        this.wasm._hively_set_channel_gain(ch, (slot.channelMask & (1 << ch)) !== 0 ? this.channelGains[ch] : 0.0);
       }
 
       const isoSamples = this.wasm._hively_render_frame(this.decodePtrL, this.decodePtrR);

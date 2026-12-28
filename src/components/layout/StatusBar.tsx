@@ -13,6 +13,8 @@ import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { LoudnessMeterPanel } from '@/components/audio/LoudnessMeterPanel';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { WifiOff } from 'lucide-react';
+import { BottomPanelClose } from '@components/ui/BottomPanel';
+import { HeightGlide } from '@components/ui/HeightGlide';
 import { useShallow } from 'zustand/react/shallow';
 import type { KnobAssignment } from '@/midi/knobBanks';
 import { getKnobBankForSynth, getKnobPageName } from '@/midi/knobBanks';
@@ -275,11 +277,12 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
   const collabStatus = useCollaborationStore((s) => s.status);
   const collabRoomCode = useCollaborationStore((s) => s.roomCode);
 
+  const showKnobBar = useUIStore((s) => s.bottomPanel === 'knobs');
   // MIDI state
   const {
     djKnobPage, setDJKnobPage,
     isInitialized, inputDevices, selectedInputId,
-    showKnobBar, setShowKnobBar, knobValues, setKnobValue,
+    knobValues, setKnobValue,
     nksKnobAssignments, nksKnobTotalPages, nksActiveSynthType,
     nksKnobPage, nextKnobPage, prevKnobPage,
   } = useMIDIStore();
@@ -438,7 +441,9 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
 
   return (
     <div className="flex flex-col">
-      {/* MIDI Knob Controls - Expanded (hidden when nothing to control) */}
+      {/* MIDI Knob Controls - Expanded (hidden when nothing to control). One of the bottom panels
+          (useUIStore.bottomPanel): it glides up like the Mixer and the Dub Deck and gives way to them. */}
+      <HeightGlide className="shrink-0">
       {activeView !== 'vj' && activeView !== 'dj' && !hasMK2 && showKnobBar && contextKnobs.length > 0 && (
         /* Phone (under 640 px): eight 40 px knobs do not fit one row, so four by two between two
            44 px page buttons, the page name on a line above. From 640 px: the one row as before. */
@@ -502,8 +507,11 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
               </button>
             </div>
           )}
+          {/* A phone closes it with the status bar button: the two-row grid has no cell for this. */}
+          <BottomPanelClose panel="knobs" title="the knob bank" className="max-sm:hidden" />
         </div>
       )}
+      </HeightGlide>
 
       {/* Main Status Bar */}
       {/* Under 640 px the two groups wrap: the row was wider than a phone, and the app column
@@ -526,7 +534,8 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
           {activeView !== 'vj' && activeView !== 'dj' && (contextKnobs.length > 0 || hasMIDIDevice) && (
             <>
               <button
-                onClick={() => setShowKnobBar(!showKnobBar)}
+                onClick={() => useUIStore.getState().toggleBottomPanel('knobs')}
+                aria-pressed={showKnobBar}
                 className="flex items-center gap-1.5 text-[10px] text-text-muted hover:text-accent-primary transition-colors"
                 title={showKnobBar ? "Hide knob bank" : "Show knob bank"}
               >

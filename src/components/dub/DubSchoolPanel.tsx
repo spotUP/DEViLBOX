@@ -168,7 +168,7 @@ export const DubSchoolPanel: React.FC<DubSchoolPanelProps> = ({ onClose }) => {
     const startSec = takeStartSec();
     const dub = useDubStore.getState();
     // The cued moves light on the deck: a collapsed deck shows nothing.
-    dub.setStripCollapsed(false);
+    useUIStore.getState().setBottomPanelOpen('dub', true);
     restore.current = { enabled: dub.autoDubEnabled, persona: dub.autoDubPersona, blacklist: dub.autoDubMoveBlacklist };
     setReport(null);
     setReference(null);
@@ -207,7 +207,7 @@ export const DubSchoolPanel: React.FC<DubSchoolPanelProps> = ({ onClose }) => {
     const before = knownIds();
     const startSec = takeStartSec();
     setUserTakeRunning(true);
-    useDubStore.getState().setStripCollapsed(false);
+    useUIStore.getState().setBottomPanelOpen('dub', true);
     startCue(startSec, () => [...reference.entries].map(e => ({ ...e, timeSec: e.timeSec - reference.startSec + startSec })));
     timer.current = setTimeout(() => {
       stopCue();

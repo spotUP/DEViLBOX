@@ -141,6 +141,7 @@ class JamCrackerProcessor extends AudioWorkletProcessor {
       }
 
       case 'setChannelGain':
+        (this.channelGains ??= [])[data.channel] = data.gain;
         if (this.wasm && typeof this.wasm._jc_set_channel_gain === 'function') {
           this.wasm._jc_set_channel_gain(data.channel, data.gain);
         }
@@ -290,7 +291,7 @@ class JamCrackerProcessor extends AudioWorkletProcessor {
   applyMuteMask() {
     if (!this.wasm || typeof this.wasm._jc_set_channel_gain !== 'function') return;
     for (let ch = 0; ch < 4; ch++) {
-      this.wasm._jc_set_channel_gain(ch, (this.muteMask >>> ch) & 1 ? 1 : 0);
+      this.wasm._jc_set_channel_gain(ch, (this.muteMask >>> ch) & 1 ? this.channelGains?.[ch] ?? 1 : 0);
     }
   }
 

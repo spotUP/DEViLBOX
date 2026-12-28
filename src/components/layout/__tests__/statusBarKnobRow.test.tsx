@@ -15,6 +15,9 @@ import { useAudioStore } from '@/stores/useAudioStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMIDIStore } from '@/stores/useMIDIStore';
 import { useUIStore } from '@/stores/useUIStore';
+
+// The knob row glides open (HeightGlide), which measures with a ResizeObserver.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 import { useCursorStore } from '@/stores/useCursorStore';
 import { AutomationPlayer } from '@/engine/AutomationPlayer';
 import { getManualOverrideManager } from '@/engine/ManualOverrideManager';
@@ -32,7 +35,8 @@ describe('the knob row of a sample instrument', () => {
     useUIStore.setState({ activeView: 'tracker' });
     useInstrumentStore.setState({ instruments: [{ id: 1, name: 's', synthType: 'Sampler', volume: -10, effects: [] }] as never, currentInstrumentId: 1 });
     useAudioStore.setState({ masterEffects: [effect('a', 'Compressor', 100), effect('b', 'Reverb', 20, false), effect('c', 'FeedbackDelay', 45)] as never });
-    useMIDIStore.setState({ showKnobBar: true, nksActiveSynthType: 'Sampler',
+    useUIStore.setState({ bottomPanel: 'knobs' });
+    useMIDIStore.setState({ nksActiveSynthType: 'Sampler',
       nksKnobAssignments: [{ cc: 70, param: 'sampler.attack', label: 'Attack' }, { cc: 72, param: 'mixer.volume', label: 'Volume' }] } as never);
     const text = render(<StatusBar />).container.textContent ?? '';
     expect(text.match(/Volume/g)).toHaveLength(1);
@@ -81,7 +85,8 @@ describe('the knob row while the song plays', () => {
     useInstrumentStore.setState({ instruments: [tb(1), tb(2)] as never, currentInstrumentId: 1 });
     useAudioStore.setState({ masterEffects: [] });
     useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 0 } }));
-    useMIDIStore.setState({ showKnobBar: true, nksActiveSynthType: 'TB303',
+    useUIStore.setState({ bottomPanel: 'knobs' });
+    useMIDIStore.setState({ nksActiveSynthType: 'TB303',
       nksKnobAssignments: [{ cc: 70, param: 'cutoff', label: 'Cutoff' }, { cc: 71, param: 'mixer.pan', label: 'Pan' }] } as never);
   });
   afterEach(() => { synths.clear(); vi.useRealTimers(); });
@@ -162,7 +167,8 @@ describe('the knob row on a phone', () => {
     useUIStore.setState({ activeView: 'tracker' });
     useInstrumentStore.setState({ instruments: [{ id: 1, name: 's', synthType: 'Sampler', volume: -10, effects: [] }] as never, currentInstrumentId: 1 });
     useAudioStore.setState({ masterEffects: [effect('a', 'Compressor', 100), effect('c', 'FeedbackDelay', 45)] as never });
-    useMIDIStore.setState({ showKnobBar: true, nksActiveSynthType: 'Sampler',
+    useUIStore.setState({ bottomPanel: 'knobs' });
+    useMIDIStore.setState({ nksActiveSynthType: 'Sampler',
       nksKnobAssignments: [{ cc: 70, param: 'sampler.attack', label: 'Attack' }, { cc: 71, param: 'sampler.release', label: 'Release' },
         { cc: 74, param: 'sampler.decay', label: 'Decay' }, { cc: 75, param: 'sampler.sustain', label: 'Sustain' }] } as never);
     const row = render(<StatusBar />).container.querySelector('[data-knob-row]')!;

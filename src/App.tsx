@@ -266,7 +266,7 @@ function App() {
   const showPatterns = useUIStore(s => s.showPatterns);
   const { openModal, closeModal, togglePatterns } = useUIStore();
 
-  const { showPatternDialog: showTD3Pattern, closePatternDialog, showKnobBar, setShowKnobBar } = useMIDIStore();
+  const { showPatternDialog: showTD3Pattern, closePatternDialog } = useMIDIStore();
 
   // Startup sequence (src/lib/startup/startupSequence.ts): the jingle asset loads
   // now; song loads wait for the jingle. Exactly one blocking dialog opens at
@@ -685,7 +685,7 @@ function App() {
       // Ctrl+K: Toggle MIDI Knob Bar
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
-        setShowKnobBar(!showKnobBar);
+        useUIStore.getState().toggleBottomPanel('knobs');
         return;
       }
 

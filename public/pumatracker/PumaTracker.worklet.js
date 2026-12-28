@@ -116,6 +116,7 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
         break;
 
       case 'setChannelGain':
+        (this.channelGains ??= [])[data.channel] = data.gain;
         if (this.module && typeof this.module._player_set_channel_gain === 'function') {
           this.module._player_set_channel_gain(data.channel, data.gain);
         }
@@ -354,7 +355,7 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
   applyMuteMask() {
     if (!this.module || typeof this.module._player_set_channel_gain !== 'function') return;
     for (let ch = 0; ch < 4; ch++) {
-      this.module._player_set_channel_gain(ch, (this.muteMask >>> ch) & 1 ? 1 : 0);
+      this.module._player_set_channel_gain(ch, (this.muteMask >>> ch) & 1 ? this.channelGains?.[ch] ?? 1 : 0);
     }
   }
 

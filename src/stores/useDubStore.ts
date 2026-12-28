@@ -50,14 +50,6 @@ interface DubStore {
   lastCapturedAt: number | null;
   markCaptured: () => void;
 
-  /** DubDeckStrip body collapse. Default collapsed so the bottom strip
-   *  is a thin header (Bus ON/OFF + expand chevron) — expand reveals
-   *  TONE/GLOBAL/per-channel rows + lane timeline. Keeps the pattern
-   *  editor from being pushed off-screen on compact layouts. */
-  stripCollapsed: boolean;
-  setStripCollapsed: (v: boolean) => void;
-  toggleStripCollapsed: () => void;
-
   /** Ghost Bus — parallel -36 dB bleed from every visible channel into
    *  the dub bus so muted channels still "whisper" through the wet return.
    *  Research-quoted "masking-tape on the bottom of the fader" crosstalk
@@ -161,9 +153,6 @@ export const useDubStore = create<DubStore>((set) => ({
   lastCapturedAt: null,
   markCaptured: () => set({ lastCapturedAt: performance.now() }),
 
-  stripCollapsed: true,
-  setStripCollapsed: (v) => set({ stripCollapsed: v }),
-  toggleStripCollapsed: () => set((s) => ({ stripCollapsed: !s.stripCollapsed })),
 
   ghostBus: false,
   setGhostBus: (v) => set({ ghostBus: v }),

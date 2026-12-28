@@ -38,6 +38,9 @@ function onEditorFullscreenChange(next: boolean): void {
 }
 
 /** DJ view debug frame: exact CSS size of the DJ root, optionally CSS-zoomed so a large frame fits the window. */
+/** The tracker's bottom panels; one is open at a time (bottomPanel). */
+export type BottomPanelId = 'mixer' | 'dub' | 'knobs';
+
 export interface DjLayoutFrame {
   width: number;
   height: number;
@@ -211,6 +214,11 @@ interface UIStore {
    * height to find where its edit row sat with the deck closed.
    */
   dubDeckHeight: number;
+  /** THE open bottom panel of the tracker: Mixer, Dub Deck or knob bank, one at a time. Not persisted: every load starts closed. */
+  bottomPanel: BottomPanelId | null;
+  /** Open `panel` in place of whichever is open, or close it if it is the open one. Closing never touches another panel. */
+  setBottomPanelOpen: (panel: BottomPanelId, open: boolean) => void;
+  toggleBottomPanel: (panel: BottomPanelId) => void;
 
   // View Exposé (macOS Mission Control style view switcher)
   viewExposeActive: boolean;
@@ -435,6 +443,7 @@ export const useUIStore = create<UIStore>()(
       // Dub Deck shape — follow the hardware unless the user says otherwise.
       dubDeckShape: 'automatic',
       dubDeckHeight: 0,
+      bottomPanel: null,
 
       // Layout presets
       layoutPresets: [null, null, null, null],
@@ -872,6 +881,12 @@ export const useUIStore = create<UIStore>()(
         set((state) => { state.dubDeckShape = shape; }),
       setDubDeckHeight: (height) =>
         set((state) => { state.dubDeckHeight = height; }),
+      setBottomPanelOpen: (panel, open) =>
+        set((state) => {
+          if (open) state.bottomPanel = panel;
+          else if (state.bottomPanel === panel) state.bottomPanel = null;
+        }),
+      toggleBottomPanel: (panel) => get().setBottomPanelOpen(panel, get().bottomPanel !== panel),
       setShowInstrumentPanel: (show) =>
         set((state) => { state.showInstrumentPanel = show; }),
       toggleInstrumentPanel: () =>
