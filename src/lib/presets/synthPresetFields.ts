@@ -20,10 +20,11 @@ const SYNTH_CONFIG_KEY: Record<string, string> = {
 };
 
 /**
- * Synths whose engine reads every field: a preset names only some, the default table gives the rest. Not for DrumMachine
- * and DubSiren: their engines have their own values for a missing field (an 808 snare is not the table's 909 snare).
+ * Synths whose engine reads every field, or keeps the previous sound's value for a missing one (TB303): a preset names
+ * only some, the default table gives the rest. Not for DrumMachine: its engine has its own values for a missing field
+ * (an 808 snare is not the table's 909 snare).
  */
-const COMPLETED_FROM_DEFAULTS = new Set<SynthType>(['ChipSynth', 'SpaceLaser']);
+const COMPLETED_FROM_DEFAULTS = new Set<SynthType>(['ChipSynth', 'SpaceLaser', 'TB303', 'DubSiren']);
 
 /** A SynthPreset's config as InstrumentConfig fields: under the key the engine reads, flat for the Tone core synths and the SID banks. */
 export function synthPresetToInstrumentFields(synthType: SynthType, config: SynthPreset['config']): Partial<InstrumentConfig> {

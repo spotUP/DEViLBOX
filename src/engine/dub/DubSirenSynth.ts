@@ -23,6 +23,15 @@ const DEFAULT_CONFIG: DubSirenConfig = {
   reverb: { enabled: true, decay: 1.5, wet: 0.1 },
 };
 
+/** Presets name only some sections, also in saved songs and pads. */
+const withDefaults = (config?: Partial<DubSirenConfig>): DubSirenConfig => ({
+  oscillator: { ...DEFAULT_CONFIG.oscillator, ...config?.oscillator },
+  lfo: { ...DEFAULT_CONFIG.lfo, ...config?.lfo },
+  delay: { ...DEFAULT_CONFIG.delay, ...config?.delay },
+  filter: { ...DEFAULT_CONFIG.filter, ...config?.filter },
+  reverb: { ...DEFAULT_CONFIG.reverb, ...config?.reverb },
+});
+
 export class DubSirenSynth implements DevilboxSynth {
   readonly name = 'DubSirenSynth';
   readonly output: GainNode;
@@ -35,14 +44,7 @@ export class DubSirenSynth implements DevilboxSynth {
   private held = false;
 
   constructor(config: DubSirenConfig) {
-    // Merge with defaults to handle partial configs
-    const cfg = {
-      oscillator: { ...DEFAULT_CONFIG.oscillator, ...config?.oscillator },
-      lfo: { ...DEFAULT_CONFIG.lfo, ...config?.lfo },
-      delay: { ...DEFAULT_CONFIG.delay, ...config?.delay },
-      filter: { ...DEFAULT_CONFIG.filter, ...config?.filter },
-      reverb: { ...DEFAULT_CONFIG.reverb, ...config?.reverb },
-    };
+    const cfg = withDefaults(config);
 
     // Output: native GainNode bridged from Tone.js Volume.
     this.output = getDevilboxAudioContext().createGain();
@@ -174,7 +176,8 @@ export class DubSirenSynth implements DevilboxSynth {
   /**
    * Apply a full configuration to the synth
    */
-  applyConfig(config: DubSirenConfig) {
+  applyConfig(partial: Partial<DubSirenConfig>) {
+    const config = withDefaults(partial);
     this.setOscType(config.oscillator.type);
     this.setFrequency(config.oscillator.frequency);
 

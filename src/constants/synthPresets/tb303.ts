@@ -1,7 +1,8 @@
 import type { SynthPreset } from './types';
 import type { TB303Config } from '../../types/instrument';
 
-export const TB303_PRESETS: SynthPreset[] = [
+/** Written as on a real 303: cutoff in Hz, decay and slide in ms, the rest in percent. `toEngineScale` makes them the 0-1 values the engine takes. */
+const IN_PANEL_UNITS: SynthPreset[] = [
   {
     id: 'tb303-squelch',
     name: 'Classic Squelch',
@@ -232,6 +233,35 @@ export const TB303_PRESETS: SynthPreset[] = [
     } as Partial<TB303Config>,
   },
 ];
+
+/** A value outside the knob's range gives the nearest end. */
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** Where `value` lies on a 0-1 knob from `min` to `max`: the engine's cutoff is exponential, its times are linear (measured). */
+const exponential = (value: number, min: number, max: number) => clamp01(Math.log(value / min) / Math.log(max / min));
+const linear = (value: number, min: number, max: number) => clamp01((value - min) / (max - min));
+
+/**
+ * The engine clamps every knob to 0-1, so the raw numbers put cutoff, resonance, envelope and decay of all 20 at full.
+ * Ranges: the constants DB303.wasm exports (CUTOFF_, DECAY_, SLIDE_ MIN and MAX). Overdrive stays in percent, its config unit.
+ */
+function toEngineScale({ config, ...preset }: SynthPreset): SynthPreset {
+  const { filter, filterEnvelope, accent, slide, devilFish, ...rest } = config as unknown as TB303Config;
+  const decay = linear(filterEnvelope.decay, 30, 3000);
+  return {
+    ...preset,
+    config: {
+      ...rest,
+      filter: { cutoff: exponential(filter.cutoff, 314, 2394), resonance: filter.resonance / 100 },
+      filterEnvelope: { envMod: filterEnvelope.envMod / 100, decay },
+      ...(accent && { accent: { amount: accent.amount / 100 } }),
+      ...(slide && { slide: { ...slide, time: linear(slide.time, 2, 360) } }),
+      // Decay and the Devil Fish normal decay are one engine value, and the Devil Fish one is applied last.
+      devilFish: { ...devilFish, normalDecay: decay, ...(devilFish?.filterTracking && { filterTracking: devilFish.filterTracking / 200 }) },
+    } as Partial<TB303Config>,
+  };
+}
+
+export const TB303_PRESETS: SynthPreset[] = IN_PANEL_UNITS.map(toEngineScale);
 
 // ============================================
 // CHIPSYNTH PRESETS (8-bit / Chiptune)
