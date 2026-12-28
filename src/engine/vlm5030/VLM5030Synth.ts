@@ -1,5 +1,5 @@
 
-import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { isQuestion, textToTokens } from '@engine/speech/Reciter';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type SP0250Frame, samToSP0250 } from '@engine/speech/sp0250PhonemeMap';
@@ -32,6 +32,18 @@ export const VLM5030Preset = {
   HH: 7,       // Breathy
 } as const;
 
+/** Energy index 15 is the chip's stop code: a frame that loud would end the speech. */
+const playableEnergy = (index: number) => (index === 15 ? 14 : index);
+
+/** Frames of a held vowel. shortcut: 24 seconds of 20 ms, make the chip loop its frames when a longer note is wanted. */
+const SUNG_FRAMES = 1200;
+
+/**
+ * Pitch index of a sung frame: period 61 at 8 kHz, C-3 within 5 cents (the nearest to middle C, 31, is 24 cents flat).
+ * The chip takes a frame's pitch as middle C, so a sung note is sent an octave up.
+ */
+const SUNG_PITCH = 21, SUNG_OCTAVE = 12;
+
 /**
  * VLM5030 Synthesizer - Sanyo VLM5030 LPC Speech (Konami arcade) (WASM)
  *
@@ -44,13 +56,13 @@ export const VLM5030Preset = {
  * - Voiced/unvoiced/silent modes
  * - Used in Track & Field, Hyper Sports, Yie Ar Kung-Fu
  *
- * Now extends MAMEBaseSynth for:
+ * Now extends SpeechChipSynth for:
  * - Macro system (volume, arpeggio, pitch, panning)
  * - Tracker effects (0x00-0x0F and Exy)
  * - Velocity scaling
  * - Oscilloscope support
  */
-export class VLM5030Synth extends MAMEBaseSynth {
+export class VLM5030Synth extends SpeechChipSynth {
   readonly name = 'VLM5030Synth';
 
   protected readonly chipName = 'VLM5030';
@@ -61,11 +73,11 @@ export class VLM5030Synth extends MAMEBaseSynth {
   private _phonemeSpeechActive = false;
   private _phonemeSpeechTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private _singMode = true;
+  /** Counts utterances: one that was stopped while its phonemes were worked out never starts. */
+  private _speechRun = 0;
   private _speechText = 'READY SET GO';
 
   private _vowelSequence: string[] = [];
-  private _vowelLoopSingle = false;
   private _vowelIndex = 0;
 
   // ROM state
@@ -136,6 +148,11 @@ export class VLM5030Synth extends MAMEBaseSynth {
     this.workletNode.port.postMessage({ type: 'stopSpeaking' });
   }
 
+  /** Stored frames take their pitch from the speech note, so running words move without a restart. */
+  protected override carryOnAt(note: number): void {
+    this.post({ type: 'setSpeechNote', note: note + SUNG_OCTAVE });
+  }
+
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
@@ -149,12 +166,12 @@ export class VLM5030Synth extends MAMEBaseSynth {
     if (this._currentRomSpeech > 0) return;
 
     // TTS speech
+    const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
     } else if (this._singMode) {
-      if (this._speechSequencer) {
-        const freq = 440 * Math.pow(2, (note - 69) / 12);
-        this.writeFrequency(freq);
+      if (running) {
+        this.carryOnAt(note);
       } else {
         this._startSpeechAtNote(this._speechText, note, velocity);
       }
@@ -219,11 +236,15 @@ export class VLM5030Synth extends MAMEBaseSynth {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     this.stopSpeaking();
+    const run = this._speechRun;
+    const sungAt = this._sungKey === null ? undefined : SUNG_PITCH;
 
     const question = isQuestion(text);
 
     // Use eSpeak-NG for phoneme analysis (falls back to SAM)
     const tokens = await textToTokens(text);
+    // Stop, a key up or a newer key came first
+    if (run !== this._speechRun || !this.workletNode || this._disposed) return;
     if (tokens.length === 0) return;
 
     // Use VLM5030-specific phoneme map with per-phoneme K coefficients
@@ -235,7 +256,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
     const frameList: number[][] = [];
     for (const f of vlmFrames) {
       const count = Math.max(1, Math.round(f.durationMs / 25));
-      const packed = [f.energy, f.unvoiced ? 0 : f.pitch, ...f.k];
+      const packed = [playableEnergy(f.energy), f.unvoiced ? 0 : sungAt ?? f.pitch, ...f.k];
       for (let i = 0; i < count; i++) {
         frameList.push(packed);
       }
@@ -257,7 +278,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
       { type: 'loadFrameBuffer', frameData: buffer, numFrames },
       [buffer]
     );
-    this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note });
+    this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note: sungAt === undefined ? note : note + SUNG_OCTAVE });
 
     this._phonemeSpeechActive = true;
     const totalMs = numFrames * 25 + 100;
@@ -268,6 +289,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
   }
 
   stopSpeaking(): void {
+    this._speechRun++;
     if (this._speechSequencer) {
       this._speechSequencer.stop();
       this._speechSequencer = null;
@@ -370,8 +392,8 @@ export class VLM5030Synth extends MAMEBaseSynth {
     const vlmFrame = samToVLM5030(code);
     if (vlmFrame) {
       this.stopSpeaking();
-      const count = this._vowelLoopSingle ? 40 : Math.max(1, Math.round(vlmFrame.durationMs / 25));
-      const packed = [vlmFrame.energy, vlmFrame.unvoiced ? 0 : vlmFrame.pitch, ...vlmFrame.k];
+      const count = this._vowelLoopSingle ? SUNG_FRAMES : Math.max(1, Math.round(vlmFrame.durationMs / 25));
+      const packed = [playableEnergy(vlmFrame.energy), vlmFrame.unvoiced ? 0 : SUNG_PITCH, ...vlmFrame.k];
       const numFrames = count + 1;
       const data = new Uint8Array(numFrames * 12);
       for (let i = 0; i < count; i++) {
@@ -380,7 +402,7 @@ export class VLM5030Synth extends MAMEBaseSynth {
       // silence at end
       const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
       this.workletNode.port.postMessage({ type: 'loadFrameBuffer', frameData: buffer, numFrames }, [buffer]);
-      this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note });
+      this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note: note + SUNG_OCTAVE });
       this._phonemeSpeechActive = true;
       this._phonemeSpeechTimer = setTimeout(() => {
         this._phonemeSpeechTimer = null; this._phonemeSpeechActive = false;

@@ -1,8 +1,8 @@
 
-import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
-import { type MEA8000Frame, phonemesToMEA8000Frames, samToMEA8000 } from '@engine/speech/mea8000PhonemeMap';
+import { type MEA8000Frame, SPOKEN_NOTE, phonemesToMEA8000Frames, samToMEA8000 } from '@engine/speech/mea8000PhonemeMap';
 
 /**
  * MEA8000 Parameter IDs (matching C++ enum)
@@ -17,6 +17,7 @@ const MEA8000Param = {
   AMPLITUDE: 6,
   STEREO_WIDTH: 7,
   INTERP_TIME: 8,
+  BANDWIDTHS: 9,
 } as const;
 
 /**
@@ -65,13 +66,13 @@ export const MEA8000Bandwidth = {
  *
  * Used in: Thomson MO5/TO7, Amstrad CPC, Oric (French speech extensions)
  *
- * Now extends MAMEBaseSynth for:
+ * Now extends SpeechChipSynth for:
  * - Macro system (volume, arpeggio, pitch, panning)
  * - Tracker effects (0x00-0x0F and Exy)
  * - Velocity scaling
  * - Oscilloscope support
  */
-export class MEA8000Synth extends MAMEBaseSynth {
+export class MEA8000Synth extends SpeechChipSynth {
   readonly name = 'MEA8000Synth';
 
   // MAMEBaseSynth chip configuration
@@ -82,12 +83,10 @@ export class MEA8000Synth extends MAMEBaseSynth {
   private _speechSequencer: SpeechSequencer<MEA8000Frame> | null = null;
 
   // Speech mode state
-  private _singMode = true;
   private _speechText = 'HELLO WORLD';
 
   // Vowel sequence state
   private _vowelSequence: string[] = [];
-  private _vowelLoopSingle = false;
   private _vowelIndex = 0;
 
   constructor() {
@@ -102,18 +101,31 @@ export class MEA8000Synth extends MAMEBaseSynth {
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
+    const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
     } else if (this._singMode) {
-      if (this._speechSequencer) {
-        const freq = 440 * Math.pow(2, (note - 69) / 12);
-        this.writeFrequency(freq);
+      if (running) {
+        this.carryOnAt(note, velocity);
       } else {
         this._startSpeechAtNote(this._speechText, note, velocity);
       }
     } else {
-      this._startSpeechAtNote(this._speechText, 60, velocity);
+      this._startSpeechAtNote(this._speechText, SPOKEN_NOTE, velocity);
     }
+  }
+
+  protected override writeKeyOff(time: number | undefined, note: number): void {
+    // Spoken words run to their end; sung ones end with their key
+    if (this._singMode) super.writeKeyOff(time, note);
+  }
+
+  /** One speech frame. The amplitude goes first: the chip takes it up with the formants. */
+  private writeFrame(frame: MEA8000Frame): void {
+    this.setParameterById(MEA8000Param.AMPLITUDE, frame.ampl);
+    this.setFormants(frame.f1, frame.f2, frame.f3);
+    this.setNoiseMode(frame.noise);
+    this.setParameterById(MEA8000Param.BANDWIDTHS, frame.bw);
   }
 
   // ===========================================================================
@@ -164,7 +176,7 @@ export class MEA8000Synth extends MAMEBaseSynth {
       this._pendingCalls.push({ method: 'speakText', args: [text] });
       return;
     }
-    this._startSpeechAtNote(text, 60, 0.8);
+    this._startSpeechAtNote(text, SPOKEN_NOTE, 0.8);
   }
 
   /** Start speech at a specific MIDI note (avoids triggerAttack recursion) */
@@ -187,9 +199,7 @@ export class MEA8000Synth extends MAMEBaseSynth {
 
     // Pre-set first frame before noteOn
     const first = speechFrames[0].data;
-    this.setFormants(first.f1, first.f2, first.f3);
-    this.setNoiseMode(first.noise);
-    this.setBandwidth(first.bw);
+    this.writeFrame(first);
 
     // Start voice directly (not via triggerAttack to avoid recursion)
     this.workletNode.port.postMessage({
@@ -200,9 +210,7 @@ export class MEA8000Synth extends MAMEBaseSynth {
 
     this._speechSequencer = new SpeechSequencer<MEA8000Frame>(
       (frame) => {
-        this.setFormants(frame.f1, frame.f2, frame.f3);
-        this.setNoiseMode(frame.noise);
-        this.setBandwidth(frame.bw);
+        this.writeFrame(frame);
       },
       () => {
         this._speechSequencer = null;
@@ -337,9 +345,7 @@ export class MEA8000Synth extends MAMEBaseSynth {
 
     this._speechSequencer = new SpeechSequencer<MEA8000Frame>(
       (f) => {
-        this.setFormants(f.f1, f.f2, f.f3);
-        this.setNoiseMode(f.noise);
-        this.setBandwidth(f.bw);
+        this.writeFrame(f);
       },
       () => {
         if (!this._vowelLoopSingle) {

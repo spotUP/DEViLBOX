@@ -1,6 +1,6 @@
 
-import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
-import { freqToMidi } from '@engine/mame/MAMEPitchUtils';
+import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
+import { midiToFreq } from '@engine/mame/MAMEPitchUtils';
 import { textToTokensSmartAsync, isQuestion, isPhonemeNotation, splitSpeechSegments, textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
 import { preloadEspeak } from '@engine/speech/EspeakNG';
 import { type TMS5220Frame, samToTMS5220 } from '@engine/speech/tms5220PhonemeMap';
@@ -140,6 +140,19 @@ export const TMS5220ChirpType = {
   LATER_TMS5220: 1,             // Later arcade/TMS5110A chirp
 } as const;
 
+/** Samples per period at 8 kHz of each voiced pitch index (pitch_table in TMS5220Synth.cpp; index 0 is unvoiced). */
+const PITCH_PERIODS = [41, 43, 45, 47, 49, 51, 53, 55, 58, 60, 63, 66, 70, 73, 76, 79, 83, 87, 90, 94, 99, 103, 107, 112, 118, 123, 129, 134, 140, 147, 153];
+
+/** The pitch index nearest to a note. The chip speaks from 52 to 195 Hz (G#1 to G3): other notes move by whole octaves into it. */
+export function sungPitchIndex(freq: number): number {
+  const quarterTone = Math.pow(2, 1 / 24);
+  let hz = freq;
+  while (hz > (8000 / 41) * quarterTone) hz /= 2;
+  while (hz < 8000 / 153 / quarterTone) hz *= 2;
+  const away = PITCH_PERIODS.map((period) => Math.abs(Math.log2(8000 / period / hz)));
+  return away.indexOf(Math.min(...away)) + 1;
+}
+
 /**
  * TMS5220 (Texas Instruments) - LPC Speech Synthesizer (WASM)
  *
@@ -163,7 +176,7 @@ export const TMS5220ChirpType = {
  * - 4-voice polyphonic LPC synth with phoneme presets
  * - Real-time K1/K2/K3 formant control via MIDI CC
  */
-export class TMS5220Synth extends MAMEBaseSynth {
+export class TMS5220Synth extends SpeechChipSynth {
   readonly name = 'TMS5220Synth';
 
   // MAMEBaseSynth chip configuration
@@ -193,7 +206,6 @@ export class TMS5220Synth extends MAMEBaseSynth {
   private _speechKIndices: [number, number, number] = [15, 15, 15]; // K1-K3 defaults
   private _speechNoiseMode = 0;     // 0 = voiced, 1 = force noise excitation
 
-  private _singMode = true;  // When true, MIDI note shifts speech pitch
   private _speechText = 'HELLO WORLD';
   private _currentRomSpeech = 0;  // 0 = TTS mode, 1+ = ROM word index + 1
   private _romSpeechRestored = false; // first romSpeech write is the stored value, not a pick
@@ -202,12 +214,11 @@ export class TMS5220Synth extends MAMEBaseSynth {
 
   // Vowel sequence state
   private _vowelSequence: string[] = [];
-  // UI default (VowelEditor Sustain/Loop ON) — the engine only learns this via
-  // setParam, so the field default must match the UI default or held notes blip.
-  private _vowelLoopSingle = true;
   private _vowelIndex = 0;
-  private _heldNotes = new Set<number>();
-  private _sustainTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Pitch index the frames of the running words were sent with; the chip adds the offset to it. */
+  private _sungFrom = 0;
+  /** Steps between that index and the key that sounds now. */
+  private _sungOffset = 0;
 
   constructor() {
     super();
@@ -385,21 +396,16 @@ export class TMS5220Synth extends MAMEBaseSynth {
     // (e.g. 2 = "two") that hijacked every key press. Keys now always speak
     // text or sing vowels.
 
-    if (this._singMode && this._vowelSequence.length > 0) {
-      const pitchOffset = Math.round((note - 60) * 0.5);
-      this.setParameterById(TMS5220Param.SPEECH_PITCH_OFFSET, pitchOffset);
-      this._heldNotes.add(note);
-      this._speakSingleVowel();
-      if (this._vowelLoopSingle) this._startVowelSustain();
+    const running = this.speechKeyDown(note);
+    if (this._singMode && this._vowelSequence.length === 0 && running) {
+      this.writeFrequency(midiToFreq(note));
     } else if (this._singMode) {
-      const pitchOffset = Math.round((note - 60) * 0.5);
-      this.setParameterById(TMS5220Param.SPEECH_PITCH_OFFSET, pitchOffset);
-      // Always re-trigger — the old isSpeaking skip swallowed key presses while
-      // any speech was active, so a held key played nothing and the previous
-      // utterance (a lexicon preview, the last Speak click) just kept going.
-      // That read as "the keyboard plays the lexicon word" and as a race.
-      this._heldNotes.add(note);
-      this.speakText(this._speechText);
+      // The chip glides to a new offset, which would bend the start of the note: keep the offset where it can stay
+      const index = sungPitchIndex(midiToFreq(note));
+      if (index - this._sungOffset < 1 || index - this._sungOffset > PITCH_PERIODS.length) this._setSungOffset(0);
+      this._sungFrom = index - this._sungOffset;
+      if (this._vowelSequence.length > 0) this._speakSingleVowel();
+      else this.speakText(this._speechText);
     } else {
       this.stopSpeaking();
       this.speakText(this._speechText);
@@ -409,24 +415,16 @@ export class TMS5220Synth extends MAMEBaseSynth {
   /** Sung speech takes its pitch from this offset, not from the chip's bend, which only the plain voices follow. */
   protected writeFrequency(freq: number): void {
     super.writeFrequency(freq);
-    if (this._singMode) this.post({ type: 'setParameter', paramId: TMS5220Param.SPEECH_PITCH_OFFSET, value: Math.round((freqToMidi(freq) - 60) * 0.5) });
+    if (this._sungKey !== null) this._setSungOffset(sungPitchIndex(freq) - this._sungFrom);
   }
 
-  protected writeKeyOff(_time: number | undefined, note: number): void {
-    if (!this.workletNode || this._disposed) return;
-    if (this._heldNotes.size === 0) return;
-    // One voice for all keys: the newest key ends the sustained vowel
-    if (note !== this.currentNote) return;
-    this._heldNotes.clear();
-    if (this._sustainTimer !== null) {
-      clearTimeout(this._sustainTimer);
-      this._sustainTimer = null;
-    }
-    // Sing mode: release cuts the current utterance, in every sing path —
-    // vowel sequence or plain text.
-    if (this._singMode) {
-      this.stopSpeaking();
-    }
+  private _setSungOffset(offset: number): void {
+    this._sungOffset = offset;
+    this.post({ type: 'setParameter', paramId: TMS5220Param.SPEECH_PITCH_OFFSET, value: offset });
+  }
+
+  protected override writeKeyOff(time: number | undefined, note: number): void {
+    this.speechKeyUp(time, note);
   }
 
   // ===========================================================================
@@ -686,9 +684,12 @@ export class TMS5220Synth extends MAMEBaseSynth {
 
     // Apply pitch/energy/formant/noise knob offsets for TTS synthesis.
     // Authentic ROM words/recordings pass applyKnobOffsets=false to play byte-exact.
+    const pitched = this._sungKey === null
+      ? frames
+      : frames.map((f) => (f.unvoiced ? f : { ...f, pitch: this._sungFrom }));
     const modifiedFrames = applyKnobOffsets
-      ? this._applySpeechParamsToFrames(frames)
-      : frames;
+      ? this._applySpeechParamsToFrames(pitched)
+      : pitched;
     const { data, numFrames } = this._packFrameBuffer(modifiedFrames);
 
     // Transfer frame buffer to worklet
@@ -887,36 +888,13 @@ export class TMS5220Synth extends MAMEBaseSynth {
 
     this.stopSpeaking();
 
-    // Sustain/Loop: repeat the frame to create a sustained sound that keeps
-    // playing while the key is held (_startVowelSustain re-sends it).
-    // One-shot: a short audible blip (~200 ms), not a single 25 ms frame.
-    const frames = this._vowelLoopSingle
-      ? Array(40).fill(frame) // ~1 second of frames, will be retriggered on next note
-      : Array(8).fill(frame);
+    // Held: until the key is let go. One-shot: a short audible blip (~200 ms), not a single 25 ms frame.
+    // shortcut: 30 seconds of 25 ms, make the chip loop its frames when a longer note is wanted.
+    const frames = Array(this._vowelLoopSingle ? 1200 : 8).fill(frame);
 
     this._sendFrameBufferAndSpeak(frames, () => {
       this._phonemeSpeechActive = false;
     });
-  }
-
-  /**
-   * Keep the sustained vowel sounding while a key is held: re-send the current
-   * vowel's frames every ~950 ms (each send is ~1 s). writeKeyOff stops the
-   * timer and the sound.
-   */
-  private _startVowelSustain(): void {
-    if (this._sustainTimer !== null) return;
-    const loop = () => {
-      this._sustainTimer = null;
-      if (this._heldNotes.size === 0 || this._vowelSequence.length === 0) return;
-      const code = this._vowelSequence[this._vowelIndex % this._vowelSequence.length];
-      const frame = samToTMS5220(code);
-      if (frame) {
-        this._sendFrameBufferAndSpeak(Array(40).fill(frame));
-      }
-      this._sustainTimer = setTimeout(loop, 950);
-    };
-    this._sustainTimer = setTimeout(loop, 950);
   }
 
   protected override processPendingCall(call: { method: string; args: unknown[] }): void {

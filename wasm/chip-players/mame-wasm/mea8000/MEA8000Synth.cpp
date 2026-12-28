@@ -104,6 +104,7 @@ enum MEA8000Param {
     PARAM_AMPLITUDE = 6,    // 0-15 into ampl_table
     PARAM_STEREO_WIDTH = 7,
     PARAM_INTERP_TIME = 8,  // Interpolation time multiplier
+    PARAM_BANDWIDTHS = 9,   // One bandwidth per formant, as in the chip's first frame byte: BW1 in bits 7-6 .. BW4 in 1-0
 };
 
 // ============================================================================
@@ -202,7 +203,7 @@ public:
         m_f1_idx = 27;
         m_f2_idx = 16;
         m_f3_idx = 5;
-        m_bw_idx = 2;
+        setBandwidth(2);
         m_ampl_idx = 14;  // Near maximum
 
         initTables();
@@ -310,22 +311,20 @@ public:
         voi.last_ampl = 0;
 
         // Set formant filters from current settings
-        int bw = bw_table[m_bw_idx];
-
         voi.f[0].fm = fm1_table[m_f1_idx]; voi.f[0].last_fm = voi.f[0].fm;
-        voi.f[0].bw = bw; voi.f[0].last_bw = bw;
+        voi.f[0].bw = voi.f[0].last_bw = bw_table[m_bw[0]];
         voi.f[0].output = 0; voi.f[0].last_output = 0;
 
         voi.f[1].fm = fm2_table[m_f2_idx]; voi.f[1].last_fm = voi.f[1].fm;
-        voi.f[1].bw = bw; voi.f[1].last_bw = bw;
+        voi.f[1].bw = voi.f[1].last_bw = bw_table[m_bw[1]];
         voi.f[1].output = 0; voi.f[1].last_output = 0;
 
         voi.f[2].fm = fm3_table[m_f3_idx]; voi.f[2].last_fm = voi.f[2].fm;
-        voi.f[2].bw = bw; voi.f[2].last_bw = bw;
+        voi.f[2].bw = voi.f[2].last_bw = bw_table[m_bw[2]];
         voi.f[2].output = 0; voi.f[2].last_output = 0;
 
         voi.f[3].fm = FM4_FIXED; voi.f[3].last_fm = FM4_FIXED;
-        voi.f[3].bw = bw; voi.f[3].last_bw = bw;
+        voi.f[3].bw = voi.f[3].last_bw = bw_table[m_bw[3]];
         voi.f[3].output = 0; voi.f[3].last_output = 0;
 
         // Start interpolation
@@ -376,7 +375,12 @@ public:
                 updateActiveFormants();
                 break;
             case PARAM_BW_INDEX:
-                m_bw_idx = std::max(0, std::min(3, (int)value));
+                setBandwidth(std::max(0, std::min(3, (int)value)));
+                updateActiveFormants();
+                break;
+            case PARAM_BANDWIDTHS:
+                for (int i = 0; i < 4; i++)
+                    m_bw[i] = ((int)value >> (6 - 2 * i)) & 3;
                 updateActiveFormants();
                 break;
             case PARAM_AMPLITUDE:
@@ -424,7 +428,7 @@ public:
                 updateActiveFormants();
                 break;
             case 74: // Bandwidth
-                m_bw_idx = (value * 3) / 127;
+                setBandwidth((value * 3) / 127);
                 updateActiveFormants();
                 break;
             case 75: // Noise mode
@@ -496,7 +500,7 @@ public:
                 updateActiveFormants();
                 break;
             case 3: // BW index
-                m_bw_idx = std::max(0, std::min(3, data));
+                setBandwidth(std::max(0, std::min(3, data)));
                 updateActiveFormants();
                 break;
         }
@@ -597,22 +601,28 @@ private:
         m_f1_idx = p.f1_idx;
         m_f2_idx = p.f2_idx;
         m_f3_idx = p.f3_idx;
-        m_bw_idx = p.bw_idx;
+        setBandwidth(p.bw_idx);
         updateActiveFormants();
     }
 
+    /** One bandwidth for all four formants */
+    void setBandwidth(int index) {
+        m_bw_idx = index;
+        std::fill_n(m_bw, 4, index);
+    }
+
     void updateActiveFormants() {
-        int bw = bw_table[m_bw_idx];
         for (int v = 0; v < NUM_VOICES; v++) {
             if (!m_voices[v].active) continue;
             MEAVoice& voi = m_voices[v];
 
-            // Save current params for interpolation
+            // Go on from the values that sound now: an update inside a glide must not jump to its end
             for (int i = 0; i < 4; i++) {
-                voi.f[i].last_fm = voi.f[i].fm;
-                voi.f[i].last_bw = voi.f[i].bw;
+                voi.f[i].last_fm = interp(voi, voi.f[i].last_fm, voi.f[i].fm);
+                voi.f[i].last_bw = interp(voi, voi.f[i].last_bw, voi.f[i].bw);
             }
-            voi.last_ampl = voi.ampl;
+            voi.last_ampl = interp(voi, voi.last_ampl, voi.ampl);
+            voi.last_pitch = interp(voi, voi.last_pitch, voi.pitch);
 
             // Set new formant values
             voi.f[0].fm = fm1_table[m_f1_idx];
@@ -620,7 +630,7 @@ private:
             voi.f[2].fm = fm3_table[m_f3_idx];
             voi.f[3].fm = FM4_FIXED;
             for (int i = 0; i < 4; i++)
-                voi.f[i].bw = bw;
+                voi.f[i].bw = bw_table[m_bw[i]];
             voi.ampl = ampl_table[m_ampl_idx];
 
             // Restart interpolation
@@ -706,6 +716,7 @@ private:
     int m_f2_idx = 16;
     int m_f3_idx = 5;
     int m_bw_idx = 2;
+    int m_bw[4] = { 2, 2, 2, 2 };
     int m_ampl_idx = 14;
 
     // Precomputed coefficient tables (from MAME init_tables)

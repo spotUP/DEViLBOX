@@ -40,7 +40,7 @@ const RATE = 48000;
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
 interface Played { triggerAttack(note: number, time?: number, velocity?: number): void; setFrequency(freq: number): void; releaseAll(): void }
 
-const SPEECH = ['SP0250', 'TMS5220', 'VLM5030', 'Votrax'];
+const SPEECH = ['MEA8000', 'SP0250', 'TMS5220', 'VLM5030', 'Votrax'];
 
 vi.spyOn(MAMEBaseSynth.prototype as unknown as { initSynth(): void }, 'initSynth').mockImplementation(() => {});
 
@@ -50,7 +50,7 @@ async function start(chip: string, Synth: new () => object, setup: object[] = []
   const synth = Object.assign(new Synth(), {
     _isReady: true, workletNode: { port: { postMessage: (m: unknown) => { void send(m); } } },
   }) as unknown as Played;
-  // The phrase the speech chips say by default starts with an H, which has no pitch: hold a vowel instead
+  // The phrase the speech chips say by default starts with a silent word pause and an H, which have no pitch: hold a vowel instead
   if (SPEECH.includes(chip)) {
     const speech = synth as unknown as { setTextParam(key: string, value: string): void; setParam(param: string, value: number): void };
     speech.setTextParam('vowelSequence', 'AA');
@@ -116,7 +116,8 @@ describe('a pitch effect on a MAME chip synth', () => {
     slid.synth.setFrequency(hz(64));
     const target = await start(chip, Synth);
     target.synth.triggerAttack(64, 0, 1);
-    expect(Math.abs(cents(pitch(slid.render()), pitch(target.render())))).toBeLessThan(5);
+    const settle = chip === 'TMS5220' ? RATE / 2 : 0; // this chip glides to a new pitch by itself
+    expect(Math.abs(cents(pitch(slid.render(settle)), pitch(target.render(settle))))).toBeLessThan(5);
   });
 
   it.each(SAMPLE_CHIPS)('%s slides its sample to the pitch of the target note', async (chip, Synth, note, setup) => {
@@ -160,7 +161,8 @@ describe('a pitch effect on a MAME chip synth', () => {
     expect(render()).toEqual(target);
   });
 
-  // Both speak stored frames, at the pitch in the frame when the note is C-4.
+  // Both sing stored frames. C-3 and C-2 are whole numbers of chip samples; the VLM5030's C-4 is 30.5 (8000 / 262.3 Hz),
+  // so its pulses come 30 and 31 apart and only every second period is exact. speechChipsSing.test.ts checks C-4 itself.
   it.each([['SP0250', SP0250Synth], ['VLM5030', VLM5030Synth]] as Array<[string, new () => object]>)('%s sings the note that is played and follows a slide', async (chip, Synth) => {
     const sing = async (note: number, to?: number) => {
       const { synth, render } = await start(chip, Synth);
@@ -168,9 +170,9 @@ describe('a pitch effect on a MAME chip synth', () => {
       if (to !== undefined) synth.setFrequency(hz(to));
       return pitch(render());
     };
-    const middle = await sing(60);
-    expect(Math.abs(cents(await sing(48), middle) + 1200)).toBeLessThan(10);
-    expect(Math.abs(cents(await sing(60, 48), middle) + 1200)).toBeLessThan(10);
+    const upper = await sing(48);
+    expect(Math.abs(cents(await sing(36), upper) + 1200)).toBeLessThan(10);
+    expect(Math.abs(cents(await sing(48, 36), upper) + 1200)).toBeLessThan(10);
   });
 
   it('Stop in the middle of a slide leaves the next note in tune', async () => {

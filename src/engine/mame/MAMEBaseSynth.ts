@@ -736,9 +736,16 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     }
   }
 
-  /** The macros a stored instrument carries (called by the chip loader when the synth is made). */
+  /** The speech chips take their words and vowels here: text is no chip register, so setParam cannot carry it. */
+  setTextParam?(key: string, value: string): void;
+
+  /** The macros and the words a stored instrument carries (called by the chip loader when the synth is made). */
   applyStoredParameters(params: Record<string, unknown> | undefined): void {
     if (Array.isArray(params?.macros)) this.setMacros(params.macros as MAMEMacroConfig[]);
+    for (const key of ['speechText', 'vowelSequence']) {
+      const text = params?.[key];
+      if (typeof text === 'string') this.setTextParam?.(key, text);
+    }
   }
 
   /**

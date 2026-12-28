@@ -39,6 +39,9 @@ export class SAMSynth implements DevilboxSynth {
     this._playerGain = this.audioContext.createGain();
     this._playerGain.connect(this.output);
     this._config = { ...config };
+    // applyConfig only takes a sequence that differs from this config, so a saved one starts here.
+    this._vowelSequence = this._config.vowelSequence ?? [];
+    this._vowelLoopSingle = this._config.vowelLoopSingle ?? this._vowelLoopSingle;
 
     this._readyPromise = new Promise<void>((resolve) => {
       this._readyResolve = resolve;

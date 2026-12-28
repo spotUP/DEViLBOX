@@ -413,6 +413,8 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
         { value: 0, label: 'Normal' }, { value: 1, label: 'Rising' },
         { value: 2, label: 'Falling' }, { value: 3, label: 'Emphasis' },
       ]},
+      { key: 'master_clock', label: 'Master Clock (kHz)', group: 'Voice', type: 'knob', min: 400, max: 1200, step: 1, default: 720, formatValue: 'int' },
+      { key: 'voice_pitch', label: 'Voice Pitch (Semitones)', group: 'Voice', type: 'knob', min: 0, max: 24, step: 1, default: 0, formatValue: 'int' },
       { key: 'f1_override', label: 'F1 Override', group: 'Formants', type: 'knob', min: -1, max: 15, step: 1, default: -1, formatValue: 'int' },
       { key: 'f2_override', label: 'F2 Override', group: 'Formants', type: 'knob', min: -1, max: 15, step: 1, default: -1, formatValue: 'int' },
       { key: 'f3_override', label: 'F3 Override', group: 'Formants', type: 'knob', min: -1, max: 15, step: 1, default: -1, formatValue: 'int' },

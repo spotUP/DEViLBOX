@@ -1,5 +1,5 @@
 
-import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type VotraxFrame, phonemesToVotraxFrames, samToVotrax } from '@engine/speech/votraxPhonemeMap';
@@ -15,6 +15,9 @@ const VotraxParam = {
   F2_OVERRIDE: 4,
   F3_OVERRIDE: 5,
   STEREO_WIDTH: 6,
+  CHIP_PITCH: 7,
+  MASTER_CLOCK: 8,
+  VOICE_PITCH: 9,
 } as const;
 
 // VotraxPhoneme is imported from votraxPhonemeMap to avoid circular dependencies
@@ -41,16 +44,17 @@ export { VotraxPhoneme } from '@engine/speech/votraxPhonemeMap';
  * - 64 phonemes selectable in real-time
  * - MIDI pitch control with pitch bend
  * - Real-time formant override (F1, F2, F3)
+ * - Master clock (size of the mouth) and voice pitch (size of the vocal folds): man, woman or child
  * - 2-bit inflection for subtle pitch variation
  * - Internal 40kHz processing rate (authentic)
  *
- * Now extends MAMEBaseSynth for:
+ * Now extends SpeechChipSynth for:
  * - Macro system (volume, arpeggio, pitch, panning)
  * - Tracker effects (0x00-0x0F and Exy)
  * - Velocity scaling
  * - Oscilloscope support
  */
-export class VotraxSynth extends MAMEBaseSynth {
+export class VotraxSynth extends SpeechChipSynth {
   readonly name = 'VotraxSynth';
 
   // MAMEBaseSynth chip configuration
@@ -61,12 +65,10 @@ export class VotraxSynth extends MAMEBaseSynth {
   private _speechSequencer: SpeechSequencer<VotraxFrame> | null = null;
 
   // Speech mode state
-  private _singMode = true;
   private _speechText = 'HELLO WORLD';
 
   // Vowel sequence state
   private _vowelSequence: string[] = [];
-  private _vowelLoopSingle = false;
   private _vowelIndex = 0;
 
   constructor() {
@@ -81,23 +83,23 @@ export class VotraxSynth extends MAMEBaseSynth {
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
+    const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
     } else if (this._singMode) {
-      if (this._speechSequencer) {
-        const freq = 440 * Math.pow(2, (note - 69) / 12);
-        this.writeFrequency(freq);
+      if (running) {
+        this.carryOnAt(note, velocity);
       } else {
         this._startSpeechAtNote(this._speechText, note, velocity);
       }
     } else {
-      this._startSpeechAtNote(this._speechText, 60, velocity);
+      this._startSpeechAtNote(this._speechText, null, velocity);
     }
   }
 
-  protected writeKeyOff(): void {
-    if (!this.workletNode || this._disposed) return;
-    // Speech mode: let speech finish naturally
+  protected override writeKeyOff(time: number | undefined, note: number): void {
+    // Spoken words run to their end; sung ones end with their key
+    if (this._singMode) super.writeKeyOff(time, note);
   }
 
   // ===========================================================================
@@ -162,11 +164,11 @@ export class VotraxSynth extends MAMEBaseSynth {
       this._pendingCalls.push({ method: 'speakText', args: [text] });
       return;
     }
-    this._startSpeechAtNote(text, 60, 0.8);
+    this._startSpeechAtNote(text, null, 0.8);
   }
 
-  /** Start speech at a specific MIDI note (avoids triggerAttack recursion) */
-  private _startSpeechAtNote(text: string, note: number, velocity: number): void {
+  /** Start speech at a MIDI note, or with the chip's own pitch and inflection when note is null */
+  private _startSpeechAtNote(text: string, note: number | null, velocity: number): void {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     this.stopSpeaking();
@@ -187,9 +189,10 @@ export class VotraxSynth extends MAMEBaseSynth {
     // Pre-set first phone before noteOn
     this.writePhone(speechFrames[0].data.phone);
 
+    this.setParameterById(VotraxParam.CHIP_PITCH, note === null ? 1 : 0);
     this.workletNode.port.postMessage({
       type: 'noteOn',
-      note,
+      note: note ?? 60,
       velocity: Math.floor(velocity * 127),
     });
 
@@ -282,6 +285,8 @@ export class VotraxSynth extends MAMEBaseSynth {
       f2_override: VotraxParam.F2_OVERRIDE,
       f3_override: VotraxParam.F3_OVERRIDE,
       stereo_width: VotraxParam.STEREO_WIDTH,
+      master_clock: VotraxParam.MASTER_CLOCK,
+      voice_pitch: VotraxParam.VOICE_PITCH,
     };
 
     const paramId = paramMap[param];
@@ -318,6 +323,7 @@ export class VotraxSynth extends MAMEBaseSynth {
       durationMs: f.durationMs,
     }));
 
+    this.setParameterById(VotraxParam.CHIP_PITCH, 0);
     this.workletNode.port.postMessage({
       type: 'noteOn',
       note,

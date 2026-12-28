@@ -1,4 +1,4 @@
-/** A saved V2 Speech instrument ignored its vowel sequence and its loop switch until the sequence was edited. */
+/** A saved V2 Speech or Sam instrument ignored its vowel sequence and its loop switch until the sequence was edited. */
 import { describe, expect, it, vi } from 'vitest';
 
 interface FakeSource { buffer: { length: number } | null; loop: boolean }
@@ -18,7 +18,8 @@ vi.mock('@/utils/audio-context', async (orig) => {
   return { ...actual, getDevilboxAudioContext: () => context };
 });
 import { V2SpeechSynth } from '../V2SpeechSynth';
-import { DEFAULT_V2_SPEECH } from '@/types/instrument/defaults';
+import { SAMSynth } from '@engine/sam/SAMSynth';
+import { DEFAULT_SAM, DEFAULT_V2_SPEECH } from '@/types/instrument/defaults';
 
 const strike = async (config: object): Promise<FakeSource> => {
   const synth = new V2SpeechSynth({ ...DEFAULT_V2_SPEECH, ...config });
@@ -36,5 +37,23 @@ describe('a saved V2 Speech vowel sequence', () => {
     expect(once.buffer!.length).not.toBe(text.buffer!.length);
     expect(once.loop).toBe(false);
     expect(looped.loop).toBe(true);
+  });
+});
+
+describe('a saved Sam vowel sequence', () => {
+  it('is sung from the first key, looped as its switch says', async () => {
+    const sing = async (config: object): Promise<FakeSource> => {
+      const synth = new SAMSynth({ ...DEFAULT_SAM, singmode: true, ...config });
+      await synth.ready();
+      synth.triggerAttack('C3');
+      synth.dispose();
+      return started[started.length - 1];
+    };
+    const text = await sing({});
+    const looped = await sing({ vowelSequence: ['AA'], vowelLoopSingle: true });
+    const once = await sing({ vowelSequence: ['AA'], vowelLoopSingle: false });
+    expect(looped.buffer!.length).not.toBe(text.buffer!.length);
+    expect(looped.loop).toBe(true);
+    expect(once.loop).toBe(false);
   });
 });

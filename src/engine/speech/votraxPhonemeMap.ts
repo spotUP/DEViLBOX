@@ -3,7 +3,7 @@
  * Defined here (not in VotraxSynth.ts) to avoid circular imports.
  */
 export const VotraxPhoneme = {
-  EH3: 0, EH2: 1, EH1: 2, PA0: 3, DT: 4, A1: 5, A2: 6, ZH: 7,
+  EH3: 0, EH2: 1, EH1: 2, PA0: 3, DT: 4, A2: 5, A1: 6, ZH: 7,
   AH2: 8, I3: 9, I2: 10, I1: 11, M: 12, N: 13, B: 14, V: 15,
   CH: 16, SH: 17, Z: 18, AW1: 19, NG: 20, AH1: 21, OO1: 22, OO: 23,
   L: 24, K: 25, J: 26, H: 27, G: 28, F: 29, D: 30, S: 31,
@@ -18,11 +18,8 @@ export const VotraxPhoneme = {
  *
  * Each SAM phoneme maps to one or more Votrax phoneme codes.
  * Diphthongs (AY, OW, etc.) require multiple allophones played in sequence.
- *
- * Duration values are derived from the C++ PHONEME_TABLE[].duration field
- * in VotraxSynth.cpp. The hardware duration is in timer ticks; we convert
- * to approximate milliseconds using the Votrax's ~40kHz clock.
- * Each tick ≈ 2ms, so duration_ms ≈ duration * 2.
+ * The phones are chosen by the example words of the SC-01 data sheet, not by their
+ * names: phone A is the vowel of "day", AH that of "mop", AY only the end of "day".
  */
 export interface VotraxFrame {
   phone: number;      // Votrax allophone index (0-63)
@@ -30,39 +27,28 @@ export interface VotraxFrame {
   inflection?: number; // 0-3 pitch inflection (0=low, 3=high)
 }
 
-/**
- * Votrax phoneme durations from C++ PHONEME_TABLE (in timer ticks).
- * Multiply by ~2 for approximate milliseconds.
- */
+/** Phone durations in ms at the 720 kHz clock: SC-01 data sheet, table 1. */
 const DUR: Record<number, number> = {
-  [VotraxPhoneme.EH3]: 59, [VotraxPhoneme.EH2]: 49, [VotraxPhoneme.EH1]: 39,
-  [VotraxPhoneme.PA0]: 5,  [VotraxPhoneme.DT]: 21,
-  [VotraxPhoneme.A1]: 47,  [VotraxPhoneme.A2]: 39,  [VotraxPhoneme.ZH]: 47,
-  [VotraxPhoneme.AH2]: 49, [VotraxPhoneme.I3]: 59,  [VotraxPhoneme.I2]: 49,
-  [VotraxPhoneme.I1]: 39,  [VotraxPhoneme.M]: 49,   [VotraxPhoneme.N]: 49,
-  [VotraxPhoneme.B]: 21,   [VotraxPhoneme.V]: 41,
-  [VotraxPhoneme.CH]: 33,  [VotraxPhoneme.SH]: 47,  [VotraxPhoneme.Z]: 47,
-  [VotraxPhoneme.AW1]: 53, [VotraxPhoneme.NG]: 49,  [VotraxPhoneme.AH1]: 39,
-  [VotraxPhoneme.OO1]: 47, [VotraxPhoneme.OO]: 59,
-  [VotraxPhoneme.L]: 41,   [VotraxPhoneme.K]: 23,   [VotraxPhoneme.J]: 33,
-  [VotraxPhoneme.H]: 33,   [VotraxPhoneme.G]: 23,   [VotraxPhoneme.F]: 41,
-  [VotraxPhoneme.D]: 21,   [VotraxPhoneme.S]: 47,
-  [VotraxPhoneme.A]: 53,   [VotraxPhoneme.AY]: 59,  [VotraxPhoneme.Y1]: 33,
-  [VotraxPhoneme.UH3]: 59, [VotraxPhoneme.AH]: 53,  [VotraxPhoneme.P]: 21,
-  [VotraxPhoneme.O]: 53,   [VotraxPhoneme.I]: 49,   [VotraxPhoneme.U]: 53,
-  [VotraxPhoneme.Y]: 41,   [VotraxPhoneme.T]: 21,   [VotraxPhoneme.R]: 43,
-  [VotraxPhoneme.E]: 53,   [VotraxPhoneme.W]: 33,   [VotraxPhoneme.AE]: 53,
-  [VotraxPhoneme.AE1]: 39, [VotraxPhoneme.AW2]: 47, [VotraxPhoneme.UH2]: 49,
-  [VotraxPhoneme.UH1]: 39, [VotraxPhoneme.UH]: 53,
-  [VotraxPhoneme.O2]: 47,  [VotraxPhoneme.O1]: 39,  [VotraxPhoneme.IU]: 53,
-  [VotraxPhoneme.U1]: 39,  [VotraxPhoneme.THV]: 41,
-  [VotraxPhoneme.TH]: 57,  [VotraxPhoneme.ER]: 53,  [VotraxPhoneme.EH]: 53,
-  [VotraxPhoneme.E1]: 39,  [VotraxPhoneme.AW]: 59,
-  [VotraxPhoneme.PA1]: 15, [VotraxPhoneme.STOP]: 5,
+  [VotraxPhoneme.EH3]: 59, [VotraxPhoneme.EH2]: 71, [VotraxPhoneme.EH1]: 121, [VotraxPhoneme.PA0]: 47,
+  [VotraxPhoneme.DT]: 47, [VotraxPhoneme.A2]: 71, [VotraxPhoneme.A1]: 103, [VotraxPhoneme.ZH]: 90,
+  [VotraxPhoneme.AH2]: 71, [VotraxPhoneme.I3]: 55, [VotraxPhoneme.I2]: 80, [VotraxPhoneme.I1]: 121,
+  [VotraxPhoneme.M]: 103, [VotraxPhoneme.N]: 80, [VotraxPhoneme.B]: 71, [VotraxPhoneme.V]: 71,
+  [VotraxPhoneme.CH]: 71, [VotraxPhoneme.SH]: 121, [VotraxPhoneme.Z]: 71, [VotraxPhoneme.AW1]: 146,
+  [VotraxPhoneme.NG]: 121, [VotraxPhoneme.AH1]: 146, [VotraxPhoneme.OO1]: 103, [VotraxPhoneme.OO]: 185,
+  [VotraxPhoneme.L]: 103, [VotraxPhoneme.K]: 80, [VotraxPhoneme.J]: 47, [VotraxPhoneme.H]: 71,
+  [VotraxPhoneme.G]: 71, [VotraxPhoneme.F]: 103, [VotraxPhoneme.D]: 55, [VotraxPhoneme.S]: 90,
+  [VotraxPhoneme.A]: 185, [VotraxPhoneme.AY]: 65, [VotraxPhoneme.Y1]: 80, [VotraxPhoneme.UH3]: 47,
+  [VotraxPhoneme.AH]: 250, [VotraxPhoneme.P]: 103, [VotraxPhoneme.O]: 185, [VotraxPhoneme.I]: 185,
+  [VotraxPhoneme.U]: 185, [VotraxPhoneme.Y]: 103, [VotraxPhoneme.T]: 71, [VotraxPhoneme.R]: 90,
+  [VotraxPhoneme.E]: 185, [VotraxPhoneme.W]: 80, [VotraxPhoneme.AE]: 185, [VotraxPhoneme.AE1]: 103,
+  [VotraxPhoneme.AW2]: 90, [VotraxPhoneme.UH2]: 71, [VotraxPhoneme.UH1]: 103, [VotraxPhoneme.UH]: 185,
+  [VotraxPhoneme.O2]: 80, [VotraxPhoneme.O1]: 121, [VotraxPhoneme.IU]: 59, [VotraxPhoneme.U1]: 90,
+  [VotraxPhoneme.THV]: 80, [VotraxPhoneme.TH]: 71, [VotraxPhoneme.ER]: 146, [VotraxPhoneme.EH]: 185,
+  [VotraxPhoneme.E1]: 121, [VotraxPhoneme.AW]: 250, [VotraxPhoneme.PA1]: 185, [VotraxPhoneme.STOP]: 47,
 };
 
-function dur(phone: number): number {
-  return (DUR[phone] ?? 30) * 2; // ticks → approximate ms
+function speak(...phones: Array<keyof typeof VotraxPhoneme>): VotraxFrame[] {
+  return phones.map((name) => ({ phone: VotraxPhoneme[name], durationMs: DUR[VotraxPhoneme[name]] }));
 }
 
 /**
@@ -72,91 +58,76 @@ function dur(phone: number): number {
 export function samToVotrax(samCode: string): VotraxFrame[] | null {
   const map: Record<string, VotraxFrame[]> = {
     // === Vowels ===
-    'IY': [{ phone: VotraxPhoneme.E,   durationMs: dur(VotraxPhoneme.E) }],
-    'IH': [{ phone: VotraxPhoneme.I,   durationMs: dur(VotraxPhoneme.I) }],
-    'EH': [{ phone: VotraxPhoneme.EH,  durationMs: dur(VotraxPhoneme.EH) }],
-    'AE': [{ phone: VotraxPhoneme.AE,  durationMs: dur(VotraxPhoneme.AE) }],
-    'AA': [{ phone: VotraxPhoneme.A,   durationMs: dur(VotraxPhoneme.A) }],
-    'AH': [{ phone: VotraxPhoneme.AH,  durationMs: dur(VotraxPhoneme.AH) }],
-    'AO': [{ phone: VotraxPhoneme.O,   durationMs: dur(VotraxPhoneme.O) }],
-    'UH': [{ phone: VotraxPhoneme.UH,  durationMs: dur(VotraxPhoneme.UH) }],
-    'AX': [{ phone: VotraxPhoneme.AH1, durationMs: dur(VotraxPhoneme.AH1) }],
-    'IX': [{ phone: VotraxPhoneme.I1,  durationMs: dur(VotraxPhoneme.I1) }],
-    'ER': [{ phone: VotraxPhoneme.ER,  durationMs: dur(VotraxPhoneme.ER) }],
-    'UX': [{ phone: VotraxPhoneme.U,   durationMs: dur(VotraxPhoneme.U) }],
-    'OH': [{ phone: VotraxPhoneme.O,   durationMs: dur(VotraxPhoneme.O) }],
+    'IY': speak('E'),
+    'IH': speak('I'),
+    'EH': speak('EH'),
+    'AE': speak('AE'),
+    'AA': speak('AH'),
+    'AH': speak('UH1'),
+    'AO': speak('AW'),
+    'UH': speak('OO'),
+    'AX': speak('UH2'),
+    'IX': speak('I1'),
+    'ER': speak('ER'),
+    'UX': speak('U'),
+    'OH': speak('O'),
 
     // === Diphthongs ===
-    'EY': [
-      { phone: VotraxPhoneme.EH,  durationMs: dur(VotraxPhoneme.EH) },
-      { phone: VotraxPhoneme.I1,  durationMs: dur(VotraxPhoneme.I1) },
-    ],
-    'AY': [
-      { phone: VotraxPhoneme.AY,  durationMs: dur(VotraxPhoneme.AY) },
-      { phone: VotraxPhoneme.I1,  durationMs: dur(VotraxPhoneme.I1) },
-    ],
-    'OY': [
-      { phone: VotraxPhoneme.O,   durationMs: dur(VotraxPhoneme.O) },
-      { phone: VotraxPhoneme.I1,  durationMs: dur(VotraxPhoneme.I1) },
-    ],
-    'AW': [
-      { phone: VotraxPhoneme.AW,  durationMs: dur(VotraxPhoneme.AW) },
-      { phone: VotraxPhoneme.U1,  durationMs: dur(VotraxPhoneme.U1) },
-    ],
-    'OW': [
-      { phone: VotraxPhoneme.O,   durationMs: dur(VotraxPhoneme.O) },
-      { phone: VotraxPhoneme.U1,  durationMs: dur(VotraxPhoneme.U1) },
-    ],
-    'UW': [{ phone: VotraxPhoneme.OO, durationMs: dur(VotraxPhoneme.OO) }],
+    'EY': speak('A', 'AY'),
+    'AY': speak('AH1', 'Y'),
+    'OY': speak('O1', 'Y'),
+    'AW': speak('AH1', 'U1'),
+    'OW': speak('O1', 'U1'),
+    'UW': speak('U'),
 
     // === Glides / Liquids ===
-    'R*': [{ phone: VotraxPhoneme.R,  durationMs: dur(VotraxPhoneme.R) }],
-    'RX': [{ phone: VotraxPhoneme.R,  durationMs: dur(VotraxPhoneme.R) }],
-    'L*': [{ phone: VotraxPhoneme.L,  durationMs: dur(VotraxPhoneme.L) }],
-    'LX': [{ phone: VotraxPhoneme.L,  durationMs: dur(VotraxPhoneme.L) }],
-    'W*': [{ phone: VotraxPhoneme.W,  durationMs: dur(VotraxPhoneme.W) }],
-    'WX': [{ phone: VotraxPhoneme.W,  durationMs: dur(VotraxPhoneme.W) }],
-    'WH': [{ phone: VotraxPhoneme.W,  durationMs: dur(VotraxPhoneme.W) }],
-    'Y*': [{ phone: VotraxPhoneme.Y,  durationMs: dur(VotraxPhoneme.Y) }],
-    'YX': [{ phone: VotraxPhoneme.Y,  durationMs: dur(VotraxPhoneme.Y) }],
+    'R*': speak('R'),
+    'RX': speak('R'),
+    'L*': speak('L'),
+    'LX': speak('L'),
+    'W*': speak('W'),
+    'WX': speak('W'),
+    'WH': speak('W'),
+    'Y*': speak('Y'),
+    'YX': speak('Y'),
 
     // === Nasals ===
-    'M*': [{ phone: VotraxPhoneme.M,  durationMs: dur(VotraxPhoneme.M) }],
-    'N*': [{ phone: VotraxPhoneme.N,  durationMs: dur(VotraxPhoneme.N) }],
-    'NX': [{ phone: VotraxPhoneme.NG, durationMs: dur(VotraxPhoneme.NG) }],
+    'M*': speak('M'),
+    'N*': speak('N'),
+    'NX': speak('NG'),
 
     // === Fricatives ===
-    'S*': [{ phone: VotraxPhoneme.S,  durationMs: dur(VotraxPhoneme.S) }],
-    'SH': [{ phone: VotraxPhoneme.SH, durationMs: dur(VotraxPhoneme.SH) }],
-    'F*': [{ phone: VotraxPhoneme.F,  durationMs: dur(VotraxPhoneme.F) }],
-    'TH': [{ phone: VotraxPhoneme.TH, durationMs: dur(VotraxPhoneme.TH) }],
-    '/H': [{ phone: VotraxPhoneme.H,  durationMs: dur(VotraxPhoneme.H) }],
-    '/X': [{ phone: VotraxPhoneme.H,  durationMs: dur(VotraxPhoneme.H) }],
-    'Z*': [{ phone: VotraxPhoneme.Z,  durationMs: dur(VotraxPhoneme.Z) }],
-    'ZH': [{ phone: VotraxPhoneme.ZH, durationMs: dur(VotraxPhoneme.ZH) }],
-    'V*': [{ phone: VotraxPhoneme.V,  durationMs: dur(VotraxPhoneme.V) }],
-    'DH': [{ phone: VotraxPhoneme.THV, durationMs: dur(VotraxPhoneme.THV) }],
+    'S*': speak('S'),
+    'SH': speak('SH'),
+    'F*': speak('F'),
+    'TH': speak('TH'),
+    '/H': speak('H'),
+    '/X': speak('H'),
+    'Z*': speak('Z'),
+    'ZH': speak('ZH'),
+    'V*': speak('V'),
+    'DH': speak('THV'),
 
     // === Affricates ===
-    'CH': [{ phone: VotraxPhoneme.CH, durationMs: dur(VotraxPhoneme.CH) }],
-    'J*': [{ phone: VotraxPhoneme.J,  durationMs: dur(VotraxPhoneme.J) }],
+    'CH': speak('T', 'CH'),
+    'J*': speak('D', 'J'),
 
     // === Stops ===
-    'B*': [{ phone: VotraxPhoneme.B,  durationMs: dur(VotraxPhoneme.B) }],
-    'D*': [{ phone: VotraxPhoneme.D,  durationMs: dur(VotraxPhoneme.D) }],
-    'G*': [{ phone: VotraxPhoneme.G,  durationMs: dur(VotraxPhoneme.G) }],
-    'GX': [{ phone: VotraxPhoneme.G,  durationMs: dur(VotraxPhoneme.G) }],
-    'P*': [{ phone: VotraxPhoneme.P,  durationMs: dur(VotraxPhoneme.P) }],
-    'T*': [{ phone: VotraxPhoneme.T,  durationMs: dur(VotraxPhoneme.T) }],
-    'K*': [{ phone: VotraxPhoneme.K,  durationMs: dur(VotraxPhoneme.K) }],
-    'KX': [{ phone: VotraxPhoneme.K,  durationMs: dur(VotraxPhoneme.K) }],
+    'B*': speak('B'),
+    'D*': speak('D'),
+    'G*': speak('G'),
+    'GX': speak('G'),
+    'P*': speak('P'),
+    'T*': speak('T'),
+    'K*': speak('K'),
+    'KX': speak('K'),
 
     // === Other ===
-    'DX': [{ phone: VotraxPhoneme.DT, durationMs: dur(VotraxPhoneme.DT) }],
-    'Q*': [{ phone: VotraxPhoneme.PA0, durationMs: dur(VotraxPhoneme.PA0) }],
+    'DX': speak('DT'),
+    'Q*': speak('PA0'),
 
     // === Pauses ===
-    ' ': [{ phone: VotraxPhoneme.PA1, durationMs: dur(VotraxPhoneme.PA1) }],
+    ' ': speak('PA0'),
   };
 
   const frames = map[samCode];
@@ -164,6 +135,11 @@ export function samToVotrax(samCode: string): VotraxFrame[] | null {
   // Add default inflection (overridden by phonemesToVotraxFrames based on stress)
   return frames.map(f => ({ ...f, inflection: f.inflection ?? 1 }));
 }
+
+/** Phones that end with a closed mouth */
+const STOP_PHONES: ReadonlySet<number> = new Set([
+  VotraxPhoneme.B, VotraxPhoneme.D, VotraxPhoneme.G, VotraxPhoneme.K, VotraxPhoneme.P, VotraxPhoneme.T,
+]);
 
 /**
  * Convert a full array of SAM PhonemeTokens to a flat Votrax frame sequence.
@@ -183,6 +159,10 @@ export function phonemesToVotraxFrames(
       }
     }
   }
+
+  // A stop sounds when the mouth opens again, on the next phone. At the end of a line only a pause can open it.
+  const lastPhone = frames[frames.length - 1]?.phone;
+  if (lastPhone !== undefined && STOP_PHONES.has(lastPhone)) frames.push(...(samToVotrax('Q*') ?? []));
 
   // Sentence-level pitch contour using inflection
   if (frames.length > 0) {

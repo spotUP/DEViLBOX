@@ -12,8 +12,7 @@
  * Frame layout (15 bytes per frame):
  *   [amp, pitch, voiced, F0, B0, F1, B1, F2, B2, F3, B3, F4, B4, F5, B5]
  *
- * amp: ga()-encoded amplitude (bits 4-0 = mantissa, bits 7-5 = exponent)
- *   Common values: 0x4A (~mid), 0x48 (~mid-low), 0x4C (~mid-high), 0x42 (~low)
+ * amp: ga()-encoded amplitude (bits 4-0 = mantissa, bits 7-5 = exponent), made by sp0250AmpByte
  *   0x00 = silent frame, 0xFF = stop marker
  *
  * pitch: raw pitch period (0=noise-only, higher=lower frequency)
@@ -22,14 +21,18 @@
  * Filter coefficient ranges for formant shaping:
  *   F coefficients set resonant frequency positions
  *   B coefficients set bandwidth/damping
- *   Higher gc() magnitude = sharper resonance
+ *   Higher gc() magnitude = sharper resonance. Stable only while F/256 < 1 - B/512: else the filter runs away
  *   Filters 0-1 = primary formants (F1, F2)
  *   Filters 2-3 = secondary formants (F3, F4)
  *   Filters 4-5 = spectral tilt / fine detail
  */
 
 export interface SP0250LPCFrame {
-  /** ga()-encoded amplitude byte */
+  /**
+   * Amplitude, 0 to 3840, linear: calculate with this and never with the byte, which jumps from 62 (0x3F) to 0 (0x40).
+   * Vowels come out at an RMS of 0.1 (period 60) and each kind of consonant at its distance below them (nasals 6 dB,
+   * stops and S 9 dB, F, TH and H 15 dB). Noise fills every sample and a voice one per period, so noise needs far less.
+   */
   amp: number;
   /** Raw pitch period (0=unvoiced) */
   pitch: number;
@@ -41,6 +44,13 @@ export interface SP0250LPCFrame {
   filterB: number[];
   /** Duration in milliseconds */
   durationMs: number;
+}
+
+/** The chip's amplitude byte: mantissa << exponent. 0xFF would be the stop marker, so 30 << 7 is the loudest. */
+export function sp0250AmpByte(amp: number): number {
+  let mantissa = Math.min(30 << 7, Math.max(0, Math.round(amp))), exponent = 0;
+  while (mantissa > 31) { mantissa >>= 1; exponent++; }
+  return (exponent << 5) | mantissa;
 }
 
 /**
@@ -63,91 +73,91 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
 
     // /i:/ (beet) — F1=270Hz F2=2290Hz: low F1, very high F2
     'IY': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 724, pitch: 60, voiced: true,
       filterF: [0xC0, 0x80, 0x88, 0x80, 0x80, 0x80],
       filterB: [0x38, 0x30, 0x20, 0x18, 0x18, 0x10],
       durationMs: 150,
     },
     // /I/ (bit) — F1=390Hz F2=1990Hz
     'IH': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 430, pitch: 60, voiced: true,
       filterF: [0xBC, 0x88, 0x90, 0x80, 0x84, 0x80],
       filterB: [0x34, 0x34, 0x24, 0x1C, 0x1C, 0x14],
       durationMs: 120,
     },
     // /E/ (bet) — F1=530Hz F2=1840Hz
     'EH': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 418, pitch: 60, voiced: true,
       filterF: [0xBA, 0x8C, 0x94, 0x80, 0x84, 0x80],
       filterB: [0x32, 0x34, 0x24, 0x1C, 0x1C, 0x14],
       durationMs: 140,
     },
     // /ae/ (bat) — F1=660Hz F2=1720Hz
     'AE': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 362, pitch: 60, voiced: true,
       filterF: [0xB6, 0x90, 0x98, 0x80, 0x84, 0x80],
       filterB: [0x30, 0x36, 0x26, 0x1E, 0x1C, 0x14],
       durationMs: 150,
     },
     // /a/ (father) — F1=730Hz F2=1090Hz: high F1, mid F2
     'AA': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 342, pitch: 60, voiced: true,
       filterF: [0xB8, 0x90, 0xA0, 0x80, 0x88, 0x80],
       filterB: [0x30, 0x38, 0x28, 0x20, 0x20, 0x18],
       durationMs: 160,
     },
     // /uh/ (but) — F1=640Hz F2=1190Hz
     'AH': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 320, pitch: 60, voiced: true,
       filterF: [0xB6, 0x92, 0x9C, 0x80, 0x86, 0x80],
       filterB: [0x30, 0x38, 0x28, 0x20, 0x1E, 0x16],
       durationMs: 130,
     },
     // /aw/ (caught) — F1=570Hz F2=840Hz: mid F1, low F2
     'AO': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 243, pitch: 60, voiced: true,
       filterF: [0xB4, 0xA8, 0x98, 0x80, 0x84, 0x80],
       filterB: [0x34, 0x3C, 0x2C, 0x20, 0x1C, 0x14],
       durationMs: 150,
     },
     // /U/ (book) — F1=440Hz F2=1020Hz
     'UH': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 305, pitch: 60, voiced: true,
       filterF: [0xB8, 0xA4, 0x96, 0x80, 0x82, 0x80],
       filterB: [0x36, 0x3A, 0x2A, 0x20, 0x1A, 0x12],
       durationMs: 120,
     },
     // schwa (about) — F1=500Hz F2=1500Hz: neutral
     'AX': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 246, pitch: 60, voiced: true,
       filterF: [0xB8, 0x94, 0x98, 0x80, 0x84, 0x80],
       filterB: [0x32, 0x36, 0x26, 0x1E, 0x1C, 0x14],
       durationMs: 90,
     },
     // unstressed /I/ — near schwa
     'IX': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 302, pitch: 60, voiced: true,
       filterF: [0xBC, 0x8A, 0x92, 0x80, 0x84, 0x80],
       filterB: [0x34, 0x34, 0x24, 0x1C, 0x1C, 0x14],
       durationMs: 90,
     },
     // /er/ (bird) — F1=490Hz F2=1350Hz with F3 lowered
     'ER': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 262, pitch: 60, voiced: true,
       filterF: [0xB8, 0x96, 0x8C, 0x88, 0x84, 0x80],
       filterB: [0x32, 0x36, 0x28, 0x22, 0x1E, 0x16],
       durationMs: 160,
     },
     // /u:/ (boot) — F1=300Hz F2=870Hz: low F1, low F2
     'UX': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 372, pitch: 60, voiced: true,
       filterF: [0xBE, 0xA4, 0x94, 0x80, 0x80, 0x80],
       filterB: [0x38, 0x3C, 0x2C, 0x20, 0x18, 0x10],
       durationMs: 130,
     },
     // /o/ (boat) — F1=570Hz F2=840Hz
     'OH': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 243, pitch: 60, voiced: true,
       filterF: [0xB4, 0xA8, 0x98, 0x80, 0x84, 0x80],
       filterB: [0x34, 0x3C, 0x2C, 0x20, 0x1C, 0x14],
       durationMs: 150,
@@ -157,37 +167,37 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Diphthongs (voiced) — use dominant vowel
     // =====================================================================
     'EY': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 418, pitch: 60, voiced: true,
       filterF: [0xBA, 0x8C, 0x94, 0x80, 0x84, 0x80],
       filterB: [0x32, 0x34, 0x24, 0x1C, 0x1C, 0x14],
       durationMs: 200,
     },
     'AY': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 342, pitch: 60, voiced: true,
       filterF: [0xB8, 0x90, 0xA0, 0x80, 0x88, 0x80],
       filterB: [0x30, 0x38, 0x28, 0x20, 0x20, 0x18],
       durationMs: 200,
     },
     'OY': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 243, pitch: 60, voiced: true,
       filterF: [0xB4, 0xA8, 0x98, 0x80, 0x84, 0x80],
       filterB: [0x34, 0x3C, 0x2C, 0x20, 0x1C, 0x14],
       durationMs: 200,
     },
     'AW': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 342, pitch: 60, voiced: true,
       filterF: [0xB8, 0x90, 0xA0, 0x80, 0x88, 0x80],
       filterB: [0x30, 0x38, 0x28, 0x20, 0x20, 0x18],
       durationMs: 200,
     },
     'OW': {
-      amp: 0x4A, pitch: 60, voiced: true,
+      amp: 243, pitch: 60, voiced: true,
       filterF: [0xB4, 0xA8, 0x98, 0x80, 0x84, 0x80],
       filterB: [0x34, 0x3C, 0x2C, 0x20, 0x1C, 0x14],
       durationMs: 200,
     },
     'UW': {
-      amp: 0x48, pitch: 60, voiced: true,
+      amp: 372, pitch: 60, voiced: true,
       filterF: [0xBE, 0xA4, 0x94, 0x80, 0x80, 0x80],
       filterB: [0x38, 0x3C, 0x2C, 0x20, 0x18, 0x10],
       durationMs: 160,
@@ -197,55 +207,55 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Glides / Liquids (voiced, lower amplitude)
     // =====================================================================
     'R*': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 165, pitch: 60, voiced: true,
       filterF: [0xB8, 0x96, 0x8C, 0x88, 0x84, 0x80],
       filterB: [0x32, 0x36, 0x28, 0x22, 0x1E, 0x16],
       durationMs: 100,
     },
     'RX': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 165, pitch: 60, voiced: true,
       filterF: [0xB8, 0x96, 0x8C, 0x88, 0x84, 0x80],
       filterB: [0x32, 0x36, 0x28, 0x22, 0x1E, 0x16],
       durationMs: 100,
     },
     'L*': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 206, pitch: 60, voiced: true,
       filterF: [0xBC, 0x90, 0x8E, 0x84, 0x82, 0x80],
       filterB: [0x34, 0x36, 0x26, 0x20, 0x1C, 0x14],
       durationMs: 110,
     },
     'LX': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 206, pitch: 60, voiced: true,
       filterF: [0xBC, 0x90, 0x8E, 0x84, 0x82, 0x80],
       filterB: [0x34, 0x36, 0x26, 0x20, 0x1C, 0x14],
       durationMs: 110,
     },
     'W*': {
-      amp: 0x42, pitch: 60, voiced: true,
+      amp: 235, pitch: 60, voiced: true,
       filterF: [0xBE, 0xA4, 0x94, 0x80, 0x80, 0x80],
       filterB: [0x38, 0x3C, 0x2C, 0x20, 0x18, 0x10],
       durationMs: 80,
     },
     'WX': {
-      amp: 0x42, pitch: 60, voiced: true,
+      amp: 235, pitch: 60, voiced: true,
       filterF: [0xBE, 0xA4, 0x94, 0x80, 0x80, 0x80],
       filterB: [0x38, 0x3C, 0x2C, 0x20, 0x18, 0x10],
       durationMs: 80,
     },
     'WH': {
-      amp: 0x40, pitch: 0, voiced: false,
+      amp: 9, pitch: 0, voiced: false,
       filterF: [0xBE, 0xA4, 0x94, 0x80, 0x80, 0x80],
       filterB: [0x28, 0x2C, 0x1C, 0x18, 0x10, 0x0C],
       durationMs: 80,
     },
     'Y*': {
-      amp: 0x42, pitch: 60, voiced: true,
+      amp: 459, pitch: 60, voiced: true,
       filterF: [0xC0, 0x80, 0x88, 0x80, 0x80, 0x80],
       filterB: [0x36, 0x30, 0x20, 0x18, 0x18, 0x10],
       durationMs: 80,
     },
     'YX': {
-      amp: 0x42, pitch: 60, voiced: true,
+      amp: 459, pitch: 60, voiced: true,
       filterF: [0xC0, 0x80, 0x88, 0x80, 0x80, 0x80],
       filterB: [0x36, 0x30, 0x20, 0x18, 0x18, 0x10],
       durationMs: 80,
@@ -256,19 +266,19 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Nasals have F1 at mouth resonance + nasal antiformant cancelling F2-F3
     // =====================================================================
     'M*': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 197, pitch: 60, voiced: true,
       filterF: [0xB6, 0x94, 0x80, 0x8C, 0x80, 0x80],
       filterB: [0x30, 0x38, 0x20, 0x28, 0x18, 0x10],
       durationMs: 120,
     },
     'N*': {
-      amp: 0x44, pitch: 60, voiced: true,
+      amp: 210, pitch: 60, voiced: true,
       filterF: [0xB8, 0x90, 0x80, 0x8A, 0x80, 0x80],
       filterB: [0x30, 0x36, 0x20, 0x26, 0x18, 0x10],
       durationMs: 100,
     },
     'NX': {
-      amp: 0x42, pitch: 60, voiced: true,
+      amp: 183, pitch: 60, voiced: true,
       filterF: [0xB4, 0x98, 0x80, 0x8E, 0x80, 0x80],
       filterB: [0x30, 0x3A, 0x20, 0x2A, 0x18, 0x10],
       durationMs: 120,
@@ -279,37 +289,37 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // High-frequency emphasis via upper filter stages
     // =====================================================================
     'S*': {
-      amp: 0x46, pitch: 0, voiced: false,
+      amp: 15, pitch: 0, voiced: false,
       filterF: [0x90, 0x80, 0x84, 0x8C, 0x90, 0x88],
       filterB: [0x18, 0x14, 0x18, 0x20, 0x24, 0x1C],
       durationMs: 140,
     },
     'SH': {
-      amp: 0x48, pitch: 0, voiced: false,
+      amp: 14, pitch: 0, voiced: false,
       filterF: [0x94, 0x84, 0x88, 0x8A, 0x8C, 0x86],
       filterB: [0x1C, 0x18, 0x1C, 0x1E, 0x20, 0x18],
       durationMs: 140,
     },
     'F*': {
-      amp: 0x40, pitch: 0, voiced: false,
+      amp: 18, pitch: 0, voiced: false,
       filterF: [0x88, 0x80, 0x80, 0x84, 0x88, 0x84],
       filterB: [0x14, 0x10, 0x10, 0x18, 0x1C, 0x14],
       durationMs: 120,
     },
     'TH': {
-      amp: 0x3E, pitch: 0, voiced: false,
+      amp: 14, pitch: 0, voiced: false,
       filterF: [0x8C, 0x80, 0x82, 0x86, 0x8A, 0x84],
       filterB: [0x16, 0x12, 0x14, 0x1A, 0x1E, 0x16],
       durationMs: 120,
     },
     '/H': {
-      amp: 0x3C, pitch: 0, voiced: false,
+      amp: 22, pitch: 0, voiced: false,
       filterF: [0xB0, 0x98, 0x84, 0x80, 0x80, 0x80],
       filterB: [0x20, 0x24, 0x18, 0x14, 0x10, 0x0C],
       durationMs: 80,
     },
     '/X': {
-      amp: 0x3C, pitch: 0, voiced: false,
+      amp: 22, pitch: 0, voiced: false,
       filterF: [0xB0, 0x98, 0x84, 0x80, 0x80, 0x80],
       filterB: [0x20, 0x24, 0x18, 0x14, 0x10, 0x0C],
       durationMs: 80,
@@ -319,25 +329,25 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Voiced fricatives — voiced excitation through fricative filter shapes
     // =====================================================================
     'Z*': {
-      amp: 0x46, pitch: 60, voiced: true,
+      amp: 161, pitch: 60, voiced: true,
       filterF: [0x90, 0x80, 0x84, 0x8C, 0x90, 0x88],
       filterB: [0x18, 0x14, 0x18, 0x20, 0x24, 0x1C],
       durationMs: 130,
     },
     'ZH': {
-      amp: 0x46, pitch: 60, voiced: true,
+      amp: 154, pitch: 60, voiced: true,
       filterF: [0x94, 0x84, 0x88, 0x8A, 0x8C, 0x86],
       filterB: [0x1C, 0x18, 0x1C, 0x1E, 0x20, 0x18],
       durationMs: 120,
     },
     'V*': {
-      amp: 0x42, pitch: 60, voiced: true,
+      amp: 271, pitch: 60, voiced: true,
       filterF: [0x88, 0x80, 0x80, 0x84, 0x88, 0x84],
       filterB: [0x14, 0x10, 0x10, 0x18, 0x1C, 0x14],
       durationMs: 100,
     },
     'DH': {
-      amp: 0x42, pitch: 60, voiced: true,
+      amp: 210, pitch: 60, voiced: true,
       filterF: [0x8C, 0x80, 0x82, 0x86, 0x8A, 0x84],
       filterB: [0x16, 0x12, 0x14, 0x1A, 0x1E, 0x16],
       durationMs: 80,
@@ -347,13 +357,13 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Affricates
     // =====================================================================
     'CH': {
-      amp: 0x44, pitch: 0, voiced: false,
+      amp: 14, pitch: 0, voiced: false,
       filterF: [0x94, 0x84, 0x88, 0x8A, 0x8C, 0x86],
       filterB: [0x1C, 0x18, 0x1C, 0x1E, 0x20, 0x18],
       durationMs: 120,
     },
     'J*': {
-      amp: 0x46, pitch: 60, voiced: true,
+      amp: 154, pitch: 60, voiced: true,
       filterF: [0x94, 0x84, 0x88, 0x8A, 0x8C, 0x86],
       filterB: [0x1C, 0x18, 0x1C, 0x1E, 0x20, 0x18],
       durationMs: 120,
@@ -363,51 +373,51 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Stops — brief burst, low energy
     // =====================================================================
     'B*': {
-      amp: 0x3C, pitch: 60, voiced: true,
+      amp: 179, pitch: 60, voiced: true,
       filterF: [0xB8, 0x90, 0xA0, 0x80, 0x88, 0x80],
-      filterB: [0x20, 0x28, 0x1C, 0x18, 0x14, 0x10],
+      filterB: [0x24, 0x28, 0x1C, 0x18, 0x14, 0x10],
       durationMs: 60,
     },
     'D*': {
-      amp: 0x3C, pitch: 60, voiced: true,
+      amp: 268, pitch: 60, voiced: true,
       filterF: [0xB8, 0x88, 0x94, 0x80, 0x86, 0x80],
-      filterB: [0x20, 0x24, 0x1C, 0x18, 0x14, 0x10],
+      filterB: [0x24, 0x24, 0x1C, 0x18, 0x14, 0x10],
       durationMs: 60,
     },
     'G*': {
-      amp: 0x3C, pitch: 60, voiced: true,
+      amp: 195, pitch: 60, voiced: true,
       filterF: [0xB4, 0x98, 0x90, 0x84, 0x82, 0x80],
       filterB: [0x22, 0x2A, 0x1E, 0x1A, 0x14, 0x10],
       durationMs: 60,
     },
     'GX': {
-      amp: 0x3C, pitch: 60, voiced: true,
+      amp: 195, pitch: 60, voiced: true,
       filterF: [0xB4, 0x98, 0x90, 0x84, 0x82, 0x80],
       filterB: [0x22, 0x2A, 0x1E, 0x1A, 0x14, 0x10],
       durationMs: 60,
     },
     'P*': {
-      amp: 0x38, pitch: 0, voiced: false,
+      amp: 16, pitch: 0, voiced: false,
       filterF: [0xB8, 0x90, 0xA0, 0x80, 0x88, 0x80],
-      filterB: [0x18, 0x20, 0x14, 0x10, 0x0C, 0x08],
+      filterB: [0x24, 0x20, 0x14, 0x10, 0x0C, 0x08],
       durationMs: 60,
     },
     'T*': {
-      amp: 0x3A, pitch: 0, voiced: false,
+      amp: 35, pitch: 0, voiced: false,
       filterF: [0xB8, 0x88, 0x94, 0x80, 0x86, 0x80],
-      filterB: [0x18, 0x1C, 0x14, 0x10, 0x0C, 0x08],
+      filterB: [0x24, 0x1C, 0x14, 0x10, 0x0C, 0x08],
       durationMs: 60,
     },
     'K*': {
-      amp: 0x38, pitch: 0, voiced: false,
+      amp: 28, pitch: 0, voiced: false,
       filterF: [0xB4, 0x98, 0x90, 0x84, 0x82, 0x80],
-      filterB: [0x1A, 0x22, 0x16, 0x12, 0x0C, 0x08],
+      filterB: [0x22, 0x22, 0x16, 0x12, 0x0C, 0x08],
       durationMs: 60,
     },
     'KX': {
-      amp: 0x38, pitch: 0, voiced: false,
+      amp: 28, pitch: 0, voiced: false,
       filterF: [0xB4, 0x98, 0x90, 0x84, 0x82, 0x80],
-      filterB: [0x1A, 0x22, 0x16, 0x12, 0x0C, 0x08],
+      filterB: [0x22, 0x22, 0x16, 0x12, 0x0C, 0x08],
       durationMs: 60,
     },
 
@@ -415,15 +425,15 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Other
     // =====================================================================
     'DX': {
-      amp: 0x3A, pitch: 60, voiced: true,
+      amp: 268, pitch: 60, voiced: true,
       filterF: [0xB8, 0x88, 0x94, 0x80, 0x86, 0x80],
-      filterB: [0x20, 0x24, 0x1C, 0x18, 0x14, 0x10],
+      filterB: [0x24, 0x24, 0x1C, 0x18, 0x14, 0x10],
       durationMs: 40,
     },
     'Q*': {
-      amp: 0x30, pitch: 0, voiced: false,
+      amp: 1, pitch: 0, voiced: false,
       filterF: [0xB8, 0x94, 0x98, 0x80, 0x84, 0x80],
-      filterB: [0x10, 0x14, 0x0C, 0x08, 0x06, 0x04],
+      filterB: [0x24, 0x14, 0x0C, 0x08, 0x06, 0x04],
       durationMs: 20,
     },
 
@@ -431,7 +441,7 @@ export function samToSP0250LPC(samCode: string): SP0250LPCFrame | null {
     // Pause — silent frame
     // =====================================================================
     ' ': {
-      amp: 0x00, pitch: 0, voiced: false,
+      amp: 0, pitch: 0, voiced: false,
       filterF: [0x80, 0x80, 0x80, 0x80, 0x80, 0x80],
       filterB: [0x10, 0x10, 0x10, 0x10, 0x10, 0x10],
       durationMs: 120,
@@ -449,7 +459,8 @@ function lerpFrame(from: SP0250LPCFrame, to: SP0250LPCFrame, t: number): SP0250L
   const filterF = from.filterF.map((v, i) => Math.round(v + (to.filterF[i] - v) * t));
   const filterB = from.filterB.map((v, i) => Math.round(v + (to.filterB[i] - v) * t));
   return {
-    amp: Math.round(from.amp + (to.amp - from.amp) * t),
+    // The level goes with the kind of excitation of this frame
+    amp: from.voiced === to.voiced ? Math.round(from.amp + (to.amp - from.amp) * t) : (t > 0.5 ? to : from).amp,
     pitch: to.voiced ? Math.round(from.pitch + (to.pitch - from.pitch) * t) : 0,
     voiced: t > 0.5 ? to.voiced : from.voiced,
     filterF,
@@ -484,7 +495,7 @@ export function phonemesToSP0250LPCFrames(
   for (const token of tokens) {
     const frame = samToSP0250LPC(token.code);
     if (frame) {
-      const ampBoost = token.stress >= 4 ? 0x04 : token.stress >= 2 ? 0x02 : 0;
+      const ampBoost = token.stress >= 4 ? 1.2 : token.stress >= 2 ? 1.1 : 1;
       // Higher pitch period = lower frequency; stress should raise pitch (lower period)
       const pitchDrop = token.stress >= 4 ? 8 : token.stress >= 2 ? 4 : 0;
       // Vowel reduction: unstressed vowels shorter
@@ -495,7 +506,7 @@ export function phonemesToSP0250LPCFrames(
       rawFrames.push({
         ...frame,
         durationMs: duration,
-        amp: Math.min(0xFE, frame.amp + ampBoost),
+        amp: Math.round(frame.amp * ampBoost),
         pitch: frame.voiced ? Math.max(1, frame.pitch - pitchDrop) : 0,
       });
       tokenCodes.push(token.code);
@@ -534,12 +545,12 @@ export function phonemesToSP0250LPCFrames(
 
     // Stop consonants: burst + aspiration + ramp
     if (STOPS.has(code)) {
-      result.push({ ...curr, durationMs: 15, amp: Math.min(0xFE, curr.amp + 0x06) });
+      result.push({ ...curr, durationMs: 15, amp: Math.round(curr.amp * 1.2) });
       if (VOICELESS_STOPS.has(code)) {
         const asp = samToSP0250LPC('/H');
-        if (asp) result.push({ ...asp, durationMs: 20, amp: Math.max(1, curr.amp - 0x02), voiced: false, pitch: 0 });
+        if (asp) result.push({ ...asp, durationMs: 20, voiced: false, pitch: 0 });
       }
-      result.push({ ...curr, durationMs: 15, amp: Math.max(1, curr.amp - 0x02) });
+      result.push({ ...curr, durationMs: 15, amp: Math.round(curr.amp * 0.9) });
       continue;
     }
 
@@ -571,9 +582,9 @@ export function phonemesToSP0250LPCFrames(
       const attackMs = Math.round(steadyMs * 0.2);
       const sustainMs = Math.round(steadyMs * 0.6);
       const releaseMs = steadyMs - attackMs - sustainMs;
-      result.push({ ...curr, durationMs: attackMs, amp: Math.max(1, curr.amp - 0x03) });
+      result.push({ ...curr, durationMs: attackMs, amp: Math.round(curr.amp * 0.85) });
       result.push({ ...curr, durationMs: sustainMs });
-      result.push({ ...curr, durationMs: releaseMs, amp: Math.max(1, curr.amp - 0x04) });
+      result.push({ ...curr, durationMs: releaseMs, amp: Math.round(curr.amp * 0.8) });
     } else {
       result.push({ ...curr, durationMs: steadyMs });
     }

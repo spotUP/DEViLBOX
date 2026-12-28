@@ -64,6 +64,9 @@ enum VotraxParam {
     PARAM_F2_OVERRIDE = 4,   // 0-15 formant 2 override
     PARAM_F3_OVERRIDE = 5,   // 0-15 formant 3 override
     PARAM_STEREO_WIDTH = 6,
+    PARAM_CHIP_PITCH = 7,    // 1 = notes use the chip's own pitch and inflection, not the key
+    PARAM_MASTER_CLOCK = 8,  // Master clock in kHz (720 = data sheet): moves every formant, and the chip's own pitch with them
+    PARAM_VOICE_PITCH = 9,   // Semitones added to the chip's own pitch: smaller vocal folds, same mouth
 };
 
 // ============================================================================
@@ -84,13 +87,14 @@ static const double GLOTTAL_WAVE[9] = {
 
 // ============================================================================
 // Phoneme parameter table
-// Reconstructed from SC-01 specifications and phonetic analysis
+// Durations and the stop consonants (closure): SC-01 data sheet, table 1. The other columns are approximations:
+// the chip's own values are in its internal ROM, which is not in this project.
 // Parameters: f1, va, f2, fc, f2q, f3, fa, cld, vd, closure, duration
 // ============================================================================
 
 struct PhonemeParams {
     const char* name;
-    uint8_t f1;        // Formant 1 (4-bit, higher = lower freq)
+    uint8_t f1;        // Formant 1 (4-bit, higher = higher freq)
     uint8_t va;        // Voice amplitude (4-bit)
     uint8_t f2;        // Formant 2 (4-bit)
     uint8_t fc;        // Noise filter cutoff (4-bit)
@@ -99,79 +103,79 @@ struct PhonemeParams {
     uint8_t fa;        // Noise amplitude (4-bit)
     uint8_t cld;       // Closure delay in ticks (4-bit)
     uint8_t vd;        // Voice delay in ticks (4-bit)
-    bool    closure;   // Glottal closure flag
+    bool    closure;   // Mouth closed: mutes the phone, so for stops only
     uint8_t duration;  // Duration in timer ticks (7-bit)
 };
 
 // Phoneme table based on SC-01 phoneme set and standard formant data
-// f1/f2/f3: higher value = lower frequency (more capacitance)
+// f1/f2/f3: higher value = higher frequency (fpeak in buildStandardFilter: F1 177-737, F2 729-2430, F3 1267-2832 Hz)
 // va: voice amplitude, fa: noise amplitude
 static const PhonemeParams PHONEME_TABLE[NUM_PHONEMES] = {
     // Index  Name    f1  va  f2  fc f2q  f3  fa cld vd  cl  dur
-    /*  0 */ {"EH3",   7, 13,  5,  1,  5,  6,  0,  0,  1, false, 59},  // short e variant
-    /*  1 */ {"EH2",   7, 13,  5,  1,  5,  6,  0,  0,  1, false, 49},
-    /*  2 */ {"EH1",   7, 13,  5,  1,  5,  6,  0,  0,  1, false, 39},
-    /*  3 */ {"PA0",   0,  0,  0,  0,  0,  0,  0,  0,  0, false,  5},  // pause
-    /*  4 */ {"DT",    7, 11,  5,  4,  5,  6,  3,  4,  2,  true, 21},  // dental stop
-    /*  5 */ {"A1",    5, 14,  9,  1,  6,  8,  0,  0,  1, false, 47},  // "a" variant
-    /*  6 */ {"A2",    5, 14,  9,  1,  6,  8,  0,  0,  1, false, 39},
-    /*  7 */ {"ZH",    7,  8,  5,  9,  5,  5, 10,  2,  2,  true, 47},  // voiced sh
-    /*  8 */ {"AH2",   6, 14,  8,  1,  5,  7,  0,  0,  1, false, 49},  // "ah" variant
-    /*  9 */ {"I3",   12, 13,  3,  1,  4,  4,  0,  0,  1, false, 59},  // "ee" variant
-    /* 10 */ {"I2",   12, 13,  3,  1,  4,  4,  0,  0,  1, false, 49},
-    /* 11 */ {"I1",   12, 13,  3,  1,  4,  4,  0,  0,  1, false, 39},
-    /* 12 */ {"M",     8, 11,  7,  2,  6,  3,  3,  5,  4, false, 49},  // nasal m
-    /* 13 */ {"N",     9, 11,  4,  3,  5,  3,  3,  5,  3, false, 49},  // nasal n
-    /* 14 */ {"B",     8, 10,  7,  2,  6,  7,  2,  6,  4,  true, 21},  // bilabial stop
-    /* 15 */ {"V",     8,  9,  5,  8,  6,  6,  8,  2,  2,  true, 41},  // voiced fric
-    /* 16 */ {"CH",    9,  0,  4, 13,  8,  5, 13,  3,  6,  true, 33},  // affricate
-    /* 17 */ {"SH",    9,  0,  4, 12,  7,  4, 14,  2,  5,  true, 47},  // voiceless fric
-    /* 18 */ {"Z",     8,  7,  4, 10,  5,  5, 11,  2,  2,  true, 47},  // voiced fric
-    /* 19 */ {"AW1",   4, 14, 12,  1,  7, 10,  0,  0,  1, false, 53},  // "aw" variant
-    /* 20 */ {"NG",    9, 10,  6,  2,  5,  2,  3,  5,  4, false, 49},  // nasal ng
-    /* 21 */ {"AH1",   6, 14,  8,  1,  5,  7,  0,  0,  1, false, 39},  // "ah"
-    /* 22 */ {"OO1",  13, 13, 12,  1,  5,  9,  0,  0,  1, false, 47},  // "oo" variant
-    /* 23 */ {"OO",   13, 14, 12,  1,  5,  9,  0,  0,  1, false, 59},  // "oo"
-    /* 24 */ {"L",    10, 11,  5,  2,  6,  5,  2,  3,  2, false, 41},  // lateral
-    /* 25 */ {"K",     9,  0,  6, 11,  7,  6,  8,  5,  7,  true, 23},  // velar stop
-    /* 26 */ {"J",     8,  8,  4, 10,  6,  5,  9,  3,  3,  true, 33},  // voiced affric
-    /* 27 */ {"H",     8,  0,  6, 10,  4,  6, 10,  1,  5,  true, 33},  // aspirate
-    /* 28 */ {"G",     8,  8,  6, 10,  6,  6,  5,  5,  5,  true, 23},  // voiced velar
-    /* 29 */ {"F",     8,  0,  5, 12,  5,  6, 13,  2,  5,  true, 41},  // voiceless fric
-    /* 30 */ {"D",     8, 10,  5,  4,  5,  6,  3,  5,  3,  true, 21},  // voiced alveolar
-    /* 31 */ {"S",     9,  0,  3, 14,  6,  4, 15,  2,  5,  true, 47},  // voiceless fric
-    /* 32 */ {"A",     5, 15, 10,  1,  6,  8,  0,  0,  1, false, 53},  // "a" as in cat
-    /* 33 */ {"AY",    6, 14,  5,  1,  5,  6,  0,  0,  1, false, 59},  // diphthong
-    /* 34 */ {"Y1",   11, 10,  3,  2,  4,  4,  1,  2,  2, false, 33},  // "y" variant
-    /* 35 */ {"UH3",  10, 13,  8,  1,  5,  7,  0,  0,  1, false, 59},  // "uh" variant
-    /* 36 */ {"AH",    6, 15,  8,  1,  5,  7,  0,  0,  1, false, 53},  // "ah"
-    /* 37 */ {"P",     8,  0,  7,  2,  6,  7,  1,  7,  7,  true, 21},  // voiceless bilabial
-    /* 38 */ {"O",     8, 14, 12,  1,  6,  9,  0,  0,  1, false, 53},  // "oh"
-    /* 39 */ {"I",    11, 14,  4,  1,  4,  5,  0,  0,  1, false, 49},  // "ih"
-    /* 40 */ {"U",    12, 14, 11,  1,  5,  8,  0,  0,  1, false, 53},  // "oo" as in book
-    /* 41 */ {"Y",    11, 10,  3,  2,  4,  4,  1,  2,  2, false, 41},  // "y"
-    /* 42 */ {"T",     8,  0,  5,  6,  5,  6,  4,  5,  7,  true, 21},  // voiceless alveolar
-    /* 43 */ {"R",    10, 12,  5,  2,  5,  5,  1,  2,  2, false, 41},  // rhotic
-    /* 44 */ {"E",    12, 14,  3,  1,  4,  4,  0,  0,  1, false, 53},  // "ee"
-    /* 45 */ {"W",    12, 10, 12,  2,  5,  9,  1,  2,  2, false, 33},  // "w"
-    /* 46 */ {"AE",    6, 14,  6,  1,  5,  7,  0,  0,  1, false, 53},  // "ae"
-    /* 47 */ {"AE1",   6, 14,  6,  1,  5,  7,  0,  0,  1, false, 39},  // "ae" variant
-    /* 48 */ {"AW2",   4, 14, 12,  1,  7, 10,  0,  0,  1, false, 47},  // "aw" variant
-    /* 49 */ {"UH2",  10, 13,  8,  1,  5,  7,  0,  0,  1, false, 49},  // "uh" variant
-    /* 50 */ {"UH1",  10, 13,  8,  1,  5,  7,  0,  0,  1, false, 39},  // "uh" variant
-    /* 51 */ {"UH",   10, 14,  8,  1,  5,  7,  0,  0,  1, false, 53},  // "uh"
-    /* 52 */ {"O2",    8, 14, 12,  1,  6,  9,  0,  0,  1, false, 47},  // "oh" variant
-    /* 53 */ {"O1",    8, 14, 12,  1,  6,  9,  0,  0,  1, false, 39},  // "oh" variant
-    /* 54 */ {"IU",   11, 13,  6,  1,  4,  5,  0,  0,  1, false, 53},  // "iu" diphthong
-    /* 55 */ {"U1",   12, 14, 11,  1,  5,  8,  0,  0,  1, false, 39},  // "u" variant
-    /* 56 */ {"THV",   8,  7,  5,  9,  5,  6,  9,  2,  2,  true, 41},  // voiced th
-    /* 57 */ {"TH",    8,  0,  5, 11,  5,  6, 12,  2,  5,  true, 41},  // voiceless th
-    /* 58 */ {"ER",   10, 13,  6,  1,  5,  5,  0,  0,  1, false, 53},  // "er"
-    /* 59 */ {"EH",    7, 14,  5,  1,  5,  6,  0,  0,  1, false, 53},  // "eh"
-    /* 60 */ {"E1",   12, 14,  3,  1,  4,  4,  0,  0,  1, false, 39},  // "ee" variant
-    /* 61 */ {"AW",    4, 14, 12,  1,  7, 10,  0,  0,  1, false, 59},  // "aw"
-    /* 62 */ {"PA1",   0,  0,  0,  0,  0,  0,  0,  0,  0, false, 15},  // long pause
-    /* 63 */ {"STOP",  0,  0,  0,  0,  0,  0,  0, 15, 15,  true,  5},  // stop
+    /*  0 */ {"EH3", 8, 13, 10,  1,  5,  9,  0,  0,  1, false, 18},  // short e variant
+    /*  1 */ {"EH2", 8, 13, 10,  1,  5,  9,  0,  0,  1, false, 22},
+    /*  2 */ {"EH1", 8, 13, 10,  1,  5,  9,  0,  0,  1, false, 38},
+    /*  3 */ {"PA0", 0,  0,  0,  0,  0,  0,  0,  0,  0, false, 14},  // pause
+    /*  4 */ {"DT",  8, 11, 10,  4,  5,  9,  3,  4,  2,  true, 14},  // dental stop
+    /*  5 */ {"A2", 10, 14,  6,  1,  6,  7,  0,  0,  1, false, 22},  // "a" variant
+    /*  6 */ {"A1", 10, 14,  6,  1,  6,  7,  0,  0,  1, false, 32},
+    /*  7 */ {"ZH",  8,  8, 10,  9,  5, 10, 10,  2,  2, false, 28},  // voiced sh
+    /*  8 */ {"AH2",15, 14,  2,  1,  5, 10,  0,  0,  1, false, 22},  // "ah" variant
+    /*  9 */ {"I3",  3, 13, 12,  1,  4, 11,  0,  0,  1, false, 17},  // "ee" variant
+    /* 10 */ {"I2",  3, 13, 12,  1,  4, 11,  0,  0,  1, false, 25},
+    /* 11 */ {"I1",  3, 13, 12,  1,  4, 11,  0,  0,  1, false, 38},
+    /* 12 */ {"M",   1, 11,  2,  2,  6,  8,  0,  5,  4, false, 32},  // nasal m
+    /* 13 */ {"N",   1, 11,  7,  3,  5, 11,  0,  5,  3, false, 25},  // nasal n
+    /* 14 */ {"B",   7, 10,  8,  2,  6,  8,  2,  6,  4,  true, 22},  // bilabial stop
+    /* 15 */ {"V",   7,  9, 10,  8,  6,  9,  8,  2,  2, false, 22},  // voiced fric
+    /* 16 */ {"CH",  6,  0, 11, 13,  8, 10, 13,  3,  6, false, 22},  // affricate
+    /* 17 */ {"SH",  6,  0, 11, 12,  7, 11, 14,  2,  5, false, 38},  // voiceless fric
+    /* 18 */ {"Z",   7,  7, 11, 10,  5, 10, 11,  2,  2, false, 22},  // voiced fric
+    /* 19 */ {"AW1", 9, 14,  1,  1,  7, 10,  0,  0,  1, false, 45},  // "aw" variant
+    /* 20 */ {"NG",  1, 10, 10,  2,  5, 11,  0,  5,  4, false, 38},  // nasal ng
+    /* 21 */ {"AH1",15, 14,  2,  1,  5, 10,  0,  0,  1, false, 45},  // "ah"
+    /* 22 */ {"OO1", 5, 13,  2,  1,  5,  8,  0,  0,  1, false, 32},  // "oo" variant
+    /* 23 */ {"OO",  5, 14,  2,  1,  5,  8,  0,  0,  1, false, 58},  // "oo"
+    /* 24 */ {"L",   3, 11,  2,  2,  6, 11,  0,  3,  2, false, 32},  // lateral
+    /* 25 */ {"K",   6,  0,  9, 11,  7,  9,  8,  5,  7,  true, 25},  // velar stop
+    /* 26 */ {"J",   7,  8, 11, 10,  6, 10,  9,  3,  3, false, 14},  // voiced affric
+    /* 27 */ {"H",   7,  0,  9, 10,  4,  9, 10,  1,  5, false, 22},  // aspirate
+    /* 28 */ {"G",   7,  8,  9, 10,  6,  9,  5,  5,  5,  true, 22},  // voiced velar
+    /* 29 */ {"F",   7,  0, 10, 12,  5,  9, 13,  2,  5, false, 32},  // voiceless fric
+    /* 30 */ {"D",   7, 10, 10,  4,  5,  9,  3,  5,  3,  true, 17},  // voiced alveolar
+    /* 31 */ {"S",   6,  0, 12, 14,  6, 11, 15,  2,  5, false, 28},  // voiceless fric
+    /* 32 */ {"A",  10, 15,  5,  1,  6,  7,  0,  0,  1, false, 58},  // "a" as in cat
+    /* 33 */ {"AY",  9, 14, 10,  1,  5,  9,  0,  0,  1, false, 20},  // diphthong
+    /* 34 */ {"Y1",  2, 10, 12,  2,  4, 12,  0,  2,  2, false, 25},  // "y" variant
+    /* 35 */ {"UH3",11, 13,  3,  1,  5,  9,  0,  0,  1, false, 14},  // "uh" variant
+    /* 36 */ {"AH", 15, 15,  2,  1,  5, 10,  0,  0,  1, false, 78},  // "ah"
+    /* 37 */ {"P",   7,  0,  8,  2,  6,  8,  1,  7,  7,  true, 32},  // voiceless bilabial
+    /* 38 */ {"O",   7, 14,  1,  1,  6,  9,  0,  0,  1, false, 58},  // "oh"
+    /* 39 */ {"I",   4, 14, 11,  1,  4, 10,  0,  0,  1, false, 58},  // "ih"
+    /* 40 */ {"U",   2, 14,  1,  1,  5,  8,  0,  0,  1, false, 58},  // "oo" as in book
+    /* 41 */ {"Y",   2, 10, 12,  2,  4, 12,  0,  2,  2, false, 32},  // "y"
+    /* 42 */ {"T",   7,  0, 10, 13,  5,  9,  9,  5,  7,  true, 22},  // voiceless alveolar
+    /* 43 */ {"R",   3, 14,  3,  2,  5,  2,  0,  2,  2, false, 28},  // rhotic
+    /* 44 */ {"E",   3, 14, 12,  1,  4, 11,  0,  0,  1, false, 58},  // "ee"
+    /* 45 */ {"W",   1, 10,  0,  2,  5,  8,  0,  2,  2, false, 25},  // "w"
+    /* 46 */ {"AE", 12, 14,  7,  1,  5, 10,  0,  0,  1, false, 58},  // "ae"
+    /* 47 */ {"AE1",12, 14,  7,  1,  5, 10,  0,  0,  1, false, 32},  // "ae" variant
+    /* 48 */ {"AW2", 9, 14,  1,  1,  7, 10,  0,  0,  1, false, 28},  // "aw" variant
+    /* 49 */ {"UH2",11, 13,  3,  1,  5,  9,  0,  0,  1, false, 22},  // "uh" variant
+    /* 50 */ {"UH1",11, 13,  3,  1,  5,  9,  0,  0,  1, false, 32},  // "uh" variant
+    /* 51 */ {"UH", 11, 14,  3,  1,  5,  9,  0,  0,  1, false, 58},  // "uh"
+    /* 52 */ {"O2",  7, 14,  1,  1,  6,  9,  0,  0,  1, false, 25},  // "oh" variant
+    /* 53 */ {"O1",  7, 14,  1,  1,  6,  9,  0,  0,  1, false, 38},  // "oh" variant
+    /* 54 */ {"IU",  4, 13,  9,  1,  4, 10,  0,  0,  1, false, 18},  // "iu" diphthong
+    /* 55 */ {"U1",  2, 14,  1,  1,  5,  8,  0,  0,  1, false, 28},  // "u" variant
+    /* 56 */ {"THV", 7,  7, 10,  9,  5,  9,  9,  2,  2, false, 25},  // voiced th
+    /* 57 */ {"TH",  7,  0, 10, 11,  5,  9, 12,  2,  5, false, 22},  // voiceless th
+    /* 58 */ {"ER",  6, 13,  4,  1,  5,  3,  0,  0,  1, false, 45},  // "er"
+    /* 59 */ {"EH",  8, 14, 10,  1,  5,  9,  0,  0,  1, false, 58},  // "eh"
+    /* 60 */ {"E1",  3, 14, 12,  1,  4, 11,  0,  0,  1, false, 38},  // "ee" variant
+    /* 61 */ {"AW",  9, 14,  1,  1,  7, 10,  0,  0,  1, false, 78},  // "aw"
+    /* 62 */ {"PA1", 0,  0,  0,  0,  0,  0,  0,  0,  0, false, 58},  // long pause
+    /* 63 */ {"STOP", 0,  0,  0,  0,  0,  0,  0, 15, 15,  true, 14},  // stop
 };
 
 // Phoneme names for reference
@@ -283,7 +287,7 @@ public:
     void initialize(int sampleRate) {
         m_sampleRate = sampleRate;
         m_sclockRate = SCLOCK;
-        m_lpcStep = m_sclockRate / (double)sampleRate;
+        m_lpcStep = tickRate() / sampleRate;
 
         m_volume = 0.7f;
         m_stereoWidth = 0.3f;
@@ -382,10 +386,10 @@ public:
 
         // Set pitch from MIDI note
         float freq = 440.0f * std::pow(2.0f, (midiNote + m_pitchBend * 2.0f - 69) / 12.0f);
-        int period = (int)(m_sclockRate / (2.0 * freq) + 0.5);
+        int period = (int)(tickRate() / (2.0 * freq) + 0.5);
         if (period < 8) period = 8;
         if (period > 255) period = 255;
-        voi.pitchOverride = period;
+        voi.pitchOverride = m_chipPitch ? -1 : period;
 
         // Load current phoneme
         phoneCommit(voi, m_currentPhone);
@@ -443,6 +447,16 @@ public:
             case PARAM_STEREO_WIDTH:
                 m_stereoWidth = std::max(0.0f, std::min(1.0f, value));
                 break;
+            case PARAM_MASTER_CLOCK:
+                m_clockRatio = std::max(400.0, std::min(1200.0, (double)value)) * 1000.0 / MAIN_CLOCK;
+                m_lpcStep = tickRate() / m_sampleRate;
+                break;
+            case PARAM_VOICE_PITCH:
+                m_voicePitch = pow(2.0, std::max(0.0f, std::min(24.0f, value)) / 12.0);
+                break;
+            case PARAM_CHIP_PITCH:
+                m_chipPitch = value > 0.5f;
+                break;
             default:
                 break;
         }
@@ -454,6 +468,8 @@ public:
             case PARAM_PHONEME: return (float)m_currentPhone;
             case PARAM_INFLECTION: return (float)m_voices[0].inflection;
             case PARAM_STEREO_WIDTH: return m_stereoWidth;
+            case PARAM_MASTER_CLOCK: return (float)(m_clockRatio * MAIN_CLOCK / 1000.0);
+            case PARAM_VOICE_PITCH: return (float)(12.0 * log2(m_voicePitch));
             default: return 0.0f;
         }
     }
@@ -490,9 +506,9 @@ public:
     void pitchBend(float value) {
         m_pitchBend = value;
         for (int v = 0; v < NUM_VOICES; v++) {
-            if (m_voices[v].active && m_voices[v].midiNote >= 0) {
+            if (m_voices[v].active && m_voices[v].midiNote >= 0 && m_voices[v].pitchOverride >= 0) {
                 float freq = 440.0f * std::pow(2.0f, (m_voices[v].midiNote + m_pitchBend * 2.0f - 69) / 12.0f);
-                int period = (int)(m_sclockRate / (2.0 * freq) + 0.5);
+                int period = (int)(tickRate() / (2.0 * freq) + 0.5);
                 if (period < 8) period = 8;
                 if (period > 255) period = 255;
                 m_voices[v].pitchOverride = period;
@@ -721,8 +737,14 @@ private:
         } else {
             // Original SC-01 pitch calculation
             voi.pitch = (voi.pitch + 1) & 0xff;
-            if (voi.pitch == (0xe0 ^ (voi.inflection << 5) ^ (voi.filt_f1 << 1)) + 2)
-                voi.pitch = 0;
+            int limit = (0xe0 ^ (voi.inflection << 5) ^ (voi.filt_f1 << 1)) + 2;
+            if (m_voicePitch == 1.0) {
+                if (voi.pitch == limit) voi.pitch = 0;
+            } else {
+                // The voice pulse fills the first 72 counts. Without voice the counter gates the noise: leave it.
+                if (voi.rom_va) limit = std::max(72, (int)(limit / m_voicePitch + 0.5));
+                if (voi.pitch >= limit) voi.pitch = 0;
+            }
         }
 
         // Update filters when pitch is in correct phase
@@ -953,6 +975,11 @@ private:
     int m_sampleRate = 44100;
     double m_sclockRate = SCLOCK;
     double m_lpcStep = 0.0;
+    double m_clockRatio = 1.0;
+    double m_voicePitch = 1.0;
+
+    /** Samples the chip makes per second. The filters count in clock ticks, so their coefficients never change. */
+    double tickRate() const { return m_sclockRate * m_clockRatio; }
 
     VotraxVoice m_voices[NUM_VOICES];
 
@@ -960,6 +987,7 @@ private:
     float m_stereoWidth = 0.3f;
     uint32_t m_noteCounter = 0;
     float m_pitchBend = 0.0f;
+    bool m_chipPitch = false;
     int m_currentPhone = 32;
     int m_f1Override = -1;
     int m_f2Override = -1;

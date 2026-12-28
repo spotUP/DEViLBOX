@@ -675,10 +675,11 @@ private:
             m_fbAmp = sp0250_ga(ampByte);
             m_fbPitch = pitchByte;
             m_fbVoiced = (voicedByte != 0);
-            for (int f = 0; f < NUM_FILTERS; f++) {
-                m_fbFilter[f].F = sp0250_gc(frame[3 + f * 2]);
-                m_fbFilter[f].B = sp0250_gc(frame[4 + f * 2]);
-            }
+        }
+        // Silent frames too, as on the chip: the filters of a vowel left in place whistle on through the pause.
+        for (int f = 0; f < NUM_FILTERS; f++) {
+            m_fbFilter[f].F = sp0250_gc(frame[3 + f * 2]);
+            m_fbFilter[f].B = sp0250_gc(frame[4 + f * 2]);
         }
         m_fbPos++;
         m_fbSampleCount = m_fbFrameSize;

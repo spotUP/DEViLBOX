@@ -1,5 +1,5 @@
 
-import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type SP0250Frame, phonemesToSP0250Frames, samToSP0250 } from '@engine/speech/sp0250PhonemeMap';
@@ -44,13 +44,13 @@ export const S14001APreset = {
  * - Mirroring within pitch periods
  * - Used in Berzerk, Frenzy, TSI Speech+ calculator
  *
- * Now extends MAMEBaseSynth for:
+ * Now extends SpeechChipSynth for:
  * - Macro system (volume, arpeggio, pitch, panning)
  * - Tracker effects (0x00-0x0F and Exy)
  * - Velocity scaling
  * - Oscilloscope support
  */
-export class S14001ASynth extends MAMEBaseSynth {
+export class S14001ASynth extends SpeechChipSynth {
   readonly name = 'S14001ASynth';
 
   // MAMEBaseSynth chip configuration
@@ -61,12 +61,10 @@ export class S14001ASynth extends MAMEBaseSynth {
   private _speechSequencer: SpeechSequencer<SP0250Frame> | null = null;
 
   // Speech mode state
-  private _singMode = true;
   private _speechText = 'INTRUDER ALERT';
 
   // Preset sequence state
   private _presetSequence: string[] = [];
-  private _presetLoopSingle = false;
   private _presetIndex = 0;
 
   // ROM state
@@ -187,12 +185,12 @@ export class S14001ASynth extends MAMEBaseSynth {
     if (this._currentRomSpeech > 0) return;
 
     // TTS speech
+    const running = this.speechKeyDown(note);
     if (this._singMode && this._presetSequence.length > 0) {
       this._speakSinglePreset(note, velocity);
     } else if (this._singMode) {
-      if (this._speechSequencer) {
-        const freq = 440 * Math.pow(2, (note - 69) / 12);
-        this.writeFrequency(freq);
+      if (running) {
+        this.carryOnAt(note, velocity);
       } else {
         this._startSpeechAtNote(this._speechText, note, velocity);
       }
@@ -296,6 +294,7 @@ export class S14001ASynth extends MAMEBaseSynth {
   }
 
   stopSpeaking(): void {
+    clearTimeout(this._phraseTimer);
     if (this._speechSequencer) {
       this._speechSequencer.stop();
       this._speechSequencer = null;
@@ -381,7 +380,7 @@ export class S14001ASynth extends MAMEBaseSynth {
     }
 
     if (param === 'sing_mode') this._singMode = value >= 1;
-    if (param === 'presetLoopSingle') this._presetLoopSingle = value >= 1;
+    if (param === 'vowelLoopSingle') this._vowelLoopSingle = value >= 1;
     if (param === 'romSpeech') {
       this._currentRomSpeech = Math.round(value);
     }
@@ -414,14 +413,14 @@ export class S14001ASynth extends MAMEBaseSynth {
       if (i >= words.length) return;
       this.speakWord(words[i]);
       i++;
-      setTimeout(playNext, 400); // ~400ms per word
+      this._phraseTimer = setTimeout(playNext, 400); // ~400ms per word
     };
     playNext();
   }
 
   setTextParam(key: string, value: string): void {
     if (key === 'speechText') this._speechText = value;
-    if (key === 'presetSequence') {
+    if (key === 'vowelSequence') {
       this._presetSequence = value ? value.split(',').filter(Boolean) : [];
       this._presetIndex = 0;
     }
@@ -456,13 +455,13 @@ export class S14001ASynth extends MAMEBaseSynth {
         this.setBrightness(f.brightness);
       },
       () => {
-        if (!this._presetLoopSingle) {
+        if (!this._vowelLoopSingle) {
           this._speechSequencer = null;
           if (this.workletNode && !this._disposed) { this.workletNode.port.postMessage({ type: 'allNotesOff' }); }
         }
       }
     );
-    this._speechSequencer.speak(speechFrames, this._presetLoopSingle);
+    this._speechSequencer.speak(speechFrames, this._vowelLoopSingle);
   }
 }
 

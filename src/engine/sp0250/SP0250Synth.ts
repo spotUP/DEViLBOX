@@ -1,9 +1,9 @@
 
-import { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
+import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type SP0250Frame, samToSP0250 } from '@engine/speech/sp0250PhonemeMap';
-import { phonemesToSP0250LPCFrames, samToSP0250LPC } from '@engine/speech/sp0250FrameMap';
+import { phonemesToSP0250LPCFrames, samToSP0250LPC, sp0250AmpByte } from '@engine/speech/sp0250FrameMap';
 
 /**
  * SP0250 Parameter IDs (matching C++ enum)
@@ -30,6 +30,12 @@ export const SP0250Preset = {
   HH: 7,       // Breathy
 } as const;
 
+/** Frames of a held vowel. shortcut: 30 seconds of 25 ms, make the chip loop its frames when a longer note is wanted. */
+const SUNG_FRAMES = 1200;
+
+/** Pitch period of a sung frame: middle C (261.6 Hz) at the chip's 10 kHz. The chip moves it from there to the note. */
+const SUNG_PITCH = 38;
+
 /**
  * SP0250 Synthesizer - GI SP0250 Digital LPC Sound Synthesizer (WASM)
  *
@@ -51,13 +57,13 @@ export const SP0250Preset = {
  * - LPC runs at ~10kHz (authentic) with interpolated upsampling
  * - MIDI pitch mapping with pitch bend support
  *
- * Now extends MAMEBaseSynth for:
+ * Now extends SpeechChipSynth for:
  * - Macro system (volume, arpeggio, pitch, panning)
  * - Tracker effects (0x00-0x0F and Exy)
  * - Velocity scaling
  * - Oscilloscope support
  */
-export class SP0250Synth extends MAMEBaseSynth {
+export class SP0250Synth extends SpeechChipSynth {
   readonly name = 'SP0250Synth';
 
   // MAMEBaseSynth chip configuration
@@ -70,17 +76,20 @@ export class SP0250Synth extends MAMEBaseSynth {
   private _phonemeSpeechTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Speech mode state
-  private _singMode = true;
   private _speechText = 'HELLO WORLD';
 
   // Vowel sequence state
   private _vowelSequence: string[] = [];
-  private _vowelLoopSingle = false;
   private _vowelIndex = 0;
 
   constructor() {
     super();
     this.initSynth();
+  }
+
+  /** Stored frames take their pitch from the speech note, so running words move without a restart. */
+  protected override carryOnAt(note: number): void {
+    this.post({ type: 'setSpeechNote', note });
   }
 
   // ===========================================================================
@@ -90,12 +99,12 @@ export class SP0250Synth extends MAMEBaseSynth {
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
+    const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
     } else if (this._singMode) {
-      if (this._speechSequencer) {
-        const freq = 440 * Math.pow(2, (note - 69) / 12);
-        this.writeFrequency(freq);
+      if (running) {
+        this.carryOnAt(note);
       } else {
         this._startSpeechAtNote(this._speechText, note, velocity);
       }
@@ -179,7 +188,7 @@ export class SP0250Synth extends MAMEBaseSynth {
     const frameList: number[][] = [];
     for (const f of lpcFrames) {
       const count = Math.max(1, Math.round(f.durationMs / 25));
-      const packed = [f.amp, f.pitch, f.voiced ? 1 : 0, ...f.filterF.flatMap((fv, i) => [fv, f.filterB[i]])];
+      const packed = [sp0250AmpByte(f.amp), this._sungKey === null ? f.pitch : SUNG_PITCH, f.voiced ? 1 : 0, ...f.filterF.flatMap((fv, i) => [fv, f.filterB[i]])];
       for (let i = 0; i < count; i++) {
         frameList.push(packed);
       }
@@ -189,7 +198,7 @@ export class SP0250Synth extends MAMEBaseSynth {
       const last = frameList[frameList.length - 1];
       // 3 frames ramping amplitude to zero (75ms fade-out)
       for (let i = 3; i >= 1; i--) {
-        const fadedAmp = Math.max(1, Math.round(last[0] * i / 4));
+        const fadedAmp = sp0250AmpByte(lpcFrames[lpcFrames.length - 1].amp * i / 4);
         frameList.push([fadedAmp, last[1], last[2], ...last.slice(3)]);
       }
       // Silent frame before stop
@@ -331,8 +340,8 @@ export class SP0250Synth extends MAMEBaseSynth {
     const lpcFrame = samToSP0250LPC(code);
     if (lpcFrame) {
       this.stopSpeaking();
-      const count = this._vowelLoopSingle ? 40 : Math.max(1, Math.round(lpcFrame.durationMs / 25));
-      const packed = [lpcFrame.amp, lpcFrame.pitch, lpcFrame.voiced ? 1 : 0,
+      const count = this._vowelLoopSingle ? SUNG_FRAMES : Math.max(1, Math.round(lpcFrame.durationMs / 25));
+      const packed = [sp0250AmpByte(lpcFrame.amp), SUNG_PITCH, lpcFrame.voiced ? 1 : 0,
         ...lpcFrame.filterF.flatMap((fv, i) => [fv, lpcFrame.filterB[i]])];
       // +5: main frames + 3 fade-out + 1 silent + 1 stop marker
       const totalFrames = count + 5;
@@ -343,7 +352,7 @@ export class SP0250Synth extends MAMEBaseSynth {
       // Fade-out frames to prevent click
       let off = count;
       for (let i = 3; i >= 1; i--) {
-        const fadedAmp = Math.max(1, Math.round(lpcFrame.amp * i / 4));
+        const fadedAmp = sp0250AmpByte(lpcFrame.amp * i / 4);
         data[off * 15] = fadedAmp;
         data[off * 15 + 1] = packed[1]; data[off * 15 + 2] = packed[2];
         for (let j = 3; j < 15; j++) data[off * 15 + j] = packed[j];

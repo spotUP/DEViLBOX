@@ -966,7 +966,7 @@ private:
 
         new_frame_pitch_idx_ = std::min((int)frame[1], 31);
         // Sing mode: slide pitch smoothly toward target offset (~30% per frame = ~75ms glide)
-        if (speech_pitch_offset_target_ != (int)speech_pitch_offset_current_) {
+        if ((float)speech_pitch_offset_target_ != speech_pitch_offset_current_) {
             float diff = (float)speech_pitch_offset_target_ - speech_pitch_offset_current_;
             speech_pitch_offset_current_ += diff * 0.3f;
             // Snap when close enough
