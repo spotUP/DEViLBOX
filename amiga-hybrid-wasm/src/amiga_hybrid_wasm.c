@@ -41,6 +41,8 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define VOICE_SIZE 352u
 #define HV_INSTRUMENT 114u
 #define HV_VOLUME 132u
+#define HV_GAINR 6u
+#define HV_LADDERGAINR 110u
 #define HV_SKEY 0x14Cu    /* of a steady voice: 0 = its control work is due */
 #define HV_SSEND 0x15Au
 #define EFFECT_PARAMS 0x80u
@@ -89,6 +91,11 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define CMP_FROZEN 0x0C69u /* cmp.w #KIND_FROZEN,hv_kind(a1): a note has started its voice afresh */
 #define TST_CAPTURE 0x4AAEu /* tst.l hs_capture(a6), beq.s, bsr.w, bra.w behind the output work: all voices are done */
 #define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
+/* Where the core reads the right gain to choose the loop of a voice (hy_core.s, .directPlain, .directSingle, .gain and .shape). */
+#define MOVE_GAINR 0x3E2Au /* move.w hv_gainr(a2),d7: direct plain, d3 samples */
+#define CMP_GAINR_D4 0xB86Du /* cmp.w 2(a5),d4: direct interpolated, d3 samples */
+#define MOVE_GAINR_A5 0x382Du /* move.w 2(a5),d4: gain, d7 samples */
+#define CMP_GAINR_D2 0xB46Du /* cmp.w 2(a5),d2: drive, d7 samples */
 #define MOVE_SSEND 0x3D6Au /* move.w hv_ssend(a2),hs_sendgain(a6): where control: leaves a steady voice as it is */
 
 static uint32_t g_work, g_state, g_out, g_length;
@@ -135,6 +142,7 @@ static int16_t g_view[SCOPES][VIEW];
 static int g_sounding, g_voice = -1;
 static int32_t g_bus[4][SLICE];               /* the bus before the voice that is mixed now */
 static uint32_t g_count[COUNTS], g_core_count[CORE_COUNTS];
+static uint32_t g_one_product; /* samples of the loops that multiply once for both sides */
 
 static void begin(uint32_t entry, const uint32_t *a, int an, const uint32_t *d, int dn) {
   int i;
@@ -258,6 +266,16 @@ static void voice_ends(void) {
   }
 }
 
+/* The core compares the two gains of a voice, or of one of its sides, and takes a loop with one product when they are
+ * equal; the gain loop also when one of them is 0. The loop counters hold both kinds. */
+static void count_one_product(uint32_t addr, uint32_t ppc) {
+  const uint16_t op = ah_rd16(ppc);
+  const int gain = op == MOVE_GAINR_A5, direct = op == MOVE_GAINR || op == CMP_GAINR_D4;
+  if (!gain && !direct && op != CMP_GAINR_D2) return;
+  const uint16_t left = ah_rd16(addr - 2), right = ah_rd16(addr);
+  if (left == right || (gain && (!left || !right))) g_one_product += m68k_get_reg(NULL, direct ? M68K_REG_D3 : M68K_REG_D7) & 0xFFFF;
+}
+
 /* The cost table prices the control work of a voice, and a kept mono result, by these (cost-table.json, plan 11.1). */
 static void count_voice(uint32_t voice) {
   const unsigned char *patch = ah_ram + voice + HV_PATCH;
@@ -353,6 +371,7 @@ static int read16(uint32_t addr, uint32_t ppc, uint16_t *v) {
     *v = 0;
     return 1;
   }
+  if (g_chase < SOUND && at < (uint32_t)g_tracks * VOICE_SIZE && (field == HV_GAINR || field == HV_LADDERGAINR)) count_one_product(addr, ppc);
   if (g_chase < SOUND && addr == g_work + HS_CARRY && ah_rd16(ppc) == MOVE_CARRY) {
     voice_ends();
     memset(g_bus, 0, sizeof g_bus); /* the core clears the bus for the next slice */
@@ -375,6 +394,7 @@ int hy_wasm_tracks(void) { return g_loaded ? g_tracks : 0; }
 const int16_t *hy_wasm_scope(int track) { return g_view[track & (SCOPES - 1)]; }
 
 static void forget_counts(void) {
+  g_one_product = 0;
   memset(g_count, 0, sizeof g_count);
   memset(g_core_count, 0, sizeof g_core_count);
   memset(g_scope, 0, sizeof g_scope);
@@ -387,7 +407,8 @@ static void forget_counts(void) {
  * voices with oversampling, which the loop counter of the acid voice holds too.
  * Then four channels, correction table, Paula's period, the nine loop counters of unison, the six of the waves and the vowel filter.
  * Then the samples of stereo width, compressor, reverb pre-delay and reverb motion, which the core does not count: from the
- * effect block as it is now. Last the five loop counters of frozen instruments. amigaHybridCost.ts prices them. */
+ * effect block as it is now. Then the five loop counters of frozen instruments. Last the samples of the loops that multiply
+ * once for both sides, which the loop counters hold too. amigaHybridCost.ts prices them. */
 void hy_wasm_load_counts(int *out) {
   int i, n = 0, ran[CORE_COUNTS];
   out[n++] = (int)g_count[COUNT_SAMPLES];
@@ -412,6 +433,8 @@ void hy_wasm_load_counts(int *out) {
   out[n++] = g_loaded && effects[EF_PREDELAY] ? ran[REVERB_COUNT] : 0;
   out[n++] = g_loaded && effects[EF_MOTION] ? ran[REVERB_COUNT] : 0;
   for (i = VOWEL_COUNT + 1; i < CORE_COUNTS; i++) out[n++] = ran[i];
+  out[n++] = (int)g_one_product;
+  g_one_product = 0;
   memset(g_count, 0, sizeof g_count);
 }
 

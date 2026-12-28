@@ -126,4 +126,10 @@ describe('the published template disk', () => {
     expect(sources, 'republish: python3.11 tools/amiga-hybrid-disk.py --publish public/amiga-adf').toEqual(now);
     expect(sha256(readFileSync('public/amiga-adf/AmigaHybrid.adf')).toString('hex')).toBe(adfSha256);
   });
+
+  // With ALARM on, a read of the CIA B line counter is not latched: a carry between two bytes gave a negative time, PROCESSOR 999%.
+  it('turns ALARM of CIA B off, so the line counter holds still while it is read', () => {
+    const bclr7 = Buffer.from('08b9000700bfdf00', 'hex'); // bclr #7,$bfdf00
+    expect(readFileSync('public/amiga-adf/AmigaHybrid.adf').includes(bclr7)).toBe(true);
+  });
 });

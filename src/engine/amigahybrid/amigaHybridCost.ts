@@ -24,8 +24,10 @@ const UNISON = ['unisonOne', 'unisonTwo', 'unisonThree', 'unisonWidthOne', 'unis
 const WAVES = ['waveModulator', 'wavePhase', 'wavePhasePulse', 'waveMorph', 'waveMorphPhase', 'waveSecond'] as const;
 /** Behind the waves in the counts: ran_vowel, then what the host adds for the mix section (hy_mix.s). */
 const VOWEL = 47;
-/** Last in the counts: the core's counters of frozen instruments (hy_freeze.s, ran_frozenDirect). With sends their gains are the postGain loop, which has its own counter. */
+/** Behind the mix section: the core's counters of frozen instruments (hy_freeze.s, ran_frozenDirect). With sends their gains are the postGain loop, which has its own counter. */
 const FROZEN = ['frozenDirect', 'frozenMono', 'frozenStereo', 'frozenScratch', 'frozenSides'] as const;
+/** Last in the counts: samples whose loop multiplies once for both sides (centre voices, and a gain loop with one silent side). The loop counters hold them too; each form saves the same cycles. */
+const ONE_PRODUCT = VOWEL + 5 + FROZEN.length;
 const EFFECTS = ['Delay 1', 'Delay 2', 'Reverb, half rate', 'Chorus'] as const;
 const CONTROL = ['control', 'controlFilter', 'controlMoving', 'controlFilterMoving'] as const;
 
@@ -67,6 +69,7 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
   // An acid voice with a send puts its level into one mono result; its gains and adds are the postGain loop, which is
   // counted. That long multiply costs as much as one of the two gains and adds it saves.
   if (!four) cycles -= acidSent * loop('monoSaving');
+  cycles -= counts[ONE_PRODUCT] * (loop('postGain') - loop('postGainCentre'));
   const output = four ? sum('Output stage, four channels') + sum('Clear the four buses')
     : sum(correction ? 'Output stage, 14-bit with correction table' : 'Output stage, 14-bit') + CLEAR_STEREO;
   return cycles / samples + output + guesses.chipRam.cycles + guesses.tick.cycles;
@@ -78,7 +81,7 @@ export function hybridLoadPercent(counts: readonly number[]): number | null {
   return cycles === null ? null : (100 * cycles * PAULA_HZ) / (CLOCK * period);
 }
 
-const RATE = 48000, WINDOW = RATE / 2, COUNTS = VOWEL + 5 + FROZEN.length, SETTLED = 20;
+const RATE = 48000, WINDOW = RATE / 2, COUNTS = ONE_PRODUCT + 1, SETTLED = 20;
 
 /** Does any half second of the song need more than the whole processor, as the meter would show it? It plays the song to the end, silent. */
 export async function hybridOverloads(file: Uint8Array): Promise<boolean> {

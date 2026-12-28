@@ -4423,6 +4423,7 @@ hy_mix_block:
         bra.w   .send
 
 ; the other side has gain 0: the loop of postGain without its half
+; cost table: postGainSide
 .postGainSide
         move.w  (a1)+,d4
         muls.w  d3,d4

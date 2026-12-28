@@ -646,6 +646,19 @@
       ],
       "total": { "68060": 9, "68040": 39, "68030": 93, "68020": 98 }
     },
+    "postGainSide": {
+      "name": "Gain of a voice, or a side of one, that sounds on one side only",
+      "written": true,
+      "instructions": [
+        { "op": "move.w (a1)+,d4", "class": "load" },
+        { "op": "muls.w d3,d4", "class": "mulsW" },
+        { "op": "add.l d4,(a2)", "class": "addToMemory" },
+        { "op": "addq.l #8,a2", "class": "alu" },
+        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "bne.s .loop", "class": "branchBack" }
+      ],
+      "total": { "68060": 6, "68040": 22, "68030": 51, "68020": 53 }
+    },
     "postGainCentre": {
       "name": "Gain of a centre voice: one product to both sides",
       "written": true,
@@ -2093,8 +2106,8 @@
       "cycles": { "68060": 23, "68040": 80, "68030": 190, "68020": 197 }
     },
     "Frozen, two sides, sends (then each send, twice)": {
-      "parts": ["frozenSides", "postGain", "postGain"],
-      "cycles": { "68060": 42, "68040": 154, "68030": 364, "68020": 378 }
+      "parts": ["frozenSides", "postGainSide", "postGainSide"],
+      "cycles": { "68060": 36, "68040": 120, "68030": 280, "68020": 288 }
     }
   }
 }

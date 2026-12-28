@@ -47,7 +47,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 /** `count` voices of a kind, with these patch values on top of a steady tone, then raw patch bytes. */
 interface Voices { kind: HybridKind; count: number; patch: Record<string, number>; bytes?: Record<number, number>; frozen?: boolean }
 
-/** The percentage the meter shows while these voices sound. */
+/** The percentage the meter shows while these voices sound. They stand off the centre, as the plan prices them, unless the patch has a pan. */
 async function meter(voices: Voices[], switches: number, slowRate = false, effects: Record<number, number> = {}): Promise<number> {
   const song = await parseAmigaHybridFile(songBuffer(EFFECTS), 'test.hyb');
   const tracks = voices.reduce((n, v) => n + v.count, 0);
@@ -61,7 +61,7 @@ async function meter(voices: Voices[], switches: number, slowRate = false, effec
     expect(instruments[i]).toBeGreaterThan(0);
     if (v.kind === 0) file = withHybridSample(player, file, instruments[i], Int8Array.from({ length: 60000 }, (_, n) => (n % 64) * 4 - 128), 22030)!;
     let params = [...readHybridBlock(player, file, instruments[i])].fill(0, 4);
-    for (const [key, value] of Object.entries({ volume: 255, sustain: 255, ...(v.kind === 0 ? { baseNote: 49 } : {}), ...v.patch })) {
+    for (const [key, value] of Object.entries({ volume: 255, sustain: 255, pan: 100, ...(v.kind === 0 ? { baseNote: 49 } : {}), ...v.patch })) {
       params = withHybridValue(params, hybridParam(v.kind, key)!, value);
     }
     for (const [at, value] of Object.entries(v.bytes ?? {})) params[Number(at)] = value;
@@ -92,7 +92,7 @@ async function meter(voices: Voices[], switches: number, slowRate = false, effec
   player._hy_wasm_load_counts(at);
   for (let i = 0; i < 8; i++) player._hy_wasm_mix_block(at);
   player._hy_wasm_load_counts(at);
-  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 57));
+  const counts = Array.from(new Int32Array(player.HEAPU8.buffer, at, 58));
   player._free(at);
   return hybridLoadPercent(counts)!;
 }
@@ -146,9 +146,39 @@ describe('the cost meter gives plan section 11.4', () => {
     // Every voice, live or frozen, also has the control work; the table's own numbers for it and for a send.
     const control = costTable.guesses.control.cycles, send = costTable.loops.sendLoop.total['68060'] / 2; // a turn takes two samples
     const two = { unisonVoices: 7, unisonDetune: 20, unisonSpread: 200 };
-    for (const [patch, want] of [[{}, 20], [two, 28], [{ sendDelay1: 128 }, 23 + send], [{ ...two, sendDelay1: 128 }, 42 + 2 * send]] as const) {
+    for (const [patch, want] of [[{}, 20], [two, 28], [{ sendDelay1: 128 }, 23 + send], [{ ...two, sendDelay1: 128 }, 36 + 2 * send]] as const) {
       const got = await cost(patch);
       expect.soft(Math.abs(got - want - control), `${got} for ${want + control}`).toBeLessThan(0.4);
+    }
+  });
+
+  it('prices the loops that multiply once for both sides', async () => {
+    const table = costTable.loops as unknown as Record<string, { total: Record<string, number> }>;
+    const saves = (name: string, form: string) => table[name].total['68060'] - table[`${name}${form}`].total['68060'];
+    // The meter takes one number for all of them.
+    expect([saves('directPlain', 'Centre'), saves('directInterpolated', 'Centre'), saves('postGain', 'Centre'), saves('postDrive', 'Centre'), saves('postGain', 'Side')]).toEqual([3, 3, 3, 3, 3]);
+    const sent = { sendDelay1: 128 }, drive = { driveOn: 1, drive: 100 }, sides = { unisonVoices: 7, unisonDetune: 20, unisonSpread: 200 };
+    // One voice, so track 1, whose own pan is the centre. What it costs less than off the centre at pan 128, 0 and 255.
+    for (const [name, kind, patch, frozen, want] of [
+      ['plain sample', 0, {}, false, [3, 0, 0]],
+      ['interpolated sample', 0, { interpolation: 1 }, false, [3, 0, 0]],
+      ['synth with a send', 1, sent, false, [3, 3, 3]],
+      ['frozen with a send', 1, sent, true, [3, 3, 3]],
+      ['synth with drive', 1, drive, false, [3, 0, 0]],
+      ['acid with a send', 2, sent, false, [3, 3, 3]],
+      ['synth with filter', 1, { filterOn: 1 }, false, [0, 0, 0]],
+      ['acid', 2, {}, false, [0, 0, 0]],
+      // Two sides are two runs of the loop, each with one gain 0, wherever the voice stands.
+      ['frozen, two sides, with a send', 1, { ...sides, ...sent }, true, [0, 0, 0]],
+      // In drive only the run of the silent side has equal gains.
+      ['synth, two sides, with drive', 1, { ...sides, ...drive }, false, [0, 3, 3]],
+    ] as const) {
+      const at = (pan: number) => meter([{ kind, count: 1, patch: { ...patch, pan }, frozen }], 1);
+      const off = await at(100);
+      for (const [i, pan] of [128, 0, 255].entries()) {
+        const got = (off - await at(pan)) * 17.48;
+        expect.soft(Math.abs(got - want[i]), `${name}, pan ${pan}: ${got} for ${want[i]}`).toBeLessThan(0.1);
+      }
     }
   });
 

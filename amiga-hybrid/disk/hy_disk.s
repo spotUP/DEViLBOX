@@ -148,6 +148,7 @@ takeover:
         move.w  #$7fff,$9a(a6)          ; INTENA
         move.w  #$7fff,$96(a6)          ; DMACON
         move.w  #$7fff,$9c(a6)          ; INTREQ
+        bclr    #7,$bfdf00              ; ALARM of CIA B: Kickstart leaves it on, and then `lines` is not held still
         bsr.w   screen_song
 
         movea.l a2,a0
@@ -266,7 +267,8 @@ play_block:
         rts
 
 ; -> d0 raster lines since long ago, 24 bits: the counter of CIA B. The high
-; byte holds the other two until the low one is read.
+; byte holds the other two until the low one is read, as long as ALARM is off:
+; a carry between two reads made a block last -186 lines, PROCESSOR 999%.
 lines:  moveq   #0,d0
         move.b  $bfda00,d0
         lsl.l   #8,d0

@@ -1147,7 +1147,7 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 | Frozen, mono, no send | 20 | 75 | 172 | 177 |
 | Frozen, two sides, no send | 28 | 108 | 248 | 254 |
 | Frozen, mono, sends (then each send) | 23 | 80 | 190 | 197 |
-| Frozen, two sides, sends (then each send, twice) | 42 | 154 | 364 | 378 |
+| Frozen, two sides, sends (then each send, twice) | 36 | 120 | 280 | 288 |
 | Synth, two oscillators, filter | 39.25 | 134.75 | 298.5 | 307.5 |
 | Synth, pulse plus second oscillator, filter | 43.25 | 142.75 | 316.5 | 326.5 |
 | Acid | 55 | 209 | 481 | 494 |

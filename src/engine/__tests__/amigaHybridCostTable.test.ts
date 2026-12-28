@@ -125,7 +125,7 @@ describe('Amiga hybrid cost table', () => {
     const parts = core.split(/^; cost table: /m).slice(1);
     expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['chorusTaps', 'chorusWrite', 'clearFour', 'clearSend', 'delay', 'directBoth', 'directInterpolated',
       'directInterpolatedCentre', 'directInterpolatedMono', 'directPlain', 'directPlainCentre', 'directPlainMono', 'frozenDirect', 'frozenMono', 'frozenScratch', 'frozenSides', 'frozenStereo', 'mixGain', 'mixPeak', 'mixPreDelay', 'mixWidth', 'postDrive', 'postDriveMono', 'postFilter',
-      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainCentre', 'postGainMono', 'postSecond',
+      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'postGain', 'postGainCentre', 'postGainMono', 'postGainSide', 'postSecond',
       'reverbAllpass', 'reverbComb', 'reverbCombMotion', 'reverbInput', 'sendFour', 'sendLoop', 'sourceInterpolated',
       'sourceOneOscillator', 'sourcePlain', 'sourcePulse', 'sourceTwoOscillators',
       'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo', 'vowel',
