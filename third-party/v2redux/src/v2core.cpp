@@ -6,10 +6,12 @@
 #include <assert.h>
 #include <string.h>
 #include <stdlib.h>
+#include <fenv.h>
 #include <stdio.h> // V2_STEAL voice-allocation tap (debug)
 
 // the behavior-delta ledger (V2Delta ids + oldBehavior); see v2eras.h
 using namespace v2redux;
+typedef vm::xr xr;   // the x87 register type of the PC64 chop paths (v2math.h)
 
 // TODO:
 // - VU meters?
@@ -27,12 +29,23 @@ using namespace v2redux;
 //                       starts with curgain = 0.0 instead of 1.0 (the
 //                       channel's first note fades in over ~25ms instead of
 //                       starting at full gain).
+//   BUG_V2_COMP_NAN_LEVEL - the compressor level test (`cmp eax,3f800000h; jae`)
+//                       compares the level's bit pattern as an unsigned
+//                       integer, so a NaN level (e.g. sqrtf of a slightly
+//                       negative RMS accumulator under x87 chop) takes the
+//                       compress branch and NaN propagates into the output.
+//                       0 = float compare `lvl >= 1.0f` (false for NaN: no
+//                       propagation). The year-2000 build (fr08, v0) uses a
+//                       signed form and always keeps the float compare.
 #define BUG_V2_FM_RANGE   1
 #ifndef BUG_V2_ATAN_TABLE     // overridable from the build (-DBUG_V2_ATAN_TABLE=0)
 #define BUG_V2_ATAN_TABLE 1
 #endif
 #ifndef BUG_V2_COMP_OLDMODE   // overridable from the build (-DBUG_V2_COMP_OLDMODE=0)
 #define BUG_V2_COMP_OLDMODE 1
+#endif
+#ifndef BUG_V2_COMP_NAN_LEVEL // overridable from the build (-DBUG_V2_COMP_NAN_LEVEL=0)
+#define BUG_V2_COMP_NAN_LEVEL 1
 #endif
 
 // Debugging tools
@@ -78,6 +91,23 @@ static sInt synthGetNumCoverage();
 #define COVER(desc)
 #endif
 
+#ifdef V2_XRCOV
+#include <stdio.h>
+#include <stdlib.h>
+struct XrCovRec { const char *n; unsigned long c; };
+static XrCovRec g_xrcov[256]; static int g_xrcovN = 0;
+static void xrcovDump() { for (int i=0;i<g_xrcovN;i++) fprintf(stderr,"XRCOV %-34s %lu\n", g_xrcov[i].n, g_xrcov[i].c); }
+static inline void xrcovHit(const char *n)
+{
+  static bool reg = false; if (!reg) { reg = true; atexit(xrcovDump); }
+  for (int i=0;i<g_xrcovN;i++) if (g_xrcov[i].n == n) { g_xrcov[i].c++; return; }
+  if (g_xrcovN < 256) { g_xrcov[g_xrcovN].n = n; g_xrcov[g_xrcovN++].c = 1; }
+}
+#define XRCOV(d) xrcovHit(d)
+#else
+#define XRCOV(d) ((void)0)
+#endif
+
 // --------------------------------------------------------------------------
 // Constants.
 // --------------------------------------------------------------------------
@@ -94,7 +124,7 @@ static const sF32 fc32bit = 2147483648.0f; // 2^31 (original code has (2^31)-1, 
 static const sF32 fcoscbase   = 261.6255653f; // Oscillator base freq
 // era <v1 (fr08): the 2000 osc multiplies the pitch-pow2 by this baked constant
 // (0x4a4265dc) instead of the SR-computed SRfcobasefrq. = fcoscbase·2²⁹/44100;
-// ≈ SRfcobasefrq/4 (the 2000 render advances cnt 4× per sample). DELTA.md d2.
+// ≈ SRfcobasefrq/4 (the 2000 render advances cnt 4× per sample).
 static const sF32 fcoscbase_v0 = 3185015.0f;
 static const sF32 fcsrbase    = 44100.0f;     // Base sampling rate
 static const sF32 fcboostfreq = 150.0f;       // Bass boost cut-off freq
@@ -106,14 +136,14 @@ static const sF32 fcfmmax     = 2.0f;
 static const sF32 fcattackmul = -0.09375f; // -0.0859375
 static const sF32 fcattackadd = 7.0f;
 // era <v2 (fr08): the original attack multiplier -- kb's comment above IS this
-// value; the change to -12/128 came with format v2 (fr08-extraction/DELTA.md).
+// value; the change to -12/128 came with format v2.
 static const sF32 fcattackmul_v0 = -0.0859375f;
 static const sF32 fcsusmul    = 0.0019375f;
 static const sF32 fcgain      = 0.6f;
 static const sF32 fcgainh     = 0.6f;
 static const sF32 fcmdlfomul  = 1973915.49f;
 static const sF32 fcrms8192 = 0.0110485434560398050687631931578883f; // asm fci8192 = 1/sqrt(8192), 24-bit
-static const sF32 fcmoogsixth = 1.0f/6.0f; // asm fci6 (24-bit float). As a BARE
+static const sF32 fcmoogsixth = 0.16666667f; // asm fci6 = 1/6 as float (0x3e2aaaab; literal: no run-time divide under RZ). As a BARE
   // literal inside the moog clip expression gcc/x87 promotes it to an ~exact
   // 80-bit fldt (FLT_EVAL_METHOD=2 constant-promotion bug) — 1 ULP off the
   // asm's fmul dword [fci6] for ~25% of inputs. A static const sF32 loads flds.
@@ -181,16 +211,48 @@ static sF32 fastatan(sF32 x)
   // 24 bits. Mirror per op (see fastsin note); plain double expressions skip
   // roundings and diverge the overdrive path.
   sF32 x2 = x*x;                       // fmul st0,st0
-  sF32 A = (sF32)((sF64)x2 * c[1]);    // fmul qword [fcatanx3]
-  sF32 B = (sF32)((sF64)x2 * c[4]);    // fmul qword [fcatanxm4]
-  A = (sF32)((sF64)A + c[0]);          // fadd qword [fcatanx1]
-  B = (sF32)((sF64)B + c[3]);          // fadd qword [fcatanxm2]
+  sF32 A = vm::mulf24(x2, c[1]);    // fmul qword [fcatanx3]
+  sF32 B = vm::mulf24(x2, c[4]);    // fmul qword [fcatanxm4]
+  A = vm::addf24(A, c[0]);          // fadd qword [fcatanx1]
+  B = vm::addf24(B, c[3]);          // fadd qword [fcatanxm2]
   sF32 num = A * x;                    // fmulp st3,st0
   sF32 den = B * x2;                   // fmulp st1,st0
-  den = (sF32)((sF64)den + c[2]);      // fadd qword [fcatanxm0]
+  den = vm::addf24(den, c[2]);      // fadd qword [fcatanxm0]
   sF32 r = num / den;                  // fdivp st1,st0
-  r = (sF32)((sF64)r + c[5]);          // fadd qword [fcatanadd]
+  r = vm::addf24(r, c[5]);          // fadd qword [fcatanadd]
   return r * sign;                     // fmulp st1,st0
+}
+
+// asm fastatan @0x808128 at x87 register width (RENDERFPU_PC64_CHOP). The table
+// choice and the sign come from the float32 copy of the argument (fst m32).
+static inline vm::xr fastatan_xr(vm::xr v)
+{
+  typedef vm::xr xr;
+  static const sF64 coeffs[2][6] = {
+    {          1.0, 0.43157974,        1.0, 0.76443945, 0.05831938,   0.0 },
+    { -0.431597974,       -1.0, 0.05831938, 0.76443945,        1.0,
+      1.5707963267948966192313216916398 },
+  };
+  const sF32 vf = (sF32)v; sU32 bits; memcpy(&bits, &vf, 4);
+  const bool neg = (bits >> 31) != 0;
+  const sU32 ex = (bits >> 23) & 0xff;
+#if BUG_V2_ATAN_TABLE
+  const sF64 *c = coeffs[ex == 127];
+#else
+  const sF64 *c = coeffs[ex >= 127];
+#endif
+  const xr x = neg ? -v : v;
+  const xr x2 = x * x;
+  xr A = x2 * (xr)c[1];
+  xr B = x2 * (xr)c[4];
+  A = A + (xr)c[0];
+  B = B + (xr)c[3];
+  xr num = x * A;
+  xr den = x2 * B;
+  den = den + (xr)c[2];
+  xr r = num / den;
+  r = r + (xr)c[5];
+  return neg ? -r : r;
 }
 
 // Fast sine for x in [-pi/2, pi/2]
@@ -207,10 +269,10 @@ static sF32 fastsin(sF32 x)
   // Computing the whole expression in double (as a plain C double expression
   // would) is NOT the asm: it skips five roundings and diverges every SIN
   // LFO / sin / FM-sin osc (found by the portable-engine corpus A/B).
-  sF32 t = (sF32)(-0.00018542 * (sF64)x2);   // fmul qword [fcsinx7]
-  t = (sF32)((sF64)t + 0.0083143);           // fadd qword [fcsinx5]
+  sF32 t = vm::mulf24(x2, -0.00018542);   // fmul qword [fcsinx7]
+  t = vm::addf24(t, 0.0083143);           // fadd qword [fcsinx5]
   t = t * x2;                                // fmul st0,st1
-  t = (sF32)((sF64)t - 0.16666);             // fadd qword [fcsinx3]
+  t = vm::addf24(t, -0.16666);             // fadd qword [fcsinx3]
   t = t * x2;                                // fmulp st1,st0
   t = 1.0f + t;                              // fld1; faddp
   return t * x;                              // fmulp st1,st0
@@ -252,6 +314,23 @@ static sF32 fastsinrc(sF32 x)
   return fastsin(x);
 }
 
+// asm fastsinrc @0x808178 at x87 register width (RENDERFPU_PC64_CHOP): fprem by
+// the float 2pi, reflection about the RC-dependent fldpi, double-coeff poly.
+static inline vm::xr fastsinrc_xr(vm::xr x)
+{
+  typedef vm::xr xr;
+  const xr c7 = -0.00018542, c5 = 0.0083143, c3 = -0.16666;
+  xr r = vm::xrFmod(x, (xr)fc2pi);
+  xr t;
+  if (r > (xr)fc1p5pi)     t = r - (xr)fc2pi;
+  else if (r > (xr)fcpi_2) t = vm::xrPi() - r;
+  else                     t = r;
+  xr x2 = t * t;
+  xr q = c7 * x2; q = q + c5; q = q * x2; q = q + c3; q = q * x2;
+  q = q + (xr)1; q = q * t;
+  return q;
+}
+
 // Transcendental kernels: project-owned portable implementations (v2math.h)
 // that mirror the asm pow2/pow/fistp/fsin/fpatan kernels' ROUNDING STRUCTURE
 // (high-precision core + float32 rounding exactly where the x87 rounds at
@@ -267,10 +346,9 @@ static inline sF32 v2_fsin(sF32 x)              { return v2redux::vm::sinf24(x);
 static inline sF32 v2_fcos(sF32 x)              { return v2redux::vm::cosf24(x); }
 static inline sF32 v2_atan(sF32 x)              { return v2redux::vm::atanf24(x); }
 
-// 2^x and base^e: faithful x87 kernels in the validation build, libm otherwise.
-// Routing ALL transcendentals through these makes every coefficient (env, lfo,
-// filter, distortion, reverb, mod-delay, compressor) match the asm in the
-// faithful build, not just the oscillator frequency.
+// 2^x and base^e through the project's own kernels (v2math.h), not libm. Every
+// coefficient (env, lfo, filter, distortion, reverb, mod-delay, compressor)
+// goes through them, not just the oscillator frequency.
 static inline sF32 v2_exp2(sF32 x)
 {
   return v2_pow2(x);
@@ -301,19 +379,11 @@ static inline sF32 v2_powf(sF32 base, sF32 e)
 static sF32 calcfreq(sF32 x)  { return v2_exp2((x - 1.0f) * 10.0f); }
 static sF32 calcfreq2(sF32 x) { return v2_exp2((x - 1.0f) * fccfframe); }
 
-// tri/saw box-filter working type. The "hard" cases (b/d/e/f) have a
-// catastrophic cancellation amplified by rcpf=1/f. The asm computes this on the
-// x87 at 24-bit mantissa / 15-bit exponent. The faithful build runs x87 at
-// PC=24 (-mpc32) so plain `float` reproduces that exactly. The portable build
-// uses SSE single (8-bit exponent), which would overflow the cancellation at
-// low frequencies, so it uses `double` as an approximation of the asm.
-// PORTABLE NOTE: the faithful x87 build used `float` here (PC=24 gives the
-// 24-bit significand AND a 15-bit register exponent that survives the
-// rcpf-amplified cancellation). Plain float32 would overflow that range at
-// low frequencies; double is the portable approximation (range-correct,
-// precision a superset of PC=24). One of the two documented epsilon sources
-// vs the x87 oracles (the other: flcalc below).
-typedef float trisaw_flt; // EXPERIMENT
+// tri/saw box-filter working type. The "hard" cases (b/d/e/f) cancel
+// catastrophically, amplified by rcpf=1/f. The asm computes them on the x87 at
+// 24-bit mantissa, so the type is float. The asm's 15-bit register exponent
+// range is not reproduced.
+typedef float trisaw_flt;
 
 // square
 static inline sF32 sqr(sF32 x)
@@ -366,10 +436,10 @@ static inline sF32 utof23(sU32 x)
 // this loses a bit, but that's what V2 does.
 static inline sU32 ftou32(sF32 v)
 {
-  // asm computes these as `fistp; shl x,1` = 2*round_to_nearest(v*fc32bit). The
-  // port truncated via (sInt); that off-by-one (when frac>=0.5) desyncs every
-  // ftou32-derived integer phase/breakpoint (osc brpt, lfo cphase, dist dfreq,
-  // moddel mphase). Match the asm round in the faithful build.
+  // The asm computes `fistp; shl x,1` = 2*round_to_nearest(v*fc32bit). A
+  // truncating (sInt) cast would be off by one when frac>=0.5 and shift every
+  // ftou32-derived integer phase or breakpoint (osc brpt, lfo cphase, dist
+  // dfreq, moddel mphase).
   return 2u * (sU32)v2_fistp(v * fc32bit);
 }
 
@@ -439,23 +509,17 @@ struct V2LRC
   }
 };
 
-// VCF block-working type. The asm (syFltRender) keeps the SVF state l,b (and coeffs
-// f,r) on the x87 stack across the WHOLE block -- 15-bit exponent, mantissa at PC=24
-// (24-bit). The port's V2LRC.l/b are 32-bit floats (8-bit exponent), stored back each
-// sample; the high-pass output h = in - b*reso - l is a cancellation, so the narrower
-// exponent of an intermediate diverges in HIGH/BAND serial chains. Mirror the asm:
-// keep the block state at register width, narrowing to 32-bit only on store
-// between blocks (the asm's fstp dword).
-// PORTABLE NOTE: the x87 register is 24-bit significand (PC=24) + 15-bit
-// exponent -- inexpressible in portable C++. double is the approximation
-// (wider significand, sufficient exponent). Filter-state recurrences may
-// drift vs the x87 oracles at the sub-ULP level; documented epsilon source.
-typedef float flcalc; // EXPERIMENT: per-op 24-bit rounding like the asm
+// VCF block-working type. The asm (syFltRender) keeps the SVF state l,b (and
+// coeffs f,r) on the x87 stack across the whole block and stores it back to
+// memory at the end of the block. `flcalc` is float: every operation rounds to
+// the 24-bit mantissa the x87 uses at PC=24, and the state is written back to
+// V2LRC.l/b between blocks. Only the x87's 15-bit exponent is not reproduced.
+typedef float flcalc;
 
 // 2x-oversampled SVF step on register-width working state (mirrors V2LRC::step_2x /
 // the asm .process). Updates l,b in place; returns the high-pass output h.
 // dco = the denormal-prevention DC bias (fcdcoffset normally; 0 for era <v1,
-// where the 2000 syFltRender injects no bias -- DELTA.md delta 6).
+// where the 2000 syFltRender injects no bias).
 static inline flcalc lrc_step_2x(flcalc &l, flcalc &b, flcalc in, flcalc freq, flcalc reso, flcalc dco, flcalc undoDco)
 {
   in += dco;
@@ -584,42 +648,6 @@ static void checkRange(const StereoSample *src, sInt nsamples)
 // V2 Instance
 // --------------------------------------------------------------------------
 
-// Deterministic libc-rand replacement for the modern LFO S&H seed path. The
-// original code calls rand() ("not really, but close enough...") -- host's
-// libc, breaking cross-host determinism. This replicates glibc's TYPE_3
-// additive generator at its default seed, so renders stay bit-identical to
-// the lab oracles on glibc hosts AND identical on every other platform.
-struct V2Rand {
-  // ring of the last 31 values of the additive recurrence r[i]=r[i-31]+r[i-3]
-  // (mod 2^32); outputs are (uint32)r[i] >> 1 starting at i=344 (glibc seeds
-  // r[0..33] then discards 310 outputs). Verified against the glibc sequence:
-  // seed 1 -> 1804289383, 846930886, 1681692777, ...
-  sU32 ring[31];
-  sInt head;
-  void init(sU32 seed)
-  {
-    if (seed == 0) seed = 1;                  // glibc: srand(0) == srand(1)
-    sU32 r[344];
-    r[0] = seed;
-    for (sInt i = 1; i < 31; i++) {
-      sS64 v = (sS64)16807 * (sS32)r[i-1] % 2147483647;
-      if (v < 0) v += 2147483647;             // glibc's signed mod trick
-      r[i] = (sU32)v;
-    }
-    for (sInt i = 31; i < 34; i++)  r[i] = r[i-31];
-    for (sInt i = 34; i < 344; i++) r[i] = r[i-31] + r[i-3];
-    for (sInt j = 0; j < 31; j++) ring[j] = r[313 + j];
-    head = 0;
-  }
-  sU32 next()
-  {
-    sU32 v = ring[head] + ring[(head + 28) % 31]; // r[i-31] + r[i-3]
-    ring[head] = v;
-    head = (head + 1) % 31;
-    return v >> 1;
-  }
-};
-
 // Player-provided seed variation (synthSetSeed; replaces the historical rdtsc
 // non-determinism with an explicit knob). 0 (default) = the deterministic
 // reference: the asm's fixed table for modern, all-zero for eraV0 (the C1
@@ -634,11 +662,215 @@ static inline sU32 seedMix(sU64 userSeed, sU32 base, sInt idx)
 }
 
 
+// RONAN_SHAPE_BRULLWURFEL: the fr-028 disk's own ch15 speech routine, a small
+// phoneme-string vocal tract (not Ronan; the port's Ronan is a different, later design).
+// Only the song-table flag byte (@0x408048[i], set for song b1 alone; copied to
+// [0x55ee70] @0x401c9e) enables it: the render loop then runs the speech
+// filter over ch15's voice sum (@0x405a95..0x405ab5 -> 0x405701), and the
+// ch15 MIDI hooks and the per-frame tick drive a phoneme sequencer.
+//   - hooks: note on '!' -> ptr++ (0x402aab, from 0x405d31); note off '_' -> ptr++
+//     (0x402abc, from 0x405ce3); CC4 val<4 on ch15 picks string set val (0x402acd,
+//     from 0x405ea7). Tick @0x402847, from the render's frame start @0x40594f.
+//   - sequencer (0x402847): a 2-char phoneme name builds a 14-dword frame from the
+//     21-byte table entry (0x40274b: the int fields scaled by the floats @0x407410
+//     (words) / @0x40740c (bytes)); successive frames are lerped over `dur` ticks
+//     (0x402a8c -> 0x406069 copies the result to the filter block at 0x718e65).
+//     '=' holds 10 ticks, '>' adds 10 to the lerp length, '!' / '_' wait for a
+//     note on / off, 0 restarts the string.
+//   - filter (0x405701): see BwSpeech::process(). All x87 work runs PC24 nearest, i.e.
+//     one float rounding per op.
+// kBwData is the image bytes 0x40717c..0x4072fa: the four lyric strings (table
+// @0x4cc8c0 -> 0x4071b4, 0x407190, 0x407180, 0x40717c) then the 15 phoneme entries
+// (0x4071c0, 21 bytes each).
+static const sU8 kBwData[383] = {
+  0x21, 0x69, 0x30, 0x00, 0x21, 0x61, 0x30, 0x21, 0x6d, 0x6d, 0x3d, 0x3e, 0x61, 0x65, 0x5f, 0x3e,
+  0x6e, 0x6e, 0x00, 0x00, 0x21, 0x61, 0x30, 0x21, 0x6d, 0x6d, 0x3d, 0x3e, 0x69, 0x30, 0x21, 0x3e,
+  0x61, 0x30, 0x21, 0x6e, 0x6e, 0x3d, 0x3e, 0x65, 0x30, 0x21, 0x6c, 0x6c, 0x3d, 0x3e, 0x61, 0x30,
+  0x21, 0x65, 0x30, 0x21, 0x6f, 0x30, 0x00, 0x00, 0x21, 0x6c, 0x6c, 0x3d, 0x3e, 0x61, 0x30, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x75, 0x30, 0x00, 0x00, 0xa0, 0x00, 0x50, 0x00, 0xdc, 0x00, 0x63, 0x46,
+  0x7c, 0x01, 0x62, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6f, 0x30, 0x00, 0x00, 0xa0, 0x00, 0x50,
+  0x00, 0x4a, 0x01, 0x63, 0x46, 0xe0, 0x01, 0x62, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6f, 0x31,
+  0x00, 0x00, 0xa0, 0x00, 0x50, 0x00, 0x26, 0x02, 0x63, 0x46, 0xd0, 0x02, 0x61, 0x50, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x61, 0x30, 0x00, 0x00, 0xb4, 0x00, 0x50, 0x00, 0x9e, 0x02, 0x63, 0x46, 0xca,
+  0x03, 0x61, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x61, 0x31, 0x00, 0x00, 0xbe, 0x00, 0x50, 0x00,
+  0x20, 0x03, 0x63, 0x46, 0xe2, 0x04, 0x60, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x61, 0x65, 0x00,
+  0x00, 0xbe, 0x00, 0x50, 0x00, 0x58, 0x02, 0x63, 0x46, 0x08, 0x07, 0x60, 0x50, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x65, 0x30, 0x00, 0x00, 0xb4, 0x00, 0x50, 0x00, 0x5e, 0x01, 0x63, 0x46, 0xca, 0x08,
+  0x5f, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x69, 0x30, 0x00, 0x00, 0xb4, 0x00, 0x50, 0x00, 0xdc,
+  0x00, 0x63, 0x46, 0x60, 0x09, 0x5f, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x75, 0x65, 0x00, 0x00,
+  0xb4, 0x00, 0x50, 0x00, 0xc8, 0x00, 0x63, 0x46, 0x14, 0x05, 0x61, 0x50, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x6f, 0x65, 0x00, 0x00, 0xb4, 0x00, 0x50, 0x00, 0x36, 0x01, 0x63, 0x46, 0x72, 0x06, 0x60,
+  0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6f, 0x64, 0x00, 0x00, 0xb4, 0x00, 0x50, 0x00, 0x08, 0x02,
+  0x63, 0x46, 0x46, 0x05, 0x60, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x69, 0x64, 0x00, 0x00, 0xb4,
+  0x00, 0x50, 0x00, 0xa9, 0x01, 0x63, 0x46, 0xdc, 0x05, 0x60, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x6d, 0x6d, 0x00, 0x00, 0xb4, 0x00, 0x50, 0x00, 0xdc, 0x00, 0x63, 0x46, 0x58, 0x02, 0x5a, 0x14,
+  0x4c, 0x04, 0x5f, 0x28, 0x00, 0x6e, 0x6e, 0x00, 0x00, 0xb4, 0x00, 0x50, 0x00, 0x18, 0x01, 0x63,
+  0x46, 0x58, 0x02, 0x5a, 0x14, 0x78, 0x05, 0x5f, 0x28, 0x00, 0x6c, 0x6c, 0x00, 0x00, 0xb4, 0x00,
+  0x50, 0x00, 0xc2, 0x01, 0x63, 0x46, 0x58, 0x02, 0x5a, 0x14, 0xb0, 0x04, 0x5f, 0x28, 0x00
+};
+static const sU32 kBwDataVA = 0x40717c;
+static const sU32 kBwStr[4] = { 0x4071b4, 0x407190, 0x407180, 0x40717c };
+static const sU32 kBwTabVA = 0x4071c0;
+static const sInt kBwTabN = 15;
+static const sU32 kBwScaleWord = 0x39154374u; // float @0x407410
+static const sU32 kBwScaleByte = 0x3c23d70au; // float @0x40740c
+
+struct BwSpeech
+{
+  sF32 frame[2][14];  // 0x76dff0 / 0x76e028: built phoneme frames (dword 0 = mode as float)
+  sF32 cur[14];       // 0x718e65: the filter block (mode, 13 coefs)
+  sF32 st[8];         // 0x718e65+0x38..0x54: filter state
+  sU32 ptr;           // 0x770810: string pointer (VA, 0 = unset)
+  sU32 idx;           // 0x770814: string set
+  sU32 hold;          // 0x770818
+  sU32 sel;           // 0x77080c: frame being lerped away from
+  sInt step, len, dur;// 0x4cc8d0, 0x4cc8d4, 0x4cc8d8
+
+  void init()
+  {
+    memset(this, 0, sizeof *this);
+    step = len = dur = 1;
+  }
+
+  static sInt at(sU32 va) // byte of the image, 0 outside the blob
+  {
+    return va >= kBwDataVA && va - kBwDataVA < sizeof kBwData ? kBwData[va - kBwDataVA] : 0;
+  }
+
+  void noteOn()  { if (ptr && at(ptr) == 0x21) ptr++; }
+  void noteOff() { if (ptr && at(ptr) == 0x5f) ptr++; }
+  void setCtl(sU32 ctl, sU32 val)
+  {
+    if (ctl == 4 && val < 4) { idx = val; ptr = kBwStr[val]; }
+  }
+
+  static sF32 bitsF(sU32 u) { sF32 f; memcpy(&f, &u, 4); return f; }
+
+  // 0x40274b: phoneme table entry -> frame
+  void build(sF32 *f, sU32 e)
+  {
+    const sF32 kA = bitsF(kBwScaleWord), kB = bitsF(kBwScaleByte);
+    auto b = [&](sInt o) { return (sF32)at(e + o); };
+    auto w = [&](sInt o) { return (sF32)(at(e + o) | at(e + o + 1) << 8); };
+    f[0]  = b(3);
+    f[1]  = w(4) * kA;  f[2]  = b(6) * kB;  f[3]  = b(7) * kB;
+    f[4]  = w(8) * kA;  f[5]  = b(10) * kB; f[6]  = b(11) * kB;
+    f[7]  = w(12) * kA; f[8]  = b(14) * kB; f[9]  = b(15) * kB;
+    f[10] = w(16) * kA; f[11] = b(18) * kB; f[12] = b(19) * kB; f[13] = b(20) * kB;
+  }
+
+  // 0x402847, once per synth frame
+  void tick()
+  {
+    if (!ptr) ptr = kBwStr[idx];
+    const sInt c0 = step, l0 = len;
+    sInt e = c0, l = l0;
+    if (c0 >= l0 && hold == 0)
+    {
+      for (;;)
+      {
+        const sInt c = (signed char)at(ptr);
+        if (c == 0) { ptr = kBwStr[idx]; dur = 1; break; }
+        if (c == 0x21 || c == 0x5f) break;
+        if (c == 0x3d) { hold = 10; ptr++; break; }
+        if (c == 0x3e) { dur += 10; ptr++; continue; }
+        step = e = 1; len = dur; l = dur;
+        for (sInt i = 0; i < kBwTabN; i++)
+        {
+          const sU32 ent = kBwTabVA + 21 * i;
+          if (at(ent) == at(ptr) && at(ent + 1) == at(ptr + 1))
+            build(frame[sel], ent);
+        }
+        sel = 1 - sel;
+        ptr += 2;
+        dur = 2;
+        break;
+      }
+    }
+    const sF32 t = (sF32)(e > l ? l : e) / (sF32)len;
+    const sF32 *tgt = frame[1 - sel], *src = frame[sel];
+    memcpy(&cur[0], &tgt[0], 4);
+    for (sInt i = 1; i < 14; i++)
+      cur[i] = (tgt[i] - src[i]) * t + src[i];
+    step++;
+    if (hold) hold--;
+  }
+
+  // 0x405701 over a channel sum buffer: reads L, writes L and R. Stage 1
+  // (state +0x38/+0x3c, coefs +4 +8 +0xc) is one autonomous two-pole stage with no
+  // input; its state is never seeded (0x718e9d/a1), so it always outputs 0 and the
+  // port replicates that. Stages 2..4 (state +0x40.., coefs +0x10 / +0x1c / +0x28)
+  // are input-driven two-pole sections summed in parallel (not a cascade) with a
+  // direct input term (+0x34).
+  void process(StereoSample *buf, sInt n)
+  {
+    const sF32 *k = cur + 1;
+    for (sInt i = 0; i < n; i++)
+    {
+      const sF32 x = buf[i].l;
+      sU32 mode; memcpy(&mode, &cur[0], 4);
+      sF32 t = st[0] + st[1] * k[0];
+      sF32 b8 = st[1] * k[1];
+      st[0] = t;
+      sF32 u = b8 + (b8 - t) * k[0];
+      st[1] = u;
+      sF32 acc = (mode ? t : u) * k[2];
+      for (sInt s = 0; s < 3; s++)
+      {
+        const sF32 *c = k + 3 + 3 * s;
+        sF32 *q = st + 2 + 2 * s;
+        sF32 ts = q[0] + q[1] * c[0];
+        sF32 bs = q[1] * c[1];
+        q[0] = ts;
+        sF32 us = bs + (x - ts) * c[0];
+        q[1] = us;
+        acc = acc + us * c[2];
+      }
+      const sF32 o = acc + x * k[12];
+      buf[i].l = o;
+      buf[i].r = o;
+    }
+  }
+};
+
 struct V2Instance
 {
   static const int MAX_FRAME_SIZE = 280; // in samples
 
-  // Era compat (fr08-extraction/DELTA.md): the v2m format version the song
+  // RENDERFPU_PC64_CHOP: take the xr (x87 register) code paths. Read once per
+  // routine call, outside the sample loops; the PC24 paths are untouched.
+  // Only valid where renderFpuPc64Valid(era) (the xr paths hardcode werkkzeug1's
+  // rows); any other era asking for PC64_CHOP runs the PC24 chop paths. The era
+  // check is cached on the era's identity (it is constant for a render run).
+  bool xr64() const
+  {
+    if (era.renderFpu != RENDERFPU_PC64_CHOP) return false;
+    if (xrKeyValid && xrKeyBase == era.base && xrKeyOv == era.overridden && xrKeyNew == era.forcedNew)
+      return xrOk;
+    xrOk = pc64Valid();
+    xrKeyBase = era.base; xrKeyOv = era.overridden; xrKeyNew = era.forcedNew; xrKeyValid = true;
+    return xrOk;
+  }
+  // renderFpuPc64Valid() evaluated with THIS instance's resolution of the
+  // ledger (old(): in single-version builds the compile-time version rows, the
+  // era masks are unrepresentable), not the raw era masks.
+  bool pc64Valid() const
+  {
+    if (era.isAuto()) return false;
+    for (int d = 0; d < DELTA_COUNT; d++)
+      if (old((V2Delta)d) != eras::werkkzeug1.old((V2Delta)d)) return false;
+    return true;
+  }
+  // The render CW mode this instance really runs (PC64_CHOP degrades to
+  // PC24_CHOP where the xr paths are not valid).
+  RenderFpu effectiveRenderFpu() const
+  {
+    return (era.renderFpu == RENDERFPU_PC64_CHOP && !xr64()) ? RENDERFPU_PC24_CHOP : era.renderFpu;
+  }
+  mutable bool xrOk = false, xrKeyValid = false;
+  mutable int xrKeyBase = 0; mutable uint64_t xrKeyOv = 0, xrKeyNew = 0;
+
+  // Era compat: the v2m format version the song
   // was ORIGINALLY authored as, before any canonicalization upgrade.
   // SRCVER_MODERN (= the 2004 core, format v6) by default;
   // synthSetSourceVersion() lowers it for period files. Engine code never
@@ -684,9 +916,7 @@ struct V2Instance
   sInt SRcFrameSize;
   sF32 SRfciframe;
 
-  // determinism (design D6): the libc-rand replacement stream + the player
-  // seed knob (0 = deterministic reference)
-  V2Rand rng;
+  // determinism: the player seed knob (0 = deterministic reference)
   sU64 userSeed;
 
   // interactive channel mute (display/playback knob, NOT part of the determinism
@@ -705,11 +935,20 @@ struct V2Instance
   // from chan[]/written to this side buffer -- never alters the rendered bits.
   sF32 chanPeak[16];   // 16 == V2Synth::CHANS (not in scope here)
 
+  // optional display-only per-channel stereo scope tap (NOT part of determinism).
+  // Populated in renderFrame() only when chanScopeCb != nullptr and delivered
+  // in exact sample lockstep with mixbuf output.
+  V2ChanScopeCallback chanScopeCb;
+  void *chanScopeUser;
+  sU32 chanScopeActiveMask;
+  StereoSample chanScopeBuf[16][MAX_FRAME_SIZE];
+
   // buffers
   sF32 vcebuf[MAX_FRAME_SIZE];
   sF32 vcebuf2[MAX_FRAME_SIZE];
   StereoSample levelbuf[MAX_FRAME_SIZE]; // original V2 overlaps level buffer with voice buffers
   StereoSample chanbuf[MAX_FRAME_SIZE];
+  BwSpeech bwSpeech;   // RONAN_SHAPE_BRULLWURFEL ch15 speech routine (zeroed by synthInit)
   sF32 aux1buf[MAX_FRAME_SIZE];
   sF32 aux2buf[MAX_FRAME_SIZE];
   StereoSample mixbuf[MAX_FRAME_SIZE];
@@ -719,22 +958,40 @@ struct V2Instance
   sInt SRsamplerate; // as passed to calcNewSampleRate (host-FPU table domain check)
 
   // ---- host x87 setup mode (Era::hostFpu, see v2eras.h HostFpu) ------------
-  // The tables only apply at 44100 Hz and for the code variant they were traced
-  // from: PC24_DOWN / PC53_NEAREST = v5 "lin" variant (global reverb e carries
-  // SRfclinfreq, low-cut stage present), PC53_CHOP = pre-v5 no-lin variant
-  // (reverb e without lin, no low-cut stage). Anything else: nullptr => default.
+  // The tables only apply at 44100 Hz and for the set-routine code variant they
+  // were traced from (CW = the demo's host x87 control word):
+  //   PC24_DOWN    (0x143f) candytron, kkrieger        (v5 "lin" variant)
+  //   PC53_NEAREST (0x027f) 12dolls (kkrieger core)    (v5 "lin" variant; on the
+  //                candytron core the same set code is an extrapolation, not traced)
+  //   PC53_CHOP    (0x1e3f) fr-024/fr-029 (candytron core, kPc53ChopV5), the
+  //                fr-028 brullwurfel core (kPc53ChopLin), and the pre-v5 no-lin
+  //                variant fr014/flybye (kPc53Chop: reverb e without lin, no
+  //                low-cut stage)
+  // Anything else (including the kkrieger/Werkkzeug1 cores at PC53_CHOP, and the
+  // brullwurfel core at PC24_DOWN/PC53_NEAREST: never traced there) returns nullptr
+  // => default math.
   const hostfpu::Table *hostTable() const
   {
     if (SRsamplerate != 44100)
       return nullptr;
-    // PC24_DOWN / PC53_NEAREST: the v5 build only (candytron/kkrieger/12dolls):
-    // lin + low-cut present AND no master DC filter (that flips at 6, so v6 is out of domain).
+    // v5 set code only: lin + low-cut present AND no master DC filter (that flips
+    // at 6, so v6 is out of domain).
     if (!old(DELTA_RVB_E_FULLPREC) && !old(DELTA_NO_RVB_LOWCUT) &&
         old(DELTA_NO_MASTER_DCF)) {
+      // early-v5 old-osc core (brullwurfel, fr-028 musicdisk: MSVC-LCG osc noise
+      // + freq<<2 phase advance); only its own CW 0x1e3f was traced.
+      const bool brullCore = old(DELTA_NOISE_LCG_MSVC) && old(DELTA_OSC_FREQ_CONST);
       if (era.hostFpu == HOSTFPU_PC24_DOWN)
-        return &hostfpu::kPc24Down;
+        return brullCore ? nullptr : &hostfpu::kPc24Down;
       if (era.hostFpu == HOSTFPU_PC53_NEAREST)
-        return &hostfpu::kPc53Nearest;
+        return brullCore ? nullptr : &hostfpu::kPc53Nearest;
+      if (era.hostFpu == HOSTFPU_PC53_CHOP) {
+        if (brullCore)
+          return &hostfpu::kPc53ChopLin;
+        // kPc53ChopV5 was traced on the candytron-core builds (native fsin);
+        // the kkrieger/Werkkzeug1 cores (fastsin) never at 0x1e3f.
+        return old(DELTA_NATIVE_FSIN) ? &hostfpu::kPc53ChopV5 : nullptr;
+      }
     }
     if (era.hostFpu == HOSTFPU_PC53_CHOP &&
         old(DELTA_RVB_E_FULLPREC) && old(DELTA_NO_RVB_LOWCUT))
@@ -764,6 +1021,34 @@ struct V2Instance
       SRfcBoostSin = bits2float(hostfpu::kPc24DownBoostSin);
       SRfcBoostCos = bits2float(hostfpu::kPc24DownBoostCos);
     }
+    if (SRsamplerate == 44100 && hostTable() == &hostfpu::kPc53ChopV5)
+    {
+      SRfcobasefrq = bits2float(hostfpu::kPc53ChopV5Cobase);
+      SRfclinfreq  = bits2float(hostfpu::kPc53ChopV5Lin);
+      SRfcBoostSin = bits2float(hostfpu::kPc53ChopV5BoostSin);
+      SRfcBoostCos = bits2float(hostfpu::kPc53ChopV5BoostCos);
+    }
+    if (SRsamplerate == 44100 && hostTable() == &hostfpu::kPc53ChopLin)
+    {
+      SRfcobasefrq = bits2float(hostfpu::kPc53ChopLinCobase);
+      SRfclinfreq  = bits2float(hostfpu::kPc53ChopLinLin);
+      SRfcBoostSin = bits2float(hostfpu::kPc53ChopLinBoostSin);
+      SRfcBoostCos = bits2float(hostfpu::kPc53ChopLinBoostCos);
+    }
+    // Multiply order in calcNewSampleRate under PC24 decides the boost sin.
+    // (1/sr)*150*2pi gives fsincos arg 0x3caf1308 -> sin 0x3caf0f9f; the port's
+    // (1/sr)*2pi*150 gives arg 0x3caf1307 -> sin 0x3caf0f9e (in double both are
+    // ...9e). 150-first builds: kkrieger (0x808220, 150 @0x808120 then 2pi),
+    // fr-044, ino, candytron, brullwurfel, fr-024, fr-029. 2pi-first builds:
+    // fr-041 (0x805af4), 12dolls, public synth.asm:335-336 and computeSRConsts;
+    // those match the plain constant. v0-v4, fr-022 and fr-027 builds have no
+    // fsincos at this spot (not traced). old(DELTA_NO_DCOFFSET) is only a proxy
+    // for "150-first", right for every hash-DB entry today. Known exception:
+    // 12dolls (a v5 kkrieger2004 build, release order) -- harmless, its host is
+    // PC53_NEAREST, so the HOSTFPU_PC24_NEAREST gate never fires for it.
+    if (SRsamplerate == 44100 && era.hostFpu == HOSTFPU_PC24_NEAREST &&
+        old(DELTA_NO_DCOFFSET))
+      SRfcBoostSin = bits2float(0x3caf0f9fu);
   }
 
   void computeSRConsts()
@@ -845,29 +1130,34 @@ struct V2Osc
   // era <v1 (fr08): the 2000 osc renders tri/saw + pulse as a 4x linearly-
   // oversampled numeric box filter (syOscRender @0x40a585), not the 2004
   // analytic convolution. These are the per-segment line coeffs syOscSet
-  // @0x40a4d2 precomputes; see fr08-extraction/DELTA.md.
+  // @0x40a4d2 precomputes.
   sF32 v0_dn_k, v0_dn_o;  // cnt<brpt segment: val = p*dn_k + dn_o
   sF32 v0_up_k, v0_up_o;  // cnt>=brpt segment: val = p*up_k + up_o
 
   V2Instance *inst;   // V2 instance we belong to.
 
-  void init(V2Instance *instance, sInt idx)
+  // Noise seed of oscillator idx under the instance's era and user seed.
+  static sU32 seedFor(const V2Instance *instance, sInt idx)
   {
     static const sU32 seeds[] = { 0xdeadbeefu, 0xbaadf00du, 0xd3adc0deu };
     assert(idx < COUNTOF(seeds));
+    return seedMix(instance->userSeed,
+                   instance->old(DELTA_RDTSC_SEED) ? 0u : seeds[idx], idx);
+  }
 
+  void init(V2Instance *instance, sInt idx)
+  {
     cnt = 0;
     nf.init();
     // era <v1 (fr08): the 2000 syOscInit seeds nseed from rdtsc; the C1 ground
-    // truth pins rdtsc=0, so the matched-seed A/B (DELTA.md D6) needs nseed=0
+    // truth pins rdtsc=0, so the matched-seed A/B needs nseed=0
     // here too. (At the first synthInit srcVersion is still MODERN; the era
     // setter re-seeds those voices. keysync noteOns re-init and hit this path
     // with the real srcVersion.)
     // SEED source (DELTA_RDTSC_SEED, flips at v6) is independent of the LCG
     // CONSTANTS (DELTA_NOISE_LCG_MSVC): at v5 the LCG is modern but the seed is
     // still rdtsc (== 0 here). The fixed seeds[] table is a v6 addition.
-    nseed = seedMix(instance->userSeed,
-                    instance->old(DELTA_RDTSC_SEED) ? 0u : seeds[idx], idx);
+    nseed = seedFor(instance, idx);
     inst = instance;
   }
 
@@ -881,7 +1171,28 @@ struct V2Osc
     // asm syOscChgPitch (synth.asm:488-502): x87 at PC=24. fci128=0.0078125
     // (=1/128, exact), fci12=0.083333333333 (rounded 1/12, a MULTIPLY not a
     // divide), pow2 via f2xm1, freq stored with fistp (round-to-nearest).
-    nffrq = inst->SRfclinfreq * calcfreq((pitch + 64.0f) * 0.0078125f);
+    if (inst->xr64())
+    {
+      // asm syOscChgPitch @0x8082b5 (render CW PC64+chop): both chains stay in
+      // x87 registers; nffrq is stored m32, freq goes through a TRUNCATING fistp.
+      nffrq = (sF32)(vm::xrPow2((((xr)pitch + (xr)64.0f) * (xr)0.0078125f - (xr)1) * (xr)10)
+                     * (xr)inst->SRfclinfreq);
+      const xr t = (((xr)pitch + (xr)note) - (xr)60) * (xr)0.083333333333f;
+      freq = vm::xrFistp(vm::xrPow2(t) * (xr)(inst->old(DELTA_OSC_FREQ_CONST) ? fcoscbase_v0
+                                                                              : inst->SRfcobasefrq));
+      return;
+    }
+    // Old-noise cores (fr08 @0x40a49b, flybye @0x40e60b, fr014 @0x40e4a7, fr019
+    // @0x427eeb, fr-022 @0x40d6bf, brullwurfel @0x403bb9): `call calcfreq; fstp`
+    // with NO SRfclinfreq multiply on the noise freq (candytron @0x41dcaf is the
+    // first with one). The old engines never rate-compensated it, so this holds
+    // at every sample rate; at 44.1 kHz it is invisible where lin == 1.0 (PC24
+    // nearest) and a 1-ulp-class difference under a chop host CW (lin =
+    // 0x3f7fffff). The xr (kkrieger, werkkzeug1) path above is a new-noise core
+    // and keeps the multiply.
+    nffrq = inst->old(DELTA_NOISE_LCG_MSVC)
+                ? calcfreq((pitch + 64.0f) * 0.0078125f)
+                : inst->SRfclinfreq * calcfreq((pitch + 64.0f) * 0.0078125f);
     // whole freq tail (·fci12, pow2, ·base, fistp) as one x87 sequence with a
     // 24-bit fci12 -- bit-exact with the asm (no 80-bit constant / excess precision).
     // era <v1 (fr08): the 2000 synth multiplies by a baked constant 3185015.0
@@ -903,12 +1214,21 @@ struct V2Osc
     gain = para->gain / 128.0f;
 
     sF32 col = para->color / 128.0f;
+    if (inst->xr64())
+    {
+      // asm syOscSet @0x808335: fistp truncates (chop), fsqrt/fsubr in x87 regs.
+      brpt = 2u * (sU32)vm::xrFistp((xr)col * (xr)2147483648.0);
+      nfres = (sF32)((xr)1 - vm::xrSqrt((xr)col));
+    }
+    else
+    {
     brpt = ftou32(col);
     nfres = 1.0f - sqrtf(col);
+    }
 
     if (inst->old(DELTA_OSC_BOXFILTER))
     {
-      // 2000 syOscSet @0x40a4d2 box-segment coeffs (x87 PC=24, faithful build).
+      // 2000 syOscSet @0x40a4d2 box-segment coeffs (x87 PC=24).
       // down (cnt<brpt, ramp -1->+1):  val = p*(2/col) + (-1-2/col)
       // up   (cnt>=brpt, ramp +1->-1): val = p*(-2/(1-col)) + (4/(1-col)-1)
       v0_dn_k = 2.0f / col;
@@ -935,14 +1255,17 @@ struct V2Osc
       break;
     case OSC_TRI_SAW:
       if (inst->old(DELTA_OSC_BOXFILTER)) renderTriSaw_v0(dest, nsamples);
+      else if (inst->xr64())              renderTriSaw_xr(dest, nsamples);
       else                                renderTriSaw(dest, nsamples);
       break;
     case OSC_PULSE:
       if (inst->old(DELTA_OSC_BOXFILTER)) renderPulse_v0(dest, nsamples);
+      else if (inst->xr64())              renderPulse_xr(dest, nsamples);
       else                                renderPulse(dest, nsamples);
       break;
     case OSC_SIN:
       if (inst->old(DELTA_NATIVE_FSIN)) renderSin_v0(dest, nsamples);
+      else if (inst->xr64())            renderSin_xr(dest, nsamples);
       else                              renderSin(dest, nsamples);
       break;
     case OSC_NOISE:
@@ -969,10 +1292,10 @@ struct V2Osc
   }
 
 private:
-  // ---- year-2000 (era <v1) oscillator renderers (DELTA.md delta 2-4) --------
-  // Faithful ports of syOscRender @0x40a585. The faithful build runs x87 at
-  // PC=24 (-mpc32), so plain float arithmetic reproduces the 2000 rounding;
-  // only the [1,2)-from-counter bit trick, the fistp, and fsin are special.
+  // ---- year-2000 (era <v1) oscillator renderers --------
+  // Ports of syOscRender @0x40a585. The asm runs x87 at PC=24, so plain float
+  // arithmetic reproduces the 2000 rounding; only the [1,2)-from-counter bit
+  // trick, the fistp, and fsin are special.
 
   // counter top bits -> float in [1,2): asm `shr eax,9; or 0x3f800000`.
   static inline sF32 v0_cnt2f(sU32 c)
@@ -1198,11 +1521,8 @@ private:
     if (inst->old(DELTA_OSC_FREQ_CONST)) freq <<= 2;
 
     // calc helper values.
-    // PORTING NOTE: the "hard" cases below (b/d/e/f) have a catastrophic
-    // cancellation amplified by rcpf=1/f. The asm computes this on the x87 at
-    // 24-bit mantissa / 15-bit exponent. `trisaw_flt` is `float` in the faithful
-    // build (x87 PC=24 reproduces the asm exactly) and `double` in the portable
-    // build (SSE single's 8-bit exponent would overflow at low frequencies).
+    // The "hard" cases below (b/d/e/f) cancel catastrophically, amplified by
+    // rcpf=1/f. `trisaw_flt` is float (x87 PC=24 mantissa, as in the asm).
     trisaw_flt f = utof23(freq);
     trisaw_flt omf = 1.0 - f;
     trisaw_flt rcpf = 1.0 / f;
@@ -1365,9 +1685,154 @@ private:
     }
   }
 
+  // RENDERFPU_PC64_CHOP tri/saw + pulse (asm syOscRender @0x808377). The whole
+  // per-sample expression chain and the loop invariants (1/f, gain/col, ...)
+  // live in x87 registers at 64-bit chop; the only m32 accesses are the counter
+  // bit tricks (utof23: exact) and the dest read-modify-write. Op order follows
+  // the asm case handlers (0x808423.. tri/saw, 0x808557.. pulse).
+  static inline xr utof23x(sU32 u) { return (xr)bits2float((u >> 9) | 0x3f800000) - (xr)1; }
+
+  void renderTriSaw_xr(sF32 *dest, sInt nsamples)
+  {
+    XRCOV("osc trisaw xr");
+    sInt freq_save = freq;
+    if (inst->old(DELTA_OSC_FREQ_CONST)) freq <<= 2;
+
+    const xr g = gain;
+    const xr f = utof23x((sU32)freq);
+    const xr omf = (xr)1 - f;
+    const xr rcpf = (xr)1 / f;
+    const xr col = utof23x(brpt);
+    const xr c1 = g / col;
+    const xr c2 = -(g / ((xr)1 - col));
+    const bool r = ring;  if (r) XRCOV("osc ring xr");
+
+    sU32 state = osm_init();
+    for (sInt i=0; i < nsamples; i++)
+    {
+      xr p = (xr)bits2float((cnt >> 9) | 0x3f800000) - ((xr)bits2float((brpt >> 9) | 0x3f800000));
+      xr y = 0;
+      switch (osm_tick(state))
+      {
+      case OSMTC_UP: XRCOV("osm TS UP");
+        y = p + p; y = y - f; y = y * c1;
+        break;
+      case OSMTC_DOWN: XRCOV("osm TS DOWN");
+        y = p + p; y = y - f; y = y * c2;
+        break;
+      case OSMTC_UP_DOWN: XRCOV("osm TS UP_DOWN");      // asm 0x808469
+        { xr a = p * p; a = a * c2; xr b = p - f; b = b * b; b = b * c1; y = (a - b) * rcpf; }
+        break;
+      case OSMTC_DOWN_UP: XRCOV("osm TS DOWN_UP");      // asm 0x808423
+        { xr t = p + (xr)1; t = t - f; xr a = t * t; a = a * c2; xr b = p * p; b = b * c1;
+          y = -((a - b) + g) * rcpf; }
+        break;
+      case OSMTC_UP_DOWN_UP: XRCOV("osm TS UP_DOWN_UP");   // asm 0x80843d
+        { xr a = p + p; xr q = a + omf; q = omf * q; q = q * c1; y = -(q + g) * rcpf; }
+        break;
+      case OSMTC_DOWN_UP_DOWN: XRCOV("osm TS DOWN_UP_DOWN"); // asm 0x808453
+        { xr a = p + p; xr q = a + omf; q = omf * q; q = q * c2; y = -(q + g) * rcpf; }
+        break;
+      default:
+        assert(false);
+        break;
+      }
+      y = y + g;
+      y = r ? y * (xr)dest[i] : y + (xr)dest[i];
+      dest[i] = (sF32)y;
+    }
+    freq = freq_save;
+  }
+
+  void renderPulse_xr(sF32 *dest, sInt nsamples)
+  {
+    sInt freq_save = freq;
+    if (inst->old(DELTA_OSC_FREQ_CONST)) freq <<= 2;
+
+    const xr g = gain;
+    const xr f = utof23x((sU32)freq);
+    const xr gdf = g / f;
+    const xr col1 = (xr)bits2float((brpt >> 9) | 0x3f800000);   // col + 1 (exact)
+    const xr c2col = (col1 + col1) - (xr)2;                      // 2*col
+    const xr cc212 = c2col * gdf - g;
+    const xr cc121 = ((col1 + col1) - (xr)4) * gdf + g;           // 2*(col-1)*gdf + gain
+    const bool r = ring;  if (r) XRCOV("osc ring xr");
+
+    sU32 state = osm_init();
+    for (sInt i=0; i < nsamples; i++)
+    {
+      const xr cntf = (xr)bits2float((cnt >> 9) | 0x3f800000);
+      xr o = 0;
+      switch (osm_tick(state))
+      {
+      case OSMTC_UP: XRCOV("osm PU UP");           o = g; break;
+      case OSMTC_DOWN: XRCOV("osm PU DOWN");         o = -g; break;
+      case OSMTC_UP_DOWN: XRCOV("osm PU UP_DOWN");      { xr d = col1 - cntf; d = d + d; d = d * gdf; o = d + g; } break;
+      case OSMTC_DOWN_UP: XRCOV("osm PU DOWN_UP");      { xr p = cntf - (xr)1; p = p + p; p = p * gdf; o = p - g; } break;
+      case OSMTC_UP_DOWN_UP: XRCOV("osm PU UP_DOWN_UP");   o = cc121; break;
+      case OSMTC_DOWN_UP_DOWN: XRCOV("osm PU DOWN_UP_DOWN"); o = cc212; break;
+      default: assert(false); break;
+      }
+      o = r ? o * (xr)dest[i] : o + (xr)dest[i];
+      dest[i] = (sF32)o;
+    }
+    freq = freq_save;
+  }
+
+  // RENDERFPU_PC64_CHOP: asm syOscRender sine @0x8085aa. Between the two m32
+  // accesses (the phase->float bit trick stored at [ebp+0x28], and the output
+  // fadd/fmul + fstp dword) everything is in x87 registers at 64-bit chop:
+  // t*pi - 1.5pi, the fastsin polynomial (double coeffs), *gain, +/* dest.
+  void renderSin_xr(sF32 *dest, sInt nsamples)
+  {
+    XRCOV("osc sine xr");
+    const xr c7 = -0.00018542, c5 = 0.0083143, c3 = -0.16666; // qword coeffs
+    const xr kpi = fcpi, k15pi = fc1p5pi, g = gain;
+    const bool r = ring;  if (r) XRCOV("osc ring xr");
+    for (sInt i=0; i < nsamples; i++)
+    {
+      sU32 phase = cnt + 0x40000000;
+      cnt += freq;
+      if (phase & 0x80000000) phase = ~phase;
+      xr t = (xr)bits2float((phase >> 8) | 0x3f800000);
+      t = t * kpi;  t = t - k15pi;
+      xr x2 = t * t;
+      xr p = c7 * x2;  p = p + c5;  p = p * x2;  p = p + c3;  p = p * x2;
+      p = p + (xr)1;   p = p * t;
+      p = p * g;
+      p = r ? p * (xr)dest[i] : p + (xr)dest[i];
+      dest[i] = (sF32)p;
+    }
+  }
+
   void renderNoise(sF32 *dest, sInt nsamples)
   {
     COVER("Osc noise");
+
+    if (inst->xr64())
+    {
+      // asm syOsc noise @0x808626: l, b, h and the output chain stay in x87 regs
+      // (64-bit chop); l/b are stored m32 only at block end.
+      COVER("Osc noise xr"); XRCOV("Osc noise xr");
+      xr l = nf.l, b = nf.b;
+      const xr fr = nffrq, rs = nfres, g = gain;
+      sU32 sd = nseed;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        sd = sd * 0x0bb38435u + 0x3619636bu;
+        const xr n = (xr)bits2float((sd >> 9) | 0x40000000) - (xr)3;
+        l = l + b * fr;
+        const xr h = (n - b * rs) - l;
+        b = b + h * fr;
+        const xr x = (h + l) * rs + b;
+        xr out = x * g;
+        out = ring ? out * (xr)dest[i] : out + (xr)dest[i];
+        dest[i] = (sF32)out;
+      }
+      nf.l = (sF32)l; nf.b = (sF32)b;
+      nseed = sd;
+      return;
+    }
 
     V2LRC flt = nf;
     sU32 seed = nseed;
@@ -1396,6 +1861,22 @@ private:
   void renderFMSin(sF32 *dest, sInt nsamples)
   {
     COVER("Osc FM");
+
+    if (inst->xr64())
+    {
+      // asm syOsc FM @0x8086a2 (kkrieger 2004 float scheme), x87 regs throughout.
+      COVER("Osc FM xr"); XRCOV("Osc FM xr");
+      const xr g = gain;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        xr t = (xr)dest[i] * (xr)fcfmmax + (xr)bits2float((cnt >> 9) | 0x3f800000);
+        cnt += freq;
+        xr out = fastsinrc_xr(t * (xr)fc2pi) * g;
+        if (ring) out = out * (xr)dest[i];
+        dest[i] = (sF32)out;
+      }
+      return;
+    }
 
     // V2's take on FM is a bit unconventional but fairly slick and flexible.
     // The carrier wave is always a sine, but the modulator is whatever happens
@@ -1534,13 +2015,26 @@ struct V2Env
 
   void set(const syVEnv *para)
   {
+    if (inst->xr64() && !inst->old(DELTA_ENV_CURVES))
+    {
+      // asm syEnvSet @0x8086ee: pow2 helpers run in x87 regs (64-bit chop),
+      // each result stored as float.
+      COVER("EG set xr"); XRCOV("EG set xr");
+      atd = (float)vm::xrPow2((xr)para->ar * (xr)fcattackmul + (xr)fcattackadd);
+      dcf = (float)((xr)1 - vm::xrPow2(((xr)1 - (xr)para->dr * (xr)0.0078125 - (xr)1) * (xr)11));
+      ref = (float)((xr)1 - vm::xrPow2(((xr)1 - (xr)para->rr * (xr)0.0078125 - (xr)1) * (xr)11));
+      sul = para->sl;
+      suf = (float)vm::xrPow2(((xr)para->sr - (xr)64) * (xr)fcsusmul);
+      gain = para->vol / 128.0f;
+      return;
+    }
     if (inst->old(DELTA_ENV_CURVES))
     {
       // era <v2 (fr08): attack = 2^(7 - ar*11/128), and decay/release go
       // through calcfreq (x10 range) -- calcfreq2 (x11) didn't exist yet.
       // This is exactly the delta kb's disabled transEnv (v2mconv.cpp:243)
       // tries to approximate on the data side; gating the code is bit-exact.
-      // Evidence: 2000 syEnvSet @0x40a6d1 (fr08-extraction/DELTA.md).
+      // Evidence: 2000 syEnvSet @0x40a6d1.
       atd = v2_exp2(para->ar * fcattackmul_v0 + fcattackadd);
       dcf = 1.0f - calcfreq(1.0f - para->dr / 128.0f);
       ref = 1.0f - calcfreq(1.0f - para->rr / 128.0f);
@@ -1628,7 +2122,7 @@ struct V2Env
     // pitch; the residual eps shifts the integer osc freq by ~2 -> slow phase
     // drift vs a port that clamped env2 to exact 0. (ATTACK is unreachable
     // here either way: atd >= 2^-4 > fclowest.) Gate: skip the clamp in
-    // DECAY/ATTACK under eraV0. (DELTA.md "syEnvTick clamp placement")
+    // DECAY/ATTACK under eraV0.
     if (val <= fclowest
         && !(inst->old(DELTA_ENV_CLAMP_SUSREL) && (runState == DECAY || runState == ATTACK)))
     {
@@ -1685,6 +2179,15 @@ struct V2Flt
   void set(const syVFlt *para)
   {
     mode = (sInt)para->mode;
+    if (inst->xr64() && mode < MOOGL)
+    {
+      // asm vcf set @0x808859: cutoff*1/128 -> pow2 helper @0x808266 ((x-1)*10),
+      // *SRfclinfreq, all in x87 regs; res = 1 - reso/128; m32 stores chop.
+      COVER("VCF set xr"); XRCOV("VCF set xr");
+      cfreq = (sF32)(vm::xrPow2((((xr)para->cutoff * (xr)0.0078125f) - (xr)1) * (xr)10) * (xr)inst->SRfclinfreq);
+      res = (sF32)((xr)1 - (xr)para->reso * (xr)0.0078125f);
+      return;
+    }
     sF32 f = calcfreq(para->cutoff / 128.0f) * inst->SRfclinfreq;
     sF32 r = para->reso / 128.0f;
 
@@ -1735,6 +2238,38 @@ struct V2Flt
       if (dest != src)
         for (sInt i=0; i < nsamples; i++)
           dest[i*step] = src[i*step];
+      DEBUG_PLOT_STRIDED(this, dest, step, nsamples);
+      return;
+    }
+
+    if (inst->xr64() && m7 >= LOW && m7 <= ALL)
+    {
+      // asm syFltRender @0x8088a8/0x8088ce: l, b, cfreq, res live in x87 regs for
+      // the whole block (64-bit, chop); no dc bias at v5. Outputs are m32 stores.
+      COVER("VCF render xr"); XRCOV("VCF render xr");
+      xr l = lrc.l, b = lrc.b;
+      const xr f = cfreq, r = res;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        xr in = src[i*step];
+        l = l + b*f;
+        xr h1 = in - b*r - l;
+        b = b + h1*f;
+        l = l + b*f;
+        xr h = in - b*r - l;
+        b = b + h*f;
+        xr o;
+        switch (m7)
+        {
+        case LOW: XRCOV("vcf xr LOW");   o = l; break;
+        case BAND: XRCOV("vcf xr BAND");  o = b; break;
+        case HIGH: XRCOV("vcf xr HIGH");  o = h; break;
+        case NOTCH: XRCOV("vcf xr NOTCH"); o = h + l; break;
+        default:    XRCOV("vcf xr ALL"); o = (h + b) + l; break;
+        }
+        dest[i*step] = (sF32)o;
+      }
+      lrc.l = (sF32)l; lrc.b = (sF32)b;
       DEBUG_PLOT_STRIDED(this, dest, step, nsamples);
       return;
     }
@@ -1880,19 +2415,22 @@ struct V2LFO
   sU32 last;    // last counter value (for s&h transition)
   V2Instance *inst;
 
-  void init(V2Instance *instance)
+  // Seed index of voice v's LFO l: kept clear of the osc noise indices (0..NOSC-1)
+  static sInt seedIdx(sInt v, sInt l) { return 16 + v * 4 + l; } // l < NLFO (2) <= 4
+
+  void init(V2Instance *instance, sInt v, sInt l)
   {
     cntr = last = 0;
     inst = instance;
-    // pre-v6 (fr08 AND candytron v5): LFO S&H seed is rdtsc (== 0 under the
-    // pinned-rdtsc convention). v6 switched to the libc-rand sequence.
-    // (Re-seeded by the era setter for the synth-init-time voices, as
-    // srcVersion isn't set yet at first init.)
-    if (instance->old(DELTA_RDTSC_SEED)) { nseed = 0u; return; }
-    // deterministic replacement for the original's libc rand() (the lab
-    // matched the asm only because both sides shared one glibc sequence);
-    // V2Rand replicates that sequence portably (design D6).
-    nseed = seedMix(instance->userSeed, instance->rng.next(), 1);
+    // The LFO S&H seed is rdtsc in EVERY shipped engine, v6 included: the public
+    // synth.asm syLFOInit (rdtsc -> nseed) and the 1.5 release binaries (e.g.
+    // spark.exe 0x402794). Only the C++ port source says `rand(); // not
+    // really, but close enough`, and no shipped build runs that line. Pinned
+    // rdtsc == 0 is the oracle convention (oracle_pin_rdtsc), so all eras seed 0
+    // (userSeed != 0 = player variation, see seedMix). With the old libc-rand
+    // seed every v6 song using an S&H LFO diverged from the E01 engine on that
+    // channel from the first note (spark ch12, downdraft ch8, ...).
+    nseed = seedMix(instance->userSeed, 0u, seedIdx(v, l));
   }
 
   void set(const syVLFO *para)
@@ -1910,8 +2448,19 @@ struct V2LFO
     // 256-frame it must be dropped or the LFO runs at half speed (modulating
     // filter cutoff/pitch/amp -> diverges). per-sample rate stays invariant.
     sF32 lfomul = inst->old(DELTA_FRAME256) ? fc32bit : (fc32bit * 0.5f);
+    if (inst->xr64() && !inst->old(DELTA_FRAME256))
+    {
+      // asm syLFOSet @0x80896d: rate chain in x87 regs, fistp truncates (chop).
+      COVER("LFO set xr"); XRCOV("LFO set xr");
+      freq = vm::xrFistp(vm::xrPow2(((xr)para->rate * (xr)0.0078125 - (xr)1) * (xr)10)
+                         * (xr)2147483648.0 * (xr)0.5);
+      cphase = 2u * (sU32)vm::xrFistp((xr)para->phase * (xr)0.0078125 * (xr)2147483648.0);
+    }
+    else
+    {
     freq = v2_fistp(calcfreq(para->rate * 0.0078125f) * lfomul);
     cphase = ftou32(para->phase / 128.0f);
+    }
 
     switch ((sInt)para->pol)
     {
@@ -1947,8 +2496,10 @@ struct V2LFO
 
   void tick()
   {
-    sF32 v;
+    sF32 v = 0.0f;
     sU32 x;
+    bool haveX = false;
+    xr vx = 0;
 
     switch (mode & 7)
     {
@@ -1972,16 +2523,26 @@ struct V2LFO
 
     case SIN:
       COVER("LFO sin");
+      if (inst->xr64() && !inst->old(DELTA_NATIVE_FSIN))
+      {
+        // asm @0x808a69 + fastsinrc @0x808178: all in x87 regs (64-bit chop).
+        COVER("LFO sin xr"); XRCOV("LFO sin xr");
+        xr r = (xr)bits2float((cntr >> 9) | 0x3f800000) - (xr)1;
+        xr q = fastsinrc_xr(r * (xr)fc2pi);
+        vx = q * (xr)0.5 + (xr)0.5;
+        haveX = true;
+        break;
+      }
       v = utof23(cntr);
       // era <v1 (fr08): native fsin (syLFO sine @0x40aa28), not the fastsinrc
-      // polynomial (same delta as the osc sine; DELTA.md delta 3).
+      // polynomial (same delta as the osc sine).
       v = (inst->old(DELTA_NATIVE_FSIN) ? v2_sin(v * fc2pi)
                                         : fastsinrc(v * fc2pi)) * 0.5f + 0.5f;
       break;
 
     case S_H:
       COVER("LFO sample+hold");
-      if (inst->old(DELTA_NOISE_LCG_MSVC))
+      if (inst->old(DELTA_LFO_SH_LCG_MSVC))
       {
         // era <v1: S&H uses the MSVC LCG (214013/2531011) and the low-16-bit
         // value extraction (nseed&0xffff)<<16 (syLFO S&H @0x40aa37), not the
@@ -2001,7 +2562,10 @@ struct V2LFO
       break;
     }
 
-    out = v * gain + dc;
+    if (inst->xr64() && !inst->old(DELTA_FRAME256))
+      out = (sF32)((haveX ? vx : (xr)v) * (xr)gain + (xr)dc);
+    else
+      out = v * gain + dc;
     cntr += freq;
     if (cntr < (sU32)freq && eg) // in one-shot mode, clamp at wrap-around
       cntr = ~0u;
@@ -2071,6 +2635,39 @@ struct V2Dist
     sF32 x;
 
     mode = (sInt)para->mode;
+    if (xrDist())
+    {
+      // asm syDistSet @0x808af9: every chain in x87 regs (64-bit chop), one
+      // chopped m32 store per parameter; fistp truncates.
+      COVER("DIST set xr"); XRCOV("DIST set xr");
+      gain1 = (sF32)vm::xrPow2(((xr)para->ingain - (xr)32) * (xr)0.0625);
+      switch (mode)
+      {
+      case OVERDRIVE:
+        gain2 = (sF32)((xr)para->param1 * (xr)0.0078125 / vm::xrAtan((xr)gain1));
+        offs = (sF32)(((xr)para->param2 - (xr)64) * (xr)0.0078125 * (xr)2 * (xr)gain1);
+        return;
+      case CLIP:
+        gain2 = (sF32)((xr)para->param1 * (xr)0.0078125);
+        offs = (sF32)(((xr)para->param2 - (xr)64) * (xr)0.0078125 * (xr)2 * (xr)gain1);
+        return;
+      case BITCRUSHER:
+      {
+        xr xx = (xr)para->param1 * (xr)256 + (xr)1;
+        crush2 = vm::xrFistp(xx);
+        crush1 = (sF32)(((xr)32768 / xx) * (xr)gain1);
+        crxor = vm::xrFistp((xr)para->param2) << 9;
+        return;
+      }
+      case DECIMATOR:
+        dfreq = 2u * (sU32)vm::xrFistp(vm::xrPow2(((xr)para->param1 * (xr)0.0078125 - (xr)1) * (xr)10)
+                                       * (xr)2147483648.0);
+        return;
+      default:
+        break;
+      }
+    }
+    else
     gain1 = v2_exp2((para->ingain - 32.0f) / 16.0f);
 
     switch (mode)
@@ -2091,7 +2688,7 @@ struct V2Dist
 
     case BITCRUSHER:
       x = para->param1 * 256.0f + 1.0f;
-      crush2 = (sInt)x;
+      crush2 = vm::fistp(x);
       // era <v1 (fr08): the 2000 crusher set (@0x40ab0b) stores crush1 =
       // 32768/x WITHOUT gain1 -- gain1 is a separate per-sample multiply in
       // its render (@0x40abef: fmul gain1; fmul crush1). 2004 folds gain1
@@ -2102,7 +2699,7 @@ struct V2Dist
         crush1 = 32768.0f / x;
       else
         crush1 = gain1 * (32768.0f / x);
-      crxor = ((sInt)para->param2) << 9;
+      crxor = vm::fistp(para->param2) << 9;
       break;
 
     case DECIMATOR:
@@ -2122,8 +2719,53 @@ struct V2Dist
     }
   }
 
+  // chop-CW x87-register-width paths apply when the era has the 2004 fastatan /
+  // folded crusher gain (everything the kkrieger-class engines run).
+  bool xrDist() const
+  {
+    return inst->xr64() && !inst->old(DELTA_NATIVE_FPATAN) && !inst->old(DELTA_CRUSHER_SPLIT_GAIN1);
+  }
+
   void renderMono(sF32 *dest, const sF32 *src, sInt nsamples)
   {
+    if (xrDist())
+    {
+      switch (mode)
+      {
+      case OVERDRIVE:
+        COVER("DIST overdrive xr"); XRCOV("DIST overdrive xr");
+        for (sInt i=0; i < nsamples; i++)
+          dest[i] = (sF32)(fastatan_xr((xr)src[i] * (xr)gain1 + (xr)offs) * (xr)gain2);
+        DEBUG_PLOT(this, dest, nsamples);
+        return;
+      case CLIP:
+      {
+        COVER("DIST clip xr"); XRCOV("DIST clip xr");
+        for (sInt i=0; i < nsamples; i++)
+        {
+          xr v = (xr)src[i] * (xr)gain1 + (xr)offs;
+          if (v > (xr)1) v = 1;
+          if (v < (xr)-1) v = -1;
+          dest[i] = (sF32)(v * (xr)gain2);
+        }
+        DEBUG_PLOT(this, dest, nsamples);
+        return;
+      }
+      case BITCRUSHER:
+        COVER("DIST bitcrusher xr"); XRCOV("DIST bitcrusher xr");
+        for (sInt i=0; i < nsamples; i++)
+        {
+          sInt t = vm::xrFistp((xr)src[i] * (xr)crush1);
+          t = (sInt)((sU32)t * (sU32)crush2);
+          t = clamp(t, -0x7fff, 0x7fff) ^ crxor;
+          dest[i] = (sF32)((xr)t * (xr)3.0517578125e-05);
+        }
+        DEBUG_PLOT(this, dest, nsamples);
+        return;
+      default:
+        break;
+      }
+    }
     switch (mode)
     {
     case OFF:
@@ -2206,7 +2848,7 @@ private:
   inline sF32 overdrive(sF32 in)
   {
     // era <v1 (fr08): native x87 atan (fpatan), not the fastatan polynomial
-    // (syDistRenderMono @0x40ab88; DELTA.md delta -- fastatan is post-2000).
+    // (syDistRenderMono @0x40ab88; fastatan is post-2000).
     if (inst->old(DELTA_NATIVE_FPATAN))
       return v2_atanmul(in * gain1 + offs, gain2);
     return gain2 * fastatan(in * gain1 + offs);
@@ -2366,7 +3008,7 @@ struct V2Voice
 
   V2Instance *inst;
 
-  void init(V2Instance *instance)
+  void init(V2Instance *instance, sInt v)
   {
     for (sInt i=0; i < syVV2::NOSC; i++)
       osc[i].init(instance, i);
@@ -2375,7 +3017,7 @@ struct V2Voice
     for (sInt i=0; i < syVV2::NENV; i++)
       env[i].init(instance);
     for (sInt i=0; i < syVV2::NLFO; i++)
-      lfo[i].init(instance);
+      lfo[i].init(instance, v, i);
     dist.init(instance);
     dcf.init(instance);
     inst = instance;
@@ -2391,6 +3033,11 @@ struct V2Voice
 
 
     // volume ramping slope
+    // asm @0x808e08: ((out*(1/128)) - curvol) * fciframe in x87 registers, one
+    // m32 store. PC64 chop: a single xr chain (the float chain rounds per op).
+    if (inst->xr64())
+      volramp = (sF32)(((xr)env[0].out * (xr)0.0078125f - (xr)curvol) * (xr)inst->SRfciframe);
+    else
     volramp = (env[0].out / 128.0f - curvol) * inst->SRfciframe;
     DEBUG_PLOT_VAL(&curvol, curvol);
   }
@@ -2436,6 +3083,14 @@ struct V2Voice
       COVER("VOICE filter parallel");
       vcf[1].render(voice2, voice, nsamples);
       vcf[0].render(voice, voice, nsamples);
+      if (inst->xr64())
+      {
+        // asm @0x808e98: both products and the sum stay in x87 regs, one m32 store.
+        COVER("VOICE parallel xr"); XRCOV("VOICE parallel xr");
+        for (sInt i=0; i < nsamples; i++)
+          voice[i] = (sF32)((xr)voice2[i]*(xr)f2gain + (xr)voice[i]*(xr)f1gain);
+        break;
+      }
       for (sInt i=0; i < nsamples; i++)
         voice[i] = voice[i]*f1gain + voice2[i]*f2gain;
       break;
@@ -2448,7 +3103,7 @@ struct V2Voice
 
     // voice buffer -> dc filter -> voice buffer
     // era <v1 (fr08): syV2Render @0x40ad4d has NO per-voice DC filter (osc ->
-    // flt -> dist -> volramp); the post-voice dcf is post-2000. (DELTA.md)
+    // flt -> dist -> volramp); the post-voice dcf is post-2000.
     if (!inst->old(DELTA_NO_VOICE_DCF))
     {
       dcf.renderMono(voice, voice, nsamples);
@@ -2466,6 +3121,23 @@ struct V2Voice
         fprintf(stderr, "[vol] curvol=%.5f flt0.cfreq=%.5f flt0.res=%.4f flt1.cfreq=%.5f env2.out=%.4f env2.val=%.4f aenv.out=%.4f\n",
                 curvol, vcf[0].cfreq, vcf[0].res, vcf[1].cfreq, env[1].out, env[1].val, env[0].out); } }
 #endif
+    if (inst->xr64())
+    {
+      // asm @0x808f08: curvol lives in an x87 register across the whole loop
+      // (cv += volramp is never stored), out*lvol / out*rvol are added to the
+      // m32 dest and stored. 64-bit chop per op, float only at the stores.
+      xr cv = curvol;
+      const xr vr = volramp, lv = lvol, rv = rvol;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        xr out = (xr)voice[i] * cv;
+        cv = cv + vr;
+        dest[i].l = (sF32)(out * lv + (xr)dest[i].l);
+        dest[i].r = (sF32)(out * rv + (xr)dest[i].r);
+      }
+      curvol = (sF32)cv;
+      return;
+    }
     sF32 cv = curvol;
     for (sInt i=0; i < nsamples; i++)
     {
@@ -2488,9 +3160,22 @@ struct V2Voice
     keysync = (sInt)para->oscsync;
 
     // equal power panning
-    sF32 p = para->panning / 128.0f;
-    lvol = sqrtf(1.0f - p);
-    rvol = sqrtf(p);
+    // At PC64+chop render time the asm (werkkzeug1/ino syV2Set 0x1007790-0x10077a0:
+    // fld [esi]; fmul [1/128]; fld st0; fld1; fsubrp; fsqrt; fstp lvol; fsqrt; fstp rvol)
+    // keeps p and both roots in x87 registers. Found via muddle's ch5 (LFO2-to-panning
+    // modulation at render time).
+    if (inst->xr64())
+    {
+      xr p = (xr)para->panning * (xr)0.0078125f;
+      lvol = (sF32)vm::xrSqrt((xr)1 - p);
+      rvol = (sF32)vm::xrSqrt(p);
+    }
+    else
+    {
+      sF32 p = para->panning / 128.0f;
+      lvol = sqrtf(1.0f - p);
+      rvol = sqrtf(p);
+    }
 
     // filter balance for parallel
     sF32 x = (para->fltbal - 64.0f) / 64.0f;
@@ -2550,7 +3235,7 @@ struct V2Voice
     // osc/vcf/dist (reseeding noise to 0 in the old era) + zeros env.val/
     // curvol; that decorrelated every re-triggered noise voice from the 2000
     // (ch5: rel-rms ~1.41, the equal-power-uncorrelated signature). Collapse
-    // FULL->OSC (DELTA_KEYSYNC_OSC_ONLY). (DELTA.md)
+    // FULL->OSC (DELTA_KEYSYNC_OSC_ONLY).
     sInt ks = (inst->old(DELTA_KEYSYNC_OSC_ONLY) && keysync == SYNC_FULL)
             ? SYNC_OSC : keysync;
     switch (ks)
@@ -2638,6 +3323,29 @@ struct V2Boost
 
     COVER("BOOST set");
 
+    if (inst->xr64())
+    {
+      // asm syBoostSet @0x8091fc: everything in x87 regs (64-bit chop); only
+      // the five coefficients are chopped to m32.
+      COVER("BOOST set xr"); XRCOV("BOOST set xr");
+      const xr A = vm::xrPow2((xr)para->amount * (xr)0.0078125);
+      const xr Am1 = A - 1, Ap1 = (xr)1 + A;
+      const xr beta = vm::xrSqrt((A * A + 1) - Am1 * Am1);
+      const xr S = inst->SRfcBoostSin, C = inst->SRfcBoostCos;
+      const xr bs = beta * S;
+      const xr cAm1 = Am1 * C;
+      const xr cAp1 = Ap1 * C;
+      const xr ia0 = (xr)1 / ((bs + cAm1) + Ap1);
+      const xr t = Am1 - cAp1;
+      b1 = (sF32)(((t + t) * A) * ia0);
+      a1 = (sF32)(-(cAp1 + Am1 + (cAp1 + Am1)) * ia0);
+      a2 = (sF32)(((cAm1 + Ap1) - bs) * ia0);
+      const xr Aia0 = A * ia0;
+      b0 = (sF32)(((Ap1 - cAm1) + bs) * Aia0);
+      b2 = (sF32)(Aia0 * ((Ap1 - cAm1) - bs));
+      return;
+    }
+
     // A = 10^(dBgain/40), or a rough approximation anyway
     sF32 A = v2_exp2(para->amount / 128.0f);
 
@@ -2685,6 +3393,31 @@ struct V2Boost
     COVER("BOOST render");
 
     const sF32 dco = inst->old(DELTA_NO_DCOFFSET) ? 0.0f : fcdcoffset;
+
+    if (inst->xr64())
+    {
+      // asm syBoostProcChan @0x8092a1: x1/x2/y1/y2 live in x87 regs across the
+      // whole block (stored m32 at block end); y is stored chopped but the
+      // recurrence uses the unrounded value.
+      COVER("BOOST render xr"); XRCOV("BOOST render xr");
+      const xr xb0 = b0, xb1 = b1, xb2 = b2, xa1 = a1, xa2 = a2;
+      for (sInt ch=0; ch < 2; ch++)
+      {
+        xr xm1 = x1[ch], xm2 = x2[ch], ym1 = y1[ch], ym2 = y2[ch];
+        for (sInt i=0; i < nsamples; i++)
+        {
+          const sF32 xf = buf[i].ch[ch] + dco;
+          const xr x = xf;
+          const xr y = x * xb0 + ((xm1 * xb1 - ym1 * xa1) + (xm2 * xb2 - ym2 * xa2));
+          buf[i].ch[ch] = (sF32)y;
+          ym2 = ym1; ym1 = y;
+          xm2 = xm1; xm1 = x;
+        }
+        x1[ch] = (sF32)xm1; x2[ch] = (sF32)xm2;
+        y1[ch] = (sF32)ym1; y2[ch] = (sF32)ym2;
+      }
+      return;
+    }
 
     for (sInt ch=0; ch < 2; ch++)
     {
@@ -2785,6 +3518,14 @@ struct V2ModDel
     dboffs[0] = v2_fistp(para->llength * lenscale);
     dboffs[1] = v2_fistp(para->rlength * lenscale);
 
+    if (inst->xr64() && !global)
+    {
+      // asm syModDelSet @0x809338: pow2 chain * 1973915.5 * SRfclinfreq in x87 regs, chop fistp
+      XRCOV("moddel set xr");
+      mfreq = vm::xrFistp(vm::xrPow2((((xr)para->mrate * (xr)0.0078125f) - (xr)1) * (xr)10)
+                          * (xr)fcmdlfomul * (xr)inst->SRfclinfreq);
+    }
+    else
     mfreq = v2_fistp(calcfreq(para->mrate * 0.0078125f) * fcmdlfomul * inst->SRfclinfreq);
     mmaxoffs = v2_fistp(para->mdepth * 0.0078125f * 1023.0f);
     mphase = 2u * (sU32)v2_fistp((para->mphase - 64.0f) * 0.0078125f * fc32bit);
@@ -2811,6 +3552,22 @@ struct V2ModDel
 
     COVER("MODDEL aux->main");
 
+    if (inst->xr64())
+    {
+      // asm @0x8094a5: dry = 0, out stays in the x87 stack and is added to the
+      // m32 dest in-register (one rounding).
+      XRCOV("moddel aux2main xr");
+      for (sInt i=0; i < nsamples; i++)
+      {
+        xr oL, oR;
+        sF32 in = inst->aux2buf[i];
+        processSampleXr(in, in, (xr)0, oL, oR);
+        dest[i].l = (sF32)(oL + (xr)dest[i].l);
+        dest[i].r = (sF32)(oR + (xr)dest[i].r);
+      }
+      return;
+    }
+
     for (sInt i=0; i < nsamples; i++)
     {
       StereoSample x;
@@ -2834,14 +3591,59 @@ struct V2ModDel
     // era <v1 (fr08): the 2000 chorus render @0x40b268 feeds the channel buffer
     // straight in (fld [esi]/[esi+4]) with NO denormal bias; 2004 adds
     // fcdcoffset. Through the feedback comb this accumulates, so it must be
-    // gated for the matched A/B. (DELTA.md delta 6, channel level.)
+    // gated for the matched A/B.
     const sF32 dco = inst->old(DELTA_NO_DCOFFSET) ? 0.0f : fcdcoffset;
     sF32 dry = dryout;
+    if (inst->xr64())
+    {
+      // asm @0x8094e5 (v5: no dc bias); out stays in regs, m32 store.
+      XRCOV("moddel/chorus chan xr");
+      for (sInt i=0; i < nsamples; i++)
+      {
+        xr oL, oR;
+        processSampleXr(chanbuf[i].l, chanbuf[i].r, (xr)dry, oL, oR);
+        chanbuf[i].l = (sF32)oL;
+        chanbuf[i].r = (sF32)oR;
+      }
+      return;
+    }
     for (sInt i=0; i < nsamples; i++)
       processSample(&chanbuf[i], chanbuf[i].l + dco, chanbuf[i].r + dco, dry);
   }
 
 private:
+  // asm syModDelProcessSample @0x8093d4: the interpolated tap, the wet/dry sum and
+  // the feedback sum all stay in x87 regs (64-bit chop); only the delay-line store
+  // is an m32 store. Right channel first (it carries the extra `dec ebx`).
+  inline xr processChanSampleXr(sF32 in, sInt ch, xr dry, xr &out)
+  {
+    sU32 counter = mcnt + (ch ? mphase : 0);
+    counter = (counter < 0x80000000u) ? counter*2 : 0xffffffffu - counter*2;
+    sU64 offs32_32 = (sU64)counter * mmaxoffs;
+    sU32 offs_int = sU32(offs32_32 >> 32) + dboffs[ch];
+    sU32 idx = dbptr - offs_int - (ch ? 1u : 0u);
+    sF32 *delaybuf = db[ch];
+    const xr omx = (xr)1 - (xr)utof23((sU32)(offs32_32 & 0xffffffffu));
+    xr in1 = delaybuf[idx & dbufmask];
+    xr in2 = delaybuf[(idx + 1) & dbufmask];
+    xr delayed = in1 + omx * (in2 - in1);
+    xr xin = in;
+    xr dl_wet = delayed * (xr)wetout;
+    xr in_dry = xin * dry;
+    xr dl_fb = delayed * (xr)fbval;
+    out = dl_wet + in_dry;
+    delaybuf[dbptr] = (sF32)(xin + dl_fb);
+    return out;
+  }
+
+  inline void processSampleXr(sF32 l, sF32 r, xr dry, xr &outL, xr &outR)
+  {
+    processChanSampleXr(r, 1, dry, outR);
+    processChanSampleXr(l, 0, dry, outL);
+    mcnt += mfreq;
+    dbptr = (dbptr + 1) & dbufmask;
+  }
+
   inline sF32 processChanSample(sF32 in, sInt ch, sF32 dry)
   {
     // modulation is a triangle wave
@@ -3007,6 +3809,23 @@ struct V2Comp
       reset();
     }
 
+    if (inst->xr64() && !global)
+    {
+      // asm syCompSet @0x809527 under the render CW: dblen via chop fistp; the
+      // threshold/outgain/attack/release chains stay in x87 regs (m32 stores).
+      COVER("COMP set xr"); XRCOV("COMP set xr");
+      dblen = (sU32)vm::xrFistp((xr)para->lookahead * (xr)inst->SRfcsamplesperms);
+      xr th = vm::xrPow2((((xr)para->threshold * (xr)0.0078125f) - (xr)1) * (xr)10);
+      th = th + th; th = th + th; th = th + th;
+      invol = (sF32)((xr)1 / th);
+      if (para->autogain != 0.0f) th = 1;
+      outvol = (sF32)(th * vm::xrPow2(((xr)para->outgain - (xr)64.0f) * (xr)0.0625f));
+      ratio = para->ratio / 128.0f;
+      attack  = (sF32)vm::xrPow2(((xr)para->attack  * (xr)0.0078125f) * (xr)-12.0f);
+      release = (sF32)vm::xrPow2(((xr)para->release * (xr)0.0078125f) * (xr)-16.0f);
+      return;
+    }
+
     // @@@BUG: original V2 code uses "fcsamplesperms" here which is
     // hard-coded to 44.1kHz
     // asm syCompSet stores dblen via fistp (round-to-nearest); the port truncated.
@@ -3061,6 +3880,11 @@ struct V2Comp
 
     // Step 1: level detect (fills LD buffers)
     StereoSample *levels = inst->levelbuf;
+    if (inst->xr64())
+    {
+      renderXr(buf, nsamples);
+      return;
+    }
     switch (mode & (MODE_BIT_RMS | MODE_BIT_STEREO))
     {
     case MODE_BIT_PEAK | MODE_BIT_MONO:
@@ -3120,7 +3944,22 @@ struct V2Comp
         // determine dest gain
         sF32 dgain = 1.0f;
         sF32 lvl = levels[i].ch[ch];
+        // asm (syCompProcChannel, synth.asm:2834): `cmp eax,3f800000h; jae
+        // .docomp` on the level's BIT PATTERN (unsigned), so any NaN (e.g. the
+        // sqrtf of a slightly negative RMS accumulator under x87 chop) takes the
+        // compress branch and propagates. `lvl >= 1.0f` is false for NaN. The
+        // year-2000 build (fr08, v0) uses a signed js form instead; keep the
+        // float compare there.
+        // (No era accessor fits: every version test goes through a V2Delta row,
+        // and this form has none -- it differs only between v0 and the rest, so
+        // the format-version baseline is read directly. base < 0 = auto/modern
+        // = the 2004 form.)
+#if BUG_V2_COMP_NAN_LEVEL
+        sU32 lvlbits; memcpy(&lvlbits, &lvl, 4);
+        if (inst->era.base == 0 ? (lvl >= 1.0f) : (lvlbits >= 0x3f800000u))
+#else
         if (lvl >= 1.0f)
+#endif
           dgain = 1.0f / (1.0f + ratio * (lvl - 1.0f));
 
         // and compress
@@ -3135,6 +3974,110 @@ struct V2Comp
   }
   
 private:
+  // RENDERFPU_PC64_CHOP compressor: asm syCompLD* @0x80960e/0x809664/0x8096ad/
+  // 0x809725 and syCompProcChannel @0x80978b. v5 has no dc bias. Peak detectors
+  // are single-op chains with m32 stores (identical to the float path); the RMS
+  // accumulators and the gain smoother live in x87 registers for the whole block.
+  void renderXr(StereoSample *buf, sInt nsamples)
+  {
+    StereoSample *levels = inst->levelbuf;
+    const xr iv = invol;
+    switch (mode & (MODE_BIT_RMS | MODE_BIT_STEREO))
+    {
+    case MODE_BIT_PEAK | MODE_BIT_MONO: XRCOV("comp xr PEAK | MONO");
+      for (sInt i=0; i < nsamples; i++)
+      {
+        sF32 m = (sF32)(((xr)buf[i].l + (xr)buf[i].r) * (xr)0.5f);
+        peakval[0] = peakxr(peakval[0], m);
+        levels[i].l = levels[i].r = (sF32)((xr)peakval[0] * iv);
+      }
+      break;
+    case MODE_BIT_RMS | MODE_BIT_MONO: XRCOV("comp xr RMS | MONO");
+      {
+        xr acc = rmsval[0];
+        for (sInt i=0; i < nsamples; i++)
+        {
+          acc = acc - (xr)rmsbuf[rmscnt].ch[0];
+          xr in = ((xr)buf[i].l + (xr)buf[i].r) * (xr)0.5f;
+          xr sq = in * in;
+          acc = acc + sq;
+          rmsbuf[rmscnt].ch[0] = (sF32)sq;
+          levels[i].l = levels[i].r = (sF32)(vm::xrSqrt(acc) * (xr)fcrms8192 * iv);
+          rmscnt = (rmscnt + 1) & (RMSLEN - 1);
+        }
+        rmsval[0] = (sF32)acc;
+      }
+      break;
+    case MODE_BIT_PEAK | MODE_BIT_STEREO: XRCOV("comp xr PEAK | STEREO");
+      for (sInt i=0; i < nsamples; i++)
+      {
+        peakval[0] = peakxr(peakval[0], buf[i].l);
+        peakval[1] = peakxr(peakval[1], buf[i].r);
+        levels[i].r = (sF32)((xr)peakval[1] * iv);
+        levels[i].l = (sF32)((xr)peakval[0] * iv);
+      }
+      break;
+    case MODE_BIT_RMS | MODE_BIT_STEREO: XRCOV("comp xr RMS | STEREO");
+      {
+        xr a0 = rmsval[0], a1 = rmsval[1];
+        for (sInt i=0; i < nsamples; i++)
+        {
+          a0 = a0 - (xr)rmsbuf[rmscnt].ch[0];
+          a1 = a1 - (xr)rmsbuf[rmscnt].ch[1];
+          xr s0 = (xr)buf[i].l * (xr)buf[i].l;
+          a0 = a0 + s0;
+          rmsbuf[rmscnt].ch[0] = (sF32)s0;
+          levels[i].l = (sF32)(vm::xrSqrt(a0) * (xr)fcrms8192 * iv);
+          xr s1 = (xr)buf[i].r * (xr)buf[i].r;
+          a1 = a1 + s1;
+          rmsbuf[rmscnt].ch[1] = (sF32)s1;
+          levels[i].r = (sF32)(vm::xrSqrt(a1) * (xr)fcrms8192 * iv);
+          rmscnt = (rmscnt + 1) & (RMSLEN - 1);
+        }
+        rmsval[0] = (sF32)a0; rmsval[1] = (sF32)a1;
+      }
+      break;
+    }
+
+    // Step 2 (asm @0x80978b): gain smoother in a register across the block.
+    for (sInt ch=0; ch < 2; ch++)
+    {
+      xr gain = curgain[ch];
+      sU32 dbind = dbcnt;
+      const xr ov = outvol, rt = ratio;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        const sF32 gainf = (sF32)gain;                       // fst [0x8c4f04]
+        xr v = (xr)dbuf[dbind].ch[ch];
+        dbuf[dbind].ch[ch] = (sF32)((xr)buf[i].ch[ch] * iv);
+        v = v * ov;
+        if (++dbind > dblen) dbind = 0;
+        xr dgain;
+        sF32 lvl = levels[i].ch[ch];
+        sU32 lvlbits; memcpy(&lvlbits, &lvl, 4);
+        if (lvlbits >= 0x3f800000u)
+          dgain = (xr)1 / ((xr)1 + (((xr)lvl - (xr)1) * rt));
+        else
+          dgain = 1;
+        const sF32 dgf = (sF32)dgain;                        // fst [0x8c4f08]
+        sU32 db, gb; memcpy(&db, &dgf, 4); memcpy(&gb, &gainf, 4);
+        const xr coef = (db < gb) ? (xr)attack : (xr)release;
+        gain = gain + coef * (dgain - gain);
+        buf[i].ch[ch] = (sF32)(v * gain);
+      }
+      curgain[ch] = (sF32)gain;
+      if (ch == 1) dbcnt = dbind;
+    }
+  }
+
+  static inline sF32 peakxr(sF32 pk, sF32 in)
+  {
+    sF32 fall = (sF32)((xr)pk * (xr)fccpdfalloff);
+    sU32 ab, fb; sF32 a = fabsf(in);
+    memcpy(&ab, &a, 4); memcpy(&fb, &fall, 4);
+    return (ab > fb) ? a : fall;
+  }
+
   // level detection variants
   inline sF32 doPeak(sF32 in, sInt ch, sF32 dco)
   {
@@ -3262,7 +4205,7 @@ struct V2Reverb
     // rounds the quotient to 24 bits first (round-then-square), giving e one ULP
     // lower, which flips the near-tie comb feedback gain gainc[2]
     // (3f6a7efb -> 3f6a7efc) and seeds the reverb-tail residual. Reproduce the
-    // 2000 by computing the quotient+square in double, no SRfclinfreq. (DELTA.md)
+    // 2000 by computing the quotient+square in double, no SRfclinfreq.
     sF32 e;
     // PC24_NEAREST is traced at 44100 Hz only; elsewhere default math.
     const bool fullprec = inst->old(DELTA_RVB_E_FULLPREC) &&
@@ -3270,14 +4213,11 @@ struct V2Reverb
                             inst->SRsamplerate == 44100);
     if (fullprec)
     {
-      // The build/render runs x87 at PC=24 (-mpc32), but the 2000 reverb set
-      // ran at the default PC=64, so the 64/(revtime+1) quotient is kept
-      // full-precision and squared (square-exact-quotient). Temporarily raise
-      // PC to 64 so GCC keeps the quotient in the register at full precision
-      // through the square. (round-then-square at PC=24 is one ULP low.)
-      // Portable: same structure in double (53-bit core vs the x87's 64-bit
-      // -- can differ only at razor ties, same stance as every v2math
-      // kernel): full-precision quotient, squared, rounded ONCE to float.
+      // Old row: the 64/(revtime+1) quotient is kept at full precision through
+      // the square (the oracle harness computed it at PC=64); rounding the
+      // quotient to float first is one ULP low. Done in double (53-bit against
+      // the x87's 64-bit, which can differ only at ties): full-precision
+      // quotient, squared, rounded once to float.
       sF32 rt1 = para->revtime + 1.0f; // (exact: revtime int + 1)
       double q = 64.0 / (double)rt1;
       e = (sF32)(q * q);
@@ -3306,12 +4246,14 @@ struct V2Reverb
         }
         if (V2Instance::hostIdx(para->vol, i))     gainin = bits2float(t->rvGainin[i]);
         if (V2Instance::hostIdx(para->highcut, i)) damp   = bits2float(t->rvDamp[i]);
-        // Only PC24_DOWN's lowcut differs from default math (its SRfclinfreq
-        // is 0x3f7fffff, not 1.0, so its entries differ from default math). The
-        // PC53_NEAREST table is bit-identical to the default computation, and
-        // PC53_CHOP's is untraced (zeros; that variant has no low-cut stage),
-        // so neither is applied.
-        if (t == &hostfpu::kPc24Down && V2Instance::hostIdx(para->lowcut, i))
+        // The traced rvLowcut of all four v5 tables (PC24_DOWN, PC53_NEAREST,
+        // PC53_CHOP_V5, PC53_CHOP_LIN) equals lin*sqr(sqr(lowcut/128)) with that
+        // table's SRfclinfreq (0x3f7fffff for the chop/down ones, 1.0 for nearest),
+        // so this override is a no-op safeguard, applied for PC24_DOWN and
+        // PC53_CHOP_LIN only. PC53_CHOP (pre-v5) has no low-cut stage: its rvLowcut
+        // is untraced (zeros) and must not be applied.
+        if ((t == &hostfpu::kPc24Down || t == &hostfpu::kPc53ChopLin) &&
+            V2Instance::hostIdx(para->lowcut, i))
           lowcut = bits2float(t->rvLowcut[i]);
       }
   }
@@ -3321,6 +4263,50 @@ struct V2Reverb
     const sF32 *inbuf = inst->aux1buf;
 
     COVER("RVB render");
+
+    if (inst->xr64() && !inst->old(DELTA_NO_RVB_LOWCUT))
+    {
+      // asm syReverbRender @0x80991f (v5: no dc bias). comb lp, cur, dz, the
+      // high-pass state and the output all stay in x87 regs (64-bit chop); only
+      // the delay-line / state stores are m32. The block ends with an fnstsw
+      // underflow check that wipes the reverb state (denormal protection).
+      XRCOV("reverb xr");
+      vm::x87ClearEx();
+      const xr dmp = damp, lc = lowcut, gi = gainin;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        const xr in = (xr)inbuf[i] * gi;
+        for (sInt ch=0; ch < 2; ch++)
+        {
+          xr cur = 0;
+          for (sInt j=0; j < 4; j++)
+          {
+            xr dv = (xr)combd[ch][j].fetch() * (xr)gainc[j];
+            xr nv = (j & 1) ? (dv - in) : (dv + in);
+            xr lp = ((nv - (xr)combl[ch][j]) * dmp) + (xr)combl[ch][j];
+            combl[ch][j] = (sF32)lp;
+            combd[ch][j].feed((sF32)lp);
+            cur = (j == 0) ? lp : (cur + lp);
+          }
+          for (sInt j=0; j < 2; j++)
+          {
+            xr dv = alld[ch][j].fetch();
+            xr dz = cur + dv * (xr)gaina[j];
+            alld[ch][j].feed((sF32)dz);
+            cur = dv - dz * (xr)gaina[j];
+          }
+          xr h = (xr)hpf[ch] + (cur - (xr)hpf[ch]) * lc;
+          hpf[ch] = (sF32)h;
+          dest[i].ch[ch] = (sF32)((cur - h) + (xr)dest[i].ch[ch]);
+        }
+      }
+      if (vm::x87Status() & 0x10)
+      {
+        XRCOV("reverb xr underflow reset");
+        reset();
+      }
+      return;
+    }
 
     for (sInt i=0; i < nsamples; i++)
     {
@@ -3361,7 +4347,7 @@ struct V2Reverb
         // outputs `dest += cur` with NO low-cut high-pass stage (the lowcut
         // param/stage is v4-added per sounddef.h). fr08's canonicalized lowcut
         // param is nonzero, so the hpf would be an EXTRA high-pass not in the
-        // period binary -- it diverges the reverb tail. (DELTA.md)
+        // period binary -- it diverges the reverb tail.
         if (inst->old(DELTA_NO_RVB_LOWCUT))
           dest[i].ch[ch] += cur;
         else
@@ -3459,6 +4445,15 @@ struct V2Chan
     // 1 ULP off for some volumes, seeding the aux sends (reverb input).
     a1gain = (para->aux1 / 128.0f) * fcgainh * chgain;
     a2gain = (para->aux2 / 128.0f) * fcgainh * chgain;
+    if (inst->xr64())
+    {
+      // asm syChanSet @0x809bbc: `fst` keeps the UNROUNDED chgain on the stack and
+      // the aux gains multiply by that, not by the m32 copy.
+      const xr cg = ((xr)para->chanvol * (xr)0.0078125f) * (xr)fcgain;
+      chgain = (sF32)cg;
+      a1gain = (sF32)((((xr)para->aux1 * (xr)0.0078125f) * (xr)fcgainh) * cg);
+      a2gain = (sF32)((((xr)para->aux2 * (xr)0.0078125f) * (xr)fcgainh) * cg);
+    }
     fxr = (sInt)para->fxroute;
     dist.set(&para->dist);
     chorus.set(&para->chorus);
@@ -3489,7 +4484,7 @@ struct V2Chan
     // dcf1/dcf2 DC filters are gated SEPARATELY: the v5 syChanProcess
     // (genthree _viruz2a.asm == candytron binary) is comp -> boost ->
     // dist/chorus with NO DC filter stage; dcf1/dcf2 are 2004/v6 additions
-    // (DELTA_NO_CHAN_DCF, proven by the candytron oracle). (DELTA.md)
+    // (DELTA_NO_CHAN_DCF, proven by the candytron oracle).
     const bool nochain = inst->old(DELTA_NO_COMP_BOOST);
     const bool nodcf   = inst->old(DELTA_NO_CHAN_DCF);
     if (!nochain)
@@ -3544,6 +4539,17 @@ struct V2Chan
       }
       pk *= chgain;
       if (pk > inst->chanPeak[chanIndex]) inst->chanPeak[chanIndex] = pk;
+
+      if (inst->chanScopeCb)
+      {
+        StereoSample *dst = inst->chanScopeBuf[chanIndex];
+        for (sInt i = 0; i < nsamples; i++)
+        {
+          dst[i].l = chan[i].l * chgain;
+          dst[i].r = chan[i].r * chgain;
+        }
+        inst->chanScopeActiveMask |= (1u << chanIndex);
+      }
     }
 
     // Muted channels render fully (above) but feed NO output bus -- not the main
@@ -3561,18 +4567,34 @@ struct V2Chan
       accumulate(inst->auxbbuf, chan, nsamples, absnd);
 
       // Channel buffer to mix buffer (stereo)
-      accumulate(inst->mixbuf, chan, nsamples, chgain);
+      accumulate(inst->mixbuf, chan, nsamples, chgain, false);
     }
 
     DEBUG_PLOT_STEREO(this, chan, nsamples);
   }
 
 private:
-  void accumulate(StereoSample *dest, const StereoSample *src, sInt nsamples, sF32 gain)
+  // skipZero: the engines skip the mono aux1/aux2 loops (accumulateMonoMix) on a zero gain word
+  // (`mov eax,[ebp+4]; or eax,eax; je`, fr-044 loops 0x804faa/0x804fca, branches 0x804fa0/0x804fc6;
+  // the AuxA/AuxB skips of the stereo accumulate exist only in the public synth.asm) but the main-mix add (@0x804fec: fld src; fmul gain; fadd dest;
+  // fstp dest) is unconditional, so a NaN/Inf channel still reaches the mix as NaN*0 = NaN.
+  void accumulate(StereoSample *dest, const StereoSample *src, sInt nsamples, sF32 gain, bool skipZero = true)
   {
-    if (gain == 0.0f)
+    if (skipZero && gain == 0.0f)
       return;
 
+    if (inst->xr64())
+    {
+      // asm @0x809ccf: fld src; fmul gain; fadd dest; fstp dest -- the product
+      // stays in a 64-bit chop register until the m32 store.
+      const xr g = gain;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        dest[i].l = (sF32)((xr)src[i].l * g + (xr)dest[i].l);
+        dest[i].r = (sF32)((xr)src[i].r * g + (xr)dest[i].r);
+      }
+      return;
+    }
     for (sInt i=0; i < nsamples; i++)
     {
       dest[i].l += gain * src[i].l;
@@ -3585,6 +4607,14 @@ private:
     if (gain == 0.0f)
       return;
 
+    if (inst->xr64())
+    {
+      // asm @0x809c92: (l+r)*gain + dest, all in registers, one m32 store
+      const xr g = gain;
+      for (sInt i=0; i < nsamples; i++)
+        dest[i] = (sF32)(((xr)src[i].l + (xr)src[i].r) * g + (xr)dest[i]);
+      return;
+    }
     for (sInt i=0; i < nsamples; i++)
       dest[i] += gain * (src[i].l + src[i].r);
   }
@@ -3625,7 +4655,7 @@ struct syWRonan
   sU8 mem[64*1024]; // "that should be enough" --synth.asm. :)
 };
 
-#if V2_RONAN // ronan.cpp (speech synth), independent compile flag (design D5)
+#if V2_RONAN // ronan.cpp (speech synth), independent compile flag
 
 extern "C"
 {
@@ -3636,6 +4666,11 @@ extern "C"
   void __stdcall ronanCBSetCtl(syWRonan *pthis, sU32 ctl, sU32 val);
   void __stdcall ronanCBProcess(syWRonan *pthis, sF32 *buf, sU32 len);
   void __stdcall ronanCBSetSR(syWRonan *pthis, sInt samplerate);
+  void __stdcall ronanCBSetHostFpu(syWRonan *pthis, sInt mode);
+  void __stdcall ronanCBSetShape(syWRonan *pthis, sInt shape);
+  void __stdcall ronanCBSetLightReset(syWRonan *pthis, sInt light);
+  void __stdcall ronanCBSetFistPow(syWRonan *pthis, sInt fist);
+  void __stdcall ronanCBSetRenderMode(syWRonan *pthis, sInt xr);
 }
 
 #else
@@ -3647,6 +4682,11 @@ static inline void ronanCBNoteOff(syWRonan *) {}
 static inline void ronanCBSetCtl(syWRonan *, sU32, sU32) {}
 static inline void ronanCBProcess(syWRonan *, sF32 *, sU32) {}
 static inline void ronanCBSetSR(syWRonan *, sInt) {}
+static inline void ronanCBSetHostFpu(syWRonan *, sInt) {}
+static inline void ronanCBSetShape(syWRonan *, sInt) {}
+static inline void ronanCBSetLightReset(syWRonan *, sInt) {}
+static inline void ronanCBSetFistPow(syWRonan *, sInt) {}
+static inline void ronanCBSetRenderMode(syWRonan *, sInt) {}
 
 extern "C" void __stdcall synthSetLyrics(void *, const char **) {}
 
@@ -3703,6 +4743,7 @@ struct V2Synth
   // voice-allocation tap (V2_STEAL env): mirror the oracle's [binS] tap so the
   // portable's chanmap alloc/free/steal events can be diffed against candytron.
   sU32 dbgsmpl;
+#ifndef NDEBUG
   void pollSteal(const char *tag)
   {
     static int on = -1;
@@ -3716,6 +4757,9 @@ struct V2Synth
       prev[v]=chanmap[v];
     }
   }
+#else
+  void pollSteal(const char *) {}
+#endif
 
   V2ChanInfo chans[CHANS];
   syVV2 voicesv[POLY];
@@ -3753,6 +4797,15 @@ struct V2Synth
 
   syWRonan ronan;
 
+  // Ronan's three per-instance era settings: the CC4 reset flavor, the pow build
+  // and the render-time arithmetic. Call after the era (or its renderFpu) is set.
+  void syncRonan()
+  {
+    ronanCBSetLightReset(&ronan, !instance.old(DELTA_RONAN_MEMSET_RESET));
+    ronanCBSetFistPow(&ronan, !instance.old(DELTA_RONAN_POW_FIST));
+    ronanCBSetRenderMode(&ronan, instance.xr64());
+  }
+
   void init(const void *patchmap, sInt samplerate)
   {
     // Ahem, so this is somewhat dubious, but we don't use
@@ -3770,7 +4823,6 @@ struct V2Synth
     // synthSetSourceVersion / synthSetEra AFTER synthInit (mirrors the
     // synthSetGlobals call order in the player).
     instance.era = Era::v(V2Instance::SRCVER_MODERN);
-    instance.rng.init(1);     // glibc-compatible deterministic stream
     instance.userSeed = 0;    // player seed knob (synthSetSeed)
 
     // set sampling rate
@@ -3785,7 +4837,7 @@ struct V2Synth
     for (sInt i=0; i < POLY; i++)
     {
       chanmap[i] = -1;
-      voicesw[i].init(&instance);
+      voicesw[i].init(&instance, i);
     }
 
     // init channels
@@ -3799,6 +4851,8 @@ struct V2Synth
     reverb.init(&instance);
     delay.init(&instance, maindelbuf[0], maindelbuf[1], COUNTOF(maindelbuf[0]));
     ronanCBInit(&ronan);
+    syncRonan();
+    instance.bwSpeech.init();
     compr.init(&instance);
     dcf.init(&instance);
 
@@ -3895,6 +4949,8 @@ struct V2Synth
         buf2 += nread;
       }
 
+      emitChanScope(instance.SRcFrameSize - tickd, nread);
+
       todo -= nread;
       tickd -= nread;
       dbgsmpl += nread;
@@ -3922,6 +4978,8 @@ struct V2Synth
           COVER("MIDI note on");
           if (chan == CHANS-1)
             ronanCBNoteOn(&ronan);
+          if (chan == CHANS-1 && instance.era.ronanShape == RONAN_SHAPE_BRULLWURFEL)
+            instance.bwSpeech.noteOn();
 
           // calculate current polyphony for this channel
           const V2Sound *sound = getpatch(chans[chan].pgm);
@@ -3929,8 +4987,7 @@ struct V2Synth
           // voices, the 2002/2003 builds 32, the 2004 asm 64. When a dense
           // song saturates the period pool, the original STEALS where a
           // 64-voice scan would open a fresh voice -- allocation choices
-          // diverge (proven by the flybye 66.42s alloc-trace hunt,
-          // flybye-extraction/NOTES.md).
+          // diverge (first seen at flybye 66.42 s).
           const sInt pool = instance.voicePool();
           sInt npoly = 0;
           for (sInt i=0; i < pool; i++)
@@ -4029,6 +5086,8 @@ struct V2Synth
         COVER("MIDI note off");
         if (chan == CHANS-1)
           ronanCBNoteOff(&ronan);
+        if (chan == CHANS-1 && instance.era.ronanShape == RONAN_SHAPE_BRULLWURFEL)
+          instance.bwSpeech.noteOff();
 
         for (sInt i=0; i < POLY; i++)
         {
@@ -4067,6 +5126,8 @@ struct V2Synth
             if (chan == CHANS-1)
             {
               ronanCBSetCtl(&ronan, ctrl, val);
+              if (instance.era.ronanShape == RONAN_SHAPE_BRULLWURFEL)
+                instance.bwSpeech.setCtl(ctrl, val);
               // era <v6 ("FAKE 2: Lowcut!"): CC6 on the speech channel ALSO
               // drives the master high-cut, on top of storing the controller.
               // fr08 @0x40bded + candytron/RG2 _viruz2a.asm; 2004 removed it.
@@ -4086,7 +5147,7 @@ struct V2Synth
               if (chanmap[i] != chan)
                 continue;
 
-              voicesw[i].init(&instance);
+              voicesw[i].init(&instance, i);
               chanmap[i] = -1;
             }
           }
@@ -4119,7 +5180,6 @@ struct V2Synth
           // by fr08 @190.12s: pgm2 on ch1 resets ctl7 109->127 in the 2000,
           // feeding a ctl7->chanvol channel mod => chgain delta => constant
           // DC offset in the mix from the next ch1 note-on (192.086 s).
-          // (DELTA.md)
           // did the program actually change? (era <v1: no such check)
           if (instance.old(DELTA_PGMCHANGE_V0) || chans[chan].pgm != pgm)
           {
@@ -4218,6 +5278,12 @@ private:
   {
     sF32 in = 0.0f;
 
+    // era (DELTA_NO_MODSRC_NOTE): builds without the Note source run
+    // `cmp al,8; jae X; X: and al,3; table[al]`, so sources 8..15 alias
+    // AmpEG, EG2, LFO1, LFO2 by (src & 3). Same table as cases 8..11 below.
+    if (source >= 8 && instance.old(DELTA_NO_MODSRC_NOTE))
+      source = 8 + (source & 3);
+
     switch (source)
     {
     case 0: // velocity
@@ -4275,6 +5341,14 @@ private:
       if (mod->dest >= COUNTOF(patch->voice))
         continue;
 
+      if (instance.xr64())
+      {
+        // asm @0x8090be: src*scale + param stay in x87 regs, one chopped m32 store.
+        COVER("MOD voice xr"); XRCOV("MOD voice xr");
+        xr scale = ((xr)mod->val - (xr)64) * (xr)0.0078125 * (xr)2;
+        vparaf[mod->dest] = clamp((sF32)((xr)vparaf[mod->dest] + scale*(xr)getmodsource(voice, chan, mod->source)), 0.0f, 128.0f);
+        continue;
+      }
       sF32 scale = (mod->val - 64.0f) / 64.0f;
       vparaf[mod->dest] = clamp(vparaf[mod->dest] + scale*getmodsource(voice, chan, mod->source), 0.0f, 128.0f);
     }
@@ -4299,6 +5373,19 @@ private:
           fprintf(stderr,"    mod%d src=%d val=%d dest=%d\n", i, m->source, m->val, m->dest); }
       } }
 #endif
+  }
+
+  // Channel mod-matrix source. Old builds (through v5; same row as the src>=8
+  // skip, DELTA_CHANMOD_NO_VOICE_SRC) run the channel loop with ebp = the
+  // CHANNEL struct, so source 0 ("velocity") is `fld [ebp+4]` = the channel's
+  // a1gain, not a voice velocity (fr-027 @0x40eb03, candytron @0x41f739; the
+  // voice loop uses the same encoding with ebp = voice). The v6 asm
+  // (synth.asm storeChanValues) points ebp at the voice and reads syWV2.velo.
+  sF32 chanModSource(const V2Voice *voice, sInt chan, const V2Chan *cwork, sInt source) const
+  {
+    if (source == 0 && instance.old(DELTA_CHANMOD_NO_VOICE_SRC))
+      return cwork->a1gain;
+    return getmodsource(voice, chan, source);
   }
 
   void storeChanValues(sInt chan)
@@ -4339,8 +5426,15 @@ private:
       if (dest < 0 || dest >= COUNTOF(patch->chan))
         continue;
 
+      if (instance.xr64())
+      {
+        COVER("MOD chan xr"); XRCOV("MOD chan xr");
+        xr scale = ((xr)mod->val - (xr)64) * (xr)0.0078125 * (xr)2;
+        cparaf[dest] = clamp((sF32)((xr)cparaf[dest] + scale*(xr)chanModSource(voice, chan, cwork, mod->source)), 0.0f, 128.0f);
+        continue;
+      }
       sF32 scale = (mod->val - 64.0f) / 64.0f;
-      cparaf[dest] = clamp(cparaf[dest] + scale*getmodsource(voice, chan, mod->source), 0.0f, 128.0f);
+      cparaf[dest] = clamp(cparaf[dest] + scale*chanModSource(voice, chan, cwork, mod->source), 0.0f, 128.0f);
     }
 
 #ifndef NDEBUG
@@ -4384,7 +5478,7 @@ private:
         // tick after noteon still sees gain 0 -> the note's first frame is
         // SILENT in the 2000 binary (proven by the C1 tick log: out=0 st=1
         // at tick#1, out=2*a*g at tick#2). Modern order made it ramp one
-        // frame early -- this was the residual voice-level delta. (DELTA.md)
+        // frame early -- this was the residual voice-level delta.
         voicesw[i].tick();
         if (voicesw[i].env[0].state == V2Env::OFF)
         {
@@ -4408,6 +5502,8 @@ private:
       storeChanValues(i);
 
     ronanCBTick(&ronan);
+    if (instance.era.ronanShape == RONAN_SHAPE_BRULLWURFEL)
+      instance.bwSpeech.tick();
     tickd = instance.SRcFrameSize;
     renderFrame(instance.SRcFrameSize);
 
@@ -4433,7 +5529,7 @@ private:
   // @0x40b95c runs this when the control-frame counter hits 0 (the TRAILING
   // edge of the render that filled the frame), then renders the frame's samples
   // in sub-frame chunks @0x40ba10. Splitting control-tick from render is what
-  // makes the period sub-frame timing exact (see renderSubFrame). (DELTA.md)
+  // makes the period sub-frame timing exact (see renderSubFrame).
   void controlTick()
   {
     for (sInt i=0; i < POLY; i++)
@@ -4441,7 +5537,7 @@ private:
       if (chanmap[i] < 0)
         continue;
       // eraV0 order: TICK (env/lfo/volramp) then SET (modmatrix), so a tick
-      // steps with the previous frame's params (DELTA.md TICK-before-SET).
+      // steps with the previous frame's params.
       voicesw[i].tick();
       if (voicesw[i].env[0].state == V2Env::OFF)
       {
@@ -4455,6 +5551,8 @@ private:
       storeChanValues(i);
 
     ronanCBTick(&ronan);
+    if (instance.era.ronanShape == RONAN_SHAPE_BRULLWURFEL)
+      instance.bwSpeech.tick();
   }
 
   // era <v1 sub-frame render: render `todo` samples to buf in chunks that never
@@ -4497,6 +5595,8 @@ private:
         buf += chunk; buf2 += chunk;
       }
 
+      emitChanScope(0, chunk);
+
       todo -= chunk;
       subRemain -= chunk;
     }
@@ -4510,9 +5610,22 @@ private:
     }
   }
 
+  void emitChanScope(sInt offset, sInt nread)
+  {
+    if (!instance.chanScopeCb || nread <= 0)
+      return;
+    const float *ptrs[CHANS];
+    for (sInt ch = 0; ch < CHANS; ch++)
+      ptrs[ch] = ((instance.chanScopeActiveMask >> ch) & 1u)
+               ? &instance.chanScopeBuf[ch][offset].l
+               : nullptr;
+    instance.chanScopeCb(instance.chanScopeUser, ptrs, (uint32_t)nread);
+  }
+
   void renderFrame(sInt nsamples)
   {
     // (eraV0 sub-frame path passes a partial count; modern passes SRcFrameSize)
+    instance.chanScopeActiveMask = 0;
 
 
     // clear output buffer
@@ -4567,6 +5680,8 @@ private:
       // bit-exact to the C1 oracle). Gate so only v5+ articulates speech here.
       if (chan == CHANS-1 && !instance.old(DELTA_NO_RONAN_CHANNEL))
         ronanCBProcess(&ronan, &instance.chanbuf[0].l, nsamples);
+      else if (chan == CHANS-1 && instance.era.ronanShape == RONAN_SHAPE_BRULLWURFEL)
+        instance.bwSpeech.process(instance.chanbuf, nsamples);
 
 #ifndef NDEBUG
       // V2_CHANTRACE: per-channel pre/post-process peak + the channel comp's
@@ -4604,7 +5719,7 @@ private:
     // in the 2000 image, and the 2000 mix @0x40b7ba goes straight to the
     // parametric lc/hc EQ. The ungated ~20Hz one-pole here was the dominant
     // ch10 residual: +13deg phase / -0.22dB at the 88Hz bass fundamental
-    // (the per-harmonic phase fit is exactly 1-126/SR). (DELTA.md)
+    // (the per-harmonic phase fit is exactly 1-126/SR).
     if (!instance.old(DELTA_NO_MASTER_DCF))
     {
       dcf.renderStereo(mix, mix, nsamples);
@@ -4613,6 +5728,31 @@ private:
 
     // low cut/high cut
     sF32 lcf = lcfreq, hcf = hcfreq;
+    if (instance.xr64())
+    {
+      // asm @0x80a17c: lcbuf/hcbuf (both channels) live in x87 registers for the
+      // whole buffer and are stored back (m32) once at the end; per sample
+      // x = in - lc; lc += lcf*x; hc += hcf*(x - hc); out = hc (or x if hcf==1)
+      // all run at 64-bit chop, floats only at the in/out/state m32 accesses.
+      xr lc[2] = { lcbuf[0], lcbuf[1] }, hc[2] = { hcbuf[0], hcbuf[1] };
+      const xr lcx = lcf, hcx = hcf;
+      for (sInt i=0; i < nsamples; i++)
+      {
+        for (sInt ch=0; ch < 2; ch++)
+        {
+          xr x = (xr)mix[i].ch[ch] - lc[ch];
+          lc[ch] = lc[ch] + lcx * x;
+          if (hcf != 1.0f)
+          {
+            hc[ch] = hc[ch] + hcx * (x - hc[ch]);
+            x = hc[ch];
+          }
+          mix[i].ch[ch] = (sF32)x;
+        }
+      }
+      for (sInt ch=0; ch < 2; ch++) { lcbuf[ch] = (sF32)lc[ch]; hcbuf[ch] = (sF32)hc[ch]; }
+    }
+    else
     for (sInt i=0; i < nsamples; i++)
     {
       for (sInt ch=0; ch < 2; ch++)
@@ -4640,7 +5780,7 @@ private:
     // Off). The port's compressor is a near-no-op when off, but its envelope
     // follower still drifts by ~1 ULP on louder material, leaving a decaying
     // transient (ch10: a ctl7 swell trips it -> ~8e-4 ringing down over the
-    // release). Gate it out under eraV0. (DELTA.md)
+    // release). Gate it out under eraV0.
     if (!instance.old(DELTA_NO_COMP_BOOST))
     {
       compr.render(mix, nsamples);
@@ -4666,13 +5806,60 @@ void __stdcall synthInit(void *pthis, const void *patchmap, int samplerate)
   ((V2Synth *)pthis)->init(patchmap, samplerate);
 }
 
+// Render-time x87 rounding scope (Era::renderFpu). For the chop modes it puts
+// the SSE/x87 rounding mode into round-toward-zero for the duration of the
+// entry point and restores it on every exit; vm::g_rz tells the helpers to use
+// their RZ-exact variants. A no-op for RENDERFPU_PC24_NEAREST. Only render and
+// ProcessMIDI are scoped: init/SetGlobals/SetLyrics run under the host CW
+// (Era::hostFpu) and stay outside, as in the demo.
+struct RenderFpuScope
+{
+  int oldRound; bool oldRz; bool on; unsigned short oldCw; bool setCw;
+#if !V2_XR_EXACT
+  fexcept_t oldUnderflow;   // host sticky FE_UNDERFLOW (x87ClearEx/x87Status emulation clears it)
+#endif
+  explicit RenderFpuScope(const V2Synth *s)
+    : oldRound(0), oldRz(false), on(s->instance.era.renderFpu != RENDERFPU_PC24_NEAREST),
+      oldCw(0), setCw(s->instance.xr64())
+  {
+    if (!on) return;
+#if !V2_XR_EXACT
+    fegetexceptflag(&oldUnderflow, FE_UNDERFLOW);
+#endif
+    oldRound = fegetround();
+    oldRz = vm::g_rz;
+    if (setCw) oldCw = vm::x87GetCw();
+    fesetround(FE_TOWARDZERO);   // SSE RZ; on glibc also the x87 RC
+    // PC64+chop: exactly the asm entry's `and ax,0xf0ff; or ax,0x0f3f` on the
+    // saved CW (ino.bin 0x10086c3/0x10089b7): RC=chop, PC=64, all exceptions
+    // masked, the upper nibble and the reserved bits kept. (fesetround alone
+    // leaves the precision field untouched, and MinGW starts at PC53.)
+    if (setCw) vm::x87SetCw((unsigned short)((oldCw & 0xf0ff) | 0x0f3f));
+    vm::g_rz = true;
+    V2_COMPILER_BARRIER();
+  }
+  ~RenderFpuScope()
+  {
+    if (!on) return;
+    V2_COMPILER_BARRIER();
+    vm::g_rz = oldRz;
+    fesetround(oldRound);
+    if (setCw) vm::x87SetCw(oldCw);
+#if !V2_XR_EXACT
+    fesetexceptflag(&oldUnderflow, FE_UNDERFLOW);
+#endif
+  }
+};
+
 void __stdcall synthRender(void *pthis, void *buf, int smp, void *buf2, int add)
 {
+  RenderFpuScope rz((V2Synth *)pthis);
   ((V2Synth *)pthis)->render((sF32 *)buf, smp, (sF32 *)buf2, add != 0);
 }
 
 void __stdcall synthProcessMIDI(void *pthis, const void *ptr)
 {
+  RenderFpuScope rz((V2Synth *)pthis);
   ((V2Synth *)pthis)->processMIDI((const sU8 *)ptr);
 }
 
@@ -4690,7 +5877,8 @@ static void synthApplyEra(V2Synth *syn)
 {
   V2Instance &inst = syn->instance;
   inst.applyHostFpuConsts(); // era (hostFpu = DEFAULT here) -> default constants
-  // ROOT delta (fr08-extraction/DELTA.md): the year-2000 synth ran the control
+  syn->syncRonan();
+  // ROOT delta: the year-2000 synth ran the control
   // rate at a 256-sample frame (driver resets the frame counter to 0x100), vs
   // 128 in 2004. This single change is the root of the envelope decay/release
   // shaping (calcfreq x10 over 256 == ~calcfreq2 x11 over 128, kb's transEnv
@@ -4702,7 +5890,7 @@ static void synthApplyEra(V2Synth *syn)
     inst.SRcFrameSize = 256;
     inst.SRfciframe   = 1.0f / 256.0f;
   }
-  // Matched-seed A/B (DELTA.md D6): the C1 ground truth pins rdtsc=0, so all
+  // Matched-seed A/B: the C1 ground truth pins rdtsc=0, so all
   // osc-noise / LFO-S&H seeds start at 0. The voices were init'd during
   // synthInit (before the era was set), so re-seed them here; keysync
   // noteOns re-init through the era-gated init path and seed 0 on their own.
@@ -4710,18 +5898,41 @@ static void synthApplyEra(V2Synth *syn)
     for (sInt v=0; v < V2Synth::POLY; v++)
     {
       for (sInt o=0; o < syVV2::NOSC; o++) syn->voicesw[v].osc[o].nseed = 0u;
-      for (sInt l=0; l < syVV2::NLFO; l++) syn->voicesw[v].lfo[l].nseed = 0u;
     }
 }
 
 // Host x87 setup mode (Era::hostFpu). Call after synthSetEra/SetSourceVersion
 // (which reset it to HOSTFPU_DEFAULT) and BEFORE synthSetGlobals: recomputes the
-// sample-rate constants (PC24_DOWN init constants) for the new mode.
+// sample-rate constants (PC24_DOWN init constants) for the new mode. Ronan's
+// init constants follow too; its off frames only until Ronan is live (started).
 void __stdcall synthSetHostFpu(void *pthis, int mode)
 {
   V2Synth *syn = (V2Synth *)pthis;
   syn->instance.era.hostFpu = (HostFpu)mode;
   syn->instance.applyHostFpuConsts();
+  ronanCBSetHostFpu(&syn->ronan, mode); // Ronan's init-time arithmetic (SetSR, d_peq1)
+}
+
+// Render-time x87 CW mode (Era::renderFpu, RenderFpu as int). Call after
+// synthSetEra/SetSourceVersion (which reset it). It only records the mode;
+// synthRender/synthProcessMIDI read it per call (RenderFpuScope). No init
+// constant depends on it (the host-CW constants follow Era::hostFpu). Ronan's
+// render-time mode follows it (ronanCBSetRenderMode).
+void __stdcall synthSetRenderFpu(void *pthis, int mode)
+{
+  V2Synth *syn = (V2Synth *)pthis;
+  syn->instance.era.renderFpu = (RenderFpu)mode;
+  syn->syncRonan();
+}
+
+// Ronan build code shape (Era::ronanShape); call after synthSetEra. Also carries
+// RONAN_SHAPE_BRULLWURFEL (the brullwurfel disk's own ch15 speech routine, not
+// Ronan), which only takes effect when DELTA_NO_RONAN_CHANNEL is old.
+void __stdcall synthSetRonanShape(void *pthis, int shape)
+{
+  V2Synth *syn = (V2Synth *)pthis;
+  syn->instance.era.ronanShape = (RonanShape)shape;
+  ronanCBSetShape(&syn->ronan, shape);
 }
 
 void __stdcall synthSetSourceVersion(void *pthis, int srcver)
@@ -4730,30 +5941,54 @@ void __stdcall synthSetSourceVersion(void *pthis, int srcver)
   // with no ledger overrides.
   V2Synth *syn = (V2Synth *)pthis;
   syn->instance.era = Era::v(srcver);
+  ronanCBSetHostFpu(&syn->ronan, HOSTFPU_DEFAULT); // era.hostFpu was reset: keep Ronan in step
+  ronanCBSetShape(&syn->ronan, RONAN_SHAPE_DEFAULT);
   synthApplyEra(syn);
 }
 
 void __stdcall synthSetEra(void *pthis, int base,
-                           unsigned int overridden, unsigned int forcedNew)
+                           uint64_t overridden, uint64_t forcedNew)
 {
   // era compat (richer): the full Era coordinate, base + override masks.
   V2Synth *syn = (V2Synth *)pthis;
-  syn->instance.era = Era{ base, (uint32_t)overridden, (uint32_t)forcedNew,
+  syn->instance.era = Era{ base, overridden, forcedNew,
                            HOSTFPU_DEFAULT };
+  ronanCBSetHostFpu(&syn->ronan, HOSTFPU_DEFAULT); // era.hostFpu was reset: keep Ronan in step
+  ronanCBSetShape(&syn->ronan, RONAN_SHAPE_DEFAULT);
   synthApplyEra(syn);
 }
 
-// determinism knob (design D6): replaces the historical rdtsc seeding. 0 =
+// determinism knob: replaces the historical rdtsc seeding. 0 =
 // the deterministic reference (asm seed table / C1 pinned-rdtsc convention).
 // Call after synthInit, before rendering.
 void __stdcall synthSetSeed(void *pthis, unsigned long long seed)
 {
-  ((V2Synth *)pthis)->instance.userSeed = (sU64)seed;
+  V2Synth *syn = (V2Synth *)pthis;
+  syn->instance.userSeed = (sU64)seed;
+  // Osc noise and LFO S&H seeds are set at voice init (before this call), so
+  // re-seed them now (osc: exactly what init/keysync would produce). With
+  // seed 0 this restores the init values, so it is a no-op.
+  for (sInt v=0; v < V2Synth::POLY; v++)
+  {
+    for (sInt o=0; o < syVV2::NOSC; o++)
+      syn->voicesw[v].osc[o].nseed = V2Osc::seedFor(&syn->instance, o);
+    for (sInt l=0; l < syVV2::NLFO; l++)
+      syn->voicesw[v].lfo[l].nseed = seedMix(syn->instance.userSeed, 0u, V2LFO::seedIdx(v, l));
+  }
 }
 
 void __stdcall synthSetChanMute(void *pthis, unsigned int muteMask)
 {
   ((V2Synth *)pthis)->instance.chanMute = (sU32)muteMask;
+}
+
+void __stdcall synthSetChanScopeCallback(void *pthis,
+                                         V2ChanScopeCallback cb,
+                                         void *user)
+{
+  V2Synth *s = (V2Synth *)pthis;
+  s->instance.chanScopeCb = cb;
+  s->instance.chanScopeUser = user;
 }
 
 // DEViLBOX patch: per-channel mixer gain (1 = unity); synthInit resets it, the sequencer re-applies.

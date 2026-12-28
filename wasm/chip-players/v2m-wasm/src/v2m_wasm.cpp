@@ -68,7 +68,7 @@ int v2m_is_playing() {
     return (g_player && g_player->isPlaying()) ? 1 : 0;
 }
 
-/** Song length in whole seconds (rounded up), 0 if nothing loaded. Implies a synth reset; call before play. */
+/** Song length in whole seconds (rounded up), 0 if nothing loaded. */
 EMSCRIPTEN_KEEPALIVE
 uint32_t v2m_get_length() {
     if (!g_player || !g_loaded) return 0;

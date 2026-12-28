@@ -166,18 +166,23 @@ void V2MPlayer::Reset()
 		// format version BEFORE synthSetGlobals so the GLOBAL FX set-time DSP
 		// (e.g. the reverb feedback-gain precision) also runs in period mode --
 		// the 2000 Reset @0x40940b sets globals as v0. -1 = unset, leave default.
-		// (fr08-extraction/DELTA.md)
+		//
 		if (!m_era.isAuto())
 			synthSetEra(m_synth, m_era.base, m_era.overridden, m_era.forcedNew);
 		// Auto: the raw player keeps the synth's format-version era; the host
 		// mode is applied on top and hostTable()'s domain gate decides.
 		if (m_era.hostFpu != v2redux::HOSTFPU_DEFAULT)
 			synthSetHostFpu(m_synth, (int)m_era.hostFpu);
+		if (m_era.renderFpu != v2redux::RENDERFPU_PC24_NEAREST)
+			synthSetRenderFpu(m_synth, (int)m_era.renderFpu);
+		if (m_era.ronanShape != v2redux::RONAN_SHAPE_DEFAULT)
+			synthSetRonanShape(m_synth, (int)m_era.ronanShape);
 		if (m_seed)
 			synthSetSeed(m_synth, m_seed);
-		// synthInit zeroed the mute mask too; re-apply the interactive mute.
+		// synthInit zeroed the mute mask and scope callback too; re-apply both.
 		synthSetChanMute(m_synth, (~m_chanmask) & 0xffffu);
-		for (sInt i = 0; i < 16; i++) synthSetChanGain(m_synth, i, m_changain[i]); // DEViLBOX patch: 
+		synthSetChanScopeCallback(m_synth, m_scopeCb, m_scopeUser);
+		for (sInt i = 0; i < 16; i++) synthSetChanGain(m_synth, i, m_changain[i]); // DEViLBOX patch
 		synthSetGlobals(m_synth,(void*)m_base.globals);
 		synthSetLyrics(m_synth,m_base.speechptrs);
 	}
@@ -223,7 +228,7 @@ void V2MPlayer::Tick()
 
 	// dev-only channel solo (V2SEQ_SOLO env; absent from NDEBUG builds): keep
 	// one channel's emitted MIDI, discard the rest -- timing bookkeeping
-	// untouched. The portable port of the lab's CHANSOLO bisection tool.
+	// untouched. The portable port of the original CHANSOLO bisection tool.
 #ifndef NDEBUG
 	static int chansolo = -2;
 	if (chansolo == -2) { const char *e = getenv("V2SEQ_SOLO"); chansolo = e ? atoi(e) : -1; }
@@ -357,8 +362,22 @@ sBool V2MPlayer::Open(const void *a_v2mptr, sU32 a_samplerate)
 	if (!InitBase(a_v2mptr)) return sFALSE;
 
 	Reset();
+	m_base.valid=sTRUE;
 
-	return m_base.valid=sTRUE;
+	// Cache the song length now, while nothing is playing: CalcSongSamples
+	// resets the sequencer + synth, so run it once here and put everything
+	// back exactly as Reset() left it (first play()/Render() are unaffected).
+	{
+		PlayerState saved=m_state;
+		sU32 savedNoteon[16];
+		for (sInt i=0;i<16;i++) savedNoteon[i]=m_noteon[i];
+		m_songSamples=CalcSongSamples();
+		Reset();
+		m_state=saved;
+		for (sInt i=0;i<16;i++) m_noteon[i]=savedNoteon[i]; // display counters: CalcSongSamples ticks bump them
+	}
+
+	return sTRUE;
 }
 
 
@@ -465,6 +484,11 @@ void V2MPlayer::Render(sF32 *a_buffer, sU32 a_len, sBool a_add)
     {
       // [validation port] zero 2*a_len floats (orig: rep stosd of a_len<<1 dwords).
       memset(a_buffer, 0, (size_t)a_len * 2 * sizeof(sF32));
+    }
+    if (m_scopeCb && a_len)
+    {
+      const float *zeros[16] = {nullptr};
+      m_scopeCb(m_scopeUser, zeros, a_len);
     }
 	}
 	else

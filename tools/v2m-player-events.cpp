@@ -10,14 +10,18 @@
 #undef private
 
 static V2MPlayer player;
+static bool playing = false; // Open measures the song by running it once
 
 extern "C" {
 unsigned int synthGetSize() { return 16; }
 void synthInit(void *, const void *, int) {}
 void synthRender(void *, void *, int, void *, int) {}
 void synthSetGlobals(void *, const void *) {}
-void synthSetEra(void *, int, unsigned int, unsigned int) {}
+void synthSetEra(void *, int, uint64_t, uint64_t) {}
 void synthSetHostFpu(void *, int) {}
+void synthSetRenderFpu(void *, int) {}
+void synthSetRonanShape(void *, int) {}
+void synthSetChanScopeCallback(void *, V2ChanScopeCallback, void *) {}
 void synthSetSeed(void *, unsigned long long) {}
 void synthSetChanMute(void *, unsigned int) {}
 void synthSetChanGain(void *, int, float) {}
@@ -25,6 +29,7 @@ void synthGetPoly(void *, void *) {}
 void synthGetChannelPeaks(void *, float *) {}
 void synthSetLyrics(void *, const char **) {}
 void synthProcessMIDI(void *, const void *data) {
+  if (!playing) return;
   const unsigned char *p = (const unsigned char *)data;
   unsigned char status = 0;
   while (*p != 0xfd) {
@@ -43,6 +48,7 @@ int main(int argc, char **argv) {
   fclose(f);
   player.Init();
   if (!player.Open(song.data())) return 2;
+  playing = true;
   player.Play();
   std::vector<float> buffer(2 * 4096);
   while (player.IsPlaying()) player.Render(buffer.data(), 4096);
