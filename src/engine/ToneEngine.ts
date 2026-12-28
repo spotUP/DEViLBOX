@@ -4170,7 +4170,8 @@ export class ToneEngine {
   /**
    * Release a note (simpler version without config)
    */
-  public releaseNote(instrumentId: number, note: string, time?: number, channelIndex?: number): void {
+  public releaseNote(instrumentId: number, note: string, time?: number, channelIndex?: number, config?: InstrumentConfig): void {
+    if (config && keySampleRingsOut(mappedSampleConfig(keyVoiceConfig(config), note))) return;
     // Kontakt — route noteOff to bridge (no Tone.js instrument exists for Kontakt)
     // Check instrumentSynthTypes first (fast), then fall back to instrument store
     const key = this.getInstrumentKey(instrumentId, channelIndex);
@@ -4195,7 +4196,7 @@ export class ToneEngine {
       });
       // Can't determine synthType synchronously — if it's a bridge type, the async path handles it
     }
-    if (this.releaseAfterRetry(key, note, (at) => this.releaseNote(instrumentId, note, at, channelIndex))) return;
+    if (this.releaseAfterRetry(key, note, (at) => this.releaseNote(instrumentId, note, at, channelIndex, config))) return;
 
     let instrument = this.instruments.get(key);
 
