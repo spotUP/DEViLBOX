@@ -57,6 +57,7 @@ import { DockZone } from '@components/layout/dock/DockZone';
 import { setPanelPoppedOut, useDockLayoutStore, usePanelMoved, usePanelPoppedOut } from '@stores/useDockLayoutStore';
 import { DockSlot } from '@components/layout/dock/DockHost';
 import { MobilePanelBar } from '@components/layout/responsive/MobilePanelBar';
+import { useMasterEffectsEntry } from '@components/layout/responsive/useMasterEffectsEntry';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMIDIFeedback } from '@hooks/useMIDIFeedback';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
@@ -64,6 +65,7 @@ import { Music2, Activity, ExternalLink, Undo2, Maximize2, Minimize2 } from 'luc
 import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { HorizontalReveal } from '@components/ui/HorizontalReveal';
 import { InstrumentList } from '@components/instruments/InstrumentList';
+import { editCurrentInstrument } from '@components/instruments/editCurrentInstrument';
 import { PatternLibraryDock } from './PatternLibraryPanel';
 import { MixerDock } from '@components/mixer/MixerPanel';
 import { MusicLineView } from '@/components/musicline/MusicLineView';
@@ -149,6 +151,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const touchLayout = trackerTouchLayout(responsive);
   const sidePanels = touchLayout.sidePanels !== 'none';
   const touch = touchLayout.touch;
+  useMasterEffectsEntry(touch);
 
   // PERFORMANCE OPTIMIZATION: Group selectors with useShallow to reduce re-render overhead
   // Shared logic: keyboard hooks, view mode, grid channel, editor mode, ML export
@@ -258,15 +261,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
   // Edit instrument — AU bridge instruments open their native GUI instead of our editor
   const handleEditInstrument = useCallback(() => {
-    const { currentInstrumentId, instruments } = useInstrumentStore.getState();
-    const inst = instruments.find(i => i.id === currentInstrumentId);
-    if (inst?.synthType === 'Kontakt' || inst?.synthType === 'AUPlugin') {
-      import('@stores/useKontaktStore').then(({ useKontaktStore }) => {
-        useKontaktStore.getState().showGUI(inst.bridgeSlotId);
-      });
-    } else {
-      onShowInstruments?.();
-    }
+    editCurrentInstrument(onShowInstruments);
   }, [onShowInstruments]);
 
   // Use external or internal import state

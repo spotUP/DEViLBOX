@@ -82,6 +82,10 @@ interface InstrumentListProps {
   showEditButton?: boolean;
   /** Optional: Callback when edit button is clicked */
   onEditInstrument?: (id: number) => void;
+  /** Optional: a finger tap chooses only; Edit and the row's menu open the editor (the phone's instrument sheet) */
+  tapOnlyChooses?: boolean;
+  /** Optional: a phone-wide list. No channel column (the type badge says what the instrument is), '#' for the number header */
+  narrow?: boolean;
   /** Optional: Use FT2 styling */
   variant?: 'default' | 'ft2';
   /** Optional: Callback when create new is clicked */
@@ -97,11 +101,14 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   showPreviewOnClick = false,
   showEditButton = false,
   onEditInstrument,
+  tapOnlyChooses = false,
+  narrow = false,
   variant = 'default',
 }) => {
   const { nameLength } = useSongCapabilities();
   // A finger has no double-click (iOS turns double-tap into zoom): one tap opens the editor.
   const coarsePointer = useIsCoarsePointer();
+  const tapEdits = coarsePointer && !tapOnlyChooses;
   const {
     instruments,
     currentInstrumentId,
@@ -509,7 +516,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     showBadges: isFT2 || !compact,
     // A column that is empty on every row takes no width and has no header (owner 2026-12-21).
     hasRole: isFT2 && !!analysis && visibleInstruments.some((ins) => !isEmptySound(ins)),
-    hasChannel: visibleInstruments.some((ins) => !isSamplePlayer(ins.synthType)),
+    hasChannel: !narrow && visibleInstruments.some((ins) => !isSamplePlayer(ins.synthType)),
     hasStatus,
     hasLoop: !isFT2 && visibleInstruments.some((ins) => !!ins.sample?.loop),
     // Kept while a rename is open, so the input has a cell.
@@ -526,7 +533,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     <div className={`flex flex-col h-full ${isFT2 ? 'bg-ft2-bg border-l border-ft2-border' : ''}`}>
       {/* Action Buttons (FT2 variant) */}
       {showActionBar && (
-        <div className="px-2 py-1 bg-ft2-header border-b border-ft2-border flex-shrink-0">
+        <div data-instrument-list-actions="" className="px-2 py-1 bg-ft2-header border-b border-ft2-border flex-shrink-0">
           <div className="grid grid-cols-2 gap-1">
             <Button variant="default" size="sm" data-ui="button"
               onClick={handleAdd}
@@ -534,7 +541,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
               className="gap-1"
               title="Add new instrument"
             >
-              ADD
+              Add
             </Button>
             {showEditButton && (
               <Button variant="default" size="sm" data-ui="button"
@@ -543,7 +550,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 className="gap-1"
                 title="Edit current instrument"
               >
-                EDIT
+                Edit
               </Button>
             )}
           </div>
@@ -591,7 +598,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
         >
           {/* "Number" spans the slot and icon tracks; without an icon track it must not, or every later header shifts one column */}
           {[...columns].filter((col) => col !== 'icon').map((col) => col in INSTRUMENT_SORT_LABELS ? (
-            <SortHeaderCell key={col} column={col as InstrumentSortColumn} label={INSTRUMENT_SORT_LABELS[col as InstrumentSortColumn]}
+            <SortHeaderCell key={col} column={col as InstrumentSortColumn} label={narrow && col === 'slot' ? '#' : INSTRUMENT_SORT_LABELS[col as InstrumentSortColumn]}
               sort={sort} onSort={setSort} className={col === 'slot' ? (showIcon ? 'col-span-2' : '') : col === 'name' ? '' : 'instrument-badge-header'} />
           ) : <span key={col} />)}
         </div>
@@ -614,7 +621,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
                 data-empty-slot={soundless ? '' : undefined}
-                onClick={() => { handleSelect(instrument.id, instrument); if (coarsePointer) onEditInstrument?.(instrument.id); }}
+                onClick={() => { handleSelect(instrument.id, instrument); if (tapEdits) onEditInstrument?.(instrument.id); }}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
                 onPointerUp={handlePreviewUp}
@@ -794,7 +801,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
                 data-empty-slot={soundless ? '' : undefined}
-                onClick={() => { handleSelect(instrument.id, instrument); if (coarsePointer) onEditInstrument?.(instrument.id); }}
+                onClick={() => { handleSelect(instrument.id, instrument); if (tapEdits) onEditInstrument?.(instrument.id); }}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
                 onPointerUp={handlePreviewUp}
@@ -916,7 +923,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       </div>
 
       {/* Footer with count */}
-      <div className={
+      <div data-instrument-list-footer="" className={
         isFT2
           ? 'px-3 py-1.5 bg-ft2-header border-t border-ft2-border'
           : 'px-3 py-1 border-t border-dark-border bg-dark-bgSecondary'

@@ -1,18 +1,18 @@
 /**
- * MobileTabBar - the touch navigation: Tracker, DJ, Pads, Browse and Menu.
+ * MobileTabBar - the touch navigation: Tracker, DJ, Pads, Browse and Menu, and on a phone Instruments.
  * A bottom bar on a phone in portrait, a 72 px side rail on a tablet and on a phone in landscape.
  * Tap to switch view. Long-press for contextual quick actions.
  */
 
 import React, { useCallback, useState, useRef } from 'react';
-import { Grid3X3, Disc3, LayoutGrid, FolderOpen, Menu } from 'lucide-react';
+import { Grid3X3, Disc3, LayoutGrid, FolderOpen, Menu, Music2 } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { haptics } from '@/utils/haptics';
 import { MOBILE_TAB_BAR_VIEWS } from '@/constants/viewOptions';
 import type { MainView } from '@stores/uiViews';
 
-export type MobileTab = MainView | 'browse' | 'menu';
+export type MobileTab = MainView | 'instruments' | 'browse' | 'menu';
 
 interface MobileTabBarProps {
   /** Opens the song browser. */
@@ -20,6 +20,9 @@ interface MobileTabBarProps {
   /** Opens the menu (MobileMenu); `menuOpen` marks the entry while it is open. */
   onShowMenu?: () => void;
   menuOpen?: boolean;
+  /** Opens the instrument list. Phones only: a tablet has the list beside the pattern. */
+  onShowInstrumentList?: () => void;
+  instrumentListOpen?: boolean;
   /** `rail`: a column at the left edge, in the layout flow. Default: the fixed bottom bar. */
   orientation?: 'bar' | 'rail';
 }
@@ -43,13 +46,15 @@ const TAB_ICONS: Record<string, React.ReactNode> = {
   drumpad: <LayoutGrid size={20} />,
 };
 
-// The views come from the single source of truth; Browse and Menu open a dialog and are no view.
+// The views come from the single source of truth; Instruments (the longest word: its slot in the bar is 1.3 wide, so that it
+// has air at 320 px), Browse and Menu open a sheet or dialog and are no view.
 const tabs: TabConfig[] = [
   ...MOBILE_TAB_BAR_VIEWS.map((v): TabConfig => ({
     id: v.value as MainView,
     label: v.shortLabel,
     icon: TAB_ICONS[v.value] || <Grid3X3 size={20} />,
   })),
+  { id: 'instruments', label: 'Instruments', icon: <Music2 size={20} /> },
   { id: 'browse', label: 'Browse', icon: <FolderOpen size={20} /> },
   { id: 'menu', label: 'Menu', icon: <Menu size={20} /> },
 ];
@@ -71,6 +76,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   onBrowse,
   onShowMenu,
   menuOpen = false,
+  onShowInstrumentList,
+  instrumentListOpen = false,
   orientation = 'bar',
 }) => {
   const activeView = useUIStore((s) => s.activeView);
@@ -82,8 +89,9 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
     haptics.selection();
     if (tab === 'browse') onBrowse?.();
     else if (tab === 'menu') onShowMenu?.();
+    else if (tab === 'instruments') onShowInstrumentList?.();
     else useUIStore.getState().setActiveView(tab);
-  }, [onBrowse, onShowMenu]);
+  }, [onBrowse, onShowMenu, onShowInstrumentList]);
 
   const handlePointerDown = useCallback((tab: MobileTab) => {
     longPressTimer.current = setTimeout(() => {
@@ -118,8 +126,9 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
           : 'fixed bottom-0 left-0 right-0 z-[99990] bg-dark-bgSecondary border-t border-dark-border safe-area-bottom'}
       >
         <div className={rail ? 'flex flex-col items-stretch' : 'flex items-stretch'}>
-          {tabs.map((tab) => {
-            const isActive = tab.id === 'menu' ? menuOpen : activeView === tab.id;
+          {tabs.filter((tab) => tab.id !== 'instruments' || onShowInstrumentList).map((tab) => {
+            const opens = tab.id === 'menu' ? menuOpen : tab.id === 'instruments' ? instrumentListOpen : undefined;
+            const isActive = opens ?? activeView === tab.id;
             return (
               <button
                 key={tab.id}
@@ -130,19 +139,19 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
                 className={`
                   flex flex-col items-center justify-center gap-0.5
                   py-1.5 min-h-[var(--mobile-tab-bar-height)] transition-all active:scale-95
-                  ${rail ? 'w-full' : 'flex-1'}
+                  ${rail ? 'w-full' : tab.id === 'instruments' ? 'flex-[1.3] min-w-0' : 'flex-1 min-w-0'}
                   ${isActive
                     ? 'text-accent-primary bg-accent-primary/10'
                     : 'text-text-muted active:bg-dark-bgTertiary'
                   }
                 `}
-                aria-current={isActive && tab.id !== 'menu' ? 'page' : undefined}
-                aria-expanded={tab.id === 'menu' ? menuOpen : undefined}
+                aria-current={isActive && opens === undefined ? 'page' : undefined}
+                aria-expanded={opens}
               >
                 <span className={`transition-transform ${isActive ? 'scale-110' : ''}`}>
                   {tab.icon}
                 </span>
-                <span className="text-[10px] font-normal">{tab.label}</span>
+                <span className="text-[10px] font-normal whitespace-nowrap">{tab.label}</span>
               </button>
             );
           })}

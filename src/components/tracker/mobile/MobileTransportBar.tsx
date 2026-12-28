@@ -6,7 +6,7 @@
  */
 
 import React, { useCallback } from 'react';
-import { Circle, Play, Square } from 'lucide-react';
+import { ChevronUp, Circle, Play, Square } from 'lucide-react';
 import * as Tone from 'tone';
 import { useTransportStore, useTrackerStore, useEditorStore, useInstrumentStore } from '@stores';
 import { useHoldRepeat } from '@hooks/useHoldRepeat';
@@ -14,6 +14,9 @@ import { haptics } from '@/utils/haptics';
 import { useShallow } from 'zustand/react/shallow';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
+import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
 import { Button } from '../../ui/Button';
 
 interface MobileTransportBarProps {
@@ -78,6 +81,9 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({ formatLa
     setCurrentInstrument: s.setCurrentInstrument,
   })));
 
+  const { isPhone } = useResponsiveSafe();
+  const current = instruments.find((i) => i.id === currentInstrumentId);
+
   const handlePlay = useCallback(() => {
     Tone.start();
     // Pattern loop is the store's default; Play here plays the song, as Play Song does on the desktop.
@@ -138,17 +144,32 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({ formatLa
           disabled={{ min: currentPatternIndex <= 0, max: currentPatternIndex >= patternCount - 1 }}
         />
 
-      {/* Instrument selector */}
-      <CustomSelect
-        value={String(currentInstrumentId ?? 1)}
-        onChange={(v) => { haptics.selection(); setCurrentInstrument(parseInt(v, 10)); }}
-        options={instruments.map((inst) => ({
-          value: String(inst.id),
-          label: instrumentDisplayName(inst),
-        }))}
-        title="Instrument"
-        className="text-[11px] bg-dark-bgTertiary border border-dark-borderLight rounded h-11 px-2 text-text-primary truncate flex-1 min-w-[56px]"
-      />
+      {/* Instrument: on a phone the name opens the full list, on a tablet (list at the side) it is a short menu */}
+      {isPhone ? (
+        <Button variant="default" size="sm"
+          onClick={() => { haptics.selection(); useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET); }}
+          aria-label="Instruments"
+          title="Open the instrument list"
+          className="h-11 px-2 flex-1 min-w-[56px] !justify-between text-[11px]"
+        >
+          <span className="truncate">
+            {current && <span className="font-mono text-text-muted mr-1.5">{String(current.id).padStart(2, '0')}</span>}
+            {current ? instrumentDisplayName(current) : 'No instrument'}
+          </span>
+          <ChevronUp size={14} className="flex-shrink-0" />
+        </Button>
+      ) : (
+        <CustomSelect
+          value={String(currentInstrumentId ?? 1)}
+          onChange={(v) => { haptics.selection(); setCurrentInstrument(parseInt(v, 10)); }}
+          options={instruments.map((inst) => ({
+            value: String(inst.id),
+            label: instrumentDisplayName(inst),
+          }))}
+          title="Instrument"
+          className="text-[11px] bg-dark-bgTertiary border border-dark-borderLight rounded h-11 px-2 text-text-primary truncate flex-1 min-w-[56px]"
+        />
+      )}
     </div>
   );
 };

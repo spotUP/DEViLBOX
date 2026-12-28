@@ -43,6 +43,14 @@ interface MobileMenuProps {
   onOpenChange?: (open: boolean) => void;
 }
 
+/** A row of the menu: finger height, the size of a button label. */
+const ROW = 'w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover active:bg-dark-bgActive transition-colors text-left text-sm font-normal disabled:opacity-50 disabled:cursor-not-allowed';
+/** Two rows side by side: the same row, with a label that may be cut. */
+const HALF_ROW = `${ROW} !gap-2 !px-2.5 !text-[13px] min-w-0`;
+/** A group heading; the first one of the list has no space above it. */
+const HEADING_FIRST = 'text-[11px] font-medium text-text-muted mb-1.5 px-3';
+const HEADING = `${HEADING_FIRST} !mt-5`;
+
 // Icons for mobile menu views (keyed by view value)
 const VIEW_ICONS: Record<string, React.ReactNode> = {
   tracker: <LayoutGrid size={18} />,
@@ -73,7 +81,7 @@ const ViewSwitcher: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   return (
     <>
-      <h3 className="text-xs font-bold text-text-muted uppercase mb-2 px-3">
+      <h3 className={HEADING_FIRST}>
         Views
       </h3>
       <div className="grid grid-cols-3 gap-2 mb-2">
@@ -90,7 +98,7 @@ const ViewSwitcher: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             `}
           >
             {icon}
-            <span className="text-[10px] font-medium">{label}</span>
+            <span className="text-[10px] font-normal">{label}</span>
           </button>
         ))}
       </div>
@@ -105,11 +113,11 @@ const OWN_ROWS: Record<string, true> = { load: true, 'play-pattern': true, share
 const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void }> = ({ items, onPick }) => (
   <>
     {items.map((item) => {
-      if (item.type === 'divider') return item.label ? <h3 key={item.label} className="text-xs font-medium text-text-muted mb-2 px-3 mt-6">{item.label}</h3> : null;
+      if (item.type === 'divider') return item.label ? <h3 key={item.label} className={HEADING}>{item.label}</h3> : null;
       if (item.submenu) {
         return (
           <React.Fragment key={item.id}>
-            <h3 className="text-xs font-medium text-text-muted mb-2 px-3 mt-6">{item.label}</h3>
+            <h3 className={HEADING}>{item.label}</h3>
             <SharedRows items={item.submenu} onPick={onPick} />
           </React.Fragment>
         );
@@ -121,7 +129,7 @@ const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => 
           disabled={item.disabled}
           title={item.title}
           aria-pressed={item.checked}
-          className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+          className={ROW}
         >
           <span className={`w-5 flex justify-center ${item.danger ? 'text-accent-error' : 'text-accent-primary'}`}>{item.checked ? <Check size={20} /> : item.icon}</span>
           <span className={item.danger ? 'text-accent-error' : 'text-text-primary'}>{item.label}</span>
@@ -156,19 +164,25 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   const [showPasskeys, setShowPasskeys] = useState(false);
   const { user, logout, isServerAvailable } = useAuthStore();
 
-  // Swipe-to-dismiss: track touch start X, close on rightward swipe
-  const touchStartX = useRef(0);
-  const panelRef = useRef<HTMLDivElement>(null);
+  // Swipe right to close. Only a sideways swipe counts: a thumb that scrolls moves in an arc and often ends far to the
+  // right, and that closed the menu (owner 2026-12-28).
+  const swipe = useRef<{ x: number; y: number; scrollTop: number } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
+    const { clientX: x, clientY: y } = e.touches[0];
+    swipe.current = e.touches.length === 1 ? { x, y, scrollTop: listRef.current?.scrollTop ?? 0 } : null;
   }, []);
   const handleTouchEnd = useCallback((e: React.TouchEvent) => {
-    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    if (deltaX > 60) { // Swipe right > 60px to dismiss
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || (listRef.current?.scrollTop ?? 0) !== start.scrollTop) return;
+    const right = e.changedTouches[0].clientX - start.x;
+    const upDown = Math.abs(e.changedTouches[0].clientY - start.y);
+    if (right > 60 && right > 2 * upDown) {
       haptics.selection();
       setIsOpen(false);
     }
-  }, []);
+  }, [setIsOpen]);
 
   const activeView = useUIStore((s) => s.activeView);
   const canUndo = useHistoryStore((s) => s.canUndo());
@@ -211,79 +225,101 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
 
           {/* Menu Panel — swipe right to dismiss */}
           <div
-            ref={panelRef}
+            data-mobile-menu=""
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => { swipe.current = null; }}
             className="fixed top-0 right-0 bottom-0 w-full bg-dark-bgTertiary z-[99998] flex flex-col animate-slide-in-right"
           >
             {/* Header */}
             <div className="flex-shrink-0 bg-dark-bgSecondary border-b border-dark-border p-4 flex items-center justify-between">
-              <h2 className="font-bold text-lg text-text-primary">Menu</h2>
+              <h2 className="text-sm font-medium text-text-primary">Menu</h2>
             </div>
 
             {/* Menu Items - Scrollable */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            <div ref={listRef} data-mobile-menu-list="" className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-1.5">
               {/* View Switcher — always visible so users can never get stuck */}
               <ViewSwitcher onClose={() => setIsOpen(false)} />
 
+              {/* What a hand reaches for while it edits comes first: Undo and Redo, then the editors and panels. They were below File and below every shared group. */}
+              <h3 className={HEADING}>Edit</h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button onClick={() => handleMenuClick(() => useTrackerStore.getState().undoEdit())} disabled={!canUndo} className={HALF_ROW}>
+                  <Undo2 size={18} className="shrink-0 text-accent-primary" />
+                  <span className="text-text-primary truncate">Undo</span>
+                </button>
+                <button onClick={() => handleMenuClick(() => useTrackerStore.getState().redoEdit())} disabled={!canRedo} className={HALF_ROW}>
+                  <Redo2 size={18} className="shrink-0 text-accent-primary" />
+                  <span className="text-text-primary truncate">Redo</span>
+                </button>
+              </div>
+
+              <h3 className={HEADING}>Open</h3>
+              <div data-menu-open-group="" className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-1.5">
+                {onShowInstruments && (
+                  <button onClick={() => handleMenuClick(onShowInstruments)} className={HALF_ROW}>
+                    <Music size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Instrument Editor</span>
+                  </button>
+                )}
+                {onShowMasterFX && (
+                  <button onClick={() => handleMenuClick(onShowMasterFX)} className={HALF_ROW}>
+                    <Sliders size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Master Effects</span>
+                  </button>
+                )}
+                {onShowPatternOrder && (
+                  <button onClick={() => handleMenuClick(onShowPatternOrder)} disabled={noGridReason !== undefined} title={noGridReason} className={HALF_ROW}>
+                    <List size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Pattern Order</span>
+                  </button>
+                )}
+                {onShowPatterns && (
+                  <button onClick={() => handleMenuClick(onShowPatterns)} className={HALF_ROW}>
+                    <Zap size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Patterns</span>
+                  </button>
+                )}
+                {(activeView === 'tracker' || activeView === 'launcher' || activeView === 'dj') && (
+                  <button onClick={() => handleMenuClick(() => useXyPadStore.getState().setOpen(!useXyPadStore.getState().open))} className={HALF_ROW}>
+                    <Crosshair size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Effect pad</span>
+                  </button>
+                )}
+                {onShowDrumpads && (
+                  <button onClick={() => handleMenuClick(onShowDrumpads)} className={HALF_ROW}>
+                    <Grid3x3 size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Drum Pads</span>
+                  </button>
+                )}
+              </div>
+
               {/* File Operations */}
-              <h3 className="text-xs font-bold text-text-muted uppercase mb-2 px-3 mt-6">
-                File
-              </h3>
+              <h3 className={HEADING}>File</h3>
 
               {onLoad && (
-                <button
-                  onClick={() => handleMenuClick(onLoad)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
+                <button onClick={() => handleMenuClick(onLoad)} className={ROW}>
                   <FolderOpen size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Load</span>
+                  <span className="text-text-primary">Load</span>
                 </button>
               )}
 
-              {/* The FT2 panel's Share, Undo and Redo: the phone has no panel row for them. */}
-              <button
-                onClick={() => handleMenuClick(() => void shareCurrentSong())}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50"
-              >
+              {/* The FT2 panel's Share: the phone has no panel row for it. */}
+              <button onClick={() => handleMenuClick(() => void shareCurrentSong())} className={ROW}>
                 <Share2 size={20} className="text-accent-primary" />
-                <span className="text-text-primary font-medium">Share</span>
+                <span className="text-text-primary">Share</span>
               </button>
 
               {/* The bar's Play plays the song; this loops the current pattern. */}
-              <button
-                onClick={() => handleMenuClick(() => playPattern())}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50"
-              >
+              <button onClick={() => handleMenuClick(() => playPattern())} className={ROW}>
                 <Repeat size={20} className="text-accent-primary" />
-                <span className="text-text-primary font-medium">Play Pattern</span>
-              </button>
-
-              <button
-                onClick={() => handleMenuClick(() => useTrackerStore.getState().undoEdit())}
-                disabled={!canUndo}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50"
-              >
-                <Undo2 size={20} className="text-accent-primary" />
-                <span className="text-text-primary font-medium">Undo</span>
-              </button>
-
-              <button
-                onClick={() => handleMenuClick(() => useTrackerStore.getState().redoEdit())}
-                disabled={!canRedo}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50"
-              >
-                <Redo2 size={20} className="text-accent-primary" />
-                <span className="text-text-primary font-medium">Redo</span>
+                <span className="text-text-primary">Play Pattern</span>
               </button>
 
               {onShowExport && (
-                <button
-                  onClick={() => handleMenuClick(onShowExport)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
+                <button onClick={() => handleMenuClick(onShowExport)} className={ROW}>
                   <Download size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Export / Import</span>
+                  <span className="text-text-primary">Export / Import</span>
                 </button>
               )}
 
@@ -292,75 +328,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               {/* The shared Menu names its own groups from here on. */}
               <SharedRows items={shared.slice(firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
 
-              {/* View / Panels */}
-              <h3 className="text-xs font-bold text-text-muted uppercase mb-2 px-3 mt-6">
-                View
-              </h3>
-
-              {onShowPatternOrder && (
-                <button
-                  onClick={() => handleMenuClick(onShowPatternOrder)}
-                  disabled={noGridReason !== undefined}
-                  title={noGridReason}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <List size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Pattern Order</span>
-                </button>
-              )}
-
-              {onShowInstruments && (
-                <button
-                  onClick={() => handleMenuClick(onShowInstruments)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
-                  <Music size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Instruments</span>
-                </button>
-              )}
-
-              {(activeView === 'tracker' || activeView === 'launcher' || activeView === 'dj') && (
-                <button
-                  onClick={() => handleMenuClick(() => useXyPadStore.getState().setOpen(!useXyPadStore.getState().open))}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
-                  <Crosshair size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Effect pad</span>
-                </button>
-              )}
-
-              {onShowDrumpads && (
-                <button
-                  onClick={() => handleMenuClick(onShowDrumpads)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
-                  <Grid3x3 size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Drum Pads</span>
-                </button>
-              )}
-
-              {onShowPatterns && (
-                <button
-                  onClick={() => handleMenuClick(onShowPatterns)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
-                  <Zap size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Patterns</span>
-                </button>
-              )}
-
-              {onShowMasterFX && (
-                <button
-                  onClick={() => handleMenuClick(onShowMasterFX)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
-                >
-                  <Sliders size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Master Effects</span>
-                </button>
-              )}
-
               {/* Options */}
-              <h3 className="text-xs font-bold text-text-muted uppercase mb-2 px-3 mt-6">
+              <h3 className={HEADING}>
                 Options
               </h3>
 
@@ -370,44 +339,44 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                   setShowInstallModal(true);
                   setIsOpen(false);
                 }}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                className={ROW}
               >
                 <Smartphone size={20} className="text-accent-primary" />
-                <span className="text-text-primary font-medium">Add to Home Screen</span>
+                <span className="text-text-primary">Add to Home Screen</span>
               </button>
 
               {onShowGrooveSettings && (
                 <button
                   onClick={() => handleMenuClick(onShowGrooveSettings)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                  className={ROW}
                 >
                   <Clock size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Groove Settings</span>
+                  <span className="text-text-primary">Groove Settings</span>
                 </button>
               )}
 
               {onShowSettings && (
                 <button
                   onClick={() => handleMenuClick(onShowSettings)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                  className={ROW}
                 >
                   <Settings size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Settings</span>
+                  <span className="text-text-primary">Settings</span>
                 </button>
               )}
 
               {onShowHelp && (
                 <button
                   onClick={() => handleMenuClick(onShowHelp)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                  className={ROW}
                 >
                   <HelpCircle size={20} className="text-accent-primary" />
-                  <span className="text-text-primary font-medium">Help</span>
+                  <span className="text-text-primary">Help</span>
                 </button>
               )}
 
               {/* MIDI Settings — at bottom, not needed for most sessions */}
-              <h3 className="text-xs font-bold text-text-muted uppercase mb-2 px-3 mt-6">
+              <h3 className={HEADING}>
                 MIDI
               </h3>
               <div className="bg-dark-bgSecondary rounded-lg p-3">
@@ -417,7 +386,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               {/* User Account */}
               {isServerAvailable && (
                 <div className="mt-4">
-                  <h3 className="text-xs font-bold text-text-muted uppercase mb-2 px-3">
+                  <h3 className={HEADING_FIRST}>
                     Account
                   </h3>
                   {user ? (
@@ -457,7 +426,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                   ) : onShowAuth ? (
                     <button
                       onClick={() => handleMenuClick(onShowAuth)}
-                      className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                      className={ROW}
                     >
                       <LogIn size={20} className="text-accent-primary" />
                       <div>

@@ -7,6 +7,9 @@ import { NavBar } from './NavBar';
 import { AgentControlSign } from './AgentControlSign';
 import { MobileMenu } from './MobileMenu';
 import { MobileTabBar } from './MobileTabBar';
+import { PhoneInstrumentSheet } from '@components/instruments/mobile/PhoneInstrumentSheet';
+import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { useAgentLink } from '@hooks/useAgentLink';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useSideRailShown, useTopBarHidden } from './useTopBarHidden';
@@ -52,6 +55,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const railShown = useSideRailShown();
   const bottomBar = isPhone && !railShown;
   const [menuOpen, setMenuOpen] = useState(false);
+  const instrumentListOpen = useMobilePanelStore((s) => s.openPanelId === PHONE_INSTRUMENT_SHEET);
+  // A tablet has the list beside the pattern, a phone only here.
+  const instrumentEntry = isPhone
+    ? { onShowInstrumentList: () => useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET), instrumentListOpen }
+    : {};
   useAgentLink();
   const activeView = useUIStore((s) => s.activeView);
   // The hamburger replaces the NavBar on a phone and in a narrow desktop window, in every view:
@@ -98,7 +106,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       <div className="flex-1 flex min-h-0 min-w-0">
         {/* Side rail: tablets and phones in landscape */}
         {railShown && (
-          <MobileTabBar orientation="rail" onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
+          <MobileTabBar orientation="rail" onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} {...instrumentEntry} />
         )}
 
         {/* Main Content Area: bottom padding where the bottom tab bar covers it */}
@@ -111,9 +119,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         </main>
       </div>
 
+      {isPhone && <PhoneInstrumentSheet onShowInstruments={onShowInstruments} />}
+
       {/* Bottom tab bar: phones in portrait */}
       {bottomBar && (
-        <MobileTabBar onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
+        <MobileTabBar onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} {...instrumentEntry} />
       )}
     </div>
   );

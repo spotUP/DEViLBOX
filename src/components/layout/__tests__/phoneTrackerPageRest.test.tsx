@@ -11,6 +11,7 @@ vi.mock('@/engine/ToneEngine', () => {
 
 import { StatusBar } from '../StatusBar';
 import { MobilePanelBar } from '../responsive/MobilePanelBar';
+import { useMasterEffectsEntry } from '../responsive/useMasterEffectsEntry';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { useMIDIStore } from '@/stores/useMIDIStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -48,6 +49,18 @@ describe('the status row on a phone', () => {
 });
 
 describe('the panel buttons on a phone', () => {
+  it('Master Effects stands first and opens the master chain; a desktop has no such button (owner 2026-12-28)', () => {
+    const Page = ({ touch }: { touch: boolean }) => { useMasterEffectsEntry(touch); return <MobilePanelBar />; };
+    useMobilePanelStore.getState().registerPanel({ id: 'toolbar', title: 'Toolbar', order: 10 });
+    const { rerender } = render(<Page touch />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Master Effects', 'Toolbar']);
+    fireEvent.click(screen.getByText('Master Effects'));
+    expect(useUIStore.getState().modalOpen).toBe('masterFx');
+    act(() => useUIStore.getState().closeModal());
+    rerender(<Page touch={false} />);
+    expect(screen.queryByText('Master Effects')).toBeNull();
+  });
+
   const strip = (scrollWidth: number, clientWidth: number, scrollLeft = 0) => {
     const el = document.querySelector('[data-panel-strip]') as HTMLElement;
     Object.defineProperties(el, {

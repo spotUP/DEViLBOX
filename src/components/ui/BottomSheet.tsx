@@ -48,7 +48,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
   // Calculate height based on snap point
   const snapHeight = snapPoints[currentSnapIndex] * window.innerHeight;
-  const currentHeight = isDragging ? dragStartHeight.current - dragOffset : snapHeight;
+  // dragOffset is how far the finger went up: up makes the sheet taller, down shorter. (It was subtracted: a pull down
+  // grew the sheet and only a push up closed it.)
+  const currentHeight = isDragging ? Math.max(0, Math.min(window.innerHeight, dragStartHeight.current + dragOffset)) : snapHeight;
 
   // Handle drag start
   const handleDragStart = useCallback((e: React.PointerEvent) => {
@@ -205,33 +207,38 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           touchAction: 'none',
         }}
       >
-        {/* Drag handle */}
+        {/* Drag zone: the handle and the title row. A thumb does not hit a 4 px bar. */}
         <div
-          className="flex-shrink-0 flex flex-col items-center pt-2 pb-3 cursor-grab active:cursor-grabbing"
+          data-sheet-drag=""
+          className="flex-shrink-0 cursor-grab active:cursor-grabbing"
           style={{ touchAction: 'none' }}
           onPointerDown={handleDragStart}
         >
-          <div className="w-12 h-1 bg-text-muted/30 rounded-full" />
+          <div className="flex flex-col items-center pt-2">
+            <div className="w-12 h-1 bg-text-muted/30 rounded-full" />
+          </div>
+
+          {/* Header: one finger-high row */}
+          {(title || showCloseButton) ? (
+            <div className="flex items-center justify-between gap-2 pl-4 pr-1 border-b border-dark-border">
+              {title && (
+                <h3 className="text-sm font-medium text-text-primary truncate">
+                  {title}
+                </h3>
+              )}
+              {showCloseButton && (
+                <span className="ml-auto flex" onPointerDown={(e) => e.stopPropagation()}>
+                  <Button variant="ghost" onClick={onClose} aria-label="Close" className="h-11 w-11 !p-0 justify-center">
+                    <X size={20} />
+                  </Button>
+                </span>
+              )}
+            </div>
+          ) : <div className="h-2" />}
         </div>
 
-        {/* Header */}
-        {(title || showCloseButton) && (
-          <div className="flex-shrink-0 flex items-center justify-between px-4 pb-3 border-b border-dark-border">
-            {title && (
-              <h3 className="text-base font-mono font-semibold text-text-primary">
-                {title}
-              </h3>
-            )}
-            {showCloseButton && (
-              <Button variant="ghost" onClick={onClose} aria-label="Close">
-                <X size={20} />
-              </Button>
-            )}
-          </div>
-        )}
-
-        {/* Content */}
-        <div className="flex-1 overflow-auto safe-bottom">
+        {/* Content: a list that reaches its end does not pull the page behind */}
+        <div className="flex-1 min-h-0 overflow-auto overscroll-contain safe-bottom">
           {children}
         </div>
       </div>
