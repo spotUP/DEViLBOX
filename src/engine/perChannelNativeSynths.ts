@@ -45,7 +45,7 @@ export const PER_CHANNEL_NATIVE_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<Sy
   'SpaceLaser', 'Synare', 'TR808', 'TR909', 'WaveSabreSynth', 'OidosSynth',
   'TunefishSynth', 'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'LemusProOne', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
   'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz', 'ZynAddSubFX',
-  'LemusSH101',
+  'LemusSH101', 'LemusTB303',
   'Monique', 'VL1', 'DX7', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'WobbleBass', 'UpRoughSoftsynth',
   'MAMEVotrax', 'MAMEMEA8000', 'MAMESP0250', 'MAMETMS5220', 'MAMES14001A', 'MAMEVLM5030', 'MAMEHC55516',
 ]);

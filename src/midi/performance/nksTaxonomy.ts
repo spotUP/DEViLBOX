@@ -264,6 +264,7 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   OscBass:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   CrushBass:             { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   LemusSH101:            { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  LemusTB303:            { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   LemusProOne:           { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   KWasub:                { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
 

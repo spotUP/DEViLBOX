@@ -153,12 +153,12 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **License:** GPL-3.0
 - **Used for:** Wurlitzer electric piano emulation (TypeScript port)
 
-### lemus (Pro-One, BBE 362, ProCo RAT, Alesis 3630, SH-101)
+### lemus (Pro-One, BBE 362, ProCo RAT, Alesis 3630, SH-101, TB-303)
 - **Author:** the lemus project
 - **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied unchanged into `lemus-wasm/upstream/`)
 - **License:** AGPL-3.0 (`lemus-wasm/upstream/LICENSE`)
-- **Used for:** Pro-One, BBE 362, ProCo RAT, Alesis 3630 and SH-101 circuit emulations (compiled to WASM). Not affiliated with Sequential, BBE Sound, Pro Co Sound, Alesis or Roland.
-- **Contains:** in the SH-101 a port of MAME's MCS-48 core (Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud), BSD-3-Clause, text in `lemus-wasm/upstream/NOTICES.txt`. The CPU program of the unit is not included.
+- **Used for:** Pro-One, BBE 362, ProCo RAT, Alesis 3630, SH-101 and TB-303 circuit emulations (compiled to WASM). Not affiliated with Sequential, BBE Sound, Pro Co Sound, Alesis or Roland.
+- **Contains:** in the SH-101 a port of MAME's MCS-48 core (Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud) and in the TB-303 a port of MAME's uCOM-4 core (Copyright hap), both BSD-3-Clause, text in `lemus-wasm/upstream/NOTICES.txt`. The CPU programs of the two units are not included.
 
 ### Pink Trombone
 - **Author:** Neil Thapen

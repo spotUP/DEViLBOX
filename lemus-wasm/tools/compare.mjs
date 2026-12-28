@@ -1,7 +1,7 @@
 // The wasm build against the native reference: the same event script through both, compared sample by sample, with the CPU share.
 //   node lemus-wasm/tools/compare.mjs <scratch folder> [machine ...]       (needs lemus-wasm/build-native/<machine>-reference)
-// The workloads are lemus machines/<machine>/tools/bench/main.cpp (rat: tools/ratgolden, a3630: tools/a3630bench). sh101
-// runs without its ROM; "test program" runs its CPU on a program of our own (test-programs.json).
+// The workloads are lemus machines/<machine>/tools/bench/main.cpp (rat: tools/ratgolden, a3630: tools/a3630bench). sh101 and tb303
+// run without their ROM; "test program" runs their CPU on a program of our own (test-programs.json).
 // The native build must use the compiler and C++ library of Emscripten: clang++ -stdlib=libc++ (libstdc++ has another
 // std::normal_distribution, which the machines' noise comes from). RUNS=<n> times each block n times and keeps the shortest.
 import { execFileSync } from 'node:child_process';
@@ -119,6 +119,21 @@ const machines = {
     'idle, then asleep': [48000, {}, ['render 38', 'on 48', 'render 75', 'off 48', 'render 2900']],
     'bend, folded notes, power': [48000, { bender: 0.4, mod_push: 1 }, ['on 24', 'render 200', 'bend 2.5', 'render 200', 'off 24', 'on 108', 'render 200', 'set power 0', 'render 400', 'set power 1', 'render 300']],
     'test program': [48000, { sustain: 8 }, [`rom 0 ${programs.sh101}`, 'song 130 1', 'on 53', 'render 200', 'on 55', 'render 200', 'set sync 1', 'render 700', 'off 53', 'render 100']],
+  },
+  tb303: {
+    midi: [48000, {}, line(acidLine, 125, 8)],
+    'midi, 44.1 kHz': [44100, {}, line(acidLine, 125, 4)],
+    'resmax-cutmax': [48000, { resonance: 10, cutoff: 10, env_mod: 10, decay: 0, accent: 10, volume: 10 }, line(acidLine, 125, 6)],
+    'resmax-cutmin-square': [48000, { resonance: 10, cutoff: 0, env_mod: 3, decay: 10, accent: 10, waveform: 1 }, line(acidLine, 125, 6)],
+    'square-trims': [48000, { waveform: 1, tm3: 8.5, full_cutoff: 3000, accent: 0, decay: 2 }, line(acidLine, 125, 6)],
+    automation: [48000, {}, automated(line(acidLine, 125, 8), (t) => ({ cutoff: wave(t, 1.3), resonance: wave(t, 0.7, 1), env_mod: wave(t, 0.9, 2), decay: wave(t, 0.5, 3),
+      accent: wave(t, 1.1, 4), tuning: Math.sin(t * 2.3), volume: 6 + 4 * Math.sin(t * 0.3) }))],
+    'longrun-resmax': [48000, { cutoff: 10, resonance: 10, env_mod: 6, decay: 4, accent: 8 }, line(acidLine, 125, 20)],
+    'waveform-switch': [48000, {}, automated(line(acidLine, 125, 6), (t) => ({ waveform: Math.floor(t / 0.37) % 2 }))],
+    'idle, then asleep': [48000, {}, ['render 38', 'on 36', 'render 75', 'off 36', 'render 2900']],
+    'the other units': [48000, {}, [1, 2, 3, 4].flatMap((u) => [`set unit ${u}`, ...line(acidLine, 125, 2)])],
+    'hammer, tie, bend': [48000, { resonance: 8 }, ['step 36 90 0', 'render 60', 'step 48 90 2', 'render 60', 'step 48 127 1', 'render 60', 'off 48', 'render 60', 'bend -5', 'render 60', 'off 48', 'render 200']],
+    'test program': [48000, {}, [`rom 0 ${programs.tb303}`, 'song 130 1', 'render 400', 'step 48 127 0', 'render 60', 'off 48', 'render 200', 'set sync 1', 'render 700', 'set volume 0', 'render 200', 'set volume 7', 'render 500']],
   },
 };
 

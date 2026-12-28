@@ -1766,6 +1766,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Lace': LACE_NKS_PARAMETERS,
   'Monk': MONK_NKS_PARAMETERS,
   'LemusSH101': lemusKnobPage(LEMUS_MACHINES.LemusSH101),
+  'LemusTB303': lemusKnobPage(LEMUS_MACHINES.LemusTB303),
   'LemusProOne': lemusKnobPage(LEMUS_MACHINES.LemusProOne),
   'Chordism': CHORDISM_NKS_PARAMETERS,
   'Tulle': TULLE_NKS_PARAMETERS,

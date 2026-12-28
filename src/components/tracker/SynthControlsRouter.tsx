@@ -544,7 +544,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <ChordismControls config={cfg} onChange={(u) => onUpdate({ chordism: { ...cfg, ...u } })} />;
     }
     // ── Plaits and Braids (macro oscillators) ───────────────────────────
-    if (synthType === 'LemusSH101') {
+    if (synthType === 'LemusSH101' || synthType === 'LemusTB303') {
       return <LemusMachineControls synthType={synthType} config={instrument.lemus ?? {}} onChange={(lemus) => onUpdate({ lemus })} instrumentId={instrument.id} />;
     }
     if (synthType === 'LemusProOne') {

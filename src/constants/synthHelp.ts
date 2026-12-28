@@ -579,6 +579,27 @@ https://github.com/spotUP/DEViLBOX. Not affiliated with Roland.`,
     ],
     trackerUsage: 'Monophonic: one note per row on one channel. A slide flag joins a note to the next without a gap. Pitch effects bend the oscillator. Every control has a MIDI route under lemus.<key>.',
   },
+  LemusTB303: {
+    overview: `A circuit emulation of the TB-303 from the lemus project, with part values fitted to recordings of real units. It plays
+in full without a ROM. Its own sequencer, tempo and panel keys are a program in the CPU: load your own dump to use them.
+Source: https://github.com/lemus-dev/lemus (AGPL-3.0). DEViLBOX is open under the same terms:
+https://github.com/spotUP/DEViLBOX. Not affiliated with Roland.`,
+    keyParameters: [
+      { name: 'Cut Off Frequency / Resonance', description: 'The filter. As on the unit, resonance alone does not make it whistle for ever.' },
+      { name: 'Envelope Modulation / Decay', description: 'How far each note opens the filter, and how long it takes to close. An accented note always closes fast.' },
+      { name: 'Accent', description: 'How much louder and brighter accented notes are. Accents in a row build up.' },
+      { name: 'Volume', description: 'All the way down switches the unit off.' },
+      { name: 'Unit', description: 'Which TB-303 plays: Factory, or one of the real units the lemus project measured. It turns the trimmers with it.' },
+      { name: 'Service', description: 'The trimmers inside the unit: filter frequency, tuning, octave width, control voltage, and the reach of the Cut Off knob.' },
+      { name: 'Sequencer', description: 'Needs the CPU ROM. Mode, Track, Tempo, Run and the panel keys work as on the unit. Right-click a key to keep it down. Sync to Song runs it from the tracker.' },
+    ],
+    tips: [
+      'Use the flag columns as on the other 303s: accent, slide, mute, hammer and tie.',
+      'High Resonance with a low Cut Off and Envelope Modulation past 7 is the classic range.',
+      'The patterns written on the unit are saved with the instrument.',
+    ],
+    trackerUsage: 'Monophonic: one note per row on one channel. The accent flag accents, the slide flag glides into the next note, hammer changes pitch without a glide, tie holds. Every control has a MIDI route under lemus.<key>.',
+  },
   LemusProOne: {
     overview: `A circuit emulation of the Pro-One monophonic synthesizer from the lemus project: two oscillators, a noise
 source, a four-pole low-pass filter, two envelopes, an LFO, a modulation matrix with Wheel and Direct routes, a

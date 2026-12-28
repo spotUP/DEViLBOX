@@ -30,7 +30,7 @@ afterEach(() => { vi.restoreAllMocks(); kept.roms = {}; audio.sent = []; fetched
 
 const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (b) => parseInt(b, 16)).buffer;
 
-describe.each(['LemusSH101'] as const)('%s', (type) => {
+describe.each(['LemusSH101', 'LemusTB303'] as const)('%s', (type) => {
   const machine = LEMUS_MACHINES[type], rom = machine.rom!;
 
   it('refuses any other file, and says which one it needs', async () => {

@@ -319,6 +319,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Music',
     color: 'text-accent-highlight',
   },
+  LemusTB303: {
+    type: 'LemusTB303',
+    categories: ['juce-synths'],
+    name: 'TB-303 (Lemus Circuit Model)',
+    shortName: 'Lemus TB-303',
+    description: 'Circuit emulation of the TB-303 by the lemus project (AGPL-3.0), fitted to recordings of real units: accent, slide and hammer from the pattern. Its own sequencer needs your own CPU ROM. Not affiliated with Roland.',
+    bestFor: ['Acid', 'Bass'],
+    icon: 'Zap',
+    color: 'text-accent-highlight',
+  },
   LemusProOne: {
     type: 'LemusProOne',
     categories: ['juce-synths'],

@@ -17,7 +17,7 @@ import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection
 import { useLemusLive } from '../hardware/lemus/useLemusLive';
 
 export interface LemusMachineControlsProps {
-  synthType: 'LemusSH101';
+  synthType: 'LemusSH101' | 'LemusTB303';
   config: Partial<LemusConfig>;
   onChange: (config: LemusConfig) => void;
   /** The instrument whose live voice reports the lamps and its memory */

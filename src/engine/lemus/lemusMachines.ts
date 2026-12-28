@@ -7,6 +7,7 @@
 
 import type { SynthType } from '@typedefs/instrument/base';
 import { SH101 } from './sh101';
+import { TB303 } from './tb303';
 
 export interface LemusParam {
   key: string;
@@ -151,6 +152,7 @@ const PROONE_PRESETS: readonly LemusPreset[] = [
 export const LEMUS_MACHINES = {
   LemusProOne: { id: 'proone', params: PROONE_PARAMS, presets: PROONE_PRESETS },
   LemusSH101: SH101,
+  LemusTB303: TB303,
 } as const satisfies Partial<Record<SynthType, LemusMachine>>;
 
 export type LemusSynthType = keyof typeof LEMUS_MACHINES;

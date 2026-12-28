@@ -28,7 +28,7 @@ const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'buzzmachines': ['Buzz3o3', 'Buzz3o3DF', 'Buzz4FM2F', 'BuzzDTMF', 'BuzzDynamite6', 'BuzzFreqBomb', 'BuzzKick', 'BuzzKickXP', 'BuzzM3', 'BuzzM4', 'BuzzNoise', 'BuzzTrilok', 'Buzzmachine'],
   'mame-synths': ['CEM3394', 'CZ101', 'D50', 'MAMECMI', 'MAMEDOC', 'MAMEES5503', 'MAMEFZPCM', 'MAMEKS0164', 'MAMEPS1SPU', 'MAMERSA', 'MAMERolandGP', 'MAMESWP00', 'MAMESWP30', 'MAMEUPD933', 'MAMEVASynth', 'MAMEVFX', 'MAMEYMF271', 'MAMEYMOPQ', 'MAMEZSG2', 'SCSP'],
   'mame-arcade': ['MAMEASC', 'MAMEAstrocade', 'MAMEC352', 'MAMEICS2115', 'MAMEK054539', 'MAMEMSM5232', 'MAMERF5C400', 'MAMESN76477', 'MAMESNKWave', 'MAMETIA', 'MAMETMS36XX', 'MAMEZSG2'],
-  'juce-synths': ['Aeolus', 'CalfMono', 'FluidSynth', 'LemusProOne', 'LemusSH101', 'MdaDX10', 'MdaEPiano', 'MdaJX10', 'RaffoSynth', 'SetBfree', 'Sfizz', 'SunVoxSynth', 'SynthV1', 'TalNoizeMaker', 'ToneAM', 'ZynAddSubFX'],
+  'juce-synths': ['Aeolus', 'CalfMono', 'FluidSynth', 'LemusProOne', 'LemusSH101', 'LemusTB303', 'MdaDX10', 'MdaEPiano', 'MdaJX10', 'RaffoSynth', 'SetBfree', 'Sfizz', 'SunVoxSynth', 'SynthV1', 'TalNoizeMaker', 'ToneAM', 'ZynAddSubFX'],
   'open-firmware': ['Atek303', 'Bass303', 'Braids', 'Chordism', 'DfdAcid', 'Dubplate', 'Elements', 'Fm1Amb', 'Fm1Dub', 'KWasub', 'Lace', 'LoafBreaker', 'MiniTone303', 'Monk', 'Plaits', 'Rings', 'Tulle', 'VibeHost'],
   'scripted': ['SuperCollider'],
   'vstbridge': ['Amsynth', 'Helm', 'Melodica', 'Monique', 'OBXf', 'Odin2', 'Sorcer', 'Surge', 'TonewheelOrgan', 'VL1', 'Vital'],

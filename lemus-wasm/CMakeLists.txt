@@ -17,6 +17,7 @@ file(GLOB BBE362_CORE CONFIGURE_DEPENDS "${UP}/bbe362/core/*.cpp")
 file(GLOB RAT_CORE CONFIGURE_DEPENDS "${UP}/rat/core/*.cpp")
 file(GLOB A3630_CORE CONFIGURE_DEPENDS "${UP}/a3630/core/*.cpp")
 file(GLOB SH101_CORE CONFIGURE_DEPENDS "${UP}/sh101/core/*.cpp")
+file(GLOB TB303_CORE CONFIGURE_DEPENDS "${UP}/tb303/core/*.cpp")
 
 # The wasm computes exp, sin and the rest with musl, macOS with its own library: the last bit differs, and a circuit solver
 # carries that on. -DLEMUS_MUSL_DIR=<emscripten>/system/lib/libc/musl gives the native reference the same functions.
@@ -82,3 +83,4 @@ lemus_machine(bbe362 ${BBE362_CORE})
 lemus_machine(rat ${RAT_CORE})
 lemus_machine(a3630 ${A3630_CORE})
 lemus_machine(sh101 ${SH101_CORE})
+lemus_machine(tb303 ${TB303_CORE})

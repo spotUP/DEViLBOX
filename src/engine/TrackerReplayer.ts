@@ -4361,7 +4361,7 @@ export class TrackerReplayer {
    */
   private synthGateSeconds(instrument: InstrumentConfig, slidesIntoNext: boolean): number {
     const rowDuration = (2.5 / this.bpm) * this.speed;
-    const is303Synth = instrument.synthType === 'TB303' || instrument.synthType === 'Buzz3o3';
+    const is303Synth = instrument.synthType === 'TB303' || instrument.synthType === 'Buzz3o3' || instrument.synthType === 'LemusTB303';
     return rowDuration * (is303Synth && !slidesIntoNext ? 0.8 : 1.05);
   }
 

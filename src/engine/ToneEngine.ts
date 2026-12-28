@@ -2304,7 +2304,7 @@ export class ToneEngine {
       'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'LemusProOne', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
       'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
       'ZynAddSubFX', 'Monique', 'VL1',
-      'LemusSH101',
+      'LemusSH101', 'LemusTB303',
       'DX7', 'OPL3', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909',
     ].includes(config.synthType || '');
     const isVSTBridge = !isWASMSynth && typeof config.synthType === 'string' && SYNTH_REGISTRY.has(config.synthType);
@@ -2986,6 +2986,7 @@ export class ToneEngine {
       case 'ZynAddSubFX':
       case 'Monique':
       case 'LemusSH101':
+      case 'LemusTB303':
       case 'VL1': {
         instrument = InstrumentFactory.createInstrument(config);
         if (instrument && config.synthType === 'FluidSynth' && isDevilboxSynth(instrument)) {
@@ -3983,7 +3984,7 @@ export class ToneEngine {
     'Amsynth', 'RaffoSynth', 'CalfMono', 'SetBfree', 'SynthV1',
     'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
     'ZynAddSubFX', 'Monique', 'VL1',
-    'LemusSH101',
+    'LemusSH101', 'LemusTB303',
     // Retromulator WASM synths (polyphony handled internally by emulated hardware)
     'DX7', 'OPL3', 'OpenWurli',
   ]);

@@ -3406,7 +3406,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
             <OpenFirmwareView instrument={instrument}>
-              {instrument.synthType === 'LemusSH101'
+              {instrument.synthType === 'LemusSH101' || instrument.synthType === 'LemusTB303'
                 ? <LemusMachineControls synthType={instrument.synthType} config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />
                 : <LemusControls config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />}
             </OpenFirmwareView>

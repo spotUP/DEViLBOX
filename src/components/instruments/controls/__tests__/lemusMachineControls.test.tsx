@@ -11,7 +11,7 @@ import { LemusMachineControls } from '../LemusMachineControls';
 
 afterEach(() => { cleanup(); store.has = false; useRomDialogStore.getState().dismissRomDialog(); });
 
-describe.each(['LemusSH101'] as const)('%s', (type) => {
+describe.each(['LemusSH101', 'LemusTB303'] as const)('%s', (type) => {
   const machine: LemusMachine = LEMUS_MACHINES[type];
 
   it('shows every control, marks what needs the ROM, and offers to load it', async () => {
