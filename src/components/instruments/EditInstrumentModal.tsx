@@ -35,6 +35,7 @@ import { ToneEngine } from '@engine/ToneEngine';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { ChannelColorPicker } from '@components/tracker/ChannelColorPicker';
+import { PhoneEditorHeader } from './mobile/PhoneEditorHeader';
 import { measureInstrumentEditorFirstPaint } from '@/lib/perf/instrumentEditorOpenMarks';
 import { InstrumentEffectsModal } from '@components/effects/InstrumentEffectsModal';
 
@@ -492,6 +493,30 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
             {currentInstrument ? (
               <>
                 {/* Header with integrated Sound/Effects tabs */}
+                {touch.list === 'sheet' ? (
+                  /* Phone, upright or sideways: one row, the rest in its menu */
+                  <PhoneEditorHeader
+                    slot={currentInstrument.id.toString(16).toUpperCase().padStart(2, '0')}
+                    slotColor={instrumentColors[currentInstrument.id]?.[1]}
+                    displayName={instrumentDisplayName(currentInstrument)}
+                    name={currentInstrument.name}
+                    nameLength={nameLength}
+                    typeName={synthInfo?.name || currentInstrument.synthType}
+                    color={currentInstrument.color ?? null}
+                    single={sortedInstruments.length < 2}
+                    onPrev={handlePrevInstrument}
+                    onNext={handleNextInstrument}
+                    onOpenList={() => setShowListSheet(true)}
+                    onEffects={() => setShowFx(true)}
+                    onClose={handleClose}
+                    onRename={(name) => updateInstrument(currentInstrument.id, { name })}
+                    onBrowseSynths={() => setShowSynthBrowser(true)}
+                    onAddInstrument={() => useUIStore.getState().setShowNewInstrumentBrowser(true)}
+                    onSavePreset={() => setShowSaveDialog(true)}
+                    onColor={(color) => updateInstrument(currentInstrument.id, { color: color ?? undefined })}
+                    onPopOut={handlePopOut}
+                  />
+                ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-dark-border bg-dark-bgSecondary shrink-0">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {/* Previous Instrument Button */}
@@ -568,15 +593,6 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto">
-                    {touch.list === 'sheet' && (
-                      <Button variant="default" size="sm" data-ui="button"
-                        onClick={() => setShowListSheet(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg text-text-primary text-sm font-normal border border-dark-border"
-                        title="Choose, add, rename or delete an instrument"
-                      >
-                        Instruments
-                      </Button>
-                    )}
                     <Button variant="default" size="sm" data-ui="button"
                       onClick={() => setShowSynthBrowser(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"
@@ -619,6 +635,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                     </Button>
                   </div>
                 </div>
+                )}
 
                 {/* Tab Content */}
                 <div className="flex-1 overflow-y-auto scrollbar-modern">
