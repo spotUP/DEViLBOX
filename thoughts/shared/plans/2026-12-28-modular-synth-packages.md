@@ -2,7 +2,7 @@
 date: 2026-12-28
 topic: modular-synth-packages
 tags: [packages, synth-registry, lemus, synth-browser, offline, licence, plan]
-status: draft
+status: step 0 and step 1 done, step 2 (BBE 362) next
 ---
 
 # Synths and effects as packages, the Lemus machines first
@@ -11,7 +11,9 @@ Related: `thoughts/shared/plans/2026-12-28-lemus-port.md` (row LEMUS-SYNTHS-PORT
 
 **Goal:** a synth or effect lives in one folder, and the core never names it. The synth browser lists the packages and you add the ones you need. Old synths keep working and move later, one at a time.
 
-**Is the old idea still true today?** Half. A registry exists and loads some synths on first use, but the core still names synths in hundreds of files. The Pro-One, our newest synth, is not in the registry at all.
+**Is the old idea still true today?** Half. A registry exists and loads some synths on first use, but the core still names synths in hundreds of files. The Pro-One, our newest synth, was not in the registry at all before step 1.
+
+**State, 28 December 2026:** step 0 (outside plugin addresses) is merged. Step 1 (Pro-One) is built. Sections 0 and 1 describe the code before step 1. Where step 1 showed the plan wrong, the text says *(changed in step 1)*.
 
 **How to read this:** facts come from the source on branch `road/todos-2026-12-28` unless marked *(assumed)*. Nothing was run in the app. Counts are from a text scan and rough by a few percent. Sections 2 to 8 are proposals.
 
@@ -70,53 +72,35 @@ Places that need **no** Pro-One entry, because they copy settings without knowin
 
 ## 2. Package format
 
-Extend `SynthDescriptor` and `EffectDescriptor`. The registries stay the only place to ask. A package has two parts: a small **manifest**, always loaded, and a **module**, loaded on first use.
+Extend `SynthDescriptor` and `EffectDescriptor`. The registries stay the only place to ask. A package is one descriptor, loaded at start, whose editor and drawn panel are fetched when first shown.
 
 ```
-src/packages/index.ts               finds manifests and modules (import.meta.glob), registers them
-src/packages/api.ts                 what a package may import from the app
-src/packages/lemus-shared/          LemusSynth, LemusEffect, worklet glue, useLemusLive
-src/packages/lemus-proone/manifest.ts, module.ts, params.ts, Panel.tsx, Controls.tsx, curves.ts, __tests__/
+src/packages/index.ts               the list of packages, one line each; SynthRegistry registers it
+src/packages/api.json               what a package may import from the app (checked by the gate test)
+src/packages/lemus-shared/          machine.ts (table shape, settings), LemusSynth, useLemusLive, source.ts
+src/packages/lemus-proone/index.ts (the descriptor), machine.ts (parameters, presets), curves.ts, Controls.tsx, Panel.tsx, __tests__/
 ```
 
-```ts
-interface PackageManifest {
-  id: string;                       // 'lemus-proone'
-  version: string;                  // '1.0.0', shown to people
-  stateVersion: number;             // goes up only when stored settings change meaning
-  appApi: number;                   // lowest app interface it needs
-  kind: 'synth' | 'effect';
-  types: string[];                  // ['LemusProOne']: the names songs already use, never renamed
-  configKey?: string;               // 'lemus' for old songs; absent = the common slot below
-  files: { path: string; bytes: number; sha256: string }[];     // written by a script, not by hand
-  licence: { spdx: string; sourceUrl: string; commit: string; notice?: string };
-  roms: { name: string; sha1: string[]; adds: string }[];
-  withoutRom?: string;              // required when `roms` is not empty: what plays without them
-  catalog: { name; shortName; description; bestFor; icon; color; categories; help; thumb? };
-  engine: { instances: 'per-channel' | 'shared' | 'pooled'; polyphonic: boolean; volumeOffsetDb: number;
-            views: ('editor' | 'faceplate')[] };
-  parameters: PackageParam[];       // key, name, section, min, max, def, choices, cc
-  presets: { name: string; values: Record<string, number> }[];
-}
-interface PackageModule {
-  create(config, type): DevilboxSynth;                 // effects: Promise of a node
-  onTriggerAttack?, onTriggerRelease?;                 // as in SynthDescriptor today
-  Controls?: React.ComponentType<PackageViewProps>;
-  Panel?: React.ComponentType<PackageViewProps>;
-  migrate?(state: unknown, fromStateVersion: number): unknown;
-}
-```
+The interface is `SynthPackage` in `src/engine/registry/SynthDescriptor.ts`: `id`, `configKey`, `create`, `volumeOffsetDb`, `params`, `knobSections`, `nks`, `catalog`, `help`, `loadControls`, `loadPanel`. The core asks `SynthRegistry.packageOf(type)` and `SynthRegistry.packages()`.
 
-**Why the manifest is always loaded.** The browser list, volume trim, MIDI maps, lane names and per-channel rule are asked for synchronously, before any synth code exists. A lazily registered synth has no descriptor yet, so its trim reads as 0.
+*(Changed in step 1)*, compared with the first version of this section:
+- **One descriptor, no manifest and module.** The code that would be split off is `create`: a thin class (`LemusSynth`, shared by every lemus machine) that already fetches its worklet and wasm on use and keeps the keys that come earlier. Loading that class late would lose the first key (`getInstrument` returns nothing for a type that still loads) and need a second queue. The editor and the panel are the large part, and they do load late. The panel used to be in the first download.
+- **A written list, not `import.meta.glob`.** Scripts under `tools/` run parts of `src/` in plain Node, which has no glob.
+- **`api.json`, not `api.ts`.** A file that re-exports the app would make the smallest package test load the whole app. The gate test reads the list instead.
+- **Fields come with the step that reads them.** Section 0 found that unread fields rot. So `version`, `stateVersion`, `appApi` and `migrate` come with step 5, `files`, sizes and licence data with step 6, `roms` and `withoutRom` with the first machine that has a ROM.
+- **No field for instances and polyphony.** Every package synth has one instance per tracker channel and one for the keys, and handles held keys itself. The first synth that differs brings the field.
+- **Presets stay inside the package.** Only its own editor shows them; the common preset menu would be a visible change.
 
-**Knob pages, routes and lanes** are built from `parameters` by one general function; `lemusKnobPage` and `routeParamTableKnob` are close to that already. Parameter ids such as `lemus.cutoff` stay, because songs and MIDI maps hold them.
+**Why the descriptor is always loaded.** The browser list, volume trim, MIDI maps, lane names and per-channel rule are asked for synchronously, before any synth sounds.
+
+**Knob pages, routes and lanes** are built from `params` by one general function each (`packageKnobPage`, `routePackageKnob`). Parameter ids such as `lemus.cutoff` stay, because songs and MIDI maps hold them.
 
 **ROMs never block.** The format has no "required" flag. A test refuses a manifest with `roms` but no `withoutRom`. For each such package, a second test plays a key without a ROM and expects sound. An effect must pass its input through.
 
-**React panels.** Packages in our repository are built by the same Vite build as separate chunks. They get the app's one React and the design system by ordinary imports, limited to `api.ts` (Knob, Toggle, CustomSelect, `ModulePanel`, `Jack`, `Led`, curves, ROM store). `lazyNoSuspend` already does this kind of loading. A package from elsewhere cannot use our build's React by name; the app would have to pass `api` in as an object. Keeping `api.ts` small now makes that possible later.
+**React panels.** Packages in our repository are built by the same Vite build as separate chunks. They get the app's one React and the design system by ordinary imports, limited to the modules that `api.json` lists (Knob, Toggle, CustomSelect, `ModulePanel`, `Jack`, curves). `lazyNoSuspend` does the loading. A package from elsewhere cannot use our build's React by name; the app would have to pass these modules in as an object. Keeping the list small now makes that possible later.
 
 **Types and storage the core does not know.**
-- `SynthType` becomes the core names plus the ids found in the manifests plus a marked string for unknown ones. How this behaves with the complete table in `nksTaxonomy.ts` must be tried in step 1 *(assumed workable)*.
+- `SynthType` is the core names plus the keys of `PackageSynthTypes`; each package adds its own key, and its settings field in `InstrumentConfig`, with `declare module`. The complete table in `nksTaxonomy.ts` still fails the type check for a missing core synth. A marked string for unknown types comes with step 5.
 - The Pro-One keeps `config.lemus`. New families without a key use one common field, `packageConfig?: { stateVersion: number; state: unknown }`. The package owns the exact type; the core treats it as unknown data.
 - Buffers in the state are covered for `.dbx` and collaboration by `typedJson.ts`.
 
@@ -183,7 +167,7 @@ Today CI packs `dist/` into one release file and the server unpacks it. The desk
 
 Code on our address can read every song, preset, ROM and login of that user and act as them. A hash proves that a file is unchanged, not that it is harmless. 
 
-**This hole seems open today.** An instrument of type `WAM` stores a web address in the song (`config.wam.moduleUrl`). `createWAM` passes it on and `WAMSynth._initialize` runs `import()` on it. No check of the address was found there or at the other uses of `moduleUrl`. So a shared song could run code from any address when that instrument is created. This was read, not tried. It does not depend on packages and should be fixed first (step 0).
+**The same hole in songs is closed (step 0).** An instrument of type `WAM` stores a web address in the song (`config.wam.moduleUrl`), and `WAMSynth` imported whatever stood there. Listed addresses load as before; any other address now asks first (`PluginPermissionDialog`).
 
 Needed first: a sandbox on another address for the panel and a narrow message channel; proof that audio code is limited to its worklet; signatures and a named author; review, a way to withdraw a package, limits on processor time and memory, and a content security policy (none was found in the nginx configuration). Recommendation: do not start before all bundled packages work this way, and decide again then.
 
@@ -191,25 +175,26 @@ Needed first: a sandbox on another address for the panel and a narrow message ch
 
 Each step ships alone. `npm run type-check` and the named tests must pass. "No visible change" means songs, sound and screens stay as they are.
 
-**Step 0. Close the WAM hole** (section 6), separate from the package work. Files: `CommunitySynthFactory.ts`, `WAMSynth.ts`, the WAM browser. Known plugin addresses load as now; any other address in a song asks first. *Test:* a song with an unknown address fetches nothing until the user agrees. *Owner check:* the listed WAM synths still play.
+**Step 0. Close the WAM hole** (section 6). Done and merged: known plugin addresses load as before, any other address in a song asks first.
 
-**Step 1. The Pro-One as a package, no visible change.** Four commits:
-1. *Frame and engine.* Add `src/packages/index.ts`, `api.ts`, the manifest type and the Pro-One manifest and module. Extend `SynthDescriptor.ts`. `ToneEngine`, `perChannelNativeSynths` and `volumeNormalization` ask the descriptor as well as their lists. Remove the Pro-One from these, `InstrumentFactory` and `CommunitySynthFactory`.
-2. *Editors.* `UnifiedInstrumentEditor`, `SynthTypeDispatcher`, `SynthControlsRouter`, `HardwareUIWrapper`, `vibeView` and `useInstrumentStore` get one general package branch.
-3. *Parameters.* `synthParameterMaps`, `parameterRouter`, `nksTaxonomy` read the manifest.
-4. *Catalogue, types and gate.* `pluginSynths`, `synthHelp`, `base.ts`, `defaults.ts`; then the gate test of section 8.
+**Step 1. The Pro-One as a package, no visible change.** Done. The type name, `config.lemus` and the `lemus.*` ids are as before.
+- *Proof.* `src/packages/lemus-proone/__tests__/songSavedBeforeThePackage.json` was written by the commit before the move: a song with three Pro-One instruments, lanes, a macro and a modulator, and what the app made of it. The test compares settings, lanes, knob page, browser entry, help, instances per channel, levels, every message to the worklet, and the samples rendered from them. Moved, everything is equal.
+- *One sound difference, a fault that is gone.* Before, the Pro-One came back at 0 dB after the first Stop instead of -10.3 dB, because its own factory set the level without telling `instrumentOutputLevel`. The registry applies and remembers it. The other synths of `CommunitySynthFactory` use the same pattern and were not changed.
+- *Bake.* `SynthBaker` now refuses the Pro-One before it builds a voice; before, it refused after.
+- *Size,* built with the esbuild minifier (the release uses terser): first load 16,832,824 to 16,822,914 bytes (gzip 4,563,055 to 4,560,693); all scripts and styles 1,092 bytes more. The panel is now a file of its own, 10 kB.
+- *The panel is named once,* as `loadPanel` in the package's `index.ts`. The owner decided that the lemus machines get their own upstream interface later; it is swapped in there.
+- *Not opened by step 1:* a missing or unknown package is still handled as section 0 says (step 5).
 
-*Tests:* the existing Pro-One tests pass with only their import paths changed; the lists of the tests in section 1 are filled from the manifests. New: a song saved before the change gives the same settings and the same sound samples; the first key on a not yet loaded package sounds (today `getInstrument` returns nothing for a lazy type while it loads); one instance per channel; every parameter has a route and a lane.
 *Owner check:* open a song with the Pro-One; play, turn knobs, record a lane, save, reload. Everything as before.
 
-**Step 2. BBE 362**, the same for effects. Files: `EffectDescriptor.ts` and the 7 shared files of section 1. *Tests:* `lemusBbe362`, `bbe362Panel`, `modulePortGate`, `effectPresetCoverage`; an old effect chain sounds the same. *Owner check:* the effect on a channel and on the master, with lanes.
+**Step 2. BBE 362**, the same for effects. Files: `EffectDescriptor.ts` and the 7 shared files of section 1. `EffectRegistry` gets `packageOf` and `packages` as `SynthRegistry` has them. New against step 1: settings are stored by name (`parameters[key]`) with a `wet` value, routes are `bbe362.<key>`, and there are master lanes and live lamps. `LemusEffect`, `LemusCredit`, `LemusScope` and the lamp hooks serve three effects, so they move to `lemus-shared` here, and the exception for `LemusCredit` in the gate test goes. The effect names join the count of the gate test. *Tests:* `lemusBbe362`, `bbe362Panel`, `modulePortGate`, `effectPresetCoverage`; an old effect chain sounds the same. *Owner check:* the effect on a channel and on the master, with lanes.
 
 **Step 3. RAT and A3630.** Their port agent finishes them the present way; do not move files under it. Once both are merged, move them in one commit each. A3630 proves the side chain input. *Tests:* their own port tests, unchanged. *Owner check:* both effects as before.
 
 **Step 4. From the LA-2A on, machines are born as packages.** The LA-2A comes next in the port plan and is an effect. The first synth born as a package is the Minimoog. If step 2 is not merged when the LA-2A starts, the agent works the present way and that machine moves later. New rules for the agent:
-- Write only in `src/packages/lemus-<id>/`, `lemus-wasm/` and the machine's public files, plus its audit document. Touch no core file.
-- Something the interface lacks (patch bay, screen, several outputs, transport clock) is reported as a gap. It is added to `api.ts` in its own commit, for all machines.
-- Fill in the manifest: licence, commit, `withoutRom`, measured volume. Let the script write sizes and hashes.
+- Write only in `src/packages/lemus-<id>/`, its line in `src/packages/index.ts`, `lemus-wasm/` and the machine's public files, plus its audit document. Touch no core file.
+- Something the interface lacks (patch bay, screen, several outputs, transport clock) is reported as a gap. It is added to `api.json` or the descriptor in its own commit, for all machines.
+- Fill in the descriptor, with a measured volume; from step 6 on also licence, commit, sizes and hashes.
 - All rules of `synth-port` stay: audit first, drawn panel, "N of M controls exposed", `endWorklet`.
 - The SH-101 and TB-303 are the first with an optional ROM and must prove the no-ROM test.
 
@@ -234,23 +219,22 @@ Not every file needs an edit: some are the synth's own or only text. Order: the 
 
 ## 8. Gate test
 
-`src/packages/__tests__/coreNamesNoSynth.test.ts`, with its baseline in a JSON file beside it.
+`src/packages/__tests__/coreNamesNoSynth.test.ts`, with its baseline `synthNames.json` beside it. Built in step 1.
 
-1. **Packaged names: zero.** No type id, package id, private settings key or parameter prefix of a package may appear in non-test source outside its folder. Only the migrations folder and a short list with a reason per entry are exempt.
-2. **Other names: may only shrink.** Count all `SynthType` and `AudioEffectType` names in quotes or as object keys, per file, outside tests and generated files. Ordinary words (`Synth`, `Sampler`, `Player`, `Organ`, `Wavetable`, `WAM`, `V2`, `Sam`) are left out of this count.
-3. More than the baseline in any file fails, and so does a new file. Fewer also fails, with "lower the baseline", so that it cannot creep back up.
-4. A package may import only itself, its shared part and `api.ts`.
+1. **Packaged names: zero.** No type id and no settings key or knob prefix of a package may appear in non-test code outside `src/packages`. Only the migrations folder and a short list with a reason per entry are exempt (empty today). Comments do not count.
+2. **Other synth names: may only shrink.** Counts the `SynthType` names in quotes or as object keys, per file, outside tests, comments and generated files. Ordinary words (`Synth`, `Sampler`, `Player`, `Organ`, `Wavetable`, `WAM`, `V2`, `Sam`) are left out.
+3. More than the baseline in any file fails, and so does a new file. Fewer also fails, with "lower the baseline"; `LOWER_SYNTH_NAMES=1` with the test writes the lower counts and never a higher one.
+4. A package may import only itself, `lemus-shared` and what `api.json` lists, and the part loaded at start no view.
 
-A trial scan by these rules gave 9,968 mentions in 682 files for synths and 3,839 in 391 files for effects. It still includes each synth's own files. The test's first run sets the official number. `base.ts` and `effects.ts` lose a name with each move.
+First official count: 8,356 mentions in 538 files before step 1, 8,334 in 535 after it. The count includes each synth's own files. Effect names are not counted yet: that begins with step 2, because until then a new effect still has to be written the present way.
 
 ## 9. Risks and what stays
 
 **Risks**
 - *Old songs change sound.* Highest risk. Same samples before and after each move; type ids never change.
-- *First key is silent while the module loads.* Load on select and on song open (`ensureInstrumentReady` already waits for lazy types), and queue a key that comes earlier.
 - *A list is missed.* Section 1 found some by hand that no test guards. The gate catches names, not missing behaviour; the per-package tests must cover that.
 - *Two agents in the same files.* Step 1 touches central files. Do it in one short lane, before or after the RAT and A3630 merge, not during it.
-- *The interface grows into a copy of the app.* Every addition to `api.ts` needs a second user or a written reason.
+- *The interface grows into a copy of the app.* Every addition to `api.json` needs a second user or a written reason.
 - *Stored files vanish on phones.* Check before saying "kept".
 - *Half finished.* Old and new exist together for long. That is planned, and the counter shows the direction.
 

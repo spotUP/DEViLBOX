@@ -27,8 +27,8 @@ lemus-wasm/
   CMakeLists.txt
 public/lemus/<id>.js, <id>.wasm              one pair per machine
 public/lemus/Lemus.worklet.js                one worklet for all machines
-src/engine/lemus/lemusMachines.ts            table: machines, parameters, ROMs
-src/engine/lemus/LemusSynth.ts               synths and drum machines
+src/packages/lemus-<id>/                     one folder per machine: table, presets, curves, editor, panel (Pro-One moved 2026-12-28)
+src/packages/lemus-shared/LemusSynth.ts      synths and drum machines
 src/engine/lemus/LemusEffect.ts              effects
 src/components/instruments/hardware/lemus/   panel renderer and panel data
 ```
