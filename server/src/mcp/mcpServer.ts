@@ -2686,7 +2686,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser, allowTool }: {
 
   server.tool(
     'export_wav',
-    'Render current pattern or full song to WAV audio. Returns base64-encoded WAV data in `wavBase64`. One render for every song: a real-time capture of the engine output, identical to the Export panel. Two-phase: first call returns a captureId; poll with that captureId until status is "done". Pass `format: "mp3"` to receive MP3 data in `mp3Base64` instead.',
+    'Render current pattern or full song to WAV audio. Returns base64-encoded WAV data in `wavBase64`. Identical to the Export panel: a full song is computed offline where it can be, everything else is a real-time capture of the engine output; `method` in the result names the one used. Two-phase: first call returns a captureId; poll with that captureId until status is "done". Pass `format: "mp3"` to receive MP3 data in `mp3Base64` instead.',
     {
       scope: z.enum(['pattern', 'song']).optional().describe('Export scope: "song" (default, all patterns in order) or "pattern"'),
       patternIndex: z.number().optional().describe('Pattern index to export (default: current pattern). Only used when scope="pattern".'),

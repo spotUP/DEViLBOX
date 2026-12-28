@@ -2,11 +2,12 @@
  * U3a (plan 2026-10-07-one-load-save-export-path): ONE audio export.
  *
  * The Export panel and MCP export_wav / export_stems both reach
- * audioExportService.exportAudio (the sentinel counts the calls), which runs
- * the live capture of the export tap, and the same song comes out as the same
- * bytes through both. The tap is a deterministic stand-in (a fake context fed
- * a fixed signal); everything above it is the real code: the panel component,
- * the MCP handlers, the service, the transport orchestration, the encoders.
+ * audioExportService.exportAudio (the sentinel counts the calls), and the same
+ * song comes out as the same bytes through both, whether it is computed on the
+ * offline render page or recorded from the export tap. The tap and the page
+ * are deterministic stand-ins (a fixed signal); everything above them is the
+ * real code: the panel component, the MCP handlers, the service, the page's
+ * opener (DJSongRender), the transport orchestration, the encoders.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, waitFor, fireEvent, screen } from '@testing-library/react';
@@ -50,7 +51,7 @@ vi.mock('@/utils/audio-context', () => ({
           l[i] = 0.5 * Math.sin((at + i + tap.seed) * 0.05);
           r[i] = 0.25 * Math.sin((at + i + tap.seed) * 0.031);
         }
-        proc.onaudioprocess?.({ inputBuffer: { numberOfChannels: 2, getChannelData: (c: number) => (c === 0 ? l : r) } });
+        proc.onaudioprocess?.({ playbackTime: at / tap.rate, inputBuffer: { numberOfChannels: 2, getChannelData: (c: number) => (c === 0 ? l : r) } });
       }
     },
     disconnect: () => {},
@@ -69,9 +70,64 @@ import { exportWav, exportStems } from '@/bridge/handlers/writeHandlers';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { notify } from '@/stores/useNotificationStore';
+import type { SongRenderReply, SongRenderRequest } from '@/engine/dj/DJSongRender';
 
 const played = vi.fn(async () => {});
 const downloads: Blob[] = [];
+
+type Way = 'offline' | 'live';
+const firstPatterns = useTrackerStore.getState().patterns;
+/** A scratch command (effect 0x21) is timed by screen frames, so its song is recorded live. */
+function loadSong(way: Way) {
+  useTrackerStore.setState({
+    patterns: way === 'offline' ? firstPatterns : firstPatterns.map((p) => ({
+      ...p, channels: p.channels.map((c, i) => (i ? c : { ...c, rows: c.rows.map((row, r) => (r ? row : { ...row, effTyp: 0x21, eff: 0x11 })) })),
+    })),
+  });
+}
+
+/** The render page: what it was asked, and what it answers. The happy-dom iframe loads nothing, so its window is this one. */
+const page = { requests: [] as SongRenderRequest[], answer: 'song' as 'song' | 'error' | 'nothing' };
+const renderFrame = () => document.querySelector('iframe[data-render-page]');
+const appendChild = document.body.appendChild.bind(document.body);
+function openRenderPage<T extends Node>(node: T): T {
+  if (!(node instanceof HTMLIFrameElement)) return appendChild(node);
+  expect(node.src).toContain('dj-render.html');
+  node.removeAttribute('src');
+  node.setAttribute('data-render-page', '');
+  const pageWindow = {
+    postMessage: (request: SongRenderRequest) => {
+      page.requests.push(request);
+      if (page.answer === 'nothing') return;
+      if (page.answer === 'error') { reply({ type: 'error', error: 'The song rendered silent' }); return; }
+      const length = Math.round(request.seconds * tap.rate);
+      reply({
+        type: 'done',
+        left: Float32Array.from({ length }, (_, i) => 0.4 * Math.sin(i * 0.05)),
+        right: Float32Array.from({ length }, (_, i) => 0.2 * Math.sin(i * 0.031)),
+      });
+    },
+  };
+  const reply = (data: SongRenderReply) => setTimeout(() => {
+    const event = new MessageEvent('message', { data });
+    Object.defineProperty(event, 'source', { value: pageWindow });
+    window.dispatchEvent(event);
+  }, 0);
+  Object.defineProperty(node, 'contentWindow', { value: pageWindow });
+  const added = appendChild(node);
+  reply({ type: 'ready' });
+  return added;
+}
+class PlainAudioBuffer {
+  readonly length: number; readonly numberOfChannels: number; readonly sampleRate: number;
+  private readonly data: Float32Array[];
+  constructor(o: { length: number; numberOfChannels: number; sampleRate: number }) {
+    this.length = o.length; this.numberOfChannels = o.numberOfChannels; this.sampleRate = o.sampleRate;
+    this.data = Array.from({ length: o.numberOfChannels }, () => new Float32Array(o.length));
+  }
+  getChannelData(c: number) { return this.data[c]; }
+  copyToChannel(from: Float32Array, c: number) { this.data[c].set(from); }
+}
 
 function silenceTransport() {
   useTransportStore.setState({
@@ -110,14 +166,19 @@ describe('one audio export (U3a)', () => {
   beforeEach(() => {
     tap.connects = 0; tap.seed = 0; tap.hold = false;
     vi.mocked(exportAudio).mockClear(); vi.mocked(notify.info).mockClear(); played.mockClear();
+    page.requests.length = 0; page.answer = 'song';
+    loadSong('offline');
+    vi.stubGlobal('AudioBuffer', PlainAudioBuffer);
+    vi.spyOn(document.body, 'appendChild').mockImplementation(openRenderPage);
     silenceTransport();
     URL.createObjectURL = (b: Blob | MediaSource) => { downloads.push(b as Blob); return 'blob:x'; };
     URL.revokeObjectURL = () => {};
     HTMLAnchorElement.prototype.click = () => {};
   });
-  afterEach(() => cleanup());
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.mocked(document.body.appendChild).mockRestore(); });
 
-  it('the Export panel and MCP export_wav both run exportAudio and give the same audio for the same song', async () => {
+  it.each<Way>(['offline', 'live'])('the Export panel and MCP export_wav both run exportAudio and give the same audio for the same song (%s)', async (way) => {
+    loadSong(way);
     const fromPanel = await panelWav();
     expect(exportAudio).toHaveBeenCalledTimes(1);
     expect(vi.mocked(exportAudio).mock.calls[0][0]).toMatchObject({ scope: 'song', format: 'wav', unmuteAll: true });
@@ -127,15 +188,57 @@ describe('one audio export (U3a)', () => {
     expect(exportAudio).toHaveBeenCalledTimes(2);
     expect(vi.mocked(exportAudio).mock.calls[1][0]).toMatchObject({ scope: 'song', format: 'wav' });
 
-    // The capture ran once per caller, through the transport's play, and is not empty.
-    expect(panelConnects).toBe(1);
-    expect(tap.connects).toBe(2);
-    expect(played).toHaveBeenCalledTimes(2);
+    // The render ran once per caller, one way only: on the page, or through the transport's play and the tap.
+    const [taken, computed] = way === 'live' ? [1, 0] : [0, 1];
+    expect(panelConnects).toBe(taken);
+    expect(tap.connects).toBe(2 * taken);
+    expect(played).toHaveBeenCalledTimes(2 * taken);
+    expect(page.requests).toHaveLength(2 * computed);
+    if (way === 'offline') {
+      const [a, b] = page.requests.map(({ seconds, sampleRate, asExport }) => ({ seconds, sampleRate, asExport }));
+      expect(b).toEqual(a);
+    }
+    expect(renderFrame()).toBeNull();
     expect(fromPanel.length).toBeGreaterThan(44 + 2000 * 4);
     expect(Array.from(fromMcp)).toEqual(Array.from(fromPanel));
   }, 60000);
 
-  it.each(['song', 'stems'])('closing the dialog during a %s render stops the song and saves nothing', async (scope) => {
+  it('closing the dialog during an offline song render ends the page and saves nothing', async () => {
+    downloads.length = 0;
+    page.answer = 'nothing';
+    const handlerRef: React.MutableRefObject<(() => Promise<false | void>) | null> = { current: null };
+    const { unmount } = render(
+      <AudioExportPanel
+        handlerRef={handlerRef} selectedPatternIndex={0} setSelectedPatternIndex={() => {}}
+        isRendering={false} setIsRendering={() => {}} renderProgress={0} setRenderProgress={() => {}}
+      />,
+    );
+    const running = handlerRef.current!();
+    await waitFor(() => expect(page.requests).toHaveLength(1));
+    expect(renderFrame()).not.toBeNull();
+
+    unmount();
+    expect(await running).toBe(false);
+    expect(renderFrame()).toBeNull();
+    expect(notify.info).toHaveBeenCalledWith('Export cancelled');
+    expect(notify.error).not.toHaveBeenCalled();
+    expect(downloads).toHaveLength(0);
+    // The cancelled render is not recorded live instead.
+    expect(played).not.toHaveBeenCalled();
+    expect(tap.connects).toBe(0);
+  }, 5000);
+
+  it('a song the render page refuses is recorded live', async () => {
+    page.answer = 'error';
+    const result = await exportAudio({ scope: 'song' });
+    expect(result.method).toBe('live-capture');
+    expect(page.requests).toHaveLength(1);
+    expect(tap.connects).toBe(1);
+    expect(renderFrame()).toBeNull();
+  }, 60000);
+
+  it.each(['song', 'stems'])('closing the dialog during a live %s render stops the song and saves nothing', async (scope) => {
+    loadSong('live');
     downloads.length = 0;
     tap.hold = true; // the capture runs but never fills up
     useTransportStore.setState({ isLooping: true } as never);

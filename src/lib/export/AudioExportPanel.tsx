@@ -110,8 +110,8 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
   };
 
   // Register export handler (assigned during render - always has fresh closure).
-  // The render is audioExportService.exportAudio: a live capture of the engine's
-  // export tap (see its header for why); "raw" asks it for the module without
+  // The render is audioExportService.exportAudio: computed offline, or a live capture
+  // of the engine's export tap (see its header for which); "raw" asks it for the module without
   // mixer and effects instead. MCP export_wav / export_mp3 / export_stems
   // call the same function.
   handlerRef.current = async () => {
@@ -296,7 +296,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             {format === 'mp3' ? 'MP3 (192 kbps, 44.1 kHz)' : format === 'flac' ? 'FLAC (16-bit lossless, 44.1 kHz)' : format === 'ogg' ? 'OGG Vorbis (q5 ≈ 160 kbps, 44.1 kHz)' : 'WAV (16-bit, 44.1 kHz)'}
           </span></div>
           <div>Method: <span className="text-accent-primary">
-            {!rawRender ? 'Live capture (real-time)' : rawMethod === 'uade-raw' ? 'Raw UADE offline (always WAV)' : 'Raw engine output (real-time)'}
+            {!rawRender ? (audioExportScope === 'song' ? 'Offline render, or a checked live capture when the song needs one' : 'Live capture (real-time)') : rawMethod === 'uade-raw' ? 'Raw UADE offline (always WAV)' : 'Raw engine output (real-time)'}
           </span></div>
           <div>BPM: <span className="text-accent-primary">{bpm}</span></div>
           {audioExportScope === 'song' ? (

@@ -9,6 +9,8 @@ import * as Tone from 'tone';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
+import { playbackStatsOf } from '@/engine/audio/playbackSilenceReader';
+import { DAMAGED_TAKE_ADVICE, DamagedTakeError, TakeGuard } from './takeGuard';
 
 /**
  * Convert AudioBuffer to WAV blob
@@ -199,6 +201,8 @@ function captureAudioLiveToBuffer(
           let captured = 0;
           let done = false;
           let padBack: (() => void) | null = null;
+          const guard = new TakeGuard();
+          const underrunBefore = playbackStatsOf(ctx)?.underrunDuration ?? 0;
 
           const processor = ctx.createScriptProcessor(BUFFER_SIZE, 2, 2);
 
@@ -243,6 +247,12 @@ function captureAudioLiveToBuffer(
               reject(signal.reason);
               return;
             }
+            // The watchdog ended a take that is more than one block short: the audio clock fell behind and the song's end is not in it.
+            const fault = guard.verdict(sampleRate, captured / sampleRate, (playbackStatsOf(ctx)?.underrunDuration ?? 0) - underrunBefore, totalSamples - captured - BUFFER_SIZE);
+            if (fault) {
+              reject(new DamagedTakeError(fault));
+              return;
+            }
 
             const audioBuffer = ctx.createBuffer(2, captured, sampleRate);
             audioBuffer.getChannelData(0).set(bufL.subarray(0, captured));
@@ -253,6 +263,7 @@ function captureAudioLiveToBuffer(
           processor.onaudioprocess = (event: AudioProcessingEvent) => {
             if (done) return;
             const inputL = event.inputBuffer.getChannelData(0);
+            guard.block(Math.round(event.playbackTime * sampleRate), inputL.length);
             const inputR = event.inputBuffer.numberOfChannels > 1
               ? event.inputBuffer.getChannelData(1)
               : inputL;
@@ -465,6 +476,22 @@ export async function captureLiveSong(options: {
   /** Aborting it stops the song and rejects with the signal's reason. */
   signal?: AbortSignal;
 }): Promise<AudioBuffer> {
+  try {
+    return await takeLiveSong(options);
+  } catch (err) {
+    if (!(err instanceof DamagedTakeError)) throw err;
+    console.warn(`[audioExport] damaged take, recording once more: ${err.message}`);
+  }
+  try {
+    return await takeLiveSong(options);
+  } catch (err) {
+    // Twice damaged: refused, never written.
+    if (err instanceof DamagedTakeError) throw new DamagedTakeError(`${err.message} ${DAMAGED_TAKE_ADVICE}`);
+    throw err;
+  }
+}
+
+async function takeLiveSong(options: Parameters<typeof captureLiveSong>[0]): Promise<AudioBuffer> {
   const { onProgress, unmuteAll, rawTap, signal } = options;
 
   let durationSec = options.durationSec;

@@ -1,7 +1,10 @@
 /**
  * The one audio export (plan 2026-10-07-one-load-save-export-path, U3a).
  *
- * Render strategy: LIVE CAPTURE of the engine's export tap, always. Reasons:
+ * Render strategy: a song the tracker's own scheduler plays is COMPUTED OFFLINE in the hidden
+ * render page (offlineSongRender.ts): same engine, mixer and effects, at the machine's own pace.
+ * Everything else is a LIVE CAPTURE of the engine's export tap, checked for lost sound (takeGuard.ts),
+ * recorded once more when damaged and refused when damaged twice. Why live capture at all:
  *  - It is what the owner hears: every engine (native WASM, UADE, libopenmpt,
  *    Tone synths), every instrument / channel / master effect, mute and solo,
  *    stereo separation and the in-song tracker effects all sit on that graph.
@@ -26,11 +29,13 @@ import {
   captureLiveSong,
   downloadLiveCaptureStems,
   encodeAudioBuffer,
+  estimateSongSeconds,
   exportLiveCaptureStems,
   getUADEInstrument,
   maybeDownload,
   renderUADEToWav,
 } from './audioExport';
+import { renderSongOffline } from './offlineSongRender';
 import { tagAudioBlob } from './audioTags';
 import { liveMetadataWithAutoDetails } from '@/lib/song/songAutoInfo';
 
@@ -62,7 +67,7 @@ export interface ExportAudioOptions {
 }
 
 export interface ExportAudioResult {
-  method: 'live-capture' | 'uade-raw' | 'engine-raw' | 'live-solo-capture';
+  method: 'offline' | 'live-capture' | 'uade-raw' | 'engine-raw' | 'live-solo-capture';
   scope: AudioExportScope;
   format: AudioFormat;
   mimeType: string;
@@ -177,7 +182,17 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
   }
 
   const durationSec = options.durationSec ?? (scope === 'pattern' ? await patternSeconds(options.patternIndex) : undefined);
-  const buffer = await (options.raw ? captureRawEngine : captureLiveSong)({
+  // Computed offline where the song can be: no dropout of a busy machine reaches the file. Else the guarded live take.
+  let offline: AudioBuffer | null = null;
+  if (scope === 'song' && !options.raw) {
+    const songSec = durationSec ?? await estimateSongSeconds();
+    offline = await renderSongOffline({
+      unmuteAll: options.unmuteAll ?? true,
+      seconds: options.maxDurationSec && options.maxDurationSec > 0 ? Math.min(songSec, options.maxDurationSec) : songSec,
+      onProgress: options.onProgress, signal: options.signal,
+    });
+  }
+  const buffer = offline ?? await (options.raw ? captureRawEngine : captureLiveSong)({
     durationSec,
     maxDurationSec: options.maxDurationSec,
     unmuteAll: options.unmuteAll ?? true,
@@ -188,7 +203,7 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
   options.signal?.throwIfAborted();
   maybeDownload(blob, options.filename, format);
   return {
-    method: options.raw ? 'engine-raw' : 'live-capture', scope, format, mimeType: AUDIO_MIME[format], blob,
+    method: offline ? 'offline' : options.raw ? 'engine-raw' : 'live-capture', scope, format, mimeType: AUDIO_MIME[format], blob,
     durationSec: +(buffer.length / buffer.sampleRate).toFixed(2),
   };
 }

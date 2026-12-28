@@ -21,6 +21,8 @@ import { reopenSavedSong } from '@/lib/song/savedSong';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useTransportStore } from '@/stores/useTransportStore';
+import { useMixerStore } from '@/stores/useMixerStore';
+import type { SongRenderAsExport } from '@engine/dj/DJSongRender';
 import type { OfflinePage } from './offlinePage';
 
 enableMapSet();
@@ -29,7 +31,10 @@ const Playback = (): null => { usePatternPlayback(); return null; };
 
 export async function renderSong(
   page: OfflinePage, file: File, seconds: number,
-  { onProgress, onChunk }: { onProgress: (progress: number) => void; onChunk: (at: number, left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>) => void },
+  { onProgress, onChunk, asExport }: {
+    onProgress: (progress: number) => void; onChunk: (at: number, left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>) => void;
+    asExport?: SongRenderAsExport;
+  },
 ): Promise<{ left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer> }> {
   const engine = getToneEngine();
   await engine.init();
@@ -49,7 +54,14 @@ export async function renderSong(
   useNotificationStore.subscribe((state) => { refusal ??= state.notifications.find((n) => n.type === 'error')?.message ?? null; });
   await applySong({ ...song, engine: { ...song.engine, projectDocument: true } }, 'project');
   // The listener's own fader, mute and Master FX switch belong to the tracker, not to the record.
-  useAudioStore.setState({ masterEffectsBypassed: false });
+  // An export keeps the Master FX switch as its owner has it, and plays every channel when asked to.
+  useAudioStore.setState({ masterEffectsBypassed: asExport?.masterEffectsBypassed ?? false });
+  if (asExport?.unmuteAll) {
+    useMixerStore.getState().channels.forEach((channel, i) => {
+      if (channel.muted) useMixerStore.getState().setChannelMute(i, false);
+      if (channel.soloed) useMixerStore.getState().setChannelSolo(i, false);
+    });
+  }
   engine.setMasterVolume(0);
   engine.setMasterMute(false);
 
