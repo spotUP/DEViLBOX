@@ -6,10 +6,11 @@ import { describe, it, expect } from 'vitest';
 import { EffectRegistry } from '../../EffectRegistry';
 import '../tonejs';
 import '../wasm';
+import '../lemus';
 
 describe('sidechain-keyed effects', () => {
-  it('flags the three sidechain effects and nothing else in the eager registries', () => {
-    const keyed = ['SidechainCompressor', 'SidechainGate', 'SidechainLimiter'];
+  it('flags the sidechain effects and nothing else in the eager registries', () => {
+    const keyed = ['SidechainCompressor', 'SidechainGate', 'SidechainLimiter', 'LemusA3630'];
     for (const id of keyed) expect(EffectRegistry.get(id)?.sidechainKeyed, id).toBe(true);
     expect(EffectRegistry.get('Compressor')?.sidechainKeyed).not.toBe(true);
   });

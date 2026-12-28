@@ -14,22 +14,31 @@ set(UP "${CMAKE_SOURCE_DIR}/upstream/machines")
 
 file(GLOB PROONE_CORE CONFIGURE_DEPENDS "${UP}/proone/core/*.cpp")
 file(GLOB BBE362_CORE CONFIGURE_DEPENDS "${UP}/bbe362/core/*.cpp")
+file(GLOB RAT_CORE CONFIGURE_DEPENDS "${UP}/rat/core/*.cpp")
+file(GLOB A3630_CORE CONFIGURE_DEPENDS "${UP}/a3630/core/*.cpp")
 
 # The wasm computes exp, sin and the rest with musl, macOS with its own library: the last bit differs, and a circuit solver
 # carries that on. -DLEMUS_MUSL_DIR=<emscripten>/system/lib/libc/musl gives the native reference the same functions.
 if(LEMUS_MUSL_DIR AND NOT EMSCRIPTEN)
   set(MUSL_MATH)
   foreach(f exp exp_data log log_data pow pow_data __math_oflow __math_uflow __math_xflow __math_divzero __math_invalid
-      sin cos tan __sin __cos __tan __rem_pio2 __rem_pio2_large tanh expm1)
+      sin cos tan __sin __cos __tan __rem_pio2 __rem_pio2_large tanh expm1 log1p sinh asinh __expo2 exp2 log10 atan cbrt)
     list(APPEND MUSL_MATH "${LEMUS_MUSL_DIR}/src/math/${f}.c")
   endforeach()
   file(WRITE "${CMAKE_BINARY_DIR}/musl/endian.h" "#define __BYTE_ORDER 1234\n#define __LITTLE_ENDIAN 1234\n#define __BIG_ENDIAN 4321\n")
-  file(WRITE "${CMAKE_BINARY_DIR}/musl/features.h" "")
+  if(APPLE)
+    file(WRITE "${CMAKE_BINARY_DIR}/musl/features.h" "")
+  endif()
   add_library(muslmath OBJECT ${MUSL_MATH})
   target_include_directories(muslmath PRIVATE "${CMAKE_BINARY_DIR}/musl" "${LEMUS_MUSL_DIR}/src/internal"
     "${LEMUS_MUSL_DIR}/arch/generic" "${LEMUS_MUSL_DIR}/arch/emscripten")
   target_compile_options(muslmath PRIVATE -w -fno-builtin "-Dhidden=" "-Dweak_alias(a,b)=")
-  # Apple clang turns a sin and cos of one angle into its library's __sincos_stret
+  if(NOT APPLE)
+    # glibc's math.h declares a __sin of its own, so here musl brings its own headers too
+    target_compile_options(muslmath PRIVATE -nostdinc)
+    target_include_directories(muslmath PRIVATE "${LEMUS_MUSL_DIR}/include")
+  endif()
+  # Compilers turn a sin and cos of one angle into one library call (Apple's __sincos_stret, glibc's sincos)
   add_compile_options(-fno-builtin-sin -fno-builtin-cos)
 endif()
 
@@ -69,3 +78,5 @@ endfunction()
 include_directories("${UP}")
 lemus_machine(proone ${PROONE_CORE})
 lemus_machine(bbe362 ${BBE362_CORE})
+lemus_machine(rat ${RAT_CORE})
+lemus_machine(a3630 ${A3630_CORE})

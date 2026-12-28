@@ -1,5 +1,5 @@
 /**
- * useModule.tsx - what the editors of the drawn effect units share (Clouds, Warps, BBE 362): typed access to the
+ * useModule.tsx - what the editors of the drawn effect units share (Clouds, Warps, the lemus effects): typed access to the
  * parameters, the momentary press, presets and the two views (drawn panel, knobs).
  */
 import { useEffect, useRef, useState } from 'react';

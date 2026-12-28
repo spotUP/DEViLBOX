@@ -36,6 +36,8 @@ import { TapeEchoEditor } from './TapeEchoEditor';
 import { TapeEcho2Editor } from './TapeEcho2Editor';
 import { CloudsEditor, WarpsEditor } from './CloudsWarpsEditors';
 import { Bbe362Editor } from './Bbe362Editor';
+import { LemusRatEditor } from './LemusRatEditor';
+import { A3630Editor } from './A3630Editor';
 import { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 import { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
 import { TapeDegradationEditor, AmbientDelayEditor, ShimmerReverbEditor, GranularFreezeEditor } from './AdditionalEffectEditors';
@@ -81,6 +83,8 @@ export { SpaceyDelayerEditor, RETapeEchoEditor, SpaceEchoEditor, ToneArmEditor, 
 export { TapeEcho2Editor } from './TapeEcho2Editor';
 export { CloudsEditor, WarpsEditor } from './CloudsWarpsEditors';
 export { Bbe362Editor } from './Bbe362Editor';
+export { LemusRatEditor } from './LemusRatEditor';
+export { A3630Editor } from './A3630Editor';
 export { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 export { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
 export { TapeDegradationEditor, AmbientDelayEditor, ShimmerReverbEditor, GranularFreezeEditor } from './AdditionalEffectEditors';
@@ -142,6 +146,8 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   Clouds: CloudsEditor,
   Warps: WarpsEditor,
   LemusBbe362: Bbe362Editor,
+  LemusRat: LemusRatEditor,
+  LemusA3630: A3630Editor,
   // Zynthian-ported dynamics effects
   NoiseGate: NoiseGateEditor,
   Limiter: LimiterEditor,
@@ -330,6 +336,8 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     Clouds: <Waves size={18} className="text-text-primary" />,
     Warps: <Radio size={18} className="text-text-primary" />,
     LemusBbe362: <Sliders size={18} className="text-text-primary" />,
+    LemusRat: <Zap size={18} className="text-text-primary" />,
+    LemusA3630: <Gauge size={18} className="text-text-primary" />,
     TapeSimulator: <Disc size={18} className="text-text-primary" />,
     TapeDelay: <Clock size={18} className="text-text-primary" />,
     MoogFilter: <Sliders size={18} className="text-text-primary" />,

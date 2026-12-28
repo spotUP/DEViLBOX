@@ -431,6 +431,7 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'Driva', label: 'Driva', group: 'Distortion', description: 'Tube-style drive with tone control' },
   { category: 'wasm', type: 'Exciter', label: 'Exciter', group: 'Distortion', description: 'Harmonic exciter for adding presence and clarity' },
   { category: 'wasm', type: 'Overdrive', label: 'Overdrive', group: 'Distortion', description: 'Soft-clipping overdrive effect' },
+  { category: 'wasm', type: 'LemusRat', label: 'ProCo RAT 1984', group: 'Distortion', description: 'ProCo RAT distortion pedal of 1984, circuit of the lemus project: Distortion, Filter (darker to the right), Volume (WASM)' },
   { category: 'wasm', type: 'Satma', label: 'Satma', group: 'Distortion', description: 'Saturation and warming effect' },
   { category: 'wasm', type: 'Saturator', label: 'Saturator', group: 'Distortion', description: 'Multimode saturation processor' },
   { category: 'wasm', type: 'TubeAmp', label: 'Tube Amplifier', group: 'Distortion', description: 'Vacuum tube amplifier simulation' },
@@ -463,6 +464,7 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'tonejs', type: 'SidechainCompressor', label: 'Sidechain Compressor', group: 'Dynamics', description: 'Compressor with external sidechain input' },
   { category: 'wasm', type: 'SidechainGate', label: 'Sidechain Gate', group: 'Dynamics', description: 'Gate with external sidechain trigger' },
   { category: 'wasm', type: 'SidechainLimiter', label: 'Sidechain Limiter', group: 'Dynamics', description: 'Limiter with external sidechain' },
+  { category: 'wasm', type: 'LemusA3630', label: 'Alesis 3630', group: 'Dynamics', description: 'Alesis 3630 circuit of the lemus project: two compressors with peak or RMS detection, hard or soft knee, a gate and a side chain (WASM)' },
   { category: 'wasm', type: 'TransientDesigner', label: 'Transient Designer', group: 'Dynamics', description: 'Attack/sustain transient shaping' },
   { category: 'wasm', type: 'X42Comp', label: 'X42 Compressor', group: 'Dynamics', description: 'Clean digital compressor' },
 

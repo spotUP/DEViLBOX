@@ -37,7 +37,7 @@ describe('wet-path calibration', () => {
   it('every calibrated wrapper takes the gain on its wet signal only', () => {
     for (const t of wetPathCalibratedTypes()) {
       if (TONE_BUILTINS.has(t)) continue;
-      const file = t.startsWith('WAM') ? 'engine/wam/WAMEffectNode.ts' : `engine/effects/${t}Effect.ts`;
+      const file = t.startsWith('WAM') ? 'engine/wam/WAMEffectNode.ts' : t.startsWith('Lemus') ? 'engine/lemus/LemusEffect.ts' : `engine/effects/${t}Effect.ts`;
       expect(existsSync(join(process.cwd(), 'src', file)), file).toBe(true);
       const code = src(file);
       expect(code, t).toMatch(/setWetPathGain\(gain: number\): void/);

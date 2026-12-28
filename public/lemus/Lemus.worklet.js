@@ -10,6 +10,8 @@ import { TimedEventQueue } from '../shared/timedEventQueue.js';
 
 // Larger than any memory of the machines so far (the Pro-One's is 44 bytes)
 const STATE_BYTES = 4096;
+// Room for the lamps of a machine that reports brightnesses (the 3630 has 52)
+const MAX_LEVELS = 128;
 // Compare the memory every 64 blocks, about 6 times a second
 const STATE_BLOCKS = 64;
 
@@ -31,6 +33,8 @@ class LemusProcessor extends AudioWorkletProcessor {
     this.statePtr = 0;
     this.state = [];
     this.lamps = 0;
+    this.levelsPtr = 0;
+    this.levels = [];
     this.blocks = 0;
 
     this.port.onmessage = (event) => {
@@ -120,10 +124,12 @@ class LemusProcessor extends AudioWorkletProcessor {
 
       this.outputPtrL = this.module._malloc(this.bufferSize * 4);
       this.outputPtrR = this.module._malloc(this.bufferSize * 4);
-      this.inputPtr = this.module._malloc(this.bufferSize * 8); // the right channel behind the left
+      this.inputPtr = this.module._malloc(this.bufferSize * 16); // left, right, side chain left, side chain right
       this.statePtr = this.module._malloc(STATE_BYTES);
       this.state = this.readState();
       this.lamps = 0;
+      this.levels = [];
+      if (this.module._lemus_levels) this.levelsPtr = this.module._malloc(MAX_LEVELS * 4);
       this.updateBufferViews();
       this.initialized = true;
       this.port.postMessage({ type: 'ready' });
@@ -151,11 +157,13 @@ class LemusProcessor extends AudioWorkletProcessor {
       if (this.outputPtrR) this.module._free(this.outputPtrR);
       if (this.inputPtr) this.module._free(this.inputPtr);
       if (this.statePtr) this.module._free(this.statePtr);
+      if (this.levelsPtr) this.module._free(this.levelsPtr);
     }
     this.outputPtrL = 0;
     this.outputPtrR = 0;
     this.inputPtr = 0;
     this.statePtr = 0;
+    this.levelsPtr = 0;
     this.outputBufferL = null;
     this.outputBufferR = null;
     this.initialized = false;
@@ -181,6 +189,14 @@ class LemusProcessor extends AudioWorkletProcessor {
     if (lamps !== this.lamps) {
       this.lamps = lamps;
       this.port.postMessage({ type: 'lamps', lamps });
+    }
+    if (this.levelsPtr) {
+      const count = Math.min(this.module._lemus_levels(this.levelsPtr, MAX_LEVELS), MAX_LEVELS);
+      const now = this.module.HEAPF32.subarray(this.levelsPtr >> 2, (this.levelsPtr >> 2) + count);
+      if (count !== this.levels.length || now.some((v, i) => v !== this.levels[i])) {
+        this.levels = Array.from(now);
+        this.port.postMessage({ type: 'levels', levels: this.levels });
+      }
     }
     if (this.blocks++ % STATE_BLOCKS !== 0) return;
     const state = this.readState();
@@ -216,6 +232,18 @@ class LemusProcessor extends AudioWorkletProcessor {
       this.module.HEAPF32.set(input.subarray(0, numSamples), this.inputPtr >> 2);
       this.module.HEAPF32.set((inputs[0][1] ?? input).subarray(0, numSamples), (this.inputPtr >> 2) + this.bufferSize);
     }
+    // The side chain: silence where nothing plays, and a mono key goes to both channels
+    if (inputs.length > 1) {
+      if (!input) this.module.HEAPF32.fill(0, this.inputPtr >> 2, (this.inputPtr >> 2) + 2 * this.bufferSize);
+      const key = inputs[1];
+      for (let ch = 0; ch < 2; ch++) {
+        const at = (this.inputPtr >> 2) + (2 + ch) * this.bufferSize;
+        const samples = key[ch] ?? key[0];
+        if (samples) this.module.HEAPF32.set(samples.subarray(0, numSamples), at);
+        else this.module.HEAPF32.fill(0, at, at + this.bufferSize);
+      }
+    }
+    const plugged = input !== undefined || inputs.length > 1;
 
     // Render in segments so a queued note event keys the engine at its own frame, not at the block start
     let done = 0;
@@ -224,7 +252,7 @@ class LemusProcessor extends AudioWorkletProcessor {
       this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));
       const off = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
       const len = off > 0 ? off : numSamples - done;
-      this.module._lemus_process(input ? this.inputPtr + done * 4 : 0, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
+      this.module._lemus_process(plugged ? this.inputPtr + done * 4 : 0, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
       done += len;
     }
     // process may grow memory; refresh the views before reading
