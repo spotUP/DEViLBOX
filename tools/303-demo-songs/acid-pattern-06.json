@@ -33,7 +33,7 @@
     {
       "kind": "bass",
       "sound": "Synth/Sine Sub",
-      "volume": -14,
+      "volume": -11,
       "play": {
         "Tick": [
           ". . . . . . A#1 = . . C-2 . . . C-2 ."

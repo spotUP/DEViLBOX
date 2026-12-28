@@ -28,7 +28,7 @@
     {
       "kind": "bass",
       "sound": "Synth/Sine Sub",
-      "volume": -14,
+      "volume": -8,
       "play": {
         "Jack": [
           ". . . D-2 . D-2:36 . . . . . D-2 . . . ."
@@ -44,7 +44,7 @@
     {
       "kind": "melody",
       "sound": "SetBfree/Green Onions 2",
-      "volume": -14,
+      "volume": -9.5,
       "play": {
         "Jack": [
           ". . . . . . . . . . . D-4 . . . . | . . . . . . . . . . . D-4 . D-4 . ."

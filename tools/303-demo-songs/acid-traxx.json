@@ -30,7 +30,7 @@
     {
       "kind": "bass",
       "sound": "Synth/Sine Sub",
-      "volume": -14,
+      "volume": -10,
       "play": {
         "Main": [
           ". . C#2 . . . C#2:36 . . . C#2 . . . C#2:36 ."

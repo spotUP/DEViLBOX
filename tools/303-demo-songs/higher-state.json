@@ -100,7 +100,7 @@
     {
       "kind": "bass",
       "sound": "DuoSynth/Duo Sub Bass",
-      "volume": -14,
+      "volume": -22.5,
       "play": {
         "First 303 main": [
           ". . . G-1 . . . . . . G-1 . . G-1 . ."

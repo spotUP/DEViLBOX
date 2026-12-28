@@ -31,7 +31,7 @@
     {
       "kind": "bass",
       "sound": "WobbleBass/Trance Roller",
-      "volume": -14,
+      "volume": -24.5,
       "play": {
         "Drive": [
           ". D#2 . . D#2 . . . . D#2 . . D#2 . . ."
@@ -47,7 +47,7 @@
     {
       "kind": "riser",
       "sound": "NoiseSynth/Noise Riser",
-      "volume": -14,
+      "volume": -15.5,
       "play": {
         "Rim break": [
           ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . C-4:58 = = = = = = = = = = = = = = ."

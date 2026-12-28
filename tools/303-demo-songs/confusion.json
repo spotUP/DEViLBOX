@@ -42,7 +42,7 @@
     {
       "kind": "bass",
       "sound": "Amsynth/Fat Bass",
-      "volume": -14,
+      "volume": -14.5,
       "play": {
         "Club": [
           ". . G-1 . . . G-1 . . . G-1 . . . G-1 ."
@@ -55,7 +55,7 @@
     {
       "kind": "riser",
       "sound": "NoiseSynth/Noise Riser",
-      "volume": -14,
+      "volume": -18,
       "play": {
         "First rise": [
           ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . G-4 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."

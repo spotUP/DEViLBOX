@@ -60,7 +60,7 @@
     {
       "kind": "riser",
       "sound": "NoiseSynth/Noise Riser",
-      "volume": -14,
+      "volume": -16.5,
       "play": {
         "Snare roll": [
           ". . . . . . . . . . . . . . . . A#4 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."

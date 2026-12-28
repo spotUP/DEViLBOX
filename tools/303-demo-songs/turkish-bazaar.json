@@ -31,7 +31,7 @@
     {
       "kind": "bass",
       "sound": "Synth/Sine Sub",
-      "volume": -14,
+      "volume": -11.5,
       "play": {
         "Hats": [
           ". . C-2 . . . . . . . C-2 . . C-2:40 . ."

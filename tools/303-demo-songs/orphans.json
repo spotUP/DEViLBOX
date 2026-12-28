@@ -29,7 +29,7 @@
     {
       "kind": "bass",
       "sound": "Monique/Deep Bass",
-      "volume": -14,
+      "volume": -12.5,
       "play": {
         "Beat": [
           "C-2 . . C-2:36 . . . . C-2 . C-2 . . . . ."
@@ -42,7 +42,7 @@
     {
       "kind": "melody",
       "sound": "Synare/Dub Perc",
-      "volume": -14,
+      "volume": -13,
       "play": {
         "Beat": [
           ". . . . . . . C-4 . . . . . . . . | . . . . . . . C-4 . . . . . . C-4 ."

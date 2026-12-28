@@ -41,7 +41,7 @@
     {
       "kind": "bass",
       "sound": "MonoSynth/808 Sub",
-      "volume": -14,
+      "volume": -12.5,
       "play": {
         "Detroit": [
           ". . G-1 . . . G-1 . G-1:30 . . . . G-1 . ."

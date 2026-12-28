@@ -28,7 +28,7 @@
     {
       "kind": "bass",
       "sound": "SynthV1/Bass Station",
-      "volume": -14,
+      "volume": -18,
       "play": {
         "Main": [
           ". C-2:40 C-2 . . C-2:40 C-2 . . C-2:40 C-2 . . C-2:40 C-2 . | . G-1:40 G-1 . . G-1:40 G-1 . . G-1:40 G-1 . . G-1:40 G-1 . | . A#1:40 A#1 . . A#1:40 A#1 . . A#1:40 A#1 . . A#1:40 A#1 . | . F-1:40 F-1 . . F-1:40 F-1 . . F-1:40 F-1 . . F-1:40 F-1 ."
@@ -41,7 +41,7 @@
     {
       "kind": "riser",
       "sound": "NoiseSynth/Noise Riser",
-      "volume": -14,
+      "volume": -13.5,
       "play": {
         "Snare build": [
           "C-4:46 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."

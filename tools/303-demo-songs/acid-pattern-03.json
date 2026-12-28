@@ -28,7 +28,7 @@
     {
       "kind": "bass",
       "sound": "MonoSynth/808 Sub",
-      "volume": -14,
+      "volume": -10,
       "play": {
         "Heavy": [
           ". . G-1 = . . . . . . G-1 = . . . ."
@@ -38,7 +38,7 @@
     {
       "kind": "melody",
       "sound": "Synare/Dub Perc",
-      "volume": -14,
+      "volume": -16.5,
       "play": {
         "Dub": [
           ". . . . . . . . . . . . . . . . . . . . . . . C-4 . . . . . . . ."

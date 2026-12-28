@@ -40,7 +40,7 @@
     {
       "kind": "bass",
       "sound": "CalfMono/Fat Bass",
-      "volume": -14,
+      "volume": -15.5,
       "play": {
         "Clap": [
           ". . . . A#1 . . . . . . . . A#1 . ."
@@ -56,7 +56,7 @@
     {
       "kind": "melody",
       "sound": "Synth/Sync Lead",
-      "volume": -14,
+      "volume": -10.5,
       "effect": "echo",
       "play": {
         "Open hat": [

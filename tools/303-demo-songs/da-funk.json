@@ -40,7 +40,7 @@
     {
       "kind": "bass",
       "sound": "Amsynth/Fat Bass",
-      "volume": -14,
+      "volume": -8.5,
       "play": {
         "Main": [
           "G-1 . G-1:36 . . . . . . . . . . G-1 . ."
