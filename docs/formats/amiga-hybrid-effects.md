@@ -83,7 +83,9 @@ volume of the row, as ProTracker's Cxx. The volume column shows it: C00 as 10, C
 
 The grid shows the knob codes S and Z of a track in a knob column of their own, left of the effect columns; the hover help
 gives the knob name and the value. That is the look only: in the file and in set_cell a knob command stays in the command place
-it has. A code typed in an effect column of a row with a knob code goes to the next free command place of the row.
+it has. A code typed in an effect column of a row with a knob code goes to the next free command place of the row. The codes 3, 5,
+G and W work only from the first command place: beside a knob code they take that place and the knob code moves to the second.
+Another command in the first place keeps them out.
 
 Accent and slide of an acid note are not written in the effect cell: they are the marks A and S of the flag columns (set_cell
 flag1 = 1 accent, flag2 = 2 slide), as on a DB303 track, and are saved as command 0x12. The marks take one of the four
