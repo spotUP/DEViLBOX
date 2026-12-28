@@ -1,6 +1,6 @@
 // The wasm build against the native reference: the same event script through both, compared sample by sample, with the CPU share.
 //   node lemus-wasm/tools/compare.mjs <scratch folder> [machine ...]       (needs lemus-wasm/build-native/<machine>-reference)
-// The workloads are lemus machines/<machine>/tools/bench/main.cpp (rat: tools/ratgolden).
+// The workloads are lemus machines/<machine>/tools/bench/main.cpp (rat: tools/ratgolden, a3630: tools/a3630bench).
 // The native build must use the compiler and C++ library of Emscripten: clang++ -stdlib=libc++ (libstdc++ has another
 // std::normal_distribution, which the machines' noise comes from). RUNS=<n> times each block n times and keeps the shortest.
 import { execFileSync } from 'node:child_process';
@@ -26,6 +26,7 @@ const sine = (hz, t) => Math.sin(2 * Math.PI * hz * t);
 /** `blocks` blocks, each after the settings `at(seconds)` gives */
 const moving = (blocks, at) => Array.from({ length: blocks }, (_, i) => [...Object.entries(at((i * BLOCK) / 48000)).map(([k, v]) => `set ${k} ${v}`), 'render 1']).flat();
 const dots = (rotation) => 1 + 8 * rotation;
+const both = (values) => Object.fromEntries(['a', 'b'].flatMap((ch) => Object.entries(values).map(([k, v]) => [`${ch}_${k}`, v])));
 
 /** ratgolden's palm-muted riff, 0.03 s later on the right */
 const guitar = (gain) => (t, ch) => {
@@ -37,6 +38,9 @@ const guitar = (gain) => (t, ch) => {
 const saw = (hz, t) => 2 * ((hz * t) % 1) - 1;
 /** ratgolden's detuned chord */
 const chord = (t) => 0.15 * [110, 110.7, 164.8, 220.9, 277.2].reduce((v, hz, i) => v + saw(hz, t + i / 700), 0) * Math.min(1, t / 0.2);
+/** A sine at 0 VU: -18 dBFS */
+const vu = 10 ** (-18 / 20) * Math.SQRT2;
+const pad = (t, ch) => { let v = 0; for (let h = 1; h <= 10; h++) v += (Math.sin(2 * Math.PI * (ch ? 270 : 180) * h * t) / (h * h)) * (1 + 0.5 * sine(3, t)); return 0.25 * v; };
 
 // machine: { workload: [rate, settings, events, input signal (seconds, channel) if the bench plugs one in, side chain signal] }
 const machines = {
@@ -65,6 +69,16 @@ const machines = {
     'burst, then asleep': [48000, { distortion: 10 }, ['render 2250'], (t, ch) => (t < 0.5 ? guitar(1)(t, ch) : 0)],
     'knobs moved': [48000, {}, moving(1125, (t) => ({ distortion: (10 * t) / 3, filter: 10 - (10 * t) / 3, volume: 5 + 4.5 * sine(1.3, t) })), guitar(1)],
     footswitch: [48000, {}, moving(750, (t) => ({ on: Math.floor(t / 0.4) % 2 === 0 ? 1 : 0 })), guitar(1)],
+  },
+  a3630: {
+    'idle, then asleep': [48000, {}, ['render 1500'], () => 0],
+    'sine-0vu-4to1': [48000, both({ threshold: 0.5 }), ['render 750'], (t) => vu * sine(1000, t)],
+    'drums-peak': [48000, both({ threshold: 0.333, ratio: 0.833, peak: 1, knee: 1, attack: 0.2, release: 0.3 }), ['render 1125'], (t, ch) => drums(t + 0.1 * ch)],
+    'bass-gate': [48000, both({ threshold: 0.4, ratio: 0.6, gate: 0.35, rate: 0.3 }), ['render 1500'], (t) => (t % 1 < 0.5 ? 0.3 : 0.002) * saw(55, t) * Math.exp(-(t % 0.25) * 3)],
+    'stereo-link, 44.1 kHz': [44100, { ...both({ threshold: 0.25, ratio: 1, output: 0.75 }), link: 1 }, ['render 1300'], pad],
+    'threshold-sweep': [48000, {}, moving(1500, (t) => both({ threshold: 1 - t / 4 })), (t) => 2 * vu * sine(220, t)],
+    'side-chain': [48000, { ...both({ threshold: 0.3, ratio: 1 }), a_sidechain: 1 }, ['render 1125'], pad, (t) => 0.5 * drums(t)],
+    'power off and on': [48000, {}, ['render 200', 'set power 0', 'render 1500', 'set power 1', 'render 500'], (t) => vu * sine(1000, t)],
   },
 };
 

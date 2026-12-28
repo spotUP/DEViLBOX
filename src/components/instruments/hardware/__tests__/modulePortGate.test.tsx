@@ -10,6 +10,8 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CloudsEditor, WarpsEditor } from '@components/effects/editors/CloudsWarpsEditors';
 import { Bbe362Editor } from '@components/effects/editors/Bbe362Editor';
 import { LemusRatEditor } from '@components/effects/editors/LemusRatEditor';
+import { A3630Editor } from '@components/effects/editors/A3630Editor';
+import { A3630_PARAMS } from '@engine/lemus/a3630';
 import { BBE362_PARAMS, RAT_PARAMS } from '@engine/lemus/lemusEffects';
 import { CLOUDS_PARAMS, WARPS_PARAMS, type MutableParam } from '@constants/cloudsWarps';
 import { hasRoute } from '@/midi/performance/parameterRouter';
@@ -38,6 +40,7 @@ describe('effect module port gate', () => {
     ['Warps', 'warps', WarpsEditor, WARPS_PARAMS as readonly MutableParam[]],
     ['LemusBbe362', 'bbe362', Bbe362Editor, BBE362_PARAMS as readonly MutableParam[]],
     ['LemusRat', 'lemusRat', LemusRatEditor, RAT_PARAMS as readonly MutableParam[]],
+    ['LemusA3630', 'a3630', A3630Editor, A3630_PARAMS as readonly MutableParam[]],
   ] as const;
   for (const [type, route, Editor, params] of effects) {
     it(`${type}: a drawn panel, every parameter named in both views, a MIDI route for each`, () => {

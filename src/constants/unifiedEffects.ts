@@ -464,6 +464,7 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'tonejs', type: 'SidechainCompressor', label: 'Sidechain Compressor', group: 'Dynamics', description: 'Compressor with external sidechain input' },
   { category: 'wasm', type: 'SidechainGate', label: 'Sidechain Gate', group: 'Dynamics', description: 'Gate with external sidechain trigger' },
   { category: 'wasm', type: 'SidechainLimiter', label: 'Sidechain Limiter', group: 'Dynamics', description: 'Limiter with external sidechain' },
+  { category: 'wasm', type: 'LemusA3630', label: 'Alesis 3630', group: 'Dynamics', description: 'Alesis 3630 circuit of the lemus project: two compressors with peak or RMS detection, hard or soft knee, a gate and a side chain (WASM)' },
   { category: 'wasm', type: 'TransientDesigner', label: 'Transient Designer', group: 'Dynamics', description: 'Attack/sustain transient shaping' },
   { category: 'wasm', type: 'X42Comp', label: 'X42 Compressor', group: 'Dynamics', description: 'Clean digital compressor' },
 

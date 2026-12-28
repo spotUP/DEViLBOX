@@ -23,14 +23,14 @@ EffectRegistry.register({
 });
 
 /** A lemus effect whose presets are ours (lemusEffectPresets.ts). */
-function registerLemus(id: keyof typeof LEMUS_EFFECT_PRESETS, about: Pick<EffectDescriptor, 'name' | 'group' | 'description'>): void {
+function registerLemus(id: keyof typeof LEMUS_EFFECT_PRESETS, about: Pick<EffectDescriptor, 'name' | 'group' | 'description' | 'sidechainKeyed'>): void {
   const params = LEMUS_EFFECTS[id].params;
   const defaults = () => Object.fromEntries(params.map((p) => [p.key, p.def]));
   EffectRegistry.register({
     id, ...about, category: 'wasm', loadMode: 'eager',
     create: async (c: EffectConfig) => {
-      const { LemusEffect } = await import('@engine/lemus/LemusEffect');
-      return new LemusEffect(id, { ...Object.fromEntries(params.map((p) => [p.key, paramNumber(c.parameters[p.key], p.def)])), wet: c.wet / 100 });
+      const { LemusEffect, LemusSideChainEffect } = await import('@engine/lemus/LemusEffect');
+      return new (about.sidechainKeyed ? LemusSideChainEffect : LemusEffect)(id, { ...Object.fromEntries(params.map((p) => [p.key, paramNumber(c.parameters[p.key], p.def)])), wet: c.wet / 100 });
     },
     getDefaultParameters: defaults,
     parameters: params.map((p) => ({ key: p.key, label: p.label, type: 'knob' as const, min: p.min, max: p.max, default: p.def })),
@@ -41,4 +41,8 @@ function registerLemus(id: keyof typeof LEMUS_EFFECT_PRESETS, about: Pick<Effect
 registerLemus('LemusRat', {
   name: 'ProCo RAT 1984', group: 'Distortion',
   description: 'ProCo RAT distortion pedal of 1984, its circuit solved part by part: Distortion, a Filter that gets darker to the right, Volume. Original C++ of the lemus project (AGPL-3.0).',
+});
+registerLemus('LemusA3630', {
+  name: 'Alesis 3630', group: 'Dynamics', sidechainKeyed: true,
+  description: 'Alesis 3630 dual compressor and limiter with gate: left through channel A, right through B, with its side chain. Original C++ of the lemus project (AGPL-3.0).',
 });

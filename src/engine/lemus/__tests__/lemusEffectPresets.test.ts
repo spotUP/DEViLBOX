@@ -20,13 +20,16 @@ const loop: Signal = (() => {
   return (i) => gain * x[i % n];
 })();
 
+/** The loop as it is, then 20 dB down, in turn: what gates and slow releases do is in the change */
+const dynamic: Signal = (i) => loop(i) * (i % (RATE * 4) < RATE * 2 ? 1 : 0.1);
+
 const rmsDb = (x: Float32Array) => 10 * Math.log10(x.reduce((s, v) => s + v * v, 0) / x.length);
 
 describe.each(Object.keys(LEMUS_EFFECT_PRESETS) as Array<keyof typeof LEMUS_EFFECT_PRESETS>)('the presets of %s', (type) => {
   const presets = LEMUS_EFFECT_PRESETS[type];
   const make = lemusEffectRig(type);
   const wet = getWetPathGain(type);
-  const sound = async (params: Record<string, number>) => (await make(params)).render(3, loop)[0].subarray(RATE).map((v) => v * wet);
+  const sound = async (params: Record<string, number>, signal: Signal, seconds: number) => (await make(params)).render(seconds, signal)[0].map((v) => v * wet);
 
   it('stay in the range of each control and name it once', () => {
     expect(new Set(presets.map((p) => p.name)).size).toBe(presets.length);
@@ -40,15 +43,15 @@ describe.each(Object.keys(LEMUS_EFFECT_PRESETS) as Array<keyof typeof LEMUS_EFFE
 
   it('are as loud as the dry signal within 3 dB, do not clip, and all differ', async () => {
     const dry = rmsDb(Float32Array.from({ length: RATE * 2 }, (_, i) => loop(i)));
-    const sounds = [];
-    for (const { name, params } of presets) sounds.push({ name, x: await sound(params) });
+    const sounds: Array<{ name: string; x: Float32Array; moving: Float32Array }> = [];
+    for (const { name, params } of presets) sounds.push({ name, x: (await sound(params, loop, 3)).subarray(RATE), moving: (await sound(params, dynamic, 6)).subarray(RATE * 2) });
     for (const { name, x } of sounds) {
       expect(Math.abs(rmsDb(x) - dry), `${name} against dry`).toBeLessThan(3);
       expect(peak(x), `${name} peak`).toBeLessThan(0.9);
     }
     // The rest after one preset is taken out of another: under -20 dB nobody would tell them apart
     sounds.forEach((a, i) => sounds.slice(i + 1).forEach((b) => {
-      expect(rmsDb(a.x.map((v, k) => v - b.x[k])) - rmsDb(a.x), `${a.name} against ${b.name}`).toBeGreaterThan(-20);
+      expect(rmsDb(a.moving.map((v, k) => v - b.moving[k])) - rmsDb(a.moving), `${a.name} against ${b.name}`).toBeGreaterThan(-20);
     }));
-  }, 60000);
+  }, 120000);
 });

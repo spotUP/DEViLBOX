@@ -508,6 +508,7 @@ export function applyEffectParametersDiff(
 
     case 'LemusBbe362':
     case 'LemusRat':
+    case 'LemusA3630':
       if (node instanceof LemusEffect) {
         for (const [key, value] of Object.entries(changed)) node.setParam(key, Number(value));
       }

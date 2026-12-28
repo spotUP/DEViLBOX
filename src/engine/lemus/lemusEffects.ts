@@ -4,6 +4,7 @@
  * A table's order is the parameter number in the machine's wasm (lemus-wasm/src/machines/<id>_params.inc).
  */
 import type { MutableParam } from '@constants/cloudsWarps';
+import { A3630_PARAMS } from './a3630';
 
 /** Knobs in the panel's dots, 1 (MIN) to 9 (MAX). Input is no control of the hardware: lemus puts a gain in front of the unit. */
 export const BBE362_PARAMS = [
@@ -42,6 +43,7 @@ export const RAT_ON = ['Bypassed', 'On'] as const;
 export const LEMUS_EFFECTS = {
   LemusBbe362: { id: 'bbe362', params: BBE362_PARAMS as readonly MutableParam[] },
   LemusRat: { id: 'rat', params: RAT_PARAMS as readonly MutableParam[] },
+  LemusA3630: { id: 'a3630', params: A3630_PARAMS as readonly MutableParam[] },
 } as const;
 
 export type LemusEffectType = keyof typeof LEMUS_EFFECTS;

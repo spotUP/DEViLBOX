@@ -26,7 +26,7 @@ Effect type `LemusRat`, name "ProCo RAT 1984" (apart from our neural capture "Pr
 
 - Against the native reference with musl's maths: bit equal in 7 of 7 workloads (tools/compare.mjs).
 - Size: 189,273 bytes wasm, 12,790 bytes JS.
-- Share of real time in Node, the shortest of three runs per block, on a shared and busy cloud machine: 13 to 25 % with two different sides, 9 % with one signal for both, almost nothing asleep.
+- Share of real time in Node, the shortest of three runs per block, on a shared and busy cloud machine: 13 to 27 % with two different sides, 9 % with one signal for both, almost nothing asleep.
 - The first block builds the circuit and settles it: about 16 ms, once, when the effect is added. That is longer than an audio block, so one short dropout is possible then.
 - Level at the defaults: 13.1 dB under pink noise at -18 dBFS RMS, 12.3 dB under a drum, bass and chord loop. Trim +13.1 dB on the wet signal (`WET_PATH_GAIN_DB`).
 

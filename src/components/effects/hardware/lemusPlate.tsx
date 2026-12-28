@@ -67,7 +67,7 @@ export const PlateSwitch: React.FC<PlateControl & {
 };
 
 /** A lamp that glows by `level` 0..1. */
-export const PlateLamp: React.FC<{ id: string; cx: number; cy: number; r?: number; color: string; level: number; label: string }> = ({
+export const PlateLamp = React.memo<{ id: string; cx: number; cy: number; r?: number; color: string; level: number; label: string }>(({
   id, cx, cy, r = 4, color, level, label,
 }) => (
   <g role="img" aria-label={label} data-param={id} data-level={level}>
@@ -75,4 +75,5 @@ export const PlateLamp: React.FC<{ id: string; cx: number; cy: number; r?: numbe
     <RealLamp cx={cx} cy={cy} r={r} color={color} lit={false} />
     {level > 0 && <g opacity={level}><RealLamp cx={cx} cy={cy} r={r} color={color} lit /></g>}
   </g>
-);
+));
+PlateLamp.displayName = 'PlateLamp';
