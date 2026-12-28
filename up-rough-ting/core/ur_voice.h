@@ -8,7 +8,10 @@
 #include "ur_pack.h"
 
 #define UR_VOICE_ROWS 16
-#define UR_VOICE_BLOCK 32                 /* controls move once in so many samples */
+#define UR_VOICE_BLOCK 128                /* the most samples at once: in the main effects controls move once in so many */
+#define UR_VOICE_STEP 32                  /* in the voice section and the punch effects: with 128 their knobs click (measured) */
+/* Blocks in which a value moves softly, so nothing jumps: `of32` blocks of 32 samples, the block these times were set with. */
+#define UR_VOICE_SOFT(of32) (((of32) * 32 + UR_VOICE_BLOCK / 2) / UR_VOICE_BLOCK)
 #define UR_E_EQUALIZER UR_EFFECTS         /* not in the packs' own list */
 #define UR_VOICE_EFFECTS (UR_EFFECTS + 1)
 
@@ -21,7 +24,7 @@ extern const ur_voice_effect ur_voice_effects[UR_VOICE_EFFECTS];
 extern const ur_preset ur_voice_presets[UR_PRESETS]; /* our own start presets */
 
 typedef struct { int m, s; } ur_coef;                       /* m / 32768 / 2^s, m from 16384 to 32768 */
-typedef struct { int cutoff, q, left, at[2], step[2], grow, most; ur_coef now[3], to[3]; } ur_tuning; /* g, g + k, 1 / (1 + g(g + k)) */
+typedef struct { int cutoff, q, left, at[2], step[2], grow, most; ur_coef now[3], to[3]; int block; } ur_tuning; /* g, g + k, 1 / (1 + g(g + k)) */
 typedef struct { int low, band, r1, r2; } ur_filter;
 typedef struct { int v, goal, step; } ur_ramp;               /* a gain x 2^23 */
 typedef struct { int *at0, *end, *at; } ur_line;
@@ -44,7 +47,7 @@ typedef struct {
   ur_line diffuse[4], line[4];
   short up[2][24];                                           /* a ring kept twice in a row */
   int newest, ahead[8][2];                                   /* place in up; what comes out before its next one */
-  int open;                                                  /* delay: how far the low pass is left out, to UR_VOICE_BLOCK */
+  int open;                                                  /* delay: how far the low pass is left out, to the step */
 } ur_voice_row;
 
 typedef struct { const short *pcm; int frames, channels, rate, mode, loop, duck; } ur_voice_slot;
@@ -67,12 +70,19 @@ typedef struct {
   short sine[1025];
   int down;                                                  /* the reverb runs at rate / down */
   short taps[12 * 8], split[12 * 8];                         /* its low pass, and the same by place between two of its samples */
+  int step;                                                  /* controls move once in so many samples */
+  /* Set by ur_voice_init_cheap, for the main effects (ur_fx.c), which run at half the rate. cheap: the Reverb's spring has 12
+   * stages for 24, its moving line is read at the nearest place, its two tone filters have one pole, and a tank at half the
+   * rate of its sound has no low pass before and behind it: two samples averaged in, a straight line out. mono, set after it: only the left side is read, worked and written. */
+  int cheap, mono;
 } ur_voice;
 
 enum { UR_VOICE_HANDLE, UR_VOICE_SHAKE, UR_VOICE_LFO };
 
 /* `memory` stays the caller's and is aligned to 4 bytes. rate: 8000 to 96000. */
 void ur_voice_init(ur_voice *v, void *memory, int bytes, int rate);
+/* The same for a main effect: controls every UR_VOICE_BLOCK samples, and the cheap Reverb with its tank at half the rate. */
+void ur_voice_init_cheap(ur_voice *v, void *memory, int bytes, int rate);
 /* Loads a chain; 0 = memory was too small for at least one row, which then lets the sound pass. */
 int ur_voice_preset(ur_voice *v, const ur_preset *p);
 /* The same for a chain of up to 16 rows made by hand; all values start at the start values of the effect. */

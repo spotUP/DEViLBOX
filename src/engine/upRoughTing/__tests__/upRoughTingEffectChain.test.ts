@@ -18,7 +18,7 @@ const SOURCE = String.raw`
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "ur_fx.h"
+#include "ur_fx.c" /* and not only its header: chain() is one of its own */
 #include "ur_params.h"
 #define PI 3.14159265358979
 #define BLOCK 572
@@ -87,22 +87,24 @@ int main(int argc, char **argv) {
   for (n = i = 0; i < 4; i++) for (k = 0; k < fx.host[i].rows; k++) n += fx.host[i].row[k].dead;
   say("rows without memory", n, 0, 0);
 
-  /* all seven are the seven one after the other, in the order of the contract */
+  /* All seven are the seven one after the other, in the order of the contract. At the rate of the effects, behind the way down
+   * and before the way up: seven times through those would be another sound. */
   {
     static const int order[7] = {UR_FX_DISTORTION, UR_FX_COMPRESSOR, UR_FX_FILTER, UR_FX_PHASER, UR_FX_CHORUS, UR_FX_DELAY, UR_FX_REVERB};
+    const int blocks = rate / UR_VOICE_BLOCK;
     double apart = 0, all = 0;
     hits();
-    play(0, 2 * rate);
-    for (i = 0; i < 2 * rate; i++) kept[0][i] = kept[1][i] = in[i];
+    for (i = 0; i < blocks * UR_VOICE_BLOCK; i++) out[0][i] = out[1][i] = kept[0][i] = kept[1][i] = (short)(2 * in[2 * i]);
+    for (i = 0; i < blocks; i++) { short *side[2] = {out[0] + i * UR_VOICE_BLOCK, out[1] + i * UR_VOICE_BLOCK}; chain(&fx, side, UR_VOICE_BLOCK); }
     for (k = 0; k < 7; k++) {
       short none[2][BLOCK];
       memset(memory_one, 0x55, UR_FX_MEMORY(rate));
       ur_fx_init(&one, memory_one, rate);
       master[UR_MASTER_EFFECTS] = BIT(order[k]); ur_fx_set(&one, master);
       ur_fx_render(&one, none[0], none[1], BLOCK, 0);
-      for (i = 0; i < 2 * rate; i += BLOCK) ur_fx_render(&one, kept[0] + i, kept[1] + i, 2 * rate - i < BLOCK ? 2 * rate - i : BLOCK, 1);
+      for (i = 0; i < blocks; i++) { short *side[2] = {kept[0] + i * UR_VOICE_BLOCK, kept[1] + i * UR_VOICE_BLOCK}; chain(&one, side, UR_VOICE_BLOCK); }
     }
-    for (i = 0; i < 2 * rate; i++) { const double d = kept[0][i] - out[0][i]; apart += d * d; all += (double)out[0][i] * out[0][i]; }
+    for (i = 0; i < blocks * UR_VOICE_BLOCK; i++) { const double d = kept[0][i] - out[0][i]; apart += d * d; all += (double)out[0][i] * out[0][i]; }
     say("all seven against one after the other, dB apart", 10 * log10((apart + 1) / (all + 1)), -200, -30);
   }
 
@@ -158,12 +160,12 @@ beforeAll(() => {
   program = join(dir, 'chain');
   writeFileSync(`${program}.c`, SOURCE);
   execFileSync('cc', ['-std=c99', '-O2', '-Wall', '-fsanitize=address,signed-integer-overflow,bounds,integer-divide-by-zero',
-    '-fno-sanitize-recover=all', '-I', CORE, '-o', program, join(CORE, 'ur_voice.c'), join(CORE, 'ur_fx.c'), `${program}.c`, '-lm'], { stdio: 'pipe' });
+    '-fno-sanitize-recover=all', '-I', CORE, '-o', program, join(CORE, 'ur_voice.c'), `${program}.c`, '-lm'], { stdio: 'pipe' });
 }, 120_000);
 afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
 
 describe('Up Rough Ting main effects, many at once', () => {
-  it.each([28604, 8000, 44100, 48000, 96000])('run in a row, keep their tails and do not click at %i Hz', (rate) => {
+  it.each([28604, 16000, 44100, 48000, 96000])('run in a row, keep their tails and do not click at %i Hz', (rate) => {
     const lines = execFileSync(program, [String(rate)], { encoding: 'utf8' }).trim().split('\n').map((line) => line.split('|'));
     expect(lines.at(-1)?.[0]).toBe('end');
     expect(lines.length).toBeGreaterThan(55);

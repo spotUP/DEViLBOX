@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
       if (!ur_fx_render(&fx, out[0], out[1], BLOCK, 0)) { ended = n; break; }
       if (n > rate / 2) for (i = 0; i < BLOCK; i++) if (abs(out[0][i]) > late) late = abs(out[0][i]);
     }
-    snprintf(what, sizeof what, "%s %d half a second later", names[effect], k); say(what, late, 0, 1);
+    snprintf(what, sizeof what, "%s %d half a second later", names[effect], k); say(what, late, 0, effect == 4 ? 8 : 1); /* chorus: it takes the nearest sample, so its highs come back more often; it falls 38 dB in a quarter of a second and ends: 60 dB under full scale by then */
     snprintf(what, sizeof what, "%s %d ends after seconds", names[effect], k); say(what, (double)ended / rate, 1.1, 2);
   }
 
@@ -184,10 +184,12 @@ int main(int argc, char **argv) {
   start(3, 255, 255); play(rate); for (a = 0, i = rate - 100 * 50; i < rate; i++) a += out[0][i];
   say("distortion, uneven wave, stands beside the middle", a / 5000 / 8192, -.01, .01);
 
+  /* The way to half the rate and back, 1 2 1 each time, takes 80 log10 cos(pi hz / rate) dB: 1.9 at 3000 Hz. The filter is judged without it. */
+#define WAY(hz) (80 * log10(cos(PI * (hz) / rate)))
   /* Filter: open in the middle without resonance, highs go on the left, lows on the right, a peak with resonance. */
-  for (i = 0; i < 3; i++) { static const int hz[3] = {60, 1000, 3000}; start(5, 124 + 4 * i, 0); a = gain(hz[i], .25); snprintf(what, sizeof what, "filter open, %d Hz, dB", hz[i]); say(what, a, -.6, .6); }
+  for (i = 0; i < 3; i++) { static const int hz[3] = {60, 1000, 3000}; start(5, 124 + 4 * i, 0); a = gain(hz[i], .25) - WAY(hz[i]); snprintf(what, sizeof what, "filter open, %d Hz, dB", hz[i]); say(what, a, -.6, .6); }
   start(5, 0, 0); say("filter left, 3000 Hz, dB", gain(3000, .25), -80, -40); start(5, 0, 0); say("filter left, 60 Hz, dB", gain(60, .25), -1, .5);
-  start(5, 255, 0); say("filter right, 60 Hz, dB", gain(60, .25), -80, -40); start(5, 255, 0); say("filter right, 3500 Hz, dB", gain(3500, .25), -3, .5);
+  start(5, 255, 0); say("filter right, 60 Hz, dB", gain(60, .25), -80, -40); start(5, 255, 0); say("filter right, 3500 Hz, dB", gain(3500, .25) - WAY(3500), -3, .5);
   for (a = -99, i = 0; i < 20; i++) { start(5, 0, 255); b = gain(80 * pow(1.05, i), .1); if (b > a) a = b; } say("filter left, resonance, dB", a, 11, 16);
   for (a = -99, i = 0; i < 20; i++) { start(5, 255, 255); b = gain(1000 * pow(1.05, i), .1); if (b > a) a = b; } say("filter right, resonance, dB", a, 6, 16);
 
@@ -200,7 +202,8 @@ int main(int argc, char **argv) {
   }
   say("compressor, .1 s after a loud sound, fast against slow, dB", db(a, b), 5, 20);
 
-  /* Chorus: two voices that beat, the sides differ, the pitch stays near. Phaser: a notch goes through the tone. */
+  /* Chorus: two voices that beat, the pitch stays near. Phaser: a notch goes through the tone. Both work on the middle: the same
+   * on both sides stays the same on both sides, and what only the sides have goes around them. */
   for (effect = 4; effect < 8; effect += 3) {
     double low = 9, high = 0, apart = 0;
     start(effect, 128, 0); tone(800, .5, 3 * rate); play(3 * rate);
@@ -209,9 +212,17 @@ int main(int argc, char **argv) {
       if (a < low) low = a; if (a > high) high = a; if (fabs(a - b) > apart) apart = fabs(a - b);
     }
     snprintf(what, sizeof what, "%s, lowest against highest, dB", names[effect]); say(what, db(low, high), -80, -10);
-    snprintf(what, sizeof what, "%s, sides apart", names[effect]); say(what, apart, .05, 2);
-    /* feedback 0 and 255 on noise: about as loud */
-    for (i = 0; i < rate; i++) in[i] = (short)(rand() % 4096 - 2048);
+    snprintf(what, sizeof what, "%s, sides apart", names[effect]); say(what, apart, 0, .001);
+    start(effect, 128, 0); tone(800, .5, rate);
+    for (n = 0; n + BLOCK <= rate; n += BLOCK) {
+      for (i = n; i < n + BLOCK; i++) { out[0][i] = in[i]; out[1][i] = (short)-in[i]; }
+      ur_fx_render(&fx, out[0] + n, out[1] + n, BLOCK, 1);
+    }
+    for (b = 0, i = rate / 2; i < n; i++) b = fmax(b, abs(out[0][i] + out[1][i]));
+    snprintf(what, sizeof what, "%s, the side that came in, dB", names[effect]); say(what, db(rms(out[0], rate / 2, rate / 4), rms(in, rate / 2, rate / 4)), -1, .5);
+    snprintf(what, sizeof what, "%s, the side that came in, left and right together", names[effect]); say(what, b, 0, 4);
+    /* feedback 0 and 255 on noise: about as loud. Noise without the highs that half the rate takes away. */
+    for (a = b = 0, i = 0; i < rate; i++) { a += (rand() % 16384 - 8192 - a) * 6000 / (rate + 6000); b += (a - b) * 6000 / (rate + 6000); in[i] = (short)b; }
     a = rms(in, 0, rate);
     start(effect, 128, 0); play(rate); snprintf(what, sizeof what, "%s, no feedback, noise, dB", names[effect]); say(what, db(rms(out[0], rate / 2, rate / 2), a), -2, 3.5);
     start(effect, 128, 255); play(rate); snprintf(what, sizeof what, "%s, full feedback, noise, dB", names[effect]); say(what, db(rms(out[0], rate / 2, rate / 2), a), -2, 4);
@@ -232,7 +243,7 @@ afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
 
 describe('Up Rough Ting main effects', () => {
   // 28604: the kit's own mix. The others: the ends of what the voice section takes.
-  it.each([28604, 8000, 96000])('do what they were designed to at %i Hz', (rate) => {
+  it.each([28604, 16000, 96000])('do what they were designed to at %i Hz', (rate) => {
     const lines = execFileSync(program, [String(rate)], { encoding: 'utf8' }).trim().split('\n').map((line) => line.split('|'));
     expect(lines.at(-1)?.[0]).toBe('end');
     expect(lines.length).toBeGreaterThan(80);

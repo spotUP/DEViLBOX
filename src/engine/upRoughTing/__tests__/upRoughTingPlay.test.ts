@@ -489,7 +489,9 @@ describe('Up Rough Ting, played', () => {
   it('Reverb has a tail, longer with Size and brighter with Colour, and ends', async () => {
     const tail = async (reverbSize: number, reverbColour: number) => {
       const k = await kit({ pad: { [B]: { sound: 1 } }, group: { 1: { effectSend: 255 } }, master: { 0: { effect: FX.reverb, reverbSize, reverbColour } } },
-        [tone(SHORT).map((v, i) => v / 2 + 8000 * Math.sin(i * 1.6))]); // 500 Hz and 6.1 kHz
+        // 500 Hz and 3 kHz. It was 6.1 kHz: since 2026-12-28 (owner's choice by ear) the tank runs at a quarter of the rate, 7151 Hz,
+        // and nothing above 3.6 kHz passes. At 3 kHz bright against dark is 2.4 with the old tank, 1.95 now, 1.2 with a Colour that does nothing below its middle.
+        [tone(SHORT).map((v, i) => v / 2 + 8000 * Math.sin(2 * Math.PI * 3000 * i / TONE))]);
       await k.on(B);
       return { k, left: k.play(2).left };
     };

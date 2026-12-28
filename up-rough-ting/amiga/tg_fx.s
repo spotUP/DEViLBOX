@@ -11,6 +11,8 @@
         xdef    tg_peak
         xdef    tg_gain
         xdef    tg_phaser
+        xdef    tg_side_split
+        xdef    tg_side_join
         xdef    tg_add
         xdef    tg_filter
         xdef    tg_in
@@ -60,10 +62,10 @@ CLAMP   macro
 .l\@
         endm
 
-; ---- void tg_distortion(ur_fx_part *f, short *left, short *right, int n) ----
+; ---- void tg_distortion(ur_fx_part *f, short *left, int n): one side, the sum of both ----
 ; d2 drive, a2 its step, d4 level, a3 its step, d6 the still part, d3 = 15
 tg_distortion:
-        movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: f 48, left 52, right 56, n 60
+        movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: f 48, left 52, n 56
         move.l  48(sp),a4
         moveq   #15,d3
         move.l  P_R0+P_STEP(a4),a2
@@ -71,15 +73,12 @@ tg_distortion:
         move.l  52(sp),a0
         lea     P_SIDE(a4),a6
         bsr.s   dist_side
-        move.l  56(sp),a0
-        addq.l  #4,a6
-        bsr.s   dist_side
         move.l  d2,P_R0(a4)
         move.l  d4,P_R1(a4)
         movem.l (sp)+,d2-d7/a2-a6
         rts
 dist_side:
-        move.l  64(sp),d7
+        move.l  60(sp),d7
         move.l  P_R0(a4),d2
         move.l  P_R1(a4),d4
         move.l  (a6),d6
@@ -181,6 +180,8 @@ tg_gain:
         asr.l   #4,d1
         CLAMP   d1,32767
         move.w  d1,(a0)+
+        move.l  a1,d1                   ; right: 0 = only the left
+        beq.s   .one
         move.w  (a1),d1
         ext.l   d1
         muls.l  d0,d1
@@ -188,15 +189,15 @@ tg_gain:
         asr.l   #4,d1
         CLAMP   d1,32767
         move.w  d1,(a1)+
-        subq.l  #1,d7
+.one    subq.l  #1,d7
         bne     .g
         move.l  d2,P_R1(a2)
         move.l  d4,P_R2(a2)
         movem.l (sp)+,d2-d7/a2
         rts
 
-; ---- void tg_phaser(ur_fx_part *f, short *left, short *right, int n): the loop of phaser() ----
-; a1-a6 what went into the six stages, d6 the last sound, d5 feedback and then the corner, both >> 2, d3 the sample that
+; ---- void tg_phaser(ur_fx_part *f, short *left, int n): the loop of phaser() ----
+; a1-a4 what went into the four stages (the places of six are kept), d6 the last sound, d5 feedback and then the corner, both >> 2, d3 the sample that
 ; came in, d7 = 10, d2 and d4 the sound. In the loop the sound, the six stages and d6 are kept ROOM higher than they are:
 ; -ROOM .. ROOM is then 0 .. 2 ROOM, one compare without sign holds both ends, and the holding itself is out of the loop.
 F_COUNT equ     0                       ; on the stack
@@ -210,7 +211,7 @@ F_F     equ     28
 F_BK    equ     32                      ; feedback >> 10 and what goes in >> 8, while both ramps stand
 F_IC    equ     36
 F_SIZE  equ     40
-F_ARGS  equ     F_SIZE+48               ; f, left 4, right 8, n 12
+F_ARGS  equ     F_SIZE+48               ; f, left 4, n 8
 
 ; one all-pass, y = a (x - y before) + x before with one product, mulp() of ur_fx.c: \1 the sound in, \2 out, \3 what
 ; went in last, \4 what came out last (what the next stage keeps), \5 the name of its place. d5 = the corner >> 2, d7 = 10
@@ -285,9 +286,7 @@ ph_b0\1:
         STAGE   d2,d4,a1,a2,1\1
         STAGE   d4,d2,a2,a3,2\1
         STAGE   d2,d4,a3,a4,3\1
-        STAGE   d4,d2,a4,a5,4\1
-        STAGE   d2,d4,a5,a6,5\1
-        STAGE   d4,d2,a6,d6,6\1
+        STAGE   d4,d2,a4,d6,4\1
         move.l  d2,d6
         move.l  d2,d0
         add.l   #512-ROOM,d0
@@ -311,8 +310,6 @@ ph_b0\1:
         HOLD    d2,2\1
         HOLD    d4,3\1
         HOLD    d2,4\1
-        HOLD    d4,5\1
-        HOLD    d2,6\1
         endm
 
 tg_phaser:
@@ -327,24 +324,13 @@ tg_phaser:
         move.l  P_C0(a0),F_A(sp)
         move.l  P_C0+P_STEP(a0),F_AS(sp)
         move.l  P_SIDE(a0),d6
-        movem.l P_STAGE(a0),a1-a6
+        movem.l P_STAGE(a0),a1-a4
         move.l  F_ARGS+4(sp),a0
         bsr     ph_side
         move.l  F_F(sp),a0
         move.l  d6,P_SIDE(a0)
-        movem.l a1-a6,P_STAGE(a0)
+        movem.l a1-a4,P_STAGE(a0)
         move.l  F_A(sp),P_C0(a0)
-        ; right
-        move.l  P_C1(a0),F_A(sp)
-        move.l  P_C1+P_STEP(a0),F_AS(sp)
-        move.l  P_SIDE+4(a0),d6
-        movem.l P_STAGE+24(a0),a1-a6
-        move.l  F_ARGS+8(sp),a0
-        bsr     ph_side
-        move.l  F_F(sp),a0
-        move.l  d6,P_SIDE+4(a0)
-        movem.l a1-a6,P_STAGE+24(a0)
-        move.l  F_A(sp),P_C1(a0)
         move.l  F_BACK(sp),P_R0(a0)
         move.l  F_IN(sp),P_R1(a0)
         lea     F_SIZE(sp),sp
@@ -357,15 +343,13 @@ ph_side:
         move.l  P_R0(a0),4+F_BACK(sp)
         move.l  P_R1(a0),4+F_IN(sp)
         move.l  d1,a0
-        move.l  4+F_ARGS+12(sp),4+F_COUNT(sp)
+        move.l  4+F_ARGS+8(sp),4+F_COUNT(sp)
         move.l  #ROOM,d0
         add.l   d0,d6
         add.l   d0,a1
         add.l   d0,a2
         add.l   d0,a3
         add.l   d0,a4
-        add.l   d0,a5
-        add.l   d0,a6
         move.l  4+F_BACKS(sp),d0
         or.l    4+F_INS(sp),d0
         bne     ph_nr
@@ -386,11 +370,9 @@ ph_end: move.l  #ROOM,d0
         sub.l   d0,a2
         sub.l   d0,a3
         sub.l   d0,a4
-        sub.l   d0,a5
-        sub.l   d0,a6
         rts
 
-; ---- void tg_chorus(short *lines, int length, int middle, ur_fx_part *f, short *left, short *right, int n) ----
+; ---- void tg_chorus(short *line, int length, int middle, ur_fx_part *f, short *left, int n) ----
 ; a1 the line of the side, a2 its length, a3 the middle, a4 how far the copies are from it, a5 the place in the line,
 ; a6 the lows x 4096, d2 the highs, d3 the lows, d4 and d5 the two copies, d6 = 12, d7 = 15
 C_COUNT equ     0
@@ -404,30 +386,20 @@ C_T     equ     28
 C_F     equ     32
 C_BK    equ     36                      ; feedback >> 8 while its ramp stands; C_T is then `in` / 2
 C_SIZE  equ     40
-C_ARGS  equ     C_SIZE+48               ; lines, length 4, middle 8, f 12, left 16, right 20, n 24
+C_ARGS  equ     C_SIZE+48               ; line, length 4, middle 8, f 12, left 16, n 20
 
-; \2 = the copy at the middle plus or minus (\1) the distance, between two samples of the line
+; \2 = the copy at the middle plus or minus (\1) the distance: the nearest sample of the line
 TAP     macro
         move.l  a3,d0
         \1      a4,d0
-        move.l  d0,d1
-        asr.l   d6,d1
-        neg.l   d1
-        add.l   a5,d1
+        add.l   #2048,d0                ; the nearest sample
+        asr.l   d6,d0
+        neg.l   d0
+        add.l   a5,d0
         bpl.s   .x\@
-        add.l   a2,d1
-.x\@    move.w  (a1,d1.l*2),\2
+        add.l   a2,d0
+.x\@    move.w  (a1,d0.l*2),\2
         ext.l   \2
-        subq.l  #1,d1
-        bpl.s   .y\@
-        add.l   a2,d1
-.y\@    move.w  (a1,d1.l*2),d1
-        ext.l   d1
-        sub.l   \2,d1
-        and.l   #4095,d0
-        muls.l  d0,d1
-        asr.l   d6,d1
-        add.l   d1,\2
         endm
 
 ; the loop of a side. \1 = 1: the product that goes into the line and the one of THIRD are one multiply each; \2 = 1: the
@@ -539,17 +511,6 @@ tg_chorus:
         move.l  C_F(sp),a0
         move.l  a6,P_SIDE(a0)
         move.l  a4,P_C0(a0)
-        ; right
-        add.l   a2,a1
-        add.l   a2,a1
-        move.l  P_C1(a0),a4
-        move.l  P_C1+P_STEP(a0),C_AWAYS(sp)
-        move.l  P_SIDE+4(a0),a6
-        move.l  C_ARGS+20(sp),a0
-        bsr     ch_side
-        move.l  C_F(sp),a0
-        move.l  a6,P_SIDE+4(a0)
-        move.l  a4,P_C1(a0)
         move.l  a5,P_AT(a0)
         move.l  C_BACK(sp),P_R0(a0)
         move.l  C_IN(sp),P_R1(a0)
@@ -561,7 +522,7 @@ ch_side:
         move.l  4+C_F(sp),a5
         move.l  P_R0(a5),4+C_BACK(sp)
         move.l  P_R1(a5),4+C_IN(sp)
-        move.l  4+C_ARGS+24(sp),4+C_COUNT(sp)
+        move.l  4+C_ARGS+20(sp),4+C_COUNT(sp)
         tst.l   P_FRESH(a5)
         beq.s   .old
         move.w  (a0),d0                 ; the lows start at the first sound
@@ -613,6 +574,56 @@ ch_side:
 ch_move:
         CHLOOP  1,0
 ch_two: CHLOOP  0,0
+
+; ---- void tg_side_split(short *left, short *right, int n): left = (left + right) >> 1, right = left before - that ----
+tg_side_split:
+        move.l  d2,-(sp)
+        move.l  8(sp),a0
+        move.l  12(sp),a1
+        move.l  16(sp),d2
+        ble.s   .none
+.next   move.w  (a0),d0
+        move.w  (a1),d1
+        ext.l   d0
+        ext.l   d1
+        add.l   d0,d1
+        asr.l   #1,d1
+        ifeq    RMUTANT-20
+        addq.l  #1,d1
+        endc
+        sub.l   d1,d0
+        move.w  d1,(a0)+
+        move.w  d0,(a1)+
+        subq.l  #1,d2
+        bne.s   .next
+.none   move.l  (sp)+,d2
+        rts
+
+; ---- void tg_side_join(short *left, short *right, int n): left + right and left - right, held to 32767 ----
+tg_side_join:
+        movem.l d2-d3,-(sp)
+        move.l  12(sp),a0
+        move.l  16(sp),a1
+        move.l  20(sp),d2
+        ble     .none
+.next   move.w  (a0),d1
+        move.w  (a1),d0
+        ext.l   d1
+        ext.l   d0
+        ifeq    RMUTANT-21
+        addq.l  #1,d0
+        endc
+        move.l  d1,d3
+        add.l   d0,d1
+        sub.l   d0,d3
+        CLAMP   d1,32767
+        CLAMP   d3,32767
+        move.w  d1,(a0)+
+        move.w  d3,(a1)+
+        subq.l  #1,d2
+        bne     .next
+.none   movem.l (sp)+,d2-d3
+        rts
 
 ; ---- void tg_filter(ur_filter *f, const ur_tuning *t, int *x, int n, int flags) ----
 ; filter_run() of ../core/ur_voice.c with mul() for every product, n samples in place. flags: 1 the highs come out (else the

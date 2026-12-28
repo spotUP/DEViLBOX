@@ -34,7 +34,8 @@ static unsigned hash(unsigned h, const void *p, int bytes) {
   while (bytes--) h = (h ^ *b++) * 16777619u;
   return h;
 }
-unsigned RUN(unsigned seed, int kind, int go) {
+unsigned RUN(unsigned seed, int all, int go) { /* all = 5: the Reverb under a sound at 28604 Hz, twice the kit's */
+  const int kind = all == 5 ? 2 : all;
   static ur_voice v;
   static const int effect[5] = {0, UR_E_DELAY, UR_E_REVERB, UR_E_LOWPASS, UR_E_LOWPASS}, pair[2] = {UR_E_LOWPASS, UR_E_HIGHPASS};
   const int rows = kind == 3 ? 2 : 1;
@@ -45,7 +46,8 @@ unsigned RUN(unsigned seed, int kind, int go) {
   short l[UR_VOICE_BLOCK], r[UR_VOICE_BLOCK];
   unsigned h = 2166136261u, samples = 0;
   int b, i, row, loud = 2;
-  ur_voice_init(&v, (void *)MEMORY, BYTES, 28604);
+  ur_voice_init_cheap(&v, (void *)MEMORY, BYTES, all == 5 ? 28604 : 14302); /* as ur_fx.c: half the rate, the cheap tank, the filters on one side */
+  v.mono = kind >= 3;
   if (!ur_voice_chain(&v, rows, kind == 3 ? pair : effect + kind, 0)) return 0xdead;
   if (kind >= 3) for (i = 0; i < 2 * rows; i++) ur_voice_set(&v, i / 2, i % 2, kind == 4 ? colour[i] : middle[i / 2][i % 2]);
   else for (i = 0; i < 8; i++) ur_voice_set(&v, 0, i, still[kind][i]);
