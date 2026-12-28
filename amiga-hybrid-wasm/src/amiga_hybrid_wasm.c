@@ -41,6 +41,8 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define VOICE_SIZE 352u
 #define HV_INSTRUMENT 114u
 #define HV_VOLUME 132u
+#define HV_SKEY 0x14Cu    /* of a steady voice: 0 = its control work is due */
+#define HV_SSEND 0x15Au
 #define EFFECT_PARAMS 0x80u
 #define HV_KIND 0x48u
 #define HV_POS 20u /* of a subtractive voice: the phases, their steps in HV_STEP and HV_STEP2 */
@@ -87,6 +89,7 @@ enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF 
 #define CMP_FROZEN 0x0C69u /* cmp.w #KIND_FROZEN,hv_kind(a1): a note has started its voice afresh */
 #define TST_CAPTURE 0x4AAEu /* tst.l hs_capture(a6), beq.s, bsr.w, bra.w behind the output work: all voices are done */
 #define MULU_VOLUME 0xC0EAu /* mulu.w d16(a2),d0: where control: turns the volume into gain */
+#define MOVE_SSEND 0x3D6Au /* move.w hv_ssend(a2),hs_sendgain(a6): where control: leaves a steady voice as it is */
 
 static uint32_t g_work, g_state, g_out, g_length;
 static uint32_t g_waves; /* the built wavetables, 0 = none: they sound as a saw */
@@ -330,17 +333,23 @@ static void skip_mixing(uint32_t addr, uint32_t ppc) {
   }
 }
 
-/* The core reads the volume of a voice just before it adds that voice to the bus, and hs_carry into d7 behind the last one.
+/* Steady voices keep their gains, and with them the mute of the time they were made: the core makes all of them again. */
+static void forget_gains(void) {
+  for (int track = 0; track < g_tracks; track++) ah_wr32(g_work + VOICES + (uint32_t)track * VOICE_SIZE + HV_SKEY, 0);
+}
+
+/* The core reads the volume of a voice, or of a steady one its kept send gain, just before it adds that voice to the bus,
+ * and hs_carry into d7 behind the last one. A steady voice is priced with full control work, as in plan section 11.4.
  * A muted track reads volume 0 where its gain is made: it plays on unheard, sends included.
  * shortcut: mask and scopes reach tracks 1 to 32, widen them when a song has more. */
 static int read16(uint32_t addr, uint32_t ppc, uint16_t *v) {
   if (g_chase >= LOOK) { skip_mixing(addr, ppc); return 0; }
-  const uint32_t at = addr - (g_work + VOICES + HV_VOLUME);
-  if (at < (uint32_t)g_tracks * VOICE_SIZE && at % VOICE_SIZE == 0 && ah_rd16(ppc) == MULU_VOLUME) {
+  const uint32_t at = addr - (g_work + VOICES), field = at % VOICE_SIZE;
+  if (at < (uint32_t)g_tracks * VOICE_SIZE && (field == HV_VOLUME || field == HV_SSEND) && ah_rd16(ppc) == (field == HV_VOLUME ? MULU_VOLUME : MOVE_SSEND)) {
     if (g_chase < SOUND) voice_ends(); /* unheard: no scopes, no costs */
     g_voice = (int)(at / VOICE_SIZE);
-    if (g_chase < SOUND) count_voice(addr - HV_VOLUME);
-    if (g_voice >= SCOPES || g_mask >> g_voice & 1) return 0;
+    if (g_chase < SOUND) count_voice(addr - field);
+    if (field == HV_SSEND || g_voice >= SCOPES || g_mask >> g_voice & 1) return 0;
     *v = 0;
     return 1;
   }
@@ -353,7 +362,12 @@ static int read16(uint32_t addr, uint32_t ppc, uint16_t *v) {
   return 0;
 }
 
-void hy_wasm_set_mute_mask(uint32_t mask) { g_mask = mask; }
+void hy_wasm_set_mute_mask(uint32_t mask) {
+  if (mask == g_mask) return;
+  finish_block();
+  g_mask = mask;
+  if (g_loaded) forget_gains();
+}
 
 int hy_wasm_tracks(void) { return g_loaded ? g_tracks : 0; }
 
@@ -577,6 +591,7 @@ static void chase_step(void) {
     } else if (g_there) {
       /* The effect lines are still empty: nothing sounded. So the voices and the head are all there is to take back. */
       memcpy(ah_ram + g_work, g_keep.work, VOICES + (uint32_t)g_tracks * VOICE_SIZE);
+      forget_gains(); /* made on the way, where no track is muted */
       g_sound_blocks = g_blocks - g_keep.blocks;
       g_chase = SOUND;
     } else if (order < g_order || ++g_blocks > MOST_BLOCKS) { /* it goes round without the place */

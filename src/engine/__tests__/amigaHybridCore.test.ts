@@ -222,7 +222,9 @@ function model(v: Voice, source: number[], positions?: number[]): number[][] {
   const held = filterWords(type, resonance, filterPosition(cutoff));
   const slices = positions?.map((at) => filterWords(type, resonance, at));
   const out: number[][] = [[], []];
-  let s1 = 0, s2 = 0, room = 0;
+  // The low pass without drive keeps its band state times G (`scaled`; `kept` between the slices), so its low state grows without a multiplication.
+  const scaledLow = type === LOW && !(switches & 4);
+  let s1 = 0, s2 = 0, room = 0, scaled = 0, kept = 0, scaledBy = 0;
   source.forEach((from, i) => {
     let x = from;
     if (switches & 2) {
@@ -234,12 +236,26 @@ function model(v: Voice, source: number[], positions?: number[]): number[][] {
         const end = Math.floor(word / 2 ** (to.shift - shift)), start = Math.floor(before.words[n] / 2 ** (before.shift - shift));
         return end + Math.floor(((start - end) * runs) / 4);
       });
-      const change = A * (x - s2) - B * s1;
-      const band = s1 + Math.floor(change / 2 ** shift), h = Math.floor((G * band) / 2 ** shift), low = s2 + h;
-      room = Math.max(room, Math.abs(change), Math.abs(G * band));
-      const high = x - s2 - h - Math.floor((to.damping * band) / 256);
-      [s1, s2] = [2 * band - s1, low + h];
-      x = [low, band, high][type] >> 2 << 2;
+      if (scaledLow) {
+        const finer = Math.max(0, shift - 13);
+        if (i % SLICE === 0) [scaled, scaledBy] = [Math.floor(kept / 2 ** (8 - finer)), Math.floor(before.words[2] / 2 ** (before.shift - shift))];
+        // a new G rescales the state only when it moves by more than a sixteenth
+        if (scaledBy && Math.abs(G - scaledBy) * 16 > scaledBy) scaled = Math.floor((scaled * Math.floor((G * 65536) / scaledBy)) / 65536);
+        scaledBy = G;
+        const change = Math.floor((A * G) / 2 ** (shift - finer)) * (x - s2) - B * scaled, step = Math.floor(change / 2 ** shift);
+        const h = Math.floor((scaled + step) / 2 ** finer), low = s2 + h;
+        [scaled, s2] = [scaled + 2 * step, low + h];
+        kept = scaled * 2 ** (8 - finer);
+        room = Math.max(room, Math.abs(change), Math.abs(kept));
+        x = low >> 2 << 2;
+      } else {
+        const change = A * (x - s2) - B * s1;
+        const band = s1 + Math.floor(change / 2 ** shift), h = Math.floor((G * band) / 2 ** shift), low = s2 + h;
+        room = Math.max(room, Math.abs(change), Math.abs(G * band));
+        const high = x - s2 - h - Math.floor((to.damping * band) / 256);
+        [s1, s2] = [2 * band - s1, low + h];
+        x = [low, band, high][type] >> 2 << 2;
+      }
     }
     if (switches & 4) {
       const amount = Math.round(64 * 32 ** (drive / 255));
@@ -1461,13 +1477,15 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
   });
 
   it('a delay repeats at exactly time x 128 samples, each side with its own time, and by the feedback ratio', () => {
-    // The impulse is 100 x 256; the first echo of a full send is as loud, each further one feedback / 256 of it.
+    // The impulse is 100 x 256. The effects run at half rate: the first echo of a full send is the mean of two samples,
+    // played twice, each further one feedback / 256 of it.
+    const pairs = (...echoes: number[][]) => [[0, 25600], ...echoes.flatMap(([at, v]) => [[at, v], [at + 1, v]])];
     const first = throughEffects({ ...IMPULSE, patch: { delay1: 255 } }, DELAY1, { delay1: [1, 3, 128] });
-    expect(heard(first.left).slice(0, 6)).toEqual([[0, 25600], [128, 25600], [256, 12800], [384, 6400], [512, 3200], [640, 1600]]);
-    expect(heard(first.right).slice(0, 5)).toEqual([[0, 25600], [384, 25600], [768, 12800], [1152, 6400], [1536, 3200]]);
+    expect(heard(first.left).slice(0, 11)).toEqual(pairs([128, 12800], [256, 6400], [384, 3200], [512, 1600], [640, 800]));
+    expect(heard(first.right).slice(0, 9)).toEqual(pairs([384, 12800], [768, 6400], [1152, 3200], [1536, 1600]));
     const second = throughEffects({ ...IMPULSE, patch: { delay2: 128 } }, DELAY2, { delay2: [255, 1, 64] }, 60);
-    expect(heard(second.left)).toEqual([[0, 25600], [255 * 128, 12896]]); // send 128 counts as 129 of 256; an echo is a multiple of 8
-    expect(heard(second.right).slice(0, 4)).toEqual([[0, 25600], [128, 12896], [256, 3224], [384, 800]]);
+    expect(heard(second.left)).toEqual(pairs([255 * 128, 6448])); // send 128 counts as 129 of 256; an echo is a multiple of 8
+    expect(heard(second.right).slice(0, 7)).toEqual(pairs([128, 6448], [256, 1608], [384, 400]));
   });
 
   it('each effect sounds alone; switched off it takes no memory, runs no sample and the song sounds as without the send', () => {
@@ -1505,9 +1523,11 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
       expect(apart(wet.left.slice(0, 512), dry.left), name).toBeLessThanOrEqual(name === 'acid' ? 4 : 0);
       expect(apart(wet.right.slice(0, 1024), dry.right), name).toBeLessThanOrEqual(name === 'acid' ? 4 : 0);
       const echo = wet.left.slice(512).map((v, i) => v - dry.left[512 + i]);
-      const ratio = Math.sqrt(energy(echo) / energy(dry.left.slice(0, echo.length)));
+      // at half rate: the mean of two samples, played twice
+      const mean = echo.map((_, i) => (dry.left[i & ~1] + dry.left[i | 1]) / 2);
+      const ratio = Math.sqrt(energy(echo) / energy(mean));
       expect(ratio, name).toBeCloseTo(1, 1);
-      const off = echo.map((v, i) => Math.abs(v - ratio * dry.left[i]));
+      const off = echo.map((v, i) => Math.abs(v - ratio * mean[i]));
       expect(Math.max(...off), name).toBeLessThan(0.02 * Math.max(...dry.left) + 12);
     }
   });
@@ -1544,7 +1564,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
         return echo.reduce((n, v, i) => n + v * (i + 8), 0) / sum;
       });
     };
-    expect(taps([0, 0, 10])).toEqual([42, 42]); // 2 + 4 x base
+    expect(taps([0, 0, 10])).toEqual([42.5, 42.5]); // 2 + 4 x base, and the middle of a pair
     const [left, right] = taps([0, 100, 10]);
     expect(Math.abs(left - right)).toBeGreaterThan(20);
     expect(Math.abs(left + right - 2 * 42 - 200)).toBeLessThan(2);
@@ -1573,7 +1593,7 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
 
   it('a song command moves an effect setting', () => {
     const { left } = throughEffects({ ...IMPULSE, patch: { delay1: 255 } }, DELAY1, { delay1: [1, 1, 0] }, 1, { patterns: [[[[49, 1, 0, 0x108003]]]] });
-    expect(heard(left)).toEqual([[0, 25600], [384, 25600]]);
+    expect(heard(left)).toEqual([[0, 25600], [384, 12800], [385, 12800]]); // half rate: the mean of two samples, played twice
   });
 
   it('delays and reverb sound the same however the ticks cut the block', () => {
@@ -2113,7 +2133,9 @@ print(json.dumps(parts))`, resolve(ROOT, writer)], { encoding: 'utf8' }));
 
 /**
  * The five loops of a frozen voice (hy_freeze.s). The expected bytes are what the loops gave before they were
- * reordered for the 68060 on 2026-12-27: every later form has to give the same bytes.
+ * reordered for the 68060 on 2026-12-27: every later form has to give the same bytes. The two with a send are
+ * of 2026-12-28, when the delay went to half rate: the same as before up to the first echo, and from there the sum
+ * of every two samples is the old one within 8 of the 14-bit levels.
  */
 describe.skipIf(!TOOLS)('Amiga hybrid frozen voice on the Musashi host', () => {
   const FROZEN = 0x100000, RAN_FROZEN = 0x820, BLOCKS = 6;
@@ -2123,8 +2145,8 @@ describe.skipIf(!TOOLS)('Amiga hybrid frozen voice on the Musashi host', () => {
     ['frozenDirect', {}, false, false, 'b91ecce33abeb4b5ce1ad2df27695ebd465356fb'],
     ['frozenMono', {}, false, true, '40b91f0a19a7c760845e0206ecff78ccf3e29a4c'],
     ['frozenStereo', wide, false, false, 'b54fa388190cebefb12619a7fe69bf7d20fdd2ce'],
-    ['frozenScratch', {}, true, false, '0f67ae916357f3e6aab79c11bcc369cd8ab01808'],
-    ['frozenSides', wide, true, false, 'b82fe95c70ca6f3541f9334d65bf507c3c10d174'],
+    ['frozenScratch', {}, true, false, 'f5d88ada1fc14f75f83e42238b309299b2746615'],
+    ['frozenSides', wide, true, false, '917e2dc39e73a927cc7b6e349b8ef3e0c2228553'],
   ] as const)('%s plays the bytes it played before', (loop, unison, send, four, expected) => {
     const ram = song([{ sample: [0], loop: 0, kind: 3, pan: four ? 1 : 100, synth: { wave1: SAW, ...unison }, patch: send ? { delay1: 255 } : {} }]);
     ram[SONG + 0x200 + 2] = 1; // a tenth of a second

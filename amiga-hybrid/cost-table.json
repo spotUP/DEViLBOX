@@ -1,5 +1,5 @@
 {
-  "about": "Cycle cost of every inner loop of the Amiga hybrid player, per output sample. Plan: thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md sections 5 and 11. One instruction at a time: the 68060 pairs and the head/tail overlap of the 68030 are not credited, so 68030 and 68020 sums are upper bounds. Cache hits and zero wait states everywhere. Nothing is measured yet.",
+  "about": "Cycle cost of every inner loop of the Amiga hybrid player, per output sample. Plan: thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md sections 5 and 11. One instruction at a time: the 68060 pairs and the head/tail overlap of the 68030 are not credited, so 68030 and 68020 sums are upper bounds. Cache hits and zero wait states everywhere. Nothing is measured yet. A loop with \"unrolled\": 4 has four samples (sendFour: four pairs) in a turn: its list is one of them, and its compare and branch count for a quarter.",
   "manuals": { "68060": "MC68060 User's Manual, chapter 10", "68040": "M68040 User's Manual, chapter 10, execute column", "68030": "MC68030 User's Manual, second edition, section 11.6, instruction-cache case", "68020": "M68020 User's Manual, chapter 8, cache case" },
   "addressStall68060": { "page": "10-10", "what": "Longest wait between an instruction that changes a register and one that uses it in an address. Each cycle of other work in between takes one off (derived from the pipeline on page 1-8, not a sentence of the manual).", "baseOrLongIndexScale1or4": 2, "wordIndexOrScale2or8": 3 },
   "mispredictedBranch68060": { "page": "10-21", "cycles": 7, "what": "Once at the end of every loop run; inside the guessed control work, not in the loop totals." },
@@ -558,6 +558,7 @@
     "sourceOneOscillator": {
       "name": "One wavetable oscillator",
       "written": true,
+      "unrolled": 4,
       "instructions": [
         { "op": "move.w (a0,d2.l*2),d3", "class": "loadIndexed" },
         { "op": "move.l d0,d2", "class": "move" },
@@ -565,9 +566,9 @@
         { "op": "move.w d3,(a1)+", "class": "store" },
         { "op": "add.l d5,d0", "class": "alu" },
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
-        { "op": "bne.s .loop", "class": "branchBack" }
+        { "op": "bne.w .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 6, "68040": 12, "68030": 31, "68020": 33 }
+      "total": { "68060": 5.25, "68040": 9.75, "68030": 23.5, "68020": 25.5 }
     },
     "sourceTwoOscillators": {
       "name": "Two wavetable oscillators",
@@ -661,6 +662,7 @@
     "postFilter": {
       "name": "Post loop: filter, gain and pan",
       "written": true,
+      "unrolled": 4,
       "instructions": [
         { "op": "move.w (a1)+,d0", "class": "load" },
         { "op": "ext.l d0", "class": "ext" },
@@ -671,23 +673,22 @@
         { "op": "sub.l d3,d0", "class": "alu" },
         { "op": "asr.l d7,d0", "class": "shiftReg" },
         { "op": "add.l d0,d1", "class": "alu" },
-        { "op": "move.l d1,d4", "class": "move" },
-        { "op": "muls.l 96(a5),d4", "class": "mulsLMem" },
-        { "op": "asr.l d7,d4", "class": "shiftReg" },
+        { "op": "move.l d1,d3", "class": "move" },
+        { "op": "asr.l d4,d3", "class": "shiftReg" },
         { "op": "add.l d0,d1", "class": "alu" },
-        { "op": "add.l d4,d2", "class": "alu" },
-        { "op": "move.l d2,d3", "class": "move" },
-        { "op": "add.l d4,d2", "class": "alu" },
-        { "op": "asr.l #2,d3", "class": "asr" },
-        { "op": "move.w d3,d4", "class": "move" },
-        { "op": "muls.w (a5),d3", "class": "mulsWMem" },
-        { "op": "muls.w 2(a5),d4", "class": "mulsWMem" },
+        { "op": "add.l d3,d2", "class": "alu" },
+        { "op": "move.l d2,d0", "class": "move" },
+        { "op": "add.l d3,d2", "class": "alu" },
+        { "op": "asr.l #2,d0", "class": "asr" },
+        { "op": "move.w d0,d3", "class": "move" },
+        { "op": "muls.w (a5),d0", "class": "mulsWMem" },
+        { "op": "muls.w 2(a5),d3", "class": "mulsWMem" },
+        { "op": "add.l d0,(a2)+", "class": "addToMemory" },
         { "op": "add.l d3,(a2)+", "class": "addToMemory" },
-        { "op": "add.l d4,(a2)+", "class": "addToMemory" },
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
-        { "op": "bne.s .loop", "class": "branchBack" }
+        { "op": "bne.w .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 28, "68040": 118, "68030": 271, "68020": 276 }
+      "total": { "68060": 25.25, "68040": 95.75, "68030": 215.5, "68020": 220.5 }
     },
     "postFilterBand": {
       "name": "Post loop: band pass filter, gain and pan",
@@ -1102,7 +1103,7 @@
       "total": { "68060": 97, "68040": 373, "68030": 855, "68020": 871 }
     },
     "clearSend": {
-      "name": "Clear a send bus, four samples per turn",
+      "name": "Clear a send bus, four slots of two samples per turn",
       "written": true,
       "instructions": [
         { "op": "clr.l (a0)+", "class": "clear" },
@@ -1115,22 +1116,29 @@
       "total": { "68060": 5, "68040": 7, "68030": 30, "68020": 34 }
     },
     "sendLoop": {
-      "name": "One send of one voice",
+      "name": "One send of one voice, per pair of samples",
       "written": true,
       "instructions": [
-        { "op": "move.w (a0)+,d0", "class": "load" },
+        { "op": "movea.w (a0)+,a5", "class": "load" },
+        { "op": "adda.w (a0)+,a5", "class": "aluLoad" },
+        { "op": "move.l a5,d0", "class": "move" },
+        { "op": "asr.l #1,d0", "class": "asr" },
         { "op": "muls.w d4,d0", "class": "mulsW" },
         { "op": "add.l d0,(a1)+", "class": "addToMemory" },
-        { "op": "cmpa.l a4,a1", "class": "cmpa" },
+        { "op": "cmpa.l a4,a0", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 5, "68040": 21, "68030": 49, "68020": 51 }
+      "total": { "68060": 8, "68040": 25, "68030": 60, "68020": 65 }
     },
     "sendFour": {
-      "name": "Four sends of one voice in one loop",
+      "name": "Four sends of one voice in one loop, per pair of samples",
       "written": true,
+      "unrolled": 4,
       "instructions": [
-        { "op": "move.w (a0)+,d0", "class": "load" },
+        { "op": "movea.w (a0)+,a5", "class": "load" },
+        { "op": "adda.w (a0)+,a5", "class": "aluLoad" },
+        { "op": "move.l a5,d0", "class": "move" },
+        { "op": "asr.l #1,d0", "class": "asr" },
         { "op": "move.w d0,d1", "class": "move" },
         { "op": "muls.w d4,d1", "class": "mulsW" },
         { "op": "add.l d1,(a1)+", "class": "addToMemory" },
@@ -1142,13 +1150,13 @@
         { "op": "add.l d1,2*SEND_BUS-4(a1)", "class": "addToMemory" },
         { "op": "muls.w d7,d0", "class": "mulsW" },
         { "op": "add.l d0,3*SEND_BUS-4(a1)", "class": "addToMemory" },
-        { "op": "cmpa.l a4,a1", "class": "cmpa" },
-        { "op": "bne.s .loop", "class": "branchBack" }
+        { "op": "cmpa.l a4,a0", "class": "cmpa" },
+        { "op": "bne.w .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 17, "68040": 75, "68030": 157, "68020": 162 }
+      "total": { "68060": 19.25, "68040": 76.75, "68030": 160.5, "68020": 168.5 }
     },
     "delay": {
-      "name": "Delay, both sides",
+      "name": "Delay, both sides, per slot of two samples",
       "written": true,
       "instructions": [
         { "op": "move.l (a0)+,d0", "class": "load" },
@@ -1158,6 +1166,7 @@
         { "op": "move.w d1,d2", "class": "move" },
         { "op": "muls.w d3,d1", "class": "mulsW" },
         { "op": "add.l d1,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d1,4(a1)", "class": "addToMemoryOffset" },
         { "op": "muls.w d7,d2", "class": "mulsW" },
         { "op": "asr.l #8,d2", "class": "asr" },
         { "op": "add.w d0,d2", "class": "alu" },
@@ -1169,6 +1178,8 @@
         { "op": "move.w d1,d2", "class": "move" },
         { "op": "muls.w d3,d1", "class": "mulsW" },
         { "op": "add.l d1,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d1,4(a1)", "class": "addToMemoryOffset" },
+        { "op": "addq.l #8,a1", "class": "alu" },
         { "op": "muls.w d7,d2", "class": "mulsW" },
         { "op": "asr.l #8,d2", "class": "asr" },
         { "op": "add.w d0,d2", "class": "alu" },
@@ -1178,24 +1189,21 @@
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 29, "68040": 102, "68030": 203, "68020": 212 }
+      "total": { "68060": 32, "68040": 105, "68030": 219, "68020": 232 }
     },
     "reverbInput": {
       "name": "Reverb: input at half rate, per reverb sample",
       "written": true,
       "instructions": [
         { "op": "move.l (a0)+,d0", "class": "load" },
-        { "op": "asr.l #2,d0", "class": "asr" },
-        { "op": "move.l (a0)+,d1", "class": "load" },
-        { "op": "asr.l #2,d1", "class": "asr" },
-        { "op": "add.l d1,d0", "class": "alu" },
+        { "op": "asr.l #1,d0", "class": "asr" },
         { "op": "swap d0", "class": "swap" },
         { "op": "move.w d0,(a2)+", "class": "store" },
         { "op": "clr.l (a1)+", "class": "clear" },
         { "op": "cmpa.l a4,a0", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 9, "68040": 14, "68030": 42, "68020": 50 }
+      "total": { "68060": 6, "68040": 10, "68030": 31, "68020": 36 }
     },
     "reverbComb": {
       "name": "Reverb: one damped comb, per reverb sample",
@@ -1248,7 +1256,7 @@
       "total": { "68060": 21, "68040": 44, "68030": 99, "68020": 111 }
     },
     "chorusWrite": {
-      "name": "Chorus: write the line",
+      "name": "Chorus: write the line, per slot of two samples",
       "written": true,
       "instructions": [
         { "op": "move.l (a0)+,d1", "class": "load" },
@@ -1261,7 +1269,7 @@
       "total": { "68060": 5, "68040": 9, "68030": 26, "68020": 30 }
     },
     "chorusTaps": {
-      "name": "Chorus: two moving taps",
+      "name": "Chorus: two moving taps, per slot of two samples",
       "written": true,
       "instructions": [
         { "op": "move.l d4,d0", "class": "move" },
@@ -1277,6 +1285,7 @@
         { "op": "muls.w d6,d1", "class": "mulsW" },
         { "op": "add.l d3,d1", "class": "alu" },
         { "op": "add.l d1,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d1,4(a1)", "class": "addToMemoryOffset" },
         { "op": "move.l d5,d0", "class": "move" },
         { "op": "lsr.l d7,d0", "class": "shiftReg" },
         { "op": "move.l d5,d2", "class": "move" },
@@ -1290,10 +1299,12 @@
         { "op": "muls.w d6,d1", "class": "mulsW" },
         { "op": "add.l d3,d1", "class": "alu" },
         { "op": "add.l d1,(a1)+", "class": "addToMemory" },
+        { "op": "add.l d1,4(a1)", "class": "addToMemoryOffset" },
+        { "op": "addq.l #8,a1", "class": "alu" },
         { "op": "cmpa.l a4,a1", "class": "cmpa" },
         { "op": "bne.s .loop", "class": "branchBack" }
       ],
-      "total": { "68060": 31, "68040": 103, "68030": 210, "68020": 214 }
+      "total": { "68060": 34, "68040": 106, "68030": 226, "68020": 234 }
     },
     "outputSide": {
       "name": "Output stage, 14-bit, one side",
@@ -1911,63 +1922,63 @@
     },
     "Sample, plain, filter": {
       "parts": ["sourcePlain", "postFilter"],
-      "cycles": { "68060": 34, "68040": 129, "68030": 300, "68020": 307 }
+      "cycles": { "68060": 31.25, "68040": 106.75, "68030": 244.5, "68020": 251.5 }
     },
     "Sample, interpolated, filter": {
       "parts": ["sourceInterpolated", "postFilter"],
-      "cycles": { "68060": 43, "68040": 157, "68030": 354, "68020": 361 }
+      "cycles": { "68060": 40.25, "68040": 134.75, "68030": 298.5, "68020": 305.5 }
     },
     "Synth, one oscillator, no filter": {
       "parts": ["sourceOneOscillator", "postGain"],
-      "cycles": { "68060": 15, "68040": 51, "68030": 124, "68020": 131 }
+      "cycles": { "68060": 14.25, "68040": 48.75, "68030": 116.5, "68020": 123.5 }
     },
     "Synth, one oscillator, filter": {
       "parts": ["sourceOneOscillator", "postFilter"],
-      "cycles": { "68060": 34, "68040": 130, "68030": 302, "68020": 309 }
+      "cycles": { "68060": 30.5, "68040": 105.5, "68030": 239, "68020": 246 }
     },
     "Synth, unison 3, stereo, no filter": {
       "parts": ["unisonOne", "unisonOne", "sourceOneOscillator", "unisonDirect"],
-      "cycles": { "68060": 44, "68040": 147, "68030": 344, "68020": 354 }
+      "cycles": { "68060": 43.25, "68040": 144.75, "68030": 336.5, "68020": 346.5 }
     },
     "Synth, unison 3, stereo, filter": {
       "parts": ["unisonOne", "unisonOne", "sourceOneOscillator", "unisonStereo", "postFilter", "postFilter"],
-      "cycles": { "68060": 96, "68040": 351, "68030": 816, "68020": 834 }
+      "cycles": { "68060": 89.75, "68040": 304.25, "68030": 697.5, "68020": 715.5 }
     },
     "Synth, unison 3, one side, filter": {
       "parts": ["unisonOne", "unisonOne", "sourceOneOscillator", "unisonMono", "postFilter"],
-      "cycles": { "68060": 59, "68040": 204, "68030": 480, "68020": 493 }
+      "cycles": { "68060": 55.5, "68040": 179.5, "68030": 417, "68020": 430 }
     },
     "Synth, unison 5, stereo, no filter": {
       "parts": ["unisonTwo", "unisonTwo", "sourceOneOscillator", "unisonDirect"],
-      "cycles": { "68060": 52, "68040": 163, "68030": 380, "68020": 392 }
+      "cycles": { "68060": 51.25, "68040": 160.75, "68030": 372.5, "68020": 384.5 }
     },
     "Synth, unison 5, stereo, filter": {
       "parts": ["unisonTwo", "unisonTwo", "sourceOneOscillator", "unisonStereo", "postFilter", "postFilter"],
-      "cycles": { "68060": 104, "68040": 367, "68030": 852, "68020": 872 }
+      "cycles": { "68060": 97.75, "68040": 320.25, "68030": 733.5, "68020": 753.5 }
     },
     "Synth, unison 5, one side, filter": {
       "parts": ["unisonTwo", "unisonTwo", "sourceOneOscillator", "unisonMono", "postFilter"],
-      "cycles": { "68060": 67, "68040": 220, "68030": 516, "68020": 531 }
+      "cycles": { "68060": 63.5, "68040": 195.5, "68030": 453, "68020": 468 }
     },
     "Synth, unison 7, stereo, no filter": {
       "parts": ["unisonThree", "unisonThree", "sourceOneOscillator", "unisonDirect"],
-      "cycles": { "68060": 60, "68040": 179, "68030": 416, "68020": 430 }
+      "cycles": { "68060": 59.25, "68040": 176.75, "68030": 408.5, "68020": 422.5 }
     },
     "Synth, unison 7, stereo, filter": {
       "parts": ["unisonThree", "unisonThree", "sourceOneOscillator", "unisonStereo", "postFilter", "postFilter"],
-      "cycles": { "68060": 112, "68040": 383, "68030": 888, "68020": 910 }
+      "cycles": { "68060": 105.75, "68040": 336.25, "68030": 769.5, "68020": 791.5 }
     },
     "Synth, unison 7, one side, filter": {
       "parts": ["unisonThree", "unisonThree", "sourceOneOscillator", "unisonMono", "postFilter"],
-      "cycles": { "68060": 75, "68040": 236, "68030": 552, "68020": 569 }
+      "cycles": { "68060": 71.5, "68040": 211.5, "68030": 489, "68020": 506 }
     },
     "Synth, two oscillators, filter": {
       "parts": ["sourceTwoOscillators", "postFilter"],
-      "cycles": { "68060": 42, "68040": 157, "68030": 354, "68020": 363 }
+      "cycles": { "68060": 39.25, "68040": 134.75, "68030": 298.5, "68020": 307.5 }
     },
     "Synth, pulse plus second oscillator, filter": {
       "parts": ["sourcePulse", "postFilter"],
-      "cycles": { "68060": 46, "68040": 165, "68030": 372, "68020": 382 }
+      "cycles": { "68060": 43.25, "68040": 142.75, "68030": 316.5, "68020": 326.5 }
     },
     "Acid": {
       "parts": ["acid"],
@@ -1981,33 +1992,33 @@
       "parts": ["drive"],
       "cycles": { "68060": 9, "68040": 31, "68030": 60, "68020": 65 }
     },
-    "Add: first send (keep the mono result 1, send 5)": {
-      "parts": ["keepMono", "sendLoop"],
-      "cycles": { "68060": 6, "68040": 24, "68030": 55, "68020": 58 }
+    "Add: first send (keep the mono result 1, send 4)": {
+      "parts": ["keepMono", "sendLoop/2"],
+      "cycles": { "68060": 5, "68040": 15.5, "68030": 36, "68020": 39.5 }
     },
     "Add: each further send": {
-      "parts": ["sendLoop"],
-      "cycles": { "68060": 5, "68040": 21, "68030": 49, "68020": 51 }
+      "parts": ["sendLoop/2"],
+      "cycles": { "68060": 4, "68040": 12.5, "68030": 30, "68020": 32.5 }
     },
     "Delay 1": {
-      "parts": ["delay", "clearSend/4"],
-      "cycles": { "68060": 30.25, "68040": 103.75, "68030": 210.5, "68020": 220.5 }
+      "parts": ["delay/2", "clearSend/8"],
+      "cycles": { "68060": 16.625, "68040": 53.375, "68030": 113.25, "68020": 120.25 }
     },
     "Delay 2": {
-      "parts": ["delay", "clearSend/4"],
-      "cycles": { "68060": 30.25, "68040": 103.75, "68030": 210.5, "68020": 220.5 }
+      "parts": ["delay/2", "clearSend/8"],
+      "cycles": { "68060": 16.625, "68040": 53.375, "68030": 113.25, "68020": 120.25 }
     },
     "Reverb, half rate": {
-      "parts": ["reverbInput/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbAllpass/2", "reverbAllpass/2", "clearSend/4"],
-      "cycles": { "68060": 58.75, "68040": 152.75, "68030": 337.5, "68020": 360.5 }
+      "parts": ["reverbInput/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbAllpass/2", "reverbAllpass/2", "clearSend/8"],
+      "cycles": { "68060": 56.625, "68040": 149.875, "68030": 328.25, "68020": 349.25 }
     },
     "Chorus": {
-      "parts": ["chorusWrite", "chorusTaps", "clearSend/4"],
-      "cycles": { "68060": 37.25, "68040": 113.75, "68030": 243.5, "68020": 252.5 }
+      "parts": ["chorusWrite/2", "chorusTaps/2", "clearSend/8"],
+      "cycles": { "68060": 20.125, "68040": 58.375, "68030": 129.75, "68020": 136.25 }
     },
     "All four sends on": {
-      "parts": ["delay", "clearSend/4", "delay", "clearSend/4", "reverbInput/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbAllpass/2", "reverbAllpass/2", "clearSend/4", "chorusWrite", "chorusTaps", "clearSend/4"],
-      "cycles": { "68060": 156.5, "68040": 474, "68030": 1002, "68020": 1054 }
+      "parts": ["delay/2", "clearSend/8", "delay/2", "clearSend/8", "reverbInput/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbComb/2", "reverbAllpass/2", "reverbAllpass/2", "clearSend/8", "chorusWrite/2", "chorusTaps/2", "clearSend/8"],
+      "cycles": { "68060": 110, "68040": 315, "68030": 684.5, "68020": 726 }
     },
     "Output stage, 14-bit": {
       "parts": ["outputSide", "outputSide", "outputLoop"],
@@ -2031,7 +2042,7 @@
     },
     "Synth, wavetable, filter": {
       "parts": ["waveMorph", "postFilter"],
-      "cycles": { "68060": 58, "68040": 206, "68030": 448, "68020": 455 }
+      "cycles": { "68060": 55.25, "68040": 183.75, "68030": 392.5, "68020": 399.5 }
     },
     "Synth, phase modulation, no filter": {
       "parts": ["waveModulator", "wavePhase", "postGain"],
@@ -2039,11 +2050,11 @@
     },
     "Synth, phase modulation, filter": {
       "parts": ["waveModulator", "wavePhase", "postFilter"],
-      "cycles": { "68060": 44, "68040": 165, "68030": 388, "68020": 397 }
+      "cycles": { "68060": 41.25, "68040": 142.75, "68030": 332.5, "68020": 341.5 }
     },
     "Synth, wavetable, phase modulation, filter": {
       "parts": ["waveModulator", "waveMorphPhase", "postFilter"],
-      "cycles": { "68060": 68, "68040": 241, "68030": 534, "68020": 543 }
+      "cycles": { "68060": 65.25, "68040": 218.75, "68030": 478.5, "68020": 487.5 }
     },
     "Add: oscillator 2 with a wavetable or phase modulation": {
       "parts": ["waveSecond"],
@@ -2066,8 +2077,8 @@
       "cycles": { "68060": 2.25, "68040": 3.75, "68030": 10, "68020": 11 }
     },
     "Reverb with motion": {
-      "parts": ["reverbInput/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbAllpass/2", "reverbAllpass/2", "clearSend/4"],
-      "cycles": { "68060": 72.75, "68040": 206.75, "68030": 463.5, "68020": 486.5 }
+      "parts": ["reverbInput/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbCombMotion/2", "reverbAllpass/2", "reverbAllpass/2", "clearSend/8"],
+      "cycles": { "68060": 70.625, "68040": 203.875, "68030": 454.25, "68020": 475.25 }
     },
     "Frozen, mono, no send": {
       "parts": ["frozenDirect"],

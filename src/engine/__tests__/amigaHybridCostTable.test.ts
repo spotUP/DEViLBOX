@@ -17,7 +17,7 @@ interface Table {
   addressStall68060: { baseOrLongIndexScale1or4: number; wordIndexOrScale2or8: number };
   classes: Record<string, { cycles: Cycles; page: Record<string, string> }>;
   guesses: Record<string, { cycles: number }>;
-  loops: Record<string, { written: boolean; instructions: { op: string; class: string }[]; total: Cycles }>;
+  loops: Record<string, { written: boolean; unrolled?: number; instructions: { op: string; class: string }[]; total: Cycles }>;
   sums: Record<string, { parts: string[]; cycles: Cycles }>;
 }
 const table = JSON.parse(readFileSync(resolve(ROOT, 'amiga-hybrid/cost-table.json'), 'utf8')) as Table;
@@ -25,9 +25,9 @@ const plan = readFileSync(resolve(ROOT, 'thoughts/shared/plans/2026-12-23-amiga-
 const TARGETS = ['68060', '68040', '68030', '68020'];
 const M = '68060';
 /** First send of a sample voice without filter: it leaves its direct loop, plan section 11.1. */
-const SAMPLE_SEND = 8;
+const SAMPLE_SEND = 7;
 /** First send of an acid voice: its loop writes mono, then the gain-only post loop runs. */
-const ACID_SEND = 11;
+const ACID_SEND = 10;
 const written = Object.entries(table.loops).filter(([, l]) => l.written);
 
 /** The cells of the plan row whose first cell is `name`, inside section `section`. */
@@ -49,7 +49,9 @@ describe('Amiga hybrid cost table', () => {
 
   it('totals are the sums of the instruction lists', () => {
     for (const [name, l] of Object.entries(table.loops)) for (const t of TARGETS) {
-      expect(l.instructions.reduce((n, i) => n + table.classes[i.class].cycles[t], 0), `${name} ${t}`).toBe(l.total[t]);
+      // a turn of an unrolled loop has one compare and one branch for all its samples
+      const share = (i: { class: string }) => (['cmpa', 'branchBack'].includes(i.class) ? l.unrolled ?? 1 : 1);
+      expect(l.instructions.reduce((n, i) => n + table.classes[i.class].cycles[t] / share(i), 0), `${name} ${t}`).toBe(l.total[t]);
     }
     for (const [name, s] of Object.entries(table.sums)) for (const t of TARGETS) {
       const n = s.parts.reduce((a, p) => a + table.loops[p.split('/')[0]].total[t] / Number(p.split('/')[1] ?? 1), 0);
@@ -96,13 +98,18 @@ describe('Amiga hybrid cost table', () => {
 
   /** The instructions of assembler text, its conditional parts chosen by the macro arguments. */
   const assembled = (text: string, args: string[]) => {
-    const ops: string[] = [], on: boolean[] = [];
+    const ops: string[] = [], on: boolean[] = [], repeats: [number, number][] = [];
     for (const raw of text.split('\n')) {
       const line = raw.replace(/;.*/, '').replace(/\\([123])/g, (_, n: string) => args[Number(n) - 1] ?? '').trim();
       const test = line.match(/^if(n?)c\s+'(.*)','(.*)'$/);
       if (test) on.push((test[2] === test[3]) === !test[1]);
       else if (line === 'else') on.push(!on.pop());
       else if (line === 'endc') on.pop();
+      else if (/^rept\s/.test(line)) repeats.push([ops.length, Number(line.slice(4)) || 1]);
+      else if (line === 'endr') {
+        const [from, times] = repeats.pop()!, once = ops.slice(from);
+        for (let n = 1; n < times; n++) ops.push(...once);
+      }
       else if (line && on.every(Boolean)) {
         const op = line.replace(/^\.\w+\s*/, '').replace(/\s+/, ' ');
         if (op) ops.push(op);
@@ -124,12 +131,13 @@ describe('Amiga hybrid cost table', () => {
       'unisonDirect', 'unisonMono', 'unisonOne', 'unisonStereo', 'unisonThree', 'unisonTwo', 'unisonWidthOne', 'unisonWidthThree', 'unisonWidthTwo', 'vowel',
       'waveBuild', 'waveModulator', 'waveMorph', 'waveMorphPhase', 'wavePhase', 'wavePhasePulse', 'waveSecond']);
     /** The second gain of a stereo loop, which its mono form does not have. */
-    const second = /^(move\.w d\d,d4|muls\.w 2\(a5\),d\d|add\.l d4,\(a2\)\+)$/;
+    const second = (d: string) => new RegExp(`^(move\\.w d\\d,${d}|muls\\.w 2\\(a5\\),d\\d|add\\.l ${d},\\(a2\\)\\+)$`);
     let mono = 0;
     for (const part of parts) {
       const [name] = part.split('\n', 1), text = part.slice(name.length);
       const filter = name.startsWith('postFilter');
-      const listed = table.loops[name].instructions.map((i) => target(i.op));
+      const one = table.loops[name].instructions.map((i) => target(i.op)), turn = table.loops[name].unrolled ?? 1;
+      const listed = [...Array.from({ length: turn }, () => one.slice(0, -2)).flat(), ...one.slice(-2)];
       const starts = (args: string[], n: number) => assembled(text, args).slice(0, n).map(target);
       expect(starts(filter || name === 'postDrive' ? ['Dry', 'Stereo'] : ['', ''], listed.length), name).toEqual(listed);
       if (name === 'postDrive') { // its centre form is the same macro: one product to both sides
@@ -138,8 +146,8 @@ describe('Amiga hybrid cost table', () => {
       }
       if (!filter) continue;
       mono++;
-      const less = listed.filter((op) => !second.test(op));
-      expect(less.length, name).toBe(listed.length - 3);
+      const less = listed.filter((op) => !second(name === 'postFilter' ? 'd3' : 'd4').test(op));
+      expect(less.length, name).toBe(listed.length - 3 * turn);
       expect(starts(['Dry', 'Mono'], less.length), `${name} mono`).toEqual(less);
     }
     expect(mono).toBe(6);
@@ -177,7 +185,7 @@ describe('Amiga hybrid cost table', () => {
     for (const row of ['Sample, plain', 'Sample, interpolated', 'Sample, plain, filter', 'Sample, interpolated, filter',
       'Synth, one oscillator, no filter', 'Synth, one oscillator, filter', 'Synth, two oscillators, filter',
       'Synth, pulse plus second oscillator, filter', 'Acid', 'Acid, oversampling', 'Add: drive',
-      'Add: first send (keep the mono result 1, send 5)', 'Add: each further send']) {
+      'Add: first send (keep the mono result 1, send 4)', 'Add: each further send']) {
       const [, cycles, , fast, slow] = planRow('11.1', row);
       expect(Number(cycles), row).toBe(sum(row));
       expect(fast, row).toBe(`${(sum(row) / 17.48).toFixed(2)} %`);
@@ -203,7 +211,7 @@ describe('Amiga hybrid cost table', () => {
     const cell = (budget: number, fixed: number, voice: number) =>
       [budget, budget / 1.5].map((b) => Math.floor((b - fixed) / voice)).join(' / ');
     const synth = sum('Synth, two oscillators, filter') + controlFilter.cycles;
-    const send = sum('Add: first send (keep the mono result 1, send 5)');
+    const send = sum('Add: first send (keep the mono result 1, send 4)');
     const cases: [string, number, number][] = [
       ['14-bit, no effects, synth voices (two oscillators, filter)', fixed14, synth],
       ['14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice', fixed14, sum('Synth, two oscillators, filter') + controlFilterMoving.cycles],
@@ -218,11 +226,11 @@ describe('Amiga hybrid cost table', () => {
     }
     const loop = (name: string) => table.loops[name].total[M];
     for (const kind of ['Plain', 'Interpolated'])
-      expect(loop(`source${kind}`) + loop('postGain') + loop('sendLoop') - loop(`direct${kind}`), kind).toBe(SAMPLE_SEND);
+      expect(loop(`source${kind}`) + loop('postGain') + loop('sendLoop') / 2 - loop(`direct${kind}`), kind).toBe(SAMPLE_SEND);
     // The end of the acid loop: a shift, a move, two gains and adds become a long multiply, two shifts and a store.
     const c = (name: string) => table.classes[name].cycles[M];
     const tail = c('asr') + c('move') + 2 * (c('mulsWMem') + c('addToMemory')), sent = c('mulsLMem') + 2 * c('asr') + c('store');
-    expect(sent - tail + loop('postGain') + loop('sendLoop')).toBe(ACID_SEND);
+    expect(sent - tail + loop('postGain') + loop('sendLoop') / 2).toBe(ACID_SEND);
     const oneSend = synth + send, delay = sum('Delay 1');
     const competition = fixed14 + 8 * oneSend + 2 * (sum('Acid') + ACID_SEND + controlFilter.cycles) + 8 * (sum('Sample, interpolated') + SAMPLE_SEND + control.cycles) + sum('All four sends on');
     const songs: [string, number][] = [

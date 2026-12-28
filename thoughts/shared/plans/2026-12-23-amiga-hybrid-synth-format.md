@@ -1016,19 +1016,19 @@ here is measured.
 |-------|--------|------|-------------------|-------------------|
 | Sample, plain | 12 | calculated | 0.69 % | 0.53 % |
 | Sample, interpolated | 21 | calculated | 1.20 % | 0.93 % |
-| Sample, plain, filter | 34 | calculated | 1.95 % | 1.50 % |
-| Sample, interpolated, filter | 43 | calculated | 2.46 % | 1.90 % |
-| Synth, one oscillator, no filter | 15 | calculated | 0.86 % | 0.66 % |
-| Synth, one oscillator, filter | 34 | calculated | 1.95 % | 1.50 % |
-| Synth, two oscillators, filter | 42 | calculated | 2.40 % | 1.85 % |
-| Synth, pulse plus second oscillator, filter | 46 | calculated | 2.63 % | 2.03 % |
+| Sample, plain, filter | 31.25 | calculated | 1.79 % | 1.38 % |
+| Sample, interpolated, filter | 40.25 | calculated | 2.30 % | 1.77 % |
+| Synth, one oscillator, no filter | 14.25 | calculated | 0.82 % | 0.63 % |
+| Synth, one oscillator, filter | 30.5 | calculated | 1.74 % | 1.34 % |
+| Synth, two oscillators, filter | 39.25 | calculated | 2.25 % | 1.73 % |
+| Synth, pulse plus second oscillator, filter | 43.25 | calculated | 2.47 % | 1.91 % |
 | Acid | 55 | calculated | 3.15 % | 2.42 % |
 | Acid, oversampling | 97 | calculated | 5.55 % | 4.28 % |
 | Add: drive | 9 | calculated | 0.51 % | 0.40 % |
-| Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
-| Add: first send on a sample voice without filter (it leaves its direct loop) | 8 | calculated | 0.46 % | 0.35 % |
-| Add: first send on an acid voice (its loop writes mono, then the gain-only post loop runs) | 11 | calculated | 0.63 % | 0.48 % |
-| Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
+| Add: first send (keep the mono result 1, send 4) | 5 | calculated | 0.29 % | 0.22 % |
+| Add: first send on a sample voice without filter (it leaves its direct loop) | 7 | calculated | 0.40 % | 0.31 % |
+| Add: first send on an acid voice (its loop writes mono, then the gain-only post loop runs) | 10 | calculated | 0.57 % | 0.44 % |
+| Add: each further send | 4 | calculated | 0.23 % | 0.18 % |
 | Add: vowel filter, each side | 46 | calculated | 2.63 % | 2.03 % |
 | Add: control work, every active voice without filter | 6 | estimate until step 2 | 0.34 % | 0.26 % |
 | Add: control work, every active voice with filter | 18 | estimate until step 2 | 1.03 % | 0.79 % |
@@ -1042,22 +1042,27 @@ pitch, a glide or a pitch envelope at work (decided 2026-12-24).
 
 | Effect | Cycles | Mark | Share at 28604 Hz | Share at 22030 Hz |
 |--------|--------|------|-------------------|-------------------|
-| Filter (inside a voice) | 19 over the gain-only post loop, high pass 25 | calculated | 1.09 % | 0.84 % |
+| Filter (inside a voice) | 16.25 over the gain-only post loop, high pass 25 | calculated | 0.93 % | 0.72 % |
 | Drive (inside a voice) | 9 | calculated | 0.51 % | 0.40 % |
-| Delay 1 | 29 + 1.25 bus | calculated | 1.73 % | 1.33 % |
-| Delay 2 | 29 + 1.25 bus | calculated | 1.73 % | 1.33 % |
-| Reverb, half rate | 57.5 + 1.25 bus | calculated | 3.36 % | 2.59 % |
-| Chorus | 36 + 1.25 bus | calculated | 2.13 % | 1.64 % |
-| Reverb with motion, in place of the plain reverb | 72.75 | calculated | 4.16 % | 3.21 % |
+| Delay 1 | 16 + 0.625 bus | calculated | 0.95 % | 0.73 % |
+| Delay 2 | 16 + 0.625 bus | calculated | 0.95 % | 0.73 % |
+| Reverb, half rate | 56 + 0.625 bus | calculated | 3.24 % | 2.50 % |
+| Chorus | 19.5 + 0.625 bus | calculated | 1.15 % | 0.89 % |
+| Reverb with motion, in place of the plain reverb | 70.625 | calculated | 4.04 % | 3.11 % |
 | Reverb pre-delay | 2.25 | calculated | 0.13 % | 0.10 % |
 | Stereo width, 14-bit mode only | 7.5 | calculated | 0.43 % | 0.33 % |
 | Compressor, 14-bit mode (21.75 in the loops, 5.5 estimated per slice; the loops twice with four channels) | 27.25 | calculated | 1.56 % | 1.20 % |
 | Master level, 14-bit mode | 4, inside the output stage | calculated | 0.23 % | 0.18 % |
 | Master level, four-channel mode | 0 (Paula volume) | calculated | 0 | 0 |
 | Soft limit | 0 below the knee | calculated | 0 | 0 |
-| All four sends on | 156.5 | calculated | 8.95 % | 6.90 % |
+| All four sends on | 110 | calculated | 6.29 % | 4.85 % |
 
 An effect that is switched off costs nothing.
+
+All four send effects run at half rate since 2026-12-28: a slot of a send bus is
+the mean of two samples, a send costs 8 per slot (4 per sample), and what a
+delay or the chorus gives goes to both samples. The low pass has two
+multiplications instead of three: its band state is kept times the cutoff.
 
 These figures count one instruction at a time. With instruction pairs the vowel
 filter is 29 per side, stereo width 6, the compressor about 19, the pre-delay
@@ -1083,13 +1088,13 @@ toward the first figure.
 
 | Case | 28604 Hz | 22030 Hz |
 |------|----------|----------|
-| 14-bit, no effects, synth voices (two oscillators, filter) | 27 / 18 | 36 / 24 |
-| 14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice | 26 / 17 | 34 / 22 |
+| 14-bit, no effects, synth voices (two oscillators, filter) | 29 / 19 | 38 / 25 |
+| 14-bit, no effects, synth voices (two oscillators, filter), pitch moves every slice | 27 / 18 | 36 / 23 |
 | 14-bit, no effects, acid voices | 22 / 14 | 30 / 19 |
 | 14-bit, no effects, interpolated sample voices | 62 / 40 | 81 / 53 |
 | 14-bit, no effects, plain sample voices | 93 / 60 | 122 / 80 |
-| 14-bit, all four send effects, synth voices each with one send | 23 / 14 | 30 / 19 |
-| Four 8-bit channels, no effects, synth voices | 29 / 19 | 39 / 25 |
+| 14-bit, all four send effects, synth voices each with one send | 25 / 15 | 33 / 21 |
+| Four 8-bit channels, no effects, synth voices | 31 / 20 | 41 / 27 |
 
 Step 0 result: **no voice count drops** (the counts dropped later, on
 2026-12-24, when the control work went from 4 to 6 and 9, and again when
@@ -1104,9 +1109,9 @@ Two whole songs, as examples (14-bit, calculated):
 
 | Song | Cycles | 28604 Hz | 22030 Hz |
 |------|--------|----------|----------|
-| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 437.25 | 25.0 % (37.5 % times 1.5) | 19.3 % (28.9 %) |
-| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1203.5 | 68.9 % (103.3 % times 1.5) | 53.0 % (79.6 %) |
-| The same competition song, the pitch of all 8 synth voices moves every slice | 1227.5 | 70.2 % (105.3 % times 1.5) | 54.1 % (81.1 %) |
+| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 408.625 | 23.4 % (35.1 % times 1.5) | 18.0 % (27.0 %) |
+| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1117 | 63.9 % (95.9 % times 1.5) | 49.2 % (73.8 %) |
+| The same competition song, the pitch of all 8 synth voices moves every slice | 1141 | 65.3 % (97.9 % times 1.5) | 50.3 % (75.4 %) |
 
 ### 11.5 Other targets
 
@@ -1119,43 +1124,43 @@ so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
 |-------------|-------|-------|-------|-------|
 | Sample, plain | 12 | 45 | 96 | 99 |
 | Sample, interpolated | 21 | 73 | 158 | 163 |
-| Sample, plain, filter | 34 | 129 | 300 | 307 |
-| Sample, interpolated, filter | 43 | 157 | 354 | 361 |
-| Synth, one oscillator, no filter | 15 | 51 | 124 | 131 |
-| Synth, one oscillator, filter | 34 | 130 | 302 | 309 |
-| Synth, unison 3, stereo, no filter | 44 | 147 | 344 | 354 |
-| Synth, unison 3, stereo, filter | 96 | 351 | 816 | 834 |
-| Synth, unison 3, one side, filter | 59 | 204 | 480 | 493 |
-| Synth, unison 5, stereo, no filter | 52 | 163 | 380 | 392 |
-| Synth, unison 5, stereo, filter | 104 | 367 | 852 | 872 |
-| Synth, unison 5, one side, filter | 67 | 220 | 516 | 531 |
-| Synth, unison 7, stereo, no filter | 60 | 179 | 416 | 430 |
-| Synth, unison 7, stereo, filter | 112 | 383 | 888 | 910 |
-| Synth, unison 7, one side, filter | 75 | 236 | 552 | 569 |
+| Sample, plain, filter | 31.25 | 106.75 | 244.5 | 251.5 |
+| Sample, interpolated, filter | 40.25 | 134.75 | 298.5 | 305.5 |
+| Synth, one oscillator, no filter | 14.25 | 48.75 | 116.5 | 123.5 |
+| Synth, one oscillator, filter | 30.5 | 105.5 | 239 | 246 |
+| Synth, unison 3, stereo, no filter | 43.25 | 144.75 | 336.5 | 346.5 |
+| Synth, unison 3, stereo, filter | 89.75 | 304.25 | 697.5 | 715.5 |
+| Synth, unison 3, one side, filter | 55.5 | 179.5 | 417 | 430 |
+| Synth, unison 5, stereo, no filter | 51.25 | 160.75 | 372.5 | 384.5 |
+| Synth, unison 5, stereo, filter | 97.75 | 320.25 | 733.5 | 753.5 |
+| Synth, unison 5, one side, filter | 63.5 | 195.5 | 453 | 468 |
+| Synth, unison 7, stereo, no filter | 59.25 | 176.75 | 408.5 | 422.5 |
+| Synth, unison 7, stereo, filter | 105.75 | 336.25 | 769.5 | 791.5 |
+| Synth, unison 7, one side, filter | 71.5 | 211.5 | 489 | 506 |
 | Synth, wavetable, no filter | 39 | 127 | 270 | 277 |
-| Synth, wavetable, filter | 58 | 206 | 448 | 455 |
+| Synth, wavetable, filter | 55.25 | 183.75 | 392.5 | 399.5 |
 | Synth, phase modulation, no filter | 25 | 86 | 210 | 219 |
-| Synth, phase modulation, filter | 44 | 165 | 388 | 397 |
-| Synth, wavetable, phase modulation, filter | 68 | 241 | 534 | 543 |
+| Synth, phase modulation, filter | 41.25 | 142.75 | 332.5 | 341.5 |
+| Synth, wavetable, phase modulation, filter | 65.25 | 218.75 | 478.5 | 487.5 |
 | Add: oscillator 2 with a wavetable or phase modulation | 9 | 30 | 66 | 70 |
 | Add: vowel filter, each side | 46 | 145 | 326 | 351 |
 | Frozen, mono, no send | 20 | 75 | 172 | 177 |
 | Frozen, two sides, no send | 28 | 108 | 248 | 254 |
 | Frozen, mono, sends (then each send) | 23 | 80 | 190 | 197 |
 | Frozen, two sides, sends (then each send, twice) | 42 | 154 | 364 | 378 |
-| Synth, two oscillators, filter | 42 | 157 | 354 | 363 |
-| Synth, pulse plus second oscillator, filter | 46 | 165 | 372 | 382 |
+| Synth, two oscillators, filter | 39.25 | 134.75 | 298.5 | 307.5 |
+| Synth, pulse plus second oscillator, filter | 43.25 | 142.75 | 316.5 | 326.5 |
 | Acid | 55 | 209 | 481 | 494 |
 | Acid, oversampling | 97 | 373 | 855 | 871 |
 | Add: drive | 9 | 31 | 60 | 65 |
-| Add: first send (keep the mono result 1, send 5) | 6 | 24 | 55 | 58 |
-| Add: each further send | 5 | 21 | 49 | 51 |
-| Delay 1 | 30.25 | 103.75 | 210.5 | 220.5 |
-| Reverb, half rate | 58.75 | 152.75 | 337.5 | 360.5 |
-| Reverb with motion | 72.75 | 206.75 | 463.5 | 486.5 |
+| Add: first send (keep the mono result 1, send 4) | 5 | 15.5 | 36 | 39.5 |
+| Add: each further send | 4 | 12.5 | 30 | 32.5 |
+| Delay 1 | 16.625 | 53.375 | 113.25 | 120.25 |
+| Reverb, half rate | 56.625 | 149.875 | 328.25 | 349.25 |
+| Reverb with motion | 70.625 | 203.875 | 454.25 | 475.25 |
 | Reverb pre-delay | 2.25 | 3.75 | 10 | 11 |
-| Chorus | 37.25 | 113.75 | 243.5 | 252.5 |
-| All four sends on | 156.5 | 474 | 1002 | 1054 |
+| Chorus | 20.125 | 58.375 | 129.75 | 136.25 |
+| All four sends on | 110 | 315 | 684.5 | 726 |
 | Stereo width | 7.5 | 27.5 | 77 | 84 |
 | Compressor | 21.75 | 62.25 | 138.5 | 145.5 |
 | Output stage, 14-bit | 37 | 95 | 202 | 216 |

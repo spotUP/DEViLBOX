@@ -48,7 +48,8 @@ export function hybridCyclesPerSample(counts: readonly number[]): number | null 
   const ran = counts.slice(1, 17), effects = counts.slice(17, 21), sent = counts[21];
   const control = counts.slice(22, 26), [keepMono, acidSent, acidTwice, fourFlag, correction] = counts.slice(26, 31);
   const four = fourFlag === 1, unison = counts.slice(32, 41);
-  let cycles = sent * loop('sendLoop') + keepMono * loop('keepMono');
+  // the sends run at half rate: one turn of the loop takes two samples
+  let cycles = sent * loop('sendLoop') / 2 + keepMono * loop('keepMono');
   LOOPS.forEach((name, i) => { cycles += ran[i] * voiceLoop(name, four); });
   EFFECTS.forEach((name, i) => { cycles += effects[i] * sum(name); });
   CONTROL.forEach((name, i) => { cycles += control[i] * guesses[name].cycles; });

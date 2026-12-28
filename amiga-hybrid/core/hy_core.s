@@ -224,7 +224,8 @@ hv_pitch        rs.l    1               ; the pitch hv_step was made for
 hv_lfo          rs.l    1               ; phase
 hv_amp          rs.b    en_sizeof
 hv_fenv         rs.b    en_sizeof
-hv_low          rs.l    1               ; filter states
+hv_low          rs.l    1               ; filter states, the band first; after the
+                                        ; plain low pass that is g x band x 256
 hv_band         rs.l    1
 hv_kind         rs.w    1               ; 0 = no instrument yet, else kind + 1
 hv_type         rs.w    1               ; filter type of this slice, or ACID_STAGES
@@ -280,7 +281,7 @@ hv_snote        rs.w    1
 hv_span         rs.w    1
 hv_ssend        rs.w    1               ; and what it left in hs_sendgain
 hv_sgainl       rs.w    1               ; hv_gainl: the loops of a voice with two sides leave it 0
-hv_spad         rs.w    1               ; longs stay on long addresses
+hv_scaled       rs.w    1               ; 1 = the plain low pass left hv_low
 hv_sizeof       rs.b    0
 SIDE_PHASES     equ     12
 UNISON_ROW      equ     101*2           ; bytes per pair in tab_unison
@@ -373,7 +374,7 @@ hs_todo         rs.w    1               ; samples this voice still has to read
 hs_scale        rs.w    1               ; Hz to step, see hy_init
 hs_looped       rs.w    1               ; row a pattern loop goes back to, or -1
 hs_cellsize     rs.w    1               ; bytes of a cell with its extra commands
-                rs.w    2               ; free
+                rs.w    2               ; free; the send loops write the second one
 hs_scratch      rs.w    SLICE+2         ; one voice before its post loop
 hs_sends        rs.l    1               ; send bytes of this voice, 0 where off
 hs_sendmask     rs.l    1               ; $ff for every effect that is on
@@ -391,14 +392,15 @@ hs_lines        rs.l    SENDS           ; memory of each effect, 0 = off
 hs_delayat      rs.w    1               ; next word both delays write
 hs_chorusat     rs.w    1
 hs_choruslfo    rs.l    1               ; phase
-hs_chorustaps   rs.l    2               ; delay left and right, 2^21 = a sample
+hs_chorustaps   rs.l    2               ; delay left and right, 2^21 = a slot
 hs_combs        rs.l    COMBS           ; damping state and position, words
 hs_allpasses    rs.l    ALLPASSES       ; output before and position, words
 hs_switches     rs.w    1               ; sh_switches
 hs_flags        rs.w    1               ; sh_flags
 hs_half         rs.w    SLICE/2         ; reverb input at half rate
 hs_sum          rs.l    SLICE/2         ; the reverb behind it
-hs_sendbus      rs.l    (SLICE+4)*SENDS ; one mono bus after the other
+hs_sendbus      rs.l    (SLICE+4)*SENDS ; one mono bus after the other, half used:
+                                        ; the sends run at half rate, a slot is two samples
 SEND_BUS        equ     (SLICE+4)*4
 hs_unused       rs.l    2               ; postDrive adds 0 to it before the bus
 hs_bus          rs.l    (SLICE+4)*4     ; left, right, ... or, with FL_FOUR, one
@@ -3312,7 +3314,7 @@ FILTERS macro
         bne.w   .filterdrive\1\2
         lea     .postFilter\1\2_in(pc),a4
         tst.w   d3
-        bmi.w   .picked
+        bmi.w   .pickedlow
         lea     .postFilterBand\1\2_in(pc),a4
         beq.w   .picked
         lea     .postFilterHigh\1\2_in(pc),a4
@@ -3328,9 +3330,35 @@ FILTERS macro
 
 .postFilter\1\2_in
         lea     (a1,d0.l*2),a4
+        cmp.l   hv_fg-hv_gainl(a5),d3
+        beq.s   .postFilter\1\2_same
+        bsr.w   .regain
+.postFilter\1\2_same
+        moveq   #-13,d4
+        add.l   d7,d4                   ; G / 8192 >> d4 = g, but no shift up
+        bpl.s   .postFilter\1\2_fits
+        moveq   #0,d4
+.postFilter\1\2_fits
+        move.l  d7,d3
+        sub.l   d4,d3
+        mulu.l  96(a5),d5               ; A x G
+        lsr.l   d3,d5
+
+; d1 is the band state times G, so the low state grows by d1 >> d4 without a
+; multiplication of its own.
+; Four samples to a turn, as in sourceOneOscillator.
+        moveq   #6,d0
+        move.l  a4,d3
+        sub.l   a1,d3
+        and.w   d3,d0
+        beq.s   .postFilter\1\2
+        neg.w   d0
+        muls.w  #(.postFilter\1\2_end-.postFilter\1\2)/8,d0
+        jmp     .postFilter\1\2_end(pc,d0.w)
 
 ; cost table: postFilter
 .postFilter\1\2
+        rept    4
         move.w  (a1)+,d0
         ext.l   d0
         sub.l   d2,d0
@@ -3340,30 +3368,31 @@ FILTERS macro
         sub.l   d3,d0
         asr.l   d7,d0
         add.l   d0,d1
-        move.l  d1,d4
-        muls.l  96(a5),d4
-        asr.l   d7,d4
+        move.l  d1,d3
+        asr.l   d4,d3
         add.l   d0,d1
-        add.l   d4,d2
-        move.l  d2,d3
-        add.l   d4,d2
-        asr.l   #2,d3
+        add.l   d3,d2
+        move.l  d2,d0
+        add.l   d3,d2
+        asr.l   #2,d0
         ifc     '\1','Send'
-        move.w  d3,-2(a1)
+        move.w  d0,-2(a1)
         endc
         ifc     '\2','Mono'
-        muls.w  (a5),d3
-        add.l   d3,(a2)+
+        muls.w  (a5),d0
+        add.l   d0,(a2)+
         else
-        move.w  d3,d4
-        muls.w  (a5),d3
-        muls.w  2(a5),d4
+        move.w  d0,d3
+        muls.w  (a5),d0
+        muls.w  2(a5),d3
+        add.l   d0,(a2)+
         add.l   d3,(a2)+
-        add.l   d4,(a2)+
         endc
+        endr
+.postFilter\1\2_end
         cmpa.l  a4,a1
-        bne.s   .postFilter\1\2
-        bra.w   .filtered
+        bne.w   .postFilter\1\2
+        bra.w   .filteredlow
 
 .postFilterBand\1\2_in
         lea     (a1,d0.l*2),a4
@@ -3805,17 +3834,23 @@ hy_mix_block:
 ; at the start of the buses; this slice goes behind them.
         move.w  hs_carry(a6),d1
         lea     hs_sendbus(a6),a1
-        lea     (a1,d1.w*4),a1
+        move.w  d1,d3
+        lsr.w   #1,d3                   ; the sends run at half rate
+        lea     (a1,d3.w*4),a1
         move.l  a1,hs_sendto(a6)
         move.l  hs_sendmask(a6),d2
         beq.s   .nosends
+        btst    #0,d1
+        beq.s   .wholeslot
+        addq.l  #4,a1                   ; the last slice left half a slot: it stays
+.wholeslot
         move.w  d0,d3
-        addq.w  #3,d3                   ; up to 3 too many: still in the bus
-        and.w   #$fffc,d3
+        addq.w  #7,d3                   ; up to 3 slots too many: still in the bus
+        and.w   #$fff8,d3
 .sendbus
         add.l   d2,d2
         bcc.s   .busoff
-        lea     (a1,d3.w*4),a5
+        lea     (a1,d3.w*2),a5
         movea.l a1,a0
 
 ; cost table: clearSend
@@ -4223,21 +4258,33 @@ hy_mix_block:
         lsr.l   d7,d2
         move.l  hv_step1(a2),d5
         cmp.b   #WAVE_PULSE,hv_patch+ps_wave1(a2)
-        beq.s   .pulse
+        beq.w   .pulse
         btst    #SW_OSC2,hv_patch+pb_switches(a2)
-        bne.s   .two
+        bne.w   .two
         add.l   d3,ran_sourceOneOscillator(a6)
         add.l   d5,d0
 
+; Four samples to a turn. A count that is no multiple of 4 starts inside the
+; loop, so that the last turn is always a whole one.
+        moveq   #3,d4
+        and.w   d3,d4
+        beq.s   .sourceOneOscillator
+        neg.w   d4
+        muls.w  #(.sourceOneEnd-.sourceOneOscillator)/4,d4
+        jmp     .sourceOneEnd(pc,d4.w)
+
 ; cost table: sourceOneOscillator
 .sourceOneOscillator
+        rept    4
         move.w  (a0,d2.l*2),d3
         move.l  d0,d2
         lsr.l   d7,d2
         move.w  d3,(a1)+
         add.l   d5,d0
+        endr
+.sourceOneEnd
         cmpa.l  a4,a1
-        bne.s   .sourceOneOscillator
+        bne.w   .sourceOneOscillator
         sub.l   d5,d0
         move.l  d0,hv_phase1(a2)
         bra.w   .post
@@ -4454,19 +4501,115 @@ hy_mix_block:
 .filterMonoSend
         FILTERS Send,Mono
 
+; The band state in hv_low between two slices: the plain low pass keeps
+; g x band x 256 at every cutoff, all other forms band. With G and the shift d7 of this slice that is
+; band x G >> (d7 - 8). The first side of two leaves hv_scaled for the second.
+.pickedlow
+        movea.l (sp),a0
+        move.w  hv_fnext+6(a0),d7
+        move.w  hv_scaled(a0),d3
+        bne.s   .isscaled
+        moveq   #0,d3
+        move.w  hv_fnow+4(a0),d3
+        muls.l  d3,d1
+        moveq   #-8,d3
+        add.w   d7,d3
+        asr.l   d3,d1
+        moveq   #1,d3
+        bsr.s   .setscaled
+.isscaled
+        moveq   #0,d3
+        move.w  hv_fnow+4(a0),d3
+        move.l  d3,hv_fg(a0)
+        moveq   #21,d3                  ; and in the loop 2^(d7 - 13) x g x band,
+        sub.w   d7,d3                   ; or g x band
+        cmp.w   #8,d3
+        ble.s   .roomy
+        moveq   #8,d3
+.roomy  asr.l   d3,d1
+        movea.l hs_mix(a6),a2
+        bra.w   .entered
+
+; G went from d3 to hv_fg: the band state d1 goes with it, d1 x new / old. The
+; quotient is 16.16, so no product is wider than the new state.
+.regain
+        move.l  hv_fg-hv_gainl(a5),d4
+        sub.l   d3,d4
+        bpl.s   .wider
+        neg.l   d4
+.wider  lsl.l   #4,d4
+        cmp.l   d3,d4
+        bls.s   .regained               ; a step under 1/16: not worth a division
+        tst.l   d3
+        beq.s   .regained
+        move.l  hv_fg-hv_gainl(a5),d4
+        swap    d4
+        divu.l  d3,d4
+        moveq   #0,d0
+        move.w  d4,d0
+        clr.w   d4
+        swap    d4
+        muls.l  d1,d4
+        move.w  d1,d3
+        mulu.w  d0,d3
+        clr.w   d3
+        swap    d3
+        add.l   d3,d4
+        swap    d1
+        ext.l   d1
+        muls.l  d0,d1
+        add.l   d4,d1
+.regained
+        rts
+
+.setscaled
+        cmp.w   #2,hs_sidesleft(a6)
+        beq.s   .firstside
+        move.w  d3,hv_scaled(a0)
+.firstside
+        rts
+.picked movea.l (sp),a0
+        tst.w   hv_scaled(a0)
+        beq.s   .isplain
+        bsr.s   .unscale
+.isplain
+        movea.l hs_mix(a6),a2
+        bra.s   .entered
+.unscale
+        moveq   #-8,d3
+        add.w   hv_fnext+6(a0),d3
+        lsl.l   d3,d1
+        moveq   #0,d3
+        move.w  hv_fnow+4(a0),d3
+        divs.l  d3,d1
+        moveq   #0,d3
+        bra.s   .setscaled
+
 .pickeddrive
+        movea.l (sp),a0
+        tst.w   hv_scaled(a0)
+        beq.s   .plaindrive
+        bsr.s   .unscale
+.plaindrive
         movea.l hs_mix(a6),a2
         move.l  a3,-(sp)
         move.l  a6,-(sp)
         lea     tab_shape(pc),a3
         movea.l hs_high(a6),a0
         movea.l hs_low(a6),a6
-        bra.s   .entered
-.picked movea.l hs_mix(a6),a2
 .entered
         move.l  a4,-(sp)
 .filterrun
         move.w  hv_runs-hv_gainl(a5),d3
+        bne.s   .partway
+        moveq   #0,d5                   ; the last run, or the only one
+        move.w  hv_fnext-hv_gainl(a5),d5
+        moveq   #0,d6
+        move.w  hv_fnext+2-hv_gainl(a5),d6
+        moveq   #0,d4
+        move.w  hv_fnext+4-hv_gainl(a5),d4
+        bra.s   .thisrun
+.partway
         moveq   #0,d5
         move.w  hv_fnext-hv_gainl(a5),d5
         move.w  hv_fnow-hv_gainl(a5),d0
@@ -4488,6 +4631,8 @@ hy_mix_block:
         muls.w  d3,d0
         asr.l   #2,d0
         add.l   d0,d4
+.thisrun
+        move.l  hv_fg-hv_gainl(a5),d3   ; the G in the band state of the low pass
         move.l  d4,hv_fg-hv_gainl(a5)
         move.w  hv_fnext+6-hv_gainl(a5),d7
         moveq   #0,d0
@@ -4510,6 +4655,14 @@ hy_mix_block:
 .nextrun
         subq.w  #1,hv_runs-hv_gainl(a5)
         bra.w   .filterrun
+.filteredlow
+        tst.w   hv_left-hv_gainl(a5)
+        bne.s   .nextrun
+        moveq   #8,d3
+        sub.l   d4,d3
+        asl.l   d3,d1
+        addq.l  #4,sp
+        bra.s   .filterdone
 .filtered
         tst.w   hv_left-hv_gainl(a5)
         bne.s   .nextrun
@@ -4739,9 +4892,27 @@ FOURGAIN macro
 .sendgain
         moveq   #0,d3
         move.w  hs_count(a6),d3
-        movea.l hs_sendto(a6),a5
 
-; All four sends on: one loop reads the sample once and adds the same four
+; The effects run at half rate: the mean of two samples goes into one slot of
+; the bus. The pairs stand still against the groups of 4 of the output, so a
+; slice can start or end inside one; the missing sample counts as 0 and the
+; next slice adds its half.
+        movea.l hs_sendto(a6),a1
+        lea     hs_scratch(a6),a0
+        clr.w   (a0,d3.l*2)
+        moveq   #1,d6
+        and.w   hs_carry(a6),d6
+        beq.s   .wholepair
+        clr.w   -(a0)
+.wholepair
+        add.l   d3,d6
+        addq.l  #1,d6
+        lsr.l   #1,d6
+        lea     (a0,d6.l*4),a4
+        move.l  a0,d7
+        move.l  a1,d6
+
+; All four sends on: one loop reads the samples once and adds the same four
 ; products to the four buses that four turns of sendLoop add.
         move.l  d5,d0
         moveq   #3,d1
@@ -4755,15 +4926,26 @@ FOURGAIN macro
         FOURGAIN d5
         FOURGAIN d6
         FOURGAIN d7
-        lea     hs_scratch(a6),a0
-        movea.l a5,a1
-        lea     (a1,d3.l*4),a4
         lsl.l   #2,d3
         add.l   d3,ran_send(a6)         ; four sends, as sendLoop counts them
 
+; Four pairs to a turn, as in sourceOneOscillator.
+        moveq   #12,d0
+        move.l  a4,d1
+        sub.l   a0,d1
+        and.w   d1,d0
+        beq.s   .sendFour
+        neg.w   d0
+        muls.w  #(.sendFourEnd-.sendFour)/16,d0
+        jmp     .sendFourEnd(pc,d0.w)
+
 ; cost table: sendFour
 .sendFour
-        move.w  (a0)+,d0
+        rept    4
+        movea.w (a0)+,a5
+        adda.w  (a0)+,a5
+        move.l  a5,d0
+        asr.l   #1,d0
         move.w  d0,d1
         muls.w  d4,d1
         add.l   d1,(a1)+
@@ -4775,8 +4957,10 @@ FOURGAIN macro
         add.l   d1,2*SEND_BUS-4(a1)
         muls.w  d7,d0
         add.l   d0,3*SEND_BUS-4(a1)
-        cmpa.l  a4,a1
-        bne.s   .sendFour
+        endr
+.sendFourEnd
+        cmpa.l  a4,a0
+        bne.w   .sendFour
         bra.w   .next
 
 .sendto rol.l   #8,d5
@@ -4788,20 +4972,22 @@ FOURGAIN macro
         add.w   d0,d4                   ; 0-256
         mulu.w  d2,d4
         lsr.l   #8,d4
-        lea     hs_scratch(a6),a0
-        movea.l a5,a1
-        lea     (a1,d3.l*4),a4
+        movea.l d7,a0
+        movea.l d6,a1
         add.l   d3,ran_send(a6)
 
 ; cost table: sendLoop
 .sendLoop
-        move.w  (a0)+,d0
+        movea.w (a0)+,a5
+        adda.w  (a0)+,a5
+        move.l  a5,d0
+        asr.l   #1,d0
         muls.w  d4,d0
         add.l   d0,(a1)+
-        cmpa.l  a4,a1
+        cmpa.l  a4,a0
         bne.s   .sendLoop
         clr.b   d5
-.nosend lea     SEND_BUS(a5),a5
+.nosend add.l   #SEND_BUS,d6
         tst.l   d5
         bne.s   .sendto
         bra.s   .next
@@ -4978,6 +5164,7 @@ FOURGAIN macro
         tst.l   hs_sendmask(a6)
         beq.s   .mixed
         lea     hs_sendbus(a6),a1
+        lsr.w   #1,d1                   ; slots
         moveq   #SENDS-1,d0
         bsr.w   carry_over
 .mixed  move.w  hs_second(a6),d0
@@ -5135,7 +5322,9 @@ SATURATE macro
         endm
 
 ; Every effect that is on: its send bus into the mix bus. a6 work memory, d7
-; samples, a multiple of 4 up to 32; keeps only a6.
+; samples, a multiple of 4 up to 32; keeps only a6. All four run at half rate:
+; one slot of a send bus stands for two samples, and what a delay or the chorus
+; makes of it goes to both.
 run_effects:
         tst.l   hs_lines(a6)
         beq.s   .nodelay1
@@ -5155,8 +5344,7 @@ run_effects:
         lea     hs_sendbus+SEND_BUS(a6),a0
         bsr.s   delay
 .nodelay2
-        move.w  hs_ready(a6),d0
-        add.w   d0,d0
+        move.w  hs_ready(a6),d0         ; two words a slot
         add.w   d0,hs_delayat(a6)
         tst.l   hs_lines+8(a6)
         beq.s   .noreverb
@@ -5181,6 +5369,11 @@ DELAY   macro
         move.w  d1,d2
         muls.w  d3,d1
         add.l   d1,(a1)+
+        ifc     '\1','Four'
+        add.l   d1,(a1)+
+        else
+        add.l   d1,4(a1)
+        endc
         muls.w  d7,d2
         asr.l   #8,d2
         add.w   d0,d2
@@ -5194,8 +5387,11 @@ DELAY   macro
         muls.w  d3,d1
         ifc     '\1','Four'
         add.l   d1,(a2)+
+        add.l   d1,(a2)+
         else
         add.l   d1,(a1)+
+        add.l   d1,4(a1)
+        addq.l  #8,a1
         endc
         muls.w  d7,d2
         asr.l   #8,d2
@@ -5226,14 +5422,14 @@ delay:
         move.b  (a5),d5
         bne.s   .left
         moveq   #1,d5
-.left   lsl.w   #8,d5                   ; x 128 samples x 2 sides
+.left   lsl.w   #7,d5                   ; x 64 slots x 2 sides
         neg.w   d5
         add.w   d4,d5
         moveq   #0,d6
         move.b  1(a5),d6
         bne.s   .right
         moveq   #1,d6
-.right  lsl.w   #8,d6
+.right  lsl.w   #7,d6
         neg.w   d6
         add.w   d4,d6
         addq.w  #1,d6
@@ -5329,17 +5525,14 @@ reverb:
         move.w  hs_ready(a6),d7
         add.l   d7,ran_effects+8(a6)
         lea     hs_sendbus+2*SEND_BUS(a6),a0
-        lea     (a0,d7.l*4),a4
+        lea     (a0,d7.l*2),a4
         lea     hs_half(a6),a2
         lea     hs_sum(a6),a1
 
 ; cost table: reverbInput
 .reverbInput
         move.l  (a0)+,d0
-        asr.l   #2,d0
-        move.l  (a0)+,d1
-        asr.l   #2,d1
-        add.l   d1,d0
+        asr.l   #1,d0
         swap    d0
         move.w  d0,(a2)+
         clr.l   (a1)+
@@ -5472,6 +5665,11 @@ TAPS    macro
         muls.w  d6,d1
         add.l   d3,d1
         add.l   d1,(a1)+
+        ifc     '\1','Four'
+        add.l   d1,(a1)+
+        else
+        add.l   d1,4(a1)
+        endc
         move.l  d5,d0
         lsr.l   d7,d0
         move.l  d5,d2
@@ -5486,8 +5684,11 @@ TAPS    macro
         add.l   d3,d1
         ifc     '\1','Four'
         add.l   d1,(a2)+
+        add.l   d1,(a2)+
         else
         add.l   d1,(a1)+
+        add.l   d1,4(a1)
+        addq.l  #8,a1
         endc
         cmpa.l  a4,a1
         bne.s   .chorusTaps\1
@@ -5495,12 +5696,13 @@ TAPS    macro
         endm
 
 ; Chorus: one line, two taps that move against each other on a triangle.
-; Delay = 2 + 4 x base + 0 to 2 x depth samples. The line holds half the send,
+; Delay = 1 + 2 x base + 0 to depth slots of two samples. The line holds half the send,
 ; so that the difference of two samples fits a word.
 chorus:
         moveq   #0,d7
         move.w  hs_ready(a6),d7
         add.l   d7,ran_effects+12(a6)
+        lsr.w   #1,d7                   ; slots
         lea     hs_sendbus+3*SEND_BUS(a6),a0
         movea.l hs_lines+12(a6),a3
         moveq   #0,d0
@@ -5532,7 +5734,7 @@ chorus:
         move.w  d0,hs_chorusat(a6)
         move.w  (a3),CHORUS_WORDS*2(a3)
 
-; the two delays this slice moves to, 2^21 = a sample
+; the two delays this slice moves to, 2^21 = a slot
         lea     tab_lforate(pc),a0
         moveq   #0,d0
         move.b  hs_effects+ef_chorus(a6),d0
@@ -5550,12 +5752,12 @@ chorus:
         swap    d0                      ; triangle, 0-65535
         moveq   #0,d1
         move.b  hs_effects+ef_chorus+2(a6),d1
-        lsl.w   #2,d1
-        addq.w  #2,d1
+        add.w   d1,d1
+        addq.w  #1,d1
         lsl.l   d6,d1
         moveq   #0,d2
         move.b  hs_effects+ef_chorus+1(a6),d2
-        lsl.w   #6,d2
+        lsl.w   #5,d2
         move.l  d2,d3
         mulu.w  d0,d2
         not.w   d0
@@ -5563,11 +5765,12 @@ chorus:
         add.l   d1,d2
         add.l   d1,d3
 
-; The delays go there on a line: 1/32 of the way per sample, so in a slice of
-; 32 all of it and in a shorter one a part.
+; The delays go there on a line: 1/16 of the way per slot, so in a slice of
+; 32 samples all of it and in a shorter one a part.
+        lsr.w   #1,d7
         move.l  hs_chorustaps(a6),d0
         sub.l   d0,d2
-        asr.l   #5,d2
+        asr.l   #4,d2
         move.l  d4,d5
         sub.l   d0,d4
         move.l  d2,d1
@@ -5575,7 +5778,7 @@ chorus:
         add.l   d1,hs_chorustaps(a6)
         move.l  hs_chorustaps+4(a6),d0
         sub.l   d0,d3
-        asr.l   #5,d3
+        asr.l   #4,d3
         sub.l   d0,d5
         move.l  d3,d1
         muls.l  d7,d1
@@ -5588,11 +5791,12 @@ chorus:
         move.w  #SEND_RETURN*2-1,d6     ; also the mask of 15 bits of fraction
         btst    #FL_FOUR,hs_flags+1(a6)
         bne.w   .fourtaps
-        lea     (a1,d7.l*8),a4
+        lsl.l   #4,d7
+        lea     (a1,d7.l),a4
         moveq   #21,d7
         TAPS
 .fourtaps
-        lea     (a1,d7.l*4),a4
+        lea     (a1,d7.l*8),a4
         lea     SEND_BUS(a1),a2
         moveq   #21,d7
         TAPS    Four

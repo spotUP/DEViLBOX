@@ -107,7 +107,7 @@ def timing_rows(costs):
         ("Acid", acid(0), ["acid"], moving),
         ("Acid, ladder twice per sample", acid(1), ["acidTwice"], moving),
     ], 0)
-    one, first = len(out), whole("Add: first send (keep the mono result 1, send 5)")
+    one, first = len(out), whole("Add: first send (keep the mono result 1, send 4)")
     source = ["sourceInterpolated", "postFilter"]
     row("One voice: sample, smooth, low pass", only060(loop(*source), moving), sample(1, 0), 1, 0, expect=source)
     for name, title, bit in (("Delay 1", "Delay 1", 0), ("Delay 2", "Delay 2", 1), ("Reverb, half rate", "Reverb", 2), ("Chorus", "Chorus", 3)):

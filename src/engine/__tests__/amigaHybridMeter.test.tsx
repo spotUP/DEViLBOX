@@ -11,6 +11,7 @@ import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetc
 import { describeAmigaHybrid, getAmigaHybridWasm, readHybridBlock, withHybridSample, writeHybridBlock, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
+import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { hybridParam, withHybridValue, type HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
 import { hybridLoadPercent, useAmigaHybridLoad } from '@/engine/amigahybrid/amigaHybridCost';
 import { WASM_ENGINES } from '@/engine/replayer/wasmEngineRegistry';
@@ -25,6 +26,9 @@ interface Player extends AmigaHybridWasmModule {
   _hy_wasm_set_pos(order: number, row: number): void;
   _hy_wasm_note_on(track: number, instrument: number, note: number, volume: number): void;
   _hy_wasm_load_counts(out: number): void;
+  _hy_wasm_render(out: number, frames: number): number;
+  _hy_wasm_seek(order: number, row: number): void;
+  _hy_wasm_set_mute_mask(mask: number): void;
 }
 type Posted = WorkletMsg & { songPos?: number; row?: number; tracks?: number; counts?: number[] | null };
 
@@ -127,7 +131,7 @@ describe('the cost meter gives plan section 11.4', () => {
     const near = (got: number, want: number) => expect(Math.abs(got - want), `${got} for ${want}`).toBeLessThan(0.4);
     near(await cycles({ 25: 40 }), 71 + 7.5);
     near(await cycles({ 21: 128 }), 71 + 21.75 + 5.5);
-    near(await cycles({ 26: 20, 11: 100 }, 4), 71 + 72.75 + 2.25);
+    near(await cycles({ 26: 20, 11: 100 }, 4), 71 + 70.625 + 2.25);
     const voice = (amount: number): Voices[] => [{ kind: 1, count: 1, patch: { filterOn: 1 }, bytes: { 45: amount } }];
     near((await meter(voice(255), 0) - await meter(voice(0), 0)) * 17.48, 46);
   });
@@ -140,7 +144,7 @@ describe('the cost meter gives plan section 11.4', () => {
       return (await meter(voices(1), 1) - await meter(voices(0), 1)) * 17.48;
     };
     // Every voice, live or frozen, also has the control work; the table's own numbers for it and for a send.
-    const control = costTable.guesses.control.cycles, send = costTable.loops.sendLoop.total['68060'];
+    const control = costTable.guesses.control.cycles, send = costTable.loops.sendLoop.total['68060'] / 2; // a turn takes two samples
     const two = { unisonVoices: 7, unisonDetune: 20, unisonSpread: 200 };
     for (const [patch, want] of [[{}, 20], [two, 28], [{ sendDelay1: 128 }, 23 + send], [{ ...two, sendDelay1: 128 }, 42 + 2 * send]] as const) {
       const got = await cost(patch);
@@ -151,9 +155,9 @@ describe('the cost meter gives plan section 11.4', () => {
   it('prices an acid voice by its own loops, with and without oversampling and a send', async () => {
     const cost = async (count: number, switches: number, sent: boolean) =>
       await meter([{ kind: 2, count, patch: sent ? { sendDelay1: 128 } : {}, bytes: { 21: switches } }], 1) * 17.48;
-    // plan section 11.1: the loop, 11 more for a first send, and the control work
+    // plan section 11.1: the loop, 10 more for a first send, and the control work
     for (const [switches, loop] of [[0, 55], [1, 97], [2, 55]]) for (const sent of [false, true]) {
-      const got = (await cost(3, switches, sent) - await cost(1, switches, sent)) / 2, want = loop + (sent ? 11 : 0) + costTable.guesses.controlFilter.cycles;
+      const got = (await cost(3, switches, sent) - await cost(1, switches, sent)) / 2, want = loop + (sent ? 10 : 0) + costTable.guesses.controlFilter.cycles;
       expect.soft(Math.abs(got - want), `${got} for ${want}`).toBeLessThan(0.4);
     }
   });
@@ -200,6 +204,64 @@ const scopes = (posted: Posted[]): number[][] => {
   const chunks = posted.filter((p) => p.type === 'oscData');
   return chunks[0].channels!.map((_, c) => chunks.flatMap((p) => Array.from(p.channels![c])));
 };
+
+describe('a steady voice, whose control work the core leaves out', () => {
+  // Its gains were made once: the mute has to reach them, by a key and after a seek.
+  const held = async (): Promise<Uint8Array> => {
+    const song = await parseAmigaHybridFile(songBuffer(EFFECTS), 'test.hyb');
+    setGridBaseline(baselineOf(song.patterns)); // the exporter writes only the cells edited since then
+    const synth = song.instruments.find((i) => i.amigaHybrid?.kind === 1)!.id;
+    for (const c of song.patterns.flatMap((p) => p.channels)) for (const row of c.rows) Object.assign(row, { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+    Object.assign(song.patterns[song.songPositions[0]].channels[0].rows[0], { note: 49, instrument: synth });
+    const file = (await exportAmigaHybrid(song)).data;
+    const notes = (await parseAmigaHybridFile(file, 'held.hyb')).patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note)));
+    expect(notes.length, 'one voice and no other: their echoes would sound on after the mute').toBe(1);
+    const at = describeAmigaHybrid(player, file).patches.findIndex((p) => p.kind === 1) + 1;
+    let params = [...readHybridBlock(player, file, at)].fill(0, 4);
+    for (const [key, value] of Object.entries({ volume: 255, sustain: 255 })) params = withHybridValue(params, hybridParam(1, key)!, value);
+    return writeHybridBlock(player, file, at, Uint8Array.from(params))!;
+  };
+  /** The loudest of the next `frames`. */
+  const loudest = (frames: number): number => {
+    const at = player._malloc(frames * 8);
+    player._hy_wasm_render(at, frames);
+    const peak = new Float32Array(player.HEAPU8.buffer, at, frames * 2).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    player._free(at);
+    return peak;
+  };
+  const open = async (): Promise<void> => {
+    const file = await held(), at = player._malloc(file.length);
+    player.HEAPU8.set(file, at);
+    expect(player._hy_wasm_load(at, file.length, 48000)).toBe(0);
+    player._free(at);
+  };
+  afterEach(() => { player._hy_wasm_set_mute_mask(-1); setGridBaseline(null); });
+
+  it('is muted and heard again while it sounds', async () => {
+    await open();
+    loudest(12000);
+    const before = loudest(2400);
+    expect(before).toBeGreaterThan(0.01);
+    player._hy_wasm_set_mute_mask(0);
+    loudest(4800); // the blocks that were ready
+    expect(loudest(2400)).toBeLessThan(before / 50);
+    player._hy_wasm_set_mute_mask(-1);
+    loudest(4800);
+    expect(loudest(2400)).toBeGreaterThan(before / 2);
+  });
+
+  it('stays muted after a seek', async () => {
+    await open();
+    player._hy_wasm_seek(0, 24);
+    let heard = 0;
+    for (let i = 0; i < 100 && heard <= 0.01; i++) heard = loudest(2400);
+    expect(heard, 'the held note is there after the seek').toBeGreaterThan(0.01);
+    await open();
+    player._hy_wasm_set_mute_mask(0);
+    player._hy_wasm_seek(0, 24);
+    for (let i = 0; i < 100; i++) expect(loudest(2400)).toBeLessThan(heard / 50);
+  });
+});
 
 describe('one scope per track', () => {
   it.each([SONG, FOUR])('%s: a track heard alone is what its scope shows, the others are flat', async (path) => {
