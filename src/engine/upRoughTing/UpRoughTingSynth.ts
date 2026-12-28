@@ -58,7 +58,7 @@ const sameSlots = (a: readonly TingVoiceSlot[], b: readonly TingVoiceSlot[]): bo
  * `id`: the attack; its release carries the same one, and the worklet ends that note only while it still has its voice.
  * `key`: `pitch`, or the root note the pad had at the attack. `single`: the pad has one voice for all its keys.
  */
-type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; id: number; pitch?: number; key?: number; single?: boolean; velocity?: number; time?: number; song?: boolean };
+type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; id: number; pitch?: number; key?: number; single?: boolean; velocity?: number; time?: number; song?: boolean; keys?: boolean };
 /** `playMode` of a pad that has a voice for each key. */
 const PLAY_KEY = 1;
 /** The owner of the notes that no tracker channel plays: keyboard, front and MIDI. */
@@ -319,8 +319,8 @@ export class UpRoughTingSynth implements DevilboxSynth {
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     // Keys: a key played by hand (front, keyboard, MIDI) is the Keys pad at that key, in all twelve tones
     const midi = toMidi(frequency), key = tingPlayed(this.config, midi);
-    // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release
-    this.begin(HAND, midi, { note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, time, song: key ? true : undefined }, velocity);
+    // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release. A loop the hand started plays on under it
+    this.begin(HAND, midi, { note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, time, song: key ? true : undefined, keys: key ? true : undefined }, velocity);
     return this;
   }
 
@@ -341,7 +341,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
     if (before && before.pitch !== keyPitch) this.send({ type: 'noteOff', ...before, time });
   }
 
-  private begin(owner: number | typeof HAND, midi: number, played: Pick<NoteMessage, 'note' | 'pitch' | 'time' | 'song'>, velocity = 0.8): void {
+  private begin(owner: number | typeof HAND, midi: number, played: Pick<NoteMessage, 'note' | 'pitch' | 'time' | 'song' | 'keys'>, velocity = 0.8): void {
     const { note, pitch } = played, pad = note - UP_ROUGH_TING_FIRST_NOTE, id = ++this.attacks;
     this.begun.set(`${owner}:${midi}`, { note, pitch, id });
     this.send({

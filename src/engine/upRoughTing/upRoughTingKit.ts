@@ -41,6 +41,12 @@ function oneEffect(config: UpRoughTingConfig, block: UpRoughTingBlock, index: nu
 export const TING_PLAY_LOOP = 3;
 const TIME_TEMPO = 1, TIME_BARS = 2;
 /**
+ * Beat Slices of a pad that is made a Loop pad: by slices a loop in time takes the Pitch of the pad and Pitch and Tune of the group,
+ * by pitch it cannot. As many as Chop to Pads starts with. It is stored with the play mode; the start value in the table stays 0, so a
+ * Loop pad that is saved without slices, or comes from a pack, sounds as it did.
+ */
+export const TING_LOOP_SLICES = 8;
+/**
  * The start value of a time control that was never set, on a Loop pad with a sound: it follows the tempo. Without a tempo from its file
  * the sound counts as 1, 2, 4, 8... beats, whichever is nearest to the tempo of the song. The panel shows both, the user corrects them.
  */
@@ -138,6 +144,8 @@ const NEEDS: Readonly<Record<string, readonly (readonly [key: string, start: (co
 export function withTingValue(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string, value: number): UpRoughTingConfig {
   let next = stored(config, block, index, key, value);
   if (next === config) return config;
+  if (block === 'pad' && key === 'playMode' && next.pad?.[index].playMode === TING_PLAY_LOOP
+    && tingValue(config, block, index, key) !== TING_PLAY_LOOP && next.pad[index].slices === undefined) next = stored(next, block, index, 'slices', TING_LOOP_SLICES);
   for (const [need, start] of (block === 'pad' || block === 'master' ? NEEDS[key] : undefined) ?? []) {
     const at = next[block]?.[index]?.[need] === undefined && !tingValue(next, block, index, need) ? start(next) : 0;
     if (at) next = stored(next, block, index, need, at);
@@ -253,6 +261,8 @@ function soundOnPad(config: UpRoughTingConfig, pad: number, number: number, open
   }
   const { trimStart: _start, trimLength: _length, ...kept } = config.pad?.[pad] ?? {};
   if (number) delete kept.source; // a sample on a synth pad makes it a sample pad
+  // a pack sound with its own play mode replaces the one of the pad, and with it the slices that one started with
+  if (at >= 0 && padValuesOf(open!.pack.sounds[at]).playMode !== undefined && kept.playMode === TING_PLAY_LOOP && kept.slices === TING_LOOP_SLICES) delete kept.slices;
   const before = open ? open.numbers.indexOf(kept.sound ?? 0) : -1;
   if (before >= 0) for (const [key, value] of Object.entries(padValuesOf(open!.pack.sounds[before]))) if (kept[key] === value) delete kept[key];
   const pads = { ...config.pad, [pad]: { ...kept, ...(at >= 0 && padValuesOf(open!.pack.sounds[at])), sound: number } };

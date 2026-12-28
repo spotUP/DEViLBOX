@@ -105,6 +105,25 @@ describe('Up Rough Ting: heard at once', () => {
     expect(heard).toBeGreaterThan(-40);
   }, 60000);
 
+  it('a new Loop pad follows Pitch of the pad and Pitch and Tune of the group in time, and starts with 8 slices', async () => {
+    const loop = withTingValue(KIT, 'pad', 0, 'playMode', 3);
+    expect(loop.pad?.[0]).toEqual({ sound: 1, playMode: 3, slices: 8 });
+    expect(withTingPosition(KIT, 'pad', 0, 'playMode', 1)).toEqual(loop);
+    expect(tingValue(loop, 'pad', 0, 'timeMode')).toBe(1);
+    const plain = await render(loop);
+    for (const [block, key, value] of [['pad', 'pitch', 500], ['group', 'pitch', -500], ['group', 'tune', 80]] as const)
+      expect(apart(await render(withTingValue(loop, block, 0, key, value)), plain), `${block} ${key}`).toBeGreaterThan(-20);
+  }, 60000);
+
+  it('a stored Loop pad without slices stays as it was, whatever is turned or pressed on it, and chosen slices stay', async () => {
+    const saved: UpRoughTingConfig = { ...KIT, pad: { 0: { sound: 1, playMode: 3 } } };
+    const again = withTingValue(withTingValue(saved, 'pad', 0, 'playMode', 3), 'pad', 0, 'pan', 0);
+    expect(again.pad?.[0]).toEqual({ sound: 1, playMode: 3, pan: 0 });
+    expect(await render(again)).toEqual(await render(saved));
+    for (const slices of [0, 16]) expect(withTingValue(withTingValue(KIT, 'pad', 0, 'slices', slices), 'pad', 0, 'playMode', 3).pad?.[0].slices).toBe(slices);
+    for (const mode of [0, 1, 2]) expect(withTingValue(KIT, 'pad', 0, 'playMode', mode).pad?.[0]).toEqual({ sound: 1, playMode: mode });
+  }, 60000);
+
   it('what a control needs is left alone when it was chosen, and an off value wakes nothing', () => {
     expect(withTingValue(withTingValue(KIT, 'master', 0, 'masterDrive', 0), 'master', 0, 'masterSpeed', 200).master?.[0]).toEqual({ masterDrive: 0, masterSpeed: 200 });
     expect(withTingValue(withTingValue(KIT, 'pad', 0, 'timeMode', 0), 'pad', 0, 'bars', 4).pad?.[0].timeMode).toBe(0);

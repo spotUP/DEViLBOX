@@ -63,7 +63,8 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | `ur_set(ur, block, index, id, value)`, `ur_get` | one control: block `UR_BLOCK_PAD` 0-47, `GROUP` 0-3, `MASTER` 0, `SYNTH` 0-11. Synth ids 0-47 are the Hybrid's patch bytes, from 48 the `UR_SYNTH` list. A pad plays one with `UR_PAD_SOURCE` 1 and its number, 1-12, in `UR_PAD_SYNTH_PRESET` |
 | `ur_load_sample(k, sound, pcm, frames, channels, rate)`, `ur_clear_samples(k)` | 16-bit frames to a sound number 1-999, turned into 8 bit. The pad's Root Note gives the pitch. 0 = no memory left |
 | `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
-| `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines and Keys |
+| `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines |
+| `ur_keys_on(ur, pad, note, velocity)`, `ur_keys_off(ur, pad, note)` | a key of Keys. On a Loop pad the loop the hand started plays on and the key sounds over it until its own release |
 | `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The host sends aftertouch, or a ramp while a key or button is held |
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1. The pedal holds Key, Legato and synth notes played by hand, not those of a song; modulation 0-255 is vibrato on top of the group's own, group -1 = all |
 | `ur_bend(ur, value)` | -8192 to 8191: two semitones down to two up. Not for a loop whose tempo is its pitch |
@@ -91,7 +92,7 @@ group that have it on. A Loop under a One-shot is only muted: it runs on unheard
 
 Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
 hand waits for the next bar. The place in a loop is worked out from the clock, not counted up, so layers cannot drift. Tempo
-(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. Silence
+(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. In the page a pad that is made a Loop pad starts with 8 slices (`TING_LOOP_SLICES`), so its pitch can be turned; stored pads and pack loops keep what they have. Silence
 before the first hit is played ahead of the beat only when it makes the file longer than its beats; else a late first hit is how it was played. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
 
 Layer Out (master) is how a loop leaves that the hand switches off. `ur_sounding` calls it off at once, its place runs on, and a

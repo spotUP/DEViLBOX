@@ -152,6 +152,13 @@ describe('Up Rough Ting kit', () => {
     expect(config.sounds?.map((s) => s.number)).toEqual([2]);
   });
 
+  it('a loop of a pack plays as the pack says, also on a pad that was made a Loop pad by hand', () => {
+    const open = numberTingPack({}, pack([{ mode: 'loop', tempo: 90, followsTempo: true }, { mode: 'loop' }]));
+    const byHand = withTingValue({}, 'pad', 0, 'playMode', 3);
+    for (const start of [{}, byHand]) expect(withTingSound(start, 0, 1, open).pad?.[0]).toEqual({ sound: 1, playMode: 3, sampleTempo: 9000, timeMode: 1 });
+    expect(withTingSound(withTingValue(byHand, 'pad', 0, 'slices', 16), 0, 1, open).pad?.[0].slices).toBe(16); // what the user turned stays
+  });
+
   it('opens a project: each pad gets the sound the project names with its own settings, the other pads become empty', () => {
     const before = withTingValue(withTingValue({}, 'pad', 5, 'sound', 500), 'pad', 5, 'pan', 3);
     const open = numberTingPack(before, pack([{ number: 824, mode: 'loop', tempo: 85 }, { number: 48 }, { number: 9 }]));
