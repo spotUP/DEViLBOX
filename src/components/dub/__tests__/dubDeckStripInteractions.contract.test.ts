@@ -14,6 +14,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CHANNEL_OPS } from '../channelOps';
+import { BOTTOM_PANEL_BAR } from '@components/ui/BottomPanel';
 
 const SOURCE = readFileSync(
   resolve(__dirname, '..', 'DubDeckStrip.tsx'),
@@ -162,14 +163,15 @@ describe('DubDeckStrip — the live sliders', () => {
   const LIVE_ROW = SOURCE.match(
     /\{\/\* Always mounted, greyed while the bus is off[\s\S]*?\n        <\/>/,
   );
-  const HEADER = SOURCE.match(/\{\/\* Header row \*\/\}[\s\S]*?<div className="([^"]*)">/);
+  // The header is the bar every bottom panel shares (BOTTOM_PANEL_BAR), so its classes are read from there.
+  const HEADER = /\{\/\* Header row \*\/\}[\s\S]*?<div className=\{`\$\{BOTTOM_PANEL_BAR\} [^`]*`\}>/.test(SOURCE) ? ['', BOTTOM_PANEL_BAR] : null;
 
   it('renders the sliders at all, inside the header row', () => {
     expect(LIVE_ROW, 'live slider block not found').not.toBeNull();
     expect(HEADER, 'header row not found').not.toBeNull();
     const headerStart = SOURCE.indexOf('{/* Header row */}');
     const sliderStart = SOURCE.indexOf(LIVE_ROW![0]);
-    const shapeStart = SOURCE.indexOf("<span className=\"text-text-muted ml-2\">SHAPE</span>");
+    const shapeStart = SOURCE.indexOf('>Shape</span>');
     expect(sliderStart).toBeGreaterThan(headerStart);
     expect(sliderStart).toBeLessThan(shapeStart);
   });
@@ -303,12 +305,13 @@ describe('DubDeckStrip — the header row stays reachable', () => {
   it('wraps instead of running off the edge', () => {
     // Reported 2026-09-21: the row ran past the right edge with a control cut
     // in half. The parent scrolls vertically only, so overflow was just clipped.
-    const header = SOURCE.match(/<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">/);
-    expect(header, 'header row is not a wrapping flex row').not.toBeNull();
+    expect(SOURCE, 'the header is the shared bar').toMatch(/<div className=\{`\$\{BOTTOM_PANEL_BAR\} [^`]*`\}>\s*<PanelBarButtons \/>/);
+    expect(BOTTOM_PANEL_BAR, 'header row is not a wrapping flex row').toMatch(/(^|\s)flex flex-wrap(\s|$)/);
   });
 
   it('keeps the most-used controls first, so what wraps is what is reached for least', () => {
-    const order = ['<BottomPanelTitle>Dub Deck', '          Bus\n', 'STYLE', 'ECHO', '          Auto Dub\n'];
+    // Since 2026-12-28 the header holds only what is played; the settings follow in the Bus tab, in their old order.
+    const order = ['<BottomPanelTitle>Dub Deck', '          Bus\n', '          Auto Dub\n', 'data-testid="dub-deck-tabs"', 'data-testid="dub-bus-settings"', '>Style<', '>Echo<'];
     let at = 0;
     for (const label of order) {
       const i = SOURCE.indexOf(label, at);

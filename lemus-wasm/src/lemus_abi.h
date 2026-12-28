@@ -35,10 +35,14 @@ LEMUS_API void lemus_all_notes_off();
 constexpr int kLemusBlock = 128;
 // frames <= kLemusBlock. in may be null (nothing plugged in); the right channel starts kLemusBlock samples after the left,
 // and a mono input reads the left only. A mono machine writes both outputs.
+// A machine with a side chain input reads that behind the input: left at 2 * kLemusBlock, right at 3 * kLemusBlock.
 LEMUS_API void lemus_process(const float *in, float *outL, float *outR, int frames);
 
 // Bit per lamp; which bit is which is the machine's own list.
 LEMUS_API uint32_t lemus_lamps();
+// Only in machines with more lamps than bits: the light of each lamp, 0-1, in the machine's own order. Returns how many there
+// are (nothing is written past capacity). A machine without them does not export it.
+LEMUS_API int lemus_levels(float *out, int capacity);
 // The machine's battery-backed memory. save returns the byte count (nothing is written past capacity); load returns 0 when taken.
 LEMUS_API int lemus_save_state(uint8_t *data, int capacity);
 LEMUS_API int lemus_load_state(const uint8_t *data, int size);

@@ -1,15 +1,11 @@
 /**
- * InstrumentEffectsModal - the full-screen FX editor for the current
- * instrument's chain. It is MasterEffectsModal pointed at the instrument:
- * same chain cards, parameter editor and effect browser; only the chain
- * differs, and the master-bus-only controls (channel scope, sidechain key,
- * beat quantize, pop-out) are left out.
+ * InstrumentEffectsModal - the effects editor opened on the current
+ * instrument's chain. The editor is EffectsEditor; this only names the target.
  */
 
 import React, { useMemo } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
-import { MasterEffectsModal } from './MasterEffectsModal';
+import { EffectsEditor } from './EffectsEditor';
 import type { FxChainTarget } from './fxChainTarget';
 
 export interface InstrumentEffectsModalProps {
@@ -18,21 +14,13 @@ export interface InstrumentEffectsModalProps {
 }
 
 export const InstrumentEffectsModal: React.FC<InstrumentEffectsModalProps> = ({ isOpen, onClose }) => {
-  const instrument = useInstrumentStore((s) => s.instruments.find((i) => i.id === s.currentInstrumentId));
-  const instrumentId = instrument?.id;
+  const instrumentId = useInstrumentStore((s) => s.instruments.find((i) => i.id === s.currentInstrumentId)?.id);
   const target = useMemo<FxChainTarget | null>(
     () => (instrumentId === undefined ? null : { kind: 'instrument', instrumentId }),
     [instrumentId],
   );
 
-  if (!isOpen || !instrument || !target) return null;
+  if (!isOpen || !target) return null;
 
-  return (
-    <MasterEffectsModal
-      isOpen={isOpen}
-      onClose={onClose}
-      target={target}
-      title={`Instrument Effects: ${instrumentDisplayName(instrument)}`}
-    />
-  );
+  return <EffectsEditor isOpen={isOpen} onClose={onClose} target={target} />;
 };

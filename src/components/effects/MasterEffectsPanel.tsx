@@ -320,7 +320,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
   // Derive activePresetName from the current effects chain via fingerprinting
   // (survives reloads, manual edits, cloud sync — matches DJFxQuickPresets pattern).
   // The fingerprint algorithm itself lives in masterPresetSearch.ts, shared with
-  // MasterEffectsModal, so both show the same "Presets: <name>" label.
+  // EffectsEditor, so both show the same "Presets: <name>" label.
   const activePresetName = useMemo(
     () => matchMasterPresetName(masterEffects, MASTER_FX_PRESETS, userPresets),
     [masterEffects, userPresets]

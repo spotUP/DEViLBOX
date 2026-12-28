@@ -27,8 +27,8 @@ import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
-import { BottomPanelClose, BottomPanelTitle } from '@components/ui/BottomPanel';
-import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
+import { BOTTOM_PANEL_BAR, BOTTOM_PANEL_MAX_HEIGHT, BottomPanelClose, BottomPanelMoreBelow, BottomPanelTitle } from '@components/ui/BottomPanel';
+import { ClaimPanelButtons, PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { Play, Settings } from 'lucide-react';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getActiveBpm } from '@/engine/dub/DubActions';
@@ -61,7 +61,7 @@ import { DubBusPresetBar } from './DubBusPresetBar';
 import { SIREN_VOICE_OPTIONS } from './sirenVoiceOptions';
 import { AutoDubPanel } from './AutoDubPanel';
 import { DubSchoolPanel } from './DubSchoolPanel';
-import { ControllerShapedDeck, useDeckBindings } from './ControllerShapedDeck';
+import { ControllerShapedDeck, useDeckBindings, DECK_KNOB_TIGHT } from './ControllerShapedDeck';
 import type { DubDeckControlApi } from './ControllerShapedDeck';
 import { buildDeckMoveIndex, listDeckShapeOptions, resolveDeckShape, busParamsOnDeck } from './deckShape';
 import { DUB_BUS_PARAMS } from '@/midi/performance/parameterRouter';
@@ -253,6 +253,9 @@ const SUB_HARMONIC_MODE_OPTIONS = [
   { value: 'pulse', label: 'Pulse' },
   { value: 'continuous', label: 'Bed' },
 ];
+
+/** The captions of the deck's tabs. */
+const DECK_TAB_LABELS = { perform: 'Perform', eq: 'EQ', bus: 'Bus settings', school: 'School' } as const;
 
 export const DubDeckStrip: React.FC = () => {
   // Publish the strip's own height so the pattern editor can keep its edit row
@@ -1352,7 +1355,7 @@ export const DubDeckStrip: React.FC = () => {
                 // fader's own grid column, where it must fill that column
                 // exactly — a channel is one column on the device, and the
                 // button above it and the mute below it share it.
-                `flex flex-col items-stretch gap-1.5 px-1.5 py-1.5 rounded border ${widthClass} transition-colors ` +
+                `flex flex-col items-stretch gap-0.5 px-1.5 py-0.5 rounded border ${widthClass} transition-colors ` +
                 (channelFiring || isFlashed
                   ? 'bg-accent-primary/15 border-accent-primary'
                   : isHeld
@@ -1408,8 +1411,11 @@ export const DubDeckStrip: React.FC = () => {
               <ChannelShapeSelect channel={i} disabled={!busEnabled} />
               </div>
               <div className="flex flex-row items-stretch gap-1.5 flex-1 min-h-0">
-              {/* !w-full: the knob box is max-content wide inline, which ran its label over the fader. */}
-              <div className="flex flex-col items-center gap-1.5 flex-1 min-w-0 [&_.knob-container]:!w-full">
+              {/* [&_.knob-value]:!min-w-0: the value keeps 50px (index.css), wider than this column, so "50%" stood
+                  right of the knob's middle.
+                  !w-full: the knob box is max-content wide inline, which ran its label over the fader.
+                  !min-w-0: its least width of 60px lay 4px over the fader in a 76px card (measured). */}
+              <div className={`flex flex-col items-center gap-1 flex-1 min-w-0 [&_.knob-container]:!w-full [&_.knob-container]:!min-w-0 [&_.knob-value]:!min-w-0 ${DECK_KNOB_TIGHT}`}>
               {/* Shaping parameter (Amount while Off) + reverb send + sweep */}
               {(() => {
                 const reverbSend = ch?.dubReverbSend ?? 0;
@@ -1422,25 +1428,29 @@ export const DubDeckStrip: React.FC = () => {
                         each became the floor for this row and set the whole
                         channel card to 280px. Every other control in the card
                         is 74px or less. */}
-                    <div className="flex flex-col gap-1 w-full">
-                      <div className="flex flex-col items-center flex-1 min-w-0">
-                        <span className="text-[9px] text-text-muted">Rvb</span>
+                    {/* !h-3.5 on the sliders: a plain h-3 lost to `input[type="range"] { height: 20px }` in index.css
+                        (element and attribute beat one class), so each row was 20px where 12 was counted.
+                        The caption stands over its slider: beside it the slider was 19px wide in a 1012px column,
+                        for a 16px thumb (measured in the page 2026-12-28), so it could not be set. */}
+                    <div className="flex flex-col gap-0.5 w-full">
+                      <div className="flex flex-col items-center w-full min-w-0">
+                        <span className="text-[9px] leading-none text-text-muted">Rvb</span>
                         <input
                           type="range" min={0} max={1} step={0.01}
                           value={reverbSend}
                           onChange={(e) => setChannelDubReverbSend(i, Number(e.target.value))}
-                          className="w-full accent-accent-primary"
+                          className="w-full min-w-0 !h-3.5 m-0 accent-accent-primary"
                           disabled={!busEnabled}
                           title={`Ch ${i + 1} dry spring reverb send ${Math.round(reverbSend * 100)}% — bypasses echo, feeds spring directly`}
                         />
                       </div>
-                      <div className="flex flex-col items-center flex-1 min-w-0">
-                        <span className="text-[9px] text-text-muted">Swp</span>
+                      <div className="flex flex-col items-center w-full min-w-0">
+                        <span className="text-[9px] leading-none text-text-muted">Swp</span>
                         <input
                           type="range" min={0} max={1} step={0.01}
                           value={sweepAmt}
                           onChange={(e) => setChannelDubSweepAmount(i, Number(e.target.value))}
-                          className="w-full accent-accent-primary"
+                          className="w-full min-w-0 !h-3.5 m-0 accent-accent-primary"
                           disabled={!busEnabled}
                           title={`Ch ${i + 1} per-channel comb sweep ${Math.round(sweepAmt * 100)}%`}
                         />
@@ -1523,7 +1533,7 @@ export const DubDeckStrip: React.FC = () => {
   const renderMasterStrip = (widthClass = 'w-36 shrink-0') => (
     <div
       className={
-        `flex flex-col items-center gap-1.5 px-1 py-1.5 rounded border ${widthClass} ` +
+        `flex flex-col items-center gap-1 px-1 py-0.5 rounded border ${widthClass} ` +
         'bg-dark-bgSecondary border-accent-primary/40 min-h-0'
       }
     >
@@ -1808,7 +1818,8 @@ export const DubDeckStrip: React.FC = () => {
       glide={!resizing}
       contentStyle={!deckHidden && userHeight !== null ? { height: userHeight } : undefined}
       className="shrink-0 bg-dark-bgSecondary"
-      /* Capped at 75 % of the tracker editor column (cqh; the column is the
+      /* Capped by BOTTOM_PANEL_MAX_HEIGHT (the cap every bottom panel shares; it keeps a piece of the
+         pattern in view), measured on the tracker editor column (cqh; the column is the
          size container, TrackerView), not of the viewport: the column is the
          space the deck really has, and it is overflow-hidden, so a viewport
          cap let a deck taller than the column be clipped with no scrollbar on
@@ -1821,13 +1832,13 @@ export const DubDeckStrip: React.FC = () => {
       contentClassName={
 deckHidden
           ? 'hidden'
-          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] max-h-[75cqh] gap-1.5 px-2 py-1.5'
+          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] gap-1 px-2 py-1 ' + BOTTOM_PANEL_MAX_HEIGHT
       }
     >
       {/* Move, pop out and hide sit in the deck's own bar, in the title's row: a group
           beside the bar started at the strip's top edge, above the bar's top border and
           padding, so it never shared the title's middle (owner 2026-12-27). */}
-      {deckHidden ? null : (<>
+      {deckHidden ? <ClaimPanelButtons /> : (<>
       {/* Header row */}
       {/* The header row.
           It had no `flex-wrap`, and its parent scrolls vertically only, so on a
@@ -1838,7 +1849,9 @@ deckHidden
           scrollbar has to be found first, which is the wrong trade live. The
           order already runs most-used first, so what wraps is what is reached
           for least. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      {/* The bar every bottom panel has (BOTTOM_PANEL_BAR), held at the top while the deck scrolls under it:
+          Bus, Kill, the tabs and Close stay in reach in a low panel. The negative margins undo the deck's padding. */}
+      <div className={`${BOTTOM_PANEL_BAR} sticky top-0 z-20 -mx-2 -mt-1`}>
         <PanelBarButtons />
         <BottomPanelTitle>Dub Deck</BottomPanelTitle>
         {/* Toggles are design-system Buttons with aria-pressed, so every card look
@@ -1870,53 +1883,9 @@ deckHidden
         >
           Record
         </Button>
-        {/* Unified style — sets both engineer bus character AND AutoDub persona. */}
-        <span className="text-text-muted ml-2">STYLE</span>
-        <CustomSelect
-          className="bg-dark-bgTertiary border border-dark-border rounded py-1 text-text-primary text-xs font-mono"
-          value={currentStyle.id}
-          onChange={applyStyle}
-          options={DUB_STYLES.map(s => ({ value: s.id, label: s.label }))}
-          title="Dub style — sets the engineer sound coloring (bus EQ, echo, spring) AND the AutoDub performance persona simultaneously."
-          disabled={!busEnabled}
-        />
-        <Button
-          size="sm"
-          icon={<Play size={12} />}
-          onClick={auditionCurrentStyle}
-          disabled={!busEnabled}
-          title={`Audition ${currentStyle.label} — apply channel sends + fire the signature move`}
-          aria-label={`Audition ${currentStyle.label}`}
-        />
-        <span className="text-text-muted ml-2">ECHO</span>
-        <CustomSelect
-          className="bg-dark-bgTertiary border border-dark-border rounded py-1 text-text-primary text-xs font-mono"
-          value={dubBusSettings.echoEngine}
-          onChange={(v) => setDubBus({ echoEngine: v as typeof dubBusSettings.echoEngine, characterPreset: dubBusSettings.characterPreset })}
-          options={[
-            { value: 'spaceEcho', label: 'Space Echo' },
-            { value: 're201', label: 'RE-201 Tape' },
-            { value: 'anotherDelay', label: 'AnotherDelay' },
-            { value: 'reTapeEcho', label: 'BBD Echo' },
-            { value: 'tapeEcho2', label: 'Tape Echo 2' },
-            { value: 'tapeDelay', label: 'Tape Echo (Loop Wear)' },
-          ]}
-          title="Echo engine — swaps the delay effect in the dub bus chain"
-          disabled={!busEnabled}
-        />
-        {/* A/B compare — swaps live settings with the snapshot captured
-            the last time a character preset was loaded. Disabled until
-            the first preset load. Like a hardware desk compare button. */}
-        <Button
-          size="sm"
-          onClick={() => swapDubBusStash()}
-          disabled={!busEnabled || !dubBusStash}
-          title={dubBusStash
-            ? `Compare — swap with stash (${dubBusStash.characterPreset})`
-            : 'Compare — load a character preset first to enable it'}
-        >
-          Compare
-        </Button>
+        {/* Only what a hand needs while playing stays up here: Bus, Record, Auto Dub, Audition, the layer
+            switch, the tabs, Kill and close. Every setting is in the Bus tab (owner 2026-12-28: "Header to
+            Bus tab"); a header that wrapped to four lines took 108px of a 380px panel. */}
         {/* Auto Dub — direct toggle + gear for settings */}
         <Button
           size="sm"
@@ -1945,115 +1914,6 @@ deckHidden
         >
           Auto Dub
         </Button>
-        <Button
-          ref={autoDubSettingsBtnRef}
-          size="sm"
-          icon={<Settings size={12} />}
-          onClick={() => setAutoDubSettingsOpen(v => !v)}
-          disabled={!busEnabled}
-          title="Auto Dub settings — intensity and move blacklist"
-          aria-label="Auto Dub settings"
-        />
-        {/* EQ mode — cycle Off → Sweeps → Improv → Both. Visible so user can find it. */}
-        <Button
-          size="sm"
-          variant={autoDubEqMode !== 'off' ? 'primary' : 'default'}
-          aria-pressed={autoDubEqMode !== 'off'}
-          onClick={() => {
-            const cycle: typeof autoDubEqMode[] = ['off', 'collaborative', 'improv', 'both'];
-            const next = cycle[(cycle.indexOf(autoDubEqMode) + 1) % cycle.length];
-            setAutoDubEqMode(next);
-          }}
-          disabled={!busEnabled}
-          title={`Auto Dub EQ: ${autoDubEqMode} — click to cycle Off → Sweeps → Improv → Both`}
-        >
-          EQ: {autoDubEqMode === 'off' ? 'Off' : autoDubEqMode === 'collaborative' ? 'Sweeps' : autoDubEqMode === 'improv' ? 'Improv' : 'Both'}
-        </Button>
-        <AutoDubPanel busEnabled={busEnabled} open={autoDubSettingsOpen} onClose={() => setAutoDubSettingsOpen(false)} anchorRef={autoDubSettingsBtnRef} />
-        <>
-        <Button
-          size="sm"
-          variant={ghostBus ? 'primary' : 'default'}
-          aria-pressed={ghostBus}
-          onClick={() => setGhostBus(!ghostBus)}
-          title={ghostBus ? 'Bus Bleed ON — every channel bleeds through the dub return at -36 dB, even when muted in main' : 'Bus Bleed — parallel -36 dB bleed so muted channels stay faintly audible through the dub return'}
-          disabled={!busEnabled}
-        >
-          Bus Bleed
-        </Button>
-        <Button
-          size="sm"
-          variant={masterChorus ? 'primary' : 'default'}
-          aria-pressed={masterChorus}
-          onClick={() => setMasterChorus(!masterChorus)}
-          title={masterChorus ? 'Master Chorus ON — dub finisher smear on the whole output' : 'Master Chorus OFF — enable for a smooth trippy polish on the full mix'}
-          disabled={!busEnabled}
-        >
-          Chorus
-        </Button>
-        <Button
-          size="sm"
-          variant={clubSim ? 'primary' : 'default'}
-          aria-pressed={clubSim}
-          onClick={() => setClubSim(!clubSim)}
-          title={clubSim ? 'Club Simulator ON — a 2.5 s sound-system room on the whole mix, 82 % added on top of the dry (venue check; turn off to mix)' : 'Club Simulator — hear the whole mix in a 2.5 s sound-system room (venue check)'}
-          disabled={!busEnabled}
-        >
-          Club Simulator
-        </Button>
-        <Button
-          size="sm"
-          variant={quantize ? 'primary' : 'default'}
-          aria-pressed={quantize}
-          onClick={() => setQuantize(!quantize)}
-          title={quantize ? 'Quantize ON — dub move timings snap to nearest row for cleaner lane recordings' : 'Quantize OFF — moves record at exact timing (free-form)'}
-          disabled={!busEnabled}
-        >
-          Quantize
-        </Button>
-        <Button
-          size="sm"
-          variant={chainOrder !== 'echoSpring' ? 'primary' : 'default'}
-          aria-pressed={chainOrder !== 'echoSpring'}
-          onClick={() => {
-            const next = chainOrder === 'echoSpring' ? 'springEcho' : chainOrder === 'springEcho' ? 'parallel' : 'echoSpring';
-            setDubBus({ chainOrder: next, characterPreset: dubBusSettings.characterPreset });
-          }}
-          title={
-            chainOrder === 'echoSpring' ? 'Chain order: echo, then spring (default) - distinct repeats, each with a little room. Click to cycle.'
-            : chainOrder === 'springEcho' ? 'Chain order: spring, then echo (Lee Perry) - each repeat is a repeated room, a wash rather than distinct repeats. Click to cycle.'
-            : 'Chain order: echo and spring side by side. Click to cycle back to echo, then spring.'
-          }
-          disabled={!busEnabled}
-        >
-          {chainOrder === 'echoSpring' ? 'Echo → Spring' : chainOrder === 'springEcho' ? 'Spring → Echo' : 'Echo + Spring'}
-        </Button>
-        {/* ── Mic controls ─────────────────────────────────────────────── */}
-        <div className="flex items-center gap-1.5 ml-2">
-          <Button
-            size="sm"
-            variant={micActive ? 'primary' : 'default'}
-            aria-pressed={micActive}
-            className={micActive ? 'animate-pulse' : ''}
-            onClick={() => void toggleMic()}
-            title={micActive ? 'Microphone on — routing to dub bus. Click to stop.' : 'Microphone off — click to route the microphone into the dub bus (for MC vocals, dub siren, Toast)'}
-            disabled={!busEnabled}
-          >
-            Microphone
-          </Button>
-          {/* Always mounted and usable: the gain set while the mic is off is the gain it opens at. */}
-          <Fader
-            orientation="horizontal" size="sm" length={64}
-            min={0} max={1.5} value={micGain}
-            onChange={(g) => {
-              setMicGain(g);
-              micTapRef.current?.setGain(g);
-            }}
-            title={`Mic gain: ${micGain.toFixed(2)}×`}
-          />
-        </div>
-        </>
-        <span className="flex-1" />
         {/*
           Audition — a solo button for the send.
           Momentary, like every other solo on a desk: held, not latched, so the
@@ -2080,138 +1940,43 @@ deckHidden
         >
           Audition
         </Button>
-        {/* The live sliders - FX WET, INTENSITY, VINYL, ECHO - sit in the
-            header row with the switches, not on a row of their own. Two rows
-            made the header twice as tall and the sliders ran the full width
-            (owner, 2026-10-04: "the sliders are very wide, these two rows can
-            be compacted to one row"). Each slider keeps a minimum width and a
-            CAP, so a wide deck shows one row and a narrow one wraps. */}
-        {/* Always mounted, greyed while the bus is off: mounting them on Bus ON
-            grew the header row by up to a line, which shoved the deck and the
-            pattern editor above it (owner 2026-12-17: "it jumps"). */}
-        <>
-          {showLiveRowSlider('dub.returnGain') && (
-          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.returnGain'].label}</span>
-            <div className="flex-1 min-w-0" {...holdLiveParam('returnGain')}>
-              <Fader
-                orientation="horizontal" size="sm" fillWidth
-                value={liveReturnGain}
-                disabled={!busEnabled}
-                onChange={(v) => setDubBus({ returnGain: v })}
-                title={`${DUB_BUS_PARAMS['dub.returnGain'].label}: ${(liveReturnGain * 100).toFixed(0)}% — the echo and reverb return's level in the mix`}
-              />
-            </div>
-            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
-              {(liveReturnGain * 100).toFixed(0)}%
-            </span>
+        {/* The controller's LAYER switch: it was a row of its own above the panel (26px of a 380px deck). */}
+        {deckShape.kind === 'controller' && deckShape.layout.controls.some((c) => c.layer === 'B') && (
+          <div className="flex items-center gap-1">
+            <span className="text-text-muted text-[10px]">Layer</span>
+            {(['A', 'B'] as const).map((l) => (
+              <Button
+                key={l}
+                variant={deckLayer === l ? 'primary' : 'default'}
+                aria-pressed={deckLayer === l}
+                size="sm"
+                onClick={() => setDeckLayer(l)}
+                title={`Layer ${l} of the ${deckShape.layout.manufacturer} ${deckShape.layout.name} — the controller's own LAYER switch; every control sends a different address`}
+              >
+                {l}
+              </Button>
+            ))}
           </div>
-          )}
-
-          {/* How busy the performer is: the one control that decides whether a
-              section breathes or drives. */}
-          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0">INTENSITY</span>
-            <div className="flex-1 min-w-0">
-              <Fader
-                orientation="horizontal" size="sm" fillWidth
-                value={autoDubIntensity}
-                onChange={setAutoDubIntensity}
-                title={`Auto Dub intensity: ${(autoDubIntensity * 100).toFixed(0)}% — how often the performer fires`}
-              />
-            </div>
-            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
-              {(autoDubIntensity * 100).toFixed(0)}%
-            </span>
-          </div>
-
-          {/* Vinyl wear. Moved down here from the toolbar row and renamed from
-              "JA" — asked for 2026-09-22. It belongs with the other three
-              because it is the same KIND of control: a continuous amount that
-              colours the whole bus.
-
-              Note the scale differs. vinylLevel is 0-10 with a 0.5 step, not
-              the 0-1 the others use, so the readout stays one decimal out of
-              ten rather than a percentage. Showing "450%" here would be worse
-              than the inconsistency. */}
-          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0">VINYL</span>
-            <div className="flex-1 min-w-0">
-              <Fader
-                orientation="horizontal" size="sm" fillWidth
-                min={0} max={10} value={vinylLevel}
-                disabled={!busEnabled}
-                onChange={(v) => setVinylLevel(Math.round(v * 2) / 2)}
-                title={`Vinyl wear: ${vinylLevel.toFixed(1)} / 10 — surface noise, clicks, wow and flutter, high-frequency roll-off, rumble, left/right drift. 0 = factory new, 10 = gutter-scraped Jamaican 7-inch.`}
-              />
-            </div>
-            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
-              {vinylLevel.toFixed(1)}
-            </span>
-          </div>
-
-          {/* Echo feedback: how long the repeats hang on. The other hand on a
-              dub desk, and it was behind a tab. */}
-          {showLiveRowSlider('dub.echoIntensity') && (
-          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
-            <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.echoIntensity'].label}</span>
-            <div className="flex-1 min-w-0" {...holdLiveParam('echoIntensity')}>
-              <Fader
-                orientation="horizontal" size="sm" fillWidth
-                value={liveEchoIntensity}
-                disabled={!busEnabled}
-                onChange={(v) => setDubBus({ echoIntensity: v })}
-                title={`${DUB_BUS_PARAMS['dub.echoIntensity'].label}: ${(liveEchoIntensity * 100).toFixed(0)}% — the echo's feedback: how long the repeats last`}
-              />
-            </div>
-            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
-              {(liveEchoIntensity * 100).toFixed(0)}%
-            </span>
-          </div>
-          )}
-        </>
-        {/* Which shape the PERFORM tab draws in. Late in the header on
-            purpose: the row wraps, and what wraps should be what is reached
-            for least — this is set once when the controller arrives, not
-            during a take. */}
-        <>
-        <span className="text-text-muted ml-2">SHAPE</span>
-        <CustomSelect
-          value={dubDeckShape}
-          onChange={setDubDeckShape}
-          options={DECK_SHAPE_OPTIONS}
-          className="text-[10px] font-mono"
-          title={
-            deckShape.kind === 'controller'
-              ? `Dub Deck shape: the ${deckShape.layout.manufacturer} ${deckShape.layout.name} panel — every control plays the dub function assigned to it`
-              : 'Dub Deck shape: the generic deck — move rows and channel cards'
-          }
-        />
-        <span className="text-text-muted ml-2">SUB</span>
-        <CustomSelect
-          value={dubBusSettings.subHarmonicMode}
-          onChange={(v) => setDubBus({
-            subHarmonicMode: v === 'continuous' ? 'continuous' : 'pulse',
-            characterPreset: 'custom',
-          })}
-          options={SUB_HARMONIC_MODE_OPTIONS}
-          className="text-[10px] font-mono"
-          title={
-            dubBusSettings.subHarmonicMode === 'continuous'
-              ? 'Sub Harmonic is a continuous lowpassed sub under the bassline — weight, follows the bass, no trigger'
-              : 'Sub Harmonic is a sub sine fired by the bass, pitched to the note it is playing — discrete weight on each kick'
-          }
-        />
-        <span className="text-text-muted ml-2">Siren voice</span>
-        <CustomSelect
-          value={dubBusSettings.sirenPreset}
-          onChange={(v) => setDubBus({ sirenPreset: v })}
-          options={SIREN_VOICE_OPTIONS}
-          className="text-[10px] font-mono"
-          title="Voice the Siren pad plays on a manual fire"
-        />
-        <DubBusPresetBar />
-        </>
+        )}
+        {/* Tab bar: in the header's last line, not in a row of its own. That row cost 28px of a panel that is
+            380px high in a 716px editor column (owner 2026-12-28: "neither dub deck nor mixer fit on the screen"). */}
+        <div data-testid="dub-deck-tabs" role="tablist" className="flex gap-0.5 text-[11px] font-sans">
+          {(['perform', 'eq', 'bus', 'school'] as const).map(tab => (
+            <button
+              key={tab}
+              role="tab"
+              aria-selected={activeTab === tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-2 sm:px-3 py-0.5 transition-colors ${
+                activeTab === tab
+                  ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgTertiary'
+                  : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              {DECK_TAB_LABELS[tab]}
+            </button>
+          ))}
+        </div>
         <Button
           size="sm"
           variant="danger"
@@ -2220,30 +1985,9 @@ deckHidden
         >
           Kill
         </Button>
-        <BottomPanelClose panel="dub" title="Dub Deck" />
+        <BottomPanelClose panel="dub" title="Dub Deck" corner />
       </div>
 
-
-      {/* Tab bar — only when strip is expanded */}
-      {!stripCollapsed && (
-        <div className="flex gap-0.5 border-b border-dark-border text-[10px] font-mono">
-          {(['perform', 'eq', 'bus', 'school'] as const).map(tab => (
-            <button
-              key={tab}
-              role="tab"
-              aria-selected={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-3 py-1 transition-colors uppercase ${
-                activeTab === tab
-                  ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgTertiary'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-      )}
 
       {!stripCollapsed && (
       <>
@@ -2262,7 +2006,6 @@ deckHidden
         <ControllerShapedDeck
           layout={deckShape.layout}
           layer={deckLayer}
-          onLayerChange={setDeckLayer}
           moves={DECK_MOVE_INDEX}
           channelSends={channelSends}
           masterSend={masterSendValue}
@@ -2442,26 +2185,328 @@ deckHidden
 
       {/* ── BUS tab — TONE shaping controls ────────────────────────────────── */}
       {activeTab === 'bus' && (
-        /* One row of faders, two labelled groups. These were five full-width
+        <div className="flex flex-col gap-1.5">
+        {/* The settings that were in the header (owner 2026-12-28: "Header to Bus tab"). Wrapping, so
+            none is cut at the right edge; always mounted and greyed while the bus is off. */}
+        <div data-testid="dub-bus-settings" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+        {/* Unified style — sets both engineer bus character AND AutoDub persona. */}
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Style</span>
+        <CustomSelect
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
+          value={currentStyle.id}
+          onChange={applyStyle}
+          options={DUB_STYLES.map(s => ({ value: s.id, label: s.label }))}
+          title="Dub style — sets the engineer sound coloring (bus EQ, echo, spring) AND the AutoDub performance persona simultaneously."
+          disabled={!busEnabled}
+        />
+        <Button
+          size="sm"
+          icon={<Play size={12} />}
+          onClick={auditionCurrentStyle}
+          disabled={!busEnabled}
+          title={`Audition ${currentStyle.label} — apply channel sends + fire the signature move`}
+          aria-label={`Audition ${currentStyle.label}`}
+        />
+        </span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Echo</span>
+        <CustomSelect
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
+          value={dubBusSettings.echoEngine}
+          onChange={(v) => setDubBus({ echoEngine: v as typeof dubBusSettings.echoEngine, characterPreset: dubBusSettings.characterPreset })}
+          options={[
+            { value: 'spaceEcho', label: 'Space Echo' },
+            { value: 're201', label: 'RE-201 Tape' },
+            { value: 'anotherDelay', label: 'AnotherDelay' },
+            { value: 'reTapeEcho', label: 'BBD Echo' },
+            { value: 'tapeEcho2', label: 'Tape Echo 2' },
+            { value: 'tapeDelay', label: 'Tape Echo (Loop Wear)' },
+          ]}
+          title="Echo engine — swaps the delay effect in the dub bus chain"
+          disabled={!busEnabled}
+        />
+        </span>
+        {/* A/B compare — swaps live settings with the snapshot captured
+            the last time a character preset was loaded. Disabled until
+            the first preset load. Like a hardware desk compare button. */}
+        <Button
+          size="sm"
+          onClick={() => swapDubBusStash()}
+          disabled={!busEnabled || !dubBusStash}
+          title={dubBusStash
+            ? `Compare — swap with stash (${dubBusStash.characterPreset})`
+            : 'Compare — load a character preset first to enable it'}
+        >
+          Compare
+        </Button>
+        <Button
+          ref={autoDubSettingsBtnRef}
+          size="sm"
+          icon={<Settings size={12} />}
+          onClick={() => setAutoDubSettingsOpen(v => !v)}
+          disabled={!busEnabled}
+          title="Auto Dub settings — intensity and move blacklist"
+          aria-label="Auto Dub settings"
+        />
+        {/* EQ mode — cycle Off → Sweeps → Improv → Both. Visible so user can find it. */}
+        <Button
+          size="sm"
+          variant={autoDubEqMode !== 'off' ? 'primary' : 'default'}
+          aria-pressed={autoDubEqMode !== 'off'}
+          onClick={() => {
+            const cycle: typeof autoDubEqMode[] = ['off', 'collaborative', 'improv', 'both'];
+            const next = cycle[(cycle.indexOf(autoDubEqMode) + 1) % cycle.length];
+            setAutoDubEqMode(next);
+          }}
+          disabled={!busEnabled}
+          title={`Auto Dub EQ: ${autoDubEqMode} — click to cycle Off → Sweeps → Improv → Both`}
+        >
+          EQ: {autoDubEqMode === 'off' ? 'Off' : autoDubEqMode === 'collaborative' ? 'Sweeps' : autoDubEqMode === 'improv' ? 'Improv' : 'Both'}
+        </Button>
+        <AutoDubPanel busEnabled={busEnabled} open={autoDubSettingsOpen} onClose={() => setAutoDubSettingsOpen(false)} anchorRef={autoDubSettingsBtnRef} />
+        <>
+        <Button
+          size="sm"
+          variant={ghostBus ? 'primary' : 'default'}
+          aria-pressed={ghostBus}
+          onClick={() => setGhostBus(!ghostBus)}
+          title={ghostBus ? 'Bus Bleed ON — every channel bleeds through the dub return at -36 dB, even when muted in main' : 'Bus Bleed — parallel -36 dB bleed so muted channels stay faintly audible through the dub return'}
+          disabled={!busEnabled}
+        >
+          Bus Bleed
+        </Button>
+        <Button
+          size="sm"
+          variant={masterChorus ? 'primary' : 'default'}
+          aria-pressed={masterChorus}
+          onClick={() => setMasterChorus(!masterChorus)}
+          title={masterChorus ? 'Master Chorus ON — dub finisher smear on the whole output' : 'Master Chorus OFF — enable for a smooth trippy polish on the full mix'}
+          disabled={!busEnabled}
+        >
+          Chorus
+        </Button>
+        <Button
+          size="sm"
+          variant={clubSim ? 'primary' : 'default'}
+          aria-pressed={clubSim}
+          onClick={() => setClubSim(!clubSim)}
+          title={clubSim ? 'Club Simulator ON — a 2.5 s sound-system room on the whole mix, 82 % added on top of the dry (venue check; turn off to mix)' : 'Club Simulator — hear the whole mix in a 2.5 s sound-system room (venue check)'}
+          disabled={!busEnabled}
+        >
+          Club Simulator
+        </Button>
+        <Button
+          size="sm"
+          variant={quantize ? 'primary' : 'default'}
+          aria-pressed={quantize}
+          onClick={() => setQuantize(!quantize)}
+          title={quantize ? 'Quantize ON — dub move timings snap to nearest row for cleaner lane recordings' : 'Quantize OFF — moves record at exact timing (free-form)'}
+          disabled={!busEnabled}
+        >
+          Quantize
+        </Button>
+        <Button
+          size="sm"
+          variant={chainOrder !== 'echoSpring' ? 'primary' : 'default'}
+          aria-pressed={chainOrder !== 'echoSpring'}
+          onClick={() => {
+            const next = chainOrder === 'echoSpring' ? 'springEcho' : chainOrder === 'springEcho' ? 'parallel' : 'echoSpring';
+            setDubBus({ chainOrder: next, characterPreset: dubBusSettings.characterPreset });
+          }}
+          title={
+            chainOrder === 'echoSpring' ? 'Chain order: echo, then spring (default) - distinct repeats, each with a little room. Click to cycle.'
+            : chainOrder === 'springEcho' ? 'Chain order: spring, then echo (Lee Perry) - each repeat is a repeated room, a wash rather than distinct repeats. Click to cycle.'
+            : 'Chain order: echo and spring side by side. Click to cycle back to echo, then spring.'
+          }
+          disabled={!busEnabled}
+        >
+          {chainOrder === 'echoSpring' ? 'Echo → Spring' : chainOrder === 'springEcho' ? 'Spring → Echo' : 'Echo + Spring'}
+        </Button>
+        {/* ── Mic controls ─────────────────────────────────────────────── */}
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant={micActive ? 'primary' : 'default'}
+            aria-pressed={micActive}
+            className={micActive ? 'animate-pulse' : ''}
+            onClick={() => void toggleMic()}
+            title={micActive ? 'Microphone on — routing to dub bus. Click to stop.' : 'Microphone off — click to route the microphone into the dub bus (for MC vocals, dub siren, Toast)'}
+            disabled={!busEnabled}
+          >
+            Microphone
+          </Button>
+          {/* Always mounted and usable: the gain set while the mic is off is the gain it opens at. */}
+          <Fader
+            orientation="horizontal" size="sm" length={64}
+            min={0} max={1.5} value={micGain}
+            onChange={(g) => {
+              setMicGain(g);
+              micTapRef.current?.setGain(g);
+            }}
+            title={`Mic gain: ${micGain.toFixed(2)}×`}
+          />
+        </div>
+        </>
+        {/* The live sliders - FX WET, INTENSITY, VINYL, ECHO - sit in the
+            header row with the switches, not on a row of their own. Two rows
+            made the header twice as tall and the sliders ran the full width
+            (owner, 2026-10-04: "the sliders are very wide, these two rows can
+            be compacted to one row"). Each slider keeps a minimum width and a
+            CAP, so a wide deck shows one row and a narrow one wraps. */}
+        {/* Always mounted, greyed while the bus is off: mounting them on Bus ON
+            grew the header row by up to a line, which shoved the deck and the
+            pattern editor above it (owner 2026-12-17: "it jumps"). */}
+        <>
+          {showLiveRowSlider('dub.returnGain') && (
+          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
+            <span className="text-text-muted text-[10px] font-sans shrink-0">{DUB_BUS_PARAMS['dub.returnGain'].label}</span>
+            <div className="flex-1 min-w-0" {...holdLiveParam('returnGain')}>
+              <Fader
+                orientation="horizontal" size="sm" fillWidth
+                value={liveReturnGain}
+                disabled={!busEnabled}
+                onChange={(v) => setDubBus({ returnGain: v })}
+                title={`${DUB_BUS_PARAMS['dub.returnGain'].label}: ${(liveReturnGain * 100).toFixed(0)}% — the echo and reverb return's level in the mix`}
+              />
+            </div>
+            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
+              {(liveReturnGain * 100).toFixed(0)}%
+            </span>
+          </div>
+          )}
+
+          {/* How busy the performer is: the one control that decides whether a
+              section breathes or drives. */}
+          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
+            <span className="text-text-muted text-[10px] font-sans shrink-0">Intensity</span>
+            <div className="flex-1 min-w-0">
+              <Fader
+                orientation="horizontal" size="sm" fillWidth
+                value={autoDubIntensity}
+                onChange={setAutoDubIntensity}
+                title={`Auto Dub intensity: ${(autoDubIntensity * 100).toFixed(0)}% — how often the performer fires`}
+              />
+            </div>
+            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
+              {(autoDubIntensity * 100).toFixed(0)}%
+            </span>
+          </div>
+
+          {/* Vinyl wear. Moved down here from the toolbar row and renamed from
+              "JA" — asked for 2026-09-22. It belongs with the other three
+              because it is the same KIND of control: a continuous amount that
+              colours the whole bus.
+
+              Note the scale differs. vinylLevel is 0-10 with a 0.5 step, not
+              the 0-1 the others use, so the readout stays one decimal out of
+              ten rather than a percentage. Showing "450%" here would be worse
+              than the inconsistency. */}
+          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
+            <span className="text-text-muted text-[10px] font-sans shrink-0">Vinyl</span>
+            <div className="flex-1 min-w-0">
+              <Fader
+                orientation="horizontal" size="sm" fillWidth
+                min={0} max={10} value={vinylLevel}
+                disabled={!busEnabled}
+                onChange={(v) => setVinylLevel(Math.round(v * 2) / 2)}
+                title={`Vinyl wear: ${vinylLevel.toFixed(1)} / 10 — surface noise, clicks, wow and flutter, high-frequency roll-off, rumble, left/right drift. 0 = factory new, 10 = gutter-scraped Jamaican 7-inch.`}
+              />
+            </div>
+            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
+              {vinylLevel.toFixed(1)}
+            </span>
+          </div>
+
+          {/* Echo feedback: how long the repeats hang on. The other hand on a
+              dub desk, and it was behind a tab. */}
+          {showLiveRowSlider('dub.echoIntensity') && (
+          <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
+            <span className="text-text-muted text-[10px] font-sans shrink-0">{DUB_BUS_PARAMS['dub.echoIntensity'].label}</span>
+            <div className="flex-1 min-w-0" {...holdLiveParam('echoIntensity')}>
+              <Fader
+                orientation="horizontal" size="sm" fillWidth
+                value={liveEchoIntensity}
+                disabled={!busEnabled}
+                onChange={(v) => setDubBus({ echoIntensity: v })}
+                title={`${DUB_BUS_PARAMS['dub.echoIntensity'].label}: ${(liveEchoIntensity * 100).toFixed(0)}% — the echo's feedback: how long the repeats last`}
+              />
+            </div>
+            <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
+              {(liveEchoIntensity * 100).toFixed(0)}%
+            </span>
+          </div>
+          )}
+        </>
+        {/* Which shape the PERFORM tab draws in. Late in the header on
+            purpose: the row wraps, and what wraps should be what is reached
+            for least — this is set once when the controller arrives, not
+            during a take. */}
+        <>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Shape</span>
+        <CustomSelect
+          value={dubDeckShape}
+          onChange={setDubDeckShape}
+          options={DECK_SHAPE_OPTIONS}
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
+          title={
+            deckShape.kind === 'controller'
+              ? `Dub Deck shape: the ${deckShape.layout.manufacturer} ${deckShape.layout.name} panel — every control plays the dub function assigned to it`
+              : 'Dub Deck shape: the generic deck — move rows and channel cards'
+          }
+        />
+        </span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Sub</span>
+        <CustomSelect
+          value={dubBusSettings.subHarmonicMode}
+          onChange={(v) => setDubBus({
+            subHarmonicMode: v === 'continuous' ? 'continuous' : 'pulse',
+            characterPreset: 'custom',
+          })}
+          options={SUB_HARMONIC_MODE_OPTIONS}
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
+          title={
+            dubBusSettings.subHarmonicMode === 'continuous'
+              ? 'Sub Harmonic is a continuous lowpassed sub under the bassline — weight, follows the bass, no trigger'
+              : 'Sub Harmonic is a sub sine fired by the bass, pitched to the note it is playing — discrete weight on each kick'
+          }
+        />
+        </span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="text-[10px] font-sans text-text-muted">Siren voice</span>
+        <CustomSelect
+          value={dubBusSettings.sirenPreset}
+          onChange={(v) => setDubBus({ sirenPreset: v })}
+          options={SIREN_VOICE_OPTIONS}
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-sans"
+          title="Voice the Siren pad plays on a manual fire"
+        />
+        </span>
+        <DubBusPresetBar />
+        </>
+        </div>
+        {/* One row of faders, two labelled groups. These were five full-width
            horizontal sliders stacked one per row: a slider the width of the
            deck gives coarse control and five rows made the tab scroll — "put
            more sliders side by side and make the page less tall"
            (2026-09-22). `<Fader>` is the design-system control the channel
            cards already use; its width comes from `size` alone, so the row
-           cannot resize under the hand (3fc982a76). */
-        <div className="flex items-start gap-6 p-2 text-xs text-text-muted flex-wrap">
+           cannot resize under the hand (3fc982a76). */}
+        <div className="flex items-start gap-6 py-1 text-xs text-text-muted flex-wrap">
           {/* Two groups, because they act on two different signals. BASS,
               MID and WIDTH sit in the master insert and shape the WHOLE mix
               the moment the bus is on. The sweep is on the wet bus and is
               inaudible until something is sent — "i am testing many of the
               click buttons ... but i dont hear most of them" (2026-09-22). */}
           <div className="flex flex-col gap-1.5">
-            <div className="text-[9px] font-mono uppercase tracking-wide text-text-muted border-b border-dark-borderLight pb-0.5">
+            <div className="text-[10px] font-sans text-text-muted border-b border-dark-borderLight pb-0.5">
               Master — shapes the whole mix
             </div>
             <div className="flex items-end gap-4 px-1">
               <Fader
-                label="BASS" size="md" color="accent-primary"
+                label="Bass" size="md" color="accent-primary"
                 min={-12} max={12}
                 value={dubBusSettings.masterBassDb ?? 0}
                 onChange={(v) => setDubBus({ masterBassDb: Math.round(v * 2) / 2 })}
@@ -2471,7 +2516,7 @@ deckHidden
                 doubleClickValue={0}
               />
               <Fader
-                label="MID" size="md" color="accent-primary"
+                label="Mid" size="md" color="accent-primary"
                 min={-12} max={6}
                 value={dubBusSettings.midScoopGainDb}
                 onChange={(v) => setDubBus({ midScoopGainDb: Math.round(v * 2) / 2, characterPreset: 'custom' })}
@@ -2481,7 +2526,7 @@ deckHidden
                 doubleClickValue={0}
               />
               <Fader
-                label="WIDTH" size="md" color="accent-primary"
+                label="Width" size="md" color="accent-primary"
                 min={0} max={2}
                 value={dubBusSettings.stereoWidth}
                 onChange={(v) => setDubBus({ stereoWidth: Math.round(v * 20) / 20, characterPreset: 'custom' })}
@@ -2493,12 +2538,12 @@ deckHidden
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <div className="text-[9px] font-mono uppercase tracking-wide text-text-muted border-b border-dark-borderLight pb-0.5">
+            <div className="text-[10px] font-sans text-text-muted border-b border-dark-borderLight pb-0.5">
               Wet bus — echo and spring return only; needs a send or Auto Dub
             </div>
             <div className="flex items-end gap-4 px-1">
               <Fader
-                label="SWEEP" size="md" color="accent-primary"
+                label="Sweep" size="md" color="accent-primary"
                 min={0} max={1}
                 value={liveSweepAmount}
                 onChange={(v) => setDubBus({ sweepAmount: Math.round(v * 100) / 100, characterPreset: 'custom' })}
@@ -2507,7 +2552,7 @@ deckHidden
                 title="Sweep wet amount"
               />
               <Fader
-                label="RATE" size="md" color="accent-primary"
+                label="Rate" size="md" color="accent-primary"
                 min={0.05} max={3}
                 value={liveSweepRateHz}
                 onChange={(v) => setDubBus({ sweepRateHz: Math.round(v * 20) / 20, characterPreset: 'custom' })}
@@ -2525,9 +2570,11 @@ deckHidden
             </div>
           </div>
         </div>
+        </div>
       )}
       </>
       )}
+      <BottomPanelMoreBelow className="-mt-1 -mx-2" />
       </>)}
     </HeightGlide>
     </div>

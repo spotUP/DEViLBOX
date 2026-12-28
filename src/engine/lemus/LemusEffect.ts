@@ -34,12 +34,16 @@ export class LemusEffect extends Tone.ToneAudioNode {
   private readonly machine: (typeof LEMUS_EFFECTS)[LemusEffectType];
   private readonly values: number[];
   private node: AudioWorkletNode | null = null;
+  /** 2 in a machine with a side chain */
+  protected readonly inputs: number = 1;
   private ready = false;
   private ended = false;
   private lampBits = 0;
   private readonly lampWatchers = new Set<(lamps: number) => void>();
+  private levels: readonly number[] = [];
+  private readonly levelWatchers = new Set<(levels: readonly number[]) => void>();
   private _wet: number;
-  private wetPathGain = 1;
+  private _wetPathGain = 1;
 
   constructor(type: LemusEffectType, options: Readonly<Record<string, number>> = {}) {
     super();
@@ -76,51 +80,70 @@ export class LemusEffect extends Tone.ToneAudioNode {
     return () => { this.lampWatchers.delete(watcher); };
   }
 
+  /** As watchLamps, for a machine whose lamps are brightnesses (0-1 each, in the machine's order; none until it reports). */
+  watchLevels(watcher: (levels: readonly number[]) => void): () => void {
+    this.levelWatchers.add(watcher);
+    watcher(this.levels);
+    return () => { this.levelWatchers.delete(watcher); };
+  }
+
   get wet(): number { return this._wet; }
   set wet(value: number) {
     this._wet = clamp(value, 0, 1);
-    this.wetGain.gain.value = this._wet * this.wetPathGain;
+    this.wetGain.gain.value = this._wet * this._wetPathGain;
     this.dryGain.gain.value = 1 - this._wet;
   }
 
   /** Level calibration of the wet signal (effect factory). */
   setWetPathGain(gain: number): void {
-    this.wetPathGain = gain;
+    this._wetPathGain = gain;
     this.wet = this._wet;
+  }
+
+  /** The files of this machine. The effect factory joins this load, to tell the user when it fails (effectLoadNotice.ts). */
+  async ensureLoaded(context: BaseAudioContext): Promise<MachineFiles> {
+    const base = `${import.meta.env.BASE_URL || '/'}lemus/`;
+    return (await Promise.all([loadMachine(base, this.machine.id), addWorkletModuleOnce(context, `${base}Lemus.worklet.js`)]))[0];
   }
 
   private async start(): Promise<void> {
     try {
       const context = Tone.getContext().rawContext as AudioContext;
-      const base = `${import.meta.env.BASE_URL || '/'}lemus/`;
-      const { id } = this.machine;
-      const [{ wasmBinary, jsCode }] = await Promise.all([loadMachine(base, id), addWorkletModuleOnce(context, `${base}Lemus.worklet.js`)]);
+      const { wasmBinary, jsCode } = await this.ensureLoaded(context);
       if (this.ended) return;
-      const node = new AudioWorkletNode(context, 'lemus-processor', { outputChannelCount: [2] });
+      const node = new AudioWorkletNode(context, 'lemus-processor', { numberOfInputs: this.inputs, outputChannelCount: [2] });
       this.node = node;
       node.port.onmessage = ({ data }) => {
         if (data.type === 'lamps') {
           this.lampBits = data.lamps;
           this.lampWatchers.forEach((watcher) => watcher(data.lamps));
+        } else if (data.type === 'levels') {
+          this.levels = data.levels;
+          this.levelWatchers.forEach((watcher) => watcher(data.levels));
         } else if (data.type === 'error') console.error(`[${this.name}] worklet error:`, data.message);
         else if (data.type === 'ready') {
           this.ready = true;
           node.port.postMessage({ type: 'setParams', values: this.values });
           getNativeAudioNode(this.input)!.connect(node);
+          this.connectMore(node);
           node.connect(getNativeAudioNode(this.wetGain)!);
           this.passthroughGain.gain.value = 0;
           connectKeepalive(node, context);
         }
       };
-      node.port.postMessage({ type: 'init', machine: id, wasmBinary, jsCode, sampleRate: context.sampleRate });
+      node.port.postMessage({ type: 'init', machine: this.machine.id, wasmBinary, jsCode, sampleRate: context.sampleRate });
     } catch (err) {
       console.error(`[${this.name}] worklet did not start:`, err);
     }
   }
 
+  /** The machine runs: connect what goes beside its input. */
+  protected connectMore(_node: AudioWorkletNode): void {}
+
   dispose(): this {
     this.ended = true;
     this.lampWatchers.clear();
+    this.levelWatchers.clear();
     if (this.node) {
       endWorklet(this.node);
       this.node = null;
@@ -131,6 +154,34 @@ export class LemusEffect extends Tone.ToneAudioNode {
     this.input.dispose();
     this.output.dispose();
     super.dispose();
+    return this;
+  }
+}
+
+/**
+ * A lemus effect with a side chain, keyed like SidechainGateEffect: the app connects the key to getSidechainInput(), and with
+ * "Own input" the effect feeds itself. A class of its own, because the app asks a node for the key by that method.
+ */
+export class LemusSideChainEffect extends LemusEffect {
+  protected override readonly inputs = 2;
+  private readonly sideChain = new Tone.Gain(1);
+  private readonly ownInput = new Tone.Gain(1);
+
+  constructor(type: LemusEffectType, options?: Readonly<Record<string, number>>) {
+    super(type, options);
+    this.input.chain(this.ownInput, this.sideChain);
+  }
+
+  getSidechainInput(): Tone.Gain { return this.sideChain; }
+  /** Called by wireMasterSidechain. */
+  setSelfSidechain(enabled: boolean): void { this.ownInput.gain.value = enabled ? 1 : 0; }
+
+  protected override connectMore(node: AudioWorkletNode): void { getNativeAudioNode(this.sideChain)!.connect(node, 0, 1); }
+
+  override dispose(): this {
+    super.dispose();
+    this.ownInput.dispose();
+    this.sideChain.dispose();
     return this;
   }
 }

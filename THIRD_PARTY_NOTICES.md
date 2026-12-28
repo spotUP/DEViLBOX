@@ -153,11 +153,11 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **License:** GPL-3.0
 - **Used for:** Wurlitzer electric piano emulation (TypeScript port)
 
-### lemus (Pro-One, BBE 362)
+### lemus (Pro-One, BBE 362, ProCo RAT, Alesis 3630)
 - **Author:** the lemus project
 - **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied unchanged into `lemus-wasm/upstream/`)
 - **License:** AGPL-3.0 (`lemus-wasm/upstream/LICENSE`)
-- **Used for:** Pro-One and BBE 362 circuit emulations (compiled to WASM). Not affiliated with Sequential or BBE Sound.
+- **Used for:** Pro-One, BBE 362, ProCo RAT and Alesis 3630 circuit emulations (compiled to WASM). Not affiliated with Sequential, BBE Sound, Pro Co Sound or Alesis.
 
 ### Pink Trombone
 - **Author:** Neil Thapen

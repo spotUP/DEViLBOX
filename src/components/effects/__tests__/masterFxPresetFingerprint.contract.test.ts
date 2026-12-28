@@ -9,7 +9,7 @@
  *
  * 2026-09-29: the fingerprint algorithm itself moved to the shared
  * masterPresetSearch.ts helper (matchMasterPresetName / fingerprintMasterEffects)
- * so MasterEffectsModal can show the same "Presets: <name>" label off the same
+ * so EffectsEditor can show the same "Presets: <name>" label off the same
  * fingerprint — single source of truth instead of a second inline copy. The
  * literal-source checks for the algorithm moved with it to that file; the
  * useMemo/useState guard on MasterEffectsPanel.tsx stays as-is, since the bug

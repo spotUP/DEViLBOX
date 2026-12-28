@@ -14,6 +14,7 @@
  */
 
 import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';
+import { A3630_PARAMS } from '@engine/lemus/a3630';
 
 export interface MasterFxParamDef {
   key: string;
@@ -160,6 +161,12 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
     lin('lo', 'Lo Contour', 1, 9, ''), lin('process', 'Process', 1, 9, ''), lin('input', 'Input', -12, 24, 'dB'),
     MIX,
   ],
+  LemusRat: [
+    lin('distortion', 'Distortion', 0, 10, ''), lin('filter', 'Filter', 0, 10, ''), lin('volume', 'Volume', 0, 10, ''),
+    lin('input', 'Input', -12, 24, 'dB'),
+    MIX,
+  ],
+  LemusA3630: [...A3630_PARAMS.filter((p) => !p.step).map((p) => lin(p.key, p.label, p.min, p.max, '')), MIX],
 };
 
 /** Every master effect type the Global lane can drive. */

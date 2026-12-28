@@ -2,9 +2,10 @@
  * Tells the user, once per effect type and page load, that an effect's engine did not load.
  *
  * Every effect class catches its own failed load and stays on its dry or simple path. All of them load through a
- * static loader with one of the names below, and concurrent calls of a loader share one load (audio/loadOnce.ts),
- * so the factory can join the load a new effect has just started and hear how it ends. An engine that loaded can still
- * fail to start: its worklet then posts { type: 'error' }, or the browser fires processorerror on the node.
+ * static loader with one of the names below (LemusEffect, one class for many machines, has it on the effect), and
+ * concurrent calls of a loader share one load (audio/loadOnce.ts), so the factory can join the load a new effect has
+ * just started and hear how it ends. An engine that loaded can still fail to start: its worklet then posts
+ * { type: 'error' }, or the browser fires processorerror on the node.
  */
 import * as Tone from 'tone';
 import { notify } from '@stores/useNotificationStore';
@@ -30,9 +31,11 @@ export function tellEffectNotLoaded(type: string): void {
 }
 
 const loaderOf = (part: unknown): (() => Promise<unknown>) | undefined => {
-  const owner = (part as object | null | undefined)?.constructor as LoaderClass | undefined;
-  const name = owner && LOADERS.find((n) => typeof owner[n] === 'function');
-  return name && (async () => owner[name]!(Tone.getContext().rawContext as unknown as BaseAudioContext));
+  for (const owner of [(part as object | null | undefined)?.constructor, part] as Array<LoaderClass | null | undefined>) {
+    const name = owner && LOADERS.find((n) => typeof owner[n] === 'function');
+    if (name) return async () => owner[name]!(Tone.getContext().rawContext as unknown as BaseAudioContext);
+  }
+  return undefined;
 };
 
 /** What loads files in a new effect: itself, and an effect or core it holds (Mad Professor Plate, Vocoder). */

@@ -55,6 +55,8 @@ export type AudioEffectType =
   | 'Clouds'          // Mutable Instruments Clouds, original C++ (WASM)
   | 'Warps'           // Mutable Instruments Warps, original C++ (WASM)
   | 'LemusBbe362'     // BBE 362 Sonic Maximizer circuit, original C++ of the lemus project (WASM)
+  | 'LemusRat'        // ProCo RAT of 1984, original C++ of the lemus project (WASM)
+  | 'LemusA3630'      // Alesis 3630 dual compressor with gate, original C++ of the lemus project (WASM)
   | 'TapeDegradation' // Tape wow/flutter/hiss degradation
   | 'AmbientDelay'    // Modulated multi-tap delay with feedback filter
   | 'Vocoder'         // Channel vocoder (WASM voclib) — chain or mic modulator
