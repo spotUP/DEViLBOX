@@ -117,6 +117,8 @@ export function readPullCensus(): {
   pulledByDestination: number;
   /** Each node feeding the destination directly, with the nodes it alone pulls. */
   destinationFeeds: Array<{ node: string; pulls: number }>;
+  /** The nodes the destination pulls, counted by creator, largest first. */
+  pulledByCreator: Array<{ node: string; count: number }>;
   extraPullers: Array<{ node: string; keepsRunning: number }>;
 } {
   const live: AudioNode[] = [];
@@ -141,7 +143,10 @@ export function readPullCensus(): {
     pullers.push({ node: nodeKey.get(n) ?? n.constructor.name, keepsRunning: extra });
   }
   pullers.sort((a, b) => b.keepsRunning - a.keepsRunning);
-  return { pulledByDestination: destPulled.size, destinationFeeds, extraPullers: pullers.slice(0, 25) };
+  const byCreator = new Map<string, number>();
+  for (const n of destPulled) { const k = nodeKey.get(n) ?? n.constructor.name; byCreator.set(k, (byCreator.get(k) ?? 0) + 1); }
+  const pulledByCreator = [...byCreator.entries()].sort((a, b) => b[1] - a[1]).map(([node, count]) => ({ node, count }));
+  return { pulledByDestination: destPulled.size, destinationFeeds, pulledByCreator, extraPullers: pullers.slice(0, 25) };
 }
 
 export function installNodeCensus(): void {

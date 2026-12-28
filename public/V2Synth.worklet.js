@@ -8,6 +8,12 @@
 import { TimedEventQueue } from './shared/timedEventQueue.js';
 
 const RENDER_FRAMES = 128;
+// Idle sleep: with no key held and the output under -180 dBFS for this many
+// blocks (2 s at 48 kHz, longer than the engine's delay lines) the engine is
+// not run. 13 idle instances cost 47 ms of every audio-thread second.
+// shortcut: a sleeping engine's global clock stands still; none of its voices sound then.
+const SLEEP_AFTER_BLOCKS = 750;
+const SLEEP_BELOW = 1e-9;
 
 class V2SynthProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -17,11 +23,17 @@ class V2SynthProcessor extends AudioWorkletProcessor {
     this.renderBuffer = null;
     // Notes scheduled ahead wait here until their frame (public/shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
+    this.held = new Set();   // channel * 128 + note of every key down
+    this.quietBlocks = 0;
+    this.asleep = false;
     
     this.port.onmessage = (e) => this.handleMessage(e.data);
   }
   
   async handleMessage(msg) {
+    // Any message may change what sounds: wake and count the silence anew.
+    this.asleep = false;
+    this.quietBlocks = 0;
     switch (msg.type) {
       case 'init':
         console.log('[V2Synth] init received, sampleRate:', msg.sampleRate, 'wasmBinary length:', msg.wasmBinary?.length || msg.wasmBinary?.byteLength);
@@ -161,11 +173,14 @@ class V2SynthProcessor extends AudioWorkletProcessor {
 
   noteOn(channel, note, velocity) {
     if (!this.initialized) return;
+    this.held.add(channel * 128 + note);
+    this.quietBlocks = 0;
     this.module._v2synth_note_on(channel, note, velocity);
   }
   
   noteOff(channel, note) {
     if (!this.initialized) return;
+    this.held.delete(channel * 128 + note);
     this.module._v2synth_note_off(channel, note);
   }
   
@@ -208,6 +223,12 @@ class V2SynthProcessor extends AudioWorkletProcessor {
     }
     
     // Render in segments so a queued note keys the synth at its own frame, not at the block start
+    if (this.asleep) {
+      // Outputs arrive zeroed. A queued note wakes the engine one block early at most.
+      if (this.noteEvents.events.length === 0) return true;
+      this.asleep = false;
+    }
+
     const heapF32 = this.module.HEAPF32;
     const offset = this.renderBuffer / 4; // F32 offset
     let maxSample = 0;
@@ -222,13 +243,16 @@ class V2SynthProcessor extends AudioWorkletProcessor {
       for (let i = 0; i < len; i++) {
         left[done + i] = heapF32[offset + i * 2];
         right[done + i] = heapF32[offset + i * 2 + 1];
-        const abs = Math.abs(left[done + i]);
+        const abs = Math.max(Math.abs(left[done + i]), Math.abs(right[done + i]));
         if (abs > maxSample) maxSample = abs;
       }
       done += len;
     }
 
     // Debug: log first frame that has audio
+    this.quietBlocks = maxSample < SLEEP_BELOW && this.held.size === 0 && this.noteEvents.events.length === 0 ? this.quietBlocks + 1 : 0;
+    if (this.quietBlocks >= SLEEP_AFTER_BLOCKS) { this.asleep = true; this.quietBlocks = 0; }
+
     if (!this._dbgLogged && maxSample > 0.0001) {
       this._dbgLogged = true;
       // console.log('[V2Synth process] AUDIO DETECTED maxSample=' + maxSample.toFixed(4));

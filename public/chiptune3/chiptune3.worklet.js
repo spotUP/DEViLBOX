@@ -217,6 +217,12 @@ const muteInstruments = (extPtr, plays) => {
 // Maximum number of isolation slots for per-channel effect routing.
 // Output 0 = main mix, outputs 1..MAX = isolation slots.
 const MAX_ISOLATION_SLOTS = 16
+// A slot that sounds no instrument of the module rests (is not rendered) once its
+// output has been exactly zero for this many quanta (1 s at 48 kHz): a hybrid song
+// whose samples are all replaced by synths rendered 15 silent module copies,
+// 98 ms of every audio-thread second.
+// shortcut: a note of a just-replaced instrument still ringing at exactly zero for 1 s is taken as ended.
+const SLOT_REST_AFTER_QUANTA = 375
 // Per-channel dub sends — lazily allocated secondary instances that solo
 // one channel each and render into output[DUB_OUTPUT_BASE + ch].
 // Must match DUB_OUTPUT_BASE + MAX_DUB_CHANNELS in ChannelRoutedEffects.ts.
@@ -432,6 +438,7 @@ class MPT extends AudioWorkletProcessor {
 		for (let s = 0; s < MAX_ISOLATION_SLOTS; s++) {
 			const slot = this.isolationSlots[s]
 			if (!slot || !slot.modulePtr || !slot.leftPtr || !slot.rightPtr) continue
+			if (slot.rest === 2) continue // sounds no instrument: its output stays zero
 			const outSlot = outputList[s + 1]
 			if (!outSlot || !outSlot[0] || !outSlot[1]) continue
 
@@ -454,6 +461,12 @@ class MPT extends AudioWorkletProcessor {
 				// the main replayer instead dropped them until both replayers agreed.
 				for (let i = 0; i < frames; i++) { left[i] -= sl[i]; right[i] -= sr[i] }
 				this._leadTouched[s + 1] = 1
+				if (slot.rest === 1) {
+					let zero = true
+					for (let i = 0; i < frames; i++) if (sl[i] !== 0 || sr[i] !== 0) { zero = false; break }
+					slot.quiet = zero ? slot.quiet + 1 : 0
+					if (slot.quiet >= SLOT_REST_AFTER_QUANTA) slot.rest = 2
+				}
 			}
 		}
 
@@ -911,6 +924,15 @@ class MPT extends AudioWorkletProcessor {
 		return (id) => !silent.includes(id) && (only ? only.includes(id) : !without || !without.includes(id))
 	}
 
+	/** Whether an instance with this pick (playsOf_) sounds no instrument of the module, so renders silence for ever. */
+	playsNothing_(plays) {
+		if (!this.modulePtr) return false
+		const n = libopenmpt._openmpt_module_get_num_instruments(this.modulePtr) || libopenmpt._openmpt_module_get_num_samples(this.modulePtr)
+		if (!plays) return n === 0
+		for (let id = 1; id <= n; id++) if (plays(id)) return false
+		return true
+	}
+
 	/**
 	 * The instruments whose sample stays silent because a synth plays their notes. The song bytes are not touched, so
 	 * a save keeps the samples and a shorter list brings them back. Every instance gets the same list: the main output
@@ -928,7 +950,16 @@ class MPT extends AudioWorkletProcessor {
 		}
 		const all = () => true
 		muteInstruments(this.extPtr, this.playsOf_() || all)
-		for (const s of this.isolationSlots) if (s) muteInstruments(s.extPtr, this.playsOf_(s.only, s.without) || all)
+		for (const s of this.isolationSlots) {
+			if (!s) continue
+			const plays = this.playsOf_(s.only, s.without)
+			muteInstruments(s.extPtr, plays || all)
+			if (!this.playsNothing_(plays)) {
+				// A rested slot stood still: put it on main's sample, as a slot made mid-song is.
+				if (s.rest === 2) this.syncToMain_(s.modulePtr, s.leftPtr, s.rightPtr)
+				s.rest = 0
+			} else if (!s.rest) { s.rest = 1; s.quiet = 0 }
+		}
 		for (const s of this.dubSlots) if (s) muteInstruments(s.extPtr, this.playsOf_() || all)
 		for (const m of this.oscModules || []) {
 			muteInstruments(m.extPtr, this.playsOf_() || all)
@@ -1382,6 +1413,9 @@ class MPT extends AudioWorkletProcessor {
 			only,
 			without,
 			paused: this.paused,
+			// 0 renders, 1 rests once silent, 2 rests (SLOT_REST_AFTER_QUANTA)
+			rest: this.playsNothing_(plays) ? 1 : 0,
+			quiet: 0,
 		}
 
 		// Apply mute AND volume — belt-and-suspenders for reliable channel isolation.
