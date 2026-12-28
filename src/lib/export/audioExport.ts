@@ -10,6 +10,7 @@ import { Mp3Encoder } from '@breezystack/lamejs';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { playbackStatsOf } from '@/engine/audio/playbackSilenceReader';
+import { renderSongOffline } from './offlineSongRender';
 import { DAMAGED_TAKE_ADVICE, DamagedTakeError, TakeGuard } from './takeGuard';
 
 /**
@@ -639,16 +640,18 @@ export interface StemResult {
   channelName: string;
   blob: Blob;
   format: 'wav' | 'mp3' | 'flac' | 'ogg';
+  method: 'offline' | 'live-solo-capture';
 }
 
 /**
- * Export every channel as its own file by running a live capture for each,
+ * Export every channel as its own file: one offline render per channel where
+ * the song can be computed offline, else a live capture for each,
  * with only that channel unmuted. Correct for every format (tracker MODs,
  * UADE, Furnace, Hively, libopenmpt, SID, Tone.js synths) because it uses
  * the same `exportTap` tap as the main export — including master FX and
  * the dub bus.
  *
- * Real-time cost is N × song duration (one full pass per channel). A
+ * Live, the real-time cost is N × song duration (one full pass per channel). A
  * 4-channel 2-minute song takes ~8 minutes. A 16-channel 3-minute song
  * takes ~48 minutes. The UI caller should show per-stem progress and
  * make this opt-in, not accidental.
@@ -687,6 +690,22 @@ export async function exportLiveCaptureStems(options: {
   const mix0 = useMixerStore.getState();
   const snapshot = mix0.channels.map((c) => ({ muted: c.muted, soloed: c.soloed }));
 
+  const nameOf = (ch: number): string => refPattern.channels[ch]?.name || `Channel ${ch + 1}`;
+  const wanted = options.durationSec || await estimateSongSeconds();
+  const seconds = options.maxDurationSec ? Math.min(wanted, options.maxDurationSec) : wanted;
+
+  // All stems offline or all live: a live take starts at its own first sound, so the two do not line up.
+  const computed: StemResult[] = [];
+  for (let ch = 0; ch < numChannels; ch++) {
+    const buffer = await renderSongOffline({
+      seconds, unmuteAll: true, soloChannel: ch, signal: options.signal,
+      onProgress: (p) => options.onProgress?.(ch, numChannels, p),
+    });
+    if (!buffer) break;
+    computed.push({ channelIndex: ch, channelName: nameOf(ch), blob: await encodeAudioBuffer(buffer, format, kbps), format, method: 'offline' });
+  }
+  if (computed.length === numChannels) return computed;
+
   const results: StemResult[] = [];
   try {
     for (let ch = 0; ch < numChannels; ch++) {
@@ -709,8 +728,7 @@ export async function exportLiveCaptureStems(options: {
         signal: options.signal,
       });
       const blob = await encodeAudioBuffer(buffer, format, kbps);
-      const channelName = refPattern.channels[ch]?.name || `Channel ${ch + 1}`;
-      results.push({ channelIndex: ch, channelName, blob, format });
+      results.push({ channelIndex: ch, channelName: nameOf(ch), blob, format, method: 'live-solo-capture' });
     }
   } finally {
     // Restore mute/solo EXACTLY. setChannelSolo also re-derives `isSoloing`.

@@ -47,6 +47,10 @@ export function offlineRefusal(f: OfflineFacts): string | null {
 export async function renderSongOffline(options: {
   seconds: number;
   unmuteAll: boolean;
+  /** Only this pattern, once. */
+  patternIndex?: number;
+  /** Only this channel: a stem. */
+  soloChannel?: number;
   /** 0..100, as the live take reports it. */
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
@@ -79,7 +83,7 @@ export async function renderSongOffline(options: {
       sampleRate: Tone.getContext().sampleRate,
       signal: options.signal,
       onProgress: (progress) => options.onProgress?.(Math.min(99, progress * 100)),
-      asExport: { unmuteAll: options.unmuteAll, masterEffectsBypassed: useAudioStore.getState().masterEffectsBypassed },
+      asExport: { unmuteAll: options.unmuteAll, patternIndex: options.patternIndex, soloChannel: options.soloChannel, masterEffectsBypassed: useAudioStore.getState().masterEffectsBypassed },
     });
     const buffer = new AudioBuffer({ length: left.length, numberOfChannels: 2, sampleRate });
     buffer.copyToChannel(left, 0);

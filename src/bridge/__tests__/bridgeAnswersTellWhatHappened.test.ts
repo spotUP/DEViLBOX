@@ -24,9 +24,8 @@ describe('export_wav names the route that makes the file', () => {
     expect(await exportWav({ raw: true })).toMatchObject({ status: 'capturing', method });
   });
 
-  it('a song export is offline or a live capture, a pattern export is a live capture', async () => {
-    expect(await exportWav({})).toMatchObject({ method: 'offline-or-live-capture' });
-    expect(await exportWav({ scope: 'pattern' })).toMatchObject({ method: 'live-capture' });
+  it.each(['song', 'pattern'])('a %s export is offline or a live capture', async (scope) => {
+    expect(await exportWav({ scope })).toMatchObject({ method: 'offline-or-live-capture' });
   });
 
   it('a song with no raw sound starts nothing and says so', async () => {

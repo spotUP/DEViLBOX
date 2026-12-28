@@ -22,6 +22,7 @@ import { useAudioStore } from '@/stores/useAudioStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useMixerStore } from '@/stores/useMixerStore';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { SongRenderAsExport } from '@engine/dj/DJSongRender';
 import type { OfflinePage } from './offlinePage';
 
@@ -56,12 +57,15 @@ export async function renderSong(
   // The listener's own fader, mute and Master FX switch belong to the tracker, not to the record.
   // An export keeps the Master FX switch as its owner has it, and plays every channel when asked to.
   useAudioStore.setState({ masterEffectsBypassed: asExport?.masterEffectsBypassed ?? false });
-  if (asExport?.unmuteAll) {
+  const solo = asExport?.soloChannel;
+  if (asExport?.unmuteAll || solo !== undefined) {
     useMixerStore.getState().channels.forEach((channel, i) => {
       if (channel.muted) useMixerStore.getState().setChannelMute(i, false);
       if (channel.soloed) useMixerStore.getState().setChannelSolo(i, false);
     });
+    if (solo !== undefined) useMixerStore.getState().setChannelSolo(solo, true);
   }
+  if (asExport?.patternIndex !== undefined) useTrackerStore.getState().setPatternOrder([asExport.patternIndex]);
   engine.setMasterVolume(0);
   engine.setMasterMute(false);
 
@@ -112,6 +116,7 @@ export async function renderSong(
   });
   left = buffer.getChannelData(0).slice(from, to);
   right = buffer.getChannelData(1).slice(from, to);
-  if (!left.some(Boolean) && !right.some(Boolean)) throw new Error('The song rendered silent');
+  // A channel without notes is a silent stem, not a fault.
+  if (solo === undefined && !left.some(Boolean) && !right.some(Boolean)) throw new Error('The song rendered silent');
   return { left, right };
 }

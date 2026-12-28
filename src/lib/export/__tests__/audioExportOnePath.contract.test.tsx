@@ -266,7 +266,15 @@ describe('one audio export (U3a)', () => {
     expect(tap.connects).toBe(1);
   }, 5000);
 
-  it('the stems button and MCP export_stems both run exportAudio (scope stems) and give the same stems', async () => {
+  it('a pattern export renders that pattern alone on the page', async () => {
+    const result = await exportAudio({ scope: 'pattern', patternIndex: 0 });
+    expect(result.method).toBe('offline');
+    expect(page.requests.map((r) => r.asExport?.patternIndex)).toEqual([0]);
+    expect(tap.connects).toBe(0);
+  }, 60000);
+
+  it.each<Way>(['offline', 'live'])('the stems button and MCP export_stems both run exportAudio (scope stems) and give the same stems (%s)', async (way) => {
+    loadSong(way);
     downloads.length = 0;
     // Two channels keep the per-channel passes short.
     const { patterns } = useTrackerStore.getState();
@@ -290,6 +298,9 @@ describe('one audio export (U3a)', () => {
     expect(vi.mocked(exportAudio).mock.calls[1][0]).toMatchObject({ scope: 'stems', format: 'wav' });
     const stems = res.stems as Array<{ wavBase64: string }>;
     expect(stems).toHaveLength(2);
+    expect(res.method).toBe(way === 'offline' ? 'offline' : 'live-solo-capture');
+    expect(page.requests.map((r) => r.asExport?.soloChannel)).toEqual(way === 'offline' ? [0, 1, 0, 1] : []);
+    expect(tap.connects).toBe(way === 'offline' ? 0 : 4);
     expect(panelStems).toHaveLength(2);
     stems.forEach((s, i) => {
       expect(Array.from(Uint8Array.from(atob(s.wavBase64), (c) => c.charCodeAt(0)))).toEqual(Array.from(panelStems[i]));

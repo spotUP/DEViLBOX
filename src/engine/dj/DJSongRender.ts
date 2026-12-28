@@ -12,7 +12,14 @@ export const PAGE_READY_MS = 30_000;
 export const PAGE_SILENT_MS = 120_000;
 
 /** A render for the audio export: the song as its owner hears it in the tracker, not as a deck plays it. */
-export interface SongRenderAsExport { unmuteAll: boolean; masterEffectsBypassed: boolean }
+export interface SongRenderAsExport {
+  unmuteAll: boolean;
+  masterEffectsBypassed: boolean;
+  /** Only this pattern, once. */
+  patternIndex?: number;
+  /** Only this channel, whatever the song's mutes and solos say: a stem. */
+  soloChannel?: number;
+}
 
 export type SongRenderRequest = { type: 'dj-song-render'; bytes: ArrayBuffer; name: string; seconds: number; sampleRate: number; asExport?: SongRenderAsExport };
 export type SongRenderReply =

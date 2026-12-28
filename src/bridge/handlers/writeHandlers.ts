@@ -3153,7 +3153,7 @@ export async function exportWav(params: Record<string, unknown>): Promise<Record
 
     const scope = params.scope === 'pattern' ? 'pattern' : 'song';
     const { exportAudio, rawRenderMethod, NO_RAW_RENDER } = await import('../../lib/export/audioExportService');
-    const method = params.raw === true ? await rawRenderMethod() : scope === 'song' ? 'offline-or-live-capture' : 'live-capture'; // the finished result names the one used
+    const method = params.raw === true ? await rawRenderMethod() : 'offline-or-live-capture'; // the finished result names the one used
     if (!method) return { error: NO_RAW_RENDER };
     const captureId = crypto.randomUUID();
     const entry: CaptureEntry = { status: 'capturing', startedAt: Date.now() };
@@ -3205,7 +3205,7 @@ export async function exportStems(params: Record<string, unknown>): Promise<Reco
   try {
     const format = audioFormatParam(params);
     const { exportAudio } = await import('../../lib/export/audioExportService');
-    const { stems = [] } = await exportAudio({
+    const { stems = [], method } = await exportAudio({
       scope: 'stems',
       format,
       kbps: typeof params.kbps === 'number' ? params.kbps : undefined,
@@ -3225,7 +3225,7 @@ export async function exportStems(params: Record<string, unknown>): Promise<Reco
     }
     return {
       ok: true,
-      method: 'live-solo-capture',
+      method,
       format,
       count: out.length,
       stems: out,

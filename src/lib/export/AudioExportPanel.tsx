@@ -296,7 +296,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             {format === 'mp3' ? 'MP3 (192 kbps, 44.1 kHz)' : format === 'flac' ? 'FLAC (16-bit lossless, 44.1 kHz)' : format === 'ogg' ? 'OGG Vorbis (q5 ≈ 160 kbps, 44.1 kHz)' : 'WAV (16-bit, 44.1 kHz)'}
           </span></div>
           <div>Method: <span className="text-accent-primary">
-            {!rawRender ? (audioExportScope === 'song' ? 'Offline render, or a checked live capture when the song needs one' : 'Live capture (real-time)') : rawMethod === 'uade-raw' ? 'Raw UADE offline (always WAV)' : 'Raw engine output (real-time)'}
+            {!rawRender ? 'Offline render, or a checked live capture when the song needs one' : rawMethod === 'uade-raw' ? 'Raw UADE offline (always WAV)' : 'Raw engine output (real-time)'}
           </span></div>
           <div>BPM: <span className="text-accent-primary">{bpm}</span></div>
           {audioExportScope === 'song' ? (
@@ -322,11 +322,11 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
           </div>
         )}
 
-        {/* Stem export — one file per channel, live-solo capture */}
+        {/* Stem export — one file per channel, one solo pass each */}
         <div className="pt-3 mt-3 border-t border-dark-border">
           <div className="text-xs font-mono text-text-secondary mb-2">
-            Per-channel stems — one {format.toUpperCase()} per channel, captured live (solo-per-stem).
-            {' '}Real-time: ~{Math.ceil((estSongSeconds * numChannels) / 60)} min for {numChannels} channels.
+            Per-channel stems — one {format.toUpperCase()} per channel, one pass each.
+            {' '}Up to ~{Math.ceil((estSongSeconds * numChannels) / 60)} min for {numChannels} channels.
           </div>
           <button
             onClick={runStemExport}

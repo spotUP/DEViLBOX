@@ -12,7 +12,7 @@
  *    ignores everything except plain Tone synths (samplers render silence, no
  *    tracker effects, no mixer), and the UADE offline render bypasses the
  *    mixer and effects, so it never equals what the panel exports.
- *  - Stems are live-solo captures of the same tap, so a stem sums to the mix.
+ *  - Stems are solo passes through the whole graph, offline or live.
  * The raw module render (`raw: true`) is an explicit option of the same entry
  * point: the module without mixer and effects. A song with a UADE module file
  * renders offline through UADE (WAV only); a song on another engine is recorded
@@ -164,7 +164,7 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
     const stems = options.filename
       ? await downloadLiveCaptureStems(options.filename, stemOptions)
       : await exportLiveCaptureStems(stemOptions);
-    return { method: 'live-solo-capture', scope, format, mimeType: AUDIO_MIME[format], stems };
+    return { method: stems[0].method, scope, format, mimeType: AUDIO_MIME[format], stems };
   }
 
   const src = options.raw ? await rawSource() : null;
@@ -184,10 +184,11 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
   const durationSec = options.durationSec ?? (scope === 'pattern' ? await patternSeconds(options.patternIndex) : undefined);
   // Computed offline where the song can be: no dropout of a busy machine reaches the file. Else the guarded live take.
   let offline: AudioBuffer | null = null;
-  if (scope === 'song' && !options.raw) {
+  if (!options.raw) {
     const songSec = durationSec ?? await estimateSongSeconds();
     offline = await renderSongOffline({
       unmuteAll: options.unmuteAll ?? true,
+      patternIndex: scope === 'pattern' ? options.patternIndex ?? (await import('@/stores/useTrackerStore')).useTrackerStore.getState().currentPatternIndex : undefined,
       seconds: options.maxDurationSec && options.maxDurationSec > 0 ? Math.min(songSec, options.maxDurationSec) : songSec,
       onProgress: options.onProgress, signal: options.signal,
     });
