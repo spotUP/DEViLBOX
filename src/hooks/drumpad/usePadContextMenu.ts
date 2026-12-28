@@ -10,6 +10,7 @@
 import { createElement, useMemo } from 'react';
 import type { MenuItemType } from '@/components/common/ContextMenu';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
+import { NEW_V2_SPEECH } from '@/types/instrument/defaults';
 import { PAD_COLOR_PRESETS } from '@/constants/padColorPresets';
 import { SYNTH_QUICK_PRESETS } from './useDJQuickAssignData';
 import { PAD_INSTRUMENT_BASE, createDefaultPadFX } from '@/types/drumpad';
@@ -856,15 +857,7 @@ function assignSpeechSynth(
       vowelLoopSingle: true,
     };
   } else if (synthType === 'V2Speech') {
-    baseConfig.v2Speech = {
-      text: defaultText,
-      speed: 1.0,
-      pitch: 1.0,
-      formantShift: 1.0,
-      singMode: true,
-      vowelSequence: [],
-      vowelLoopSingle: true,
-    };
+    baseConfig.v2Speech = { ...NEW_V2_SPEECH, text: defaultText };
   } else if (synthType === 'DECtalk') {
     baseConfig.dectalk = {
       text: defaultText,

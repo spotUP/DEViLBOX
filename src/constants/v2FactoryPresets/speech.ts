@@ -7,6 +7,7 @@ export const V2_SPEECH_PRESETS: InstrumentPreset['config'][] = [
     "name": "SP_TheProduct",
     "synthType": "V2",
     "v2Speech": {
+      "engine": "ronan",
       "text": "!DHAX_ !prAA_dAHkt",
       "speed": 64,
       "pitch": 40,
@@ -22,6 +23,7 @@ export const V2_SPEECH_PRESETS: InstrumentPreset['config'][] = [
     "name": "SP_Demoscene",
     "synthType": "V2",
     "v2Speech": {
+      "engine": "ronan",
       "text": "!dEH_mOW_sIYn",
       "speed": 64,
       "pitch": 64,

@@ -643,7 +643,10 @@ export function routeEngineUpdate(
 
   // V2 Speech mode - uses applyConfig pattern
   if ((inst.synthType === 'V2' || inst.synthType === 'V2Speech') && inst.v2Speech && updates.v2Speech) {
-    engine.updateComplexSynthParameters(id, inst.v2Speech);
+    // Speech switched on, or another voice (SAM or the V2's own): that is another synth, not a new setting.
+    // A V2Speech instrument without settings already plays SAM, so its first setting is only a setting.
+    if (prev && ((inst.synthType === 'V2' && !prev.v2Speech) || prev.v2Speech?.engine !== inst.v2Speech.engine)) engine.invalidateInstrument(id);
+    else engine.updateComplexSynthParameters(id, inst.v2Speech);
     return 'done'; // Handled
   }
 

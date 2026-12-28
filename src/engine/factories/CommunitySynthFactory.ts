@@ -37,7 +37,7 @@ import { SAMSynth } from '../sam/SAMSynth';
 import { PinkTromboneSynth } from '../pinktrombone/PinkTromboneSynth';
 import { DECtalkSynth } from '../dectalk/DECtalkSynth';
 import { V2Synth } from '../v2/V2Synth';
-import { V2SpeechSynth } from '../v2/V2SpeechSynth';
+import { createV2SpeechSynth } from '../v2/V2RonanSynth';
 import { DB303Synth } from '../db303/DB303Synth';
 import { BuzzmachineGenerator } from '../buzzmachines/BuzzmachineGenerator';
 import { BuzzmachineType } from '../buzzmachines/BuzzmachineEngine';
@@ -849,9 +849,9 @@ export function createSpaceLaser(config: InstrumentConfig): Tone.ToneAudioNode {
 }
 
 export function createV2(config: InstrumentConfig): Tone.ToneAudioNode {
-  // Check if V2 Speech mode is enabled - use V2SpeechSynth for singing/talking
+  // Check if V2 Speech mode is enabled - a speech synth for singing/talking
   if (config.v2Speech || config.synthType === 'V2Speech') {
-    const synth = new V2SpeechSynth(config.v2Speech || undefined);
+    const synth = createV2SpeechSynth(config.v2Speech || undefined);
 
     synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('V2', config.volume));
 

@@ -1776,6 +1776,12 @@ export const DEFAULT_V2_SPEECH: V2SpeechConfig = {
   vowelLoopSingle: true,
 };
 
+/**
+ * What a newly made V2 Speech instrument gets: the V2's own speech synth. Kept apart from
+ * DEFAULT_V2_SPEECH, which editors merge into saved instruments and so must not name an engine.
+ */
+export const NEW_V2_SPEECH: V2SpeechConfig = { ...DEFAULT_V2_SPEECH, engine: 'ronan' };
+
 export const DEFAULT_V2: V2Config = {
   osc1: { mode: 1, transpose: 0, detune: 0, color: 64, level: 127 },
   osc2: { mode: 0, ringMod: false, transpose: 0, detune: 10, color: 64, level: 0 },

@@ -16,7 +16,7 @@ import {
   DEFAULT_V2,
   DEFAULT_SAM,
   DEFAULT_NARRATOR,
-  DEFAULT_V2_SPEECH,
+  NEW_V2_SPEECH,
   DEFAULT_SYNARE,
   DEFAULT_TB303,
   DEFAULT_OPENWURLI,
@@ -135,7 +135,7 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
 
   // Auto-initialize V2Speech config when synthType changes to 'V2Speech'
   if (newType === 'V2Speech' && !instrument.v2Speech) {
-    instrument.v2Speech = { ...DEFAULT_V2_SPEECH };
+    instrument.v2Speech = { ...NEW_V2_SPEECH };
   }
 
   // Auto-initialize Tunefish config

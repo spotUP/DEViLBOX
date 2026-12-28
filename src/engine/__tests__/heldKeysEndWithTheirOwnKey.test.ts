@@ -72,7 +72,7 @@ const RIGS: Record<string, Rig> = {
     connect: (port) => {
       port.postMessage({ type: 'loadPatch', channel: 0, patchData: v2ConfigToBytes({ ...DEFAULT_V2_INSTRUMENT, voice: { ...DEFAULT_V2_INSTRUMENT.voice, maxPoly: 4 } }) });
       port.postMessage({ type: 'controlChange', channel: 0, cc: 7, value: 127 });
-      return bare(V2Synth, { _initialized: true, _activeNotes: new Map(), _pendingNotes: [], _worklet: { port } });
+      return bare(V2Synth, { _initialized: true, _channel: 0, _activeNotes: new Map(), _pendingNotes: [], _worklet: { port } });
     },
   },
   Monique: {

@@ -14,7 +14,7 @@ import type { MAMEBaseSynth } from '@engine/mame/MAMEBaseSynth';
 import { DubSirenSynth } from '../../dub/DubSirenSynth';
 import { SpaceLaserSynth } from '../../SpaceLaserSynth';
 import { V2Synth } from '../../v2/V2Synth';
-import { V2SpeechSynth } from '../../v2/V2SpeechSynth';
+import { createV2SpeechSynth } from '../../v2/V2RonanSynth';
 import { SAMSynth } from '../../sam/SAMSynth';
 import { NarratorSynth } from '../../narrator/NarratorSynth';
 import { DECtalkSynth } from '../../dectalk/DECtalkSynth';
@@ -98,7 +98,7 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
     useSynthBus: true,
     volumeOffsetDb: 0,
     create: (config) => {
-      const synth = new V2SpeechSynth(config.v2Speech || undefined);
+      const synth = createV2SpeechSynth(config.v2Speech || undefined);
       return synth as unknown as Tone.ToneAudioNode;
     },
   },

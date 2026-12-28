@@ -2856,7 +2856,7 @@ struct V2Synth
             // used by this channel, so we can limit ourselves to killing
             // voices from our own chan.
             COVER("SYN find voice channel");
-            chanmask = 0xf;
+            chanmask = ~0; // whole value, as synth.asm: a free voice is -1, and -1 & 0xf is channel 15
             chanfind = chan;
           }
 

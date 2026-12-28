@@ -7,7 +7,7 @@
 
 import React from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import { DEFAULT_V2_SPEECH } from '@typedefs/instrument';
+import { NEW_V2_SPEECH } from '@typedefs/instrument';
 import { SynthTypeTile, SynthTypeTitle } from '../shared/SynthTypeTile';
 import { EditorHeader, type VizMode } from '../shared/EditorHeader';
 import { PresetDropdown } from '../presets/PresetDropdown';
@@ -97,7 +97,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
   const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   const handleEnableSpeech = () => {
-    handleChange({ v2Speech: { ...DEFAULT_V2_SPEECH } });
+    handleChange({ v2Speech: { ...NEW_V2_SPEECH } });
   };
 
   return (

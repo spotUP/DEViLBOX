@@ -53,6 +53,14 @@ class V2SynthProcessor extends AudioWorkletProcessor {
         this.noteEvents.cancelFrom(-Infinity, (e) => e.channel === msg.channel);
         this.allNotesOff(msg.channel);
         break;
+      case 'allSoundOff':
+        this.noteEvents.cancelFrom(-Infinity, (e) => e.channel === msg.channel);
+        this.allNotesOff(msg.channel);
+        this.controlChange(msg.channel, 120, 0);
+        break;
+      case 'setLyrics':
+        this.setLyrics(msg.text);
+        break;
     }
   }
   
@@ -136,6 +144,16 @@ class V2SynthProcessor extends AudioWorkletProcessor {
     }
   }
   
+  /** Speech texts for channel 15, one a line. Phoneme text is plain ASCII. */
+  setLyrics(text) {
+    if (!this.initialized) return;
+    const ptr = this.module._v2synth_alloc(text.length + 1);
+    for (let i = 0; i < text.length; i++) this.module.HEAPU8[ptr + i] = text.charCodeAt(i) & 0x7f;
+    this.module.HEAPU8[ptr + text.length] = 0;
+    this.module._v2synth_set_lyrics(ptr);
+    this.module._v2synth_free(ptr);
+  }
+
   applyNoteEvent(ev) {
     if (ev.type === 'noteOn') this.noteOn(ev.channel, ev.note, ev.velocity);
     else this.noteOff(ev.channel, ev.note);

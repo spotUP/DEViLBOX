@@ -864,6 +864,12 @@ export interface V2SpeechConfig {
   singMode: boolean; // Enables MIDI note-to-pitch tracking
   vowelSequence?: string[];     // e.g. ['IY', 'AH', 'OO'] — per-note vowel cycling
   vowelLoopSingle?: boolean;    // true = sustain/loop vowel while note held
+  /** 'ronan' = the V2's own speech synth. Missing on instruments saved before it existed: those are SAM and stay SAM. */
+  engine?: 'ronan';
+  /** Ronan only: the V2 patch that gives the voice its tone. Missing = the V2's plain saw. */
+  voice?: V2Config;
+  /** Ronan only: which line of the text is sung, 0 to 62 */
+  textNumber?: number;
 }
 
 // ============================================================================

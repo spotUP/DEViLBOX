@@ -1,5 +1,5 @@
 import type { InstrumentPreset } from '@typedefs/instrument';
-import { DEFAULT_V2 } from '@typedefs/instrument';
+import { DEFAULT_V2, NEW_V2_SPEECH } from '@typedefs/instrument';
 
 // Real V2 patches from Farbrausch V2M demos. All params preserved.
 
@@ -868,5 +868,5 @@ export const V2_PRESETS: InstrumentPreset['config'][] = [
   V2_ZEIT_SAW_STAB,
   V2_PZERO_NOISE,
   // Speech
-  { name: 'V2 Speech', type: 'synth' as const, synthType: 'V2Speech' as const, volume: -6, pan: 0, effects: [], parameters: { text: 'Ready' } },
+  { name: 'V2 Speech', type: 'synth' as const, synthType: 'V2Speech' as const, volume: -6, pan: 0, effects: [], v2Speech: { ...NEW_V2_SPEECH, text: 'Ready' } },
 ];

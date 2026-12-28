@@ -66,6 +66,7 @@ function wired() {
   const synth = Object.create(V2Synth.prototype) as V2Synth;
   Object.assign(synth, {
     _initialized: true,
+    _channel: 0,
     _activeNotes: new Map(),
     _pendingNotes: [],
     _worklet: {

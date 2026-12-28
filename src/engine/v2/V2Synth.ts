@@ -7,18 +7,25 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { v2ConfigToBytes, v2ConfigToInstrument, DEFAULT_V2_INSTRUMENT } from '@/types/v2Instrument';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
+/** The V2's oscillators sound an octave below the MIDI note (synth.asm: fcoscbase * 2^31 on a 32-bit phase). */
+const engineNote = (note: number): number => Math.max(0, Math.min(127, Math.round(note) + 12));
+
 export class V2Synth implements DevilboxSynth {
   public readonly name: string = 'V2Synth';
   public readonly output: GainNode;
 
-  private _worklet: AudioWorkletNode | null = null;
-  private _initialized: boolean = false;
-  private _initPromise: Promise<void>;
+  protected _worklet: AudioWorkletNode | null = null;
+  protected _initialized: boolean = false;
+  protected _initPromise: Promise<void>;
   private _pendingNotes: Array<{note: number, vel: number, time?: number}> = [];
   private _activeNotes: Map<number, number> = new Map(); // note → velocity
   private _config: V2Config;
+  /** The MIDI channel this synth plays on. */
+  protected readonly _channel: number;
+  private _disposed = false;
 
-  constructor(config?: V2Config) {
+  constructor(config?: V2Config, channel = 0) {
+    this._channel = channel;
     this._config = config ? structuredClone(config) : structuredClone(DEFAULT_V2);
     this.output = getDevilboxAudioContext().createGain();
     this._initPromise = this._initialize();
@@ -88,6 +95,8 @@ export class V2Synth implements DevilboxSynth {
       .replace(/(_malloc=wasmExports\["\w+"\])/, '$1;Module["_malloc"]=_malloc')
       .replace(/(_free=wasmExports\["\w+"\])/, '$1;Module["_free"]=_free');
 
+    if (this._disposed) return;
+
     // Create worklet using native AudioWorkletNode constructor
     this._worklet = new AudioWorkletNode(nativeCtx, 'v2-synth-processor', {
       outputChannelCount: [2]
@@ -114,16 +123,9 @@ export class V2Synth implements DevilboxSynth {
         if (event.data.type === 'ready' || event.data.type === 'initialized') {
           clearTimeout(timeout);
           this._initialized = true;
-          // Load default patch on channel 0 so the synth produces audio immediately.
-          const patchData = v2ConfigToBytes(DEFAULT_V2_INSTRUMENT);
-          this._worklet!.port.postMessage({ type: 'loadPatch', channel: 0, patchData });
-          // V2 default sound has chanvol=0 routed via CC7 (volume).
-          // Send CC7=127 on all channels so output is audible immediately.
-          for (let ch = 0; ch < 16; ch++) {
-            this._worklet!.port.postMessage({ type: 'controlChange', channel: ch, cc: 7, value: 127 });
-          }
+          this._onReady();
           // Flush any pending notes that were queued during init
-          this._pendingNotes.forEach(n => this._noteOn(0, n.note, n.vel, n.time));
+          this._pendingNotes.forEach(n => this._noteOn(this._channel, n.note, n.vel, n.time));
           this._pendingNotes = [];
           resolve();
         } else if (event.data.type === 'error') {
@@ -141,6 +143,18 @@ export class V2Synth implements DevilboxSynth {
       });
     });
 
+  }
+
+  /** Runs once the engine is up, before the notes that waited for it. */
+  protected _onReady(): void {
+    // Load default patch on channel 0 so the synth produces audio immediately.
+    const patchData = v2ConfigToBytes(DEFAULT_V2_INSTRUMENT);
+    this._worklet!.port.postMessage({ type: 'loadPatch', channel: 0, patchData });
+    // V2 default sound has chanvol=0 routed via CC7 (volume).
+    // Send CC7=127 on all channels so output is audible immediately.
+    for (let ch = 0; ch < 16; ch++) {
+      this._worklet!.port.postMessage({ type: 'controlChange', channel: ch, cc: 7, value: 127 });
+    }
   }
 
   public async ready() {
@@ -161,7 +175,7 @@ export class V2Synth implements DevilboxSynth {
       return;
     }
 
-    this._noteOn(0, midiNote, vel, time);
+    this._noteOn(this._channel, midiNote, vel, time);
   }
 
   public triggerRelease(noteOrTime?: string | number, time?: number) {
@@ -173,7 +187,7 @@ export class V2Synth implements DevilboxSynth {
     if (typeof noteOrTime === 'string') {
       const midiNote = noteToMidi(noteOrTime);
       this._activeNotes.delete(midiNote);
-      this._noteOff(0, midiNote, time);
+      this._noteOff(this._channel, midiNote, time);
     } else {
       this._activeNotes.clear();
       this._worklet!.port.postMessage({ type: 'allNotesOff', channel: 0 });
@@ -197,7 +211,7 @@ export class V2Synth implements DevilboxSynth {
     // The worklet holds the release until its frame; untimed notes release from the audio clock
     const release = () => {
       const start = Number.isFinite(time) ? (time as number) : (this._worklet?.context.currentTime ?? 0);
-      this._noteOff(0, midiNote, start + d);
+      this._noteOff(this._channel, midiNote, start + d);
     };
     if (this._initialized) release();
     else afterVoiceSetup(this._initPromise, () => this._initialized, release);
@@ -224,22 +238,22 @@ export class V2Synth implements DevilboxSynth {
     if (this._activeNotes.size > 0) {
       this._worklet.port.postMessage({ type: 'allNotesOff', channel: 0 });
       for (const [note, velocity] of this._activeNotes) {
-        this._worklet.port.postMessage({ type: 'noteOn', channel: 0, note, velocity });
+        this._worklet.port.postMessage({ type: 'noteOn', channel: 0, note: engineNote(note), velocity });
       }
     }
   }
 
-  private _noteOn(channel: number, note: number, velocity: number, time?: number) {
+  protected _noteOn(channel: number, note: number, velocity: number, time?: number) {
     if (this._worklet && this._initialized) {
       this._activeNotes.set(note, velocity);
-      this._worklet.port.postMessage({ type: 'noteOn', channel, note, velocity, time });
+      this._worklet.port.postMessage({ type: 'noteOn', channel, note: engineNote(note), velocity, time });
     }
   }
 
-  private _noteOff(channel: number, note: number, time?: number) {
+  protected _noteOff(channel: number, note: number, time?: number) {
     if (this._worklet && this._initialized) {
       this._activeNotes.delete(note);
-      this._worklet.port.postMessage({ type: 'noteOff', channel, note, time });
+      this._worklet.port.postMessage({ type: 'noteOff', channel, note: engineNote(note), time });
     }
   }
 
@@ -248,7 +262,7 @@ export class V2Synth implements DevilboxSynth {
       case 'volume':
         this.output.gain.setValueAtTime(value, this.output.context.currentTime);
         if (this._worklet && this._initialized) {
-          this._worklet.port.postMessage({ type: 'controlChange', channel: 0, cc: 7, value: Math.round(value * 127) });
+          this._worklet.port.postMessage({ type: 'controlChange', channel: this._channel, cc: 7, value: Math.round(value * 127) });
         }
         break;
       default: {
@@ -276,6 +290,7 @@ export class V2Synth implements DevilboxSynth {
   }
 
   public dispose(): void {
+    this._disposed = true;
     this._initialized = false;
 
     if (this._worklet) {

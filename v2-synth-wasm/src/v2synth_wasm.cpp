@@ -21,6 +21,7 @@ extern "C" {
   extern void synthGetChannelVU(void *pthis, int ch, float *l, float *r);
   extern void synthGetMainVU(void *pthis, float *l, float *r);
   extern void synthSetVUMode(void *pthis, int mode);
+  extern void synthSetLyrics(void *pthis, const char **texts);
 }
 
 // Include sdInit from sounddef
@@ -38,6 +39,10 @@ static void* g_synth = nullptr;
 static uint8_t* g_patchmap = nullptr;
 static uint32_t g_sampleRate = 44100;
 static bool g_initialized = false;
+
+// Speech texts. Ronan keeps the pointers, and synthInit clears them, so the bridge owns the letters.
+static char* g_lyrics = nullptr;
+static const char* g_texts[64] = {};
 
 // MIDI buffer for commands
 static uint8_t g_midiBuffer[256];
@@ -136,6 +141,7 @@ int v2synth_load_patch(int channel, const uint8_t* patchData, int size) {
     // afterwards — otherwise hcfreq=0 zeroes all output (high-cut kills signal).
     synthInit(g_synth, g_patchmap, g_sampleRate);
     synthSetGlobals(g_synth, globals);
+    synthSetLyrics(g_synth, g_texts);
 
     return 0;
 }
@@ -248,6 +254,28 @@ void v2synth_program_change(int channel, int program) {
     g_midiBuffer[2] = 0xFD; // End marker
     
     synthProcessMIDI(g_synth, g_midiBuffer);
+}
+
+/**
+ * Set the speech texts of channel 16 (index 15), in Ronan phoneme text, one text a line.
+ * Controller 4 with a value of 0 to 62 then selects a text and starts it.
+ */
+EMSCRIPTEN_KEEPALIVE
+void v2synth_set_lyrics(const char* text) {
+    if (!g_initialized) return;
+    char* next = strdup(text);
+    if (!next) return;
+    memset(g_texts, 0, sizeof(g_texts));
+    int n = 0;
+    for (char* line = next; line && n < 63; n++) {
+        char* end = strchr(line, '\n');
+        if (end) *end++ = 0;
+        g_texts[n] = line;
+        line = end;
+    }
+    synthSetLyrics(g_synth, g_texts);
+    free(g_lyrics);
+    g_lyrics = next;
 }
 
 /**
