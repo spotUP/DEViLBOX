@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 import {
-  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_WAVETABLES, hybridFreezeStart, hybridSongMax, hybridSongParam, hybridSongValue, mergeHybridSong, withDelayTimes, withHybridSongValue,
+  HYBRID_FREEZE_PARAMS, HYBRID_PARAMS, HYBRID_WAVETABLES, hybridFreezeStart, hybridSongMax, hybridSongParam, hybridSongValue, mergeHybridSong, withHybridSongValue,
   withHybridWaveValue,
   type AmigaHybridConfig, type HybridSongBlocks, type HybridSongParam, type HybridWaveParam, type HybridWavetable,
 } from '@/engine/amigahybrid/amigaHybridParams';
@@ -41,10 +41,9 @@ export function loadedHybridSong(): HybridSongState | null {
   return blocks;
 }
 
-/** The file with both blocks; null when the player refuses them. A delay has a time while it goes on or off, so the effects go in twice. */
+/** The file with both blocks; null when the player refuses them. */
 function writeHybridSong(m: AmigaHybridWasmModule, file: ArrayBuffer, { effects, song }: Pick<HybridSongBlocks, 'effects' | 'song'>): ArrayBuffer | null {
-  const timed = writeHybridBlock(m, new Uint8Array(file), 0, withDelayTimes(effects, 3));
-  const set = timed && writeHybridBlock(m, timed, -2, song);
+  const set = writeHybridBlock(m, new Uint8Array(file), -2, song);
   return (set && writeHybridBlock(m, set, 0, effects)?.slice().buffer) ?? null;
 }
 

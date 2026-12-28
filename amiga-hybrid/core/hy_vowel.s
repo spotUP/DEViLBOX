@@ -75,69 +75,49 @@ vowel_control:
         rts
 
 ; a2 voice, a6 work memory: hs_scratch through the filter, in place.
-; A vowel that moves gets new coefficients every 8 samples.
+; A vowel that moves gets new coefficients every 8 samples. Both sides of a voice
+; have the same ones: the left side leaves them for the right.
 ; keeps a2-a3/a5-a6
+hs_vowelset     equ     hs_modulation   ; free here: 4 x three e and the wet share
 vowel_filter:
         movem.l a2-a3/a5,-(sp)
         moveq   #0,d0
         move.w  hs_count(a6),d0
         add.l   d0,ran_vowel(a6)
         move.w  d0,hs_voweltodo(a6)
-        moveq   #0,d1
-        move.b  hv_patch+ps_vowelamount(a2),d1
-        move.w  d1,d2
+        cmp.w   #1,hs_sidesleft(a6)
+        bne.s   .left
+        lea     hv_vowelright(a2),a2
+        bra.w   .set
+.left   move.w  d0,d3                   ; samples to set
+        moveq   #0,d6
+        move.b  hv_patch+ps_vowelamount(a2),d6
+        move.w  d6,d2
         lsr.w   #7,d2
-        add.w   d2,d1                   ; 1-256
-        move.w  d1,hs_vowelamount(a6)
-        neg.w   d1
-        add.w   #256,d1
+        add.w   d2,d6                   ; 1-256
+        move.w  #256,d1
+        sub.w   d6,d1
         lsl.w   #4,d1
         move.w  d1,hs_voweldry(a6)      ; 4096 = 1
-        lea     tab_vowel(pc),a4
+        lea     tab_vowel(pc),a3
         movea.l hs_song(a6),a0
         cmp.w   #161,sh_period(a0)
         bne.s   .fast
-        lea     5*8(a4),a4
-.fast   moveq   #0,d1
-        move.w  hv_vowel(a2),d1
-        moveq   #0,d2
-        move.w  hv_vowelto(a2),d2
-        sub.l   d1,d2
+        lea     5*8(a3),a3
+.fast   moveq   #0,d4
+        move.w  hv_vowel(a2),d4
+        moveq   #0,d5
+        move.w  hv_vowelto(a2),d5
+        sub.l   d4,d5
         beq.s   .rests
         addq.l  #7,d0
         lsr.l   #3,d0
-        lsl.l   #8,d2
-        divs.l  d0,d2                   ; per 8 samples
-.rests  lsl.l   #8,d1
-        move.l  d1,hs_vowelat(a6)
-        move.l  d2,hs_vowelstep(a6)
-        lea     hv_vowelleft(a2),a3
-        cmp.w   #1,hs_sidesleft(a6)
-        bne.s   .left
-        lea     hv_vowelright-hv_vowelleft(a3),a3
-.left   movem.l (a3),d3-d5/a1-a2/a5
-        move.l  a3,-(sp)
-        movea.l a4,a3
-        lea     hs_scratch(a6),a0
-
-.part   move.w  hs_voweltodo(a6),d6
-        move.l  hs_vowelstep(a6),d0
-        beq.s   .whole
-        cmp.w   #8,d6
-        bls.s   .whole
-        moveq   #8,d6
-.whole  sub.w   d6,hs_voweltodo(a6)
-        add.l   hs_vowelat(a6),d0
-        move.l  d0,hs_vowelat(a6)
-        lsr.l   #8,d0
-        subq.l  #1,d0
-        bpl.s   .inside
-        moveq   #0,d0
-.inside moveq   #14,d7
-        move.l  d0,d1
-        lsr.l   d7,d1
-        lea     (a3,d1.l*8),a4
-        and.w   #$3fff,d0
+        lsl.l   #8,d5
+        divs.l  d0,d5                   ; per 8 samples
+.rests  lsl.l   #8,d4
+        move.l  d5,hs_vowelstep(a6)
+        lea     hs_vowelset(a6),a1
+        moveq   #14,d7
 BETWEEN macro
         move.w  \1(a4),d2
         move.w  \1+8(a4),d1
@@ -146,31 +126,117 @@ BETWEEN macro
         asr.l   d7,d1
         add.w   d2,d1
         endm
+.point  add.l   d5,d4
+        move.l  d4,d0
+        lsr.l   #8,d0
+        subq.l  #1,d0
+        bpl.s   .inside
+        moveq   #0,d0
+.inside move.l  d0,d1
+        lsr.l   d7,d1
+        lea     (a3,d1.l*8),a4
+        and.w   #$3fff,d0
         BETWEEN 0
         ext.l   d1
-        move.l  d1,hs_vowele(a6)
+        move.l  d1,(a1)+
         BETWEEN 2
         ext.l   d1
-        move.l  d1,hs_vowele+4(a6)
+        move.l  d1,(a1)+
         BETWEEN 4
         ext.l   d1
-        move.l  d1,hs_vowele+8(a6)
+        move.l  d1,(a1)+
         BETWEEN 6
-        mulu.w  hs_vowelamount(a6),d1
+        mulu.w  d6,d1
         lsr.l   #8,d1
-        move.w  d1,hs_vowelwet(a6)      ; 1024 = 1
+        move.l  d1,(a1)+                ; 1024 = 1
+        tst.l   d5
+        beq.s   .isset
+        subq.w  #8,d3
+        bhi.s   .point
+.isset  lea     hv_vowelleft(a2),a2
+.set    move.l  a2,-(sp)
+        movem.l (a2),d3-d5/a1-a2/a5
+        lea     hs_vowelset(a6),a3
+        lea     hs_scratch(a6),a0
+
+.part   move.w  hs_voweltodo(a6),d6
+        tst.l   hs_vowelstep(a6)
+        beq.s   .whole
+        cmp.w   #8,d6
+        bls.s   .whole
+        moveq   #8,d6
+.whole  sub.w   d6,hs_voweltodo(a6)
         lea     (a0,d6.w*2),a4
+        tst.w   hs_voweldry(a6)
+        beq.w   .wet
 
 ; Two instructions a line = one cycle of the 68060 (User's Manual, 10.1), a muls
 ; two: 29 cycles. Checked by tests/pairs.py; keep the order.
 ; cost table: vowel
 .vowel
-        move.w  hs_vowelwet(a6),d0
+        move.w  14(a3),d0
         sub.l   a5,d5
         muls.w  (a0),d0
-        asr.l   #4,d0                   ; 64 = 1, for a damping of 1/64
+        asr.l   #4,d0
         move.w  hs_voweldry(a6),d1
         muls.w  (a0)+,d1
+        add.l   d0,d3
+        add.l   d0,d4
+        add.l   d0,d4
+        add.l   d0,d5
+        move.l  d3,d2
+        asr.l   #6,d2
+        sub.l   d2,d3
+        asr.l   #3,d2
+        move.l  d4,d6
+        asr.l   #5,d6
+        sub.l   d6,d4
+        asr.l   #5,d6
+        add.l   d3,d1
+        move.l  d5,d7
+        muls.l  (a3),d2
+        asr.l   #5,d7
+        sub.l   d4,d1
+        sub.l   d7,d5
+        asr.l   #5,d7
+        muls.l  4(a3),d6
+        asr.l   #8,d2
+        add.l   d5,d1
+        asr.l   #4,d6
+        adda.l  d2,a1
+        muls.l  8(a3),d7
+        sub.l   a1,d3
+        adda.l  d6,a2
+        asr.l   #4,d7
+        asl.l   #4,d1
+        bvs.s   .clip
+.clipped
+        adda.l  d7,a5
+        swap    d1
+        move.w  d1,-2(a0)
+        sub.l   a2,d4
+        cmpa.l  a4,a0
+        bne.s   .vowel
+        bra.w   .ranpart
+
+; the shift took the sign with it: add up again, then 32767 or -32768
+.clip   move.w  -2(a0),d1
+        muls.w  hs_voweldry(a6),d1
+        add.l   d3,d1
+        add.l   a1,d1
+        sub.l   d4,d1
+        add.l   d5,d1
+        add.l   d1,d1
+        subx.l  d1,d1
+        eor.l   #$7fffffff,d1
+        bra.w   .clipped
+
+; The same with nothing of the dry sound, amount 255
+.wet
+        move.w  14(a3),d0
+        sub.l   a5,d5
+        muls.w  (a0)+,d0
+        asr.l   #4,d0                   ; 64 = 1, for a damping of 1/64
         add.l   d0,d3
         add.l   d0,d4
         add.l   d0,d4
@@ -183,32 +249,33 @@ BETWEEN macro
         asr.l   #5,d6                   ; second, 1/32
         sub.l   d6,d4
         asr.l   #5,d6
-        add.l   d3,d1
+        move.l  d3,d1
         move.l  d5,d7
-        muls.l  hs_vowele(a6),d2
+        muls.l  (a3),d2
         asr.l   #5,d7                   ; third, 1/32
         sub.l   d4,d1
         sub.l   d7,d5
         asr.l   #5,d7
-        muls.l  hs_vowele+4(a6),d6
+        muls.l  4(a3),d6
         asr.l   #8,d2
         add.l   d5,d1
         asr.l   #4,d6
         adda.l  d2,a1
-        muls.l  hs_vowele+8(a6),d7
+        muls.l  8(a3),d7
         sub.l   a1,d3
         adda.l  d6,a2
         asr.l   #4,d7
         asl.l   #4,d1                   ; the sample in the high word
-        bvs.s   .clip
-.clipped
+        bvs.s   .wetclip
+.wetclipped
         adda.l  d7,a5
         swap    d1
         move.w  d1,-2(a0)
         sub.l   a2,d4
         cmpa.l  a4,a0
-        bne.s   .vowel
-
+        bne.s   .wet
+.ranpart
+        lea     16(a3),a3
         tst.w   hs_voweltodo(a6)
         bne.w   .part
         movea.l (sp)+,a3
@@ -216,16 +283,15 @@ BETWEEN macro
         movem.l (sp)+,a2-a3/a5
         rts
 
-; the shift took the sign with it: add up again, then 32767 or -32768
-.clip   move.w  -2(a0),d1
-        muls.w  hs_voweldry(a6),d1
-        add.l   d3,d1
+; .clip without the dry sound
+.wetclip
+        move.l  d3,d1
         add.l   a1,d1
         sub.l   d4,d1
         add.l   d5,d1
         add.l   d1,d1
         subx.l  d1,d1
         eor.l   #$7fffffff,d1
-        bra.s   .clipped
+        bra.w   .wetclipped
 
         include "hy_vowel_tab.i"

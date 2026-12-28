@@ -1486,6 +1486,10 @@ describe.skipIf(!TOOLS)('Amiga hybrid core: sends and effects', () => {
     const second = throughEffects({ ...IMPULSE, patch: { delay2: 128 } }, DELAY2, { delay2: [255, 1, 64] }, 60);
     expect(heard(second.left)).toEqual(pairs([255 * 128, 6448])); // send 128 counts as 129 of 256; an echo is a multiple of 8
     expect(heard(second.right).slice(0, 7)).toEqual(pairs([128, 6448], [256, 1608], [384, 400]));
+    for (const [name, bit] of [['delay1', DELAY1], ['delay2', DELAY2]] as const) {
+      const at = (left: number, right: number) => throughEffects({ ...IMPULSE, patch: { [name]: 255 } }, bit, { [name]: [left, right, 128] });
+      expect(at(0, 0), `${name}: time 0 counts as 1`).toEqual(at(1, 1));
+    }
   });
 
   it('each effect sounds alone; switched off it takes no memory, runs no sample and the song sounds as without the send', () => {
@@ -1954,7 +1958,7 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
     for (const [at, value] of [[voices, 8], [detune, 101]]) expect(verdict(with8(at, value))).toBe('patch byte above its limit');
   });
 
-  it('rejects a delay that is on with a time of 0', () => {
+  it('takes a delay that is on with a time of 0, which the player counts as 1', () => {
     const delays = (switches: number, times: number[]) => {
       const f = good();
       f[0x19] = switches;
@@ -1962,7 +1966,7 @@ describe.skipIf(!existsSync('/usr/bin/cc'))('Amiga hybrid song validator', () =>
       return verdict(f);
     };
     expect([delays(1, [1, 1]), delays(2, [0, 0, 0, 0, 1, 1]), delays(0x1c, [])]).toEqual(['ok', 'ok', 'ok']);
-    expect([delays(1, [0, 1]), delays(1, [1, 0]), delays(2, [1, 1]), delays(3, [1, 1, 0, 0, 1, 0])]).toEqual(Array(4).fill('delay time is zero'));
+    expect([delays(1, [0, 1]), delays(1, [1, 0]), delays(2, [1, 1]), delays(3, [1, 1, 0, 0, 1, 0])]).toEqual(Array(4).fill('ok'));
   });
 
   it('takes 1 to 3 extra commands in format version 2, and in them only commands every column can hold', () => {

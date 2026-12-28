@@ -1475,7 +1475,8 @@ is not proven, and only the real 68060 (step 2) can show the time that is left.
   clips, and an echo is a multiple of 8 in 16 bits.
 - `hy_state` +124: samples counted per effect (4 longwords), +140: samples of
   the send loop. `hs_voices` moved to offset 1348. The core is 155 KB.
-- The validator rejects a delay that is switched on with a time of 0.
+- The validator takes a delay that is switched on with a time of 0: the core
+  counts 0 as 1 (since 2026-12-28; it was refused before).
 - **Fault of step 7 found and fixed:** a control slice whose length is not a
   multiple of 4 samples lost samples in the output stage, and one of 1 to 3
   samples wrote far too much. The core now carries 0 to 3 samples to the next
@@ -1484,8 +1485,8 @@ is not proven, and only the real 68060 (step 2) can show the time that is left.
 Open questions of step 8. The plan does not define these; the simplest rule was
 taken and the file format does not depend on them:
 
-1. A delay time of 0 that a song command sets counts as 1 (128 samples). In
-   the file it is an error.
+1. A delay time of 0 counts as 1 (128 samples), from the file and from a song
+   command.
 2. A delay time change is a jump, not a tape glide.
 3. Effect settings can act up to 3 samples before their tick.
 4. The sends are mono, taken after the voice's volume and before its pan, so an

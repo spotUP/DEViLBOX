@@ -808,7 +808,7 @@ describe('two people share one song', { timeout: 60_000 }, () => {
       await settle();
       await undo(creator);
       await settle();
-      expect(await both('delay2On', 'delay2Left')).toEqual([1, 1]);
+      expect(await both('delay2On', 'delay2Left')).toEqual([1, 0]);
     });
 
     const crossed: [string, [string, number], [string, number]][] = [

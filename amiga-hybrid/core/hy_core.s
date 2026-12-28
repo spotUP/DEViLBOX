@@ -430,12 +430,11 @@ ran_waveMorphPhase rs.l 1
 ran_waveSecond  rs.l    1
 hs_modulation   rs.l    SLICE+1         ; how far oscillator 2 bends the phase;
                                         ; the loops read one too many
-hs_vowele       rs.l    3               ; step 6, vowel filter
-hs_vowelat      rs.l    1
-hs_vowelstep    rs.l    1
-hs_vowelwet     rs.w    1
+                rs.l    4               ; free
+hs_vowelstep    rs.l    1               ; step 6, vowel filter
+                rs.w    1               ; free
 hs_voweldry     rs.w    1
-hs_vowelamount  rs.w    1
+                rs.w    1               ; free
 hs_voweltodo    rs.w    1
 ran_vowel       rs.l    1               ; samples through the vowel filter
 hs_mixstate     rs.b    0               ; step 9, see hy_mix.s
@@ -4378,8 +4377,16 @@ hy_mix_block:
         btst    #FL_FOUR,hs_flags+1(a6)
         bne.s   .postGainMono
         move.w  (a5),d3
-        cmp.w   2(a5),d3
+        move.w  2(a5),d4
+        cmp.w   d4,d3
         beq.s   .postGainCentre
+        tst.w   d4
+        beq.s   .postGainSide           ; the left side of a voice with two
+        tst.w   d3
+        bne.s   .postGain
+        move.w  d4,d3
+        addq.l  #4,a2
+        bra.s   .postGainSide
 
 ; cost table: postGain
 .postGain
@@ -4412,6 +4419,17 @@ hy_mix_block:
         add.l   d3,(a2)+                ; the other side
         cmpa.l  a4,a1
         bne.s   .postGainCentre
+        movea.l (sp)+,a2
+        bra.w   .send
+
+; the other side has gain 0: the loop of postGain without its half
+.postGainSide
+        move.w  (a1)+,d4
+        muls.w  d3,d4
+        add.l   d4,(a2)
+        addq.l  #8,a2
+        cmpa.l  a4,a1
+        bne.s   .postGainSide
         movea.l (sp)+,a2
         bra.w   .send
 

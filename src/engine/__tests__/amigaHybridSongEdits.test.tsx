@@ -111,8 +111,7 @@ describe('the song controls', () => {
       const top = def.options ? def.options[def.options.length - 1].value : hybridSongMax(blocks(), def);
       for (const [n, want] of [[0, def.options ? def.options[0].value : def.min], [1, top]] as const) {
         routeParameterToEngine(`amigaHybrid.${def.key}`, n);
-        // The player has no delay time 0 in a delay that is on.
-        await vi.waitFor(() => expect(value(def.key), `${def.key} at ${n}`).toBe(def.unit === 'delay' && n === 0 ? Math.max(value(def.key), 0) && 1 : want));
+        await vi.waitFor(() => expect(value(def.key), `${def.key} at ${n}`).toBe(want));
       }
     }
     expect(Buffer.from(useFormatStore.getState().uadeEditableFileData!).equals(Buffer.from(file())), 'play and save hold the same').toBe(true);
@@ -160,13 +159,13 @@ describe('the song controls', () => {
     expect([value('reverbSize'), value('chorusRate')]).toEqual([11, 22]);
   });
 
-  it('a delay with no time gets the shortest one when it is switched on', async () => {
+  it('a delay with time 0 keeps it when it is switched on: the player counts it as 1', async () => {
     await open(SONG);
     await set('delay1On', 0);
     await set('delay1Left', 0);
     expect(value('delay1Left')).toBe(0);
     await set('delay1On', 1);
-    expect([value('delay1On'), value('delay1Left')]).toEqual([1, 1]);
+    expect([value('delay1On'), value('delay1Left')]).toEqual([1, 0]);
   });
 
   it('another mix rate keeps the tempo, and the instruments show their times at it', async () => {

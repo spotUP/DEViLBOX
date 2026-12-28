@@ -497,10 +497,6 @@ export function hybridSongValue(blocks: HybridSongBlocks, def: HybridSongParam):
   return def.unit === 'tempo' ? tempoSwap(value, hybridSongPeriod(blocks)) : value;
 }
 
-/** The player counts a delay time of 0 as 1, and refuses 0 in a delay that is on: the effects with 1 there. `on`: byte 8 of the song settings. */
-export const withDelayTimes = (effects: number[], on: number): number[] =>
-  effects.map((time, at) => (((at < 2 && on & 1) || ((at === 4 || at === 5) && on & 2)) ? Math.max(1, time) : time));
-
 /** The tempo word of `song` for the mix rate of `next`: a tick keeps its time at another rate. */
 const tempoAtRateOf = (song: number[], next: number[]): number => Math.max(1, Math.round(
   ((song[TEMPO_AT] * 256 + song[TEMPO_AT + 1]) * hybridSongPeriod({ song })) / hybridSongPeriod({ song: next })));
@@ -526,7 +522,6 @@ export function mergeHybridSong(
     next.song[TEMPO_AT] = samples >> 8;
     next.song[TEMPO_AT + 1] = samples & 255;
   }
-  next.effects = withDelayTimes(next.effects, next.song[8]);
   return next;
 }
 
@@ -547,11 +542,11 @@ export function withHybridSongValue(blocks: HybridSongBlocks, def: HybridSongPar
   starts(DUCK_SOURCE, 27, HYBRID_DUCKING_START);
   starts(COMPRESSOR_RATIO, 20, HYBRID_COMPRESSOR_START);
   if (def.key === 'mixRate' && v !== blocks.song[1]) word(TEMPO_AT, tempoAtRateOf(blocks.song, next.song));
-  next.effects = withDelayTimes(next.effects, next.song[8]);
   return next;
 }
 
 /* The laws of the effects (amiga-hybrid/core/hy_core.s). */
+/** The player counts a delay time of 0 as 1. */
 export const hybridDelaySeconds = (byte: number, period: number): number => (128 * Math.max(1, byte)) / hybridMixRate(period);
 export const hybridReverbFeedback = (byte: number): number => (16384 + 62 * byte) / 32768;
 export const hybridReverbDamping = (byte: number): number => (103 * byte) / 32768;
