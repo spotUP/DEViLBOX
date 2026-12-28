@@ -21,7 +21,7 @@ afterEach(() => { closeNamedEffectPicker(); cleanup(); });
 
 const cell = (row: number) => useTrackerStore.getState().patterns[0].channels[0].rows[row];
 const cursorAt = (rowIndex: number, columnType: string): void =>
-  useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 0, rowIndex, columnType, noteColumnIndex: 0, digitIndex: 0 } }) as never);
+  useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 0, rowIndex, columnType, noteColumnIndex: 1, digitIndex: 0 } }) as never); // 0 is the knob column
 
 /** Opens the test song and returns a row of track 1 that holds no command. */
 async function open(): Promise<number> {
@@ -70,7 +70,7 @@ describe('NamedEffectPicker', () => {
     const row = await open();
     useTrackerStore.getState().setCell(0, row, { effTyp: 0x17, eff: 0, eff2: 0x0f });
     cursorAt(row, 'effTyp');
-    useCursorStore.setState((s) => ({ cursor: { ...s.cursor, noteColumnIndex: 1 } }));
+    useCursorStore.setState((s) => ({ cursor: { ...s.cursor, noteColumnIndex: 2 } }));
     expect(openNamedEffectPicker('v')).toBe(true);
     render(<NamedEffectPicker />);
     const search = screen.getByLabelText('Search commands and knobs');

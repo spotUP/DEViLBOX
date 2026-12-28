@@ -86,6 +86,22 @@ export interface ChannelMenuHandlers {
 /** Same cap as the header "+" button (PatternEditorCanvas showAddChannel). */
 export const MAX_CHANNELS = 16;
 
+/** Effect columns a channel written by name (Amiga Hybrid) can show: four commands per cell. */
+const NAMED_MAX_EFFECT_COLUMNS = 4;
+
+/** Whether the track header of this channel has the Effect Columns button: a track written by name (Amiga Hybrid). */
+export const hasEffectColumnsButton = (channel: ChannelData | undefined): boolean => channel?.channelMeta?.effectNotation === 'named';
+
+/** The Effect Columns choices of a channel, 1 to `max`: the submenu of the channel menu, and the menu of the track header button. */
+export function effectColumnChoices(channelIndex: number, channel: ChannelData | undefined, max = NAMED_MAX_EFFECT_COLUMNS): MenuItemType[] {
+  return [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => n <= max).map((n) => ({
+    id: `effectcols-${n}`,
+    label: n === 1 ? '1 Column' : `${n} Columns`,
+    checked: (channel?.channelMeta?.effectCols ?? 1) === n,
+    onClick: () => useTrackerStore.getState().setChannelEffectCols(channelIndex, n),
+  }));
+}
+
 const TRACKER_VIEW_ONLY = 'Works only in the tracker pattern view, not in this editor';
 
 export function useChannelMenuItems(
@@ -254,7 +270,7 @@ export function useChannelMenuItems(
     // Column counts the song format can store (caps.ui); a single-column format gets no submenu.
     const maxNoteCols = caps.ui?.noteColumns ?? 4;
     // A named channel (Amiga Hybrid) has four commands per cell.
-    const maxEffectCols = channel?.channelMeta?.effectNotation === 'named' ? 4 : caps.ui?.effectColumns ?? 8;
+    const maxEffectCols = channel?.channelMeta?.effectNotation === 'named' ? NAMED_MAX_EFFECT_COLUMNS : caps.ui?.effectColumns ?? 8;
     const buildSharedTail = (): MenuItemType[] => [
       { type: 'divider' },
       ...(maxNoteCols > 1 ? [{
@@ -268,16 +284,12 @@ export function useChannelMenuItems(
           onClick: () => useTrackerStore.getState().setChannelMeta(channelIndex, { noteCols: n }),
         })),
       }] : []),
-      ...(maxEffectCols > 1 ? [{
+      // An Amiga Hybrid track has this choice as a button of its track header (ChannelHeaderButtons): one entry point.
+      ...(maxEffectCols > 1 && !hasEffectColumnsButton(channel) ? [{
         id: 'effect-columns',
         label: 'Effect Columns',
         icon: <Columns size={14} />,
-        submenu: [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => n <= maxEffectCols).map((n) => ({
-          id: `effectcols-${n}`,
-          label: n === 1 ? '1 Column' : `${n} Columns`,
-          checked: (channel?.channelMeta?.effectCols ?? 1) === n,
-          onClick: () => useTrackerStore.getState().setChannelEffectCols(channelIndex, n),
-        })),
+        submenu: effectColumnChoices(channelIndex, channel, maxEffectCols),
       }] : []),
       ...(!isFormatMode && channelCount < MAX_CHANNELS ? [{
         id: 'add-channel',

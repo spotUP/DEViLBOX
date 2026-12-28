@@ -39,7 +39,7 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { useCollaborationStore, getCollabClient } from '@stores/useCollaborationStore';
 import { useBDAnimations } from '@hooks/tracker/useBDAnimations';
 import type { CursorPosition, BlockSelection } from '@typedefs';
-import { effectCellWidth } from '@/lib/tracker/effectNotation';
+import { effectCellWidth, gridEffectColumns } from '@/lib/tracker/effectNotation';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { formatColumnVisibility } from '@lib/formats/songCapabilities';
 import { td3FlagBlockWidth } from '@engine/td3Step';
@@ -214,7 +214,7 @@ export function usePatternEditor(pane?: PaneIndex) {
         widths.push(cw);
         currentX += cw;
       } else {
-        const effectCols = channel?.channelMeta?.effectCols ?? 1;
+        const effectCols = gridEffectColumns(channel?.channelMeta) ?? 1;
         const effectWidth = Math.round(effectCols * effectCellWidth(CHAR_WIDTH, channel?.channelMeta?.effectNotation) * zoomFactor);
         // Extra note columns: each adds note(34) + inst(20) + vol(20) + gaps(12) = 86px
         const extraNoteColWidth = Math.round((noteCols - 1) * (noteWidth + CHAR_WIDTH * 4 + 12));

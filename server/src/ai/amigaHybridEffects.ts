@@ -54,8 +54,9 @@ function numbers(params: readonly Row[], base: number): string {
 
 export const AMIGA_HYBRID_DOC = `# Amiga Hybrid pattern commands (.hyb)
 
-One command per cell. In set_cell and set_cells: effTyp = command, eff = first parameter byte, eff2 = second parameter byte.
-effTyp2 stays 0: there is no second effect column. "eff:eff2" is one 16-bit number, eff x 256 + eff2.
+Up to four commands per cell. In set_cell and set_cells: effTyp = command, eff = first parameter byte, eff2 = second parameter
+byte. Extra commands: effTyp3 with eff3 and eff4, effTyp5 with eff5 and eff6, effTyp7 with eff7 and eff8. effTyp2, effTyp4, effTyp6
+and effTyp8 stay 0. Commands 0x03, 0x09, 0x15 and 0x18 work only as the first one. "eff:eff2" is one 16-bit number, eff x 256 + eff2.
 
 Note 1 to 96, 97 is note off. Volume column 0x10 to 0x50 is volume 0 to 64; 0 is no volume.
 
@@ -70,6 +71,52 @@ refused by the player: the cell is not saved and the export names it.
 Commands 0x13 to 0x1A do on every tick what effects 1, 2, 3, 4, A, 5, 6 and E6 of ProTracker do. The pitch commands count in
 ProTracker periods and know notes 37 to 72 (C-1 to B-3 of ProTracker). Do not mix them with 0x01 to 0x04 on one note. Bit 2 of the
 song flags gives every note the exact pitch of the ProTracker period table, with Fine Tune in steps of 8 for its finetune.
+
+## Codes in the grid and in cell text
+
+The grid and the cell text of the MCP (\`effStr\`) write a cell as ProTracker writes an effect: one character for the command, then
+eff2 as two hex digits, or eff and eff2 as four where the command uses both. \`effHelp\` is the same cell in words. effTyp, eff and
+eff2 in set_cell stay the numbers above; the code is only how the cell is shown and typed. The table is \`HYBRID_CODE_ROWS\` in
+\`src/engine/amigahybrid/amigaHybridCommands.ts\`. A command that does what a ProTracker effect does has that effect's digit.
+Pattern loop is written E6x. A command number the format does not have is written \`?\`.
+
+- \`U\` Slide Up (0x01): four digits
+- \`L\` Slide Down (0x02): four digits
+- \`G\` Slide to Note (0x03): four digits
+- \`H\` Vibrato (0x04): four digits
+- \`0\` Arpeggio (0x05): four digits
+- \`V\` Volume Slide (0x06): four digits
+- \`8\` Pan (0x07): two digits
+- \`K\` Note Cut (0x08): two digits
+- \`W\` Note Delay (0x09): two digits
+- \`9\` Sample Offset (0x0A): four digits
+- \`B\` Jump to Order (0x0B): four digits
+- \`D\` Pattern Break (0x0C): two digits
+- \`F\` Ticks per Row (0x0D): two digits
+- \`T\` Samples per Tick (0x0E): four digits
+- \`S\` Set a Knob (0x10): four digits
+- \`Z\` Slide a Knob (0x11): four digits
+- \`Q\` Acid Note (0x12): two digits
+- \`1\` ProTracker Slide Up (0x13): two digits
+- \`2\` ProTracker Slide Down (0x14): two digits
+- \`3\` ProTracker Slide to Note (0x15): two digits
+- \`4\` ProTracker Vibrato (0x16): two digits
+- \`A\` ProTracker Volume Slide (0x17): two digits
+- \`5\` ProTracker Glide and Volume (0x18): two digits
+- \`6\` ProTracker Vibrato and Volume (0x19): two digits
+- \`E\` Pattern Loop (0x1A): two digits
+- \`O\` Step Sample Start (0x1B): four digits
+
+\`C\` is not a command of the file. Typed in an effect column with two digits (00 to 40), it empties that effect column and sets the
+volume of the row, as ProTracker's Cxx. The volume column shows it: C00 as 10, C40 as 50.
+
+The grid shows the knob codes S and Z of a track in a knob column of their own, left of the effect columns; the hover help
+gives the knob name and the value. That is the look only: in the file and in set_cell a knob command stays in the command place
+it has. A code typed in an effect column of a row with a knob code goes to the next free command place of the row.
+
+Accent and slide of an acid note are not written in the effect cell: they are the marks A and S of the flag columns (set_cell
+flag1 = 1 accent, flag2 = 2 slide), as on a DB303 track, and are saved as command 0x12. The marks take one of the four
+commands of the cell, the first free one; a row with more is not saved in full, and the export says so. \`Q\` shows only an acid note without a mark.
 
 ## From a ProTracker module
 

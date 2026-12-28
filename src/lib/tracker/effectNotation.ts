@@ -64,3 +64,11 @@ export function furnaceEffectTypeAfterDigit(effTyp: number, digitIndex: number, 
   const d = digit & 0xf;
   return digitIndex === 0 ? (d << 4) | (effTyp & 0x0f) : (effTyp & 0xf0) | d;
 }
+
+/**
+ * Command columns the grid draws for a channel: its effect columns (channelMeta.effectCols), and before them the knob
+ * column of a channel written by name (Amiga Hybrid, engine/amigahybrid hybridGridSlot). Layout, cursor and hit test read this.
+ */
+export function gridEffectColumns(meta: { effectNotation?: EffectNotation; effectCols?: number } | null | undefined): number | undefined {
+  return effectNotationOf(meta) === 'named' ? (meta?.effectCols ?? 1) + 1 : meta?.effectCols;
+}

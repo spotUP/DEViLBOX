@@ -9,7 +9,7 @@
  */
 
 import { MIX_COLUMNS, shownMixColumns } from '@/lib/tracker/mixColumns';
-import { effectNotationOf, effectTypeDigits, type EffectNotation } from '@/lib/tracker/effectNotation';
+import { effectNotationOf, effectTypeDigits, type EffectNotation, gridEffectColumns } from '@/lib/tracker/effectNotation';
 import { create } from 'zustand';
 import type { CursorPosition, BlockSelection } from '@typedefs';
 import { getTrackerReplayer, peekTrackerReplayer } from '@engine/TrackerReplayer';
@@ -117,7 +117,7 @@ type ChannelColumn = { type: CursorPosition['columnType']; nci: number };
 function maxColumnIndex(channel: { channelMeta?: { effectNotation?: EffectNotation; noteCols?: number; effectCols?: number } | null } | undefined, columnType: string): number {
   const meta = channel?.channelMeta;
   const effect = columnType === 'effTyp' || columnType === 'effParam' || columnType === 'effParam2';
-  return (effect && effectNotationOf(meta) === 'named' ? meta?.effectCols ?? 1 : meta?.noteCols ?? 1) - 1;
+  return (effect && effectNotationOf(meta) === 'named' ? gridEffectColumns(meta) ?? 1 : meta?.noteCols ?? 1) - 1;
 }
 
 /** An effect slot's type and parameter are one field: the parameter's index maps back to its type. */
@@ -175,7 +175,7 @@ type CursorPattern = Pattern;
 export function channelColumns(pattern: CursorPattern, channelIndex: number): ChannelColumn[] {
   const vis = effectiveColumnVisibility();
   const channel = pattern.channels[channelIndex];
-  const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, cursorSongCapabilities()?.ui ?? null);
+  const effectCols = formatEffectColumns(gridEffectColumns(channel?.channelMeta), cursorSongCapabilities()?.ui ?? null);
   const noteGroupCols: CursorPosition['columnType'][] = ['note'];
   if (vis.instrument) noteGroupCols.push('instrument');
   if (vis.volume) noteGroupCols.push('volume');

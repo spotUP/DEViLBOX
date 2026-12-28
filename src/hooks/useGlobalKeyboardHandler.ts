@@ -1047,7 +1047,7 @@ function initializeRegistry() {
       const { setCell } = useTrackerStore.getState();
       const col = cursor.columnType;
       const { patterns, currentPatternIndex } = useTrackerStore.getState();
-      const named = namedClearPatch(patterns[currentPatternIndex]?.channels[cursor.channelIndex], col, cursor.noteColumnIndex ?? 0);
+      const named = namedClearPatch(patterns[currentPatternIndex]?.channels[cursor.channelIndex], col, cursor.noteColumnIndex ?? 0, cursor.rowIndex);
       if (named) setCell(cursor.channelIndex, cursor.rowIndex, named);
       else if (col === 'note') setCell(cursor.channelIndex, cursor.rowIndex, { note: 0 });
       else if (col === 'instrument') setCell(cursor.channelIndex, cursor.rowIndex, { instrument: 0 });
@@ -1064,7 +1064,7 @@ function initializeRegistry() {
       const { setCell } = useTrackerStore.getState();
       const col = cursor.columnType;
       const { patterns, currentPatternIndex } = useTrackerStore.getState();
-      const named = namedClearPatch(patterns[currentPatternIndex]?.channels[cursor.channelIndex], col, cursor.noteColumnIndex ?? 0);
+      const named = namedClearPatch(patterns[currentPatternIndex]?.channels[cursor.channelIndex], col, cursor.noteColumnIndex ?? 0, cursor.rowIndex);
       if (named) setCell(cursor.channelIndex, cursor.rowIndex, named);
       else if (col === 'note') setCell(cursor.channelIndex, cursor.rowIndex, { note: 0 });
       else if (col === 'instrument') setCell(cursor.channelIndex, cursor.rowIndex, { instrument: 0 });

@@ -60,6 +60,7 @@ const PROTRACKER_VOLUME = [number('Up', 'p2High'), number('Down', 'p2Low')];
  * Every command: its number in the file, its code in the grid, its name and its values. The code is the ProTracker effect
  * where the command does what that effect does (0 1 2 3 4 5 6 8 9 A B D E6 F); the other commands have a letter of their own.
  * The grid text, the typed keys, the hover help and the MCP cell text all read this table (and HYBRID_KNOB_CODES below).
+ * C is no code here: a cell has its volume in a field of its own, and a typed C sets that one (hybridTypedColumn).
  */
 const COMMANDS: ReadonlyArray<[command: number, code: string, name: string, fields: HybridCommandField[]]> = [
   [0x01, 'U', 'Slide Up', [number('Step per Tick', 'p1p2')]],
@@ -305,6 +306,9 @@ export function hybridCodeText(command: number, p1: number, p2: number): string 
   return command === HYBRID_PATTERN_LOOP ? `E6${p2.toString(16).toUpperCase()}` : code + HEX(p2);
 }
 
+/** `value` with hex digit `d` typed at `digit` 0 (high) or 1 (low). */
+const withDigit = (value: number, digit: number, d: number): number => (digit === 0 ? (d << 4) | (value & 0x0f) : (value & 0xf0) | d);
+
 /**
  * The cell after `key` is typed in it: on the command (`effTyp`) a code of the table, on the first two digits (`effParam`)
  * or the last two (`effParam2`) a hex digit at `digit` 0 or 1. Null when the key says nothing there: no code of the table,
@@ -322,7 +326,7 @@ export function hybridTypedCode(
   }
   if (!command || !/^[0-9A-F]$/.test(k)) return null;
   const d = parseInt(k, 16);
-  const nibble = (v: number): number => (digit === 0 ? (d << 4) | (v & 0x0f) : (v & 0xf0) | d);
+  const nibble = (v: number): number => withDigit(v, digit, d);
   if (codeIsWide(command, p1, p2)) return column === 'effParam' ? { effTyp: command, eff: nibble(p1), eff2: p2 } : { effTyp: command, eff: p1, eff2: nibble(p2) };
   if (column === 'effParam2') return null;
   // E6x: the 6 is part of the code, the digit behind it is the value.
@@ -364,9 +368,15 @@ export function hybridColumnBytes(cell: FlagCell | undefined, column: number): [
 /** The grid text of effect column `column` of a cell, as hybridCodeText. */
 export const hybridColumnText = (cell: FlagCell | undefined, column: number): string => hybridCodeText(...hybridColumnBytes(cell, column));
 
+/** The volume field of a grid cell: this plus the volume 0 to 64; 0 is no volume. */
+const VOLUME_BASE = 0x10;
+
 /**
  * hybridTypedCode for effect column `effectColumn`: the fields to write, and whether the code now has four digits.
  * Null also for a first-column command typed in an extra column.
+ *
+ * C sets the volume as in ProTracker: it takes the place of the command in the column, as every typed code does, and the
+ * digits typed where no command stands go to the volume of the row, held to 64 (0x40). A row without a volume takes none.
  */
 export function hybridTypedColumn(
   cell: FlagCell, effectColumn: number, column: 'effTyp' | 'effParam' | 'effParam2', digit: number, key: string,
@@ -374,6 +384,11 @@ export function hybridTypedColumn(
   const fields = hybridColumnFields(effectColumn);
   if (!fields) return null;
   const [command, p1, p2] = hybridColumnBytes(cell, effectColumn);
+  const volume = cell.volume ?? 0;
+  if (column === 'effTyp' && key.toUpperCase() === 'C') return { patch: { ...hybridClearedColumn(effectColumn), volume: volume || VOLUME_BASE }, wide: false };
+  if (column === 'effParam' && !command && !p1 && volume >= VOLUME_BASE && /^[0-9a-f]$/i.test(key)) {
+    return { patch: { volume: VOLUME_BASE + Math.min(64, withDigit(volume - VOLUME_BASE, digit, parseInt(key, 16))) }, wide: false };
+  }
   const typed = hybridTypedCode({ effTyp: command, eff: p1, eff2: p2 }, column, digit, key);
   if (!typed || (effectColumn > 0 && HYBRID_FIRST_COLUMN_ONLY.has(typed.effTyp))) return null;
   return { patch: { [fields[0]]: typed.effTyp, [fields[1]]: typed.eff, [fields[2]]: typed.eff2 }, wide: hybridCodeText(typed.effTyp, typed.eff, typed.eff2).length > 3 };
@@ -385,9 +400,9 @@ export function hybridClearedColumn(column: number): FlagCell {
   return fields ? { [fields[0]]: 0, [fields[1]]: 0, [fields[2]]: 0 } : {};
 }
 
-/** Effect columns a track must show for this cell: 1, plus the extra commands it holds. */
+/** Effect columns a track must show for this cell, the knob column not counted: 1, or up to the last one that holds a command. */
 export const hybridColumnsOfCell = (cell: FlagCell): number =>
-  1 + Math.max(0, ...HYBRID_EXTRA_FIELDS.map(([command, p1], i) => (cell[command] || cell[p1] ? i + 1 : 0)));
+  Math.max(1, ...PLACES.map((_, k) => (hybridColumnBytes(cell, hybridGridSlot(cell, k + 1)).some(Boolean) ? k + 1 : 0)));
 
 /**
  * The effect column a further command can take: the first empty one, while the accent and slide marks keep a command of
@@ -400,7 +415,51 @@ export function hybridFreeColumn(cell: FlagCell): number {
   return empty.filter(Boolean).length > (acid ? 1 : 0) ? empty.indexOf(true) : -1;
 }
 
-type FlagCell = Partial<Record<Td3FlagKey | 'effTyp' | 'eff' | 'eff2' | (typeof HYBRID_EXTRA_FIELDS)[number][number] | (typeof UNUSED_FIELDS)[number], number>>;
+/**
+ * The knob column (owner 2026-12-27): the grid shows the knob codes of a track, Set a Knob (S) and Slide a Knob (Z), in a
+ * column of their own left of the effect columns, so the effect columns stay free for the ProTracker codes. Grid column 0
+ * is the knob column, 1 and up are the effect columns. This is the look only: a command stays in the place (0 to 3) the
+ * file has it in, and every reader of a grid column asks hybridGridSlot for that place.
+ */
+export const HYBRID_GRID_COLUMNS = HYBRID_MAX_COLUMNS + 1;
+const PLACES: readonly number[] = Array.from({ length: HYBRID_MAX_COLUMNS }, (_, place) => place);
+export const hybridIsKnob = (command: number): boolean => command === HYBRID_SET_PARAMETER || command === HYBRID_SLIDE_PARAMETER;
+
+/**
+ * The command place grid column `gridColumn` of this cell shows, -1 when the cell has none for it. Knob column: the first
+ * knob code, or on a row without one the place a new one takes (hybridFreeColumn). Effect column k: the k-th place that is
+ * not the one of the knob column, so a second knob code of a row is shown among the effects.
+ */
+export function hybridGridSlot(cell: FlagCell | undefined, gridColumn: number): number {
+  const knob = PLACES.find((place) => hybridIsKnob(hybridColumnBytes(cell, place)[0])) ?? -1;
+  if (gridColumn === 0) return knob >= 0 || !cell ? knob : hybridFreeColumn(cell);
+  return PLACES.filter((place) => place !== knob)[gridColumn - 1] ?? -1;
+}
+
+/**
+ * hybridTypedColumn for a grid column. The knob column takes knob codes only and the effect columns none, so a typed code
+ * never jumps to another column; a key typed beside a knob code goes to the next command place and the knob code stays.
+ * A text says why a key that means something cannot be taken (the caller shows it); null is a key that says nothing.
+ */
+export function hybridTypedGrid(
+  cell: FlagCell, gridColumn: number, column: 'effTyp' | 'effParam' | 'effParam2', digit: number, key: string,
+): ReturnType<typeof hybridTypedColumn> | string {
+  const slot = hybridGridSlot(cell, gridColumn);
+  if (slot < 0) return gridColumn === 0 && column !== 'effTyp' ? null : 'This row has no free command place: a row holds four commands.';
+  const typed = hybridTypedColumn(cell, slot, column, digit, key);
+  if (!typed) {
+    const first = column === 'effTyp' && slot > 0 ? hybridTypedCode({ effTyp: 0, eff: 0, eff2: 0 }, column, digit, key) : null;
+    return first && HYBRID_FIRST_COLUMN_ONLY.has(first.effTyp) ? 'The player reads this command from the first command place of a row only, and another command holds that place.' : null;
+  }
+  const after = { ...cell, ...typed.patch };
+  if (gridColumn === 0) {
+    if (hybridIsKnob(hybridColumnBytes(after, slot)[0])) return typed;
+    return column === 'effTyp' ? 'The knob column takes S (Set a Knob) and Z (Slide a Knob). Other codes go in the effect column.' : null;
+  }
+  return hybridGridSlot(after, gridColumn) === slot ? typed : 'S and Z are knob codes: type them in the knob column, left of the effect column.';
+}
+
+type FlagCell = Partial<Record<Td3FlagKey | 'volume' | 'effTyp' | 'eff' | 'eff2' | (typeof HYBRID_EXTRA_FIELDS)[number][number] | (typeof UNUSED_FIELDS)[number], number>>;
 
 /** The first command of the cell without a command, 0 for the one of every cell and from 1 the extra ones; -1: all four are taken. */
 const freeCommand = (cell: FlagCell): number =>
@@ -422,6 +481,23 @@ export function hybridAcidOfCell(cell: FlagCell): number | null {
   return acid && freeCommand(cell) < 0 ? null : acid;
 }
 
+/** What of this cell the player has no place for, in words; null when a file can hold the whole cell. */
+function misfit(cell: FlagCell): string | null {
+  if (TD3_FLAG_KEYS.some((k) => (cell[k] ?? 0) > TD3_FLAG_SLIDE)) return 'this track has the accent and slide marks only, no mute, hammer or tie';
+  if (hybridAcidOfCell(cell) === null) return 'a row holds four commands, and its accent and slide marks count as one';
+  if (HYBRID_EXTRA_FIELDS.some(([command]) => HYBRID_FIRST_COLUMN_ONLY.has(cell[command] ?? 0))) return 'the player reads this command from the first command place of a row only';
+  return UNUSED_FIELDS.some((f) => cell[f]) ? 'an Amiga Hybrid row has no such effect field' : null;
+}
+
+/**
+ * Why an edit cannot be kept: everything a row shows must have a place in the file, else it is lost at the save. The store
+ * asks this for every edit (layoutEditRefusal). An edit that leaves an old fault of the row (`was`) as it is, is not refused.
+ */
+export function hybridCellRefusal(cell: FlagCell, was?: FlagCell): string | null {
+  const reason = misfit(cell);
+  return reason && was && misfit(was) === reason ? null : reason;
+}
+
 /** How many extra commands per cell the file needs for this cell. */
 export function hybridExtrasOfCell(cell: FlagCell): number {
   const used = Math.max(0, ...HYBRID_EXTRA_FIELDS.map(([command, p1], i) => (cell[command] || cell[p1] ? i + 1 : 0)));
@@ -440,6 +516,18 @@ export function hybridCommandsOfCell(cell: FlagCell, extras: number): number[] |
     .map(([command, p1, p2]) => [cell[command] ?? 0, cell[p1] ?? 0, cell[command] || cell[p1] ? cell[p2] ?? 0 : 0]);
   if (acid) commands[freeCommand(cell)] = [HYBRID_ACID_NOTE, 0, acid];
   return commands.flatMap(([command, p1, p2], i) => (i ? [command, 0, p1, p2] : [command, p1, p2]));
+}
+
+/** The commands and marks of a cell that `fits` takes, each tried behind the ones before it: one that does not fit costs only itself. */
+export function hybridFittingCommands(cell: FlagCell, extras: number, fits: (commands: number[]) => boolean): number[] {
+  let kept: FlagCell = {}, commands = hybridCommandsOfCell(kept, extras) ?? [];
+  const parts: Array<ReadonlyArray<keyof FlagCell>> = [FIRST_FIELDS, ...HYBRID_EXTRA_FIELDS, ...TD3_FLAG_KEYS.map((k) => [k])];
+  for (const fields of parts) {
+    const more = { ...kept, ...Object.fromEntries(fields.map((f) => [f, cell[f] ?? 0])) };
+    const tried = hybridCommandsOfCell(more, extras);
+    if (tried && fits(tried)) { kept = more; commands = tried; }
+  }
+  return commands;
 }
 
 /** The words of the marks of a cell, for the hover help and the MCP cell text; '' without marks. */

@@ -8,7 +8,7 @@
  */
 
 import { isChannelVisible } from '@/lib/tracker/visibleChannels';
-import { effectCellWidth, type EffectNotation } from '@/lib/tracker/effectNotation';
+import { effectCellWidth, type EffectNotation, gridEffectColumns } from '@/lib/tracker/effectNotation';
 import { namedEffectTexts } from '@/lib/tracker/namedEffectColumn';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import type { Pattern } from '@/types';
@@ -104,7 +104,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
       rowNumbers: rn ? [...rn] : undefined,
       channels: p.channels.slice(0, nc).map((ch): ChannelSnapshot => ({
         id:         ch.id,
-        effectCols: formatEffectColumns(ch.channelMeta?.effectCols, capsRef.current?.ui ?? null),
+        effectCols: formatEffectColumns(gridEffectColumns(ch.channelMeta), capsRef.current?.ui ?? null),
         effectNotation: ch.channelMeta?.effectNotation,
         effectTexts: namedEffectTexts(ch),
         volumeHex: ch.channelMeta?.volumeHex,
@@ -148,7 +148,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   capsRef.current = caps;
   const showVolume = !caps || formatColumnVisibility({ volume: true, effect2: true, pan: true }, caps).volume;
   const effColsRef = useRef<readonly number[]>([]);
-  effColsRef.current = pattern?.channels.map((ch) => Math.min(2, formatEffectColumns(ch.channelMeta?.effectCols, caps?.ui ?? null))) ?? [];
+  effColsRef.current = pattern?.channels.map((ch) => Math.min(2, formatEffectColumns(gridEffectColumns(ch.channelMeta), caps?.ui ?? null))) ?? [];
   const showVolumeRef = useRef(showVolume);
   showVolumeRef.current = showVolume;
   const columnsKey = `${showVolume}:${effColsRef.current.join(',')}`;

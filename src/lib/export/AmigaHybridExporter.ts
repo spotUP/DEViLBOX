@@ -9,7 +9,7 @@ import {
   describeAmigaHybrid, encodeHybridCell, getAmigaHybridWasm, hybridFromMod, hybridModWarnings, HYBRID_MAX_EXTRAS, hybridCellSize, readHybridNames, withDoubledSamples, withHybridNames, withHybridPatches, withHybridShape,
   type AmigaHybridSong, type AmigaHybridWasmModule, type HybridShape,
 } from '@/lib/import/formats/amigaHybridWasm';
-import { HYBRID_EXTRA_FIELDS, hybridAcidOfCell, hybridCommandsOfCell, hybridExtrasOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_EXTRA_FIELDS, hybridAcidOfCell, hybridCommandsOfCell, hybridExtrasOfCell, hybridFittingCommands } from '@/engine/amigahybrid/amigaHybridCommands';
 import { hybridFileTitle } from '@/lib/import/formats/AmigaHybridParser';
 import { patchModuleByLayout } from './layoutPatch';
 import { exportSongToMOD } from './modExport';
@@ -58,8 +58,8 @@ function changedShape(m: AmigaHybridWasmModule, song: TrackerSong, file: AmigaHy
       const commands = hybridCommandsOfCell(cell, extras);
       const whole = commands && encoded(commands);
       if (!whole) refused++;
-      // A jump behind the end of a shorter order list, or more commands than a cell has: the first one stays when the player has it, the note always.
-      const saved = whole ?? encoded([cell.effTyp, cell.eff, cell.eff2 ?? 0]) ?? encoded([]);
+      // A jump behind the end of a shorter order list, or more commands than a cell has: the others, the marks and the note stay.
+      const saved = whole ?? encoded(hybridFittingCommands(cell, extras, (fitting) => encoded(fitting) !== null));
       if (saved) cells.set(saved, at);
     }
   });

@@ -40,7 +40,7 @@ describe('pattern row operations', () => {
     const len = a.length;
     const cell = (note: number) => ({ ...a.channels[0].rows[0], note });
     const clip: ClipboardData = { channels: 1, rows: 3, data: [[cell(1), cell(2), cell(3)]] };
-    const touched = pasteOverflowHelper([a, b], [0, 1], 0, { channelIndex: 0, rowIndex: len - 1, columnType: 'note' } as CursorPosition, clip, 0xFFFF);
+    const { touched } = pasteOverflowHelper([a, b], [0, 1], 0, { channelIndex: 0, rowIndex: len - 1, columnType: 'note' } as CursorPosition, clip, 0xFFFF);
     expect(touched).toEqual([0, 1]);
     expect(a.channels[0].rows[len - 1].note).toBe(1);
     expect(notes(b, 2)).toEqual([2, 3]);

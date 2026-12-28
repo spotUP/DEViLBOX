@@ -7,11 +7,11 @@
  */
 
 import React from 'react';
-import { Volume2, VolumeX, Headphones, ChevronLeft, Columns3 } from 'lucide-react';
+import { Volume2, VolumeX, Headphones, ChevronLeft, Columns, Columns3 } from 'lucide-react';
 import { useAutomationStore } from '@stores';
 import { useCursorStore } from '@stores/useCursorStore';
 import { CHANNEL_COLORS, type ChannelData } from '@typedefs/tracker';
-import type { MenuItemType } from '@components/common/ContextMenu';
+import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
 import { AutomationParameterPicker } from '@components/automation/AutomationParameterPicker';
 import {
   useChannelAutomationParams,
@@ -22,7 +22,7 @@ import { ChannelContextMenu } from './ChannelContextMenu';
 import { ChannelFxChip } from './ChannelFxChip';
 import { ChannelLaneReadout } from './ChannelLaneReadout';
 import { ChannelColorPicker } from './ChannelColorPicker';
-import type { ChannelMenuHandlers } from './useChannelMenuItems';
+import { effectColumnChoices, hasEffectColumnsButton, type ChannelMenuHandlers } from './useChannelMenuItems';
 import { CHANNEL_HEADER_BUTTON_CLASS, channelHeaderShowsAllButtons } from './channelHeaderFit';
 
 /** Names of CHANNEL_COLORS, same order. */
@@ -76,6 +76,7 @@ const OverflowMenu: React.FC<ChannelHeaderButtonsProps> = (p) => {
       })),
     },
   ];
+  if (hasEffectColumnsButton(p.channel)) extra.push({ id: 'effect-columns', label: 'Effect Columns', submenu: effectColumnChoices(p.channelIndex, p.channel) });
   if (p.automationChannelIndex !== null && params.length > 0) {
     extra.push({
       id: 'automation-lanes',
@@ -139,7 +140,8 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
       <ChannelFxChip channelIndex={p.channelIndex} />
     </>
   );
-  if (!channelHeaderShowsAllButtons(p.headerWidth, p.labelMinPx, p.automationChannelIndex !== null, focusIndex !== null)) {
+  const effectColumns = hasEffectColumnsButton(channel);
+  if (!channelHeaderShowsAllButtons(p.headerWidth, p.labelMinPx, p.automationChannelIndex !== null, focusIndex !== null, effectColumns)) {
     return (
       <>
         {lanes}
@@ -168,6 +170,16 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
         >
           <Columns3 size={12} />
         </button>
+      )}
+      {effectColumns && (
+        <DropdownButton
+          items={() => effectColumnChoices(p.channelIndex, channel)}
+          dataUi="button"
+          title="Effect Columns"
+          className={`${CHANNEL_HEADER_BUTTON_CLASS} ${IDLE}`}
+        >
+          <Columns size={12} />
+        </DropdownButton>
       )}
       <ChannelContextMenu
         channelIndex={p.channelIndex}

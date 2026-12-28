@@ -34,7 +34,7 @@ import { useEffectCellHover } from './useEffectCellHover';
 import { sunVoxDescribeCell } from '@/lib/song/sunvoxEffectDescription';
 import { sunVoxPatternEdges, sunVoxRowNumbers } from '@/lib/song/sunvoxTimeline';
 import { proTracker4DescribeCell, proTracker4SubEffects } from '@/lib/song/protracker4EffectDescription';
-import { effectCellWidth } from '@/lib/tracker/effectNotation';
+import { effectCellWidth, gridEffectColumns } from '@/lib/tracker/effectNotation';
 import { namedEffectTexts, namedEffectDescription } from '@/lib/tracker/namedEffectColumn';
 import { openNamedEffectPicker } from './namedEffectPickerStore';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
@@ -626,7 +626,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const [isDragging, setIsDragging] = useState(false);
   const effectColumnsAtCursorOnly = useSettingsStore(s => s.effectColumnsAtCursorOnly);
   const foldEffects = !isFormatMode && effectColumnsAtCursorOnly && !!pattern
-    && foldsEffectColumns(pattern.channels.map(c => formatEffectColumns(c.channelMeta?.effectCols, activeSongCapabilities().ui)));
+    && foldsEffectColumns(pattern.channels.map(c => formatEffectColumns(gridEffectColumns(c.channelMeta), activeSongCapabilities().ui)));
   // The columns stay put while the pointer is down, so a press or a drag selects what is under it; they slide on release.
   const openChannelRef = useRef(activeChannelIndex);
   if (!isDragging) openChannelRef.current = activeChannelIndex;
@@ -718,7 +718,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom;
       }
     };
-    const totals = pattern.channels.map(c => formatEffectColumns(c.channelMeta?.effectCols, activeSongCapabilities().ui));
+    const totals = pattern.channels.map(c => formatEffectColumns(gridEffectColumns(c.channelMeta), activeSongCapabilities().ui));
     const drawn = foldEffects ? shownEffectColumns(totals, openChannel) : undefined;
     const minWidths = (drawn ?? totals).map((cols, ch) => widthOf(ch, cols));
     const scaleWidths = foldEffects
@@ -955,7 +955,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const hasAcid = !!(vis.flag1 || vis.flag2 || vis.flag3 || vis.flag4);
     const hasProb = vis.probability;
     const hasOrn = cell?.ornament !== undefined;
-    const channelEffectCols = drawnEffectCols?.[channelIndex] ?? formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
+    const channelEffectCols = drawnEffectCols?.[channelIndex] ?? formatEffectColumns(gridEffectColumns(channel?.channelMeta), activeSongCapabilities().ui);
     const laneEffectCols = shownLaneEffectColumns(channel?.laneEffectCols, channelEffectCols);
     const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
     // For multi-note cols: each group = note+inst+vol+gaps
@@ -1909,7 +1909,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           ownRows: ch.ownRows,
           patternEdges: sunVoxPatternEdges(ch.channelMeta?.sunvoxSource, p.length),
           rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
-          effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
+          effectCols: formatEffectColumns(gridEffectColumns(ch.channelMeta), activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
           effectTexts: namedEffectTexts(ch),
           noteCols: ch.channelMeta?.noteCols,
@@ -2801,7 +2801,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 ownRows: ch.ownRows,
                 patternEdges: sunVoxPatternEdges(ch.channelMeta?.sunvoxSource, p.length),
           rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
-                effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
+                effectCols: formatEffectColumns(gridEffectColumns(ch.channelMeta), activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,
                 effectTexts: namedEffectTexts(ch),
                 noteCols: ch.channelMeta?.noteCols,

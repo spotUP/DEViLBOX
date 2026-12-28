@@ -23,7 +23,7 @@ export function clearFieldAtCursor(): void {
   const nci = cursor.noteColumnIndex ?? 0;
   const { patterns, currentPatternIndex } = useTrackerStore.getState();
   // A named channel (Amiga Hybrid): the whole command of the effect column the cursor is in.
-  const named = namedClearPatch(patterns[currentPatternIndex]?.channels[ch], cursor.columnType, nci);
+  const named = namedClearPatch(patterns[currentPatternIndex]?.channels[ch], cursor.columnType, nci, row);
   if (named) setCell(ch, row, named);
   else switch (cursor.columnType) {
     case 'note': setCell(ch, row, columnPatchAt(ch, row, nci, { note: 0, instrument: 0 })); break;

@@ -13,6 +13,7 @@ import {
 } from '@/engine/amigahybrid/amigaHybridCommands';
 import { NAMED_EFFECT_CHARS, effectCellChars, emptyEffectText } from '@/lib/tracker/effectNotation';
 import { namedEffectDescription, namedEffectHelp, namedEffectTexts } from '@/lib/tracker/namedEffectColumn';
+import { hybridIsKnob } from '@/engine/amigahybrid/amigaHybridCommands';
 
 const DIR = 'public/data/songs/amiga-hybrid';
 const PATCH = { kind: 1 as const, period: 124 };
@@ -108,14 +109,19 @@ describe('the songs of the folder', () => {
           expect(channel.channelMeta?.effectCols).toBe(1);
           const texts = namedEffectTexts(channel)!;
           channel.rows.forEach((cell, row) => {
-            expect(texts[row].length).toBeLessThanOrEqual(NAMED_EFFECT_CHARS);
-            if (!cell.effTyp) { expect(texts[row]).toBe(''); return; }
+            // The knob column, then the one effect column: a row shows its command in one of them.
+            const shown = texts.map((column) => column[row]);
+            expect(shown).toHaveLength(2);
+            shown.forEach((text) => expect(text.length).toBeLessThanOrEqual(NAMED_EFFECT_CHARS));
+            if (!cell.effTyp) { expect(shown.join('')).toBe(''); return; }
+            const knob = hybridIsKnob(cell.effTyp);
+            expect(shown.map(Boolean)).toEqual([knob, !knob]);
             commands++;
             const full = namedEffectHelp(channel, row, song.instruments);
             expect(full).not.toBe('');
             expect(full).not.toMatch(/^Unknown Command/); // the songs of the folder hold commands of the player only
             if (/Unknown Knob/.test(full)) unknown++;
-            expect(namedEffectDescription(channel, row)?.name).toBeTruthy();
+            expect(namedEffectDescription(channel, row, 'effTyp', knob ? 0 : 1)?.name).toBeTruthy();
           });
         }
       }

@@ -8,9 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import { songBuffer } from '@/engine/__tests__/workletHarness';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
-import { HYBRID_CODE_ROWS, hybridAcidOfBytes, hybridAcidOfCell, hybridCommandsOfCell, hybridAcidWords, hybridCodeText, hybridTypedCode } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_CODE_ROWS, hybridAcidOfBytes, hybridAcidOfCell, hybridCommandsOfCell, hybridAcidWords, hybridClearedColumn, hybridCodeText, hybridIsKnob, hybridTypedCode, hybridTypedGrid } from '@/engine/amigahybrid/amigaHybridCommands';
 import { hasTd3FlagColumns, td3StepFlags } from '@/engine/td3Step';
-import { namedEffectDescription, namedEffectHelp, namedEffectText } from '@/lib/tracker/namedEffectColumn';
+import { namedEffectDescription, namedEffectHelp, namedEffectText, namedEffectTexts } from '@/lib/tracker/namedEffectColumn';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
 import { computeCaretRect } from '@/lib/tracker/caretGeometry';
 
@@ -24,6 +24,15 @@ function typeText(text: string): Triple | null {
     cell = cell && hybridTypedCode(cell, i < 2 ? 'effParam' : 'effParam2', i % 2, digit);
   });
   return cell;
+}
+
+/** Types `text` in grid column `column` of `cell` through the function the pattern editor calls for each key. */
+function typeInGrid(cell: Parameters<typeof hybridTypedGrid>[0], column: number, text: string): Parameters<typeof hybridTypedGrid>[0] {
+  return [...text].reduce((now, key, i) => {
+    const typed = i === 0 ? hybridTypedGrid(now, column, 'effTyp', 0, key) : hybridTypedGrid(now, column, i < 3 ? 'effParam' : 'effParam2', (i - 1) % 2, key);
+    if (!typed || typeof typed === 'string') throw new Error(`${text}: key ${key} refused in grid column ${column}: ${typed}`);
+    return { ...now, ...typed.patch };
+  }, cell);
 }
 
 describe('the code of a command', () => {
@@ -131,6 +140,7 @@ describe('the songs of the folder', () => {
       const used = new Set<string>();
       song.patterns.forEach((pattern, p) => pattern.channels.forEach((channel, c) => {
         expect(hasTd3FlagColumns(channel.rows[0])).toBe(true); // the marks are drawn on every track
+        const texts = namedEffectTexts(channel)!;
         channel.rows.forEach((cell, r) => {
           const at = layout.getCellFileOffset!(p, r, c);
           const stored = file.slice(at, at + layout.bytesPerCell);
@@ -151,7 +161,12 @@ describe('the songs of the folder', () => {
           used.add(text[0]);
           expect(text).toMatch(/^[0-9A-Z][0-9A-F]{2}([0-9A-F]{2})?$/); // a command of the table, never "?"
           expect(typeText(text), `${name} ${p}:${r}:${c} ${text}`).toEqual({ effTyp: cell.effTyp, eff: cell.eff, eff2: cell.eff2 });
-          expect(namedEffectDescription(channel, r)?.command).toBe(text);
+          // Column 0 of the grid is the knob column, column 1 the effect column: the code stands in one of them, and there the
+          // hover names it and the keys of the editor give the cell of the song back, volume and marks included.
+          const column = hybridIsKnob(cell.effTyp) ? 0 : 1;
+          expect(texts.map((t) => t[r])).toEqual(column === 0 ? [text, ''] : ['', text]);
+          expect(namedEffectDescription(channel, r, 'effTyp', column)?.command).toBe(text);
+          expect(typeInGrid({ ...cell, ...hybridClearedColumn(0) }, column, text), `${name} ${p}:${r}:${c} ${text} in the grid`).toEqual(cell);
         });
       }));
       console.info(`[hybrid codes] ${name}: codes used ${[...used].sort().join(' ') || 'none'}`);

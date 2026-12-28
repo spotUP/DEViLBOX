@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { HYBRID_CODE_ROWS } from '@/engine/amigahybrid/amigaHybridCommands';
 import { AMIGA_HYBRID_COMMANDS, AMIGA_HYBRID_DOC, AMIGA_HYBRID_TOPIC } from '../../../server/src/ai/amigaHybridEffects';
 
 const read = (p: string): string => readFileSync(resolve(__dirname, '../../..', p), 'utf8');
@@ -16,6 +17,8 @@ describe('Amiga Hybrid command help topic', () => {
   });
   it('docs file equals the single source, and both servers serve the topic', () => {
     expect(read('docs/formats/amiga-hybrid-effects.md')).toBe(AMIGA_HYBRID_DOC);
+    // The code list of the text is the table the grid uses.
+    for (const { code, name, command } of HYBRID_CODE_ROWS) expect(AMIGA_HYBRID_DOC).toContain(`- \`${code}\` ${name} (0x${command.toString(16).toUpperCase().padStart(2, '0')}): `);
     for (const server of ['server/src/mcp/mcpServer.ts', 'server/src/ai/freeToolset.ts']) {
       expect(read(server)).toContain('p.topic === AMIGA_HYBRID_TOPIC'.replace('p.', server.includes('mcp') ? 'p.' : 'args?.'));
     }

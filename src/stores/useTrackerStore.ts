@@ -42,7 +42,7 @@ import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
 import { hybridRenderingKey } from '@/engine/amigahybrid/amigaHybridParams';
-import { HYBRID_MAX_COLUMNS, hybridColumnsOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
+import { HYBRID_MAX_COLUMNS, hybridCellRefusal, hybridColumnsOfCell } from '@/engine/amigahybrid/amigaHybridCommands';
 import { modulatorsOf, writeModulators } from './instrumentModulators';
 import { noteVoiceKindError } from '@/engine/furnace-dispatch/noteVoiceKindGuard';
 import { useProjectStore } from './useProjectStore';
@@ -491,6 +491,22 @@ function cosoRefusesNote(cellUpdate: Partial<TrackerCell>): boolean {
   return true;
 }
 
+const isHybridTrack = (channel: ChannelData | undefined): boolean => channel?.channelMeta?.effectNotation === 'named';
+
+/** An Amiga Hybrid track shows every effect column its cells use, also one that a paste or a script fills. */
+function showHybridColumns(patternIndex: number): void {
+  useTrackerStore.getState().patterns[patternIndex]?.channels.forEach((channel, ch) => {
+    if (!isHybridTrack(channel)) return;
+    const used = channel.rows.reduce((most, cell) => Math.max(most, hybridColumnsOfCell(cell)), 1);
+    if (used > (channel.channelMeta?.effectCols ?? 1)) useTrackerStore.getState().setChannelEffectCols(ch, used);
+  });
+}
+
+/** Tells the user that a paste had more commands for a row than the row has room for. */
+function noticeLostCommands(lost: number): void {
+  if (lost) notify.warning(`${lost} command${lost === 1 ? ' was' : 's were'} not pasted: a row holds four commands (accent and slide marks count as one), and some commands work in the first command place only.`);
+}
+
 /**
  * A byte-exact grid (CustomMade, Ron Klaren: the layout's effectPatches; Riff Raff, Howie Davies, SPL, Beathoven: their exporter) can only change bytes the stream already holds.
  * The reason an edit has no byte to write (it would change the stream length), or null when it can be written.
@@ -505,6 +521,8 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   // Riff Raff, Howie Davies, Sound Programming Language, Beathoven: their exporter decides, on the grid as it would be after the edit.
   const patterns = useTrackerStore.getState().patterns;
   const stored = patterns[pattern]?.channels[channel]?.rows[row];
+  const noHybridPlace = isHybridTrack(patterns[pattern]?.channels[channel]) ? hybridCellRefusal(cell, was ?? stored) : null;
+  if (noHybridPlace) return noHybridPlace;
   const noA2mForm = a2mCellRefusal(fmt.adplugFileData, cell, was ?? stored);
   if (noA2mForm) return noA2mForm;
   const noPlace = emptyRowRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell.note ?? 0, (was ?? stored)?.note ?? 0);
@@ -600,7 +618,7 @@ function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
       if (streamRefusal) { streamRefused.push({ ch, row }); streamReason ??= streamRefusal; }
     });
   });
-  if (!refused.length && !limited.length && !streamRefused.length) return;
+  if (!refused.length && !limited.length && !streamRefused.length) { showHybridColumns(patternIndex); return; }
   useTrackerStore.setState((state) => {
     for (const { ch, row } of refused) {
       const old = before.channels[ch].rows[row];
@@ -611,6 +629,7 @@ function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
     for (const { ch, row, fix } of limited) Object.assign(state.patterns[patternIndex].channels[ch].rows[row], fix);
     for (const { ch, row } of streamRefused) state.patterns[patternIndex].channels[ch].rows[row] = { ...before.channels[ch].rows[row] };
   });
+  showHybridColumns(patternIndex);
   if (streamReason) notify.warning(refusalNotice(streamReason, streamRefused.length));
   if (refused.length) notify.warning(`${firstError} ${refused.length} note${refused.length === 1 ? ' was' : 's were'} not written.`);
   if (limitReason) notify.warning(`${limitReason}. ${limitRefusedCount} cell${limitRefusedCount === 1 ? ' was' : 's were'} not fully written.`);
@@ -1387,14 +1406,16 @@ function planMaskedPaste(columns: TrackerCell[][], carried: InstrumentConfig[] |
 /** One paste into the current pattern as one undo step; the instruments of the copied cells come along. */
 function pasteEdit(
   type: ActionType, label: string, columns: TrackerCell[][], carried: InstrumentConfig[] | undefined,
-  edit: (pattern: Pattern, columns: TrackerCell[][], pasteMask: number) => void,
+  edit: (pattern: Pattern, columns: TrackerCell[][], pasteMask: number) => number | void,
 ): void {
   const patternIndex = useTrackerStore.getState().currentPatternIndex;
   const beforePattern = useTrackerStore.getState().patterns[patternIndex];
   const plan = planMaskedPaste(columns, carried);
-  useTrackerStore.setState((state) => { edit(state.patterns[patternIndex], plan.columns, useEditorStore.getState().pasteMask); });
+  let lost = 0;
+  useTrackerStore.setState((state) => { lost = edit(state.patterns[patternIndex], plan.columns, useEditorStore.getState().pasteMask) ?? 0; });
   addPastedInstruments(plan.changes); // before the check: it reads the instrument of each note
   plan.done();
+  noticeLostCommands(lost);
   refuseUnstorableCells(patternIndex, beforePattern);
   const after = useTrackerStore.getState().patterns[patternIndex];
   // Notes cut off at the pattern end, not written by a mix paste or refused bring no instrument.
@@ -1470,6 +1491,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         setCellInPattern(state.patterns[patternIndex], channelIndex, rowIndex, cellUpdate);
       });
+      showHybridColumns(patternIndex);
       pushEditAction('EDIT_CELL', 'Edit cell', patternIndex, beforePattern, get().patterns[patternIndex]);
       // Apply the edit to a Furnace song: its native data, and the sequencer while it runs
       syncFurnaceCell(channelIndex, patternIndex, rowIndex, cellUpdate);
@@ -1740,7 +1762,7 @@ export const useTrackerStore = create<TrackerStore>()(
       const { cursor, selection } = useCursorStore.getState();
       const taken = withInstruments(copySelectionHelper(get().patterns[get().currentPatternIndex], selection, cursor));
       pasteEdit('SWAP_SELECTION', 'Swap selection', clip.data, clip.instruments, (pattern, data, mask) => {
-        swapSelectionHelper(pattern, selection, cursor, { ...clip, data }, mask);
+        return swapSelectionHelper(pattern, selection, cursor, { ...clip, data }, mask);
       });
       set((state) => { state.clipboard = taken; });
     },
@@ -1751,9 +1773,11 @@ export const useTrackerStore = create<TrackerStore>()(
       const cursor = useCursorStore.getState().cursor;
       const plan = planMaskedPaste(clip.data, clip.instruments);
       const chosen = useInstrumentStore.getState().currentInstrumentId;
+      let lost = 0;
       get().multiPatternEdit('Paste overflow', (song) => {
-        pasteOverflowHelper(song.patterns, song.patternOrder, get().currentPositionIndex, cursor, { ...clip, data: plan.columns }, useEditorStore.getState().pasteMask);
+        ({ lost } = pasteOverflowHelper(song.patterns, song.patternOrder, get().currentPositionIndex, cursor, { ...clip, data: plan.columns }, useEditorStore.getState().pasteMask));
       }, plan.changes);
+      noticeLostCommands(lost);
       if (chosen !== null && useInstrumentStore.getState().getInstrument(chosen)) useInstrumentStore.getState().setCurrentInstrument(chosen);
       plan.done();
     },
@@ -1764,9 +1788,11 @@ export const useTrackerStore = create<TrackerStore>()(
       const patternIndex = get().currentPatternIndex;
       const beforePattern = get().patterns[patternIndex];
       const clip = mptToClipboard(mpt);
+      let lost = 0;
       set((state) => {
-        pasteHelper(state.patterns[state.currentPatternIndex], useCursorStore.getState().cursor, clip, useEditorStore.getState().pasteMask);
+        lost = pasteHelper(state.patterns[state.currentPatternIndex], useCursorStore.getState().cursor, clip, useEditorStore.getState().pasteMask);
       });
+      noticeLostCommands(lost);
       refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE', 'Paste OpenMPT clipboard', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
@@ -1788,13 +1814,15 @@ export const useTrackerStore = create<TrackerStore>()(
       if (!get().clipboard) return;
       const patternIndex = get().currentPatternIndex;
       const beforePattern = get().patterns[patternIndex];
+      let lost = 0;
       set((state) => {
         if (!state.clipboard) return;
         const pattern = state.patterns[state.currentPatternIndex];
         const cursor = useCursorStore.getState().cursor;
         const clip = clipboardWithInstrument(state.clipboard, instrumentId);
-        (mix ? pasteMixHelper : pasteHelper)(pattern, cursor, clip, useEditorStore.getState().pasteMask);
+        lost = (mix ? pasteMixHelper : pasteHelper)(pattern, cursor, clip, useEditorStore.getState().pasteMask);
       });
+      noticeLostCommands(lost);
       refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE', mix ? 'Paste with instrument (background)' : 'Paste with instrument', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);

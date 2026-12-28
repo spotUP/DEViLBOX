@@ -13,7 +13,7 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { ReadOnlyPatternCanvas } from '@components/tracker/ReadOnlyPatternCanvas';
 import { Users, Lock } from 'lucide-react';
-import { effectCellWidth } from '@/lib/tracker/effectNotation';
+import { effectCellWidth, gridEffectColumns } from '@/lib/tracker/effectNotation';
 import { useSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatColumnVisibility, formatEffectColumns } from '@/lib/formats/songCapabilities';
 import { td3FlagBlockWidth } from '@engine/td3Step';
@@ -67,7 +67,7 @@ export const RemotePatternView: React.FC = () => {
         widths.push(w);
         total += w;
       } else {
-        const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, caps.ui);
+        const effectCols = formatEffectColumns(gridEffectColumns(channel?.channelMeta), caps.ui);
         const effectWidth = effectCols * effectCellWidth(CHAR_WIDTH, channel?.channelMeta?.effectNotation);
         const paramWidth = (showVolume ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4) + effectWidth
           + CHAR_WIDTH * ((channel?.channelMeta?.instrumentDigits ?? 2) - 2)

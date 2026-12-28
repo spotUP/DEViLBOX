@@ -11,7 +11,7 @@
  * in every kind reads "Unknown Knob <number>" in the hover help.
  * shortcut: the kind is not carried over from the pattern played before, upgrade when songs set knobs before naming an instrument.
  */
-import { hybridAcidWords, hybridCellText, hybridClearedColumn, hybridColumnBytes, hybridColumnText, hybridCommandWords, HYBRID_MAX_COLUMNS, type HybridCommandWords, type HybridTrackPatch } from '@/engine/amigahybrid/amigaHybridCommands';
+import { hybridAcidWords, hybridCellText, hybridClearedColumn, hybridColumnBytes, hybridColumnText, hybridCommandWords, hybridGridSlot, HYBRID_GRID_COLUMNS, HYBRID_MAX_COLUMNS, type HybridCommandWords, type HybridTrackPatch } from '@/engine/amigahybrid/amigaHybridCommands';
 import type { AmigaHybridConfig } from '@/engine/amigahybrid/amigaHybridParams';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 
@@ -34,15 +34,16 @@ export function namedTrackPatch(channel: NamedChannel, row: number, instruments:
   return { period };
 }
 
-/** The command of effect column `column` of a row in words; null for an empty cell or a channel that is not written by name. */
+/** The command of command place `column` (0 to 3, as the file has it) of a row in words; null for an empty cell or a channel that is not written by name. */
 export function namedEffectWords(channel: NamedChannel | undefined, row: number, instruments: Instruments = storeInstruments(), column = 0): HybridCommandWords | null {
   const cell = channel?.rows[row];
   if (!channel || !cell || channel.channelMeta?.effectNotation !== 'named') return null;
   return hybridCommandWords(...hybridColumnBytes(cell, column), namedTrackPatch(channel, row, instruments));
 }
 
-/** Effect columns a named channel shows: its own count, held to what a cell of the format has. */
-export const namedEffectColumns = (channel: NamedChannel): number => Math.max(1, Math.min(HYBRID_MAX_COLUMNS, channel.channelMeta?.effectCols ?? 1));
+/** Grid columns a named channel shows: the knob column, then its effect columns, held to what a cell of the format has (hybridGridSlot). */
+export const namedEffectColumns = (channel: NamedChannel): number => 1 + Math.max(1, Math.min(HYBRID_MAX_COLUMNS, channel.channelMeta?.effectCols ?? 1));
+const GRID_COLUMNS = Array.from({ length: HYBRID_GRID_COLUMNS }, (_, column) => column);
 const COLUMNS = Array.from({ length: HYBRID_MAX_COLUMNS }, (_, column) => column);
 
 const isNamed = (channel: NamedChannel | undefined): channel is NamedChannel => channel?.channelMeta?.effectNotation === 'named';
@@ -59,25 +60,26 @@ export function namedEffectHelp(channel: NamedChannel | undefined, row: number, 
   return [...COLUMNS.map((column) => hybridCellText(namedEffectWords(channel, row, instruments, column), Infinity)), hybridAcidWords(channel.rows[row])].filter(Boolean).join(', ');
 }
 
-/** The fields that empty the command under the cursor of a named channel (`column` = its effect column); null for another notation or column. */
-export function namedClearPatch(channel: NamedChannel | undefined, columnType: string, column: number): ReturnType<typeof hybridClearedColumn> | null {
-  return isNamed(channel) && (columnType === 'effTyp' || columnType === 'effParam' || columnType === 'effParam2') ? hybridClearedColumn(column) : null;
+/** The fields that empty the command under the cursor of a named channel (`column` = its grid column in `row`); null for another notation or column. */
+export function namedClearPatch(channel: NamedChannel | undefined, columnType: string, column: number, row: number): ReturnType<typeof hybridClearedColumn> | null {
+  return isNamed(channel) && (columnType === 'effTyp' || columnType === 'effParam' || columnType === 'effParam2') ? hybridClearedColumn(hybridGridSlot(channel.rows[row], column)) : null;
 }
 
-/** The grid text of every effect column, [column][row] ('' = empty); undefined for a channel of another notation. */
+/** The grid text of every grid column, the knob column first, [column][row] ('' = empty); undefined for a channel of another notation. */
 export function namedEffectTexts(channel: NamedChannel): string[][] | undefined {
-  return isNamed(channel) ? COLUMNS.slice(0, namedEffectColumns(channel)).map((column) => channel.rows.map((cell) => codeOf(cell, column))) : undefined;
+  return isNamed(channel) ? GRID_COLUMNS.slice(0, namedEffectColumns(channel)).map((column) => channel.rows.map((cell) => codeOf(cell, hybridGridSlot(cell, column)))) : undefined;
 }
 
-/** Hover help of a named cell: the words of its command, or on a flag column (`columnType` flag1 to flag4) of its acid marks. */
+/** Hover help of a named cell (`column` = its grid column): the words of its command, the knob name and value in the knob column, or on a flag column (`columnType` flag1 to flag4) of its acid marks. */
 export function namedEffectDescription(channel: NamedChannel | undefined, row: number, columnType = 'effTyp', column = 0): { command: string; name: string; meaning: string; value: string } | null {
   if (!isNamed(channel)) return null;
   if (columnType.startsWith('flag')) {
     const marks = hybridAcidWords(channel.rows[row]);
     return marks ? { command: 'Acid Note', name: marks, meaning: 'Read when the note of the cell starts.', value: 'Saved as command 12' } : null;
   }
-  const words = namedEffectWords(channel, row, undefined, column);
+  const place = hybridGridSlot(channel.rows[row], column);
+  const words = namedEffectWords(channel, row, undefined, place);
   if (!words) return null;
   const labels = words.choice?.fields.map((f) => f.label).join(', ');
-  return { command: codeOf(channel.rows[row], column), name: words.name, meaning: labels ?? 'The player does nothing with this number.', value: words.value };
+  return { command: codeOf(channel.rows[row], place), name: words.name, meaning: labels ?? 'The player does nothing with this number.', value: words.value };
 }
