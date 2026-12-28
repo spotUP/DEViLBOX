@@ -37,6 +37,7 @@ int tg_key(tg_play *t, int raw);       /* a raw key code of the Amiga, bit 7 = l
 void tg_block(tg_play *t, ur_u8 *out); /* four Paula channels of TG_BLOCK bytes, in the order of ur_render */
 int tg_sounding(const tg_play *t);     /* voices of the 68k core that sound */
 const char *tg_knob(const tg_play *t, int *value); /* the name and value of the control that the keypad turns */
+const char *tg_knob_at(const tg_play *t, int index, int *value); /* of control `index` in the keypad's order: Tempo, Volume, then two of each effect F1 to F7 */
 
 /* The overload rule (owner, 2026-12-27: the newest effect tail stops, not a block). The host calls it after each block it has timed:
  * `took` is the time of the work, `whole` the time a block sounds, in the same unit. Never called = no rule (the byte check).

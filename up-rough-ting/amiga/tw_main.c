@@ -15,12 +15,14 @@
 #include <graphics/gfxbase.h>
 #include <graphics/text.h>
 #include <intuition/intuition.h>
+#include <intuition/screens.h>
+#include <workbench/startup.h>
 
 #include "tg_play.h"
 
 #define NAME "T:UpRoughTing-Result.txt"
 #define TEMPLATE "EFFECTS/K,VOICES/K/N,SENT/K/N,SECONDS/K/N,SONG/S,AHEAD/K/N,KEEP/S,PRIORITY/K/N,KIT/K"
-enum { ARENA = 0x200000, STACK = 0x10000, MOST = 8, CHIP = MOST * TG_CHANNELS * TG_BLOCK, QUEUE = 32, SETTLE = 8, LETTERS = 2048, ROWS = 18, COLUMNS = 76 };
+enum { ARENA = 0x200000, STACK = 0x10000, MOST = 8, CHIP = MOST * TG_CHANNELS * TG_BLOCK, QUEUE = 32, SETTLE = 8, LETTERS = 2048, ROWS = 21, COLUMNS = 76, BAR_AT = 16, BAR_CELLS = 40 };
 enum { PRECEDENCE = -50 }; /* what the ROM Kernel Manual names for music: a program that asks higher gets the channels */
 enum { D0, D1, D2, D3, A0, A1, A2, A3 };
 
@@ -62,6 +64,7 @@ ur_u32 tw_swap(void *function, void *argument, ur_u8 *lower, ur_u8 *upper);
 #define Write(file, from, length) CALL(DOSBase, -48, P(D1)(file), P(D2)(from), P(D3)(length))
 #define Read(file, to, length) CALL(DOSBase, -42, P(D1)(file), P(D2)(to), P(D3)(length))
 #define Seek(file, at, from) ((int)CALL(DOSBase, -66, P(D1)(file), P(D2)(at), P(D3)(from)))
+#define CurrentDir(lock) CALL(DOSBase, -126, P(D1)(lock))
 #define Delay(ticks) CALL(DOSBase, -198, P(D1)(ticks))
 #define CreateNewProc(tags) ((void *)CALL(DOSBase, -498, P(D1)(tags)))
 #define ReadArgs(pattern, values, more) ((void *)CALL(DOSBase, -798, P(D1)(pattern), P(D2)(values), P(D3)(more)))
@@ -69,15 +72,18 @@ ur_u32 tw_swap(void *function, void *argument, ur_u8 *lower, ur_u8 *upper);
 #define PutStr(text) CALL(DOSBase, -948, P(D1)(text))
 #define CloseWindow(window) CALL(IntuitionBase, -72, P(A0)(window))
 #define EasyRequestArgs(window, easy, idcmp, values) CALL(IntuitionBase, -588, P(A0)(window), P(A1)(easy), P(A2)(idcmp), P(A3)(values))
+#define GetScreenDrawInfo(screen) ((struct DrawInfo *)CALL(IntuitionBase, -690, P(A0)(screen)))
+#define FreeScreenDrawInfo(screen, info) CALL(IntuitionBase, -696, P(A0)(screen), P(A1)(info))
 #define OpenWindowTagList(new, tags) ((struct Window *)CALL(IntuitionBase, -606, P(A0)(new), P(A1)(tags)))
 #define Text(port, text, length) CALL(GfxBase, -60, P(A1)(port), P(A0)(text), P(D0)(length))
 #define SetFont(port, font) CALL(GfxBase, -66, P(A1)(port), P(A0)(font))
 #define Move(port, x, y) CALL(GfxBase, -240, P(A1)(port), P(D0)(x), P(D1)(y))
 #define RectFill(port, x, y, x2, y2) CALL(GfxBase, -306, P(A1)(port), P(D0)(x), P(D1)(y), P(D2)(x2), P(D3)(y2))
 #define SetAPen(port, pen) CALL(GfxBase, -342, P(A1)(port), P(D0)(pen))
+#define SetBPen(port, pen) CALL(GfxBase, -348, P(A1)(port), P(D0)(pen))
 #define ReadEClock(to) CALL(TimerBase, -60, P(A0)(to))
 
-typedef struct { ur_u8 *arena; const ur_u8 *file; ur_u8 *chip; int shell; } visit;
+typedef struct { ur_u8 *arena; const ur_u8 *file; ur_u8 *chip; int shell; struct WBStartup *message; } visit; /* message: of the Workbench, 0 from a shell */
 
 /* All below here but tw_start() and say() runs in the moved copy of the program, where these are. */
 static struct ExecBase *SysBase;
@@ -95,6 +101,8 @@ static int priority = 5;     /* PRIORITY: over the shells and the Workbench (0),
 static ur_u8 *chip;          /* channels 0 to 3 of block 0, then of block 1, ... */
 static ur_u32 step;          /* what a block lasts, in steps of the E clock (709379 Hz on a PAL machine): a sample is `period` colour clocks, the E clock 5 */
 static ur_u32 sum, blocks, highest, missed, settle; /* as in tg_main.c, in steps of the E clock; sum and blocks are halved when they grow */
+static volatile ur_u32 last;         /* steps of the block made last */
+static const ur_u8 *volatile heard;  /* that block */
 static ur_u32 measured, busy, since;                /* blocks and their steps since the E clock stood at `since` */
 enum { FIRST = 10 };
 static ur_u32 made, woke, gap, turn, drew, least, first[FIRST]; /* blocks made at all; the last wake-up; the longest: wake-up to wake-up, wake-up to Wait, drawing; fewest blocks with the device at a wake-up; `made` at the first misses */
@@ -172,6 +180,8 @@ static void render(int n) {
   ur_u32 took;
   if (block(chip + n * TG_CHANNELS * TG_BLOCK)) anew();
   took = now() - from;
+  last = took;
+  heard = chip + n * TG_CHANNELS * TG_BLOCK;
   tg_load(&play, took, step); /* the overload rule: also while the numbers settle, a block that runs over is a missed one */
   made++;
   if (settle) { settle--; since = now(); return; }
@@ -220,41 +230,181 @@ static char *figures(char *to) {
   return to;
 }
 
-static void show(struct Window *w) {
-  static const char keys[] = "\nArrow up, down: test voices. Arrow right, left: of them sent to the effect\n"
-    "F1 Delay  F2 Reverb  F3 Distortion  F4 Chorus  F5 Filter  F6 Compressor\nF7 Phaser  F8 all effects off  F9 song  F10 measure anew  Help overload rule\n"
-    "Keypad 8, 2: choose a control. Keypad 4, 6: turn it. Keypad 0: loop one bar\n"
-    "Pads: the key rows from 1, Q, A and Z are the groups A, B, C and D\nPads of C and D are loops: the same key stops them\n"
-    "Del: silence. Esc or the close gadget: end";
+/* ---- the window ----
+ * A grid of letters in the system's font, of which only the rows that changed are drawn again; lit cells in the screen's fill pens;
+ * three bars. Every number is one this program has measured or set. */
+static char grid[ROWS][COLUMNS], was[ROWS][COLUMNS];
+static ur_u8 lit[ROWS][COLUMNS], lit_was[ROWS][COLUMNS];
+static struct { int now, cap, hold, shown, shown_cap; } level[3]; /* output left, right, load: 1/1000 of the bar */
+
+static void at(int row, int column, int mark, const char *text) {
+  for (; *text && column < COLUMNS; text++, column++) { grid[row][column] = *text; lit[row][column] = (ur_u8)mark; }
+}
+#define AT(row, column, mark, text, ...) do { char text_[2 * COLUMNS], *end_ = text_; ADD(end_, text, __VA_ARGS__); at(row, column, mark, text_); } while (0)
+
+static const char *second_word(const char *name) { /* "Delay Time" -> "Time" */
+  while (*name && *name != ' ') name++;
+  return *name ? name + 1 : name;
+}
+
+/* Under Forbid: the sound task changes the numbers; it waits for the text only, never for the drawing. */
+static void compose(void) {
+  static const char *const names[] = {"Delay", "Reverb", "Distortion", "Chorus", "Filter", "Compressor", "Phaser"};
+  static const char *const caps[] = {"1234567890-=", "QWERTYUIOP[]", "ASDFGHJKL;'*", "ZXCVBNM,./**"};
+  const ur_u32 average = blocks ? sum * 1000 / (blocks * step) : 0, high = highest * 1000 / step, took = last * 1000 / step;
+  const int tempo = play.kit.master[UR_MASTER_TEMPO];
+  int i, j, value;
+  memset(grid, ' ', sizeof grid);
+  memset(lit, 0, sizeof lit);
+  at(0, 1, 0, play.lanes ? "Song of the kit" : "Song built in");
+  at(0, 18, play.song, play.song ? " plays " : " off ");
+  AT(0, 27, play.knob == 0, "Tempo %ld.%02ld BPM", (ur_u32)tempo / 100, (ur_u32)tempo % 100);
+  AT(0, 46, 0, "Bar %ld of %ld", (ur_u32)(play.row / 16 + 1), (ur_u32)play.bars);
+  if (play.bar) AT(0, 60, 1, "Loops bar %ld", (ur_u32)play.bar); else at(0, 60, 0, "Loops all bars");
+  AT(1, 1, 0, "Voices sounding %ld", (ur_u32)tg_sounding(&play));
+  AT(1, 22, 0, "Test voices %ld", (ur_u32)play.voices);
+  AT(1, 39, 0, "To the effects %ld", (ur_u32)(play.sent < play.voices ? play.sent : play.voices));
+  AT(1, 60, play.knob == 1, "Volume %ld", (ur_u32)play.kit.master[UR_MASTER_VOLUME]);
+  for (i = 0; i < 4; i++) {
+    const int pads = ur_sounding(&play.kit, 12 * i);
+    const char group[2] = {(char)('A' + i), 0};
+    at(2 + i, 1, 0, group);
+    for (j = 0; j < 12; j++) {
+      const char key[4] = {' ', caps[i][j], ' ', 0};
+      at(2 + i, 4 + 3 * j, pads >> j & 1, key);
+    }
+  }
+  at(2, 44, 0, "Arrow up, down: test voices");
+  at(3, 44, 0, "Arrow right, left: to effects");
+  at(4, 44, 0, "* is Return");
+  at(5, 44, 0, "* are Space and right Shift");
+  at(6, 1, 0, "Pads: the key rows from 1, Q, A, Z. C and D are loops: same key stops them");
+  for (i = 0; i < 7; i++) {
+    const int on = play.effects >> i & 1;
+    AT(7 + i, 1, 0, "F%ld  %s", (ur_u32)i + 1, (ur_u32)names[i]);
+    at(7 + i, 17, on && !(play.stopped >> i & 1), play.stopped >> i & 1 ? "stopped" : on ? " on " : "off");
+    for (j = 0; j < 2; j++) {
+      const char *const name = second_word(tg_knob_at(&play, 2 + 2 * i + j, &value));
+      at(7 + i, j ? 50 : 27, 0, name);
+      AT(7 + i, j ? 61 : 38, play.knob == 2 + 2 * i + j, "%5ld", (ur_u32)value);
+    }
+  }
+  at(14, 1, 0, "F8  All effects off");
+  AT(14, 27, 0, "Help  Overload rule %s", (ur_u32)(play.keep ? "off" : "on"));
+  at(15, 1, 0, "Output left");
+  at(16, 1, 0, "Output right");
+  at(17, 1, 0, "Processor load");
+  AT(15, BAR_AT + BAR_CELLS + 2, 0, "%3ld of 127", (ur_u32)level[0].cap * 127 / 1000);
+  AT(16, BAR_AT + BAR_CELLS + 2, 0, "%3ld of 127", (ur_u32)level[1].cap * 127 / 1000);
+  AT(17, BAR_AT + BAR_CELLS + 2, 0, "%3ld.%ld %%", took / 10, took % 10);
+  AT(18, 1, 0, "Average %ld.%ld %%", average / 10, average % 10);
+  AT(18, 19, 0, "Highest %ld.%ld %%", high / 10, high % 10);
+  AT(18, 38, missed != 0, "Missed blocks %ld", missed);
+  AT(18, 58, 0, "Measured %ld", measured);
+  at(19, 1, 0, "F9 song   F10 measure anew   Keypad 8, 2: choose a control   4, 6: turn it");
+  at(20, 1, 0, "Keypad 0: loop one bar   Del: silence   Esc or the close gadget: end");
+}
+
+static int peak(const ur_u8 *from) {
+  int i, most = 0;
+  for (i = 0; i < TG_BLOCK; i++) {
+    const int v = (signed char)from[i];
+    if (v > most) most = v; else if (-v > most) most = -v;
+  }
+  return most > 127 ? 127 : most;
+}
+
+/* Up at once, down in a line; the cap stays, then falls. The cap of the load is the highest load measured. Output: the high
+ * bytes of the block made last, as audio.device gets them. */
+static void levels(void) {
+  static int target[3];
+  static ur_u32 peaked;
+  const ur_u8 *const block = heard, *const header = play.kit.ram + play.kit.base;
+  int i;
+  if (block && peaked != made) { /* without a new block the bars stay */
+    peaked = made;
+    target[0] = peak(block);
+    target[1] = peak(block + TG_BLOCK);
+    if (header[7] & 1) { /* 8 bits: all four channels carry sound, 0 and 3 are left */
+      const int left = peak(block + 3 * TG_BLOCK), right = peak(block + 2 * TG_BLOCK);
+      if (left > target[0]) target[0] = left;
+      if (right > target[1]) target[1] = right;
+    }
+    target[0] = target[0] * 1000 / 127;
+    target[1] = target[1] * 1000 / 127;
+  }
+  target[2] = (int)(last * 1000 / step);
+  for (i = 0; i < 3; i++) {
+    const int to = target[i] > 1000 ? 1000 : target[i];
+    level[i].now = to > level[i].now - 50 ? to : level[i].now - 50;
+    if (level[i].now >= level[i].cap) { level[i].cap = level[i].now; level[i].hold = 16; }
+    else if (level[i].hold) level[i].hold--;
+    else level[i].cap -= level[i].cap > 20 ? 20 : level[i].cap;
+  }
+  level[2].cap = (int)(highest * 1000 / step > 1000 ? 1000 : highest * 1000 / step);
+}
+
+static int below(int row, int high) { return row * high + 5 * ((row > 1) + (row > 6) + (row > 14) + (row > 18)); } /* the parts stand apart */
+
+static void paint(struct Window *w, const UWORD *pens) {
   struct RastPort *rp = w->RPort;
-  const int high = rp->TxHeight, left = w->BorderLeft, top = w->BorderTop + 2;
-  char text[LETTERS], *line = text, *end;
-  int row;
-  Forbid(); /* the sound task changes the numbers; it waits for the text only, never for the drawing */
-  memcpy(figures(text), keys, sizeof keys);
-  Permit();
-  for (row = 0; *line; row++, line = *end ? end + 1 : end) {
-    for (end = line; *end && *end != '\n'; end++) {}
-    SetAPen(rp, 0);
-    RectFill(rp, left, top + row * high, w->Width - w->BorderRight - 1, top + (row + 1) * high - 1);
-    SetAPen(rp, 1);
-    Move(rp, left + 4, top + row * high + rp->TxBaseline);
-    Text(rp, line, end - line);
+  const int wide = rp->TxWidth, high = rp->TxHeight, left = w->BorderLeft + 4, top = w->BorderTop + 2;
+  int row, from, to, i;
+  for (row = 0; row < ROWS; row++) {
+    for (i = 0; i < COLUMNS && grid[row][i] == was[row][i] && lit[row][i] == lit_was[row][i]; i++) {}
+    if (i == COLUMNS) continue;
+    for (from = 0; from < COLUMNS; from = to) {
+      for (to = from + 1; to < COLUMNS && lit[row][to] == lit[row][from]; to++) {}
+      SetAPen(rp, pens[lit[row][from] ? FILLTEXTPEN : TEXTPEN]);
+      SetBPen(rp, pens[lit[row][from] ? FILLPEN : BACKGROUNDPEN]);
+      Move(rp, left + from * wide, top + below(row, high) + rp->TxBaseline);
+      Text(rp, grid[row] + from, to - from);
+    }
+    memcpy(was[row], grid[row], COLUMNS);
+    memcpy(lit_was[row], lit[row], COLUMNS);
+    if (row >= 15 && row <= 17) level[row - 15].shown = -1; /* the text went over its bar */
+  }
+  for (i = 0; i < 3; i++) {
+    const int all = BAR_CELLS * wide, fill = level[i].now * all / 1000, cap = level[i].cap * (all - 3) / 1000;
+    const int x = left + BAR_AT * wide, y = top + below(15 + i, high) + 1, y2 = y + high - 4;
+    if (fill == level[i].shown && cap == level[i].shown_cap) continue;
+    level[i].shown = fill;
+    level[i].shown_cap = cap;
+    SetAPen(rp, pens[FILLPEN]);
+    if (fill) RectFill(rp, x, y, x + fill - 1, y2);
+    SetAPen(rp, pens[BACKGROUNDPEN]);
+    if (fill < all) RectFill(rp, x + fill, y, x + all - 1, y2);
+    SetAPen(rp, pens[SHADOWPEN]);
+    RectFill(rp, x, y2 + 1, x + all - 1, y2 + 1);
+    SetAPen(rp, pens[TEXTPEN]);
+    RectFill(rp, x + cap, y, x + cap + 2, y2);
   }
 }
 
-/* The window is drawn by a task of its own at priority 0. Measured on the A1200: drawing it takes 283 ms, 14 blocks; in the sound
+/* The window is drawn by a task of its own at priority 0. Measured on the A1200: drawing all of it takes 283 ms, 14 blocks; in the sound
  * task that was a missed block at every drawing. */
 static struct Window *shown; /* 0: the drawing task must end */
 static volatile int drawing; /* it lives */
 
 static void draw(void) {
-  while (shown) {
+  static const UWORD plain[12] = {0, 1, 1, 2, 1, 3, 1, 0, 2, 1, 2, 1}; /* the pens of a Workbench of four colours */
+  struct Window *const w = shown;
+  struct DrawInfo *const info = GetScreenDrawInfo(w->WScreen);
+  const UWORD *const pens = info ? info->dri_Pens : plain;
+  int tick = 0;
+  for (; shown; tick++) {
     const ur_u32 from = now();
-    show(shown);
+    levels();
+    if (tick % 5 == 0) { /* the text 5 times a second, the bars 25 times */
+      Forbid();
+      compose();
+      Permit();
+    }
+    paint(w, pens);
     if (now() - from > drew) drew = now() - from;
-    Delay(25);
+    Delay(2);
   }
+  if (info) FreeScreenDrawInfo(w->WScreen, info);
   Forbid(); /* until this task is gone */
   drawing = 0;
 }
@@ -358,7 +508,7 @@ static const char *session(visit *v) {
   static char text[LETTERS];
   const ur_u8 *header;
   struct TextFont *font = GfxBase->DefaultFont; /* never proportional */
-  const ur_u32 tags[] = {WA_Title, (ur_u32)"Up Rough Ting", WA_InnerWidth, COLUMNS * font->tf_XSize + 8u, WA_InnerHeight, ROWS * font->tf_YSize + 4u,
+  const ur_u32 tags[] = {WA_Title, (ur_u32)"Up Rough Ting", WA_InnerWidth, COLUMNS * font->tf_XSize + 8u, WA_InnerHeight, ROWS * font->tf_YSize + 4u + 20u,
     WA_IDCMP, IDCMP_RAWKEY | IDCMP_CLOSEWINDOW, WA_Flags, WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_CLOSEGADGET | WFLG_ACTIVATE | WFLG_NOCAREREFRESH, TAG_END};
   const ur_u32 child[] = {NP_Entry, (ur_u32)draw, NP_Name, (ur_u32)"Up Rough Ting window", NP_Priority, 0, NP_StackSize, 4 * LETTERS, TAG_END};
   ur_u32 arg[9] = {0}, ran = 0, file, length = tg_kit_length;
@@ -373,6 +523,12 @@ static const char *session(visit *v) {
   if (v->shell && !(args = ReadArgs(TEMPLATE, arg, 0))) return "THE ARGUMENTS ARE NOT UNDERSTOOD. THEY ARE " TEMPLATE;
   why = "THE KIT FILE CANNOT BE READ";
   if (arg[8] && !(kit = own = read_kit((const char *)arg[8], &length))) goto out;
+  if (v->message && v->message->sm_NumArgs > 1) { /* a kit file opened on the Workbench: its icon names this program, or it was clicked with Shift */
+    const ur_u32 before_ = CurrentDir((ur_u32)v->message->sm_ArgList[1].wa_Lock);
+    kit = own = read_kit((const char *)v->message->sm_ArgList[1].wa_Name, &length);
+    CurrentDir(before_);
+    if (!own) goto out;
+  }
   why = "THIS IS NO KIT, OR IT DOES NOT FIT IN MEMORY";
   if (!tg_setup(v->arena, kit, length)) goto out;
   if (arg[5]) ahead = count((const ur_u32 *)arg[5], MOST) < 2 ? 2 : count((const ur_u32 *)arg[5], MOST);
@@ -490,12 +646,12 @@ static void say(const char *text, int shell) {
   if (DOSBase) CloseLibrary(DOSBase);
 }
 
-/* (the kit, 1 = from a shell) -> the return code. The image is moved as tg_drawer() moves it, so the core lies as it does there. */
-int tw_start(const ur_u8 *file, int shell) {
+/* (the kit, 1 = from a shell, the message of the Workbench or 0) -> the return code. The image is moved as tg_drawer() moves it, so the core lies as it does there. */
+int tw_start(const ur_u8 *file, int shell, struct WBStartup *message) {
   struct ExecBase *SysBase = *(struct ExecBase **)4;
   const ur_u32 size = (ur_u32)(tg_end - tg_image) + 16;
   ur_u8 *room = AllocMem(size, MEMF_PUBLIC | MEMF_CLEAR), *arena = AllocMem(ARENA, MEMF_PUBLIC | MEMF_CLEAR);
-  visit v = {arena, file, AllocMem(CHIP, MEMF_CHIP | MEMF_CLEAR), shell};
+  visit v = {arena, file, AllocMem(CHIP, MEMF_CHIP | MEMF_CLEAR), shell, message};
   const char *text = "NOT ENOUGH MEMORY: 3 MB ARE NEEDED";
   if (room && arena && v.chip) {
     ur_u8 *to = (ur_u8 *)(((ur_u32)room + 15) & ~15u);

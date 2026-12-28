@@ -19,7 +19,7 @@ HERE, CORE, HYBRID = (os.path.join(ROOT, p) for p in ("up-rough-ting/amiga", "up
 MUSASHI, HOST, RUNTIME = (os.path.join(ROOT, p) for p in ("third-party/musashi", "musashi-host", "tools/asm68k-to-c/runtime"))
 KIT_SOURCES = [os.path.join(CORE, f + ".c") for f in ("ur_kit", "ur_fx", "ur_live", "ur_punch", "ur_voice")]
 BLOCK, RATE, ADF_SIZE, IMG_DISK = 572, 28604, 901120, 1024
-IMG_BASE, CHIP_BASE, CHIP_LEN, RELOCS_ROOM = 0x100000, 0x40000, 0x7200, 0x4000
+IMG_BASE, CHIP_BASE, CHIP_LEN, RELOCS_ROOM = 0x100000, 0x40000, 0xE000, 0x4000  # CHIP_LEN: the audio buffers, two bitplanes, the copper list, the scroller (tg_main.c)
 SCREEN, FONT_FIRST = 0x2000, 32
 MOVE, SETUP, PRESS, BLOCKS, PICTURE, MEMORY, SUM = (IMG_BASE + 16 + 4 * i for i in range(7))  # tg_head.s
 MOVED, ARENA, FILE, OUT = 0x200010, 0x300000, 0x500000, 0x5A0000  # where the check puts the program, its memory, the kit and the sound
@@ -208,14 +208,15 @@ def program(image, at, places, data):
                      struct.pack(">2I", 0x3EA, sizes[1]), data, struct.pack(">I", 0x3F2)))
 
 
-def icon():
-    """A tool icon: four pads."""
+def icon(tool=None):
+    """A tool icon: four pads. With `tool` the icon of a project (a kit file) that this program opens."""
     width, height = 40, 24
     rows = [[1 if x in (0, width - 1) or y in (0, height - 1) else 2 if 4 <= x % 18 + 1 < 16 and 3 <= y % 11 + 1 < 10 and x < 37 else 3 for x in range(width)] for y in range(height)]
     planes = b"".join(sum((row[x] >> bit & 1) << 47 - x for x in range(width)).to_bytes(6, "big") for bit in (0, 1) for row in rows)
     gadget = struct.pack(">I4h3H5IHI", 0, 0, 0, width, height, 5, 3, 1, 1, 0, 0, 0, 0, 0, 1)
-    return (struct.pack(">2H", 0xE310, 1) + gadget + struct.pack(">BB2I2i3I", 3, 0, 0, 0, -0x80000000, -0x80000000, 0, 0, 16384)
-            + struct.pack(">5HIBBI", 0, 0, width, height, 2, 1, 3, 0, 0) + planes)
+    return (struct.pack(">2H", 0xE310, 1) + gadget + struct.pack(">BB2I2i3I", 4 if tool else 3, 0, 1 if tool else 0, 0, -0x80000000, -0x80000000, 0, 0, 16384)
+            + struct.pack(">5HIBBI", 0, 0, width, height, 2, 1, 3, 0, 0) + planes
+            + (struct.pack(">I", len(tool) + 1) + tool.encode() + b"\0" if tool else b""))
 
 
 def multitask(work, data, exe):
@@ -334,8 +335,15 @@ def screen_text(memory, disk):
         if "dc.b" in line and "$" in line and len(font) < 65:
             glyph = bytes(int(b.strip()[1:], 16) for b in line.split("dc.b")[1].split(";")[0].split(","))
             font.setdefault(glyph, chr(FONT_FIRST + len(font)))
-    at = CHIP_BASE + SCREEN
-    return "\n".join("".join(font.get(bytes(memory[at + (row * 8 + i) * 80 + c] for i in range(8)), "?") for c in range(80)).rstrip() for row in range(22))
+    font.setdefault(bytes([0, 0, 0, 255, 0, 0, 0, 0]), "-")  # a rule
+    one, two = CHIP_BASE + SCREEN, CHIP_BASE + SCREEN + 256 * 80
+
+    def cell(row, c):
+        """A letter in either bitplane, or dark on a lit field in both; # = a bar or anything else."""
+        a, b = (bytes(memory[plane + (row * 8 + i) * 80 + c] for i in range(8)) for plane in (one, two))
+        lit = bytes(x ^ 255 for x in a)
+        return font.get(lit, "#") if a == b and lit in font and any(lit) else font.get(bytes(x | y for x, y in zip(a, b)), "#")
+    return "\n".join("".join(cell(row, c) for c in range(80)).rstrip() for row in range(29))
 
 
 def from_browser(work, gen, data):
@@ -388,6 +396,7 @@ def main():
         return
     if a.song_kit:
         open(a.song_kit, "wb").write(with_song(kit()))
+        open(a.song_kit + ".info", "wb").write(icon("UpRoughTingMT"))  # a double click on the Workbench opens it in the program beside the system
         return
     if not a.work:
         p.error("--work is needed")
@@ -407,7 +416,7 @@ def main():
     ours, fixed, loaded, screen = from_disk(a.work, cli, disk, data)
     print("memory of the kit without samples=%d, with them=%d" % (fixed, loaded))
     print(screen)
-    if screen.split("\n")[3].split()[-1] != "0":
+    if not re.search(r"VOICES SOUNDING +0$", screen, re.M):
         sys.exit("FAIL: a loop that is switched off counts as a sounding voice")
     if not any(ours):
         sys.exit("FAIL: silence")

@@ -101,10 +101,12 @@ static void set_effects(tg_play *t, int effects) {
   run_effects(t);
 }
 
-const char *tg_knob(const tg_play *t, int *value) {
-  *value = t->kit.master[knobs[t->knob].id];
-  return knobs[t->knob].name;
+const char *tg_knob_at(const tg_play *t, int index, int *value) {
+  *value = t->kit.master[knobs[index % KNOBS].id];
+  return knobs[index % KNOBS].name;
 }
+
+const char *tg_knob(const tg_play *t, int *value) { return tg_knob_at(t, t->knob, value); }
 
 static void turn(tg_play *t, int up) {
   const int step = knobs[t->knob].step, value = t->kit.master[knobs[t->knob].id];

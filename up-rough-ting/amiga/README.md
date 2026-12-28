@@ -2,12 +2,12 @@
 
 A player for an Amiga with a 68060: the four groups of pads on the keyboard, a song, the seven effects and their controls. It comes as a
 boot disk (AGA, Kickstart 2 or better, 4 MB of fast memory) and as a program that runs beside the system, see the end of this page. Both
-play the shared sound core `../core` unchanged and show as plain text what they play and what it costs. There are no designed screens yet.
+play the shared sound core `../core` unchanged and show what they play and what it costs. Both have a designed screen, see "Screens" below.
 
 | File | What it does |
 |---|---|
 | `tg_play.c`, `tg_play.h` | Kit file, song, keys and test voices. Portable: the Amiga and the check both compile it. |
-| `tg_main.c` | Start from disk, fast memory, load meter, keyboard, text screen. |
+| `tg_main.c` | Start from disk, fast memory, load meter, keyboard, the screen. |
 | `tg_head.s` | Calls between C and the 68k core, the processor's caches, the sound interrupt (`amiga-hybrid/amiga/hy_amiga.s`). |
 | `tg.ld`, `string.h` | How the program is linked, and the two library functions it has. |
 | `tg_check.c` | The same player on the browser's 68k host, for the check. |
@@ -63,7 +63,7 @@ A song may follow: `SONG`, number of bars (16 bits), number of lanes (16 bits, 1
 pad's own sound), velocity, length in rows (bytes, the length is for a note) and one 16-bit word for each bar, a bit for each of its 16
 rows, the highest bit first. Without it the song of `tg_play.c` plays. The tempo is control 1 of the master block, in 1/100 BPM; the
 rows are placed to 4 samples and the rest is carried on, so the song keeps the tempo however long it plays.
-`python3.11 tools/up-rough-ting-amiga.py --song-kit FILE` writes the built-in kit and song as such a file.
+`python3.11 tools/up-rough-ting-amiga.py --song-kit FILE` writes the built-in kit and song as such a file, and `FILE.info`: a project icon whose default tool is `UpRoughTingMT`. A double click on it on the Workbench plays it in the program beside the system, as long as the program is in the same drawer or in the path; so does a click on the program's icon with Shift held and a double click on any kit file.
 
 ## The program that runs beside the system
 
@@ -97,3 +97,24 @@ missed blocks.
 On the A1200 (68060, AmigaOS 3.2, 27 December 2026, 8 voices, 15 s each, 2 blocks ahead): no effect 16.2 % average and 25.9 % highest,
 Delay 54.7 and 62.5, Filter 52.6 and 58.3, Chorus 44.3 and 48.1, no missed block in any. The sound task once woke 13.5 ms late (33.5 ms
 between two wake-ups); at 2 blocks ahead a block is missed when that and the work for a block pass 20 ms together.
+
+## Screens
+
+Both follow `thoughts/shared/design/player-ui/player-screens.html`: song data at the top, bars with caps, the keys named beside the
+part they control. Every number is one the program has measured or set itself.
+
+**The disk (and the same program from a drawer)**, `tg_main.c`: 640 by 256 in two bitplanes, four colours that the copper list changes per
+text row (dark 222, text EEE, dim 999, amber E91; red E44 for the name, cyan 2CE for the caps, green 2C6 or red for the missed blocks).
+Top: song (built in or of the kit, plays or off), tempo, bar, looped bar, Paula's bits and rate, volume, voices sounding. Then the 48 pads
+as their key caps, lit while the pad sounds (`ur_sounding`); the seven effects with on, off or stopped and both controls with their values,
+the control of the keypad lit; three bars: output left and right (the peak of the high bytes of the block made last) and the processor
+load of that block, whose cap is the highest load measured; average, highest, blocks measured, missed blocks. Bottom: a scroller with the
+key help, 1 low resolution pixel a frame through BPLCON1; the fetch starts 32 pixels early (DDFSTRT $34) and the other rows hide them.
+The bars and the scroller move once a frame, the text every 5 blocks. All of it is drawn in the main loop, which the sound interrupt
+interrupts: drawing cannot delay a block. Chip memory at CHIP_BASE: audio buffers, planes at $2000 and $7000, copper list at $C000,
+scroller text at $C400 (CHIP_LEN $E000 in the tool).
+
+**The window**, `tw_main.c`: the system's default font and the pens of the screen (GetScreenDrawInfo: lit cells in the fill pens). The same
+parts in 21 rows: song line, voices, pads, effects with their controls, three bars, the numbers, the keys. No scroller: a Workbench
+window does not scroll text. A second task at priority 0 draws it: the bars 25 times a second, the text 5 times, and only rows that
+changed. The close gadget or Esc ends it; it gives back the window, the sound channels and all memory.
