@@ -115,6 +115,9 @@ function simplex1(x) { return simplex2(x * 1.2, -x * 0.7); }
 // ── Glottis ────────────────────────────────────────────────────────────────
 class Glottis {
   constructor(sampleRate) {
+    // Speech: how much of the voice and of the breath sounds. A consonant such as S has breath and no voice.
+    this.voicing = this.voicingTarget = 1;
+    this.breath = this.breathTarget = 1;
     this.alwaysVoice = true;
     this.autoWobble = false;
     this.isTouched = false;
@@ -147,7 +150,10 @@ class Glottis {
     const aspiration2 = aspiration1 * (0.2 + 0.02 * simplex1(time * 1.99));
     this.sampleCount++;
     this.timeInWaveform += 1 / this.sampleRate;
-    return out1 + aspiration2;
+    const fade = 1 / (0.008 * this.sampleRate);
+    this.voicing = moveTowards(this.voicing, this.voicingTarget, fade, fade);
+    this.breath = moveTowards(this.breath, this.breathTarget, fade * 4, fade * 4);
+    return out1 * this.voicing + aspiration2 * this.breath;
   }
   getNoiseModulator() {
     const voiced = 0.1 + 0.2 * Math.max(0, Math.sin(Math.PI * 2 * this.timeInWaveform / this.waveformLength));
@@ -367,7 +373,7 @@ class Tract {
     }
   }
   addTurbulenceNoise() {
-    const fricativeAttackTime = 0.1;
+    const fricativeAttackTime = 0.02;
     for (const p of this.turbulencePoints) {
       if (p.position < 2 || p.position > this.n) continue;
       if (p.diameter <= 0) continue;
@@ -378,7 +384,12 @@ class Tract {
         intensity = clamp(1 - (this.time - p.endTime) / fricativeAttackTime, 0, 1);
       }
       if (intensity <= 0) continue;
-      const turbulenceNoise = 0.66 * this.fricationNoiseSource() * intensity * this.glottis.getNoiseModulator();
+      // The noise is a band around 1 kHz, right for SH. The hiss of S and T lies above 4 kHz: the step from one
+      // sample to the next lifts it there.
+      const low = this.fricationNoiseSource();
+      const high = 6 * (low - p.last);
+      p.last = low;
+      const turbulenceNoise = 0.66 * p.gain * (low + p.bright * (high - low)) * intensity * this.glottis.getNoiseModulator();
       this.addTurbulenceNoiseAtPosition(turbulenceNoise, p.position, p.diameter);
     }
   }
@@ -400,6 +411,7 @@ const gridOffset = 1.7;
 class TractShaper {
   constructor(tract) {
     this.movementSpeed = 15;
+    this.velumSpeed = 1;
     this.velumOpenTarget = 0.4;
     this.velumClosedTarget = 0.01;
     this.lastObstruction = -1;
@@ -450,7 +462,7 @@ class TractShaper {
       this.addTransient(this.lastObstruction);
     }
     this.lastObstruction = newLastObstruction;
-    tract.noseDiameter[0] = moveTowards(tract.noseDiameter[0], this.velumTarget, amount * 0.25, amount * 0.1);
+    tract.noseDiameter[0] = moveTowards(tract.noseDiameter[0], this.velumTarget, amount * 0.25 * this.velumSpeed, amount * 0.1 * this.velumSpeed);
   }
   addTransient(position) {
     this.tract.transients.push({
@@ -520,7 +532,7 @@ class Voice {
     this.synth = new Synthesizer(sampleRate);
     this.active = false;
     this.note = -1;
-    this.velocity = 1;
+    this.velocity = this.velocityTarget = 1;
     this.releaseGain = 1;
     this.releasing = false;
     this.releaseRate = 0; // gain decrease per sample
@@ -529,14 +541,53 @@ class Voice {
     this.synth.glottis.alwaysVoice = false;
     this.synth.glottis.isTouched = false;
   }
+  /** A voice for words: silent and with the mouth at rest until the first sound shapes it. */
+  startWords(note, velocity, params) {
+    this.noteOn(note, velocity, params);
+    const { glottis, tract, tractShaper } = this.synth;
+    for (const wave of [tract.left, tract.right, tract.noseLeft, tract.noseRight]) wave.fill(0);
+    tract.noseDiameter[0] = 0.01;
+    glottis.intensity = 1;
+    glottis.smoothFrequency = glottis.oldFrequency = glottis.newFrequency = glottis.targetFrequency;
+    glottis.voicing = glottis.breath = 0;
+    tractShaper.movementSpeed = 45; // a hand moves the mouth at 15, too slow for speech: a stop never closed
+    tractShaper.velumSpeed = 3; // and the vowel after M or N stayed nasal to its middle
+  }
+  /** The mouth, voice and breath move on to the next sound of the words. */
+  shapeSound({ params, voicing, breath, noise, bright, pitch }, sing) {
+    const { glottis, tract, tractShaper } = this.synth;
+    glottis.targetTenseness = params.tenseness;
+    glottis.voicingTarget = voicing;
+    glottis.breathTarget = breath;
+    // Spoken words have the melody of a sentence; sung words keep the pitch of their key
+    if (!sing) glottis.targetFrequency = 440 * Math.pow(2, (this.note + pitch - 69) / 12);
+    tractShaper.velumTarget = params.velumTarget;
+    tractShaper.tongueIndex = params.tongueIndex;
+    tractShaper.tongueDiameter = params.tongueDiameter;
+    const target = tractShaper.targetDiameter;
+    for (let i = 0; i < tract.n; i++) target[i] = i < tract.lipStart ? tractShaper.getRestDiameter(i) : params.lipDiameter;
+    const at = Math.floor(params.constrictionIndex);
+    for (let i = at - 1; i <= at + 1; i++) target[i] = Math.min(target[i], params.constrictionDiameter);
+
+    tract.turbulencePoints = tract.turbulencePoints.filter((p) => isNaN(p.endTime));
+    for (const p of tract.turbulencePoints) p.endTime = tract.time;
+    if (noise > 0) {
+      tract.turbulencePoints.push({ position: at, diameter: params.constrictionDiameter, gain: noise, bright, last: 0, startTime: tract.time, endTime: NaN });
+    }
+  }
   noteOn(note, velocity, params) {
+    this.synth.tractShaper.movementSpeed = 15;
+    this.synth.tractShaper.velumSpeed = 1;
+    this.synth.tract.turbulencePoints = [];
+    const { glottis } = this.synth;
+    glottis.voicing = glottis.voicingTarget = glottis.breath = glottis.breathTarget = 1;
     const freq = 440 * Math.pow(2, (note - 69) / 12);
     this.synth.glottis.targetFrequency = freq;
     this.synth.glottis.isTouched = true;
     this.synth.glottis.alwaysVoice = true;
     this.active = true;
     this.note = note;
-    this.velocity = velocity;
+    this.velocity = this.velocityTarget = velocity;
     this.releaseGain = 1;
     this.releasing = false;
     this.applyParams(params);
@@ -585,6 +636,8 @@ class Voice {
 
 // ── Processor ──────────────────────────────────────────────────────────────
 const MAX_VOICES = 8;
+/** Seconds the sung words wait after a key up for the next key, as in the speech chips. */
+const CARRY_ON = 0.08;
 
 class PinkTromboneProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -604,6 +657,8 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
       constrictionIndex: 25,
       constrictionDiameter: 3,
     };
+    // The words being said: { voice, frames, index, left, sing, key, endIn }, null when nothing is said
+    this.words = null;
     // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
     this.port.onmessage = (e) => this.handleMessage(e.data);
@@ -614,6 +669,7 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
     switch (msg.type) {
       case 'noteOn':
       case 'noteOff':
+      case 'speak':
         if (this.noteEvents.push(msg, currentTime)) this.applyNoteEvent(msg);
         break;
       case 'allNotesOff':
@@ -626,7 +682,7 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
           this.params[msg.key] = msg.value;
           // Apply to all active voices
           for (const v of this.voices) {
-            if (v.active) v.applyParams({ [msg.key]: msg.value });
+            if (v.active) this.applyParamsTo(v, { [msg.key]: msg.value });
           }
         }
         break;
@@ -634,7 +690,7 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
       case 'params': {
         Object.assign(this.params, msg.params);
         for (const v of this.voices) {
-          if (v.active) v.applyParams(msg.params);
+          if (v.active) this.applyParamsTo(v, msg.params);
         }
         break;
       }
@@ -648,6 +704,76 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
         }
         break;
       }
+    }
+  }
+
+  /** The words shape their own mouth, so a knob reaches only their vibrato. */
+  applyParamsTo(voice, params) {
+    if (voice !== this.words?.voice) voice.applyParams(params);
+    else voice.synth.glottis.vibratoAmount = this.params.vibratoAmount;
+  }
+
+  /**
+   * The rule of the speech chips (src/engine/speech/SpeechChipSynth.ts). Spoken: a key says the words once, to their end.
+   * Sung: a key struck while the words run carries them on at its pitch, the last vowel sounds while the key is down,
+   * and the newest key up ends them.
+   */
+  speak({ note, key, velocity, sing, frames }) {
+    const words = this.words;
+    if (words) {
+      const { voice } = words;
+      const carryOn = sing && words.sing && words.index <= words.holdAt && !words.holding;
+      voice.note = note;
+      voice.synth.glottis.targetFrequency = 440 * Math.pow(2, (note - 69) / 12);
+      voice.velocityTarget = velocity;
+      Object.assign(words, { key, sing, endIn: Infinity });
+      if (carryOn) return;
+      this.startFrames(words, frames);
+      return;
+    }
+    const voice = this.voices.find((v) => !v.active) ?? this.voices.find((v) => v.releasing) ?? this.voices[0];
+    voice.startWords(note, velocity, this.params);
+    this.words = { voice, key, sing, endIn: Infinity };
+    this.startFrames(this.words, frames);
+    const { tract, tractShaper } = voice.synth;
+    tract.diameter.set(tractShaper.targetDiameter);
+    this.port.postMessage({ type: 'speaking', on: true });
+  }
+
+  startFrames(words, frames) {
+    Object.assign(words, { frames, index: 0, left: frames[0].seconds, holding: false, holdAt: frames.findLastIndex((f) => f.vowel) });
+    words.voice.shapeSound(frames[0], words.sing);
+  }
+
+  wordsKeyUp() {
+    const { words } = this;
+    if (!words?.sing) return;
+    words.key = null;
+    // Held on the last vowel: the consonants after it end the word. Else the next key may still carry the words on.
+    if (words.holding) words.left = 0;
+    else words.endIn = Math.min(words.endIn, CARRY_ON);
+  }
+
+  endWords() {
+    if (!this.words) return;
+    this.words.voice.noteOff(sampleRate);
+    this.words = null;
+    this.port.postMessage({ type: 'speaking', on: false });
+  }
+
+  /** Moves the words on by `seconds`. */
+  advanceWords(seconds) {
+    const { words } = this;
+    if (!words) return;
+    words.endIn -= seconds;
+    if (words.endIn <= 0) { this.endWords(); return; }
+    words.left -= seconds;
+    while (words.left <= 0) {
+      words.holding = words.sing && words.key !== null && words.index === words.holdAt;
+      if (words.holding) return;
+      if (++words.index === words.frames.length) { this.endWords(); return; }
+      words.left += words.frames[words.index].seconds;
+      words.voice.shapeSound(words.frames[words.index], words.sing);
     }
   }
 
@@ -675,14 +801,21 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
         voice.noteOn(msg.note, msg.velocity || 1, this.params);
         break;
       }
+      case 'speak':
+        this.speak(msg);
+        break;
       case 'noteOff':
+        if (msg.note === this.words?.key) this.wordsKeyUp();
         for (const v of this.voices) {
-          if (v.active && v.note === msg.note) v.noteOff(sampleRate);
+          if (v.active && v.note === msg.note && v !== this.words?.voice) v.noteOff(sampleRate);
         }
         break;
       case 'allNotesOff':
+        // A key up without its note leaves spoken words to run to their end; Stop does not
+        if (msg.keyUp) this.wordsKeyUp();
+        else this.endWords();
         for (const v of this.voices) {
-          if (v.active) v.noteOff(sampleRate);
+          if (v.active && v !== this.words?.voice) v.noteOff(sampleRate);
         }
         break;
     }
@@ -691,6 +824,7 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
   /** Mix every active voice into buf[from, from + segLen) */
   renderSegment(buf, tempBuf, from, segLen) {
     const seg = tempBuf.subarray(from, from + segLen);
+    this.advanceWords(segLen / sampleRate);
     for (const voice of this.voices) {
       if (!voice.active) continue;
 
@@ -708,6 +842,7 @@ class PinkTromboneProcessor extends AudioWorkletProcessor {
             break;
           }
         }
+        voice.velocity = moveTowards(voice.velocity, voice.velocityTarget, 0.002, 0.002);
         buf[from + i] += seg[i] * voice.velocity * voice.releaseGain;
       }
     }

@@ -2,8 +2,8 @@ import type { InstrumentPreset } from '@typedefs/instrument';
 import type { PinkTromboneConfig } from '@engine/pinktrombone/PinkTromboneSynth';
 import { PINK_TROMBONE_PRESETS, DEFAULT_PINK_TROMBONE } from '@engine/pinktrombone/PinkTromboneSynth';
 
-/** A vowel leaves what the user typed to be spoken, and how fast and high, as it is. */
-const { text: _text, speed: _speed, speechPitch: _speechPitch, ...VOICE } = DEFAULT_PINK_TROMBONE;
+/** A vowel leaves what the user typed to be spoken, how fast and high, and whether it is sung, as it is. */
+const { text: _text, speed: _speed, speechPitch: _speechPitch, singMode: _singMode, ...VOICE } = DEFAULT_PINK_TROMBONE;
 
 function makePreset(name: string, overrides: Partial<PinkTromboneConfig>): InstrumentPreset['config'] {
   return {

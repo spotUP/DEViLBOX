@@ -3,6 +3,7 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import type { PinkTromboneConfig } from '@engine/pinktrombone/PinkTromboneSynth';
 import { PinkTromboneSynth } from '@engine/pinktrombone/PinkTromboneSynth';
 import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 
@@ -98,6 +99,9 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
           <div className="mt-1 flex items-center gap-3">
             <span className="text-[10px] text-text-muted uppercase w-8">Pitch</span>
             <Knob value={config.speechPitch ?? 0.3} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, speechPitch: v })} size="sm" hideValue />
+          </div>
+          <div className="mt-2 flex">
+            <Toggle label="Sing" value={config.singMode ?? true} onChange={(v) => pushConfig({ ...configRef.current, singMode: v })} size="sm" />
           </div>
         </div>
 

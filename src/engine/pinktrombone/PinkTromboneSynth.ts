@@ -4,12 +4,7 @@ import { wakeMaster } from '@engine/audio/masterIdle';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
-import { SpeechSequencer } from '@/engine/speech/SpeechSequencer';
-import type { SpeechFrame } from '@/engine/speech/SpeechSequencer';
-import { getTractShape, type TractShape } from './PhonemeMap';
-import { textToPhonemes as simpleTextToPhonemes } from './SimpleReciter';
-// eSpeak-NG WASM is broken (Aborted() on init, freezes browser for ~10s).
-// SimpleReciter provides adequate phoneme conversion without the WASM overhead.
+import { denormalize, speechSounds } from './PhonemeMap';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 
@@ -23,7 +18,8 @@ export interface PinkTromboneConfig {
   constrictionDiameter: number; // 0-1 normalized → 0-3 actual (tight → open)
   vibratoAmount: number;   // 0-1 normalized → 0-0.05 actual
   preset: string;          // current vowel preset name
-  text: string;            // text for TTS mode
+  text: string;            // a note says this text; empty: a note sings the vowel
+  singMode: boolean;       // on: the words follow the played notes; off: a note speaks them once
   speed: number;           // 0-1: speech speed (0=slow, 1=fast)
   speechPitch: number;     // 0-1: MIDI note for TTS (0=deep bass, 0.5=baritone, 1=soprano)
 }
@@ -67,24 +63,10 @@ export const DEFAULT_PINK_TROMBONE: PinkTromboneConfig = {
   vibratoAmount: 0.1,
   preset: 'Default',
   text: '',
+  singMode: true,
   speed: 0.5,
   speechPitch: 0.3,  // baritone by default
 };
-
-// Convert 0-1 normalized values to actual parameter ranges
-function denormalize(key: string, value: number): { key: string; value: number } {
-  switch (key) {
-    case 'tongueIndex':         return { key: 'tongueIndex', value: 12 + value * 28 };        // 12-40
-    case 'tongueDiameter':      return { key: 'tongueDiameter', value: 2.05 + value * 1.45 }; // 2.05-3.5
-    case 'lipDiameter':         return { key: 'lipDiameter', value: value * 1.5 };             // 0-1.5
-    case 'velum':               return { key: 'velumTarget', value: 0.01 + value * 0.39 };     // 0.01-0.4
-    case 'constrictionIndex':   return { key: 'constrictionIndex', value: 1 + value * 42 };    // 1-43
-    case 'constrictionDiameter': return { key: 'constrictionDiameter', value: value * 3 };     // 0-3
-    case 'vibratoAmount':       return { key: 'vibratoAmount', value: value * 0.05 };          // 0-0.05
-    case 'tenseness':           return { key, value };                                          // 0-1 (native)
-    default:                    return { key, value };
-  }
-}
 
 export class PinkTromboneSynth implements DevilboxSynth {
   public readonly name: string = 'PinkTromboneSynth';
@@ -102,13 +84,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
     this._workletNode = null;
   });
   private _disposed = false;
-  private _speechSequencer: SpeechSequencer<TractShape>;
   private _isSpeaking = false;
-  private _currentShape: TractShape | null = null;
-  private _targetShape: TractShape | null = null;
-  private _lerpStartTime = 0;
-  private _lerpDurationMs = 20; // transition time between phonemes
-  private _rafId: number | null = null;
 
   constructor(config?: Partial<PinkTromboneConfig>) {
     this.audioContext = getDevilboxAudioContext();
@@ -116,19 +92,6 @@ export class PinkTromboneSynth implements DevilboxSynth {
     this._config = { ...DEFAULT_PINK_TROMBONE, ...config };
 
     PinkTromboneSynth._activeInstance = this;
-
-    // Speech sequencer: drives tract parameters from phoneme sequence
-    this._speechSequencer = new SpeechSequencer<TractShape>(
-      (shape) => this._applyTractShape(shape),
-      () => {
-        this._isSpeaking = false;
-        useSpeechActivityStore.getState().speechStop();
-        // Release the note when speech ends
-        if (this._workletNode) {
-          this._workletNode.port.postMessage({ type: 'allNotesOff' });
-        }
-      },
-    );
 
     this.start.begin();
   }
@@ -147,6 +110,8 @@ export class PinkTromboneSynth implements DevilboxSynth {
       if (e.data.type === 'ready') {
         this.start.done();
         this._applyAllParams();
+      } else if (e.data.type === 'speaking' && !this._disposed) {
+        this._setSpeaking(e.data.on);
       }
     };
 
@@ -172,134 +137,34 @@ export class PinkTromboneSynth implements DevilboxSynth {
     this._workletNode.port.postMessage({ type: 'params', params });
   }
 
-  private static readonly SHAPE_KEYS = [
-    'tongueIndex', 'tongueDiameter', 'lipDiameter', 'velum',
-    'constrictionIndex', 'constrictionDiameter', 'tenseness',
-  ] as const;
-
-  /** Send a tract shape to the worklet (denormalized) */
-  private _sendShape(shape: TractShape): void {
-    if (!this._workletNode) return;
-    const params: Record<string, number> = {};
-    for (const key of PinkTromboneSynth.SHAPE_KEYS) {
-      const d = denormalize(key, shape[key]);
-      params[d.key] = d.value;
-    }
-    this._workletNode.port.postMessage({ type: 'params', params });
+  /** The mouth of the VJ head moves while words sound. */
+  private _setSpeaking(on: boolean): void {
+    if (on === this._isSpeaking) return;
+    this._isSpeaking = on;
+    const { speechStart, speechStop } = useSpeechActivityStore.getState();
+    if (on) speechStart(); else speechStop();
   }
 
-  /** Lerp between two shapes */
-  private _lerpShape(a: TractShape, b: TractShape, t: number): TractShape {
-    const clamped = Math.max(0, Math.min(1, t));
-    const result = { ...a };
-    for (const key of PinkTromboneSynth.SHAPE_KEYS) {
-      result[key] = a[key] + (b[key] - a[key]) * clamped;
-    }
-    result.isVoiced = clamped < 0.5 ? a.isVoiced : b.isVoiced;
-    return result;
+  /** Sends the words to the voice. False when the text has nothing to say. */
+  private _say(text: string | undefined, key: number, velocity: number, sing: boolean, time?: number): boolean {
+    const frames = speechSounds(text ?? '', this._config.speed);
+    if (frames.length === 0) return false;
+    // Spoken words sound at the pitch knob: 0-1 is MIDI 30-72 (deep bass to soprano)
+    const note = sing ? key : Math.round(30 + this._config.speechPitch * 42);
+    this._workletNode?.port.postMessage({ type: 'speak', note, key, velocity, time, sing, frames });
+    return true;
   }
 
-  /** Start smooth interpolation toward a target tract shape */
-  private _applyTractShape(shape: TractShape): void {
-    if (!this._workletNode) return;
-
-    // First frame — snap immediately
-    if (!this._currentShape) {
-      this._currentShape = { ...shape };
-      this._targetShape = shape;
-      this._sendShape(shape);
-      return;
-    }
-
-    // Start lerp from current position to new target
-    this._targetShape = shape;
-    this._lerpStartTime = performance.now();
-
-    // Stops and affricates need faster transitions for the "burst" effect
-    const isStop = shape.constrictionDiameter <= 0.05;
-    this._lerpDurationMs = isStop ? 8 : 20;
-
-    if (!this._rafId) {
-      this._startLerpLoop();
-    }
-  }
-
-  private _startLerpLoop(): void {
-    const tick = () => {
-      if (!this._targetShape || !this._currentShape || !this._isSpeaking) {
-        this._rafId = null;
-        return;
-      }
-
-      const elapsed = performance.now() - this._lerpStartTime;
-      const t = Math.min(1, elapsed / this._lerpDurationMs);
-      const interpolated = this._lerpShape(this._currentShape, this._targetShape, t);
-      this._sendShape(interpolated);
-
-      if (t >= 1) {
-        // Transition complete — snap current to target
-        this._currentShape = { ...this._targetShape };
-        this._rafId = null;
-        return;
-      }
-
-      this._rafId = requestAnimationFrame(tick);
-    };
-    this._rafId = requestAnimationFrame(tick);
-  }
-
-  /** Convert text to phonemes and speak it through the vocal tract */
+  /** Speak a text once at the speech pitch (the Speak button) */
   public async speak(text: string): Promise<void> {
     if (!text.trim()) return;
     wakeMaster(); // the Speak button keys no note: in a silent app the master is out of the graph
-    console.log('[PinkTrombone] speak() called with:', text);
-
-    const phonemes = simpleTextToPhonemes(text);
-
-    if (phonemes.length === 0) return;
-
-    // Speed multiplier: 0=2x duration (slow), 0.5=1x, 1=0.5x (fast)
-    const speedMult = 1.5 - this._config.speed;
-
-    const frames: SpeechFrame<TractShape>[] = phonemes.map(code => {
-      const shape = getTractShape(code);
-      return {
-        data: shape,
-        durationMs: Math.round(shape.durationMs * speedMult),
-      };
-    });
-
-    // Add silence at end
-    frames.push({ data: getTractShape(' '), durationMs: 100 });
-
-    console.log('[PinkTrombone] Starting speech with', frames.length, 'frames');
-
-    // Start a sustained note
-    this._isSpeaking = true;
-    useSpeechActivityStore.getState().speechStart();
-    if (this._workletNode) {
-      // Map speechPitch 0-1 to MIDI 30-72 (deep bass to soprano)
-      const midiNote = Math.round(30 + this._config.speechPitch * 42);
-      this._workletNode.port.postMessage({ type: 'noteOn', note: midiNote, velocity: 0.8 });
-    }
-
-    // Sequence the tract shapes (fire and forget — sequencer handles timing)
-    this._speechSequencer.speak(frames);
+    this.whenStarted(() => this._say(text, -1, 0.8, false));
   }
 
   /** Stop speech playback */
   public stopSpeech(): void {
-    this._speechSequencer.stop();
-    if (this._isSpeaking) {
-      useSpeechActivityStore.getState().speechStop();
-    }
-    this._isSpeaking = false;
-    this._currentShape = null;
-    this._targetShape = null;
-    if (this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = null; }
-    if (this._workletNode) {
-      this._workletNode.port.postMessage({ type: 'allNotesOff' });
-    }
+    this.releaseAll();
   }
 
   /** Whether speech is currently playing */
@@ -352,6 +217,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
   private attack(note: string | number, time: number | undefined, velocity: number): void {
     if (!this._workletNode) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
+    if (this._say(this._config.text, midi, velocity, this._config.singMode, time)) return;
     // Scale tenseness with velocity for expressive playing
     const tenseness = this._config.tenseness * (0.5 + 0.5 * velocity);
     this._workletNode.port.postMessage({
@@ -373,8 +239,8 @@ export class PinkTromboneSynth implements DevilboxSynth {
   }
 
   public triggerRelease(time?: number): void {
-    // Engine calls triggerRelease(time) with no note — release all voices
-    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'allNotesOff', time }));
+    // Engine calls triggerRelease(time) with no note — release all voices. Spoken words run to their end
+    this.whenStarted(() => this._workletNode?.port.postMessage({ type: 'allNotesOff', time, keyUp: true }));
   }
 
   public triggerAttackRelease(note: string | number, _duration: number | string, _time?: number, velocity: number = 1): void {
@@ -390,12 +256,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
     this._disposed = true;
     this.start.stop();
     if (PinkTromboneSynth._activeInstance === this) PinkTromboneSynth._activeInstance = null;
-    if (this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = null; }
-    if (this._isSpeaking) {
-      useSpeechActivityStore.getState().speechStop();
-      this._isSpeaking = false;
-    }
-    this._speechSequencer.dispose();
+    this._setSpeaking(false);
     if (this._workletNode) {
       this._workletNode.port.postMessage({ type: 'allNotesOff' });
       endWorklet(this._workletNode);
