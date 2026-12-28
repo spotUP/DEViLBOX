@@ -224,7 +224,7 @@ takeover:
 
 ; The layer gets this in place of the core's jump table: hy_mix_block starts
 ; and stops the notes that are due, then mixes. So every note falls on the
-; same block here and on the host. The mouse comes in here too: no entry of the
+; same block here and on the host. The mouse and the keys come in here too: no entry of the
 ; core may run beside the mixer.
 player: ds.b    8
         bra.w   play_block
@@ -232,11 +232,17 @@ player: ds.b    8
         jmp     ([core_at],28)          ; hy_state
 
 play_block:
-        bsr.s   lines
+        bsr.w   lines
         move.l  d0,load_from
         movem.l d2/a0-a5,-(sp)
         movea.l a0,a4
         bsr.w   hands_on
+        tst.b   key_new
+        beq.s   .due
+        clr.b   key_new
+        move.l  key_mask(pc),d0
+        movea.l a4,a0
+        jsr     ([core_at],60)          ; hy_mute
 .due    movea.l next_call,a5
         move.w  (a5)+,d0
         cmp.w   block_now,d0

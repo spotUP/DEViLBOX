@@ -108,7 +108,7 @@ const digest = (files: string[]): string => sha256(Buffer.concat(files.map((f) =
 // The 68020 host and vasm are built by hand, so not on the build server: there the template's hashes below stand for this.
 const HOST = 'musashi-host/tools/build/hy_cli';
 describe.skipIf(!existsSync(HOST))('the player on the disk, on the 68020 host', { timeout: 120_000 }, () => {
-  it.each(['ladder-weather', 'acid-grit'])('%s: the mouse has the acid filter to itself, and one late block is not a slow processor', (name) => {
+  it.each(['ladder-weather', 'acid-grit', 'awake'])('%s: the mouse has the acid filter to itself, F1 to F10 mute, solo and change the bank, and one late block is not a slow processor', (name) => {
     const said = execFileSync('python3.11', ['tools/amiga-hybrid-disk.py', '--host-check', `${DIR}/${name}.hyb`], { encoding: 'utf8' });
     expect(said).toMatch(/^\[OK\] .* acid instruments under the mouse, \d+ cutoff commands of the song give way to it/m);
   });
