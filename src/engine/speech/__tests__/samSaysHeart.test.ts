@@ -11,3 +11,22 @@ describe('SAM letter rules for HEAR before T and D', () => {
     expect(SamJs.convert(word).trim()).toBe(phonemes);
   });
 });
+
+/** The last TH rule took the T of SWEET and the H of HEART as one sound: "swee-theert". */
+describe('SAM letter rules for a compound with T before H', () => {
+  it.each(['SWEET HEART', 'LIGHT HOUSE', 'KNIGHT HOOD', 'HOT HEAD', 'POT HOLE', 'FOOT HOLD', 'SHORT HAND', 'MEAT HOOK', 'ANT HILL'])(
+    '%s keeps its T and its H when written as one word', (words) => {
+      expect(SamJs.convert(words.replace(' ', ''))).toMatch(/T\/H/);
+    });
+
+  it('says sweetheart with the heart of HEART', () => {
+    expect(SamJs.convert('SWEETHEART').trim()).toBe('SWIY4T/HAA5RT');
+    expect(SamJs.convert('SWEETHEARTS').trim()).toBe('SWIY4T/HAA5RTS');
+  });
+
+  it.each(['EARTH', 'WEATHER', 'MOTHER', 'THOUSAND', 'THREAD', 'CATHOLIC', 'THEATER', 'THAN', 'THOUGHT', 'WITHHOLD'])(
+    '%s keeps its TH', (word) => {
+      expect(SamJs.convert(word)).not.toMatch(/T\/H/);
+      expect(SamJs.convert(word)).toMatch(/TH|DH/);
+    });
+});
