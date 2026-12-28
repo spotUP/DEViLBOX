@@ -126,7 +126,7 @@ static void render_block(plaits_t *s, pvoice *v) {
    Input records (15 bytes each) come from DEViLBOX's text-to-phoneme path
    (src/engine/speech/tms5220PhonemeMap.ts): flags (bit 0 = first frame of a
    phrase, bit 1 = unvoiced), energy 0..15, pitch 0..31 (TMS5100 5-bit index),
-   K1..K10 indices, duration in ms (little endian 16 bit). They are packed here
+   K1..K10 indices (TMS5100 tables too), duration in ms (little endian 16 bit). They are packed here
    into the bitstream LPCSpeechSynthWordBank::LoadNextWord reads: energy 4,
    repeat 1, period 6, K 5 5 4 4 (+ 4 4 4 3 3 3 when voiced), 0xF ends a
    phrase and pads to a byte. Bits go LSB first because BitStream reverses
@@ -145,6 +145,22 @@ static const uint8_t kPlaitsPeriod[64] = {
  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 45, 47, 49, 51, 53,
  54, 57, 59, 61, 63, 66, 69, 71, 73, 77, 79, 81, 85, 87, 92, 95, 99,
  102, 106, 110, 115, 119, 123, 128, 133, 138, 143, 149, 154, 160
+};
+
+/* K1..K10 index of the TMS5100 (the Speak & Spell chip, whose tables the frames are written in)
+   -> index of the nearest value in LPCSpeechSynthWordBank::k0_lut_..k9_lut_, which hold the
+   TMS5220 tables. The same index is another filter there: K1 index 18 is +0.09 against -0.66. */
+static const uint8_t kPlaitsK[10][32] = {
+  {0, 2, 4, 6, 7, 10, 12, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 23, 24, 24, 25, 26, 27, 28, 28, 29, 30, 31, 31, 31, 31, 31},
+  {0, 0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 24, 25, 26, 31},
+  {1, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 15},
+  {0, 0, 1, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13},
+  {0, 1, 2, 3, 3, 4, 5, 7, 8, 9, 10, 11, 12, 12, 13, 14},
+  {0, 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14},
+  {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13, 14},
+  {0, 1, 2, 3, 4, 5, 6, 6},
+  {0, 1, 2, 3, 4, 5, 6, 7},
+  {0, 1, 2, 3, 4, 5, 5, 6},
 };
 
 struct bitwriter { int pos, bit; bool full; };
@@ -195,18 +211,9 @@ static int pack_typed_bank(const uint8_t *rec, int count) {
       if (!energy) continue;
       put_bits(&w, 0, 1);
       put_bits(&w, (unsigned)period, 6);
-      put_bits(&w, rec[3] & 31, 5);
-      put_bits(&w, rec[4] & 31, 5);
-      put_bits(&w, rec[5] & 15, 4);
-      put_bits(&w, rec[6] & 15, 4);
-      if (period) {
-        put_bits(&w, rec[7] & 15, 4);
-        put_bits(&w, rec[8] & 15, 4);
-        put_bits(&w, rec[9] & 15, 4);
-        put_bits(&w, rec[10] & 7, 3);
-        put_bits(&w, rec[11] & 7, 3);
-        put_bits(&w, rec[12] & 7, 3);
-      }
+      static const uint8_t kBits[10] = {5, 5, 4, 4, 4, 4, 4, 3, 3, 3};
+      for (int k = 0; k < (period ? 10 : 4); k++)
+        put_bits(&w, kPlaitsK[k][rec[3 + k] & ((1 << kBits[k]) - 1)], kBits[k]);
     }
     if (frames >= kTypedMaxFrames) break;
   }

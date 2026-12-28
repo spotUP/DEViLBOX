@@ -93,3 +93,17 @@ describe('textToTokensSmart', () => {
     expect(textToTokensSmart('   ')).toBeNull();
   });
 });
+
+describe('the H sound', () => {
+  // SAM writes HEART as HAART and the exception list writes HAVE as HHAEAV: both lost their H
+  it.each(['HEART', 'HAVE', 'WHO', 'HELLO'])('is spoken once in %s', (word) => {
+    const codes = (textToTokensSmart(word) ?? []).map((t) => t.code).filter((c) => c !== ' ');
+    expect(codes[0]).toBe('/H');
+    expect(codes.filter((c) => c === '/H')).toHaveLength(1);
+  });
+
+  it('is not added to the two-letter sounds that end in H', () => {
+    expect((textToTokensSmart('CHILD') ?? []).map((t) => t.code)).not.toContain('/H');
+    expect((textToTokensSmart('SHOE') ?? []).map((t) => t.code)).not.toContain('/H');
+  });
+});

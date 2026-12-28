@@ -126,11 +126,15 @@ export function samToTMS5220(samCode: string): TMS5220Frame | null {
  */
 function lerpFrame(from: TMS5220Frame, to: TMS5220Frame, t: number): TMS5220Frame {
   const k = from.k.map((v, i) => Math.round(v + (to.k[i] - v) * t));
+  const unvoiced = t > 0.5 ? to.unvoiced : from.unvoiced;
+  // Pitch 0 means noise, so a voiced frame beside a sound without pitch keeps the pitch of its own side
+  const fromPitch = from.pitch || to.pitch;
+  const toPitch = to.pitch || from.pitch;
   return {
     k,
     energy: Math.round(from.energy + (to.energy - from.energy) * t),
-    pitch: to.unvoiced ? 0 : Math.round(from.pitch + (to.pitch - from.pitch) * t),
-    unvoiced: t > 0.5 ? to.unvoiced : from.unvoiced,
+    pitch: unvoiced ? 0 : Math.round(fromPitch + (toPitch - fromPitch) * t),
+    unvoiced,
     durationMs: 25,
   };
 }
@@ -140,6 +144,8 @@ function lerpFrame(from: TMS5220Frame, to: TMS5220Frame, t: number): TMS5220Fram
  */
 /** Phoneme categories */
 const STOPS = new Set(['P*', 'T*', 'K*', 'KX', 'B*', 'D*', 'G*', 'GX', 'Q*']);
+/** Silence before the burst of a plosive: two frames of 25 ms. */
+const CLOSURE_MS = 50;
 const VOICELESS_STOPS = new Set(['P*', 'T*', 'K*', 'KX']);
 const VOWELS = new Set(['IY', 'IH', 'EH', 'AE', 'AA', 'AH', 'AO', 'UH', 'AX', 'IX', 'ER', 'UX', 'OH']);
 const DIPHTHONGS: Record<string, [string, string]> = {
@@ -206,8 +212,10 @@ export function phonemesToTMS5220Frames(
     // Coarticulation transitions
     if (i > 0) {
       const prev = rawFrames[i - 1];
-      result.push(lerpFrame(prev, curr, 0.33));
-      result.push(lerpFrame(prev, curr, 0.67));
+      const toward = lerpFrame(prev, curr, 0.33);
+      result.push(toward);
+      // A plosive is a closed mouth, then the burst: without the silence the burst is only more noise
+      result.push(STOPS.has(code) ? { ...toward, energy: 0, durationMs: CLOSURE_MS } : lerpFrame(prev, curr, 0.67));
     }
 
     // Stop consonants: burst + aspiration + ramp

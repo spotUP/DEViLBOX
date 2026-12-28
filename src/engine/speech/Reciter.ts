@@ -265,6 +265,13 @@ export function parsePhonemeString(str: string): PhonemeToken[] {
       continue;
     }
 
+    // SAM and the exception list also write the H sound bare ("HAART", "HHAEAV"), not as /H
+    if (str[i] === 'H') {
+      if (tokens[tokens.length - 1]?.code !== '/H') tokens.push({ code: '/H', stress: 0 });
+      i++;
+      continue;
+    }
+
     // Single character - skip unknown
     i++;
   }
