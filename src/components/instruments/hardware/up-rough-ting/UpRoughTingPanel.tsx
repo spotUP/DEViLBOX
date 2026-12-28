@@ -12,9 +12,10 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { useUpRoughTingStore } from '@stores/useUpRoughTingStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
+import { songBeatBpm } from '@engine/songClock';
 import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPackTempo, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
-  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingBounce, withTingChop, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
+  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingBounce, withTingChop, tingShownEffect, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
 } from '@engine/upRoughTing/upRoughTingKit';
 import { UpRoughTingPackCreator } from './UpRoughTingPackCreator';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
@@ -69,6 +70,10 @@ const PAGES: Partial<Record<TingMode, readonly Page[]>> = {
   ],
 };
 
+const TEMPO = UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'tempo')!;
+/** The tempo is the song's, never a stored one: the synth plays that one too (`playedValues`). */
+const isTempo = ([block, key]: Control): boolean => block === 'master' && key === 'tempo';
+
 const FILES = '.zip,.json,.wav,.pak';
 /** Who plays the pads of Hear: no channel of the song and not the hand, so neither ends the other's note. */
 const HEAR_CHANNEL = -1;
@@ -79,6 +84,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const pad = useUpRoughTingStore((s) => s.pads[instrumentId] ?? 0);
   const choosePad = useUpRoughTingStore((s) => s.choosePad);
   const playing = useTransportStore((s) => s.isPlaying);
+  const songTempo = useTransportStore((s) => songBeatBpm(s.bpm, s.beatTicks));
   const recording = useEditorStore((s) => s.recordMode);
   const [view, setView] = useTingView();
   const [mode, setMode] = useState<TingMode>('sound');
@@ -407,20 +413,26 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const projects = open?.pack.projects ?? [], project = projects.find((p) => p.name === projectName) ?? projects[0];
   const stored = config.sounds?.length ?? 0;
 
-  const effect = tingValue(config, 'master', 0, 'effect');
+  const effect = tingShownEffect(config);
   const pages = PAGES[mode];
   const [x, y] = (mode === 'effect' ? EFFECT_PAGES[effect] : pages?.[page % pages.length]) ?? [];
   const fader: Control = ['group', UP_ROUGH_TING_PARAMS.group[tingValue(config, 'group', group, 'faderTarget')].key];
 
-  const position = (control?: Control): number => (!control ? 0 : control[0] === 'voice' ? tingVoicePosition(config, control[1]) : tingPosition(config, control[0], indexOf(control[0]), control[1]));
+  const position = (control?: Control): number => (!control ? 0 : isTempo(control) ? Math.min(1, Math.max(0, (songTempo * 100 - TEMPO.min) / (TEMPO.max - TEMPO.min))) : control[0] === 'voice' ? tingVoicePosition(config, control[1]) : tingPosition(config, control[0], indexOf(control[0]), control[1]));
   const turn = (control?: Control) => (value: number): void => {
     if (!control) return;
+    if (isTempo(control)) {
+      const { beatTicks, setBPM } = useTransportStore.getState();
+      setBPM((TEMPO.min + value * (TEMPO.max - TEMPO.min)) / 100 / songBeatBpm(1, beatTicks));
+      return;
+    }
     const [block, key] = control;
     change((now) => (block === 'voice' ? withTingVoicePosition(now, key, value) : withTingPosition(now, block, indexOf(block), key, value)));
   };
   /** Name, value, and whether the sound follows yet. */
   const say = (control: Control): string => {
     const [block, key] = control;
+    if (isTempo(control)) return `Tempo ${songTempo.toFixed(1)}`;
     if (block === 'voice') return `${tingVoiceParam(key)!.label} ${tingVoiceValue(config, key)}`;
     const p = tingParam(block, key)!, value = tingValue(config, block, indexOf(block), key);
     const shown = p.options?.[value - p.min] ?? (/^hundredths/.test(p.unit) ? (value / 100).toFixed(2) : String(value));
@@ -436,7 +448,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       // A pack opened on another instrument closes this one: its sounds can no longer be read
       try { change((now) => stepTingSound(now, pad, direction, openPack())); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); }
     }
-    else if (mode === 'effect') change((now) => withOnlyTingEffect(now, tingValue(now, 'master', 0, 'effect') + direction));
+    else if (mode === 'effect') change((now) => withOnlyTingEffect(now, tingShownEffect(now) + direction));
     else if (mode === 'sample') { if (direction > 0) fileInput.current?.click(); }
     else if (pages && pages.length > 1) setPage((page + direction + pages.length) % pages.length);
   };
@@ -456,7 +468,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   // every mark from the state above; the instrument has no level meter, so the bars are the Level each group is set to
   const display = {
     lines: screen,
-    readout: mode === 'tempo' ? (tingValue(config, 'master', 0, 'tempo') / 100).toFixed(1) : mode === 'effect' ? String(effect) : preset ? String(preset) : sound ? String(sound.number) : '--',
+    readout: mode === 'tempo' ? songTempo.toFixed(1) : mode === 'effect' ? String(effect) : preset ? String(preset) : sound ? String(sound.number) : '--',
     readoutKind: mode === 'tempo' ? 'BPM' as const : mode === 'effect' ? 'Effect' as const : 'Sound' as const,
     page: pages ? page % pages.length : 0, pages: pages?.length ?? 1,
     groupLevels: TING_GROUPS.map((_, g) => tingPosition(config, 'group', g, 'level')),

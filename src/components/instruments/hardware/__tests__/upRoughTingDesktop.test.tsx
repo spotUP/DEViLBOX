@@ -84,6 +84,8 @@ describe('Up Rough Ting desktop view', () => {
       const table = ROWS.filter((row) => shown.has(row));
       expect(table.filter((row) => silent(row) && !ringed.has(row))).toEqual([]);
       expect(table.filter((row) => !silent(row) && ringed.has(row))).toEqual([]);
+      // and none beside a control, as on a drawing
+      if (!table.some(silent)) expect(container.querySelectorAll('[data-ring]')).toHaveLength(0);
       cleanup();
     }
   });

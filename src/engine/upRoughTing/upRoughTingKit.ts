@@ -155,6 +155,11 @@ export function withTingPosition(config: UpRoughTingConfig, block: UpRoughTingBl
 const tingEffectBits = (config: UpRoughTingConfig): number => tingValue(config, 'master', 0, 'effects');
 /** `kind` 1 to 7 as in the core's `UR_FX_*`. */
 export const tingEffectOn = (config: UpRoughTingConfig, kind: number): boolean => (tingEffectBits(config) >> (kind - 1) & 1) === 1;
+/** The one effect the box view shows: the chosen one while it is on, else the first of the chain that is on, 0 = all off. */
+export const tingShownEffect = (config: UpRoughTingConfig): number => {
+  const chosen = tingValue(config, 'master', 0, 'effect');
+  return [chosen, 1, 2, 3, 4, 5, 6, 7].find((kind) => kind > 0 && tingEffectOn(config, kind)) ?? 0;
+};
 /** Switches one main effect; the others stay as they are. */
 export const withTingEffect = (config: UpRoughTingConfig, kind: number, on: boolean): UpRoughTingConfig => {
   if (!(Number.isInteger(kind) && kind >= 1 && kind <= 7)) return config;
@@ -351,6 +356,7 @@ export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, p
     const own = project.pads.find((p) => p.pad === filePad)?.sound;
     const pad = tingFilePad(filePad);
     const at = own ? open.pack.sounds.findIndex((s) => s.number === own) : -1;
+    if (tingSynthOf(next, pad)) next = withTingValue(next, 'pad', pad, 'source', 0); // the pads of a project replace a synth pad too, also with an empty one
     next = soundOnPad(next, pad, at >= 0 ? open.numbers[at] : 0, open);
   }
   return withSends(next);

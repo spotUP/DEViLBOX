@@ -614,7 +614,7 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
         <path d={`M${fx + 4} 136L${Math.max(fx + 4, fl - 16)} 136Q${fl - 4} 136 ${fl} 80H${fr}Q${fr + 4} 136 ${Math.min(fx + 166, fr + 16)} 136`} fill="none" stroke={TING_INK} strokeWidth={1.6} />
         {grip(fl, 80)}{grip(fr, 80)}
       </Plot>
-      <Ring x={fx + 160} y={38} color={TING_INK} />
+      {['group.lowPass', 'group.highPass'].some(tingSilent) && <Ring x={fx + 160} y={38} color={TING_INK} />}
       {['pitch', 'pan', 'rootNote'].map((key, i) => <Dial key={key} id={id(key)} cx={fx + 30 + i * 55} cy={168} r={10} />)}
 
       {print(px, 40, 'Play mode', { opacity: 0.7 })}

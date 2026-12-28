@@ -77,7 +77,13 @@ describe('Up Rough Ting panel', () => {
       for (let i = 0; i < count; i++) { move(/^Knob X/); move(/^Knob Y/); press('Plus'); }
     };
     move(/Volume/);
-    pages('Edit', 6); pages('Chop', 1); pages('Tempo', 1); pages('Output', 4); pages('Effect', 8);
+    pages('Edit', 6); pages('Chop', 1);
+    const bpm = useTransportStore.getState().bpm;
+    press('Tempo'); move(/^Knob X/);
+    // the tempo is the song's: the knob turns that one
+    if (useTransportStore.getState().bpm !== bpm) turned.add('master.tempo');
+    act(() => useTransportStore.getState().setBPM(bpm));
+    pages('Output', 4); pages('Effect', 8);
     press('Sound'); move(/^Knob X/); move(/^Knob Y/);
     if (stored().master?.[0]?.effect) turned.add('master.effect');
     // the box view's one choice sets exactly that effect's bit
@@ -439,6 +445,41 @@ describe('Up Rough Ting panel', () => {
     expect(lit(first)).toBe(0);
     first.unmount();
     expect(synth.watchers.size).toBe(0);
+  });
+
+  it('Tempo shows and turns the tempo of the song, which is the one the synth plays', () => {
+    act(() => useTransportStore.setState({ bpm: 125, beatTicks: 24 }));
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Tempo');
+    const said = () => document.body.textContent!;
+    expect(said()).toContain('Tempo 125.0');
+    act(() => useTransportStore.setState({ bpm: 90 }));
+    expect(said()).toContain('Tempo 90.0');
+    // speed 3: four rows are 12 ticks, so the beat is twice as fast as the BPM number
+    act(() => useTransportStore.setState({ bpm: 90, beatTicks: 12 }));
+    expect(said()).toContain('Tempo 180.0');
+    fireEvent.keyDown(slider(/^Knob X/), { key: 'Home' });
+    expect(useTransportStore.getState().bpm).toBe(20); // 40 beats a minute
+    expect(said()).toContain('Tempo 40.0');
+    expect(stored().master?.[0]?.tempo).toBeUndefined();
+    act(() => useTransportStore.setState({ bpm: 125, beatTicks: 24 }));
+  });
+
+  it('Effect of the box view names an effect that is on, also when the desktop view switched it', () => {
+    const chain = (master: Record<string, number>) => act(() => useInstrumentStore.setState((s) => ({ instruments: s.instruments.map((i) => (i.id === ID ? { ...i, upRoughTing: { ...i.upRoughTing, master: { 0: master } } } : i)) })));
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Effect');
+    const said = () => document.body.textContent!;
+    const name = (kind: number) => UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'effect')!.options![kind];
+    chain({ effect: 0, effects: 0b110 }); // two on, none chosen in the box view
+    expect(said()).not.toContain('Effect Off');
+    expect(said()).toContain(`${name(2)}  X `);
+    chain({ effect: 2, effects: 0b100 }); // the chosen one is off again
+    expect(said()).toContain(`${name(3)}  X `);
+    press('Plus');
+    expect(stored().master?.[0]).toMatchObject({ effect: 4, effects: 0b1000 });
+    chain({ effect: 4, effects: 0 });
+    expect(said()).toContain('Effect Off');
   });
 
   it('the MIDI route of Main Effect sets the bits the core reads', async () => {

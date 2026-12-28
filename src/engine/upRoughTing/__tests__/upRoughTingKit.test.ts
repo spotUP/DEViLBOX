@@ -1,7 +1,7 @@
 /** What the front and the MIDI knobs store: values stay in range, and a pack replaces the whole kit. */
 import { describe, expect, it } from 'vitest';
 import {
-  listTingSounds, loadTingPack, numberTingPack, tingNoRoom, TING_KEY_PLACES, TING_ROOM, stepTingSound, tingKeys, tingPosition, tingRange, tingValue, withTingPosition, withTingProject, withTingSound, withTingValue,
+  listTingSounds, loadTingPack, numberTingPack, tingNoRoom, TING_KEY_PLACES, TING_ROOM, stepTingSound, tingKeys, tingPosition, tingRange, tingValue, withTingPosition, withTingProject, withTingSound, withTingSynth, withTingValue, tingSynthOf,
 } from '../upRoughTingKit';
 import type { TingPack, TingPackSound } from '../upRoughTingPacks';
 import { UP_ROUGH_TING_PARAMS, type UpRoughTingConfig } from '../upRoughTingParams';
@@ -162,6 +162,13 @@ describe('Up Rough Ting kit', () => {
     expect(tingValue(config, 'pad', 9, 'sampleTempo')).toBe(8500);
     expect(tingValue(config, 'pad', 5, 'pan')).toBe(3); // what the user turned stays
     expect(config.sounds?.map((s) => s.number)).toEqual([824, 48]);
+  });
+
+  it('opens a project over synth pads: the project replaces them, also where its pad is empty', () => {
+    const before = withTingSynth(withTingSynth({}, 9, 3), 5, 4);
+    const open = numberTingPack(before, pack([{ number: 824 }]));
+    const config = withTingProject(before, open, { name: 'P01', other: 0, pads: [{ pad: 0, sound: 824 }] });
+    expect([5, 9].map((p) => [tingSynthOf(config, p), tingValue(config, 'pad', p, 'sound')])).toEqual([[0, 0], [0, 824]]);
   });
 
   it('lists the sounds of the instrument and of the open pack by number, with what the file says of them', () => {
