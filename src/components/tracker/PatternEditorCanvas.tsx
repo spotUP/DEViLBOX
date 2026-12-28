@@ -43,7 +43,9 @@ import { isChannelVisible, phoneChannelScroll } from '@/lib/tracker/visibleChann
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { useSongCapabilities, activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatEffectColumns } from '@/lib/formats/songCapabilities';
-import { LaneEditLayer, LaneHoverTag } from './LaneEditLayer';
+import { LaneEditLayer, LaneHoverTag, openLaneBox } from './LaneEditLayer';
+import { LANE_OPEN_W, LANE_STRIPE_W, stripedChannel } from '@engine/renderer/laneRects';
+import { stripeCounts, stripeParameters } from '@/lib/automation/laneBars';
 import { ChannelFocusLanes, writeFocusRows } from './ChannelFocusLanes';
 import { GlobalLaneHeader } from './GlobalLaneHeader';
 import { AutomationParameterPicker } from '../automation/AutomationParameterPicker';
@@ -631,6 +633,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const openChannelRef = useRef(activeChannelIndex);
   if (!isDragging) openChannelRef.current = activeChannelIndex;
   const openChannel = foldEffects ? openChannelRef.current : -1;
+  // Automation lanes: a stripe of bars per lane at the right edge of its channel (laneRects.ts). Format
+  // editors have their own channel numbering and get none.
+  const lanesOn = showAutomationLanes && !hideAutoLanesProp && !isFormatMode;
+  // Stripes per channel, song-wide: the same array until a lane is added or removed, so painting never rebuilds the layout.
+  const laneStripeCounts = useAutomationStore(s => stripeCounts(s.curves));
+  const stripesOf = useCallback((ch: number): number =>
+    (lanesOn && pattern?.channels[ch] && stripedChannel(pattern.channels[ch]) ? laneStripeCounts[ch] ?? 0 : 0), [lanesOn, pattern, laneStripeCounts]);
   const { numChannels, channelOffsets: rawChannelOffsets, channelWidths, totalChannelsWidth, fitScale, drawnEffectCols } = useMemo((): {
     numChannels: number; channelOffsets: number[]; channelWidths: number[]; totalChannelsWidth: number; fitScale: number;
     /** Effect columns drawn per channel; absent when every channel draws all of its own. */
@@ -715,7 +724,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // A channel with several text columns (ChannelData.textLanes, rowHeights.ts) holds them side by side, each as
         // wide as the effect columns it draws; the padding is the channel's, once.
         return textLanesWidth(channel?.textLanes ?? 1, shownLaneEffectColumns(channel?.laneEffectCols, effectCols), effectCols, noteWidth + paramWidth, effectCellWidth(CW, channel?.channelMeta?.effectNotation))
-          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom;
+          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom
+          // Room for the channel's stripes of bars. An open lane takes none: it lies over what is to its right.
+          + stripesOf(ch) * LANE_STRIPE_W;
       }
     };
     const totals = pattern.channels.map(c => formatEffectColumns(gridEffectColumns(c.channelMeta), activeSongCapabilities().ui));
@@ -748,7 +759,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       fitScale: fitted.scale,
       drawnEffectCols: drawn,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel, channelsWithFx, focusCh]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel, channelsWithFx, focusCh, stripesOf]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -972,7 +983,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const rowTops = channel?.rowTops;
     const textLanes = channel?.collapsed ? 1 : channel?.textLanes ?? 1;
     const channelX = relativeX - (channelOffsets[channelIndex] ?? 0);
-    const laneLeft = (l: number) => textLaneLeft(l, textLanes, laneEffectCols, channelEffectCols, fullContentWidth, effCellW, channelWidths[channelIndex] ?? 0);
+    // The text is centred left of the channel's stripes of bars, as the renderer draws it.
+    const laneLeft = (l: number) => textLaneLeft(l, textLanes, laneEffectCols, channelEffectCols, fullContentWidth, effCellW, (channelWidths[channelIndex] ?? 0) - stripesOf(channelIndex) * LANE_STRIPE_W * fitScale);
     let lane = 0;
     while (lane < textLanes - 1 && channelX >= laneLeft(lane + 1)) lane++;
     if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current, channel?.rowLanes, lane);
@@ -1012,7 +1024,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       digitIndex: hit.digitIndex,
       effectColumnIndex: hit.effectColumnIndex,
     };
-  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, drawnEffectCols]);
+  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, drawnEffectCols, stripesOf]);
 
   const isScratchDragRef = useRef(false);
   /** The cell a dragged instrument is over: read by the main-thread renderer, posted to the worker. */
@@ -1725,10 +1737,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     cellContextMenu.closeMenu();
   }, [cellContextMenu, cellContextMenu.cellInfo, cellContextMenu.cellInfo?.channelIndex, pattern]);
 
-  // Automation lanes behind the notes: the worker gets them when curves, a chosen lane
-  // (channelLanes), the edited or pointed-at lane, the song lane's width or a pattern's id or
-  // length change, never per frame. Format editors have their own channel numbering and get none.
-  const lanesOn = showAutomationLanes && !hideAutoLanesProp && !isFormatMode;
+  // The worker gets the lanes when curves, a chosen lane (channelLanes), the edited or pointed-at
+  // lane, the song lane's width or a pattern's id or length change, never per frame.
   const editingLane = useAutomationStore(s => s.editingLane);
   const laneHoverRef = useRef<{ channelIndex: number; parameter: string } | null>(null);
   const sendLanesRef = useRef<() => void>(() => {});
@@ -3174,7 +3184,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             // The global lane sits left of channel 0; clipping at channel 0 hid it.
             const leftClip = (offsets[0] ?? lnwPxRef.current) - globalLanePxRef.current;
             const lastIdx = offsets.length - 1;
-            const rightEdge = (offsets[lastIdx] ?? 0) + (widths[lastIdx] ?? 0);
+            const rightEdge = (offsets[lastIdx] ?? 0) + (widths[lastIdx] ?? 0) + LANE_OPEN_W; // the last channel's open lane lies over its right edge
             const rightClip = Math.max(0, dimensions.width - rightEdge);
             automationOverlayRef.current.style.clipPath = `inset(0px ${rightClip}px 0px ${leftClip}px)`;
           }
@@ -3313,7 +3323,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           // The global lane sits left of channel 0; clipping at channel 0 hid it.
             const leftClip = (offsets[0] ?? lnwPxRef.current) - globalLanePxRef.current;
           const lastIdx = offsets.length - 1;
-          const rightEdge = (offsets[lastIdx] ?? 0) + (widths[lastIdx] ?? 0);
+          const rightEdge = (offsets[lastIdx] ?? 0) + (widths[lastIdx] ?? 0) + LANE_OPEN_W; // the last channel's open lane lies over its right edge
           const rightClip = Math.max(0, dimensions.width - rightEdge);
           automationOverlayRef.current.style.clipPath = `inset(0px ${rightClip}px 0px ${leftClip}px)`;
         }
@@ -4049,8 +4059,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
         {/* Canvas is created imperatively in useEffect to support OffscreenCanvas transfer */}
 
-        {/* The lanes are drawn behind the notes by the grid renderer (laneRects.ts). The DOM holds only the
-            pointer tag and, while a lane is edited, its surface: that overlay follows the rows from the RAF loop. */}
+        {/* The closed lanes are stripes of bars drawn by the grid renderer (laneRects.ts). The DOM holds only the
+            pointer tag and the one open lane: that overlay follows the rows from the RAF loop. */}
         {pattern && (
           <>
             {lanesOn && !hideVUMeters && (
@@ -4060,6 +4070,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 cellAt={getCellFromCoords}
                 channelOffsets={channelOffsets}
                 channelWidths={channelWidths}
+                striped={(c) => stripesOf(c) > 0}
+                scale={fitScale}
                 scrollLeft={scrollLeft}
                 onHover={onLaneHover}
               />
@@ -4068,7 +4080,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               // The song lane (channel -1) is the fixed column left of channel 1; a channel scrolls sideways with the grid.
               const song = editingLane.channelIndex === -1;
               const ch = editingLane.channelIndex - formatChannelOffset;
-              if (song ? !globalLaneVisible : !pattern.channels[ch] || pattern.channels[ch].collapsed) return null;
+              if (song ? !globalLaneVisible : stripesOf(ch) === 0) return null;
+              // A channel's open lane lies on its own stripe and over what is to its right; no width changes.
+              const box = song ? { left: lnwCanvasPx, width: globalLanePx } : openLaneBox(channelWidths[ch] ?? 0, stripesOf(ch),
+                stripeParameters(useAutomationStore.getState().curves, editingLane.channelIndex).indexOf(editingLane.parameter), fitScale);
               return (
                 // The RAF loop clips this overlay to the channel area (clipPath), clear of the row numbers.
                 <div
@@ -4082,8 +4097,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                     rowHeight={rowHeight}
                     channelIndex={editingLane.channelIndex}
                     parameter={editingLane.parameter}
-                    left={song ? lnwCanvasPx : (channelOffsets[ch] ?? 0) - scrollLeft}
-                    width={song ? globalLanePx : channelWidths[ch] ?? 0}
+                    left={song ? box.left : (channelOffsets[ch] ?? 0) + box.left - scrollLeft}
+                    width={box.width}
                   />
                 </div>
               );

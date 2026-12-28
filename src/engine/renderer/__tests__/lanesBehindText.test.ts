@@ -1,7 +1,8 @@
 /**
- * Automation lanes are drawn behind the note text in both pattern grid renderers: their rectangles
- * come before the text, stay inside their channel, and a collapsed channel or a lane held at one
- * value draws none.
+ * Automation lanes in both pattern grid renderers. A channel's lanes are stripes of bars at its
+ * right edge, one 8 px stripe per lane, with the note text centred in the room left of them; a
+ * collapsed channel draws none. The song lane is drawn behind its own column (laneCellRects
+ * without stripes): fill plus edge for the chosen lane, a thin line for another.
  */
 import { describe, it, expect, vi } from 'vitest';
 
@@ -18,13 +19,13 @@ vi.mock('../glyph-atlas', async (importOriginal) => {
 
 import { TrackerGLRenderer } from '../TrackerGLRenderer';
 import { TrackerCanvas2DRenderer } from '../TrackerCanvas2DRenderer';
-import { LANE_EDGE_ALPHA, LANE_FILL_ALPHA, LANE_HAIRLINE_ALPHA, LANE_EDIT_TEXT_ALPHA, laneCellRects } from '../laneRects';
+import { LANE_EDGE_ALPHA, LANE_FILL_ALPHA, LANE_HAIRLINE_ALPHA, LANE_STRIPE_W, laneCellRects } from '../laneRects';
 import { buildLanesSnapshot } from '@/lib/automation/laneSnapshot';
 import { laneColor } from '@/lib/automation/laneColors';
 import { parseColor } from '../glyph-atlas';
 import { HIDDEN_EFFECT_MARK_PX } from '@/lib/tracker/shownEffectColumns';
 import type { AutomationCurve } from '@typedefs/automation';
-import type { TrackerRenderInput, TrackerLanesSnapshot, ChannelLanesSnapshot } from '../worker-types';
+import { songLaneKey, type TrackerRenderInput, type TrackerLanesSnapshot, type ChannelLanesSnapshot } from '../worker-types';
 
 const WIDTH = 800;
 const HEIGHT = 600;
@@ -50,6 +51,10 @@ const CURVES = [
 ];
 const lanesOf = (curves: AutomationCurve[], editing: Parameters<typeof buildLanesSnapshot>[3] = null) =>
   buildLanesSnapshot([{ id: 'p0', length: ROWS }], curves, new Map(), editing);
+
+/** The same curves as the song lane's (channel -1), drawn behind a column CH_W wide. */
+const songOf = (curves: AutomationCurve[]): ChannelLanesSnapshot =>
+  buildLanesSnapshot([{ id: 'p0', length: ROWS }], curves.map((c) => ({ ...c, channelIndex: -1 })), new Map(), null, { songLaneWidth: CH_W })![songLaneKey('p0')][0]!;
 
 function input(lanes: TrackerLanesSnapshot | null, collapsed: number[] = []): TrackerRenderInput {
   const cell = { note: 49, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
@@ -139,8 +144,8 @@ function render2D(opts: TrackerRenderInput): { events: Event[]; gutter: number }
 
 const inChannel = (r: Rect, ch: number, gutter = 0) => r.x >= gutter + OFFSETS[ch] && r.x + r.w <= gutter + OFFSETS[ch] + CH_W;
 
-describe('lane rectangles of one cell', () => {
-  const ch: ChannelLanesSnapshot = lanesOf(CURVES)!.p0[1]!;
+describe('lane rectangles of one cell of the song lane', () => {
+  const ch: ChannelLanesSnapshot = songOf(CURVES.filter((c) => c.channelIndex === 1));
   const cell = (lanes: ChannelLanesSnapshot, row: number) => {
     const out: { x: number; w: number; alpha: number; parameter: string }[] = [];
     laneCellRects(lanes, row, 100, 0, CH_W, 24, 1, (x, _y, w, _h, lane, alpha) => out.push({ x, w, alpha, parameter: lane.parameter }));
@@ -164,7 +169,7 @@ describe('lane rectangles of one cell', () => {
   });
 
   it('spends two rectangles on a row the chosen lane does not move across', () => {
-    const flat = lanesOf([curve(0, 'tb303.cutoff', [[0, 0.5], [8, 0.5], [16, 1]])])!.p0[0]!;
+    const flat = songOf([curve(0, 'tb303.cutoff', [[0, 0.5], [8, 0.5], [16, 1]])]);
     expect(cell(flat, 3)).toHaveLength(2);
   });
 });
@@ -173,18 +178,39 @@ describe.each([
   ['WebGL', (o: TrackerRenderInput) => ({ events: renderGL(o), gutter: 0 })],
   ['Canvas2D', render2D],
 ] as const)('automation lanes in the %s renderer', (name, render) => {
-  it('draws the lanes inside their own channel, a held lane as one thin line, a lane held at rest not at all', () => {
+  it('draws each lane as its own stripe of bars at the right edge of its channel, a lane held at rest too', () => {
     const { events, gutter } = render(input(lanesOf(CURVES)));
-    const lanes = events.filter(isLane);
-    expect(lanes.length).toBeGreaterThan(20);
-    expect(lanes.every((r) => inChannel(r, 1, gutter) || inChannel(r, 2, gutter))).toBe(true);
-    // Decay is only on channel 1; the lane held at rest has no rectangle of its own colour anywhere.
-    expect(lanes.filter((r) => r.color === DECAY).every((r) => inChannel(r, 1, gutter))).toBe(true);
-    expect(events.some((e) => e.kind === 'rect' && e.color === laneColor('mixer.filterPosition'))).toBe(false);
-    const held = events.filter((e): e is Rect => e.kind === 'rect' && e.color === laneColor('tb303.volume'));
-    expect(held.length).toBeGreaterThan(5);
+    const stripe = (ch: number, stripes: number, index: number) => gutter + OFFSETS[ch] + CH_W - (stripes - index) * LANE_STRIPE_W;
+    const of = (parameter: string) => events.filter((e): e is Rect => e.kind === 'rect' && e.color === laneColor(parameter) && e.h < HEIGHT);
+    const within = (r: Rect, left: number) => r.x >= left && r.x + r.w <= left + LANE_STRIPE_W;
+    // Channel 1 holds four stripes in curve order, channel 2 one.
+    const cutoff = of('tb303.cutoff');
+    expect(cutoff.length).toBeGreaterThan(20);
+    expect(cutoff.every((r) => within(r, stripe(1, 4, 0)) || within(r, stripe(2, 1, 0)))).toBe(true);
+    for (const [index, parameter] of ['tb303.decay', 'tb303.volume', 'mixer.filterPosition'].entries()) {
+      expect(of(parameter).length, parameter).toBeGreaterThan(5);
+      expect(of(parameter).every((r) => within(r, stripe(1, 4, index + 1))), parameter).toBe(true);
+    }
+    // A higher value is a longer bar; a held lane is the same faint bar on every row.
+    const held = of('tb303.volume');
     expect(new Set(held.map((r) => `${r.x} ${r.w}`)).size).toBe(1);
-    expect(held[0].w).toBe(1);
+    expect(Math.max(...held.slice(1, -1).map((r) => r.alpha))).toBeLessThan(0.2);
+    expect(Math.max(...cutoff.map((r) => r.w))).toBeLessThanOrEqual(LANE_STRIPE_W - 2);
+  });
+
+  it('centres the note text in the room left of the stripes, and keeps it out of them', () => {
+    // Channels wide enough for every column plus the stripes, as the pattern view lays them out.
+    const W = 240;
+    const offsets = [40, 280, 520, 760];
+    const opts = input(lanesOf(CURVES));
+    opts.layout = { offsets, widths: offsets.map(() => W), totalWidth: 960 };
+    const { events, gutter } = render(opts);
+    const text = (ch: number) => (events.filter((e) => e.kind === 'text' && e.x >= gutter + offsets[ch] && e.x < gutter + offsets[ch] + W) as Extract<Event, { kind: 'text' }>[]);
+    const first = (ch: number) => Math.min(...text(ch).map((t) => t.x)) - gutter - offsets[ch];
+    // Channel 0 has no lane; channel 1 reserves 32 px and channel 2 reserves 8 px: half of that moves the text left.
+    expect(first(1)).toBeCloseTo(first(0) - 2 * LANE_STRIPE_W, 0);
+    expect(first(2)).toBeCloseTo(first(0) - LANE_STRIPE_W / 2, 0);
+    expect(Math.max(...text(1).map((t) => t.x))).toBeLessThan(gutter + offsets[1] + W - 4 * LANE_STRIPE_W);
   });
 
   it('draws a pattern border across its own lane only, on the row the shared ruler numbers', () => {
@@ -227,40 +253,29 @@ describe.each([
     expect(lanes.every((r) => inChannel(r, 2, gutter))).toBe(true);
   });
 
-  it('leaves the channel colour and accent out behind lanes, and keeps them on a channel without', () => {
-    const tints = (lanes: TrackerLanesSnapshot | null, cursorChannel: number, collapsed: number[] = []) => {
-      const opts = input(lanes, collapsed);
+  it('keeps the channel colour and accent on a channel with stripes', () => {
+    const tints = (lanes: TrackerLanesSnapshot | null, cursorChannel: number) => {
+      const opts = input(lanes);
       opts.patterns[0].channels.forEach((c) => { c.color = '#12ab34'; });
       opts.cursor.channelIndex = cursorChannel;
       const full = render(opts).events.filter((e): e is Rect => e.kind === 'rect' && e.h === HEIGHT && e.w > 4); // not the 2 px edge stripe
       return { colour: full.filter((r) => r.color === '#12ab34').length, accent: full.filter((r) => r.color === '#ff0000').length };
     };
     expect(tints(null, 1)).toEqual({ colour: 4, accent: 1 });
-    expect(tints(lanesOf(CURVES), 1)).toEqual({ colour: 2, accent: 0 });
-    expect(tints(lanesOf(CURVES), 0)).toEqual({ colour: 2, accent: 1 });
-    // A collapsed channel draws no lane, so it keeps its colour.
-    expect(tints(lanesOf(CURVES), 0, [1])).toEqual({ colour: 3, accent: 1 });
+    expect(tints(lanesOf(CURVES), 1)).toEqual({ colour: 4, accent: 1 });
   });
 
-  it('adds no rectangle when every lane is held at rest', () => {
-    const held = lanesOf([curve(1, 'mixer.filterPosition', [[0, 0.5], [63, 0.5]])]);
-    expect(held).toBeNull();
-    const count = (o: TrackerRenderInput) => render(o).events.filter((e) => e.kind === 'rect').length;
-    expect(count(input(held))).toBe(count(input(null)));
-  });
-
-  it('dims the note text of the channel whose lane is edited', () => {
+  it('never dims the note text: the open lane lies beside the notes', () => {
     const { events, gutter } = render(input(lanesOf(CURVES, { channelIndex: 1, parameter: 'tb303.cutoff' })));
     const text = (ch: number) => events.filter((e) => e.kind === 'text' && e.x >= gutter + OFFSETS[ch] && e.x < gutter + OFFSETS[ch] + CH_W) as Extract<Event, { kind: 'text' }>[];
     expect(text(1).length).toBeGreaterThan(0);
-    expect(Math.max(...text(1).map((t) => t.alpha))).toBeCloseTo(LANE_EDIT_TEXT_ALPHA, 6);
-    expect(Math.max(...text(2).map((t) => t.alpha))).toBe(1);
-    expect(events.filter(isLane).some((r) => r.color === DECAY)).toBe(false);
+    expect(Math.max(...text(1).map((t) => t.alpha))).toBe(1);
+    expect(events.filter(isLane).some((r) => r.color === DECAY)).toBe(true);
   });
 });
 
 it('carries the lane colour to WebGL as the same colour the 2D renderer fills with', () => {
-  const lane = lanesOf(CURVES)!.p0[1]!.chosen!;
+  const lane = lanesOf(CURVES)!.p0[1]!.stripes![0]!;
   expect(lane.rgb).toEqual(parseColor(lane.color).slice(0, 3));
 });
 

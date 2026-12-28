@@ -49,7 +49,7 @@ import {
 import { nativeFlowOf } from '@/lib/tracker/flowRules';
 import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
 import { hasTd3FlagColumns, TD3_FLAG_KEYS, td3FlagBlockWidth } from '../td3Step';
-import { drawsLanes, laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { drawsLanes, laneCellRects, laneStripeReserve, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
 
 const ROW_HEIGHT   = 24;
@@ -362,7 +362,8 @@ export class TrackerCanvas2DRenderer {
     const vis = ui.columnVisibility;
     /** The text of a fixed-column cell: centred in the text column of its row, as the header and the pointer count it. */
     const cellBox = (chan: ChannelSnapshot, ch: number, row: number) => {
-      const chW = chanWidths[ch] ?? cw * 9;
+      // The stripes of bars take the right edge; the text is centred in the rest.
+      const chW = (chanWidths[ch] ?? cw * 9) - laneStripeReserve(opts.lanes?.[pattern.id]?.[ch], chan);
       const column = textColumnOfRow(cw, vis, chan, row, layout.effectCols?.[ch] ?? chan.effectCols ?? 2, chW);
       const content = chan.collapsed ? cw * 3 + 4 : cellContentWidth(cw, vis, chan, column.effectCols);
       const left = (chanOffsets[ch] ?? 0) - scrollX + column.left;

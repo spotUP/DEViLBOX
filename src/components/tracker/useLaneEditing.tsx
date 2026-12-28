@@ -11,7 +11,13 @@ import { useAutomationStore } from '@stores';
 import type { AutomationCurve, AutomationPreset } from '@typedefs/automation';
 import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
 import { LANE_BLENDS, canBlendLane, setLaneBlend } from '@/lib/automation/laneBlend';
+import { useHistoryStore } from '@stores/useHistoryStore';
+import { erasePoints, rampPoints } from '@/lib/automation/laneBars';
 import { Trash2, Eraser } from 'lucide-react';
+
+/** What a drag in a lane does: a point on every row passed, a straight ramp from press to release, or no points on the rows passed. */
+export type LaneTool = 'paint' | 'ramp' | 'erase';
+const TOOL_UNDO: Record<LaneTool, string> = { paint: 'Paint Automation', ramp: 'Ramp Automation', erase: 'Erase Automation' };
 
 /** Row and 0..1 value under a pointer, for a lane at laneLeft/laneWidth. */
 export function laneValueAt(
@@ -55,14 +61,36 @@ export function writeLaneRow(curveId: string, row: number, value: number): void 
   store.addPoint(curveId, row, value);
 }
 
-interface DragState { curveId: string; laneLeft: number; laneWidth: number; yOffset: number }
+interface DragState {
+  curveId: string; laneLeft: number; laneWidth: number; yOffset: number; tool: LaneTool;
+  /** Where the drag began, and the lane's points then: a ramp is redrawn from them on every move. */
+  start: { row: number; value: number };
+  startPoints: AutomationCurve['points'];
+  /** The curve list before the drag: the whole drag is one undo step. */
+  before: AutomationCurve[];
+}
+
+/** Write a ramp or an erase over the points the drag began with. */
+function writeSpan(drag: DragState, at: { row: number; value: number }, patternLength: number): void {
+  const row = Math.max(0, Math.min(patternLength - 1, at.row));
+  const store = useAutomationStore.getState();
+  const curve = store.curves.find((c) => c.id === drag.curveId);
+  if (!curve) return;
+  store.updateCurve(drag.curveId, {
+    points: drag.tool === 'ramp'
+      ? rampPoints(drag.startPoints, drag.start.row, drag.start.value, row, at.value, curve.mode === 'steps')
+      : erasePoints(curve.points, drag.start.row, row),
+  });
+}
 
 export function useLaneEditing(opts: {
   containerRef: React.RefObject<HTMLDivElement | null>;
   rowHeight: number;
   patternLength: number;
+  /** Items put first in the lane's right-click menu (the open lane's tool choice). */
+  menuStart?: MenuItemType[];
 }) {
-  const { containerRef, rowHeight, patternLength } = opts;
+  const { containerRef, rowHeight, patternLength, menuStart } = opts;
   const removePoint = useAutomationStore((s) => s.removePoint);
   const presets = useAutomationStore((s) => s.presets);
   const applyPreset = useAutomationStore((s) => s.applyPreset);
@@ -79,9 +107,22 @@ export function useLaneEditing(opts: {
   /** Last pointer position and the row/value written for it. */
   const strokeRef = useRef<{ x: number; y: number; row: number; value: number } | null>(null);
 
+  /** The drag whose undo step is still owed. Pushed once when it ends, not in an effect cleanup (those run twice in development). */
+  const owedRef = useRef<DragState | null>(null);
+  const finish = useCallback(() => {
+    const drag = owedRef.current;
+    owedRef.current = null;
+    strokeRef.current = null;
+    setDrag(null);
+    // One undo step for the whole drag, however many rows it wrote.
+    const after = useAutomationStore.getState().curves;
+    if (drag && after !== drag.before) useHistoryStore.getState().pushCurvesAction(TOOL_UNDO[drag.tool], drag.before, after);
+  }, []);
+  React.useEffect(() => () => { if (owedRef.current) finish(); }, [finish]);
+
   /** Pointer down on a lane: write the point under it and start a drag. */
   const beginDraw = useCallback((
-    e: React.PointerEvent, curve: AutomationCurve, laneLeft: number, yOffset: number, laneWidth: number,
+    e: React.PointerEvent, curve: AutomationCurve, laneLeft: number, yOffset: number, laneWidth: number, tool: LaneTool = 'paint',
   ) => {
     if (e.button !== 0) return; // primary contact only
     e.preventDefault();
@@ -90,9 +131,11 @@ export function useLaneEditing(opts: {
     if (!rect) return;
     const { row, value } = laneValueAt(e.clientX, e.clientY, rect, laneLeft, laneWidth, yOffset, rowHeight);
     if (row < 0 || row >= patternLength) return;
-    writeLaneRow(curve.id, row, value);
+    const drag: DragState = { curveId: curve.id, laneLeft, laneWidth, yOffset, tool, start: { row, value }, startPoints: curve.points, before: useAutomationStore.getState().curves };
+    if (tool === 'paint') writeLaneRow(curve.id, row, value); else writeSpan(drag, { row, value }, patternLength);
     strokeRef.current = { x: e.clientX, y: e.clientY, row, value };
-    setDrag({ curveId: curve.id, laneLeft, laneWidth, yOffset });
+    owedRef.current = drag;
+    setDrag(drag);
   }, [containerRef, rowHeight, patternLength]);
 
   // Document-level move/up so a drag continues when the pointer strays
@@ -111,9 +154,11 @@ export function useLaneEditing(opts: {
       const { rowHeight: rh, patternLength: len } = geomRef.current;
       const at = laneValueAt(x, y, rect, drag.laneLeft, drag.laneWidth, drag.yOffset, rh);
       if (at.row === last.row && (fromScroll || at.value === last.value)) return;
+      // A ramp and an erase run from the press to the pointer; only painting follows the playing pattern.
+      if (drag.tool !== 'paint') { if (!fromScroll) { writeSpan(drag, at, len); strokeRef.current = { x, y, ...at }; } return; }
       // Playback only scrolls forward; a backward jump under a still pointer
       // is a pattern switch, whose rows belong to another curve: end the stroke.
-      if (fromScroll && at.row < last.row) { strokeRef.current = null; setDrag(null); return; }
+      if (fromScroll && at.row < last.row) { finish(); return; }
       strokeRows(last, at, len, (r, v) => writeLaneRow(drag.curveId, r, v));
       strokeRef.current = { x, y, ...at };
     };
@@ -123,7 +168,7 @@ export function useLaneEditing(opts: {
       if (last) stroke(last.x, last.y, true);
       raf = requestAnimationFrame(tick);
     });
-    const up = () => { strokeRef.current = null; setDrag(null); };
+    const up = finish;
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
@@ -133,7 +178,7 @@ export function useLaneEditing(opts: {
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
     };
-  }, [drag, containerRef]);
+  }, [drag, containerRef, finish]);
 
   /** Double-click: remove the point on that row, if there is one. */
   const removePointAt = useCallback((e: React.MouseEvent, curve: AutomationCurve, yOffset: number) => {
@@ -162,6 +207,7 @@ export function useLaneEditing(opts: {
     const curveId = menu.curveId;
     const curve = useAutomationStore.getState().curves.find((c) => c.id === curveId);
     return [
+      ...(menuStart ?? []),
       {
         id: 'apply-preset',
         label: 'Apply Preset',
@@ -185,11 +231,11 @@ export function useLaneEditing(opts: {
       { id: 'clear-points', label: 'Clear Points', icon: <Eraser size={14} />, onClick: () => clearPoints(curveId) },
       { id: 'remove-curve', label: 'Remove Lane', icon: <Trash2 size={14} />, danger: true, onClick: () => removeCurve(curveId) },
     ];
-  }, [menu, presets, applyPresetScaled, clearPoints, removeCurve]);
+  }, [menu, menuStart, presets, applyPresetScaled, clearPoints, removeCurve]);
 
   const menuElement = menu ? (
     <ContextMenu items={menuItems} position={{ x: menu.x, y: menu.y }} onClose={() => setMenu(null)} />
   ) : null;
 
-  return { beginDraw, removePointAt, openMenu, menuElement };
+  return { beginDraw, removePointAt, openMenu, menuElement, dragging: drag !== null };
 }

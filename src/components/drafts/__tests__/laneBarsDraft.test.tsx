@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import AutomationLanesLookDraft from '../AutomationLanesLookDraft';
-import { barReadout, barValues, cellsFromPoints, eraseBars, paintBars, rampBars, type BarCell } from '../laneBarsDraftState';
+import { barReadout, barValues, cellsFromPoints, eraseBars, paintBars, rampBars, type BarCell } from '@/lib/automation/laneBars';
 
 afterEach(cleanup);
 

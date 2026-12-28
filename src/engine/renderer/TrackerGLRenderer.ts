@@ -60,7 +60,7 @@ import {
   CHANNEL_EDGE_ALPHA, HIGHLIGHT_TINT_ALPHA, DRAG_OVER_TINT_ALPHA,
 } from './channelOverlayStyle';
 import { hasTd3FlagColumns, td3FlagBlockWidth, TD3_FLAG_KEYS } from '../td3Step';
-import { drawsLanes, laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { drawsLanes, laneCellRects, laneStripeReserve, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
 
 // ─── Constants matching PatternEditorCanvas ───────────────────────────────────
@@ -701,7 +701,7 @@ export class TrackerGLRenderer {
       // The caret is in the text column of its row (ChannelData.rowLanes).
       const caretLanes = chData?.textLanes ?? 1;
       const caretLane = Math.max(0, chData?.rowLanes?.[cursor.rowIndex] ?? 0);
-      let chW  = channelWidths[cursor.channelIndex] / caretLanes;
+      let chW  = (channelWidths[cursor.channelIndex] - laneStripeReserve(lanes?.[pattern.id]?.[cursor.channelIndex], chData)) / caretLanes;
       let colX = channelOffsets[cursor.channelIndex] - scrollX + caretLane * chW;
       const chColumns = chData?.columnSpecs ?? ui.columns;
       const colIdx = parseInt(cursor.columnType, 10);
@@ -904,6 +904,8 @@ export class TrackerGLRenderer {
         const isCollapsed = chData.collapsed;
         const laneX = colX;
         const laneW = chW;
+        // The stripes of bars take the right edge; the text is centred in the rest.
+        chW -= laneStripeReserve(lanes?.[chSource.id]?.[ch], chData);
         // The channel's own effect columns, and those drawn now (shownEffectColumns.ts).
         let ownEffectCols = chData.effectCols ?? 2;
         let effectCols = layout.effectCols?.[ch] ?? ownEffectCols;

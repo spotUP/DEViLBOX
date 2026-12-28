@@ -1,7 +1,7 @@
 /**
  * ChannelLaneReadout - the automation lanes of one channel, in its header: the chosen lane's name
  * and its value at the play row (the cursor row when stopped), and one small square per other
- * lane. A lane held at its resting value is not drawn in the pattern; its name and value stand here only.
+ * lane. Every lane of the channel is a stripe of bars in the pattern; its name and value stand here.
  * A click on the name starts or ends editing that lane in the pattern (LaneEditLayer).
  * Channel -1 is the song lane. Plan: thoughts/shared/plans/2026-12-22-automation-lanes-look.md.
  */
@@ -52,7 +52,7 @@ export const ChannelLaneReadout: React.FC<ChannelLaneReadoutProps> = React.memo(
         data-ui="button"
         onClick={() => store.setEditingLane(editing ? null : { channelIndex, parameter: shown.parameter })}
         className={`flex items-center gap-1 min-w-0 text-[10px] font-normal leading-none ${editing ? 'text-accent-primary' : 'text-text-secondary hover:text-text-primary'}`}
-        title={editing ? `Editing ${name(shown)}: draw in the channel, click here or press Escape to finish` : `${name(shown)} ${value(shown)}: click to edit this lane`}
+        title={editing ? `Editing ${name(shown)}: draw in its lane, click here or press Escape to finish` : `${name(shown)} ${value(shown)}: click to edit this lane`}
       >
         <span className="w-1.5 h-1.5 flex-shrink-0" style={{ backgroundColor: shown.color }} />
         <span className="truncate">{editing ? `Editing ${name(shown)}` : name(shown)}</span>

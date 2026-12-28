@@ -1,5 +1,7 @@
 /**
- * Automation lanes behind the note text: the rectangles of one cell of one channel, shared by the
+ * Automation lanes of the pattern grid. A channel's lanes are stripes of bars at its right edge
+ * (look E, thoughts/shared/plans/2026-12-22-automation-lanes-look.md section 9); the song lane is
+ * still drawn behind its own column as below: the rectangles of one cell of one channel, shared by the
  * WebGL renderer and the Canvas2D fallback so both draw the same picture. The channel width is the
  * value scale (left edge 0, right edge the maximum). The chosen lane is a soft fill with an edge
  * line; the other lanes are thin lines, straight for a lane held away from its resting value. A lane
@@ -17,6 +19,36 @@ export const LANE_HAIRLINE_ALPHA = 0.22;
 export const LANE_EDIT_TEXT_ALPHA = 0.35;
 /** The value scale stops this far inside the channel's edges, clear of the separators. */
 export const LANE_INSET = 4;
+
+/** A closed lane: a stripe of one bar per row, this wide at pattern scale 1. Seven fill the old 56 pixel slot. */
+export const LANE_STRIPE_W = 8;
+/** The one open lane: wide enough to paint in. It lies over what is to its right. */
+export const LANE_OPEN_W = 24;
+/** What a row of a lane holds: nothing (the last value holds), a move towards the next point, a point. */
+export const BAR_HELD = 0;
+export const BAR_SLIDE = 1;
+export const BAR_SET = 2;
+
+/**
+ * One bar of a lane `width` wide in a row `rowH` high, the same for the closed stripe, the open
+ * lane and the draft page: a point is a full bar, a slide a thinner and paler one, a held value a pale one.
+ */
+export function laneBarRect(value: number, kind: number, width: number, rowH: number): { x: number; y: number; w: number; h: number; alpha: number } {
+  const thin = kind === BAR_SLIDE ? Math.min(4, Math.floor((rowH - 2) / 2)) : 1;
+  return {
+    x: 1, y: thin, w: Math.max(1, value * (width - 2)), h: Math.max(1, rowH - 2 * thin),
+    alpha: kind === BAR_SET ? 0.85 : kind === BAR_SLIDE ? 0.5 : 0.16,
+  };
+}
+
+/** Width the stripes of a channel take at its right edge (pattern scale 1); the note text is centred in the rest. */
+export const laneStripeReserve = (
+  lanes: ChannelLanesSnapshot | null | undefined, channel: { collapsed?: boolean; rowTops?: number[]; textLanes?: number } | undefined,
+): number => (lanes?.stripes && stripedChannel(channel) ? lanes.stripes.length * LANE_STRIPE_W : 0);
+
+/** A channel that can hold stripes. shortcut: none in a collapsed channel or one with rows of unequal height or several text columns. */
+export const stripedChannel = (channel: { collapsed?: boolean; rowTops?: number[]; textLanes?: number } | undefined): boolean =>
+  !channel?.collapsed && !channel?.rowTops && (channel?.textLanes ?? 1) <= 1;
 
 const SLICES = 4; // LANE_SAMPLES_PER_CELL of lanePath.ts
 
@@ -58,7 +90,11 @@ function laneRects(
 export const drawsLanes = (
   lanes: TrackerLanesSnapshot | null | undefined, patternId: string, ch: number,
   channel: { collapsed?: boolean; rowTops?: number[] } | undefined,
-): boolean => !!lanes?.[patternId]?.[ch] && !channel?.collapsed && !channel?.rowTops;
+): boolean => {
+  // Stripes lie beside the notes, not behind them: that channel keeps its colour and accent.
+  const entry = lanes?.[patternId]?.[ch];
+  return !!entry && !entry.stripes && !channel?.collapsed && !channel?.rowTops;
+};
 
 /**
  * Rectangles of the lanes of `row` in a channel at x..x+w, cell top y, height h. `alpha` is the
@@ -68,6 +104,16 @@ export const drawsLanes = (
 export function laneCellRects(
   lanes: ChannelLanesSnapshot, row: number, x: number, y: number, w: number, h: number, alpha: number, sink: LaneRectSink,
 ): void {
+  if (lanes.stripes) {
+    // Stripes of bars at the channel's right edge; the lane under the pointer at full strength.
+    const left = x + w - lanes.stripes.length * LANE_STRIPE_W;
+    lanes.stripes.forEach((l, i) => {
+      if (!l?.bars || !l.kinds || row < 0 || row >= l.bars.length) return;
+      const b = laneBarRect(l.bars[row], l.kinds[row], LANE_STRIPE_W, h);
+      sink(left + i * LANE_STRIPE_W + b.x, y + b.y, b.w, b.h, l, (l.parameter === lanes.strong ? 1 : b.alpha) * alpha);
+    });
+    return;
+  }
   const span = w - 2 * LANE_INSET - 1;
   if (span <= 0) return;
   const x0 = x + LANE_INSET;

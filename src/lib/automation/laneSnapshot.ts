@@ -10,12 +10,16 @@ import { sampleLane, LANE_SAMPLES_PER_CELL, type LaneSamples } from './lanePath'
 import { laneColor } from './laneColors';
 import { isAtRest } from './laneRest';
 import { laneSteps } from './laneSteps';
+import { laneBarData, stripeParameters } from './laneBars';
 
 export interface LaneInfo extends LaneSamples {
   parameter: string;
   color: string;
   /** Drawn behind the notes: it moves, or it is held away from its resting value (laneRest.ts). */
   drawn: boolean;
+  /** One value and one kind per row: the stripe of bars (laneBars.ts laneBarData). */
+  bars: Float32Array;
+  kinds: Uint8Array;
 }
 
 export interface ChannelLaneInfo {
@@ -42,6 +46,7 @@ function laneInfo(curve: AutomationCurve, patternLength: number): LaneInfo | nul
     parameter: curve.parameter,
     color: laneColor(curve.parameter),
     drawn: !s.held || !isAtRest(curve, s.value),
+    ...laneBarData(curve.points, curve.mode, patternLength),
   } : null;
   sampled.set(curve, { length: patternLength, info });
   return info;
@@ -90,7 +95,7 @@ export function channelLaneInfo(
 
 const toSnapshot = (l: LaneInfo): LaneSnapshot => {
   const [r, g, b] = parseColor(l.color);
-  return { parameter: l.parameter, color: l.color, rgb: [r, g, b], samples: l.samples };
+  return { parameter: l.parameter, color: l.color, rgb: [r, g, b], samples: l.samples, bars: l.bars, kinds: l.kinds };
 };
 
 export interface LanesSnapshotOptions {
@@ -130,27 +135,37 @@ export function buildLanesSnapshot(
     else if (!list.some((l) => l.parameter === info.parameter)) list.push(info);
   }
   let out: TrackerLanesSnapshot | null = null;
+  // The song lane (channel -1): behind its own column, as before.
   for (const [patternId, channels] of byChannel) {
-    for (const [ch, lanes] of channels) {
-      const edited = editing?.channelIndex === ch ? lanes.find((l) => l.parameter === editing.parameter) : undefined;
-      const drawn = lanes.filter((l) => l.drawn);
-      if (drawn.length === 0 && !edited) continue;
-      const chosen = chosenLane(channelLanes.get(ch)?.activeParameter, lanes);
-      const front = edited ?? drawn.find((l) => l.parameter === chosen);
-      const entry: ChannelLanesSnapshot = {
-        chosen: front ? toSnapshot(front) : null,
-        others: drawn.filter((l) => l !== front).map(toSnapshot),
-      };
-      if (edited) entry.dimText = true;
-      if (hover?.channelIndex === ch) entry.strong = hover.parameter;
-      if (ch === -1) {
-        entry.width = songLaneWidth;
-        (out ??= {})[songLaneKey(patternId)] = [entry];
-        continue;
+    const lanes = channels.get(-1);
+    if (!lanes) continue;
+    const edited = editing?.channelIndex === -1 ? lanes.find((l) => l.parameter === editing.parameter) : undefined;
+    const drawn = lanes.filter((l) => l.drawn);
+    if (drawn.length === 0 && !edited) continue;
+    const chosen = chosenLane(channelLanes.get(-1)?.activeParameter, lanes);
+    const front = edited ?? drawn.find((l) => l.parameter === chosen);
+    const entry: ChannelLanesSnapshot = { chosen: front ? toSnapshot(front) : null, others: drawn.filter((l) => l !== front).map(toSnapshot), width: songLaneWidth };
+    if (edited) entry.dimText = true;
+    if (hover?.channelIndex === -1) entry.strong = hover.parameter;
+    (out ??= {})[songLaneKey(patternId)] = [entry];
+  }
+  // Channels: every lane is a stripe of bars, held lanes too, in the same place in every pattern
+  // of the song, so a channel keeps its width from pattern to pattern.
+  const striped = new Map<number, string[]>();
+  for (const c of curves) if (c.channelIndex >= 0 && !striped.has(c.channelIndex)) striped.set(c.channelIndex, stripeParameters(curves, c.channelIndex));
+  if (striped.size > 0) {
+    for (const p of patterns) {
+      const row = ((out ??= {})[p.id] ??= []);
+      for (const [ch, parameters] of striped) {
+        const lanes = byChannel.get(p.id)?.get(ch);
+        const entry: ChannelLanesSnapshot = {
+          chosen: null, others: [],
+          stripes: parameters.map((parameter) => { const l = lanes?.find((x) => x.parameter === parameter); return l ? toSnapshot(l) : null; }),
+        };
+        if (hover?.channelIndex === ch) entry.strong = hover.parameter;
+        while (row.length < ch) row.push(null);
+        row[ch] = entry;
       }
-      const row = ((out ??= {})[patternId] ??= []);
-      while (row.length < ch) row.push(null);
-      row[ch] = entry;
     }
   }
   return out;

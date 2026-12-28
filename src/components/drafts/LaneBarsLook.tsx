@@ -10,7 +10,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { TabStrip } from '@components/ui/TabStrip';
 import { DraftSection } from './draftParts';
 import { CHANNELS, LaneChannel, ROWS, ROW_H, RowNumbers, lane, type DemoChannel, type Lane, type LaneState } from './lanesLookParts';
-import { barReadout, barValues, cellsFromPoints, eraseBars, paintBars, rampBars, type BarCell, type BarTool } from './laneBarsDraftState';
+import { barReadout, barValues, cellsFromPoints, eraseBars, paintBars, rampBars, type BarCell, type BarTool } from '@/lib/automation/laneBars';
+import { BAR_HELD, BAR_SET, BAR_SLIDE, laneBarRect } from '@engine/renderer/laneRects';
 
 const H = ROW_H * ROWS;
 /** Row the pointer rests on in the staged hover and editing states (as in the other looks). */
@@ -154,12 +155,12 @@ const BarsChannel: React.FC<{ channel: DemoChannel; first: boolean; tool: BarToo
                 {shown[i].map((c, r) => {
                   const v = values[r];
                   if (v === null) return null;
-                  // Set: a full bar. Slide: a thin, paler bar. No command: a pale bar at the held value.
-                  const thin = c === 'slide' ? 4 : 1;
+                  // Set: a full bar. Slide: a thin, paler bar. No command: a pale bar at the held value (laneBarRect, shared with the tracker).
+                  const b = laneBarRect(v, c === null ? BAR_HELD : c === 'slide' ? BAR_SLIDE : BAR_SET, widthOf(i), ROW_H);
                   return (
                     <rect
-                      key={r} x={Math.min(zero, tip(r))} y={r * ROW_H + thin} width={Math.max(1, Math.abs(tip(r) - zero))} height={ROW_H - 2 * thin}
-                      fill={l.color} fillOpacity={state === 'play' && r === playRow ? 1 : c === null ? 0.16 : c === 'slide' ? 0.5 : 0.85}
+                      key={r} x={Math.min(zero, tip(r))} y={r * ROW_H + b.y} width={Math.max(1, Math.abs(tip(r) - zero))} height={b.h}
+                      fill={l.color} fillOpacity={state === 'play' && r === playRow ? 1 : b.alpha}
                     />
                   );
                 })}

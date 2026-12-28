@@ -1,7 +1,7 @@
 /**
- * Editing a lane in the pattern: started from its name in the channel header, written on the
- * channel's own width - the value scale the grid renderer draws the lane on - for a channel
- * and for the song lane (channel -1) alike.
+ * Editing the song lane (channel -1) in the pattern: started from its name in the header, written
+ * on the column's own width, the value scale the grid renderer draws the lane on. A channel's lane
+ * opens as bars: laneStripes.test.tsx.
  *
  * History: MasterDubLane was a 48 px column drawn on top of the GLOBAL lane ("the Mas menu draws
  * in the wrong location / it looks broken when i click it", 2026-09-28); then a 56 px strip per
@@ -13,7 +13,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { useAutomationStore } from '@stores';
 import { LANE_INSET } from '@engine/renderer/laneRects';
-import { LaneEditLayer, laneAtPointer } from '../LaneEditLayer';
+import { LaneEditLayer } from '../LaneEditLayer';
 import { ChannelLaneReadout } from '../ChannelLaneReadout';
 
 const ROW_H = 10;
@@ -41,7 +41,7 @@ function mountLayer(channelIndex: number, parameter: string) {
 }
 
 describe('the edited lane', () => {
-  for (const channelIndex of [-1, 2]) {
+  for (const channelIndex of [-1]) {
     it(`writes a point where it is pressed, on the renderer's value scale (channel ${channelIndex})`, () => {
       const id = seed(channelIndex, 'dub.echoIntensity', [[0, 1]]);
       const { layer } = mountLayer(channelIndex, 'dub.echoIntensity');
@@ -53,8 +53,8 @@ describe('the edited lane', () => {
   }
 
   it('puts a handle on each point: its value across the channel, its row at the cell middle', () => {
-    seed(0, 'tb303.cutoff', [[0, 0], [4, 0.5]]);
-    const { layer } = mountLayer(0, 'tb303.cutoff');
+    seed(-1, 'tb303.cutoff', [[0, 0], [4, 0.5]]);
+    const { layer } = mountLayer(-1, 'tb303.cutoff');
     const handles = [...layer.querySelectorAll('[data-lane-handle]')] as HTMLDivElement[];
     expect(handles).toHaveLength(2);
     expect(parseFloat(handles[1].style.left) + 2).toBeCloseTo(LANE_INSET + 50, 5);
@@ -71,19 +71,6 @@ describe('the edited lane', () => {
     edit();
     act(() => useAutomationStore.getState().removeCurve(id));
     expect(useAutomationStore.getState().editingLane).toBeNull();
-  });
-});
-
-describe('the pointer over a lane', () => {
-  it('names the lane whose line is under it, held or moving, never one held at rest', () => {
-    seed(0, 'tb303.cutoff', [[0, 0.2], [15, 0.2001]]);
-    seed(0, 'mixer.filterPosition', [[0, 0.8], [15, 0.8]]);
-    seed(0, 'mixer.volume', [[0, 1], [15, 1]]); // held at rest: not drawn, so nothing to point at
-    seed(0, 'tb303.resonance', [[0, 0.5], [15, 0.6]]);
-    expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 50, WIDTH)?.parameter).toBe('tb303.resonance');
-    expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 80, WIDTH)?.parameter).toBe('mixer.filterPosition');
-    expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 100, WIDTH)).toBeNull();
-    expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 35, WIDTH)).toBeNull();
   });
 });
 

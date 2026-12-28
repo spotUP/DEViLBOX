@@ -300,6 +300,10 @@ export interface LaneSnapshot {
   rgb: [number, number, number];
   /** Four values per row, 0..1 (lanePath.ts sampleLane). */
   samples: Float32Array;
+  /** Stripe of bars: one value per row, 0..1 (lib/automation/laneBars.ts laneBarData). */
+  bars?: Float32Array;
+  /** Stripe of bars: per row BAR_HELD, BAR_SLIDE or BAR_SET (laneRects.ts). */
+  kinds?: Uint8Array;
 }
 /** The drawn lanes of one channel: the chosen one is a fill behind the notes, the others thin lines (null = only held lanes, all lines). */
 export interface ChannelLanesSnapshot {
@@ -311,6 +315,12 @@ export interface ChannelLanesSnapshot {
   strong?: string;
   /** Song lane only: width of its column in canvas pixels, ending at the first channel's left edge. */
   width?: number;
+  /**
+   * Channels only: one stripe of bars per lane of the channel, at the channel's right edge, in the
+   * same order in every pattern (null = that lane has no points in this pattern). `chosen` and
+   * `others` are then unused: nothing is drawn behind the notes.
+   */
+  stripes?: (LaneSnapshot | null)[];
 }
 /** Pattern id -> per channel index its lanes (null = none). Only patterns and channels with a drawn lane are present. */
 export type TrackerLanesSnapshot = Record<string, (ChannelLanesSnapshot | null)[]>;
