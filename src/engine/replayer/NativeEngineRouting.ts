@@ -875,6 +875,13 @@ export async function startNativeEngines(
       desc.setPatternLoop?.(instance, _patternLoop, song);   // a fresh load starts without the Play Pattern loop
 
       if (!muted) {
+        // The mixer sends its mutes, solos and faders to engines that exist: an engine this start made has none of them,
+        // and the replayer sends them again only after play(). A DJ deck has its own.
+        if (!isDJDeck) {
+          const { useMixerStore } = await import('@stores/useMixerStore');
+          if (!isCurrent()) { _runningEngineKeys.delete(desc.key); instance.stop(); break; }
+          useMixerStore.getState().reapplyAllMutes();
+        }
         openEngineOutputGain(instance);
         // A start away from the top of the song (Play / Play Pattern at the cursor): the engine plays the song from its
         // start unless told, so move it to the position's frame first. Position 0 row 0 stays the plain play path.
