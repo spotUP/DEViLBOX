@@ -43,7 +43,7 @@ function pick(synthType: SynthType) {
 describe('a preset picked from the pad menu', () => {
   it.each(FIELD)('%s: is written to %s', (synthType, field) => {
     const { preset, padId, sound } = pick(synthType);
-    expect(sound[field]).toEqual(preset.config);
+    expect(sound[field]).toMatchObject(preset.config);
     expect(sound).toMatchObject({ id: PAD_INSTRUMENT_BASE + padId, synthType, name: expect.any(String) });
   });
 
@@ -57,7 +57,7 @@ describe('a preset picked from the pad menu', () => {
     for (const [synthType, field] of FIELD.filter(([t]) => t !== 'UpRoughSoftsynth')) {
       const preset = getPresetsForSynthType(synthType)[1];
       const row = all.find((p) => p.synthType === synthType && p.name === preset.name)!;
-      expect((row.config as unknown as InstrumentConfig)[field], synthType).toEqual(preset.config);
+      expect((row.config as unknown as InstrumentConfig)[field], synthType).toMatchObject(preset.config);
     }
   });
 

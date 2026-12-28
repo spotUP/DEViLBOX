@@ -14,6 +14,7 @@ import {
   DEFAULT_PWM_SYNTH,
   DEFAULT_STRING_MACHINE,
 } from '@/types/instrument';
+import { deepMerge } from '@/lib/migration';
 import { ArpeggioEngine } from '../ArpeggioEngine';
 import { getNormalizedVolume } from './volumeNormalization';
 import { registerVoiceSource } from '../tone/toneVoiceProbe';
@@ -1849,7 +1850,8 @@ const chipVibrato = (vibrato?: Partial<ChipSynthConfig['vibrato']>) => {
 const ARP_ACTS_NOW_SECONDS = 0.02;
 
 export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
-  const chipConfig = config.chipSynth || DEFAULT_CHIP_SYNTH;
+  // A pad saved from a preset may hold only the fields the preset names
+  const chipConfig = deepMerge(DEFAULT_CHIP_SYNTH, config.chipSynth || {});
   // Live arpeggio config: presets and the editor change it after build (applyConfig/updateArpeggio).
   let arpeggioConfig = chipConfig.arpeggio;
 
@@ -1904,8 +1906,8 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       disconnect: (dest?: Tone.InputNode) => noise.disconnect(dest),
       dispose: () => noise.dispose(),
       applyConfig: (newConfig: Record<string, unknown>) => {
-        const csc = newConfig || DEFAULT_CHIP_SYNTH;
-        const env = csc.envelope as Record<string, number>;
+        const csc = deepMerge(DEFAULT_CHIP_SYNTH, (newConfig || {}) as Partial<ChipSynthConfig>);
+        const env = csc.envelope;
         noise.set({
           envelope: {
             attack: env.attack / 1000,
@@ -1922,7 +1924,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   }
 
   // The vibrato waits `delay` ms after each key press, then comes in.
-  let vibratoSound = { ...DEFAULT_CHIP_SYNTH.vibrato, ...chipConfig.vibrato };
+  let vibratoSound = chipConfig.vibrato;
   let liveVibrato: Tone.Vibrato | null = null;
   let keyAt = 0;
   const bringInVibrato = (fresh = false): void => {
@@ -2072,8 +2074,8 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       synth.dispose();
     },
     applyConfig: (newConfig: Record<string, unknown>) => {
-      const csc = newConfig || DEFAULT_CHIP_SYNTH;
-      const env = csc.envelope as Record<string, number>;
+      const csc = deepMerge(DEFAULT_CHIP_SYNTH, (newConfig || {}) as Partial<ChipSynthConfig>);
+      const env = csc.envelope;
       synth.set({
         envelope: {
           attack: env.attack / 1000,
@@ -2084,10 +2086,10 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
       });
       bitCrusher.param('bits').value = Number(csc.bitDepth);
       sampleHold.set(chipSampleRate(csc.sampleRate));
-      vibratoSound = { ...DEFAULT_CHIP_SYNTH.vibrato, ...(csc.vibrato as Partial<ChipSynthConfig['vibrato']> | undefined) };
+      vibratoSound = csc.vibrato;
       vibrato.set(chipVibrato(vibratoSound));
       bringInVibrato();
-      applyArpeggio(csc.arpeggio as typeof arpeggioConfig);
+      applyArpeggio(csc.arpeggio);
     },
     volume: synth.volume,
     // Expose methods for real-time arpeggio updates

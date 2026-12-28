@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
-import type { SpaceLaserConfig } from '@/types/instrument';
+import { DEFAULT_SPACE_LASER, type SpaceLaserConfig } from '@/types/instrument';
+import { deepMerge } from '@/lib/migration';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, getNativeAudioNode, audioNow, noteToFrequency } from '@/utils/audio-context';
 import { createSleepingGraph, echoTailSeconds, type SleepingGraph } from './tone/sleepingGraph';
@@ -28,8 +29,9 @@ export class SpaceLaserSynth implements DevilboxSynth {
   /** Every setting a knob can move, so an edit made while the graph sleeps is in the next build. */
   private live: ReturnType<typeof liveSettings>;
 
-  constructor(config: SpaceLaserConfig) {
-    this.config = config;
+  constructor(settings: Partial<SpaceLaserConfig>) {
+    // A pad saved from a preset may hold only the fields the preset names
+    const config = this.config = deepMerge(DEFAULT_SPACE_LASER, settings);
     this.live = liveSettings(config);
 
     // Output: native GainNode bridged from Tone.js Volume
@@ -121,8 +123,8 @@ export class SpaceLaserSynth implements DevilboxSynth {
   /**
    * Apply a full configuration to the synth
    */
-  applyConfig(config: SpaceLaserConfig) {
-    this.config = config;
+  applyConfig(settings: Partial<SpaceLaserConfig>) {
+    const config = this.config = deepMerge(DEFAULT_SPACE_LASER, settings);
     const live = this.live = liveSettings(config);
     this.reverb.decay = config.reverb.decay;
 

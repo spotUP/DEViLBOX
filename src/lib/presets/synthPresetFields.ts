@@ -5,6 +5,7 @@
 import type { SynthType } from '@typedefs/instrument/base';
 import type { InstrumentConfig, PolySynthConfig } from '@typedefs/instrument';
 import type { SynthPreset } from '@constants/synthPresets/types';
+import { ensureCompleteInstrumentConfig } from '@/lib/migration';
 import { polySynthPatch } from '@constants/polySynthPatch';
 import { WAVESABRE_START_VOLUME_DB, type WaveSabreInstrumentConfig } from '@typedefs/wavesabreInstrument';
 
@@ -18,6 +19,12 @@ const SYNTH_CONFIG_KEY: Record<string, string> = {
   V2: 'v2', TunefishSynth: 'tunefish', OidosSynth: 'oidos', WaveSabreSynth: 'wavesabre', UpRoughSoftsynth: 'upRoughSoftsynth',
 };
 
+/**
+ * Synths whose engine reads every field: a preset names only some, the default table gives the rest. Not for DrumMachine
+ * and DubSiren: their engines have their own values for a missing field (an 808 snare is not the table's 909 snare).
+ */
+const COMPLETED_FROM_DEFAULTS = new Set<SynthType>(['ChipSynth', 'SpaceLaser']);
+
 /** A SynthPreset's config as InstrumentConfig fields: under the key the engine reads, flat for the Tone core synths and the SID banks. */
 export function synthPresetToInstrumentFields(synthType: SynthType, config: SynthPreset['config']): Partial<InstrumentConfig> {
   if (synthType === 'PolySynth') return polySynthPatch(config as Partial<PolySynthConfig>) as Partial<InstrumentConfig>;
@@ -28,5 +35,8 @@ export function synthPresetToInstrumentFields(synthType: SynthType, config: Synt
     return { wavesabre: { ...patch, synthType: variant }, xrns: { synthType: `wavesabre-${variant}` }, volume: WAVESABRE_START_VOLUME_DB };
   }
   const key = SYNTH_CONFIG_KEY[synthType];
-  return (key ? { [key]: config } : config) as Partial<InstrumentConfig>;
+  if (!key) return config as Partial<InstrumentConfig>;
+  if (!COMPLETED_FROM_DEFAULTS.has(synthType)) return { [key]: config } as Partial<InstrumentConfig>;
+  const whole = ensureCompleteInstrumentConfig({ synthType, [key]: config } as unknown as InstrumentConfig);
+  return { [key]: whole[key as keyof InstrumentConfig] } as Partial<InstrumentConfig>;
 }
