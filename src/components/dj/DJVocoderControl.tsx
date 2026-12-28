@@ -379,7 +379,7 @@ export const DJVocoderControl: React.FC = () => {
         onPointerCancel={handlePTTUp}
         onContextMenu={(e) => e.preventDefault()}
         className={`select-none touch-none${!muted || globalPTT ? ' btn-on' : ''}`}
-        title="Hold to talk (or press Space) — release to let echo ring out"
+        title="Hold to talk (or hold the T key) — release to let echo ring out"
       >
         Talk
       </Button>
