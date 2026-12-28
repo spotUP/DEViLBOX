@@ -59,7 +59,7 @@ export function fingerprintMasterEffects(effects: readonly FingerprintableEffect
  * The factory or user preset whose effects fingerprint-match the current
  * master chain, or `null` when the chain is empty or matches no preset (the
  * caller shows "No FX" / "Custom" for those two cases respectively). Shared
- * by MasterEffectsModal and MasterEffectsPanel so both derive the same
+ * by EffectsEditor and MasterEffectsPanel so both derive the same
  * "Presets: <name>" label and row highlight from one fingerprinting rule.
  */
 export function matchMasterPresetName<

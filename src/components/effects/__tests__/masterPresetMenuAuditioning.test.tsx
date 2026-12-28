@@ -2,12 +2,12 @@
  * Master FX preset picker auditioning (owner ask 2026-09-29): "make the list
  * remember and go to my current fx when I open it ... I am also pondering if
  * it shouldn't close when I select an fx so I can browse and test smoothly,
- * clicking outside it could close it". Covers MasterEffectsModal; the Panel
+ * clicking outside it could close it". Covers EffectsEditor on the master bus; the Panel
  * shares the same MasterPresetMenu + fingerprint-matching wiring.
  */
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, fireEvent, cleanup, screen } from '@testing-library/react';
-import { MasterEffectsModal } from '../MasterEffectsModal';
+import { EffectsEditor } from '../EffectsEditor';
 import { useAudioStore } from '@stores/useAudioStore';
 import { MASTER_FX_PRESETS } from '@constants/fxPresets';
 
@@ -26,7 +26,7 @@ function clickRow(label: string): void {
 
 describe('Master FX preset picker auditioning', () => {
   it('loading a factory preset replaces the chain and keeps the menu open', () => {
-    render(<MasterEffectsModal isOpen onClose={() => {}} />);
+    render(<EffectsEditor isOpen onClose={() => {}} />);
     openPresetMenu();
 
     const preset = MASTER_FX_PRESETS[0];
@@ -38,7 +38,7 @@ describe('Master FX preset picker auditioning', () => {
   });
 
   it('"No FX" clears the chain and the button reflects it', () => {
-    render(<MasterEffectsModal isOpen onClose={() => {}} />);
+    render(<EffectsEditor isOpen onClose={() => {}} />);
     openPresetMenu();
     clickRow(MASTER_FX_PRESETS[0].name);
 
@@ -51,7 +51,7 @@ describe('Master FX preset picker auditioning', () => {
   });
 
   it('closes on a pointerdown outside the menu and its toggle button', () => {
-    render(<MasterEffectsModal isOpen onClose={() => {}} />);
+    render(<EffectsEditor isOpen onClose={() => {}} />);
     openPresetMenu();
     expect(screen.queryByPlaceholderText('Search presets or effects...')).not.toBeNull();
 

@@ -69,7 +69,7 @@ describe('Close and Cancel stay in reach on a narrow screen', () => {
   });
 
   it('the master effects header actions wrap', () => {
-    expect(src('effects/MasterEffectsModal.tsx')).toMatch(/onClose=\{onClose\}\s*>\s*<div className="flex flex-wrap min-w-0 /);
+    expect(src('effects/EffectsEditor.tsx')).toMatch(/onClose=\{onClose\}\s*>\s*<div className="flex flex-wrap min-w-0 /);
   });
 
   it('both instrument editor header rows wrap, so Cancel, Add Instrument and Close move to a second line', () => {
