@@ -1,0 +1,539 @@
+diff --git a/public/up-rough-ting/UpRoughTing.worklet.js b/public/up-rough-ting/UpRoughTing.worklet.js
+index c1201e598..0ae37a2ff 100644
+--- a/public/up-rough-ting/UpRoughTing.worklet.js
++++ b/public/up-rough-ting/UpRoughTing.worklet.js
+@@ -31,7 +31,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
+     this.voiceSend = 0;
+     this.voicePlaying = 0;
+     this.live = 0;
+-    this.notes = new Map(); // id of the attack: { pad, key } of the note whose voice it still has
++    this.notes = new Map(); // id of the attack: { pad, key, keys } of the note whose voice it still has; keys: a key of Keys
+     this.voiceSettings = []; // [mode, loop, duck] of each voice slot
+ 
+     this.port.onmessage = (event) => {
+@@ -225,17 +225,19 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
+         // The note takes the voice of another one at its key, or at any key of a pad with one voice: that note's release ends nothing now
+         if (ev.id !== undefined) {
+           const pad = ev.note - FIRST_NOTE;
+-          for (const [id, n] of this.notes) if (n.pad === pad && (ev.single || n.key === ev.key)) this.notes.delete(id);
+-          this.notes.set(ev.id, { pad, key: ev.key });
++          // A pad press leaves a key of Keys its release: on a Loop pad both sound. Where it took the voice, the core ends nothing with it
++          for (const [id, n] of this.notes) if (n.pad === pad && (ev.single || n.key === ev.key) && (ev.song || !n.keys)) this.notes.delete(id);
++          this.notes.set(ev.id, { pad, key: ev.key, keys: ev.keys });
+         }
+-        if (ev.pitch !== undefined) (ev.song ? this.module._ur_wasm_song_key_on : this.module._ur_wasm_key_on)(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
++        if (ev.keys) this.module._ur_wasm_keys_on(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
++        else if (ev.pitch !== undefined) (ev.song ? this.module._ur_wasm_song_key_on : this.module._ur_wasm_key_on)(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
+         else (ev.song ? this.module._ur_wasm_song_on : this.module._ur_wasm_note_on)(ev.note - FIRST_NOTE, ev.velocity);
+         break;
+       case 'noteOff':
+         if (ev.id !== undefined) {
+           const n = this.notes.get(ev.id);
+           this.notes.delete(ev.id);
+-          if (n) this.module._ur_wasm_key_off(n.pad, n.key);
++          if (n) (n.keys ? this.module._ur_wasm_keys_off : this.module._ur_wasm_key_off)(n.pad, n.key);
+         } else if (ev.pitch !== undefined) this.module._ur_wasm_key_off(ev.note - FIRST_NOTE, ev.pitch);
+         else this.module._ur_wasm_note_off(ev.note - FIRST_NOTE);
+         break;
+diff --git a/src/engine/upRoughTing/UpRoughTingSynth.ts b/src/engine/upRoughTing/UpRoughTingSynth.ts
+index 12f46000a..f2c544c5e 100644
+--- a/src/engine/upRoughTing/UpRoughTingSynth.ts
++++ b/src/engine/upRoughTing/UpRoughTingSynth.ts
+@@ -58,7 +58,7 @@ const sameSlots = (a: readonly TingVoiceSlot[], b: readonly TingVoiceSlot[]): bo
+  * `id`: the attack; its release carries the same one, and the worklet ends that note only while it still has its voice.
+  * `key`: `pitch`, or the root note the pad had at the attack. `single`: the pad has one voice for all its keys.
+  */
+-type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; id: number; pitch?: number; key?: number; single?: boolean; velocity?: number; time?: number; song?: boolean };
++type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; id: number; pitch?: number; key?: number; single?: boolean; velocity?: number; time?: number; song?: boolean; keys?: boolean };
+ /** `playMode` of a pad that has a voice for each key. */
+ const PLAY_KEY = 1;
+ /** The owner of the notes that no tracker channel plays: keyboard, front and MIDI. */
+@@ -319,8 +319,8 @@ export class UpRoughTingSynth implements DevilboxSynth {
+   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
+     // Keys: a key played by hand (front, keyboard, MIDI) is the Keys pad at that key, in all twelve tones
+     const midi = toMidi(frequency), key = tingPlayed(this.config, midi);
+-    // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release
+-    this.begin(HAND, midi, { note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, time, song: key ? true : undefined }, velocity);
++    // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release. A loop the hand started plays on under it
++    this.begin(HAND, midi, { note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, time, song: key ? true : undefined, keys: key ? true : undefined }, velocity);
+     return this;
+   }
+ 
+@@ -341,7 +341,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
+     if (before && before.pitch !== keyPitch) this.send({ type: 'noteOff', ...before, time });
+   }
+ 
+-  private begin(owner: number | typeof HAND, midi: number, played: Pick<NoteMessage, 'note' | 'pitch' | 'time' | 'song'>, velocity = 0.8): void {
++  private begin(owner: number | typeof HAND, midi: number, played: Pick<NoteMessage, 'note' | 'pitch' | 'time' | 'song' | 'keys'>, velocity = 0.8): void {
+     const { note, pitch } = played, pad = note - UP_ROUGH_TING_FIRST_NOTE, id = ++this.attacks;
+     this.begun.set(`${owner}:${midi}`, { note, pitch, id });
+     this.send({
+diff --git a/src/engine/upRoughTing/__tests__/upRoughTingKeysOverLoop.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingKeysOverLoop.test.ts
+new file mode 100644
+index 000000000..e4dfcf844
+--- /dev/null
++++ b/src/engine/upRoughTing/__tests__/upRoughTingKeysOverLoop.test.ts
+@@ -0,0 +1,164 @@
++/**
++ * A key of Keys over a loop the hand started on the same pad, and slices that are over before their time: ur_kit.c alone, without the
++ * 68k core. The C program below has a small stand-in for that core, which only moves the places of the voices as the core does, so this
++ * runs wherever there is a C compiler. It prints `what|is|should be`. The sound itself is in upRoughTingPlay and upRoughTingLoopSync.
++ */
++import { afterAll, beforeAll, expect, it } from 'vitest';
++import { execFileSync } from 'node:child_process';
++import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join, resolve } from 'node:path';
++
++const CORE = resolve(__dirname, '../../../../up-rough-ting/core');
++let dir = '';
++
++const SOURCE = String.raw`
++#include <math.h>
++#include <stdio.h>
++#include <string.h>
++#include "ur_kit.h"
++#define RATE 28604
++enum { RECORDS = 0x834, SIZE = 352, STEP = 28, END = 32, LOOP = 36, STAGE = 52, SEMITONES = 142, CENTS = 143 };
++static unsigned char ram[0x200000];
++static ur_kit kit;
++static int early, blocks;
++
++static ur_u32 r32(ur_u32 at) { return (ur_u32)ram[at] << 24 | (ur_u32)ram[at + 1] << 16 | (ur_u32)ram[at + 2] << 8 | ram[at + 3]; }
++static void w32(ur_u32 at, ur_u32 v) { ram[at] = v >> 24; ram[at + 1] = v >> 16; ram[at + 2] = v >> 8; ram[at + 3] = v; }
++static ur_u32 record(int v) { return kit.work + RECORDS + (ur_u32)v * SIZE; }
++static int on(int v) { return ram[record(v) + 1]; }
++
++static ur_u32 stand_in(void *host, int entry, const ur_u32 a[5], const ur_u32 d[3]) {
++  const int v = (int)d[0];
++  (void)host;
++  if (entry == 0) return 0x3000;
++  if (entry == 12) { /* note on: the instrument of the voice */
++    const ur_u32 from = kit.base + 0x70 + (ur_u32)v * 24, at = record(v);
++    memset(ram + at, 0, SIZE);
++    ram[at + 1] = 1;
++    memcpy(ram + at + 140, ram + kit.base + 0x190 + v * UR_PATCH, UR_PATCH);
++    w32(at + END, r32(from + 12)); w32(at + LOOP, r32(from + 20));
++  }
++  if (entry == 16) ram[record(v) + 1] = 0; /* note off, at once */
++  if (entry == 8 && a[0] == kit.work) {
++    int i;
++    for (i = 0; i < UR_VOICES; i++) if (on(i)) {
++      const ur_u32 at = record(i);
++      const ur_kit_voice *voice = kit.voice + i;
++      ur_u32 step = voice->timed == 1 ? r32(at + STEP)
++        : (ur_u32)(65536.0 * voice->rate / RATE * pow(2, ((signed char)ram[at + SEMITONES] + (signed char)ram[at + CENTS] / 64.0) / 12));
++      ur_beats way = ((ur_beats)r32(at + 20) << 16 | r32(at + 24) >> 16) + (ur_beats)step * (ur_u32)kit.made;
++      if (voice->timed == 2 && voice->fade) { /* heard: it must lie in its own slice */
++        const ur_u32 count = (ur_u32)kit.pad[voice->pad][UR_PAD_SLICES], index = (voice->slice - 1) % (count + 1);
++        blocks++;
++        if (index == count || r32(at + 20) < voice->frames * index / count || r32(at + 20) > voice->slice_end) early++;
++      }
++      w32(at + STEP, step);
++      while (r32(at + LOOP) && way >> 16 >= r32(at + END) && way >> 16 >= r32(at + LOOP)) way -= (ur_beats)r32(at + LOOP) << 16;
++      w32(at + 20, (ur_u32)(way >> 16)); w32(at + 24, (ur_u32)way << 16);
++    }
++  }
++  return 0;
++}
++static void say(const char *what, int is, int wanted) { printf("%s|%d|%d\n", what, is, wanted); }
++static void pad(int p, int id, int value) { ur_set(&kit, UR_BLOCK_PAD, p, id, value); }
++static void run(double seconds) { int left = (int)(seconds * RATE); while (left > 0) { ur_render(&kit); left -= kit.made; } }
++static void start(void) {
++  static short pcm[2 * RATE];
++  int i;
++  memset(ram, 0, sizeof ram);
++  if (!ur_init(&kit, ram, 0x1000, sizeof ram, 32, stand_in, 0)) puts("starts|0|1");
++  for (i = 0; i < 2 * RATE; i++) pcm[i] = (short)(i % 100 * 100 + 1000);
++  ur_load_sample(&kit, 1, pcm, 2 * RATE, 1, RATE);
++  ur_load_sample(&kit, 2, pcm, RATE, 1, RATE);
++  ur_set(&kit, UR_BLOCK_MASTER, 0, UR_MASTER_LAYER_OUT, UR_OUT_CUT);
++  for (i = 0; i < 2; i++) { pad(i, UR_PAD_SOUND, 1); pad(i, UR_PAD_PLAY_MODE, UR_PLAY_LOOP); }
++}
++/* The voices of pad 0 that sound: how many, and 100 for each that is the loop of the hand */
++static int voices(void) {
++  int v, n = 0;
++  for (v = 0; v < UR_VOICES; v++) if (on(v) && kit.voice[v].pad == 0 && !kit.voice[v].silent) n += kit.voice[v].song ? 1 : 100;
++  return n;
++}
++static ur_beats began(void) { int v; for (v = 0; v < UR_VOICES; v++) if (on(v) && kit.voice[v].pad == 0 && !kit.voice[v].song) return kit.voice[v].start; return 0; }
++
++int main(void) {
++  int key;
++  for (key = 60; key <= 67; key += 7) { /* the key of the loop itself, and another one */
++    ur_beats from;
++    start(); ur_note_on(&kit, 0, 100); ur_note_off(&kit, 0); run(.3); from = began();
++    ur_keys_on(&kit, 0, key, 100); run(.3);
++    say("a key sounds over the loop", voices(), 101);
++    ur_keys_on(&kit, 0, key + 2, 100); run(.3);
++    say("the next key takes the voice of the key", voices(), 101);
++    ur_keys_off(&kit, 0, key + 2); run(.3);
++    say("its release ends the key alone", voices(), 100);
++    say("the loop was not started again", from == began(), 1);
++    ur_keys_on(&kit, 0, key, 100); ur_note_off(&kit, 0); run(.1);
++    say("the pad let go ends no key", voices(), 101);
++    ur_note_on(&kit, 0, 100); run(.1);
++    say("a press switches the loop off, the key sounds on", voices(), 1);
++    ur_keys_off(&kit, 0, key); run(.1);
++    say("then the key ends too", voices(), 0);
++    ur_note_on(&kit, 0, 100); run(.1);
++    say("and a press brings the loop back in its place", voices() == 100 && from == began(), 1);
++    ur_keys_on(&kit, 0, key, 100); pad(0, UR_PAD_SOUND, 2); run(.1);
++    say("another sound: both go on", voices(), 101);
++    ur_song_stop(&kit); run(.1);
++    say("Stop ends the key and leaves the loop", voices(), 100);
++    ur_keys_on(&kit, 0, key, 100); ur_all_off(&kit); run(.1);
++    say("all off ends both", voices(), 0);
++  }
++  start(); pad(0, UR_PAD_MUTE_GROUP, 1); pad(1, UR_PAD_MUTE_GROUP, 1);
++  ur_note_on(&kit, 0, 100); run(.1); ur_keys_on(&kit, 0, 64, 100); ur_song_on(&kit, 1, 100); run(.1);
++  say("another loop of the mute group ends both", voices(), 0);
++  start(); ur_note_on(&kit, 0, 100); run(.1); ur_keys_on(&kit, 0, 64, 100); ur_song_on(&kit, 0, 100); run(.1);
++  say("a note of the song takes the pad", voices(), 1);
++  ur_keys_off(&kit, 0, 64); run(.1);
++  say("which the release of the key does not end", voices(), 1);
++  ur_note_off(&kit, 0); run(.1);
++  say("its own does", voices(), 0);
++  start(); ur_song_on(&kit, 0, 100); run(.1); ur_keys_on(&kit, 0, 64, 100); run(.1);
++  say("a key takes over a loop of the song, as before", voices(), 1);
++  ur_note_off(&kit, 0); ur_keys_off(&kit, 0, 64); run(.1);
++  say("and ends it", voices(), 0);
++  start(); ur_keys_on(&kit, 0, 64, 100); run(.1); ur_keys_off(&kit, 0, 64); run(.1);
++  say("a key alone on a loop pad ends with its release", voices(), 0);
++  start(); ur_note_on(&kit, 1, 100); run(.3); ur_note_on(&kit, 0, 100); run(.1);
++  say("a loop waits for the bar", ur_waiting(&kit, 0), 1);
++  ur_keys_on(&kit, 0, 64, 100); run(.1); ur_keys_off(&kit, 0, 64); run(.1);
++  say("a key does not call it back", ur_waiting(&kit, 0), 1);
++  run(2);
++  say("it starts", voices(), 100);
++  start(); pad(0, UR_PAD_PLAY_MODE, UR_PLAY_LEGATO); pad(0, UR_PAD_RELEASE, 0);
++  ur_keys_on(&kit, 0, 60, 100); run(.1); ur_note_on(&kit, 0, 100); run(.1); ur_keys_off(&kit, 0, 60); run(.1);
++  say("Legato: the pad took the voice of the key, whose release ends nothing", voices() > 0, 1);
++  ur_note_off(&kit, 0); run(.1);
++  say("Legato: the pad ends it", voices(), 0);
++
++  /* Two seconds of sound, made at 120 BPM: at 100 BPM, and at 120 BPM pitched up, each slice is over before its time */
++  for (key = 0; key < 4; key++) {
++    start(); pad(0, UR_PAD_TIME_MODE, UR_TIME_TEMPO); pad(0, UR_PAD_SAMPLE_TEMPO, 12000); pad(0, UR_PAD_SLICES, key == 3 ? 1 : 8);
++    if (key & 1) ur_set(&kit, UR_BLOCK_MASTER, 0, UR_MASTER_TEMPO, 10000);
++    if (key == 2) pad(0, UR_PAD_PITCH, 700);
++    early = blocks = 0;
++    ur_note_on(&kit, 0, 100); run(9);
++    say("slices are heard", blocks > 1000, 1);
++    say("no slice sounds outside of its place", early, 0);
++  }
++  puts("end|1|1");
++  return 0;
++}
++`;
++
++beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'ting-keys-loop-')); });
++afterAll(() => rmSync(dir, { recursive: true, force: true }));
++
++it('a key of Keys sounds over the loop of the hand and ends alone; a slice that is over stays silent until the next', () => {
++  writeFileSync(join(dir, 'main.c'), SOURCE);
++  execFileSync('cc', ['-std=c99', '-O1', '-w', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', `-I${CORE}`, join(dir, 'main.c'),
++    ...['ur_kit', 'ur_fx', 'ur_live', 'ur_punch', 'ur_voice'].map((f) => join(CORE, `${f}.c`)), '-lm', '-o', join(dir, 'main')]);
++  const lines = execFileSync(join(dir, 'main'), { encoding: 'utf8' }).trim().split('\n').map((line) => line.split('|'));
++  expect(lines.at(-1)?.[0]).toBe('end');
++  expect(lines.filter(([, is, wanted]) => is !== wanted).map((line) => line.join(' | '))).toEqual([]);
++}, 120000);
+diff --git a/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts
+index 633044613..03784f068 100644
+--- a/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts
++++ b/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts
+@@ -189,6 +189,18 @@ describe('Up Rough Ting, loop layers and the beat', () => {
+     }
+   }, 60000);
+ 
++  it('a slice that is over before its time brings no early hit, pitched up or in a slower song', async () => {
++    for (const [bpm, pitch] of [[120, 700], [120, 100], [140, 0]]) {
++      const k = await rig({ pad: { 0: pad(1, bpm, { slices: TING_LOOP_SLICES, pitch }) } }, [loop(bpm, 4, [0, 1, 2, 3])]);
++      k.start(0);
++      await k.press(0);
++      await k.until(8.6);
++      const hits = k.hits();
++      expect(worst(hits, every(0, 0.5, 17)), `${bpm} BPM, pitch ${pitch}`).toBeLessThan(LIMIT_MS);
++      expect(hits.length, `${bpm} BPM, pitch ${pitch}`).toBe(17);
++    }
++  }, 60000);
++
+   it('silence in front of the first hit does not make a loop late', async () => {
+     const k = await rig({ pad: { 0: pad(1, 90) } }, [loop(90, 4, [0], 0.018)]);
+     k.start(0);
+diff --git a/src/engine/upRoughTing/__tests__/upRoughTingPlay.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingPlay.test.ts
+index 3fc2ed9e1..35cfd78a5 100644
+--- a/src/engine/upRoughTing/__tests__/upRoughTingPlay.test.ts
++++ b/src/engine/upRoughTing/__tests__/upRoughTingPlay.test.ts
+@@ -722,6 +722,24 @@ describe('a release of Up Rough Ting ends the note it belongs to', () => {
+     expect(await t.heard()).toBe(0);
+   }, 60000);
+ 
++  it('a loop started by hand plays on under a key of Keys on its pad, and the key ends with its release', async () => {
++    const t = await ting(PLAY_MODE.loop, { keys: { on: 1, pad: 0 }, pad: { 0: { sound: 1, playMode: PLAY_MODE.loop, amplitude: 60 } } });
++    const press = () => { t.synth.padAttack('C2'); t.synth.triggerRelease('C2'); };
++    press();
++    expect(await t.heard()).toBe(500);
++    t.synth.triggerAttack('C6'); // two octaves up: more crossings
++    expect(await t.heard()).not.toBe(500);
++    t.synth.triggerRelease('C6');
++    expect(await t.heard()).toBe(500);
++    t.synth.triggerAttack('C5');
++    await t.heard();
++    press(); // the pad switches its loop off (Echo Out may ring), the key stays
++    t.synth.triggerRelease('C5');
++    t.synth.triggerRelease(); // Stop
++    for (let i = 0; i < 40; i++) await t.heard();
++    expect(await t.heard()).toBe(0);
++  }, 60000);
++
+   it('a second key of the same channel ends the first one, and a release that comes twice ends nothing more', async () => {
+     const t = await ting(PLAY_MODE.key);
+     t.song(0, 60);
+diff --git a/up-rough-ting-wasm/CMakeLists.txt b/up-rough-ting-wasm/CMakeLists.txt
+index dc5b09b57..20a83abc8 100644
+--- a/up-rough-ting-wasm/CMakeLists.txt
++++ b/up-rough-ting-wasm/CMakeLists.txt
+@@ -48,7 +48,7 @@ set_target_properties(UpRoughTing PROPERTIES
+ )
+ target_compile_options(UpRoughTing PRIVATE -O2 -Wall)
+ 
+-set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_live,_ur_wasm_live_window,_ur_wasm_live_state,_ur_wasm_punch,_ur_wasm_pressure,_ur_wasm_modulation,_ur_wasm_bend,_ur_wasm_sustain,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close,_ur_wasm_start,_ur_wasm_set,_ur_wasm_load,_ur_wasm_clear,_ur_wasm_note_on,_ur_wasm_note_off,_ur_wasm_song_on,_ur_wasm_song_key_on,_ur_wasm_sounding,_ur_wasm_key_on,_ur_wasm_key_off,_ur_wasm_clock,_ur_wasm_song_stop,_ur_wasm_waiting,_ur_wasm_all_off,_ur_wasm_render,_ur_wasm_voice_presets,_ur_wasm_voice_start,_ur_wasm_voice_table,_ur_wasm_voice_apply,_ur_wasm_voice_sample,_ur_wasm_voice_trigger,_ur_wasm_voice_playing,_ur_wasm_voice_render")
++set(EXPORTED_FUNCS "_malloc,_free,_ur_wasm_live,_ur_wasm_live_window,_ur_wasm_live_state,_ur_wasm_punch,_ur_wasm_pressure,_ur_wasm_modulation,_ur_wasm_bend,_ur_wasm_sustain,_ur_wasm_pack_open,_ur_wasm_pack_read,_ur_wasm_pack_close,_ur_wasm_start,_ur_wasm_set,_ur_wasm_load,_ur_wasm_clear,_ur_wasm_note_on,_ur_wasm_note_off,_ur_wasm_song_on,_ur_wasm_song_key_on,_ur_wasm_keys_on,_ur_wasm_keys_off,_ur_wasm_sounding,_ur_wasm_key_on,_ur_wasm_key_off,_ur_wasm_clock,_ur_wasm_song_stop,_ur_wasm_waiting,_ur_wasm_all_off,_ur_wasm_render,_ur_wasm_voice_presets,_ur_wasm_voice_start,_ur_wasm_voice_table,_ur_wasm_voice_apply,_ur_wasm_voice_sample,_ur_wasm_voice_trigger,_ur_wasm_voice_playing,_ur_wasm_voice_render")
+ 
+ target_link_options(UpRoughTing PRIVATE
+     "SHELL:-s MODULARIZE=1"
+diff --git a/up-rough-ting-wasm/src/up_rough_ting_play.c b/up-rough-ting-wasm/src/up_rough_ting_play.c
+index 03ca03924..d3354f52e 100644
+--- a/up-rough-ting-wasm/src/up_rough_ting_play.c
++++ b/up-rough-ting-wasm/src/up_rough_ting_play.c
+@@ -168,6 +168,8 @@ void ur_wasm_note_on(int pad, int velocity) { ur_note_on(&g_kit, pad, velocity);
+ void ur_wasm_note_off(int pad) { ur_note_off(&g_kit, pad); }
+ void ur_wasm_song_on(int pad, int velocity) { ur_song_on(&g_kit, pad, velocity); }
+ void ur_wasm_song_key_on(int pad, int note, int velocity) { ur_song_key_on(&g_kit, pad, note, velocity); }
++void ur_wasm_keys_on(int pad, int note, int velocity) { ur_keys_on(&g_kit, pad, note, velocity); }
++void ur_wasm_keys_off(int pad, int note) { ur_keys_off(&g_kit, pad, note); }
+ int ur_wasm_sounding(int first) { return ur_sounding(&g_kit, first); }
+ void ur_wasm_key_on(int pad, int note, int velocity) { ur_key_on(&g_kit, pad, note, velocity); }
+ void ur_wasm_key_off(int pad, int note) { ur_key_off(&g_kit, pad, note); }
+diff --git a/up-rough-ting/README.md b/up-rough-ting/README.md
+index 754b29488..3faac3f35 100644
+--- a/up-rough-ting/README.md
++++ b/up-rough-ting/README.md
+@@ -63,7 +63,8 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
+ | `ur_set(ur, block, index, id, value)`, `ur_get` | one control: block `UR_BLOCK_PAD` 0-47, `GROUP` 0-3, `MASTER` 0, `SYNTH` 0-11. Synth ids 0-47 are the Hybrid's patch bytes, from 48 the `UR_SYNTH` list. A pad plays one with `UR_PAD_SOURCE` 1 and its number, 1-12, in `UR_PAD_SYNTH_PRESET` |
+ | `ur_load_sample(k, sound, pcm, frames, channels, rate)`, `ur_clear_samples(k)` | 16-bit frames to a sound number 1-999, turned into 8 bit. The pad's Root Note gives the pitch. 0 = no memory left |
+ | `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
+-| `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines and Keys |
++| `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines |
++| `ur_keys_on(ur, pad, note, velocity)`, `ur_keys_off(ur, pad, note)` | a key of Keys. On a Loop pad the loop the hand started plays on and the key sounds over it until its own release |
+ | `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The host sends aftertouch, or a ramp while a key or button is held |
+ | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1. The pedal holds Key, Legato and synth notes played by hand, not those of a song; modulation 0-255 is vibrato on top of the group's own, group -1 = all |
+ | `ur_bend(ur, value)` | -8192 to 8191: two semitones down to two up. Not for a loop whose tempo is its pitch |
+diff --git a/up-rough-ting/core/ur_kit.c b/up-rough-ting/core/ur_kit.c
+index c77fe4830..f3bfb9af9 100644
+--- a/up-rough-ting/core/ur_kit.c
++++ b/up-rough-ting/core/ur_kit.c
+@@ -325,6 +325,8 @@ int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *
+   return 1;
+ }
+ 
++static void start_at(ur_kit *k, int pad, int note, int velocity, int own);
++
+ /* A loop that plays takes another sound or trim at once, at its own place on the clock: its next press only switches it off.
+  * One that is switched off, or has nothing left to play, ends: its next press starts it anew. One that was cut stays cut. */
+ static void reload(ur_kit *k, int v) {
+@@ -341,7 +343,7 @@ static void reload(ur_kit *k, int v) {
+   }
+   k->song = 1; /* neither a second press nor a wait for the bar */
+   k->root = was.root;
+-  ur_key_on(k, was.pad, was.note, was.velocity);
++  start_at(k, was.pad, was.note, was.velocity, v);
+   k->song = song;
+   k->root = 0;
+   k->duck.gone = duck[0]; k->duck.length = duck[1]; k->duck.from = duck[2]; /* it is no note */
+@@ -353,7 +355,7 @@ static void reload(ur_kit *k, int v) {
+       w32(k, at + VOICE_POS + 4, (ur_u32)pos << 16);
+     }
+   }
+-  k->voice[v].song = was.song; k->voice[v].age = was.age; k->voice[v].held = was.held;
++  k->voice[v].song = was.song; k->voice[v].keys = was.keys; k->voice[v].age = was.age; k->voice[v].held = was.held;
+   k->voice[v].start = was.start; k->voice[v].on = was.on;
+   k->voice[v].mute = was.mute; k->voice[v].gate = was.gate;
+   second_volume(k, v, split(share_of(k, k->voice + v, 0), k->ram + at + VOICE_PATCH + P_VOLUME));
+@@ -370,8 +372,10 @@ void ur_set(ur_kit *k, int block, int index, int id, int value) {
+     if (k->wait_root[index]) k->wait_note[index] = (ur_u8)value;
+   }
+   *at = value;
+-  if (block == UR_BLOCK_PAD && (id == UR_PAD_SOURCE || (!k->pad[index][UR_PAD_SOURCE] && (id == UR_PAD_SOUND || id == UR_PAD_TRIM_START || id == UR_PAD_TRIM_LENGTH))) && k->pad[index][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP)
+-    for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v) && k->voice[v].pad == index) { reload(k, v); return; }
++  if (block == UR_BLOCK_PAD && (id == UR_PAD_SOURCE || (!k->pad[index][UR_PAD_SOURCE] && (id == UR_PAD_SOUND || id == UR_PAD_TRIM_START || id == UR_PAD_TRIM_LENGTH))) && k->pad[index][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP) {
++    for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v) && k->voice[v].pad == index) { reload(k, v); all = 1; } /* the loop of the hand, and a key of Keys over it */
++    if (all) return;
++  }
+   if (block == UR_BLOCK_MASTER) {
+     const int live = k->fx.live;
+     if (id == UR_MASTER_TEMPO && !k->runs) k->step = step_of(k->tempo = value);
+@@ -475,7 +479,7 @@ static int is_loop(const ur_kit *k, int v) { return k->pad[k->voice[v].pad][UR_P
+ static int waits(ur_kit *k, int pad, int note, int velocity) {
+   int v, beat = k->runs || k->live.state;
+   for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v)) {
+-    if (k->voice[v].pad == pad) return 0; /* it runs: the press switches it off or on */
++    if (k->voice[v].pad == pad && !k->voice[v].keys) return 0; /* it runs: the press switches it off or on */
+     if (is_loop(k, v) && (!k->voice[v].silent || k->voice[v].leave)) beat = 1;
+   }
+   if (k->wait[pad] && k->wait_note[pad] == limit(note, 0, 127)) { k->wait[pad] = 0; return 1; }
+@@ -540,7 +544,17 @@ static void duck(ur_kit *k, int pad) {
+   k->duck.length = SOFT + RATE / 20 + length * length * 2 / 3;
+ }
+ 
+-void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
++/* Whether a note takes this voice of its pad. On a Loop pad a key of Keys leaves the loop of the hand alone, also one that is switched
++ * off, and the hand leaves the key alone; a note of the song takes the pad. */
++static int takes(const ur_kit *k, const ur_kit_voice *v, int mode, int note) {
++  if (mode == UR_PLAY_LOOP) return k->keys ? v->song : k->song || !v->keys;
++  return mode != UR_PLAY_KEY || v->note == note;
++}
++
++void ur_key_on(ur_kit *k, int pad, int note, int velocity) { start_at(k, pad, note, velocity, -1); }
++
++/* own: the voice that starts anew, -1 = look for one */
++static void start_at(ur_kit *k, int pad, int note, int velocity, int own) {
+   const int *p;
+   ur_loaded *s;
+   ur_kit_voice *voice;
+@@ -558,7 +572,7 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
+   length = (ur_u32)p[UR_PAD_TRIM_LENGTH];
+   if (!length || length > s->frames - start) length = s->frames - start;
+   if (mode == UR_PLAY_LOOP && !k->song && !k->due && waits(k, pad, note, velocity)) return;
+-  k->wait[pad] = 0;
++  if (own < 0 && !k->keys) k->wait[pad] = 0; /* the loop that waits is the hand's: a key of Keys leaves it */
+ 
+   if (p[UR_PAD_MUTE_GROUP])
+     for (v = 0; v < UR_VOICES; v++)
+@@ -568,8 +582,10 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
+       }
+ 
+   /* the voice: the pad's own one (Key: the one of this note), else a silent one, else the oldest */
+-  for (v = 0; v < UR_VOICES; v++)
+-    if (sounds_on(k, v) && k->voice[v].pad == pad && (mode != UR_PLAY_KEY || k->voice[v].note == note)) break;
++  for (v = own < 0 ? 0 : own; v < UR_VOICES; v++)
++    if (v == own || (sounds_on(k, v) && k->voice[v].pad == pad && takes(k, k->voice + v, mode, note))) break;
++  if (mode == UR_PLAY_LOOP && own < 0 && k->song && !k->keys) /* the pad is the song's now: nothing of it plays beside the note */
++    for (i = v + 1; i < UR_VOICES; i++) if (sounds_on(k, i) && k->voice[i].pad == pad) cut(k, i);
+   if (v < UR_VOICES && ((mode == UR_PLAY_LOOP && !k->song) || (mode == UR_PLAY_LEGATO && k->voice[v].held && !k->voice[v].key == !synth))) {
+     voice = k->voice + v;
+     voice->pedal = 0;
+@@ -587,6 +603,7 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
+     if (!voice->silent) duck(k, pad);
+     if (k->live.state && !voice->silent) { voice->song = k->song; voice->age = ++k->notes; } /* played over the live loop */
+     voice->root = k->root;
++    voice->keys = k->keys;
+     voice->note = note; /* shortcut: legato on a synth steps to the new key without the glide of its preset; hy_core.s needs a note on that keeps the envelopes for that */
+     refresh(k, v);
+     return;
+@@ -599,7 +616,7 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
+   anew = voice->pad != pad || !voice->key; /* a glide comes from a note of the same pad only */
+   voice->key = synth ? limit(BASE_NOTE + note - p[UR_PAD_ROOT_NOTE], 1, 96) : 0;
+   voice->pad = pad; voice->note = note; voice->root = k->root; voice->velocity = limit(velocity, 1, 127);
+-  voice->held = 1; voice->pedal = 0; voice->gate = SOFT; voice->mute = 0; voice->silent = 0; voice->song = k->song; voice->age = ++k->notes;
++  voice->held = 1; voice->pedal = 0; voice->gate = SOFT; voice->mute = 0; voice->silent = 0; voice->song = k->song; voice->keys = k->keys; voice->age = ++k->notes;
+   if (looped(k, voice)) voice->gate = 0;
+   voice->timed = 0;
+   voice->start = voice->on = k->due ? k->from : k->clock;
+@@ -657,15 +674,26 @@ void ur_key_off(ur_kit *k, int pad, int note) {
+   if (pad < 0 || pad >= UR_PADS) return;
+   mode = k->pad[pad][UR_PAD_PLAY_MODE];
+   if (mode == UR_PLAY_LOOP) /* a loop the song started ends with the song's note; the hand's runs on */
+-    for (v = 0; v < UR_VOICES; v++) if (k->voice[v].song && k->voice[v].pad == pad && sounds_on(k, v)) { cut(k, v); k->voice[v].song = 0; }
++    for (v = 0; v < UR_VOICES; v++) if (k->voice[v].song && !k->voice[v].keys == !k->keys && k->voice[v].pad == pad && sounds_on(k, v)) { cut(k, v); k->voice[v].song = 0; }
+   if (mode == UR_PLAY_LOOP) return;
+   for (v = 0; v < UR_VOICES; v++)
+-    if ((mode != UR_PLAY_ONESHOT || k->voice[v].key) && k->voice[v].held && /* a synth has no end of its own: the key ends it as One-shot too */ k->voice[v].pad == pad && k->voice[v].note == note) {
++    if ((mode != UR_PLAY_ONESHOT || k->voice[v].key) && k->voice[v].held && (!k->keys || k->voice[v].keys) && /* a synth has no end of its own: the key ends it as One-shot too */ k->voice[v].pad == pad && k->voice[v].note == note) {
+       if (k->sustain && !k->voice[v].song && sounds_on(k, v)) k->voice[v].pedal = 1;
+       else let_up(k, v);
+     }
+ }
+ 
++void ur_keys_on(ur_kit *k, int pad, int note, int velocity) {
++  k->song = k->keys = 1;
++  ur_key_on(k, pad, note, velocity);
++  k->song = k->keys = 0;
++}
++void ur_keys_off(ur_kit *k, int pad, int note) {
++  k->keys = 1;
++  ur_key_off(k, pad, note);
++  k->keys = 0;
++}
++
+ /* A pad alone plays its sound as it is: at the root note. A loop that runs is switched off, whatever its key. */
+ void ur_note_on(ur_kit *k, int pad, int velocity) {
+   int v, note;
+@@ -673,7 +701,7 @@ void ur_note_on(ur_kit *k, int pad, int velocity) {
+   note = k->pad[pad][UR_PAD_ROOT_NOTE];
+   k->root = 1;
+   for (v = 0; v < UR_VOICES; v++)
+-    if (sounds_on(k, v) && k->voice[v].pad == pad && is_loop(k, v) && !k->voice[v].silent) { note = k->voice[v].note; k->root = k->voice[v].root; }
++    if (sounds_on(k, v) && k->voice[v].pad == pad && is_loop(k, v) && !k->voice[v].silent && !k->voice[v].keys) { note = k->voice[v].note; k->root = k->voice[v].root; }
+   ur_key_on(k, pad, note, velocity);
+   k->root = 0;
+ }
+@@ -814,6 +842,10 @@ static int place(ur_kit *k, ur_kit_voice *voice, ur_u32 record, ur_beats pace, i
+       w32(k, at, pos);
+       w32(k, at + 4, part << 16);
+     }
++    /* A slice that is over before its time lets the voice run on unheard. Behind the last frame the core goes back to the first one,
++     * which would sound before its beat: the voice stays at the end. */
++    else if (pos < voice->slice_at) w32(k, at, pos = voice->slice_end);
++    voice->slice_at = pos;
+     w32(k, at + 16, voice->frames);
+     end = voice->slice_end;
+     if (!step || step > 1024u << 16) step = (ur_u32)(((ur_beats)voice->rate << 16) / RATE); /* a new voice: the core has not worked it out */
+@@ -821,7 +853,7 @@ static int place(ur_kit *k, ur_kit_voice *voice, ur_u32 record, ur_beats pace, i
+   if (next) {
+     const ur_u32 left = pos < end ? (ur_u32)(((ur_beats)(end - pos) << 16) / step) : 0, until = (ur_u32)(next / pace) + 1;
+     if (until < (ur_u32)most) most = (int)((until + 3) & ~3u);
+-    if (until > left + 16) { /* a gap: the sound goes down in its last 4 ms */
++    if (until > left + 16 || (!left && !voice->fade)) { /* a gap: the sound goes down in its last 4 ms, and stays down up to the next one */
+       if (left < 4) fade = 0;
+       else { fade = left < 128 ? (int)left : 128; if (left < (ur_u32)most) most = (int)(left & ~3u); }
+     }
+diff --git a/up-rough-ting/core/ur_kit.h b/up-rough-ting/core/ur_kit.h
+index b2ee7abd6..51b41368b 100644
+--- a/up-rough-ting/core/ur_kit.h
++++ b/up-rough-ting/core/ur_kit.h
+@@ -27,12 +27,13 @@ typedef struct {
+   int key;      /* 0 = a sample, else a synth and the note of the core it plays, 1 to 96 */
+   int silent;   /* a loop that is switched off: its place runs on */
+   int song;     /* started by a note of the song: its note off stops a loop */
++  int keys;     /* a key of Keys, song = 1 too: only its own release ends it, and on a Loop pad it sounds over the loop of the hand */
+   ur_u32 age;
+   int rate, timed;      /* timed: 0 own speed, 1 fitted by pitch, 2 by slices */
+   ur_u32 frames, lead;  /* what plays; frames of silence before its first hit, which a loop skips */
+   ur_beats start;       /* the clock where it began: the place of a fitted voice is always worked out from here */
+   ur_beats span, loop;  /* how long the frames last, and after how long they come again */
+-  ur_u32 slice, slice_end; /* the slice that plays, counted from 1 */
++  ur_u32 slice, slice_end, slice_at; /* the slice that plays, counted from 1; its end; where it was a block ago */
+   int second, fade;     /* the word for VOICE_VOLUME, and 0 to 128 of it */
+   /* the way out of a loop the hand has switched off: silent = 1, and it still sounds while leave is not 0 */
+   int leave, level;     /* 1 + UR_OUT_*; 1024 = as loud as it was */
+@@ -58,6 +59,7 @@ typedef struct {
+   int block;
+   ur_u32 notes;
+   int song;              /* the note that comes in is one of the song, see ur_song_on */
++  int keys;              /* the note that comes in is a key of Keys, see ur_keys_on */
+   int root;              /* the note that comes in has no key, see ur_kit_voice */
+   int pad[UR_PADS][UR_PAD_COUNT], group[UR_GROUPS][UR_GROUP_COUNT], master[UR_MASTER_COUNT], synth[UR_SYNTHS][UR_PATCH + UR_SYNTH_COUNT];
+   ur_loaded sound[UR_SOUNDS];
+@@ -106,6 +108,10 @@ void ur_note_off(ur_kit *k, int pad);
+  * it; a note from the hand (ur_note_on) switches a running loop off and on. The other modes: as ur_note_on. */
+ void ur_song_on(ur_kit *k, int pad, int velocity);
+ void ur_song_key_on(ur_kit *k, int pad, int note, int velocity); /* the same at a key; its note off is ur_key_off */
++/* A key of Keys: as ur_song_key_on, but on a Loop pad the loop the hand started plays on, or waits on for its bar, and the key has a
++ * voice of its own over it. ur_keys_off ends only what a key of Keys began. */
++void ur_keys_on(ur_kit *k, int pad, int note, int velocity);
++void ur_keys_off(ur_kit *k, int pad, int note);
+ /* The song is `phase` into its bar of `beats` beats, at `tempo` hundredths of BPM. `sure`: this is the beat itself, not a row that swing
+  * may have moved. From now on a loop pressed by hand waits for the next bar of the song. */
+ void ur_clock(ur_kit *k, ur_beats phase, int tempo, int beats, int sure);

@@ -1,0 +1,144 @@
+From 3faaf96d78e061f8b661097d4b71172c27677ab8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 17:44:57 +0000
+Subject: [PATCH] Start a new Loop pad of the Up Rough Ting with 8 slices, so
+ the Pitch of the pad and the Pitch and Tune of its group work on a loop in
+ time; stored pads and pack loops keep their setting
+
+---
+ .../__tests__/upRoughTingHeardAtOnce.test.ts  | 19 +++++++++++++++++++
+ .../__tests__/upRoughTingKit.test.ts          |  7 +++++++
+ .../__tests__/upRoughTingLoopSync.test.ts     | 12 +++++++++++-
+ src/engine/upRoughTing/upRoughTingKit.ts      | 10 ++++++++++
+ up-rough-ting/README.md                       |  2 +-
+ 5 files changed, 48 insertions(+), 2 deletions(-)
+
+diff --git a/src/engine/upRoughTing/__tests__/upRoughTingHeardAtOnce.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingHeardAtOnce.test.ts
+index a1ce17192..6629d57c8 100644
+--- a/src/engine/upRoughTing/__tests__/upRoughTingHeardAtOnce.test.ts
++++ b/src/engine/upRoughTing/__tests__/upRoughTingHeardAtOnce.test.ts
+@@ -105,6 +105,25 @@ describe('Up Rough Ting: heard at once', () => {
+     expect(heard).toBeGreaterThan(-40);
+   }, 60000);
+ 
++  it('a new Loop pad follows Pitch of the pad and Pitch and Tune of the group in time, and starts with 8 slices', async () => {
++    const loop = withTingValue(KIT, 'pad', 0, 'playMode', 3);
++    expect(loop.pad?.[0]).toEqual({ sound: 1, playMode: 3, slices: 8 });
++    expect(withTingPosition(KIT, 'pad', 0, 'playMode', 1)).toEqual(loop);
++    expect(tingValue(loop, 'pad', 0, 'timeMode')).toBe(1);
++    const plain = await render(loop);
++    for (const [block, key, value] of [['pad', 'pitch', 500], ['group', 'pitch', -500], ['group', 'tune', 80]] as const)
++      expect(apart(await render(withTingValue(loop, block, 0, key, value)), plain), `${block} ${key}`).toBeGreaterThan(-20);
++  }, 60000);
++
++  it('a stored Loop pad without slices stays as it was, whatever is turned or pressed on it, and chosen slices stay', async () => {
++    const saved: UpRoughTingConfig = { ...KIT, pad: { 0: { sound: 1, playMode: 3 } } };
++    const again = withTingValue(withTingValue(saved, 'pad', 0, 'playMode', 3), 'pad', 0, 'pan', 0);
++    expect(again.pad?.[0]).toEqual({ sound: 1, playMode: 3, pan: 0 });
++    expect(await render(again)).toEqual(await render(saved));
++    for (const slices of [0, 16]) expect(withTingValue(withTingValue(KIT, 'pad', 0, 'slices', slices), 'pad', 0, 'playMode', 3).pad?.[0].slices).toBe(slices);
++    for (const mode of [0, 1, 2]) expect(withTingValue(KIT, 'pad', 0, 'playMode', mode).pad?.[0]).toEqual({ sound: 1, playMode: mode });
++  }, 60000);
++
+   it('what a control needs is left alone when it was chosen, and an off value wakes nothing', () => {
+     expect(withTingValue(withTingValue(KIT, 'master', 0, 'masterDrive', 0), 'master', 0, 'masterSpeed', 200).master?.[0]).toEqual({ masterDrive: 0, masterSpeed: 200 });
+     expect(withTingValue(withTingValue(KIT, 'pad', 0, 'timeMode', 0), 'pad', 0, 'bars', 4).pad?.[0].timeMode).toBe(0);
+diff --git a/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts
+index 7018ad884..7b211ce7b 100644
+--- a/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts
++++ b/src/engine/upRoughTing/__tests__/upRoughTingKit.test.ts
+@@ -152,6 +152,13 @@ describe('Up Rough Ting kit', () => {
+     expect(config.sounds?.map((s) => s.number)).toEqual([2]);
+   });
+ 
++  it('a loop of a pack plays as the pack says, also on a pad that was made a Loop pad by hand', () => {
++    const open = numberTingPack({}, pack([{ mode: 'loop', tempo: 90, followsTempo: true }, { mode: 'loop' }]));
++    const byHand = withTingValue({}, 'pad', 0, 'playMode', 3);
++    for (const start of [{}, byHand]) expect(withTingSound(start, 0, 1, open).pad?.[0]).toEqual({ sound: 1, playMode: 3, sampleTempo: 9000, timeMode: 1 });
++    expect(withTingSound(withTingValue(byHand, 'pad', 0, 'slices', 16), 0, 1, open).pad?.[0].slices).toBe(16); // what the user turned stays
++  });
++
+   it('opens a project: each pad gets the sound the project names with its own settings, the other pads become empty', () => {
+     const before = withTingValue(withTingValue({}, 'pad', 5, 'sound', 500), 'pad', 5, 'pan', 3);
+     const open = numberTingPack(before, pack([{ number: 824, mode: 'loop', tempo: 85 }, { number: 48 }, { number: 9 }]));
+diff --git a/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts b/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts
+index 0a5b67743..633044613 100644
+--- a/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts
++++ b/src/engine/upRoughTing/__tests__/upRoughTingLoopSync.test.ts
+@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+ import { startWorklet } from '../../__tests__/workletHarness';
+ import { onSongRow, songRow, type SongRow } from '../../songClock';
+ import { UpRoughTingSynth, upRoughTingValues } from '../UpRoughTingSynth';
+-import { tingValue } from '../upRoughTingKit';
++import { TING_LOOP_SLICES, tingValue } from '../upRoughTingKit';
+ import { useTransportStore } from '@/stores/useTransportStore';
+ import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingConfig } from '../upRoughTingParams';
+ 
+@@ -179,6 +179,16 @@ describe('Up Rough Ting, loop layers and the beat', () => {
+     expect(worst(hits, every((0.4 - HIT) * 1.25, 2, 9)), 'reverse').toBeLessThan(LIMIT_MS);
+   }, 60000);
+ 
++  it('the 8 slices of a new Loop pad stay on the beat when Pitch is turned', async () => {
++    for (const pitch of [-500, 300]) {
++      const k = await rig({ pad: { 0: pad(1, 90, { slices: TING_LOOP_SLICES, pitch }) } }, [loop(90, 4, [0, 1, 2, 3])]);
++      k.start(0);
++      await k.press(0);
++      await k.until(8.6);
++      expect(worst(k.hits(), every(0, 0.5, 17)), `pitch ${pitch}`).toBeLessThan(LIMIT_MS);
++    }
++  }, 60000);
++
+   it('silence in front of the first hit does not make a loop late', async () => {
+     const k = await rig({ pad: { 0: pad(1, 90) } }, [loop(90, 4, [0], 0.018)]);
+     k.start(0);
+diff --git a/src/engine/upRoughTing/upRoughTingKit.ts b/src/engine/upRoughTing/upRoughTingKit.ts
+index 7c1097fba..f68a93520 100644
+--- a/src/engine/upRoughTing/upRoughTingKit.ts
++++ b/src/engine/upRoughTing/upRoughTingKit.ts
+@@ -40,6 +40,12 @@ function oneEffect(config: UpRoughTingConfig, block: UpRoughTingBlock, index: nu
+ /** `playMode` of a pad that loops. */
+ export const TING_PLAY_LOOP = 3;
+ const TIME_TEMPO = 1, TIME_BARS = 2;
++/**
++ * Beat Slices of a pad that is made a Loop pad: by slices a loop in time takes the Pitch of the pad and Pitch and Tune of the group,
++ * by pitch it cannot. As many as Chop to Pads starts with. It is stored with the play mode; the start value in the table stays 0, so a
++ * Loop pad that is saved without slices, or comes from a pack, sounds as it did.
++ */
++export const TING_LOOP_SLICES = 8;
+ /**
+  * The start value of a time control that was never set, on a Loop pad with a sound: it follows the tempo. Without a tempo from its file
+  * the sound counts as 1, 2, 4, 8... beats, whichever is nearest to the tempo of the song. The panel shows both, the user corrects them.
+@@ -138,6 +144,8 @@ const NEEDS: Readonly<Record<string, readonly (readonly [key: string, start: (co
+ export function withTingValue(config: UpRoughTingConfig, block: UpRoughTingBlock, index: number, key: string, value: number): UpRoughTingConfig {
+   let next = stored(config, block, index, key, value);
+   if (next === config) return config;
++  if (block === 'pad' && key === 'playMode' && next.pad?.[index].playMode === TING_PLAY_LOOP
++    && tingValue(config, block, index, key) !== TING_PLAY_LOOP && next.pad[index].slices === undefined) next = stored(next, block, index, 'slices', TING_LOOP_SLICES);
+   for (const [need, start] of (block === 'pad' || block === 'master' ? NEEDS[key] : undefined) ?? []) {
+     const at = next[block]?.[index]?.[need] === undefined && !tingValue(next, block, index, need) ? start(next) : 0;
+     if (at) next = stored(next, block, index, need, at);
+@@ -253,6 +261,8 @@ function soundOnPad(config: UpRoughTingConfig, pad: number, number: number, open
+   }
+   const { trimStart: _start, trimLength: _length, ...kept } = config.pad?.[pad] ?? {};
+   if (number) delete kept.source; // a sample on a synth pad makes it a sample pad
++  // a pack sound with its own play mode replaces the one of the pad, and with it the slices that one started with
++  if (at >= 0 && padValuesOf(open!.pack.sounds[at]).playMode !== undefined && kept.playMode === TING_PLAY_LOOP && kept.slices === TING_LOOP_SLICES) delete kept.slices;
+   const before = open ? open.numbers.indexOf(kept.sound ?? 0) : -1;
+   if (before >= 0) for (const [key, value] of Object.entries(padValuesOf(open!.pack.sounds[before]))) if (kept[key] === value) delete kept[key];
+   const pads = { ...config.pad, [pad]: { ...kept, ...(at >= 0 && padValuesOf(open!.pack.sounds[at])), sound: number } };
+diff --git a/up-rough-ting/README.md b/up-rough-ting/README.md
+index e84d477c8..754b29488 100644
+--- a/up-rough-ting/README.md
++++ b/up-rough-ting/README.md
+@@ -91,7 +91,7 @@ group that have it on. A Loop under a One-shot is only muted: it runs on unheard
+ 
+ Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
+ hand waits for the next bar. The place in a loop is worked out from the clock, not counted up, so layers cannot drift. Tempo
+-(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. Silence
++(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. In the page a pad that is made a Loop pad starts with 8 slices (`TING_LOOP_SLICES`), so its pitch can be turned; stored pads and pack loops keep what they have. Silence
+ before the first hit is played ahead of the beat only when it makes the file longer than its beats; else a late first hit is how it was played. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
+ 
+ Layer Out (master) is how a loop leaves that the hand switches off. `ur_sounding` calls it off at once, its place runs on, and a
+-- 
+2.43.0
+
