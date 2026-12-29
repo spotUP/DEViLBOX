@@ -61,6 +61,8 @@ describe('Duty Cycle, loaded and silent for a minute', () => {
     const playing = countChromePull(ctx);
     expect(playing.byDestination, 'the song builds a large graph').toBeGreaterThan(1000);
     expect(scopes.every(isFed), 'every channel scope listens while the master is in').toBe(true);
+    // A voice's filter is one plain biquad: before, each of the 16 last voices held four constant sources (64).
+    expect(playing.byMaker.filter(([maker]) => maker === 'ConstantSource engine/tone/ChannelRouting.ts'), 'constant sources made by a voice or a strip').toEqual([]);
 
     // A minute of silence: the master leaves.
     presence._setSignalWatchedForTest(true);

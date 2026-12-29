@@ -253,7 +253,7 @@ interface VoiceState {
   chainInput?: Tone.ToneAudioNode;
   nodes: {
     gain: Tone.Gain;
-    filter: Tone.Filter | AudioWorkletNode;
+    filter: BiquadFilterNode | AudioWorkletNode;
     panner: Tone.Panner;
     source?: Tone.ToneAudioNode;
   };
