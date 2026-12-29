@@ -449,7 +449,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       ...(other ? [`${other} pads without their sound`] : []),
       ...(starts.length ? [`${written} of ${starts.length} start loops written on row 0`] : []),
       ...told,
-    ].join(', ') + '. Pad pitch: not read');
+    ].join(', '));
     if (written < starts.length) notify.warning(`${starts.length - written} loops that start with ${project.name} are not in the pattern: ${written ? 'there is no free channel for them.' : 'the song has notes already, or its format cannot hold them.'}`);
     setListed(null);
   };

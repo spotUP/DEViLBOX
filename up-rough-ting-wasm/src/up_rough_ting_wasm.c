@@ -134,6 +134,15 @@ static void song(const ur_project *j) {
   }
 }
 
+/* What a project sets on pad n itself, a pad with a sound and a synth pad alike. */
+static void pad_settings(const ur_project *j, int n) {
+  if (j->level[n] >= 0) number("amplitude", j->level[n]);
+  if (j->pitch[n] != UR_UNREAD) number("pitch", j->pitch[n]);
+  if (j->pan[n] != UR_UNREAD) number("pan", j->pan[n]);
+  if (j->attack[n] != UR_UNREAD) number("attack", j->attack[n]);
+  if (j->choke[n] != UR_UNREAD) number("muteGroup", j->choke[n]);
+}
+
 /* Opens a pack; the file must stay where it is until the next call. The text says what is in it; 0 = no memory. */
 const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   static const char *const modes[] = {"oneshot", "hold", "startstop", "key", "legato", "loop"};
@@ -191,7 +200,7 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     put("\"synths\":[");
     for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].synth[n]) {
       put("{"); number("pad", n); number("synth", g_pack->project[i].synth[n]);
-      if (g_pack->project[i].level[n] >= 0) number("amplitude", g_pack->project[i].level[n]);
+      pad_settings(g_pack->project + i, n);
       close("},");
     }
     close("],");
@@ -205,7 +214,7 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) {
       const ur_project *j = g_pack->project + i;
       put("{"); number("pad", n); number("sound", j->sound[n]);
-      if (j->level[n] >= 0) number("amplitude", j->level[n]);
+      pad_settings(j, n);
       if (j->release[n] >= 0) number("release", j->release[n]);
       if (j->length[n]) { number("trimStart", j->start[n]); number("trimLength", j->length[n]); }
       close("},");

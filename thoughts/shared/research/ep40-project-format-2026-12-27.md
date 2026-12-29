@@ -78,7 +78,7 @@ This is stricter than the page of 2026-12-26, which called the group order prove
 | 16 | u8 | level, 0 to 200 | differs from the level of the sound on 171 of 248, equals a sound level other than 100 on 11 of 26 | confirmed, read, also for a synth pad |
 | 20 | u8 | release | starts as the release of the sound: equal on 203, changed on 45 | confirmed, read for a sample pad |
 | - | - | tempo, time mode, play mode, root | equal to those of the sound on 247 or all of 248 | proven, not read: the sound gives them |
-| - | - | pitch, pan, attack, choke; the knobs of a synth pad (27 and 28), its root and release | pitch is set on 16 pads and attack on 3 with nothing in the sound to compare; pan is always 0; choke differs from the sound on 72 | not confirmed by our files, not read, and the notice of the reader says so for the first four |
+| - | - | (until 2026-12-28; pitch, pan, attack and choke are read since 2026-12-29, see the last part) pitch, pan, attack, choke; the knobs of a synth pad (27 and 28), its root and release | pitch is set on 16 pads and attack on 3 with nothing in the sound to compare; pan is always 0; choke differs from the sound on 72 | not confirmed by our files, not read, and the notice of the reader says so for the first four |
 
 Added 2026-12-28 from the same .pak, 248 sample pads compared with the settings of their sounds.
 
@@ -196,3 +196,24 @@ pak_release 1.2.0) and holds one real record in hex.
 - **Nothing on patterns:** no pattern or scene bytes, no velocity, length or scene order. It says "8 scenes per project" without
   proof. No verdict above changes.
 - Comments: several owners could not restore a backup or reset the box to factory state at that time. No tools or format facts.
+
+# Pitch, pan, attack and choke of a pad, 2026-12-29
+
+These four are read now. Our own files could not confirm them (above), so they rest on kmorrill/ep-series-sysex at 891a905c5f, read again:
+
+| Offset | Field | project-format.md (EP-133, 2.5.1) | ep40.md (EP-40, 2.5.1) |
+|---|---|---|---|
+| 17, i8 | pitch, whole semitones, -12 to 12 | "verified", played back at both ends | not in its list for synth pads |
+| 18, i8 | pan, -16 to 16, below 0 = left | "verified", measured | "standard pad fields still apply", pan @18 |
+| 19, u8 | attack, 0 to 255 | "verified", measured | the same, @19 |
+| 22, u8 | choke: any value but 0 is a member | "verified", 1 and 200 choke each other | the same, @22 |
+
+The record of a real EP-40 on 1.0.4 in the Reddit post has the values 0, 0, 0 and 1 there, which fits a loop pad in a choke group.
+Our .pak fits as counted above: pitch on 16 pads, attack on 3, pan always 0.
+
+Refused, and told to the user: a pitch outside -12 to 12, a pan outside -16 to 16, a pad whose byte 26 is not 0 (a part of a semitone in
+records of 27 bytes, not described for those of 29), and the pitch of a synth pad.
+
+Still unknown: whether pads of different groups choke each other. project-format.md says "the single shared choke group"; ep40.md speaks of
+"a choked group" with one armed loop. Ours choke inside one group of twelve, as before. Also not read: the knobs of a synth pad (27, 28).
+ep40.md says what each moves on the box; our ten sounds are our own, so the positions have no equal here.
