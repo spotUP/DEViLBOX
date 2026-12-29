@@ -26,12 +26,8 @@ const EXEMPT: Record<string, string> = {
   ReRebirthDelay: 'no editor ranges to validate against yet',
   ReRebirthCompressor: 'no editor ranges to validate against yet',
   ReRebirthPatternFilter: 'no editor ranges to validate against yet',
-  WAMBigMuff: 'WAM plugin, parameters live in the plugin',
-  WAMTS9: 'WAM plugin, parameters live in the plugin',
-  WAMQuadraFuzz: 'WAM plugin, parameters live in the plugin',
   WAMDistoMachine: 'WAM plugin, parameters live in the plugin',
   WAMVoxAmp: 'WAM plugin, parameters live in the plugin',
-  WAMStonePhaser: 'WAM plugin, parameters live in the plugin',
   WAMPitchShifter: 'WAM plugin, parameters live in the plugin',
 };
 

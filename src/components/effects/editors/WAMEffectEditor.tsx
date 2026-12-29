@@ -211,14 +211,10 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
 
         // Per-effect minimum scale overrides (for zoom-in requests)
         const WAM_MIN_SCALE: Record<string, number> = {
-          WAMQuadraFuzz: 1.3,
           WAMVoxAmp: 1.15,
         };
         // Effects that should render at 1:1 and be centered (no zoom scaling)
         const WAM_NO_SCALE: Set<string> = new Set([
-          'WAMBigMuff',
-          'WAMTS9',
-          'WAMQuadraFuzz',
           'WAMPitchShifter',
         ]);
         const effectMinScale = WAM_MIN_SCALE[effect.type] ?? 0;

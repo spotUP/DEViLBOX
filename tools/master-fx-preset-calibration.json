@@ -290,14 +290,14 @@
   "Stone Phaser": {
     "name": "Stone Phaser",
     "types": [
-      "WAMStonePhaser"
+      "StonePhaser"
     ],
     "chainDb": 0,
     "makeUpDb": 0,
     "oldMakeUpDb": 0.6,
     "at": "2026-09-30T05:34:19.231Z",
     "songDb": -0.6,
-    "chain": "[[\"wam\",\"WAMStonePhaser\",true,60,[]]]"
+    "chain": "[[\"wasm\",\"StonePhaser\",true,60,[]]]"
   },
   "Small Room": {
     "name": "Small Room",
@@ -1333,7 +1333,7 @@
   "Tube Screamer Glow": {
     "name": "Tube Screamer Glow",
     "types": [
-      "WAMTS9",
+      "TS9Overdrive",
       "EQ3"
     ],
     "chainDb": 0.3,
@@ -1369,14 +1369,15 @@
   "Big Muff Wall": {
     "name": "Big Muff Wall",
     "types": [
-      "WAMBigMuff",
+      "BigMuff",
       "Compressor"
     ],
     "chainDb": -2.4,
-    "makeUpDb": 2.4,
+    "makeUpDb": -6.2,
     "oldMakeUpDb": 2.4,
     "at": "2026-10-08T18:50:05.085Z",
-    "chain": "[[\"wam\",\"WAMBigMuff\",true,50,[]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.005],[\"ratio\",6],[\"release\",0.15],[\"threshold\",-12]]]]"
+    "chain": "[[\"wasm\",\"BigMuff\",true,50,[[\"drive\",60],[\"input\",6],[\"output\",100],[\"tone\",45]]],[\"tonejs\",\"Compressor\",true,100,[[\"attack\",0.005],[\"ratio\",6],[\"release\",0.15],[\"threshold\",-12]]]]",
+    "note": "2026-12-29: the pedal now has the settings the name promises; make-up moved by the level change of a drum loop through the offline rig (-5.5 to +3.0 dB)"
   },
   "Swedish Chainsaw": {
     "name": "Swedish Chainsaw",

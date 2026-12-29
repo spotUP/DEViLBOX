@@ -893,22 +893,10 @@
   "Vocoder": [
     {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
-  "WAMBigMuff": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
   "WAMDistoMachine": [
     {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
   "WAMPitchShifter": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
-  "WAMQuadraFuzz": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
-  "WAMStonePhaser": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
-  "WAMTS9": [
     {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
   "WAMVoxAmp": [

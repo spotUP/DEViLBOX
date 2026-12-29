@@ -3497,28 +3497,12 @@ const EFFECT_CONFIGS: Record<string, EffectConfig> = {
   },
 
   // === WAM 2.0 Effects (external Web Audio Module plugins) ===
-  'WAMBigMuff': {
-    id: 'test-wam-bigmuff', category: 'wam', type: 'WAMBigMuff', enabled: true, wet: 50,
-    parameters: {},
-  },
-  'WAMTS9': {
-    id: 'test-wam-ts9', category: 'wam', type: 'WAMTS9', enabled: true, wet: 50,
-    parameters: {},
-  },
   'WAMDistoMachine': {
     id: 'test-wam-distomachine', category: 'wam', type: 'WAMDistoMachine', enabled: true, wet: 50,
     parameters: {},
   },
-  'WAMQuadraFuzz': {
-    id: 'test-wam-quadrafuzz', category: 'wam', type: 'WAMQuadraFuzz', enabled: true, wet: 50,
-    parameters: {},
-  },
   'WAMVoxAmp': {
     id: 'test-wam-voxamp', category: 'wam', type: 'WAMVoxAmp', enabled: true, wet: 50,
-    parameters: {},
-  },
-  'WAMStonePhaser': {
-    id: 'test-wam-stonephaser', category: 'wam', type: 'WAMStonePhaser', enabled: true, wet: 50,
     parameters: {},
   },
   'WAMPitchShifter': {
@@ -3697,12 +3681,8 @@ const EFFECT_BEHAVIORS: Record<string, EffectBehavior> = {
   'TapeSimulator': 'modify',
   'ToneArm': 'modify',
   // WAM effects
-  'WAMBigMuff': 'modify',
-  'WAMTS9': 'modify',
   'WAMDistoMachine': 'modify',
-  'WAMQuadraFuzz': 'modify',
   'WAMVoxAmp': 'modify',
-  'WAMStonePhaser': 'modulation',
   'WAMPitchShifter': 'modify',
 };
 
@@ -4627,7 +4607,7 @@ async function testEffectClipping() {
     'Distortion', 'BitCrusher', 'Chebyshev', 'TapeSaturation',
     'BuzzDistortion', 'BuzzDistortion2', 'BuzzDist2', 'BuzzOverdrive',
     'BuzzStereoDist', 'BuzzSoftSat', 'BuzzExciter',
-    'WAMBigMuff', 'WAMTS9', 'WAMDistoMachine', 'WAMQuadraFuzz', 'WAMVoxAmp',
+    'WAMDistoMachine', 'WAMVoxAmp',
   ]);
 
   // Test Tone.js + WASM effects (Buzz/Neural/WAM need AudioWorklet warm-up)

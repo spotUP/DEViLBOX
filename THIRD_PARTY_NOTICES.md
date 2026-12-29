@@ -679,6 +679,15 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 ### Voclib
 - **Used for:** Vocoder effect processing (compiled to WASM)
 
+### Pedals (Big Muff, TS-9 Overdrive, Stone Phaser, QuadraFuzz)
+- **Source:** https://github.com/webaudiomodules/wam-examples, commit 2179e50cf7bbc1f038a6e423651d9915505621f8 (repository license: MIT)
+- **Big Muff:** `packages/BigMuff/BigMuff.dsp` states no license. It is Guitarix's `trunk/src/LV2/faust/bmfp.dsp` with `guitarix.lib` copied in (https://github.com/brummer10/guitarix; its COPYING: GPL version 2 or later for code written for Guitarix).
+- **TS-9 Overdrive:** Guitarix, (C) 2009, 2010 Hermann Meyer, James Warden, Andreas Degert, (C) 2011 Pete Shorthose, adapted by GRAME 2014. File header: GPL-2.0-or-later. The plugin read its clipping table in steps. Its source asks for interpolation, and Faust's `tubes.lib` has since mended the function that dropped it, so this port interpolates.
+- **Stone Phaser:** Jean Pierre Cimalando, version 1.2.2. File: CC0-1.0; upstream https://github.com/jpcima/stone-phaser: Boost Software License 1.0.
+- **QuadraFuzz:** written anew from the filter frequencies and the curve of `packages/quadrafuzz`.
+- **Used for:** Four effects, ported to C++ and compiled to WASM (`pedals-wasm/`)
+- Big Muff, Electro-Harmonix, Ibanez and Tube Screamer are names of their owners, who have no part in this.
+
 ---
 
 ## Speech Synthesis

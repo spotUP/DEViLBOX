@@ -42,6 +42,17 @@ describe('effects that were plugins on another server', () => {
     expect(ownEffect(fx('WAMPingPongDelay', { feedback: 0 }))!.wet).toBe(0); // no feedback, no echo at all
   });
 
+  it.each([
+    ['WAMBigMuff', { '/BigMuff/Drive': 40, '/BigMuff/Tone': 0.8, Sustain: 0.4, Volume: 0.7 }, 'BigMuff', { input: 0, drive: 40, tone: 80, output: 100 }],
+    ['WAMTS9', { '/TS9_OverdriveFaustGenerated/TubeScreamer/tone': 700 }, 'TS9Overdrive', { drive: 50, tone: 700, level: -16 }],
+    ['WAMStonePhaser', { '/StonePhaserStereo/Color': 1, '/StonePhaserStereo/Lo-cut': 90, '/StonePhaserStereo/Stereo_phase': -45 }, 'StonePhaser', { color: 1, rate: 0.2, feedback: 75, lowCut: 90, blend: 50, stereoPhase: -45 }],
+    ['WAMQuadraFuzz', { midHighGain: 0.9 }, 'QuadraFuzz', { low: 60, lowMid: 80, highMid: 90, high: 50 }],
+  ])('%s: the knobs keep their places on our own pedal', (type, stored, own, settings) => {
+    const pedal = ownEffect(fx(type, stored, { wet: 55 }))!;
+    expect(pedal).toMatchObject({ id: 'slot-7', type: own, category: 'wasm', wet: 55, enabled: true });
+    expect(pedal.parameters).toEqual(settings);
+  });
+
   it('a plugin switched off on its own panel stays off', () => {
     expect(ownEffect(fx('WAMFaustDelay', { '/PingPongDelayFaust/bypass': 1 }))!.enabled).toBe(false);
     expect(ownEffect(fx('WAMGraphicEQ', { enabled: 0 }))!.enabled).toBe(false);

@@ -11,6 +11,7 @@ import { EffectRegistry } from '../EffectRegistry';
 import './tonejs';
 import './wasm';
 import './lemus';
+import './pedals';
 import './tumult';
 import './rebirth';
 import './tapesimulator';
@@ -18,8 +19,7 @@ import './tapesimulator';
 // ── Lazy: WAM 2.0 effects ───────────────────────────────────
 EffectRegistry.registerLazy(
   [
-    'WAMBigMuff', 'WAMTS9', 'WAMDistoMachine', 'WAMQuadraFuzz', 'WAMVoxAmp',
-    'WAMStonePhaser', 'WAMPitchShifter',
+    'WAMDistoMachine', 'WAMVoxAmp', 'WAMPitchShifter',
   ],
   () => import('./wam').then(() => {}),
 );

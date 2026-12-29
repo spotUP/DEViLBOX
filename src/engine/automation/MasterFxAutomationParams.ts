@@ -14,6 +14,7 @@
 
 import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';
 import { A3630_PARAMS } from '@engine/lemus/a3630';
+import { PEDALS, PEDAL_TYPES, type Pedal } from '@engine/effects/pedals';
 
 export interface MasterFxParamDef {
   key: string;
@@ -165,6 +166,10 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
     lin('input', 'Input', -12, 24, 'dB'),
     MIX,
   ],
+  // The pedals: every knob; a switch is no lane.
+  ...Object.fromEntries(PEDAL_TYPES.map((type) => [type, [
+    ...(PEDALS[type] as Pedal).params.filter((p) => !p.step).map((p) => (p.log ? log : lin)(p.key, p.label, p.min, p.max, p.unit)), MIX,
+  ]])),
   LemusA3630: [...A3630_PARAMS.filter((p) => !p.step).map((p) => lin(p.key, p.label, p.min, p.max, '')), MIX],
 };
 

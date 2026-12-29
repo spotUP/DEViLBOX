@@ -193,7 +193,7 @@ export const FX_PRESETS: FxPreset[] = [
     ] },
   { name: 'Tube Screamer Glow', description: 'TS-9 style — warm mid-push without harshness', tags: ['Warm', 'Neural'],
     effects: [
-      { category: 'wam', type: 'WAMTS9', enabled: true, wet: 40, parameters: {} },
+      { category: 'wasm', type: 'TS9Overdrive', enabled: true, wet: 40, parameters: { drive: 50, tone: 800, level: -16 } },
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 1, mid: 2, high: -1 } },
     ] },
   { name: 'Rotary Warmth', description: 'Leslie + tape saturation — organic analog warmth', tags: ['Warm', 'Modulation'],
@@ -221,9 +221,9 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -26, ratio: 10, attack: 0.005, release: 0.15, knee: 6 } },
       { category: 'tonejs', type: 'Distortion', enabled: true, wet: 10, parameters: { drive: 0.1 } },
     ] },
-  { name: 'Big Muff Wall', description: 'Big Muff Pi fuzz — thick wall of sustain', tags: ['Loud', 'Grit'], gainCompensationDb: 2.4,
+  { name: 'Big Muff Wall', description: 'Big Muff Pi fuzz — thick wall of sustain', tags: ['Loud', 'Grit'], gainCompensationDb: -6.2,
     effects: [
-      { category: 'wam', type: 'WAMBigMuff', enabled: true, wet: 50, parameters: {} },
+      { category: 'wasm', type: 'BigMuff', enabled: true, wet: 50, parameters: { input: 6, drive: 60, tone: 45, output: 100 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -12, ratio: 6, attack: 0.005, release: 0.15 } },
     ] },
   { name: 'Swedish Chainsaw', description: 'HM-2 into a JCM800 with everything on max - the Gothenburg tone', tags: ['Loud', 'Grit', 'Guitar'], gainCompensationDb: -3.4,
@@ -533,9 +533,9 @@ export const FX_PRESETS: FxPreset[] = [
     effects: [
       { category: 'tonejs', type: 'FeedbackDelay', enabled: true, wet: 40, parameters: { time: 0.25, feedback: 0.7 } },
     ] },
-  { name: 'Stone Phaser', description: 'WAM Stone — deep analog-modeled phase shifting', tags: ['DJ', 'Modulation'],
+  { name: 'Stone Phaser', description: 'Stone pedal — deep analog-modeled phase shifting', tags: ['DJ', 'Modulation'],
     effects: [
-      { category: 'wam', type: 'WAMStonePhaser', enabled: true, wet: 60, parameters: {} },
+      { category: 'wasm', type: 'StonePhaser', enabled: true, wet: 60, parameters: {} },
     ] },
   { name: 'Vox Amp Crunch', description: 'Vox amplifier — British crunch for mix character', tags: ['DJ', 'Grit'], gainCompensationDb: 2.1,
     effects: [

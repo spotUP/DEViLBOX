@@ -35,14 +35,8 @@ function wamEffect(id: string, name: string, group: string, defaults: Record<str
 
 EffectRegistry.register([
   // Distortion
-  // BigMuff: Sustain=moderate, Tone=neutral, Volume=unity (Faust param naming)
-  wamEffect('WAMBigMuff', 'Big Muff Pi', 'Distortion', { Sustain: 0.4, Tone: 0.5, Volume: 0.7 }),
-  wamEffect('WAMTS9', 'TS-9 Overdrive', 'Distortion'),
   wamEffect('WAMDistoMachine', 'Disto Machine', 'Distortion'),
-  wamEffect('WAMQuadraFuzz', 'QuadraFuzz', 'Distortion'),
   wamEffect('WAMVoxAmp', 'Vox Amp 30', 'Distortion'),
-  // Modulation
-  wamEffect('WAMStonePhaser', 'Stone Phaser', 'Modulation'),
   // Reverb & Delay
   // Pitch
   wamEffect('WAMPitchShifter', 'Csound Pitch Shifter', 'Pitch'),

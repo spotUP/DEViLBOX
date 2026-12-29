@@ -226,6 +226,18 @@ export const PRESET_CLAIMS: Record<ClaimGroup, Record<string, Claim[]>> = {
       thd('tape saturation: a 1 kHz sine', 1000, -40),
       gr('gentle compression', 0.5, 4),
     ],
+    'Tube Screamer Glow': [
+      thd('overdrive: a 1 kHz sine', 1000, -45),
+      tilt('warm mid-push: 1 kHz over 125 Hz', 1000, 1, undefined, 125),
+      tilt('without harshness: 4 kHz under 1 kHz', 4000, undefined, 0),
+    ],
+    'Big Muff Wall': [
+      thd('fuzz: a 1 kHz sine', 1000, -30),
+      gr('wall of sustain: compressed', 3),
+    ],
+    'Stone Phaser': [
+      am('phase shifting: a steady tone swings', 3),
+    ],
     'Warm Overdrive': [
       thd('warm crunch: harmonics of a 1 kHz sine', 1000, -30),
       tilt('filter: 14 kHz under 1 kHz', 14000, undefined, -6),
@@ -738,10 +750,6 @@ export function liveOnlyReason(effects: ReadonlyArray<{ category?: string; type:
 
 /** Claims for the live-only presets (see liveOnlyReason): tilt and crest, read by tools/master-fx-claims-live.ts on a playing song. */
 export const LIVE_CLAIMS: Record<string, Claim[]> = {
-  'Tube Screamer Glow': [
-    tilt('warm mid-push: 1 kHz over 125 Hz', 1000, 1, undefined, 125),
-    tilt('without harshness: 4 kHz under 1 kHz', 4000, undefined, 0),
-  ],
   'Princeton Glow': [
     tilt('shimmery tube warmth: 1 kHz over 4 kHz is not a dark sound (4 kHz within 3 dB of 1 kHz)', 4000, -3, undefined),
     crest('a clean amp keeps the dynamics (crest)', -2),
@@ -765,7 +773,7 @@ export const LIVE_CLAIMS: Record<string, Claim[]> = {
  * stated, not silent.
  */
 export const LIVE_UNVERIFIED: ReadonlySet<string> = new Set([
-  'Big Muff Wall', 'Stone Phaser', 'Vox Amp Crunch', 'Lo-Fi Drums', 'Crystal Castles Vocal', 'Radiowave',
+  'Vox Amp Crunch', 'Lo-Fi Drums', 'Crystal Castles Vocal', 'Radiowave',
   'Lo-Fi Radio', 'Vinyl Record', 'Rain Ambience', 'Frozen Texture', 'Granular Cloud',
   'Blackstar Clean', 'Tube Screamer Glue', 'Sovtek Warmth', 'Filmosound Master', 'Clean Fender', 'Crunch Marshall',
   'High Gain Mesa', 'Dumble Lead', 'Sovtek Doom', 'BadCat Jazz', 'El Coyote Blues', 'ENGL Metal', 'TS9 + Spring',

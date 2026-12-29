@@ -9,6 +9,7 @@ import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
 import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { CloudsEffect, WarpsEffect } from '../effects/CloudsWarpsEffect';
 import { LemusEffect } from '../lemus/LemusEffect';
+import { PedalEffect } from '../effects/PedalEffect';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { BiPhaseEffect } from '../effects/BiPhaseEffect';
 import { FilterEffect } from '../factories/dbGainFilter';
@@ -510,6 +511,15 @@ export function applyEffectParametersDiff(
     case 'LemusRat':
     case 'LemusA3630':
       if (node instanceof LemusEffect) {
+        for (const [key, value] of Object.entries(changed)) node.setParam(key, Number(value));
+      }
+      break;
+
+    case 'BigMuff':
+    case 'TS9Overdrive':
+    case 'StonePhaser':
+    case 'QuadraFuzz':
+      if (node instanceof PedalEffect) {
         for (const [key, value] of Object.entries(changed)) node.setParam(key, Number(value));
       }
       break;
@@ -1270,12 +1280,8 @@ export function applyEffectParametersDiff(
       break;
 
     // WAM 2.0 effects
-    case 'WAMBigMuff':
-    case 'WAMTS9':
     case 'WAMDistoMachine':
-    case 'WAMQuadraFuzz':
     case 'WAMVoxAmp':
-    case 'WAMStonePhaser':
     case 'WAMPitchShifter':
       if (node instanceof WAMEffectNode) {
         for (const [key, value] of Object.entries(changed)) {

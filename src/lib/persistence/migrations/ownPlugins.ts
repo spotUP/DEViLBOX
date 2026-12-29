@@ -86,6 +86,8 @@ const OWN_ECHO = gain(-2.5);
 /** Faust plugins name their parameters /Plugin/knob: the last part is enough to tell them apart. */
 const short = (old: Values): Values => Object.fromEntries(Object.entries(old).map(([key, v]) => [key.slice(key.lastIndexOf('/') + 1), v]));
 
+const bypassed = (old: Values): boolean => { const own = short(old); return (own.bypass ?? own.Bypass) === 1; };
+
 const EFFECTS: Record<string, OwnEffect> = {
   WAMGraphicEQ: { name: 'Graphic Equalizer', type: 'EQ8Band', settings: (old) => ({ parameters: graphicEq(old) }), off: (old) => old.enabled === 0 },
   WAMPingPongDelay: {
@@ -93,8 +95,27 @@ const EFFECTS: Record<string, OwnEffect> = {
     settings: (old, wet) => pingPong(old, wet, { old: gain(-1.8), own: OWN_ECHO }),
   },
   WAMFaustDelay: {
-    name: 'Faust Delay', type: 'PingPongDelay', differs: true, off: (old) => short(old).bypass === 1,
+    name: 'Faust Delay', type: 'PingPongDelay', differs: true, off: bypassed,
     settings: (old, wet) => pingPong({ ...short(old), time: Math.max(0.1, short(old).time ?? 0.5) }, wet, { old: gain(-5.4), own: OWN_ECHO }),
+  },
+  WAMBigMuff: {
+    name: 'Big Muff', type: 'BigMuff', off: bypassed,
+    settings: (stored) => { const old = short(stored); return { parameters: { input: old.Input ?? 0, drive: old.Drive ?? 1, tone: (old.Tone ?? 0.5) * 100, output: old.Output ?? 100 } }; },
+  },
+  WAMTS9: {
+    name: 'TS-9 Overdrive', type: 'TS9Overdrive', off: bypassed,
+    settings: (stored) => { const old = short(stored); return { parameters: { drive: (old.drive ?? 0.5) * 100, tone: old.tone ?? 400, level: old.level ?? -16 } }; },
+  },
+  WAMStonePhaser: {
+    name: 'Stone Phaser', type: 'StonePhaser', off: bypassed,
+    settings: (stored) => {
+      const old = short(stored);
+      return { parameters: { color: old.Color ?? 0, rate: old.LFO ?? 0.2, feedback: old.Feedback ?? 75, lowCut: old['Lo-cut'] ?? 500, blend: old.Mix ?? 50, stereoPhase: old.Stereo_phase ?? 0 } };
+    },
+  },
+  WAMQuadraFuzz: {
+    name: 'QuadraFuzz', type: 'QuadraFuzz', off: (old) => old.enabled === 0,
+    settings: (old) => ({ parameters: { low: (old.lowGain ?? 0.6) * 100, lowMid: (old.midLowGain ?? 0.8) * 100, highMid: (old.midHighGain ?? 0.5) * 100, high: (old.highGain ?? 0.5) * 100 } }),
   },
   // Its content was never saved with a song, so an old song's board is empty and passes the sound through.
   WAMPedalboard: { name: 'Pedalboard', type: null },

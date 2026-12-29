@@ -32,8 +32,8 @@ describe('what a paired agent may call', () => {
       { config: { source: '//evil.example/a.wav' } },
       { config: { source: '/\\evil.example/a.wav' } },
       { config: { synthType: 'WAMTinySynth' } },
-      { effectType: 'WAMBigMuff' },
-      { effects: [{ category: 'wam', type: 'WAMBigMuff' }] },
+      { effectType: 'WAMVoxAmp' },
+      { effects: [{ category: 'wam', type: 'WAMVoxAmp' }] },
       { configKey: 'superCollider', updates: {} },
       JSON.parse('{"config":{"__proto__":{"x":1}}}') as Record<string, unknown>,
     ];

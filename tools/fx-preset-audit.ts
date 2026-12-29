@@ -53,8 +53,8 @@ const ALL_EFFECTS = [
   'CalfPhaser', 'Roomy', 'EarlyReflections', 'Pulsator', 'MultiChorus', 'MultiSpread',
   'MultibandEnhancer', 'HaasEnhancer', 'BinauralPanner', 'Vihda',
   'SidechainGate', 'SidechainLimiter',
-  'Aelapse', 'SwedishChainsaw', 'WAMStonePhaser', 'WAMBigMuff', 'WAMTS9',
-  'WAMDistoMachine', 'WAMQuadraFuzz', 'WAMVoxAmp',
+  'Aelapse', 'SwedishChainsaw', 
+  'WAMDistoMachine', 'WAMVoxAmp',
 ];
 
 // ── Preset list (inline import not possible from .ts in tools — read dynamically) ──
