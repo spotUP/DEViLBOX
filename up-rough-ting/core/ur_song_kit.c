@@ -47,7 +47,7 @@ static int walk(const int *in, const int *muted, const int *rows, const pad_info
     for (r = 0; r < in[UR_KIT_ROWS]; r++) {
       const int *row = rows + r * (2 + channels * UR_KIT_CELL), *cell = row + 2 + c * UR_KIT_CELL;
       const int place = row[0] * 4, exact = place % beat == 0, sixteenth = (place + beat - 1) / beat;
-      const int note = s->tie ? 0 : cell[0], pitched = note > 0 && note < UR_KIT_NOTE_OFF; /* a tie: the note of the next row sounds on */
+      const int tied = s->tie, note = tied ? 0 : cell[0], pitched = note > 0 && note < UR_KIT_NOTE_OFF; /* a tie: the note of the next row sounds on */
       int key = -1, volume = -1, starts;
       event e = {0, 0, -1, -1, 0};
       for (i = 0; i < 8; i++) {
@@ -57,13 +57,15 @@ static int walk(const int *in, const int *muted, const int *rows, const pad_info
         else if ((type || value) && type != FX_JUMP && type != FX_BREAK && type != FX_SPEED && !(type == FX_EXTENDED && (value >> 4 == 6 || value >> 4 == 14))) t->commands++;
       }
       s->tie = cell[2] >> 2 & 1;
-      if (cell[4]) t->column++;
+      if (cell[4] > UR_KIT_COLUMN_FULL) t->column++;
       if (note == UR_KIT_NOTE_OTHER) t->special++;
       if (cell[2] & 1) continue; /* the mute flag: nothing of the row plays, the note before it goes on */
       if (cell[1]) s->instrument = cell[1];
       if (note != UR_KIT_NOTE_OFF) {
         if (pitched && cell[1]) s->volume = in[UR_KIT_VOLUME];
-        if (volume >= 0) s->volume = volume;
+        /* The replayer reads the volume of a synth only on the row of a note or behind a tie: command C, then the column. */
+        if ((tied || note) && volume >= 0) s->volume = volume;
+        if ((tied || note) && s->instrument == 1 && cell[4] && cell[4] <= UR_KIT_COLUMN_FULL) s->volume = cell[4] - 1;
         if (!pitched || !s->instrument) continue;
       }
       starts = pitched && s->instrument == 1 && note - 1 >= FIRST_NOTE && note - 1 < FIRST_NOTE + UR_PADS;
@@ -259,7 +261,7 @@ ur_u8 *ur_song_kit(const int *in, const short *pcm, ur_u32 *length, char *notice
   SAY(t.flags, " note has", " notes have", " accent, slide, hammer or tie: the Amiga player has none of these and plays plain notes.");
   SAY(t.commands, " effect command is", " effect commands are", " left out: the Amiga player has none in its song.");
   SAY(t.special, " special note is", " special notes are", " left out: the Amiga player knows only notes and their end.");
-  SAY(t.column, " volume column value is", " volume column values are", " not in the file: Up Rough Ting does not play the volume column in DEViLBOX either. Use the volume command C.");
+  SAY(t.column, " volume column effect is", " volume column effects are", " left out: the Amiga player has only the volume of a note.");
   TELL(in[UR_KIT_TEMPOS] > 1, "The song changes its tempo: the Amiga player keeps the first one.");
   TELL(in[UR_KIT_TEMPO] < 4000 || in[UR_KIT_TEMPO] > 30000, "The tempo is outside 40 to 300 BPM: the Amiga player plays at the nearest one.");
   TELL(in[UR_KIT_SWING], "Swing and groove are left out: the Amiga player plays straight sixteenths.");

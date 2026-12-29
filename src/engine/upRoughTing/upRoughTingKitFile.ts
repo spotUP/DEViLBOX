@@ -9,11 +9,13 @@ import { base64ToBytes } from '@/lib/persistence/typedJson';
 import { liveTrackerSong } from '@/lib/song/liveSong';
 import { timeOrderPositions } from '@/lib/tracker/orderWalk';
 import { isPitchedNote, noteValueToMidi } from '@/lib/tracker/noteValue';
+import { decodeVolumeColumn } from '@/lib/tracker/volumeColumn';
 import { songBeatBpm } from '@engine/songClock';
 import { td3StepFlags } from '@engine/td3Step';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { useDrumPadStore } from '@stores/useDrumPadStore';
+import { useFormatStore } from '@stores/useFormatStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -43,7 +45,7 @@ export interface TingKitProject {
 }
 export interface TingKitFile { bytes: Uint8Array; notices: string[] }
 
-const NOTE_OFF = 97, KIT_NOTE_OFF = 200, KIT_NOTE_OTHER = 201;
+const NOTE_OFF = 97, KIT_NOTE_OFF = 200, KIT_NOTE_OTHER = 201, KIT_COLUMN_EFFECT = 66;
 
 const noteNumber = (note: number): number => {
   if (!note) return 0;
@@ -51,12 +53,17 @@ const noteNumber = (note: number): number => {
   return 1 + Math.min(127, Math.max(0, noteValueToMidi(note) ?? 0));
 };
 
+const columnNumber = (volume: number | undefined): number => {
+  const level = decodeVolumeColumn(volume, useFormatStore.getState().editorMode);
+  return level !== null ? 1 + Math.round(level * 64) : volume ? KIT_COLUMN_EFFECT : 0;
+};
+
 function cellNumbers(cell: TrackerCell | undefined, instrument: TingKitProject['instrument']): number[] {
   if (!cell) return new Array<number>(21).fill(0);
   const { accent, slide, mute, hammer, tie } = td3StepFlags(cell.flag1, cell.flag2, cell.flag3, cell.flag4);
   return [
     noteNumber(cell.note ?? 0), instrument(cell.instrument ?? 0), (mute ? 1 : 0) | (accent || slide || hammer || tie ? 2 : 0) | (tie ? 4 : 0),
-    cell.probability ?? 0, cell.volume ?? 0,
+    cell.probability ?? 0, columnNumber(cell.volume),
     // The old way to write the first effect, read as TrackerReplayer.processHybridRow does
     cell.effTyp ?? (cell.effect ? parseInt(cell.effect[0], 16) : 0), cell.eff ?? (cell.effect ? parseInt(cell.effect.substring(1), 16) : 0),
     cell.effTyp2 ?? 0, cell.eff2 ?? 0, cell.effTyp3 ?? 0, cell.eff3 ?? 0, cell.effTyp4 ?? 0, cell.eff4 ?? 0, cell.effTyp5 ?? 0, cell.eff5 ?? 0,

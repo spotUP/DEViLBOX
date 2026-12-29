@@ -115,7 +115,8 @@ describe('the kit file for the Amiga player', () => {
 
   it('is read by the player as the project has it, and starts and ends the notes that the app does', async () => {
     const app = await messagesOf(songFile([
-      { 0: { note: PAD, instrument: 1 }, 4: { note: PAD, instrument: 1, effTyp: 0xc, eff: 32 }, 6: { note: PAD }, 9: { note: PAD, instrument: 1, effTyp: TING_FX.key, eff: 72 } },
+      { 0: { note: PAD, instrument: 1 }, 4: { note: PAD, instrument: 1, effTyp: 0xc, eff: 32 }, 5: { effTyp: 0xc, eff: 10 }, 6: { note: PAD }, 9: { note: PAD, instrument: 1, effTyp: TING_FX.key, eff: 72 },
+        12: { note: PAD, instrument: 1, volume: 0x30 }, 14: { note: PAD }, 16: { note: PAD, instrument: 1, volume: 0x1a, effTyp: 0xc, eff: 50 }, 18: { volume: 0x24 }, 19: { note: PAD } },
       { 2: { note: PAD + 1, instrument: 1, effTyp2: TING_FX.key, eff2: 72 }, 5: { note: 97 }, 8: { note: PAD + 1, instrument: 1 }, 10: { note: PAD + 2, instrument: 1 }, 30: { note: PAD + 1, instrument: 1 } },
       { 3: { note: PAD + 3, instrument: 1 }, 17: { note: 97 }, 20: { note: PAD + 1, instrument: 1, effTyp: TING_FX.key, eff: 64 } },
     ]), 10, 2); // the second pass has what goes over the loop
@@ -202,12 +203,12 @@ describe('the kit file for the Amiga player', () => {
 
   it('tells what the player cannot play, and writes silence for a song without notes', async () => {
     await messagesOf(songFile([
-      { 0: { note: PAD, instrument: 1, volume: 0x30 }, 1: { note: 49, instrument: 2 }, 3: { note: PAD, instrument: 1, effTyp: 4, eff: 0x11, probability: 50, flag1: 1 }, 4: { note: PAD + 60, instrument: 1 } },
+      { 0: { note: PAD, instrument: 1, volume: 0x65 }, 1: { note: 49, instrument: 2 }, 3: { note: PAD, instrument: 1, effTyp: 4, eff: 0x11, probability: 50, flag1: 1 }, 4: { note: PAD + 60, instrument: 1 } },
     ], { masterEffects: [{ id: 'm', type: 'Reverb', enabled: true }] }), 10, 1);
     const { useAudioStore } = await import('@stores/useAudioStore');
     useAudioStore.setState({ masterEffectsBypassed: false, masterEffects: [{ id: 'm', enabled: true }] as never });
     const told = (await kitFile.tingKitFile(1)).notices.join('\n');
-    for (const part of ['1 volume column value is', '1 note of another instrument is', '1 effect command is', '1 note has a probability', '1 note has accent', '1 note is outside of the 48 pads', 'master effects']) expect(told).toContain(part);
+    for (const part of ['1 volume column effect is', '1 note of another instrument is', '1 effect command is', '1 note has a probability', '1 note has accent', '1 note is outside of the 48 pads', 'master effects']) expect(told).toContain(part);
     useAudioStore.setState({ masterEffects: [] });
 
     await messagesOf(songFile([{}]), 10, 1);

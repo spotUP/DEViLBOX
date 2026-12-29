@@ -117,9 +117,10 @@ export function enginePlaysInstrument(inst: InstrumentConfig, song: {
  * DUB-1 (Fm1Dub): each instrument is a whole engine whose echo, plate and cloud ring on past the
  * note; a lane gain stepped at each note-on jumps that tail and clicks. The velocity scales only
  * the new voice, as in the machine. AMB-1 (Fm1Amb) likewise: its echo and reverb ring past the note,
- * and the velocity sets the engine's output gain.
+ * and the velocity sets the engine's output gain. UpRoughTing: one kit for all channels, so it has no
+ * lane; its core has the velocity curve measured on an EP-133.
  */
-export const NOTE_VELOCITY_VOLUME_SYNTH_TYPES: ReadonlySet<string> = new Set(['FluidSynth', 'Sfizz', 'Fm1Dub', 'Fm1Amb']);
+export const NOTE_VELOCITY_VOLUME_SYNTH_TYPES: ReadonlySet<string> = new Set(['FluidSynth', 'Sfizz', 'Fm1Dub', 'Fm1Amb', 'UpRoughTing']);
 
 export function noteVolumeIsVelocity(synthType: string | undefined): boolean {
   return synthType !== undefined && NOTE_VELOCITY_VOLUME_SYNTH_TYPES.has(synthType);
