@@ -1,7 +1,7 @@
 /**
  * The song's instrument list on a phone, as a sheet from the bottom. The Instruments entry of the touch
  * navigation and the instrument name in the tracker's top bar open it (owner 2026-12-28: "the instrument
- * list is hard to reach"). A tap chooses and closes; Add, Edit and each row's menu are in the list itself.
+ * list is hard to reach"). A tap selects and the list stays open; Add, Edit and each row's Edit button and menu are in the list itself.
  */
 import React, { useEffect, useRef } from 'react';
 import { BottomSheet } from '@components/ui/BottomSheet';
@@ -44,9 +44,9 @@ export const PhoneInstrumentSheet: React.FC<{ onShowInstruments?: () => void }> 
         <InstrumentList
           variant="ft2"
           showEditButton
-          tapOnlyChooses
           narrow
-          onInstrumentChange={() => { haptics.selection(); close(); }}
+          // A tap selects and the list stays: the next tap may be another instrument, Edit or Close.
+          onInstrumentChange={() => haptics.selection()}
           onEditInstrument={(id) => {
             useInstrumentStore.getState().setCurrentInstrument(id);
             close();
