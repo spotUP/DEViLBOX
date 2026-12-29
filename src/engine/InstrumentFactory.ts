@@ -428,7 +428,6 @@ export class InstrumentFactory {
         instrument = createSynare(config);
         break;
 
-      case 'WAMOBXd':
       case 'WAMSynth101':
       case 'WAMTinySynth':
       case 'WAMFaustFlute':

@@ -9,12 +9,13 @@
  * Native filters and every native EQ the master chain offers (plan
  * master-fx-automation-lanes.md). Keys are the ones the effect's editor sends
  * through applyEffectParametersDiff, so the lane drives the node the same way.
- * Not here: Fil4EQ (its bands are stored, but no lanes are defined for them) and
- * WAMGraphicEQ (its parameter ids exist only once the plugin has loaded).
+ * Not here: Fil4EQ (its bands are stored, but no lanes are defined for them).
  */
 
 import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';
 import { A3630_PARAMS } from '@engine/lemus/a3630';
+import { HOSTED_AMPS, HOSTED_AMP_TYPES } from '@/constants/hostedAmps';
+import { PEDALS, PEDAL_TYPES, type Pedal } from '@engine/effects/pedals';
 
 export interface MasterFxParamDef {
   key: string;
@@ -166,6 +167,12 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
     lin('input', 'Input', -12, 24, 'dB'),
     MIX,
   ],
+  // The pedals: every knob; a switch is no lane.
+  ...Object.fromEntries(PEDAL_TYPES.map((type) => [type, [
+    ...(PEDALS[type] as Pedal).params.filter((p) => !p.step).map((p) => (p.log ? log : lin)(p.key, p.label, p.min, p.max, p.unit)), MIX,
+  ]])),
+  // The amps on our own site keep the plugins' parameter ids, a slash included.
+  ...Object.fromEntries(HOSTED_AMP_TYPES.map((type) => [type, [...HOSTED_AMPS[type].params.filter((p) => !('step' in p)).map((p) => lin(p.key, p.label, p.min, p.max, '')), MIX]])),
   LemusA3630: [...A3630_PARAMS.filter((p) => !p.step).map((p) => lin(p.key, p.label, p.min, p.max, '')), MIX],
 };
 
@@ -187,7 +194,7 @@ export function masterFxParamId(effectId: string, key: string): string {
  * `masterFx.slotN.*`) which keep their own routing.
  */
 export function parseMasterFxParam(param: string): { effectId: string; key: string } | null {
-  const m = /^masterFx\.(.+)\.([A-Za-z0-9_]+)$/.exec(param);
+  const m = /^masterFx\.(.+)\.([A-Za-z0-9_/]+)$/.exec(param);
   if (!m || /^slot\d+$/.test(m[1])) return null;
   return { effectId: m[1], key: m[2] };
 }

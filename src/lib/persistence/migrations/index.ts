@@ -14,6 +14,7 @@
 
 import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
+import { ownInstrument } from './ownPlugins';
 import { hashCell } from '@/lib/song/gridBaseline';
 import { interpolateAutomationValue, type AutomationCurve, type AutomationHandle, type AutomationPoint } from '@/types/automation';
 import type { InstrumentModulators } from '@/types/instrument/modulators';
@@ -727,7 +728,7 @@ export function migrateStoredInstrument<I extends object>(instrument: I, schemaV
   const asc = from < 37 ? migrateAscEnvelope(zsg2) : zsg2;
   const stages = from < 38 ? migrateZynStagesAndChorus(asc) : asc;
   const wavetable = from < 39 ? migrateWavetableVolume(stages) : stages;
-  return from < 41 ? migrateVl1Tune(wavetable) : wavetable;
+  return ownInstrument(from < 41 ? migrateVl1Tune(wavetable) : wavetable);
 }
 
 /** For places that store bare instruments: the schema travels on the stored copy. Read it with `readStampedInstrument`. */

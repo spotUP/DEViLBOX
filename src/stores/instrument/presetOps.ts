@@ -119,7 +119,6 @@ export function getInitialConfig(synthType: string): Partial<InstrumentConfig> {
     case 'Synare':
       base.synare = { ...DEFAULT_SYNARE };
       break;
-    case 'WAMOBXd':
     case 'WAMSynth101':
     case 'WAMTinySynth':
     case 'WAMFaustFlute':

@@ -332,59 +332,17 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   // ===== WAM 2.0 EFFECTS (Web Audio Modules) =====
   {
     category: 'wam',
-    type: 'WAMBigMuff',
-    label: 'Big Muff (WAM)',
-    group: 'Distortion',
-    description: 'Electro-Harmonix Big Muff Pi fuzz (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMTS9',
-    label: 'TS-9 Overdrive (WAM)',
-    group: 'Distortion',
-    description: 'Ibanez Tube Screamer overdrive (WAM 2.0, Faust DSP)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMQuadraFuzz',
-    label: 'QuadraFuzz (WAM)',
-    group: 'Distortion',
-    description: '4-band multiband distortion/fuzz (WAM 2.0)',
-  },
-  {
-    category: 'wam',
     type: 'WAMDistoMachine',
-    label: 'Disto Machine (WAM)',
+    label: 'Disto Machine',
     group: 'Amp Simulator',
-    description: 'Multi-mode distortion with cabinet sim (WAM 2.0)',
+    description: 'Guitar amp with ten sounds, recorded cabinets and a room',
   },
   {
     category: 'wam',
     type: 'WAMVoxAmp',
-    label: 'Vox Amp 30 (WAM)',
+    label: 'Vox Amp 30',
     group: 'Amp Simulator',
-    description: '1960s guitar amp simulator with cabinet (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMStonePhaser',
-    label: 'Stone Phaser (WAM)',
-    group: 'Modulation',
-    description: 'Stereo phaser effect (WAM 2.0, Faust DSP)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMPingPongDelay',
-    label: 'Ping Pong Delay (WAM)',
-    group: 'Reverb & Delay',
-    description: 'Stereo ping-pong delay (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMFaustDelay',
-    label: 'Faust Delay (WAM)',
-    group: 'Reverb & Delay',
-    description: 'Ping-pong delay powered by Faust DSP (WAM 2.0)',
+    description: '1960s guitar amp: Volume, Master, Bass, Middle, Treble and a Clean / Crunch switch',
   },
   {
     category: 'wam',
@@ -392,20 +350,6 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
     label: 'Pitch Shifter (WAM)',
     group: 'Pitch',
     description: 'Csound-powered pitch shifter (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMGraphicEQ',
-    label: 'Graphic EQ (WAM)',
-    group: 'Dynamics',
-    description: 'Multi-band graphic equalizer (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMPedalboard',
-    label: 'Pedalboard (WAM)',
-    group: 'Multi-FX',
-    description: 'Drag-and-drop guitar pedalboard (WAM 2.0)',
   },
 
   // ===== WASM EFFECTS (Zynthian-ported) =====
@@ -431,6 +375,9 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'Driva', label: 'Driva', group: 'Distortion', description: 'Tube-style drive with tone control' },
   { category: 'wasm', type: 'Exciter', label: 'Exciter', group: 'Distortion', description: 'Harmonic exciter for adding presence and clarity' },
   { category: 'wasm', type: 'Overdrive', label: 'Overdrive', group: 'Distortion', description: 'Soft-clipping overdrive effect' },
+  { category: 'wasm', type: 'BigMuff', label: 'Big Muff', group: 'Distortion', description: 'Big Muff Pi style fuzz pedal: Drive, a Tone that blends lows and highs, and a clean share through Output (WASM)' },
+  { category: 'wasm', type: 'TS9Overdrive', label: 'TS-9 Overdrive', group: 'Distortion', description: 'Tube Screamer style overdrive pedal: Drive, Tone and Level, with the middle pushed forward (WASM)' },
+  { category: 'wasm', type: 'QuadraFuzz', label: 'QuadraFuzz', group: 'Distortion', description: 'Fuzz in four bands, each with its own gain, so the lows stay firm under a torn top (WASM)' },
   { category: 'wasm', type: 'LemusRat', label: 'ProCo RAT 1984', group: 'Distortion', description: 'ProCo RAT distortion pedal of 1984, circuit of the lemus project: Distortion, Filter (darker to the right), Volume (WASM)' },
   { category: 'wasm', type: 'Satma', label: 'Satma', group: 'Distortion', description: 'Saturation and warming effect' },
   { category: 'wasm', type: 'Saturator', label: 'Saturator', group: 'Distortion', description: 'Multimode saturation processor' },
@@ -496,6 +443,7 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'Vinyl', label: 'Vinyl Simulator', group: 'Lo-Fi', description: 'Vinyl record crackle, noise, and wear simulation' },
 
   // ── Modulation ──
+  { category: 'wasm', type: 'StonePhaser', label: 'Stone Phaser', group: 'Modulation', description: 'Four-stage analog phaser like the Small Stone, in stereo, with the Color switch for a deeper sweep (WASM)' },
   { category: 'wasm', type: 'CalfPhaser', label: 'Calf Phaser', group: 'Modulation', description: 'Multi-stage phaser with feedback' },
   { category: 'wasm', type: 'Flanger', label: 'Flanger', group: 'Modulation', description: 'Classic flanging effect' },
   { category: 'wasm', type: 'JunoChorus', label: 'Juno-60 Chorus', group: 'Modulation', description: 'Roland Juno-60 chorus emulation' },

@@ -777,17 +777,9 @@ export async function createEffect(
     }
 
     // WAM 2.0 effects
-    case 'WAMBigMuff':
-    case 'WAMTS9':
     case 'WAMDistoMachine':
-    case 'WAMQuadraFuzz':
     case 'WAMVoxAmp':
-    case 'WAMStonePhaser':
-    case 'WAMPingPongDelay':
-    case 'WAMFaustDelay':
-    case 'WAMPitchShifter':
-    case 'WAMGraphicEQ':
-    case 'WAMPedalboard': {
+    case 'WAMPitchShifter': {
       const wamUrl = WAM_EFFECT_URLS[config.type];
       if (!wamUrl) {
         console.warn(`[InstrumentFactory] No WAM URL for effect: ${config.type}`);

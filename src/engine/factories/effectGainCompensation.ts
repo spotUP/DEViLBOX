@@ -94,10 +94,11 @@ const EFFECT_GAIN_COMPENSATION_DB: Record<string, number> = {
   MoogFilter:          +2.0,
   // Neural: 0 - each model's level is corrected at its output since 2026-09-30
   // (NEURAL_MODEL_OUTPUT_DB in guitarMLRegistry.ts).
-  WAMBigMuff:       +9.5,
-  WAMTS9:           +14.6,
+  // The pedals: measured on the plugins they were ported from, which sound the same.
+  BigMuff:          +9.5,
+  TS9Overdrive:     +14.6,
+  QuadraFuzz:       -11.5,
   WAMDistoMachine:  +1.9,
-  WAMQuadraFuzz:    -11.5,
   WAMVoxAmp:        -13.9,
 };
 
@@ -121,7 +122,7 @@ const WET_PATH_GAIN_DB: Record<string, number> = {
   // Delays
   SpaceyDelayer: +3.9, RETapeEcho: +2.2, RE201: -3.6, AnotherDelay: -6.7, AmbientDelay: -1.2,
   ArtisticDelay: +2.7, Della: +4.1, ReverseDelay: +2.1, SlapbackDelay: +2.8, VintageDelay: +3.2,
-  ZamDelay: +2.4, TapeDelay: -1.6, WAMPingPongDelay: -1.8, WAMFaustDelay: -5.4,
+  ZamDelay: +2.4, TapeDelay: -1.6,
   // Reverbs
   MVerb: +1.2, MadProfessorPlate: +2.6, DattorroPlate: -1.2, SpringReverb: +4.5, Aelapse: +1.9,
   DragonflyHall: -2.7, DragonflyPlate: -3.3, DragonflyRoom: -4.9, EarlyReflections: +2.6, Roomy: +2.1,

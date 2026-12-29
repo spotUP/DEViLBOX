@@ -149,12 +149,12 @@ describe('the instrument panel', () => {
 });
 
 it('the effect panel says the sound passes through and has the button', () => {
-  const effect = { id: 'e', category: 'wam', type: 'WAMBigMuff', enabled: true, wet: 100, parameters: {} } as unknown as EffectConfig;
+  const effect = { id: 'e', category: 'wam', type: 'WAMPitchShifter', enabled: true, wet: 100, parameters: {} } as unknown as EffectConfig;
   render(<><WAMEffectEditor effect={effect} onUpdateParameter={() => {}} onUpdateWet={() => {}} /><PluginPermissionDialog /></>);
   expect(screen.getByRole('status').textContent).toMatch(/passes through/);
   fireEvent.click(screen.getByText('Review Plugin'));
-  expect(screen.getByTestId('plugin-address').textContent).toBe(WAM_EFFECT_URLS.WAMBigMuff);
-  expect(screen.getByText('The Big Muff effect')).toBeTruthy();
+  expect(screen.getByTestId('plugin-address').textContent).toBe(WAM_EFFECT_URLS.WAMPitchShifter);
+  expect(screen.getByText('The Csound Pitch Shifter effect')).toBeTruthy();
 });
 
 it('Settings lists the allowed addresses and takes one back', () => {

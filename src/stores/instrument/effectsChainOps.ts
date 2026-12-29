@@ -5,6 +5,7 @@
 
 import type { EffectConfig } from '@typedefs/instrument';
 import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParameters';
+import { ownEffects } from '@/lib/persistence/migrations/ownPlugins';
 
 /** Generate a unique effect ID. */
 export function generateEffectId(): string {
@@ -14,10 +15,11 @@ export function generateEffectId(): string {
 /**
  * The chain with every effect under an id of its own. Live nodes are found by id, so two effects
  * that share one (or have none, as in older songs) turn each other's knobs. The first use of an id
- * keeps it: automation lanes name effects by id. `taken` holds the ids used elsewhere, and collects these.
+ * keeps it: automation lanes name effects by id. Every stored chain comes in here, so effects that were plugins on
+ * another server become our own here too. `taken` holds the ids used elsewhere, and collects these.
  */
 export function withUniqueEffectIds(chain: readonly EffectConfig[], taken: Set<string> = new Set()): EffectConfig[] {
-  return chain.map((fx) => {
+  return ownEffects(chain).map((fx) => {
     const id = fx.id && !taken.has(fx.id) ? fx.id : generateEffectId();
     taken.add(id);
     return id === fx.id ? fx : { ...fx, id };

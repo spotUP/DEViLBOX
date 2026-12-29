@@ -37,6 +37,7 @@ import { TapeEcho2Editor } from './TapeEcho2Editor';
 import { CloudsEditor, WarpsEditor } from './CloudsWarpsEditors';
 import { Bbe362Editor } from './Bbe362Editor';
 import { LemusRatEditor } from './LemusRatEditor';
+import { PedalEditor } from './PedalEditor';
 import { A3630Editor } from './A3630Editor';
 import { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 import { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
@@ -231,18 +232,15 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   Vinyl: VinylEditor,
   // Neural/GuitarML AI amp models
   Neural: NeuralEditor,
+  // Pedals that were plugins on another server
+  BigMuff: PedalEditor,
+  TS9Overdrive: PedalEditor,
+  StonePhaser: PedalEditor,
+  QuadraFuzz: PedalEditor,
   // WAM 2.0 effects — embed native plugin GUI
-  WAMBigMuff: WAMEffectEditor,
-  WAMTS9: WAMEffectEditor,
   WAMDistoMachine: WAMEffectEditor,
-  WAMQuadraFuzz: WAMEffectEditor,
   WAMVoxAmp: WAMEffectEditor,
-  WAMStonePhaser: WAMEffectEditor,
-  WAMPingPongDelay: WAMEffectEditor,
-  WAMFaustDelay: WAMEffectEditor,
   WAMPitchShifter: WAMEffectEditor,
-  WAMGraphicEQ: WAMEffectEditor,
-  WAMPedalboard: WAMEffectEditor,
 };
 
 /**
@@ -350,18 +348,14 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     DattorroPlate: <Waves size={18} className="text-text-primary" />,
     Leslie: <Radio size={18} className="text-text-primary" />,
     SpringReverb: <Waves size={18} className="text-text-primary" />,
+    BigMuff: <Zap size={18} className="text-text-primary" />,
+    TS9Overdrive: <Zap size={18} className="text-text-primary" />,
+    StonePhaser: <Waves size={18} className="text-text-primary" />,
+    QuadraFuzz: <Zap size={18} className="text-text-primary" />,
     // WAM 2.0 effects
-    WAMBigMuff: <Globe size={18} className="text-text-primary" />,
-    WAMTS9: <Globe size={18} className="text-text-primary" />,
     WAMDistoMachine: <Globe size={18} className="text-text-primary" />,
-    WAMQuadraFuzz: <Globe size={18} className="text-text-primary" />,
     WAMVoxAmp: <Globe size={18} className="text-text-primary" />,
-    WAMStonePhaser: <Globe size={18} className="text-text-primary" />,
-    WAMPingPongDelay: <Globe size={18} className="text-text-primary" />,
-    WAMFaustDelay: <Globe size={18} className="text-text-primary" />,
     WAMPitchShifter: <Globe size={18} className="text-text-primary" />,
-    WAMGraphicEQ: <Globe size={18} className="text-text-primary" />,
-    WAMPedalboard: <Globe size={18} className="text-text-primary" />,
     // ── WASM Dynamics ──
     NoiseGate: <Gauge size={18} className="text-text-primary" />,
     Limiter: <Gauge size={18} className="text-text-primary" />,

@@ -156,7 +156,6 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   Sorcer:      synthXY('Filter:Cutoff', 'Cutoff', 0, 1, 'LFO:Amp', 'LFO', 0, 1),
   OBXf:        synthXY('Filter:Cutoff', 'Cutoff', 0, 1, 'Filter:Resonance', 'Reso', 0, 1),
   Monique:     synthXY('filter1Cutoff', 'Cutoff', 0, 1, 'filter1Resonance', 'Reso', 0, 1),
-  WAMOBXd:     padFilter(),
   WAMSynth101: padFilter(),
 
   // ─── SF2 / SFZ ───

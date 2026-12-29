@@ -1,0 +1,4 @@
+import {obxf,P,make} from './obxf-against-obxd.mjs';
+const N=16384;const avg=(x,f0)=>{const out=[];for(let h=1;h<=16;h++){let p=0,c=0;for(let s=9600;s+N<x.length;s+=N){for(const d of [0]){let re=0,im=0;for(let i=0;i<N;i++){const w=.5-.5*Math.cos(2*Math.PI*i/N);re+=w*x[s+i]*Math.cos(2*Math.PI*f0*h*i/48000);im+=w*x[s+i]*Math.sin(2*Math.PI*f0*h*i/48000);}p+=(re*re+im*im)*16/N/N;c++;}}out.push(10*Math.log10(p/c+1e-12));}return out;};
+for(const note of [45,57,69]){const f=440*2**((note-81)/12);const x=make();x.run(50);x.midi(0x90,note,100);const a=avg(x.run(4000)[0],f);console.log(note,'obxd ',a.map(v=>v.toFixed(0)).join(' '));
+for(const c of [.45,.5,.55,.6]){const b=avg(obxf({...P,FilterCutoff:c},note,4000)[0],f);const d=b.map((v,i)=>v-a[i]);const m=d.slice(0,10).reduce((s,v)=>s+v,0)/10;console.log(' cut',c,b.map(v=>v.toFixed(0)).join(' '),'mean',m.toFixed(1),'spread',Math.max(...d.slice(0,10).map(v=>Math.abs(v-m))).toFixed(1));}}

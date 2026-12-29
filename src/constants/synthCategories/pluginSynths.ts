@@ -70,16 +70,6 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Globe',
     color: 'text-accent-highlight',
   },
-  WAMOBXd: {
-    type: 'WAMOBXd',
-    categories: ['plugins'],
-    name: 'OB-Xd (WAM)',
-    shortName: 'OBXd-W',
-    description: 'Oberheim OB-X virtual analog synth via WAM 2.0',
-    bestFor: ['Analog pads', 'Warm leads', 'Classic analog', 'Rich UI'],
-    icon: 'Waves',
-    color: 'text-amber-400',
-  },
   WAMSynth101: {
     type: 'WAMSynth101',
     categories: ['plugins'],

@@ -64,6 +64,8 @@ const DJActions = new Proxy({} as DJActionsModule, {
 import type { MappableParameter } from '../types';
 import { CLOUDS_PARAMS, WARPS_PARAMS, fromNormalized, type MutableParam } from '../../constants/cloudsWarps';
 import { BBE362_PARAMS, RAT_PARAMS } from '../../engine/lemus/lemusEffects';
+import { HOSTED_AMPS, HOSTED_AMP_TYPES } from '@/constants/hostedAmps';
+import { PEDALS, PEDAL_TYPES } from '@engine/effects/pedals';
 import { A3630_PARAMS } from '../../engine/lemus/a3630';
 import { LATCHING_MOVES } from '../../engine/dub/latchingMoves';
 import { DUB_RETURN_GAIN_MAX } from '../../types/dub';
@@ -1189,6 +1191,13 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   ...mutableRoutes('bbe362', 'LemusBbe362', BBE362_PARAMS),
   ...mutableRoutes('lemusRat', 'LemusRat', RAT_PARAMS),
   ...mutableRoutes('a3630', 'LemusA3630', A3630_PARAMS),
+
+  // ── FX (the pedals of engine/effects/pedals.ts) ──
+  ...PEDAL_TYPES.map((type) => mutableRoutes(PEDALS[type].prefix, type, PEDALS[type].params)).reduce((all, one) => ({ ...all, ...one }), {}),
+
+  // ── FX (the amps of constants/hostedAmps.ts) ──
+  ...Object.fromEntries(HOSTED_AMP_TYPES.flatMap((type) => HOSTED_AMPS[type].params.map((p): [string, ParameterRoute] =>
+    [`${HOSTED_AMPS[type].prefix}.${p.route}`, { type: 'effect', effectType: type, param: p.key, transform: (n: number) => fromNormalized(p, n) }]))),
 
   // ── FX (Bi-Phase) ────────────────────────────────────────────────
   'biphase.rateA':    { type: 'effect', effectType: 'BiPhase', param: 'rateA',    transform: n => 0.1 + (n * 9.9) },

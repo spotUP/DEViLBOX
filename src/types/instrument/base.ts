@@ -200,7 +200,6 @@ export type SynthType =
   | 'WaveSabreSynth'   // WaveSabre synths (Falcon, Slaughter) from XRNS
   | 'TunefishSynth'    // Tunefish 4 additive synth from XRNS
   // Named WAM Synths (WAM 2.0 instruments with preconfigured URLs)
-  | 'WAMOBXd'           // OB-Xd WAM synth
   | 'WAMSynth101'       // Synth-101 WAM synth
   | 'WAMTinySynth'      // TinySynth WAM synth
   | 'WAMFaustFlute'     // Faust Flute WAM synth

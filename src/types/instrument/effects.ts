@@ -67,18 +67,12 @@ export type AudioEffectType =
   | 'TransientDesigner' // Transient attack/sustain shaper (WASM)
   | 'MultibandComp'   // 3-band multiband compressor (WASM)
   | 'Limiter'         // Brick-wall limiter (WASM)
+  // Pedals that were plugins on another server (engine/effects/pedals.ts, WASM)
+  | 'BigMuff' | 'TS9Overdrive' | 'StonePhaser' | 'QuadraFuzz'
   // WAM 2.0 effects (external Web Audio Module plugins)
-  | 'WAMBigMuff'        // Big Muff Pi fuzz
-  | 'WAMTS9'            // TS-9 Overdrive
   | 'WAMDistoMachine'   // Disto Machine distortion
-  | 'WAMQuadraFuzz'     // QuadraFuzz multiband
   | 'WAMVoxAmp'         // Vox Amp 30
-  | 'WAMStonePhaser'    // Stone Phaser stereo
-  | 'WAMPingPongDelay'  // Ping Pong Delay
-  | 'WAMFaustDelay'     // Faust Delay
   | 'WAMPitchShifter'   // Csound Pitch Shifter
-  | 'WAMGraphicEQ'      // Graphic Equalizer
-  | 'WAMPedalboard'    // Pedalboard multi-FX
   | 'Fil4EQ'          // fil4 8-band parametric EQ (HP+LoShelf+4xPara+HiShelf+LP)
   // Buzzmachine effects (WASM, reuse BuzzmachineSynth) — ids match BuzzmachineType values
   | 'ArguruDistortion'
