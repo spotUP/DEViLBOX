@@ -22,15 +22,17 @@ const TABS: { id: CrateTab; label: string; icon: LucideIcon }[] = [
 ];
 
 interface DJCratePanelProps {
+  /** A phone held upright: the crate is as high as the room under the row of four. */
+  tall?: boolean;
   onClose: () => void;
   onLoadSeratoTrack?: (track: SeratoTrack, deckId: 'A' | 'B' | 'C') => Promise<void>;
 }
 
-export const DJCratePanel: React.FC<DJCratePanelProps> = ({ onClose, onLoadSeratoTrack }) => {
+export const DJCratePanel: React.FC<DJCratePanelProps> = ({ onClose, onLoadSeratoTrack, tall = false }) => {
   const [activeTab, setActiveTab] = useState<CrateTab>('browser');
 
   return (
-    <div className="bg-dark-bgSecondary border border-dark-border rounded-lg flex flex-col max-h-[50vh]">
+    <div className={`bg-dark-bgSecondary border border-dark-border rounded-lg flex flex-col ${tall ? 'h-full' : 'max-h-[50vh]'}`}>
       {/* Tab bar */}
       <div className="flex items-center border-b border-dark-border shrink-0">
         {TABS.map(({ id, label, icon: Icon }) => (

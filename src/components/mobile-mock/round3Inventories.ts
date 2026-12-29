@@ -345,8 +345,11 @@ export const SAVE_CONTROLS: readonly ViewControl[] = [
 // (phone: the panel bar button the strip registers), its Collapse button is BottomPanelClose in ui/BottomPanel.tsx.
 // 52 -> 53 (2026-12-28): the Layer A and B button of a controller shape came into the deck's header from
 // ControllerShapedDeck.tsx; it is drawn only with a controller shape that has a second layer.
+// PatternOrderSidebar 2 -> 4 (2026-12-29): the Order sheet of a phone held upright draws a row as a Button with a
+// "..." Button beside it (the menu of the right button); its actions under the list are SheetAction from
+// tracker/mobile/sheetParts.tsx. The sidebar itself is as it was.
 export const REAL_CONTROL_TAGS: Readonly<Record<string, number>> = {
   'dub/DubDeckStrip.tsx': 53, 'dub/ChannelShapeSlot.tsx': 2, 'dub/DubBusPresetBar.tsx': 6, 'dub/AutoDubPanel.tsx': 9, 'dub/DubSchoolPanel.tsx': 5,
-  'tracker/PianoRollView.tsx': 1, 'arrangement/PatternMatrix.tsx': 1, 'arrangement/PatternOrderSidebar.tsx': 2,
+  'tracker/PianoRollView.tsx': 1, 'arrangement/PatternMatrix.tsx': 1, 'arrangement/PatternOrderSidebar.tsx': 4,
   'dialogs/SongMetadataModal.tsx': 11, 'help/HelpModal.tsx': 10, 'help/ManualTab.tsx': 7, 'dialogs/FileBrowser.tsx': 23,
 };

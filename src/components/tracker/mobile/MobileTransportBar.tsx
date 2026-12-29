@@ -1,5 +1,5 @@
 /**
- * MobileTransportBar — Combined header + transport for the phone tracker.
+ * MobileTransportBar — Combined header + transport for the tablet tracker (a phone has UprightTrackerBar or SidewaysTrackerBar).
  * Record, Play, tempo, pattern and instrument; every target 44 px or more. The channel is stepped
  * in the grid's own header. One row when the phone is held sideways; the instrument wraps to a
  * second row when held upright.

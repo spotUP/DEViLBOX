@@ -25,6 +25,8 @@ export interface BottomSheetProps {
   title?: string;
   showCloseButton?: boolean;
   dismissible?: boolean; // Allow swipe-to-dismiss
+  /** As high as what is in it, up to most of the screen, in place of the snap points. A pull down closes it. */
+  fitContent?: boolean;
 }
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({
@@ -36,6 +38,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   showCloseButton = true,
   dismissible = true,
+  fitContent = false,
 }) => {
   useRegisterOpenModal(isOpen);
   const [currentSnapIndex, setCurrentSnapIndex] = useState(defaultSnap);
@@ -50,15 +53,15 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const snapHeight = snapPoints[currentSnapIndex] * window.innerHeight;
   // dragOffset is how far the finger went up: up makes the sheet taller, down shorter. (It was subtracted: a pull down
   // grew the sheet and only a push up closed it.)
-  const currentHeight = isDragging ? Math.max(0, Math.min(window.innerHeight, dragStartHeight.current + dragOffset)) : snapHeight;
+  const currentHeight = isDragging ? Math.max(0, Math.min(fitContent ? dragStartHeight.current : window.innerHeight, dragStartHeight.current + dragOffset)) : snapHeight;
 
   // Handle drag start
   const handleDragStart = useCallback((e: React.PointerEvent) => {
     dragStartY.current = e.clientY;
-    dragStartHeight.current = currentHeight;
+    dragStartHeight.current = fitContent ? sheetRef.current?.offsetHeight ?? currentHeight : currentHeight;
     setIsDragging(true);
     haptics.soft();
-  }, [currentHeight]);
+  }, [currentHeight, fitContent]);
 
   // Handle drag move
   const handleDragMove = useCallback((e: PointerEvent) => {
@@ -73,6 +76,14 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
     const newHeight = currentHeight;
     const viewportHeight = window.innerHeight;
+
+    if (fitContent) {
+      // No snap points: let go, and it is as high as its content again, or closed after a clear pull down.
+      if (dismissible && newHeight < dragStartHeight.current * 0.7) { haptics.success(); onClose(); }
+      setIsDragging(false);
+      setDragOffset(0);
+      return;
+    }
 
     // Find nearest snap point
     let nearestSnapIndex = 0;
@@ -97,7 +108,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
     setIsDragging(false);
     setDragOffset(0);
-  }, [isDragging, currentHeight, snapPoints, dismissible, onClose]);
+  }, [isDragging, currentHeight, snapPoints, dismissible, onClose, fitContent]);
 
   // Add global listeners for drag
   useEffect(() => {
@@ -205,9 +216,11 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       <div
         ref={sheetRef}
         data-ui="bottom-sheet"
+        data-fit-content={fitContent || undefined}
         className="absolute bottom-0 left-0 right-0 bg-dark-bgSecondary rounded-t-2xl shadow-2xl flex flex-col"
         style={{
-          height: `${currentHeight}px`,
+          height: fitContent && !isDragging ? 'auto' : `${currentHeight}px`,
+          maxHeight: fitContent ? '92%' : undefined,
           transition: isDragging ? 'none' : 'height 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
           touchAction: 'none',
         }}

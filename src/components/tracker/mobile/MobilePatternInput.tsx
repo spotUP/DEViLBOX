@@ -118,7 +118,8 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
             <Button variant="default" size="sm" className={KEY} aria-label="Octave down" disabled={currentOctave <= TYPING_OCTAVE_LOWEST} {...holdOctave(-1)}>
               <ChevronLeft size={18} />
             </Button>
-            <span className="w-11 text-center text-[10px] leading-tight text-text-secondary">
+            {/* Under 360 px the row has no room for it: the keys carry the octave. */}
+            <span className="w-11 text-center text-[10px] leading-tight text-text-secondary max-[359px]:hidden">
               Octave <span className="block font-mono text-xs text-text-primary">{currentOctave}</span>
             </span>
             <Button variant="default" size="sm" className={KEY} aria-label="Octave up" disabled={currentOctave >= TYPING_OCTAVE_HIGHEST} {...holdOctave(1)}>

@@ -10,7 +10,7 @@ import { useTrackerStore } from '@stores';
 import type { Pattern } from '@typedefs';
 import { useTransportStore } from '@stores/useTransportStore';
 import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
-import { Copy, Trash2, Plus, ArrowUpDown, Search, FileDown, FileUp } from 'lucide-react';
+import { Copy, Trash2, Plus, ArrowUpDown, Search, FileDown, FileUp, MoreHorizontal } from 'lucide-react';
 import { useUIStore, type DialogCommand } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
@@ -19,6 +19,8 @@ import { downloadPattern, placeXP, readXP } from '@lib/export/PatternExport';
 import { downloadTrack, placeXT, readXT } from '@lib/export/TrackExport';
 import { pickFileBytes } from '@utils/pickFileBytes';
 import { notify } from '@stores/useNotificationStore';
+import { Button } from '@components/ui/Button';
+import { SheetAction, SheetBody, useUprightPhone } from '@components/tracker/mobile/sheetParts';
 
 /** The list scrollTop that brings an item [itemTop, itemTop + itemHeight) into view with the least movement (block 'nearest'). */
 export function nearestScrollTop(scrollTop: number, viewHeight: number, itemTop: number, itemHeight: number): number {
@@ -220,6 +222,7 @@ export const PatternOrderSidebar: React.FC = () => {
   const multiSelected = effectiveSelection.size > 1;
 
   const caps = useSongCapabilities();
+  const upright = useUprightPhone();
 
   // Pattern-scope ops act on the current pattern: select the clicked position first.
   const runOnPosition = (posIdx: number, run: () => void) => {
@@ -354,6 +357,47 @@ export const PatternOrderSidebar: React.FC = () => {
       },
     ]),
   ] : [];
+
+  // A phone held upright: a list as wide as the sheet with the names of the patterns, a row for a finger, and what the
+  // keyboard and the right button do as buttons under it and behind the "..." of a row.
+  if (upright) {
+    const last = patternOrder.length - 1;
+    const here = currentPositionIndex;
+    return (
+      <SheetBody name="order">
+        <div ref={listRef} data-order-rows className="flex max-h-[45vh] flex-col overflow-y-auto rounded border border-dark-borderLight bg-dark-bgTertiary">
+          {patternOrder.map((patIdx, posIdx) => {
+            const isCurrent = posIdx === here;
+            return (
+              <div key={posIdx} data-current={isCurrent || undefined} className={`flex shrink-0 items-stretch border-b border-dark-border last:border-b-0 ${isCurrent ? 'bg-accent-primary/20' : ''}`}>
+                <Button variant="ghost" size="sm" ref={isCurrent ? currentRef : undefined} aria-current={isCurrent || undefined}
+                  className="h-11 min-w-0 flex-1 !justify-start gap-3 !px-3 text-left" onClick={() => { setSelection(new Set()); setCurrentPosition(posIdx); }}>
+                  <span className="w-6 shrink-0 font-mono text-[11px] text-text-muted">{String(posIdx).padStart(2, '0')}</span>
+                  <span className={`w-6 shrink-0 font-mono text-sm ${isCurrent ? 'text-accent-primary' : 'text-text-primary'}`}>{String(patIdx).padStart(2, '0')}</span>
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-text-secondary">{patterns[patIdx]?.name || `Pattern ${patIdx}`}</span>
+                  {isCurrent && isPlaying && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent-primary" />}
+                </Button>
+                <Button variant="ghost" size="sm" className="h-11 w-11 shrink-0 !p-0" aria-label={`More for position ${posIdx}`}
+                  onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setSelection(new Set()); setCtxMenu({ pos: { x: box.left, y: box.top }, posIdx }); }}>
+                  <MoreHorizontal size={16} />
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          <SheetAction onClick={() => addToOrder(patternOrder[here] ?? 0)} title="Add this pattern at the end of the order">Add at the end</SheetAction>
+          <SheetAction onClick={() => duplicatePosition(here)}>Duplicate</SheetAction>
+          <SheetAction onClick={() => insertInOrder(0, here + 1)}>Insert empty</SheetAction>
+          <SheetAction disabled={here <= 0} onClick={() => { reorderPositions(here, here - 1); setCurrentPosition(here - 1, true); }}>Move up</SheetAction>
+          <SheetAction disabled={here >= last} onClick={() => { reorderPositions(here, here + 1); setCurrentPosition(here + 1, true); }}>Move down</SheetAction>
+          <SheetAction danger disabled={patternOrder.length <= 1} onClick={() => removeFromOrder(here)}>Remove</SheetAction>
+          <SheetAction className="col-span-3" disabled={patterns.length < 2} onClick={() => handleDoubleClick(here)} title="This position plays the next pattern">Play the next pattern at this position</SheetAction>
+        </div>
+        {ctxMenu && <ContextMenu items={ctxMenuItems} position={ctxMenu.pos} onClose={() => setCtxMenu(null)} />}
+      </SheetBody>
+    );
+  }
 
   return (
     <div

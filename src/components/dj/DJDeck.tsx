@@ -43,11 +43,13 @@ import { companionList } from '@/lib/song/acquireSource';
 interface DJDeckProps {
   /** A phone held sideways: SidewaysDeck draws the deck, everything else of it stays as it is. */
   sideways?: boolean;
+  /** With `sideways`: the phone is held upright, and SidewaysDeck draws its compact deck. */
+  upright?: boolean;
   onSwapDeck?: () => void;
   deckId: 'A' | 'B' | 'C';
 }
 
-export const DJDeck: React.FC<DJDeckProps> = ({ deckId, sideways = false, onSwapDeck }) => {
+export const DJDeck: React.FC<DJDeckProps> = ({ deckId, sideways = false, upright = false, onSwapDeck }) => {
   const layout = useDJLayoutContext();
   const [isDragOver, setIsDragOver] = useState(false);
   const [isLoadingDrop, setIsLoadingDrop] = useState(false);
@@ -425,7 +427,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId, sideways = false, onSwap
         isDragOver ? deckHighlight : focused ? 'border-accent-primary' : deckBorderColor
       }`}
       onPointerDownCapture={focusDeck}
-      style={{ gap: layout.deck.gap, padding: layout.deck.padding }}
+      style={{ gap: layout.deck.gap, padding: upright ? 2 : layout.deck.padding }}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -449,7 +451,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId, sideways = false, onSwap
       )}
 
       {sideways ? (
-        <SidewaysDeck deckId={deckId} onSwapDeck={onSwapDeck} />
+        <SidewaysDeck deckId={deckId} onSwapDeck={onSwapDeck} upright={upright} />
       ) : scratchOnly ? (
         <DeckCScratchOnly deckNum={deckNum} deckColor={deckColor} />
       ) : (

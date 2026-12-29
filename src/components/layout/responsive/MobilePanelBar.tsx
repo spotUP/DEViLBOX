@@ -16,11 +16,12 @@ import { useMobilePanelStore } from '@stores/useMobilePanelStore';
  */
 const FRONT = ['master-effects', 'mixer'];
 const front = (id: string) => { const at = FRONT.indexOf(id); return at < 0 ? FRONT.length : at; };
+/** The store keeps the panels in their own order; the sort is stable, so that order holds behind the front ones. */
+export const panelBarOrder = <T extends { id: string }>(panels: readonly T[]): T[] => [...panels].sort((a, b) => front(a.id) - front(b.id));
 
 export const MobilePanelBar: React.FC = () => {
   const registered = useMobilePanelStore((s) => s.panels);
-  // The store keeps them in their own order; the sort is stable, so that order holds behind the front ones.
-  const panels = useMemo(() => [...registered].sort((a, b) => front(a.id) - front(b.id)), [registered]);
+  const panels = useMemo(() => panelBarOrder(registered), [registered]);
   const openPanelId = useMobilePanelStore((s) => s.openPanelId);
   const togglePanel = useMobilePanelStore((s) => s.togglePanel);
 

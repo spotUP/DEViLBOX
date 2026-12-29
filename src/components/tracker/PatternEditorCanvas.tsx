@@ -241,6 +241,9 @@ interface PatternEditorCanvasProps {
   /** A phone held sideways: a row of channel names over the columns in place of the one-channel header, and the grid
    *  scaled so that this many channels are in sight. */
   channelsInSight?: number;
+  /** A phone held upright: the channel of the cursor, Mute and Solo are in the bar above the grid (UprightTrackerBar),
+   *  so the grid draws no header of its own. A format with its own columns keeps it. */
+  channelInBar?: boolean;
   /** Hide VU meters (for sub-editors like perf list that aren't main song views) */
   hideVUMeters?: boolean;
   /** Size the grid to this many rows below its own header and scroll strip, at its own row height; the parent's
@@ -285,6 +288,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   onFormatRowClick,
   hideVUMeters = false,
   channelsInSight,
+  channelInBar,
   fitRows,
   hideAutomationLanes: hideAutoLanesProp = false,
   formatChannelOffset = 0,
@@ -3683,7 +3687,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         </div>
       )}
       {/* Mobile Channel Header */}
-      {isMobile && (!channelsInSight || isFormatMode || channelTools) && (
+      {isMobile && (!channelInBar || isFormatMode) && (!channelsInSight || isFormatMode || channelTools) && (
         <div className={`${channelsInSight && !isFormatMode ? 'absolute left-0 right-0 top-8 z-30 shadow-xl' : 'relative'} flex-shrink-0 bg-dark-bgTertiary border-b border-dark-border touch-none flex flex-wrap items-center justify-center`} {...channelHeaderGestures}>
           {/* One row from 360 px wide (200 + three 44 px buttons): a second row cost the grid 52 px. No padding above
               and below: on a phone every 8 px is part of a pattern row. */}

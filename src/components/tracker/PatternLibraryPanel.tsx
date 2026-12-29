@@ -169,7 +169,7 @@ export const PatternLibraryDock: React.FC = () => {
   const open = usePatternLibraryStore((s) => s.panelOpen);
   if (!isPhone && !open) return null;
   return (
-    <ResponsivePanel id="pattern-library" title="Pattern Library" phone="sheet" order={70}>
+    <ResponsivePanel id="pattern-library" title="Pattern Library" phone="sheet" order={70} phoneHeight="tall">
       <PatternLibraryPanel />
     </ResponsivePanel>
   );

@@ -15,7 +15,8 @@
  *   at the right with the master. In a 1116px column that leaves five channels of 144px, in 1768px nine. In a
  *   column under 700px the two pinned blocks would take most of it, so everything scrolls together.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { Plus, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import * as Tone from 'tone';
@@ -381,13 +382,19 @@ export const MixerPanel: React.FC<{ sheet?: boolean }> = ({ sheet = false }) => 
 export const MixerDock: React.FC = () => {
   const { isPhone, width, height } = useResponsiveSafe();
   const open = useUIStore((s) => s.bottomPanel === 'mixer');
+  // A phone has the mixer as a view of its own, either way up: its button stands with the panels.
+  useEffect(() => {
+    if (!isPhone) return;
+    const { registerPanel, unregisterPanel } = useMobilePanelStore.getState();
+    registerPanel({ id: 'mixer', title: 'Mixer', order: 80, onPress: () => useUIStore.getState().setBottomPanelOpen('mixer', true) });
+    return () => unregisterPanel('mixer');
+  }, [isPhone]);
+  if (isPhone) return open ? <SidewaysMixer upright={width <= height} fullMixer={<MixerPanel sheet />} /> : null;
   const panel = (
     <ResponsivePanel id="mixer" title="Mixer" phone="sheet" order={80}>
       <MixerPanel />
     </ResponsivePanel>
   );
-  if (isPhone && width > height) return open ? <SidewaysMixer fullMixer={<MixerPanel sheet />} /> : null;
-  if (isPhone) return panel;
   // The same glide as the Dub Deck: the panel slides up from the bottom edge.
   return <HeightGlide className="shrink-0">{open && panel}</HeightGlide>;
 };

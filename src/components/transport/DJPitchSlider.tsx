@@ -12,6 +12,8 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTransportStore } from '@stores/useTransportStore';
 import { Toggle } from '@components/controls/Toggle';
+import { Fader } from '@components/controls/Fader';
+import { SheetAction, SheetBody, SheetStepper, SheetSwitch } from '@components/tracker/mobile/sheetParts';
 
 interface DJPitchSliderProps {
   className?: string;
@@ -239,6 +241,37 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
         />
       </div>
     </div>
+  );
+};
+
+/**
+ * The Pitch sheet of a phone held upright: one wide slider, steps of a semitone, Reset and Key Lock as large buttons.
+ * The store is the one path to the sound, as for the fader above.
+ */
+export const PhonePitchSheet: React.FC = () => {
+  const pitch = useTransportStore((state) => state.globalPitch);
+  const setGlobalPitch = useTransportStore((state) => state.setGlobalPitch);
+  const keyLock = useTransportStore((state) => state.trackerKeyLock);
+  const set = (raw: number) => setGlobalPitch(Math.max(MIN_PITCH, Math.min(MAX_PITCH, Math.round(raw * 10) / 10)));
+  const shown = `${pitch > 0 ? '+' : ''}${pitch.toFixed(1)}`;
+  return (
+    <SheetBody name="pitch">
+      <div className="flex items-center gap-2">
+        <span className="w-6 text-right font-mono text-[10px] text-text-muted">{MIN_PITCH}</span>
+        <div className="min-w-0 flex-1">
+          <Fader orientation="horizontal" size="touch" fillWidth min={MIN_PITCH} max={MAX_PITCH} value={pitch} onChange={set} doubleClickValue={0}
+            color="accent-warning" title={`Pitch ${shown} semitones`} />
+        </div>
+        <span className="w-6 font-mono text-[10px] text-text-muted">+{MAX_PITCH}</span>
+      </div>
+      <div className="grid grid-cols-3 items-end gap-2 max-[359px]:grid-cols-1">
+        <SheetStepper name="Semitones" value={shown} canDown={pitch > MIN_PITCH} canUp={pitch < MAX_PITCH}
+          onStep={(dir) => set(Math.round(useTransportStore.getState().globalPitch) + dir)} />
+        <SheetAction disabled={pitch === 0} onClick={() => setGlobalPitch(0)}>Reset to 0</SheetAction>
+        <SheetSwitch on={keyLock} onClick={() => useTransportStore.getState().setTrackerKeyLock(!keyLock)}
+          title={keyLock ? 'Key Lock on: the slider changes the tempo only' : 'Key Lock off: pitch and tempo move together'}>Key Lock</SheetSwitch>
+      </div>
+    </SheetBody>
   );
 };
 

@@ -20,18 +20,39 @@ import { formatColumnVisibility } from '@lib/formats/songCapabilities';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
 import { Button } from '../ui/Button';
 import { useHoldRepeat } from '@hooks/useHoldRepeat';
+import { clampZoomPercent, ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT } from '@/lib/tracker/patternZoom';
+import { SheetBody, SheetSection, SheetStepper, SheetSwitch, useUprightPhone } from './mobile/sheetParts';
 
-const COLUMN_TOGGLES: { key: keyof ColumnVisibility; label: string; title: string }[] = [
-  { key: 'note', label: 'Not', title: 'Note column' },
-  { key: 'instrument', label: 'Ins', title: 'Instrument column' },
-  { key: 'volume', label: 'Vol', title: 'Volume column' },
-  { key: 'effect', label: 'Fx1', title: 'Effect column' },
-  { key: 'effect2', label: 'Fx2', title: 'Effect 2 column' },
-  { key: 'probability', label: 'Prb', title: 'Probability column' },
-  { key: 'mixPan', label: 'Pan', title: 'Pan column (00 left, 80 centre, FF right)' },
-  { key: 'sendA', label: 'SdA', title: 'Send A column (send bus 1)' },
-  { key: 'sendB', label: 'SdB', title: 'Send B column (send bus 2)' },
+/** `name`: the whole word, for the sheet of a phone held upright. */
+const COLUMN_TOGGLES: { key: keyof ColumnVisibility; label: string; name: string; title: string }[] = [
+  { key: 'note', label: 'Not', name: 'Note', title: 'Note column' },
+  { key: 'instrument', label: 'Ins', name: 'Instrument', title: 'Instrument column' },
+  { key: 'volume', label: 'Vol', name: 'Volume', title: 'Volume column' },
+  { key: 'effect', label: 'Fx1', name: 'Effect 1', title: 'Effect column' },
+  { key: 'effect2', label: 'Fx2', name: 'Effect 2', title: 'Effect 2 column' },
+  { key: 'probability', label: 'Prb', name: 'Probability', title: 'Probability column' },
+  { key: 'mixPan', label: 'Pan', name: 'Pan', title: 'Pan column (00 left, 80 centre, FF right)' },
+  { key: 'sendA', label: 'SdA', name: 'Send A', title: 'Send A column (send bus 1)' },
+  { key: 'sendB', label: 'SdB', name: 'Send B', title: 'Send B column (send bus 2)' },
 ];
+
+const PASTE_MODES = [
+  { id: 'overwrite', label: 'Overwrite', short: 'Paste' },
+  { id: 'mix', label: 'Mix paste', short: 'Mix' },
+  { id: 'flood', label: 'Flood fill', short: 'Flood' },
+  { id: 'insert', label: 'Insert rows', short: 'Insert' },
+] as const;
+
+const PASTE_MASK = [
+  ['N', 'Note', MASK_NOTE],
+  ['I', 'Instrument', MASK_INSTRUMENT],
+  ['V', 'Volume', MASK_VOLUME],
+  ['E', 'Effect 1', MASK_EFFECT],
+  ['E2', 'Effect 2', MASK_EFFECT2],
+] as const;
+
+/** One step of the zoom buttons of the phone sheet, in percent. */
+const ZOOM_STEP = 10;
 
 export const PatternBottomBar: React.FC = () => {
   const editStep = useEditorStore(s => s.editStep);
@@ -61,6 +82,46 @@ export const PatternBottomBar: React.FC = () => {
   const setTrackerZoom = useUIStore(s => s.setTrackerZoom);
   const fit = useSettingsStore(s => s.fitAllChannelsTracker);
   const setFit = useSettingsStore(s => s.setFitAllChannelsTracker);
+  const upright = useUprightPhone();
+
+  const toggleColumn = (key: keyof ColumnVisibility) => {
+    const refusal = isMixColumn(key) ? mixColumnsRefusal(useFormatStore.getState().editorMode) : null;
+    if (refusal && !columnVisibility[key]) notify.warning(refusal);
+    else setColumnVisibility({ [key]: !columnVisibility[key] });
+  };
+
+  // A phone held upright: the same controls as large buttons and steppers, all on one sheet.
+  if (upright) {
+    const percent = clampZoomPercent(trackerScale * 100);
+    return (
+      <SheetBody name="options">
+        <div className="grid grid-cols-3 gap-2 max-[359px]:grid-cols-1 max-[359px]:gap-1">
+          <SheetStepper name="Step" value={String(editStep)} alert={recordMode} canDown={editStep > 0} canUp={editStep < 16}
+            onStep={(dir) => setEditStep(Math.max(0, Math.min(16, useEditorStore.getState().editStep + dir)))} />
+          <SheetStepper name="Octave" value={String(octave)} canDown={octave > TYPING_OCTAVE_LOWEST} canUp={octave < TYPING_OCTAVE_HIGHEST}
+            onStep={(dir) => setOctave(Math.max(TYPING_OCTAVE_LOWEST, Math.min(TYPING_OCTAVE_HIGHEST, useEditorStore.getState().currentOctave + dir)))} />
+          <SheetStepper name="Zoom" value={`${percent}%`} canDown={percent > ZOOM_MIN_PERCENT} canUp={percent < ZOOM_MAX_PERCENT}
+            onStep={(dir) => setTrackerZoom(clampZoomPercent(Math.round(useUIStore.getState().trackerScale * 100 / ZOOM_STEP) * ZOOM_STEP + dir * ZOOM_STEP))} />
+        </div>
+        <SheetSwitch on={fit} onClick={() => setFit(true)} title="Shrink the pattern so every channel is on screen. A zoom step turns it off.">Fit all channels on the screen</SheetSwitch>
+        <SheetSection title="Columns">
+          {COLUMN_TOGGLES.map(({ key, name, title }) => (formatColumns[key] === false ? null : (
+            <SheetSwitch key={key} on={columnVisibility[key] === true} onClick={() => toggleColumn(key)} title={title}>{name}</SheetSwitch>
+          )))}
+        </SheetSection>
+        <SheetSection title="Paste" className="grid grid-cols-4 gap-1 max-[359px]:grid-cols-2">
+          {PASTE_MODES.map(({ id, label }) => (
+            <SheetSwitch key={id} on={pasteMode === id} onClick={() => setPasteMode(id)}>{label}</SheetSwitch>
+          ))}
+        </SheetSection>
+        <SheetSection title="Paste into" className="grid grid-cols-5 gap-1 max-[359px]:grid-cols-3">
+          {PASTE_MASK.map(([, name, bit]) => (
+            <SheetSwitch key={name} on={(pasteMask & bit) !== 0} onClick={() => toggleMaskBit('paste', bit)}>{name}</SheetSwitch>
+          ))}
+        </SheetSection>
+      </SheetBody>
+    );
+  }
 
   return (
     <div data-pattern-footer className="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1 min-h-[26px] bg-ft2-bg border-t border-dark-border select-none">
@@ -122,11 +183,7 @@ export const PatternBottomBar: React.FC = () => {
         {COLUMN_TOGGLES.filter(({ key }) => formatColumns[key] !== false).map(({ key, label, title }) => (
           <Button variant="default" size="sm"
             key={key}
-            onClick={() => {
-              const refusal = isMixColumn(key) ? mixColumnsRefusal(useFormatStore.getState().editorMode) : null;
-              if (refusal && !columnVisibility[key]) notify.warning(refusal);
-              else setColumnVisibility({ [key]: !columnVisibility[key] });
-            }}
+            onClick={() => toggleColumn(key)}
             className={`font-mono ${
               columnVisibility[key]
                 ? 'bg-accent-primary/25 text-accent-primary'
@@ -144,25 +201,14 @@ export const PatternBottomBar: React.FC = () => {
       {/* Paste Mode & Mask (moved from EditorControlsBar) */}
       <div className="flex items-center gap-1">
         <DropdownButton
-          items={([
-            { id: 'overwrite', label: 'Overwrite', radio: true, checked: pasteMode === 'overwrite', onClick: () => setPasteMode('overwrite') },
-            { id: 'mix', label: 'Mix paste', radio: true, checked: pasteMode === 'mix', onClick: () => setPasteMode('mix') },
-            { id: 'flood', label: 'Flood fill', radio: true, checked: pasteMode === 'flood', onClick: () => setPasteMode('flood') },
-            { id: 'insert', label: 'Insert rows', radio: true, checked: pasteMode === 'insert', onClick: () => setPasteMode('insert') },
-          ] as MenuItemType[])}
+          items={(PASTE_MODES.map(({ id, label }) => ({ id, label, radio: true, checked: pasteMode === id, onClick: () => setPasteMode(id) })) as MenuItemType[])}
           dataUi="select"
           className="h-[18px] px-1.5 bg-dark-bgSecondary/50 text-ft2-textDim text-[9px] font-mono border border-dark-border rounded cursor-pointer hover:text-text-primary hover:border-accent-highlight/50 transition-colors"
         >
-          {pasteMode === 'overwrite' ? 'Paste' : pasteMode === 'mix' ? 'Mix' : pasteMode === 'flood' ? 'Flood' : 'Insert'} ▾
+          {PASTE_MODES.find((mode) => mode.id === pasteMode)?.short ?? 'Paste'} ▾
         </DropdownButton>
         <div className="flex gap-1" title="Paste mask — toggle columns affected by paste">
-          {([
-            ['N', MASK_NOTE],
-            ['I', MASK_INSTRUMENT],
-            ['V', MASK_VOLUME],
-            ['E', MASK_EFFECT],
-            ['E2', MASK_EFFECT2],
-          ] as const).map(([label, bit]) => (
+          {PASTE_MASK.map(([label, , bit]) => (
             <Button variant="default" size="sm"
               key={label}
               className={`font-mono ${

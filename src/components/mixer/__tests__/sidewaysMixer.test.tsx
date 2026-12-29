@@ -1,6 +1,6 @@
 /** The mixer of a phone held sideways (owner 2026-12-29, "A: eight channels in sight"). */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 const size = vi.hoisted(() => ({ width: 844, height: 390 }));
 vi.mock('@/hooks/useChannelIsolation', () => ({ useChannelIsolation: () => ({ usable: true, reason: null }), useFaderReachesSamples: () => true }));
@@ -12,6 +12,7 @@ vi.mock('@/contexts/ResponsiveContext', async (importOriginal) => {
 import { MixerDock } from '../MixerPanel';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
@@ -54,13 +55,18 @@ it('groups follow the channels', () => {
   expect(columns().at(-1)!.getAttribute('aria-label')).toBe(name);
 });
 
-it('closes on its own button, and upright the sheet is there as before', () => {
+it('closes on its own button', () => {
   render(<MixerDock />);
   fireEvent.click(screen.getByRole('button', { name: 'Close the mixer' }));
   expect(useUIStore.getState().bottomPanel).toBeNull();
-  cleanup();
-  useUIStore.setState({ bottomPanel: 'mixer' });
-  Object.assign(size, { width: 390, height: 844 });
+});
+
+it('its button stands with the panels of a phone, so the Panels box can open it', () => {
+  useUIStore.setState({ bottomPanel: null });
   render(<MixerDock />);
   expect(screen.queryByTestId('sideways-channels')).toBeNull();
+  const entry = useMobilePanelStore.getState().panels.find((p) => p.id === 'mixer');
+  act(() => entry?.onPress?.());
+  expect(useUIStore.getState().bottomPanel).toBe('mixer');
+  expect(columns().length).toBeGreaterThan(0);
 });

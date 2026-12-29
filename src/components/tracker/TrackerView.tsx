@@ -53,6 +53,7 @@ import { MobileTransportBar } from './mobile/MobileTransportBar';
 import { SIDEWAYS_EDIT_CHANNELS, SIDEWAYS_PLAY_CHANNELS } from '@/lib/tracker/visibleChannels';
 import { SidewaysKeys } from './mobile/SidewaysKeys';
 import { SidewaysPlayButtons, SidewaysTrackerBar } from './mobile/SidewaysTrackerBar';
+import { UprightTrackerBar } from './mobile/UprightTrackerBar';
 import { trackerTouchLayout } from './mobile/trackerTouchLayout';
 import { useMobileTrackerInput } from './mobile/useMobileTrackerInput';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
@@ -72,7 +73,7 @@ import { editCurrentInstrument } from '@components/instruments/editCurrentInstru
 import { PatternLibraryDock } from './PatternLibraryPanel';
 import { MixerDock } from '@components/mixer/MixerPanel';
 import { MusicLineView } from '@/components/musicline/MusicLineView';
-import { DJPitchSlider } from '@components/transport/DJPitchSlider';
+import { DJPitchSlider, PhonePitchSheet } from '@components/transport/DJPitchSlider';
 import { AutomationPanel } from '@components/automation/AutomationPanel';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { GTUltraView } from '@components/gtultra/GTUltraView';
@@ -123,7 +124,8 @@ const TrackerEditorWithBg: React.FC<{
   onSwipeLeft: () => void;
   onSwipeRight: () => void;
   channelsInSight?: number;
-}> = ({ onAcidGenerator, onRandomize, onSwipeLeft, onSwipeRight, channelsInSight }) => {
+  channelInBar?: boolean;
+}> = ({ onAcidGenerator, onRandomize, onSwipeLeft, onSwipeRight, channelsInSight, channelInBar }) => {
   const split = useSplitPatternStore((s) => s.open);
   const grid = (pane?: PaneIndex) => (
     <PatternEditorCanvas
@@ -133,6 +135,7 @@ const TrackerEditorWithBg: React.FC<{
       onSwipeLeft={onSwipeLeft}
       onSwipeRight={onSwipeRight}
       channelsInSight={channelsInSight}
+      channelInBar={channelInBar}
     />
   );
   if (split) return <SplitPatternPanes renderGrid={grid} />;
@@ -182,6 +185,10 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const songPlaying = useTransportStore((s) => s.isPlaying);
   const [playSeen, setPlaySeen] = useState(songPlaying);
   if (playSeen !== songPlaying) { setPlaySeen(songPlaying); setKeysInPlay(false); }
+  // Phone held upright: two rows of tools above the grid, the key dock under it.
+  const upright = responsive.isPhone && !sideways;
+  // The knob bank takes the place of the keys there, with its own way back.
+  const knobsOpen = useUIStore((s) => s.bottomPanel === 'knobs');
   const sidewaysKeys = sideways && (mobileInput.inputShown || keysInPlay);
 
   // MPK Mini pad LED feedback + OLED display sync
@@ -482,10 +489,11 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         <SidewaysTrackerBar onNoteOff={() => mobileInput.handleNoteInput(97)} onDelete={mobileInput.handleDelete}
           onCopy={mobileInput.handleCopy} onCut={mobileInput.handleCut} onPaste={mobileInput.handlePaste} />
       )}
-      {touchLayout.touch && !sideways && (
+      {upright && <UprightTrackerBar formatLabel={isCustomFormatEditor ? editorMode : undefined} />}
+      {touchLayout.touch && !responsive.isPhone && (
         <MobileTransportBar formatLabel={isCustomFormatEditor ? editorMode : undefined} />
       )}
-      {!sideways && <MobilePanelBar />}
+      {!responsive.isPhone && <MobilePanelBar />}
 
       {/* FT2 Style Toolbar (hidden in editor fullscreen mode) */}
       {!editorFullscreen && (
@@ -507,7 +515,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
       {/* Instrument Knob Panel (hidden in editor fullscreen mode) */}
       {!editorFullscreen && (
-        <ResponsivePanel id="instrument-knobs" title="Instrument" phone="sheet" tablet="sheet" order={20}>
+        <ResponsivePanel id="instrument-knobs" title="Instrument" phone="sheet" tablet="sheet" order={20} phoneHeight="tall">
           {/* Gives way before anything else in the column when the window is short; the panel scrolls inside. */}
           <div className="min-h-0 shrink-[999] flex flex-col">
             <InstrumentKnobPanel />
@@ -592,6 +600,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                     onSwipeLeft={handleSwipeLeft}
                     onSwipeRight={handleSwipeRight}
                     channelsInSight={sideways ? (sidewaysKeys ? SIDEWAYS_EDIT_CHANNELS : SIDEWAYS_PLAY_CHANNELS) : undefined}
+                    channelInBar={upright}
                   />
                   </div>
                   <VoiceToNotesPanel isOpen={voicePanelOpen} onClose={() => setVoicePanelOpen(false)} />
@@ -679,7 +688,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                 <div className="relative flex-1 min-h-0 flex flex-col">
                   {editorContent}
                   {sideways && !sidewaysKeys && <SidewaysPlayButtons onShowKeys={() => setKeysInPlay(true)} />}
-                  <div className={`absolute bottom-1 right-1 z-20 ${sideways ? 'hidden' : ''}`}>
+                  <div className={`absolute bottom-1 right-1 z-20 ${responsive.isPhone ? 'hidden' : ''}`}>
                     <Button variant="default" size="sm"
                       className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px]"
                       onClick={toggleEditorFullscreen}
@@ -733,9 +742,11 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         {/* DJ Pitch Slider - Flex item 3 (hidden in fullscreen) */}
         {!editorFullscreen && (
           <ResponsivePanel id="pitch" title="Pitch" phone="sheet" tablet="sheet" order={60}>
+            {upright ? <PhonePitchSheet /> : (
             <div className="flex-shrink-0 self-stretch border-l border-ft2-border bg-ft2-header">
               <DJPitchSlider className="h-full" />
             </div>
+            )}
           </ResponsivePanel>
         )}
 
@@ -786,7 +797,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       {/* Phone and tablet: the input dock (Notes, Values, Edit). It leaves during playback unless record mode is
           on. A desktop has a keyboard, so this is additive, not a fork. */}
       {sidewaysKeys && <SidewaysKeys onNoteInput={mobileInput.handleNoteInput} onHexInput={mobileInput.handleHexInput} />}
-      {inputDockShown && !sideways && (
+      {inputDockShown && !sideways && !(upright && knobsOpen) && (
         <MobilePatternInput
           onNoteInput={mobileInput.handleNoteInput}
           onHexInput={mobileInput.handleHexInput}

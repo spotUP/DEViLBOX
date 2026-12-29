@@ -17,7 +17,7 @@ interface MixerEQProps {
 }
 
 /** Single filter knob for one deck */
-export const MixerFilterKnob: React.FC<MixerEQProps & { touch?: boolean }> = ({ deckId, touch = false }) => {
+export const MixerFilterKnob: React.FC<MixerEQProps & { touch?: boolean; label?: string; size?: 'sm' | 'md' }> = ({ deckId, touch = false, label, size }) => {
   const layout = useDJLayoutContext();
   const filterPosition = useDJStore((s) => s.decks[deckId].filterPosition);
 
@@ -39,8 +39,8 @@ export const MixerFilterKnob: React.FC<MixerEQProps & { touch?: boolean }> = ({ 
       min={-1}
       max={1}
       onChange={handleChange}
-      label={touch ? 'Filter' : 'FLT'}
-      size={touch ? 'sm' : layout.mixer.knob}
+      label={label ?? (touch ? 'Filter' : 'FLT')}
+      size={size ?? (touch ? 'sm' : layout.mixer.knob)}
       {...(touch ? { color: deckAccent(deckId) } : { tone: 'neutral' as const })}
       bipolar
       defaultValue={0}
@@ -49,6 +49,16 @@ export const MixerFilterKnob: React.FC<MixerEQProps & { touch?: boolean }> = ({ 
       title={`Deck ${deckNum} Filter — left: high-pass, center: off, right: low-pass`}
       paramKey={`dj.deck${deckId}.filter`}
     />
+  );
+};
+
+/** The volume of a deck as a knob, where a phone held upright has no room for two faders. */
+export const MixerVolumeKnob: React.FC<MixerEQProps & { label?: string }> = ({ deckId, label = 'Volume' }) => {
+  const volume = useDJStore((s) => s.decks[deckId].volume);
+  const handleChange = useCallback((value: number) => { DJActions.setDeckVolume(deckId, value); }, [deckId]);
+  return (
+    <Knob value={volume} min={0} max={1} onChange={handleChange} label={label} size="md" color={deckAccent(deckId)} defaultValue={1} hideValue
+      title={`Deck ${deckNumber(deckId)} volume: ${Math.round(volume * 100)}%`} />
   );
 };
 

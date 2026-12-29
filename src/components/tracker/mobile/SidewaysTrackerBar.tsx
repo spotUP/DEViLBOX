@@ -12,7 +12,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useCursorStore, useEditorStore, useInstrumentStore, useTrackerStore, useTransportStore } from '@stores';
 import { useUIStore } from '@stores/useUIStore';
 import { useMixerStore } from '@stores/useMixerStore';
-import { useMobilePanelStore } from '@stores/useMobilePanelStore';
+import { useMobilePanelStore, type MobilePanelEntry } from '@stores/useMobilePanelStore';
 import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
 import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { useSongCapabilities } from '@/hooks/useSongCapabilities';
@@ -22,10 +22,10 @@ import { haptics } from '@/utils/haptics';
 import { Button } from '../../ui/Button';
 import { cellEditActions, type CellClipboard } from './cellEditActions';
 
-const TARGET = 'h-11 min-w-[44px] !px-1 shrink-0 text-[11px]';
+export const TARGET = 'h-11 min-w-[44px] !px-1 shrink-0 text-[11px]';
 type Box = 'BPM' | 'Pattern' | 'Octave' | 'Edit' | 'Panels';
 
-const playSong = () => {
+export const playSong = () => {
   void Tone.start();
   const transport = useTransportStore.getState();
   // Pattern loop is the store's default; Play here plays the song, as in MobileTransportBar.
@@ -41,22 +41,15 @@ const Value: React.FC<{ label: string; value: string }> = ({ label, value }) => 
   </span>
 );
 
-interface SidewaysTrackerBarProps extends CellClipboard {
-  onNoteOff: () => void;
-  onDelete: () => void;
-}
+export type StepName = 'BPM' | 'Pattern' | 'Octave';
+export interface Stepping { value: string; big: number; step: (by: number) => void }
 
-export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOff, onDelete, ...clipboard }) => {
-  const { isPlaying, bpm } = useTransportStore(useShallow((s) => ({ isPlaying: s.isPlaying, bpm: s.bpm })));
+/** Tempo, pattern and octave as steppers: shared by the bar of a phone held sideways and the one of a phone held upright. */
+export function useBarSteps(): Record<StepName, Stepping> {
+  const bpm = useTransportStore((s) => s.bpm);
   const { patternIndex, patternCount } = useTrackerStore(useShallow((s) => ({ patternIndex: s.currentPatternIndex, patternCount: s.patterns.length })));
-  const { recordMode, octave } = useEditorStore(useShallow((s) => ({ recordMode: s.recordMode, octave: s.currentOctave })));
-  const instrument = useInstrumentStore((s) => s.instruments.find((i) => i.id === s.currentInstrumentId));
-  const panels = useMobilePanelStore((s) => s.panels);
-  const hasNoteOff = useSongCapabilities().has('note-off');
-  const onNote = useCursorStore((s) => s.cursor.columnType === 'note');
-  const [open, setOpen] = useState<Box | null>(null);
-
-  const steps: Record<'BPM' | 'Pattern' | 'Octave', { value: string; big: number; step: (by: number) => void }> = {
+  const octave = useEditorStore((s) => s.currentOctave);
+  return {
     BPM: { value: String(Number(bpm.toFixed(2))), big: 10, step: (by) => {
       const s = useTransportStore.getState();
       s.setBPM(Math.max(20, Math.min(999, s.bpm + by)));
@@ -71,8 +64,51 @@ export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOf
       s.setCurrentOctave(Math.max(TYPING_OCTAVE_LOWEST, Math.min(TYPING_OCTAVE_HIGHEST, s.currentOctave + by)));
     } },
   };
+}
+
+/** The inside of a stepper box: ten down, one down (held: repeats), the value, one up, ten up. */
+export const StepperRow: React.FC<{ name: StepName; stepping: Stepping; wide?: boolean }> = ({ name, stepping, wide }) => {
+  const hold = useHoldRepeat((dir) => { haptics.selection(); stepping.step(dir); });
+  const one = wide ? 'flex-1' : 'w-14';
+  return (
+    <div className="flex items-center gap-1">
+      {stepping.big > 0 && <Button variant="default" size="sm" className={`${TARGET} ${wide ? 'w-14' : ''}`} aria-label={`${name} down ${stepping.big}`} onClick={() => stepping.step(-stepping.big)}>−{stepping.big}</Button>}
+      <Button variant="default" size="sm" className={`${TARGET} ${one}`} aria-label={`${name} down`} {...hold(-1)}>−</Button>
+      <span className="w-14 text-center font-mono text-sm text-accent-primary">{stepping.value}</span>
+      <Button variant="default" size="sm" className={`${TARGET} ${one}`} aria-label={`${name} up`} {...hold(1)}>+</Button>
+      {stepping.big > 0 && <Button variant="default" size="sm" className={`${TARGET} ${wide ? 'w-14' : ''}`} aria-label={`${name} up ${stepping.big}`} onClick={() => stepping.step(stepping.big)}>+{stepping.big}</Button>}
+    </div>
+  );
+};
+
+/** One button per panel a phone keeps in a sheet, and what the status line held (Knobs, Loudness meter). */
+export const PanelsGrid: React.FC<{ onPick: () => void; sort?: (panels: MobilePanelEntry[]) => MobilePanelEntry[] }> = ({ onPick, sort }) => {
+  const registered = useMobilePanelStore((s) => s.panels);
+  const panels = sort ? sort(registered) : registered;
+  return (
+    <div className="grid grid-cols-3 gap-1">
+      {panels.map((panel) => (
+        <Button variant="default" size="sm" key={panel.id} className="h-11 !px-3 text-[11px]"
+          onClick={() => { onPick(); if (panel.onPress) panel.onPress(); else useMobilePanelStore.getState().openPanel(panel.id); }}>{panel.title}</Button>
+      ))}
+    </div>
+  );
+};
+
+interface SidewaysTrackerBarProps extends CellClipboard {
+  onNoteOff: () => void;
+  onDelete: () => void;
+}
+
+export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOff, onDelete, ...clipboard }) => {
+  const isPlaying = useTransportStore((s) => s.isPlaying);
+  const recordMode = useEditorStore((s) => s.recordMode);
+  const instrument = useInstrumentStore((s) => s.instruments.find((i) => i.id === s.currentInstrumentId));
+  const hasNoteOff = useSongCapabilities().has('note-off');
+  const onNote = useCursorStore((s) => s.cursor.columnType === 'note');
+  const [open, setOpen] = useState<Box | null>(null);
+  const steps = useBarSteps();
   const stepping = open === 'BPM' || open === 'Pattern' || open === 'Octave' ? steps[open] : null;
-  const hold = useHoldRepeat((dir) => { haptics.selection(); stepping?.step(dir); });
   const opener = (box: Box, face: React.ReactNode, className = '') => (
     <Button variant="default" size="sm" className={`${TARGET} ${className} ${open === box ? '!bg-dark-bgActive' : ''}`} aria-label={box}
       aria-expanded={open === box} onClick={() => { haptics.selection(); setOpen(open === box ? null : box); }}>{face}</Button>
@@ -110,15 +146,7 @@ export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOf
           <div data-box-backdrop className="fixed inset-0 z-40" onPointerDown={() => setOpen(null)} />
           <div role="group" aria-label={open} data-sideways-box={open}
             className={`absolute top-full z-50 mt-1 rounded border border-dark-borderLight bg-dark-bgSecondary p-1 shadow-xl ${stepping && open !== 'Octave' ? 'left-24' : 'right-1'}`}>
-            {stepping && (
-              <div className="flex items-center gap-1">
-                {stepping.big > 0 && <Button variant="default" size="sm" className={TARGET} aria-label={`${open} down ${stepping.big}`} onClick={() => stepping.step(-stepping.big)}>−{stepping.big}</Button>}
-                <Button variant="default" size="sm" className={`${TARGET} w-14`} aria-label={`${open} down`} {...hold(-1)}>−</Button>
-                <span className="w-14 text-center font-mono text-sm text-accent-primary">{stepping.value}</span>
-                <Button variant="default" size="sm" className={`${TARGET} w-14`} aria-label={`${open} up`} {...hold(1)}>+</Button>
-                {stepping.big > 0 && <Button variant="default" size="sm" className={TARGET} aria-label={`${open} up ${stepping.big}`} onClick={() => stepping.step(stepping.big)}>+{stepping.big}</Button>}
-              </div>
-            )}
+            {stepping && <StepperRow name={open as StepName} stepping={stepping} />}
             {open === 'Edit' && (
               <div className="grid grid-cols-4 gap-1">
                 {cellEditActions(clipboard).map(({ label, run }) => (
@@ -126,14 +154,7 @@ export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOf
                 ))}
               </div>
             )}
-            {open === 'Panels' && (
-              <div className="grid grid-cols-3 gap-1">
-                {panels.map((panel) => (
-                  <Button variant="default" size="sm" key={panel.id} className="h-11 !px-3 text-[11px]"
-                    onClick={() => { setOpen(null); if (panel.onPress) panel.onPress(); else useMobilePanelStore.getState().openPanel(panel.id); }}>{panel.title}</Button>
-                ))}
-              </div>
-            )}
+            {open === 'Panels' && <PanelsGrid onPick={() => setOpen(null)} />}
           </div>
         </>
       )}

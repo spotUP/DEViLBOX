@@ -49,6 +49,8 @@ export interface ResponsivePanelProps {
   defaultExpanded?: boolean;
   /** `sheet` only: position in the panel bar. */
   order?: number;
+  /** `sheet` on a phone held upright: as high as its content (default), or `tall` for a list or an editor that fills what it is given. */
+  phoneHeight?: 'content' | 'tall';
   /** Docked panels: close handler for the Close button shown while the panel is away from home. */
   onClose?: () => void;
   /** Docked panels: a `DockSlot` key that is home instead of the mount point (see DockedPanel). */
@@ -63,6 +65,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   tablet,
   defaultExpanded = false,
   order = 0,
+  phoneHeight = 'content',
   onClose,
   homeSlot,
   children,
@@ -80,6 +83,8 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   // Register only while this really is a sheet, so the bar never offers a
   // button for a panel that is currently rendered inline.
   const isSheet = touch === 'sheet';
+  // Held upright a sheet opens at the height of what is in it; sideways and on a tablet at its snap points.
+  const upright = responsive.isPhone && responsive.width <= responsive.height;
   useEffect(() => {
     if (!isSheet) return;
     const { registerPanel, unregisterPanel } = useMobilePanelStore.getState();
@@ -116,7 +121,8 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
 
   // sheet
   return (
-    <BottomSheet isOpen={openPanelId === id} onClose={closePanel} title={title}>
+    <BottomSheet isOpen={openPanelId === id} onClose={closePanel} title={title}
+      {...(upright ? (phoneHeight === 'tall' ? { snapPoints: [0.9] } : { fitContent: true }) : {})}>
       {children}
     </BottomSheet>
   );

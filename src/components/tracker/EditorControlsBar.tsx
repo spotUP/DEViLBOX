@@ -38,6 +38,8 @@ import {
 
 import { type TrackerViewMode } from '@stores/useUIStore';
 import { FormatDocsHelp } from '@components/instruments/shared/FormatDocsHelp';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
+import { SheetAction, SheetBody, SheetSection, SheetSwitch, useUprightPhone } from './mobile/sheetParts';
 
 export interface EditorControlsBarProps {
   viewMode: TrackerViewMode;
@@ -110,6 +112,76 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const { fps } = c;
   const { quality, averageFps: avgFps } = fps;
 
+  const upright = useUprightPhone();
+  const views = [
+    { value: 'tracker', label: 'Tracker' },
+    { value: 'matrix', label: 'Matrix' },
+    { value: 'grid', label: 'Grid' },
+    { value: 'pianoroll', label: 'Piano Roll' },
+  ].filter((o) => trackerViewFits(caps, o.value));
+
+  // A phone held upright: everything on one sheet as large buttons, the choice of view first. Mixer, Dub Deck and
+  // Pattern Library are in the Panels box and Record is in the top row, so they are not said twice here.
+  if (upright) {
+    const closeSheet = () => useMobilePanelStore.getState().closePanel();
+    const qualityClass = quality === 'low' ? 'text-accent-error' : quality === 'medium' ? 'text-accent-warning' : 'text-text-secondary';
+    return (
+      <SheetBody name="editor">
+        <SheetSection title="View" className="grid grid-cols-4 gap-1 max-[359px]:grid-cols-2">
+          {views.map((view) => (
+            <SheetSwitch key={view.value} on={viewMode === view.value} onClick={() => _onViewModeChange(view.value as TrackerViewMode)}>{view.label}</SheetSwitch>
+          ))}
+        </SheetSection>
+        {(viewMode === 'grid' || viewMode === 'pianoroll') && (
+          <SheetSection title="Channel" className="flex [&_button]:min-h-[44px]">
+            <CustomSelect
+              value={String(gridChannelIndex)}
+              onChange={(v) => onGridChannelChange(Number(v))}
+              options={Array.from({ length: c.channelCount }, (_, idx) => ({ value: String(idx), label: `Channel ${idx + 1}` }))}
+            />
+          </SheetSection>
+        )}
+        <SheetSection title="Master volume" className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Fader orientation="horizontal" size="touch" fillWidth min={-60} max={0} value={masterVolume}
+                onChange={(v) => setMasterVolume(Math.round(v))} doubleClickValue={0} title={`Master Volume: ${Math.round(masterVolume)} dB`} />
+            </div>
+            <span className="w-12 shrink-0 text-right font-mono text-xs text-text-primary">{Math.round(masterVolume)} dB</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            <SheetSwitch on={limiterEnabled} onClick={() => setLimiterEnabled(!limiterEnabled)} title={limiterEnabled ? 'Master limiter on' : 'Master limiter off'}>Limiter</SheetSwitch>
+            <SheetSwitch on={c.masterMuted} onClick={c.handleToggleMute} title={c.masterMuted ? 'Unmute master output' : 'Mute master output'}>{c.masterMuted ? 'Unmute' : 'Mute'}</SheetSwitch>
+            <div className="flex h-11 items-center justify-center gap-2 rounded border border-dark-borderLight bg-dark-bgTertiary px-1">
+              <span className="text-[11px] text-text-secondary">Effects</span>
+              <MasterFxSwitch onEmptyChain={() => { closeSheet(); useUIStore.getState().openModal('masterFx'); }} />
+            </div>
+          </div>
+        </SheetSection>
+        <SheetSection title="Tools">
+          <SheetSwitch on={modalOpen === 'masterFx'} onClick={() => { closeSheet(); useUIStore.getState().openModal('masterFx'); }} title={masterFx.title}>Master effects{masterFx.activeCount > 0 ? ` (${masterFx.activeCount})` : ''}</SheetSwitch>
+          {viewMode === 'tracker' && <SheetAction onClick={() => { closeSheet(); c.handleShowAutoEditor(); }} title="Open the automation editor">Automation</SheetAction>}
+          {viewMode === 'tracker' && standardGrid && (
+            <SheetSwitch on={splitOpen} onClick={() => setSplitOpen(!splitOpen)} title={splitOpen ? 'Show one pattern' : 'Show two patterns'}>Two Patterns</SheetSwitch>
+          )}
+          {onToggleVoicePanel && <SheetSwitch on={showVoicePanel === true} onClick={() => { closeSheet(); onToggleVoicePanel(); }} title="Record your voice and turn it into notes">Voice to notes</SheetSwitch>}
+          <SheetSwitch on={c.grooveActive} onClick={() => setShowGrooveSettings(true)}
+            title={`Groove Settings (Current: ${GROOVE_TEMPLATES.find(g => g.id === c.grooveTemplateId)?.name || 'None'})`}>Groove</SheetSwitch>
+          <div className="flex h-11 items-center justify-center [&_button]:min-h-[44px] [&_button]:min-w-[44px] empty:hidden"><FormatDocsHelp /></div>
+        </SheetSection>
+        <div className="empty:hidden [&_button]:min-h-[44px] [&_button]:min-w-[44px]"><VisualBgCycler /></div>
+        {showGrooveSettings && <GrooveSettingsModal onClose={() => setShowGrooveSettings(false)} />}
+        <div data-editor-readouts className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-dark-border pt-2 text-[11px] text-text-secondary">
+          <SongTimeReadout className="flex-shrink-0" />
+          <SongLoadMeter />
+          <span className={`font-mono ${qualityClass}`} title={`Performance: ${quality} | Average: ${avgFps} | Now: ${fps.fps}`}>{avgFps} FPS</span>
+          {c.statusMessage && <span>{c.statusMessage}</span>}
+          {c.maskDisplay && <span>Mask: {c.maskDisplay}</span>}
+        </div>
+      </SheetBody>
+    );
+  }
+
   return (
     <div className="flex-shrink flex items-center justify-between px-2 py-1 bg-dark-bgTertiary border-b border-dark-border min-h-[28px] overflow-hidden">
       <div className="flex items-center gap-2 flex-1 min-w-0 overflow-x-auto scrollbar-hidden">
@@ -151,12 +223,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <CustomSelect
           value={viewMode}
           onChange={(v) => _onViewModeChange(v as TrackerViewMode)}
-          options={[
-            { value: 'tracker', label: 'Tracker' },
-            { value: 'matrix', label: 'Matrix' },
-            { value: 'grid', label: 'Grid' },
-            { value: 'pianoroll', label: 'Piano Roll' },
-          ].filter((o) => trackerViewFits(caps, o.value))}
+          options={views}
         />
 
 

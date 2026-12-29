@@ -138,7 +138,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
   const audioLoopReady = audioLoopIn !== null && audioLoopOut !== null;
 
   return (
-    <div className="flex items-center gap-2 flex-1 min-w-0">
+    <div data-deck-loop-controls className="flex items-center gap-2 flex-1 min-w-0">
       {/* Loop ON/OFF toggle */}
       <button
         onClick={handleLoopToggle}

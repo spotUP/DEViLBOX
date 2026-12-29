@@ -24,7 +24,7 @@ import { useAudioStore } from '@/stores/useAudioStore';
 import { selectConnectedAgent, useAgentControlStore } from '@stores/useAgentControlStore';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
-import { KnobColumn } from '@components/layout/KnobRow';
+import { KnobColumn, KnobStrip } from '@components/layout/KnobRow';
 import { SidewaysPadsBar } from './SidewaysPadsBar';
 import { DockZone } from '@components/layout/dock/DockZone';
 
@@ -64,11 +64,14 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
 
   // A phone held sideways: one row of tools, eight big pads and the knobs beside them.
   const { isPhone, width, height } = useResponsiveSafe();
-  const sideways = isPhone && width > height;
   const [editingPads, setEditingPads] = useState(false);
 
   // Performance mode: fullscreen pads with minimal UI
   const [performanceMode, setPerformanceMode] = useState(false);
+  // Held upright: the same row, eight big pads in two columns and four knobs under them. Perform keeps its own screen.
+  const upright = isPhone && width <= height && !performanceMode && !onClose;
+  /** Either way up, the phone layout: one row of tools and the pads alone. */
+  const sideways = (isPhone && width > height) || upright;
 
   // Drumpad master volume (last-resort balance against DJ output)
   const [drumpadMaster, setDrumpadMaster] = useState(() => {
@@ -232,7 +235,8 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
         {/* Header / Top Bar */}
         {sideways ? (
           <SidewaysPadsBar volume={drumpadMaster} onVolume={handleDrumpadMasterChange} formatVolume={formatDrumpadMaster}
-            onKillEffects={handleKillFX} onLoadPreset={handleLoadDJPreset} editing={editingPads} onEditing={setEditingPads} />
+            onKillEffects={handleKillFX} onLoadPreset={handleLoadDJPreset} editing={editingPads} onEditing={setEditingPads}
+            upright={upright} onPerform={() => setPerformanceMode(true)} />
         ) : (
         <div className={`flex flex-wrap items-center justify-between gap-y-2 px-4 py-2 shrink-0 border-b border-dark-border ${
           performanceMode ? 'bg-dark-bg' : 'bg-dark-bgSecondary'
@@ -314,7 +318,14 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
 
         {/* Main content area */}
         <ErrorBoundary fallbackMessage="An error occurred in the drum pad interface.">
-          {sideways ? (
+          {upright ? (
+            <div data-upright-pads className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1">
+                <PadGrid sideways editing={editingPads} onPadSelect={editPad} onLoadSample={editPadSample} selectedPadId={selectedPadId} />
+              </div>
+              <KnobStrip />
+            </div>
+          ) : sideways ? (
             <div className="flex min-h-0 flex-1 safe-area-bottom">
               <div className="min-w-0 flex-1">
                 <PadGrid sideways editing={editingPads} onPadSelect={editPad} onLoadSample={editPadSample} selectedPadId={selectedPadId} />

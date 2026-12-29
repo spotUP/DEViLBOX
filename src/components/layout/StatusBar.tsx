@@ -14,7 +14,8 @@ import { LoudnessMeterPanel } from '@/components/audio/LoudnessMeterPanel';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
-import { WifiOff } from 'lucide-react';
+import { WifiOff, X } from 'lucide-react';
+import { Button } from '@components/ui/Button';
 import { KnobRow } from './KnobRow';
 import { useKnobBank } from './useKnobBank';
 import { HeightGlide } from '@components/ui/HeightGlide';
@@ -118,7 +119,10 @@ const DJStatusContent: React.FC = () => {
 
 // ─── Tracker Status Bar Content ───────────────────────────────────────────────
 
-const TrackerStatusContent: React.FC = () => {
+/** The views that have their own phone layout held upright, with no room for the status line. */
+const PHONE_VIEWS_WITHOUT_LINE: readonly string[] = ['tracker', 'drumpad', 'dj'];
+
+export const TrackerStatusContent: React.FC = () => {
   const cursor = useCursorStore((s) => s.cursor);
   const { currentOctave, insertMode, recordMode } = useEditorStore(
     useShallow((s) => ({
@@ -262,9 +266,19 @@ const SIDHardwareBadge: React.FC = () => {
 
 // ─── Main StatusBar ───────────────────────────────────────────────────────────
 
+/** Whether the browser's sound is running. Also in the Panels box of the phone tracker, which has no status line. */
+export const AudioStateBadge: React.FC = () => {
+  const running = useAudioStore((s) => s.contextState === 'running');
+  return (
+    <span className={`flex items-center gap-1.5 ${running ? 'text-accent-success' : 'text-text-muted'}`}>
+      <span className={`w-2 h-2 rounded-full ${running ? 'bg-accent-success' : 'bg-text-muted'}`}></span>
+      {running ? 'Audio Active' : 'Audio Off'}
+    </span>
+  );
+};
+
 export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
   const activeView = useUIStore((s) => s.activeView);
-  const contextState = useAudioStore((s) => s.contextState);
   const collabStatus = useCollaborationStore((s) => s.status);
   const collabRoomCode = useCollaborationStore((s) => s.roomCode);
 
@@ -278,30 +292,48 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
   const deviceName = selectedDevice?.name || 'MIDI Controller';
 
   const [showLoudness, setShowLoudness] = useReactState(false);
-  // A phone held sideways has no height for this row: its two buttons are in the Panels box of the tracker bar.
+  // A phone has no height for this row, sideways in every view and upright in the views of PHONE_VIEWS_WITHOUT_LINE:
+  // its two buttons are in the Panels box of the tracker bar, and what it reads is in the view itself.
   const { isPhone, width, height } = useResponsiveSafe();
-  const sideways = isPhone && width > height;
+  const upright = isPhone && width <= height && PHONE_VIEWS_WITHOUT_LINE.includes(activeView);
+  const sideways = (isPhone && width > height) || upright;
+  // Upright the knob bank takes the place of the keys, so it is offered only when it has a knob to show.
+  const knobsToShow = !hasMK2 && contextKnobs.length > 0;
+  // The Pads view has the knobs under its pads.
+  const knobsOffered = !upright || (knobsToShow && activeView !== 'drumpad');
+  useEffect(() => {
+    if (upright && showKnobBar && !knobsToShow) useUIStore.getState().setBottomPanelOpen('knobs', false);
+  }, [upright, showKnobBar, knobsToShow]);
   useEffect(() => {
     if (!sideways) return;
     const { registerPanel, unregisterPanel } = useMobilePanelStore.getState();
-    registerPanel({ id: 'knob-bank', title: 'Knobs', order: 80, onPress: () => useUIStore.getState().toggleBottomPanel('knobs') });
+    if (knobsOffered) registerPanel({ id: 'knob-bank', title: 'Knobs', order: 80, onPress: () => useUIStore.getState().toggleBottomPanel('knobs') });
     registerPanel({ id: 'loudness', title: 'Loudness meter', order: 90, onPress: () => setShowLoudness((v) => !v) });
     return () => { unregisterPanel('knob-bank'); unregisterPanel('loudness'); };
-  }, [sideways, setShowLoudness]);
+  }, [sideways, knobsOffered, setShowLoudness]);
   const online = useOnlineStatus();
   return (
     <div className="flex flex-col">
       {/* MIDI Knob Controls - Expanded (hidden when nothing to control). One of the bottom panels
           (useUIStore.bottomPanel): it glides up like the Mixer and the Dub Deck and gives way to them. */}
       <HeightGlide className="shrink-0">
-      {activeView !== 'vj' && activeView !== 'dj' && !hasMK2 && showKnobBar && contextKnobs.length > 0 && (
-        <KnobRow bank={bank} />
+      {activeView !== 'vj' && activeView !== 'dj' && !(upright && activeView === 'drumpad') && !hasMK2 && showKnobBar && contextKnobs.length > 0 && (
+        <KnobRow bank={bank} closeRow={upright} />
       )}
       </HeightGlide>
 
-      {showLoudness && (
+      {showLoudness && !upright && (
         <div className="fixed bottom-10 right-3 z-50">
           <LoudnessMeterPanel />
+        </div>
+      )}
+      {/* Upright phone: above the tab bar, with its own way out (the button that opened it is in the Panels box). */}
+      {showLoudness && upright && (
+        <div data-phone-loudness className="fixed right-2 z-50 bottom-[calc(var(--mobile-tab-bar-height)+env(safe-area-inset-bottom,0px)+8px)]">
+          <LoudnessMeterPanel />
+          <Button variant="default" size="sm" className="absolute right-1 top-1 h-11 w-11 !p-0" aria-label="Close the loudness meter" onClick={() => setShowLoudness(false)}>
+            <X size={16} />
+          </Button>
         </div>
       )}
 
@@ -376,14 +408,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
           {/* SID hardware badge */}
           <SIDHardwareBadge />
 
-          <span
-            className={`flex items-center gap-1.5 ${
-              contextState === 'running' ? 'text-accent-success' : 'text-text-muted'
-            }`}
-          >
-            <span className={`w-2 h-2 rounded-full ${contextState === 'running' ? 'bg-accent-success' : 'bg-text-muted'}`}></span>
-            {contextState === 'running' ? 'Audio Active' : 'Audio Off'}
-          </span>
+          <AudioStateBadge />
         </div>
       </div>
     </div>
