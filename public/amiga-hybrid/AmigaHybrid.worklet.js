@@ -26,6 +26,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     this.keys = [];       // the preview key each track holds, null when it holds none
     this.keyCount = 0;
     this.quiet = 0;       // silent frames since the last sound of a preview
+    this.span = null;     // lowest and highest sample of each side since then
     this.lastOrder = -1;
     this.lastRow = -1;
     this.stream = null;   // the scopes of the tracks
@@ -186,6 +187,7 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
           this.keys[track] = { instrument: data.instrument, note: data.note, velocity: data.velocity, age: ++this.keyCount };
           this.playing = true;
           this.quiet = 0;
+          this.span = null;
           break;
         }
         case 'noteOff': // without an instrument: every key
@@ -230,11 +232,9 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     const rendered = this.module._hy_wasm_render(this.outPtr, n);
     const heap = this.module.HEAPF32;
     if (!this.outBuf || this.outBuf.buffer !== heap.buffer) this.outBuf = new Float32Array(heap.buffer, this.outPtr, this.bufferSize * 2);
-    let peak = 0;
     for (let i = 0; i < rendered; i++) {
       left[i] = this.outBuf[i * 2];
       right[i] = this.outBuf[i * 2 + 1];
-      peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
     }
     if (rendered < n) { // the 68k player stopped answering
       this.playing = false;
@@ -244,8 +244,18 @@ class AmigaHybridProcessor extends AudioWorkletProcessor {
     }
     if (this.preview) {
       // An echo may be silent for a moment; after a second without sound the preview costs nothing.
-      this.quiet = this.keys.some(Boolean) || peak > 0.001 ? 0 : this.quiet + n;
-      if (this.quiet > sampleRate) this.playing = false;
+      // Released voices leave a constant level beside zero (awake.hyb: -0.0011 for good), which is no sound and kept the
+      // node rendering for ever: silence is a level that does not move, not a level of zero.
+      const span = this.span ||= [Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < rendered; i++) {
+        if (left[i] < span[0]) span[0] = left[i];
+        if (left[i] > span[1]) span[1] = left[i];
+        if (right[i] < span[2]) span[2] = right[i];
+        if (right[i] > span[3]) span[3] = right[i];
+      }
+      if (this.keys.some(Boolean) || span[1] - span[0] > 0.002 || span[3] - span[2] > 0.002) { this.quiet = 0; this.span = null; }
+      else this.quiet += n;
+      if (this.quiet > sampleRate) { this.playing = false; this.span = null; }
       return true;
     }
     this.report(n);

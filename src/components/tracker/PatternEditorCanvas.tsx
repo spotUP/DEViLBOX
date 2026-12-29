@@ -93,7 +93,8 @@ import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 import type { CursorPosition } from '@typedefs';
 // OffscreenCanvas + WebGL2 worker bridge
 import { TrackerOffscreenBridge, swapWorkerCanvas } from '@engine/renderer/OffscreenBridge';
-import { canDrawGridInWorker } from '@engine/renderer/offscreenCanvasSupport';
+import { canDrawGridInWorker, pageHasWebGL2 } from '@engine/renderer/offscreenCanvasSupport';
+import { isSixtyFrame } from '@/utils/sixtyFrames';
 import { feedWorkerFromTracker } from './trackerWorkerFeed';
 import { reportSynthError } from '@stores/useSynthErrorStore';
 import { nextWorkerStartState, GL_INIT_GRACE_MS, type WorkerStartEvent, type WorkerStartState } from './trackerWatchdog';
@@ -3091,9 +3092,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       subscribeChannelLayout(wake),
     ];
 
-    const tick = () => {
+    const tick = (now: number) => {
       // Perf: no worker feeding while the tab is hidden; loop stays armed.
       if (document.hidden) { rafId = requestAnimationFrame(tick); return; }
+      // No WebGL2: each frame is rastered and composited on the CPU, so the grid moves on the 60 frames a second the
+      // meters draw on. With WebGL2 it keeps the display's own rate.
+      if (!pageHasWebGL2() && !isSixtyFrame(now)) { rafId = requestAnimationFrame(tick); return; }
       // FORMAT MODE: use format engine's playback state (skip all tracker store reads)
       if (isFormatModeRef.current) {
         const bridge = bridgeRef.current;
