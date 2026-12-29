@@ -15,7 +15,7 @@ import {
   a3630Text, type A3630Channel, type A3630Knob, type A3630ParamKey, type A3630Switch,
 } from '@engine/lemus/a3630';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PLATE_HOST, PlateKnob, PlateLamp, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateLamp, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
 import { useLemusEffectLevels } from './useLemusEffectLamps';
 
 const S = 2.75;
@@ -164,51 +164,53 @@ export const A3630Faceplate: React.FC<Controls & { effectId: string }> = ({ get,
     );
   };
   return (
-    <div className={PLATE_HOST}>
-      <ModulePanel bare width={WIDTH} height={FRONT + REAR} title="Alesis 3630">
-        <Front />
-        <Lamps effectId={effectId} />
-        {A3630_CHANNELS.map((channel) => {
-          const b = channel === 'b' ? CHANNEL_B : 0;
-          return (
-            <React.Fragment key={channel}>
-              {/* linked, channel A sets both: B's own do nothing, but for what its display shows */}
-              <g opacity={channel === 'b' && linked ? 0.5 : 1} data-channel={channel}>
-                {A3630_KNOBS.map(({ name }) => (
-                  <PlateKnob key={name} {...control(`${channel}_${name}`)} route="a3630" text={(v) => a3630Text(name, v)} cx={x(KNOB_X[name] + b)} cy={KNOB_Y} radius={15} look={LOOK} />
-                ))}
-                {(['peak', 'knee', 'bypass'] as const).map((name) => pushSwitch(channel, name))}
-              </g>
-              {pushSwitch(channel, 'meter')}
-              <PlateSwitch {...control(`${channel}_level`)} names={names('level')} x={x(66 + b)} y={FRONT + 14} width={52} height={34}>
-                <RealSlide x={x(66 + b) + 11} y={FRONT + 23} width={30} height={14} position={on(`${channel}_level`) ? 0 : 1} color="#6c6c72" />
-              </PlateSwitch>
-              <Legend cx={x(66 + b) - 26} y={FRONT + 34} text="-10 dBV" dim={!on(`${channel}_level`)} />
-              <Legend cx={x(66 + b) + 74} y={FRONT + 34} text="+4 dBu" dim={on(`${channel}_level`)} />
-              <Legend cx={x(66 + b) + 26} y={FRONT + 58} text={`${channel.toUpperCase()} In/out level`} />
-              <g data-param={`${channel}_sidechain`}>
-                <Jack
-                  cx={x(150 + b)} cy={FRONT + 30} label={find(`${channel}_sidechain`).label} patched={on(`${channel}_sidechain`)}
-                  detail={on(`${channel}_sidechain`) ? 'plug in, detector and gate hear the key' : 'no plug, detector and gate hear the input'}
-                  onClick={() => set(`${channel}_sidechain`, on(`${channel}_sidechain`) ? 0 : 1)}
-                />
-              </g>
-              <Legend cx={x(150 + b)} y={FRONT + 58} text={`${channel.toUpperCase()} Side chain`} />
-            </React.Fragment>
-          );
-        })}
-
-        <Legend cx={x(248.4)} y={49} text="Stereo" dim={!linked} />
-        <Legend cx={x(248.4)} y={62} text="link" dim={!linked} />
-        <PlateSwitch {...control('link')} names={A3630_LINK} x={x(248.4) - 18} y={66} width={36} height={24}><Cap cx={x(248.4)} cy={78} pressed={linked} /></PlateSwitch>
-        <Legend cx={x(248.4)} y={103} text="Dual" dim={linked} />
-        <Legend cx={x(248.4)} y={116} text="mono" dim={linked} />
-
-        <PlateSwitch {...control('power')} names={A3630_POWER} x={x(34.8) - 16} y={60} width={32} height={60}>
-          <RealRocker x={x(34.8) - 9} y={67} width={18} height={46} on={on('power')} color="#101012" />
-        </PlateSwitch>
-      </ModulePanel>
+    <>
+      <div className={PLATE_HOST} {...PLATE_PRINT}>
+        <ModulePanel bare width={WIDTH} height={FRONT + REAR} title="Alesis 3630">
+          <Front />
+          <Lamps effectId={effectId} />
+          {A3630_CHANNELS.map((channel) => {
+            const b = channel === 'b' ? CHANNEL_B : 0;
+            return (
+              <React.Fragment key={channel}>
+                {/* linked, channel A sets both: B's own do nothing, but for what its display shows */}
+                <g opacity={channel === 'b' && linked ? 0.5 : 1} data-channel={channel}>
+                  {A3630_KNOBS.map(({ name }) => (
+                    <PlateKnob key={name} {...control(`${channel}_${name}`)} route="a3630" text={(v) => a3630Text(name, v)} cx={x(KNOB_X[name] + b)} cy={KNOB_Y} radius={15} look={LOOK} />
+                  ))}
+                  {(['peak', 'knee', 'bypass'] as const).map((name) => pushSwitch(channel, name))}
+                </g>
+                {pushSwitch(channel, 'meter')}
+                <PlateSwitch {...control(`${channel}_level`)} names={names('level')} x={x(66 + b)} y={FRONT + 14} width={52} height={34}>
+                  <RealSlide x={x(66 + b) + 11} y={FRONT + 23} width={30} height={14} position={on(`${channel}_level`) ? 0 : 1} color="#6c6c72" />
+                </PlateSwitch>
+                <Legend cx={x(66 + b) - 26} y={FRONT + 34} text="-10 dBV" dim={!on(`${channel}_level`)} />
+                <Legend cx={x(66 + b) + 74} y={FRONT + 34} text="+4 dBu" dim={on(`${channel}_level`)} />
+                <Legend cx={x(66 + b) + 26} y={FRONT + 58} text={`${channel.toUpperCase()} In/out level`} />
+                <g data-param={`${channel}_sidechain`}>
+                  <Jack
+                    cx={x(150 + b)} cy={FRONT + 30} label={find(`${channel}_sidechain`).label} patched={on(`${channel}_sidechain`)}
+                    detail={on(`${channel}_sidechain`) ? 'plug in, detector and gate hear the key' : 'no plug, detector and gate hear the input'}
+                    onClick={() => set(`${channel}_sidechain`, on(`${channel}_sidechain`) ? 0 : 1)}
+                  />
+                </g>
+                <Legend cx={x(150 + b)} y={FRONT + 58} text={`${channel.toUpperCase()} Side chain`} />
+              </React.Fragment>
+            );
+          })}
+  
+          <Legend cx={x(248.4)} y={49} text="Stereo" dim={!linked} />
+          <Legend cx={x(248.4)} y={62} text="link" dim={!linked} />
+          <PlateSwitch {...control('link')} names={A3630_LINK} x={x(248.4) - 18} y={66} width={36} height={24}><Cap cx={x(248.4)} cy={78} pressed={linked} /></PlateSwitch>
+          <Legend cx={x(248.4)} y={103} text="Dual" dim={linked} />
+          <Legend cx={x(248.4)} y={116} text="mono" dim={linked} />
+  
+          <PlateSwitch {...control('power')} names={A3630_POWER} x={x(34.8) - 16} y={60} width={32} height={60}>
+            <RealRocker x={x(34.8) - 9} y={67} width={18} height={46} on={on('power')} color="#101012" />
+          </PlateSwitch>
+        </ModulePanel>
+      </div>
       <PlateState label="Power" name={A3630_POWER[on('power') ? 1 : 0]} on={on('power')} />
-    </div>
+    </>
   );
 };

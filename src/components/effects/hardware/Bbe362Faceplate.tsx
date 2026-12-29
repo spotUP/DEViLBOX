@@ -13,7 +13,7 @@ import { RealDefs, RealRocker, RealScrew, RealSurface } from '@components/instru
 import type { MutableParam } from '@constants/cloudsWarps';
 import { BBE362_FUNCTION, BBE362_PARAMS, BBE362_POWER, type Bbe362ParamKey } from '@engine/lemus/lemusEffects';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PLATE_HOST, PlateKnob, PlateLamp, PlateState, PlateSwitch, REACH, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateLamp, PlateState, PlateSwitch, REACH, plateKnob } from './lemusPlate';
 import { useBbe362Lamps } from './useBbe362Lamps';
 
 /** Units a millimetre */
@@ -128,36 +128,38 @@ export const Bbe362Faceplate: React.FC<Controls & { effectId: string }> = ({ get
   const size = (pushed ? 5 : 5.4) * S;
   const [bx, by] = [281.4 * S, 30.4 * S];
   return (
-    <div className={PLATE_HOST}>
-      <ModulePanel bare width={WIDTH} height={HEIGHT} title="BBE 362">
-        <Front />
-        <Lamps effectId={effectId} />
-        <PlateKnob {...knob('lo')} cx={145.8 * S} cy={23.2 * S} radius={6.25 * S} look={FLUTED} sweep={SWEEP} />
-        <PlateKnob {...knob('process')} cx={197.8 * S} cy={23.2 * S} radius={6.25 * S} look={FLUTED} sweep={SWEEP} />
-
-        <PlateSwitch {...control('function')} names={BBE362_FUNCTION} x={bx - 20} y={by - 22} width={40} height={42}>
-          <rect x={bx - 8.5} y={by - 8.5} width={17} height={17} rx={1.5} fill="#08080a" />
-          {/* out, the cap stands proud and throws a shadow; in, it is smaller and darker */}
-          {!pushed && <rect x={bx - size / 2 + 1.5} y={by - size / 2 + 2} width={size} height={size} rx={1} fill="#000" opacity={0.6} />}
-          <rect x={bx - size / 2} y={by - size / 2} width={size} height={size} rx={1} fill={BUTTON} />
-          <rect x={bx - size / 2} y={by - size / 2} width={size} height={size} rx={1} fill="url(#rp-sheen)" />
-          {pushed && <rect x={bx - size / 2} y={by - size / 2} width={size} height={size} rx={1} fill="#000" opacity={0.35} />}
-        </PlateSwitch>
-
-        <PlateSwitch {...control('power')} names={BBE362_POWER} x={423.6 * S - 28} y={13.6 * S} width={56} height={40}>
-          {/* the rocker lies on its side, On to the left */}
-          <g transform={`rotate(90 ${423.6 * S} ${21.6 * S})`}>
-            <RealRocker x={423.6 * S - 14} y={21.6 * S - 19} width={28} height={38} on={powered} color="#2a2b2e" />
-          </g>
-        </PlateSwitch>
-
-        <PlateKnob {...knob('input')} cx={145.8 * S} cy={FRONT + STRIP / 2} radius={12} look={PLAIN} />
-        <text x={155 * S} y={FRONT + 30} fontSize={PANEL_TEXT.label} fill={PRINT} fontWeight={500} style={{ pointerEvents: 'none' }}>Input</text>
-        {/* the side the rocker is at is printed bright, the other one dim */}
-        <g opacity={powered ? 1 : 0.35}><PanelLabel x={414.6 * S} y={34 * S} text="On" size="section" inverse /></g>
-        <g opacity={powered ? 0.35 : 1}><PanelLabel x={431 * S} y={34 * S} text="Off" size="section" inverse /></g>
-      </ModulePanel>
+    <>
+      <div className={PLATE_HOST} {...PLATE_PRINT}>
+        <ModulePanel bare width={WIDTH} height={HEIGHT} title="BBE 362">
+          <Front />
+          <Lamps effectId={effectId} />
+          <PlateKnob {...knob('lo')} cx={145.8 * S} cy={23.2 * S} radius={6.25 * S} look={FLUTED} sweep={SWEEP} />
+          <PlateKnob {...knob('process')} cx={197.8 * S} cy={23.2 * S} radius={6.25 * S} look={FLUTED} sweep={SWEEP} />
+  
+          <PlateSwitch {...control('function')} names={BBE362_FUNCTION} x={bx - 20} y={by - 22} width={40} height={42}>
+            <rect x={bx - 8.5} y={by - 8.5} width={17} height={17} rx={1.5} fill="#08080a" />
+            {/* out, the cap stands proud and throws a shadow; in, it is smaller and darker */}
+            {!pushed && <rect x={bx - size / 2 + 1.5} y={by - size / 2 + 2} width={size} height={size} rx={1} fill="#000" opacity={0.6} />}
+            <rect x={bx - size / 2} y={by - size / 2} width={size} height={size} rx={1} fill={BUTTON} />
+            <rect x={bx - size / 2} y={by - size / 2} width={size} height={size} rx={1} fill="url(#rp-sheen)" />
+            {pushed && <rect x={bx - size / 2} y={by - size / 2} width={size} height={size} rx={1} fill="#000" opacity={0.35} />}
+          </PlateSwitch>
+  
+          <PlateSwitch {...control('power')} names={BBE362_POWER} x={423.6 * S - 28} y={13.6 * S} width={56} height={40}>
+            {/* the rocker lies on its side, On to the left */}
+            <g transform={`rotate(90 ${423.6 * S} ${21.6 * S})`}>
+              <RealRocker x={423.6 * S - 14} y={21.6 * S - 19} width={28} height={38} on={powered} color="#2a2b2e" />
+            </g>
+          </PlateSwitch>
+  
+          <PlateKnob {...knob('input')} cx={145.8 * S} cy={FRONT + STRIP / 2} radius={12} look={PLAIN} />
+          <text x={155 * S} y={FRONT + 30} fontSize={PANEL_TEXT.label} fill={PRINT} fontWeight={500} style={{ pointerEvents: 'none' }}>Input</text>
+          {/* the side the rocker is at is printed bright, the other one dim */}
+          <g opacity={powered ? 1 : 0.35}><PanelLabel x={414.6 * S} y={34 * S} text="On" size="section" inverse /></g>
+          <g opacity={powered ? 0.35 : 1}><PanelLabel x={431 * S} y={34 * S} text="Off" size="section" inverse /></g>
+        </ModulePanel>
+      </div>
       <PlateState label="Power" name={BBE362_POWER[powered ? 1 : 0]} on={powered} />
-    </div>
+    </>
   );
 };

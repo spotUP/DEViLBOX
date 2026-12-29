@@ -12,7 +12,7 @@ import { RealDefs, RealSurface } from '@components/instruments/hardware/realPart
 import type { MutableParam } from '@constants/cloudsWarps';
 import { RAT_ON, RAT_PARAMS, type RatParamKey } from '@engine/lemus/lemusEffects';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PLATE_HOST, PlateKnob, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
 
 const S = 4.4;
 const WIDTH = 93 * S;
@@ -83,30 +83,32 @@ export const LemusRatFaceplate: React.FC<Pick<FaceplateProps<RatParamKey>, 'get'
   const knob = (key: Exclude<RatParamKey, 'on'>) => ({ ...control(key), route: 'lemusRat', text: ratText[key] });
   const { x, y, r } = FOOT;
   return (
-    <div className={PLATE_HOST}>
-      <ModulePanel bare width={WIDTH} height={TOP + STRIP} title="ProCo RAT 1984">
-        <Top />
-        {KNOBS.map(([key, cx, cy]) => <PlateKnob key={key} {...knob(key)} cx={cx * S} cy={cy * S} radius={9.02 * S} look={KNURLED} />)}
-
-        <PlateSwitch {...control('on')} names={RAT_ON} x={x - r - 4} y={y - r - 4} width={2 * r + 8} height={2 * r + 8} round>
-          {/* nut, groove, bushing and the plunger; a press darkens it */}
-          <circle cx={x + 3} cy={y + 5} r={r * 1.15} fill="url(#rp-shadow)" />
-          <circle cx={x} cy={y} r={r} fill="url(#rp-metal)" />
-          {Array.from({ length: 60 }, (_, i) => (
-            <line key={i} x1={x} x2={x} y1={y - r} y2={y - r * 0.94} stroke="#000" strokeOpacity={0.45} transform={`rotate(${i * 6} ${x} ${y})`} />
-          ))}
-          <circle cx={x} cy={y} r={r * 0.77} fill="#3f3c39" />
-          <circle cx={x} cy={y} r={r * 0.71} fill="url(#rp-metal)" />
-          <circle cx={x} cy={y} r={r * 0.63} fill="#8d8a86" />
-          <circle cx={x} cy={y} r={r * 0.63} fill="url(#rp-sheen)" />
-          <circle cx={x} cy={y} r={r * 0.63} fill="#000" className="opacity-0 group-active:opacity-25" />
-        </PlateSwitch>
-        <PanelLabel x={x + 19 * S} y={y + 4} text={RAT_ON[get('on') > 0.5 ? 1 : 0]} inverse />
-
-        <PlateKnob {...knob('input')} cx={36} cy={TOP + STRIP / 2 - 6} radius={13} look={PLAIN} />
-        <PanelLabel x={36} y={TOP + STRIP - 8} text="Input" inverse />
-      </ModulePanel>
+    <>
+      <div className={PLATE_HOST} {...PLATE_PRINT}>
+        <ModulePanel bare width={WIDTH} height={TOP + STRIP} title="ProCo RAT 1984">
+          <Top />
+          {KNOBS.map(([key, cx, cy]) => <PlateKnob key={key} {...knob(key)} cx={cx * S} cy={cy * S} radius={9.02 * S} look={KNURLED} />)}
+  
+          <PlateSwitch {...control('on')} names={RAT_ON} x={x - r - 4} y={y - r - 4} width={2 * r + 8} height={2 * r + 8} round>
+            {/* nut, groove, bushing and the plunger; a press darkens it */}
+            <circle cx={x + 3} cy={y + 5} r={r * 1.15} fill="url(#rp-shadow)" />
+            <circle cx={x} cy={y} r={r} fill="url(#rp-metal)" />
+            {Array.from({ length: 60 }, (_, i) => (
+              <line key={i} x1={x} x2={x} y1={y - r} y2={y - r * 0.94} stroke="#000" strokeOpacity={0.45} transform={`rotate(${i * 6} ${x} ${y})`} />
+            ))}
+            <circle cx={x} cy={y} r={r * 0.77} fill="#3f3c39" />
+            <circle cx={x} cy={y} r={r * 0.71} fill="url(#rp-metal)" />
+            <circle cx={x} cy={y} r={r * 0.63} fill="#8d8a86" />
+            <circle cx={x} cy={y} r={r * 0.63} fill="url(#rp-sheen)" />
+            <circle cx={x} cy={y} r={r * 0.63} fill="#000" className="opacity-0 group-active:opacity-25" />
+          </PlateSwitch>
+          <PanelLabel x={x + 19 * S} y={y + 4} text={RAT_ON[get('on') > 0.5 ? 1 : 0]} inverse />
+  
+          <PlateKnob {...knob('input')} cx={36} cy={TOP + STRIP / 2 - 6} radius={13} look={PLAIN} />
+          <PanelLabel x={36} y={TOP + STRIP - 8} text="Input" inverse />
+        </ModulePanel>
+      </div>
       <PlateState label="Effect" name={RAT_ON[get('on') > 0.5 ? 1 : 0]} on={get('on') > 0.5} />
-    </div>
+    </>
   );
 };

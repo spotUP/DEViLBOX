@@ -17,6 +17,17 @@ import { fromNormalized, type MutableParam } from '@constants/cloudsWarps';
 // eslint-disable-next-line react-refresh/only-export-components
 export const PLATE_HOST = `${MODULE_PANEL_HOST} w-full min-w-0 [&>svg]:mx-auto [&>svg]:!min-w-0`;
 
+/**
+ * Spread on the PLATE_HOST element: the front is a drawn picture, so in the bitmap font looks its print keeps its own
+ * sizes and a plain face (as the Devil Fish and Up Rough Ting fronts). Pinned to the 8 px cell face, the print of a
+ * rack front shrank to 4 px and, at its own size, ran into itself.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const PLATE_PRINT = {
+  'data-drawn-picture': true,
+  style: { '--theme-font-sans': 'Inter', textTransform: 'none' } as React.CSSProperties,
+} as const;
+
 /** What a switch of the front is at, in the app's own type: readable however small the front is drawn. */
 export const PlateState: React.FC<{ label: string; name: string; on: boolean }> = ({ label, name, on }) => (
   <p className="mt-1 text-center text-[11px] text-text-secondary" data-plate-state={label}>

@@ -653,7 +653,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
       animation="scale"
       closeOnEnter={false}
       closeOnEscape={!showSaveDialog && !list}
-      className="max-w-[1400px] max-h-[90vh] rounded-xl overflow-hidden"
+      className="max-w-[1640px] max-h-[90vh] rounded-xl overflow-hidden"
     >
         <ModalHeader
           title="Effects"
@@ -677,16 +677,20 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
           {listOverlay}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-hidden flex">
+        {/* Desktop under 2xl: the browser sits under the chain in one side column, so the chosen effect keeps the
+            width a drawn rack front needs (about 960 px for print that reads); from 2xl on it has a column of its own. */}
+        <div className={`flex-1 min-h-0 overflow-hidden grid ${browserColumn
+          ? 'grid-cols-[300px_minmax(0,1fr)] grid-rows-[minmax(0,2fr)_minmax(0,3fr)] 2xl:grid-cols-[300px_minmax(0,1fr)_260px] 2xl:grid-rows-[minmax(0,1fr)]'
+          : 'grid-cols-[300px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]'}`}>
           {/* The chain */}
-          <div className={`w-[300px] xl:w-[360px] shrink-0 border-r border-dark-border flex flex-col min-h-0`}>
+          <div className="col-start-1 row-start-1 border-r border-dark-border flex flex-col min-h-0" data-testid="fx-chain-column">
             {chainHead}
             {addButton}
             <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-2" data-testid="fx-chain-scroll">{chainList}</div>
           </div>
 
           {/* The chosen effect; on a tablet the browser while one is added */}
-          <div className="flex-1 min-w-0 flex flex-col min-h-0">
+          <div className={`col-start-2 row-start-1 min-w-0 flex flex-col min-h-0 ${browserColumn ? 'row-span-2 2xl:row-span-1' : ''}`} data-testid="fx-effect-column">
             {adding ? (
               <EffectBrowser onSelect={handleAddEffect} />
             ) : editingEffect ? (
@@ -711,7 +715,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
 
           {/* Desktop: the effect browser, always mounted, so its search and category outlive every add */}
           {browserColumn && (
-            <div className="w-[280px] shrink-0 border-l border-dark-border flex flex-col min-h-0" data-testid="fx-browser-column">
+            <div className="col-start-1 row-start-2 2xl:col-start-3 2xl:row-start-1 border-t border-r 2xl:border-t-0 2xl:border-r-0 2xl:border-l border-dark-border flex flex-col min-h-0" data-testid="fx-browser-column">
               <EffectBrowser onSelect={handleAddEffect} blocked={fullText} />
             </div>
           )}
