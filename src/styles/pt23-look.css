@@ -184,18 +184,16 @@
   color: var(--color-cell-instrument);
 }
 
-/* Selected sample: the pattern editor's outline cursor on the pattern black, not the grey edit-row fill (owner 2026-12-14). */
-[data-format-treatments~="panelBevel"] .instrument-list-item.bg-ft2-cursor {
-  box-shadow: inset 0 0 0 2px var(--color-tracker-row-cursor);
+/* Selected line of both side lists, one rule (owner 2026-12-29, replaces the sample list's outline of 2026-12-14):
+ * the pattern edit-row bar and a text that reads on it (--ft-row-sel pair of formatTheme.listSelection, as in card-look.css),
+ * else the edit row and the value text. Steady: no outline, no fade. */
+[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) {
+  background-color: var(--ft-row-sel, var(--color-tracker-row-current));
 }
 
-[data-format-treatments~="panelBevel"] [data-order-list] [data-current] {
-  background-color: var(--color-tracker-row-current);
-}
-
-[data-format-treatments~="panelBevel"] [data-order-list] [data-current],
-[data-format-treatments~="panelBevel"] [data-order-list] [data-current] :is(div, span) {
-  color: var(--ft-value-text, var(--color-text));
+[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
+[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) :is(div, span, svg) {
+  color: var(--ft-row-sel-text, var(--ft-value-text, var(--color-text)));
 }
 
 /* Chips in the sample list: flat, a grey darker than the panel, label text on every row. */
