@@ -83,6 +83,7 @@ Sources read: machines/sh101/plugin/PluginProcessor.cpp and .h, core/machine.*, 
 - 19 sliders, 3 knobs, 2 rotary and 6 slide switches, 7 buttons with LEDs, 32 keys, the bender lever (sideways: `bender`, forward: `mod_push`), Power at the rear, 11 jacks.
 - `mod_push` is on or off: the grip has a switch.
 - Buttons: 1 while pressed, 0 after; the engine keeps a short press long enough for the firmware. Two at once are needed (Hold with a key, Key Transpose with a key), so a press must be able to stay.
+- The 32 keys are notes 53 (F3) to 84 (C6) in both modes: send them as notes (`usePluginKeys`); with the ROM the engine presses the unit's own keys with them.
 - Without the ROM: keys play, the seven buttons are marked, the sentence and the button "Load CPU ROM" stay in sight (`SH101.rom.missing`, `showRomDialogForInstrument`).
 
 ## Measured (shipped wasm, Emscripten 5.0.0)

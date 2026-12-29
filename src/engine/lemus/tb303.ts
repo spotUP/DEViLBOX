@@ -11,6 +11,8 @@ const choice = (key: string, name: string, section: string, def: number, choices
   ({ key, name, section, min: 0, max: choices.length - 1, def, choices });
 const button = (key: string, name: string): LemusParam =>
   ({ key: `key_${key}`, name, section: 'Panel Keys', min: 0, max: 1, def: 0, choices: OFF_ON, needsRom: true, button: true });
+/** A note key: C2 to C3 without the ROM, as the unit plays them with Transpose off */
+const noteKey = (key: string, name: string, note: number): LemusParam => ({ ...button(key, name), note });
 
 const TB303_PARAMS: readonly LemusParam[] = [
   { ...knob('tuning', 'Tuning', 'Voice', 0, 104), min: -5, max: 5 },
@@ -34,19 +36,19 @@ const TB303_PARAMS: readonly LemusParam[] = [
   { ...choice('track', 'Track / Pattern Group', 'Sequencer', 0, ['1 (I)', '2 (I)', '3 (II)', '4 (II)', '5 (III)', '6 (III)', '7 (IV)']), needsRom: true },
   { ...choice('run', 'Run', 'Sequencer', 0, OFF_ON), needsRom: true },
   { ...choice('sync', 'Sync to Song', 'Sequencer', 0, OFF_ON), needsRom: true },
-  button('c', 'Key C'),
-  button('cs', 'Key C#'),
-  button('d', 'Key D'),
-  button('ds', 'Key D#'),
-  button('e', 'Key E'),
-  button('f', 'Key F'),
-  button('fs', 'Key F#'),
-  button('g', 'Key G'),
-  button('gs', 'Key G#'),
-  button('a', 'Key A'),
-  button('as', 'Key A#'),
-  button('b', 'Key B'),
-  button('c2', 'Key C High'),
+  noteKey('c', 'Key C', 36),
+  noteKey('cs', 'Key C#', 37),
+  noteKey('d', 'Key D', 38),
+  noteKey('ds', 'Key D#', 39),
+  noteKey('e', 'Key E', 40),
+  noteKey('f', 'Key F', 41),
+  noteKey('fs', 'Key F#', 42),
+  noteKey('g', 'Key G', 43),
+  noteKey('gs', 'Key G#', 44),
+  noteKey('a', 'Key A', 45),
+  noteKey('as', 'Key A#', 46),
+  noteKey('b', 'Key B', 47),
+  noteKey('c2', 'Key C High', 48),
   button('down', 'Transpose Down'),
   button('up', 'Transpose Up'),
   button('accent', 'Accent Key'),
@@ -80,7 +82,7 @@ export const TB303: LemusMachine = {
   ownLamps: ['Gate'],
   rom: {
     file: 'd650c-133.ic8', size: 2048, sha1: '7a4236b2bc9a5cd4c80c63ca1a193e03becfcb4c',
-    missing: 'The TB-303 plays in full without a ROM: every note, accent, slide and knob, from the pattern editor and the keyboard. Its own sequencer, tempo and panel keys are a program in its CPU, which is not included. Load your own dump of it to use them.',
+    missing: 'The TB-303 plays in full without a ROM: every note, accent, slide and knob, from the pattern editor and the keyboard. The note keys of its panel play it. Its own sequencer, its tempo and what the panel keys do in it are a program in its CPU, which is not included. Load your own dump of it to use them.',
   },
   presets: [
     // Our own, all as loud as Default on one bass line: lemusRomMachines.test.ts
