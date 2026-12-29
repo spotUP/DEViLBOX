@@ -12,7 +12,7 @@ export interface PartSpec {
   /** A factory preset as "synthType/name". No two songs share a figure. */
   sound: string;
   /** Laid over the preset one level deep, for example { "raffo": { "attack": 0 } }. */
-  settings?: Record<string, Record<string, number>>;
+  settings?: Record<string, Record<string, number | Record<string, number>>>;
   /** Instrument volume in dB, set from the measured level against the 303 (howto: "Levels"). */
   volume: number;
   /** 16, 32 or 64 steps. A digit is a chord tone (0 root, 1 third, 2 fifth, 3 root an octave up ...), x the chord, = holds, - rests. */
@@ -122,7 +122,7 @@ export function writtenRows(voice: string | undefined, p: number, instrument: nu
 export function partInstrument(part: PartSpec, id: number): InstrumentConfig {
   const preset = FACTORY_PRESETS.find((p) => `${p.synthType}/${p.name}` === part.sound);
   if (!preset) throw new Error(`no factory preset "${part.sound}"`);
-  const own = structuredClone(preset) as unknown as Record<string, Record<string, number>>;
+  const own = structuredClone(preset) as unknown as Record<string, Record<string, number | Record<string, number>>>;
   for (const [key, values] of Object.entries(part.settings ?? {})) own[key] = { ...own[key], ...values };
   // The preset's own effects stay out: they are set for playing it alone.
   return { ...own, id, volume: part.volume, effects: part.effect ? [{ ...EFFECTS[part.effect], id: `${EFFECTS[part.effect].id}-${id}` }] : [] } as unknown as InstrumentConfig;
