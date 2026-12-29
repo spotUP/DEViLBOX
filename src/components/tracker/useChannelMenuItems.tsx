@@ -291,6 +291,19 @@ export function useChannelMenuItems(
         icon: <Columns size={14} />,
         submenu: effectColumnChoices(channelIndex, channel, maxEffectCols),
       }] : []),
+      // Amiga Hybrid: the knob column as one bar per row and knob, or as the S and Z codes for exact typing.
+      ...(channel?.channelMeta?.effectNotation === 'named' ? [{
+        id: 'knob-column',
+        label: 'Knob Column',
+        icon: <Columns size={14} />,
+        submenu: [false, true].map((codes) => ({
+          id: `knob-column-${codes ? 'codes' : 'bars'}`,
+          label: codes ? 'Codes' : 'Bars',
+          radio: true,
+          checked: useUIStore.getState().showKnobCodes === codes,
+          onClick: () => { if (useUIStore.getState().showKnobCodes !== codes) useUIStore.getState().toggleKnobCodes(); },
+        })),
+      }] : []),
       ...(!isFormatMode && channelCount < MAX_CHANNELS ? [{
         id: 'add-channel',
         label: 'Add Channel',

@@ -19,7 +19,7 @@ vi.mock('../glyph-atlas', async (importOriginal) => {
 
 import { TrackerGLRenderer } from '../TrackerGLRenderer';
 import { TrackerCanvas2DRenderer } from '../TrackerCanvas2DRenderer';
-import { LANE_EDGE_ALPHA, LANE_FILL_ALPHA, LANE_HAIRLINE_ALPHA, LANE_STRIPE_W, laneCellRects } from '../laneRects';
+import { LANE_OTHER_ALPHA, LANE_STRIPE_W, laneBarRect, laneCellRects } from '../laneRects';
 import { buildLanesSnapshot } from '@/lib/automation/laneSnapshot';
 import { laneColor } from '@/lib/automation/laneColors';
 import { parseColor } from '../glyph-atlas';
@@ -152,25 +152,31 @@ describe('lane rectangles of one cell of the song lane', () => {
     return out;
   };
 
-  it('uses the channel width as the value scale: a higher value reaches further right', () => {
-    const fill = (row: number) => cell(ch, row).find((r) => r.parameter === 'tb303.cutoff' && r.alpha === LANE_FILL_ALPHA)!;
-    expect(fill(60).w).toBeGreaterThan(fill(2).w + CH_W / 2);
+  const of = (row: number, parameter: string) => cell(ch, row).filter((r) => r.parameter === parameter);
+
+  it('uses the column width as the value scale: a higher value is a longer bar', () => {
+    expect(of(60, 'tb303.cutoff')[0].w).toBeGreaterThan(of(2, 'tb303.cutoff')[0].w + CH_W / 2);
     for (const r of [...cell(ch, 2), ...cell(ch, 60)]) {
       expect(r.x).toBeGreaterThanOrEqual(100);
       expect(r.x + r.w).toBeLessThanOrEqual(100 + CH_W);
     }
   });
 
-  it('draws the chosen lane as fill plus edge and another lane as a thin line only', () => {
+  it('draws one bar per lane on a row, the bar of laneBarRect, the chosen lane last and the others paler', () => {
     const rects = cell(ch, 30);
-    expect(new Set(rects.filter((r) => r.parameter === 'tb303.cutoff').map((r) => r.alpha))).toEqual(new Set([LANE_FILL_ALPHA, LANE_EDGE_ALPHA]));
-    expect(new Set(rects.filter((r) => r.parameter === 'tb303.decay').map((r) => r.alpha))).toEqual(new Set([LANE_HAIRLINE_ALPHA]));
-    expect(rects.length).toBeLessThanOrEqual(12);
+    expect(rects.map((r) => r.parameter)).toEqual([...ch.others.map((l) => l.parameter), 'tb303.cutoff']);
+    expect(ch.others.map((l) => l.parameter)).toContain('tb303.decay');
+    const { bars, kinds } = ch.chosen!;
+    const want = laneBarRect(bars![30], kinds![30], CH_W, 24);
+    expect(of(30, 'tb303.cutoff')[0]).toMatchObject({ x: 100 + want.x, w: want.w, alpha: want.alpha });
+    const other = ch.others.find((l) => l.parameter === 'tb303.decay')!;
+    expect(of(30, 'tb303.decay')[0].alpha).toBeCloseTo(laneBarRect(other.bars![30], other.kinds![30], CH_W, 24).alpha * LANE_OTHER_ALPHA, 6);
   });
 
-  it('spends two rectangles on a row the chosen lane does not move across', () => {
-    const flat = songOf([curve(0, 'tb303.cutoff', [[0, 0.5], [8, 0.5], [16, 1]])]);
-    expect(cell(flat, 3)).toHaveLength(2);
+  it('shows only the edited lane while one is edited, and the lane under the pointer at full strength', () => {
+    expect(cell({ ...ch, dimText: true }, 30).map((r) => r.parameter)).toEqual(['tb303.cutoff']);
+    expect(of(30, 'tb303.decay').length).toBe(1);
+    expect(cell({ ...ch, strong: 'tb303.decay' }, 30)[0].alpha).toBe(1);
   });
 });
 

@@ -163,6 +163,26 @@ describe('Amiga Hybrid knob lane', () => {
     expect(written[9]).toMatchObject({ ...other, effTyp7: SET, eff7: LEVEL });
   });
 
+  it('a stroke over rows inside a run of Slides leaves every row after it at the value it had', () => {
+    // awake.hyb track 1 Cutoff, owner test 2026-12-29: a drag on rows 10 to 16 left the Slides after it running on from the
+    // drawn value (rows 17 to 61 played up to 255) and set the old value back only on row 62, the first row without a point.
+    const at: Record<number, Partial<TrackerCell>> = {};
+    for (let row = 1; row < 62; row++) if (row % 3) at[row] = { effTyp: SLIDE, eff: LEVEL, eff2: 1 };
+    const cells = track(at), knob = knobOf(cells, 6);
+    const before = hybridKnobTicks(cells, knob).map((row) => row.at(-1));
+    const lane = laneFromCells(cells, knob);
+    const stroke = [38, 70, 102, 134, 166, 198, 230];
+    const painted = { ...lane, points: [...lane.points.filter((p) => p.row < 10 || p.row >= 17), ...stroke.map((byte, i) => ({ row: 10 + i, value: byte / 255 }))] };
+    const { written, ticks } = through(painted, cells, 6);
+    const after = ticks.map((row) => row.at(-1));
+    expect(after.slice(10, 17)).toEqual(stroke);
+    expect(after.slice(0, 10)).toEqual(before.slice(0, 10));
+    expect(after.slice(17)).toEqual(before.slice(17));
+    // The stroke, and the one row after it that brings the knob back; no Set further down.
+    expect(written.flatMap((c, row) => (JSON.stringify(c) === JSON.stringify(cells[row]) ? [] : [row]))).toEqual([10, 11, 12, 13, 14, 15, 16, 17]);
+    expect(written[17]).toMatchObject({ effTyp: SET, eff: LEVEL, eff2: before[17] });
+  });
+
   it('gives any cells back as they were', () => {
     let seed = 7;
     const random = (n: number): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 65521 % n;

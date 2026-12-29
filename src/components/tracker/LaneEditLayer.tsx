@@ -3,20 +3,19 @@
  * by the pattern grid renderers (engine/renderer/laneRects.ts); here are only
  *  - LaneEditLayer: the one open lane (useAutomationStore.editingLane). A channel's lane opens to
  *    a wider lane of bars over what is to its right, with Paint, Ramp and Erase; the song lane is
- *    its curve with point handles, on the renderer's value scale (the column inside LANE_INSET), and
+ *    the same bars on its own column, and
  *  - LaneHoverTag: the name and value tag at the pointer over a stripe; a press on a stripe opens it.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAutomationStore, useTrackerStore } from '@stores';
-import { LANE_INSET, LANE_OPEN_W, LANE_STRIPE_W, laneBarRect } from '@engine/renderer/laneRects';
+import { LANE_OPEN_W, LANE_STRIPE_W, laneBarRect } from '@engine/renderer/laneRects';
 import { laneBarData, stripeParameters } from '@/lib/automation/laneBars';
 import { getAutomatableParamsForChannel } from '@hooks/useChannelAutomationParams';
 import { channelLaneInfo } from '@/lib/automation/laneSnapshot';
 import { laneColor } from '@/lib/automation/laneColors';
 import { laneLabel, laneValueText } from '@/lib/automation/laneNames';
+import type { MenuItemType } from '@components/common/ContextMenu';
 import { useLaneEditing, type LaneTool } from './useLaneEditing';
-
-const HANDLE = 5;
 
 export interface LaneEditLayerProps {
   patternId: string;
@@ -40,22 +39,48 @@ export function openLaneBox(channelWidth: number, stripes: number, index: number
   return { left: channelWidth - (stripes - index) * LANE_STRIPE_W * scale, width: Math.round(LANE_OPEN_W * scale) };
 }
 
+/** Width the bars are laid out in when the lane stretches over its box (`width` not given): places are then percent of the box. */
+const STRETCH_W = 1000;
+
+/** The bars of a lane as DOM, one per row, rows down: the open lane, the channel focus view and the macro lanes draw these. */
+export const LaneBars: React.FC<{
+  data: { bars: Float32Array; kinds: Uint8Array };
+  rowHeight: number;
+  color: string;
+  /** Width of the lane in pixels; without it the bars stretch over the box. */
+  width?: number;
+  /** Shift of the bars in pixels (the open lane's border). */
+  offset?: number;
+}> = ({ data, rowHeight, color, width, offset = 0 }) => (
+  <>
+    {Array.from(data.bars, (value, row) => {
+      const b = laneBarRect(value, data.kinds[row], width ?? STRETCH_W, rowHeight);
+      const across = width === undefined ? { left: `${b.x / (STRETCH_W / 100)}%`, width: `${b.w / (STRETCH_W / 100)}%` } : { left: b.x + offset, width: b.w };
+      return <div key={row} data-lane-bar={data.kinds[row]} style={{ position: 'absolute', pointerEvents: 'none', ...across, top: row * rowHeight + b.y, height: b.h, backgroundColor: color, opacity: b.alpha }} />;
+    })}
+  </>
+);
+
+/** The tool of a lane of bars: Paint unless the lane menu says otherwise; Shift draws a ramp and Alt erases with any tool. */
+export function useLaneTool(): { toolFor: (e: { shiftKey: boolean; altKey: boolean }) => LaneTool; menuStart: MenuItemType[] } {
+  const [tool, setTool] = useState<LaneTool>('paint');
+  const menuStart = useMemo<MenuItemType[]>(() => [
+    { id: 'tool', label: 'Tool', submenu: TOOLS.map((t) => ({ id: `tool-${t.id}`, label: t.label, radio: true, checked: t.id === tool, onClick: () => setTool(t.id) })) },
+    { type: 'divider' as const },
+  ], [tool]);
+  return { toolFor: (e) => (e.shiftKey ? 'ramp' : e.altKey ? 'erase' : tool), menuStart };
+}
+
 // shortcut: rows are placed at one height; a column with rows of unequal height (rowTops) has no lanes yet.
 export const LaneEditLayer: React.FC<LaneEditLayerProps> = ({ patternId, patternLength, rowHeight, channelIndex, parameter, left, width }) => {
   const curve = useAutomationStore((s) => s.curves.find((c) => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === parameter));
   const containerRef = useRef<HTMLDivElement>(null);
-  // A channel's lane is edited as bars, one per row; the song lane keeps its curve and point handles.
-  const bars = channelIndex >= 0;
-  // Paint unless the menu says otherwise; Shift draws a ramp and Alt erases with any tool.
-  const [tool, setTool] = useState<LaneTool>('paint');
-  const menuStart = useMemo(() => (bars ? [
-    { id: 'tool', label: 'Tool', submenu: TOOLS.map((t) => ({ id: `tool-${t.id}`, label: t.label, radio: true, checked: t.id === tool, onClick: () => setTool(t.id) })) },
-    { type: 'divider' as const },
-  ] : undefined), [bars, tool]);
-  const { beginDraw, removePointAt, openMenu, menuElement } = useLaneEditing({ containerRef, rowHeight, patternLength, menuStart });
-  const span = bars ? width - 2 : width - 2 * LANE_INSET - 1;
-  const gone = !curve || span <= 0;
-  const data = useMemo(() => (bars && curve ? laneBarData(curve.points, curve.mode, patternLength) : null), [bars, curve, patternLength]);
+  // A channel's lane lies over its neighbours and closes on a press outside; the song lane has its own column and stays open.
+  const overlay = channelIndex >= 0;
+  const { toolFor, menuStart } = useLaneTool();
+  const { beginDraw, openMenu, menuElement } = useLaneEditing({ containerRef, rowHeight, patternLength, menuStart });
+  const gone = !curve || width <= 2;
+  const data = useMemo(() => (curve ? laneBarData(curve.points, curve.mode, patternLength) : null), [curve, patternLength]);
   const menuOpen = menuElement !== null;
 
   useEffect(() => {
@@ -70,59 +95,28 @@ export const LaneEditLayer: React.FC<LaneEditLayerProps> = ({ patternId, pattern
     // A press outside the open lane closes it. A press on another stripe changes lane (LaneHoverTag stops that press before it gets here).
     const onPress = (e: PointerEvent) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (!bars || menuOpen || target?.closest('[data-lane-edit], [data-lane-readout]')) return;
+      if (!overlay || menuOpen || target?.closest('[data-lane-edit], [data-lane-readout]')) return;
       end();
     };
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onPress);
     return () => { document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', onPress); };
-  }, [gone, bars, menuOpen]);
+  }, [gone, overlay, menuOpen]);
 
-  if (gone) return null;
+  if (gone || !data) return null;
   const color = laneColor(parameter);
-  if (data) {
-    return (
-      <div
-        ref={containerRef}
-        data-automation-lane
-        data-lane-edit={parameter}
-        className="bg-dark-bgTertiary border-l border-r border-dark-borderLight"
-        style={{ position: 'absolute', boxSizing: 'border-box', left, top: 0, width, height: patternLength * rowHeight, cursor: 'crosshair', pointerEvents: 'auto', touchAction: 'none' }}
-        // laneValueAt maps x in [1, width - 1] to 0..1, the span the bars are drawn in.
-        onPointerDown={(e) => beginDraw(e, curve, 0, 0, width, e.shiftKey ? 'ramp' : e.altKey ? 'erase' : tool)}
-        onContextMenu={(e) => openMenu(e, curve.id)}
-      >
-        {Array.from(data.bars, (value, row) => {
-          const b = laneBarRect(value, data.kinds[row], width, rowHeight);
-          return <div key={row} data-lane-bar={data.kinds[row]} style={{ position: 'absolute', pointerEvents: 'none', left: b.x - 1, top: row * rowHeight + b.y, width: b.w, height: b.h, backgroundColor: color, opacity: b.alpha }} />;
-        })}
-        {menuElement}
-      </div>
-    );
-  }
   return (
     <div
       ref={containerRef}
       data-automation-lane
       data-lane-edit={parameter}
-      style={{ position: 'absolute', left, top: 0, width, height: patternLength * rowHeight, cursor: 'crosshair', pointerEvents: 'auto', touchAction: 'none' }}
-      // laneValueAt maps x in [laneLeft + 1, laneLeft + laneWidth - 1] to 0..1: the renderer's LANE_INSET .. LANE_INSET + span.
-      onPointerDown={(e) => beginDraw(e, curve, LANE_INSET - 1, 0, span + 2)}
-      onDoubleClick={(e) => removePointAt(e, curve, 0)}
+      className="bg-dark-bgTertiary border-l border-r border-dark-borderLight"
+      style={{ position: 'absolute', boxSizing: 'border-box', left, top: 0, width, height: patternLength * rowHeight, cursor: 'crosshair', pointerEvents: 'auto', touchAction: 'none' }}
+      // laneValueAt maps x in [1, width - 1] to 0..1, the span the bars are drawn in.
+      onPointerDown={(e) => beginDraw(e, curve, 0, 0, width, toolFor(e))}
       onContextMenu={(e) => openMenu(e, curve.id)}
     >
-      {curve.points.map((p) => (
-        <div
-          key={p.row}
-          data-lane-handle
-          style={{
-            position: 'absolute', pointerEvents: 'none', width: HANDLE, height: HANDLE, backgroundColor: color,
-            left: LANE_INSET + p.value * span - (HANDLE - 1) / 2,
-            // A row's value sits at the middle of its cell (lanePath.ts sampleLane).
-            top: (p.row + 0.5) * rowHeight - HANDLE / 2,
-          }}
-        />
-      ))}
+      <LaneBars data={data} rowHeight={rowHeight} color={color} width={width} offset={-1} />
       {menuElement}
     </div>
   );
@@ -133,13 +127,19 @@ export const LaneEditLayer: React.FC<LaneEditLayerProps> = ({ patternId, pattern
  * its parameter, its value on `row` (null = no points in this pattern) and whether this pattern has that lane at all.
  */
 export function laneAtPointer(
-  patternId: string, patternLength: number, channelIndex: number, row: number, x: number, channelWidth: number, scale = 1,
+  patternId: string, patternLength: number, channelIndex: number, row: number, x: number, channelWidth: number, scale = 1, knobBars = false,
 ): { parameter: string; value: number | null; curve: boolean } | null {
-  const a = useAutomationStore.getState();
-  const parameters = stripeParameters(a.curves, channelIndex);
+  // With the knob column as bar columns, the lanes that are a view of cells are no stripes.
+  const parameters = stripeParameters(useAutomationStore.getState().curves, channelIndex, knobBars ? false : undefined);
   const index = Math.floor((x - (channelWidth - parameters.length * LANE_STRIPE_W * scale)) / (LANE_STRIPE_W * scale));
   const parameter = parameters[index];
   if (index < 0 || !parameter) return null;
+  return laneOnRow(patternId, patternLength, channelIndex, row, parameter);
+}
+
+/** A lane of a channel on `row`: its value there (null = no points in this pattern) and whether this pattern has that lane at all. */
+function laneOnRow(patternId: string, patternLength: number, channelIndex: number, row: number, parameter: string): { parameter: string; value: number | null; curve: boolean } {
+  const a = useAutomationStore.getState();
   const lane = channelLaneInfo(a.curves, a.channelLanes, patternId, channelIndex, patternLength).lanes.find((l) => l.parameter === parameter);
   return {
     parameter, value: lane && row >= 0 && row < lane.bars.length ? lane.bars[row] : null,
@@ -151,7 +151,11 @@ export interface LaneHoverTagProps {
   patternId: string;
   patternLength: number;
   /** Row and channel under a pointer (PatternEditorCanvas getCellFromCoords). */
-  cellAt: (clientX: number, clientY: number) => { rowIndex: number; channelIndex: number } | null;
+  cellAt: (clientX: number, clientY: number) => { rowIndex: number; channelIndex: number; knobBar?: number } | null;
+  /** Amiga Hybrid, bar view: the knob column holds one bar column per knob (`knobBar` of `cellAt`), and those lanes are no stripes. */
+  knobBars?: boolean;
+  /** What the bar of a knob reads on a row (namedKnobReading): the command of the row that moves it, else its value in the knob's own words. */
+  describe?: (channelIndex: number, row: number, parameter: string, value: number | null) => { name: string; value: string } | null;
   channelOffsets: number[];
   channelWidths: number[];
   /** Channels that hold stripes (laneRects.ts stripedChannel); the others have no lane to point at. */
@@ -192,8 +196,10 @@ export const LaneHoverTag: React.FC<LaneHoverTagProps> = (props) => {
       }
       const ch = cell.channelIndex;
       if (!p.striped(ch)) return null;
+      const knob = cell.knobBar === undefined ? undefined : stripeParameters(useAutomationStore.getState().curves, ch, true)[cell.knobBar];
+      if (knob) return { ch, ...laneOnRow(p.patternId, p.patternLength, ch, cell.rowIndex, knob), open: false, knob: true, row: cell.rowIndex };
       const lane = laneAtPointer(p.patternId, p.patternLength, ch, cell.rowIndex,
-        e.clientX - host.getBoundingClientRect().left + p.scrollLeft - (p.channelOffsets[ch] ?? 0), p.channelWidths[ch] ?? 0, p.scale);
+        e.clientX - host.getBoundingClientRect().left + p.scrollLeft - (p.channelOffsets[ch] ?? 0), p.channelWidths[ch] ?? 0, p.scale, p.knobBars);
       return lane && { ch, ...lane, open: false };
     };
     const move = (e: PointerEvent) => {
@@ -206,6 +212,9 @@ export const LaneHoverTag: React.FC<LaneHoverTagProps> = (props) => {
       if (hoverRef.current !== key) { hoverRef.current = key; propsRef.current.onHover({ channelIndex: lane.ch, parameter: lane.parameter }); }
       const t = useTrackerStore.getState();
       const name = getAutomatableParamsForChannel(lane.ch, t.currentPatternIndex).find((q) => q.key === lane.parameter)?.name ?? laneLabel(lane.parameter);
+      // A row with a command of this knob reads as the command does ("Slide Cutoff +1"); a held row reads the value in force ("Vowel O to U 9%").
+      const words = 'knob' in lane ? propsRef.current.describe?.(lane.ch, lane.row, lane.parameter, lane.value) : null;
+      if (words) return setTag({ x: e.clientX - rect.left + 12, y: e.clientY - rect.top + 14, text: `${words.name} ${words.value}` });
       setTag({ x: e.clientX - rect.left + 12, y: e.clientY - rect.top + 14, text: lane.value === null ? `${name}: ${lane.curve ? 'no points yet' : 'no lane in this pattern'}` : `${name} ${laneValueText(lane.value, lane.parameter)}` });
     };
     // A press on a closed stripe opens that lane and does nothing else: no cursor move, no selection.
@@ -213,9 +222,12 @@ export const LaneHoverTag: React.FC<LaneHoverTagProps> = (props) => {
       if (e.button !== 0) return;
       const lane = laneAt(e);
       if (!lane || lane.open) return;
-      e.stopPropagation();
-      e.preventDefault();
-      if (e.type === 'pointerdown' && lane.curve) useAutomationStore.getState().setEditingLane({ channelIndex: lane.ch, parameter: lane.parameter });
+      // A knob bar column is a column of the grid too: the press also puts the cursor in the knob column.
+      if (!('knob' in lane)) { e.stopPropagation(); e.preventDefault(); }
+      if (e.type !== 'pointerdown' || !lane.curve) return;
+      const open = () => useAutomationStore.getState().setEditingLane({ channelIndex: lane.ch, parameter: lane.parameter });
+      // The press on a knob bar goes on to the grid and the document: the lane opens after it, or its own "press outside" would close it at once.
+      if ('knob' in lane) setTimeout(open); else open();
     };
     host.addEventListener('pointerdown', press, true);
     host.addEventListener('mousedown', press, true);
@@ -242,5 +254,38 @@ export const LaneHoverTag: React.FC<LaneHoverTagProps> = (props) => {
         </div>
       )}
     </>
+  );
+};
+
+export interface KnobBarNamesProps {
+  /** Bar columns per channel of the pattern (0 = none). */
+  channels: number[];
+  /** Left edge of a channel's knob column inside the pattern container. */
+  leftOf: (channelIndex: number) => number;
+  columnWidth: number;
+  /** The names stay right of the row numbers. */
+  clipLeft: number;
+}
+
+/** The name of its knob above each bar column of the knob column, at the top of the pattern. */
+export const KnobBarNames: React.FC<KnobBarNamesProps> = ({ channels, leftOf, columnWidth, clipLeft }) => {
+  const curves = useAutomationStore((s) => s.curves);
+  const patternIndex = useTrackerStore((s) => s.currentPatternIndex);
+  return (
+    <div data-knob-bar-names className="absolute top-0 right-0 overflow-hidden pointer-events-none" style={{ left: clipLeft, height: 56, zIndex: 7 }}>
+      {channels.flatMap((count, ch) => (count === 0 ? [] : stripeParameters(curves, ch, true).map((parameter, i) => {
+        const name = getAutomatableParamsForChannel(ch, patternIndex).find((q) => q.key === parameter)?.name ?? laneLabel(parameter);
+        return (
+          <div
+            key={`${ch}/${parameter}`}
+            title={name}
+            className="absolute top-0 min-h-[24px] overflow-hidden border-b border-dark-border bg-dark-bgSecondary px-0.5 text-center text-[9px] leading-[10px] text-text-secondary [overflow-wrap:anywhere]"
+            style={{ left: leftOf(ch) + i * columnWidth - clipLeft, width: columnWidth - 2, borderTop: `2px solid ${laneColor(parameter)}` }}
+          >
+            {name}
+          </div>
+        );
+      })))}
+    </div>
   );
 };

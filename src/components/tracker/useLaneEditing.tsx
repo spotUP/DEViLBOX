@@ -89,9 +89,10 @@ export function useLaneEditing(opts: {
   patternLength: number;
   /** Items put first in the lane's right-click menu (the open lane's tool choice). */
   menuStart?: MenuItemType[];
+  /** Value steps of the curve editor: a drawn value goes through this before it is written. */
+  snapValue?: (value: number) => number;
 }) {
-  const { containerRef, rowHeight, patternLength, menuStart } = opts;
-  const removePoint = useAutomationStore((s) => s.removePoint);
+  const { containerRef, rowHeight, patternLength, menuStart, snapValue } = opts;
   const presets = useAutomationStore((s) => s.presets);
   const applyPreset = useAutomationStore((s) => s.applyPreset);
   const clearPoints = useAutomationStore((s) => s.clearPoints);
@@ -102,8 +103,8 @@ export function useLaneEditing(opts: {
 
   // Current-state mirror for the drag loop (docs/CONTROL_PATTERNS.md): the
   // listeners and the rAF tick read these, never a captured render value.
-  const geomRef = useRef({ rowHeight, patternLength });
-  geomRef.current = { rowHeight, patternLength };
+  const geomRef = useRef({ rowHeight, patternLength, snapValue });
+  geomRef.current = { rowHeight, patternLength, snapValue };
   /** Last pointer position and the row/value written for it. */
   const strokeRef = useRef<{ x: number; y: number; row: number; value: number } | null>(null);
 
@@ -129,7 +130,8 @@ export function useLaneEditing(opts: {
     e.stopPropagation();
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const { row, value } = laneValueAt(e.clientX, e.clientY, rect, laneLeft, laneWidth, yOffset, rowHeight);
+    const raw = laneValueAt(e.clientX, e.clientY, rect, laneLeft, laneWidth, yOffset, rowHeight);
+    const row = raw.row, value = geomRef.current.snapValue?.(raw.value) ?? raw.value;
     if (row < 0 || row >= patternLength) return;
     const drag: DragState = { curveId: curve.id, laneLeft, laneWidth, yOffset, tool, start: { row, value }, startPoints: curve.points, before: useAutomationStore.getState().curves };
     if (tool === 'paint') writeLaneRow(curve.id, row, value); else writeSpan(drag, { row, value }, patternLength);
@@ -151,8 +153,9 @@ export function useLaneEditing(opts: {
       const last = strokeRef.current;
       const rect = containerRef.current?.getBoundingClientRect();
       if (!last || !rect) return;
-      const { rowHeight: rh, patternLength: len } = geomRef.current;
+      const { rowHeight: rh, patternLength: len, snapValue: snap } = geomRef.current;
       const at = laneValueAt(x, y, rect, drag.laneLeft, drag.laneWidth, drag.yOffset, rh);
+      if (snap) at.value = snap(at.value);
       if (at.row === last.row && (fromScroll || at.value === last.value)) return;
       // A ramp and an erase run from the press to the pointer; only painting follows the playing pattern.
       if (drag.tool !== 'paint') { if (!fromScroll) { writeSpan(drag, at, len); strokeRef.current = { x, y, ...at }; } return; }
@@ -179,15 +182,6 @@ export function useLaneEditing(opts: {
       document.removeEventListener('pointercancel', up);
     };
   }, [drag, containerRef, finish]);
-
-  /** Double-click: remove the point on that row, if there is one. */
-  const removePointAt = useCallback((e: React.MouseEvent, curve: AutomationCurve, yOffset: number) => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const row = Math.floor((e.clientY - rect.top - yOffset) / rowHeight);
-    if (row < 0 || row >= patternLength) return;
-    if (curve.points.some((p) => p.row === row)) removePoint(curve.id, row);
-  }, [containerRef, rowHeight, patternLength, removePoint]);
 
   /** Right-click: the lane menu. */
   const openMenu = useCallback((e: React.MouseEvent, curveId: string) => {
@@ -237,5 +231,5 @@ export function useLaneEditing(opts: {
     <ContextMenu items={menuItems} position={{ x: menu.x, y: menu.y }} onClose={() => setMenu(null)} />
   ) : null;
 
-  return { beginDraw, removePointAt, openMenu, menuElement, dragging: drag !== null };
+  return { beginDraw, openMenu, menuElement, dragging: drag !== null };
 }

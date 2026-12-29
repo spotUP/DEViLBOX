@@ -12,8 +12,9 @@ import {
   hybridCellText, hybridCommandChoices, hybridCommandWords, hybridFieldValue, hybridTypedValue, withHybridFieldValue,
 } from '@/engine/amigahybrid/amigaHybridCommands';
 import { NAMED_EFFECT_CHARS, effectCellChars, emptyEffectText } from '@/lib/tracker/effectNotation';
-import { namedEffectDescription, namedEffectHelp, namedEffectTexts } from '@/lib/tracker/namedEffectColumn';
+import { namedEffectDescription, namedEffectHelp, namedEffectTexts, namedKnobReading } from '@/lib/tracker/namedEffectColumn';
 import { hybridIsKnob } from '@/engine/amigahybrid/amigaHybridCommands';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 
 const DIR = 'public/data/songs/amiga-hybrid';
 const PATCH = { kind: 1 as const, period: 124 };
@@ -97,6 +98,41 @@ describe('the songs of the folder', () => {
   let restoreFetch = (): void => {};
   beforeAll(() => { restoreFetch = installWasmNodeFetches([['amiga-hybrid', 'AmigaHybrid']]); });
   afterAll(() => restoreFetch());
+
+  it('awake.hyb: a knob in a pattern without an instrument is named by the instrument the track still has (owner 2026-12-29: "unknown knob")', async () => {
+    const song = await parseAmigaHybridFile(songBuffer(`${DIR}/awake.hyb`), 'awake.hyb');
+    useTrackerStore.getState().loadPatterns(song.patterns, song.songPositions);
+    const { patterns } = useTrackerStore.getState();
+    let carried = 0;
+    for (const pattern of patterns) for (const channel of pattern.channels) channel.rows.forEach((cell, row) => {
+      if (!hybridIsKnob(cell.effTyp ?? 0)) return;
+      if (!channel.rows.slice(0, row + 1).some((above) => above.instrument)) carried++;
+      expect(namedEffectHelp(channel, row, song.instruments)).not.toMatch(/Unknown Knob/);
+    });
+    expect(carried).toBeGreaterThan(5000);
+  });
+
+  it('awake.hyb: the bar of the vowel knob reads as the command of its row, and as the knob shows a held value', async () => {
+    const song = await parseAmigaHybridFile(songBuffer(`${DIR}/awake.hyb`), 'awake.hyb');
+    useTrackerStore.getState().loadPatterns(song.patterns, song.songPositions);
+    let commands = 0, held = 0;
+    for (const pattern of useTrackerStore.getState().patterns) for (const channel of pattern.channels.slice(5, 8)) channel.rows.forEach((cell, row) => {
+      const help = hybridIsKnob(cell.effTyp ?? 0) ? namedEffectHelp(channel, row, song.instruments) : '';
+      if (/Vowel /.test(help) && !/Vowel (Amount|Envelope|Low)/.test(help)) {
+        const reading = namedKnobReading(channel, row, 'vowel', null, song.instruments)!;
+        expect(`${reading.name} ${reading.value}`).toBe(help.split(', ')[0]);
+        commands++;
+      } else if (namedKnobReading(channel, row, 'vowel', null, song.instruments) === null && namedKnobReading(channel, row, 'vowel', 1, song.instruments)) {
+        // A row that holds the knob: from the first instrument of these tracks on, every row of awake.hyb has a command
+        // (measured 2026-12-29: no empty row with a known instrument), so a held row is one with another command.
+        expect(namedKnobReading(channel, row, 'vowel', 1, song.instruments)).toEqual({ name: 'Vowel', value: 'U' });
+        expect(namedKnobReading(channel, row, 'vowel', 0, song.instruments)).toEqual({ name: 'Vowel', value: 'A' });
+        held++;
+      }
+    });
+    expect(commands).toBeGreaterThan(100);
+    expect(held).toBeGreaterThanOrEqual(77); // the 14 + 17 + 46 rows of tracks 6 to 8 with a command that is no knob
+  });
 
   for (const name of readdirSync(DIR).filter((f) => f.endsWith('.hyb'))) {
     it(`${name}: one named column, a text for every command, the same bytes after load and save`, async () => {

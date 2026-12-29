@@ -34,6 +34,7 @@ import { getToneEngine } from '@/engine/ToneEngine';
 import { isWholeSongSynth } from '@/engine/wholeSongSynths';
 import { WHOLE_SONG_AUTOMATION, getSongEngineSynthType } from '@/engine/wholeSongAutomation';
 import type { ChannelData } from '@typedefs/tracker';
+import { carriedInstrument } from '@/lib/tracker/namedEffectColumn';
 import { laneColor } from '@/lib/automation/laneColors';
 import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automation/performanceLanes';
 import { PAD_ON_LANE, PAD_X_LANE, PAD_Y_LANE, padLaneRest } from '@/lib/automation/padLanes';
@@ -176,7 +177,9 @@ export function groupParamsBySection(params: AutomatableParamInfo[]): ParameterG
 /**
  * The instrument a channel plays: its default instrument, else the first
  * instrument a cell names. Imported formats (Future Composer and most others)
- * set instruments per cell and leave the channel default null.
+ * set instruments per cell and leave the channel default null. A channel of the
+ * open song that names none in its own pattern still plays the one the patterns
+ * before it left on the track (carriedInstrument).
  */
 export function resolveChannelInstrumentId(
   channel: Pick<ChannelData, 'instrumentId' | 'rows'> | undefined,
@@ -184,7 +187,7 @@ export function resolveChannelInstrumentId(
   if (!channel) return null;
   if (channel.instrumentId !== null) return channel.instrumentId;
   for (const cell of channel.rows) if (cell.instrument > 0) return cell.instrument;
-  return null;
+  return carriedInstrument(channel) ?? null;
 }
 
 export { getSongEngineSynthType };

@@ -155,6 +155,7 @@ function segmentCommand(lane: HybridLane, p: HybridLanePoint, q: HybridLanePoint
  * Write a lane into the cells of its track: a straight line as Slides (or Sets where it moves less than one step per tick), every other
  * shape as one Set per row. The Set and Slide commands of this knob that were there go, every other command stays. `refused` are the
  * rows that need a command but have no room: all four effect columns of the cell are taken (the marks count as one). The next free row brings the knob back.
+ * A Slide that was not drawn stays a Slide only while it ends on the value the lane shows: the lane is what plays.
  */
 export function cellsFromLane(lane: HybridLane, knob: HybridKnob, cells: readonly TrackerCell[]): { cells: TrackerCell[]; refused: number[] } {
   const points = [...lane.points].sort((a, b) => a.row - b.row);
@@ -165,17 +166,26 @@ export function cellsFromLane(lane: HybridLane, knob: HybridKnob, cells: readonl
     let cell: TrackerCell = own ? { ...stored, ...hybridClearedColumn(own.column ?? 0) } : stored;
     while (next < points.length && points[next].row <= row) next++;
     const p = points[next - 1];
+    // The first effect column that is empty; the accent and slide marks keep one for themselves. null: no room.
+    const place = (wanted: KnobCommand | null): TrackerCell | null => {
+      const fields = wanted && hybridColumnFields(hybridFreeColumn(cell));
+      return !wanted ? cell : fields ? { ...cell, [fields[0]]: wanted.command, [fields[1]]: knob.parameter, [fields[2]]: wanted.p2 } : null;
+    };
     let wanted: KnobCommand | null = null;
     if (p?.row === row) {
-      if (p.command === 'slide') wanted = { command: HYBRID_SLIDE_PARAMETER, p2: p.p2 ?? 0 };
-      else if (p.command !== 'none') wanted = { command: HYBRID_SET_PARAMETER, p2: p.p2 ?? byteOf(p, knob) };
+      if (p.command === 'slide' || p.command === 'none') {
+        // A Slide or a still row stays as it was while it still ends on the value of its point. After rows that were drawn
+        // anew it would go on from another value, so the point is set there and the rows after it play as before.
+        wanted = p.command === 'slide' ? { command: HYBRID_SLIDE_PARAMETER, p2: p.p2 ?? 0 } : null;
+        // The value of a Slide is where the row ends, of a still row where it begins: a Note Delay may load the instrument again
+        // later in the row, and a Set there would play on that same tick and undo the load.
+        const kept = place(wanted);
+        const loadsLater = p.command === 'none' && playTick(cell) > 0 && !!cell.instrument && !!knob.reload;
+        if (kept && !loadsLater && playRow(now, kept, knob, knob.ticks[row]).at(p.command === 'slide' ? -1 : 0) !== byteOf(p, knob)) wanted = { command: HYBRID_SET_PARAMETER, p2: byteOf(p, knob) };
+      } else wanted = { command: HYBRID_SET_PARAMETER, p2: p.p2 ?? byteOf(p, knob) };
     } else if (p) wanted = segmentCommand(lane, p, points[next], row, afterCell(now, cell, knob, 0), knob);
-    if (wanted) {
-      // The first effect column that is empty; the accent and slide marks keep one for themselves.
-      const fields = hybridColumnFields(hybridFreeColumn(cell));
-      if (!fields) refused.push(row);
-      else cell = { ...cell, [fields[0]]: wanted.command, [fields[1]]: knob.parameter, [fields[2]]: wanted.p2 };
-    }
+    const placed = place(wanted);
+    if (placed) cell = placed; else refused.push(row);
     now = playRow(now, cell, knob, knob.ticks[row]).at(-1) ?? now;
     return cell;
   });

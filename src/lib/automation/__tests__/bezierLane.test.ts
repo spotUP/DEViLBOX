@@ -8,7 +8,8 @@ import {
   bezierControls, interpolateAutomationValue,
   type AutomationCurve, type AutomationMode, type AutomationPoint, type InterpolationType,
 } from '@typedefs/automation';
-import { makeLaneEvaluator, sampleLane, LANE_SAMPLES_PER_CELL } from '../lanePath';
+import { makeLaneEvaluator } from '../lanePath';
+import { laneBarData } from '../laneBars';
 import { savedSongToApply, savedSongToJson } from '@/lib/song/savedSong';
 import { presetPointsForRows, useAutomationStore } from '@stores/useAutomationStore';
 
@@ -115,10 +116,9 @@ describe('Bezier lane', () => {
   it('is drawn with the values it plays', () => {
     const draw = makeLaneEvaluator(bent, 'bezier');
     for (const row of rowsOf(16)) expect(draw(row)).toBe(at(row));
-    // The grid's lane behind the notes (pattern renderer) reads the same values.
-    const lane = sampleLane(bent, 17, 'bezier')!;
-    const n = LANE_SAMPLES_PER_CELL;
-    for (let k = 0; k < lane.samples.length; k++) expect(lane.samples[k]).toBeCloseTo(at((k + 0.5) / n - 0.5), 6);
+    // The bars of the grid's lane (pattern renderer) read the same values.
+    const { bars } = laneBarData(bent, 'bezier', 17);
+    for (let r = 0; r < 17; r++) expect(bars[r]).toBeCloseTo(Math.min(1, Math.max(0, at(r))), 6);
   });
 
   it('is kept by a song file: mode, handles and corner', () => {

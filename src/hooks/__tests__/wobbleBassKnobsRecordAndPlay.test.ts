@@ -99,7 +99,7 @@ describe('Wobble Bass knobs in a lane', () => {
   });
 
   it('a value between two steps is never shown', () => {
-    const lane = { parameter: 'wobblebass.lfo.sync', held: false, value: 0.5, samples: [0, 0, 1, 1] } as unknown as LaneInfo;
+    const lane = { parameter: 'wobblebass.lfo.sync', held: false, value: 0.5, bars: [0, 1] } as unknown as LaneInfo;
     expect(laneValueAtRow(lane, 0)).toBe(0);
   });
 

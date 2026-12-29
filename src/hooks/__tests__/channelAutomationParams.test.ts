@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveAutomationParams, resolveChannelInstrumentId } from '../useChannelAutomationParams';
 import type { TrackerCell } from '@typedefs/tracker';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 
 const cell = (instrument: number) => ({ instrument } as unknown as TrackerCell);
 
@@ -36,5 +37,13 @@ describe('automation parameter list (one shared resolver)', () => {
     expect(resolveChannelInstrumentId({ instrumentId: null, rows: [cell(0), cell(3), cell(5)] })).toBe(3);
     expect(resolveChannelInstrumentId({ instrumentId: 7, rows: [cell(3)] })).toBe(7);
     expect(resolveChannelInstrumentId({ instrumentId: null, rows: [cell(0)] })).toBeNull();
+  });
+
+  it('a track without an instrument in its own pattern plays the one the patterns before it left there', () => {
+    const channel = (...ids: number[]) => ({ instrumentId: null, rows: ids.map(cell) });
+    const patterns = [{ channels: [channel(0, 4, 9)] }, { channels: [channel(0, 0)] }, { channels: [channel(0)] }];
+    useTrackerStore.setState({ patterns: patterns as never, patternOrder: [2, 0, 1], currentPositionIndex: 2 });
+    expect(resolveChannelInstrumentId(patterns[1].channels[0])).toBe(9); // the last one named before, not the first
+    expect(resolveChannelInstrumentId(patterns[2].channels[0])).toBeNull(); // nothing was played before the first position
   });
 });

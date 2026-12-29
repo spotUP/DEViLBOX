@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import type { AutomationCurve } from '@typedefs/automation';
 import { BAR_HELD, BAR_SET, BAR_SLIDE, LANE_STRIPE_W, laneBarRect, laneStripeReserve } from '@engine/renderer/laneRects';
-import { erasePoints, laneBarData, rampPoints, stripeCounts, stripeParameters } from '../laneBars';
+import { cellBarData, erasePoints, laneBarData, rampPoints, stripeCounts, stripeParameters } from '../laneBars';
 import { buildLanesSnapshot } from '../laneSnapshot';
 import { makeLaneEvaluator } from '../lanePath';
 
@@ -73,6 +73,14 @@ describe('bars of a lane', () => {
     expect(set.h).toBe(12);
     expect(slide.h).toBeLessThan(set.h);
     expect(held.alpha).toBeLessThan(slide.alpha);
+  });
+});
+
+describe('bars of a cell column', () => {
+  it('a cell value is a Set, a row without one shows the last value as held', () => {
+    const { bars, kinds } = cellBarData([undefined, 255, undefined, null, 0, 51], 255);
+    expect(Array.from(kinds)).toEqual([BAR_HELD, BAR_SET, BAR_HELD, BAR_HELD, BAR_SET, BAR_SET]);
+    expect(Array.from(bars, (v) => Math.round(v * 10) / 10)).toEqual([0, 1, 1, 1, 0, 0.2]);
   });
 });
 
