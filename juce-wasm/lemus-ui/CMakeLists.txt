@@ -120,3 +120,12 @@ lemus_ui(tb303 createLemusTb303UI
     "${UPSTREAM}/machines/tb303/plugin/Fonts.cpp"
     "${UPSTREAM}/machines/tb303/core/voice.cpp" "${UPSTREAM}/machines/tb303/core/oversampler.cpp" # SERVICE's instruments
     ${TB303_FONTS} ${TB303_SYSTEM_FONTS})
+
+lemus_embed(MINIMOOG_PANEL MinimoogPanel "${UPSTREAM}/machines/minimoog/docs/panel.json")
+lemus_embed(MINIMOOG_FONTS MinimoogFonts ${PLEX} "${UPSTREAM}/machines/minimoog/fonts/JostMedium.ttf"
+    "${UPSTREAM}/machines/minimoog/fonts/JostBold.ttf")
+lemus_embed(MINIMOOG_SYSTEM_FONTS MinimoogSystemFonts ${NIMBUS_SANS_BOLD})
+lemus_ui(minimoog createLemusMinimoogUI
+    "${CMAKE_SOURCE_DIR}/machines/minimoog/MinimoogAdapter.cpp"
+    "${UPSTREAM}/machines/minimoog/plugin/HardwareView.cpp" "${UPSTREAM}/machines/minimoog/plugin/Fonts.cpp"
+    ${MINIMOOG_PANEL} ${MINIMOOG_FONTS} ${MINIMOOG_SYSTEM_FONTS})

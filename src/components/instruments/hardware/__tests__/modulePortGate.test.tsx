@@ -6,6 +6,7 @@
 import { beforeAll, describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { HardwareUIWrapper } from '../HardwareUIWrapper';
+import { MINIMOOG } from '@/packages/lemus-minimoog/machine';
 import { PRO_ONE } from '@/packages/lemus-proone/machine';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
 import { preloadPackagePanels } from './preloadPackagePanels';
@@ -29,6 +30,7 @@ afterEach(() => { cleanup(); setVibeView('editor'); });
 /** Synths and effects that show the machine's own GUI from a wasm build instead of a drawing: build, factory, the table it must cover. */
 const OWN_GUI = {
   LemusProOne: { build: 'lemus-ui/proone', factory: 'createLemusProOneUI', params: PRO_ONE.params },
+  LemusMinimoog: { build: 'lemus-ui/minimoog', factory: 'createLemusMinimoogUI', params: MINIMOOG.params },
   LemusSH101: { build: 'lemus-ui/sh101', factory: 'createLemusSh101UI', params: LEMUS_MACHINES.LemusSH101.params },
   LemusTB303: { build: 'lemus-ui/tb303', factory: 'createLemusTb303UI', params: LEMUS_MACHINES.LemusTB303.params },
   LemusMs20: { build: 'lemus-ui/ms20', factory: 'createLemusMs20UI', params: LEMUS_MACHINES.LemusMs20.params },
