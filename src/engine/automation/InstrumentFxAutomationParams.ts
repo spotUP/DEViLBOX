@@ -33,7 +33,7 @@ const TABLE = table as unknown as Record<string, InstrumentFxParamDef[] | undefi
 export const instrumentFxParamId = (effectId: string, key: string): string => `${INSTRUMENT_FX_PREFIX}${effectId}.${key}`;
 
 export function parseInstrumentFxParam(parameter: string): { effectId: string; key: string } | null {
-  const m = /^instrumentFx\.(.+)\.([A-Za-z0-9_]+)$/.exec(parameter);
+  const m = /^instrumentFx\.(.+)\.([A-Za-z0-9_/]+)$/.exec(parameter);
   return m ? { effectId: m[1], key: m[2] } : null;
 }
 

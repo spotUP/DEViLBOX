@@ -5,6 +5,9 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { FX_PRESETS } from '@constants/fxPresets';
+import { WAM_EFFECT_URLS } from '@constants/wamPlugins';
+import { pluginAddress } from '../pluginAddress';
 
 const root = resolve(__dirname, '../../../..');
 const read = (file: string): string => readFileSync(resolve(root, file), 'utf8');
@@ -20,4 +23,9 @@ describe('starting the app contacts no plugin server', () => {
     expect(read('src/main.tsx')).not.toMatch(/prefetch/i);
     expect(read('public/sw.js')).not.toMatch(/PREFETCH_WAMS/);
   });
+});
+
+it('no built-in effect preset needs a plugin from another server', () => {
+  const needs = FX_PRESETS.flatMap((preset) => preset.effects.filter((fx) => fx.type in WAM_EFFECT_URLS && pluginAddress(WAM_EFFECT_URLS[fx.type]).kind !== 'own').map((fx) => `${preset.name}: ${fx.type}`));
+  expect(needs).toEqual([]);
 });

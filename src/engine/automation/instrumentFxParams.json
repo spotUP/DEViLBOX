@@ -893,13 +893,7 @@
   "Vocoder": [
     {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
-  "WAMDistoMachine": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
   "WAMPitchShifter": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
-  "WAMVoxAmp": [
     {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
   "WhiteNoiseStereoDist": [

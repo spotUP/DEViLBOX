@@ -333,16 +333,16 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   {
     category: 'wam',
     type: 'WAMDistoMachine',
-    label: 'Disto Machine (WAM)',
+    label: 'Disto Machine',
     group: 'Amp Simulator',
-    description: 'Multi-mode distortion with cabinet sim (WAM 2.0)',
+    description: 'Guitar amp with ten sounds, recorded cabinets and a room',
   },
   {
     category: 'wam',
     type: 'WAMVoxAmp',
-    label: 'Vox Amp 30 (WAM)',
+    label: 'Vox Amp 30',
     group: 'Amp Simulator',
-    description: '1960s guitar amp simulator with cabinet (WAM 2.0)',
+    description: '1960s guitar amp: Volume, Master, Bass, Middle, Treble and a Clean / Crunch switch',
   },
   {
     category: 'wam',

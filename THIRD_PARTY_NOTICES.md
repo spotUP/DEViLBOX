@@ -688,6 +688,24 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 - **Used for:** Four effects, ported to C++ and compiled to WASM (`pedals-wasm/`)
 - Big Muff, Electro-Harmonix, Ibanez and Tube Screamer are names of their owners, who have no part in this.
 
+### Vox Amp 30 and Disto Machine (hosted plugins, `public/wam/`)
+- **Source:** https://github.com/webaudiomodules/wam-examples, commit 2179e50cf7bbc1f038a6e423651d9915505621f8, folders `packages/GuitarAmpSim60s` and `packages/disto_machine`. The repository is marked MIT, "2021 WebAudioModules 2.0 Working Group" (`public/wam/LICENSE.txt`).
+- **Used for:** Two amp effects, run as copies of the original plugins. Demo pages, demo recordings, the font and the impulse responses the ten sounds never load were not copied. Each plugin is one folder and can be taken out by itself.
+- **Vox Amp 30** (`public/wam/GuitarAmpSim60s/`): descriptor names Michel Buffa. The program is a compiled Faust file, `GuitarAmpSim60s.wasm`. **Its source file, GuitarAmpSim60s.dsp, is missing upstream.** The compiled file names licenses for the Faust libraries in it (MIT-style STK-4.3; LGPL with exception), and none for the amp itself.
+- **Disto Machine** (`public/wam/disto_machine/`): descriptor names "WebAudioModule"; no author in the files. Changed by DEViLBOX, marked in the files: the font rule that pointed to a local test server is out, opening the panel no longer resets the stored settings to preset 5, no double slash in file addresses.
+- These files state no license of their own and their origin is not known. They come from the repository above:
+  - `GuitarAmpSim60s/GuitarAmpSim60s.wasm`
+  - `GuitarAmpSim60s/Gui/img/background/metal3.webp`
+  - `GuitarAmpSim60s/Gui/img/knobs/Jambalaya.png`
+  - `GuitarAmpSim60s/Gui/img/switches/switch_2.png`, `Power_switch_01.png`
+  - `disto_machine/src/Gui/assets/DistoMachine.png`, `Jambalaya.png`, `switch_2.png`
+  - `disto_machine/src/assets/impulses/cabinet/Marshall1960.wav`, `FenderChampAxisStereo.wav`, `voxCustomBrightM930OnAxis1.wav`
+  - `disto_machine/src/assets/impulses/reverb/cardiod-rear-levelled.wav`
+- `utils/webaudio-controls.js` in both: Eiji Kitamura, Ryoya Kawai, Keisuke Ai, g200kg (Tatsuya Shinyagaito). Apache-2.0 (file header).
+- `sdk/`: https://github.com/webaudiomodules/sdk, commit d425ee7ec0479b2a2ee0940374242356997b8ba6. MIT (package.json; the repository has no license file).
+- `sdk-parammgr/`: https://github.com/webaudiomodules/sdk-parammgr, commit c176175a7fe38844a50c967b6a74a2b6c7c24b21. MIT (`public/wam/sdk-parammgr/LICENSE.txt`); its `src/sdk` is the sdk at commit 56d68a267237d2731bf8882c5fc6d74f9f516660.
+- Vox, Marshall and Fender are names of their owners, who have no part in this.
+
 ---
 
 ## Speech Synthesis

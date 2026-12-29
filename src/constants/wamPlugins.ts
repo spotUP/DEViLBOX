@@ -12,6 +12,8 @@
  *   - github.com/webaudiomodules
  */
 
+import { hostedAmpUrl } from './hostedAmps';
+
 const WAM_HOST = 'https://mainline.i3s.unice.fr/wam2/packages';
 
 export interface WAMPluginEntry {
@@ -49,7 +51,7 @@ export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
   // ── EFFECTS: DISTORTION / OVERDRIVE ──────────────────────────────────
   {
     name: 'Disto Machine',
-    url: `${WAM_HOST}/disto_machine/src/index.js`,
+    url: hostedAmpUrl('WAMDistoMachine'),
     type: 'effect',
     category: 'Amp Simulator',
     description: 'Multi-mode distortion with cabinet sim',
@@ -58,7 +60,7 @@ export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
   // ── EFFECTS: AMP SIMULATOR ───────────────────────────────────────────
   {
     name: 'Vox Amp 30',
-    url: `${WAM_HOST}/GuitarAmpSim60s/index.js`,
+    url: hostedAmpUrl('WAMVoxAmp'),
     type: 'effect',
     category: 'Amp Simulator',
     description: '1960s guitar amp simulator with cabinet',
@@ -80,8 +82,8 @@ export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
  * Used by InstrumentFactory.createEffect() and WAMEffectNode
  */
 export const WAM_EFFECT_URLS: Record<string, string> = {
-  WAMDistoMachine: `${WAM_HOST}/disto_machine/src/index.js`,
-  WAMVoxAmp: `${WAM_HOST}/GuitarAmpSim60s/index.js`,
+  WAMDistoMachine: hostedAmpUrl('WAMDistoMachine'),
+  WAMVoxAmp: hostedAmpUrl('WAMVoxAmp'),
   WAMPitchShifter: `${WAM_HOST}/csoundPitchShifter/dist/index.js`,
 };
 

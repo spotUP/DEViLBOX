@@ -7,6 +7,7 @@
  * id, so its place, its mix and the lanes on its mix stay. The file on disk changes only when the user saves.
  */
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
+import { hostedAmpUrl, type HostedAmpType } from '@/constants/hostedAmps';
 import { reportOwnPlugin } from './ownPluginNotice';
 
 type Values = Record<string, number>;
@@ -171,6 +172,10 @@ const SYNTHS: Record<string, { name: string; differs?: true; convert: (inst: Ins
 const OLD_HOST = 'mainline.i3s.unice.fr';
 /** Folder on the old server to the named synth, for the generic plugin instrument that holds the address itself. */
 const SYNTH_FOLDERS: Record<string, string> = { obxd: 'WAMOBXd' };
+/** The amps we host ourselves, for a generic plugin instrument that plays one with the built-in tone. */
+const AMP_FOLDERS: Record<string, { type: HostedAmpType; name: string }> = {
+  GuitarAmpSim60s: { type: 'WAMVoxAmp', name: 'Vox Amp 30' }, disto_machine: { type: 'WAMDistoMachine', name: 'Disto Machine' },
+};
 
 function folderOf(address: unknown): string | null {
   if (typeof address !== 'string') return null;
@@ -184,12 +189,17 @@ function folderOf(address: unknown): string | null {
 /** An instrument as it is played now; the same object when nothing changes. */
 export function ownInstrument<I extends object>(stored: I): I {
   const inst = stored as unknown as InstrumentConfig;
-  const type = inst.synthType === 'WAM' ? SYNTH_FOLDERS[folderOf(inst.wam?.moduleUrl) ?? ''] : inst.synthType as string;
+  const folder = inst.synthType === 'WAM' ? folderOf(inst.wam?.moduleUrl) ?? '' : '';
+  const type = inst.synthType === 'WAM' ? SYNTH_FOLDERS[folder] : inst.synthType as string;
+  const amp = Object.hasOwn(AMP_FOLDERS, folder) ? AMP_FOLDERS[folder] : undefined;
   const own = type && Object.hasOwn(SYNTHS, type) ? SYNTHS[type] : undefined;
   let out = inst;
   if (own) {
     reportOwnPlugin(own.name, own.differs ? 'differs' : 'same');
     out = own.convert(inst);
+  } else if (amp) {
+    reportOwnPlugin(amp.name, 'same');
+    out = { ...inst, wam: { ...inst.wam!, moduleUrl: hostedAmpUrl(amp.type) } };
   }
   if (Array.isArray(inst.effects) && inst.effects.some((fx) => ownEffect(fx) !== fx)) out = { ...out, effects: ownEffects(inst.effects) };
   return out as unknown as I;

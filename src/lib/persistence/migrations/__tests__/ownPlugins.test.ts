@@ -90,6 +90,11 @@ describe('instruments that were plugins on another server', () => {
     }
   });
 
+  it('an amp played as an instrument loads the copy on our own site', () => {
+    const own = ownInstrument(inst({ synthType: 'WAM', wam: { moduleUrl: 'https://mainline.i3s.unice.fr/wam2/packages/GuitarAmpSim60s/index.js', pluginState: null, parameterValues: { a: 1 } } }));
+    expect(own).toMatchObject({ synthType: 'WAM', volume: -12, wam: { moduleUrl: '/wam/GuitarAmpSim60s/index.js', parameterValues: { a: 1 } } });
+  });
+
   it('converts the instrument\'s effects as well', () => {
     expect(ownInstrument(inst({ synthType: 'Sampler', effects: [fx('WAMGraphicEQ')] })).effects.map((e) => e.type)).toEqual(['EQ8Band']);
   });

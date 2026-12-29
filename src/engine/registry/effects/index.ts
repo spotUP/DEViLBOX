@@ -1,8 +1,8 @@
 /**
  * Effect registrations — imported eagerly at startup.
  *
- * Eager: Tone.js + custom effects, WASM effects
- * Lazy: Buzzmachine, WAM, Neural effects (loaded on first use)
+ * Eager: Tone.js + custom effects, WASM effects, WAM plugins
+ * Lazy: Buzzmachine, Neural effects (loaded on first use)
  */
 
 import { EffectRegistry } from '../EffectRegistry';
@@ -15,14 +15,7 @@ import './pedals';
 import './tumult';
 import './rebirth';
 import './tapesimulator';
-
-// ── Lazy: WAM 2.0 effects ───────────────────────────────────
-EffectRegistry.registerLazy(
-  [
-    'WAMDistoMachine', 'WAMVoxAmp', 'WAMPitchShifter',
-  ],
-  () => import('./wam').then(() => {}),
-);
+import './wam'; // the plugins themselves load when one is made
 
 // ── Lazy: Neural effects ─────────────────────────────────────────────────
 EffectRegistry.registerLazy(
