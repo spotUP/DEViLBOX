@@ -113,11 +113,16 @@ function upstream(from: AudioNode, into: Set<AudioNode>): void {
 }
 
 /**
- * What keeps the audio thread busy besides the output: Chrome processes
- * every AnalyserNode and every AudioWorkletNode with inputs each quantum,
- * with everything upstream of it, whether or not the output hears it. For
- * each such node, how many nodes it alone keeps running (not already pulled
- * by the destination), by creator, largest first.
+ * What keeps the audio thread busy besides the output. Chrome renders by
+ * itself, with everything upstream of it and whether or not the output hears
+ * it: an AnalyserNode whose output is not connected, once it has an input,
+ * and an AudioWorkletNode none of whose outputs is connected
+ * (UpdatePullStatusIfNeeded of both handlers in Chrome's source, read
+ * 2026-12-29). A worklet whose output is connected, to anything, is not
+ * pulled that way: before that date this census listed every fed worklet,
+ * which named effect worklets as pullers that were not. For each such node,
+ * how many nodes it alone keeps running (not already pulled by the
+ * destination), by creator, largest first. Edges to AudioParams are not seen.
  */
 export function readPullCensus(): {
   pulledByDestination: number;
@@ -140,7 +145,8 @@ export function readPullCensus(): {
   const pullers: Array<{ node: string; keepsRunning: number }> = [];
   for (const n of live) {
     if (destPulled.has(n)) continue;
-    const auto = n instanceof AnalyserNode || (n instanceof AudioWorkletNode && (inEdges.get(n)?.size ?? 0) > 0);
+    const connected = (outEdges.get(n)?.size ?? 0) > 0;
+    const auto = !connected && (n instanceof AudioWorkletNode || (n instanceof AnalyserNode && (inEdges.get(n)?.size ?? 0) > 0));
     if (!auto) continue;
     const up = new Set<AudioNode>();
     upstream(n, up);

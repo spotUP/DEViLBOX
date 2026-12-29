@@ -186,8 +186,9 @@ export function installMasterIdleUnplug(plug: () => void, unplug: () => void, is
 }
 
 /**
- * An edge into the destination that the master's idle cut also cuts and
- * wakeMaster() also restores (worklet keepalives, ...). Joins now if the
+ * An edge that the master's idle cut also cuts and wakeMaster() also restores:
+ * an edge into the destination (worklet keepalives), or the edge into a tap
+ * that Chrome renders by itself (see tapWhileMasterIn). Joins now if the
  * master is in. Returns the disposer, which leaves the edge cut.
  */
 export function followMasterPlug(plug: () => void, unplug: () => void): () => void {
@@ -197,6 +198,31 @@ export function followMasterPlug(plug: () => void, unplug: () => void): () => vo
   return () => {
     if (followers.delete(f) && isMasterPluggedIn()) { try { unplug(); } catch { /* already gone */ } }
   };
+}
+
+interface Tappable { connect(to: never): unknown; disconnect(to: never): unknown }
+
+/**
+ * Feed a tap that has no way out (a scope, a meter, a worklet that only
+ * listens) from `from`, for as long as the master is in.
+ *
+ * Chrome renders two kinds of node by themselves, with everything upstream
+ * of them, whether or not the output hears it: an AnalyserNode whose output
+ * is not connected, and an AudioWorkletNode none of whose outputs is
+ * connected (AnalyserHandler / AudioWorkletHandler::UpdatePullStatusIfNeeded
+ * in Chrome's source, read 2026-12-29). A worklet whose output is connected,
+ * to anything, is not pulled that way. With the master out, the 16 channel
+ * scopes and the group meter of "Duty Cycle" kept 1352 of its 1900 nodes
+ * rendering (counted with Chrome's rule on the real engine in Node,
+ * idleSongGraph.test.ts). The tap is not in the signal path, so the cut and
+ * the join are silent; a cut tap shows silence, which is what it measured.
+ * Returns the disposer, which leaves the edge cut.
+ */
+export function tapWhileMasterIn<T extends Tappable>(from: T, tap: Parameters<T['connect']>[0]): () => void {
+  return followMasterPlug(
+    () => { from.connect(tap as never); },
+    () => { from.disconnect(tap as never); },
+  );
 }
 
 /** Plug the master back in before making sound. Cheap; call it on every intent. */
@@ -212,6 +238,11 @@ export function holdMasterAwake(key: string | object, on: boolean): void {
   } else if (holds.delete(key)) {
     master?.wake(); // tails: unplug only after the window, and only in silence
   }
+}
+
+/** Unplug now if a whole window passed in silence and nothing holds the master (what the window's timer does). */
+export function recheckMasterIdle(): void {
+  master?.recheck();
 }
 
 /** Whether the master reaches the destination right now (tests, MCP). */

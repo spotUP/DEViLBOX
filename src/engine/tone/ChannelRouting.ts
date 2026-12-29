@@ -10,6 +10,7 @@ import { SongSeparationStage } from '../songSeparation';
 import { connectAudio } from './connectAudio';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { endWorklet } from '../audio/endWorklet';
+import { tapWhileMasterIn } from '../audio/masterIdle';
 import { releaseToneNote } from './toneNoteCut';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
 
@@ -61,6 +62,8 @@ export interface ChannelOutput {
    * wraps, so one node serves both.
    */
   scope: Tone.Analyser;
+  /** Takes `scope` off the strip for good. The scope listens only while the master is in (tapWhileMasterIn). */
+  untapScope: () => void;
   /** Smoothed RMS of `scope` (Tone.Meter's falling-only smoothing). */
   rms: number;
 }
@@ -432,7 +435,7 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
     join.connect(chainInput);
     connectAudio(chainOutput, filterInput);
     connectAudio(filterOutput, channel);
-    channel.connect(scope);
+    const untapScope = tapWhileMasterIn(channel, scope);
     const insert = mapOf(stripInserts, ctx).get(channelIndex);
     if (insert) channel.connect(insert.input);
     joinTo(ctx, channelIndex, channel, destinationOf(ctx, channelIndex));
@@ -450,6 +453,7 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
       join,
       channel,
       scope,
+      untapScope,
       rms: 0,
     });
 
@@ -983,6 +987,7 @@ export function disposeChannelOutputs(ctx: ChannelRoutingContext): void {
     mapOf(stripInserts, ctx).get(channelIndex)?.output.disconnect();
     channelOutput.align.dispose();
     channelOutput.separation?.dispose();
+    channelOutput.untapScope();
     try {
       channelOutput.scope.dispose();
     } catch (e) {
