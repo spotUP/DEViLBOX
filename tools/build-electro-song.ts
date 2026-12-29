@@ -236,13 +236,14 @@ export type SungKey = keyof typeof SUNG;
 const SUNG_KEYS = Object.keys(SUNG) as SungKey[];
 const WHOS = Object.keys(CAST) as Who[], LINE_KEYS = Object.keys(LINES) as Line[];
 
-interface Part { name: string; sound: string; volume: number; pan: number; chain: Fx[]; sends: [number, number] }
+interface Part { name: string; sound: string; settings?: Parameters<typeof partInstrument>[0]['settings']; volume: number; pan: number; chain: Fx[]; sends: [number, number] }
 /** The bass keeps its chain on the instrument (the level tool reads it there); the others have theirs on the channel. */
 export const PARTS: Record<'zap' | 'arp' | 'vox', Part> = {
   zap: { name: 'Electro Zap bass', sound: 'WobbleBass/Electro Zap', volume: -20, pan: 0, chain: [hp(30), sat(30, 9000), comp(-18, 3, 0.01, 0.12)], sends: [0, 0] },
   arp: { name: 'Clockwork', sound: 'Synth/Square Lead', volume: -27, pan: 20, chain: [hp(400), lp(3500), echo(0.75, 0.4, 30)], sends: [0.2, 0.25] },
   // Vox has no words: the repaired Robot Talk, sung low, where its formants stand out (row ROBOT-VOICE-BEEPS).
-  vox: { name: 'Vox', sound: 'FormantSynth/Robot Talk', volume: -15, pan: -8, chain: [hp(120), ping(0.75, 0.4, 25), gain(2.3)], sends: [0.1, 0.45] },
+  // Its envelope is the preset's of the day the song was approved: the preset holds a shorter note since.
+  vox: { name: 'Vox', sound: 'FormantSynth/Robot Talk', settings: { formantSynth: { envelope: { attack: 5, decay: 200, sustain: 50, release: 100 } } }, volume: -15, pan: -8, chain: [hp(120), ping(0.75, 0.4, 25), gain(2.3)], sends: [0.1, 0.45] },
 };
 /** Throat: a mouth without words (Pink Trombone speaks text only from its panel; a note sings its vowel). */
 export const THROAT = { name: 'Throat', volume: -12, pan: 14, chain: [hp(150), sat(25, 6000), gain(4.2)] as Fx[], sends: [0.15, 0.5] as [number, number],
@@ -395,7 +396,7 @@ export function buildSong() {
     volume: Math.round((-10 + DRUM_INPUT.TR808[voice.replace('Wet', '') as DrumLane] + (voice === 'kick' ? KICK_DRIVE : 0)) * 10) / 10, pan: 0,
   } as InstrumentConfig));
   // Ids: the bass, the drums, the clockwork, the two singers, then one instrument per spoken line.
-  const melody = (part: Part, id: number) => ({ ...partInstrument({ kind: 'melody', sound: part.sound, volume: part.volume }, id), name: part.name }) as InstrumentConfig;
+  const melody = (part: Part, id: number) => ({ ...partInstrument({ kind: 'melody', sound: part.sound, volume: part.volume, ...(part.settings && { settings: part.settings }) }, id), name: part.name }) as InstrumentConfig;
   const zap = { ...melody(PARTS.zap, 1), effects: effects('zap', PARTS.zap.chain) } as InstrumentConfig;
   const arp = melody(PARTS.arp, 6), vox = melody({ ...PARTS.vox, volume: kept('FormantSynth', PARTS.vox.volume) }, 7);
   const throat = { id: 8, name: THROAT.name, type: 'synth', synthType: 'PinkTrombone', pinkTrombone: THROAT.pinkTrombone, effects: [], volume: kept('PinkTrombone', THROAT.volume), pan: 0 } as unknown as InstrumentConfig;
