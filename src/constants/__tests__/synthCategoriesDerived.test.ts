@@ -10,7 +10,7 @@ import type { SynthType } from '../../types/instrument/base';
 /** Category membership of the hand-written SYNTH_CATEGORIES list before it was derived (after e70112ca50). */
 const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'bass': ['MonoSynth', 'Sid303', 'TB303', 'WobbleBass'],
-  'lead': ['ChipSynth', 'DuoSynth', 'FMSynth', 'FormantSynth', 'ModularSynth', 'PWMSynth', 'PluckSynth', 'SuperSaw', 'Synth', 'ToneAM', 'V2'],
+  'lead': ['ChipSynth', 'DuoSynth', 'FMSynth', 'FaustFlute', 'FormantSynth', 'ModularSynth', 'PWMSynth', 'PluckSynth', 'SuperSaw', 'Synth', 'ToneAM', 'V2'],
   'drums': ['DrumKit', 'DrumMachine', 'Geonkick', 'MAMETR707', 'MembraneSynth', 'MetalSynth', 'NoiseSynth', 'Synare', 'TR808', 'TR909', 'UpRoughSoftsynth', 'UpRoughTing'],
   'speech': ['DECtalk', 'MAMEHC55516', 'MAMEMEA8000', 'MAMES14001A', 'MAMESP0250', 'MAMETMS5220', 'MAMEVLM5030', 'MAMEVotrax', 'Narrator', 'PinkTrombone', 'Sam', 'V2Speech'],
   'pads': ['GranularSynth', 'HarmonicSynth', 'PolySynth', 'StringMachine', 'V2', 'Wavetable'],

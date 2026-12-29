@@ -8,7 +8,8 @@
  * A written list, not import.meta.glob: scripts under tools/ run parts of src/ in plain Node, which has no glob.
  */
 import type { SynthPackage } from '@engine/registry/SynthDescriptor';
+import { faustFlutePackage } from './faust-flute';
 import { proOnePackage } from './lemus-proone';
 import { tinySynthPackage } from './tiny-synth';
 
-export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, tinySynthPackage];
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, tinySynthPackage, faustFlutePackage];

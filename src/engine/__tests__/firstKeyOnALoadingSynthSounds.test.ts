@@ -272,7 +272,7 @@ describe('a key on a synth that still loads', () => {
     return heard;
   }
 
-  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(33 + 16 + 12 + 13));
+  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(34 + 16 + 12 + 13));
 
   it.each(Object.keys(RIGS))('%s: a held key sounds once the synth is ready', async (name) => {
     expect(await play(name, false, (rig) => rig.finish())).toEqual(['on']);

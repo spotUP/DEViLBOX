@@ -159,6 +159,12 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **License:** Apache-2.0 (`third-party/webaudio-tinysynth/LICENSE`)
 - **Used for:** TinySynth (`src/packages/tiny-synth/`): the sound tables and the engine for one channel, rewritten in TypeScript. What was changed stands at the top of `engine.ts` and `timbres.ts`.
 
+### Faust Flute (fluteMIDI.dsp)
+- **Author:** Romain Michon, CCRMA (Stanford University), GRAME
+- **Source:** https://github.com/grame-cncm/faust at commit 363067177b606d4b6570c81cc1e907976d781d67 (version 2.28.8), `examples/physicalModeling/fluteMIDI.dsp`, copied unchanged into `faust-flute-wasm/`. Compiled with that Faust and https://github.com/grame-cncm/faustlibraries at commit cde57d76dd8c4b124998a5490164e4b58ae9495f.
+- **License:** the program: MIT (its `declare license`). In the compiled module: `filters.lib` by Julius O. Smith III (MIT-style STK-4.3 license); `maths.lib`, `basics.lib`, `signals.lib`, `delays.lib`, `noises.lib`, `oscillators.lib`, `routes.lib` by GRAME (LGPL-2.1 or later, with the exception that lets a compiled program carry any license); `physmodels.lib` by Romain Michon, Pierre-Amaury Grumiaux and Yann Orlarey (the file states no license).
+- **Used for:** Faust Flute (`src/packages/faust-flute/`, `public/faust-flute/`)
+
 ### lemus (Pro-One, Korg MS-20, SH-101, TB-303, BBE 362, ProCo RAT, Alesis 3630)
 - **Author:** the lemus project
 - **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied unchanged into `lemus-wasm/upstream/`)
