@@ -151,7 +151,7 @@ export const ownEffects = (chain: readonly EffectConfig[]): EffectConfig[] => ch
 /**
  * The OB-Xd plugin's start sound on OB-Xf, its successor: two saws an octave down, a little apart, half-open filter.
  * The panel's changes were never saved, so this is what every song has. Matched to the plugin's own engine on A2, A3 and
- * A4: each of the first ten partials within 1.3 dB once the level is taken out.
+ * A4: the first ten partials lie within 1 to 2.5 dB once the level is taken out (OB-Xf's voices drift, so runs differ).
  */
 const OBXD_START: Values = {
   Polyphony: 1, Osc1Pitch: 0, Osc2Pitch: 0, Osc2Detune: 0.4, Osc1Mix: 1, Osc2Mix: 1, FilterCutoff: 0.55,
