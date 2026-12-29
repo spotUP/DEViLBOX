@@ -50,6 +50,16 @@ export interface StretchNode extends AudioWorkletNode {
 }
 export type CreateStretchNode = (ctx: BaseAudioContext, options: AudioWorkletNodeOptions) => Promise<StretchNode>;
 
+/**
+ * endWorklet() for the stretcher. Its processor reads every message as [id, method, ...arguments] and throws on the plain
+ * dispose object, so this one is a call it knows that also carries the type the idle gate stops on.
+ */
+function endStretchNode(node: StretchNode): void {
+  node.port.postMessage(Object.assign([-1, 'schedule', { active: false }], { type: 'dispose' }));
+  node.port.onmessage = null;
+  node.disconnect();
+}
+
 export class DeckKeyLock {
   readonly input: Tone.Gain;
   readonly output: Tone.Gain;
@@ -65,6 +75,7 @@ export class DeckKeyLock {
   private routedThroughStretch = false;
   /** Processing latency the stretcher reported for STRETCH_CONFIG, seconds. */
   private stretchLatencySec = 0;
+  private disposed = false;
 
   private static moduleLoads = new WeakMap<BaseAudioContext, Promise<CreateStretchNode>>();
 
@@ -133,11 +144,9 @@ export class DeckKeyLock {
   get ready(): boolean { return this.stretchNode !== null; }
 
   dispose(): void {
-    if (this.stretchNode) {
-      try { void this.stretchNode.schedule({ active: false }); } catch { /* */ }
-      try { this.stretchNode.disconnect(); } catch { /* */ }
-      this.stretchNode = null;
-    }
+    this.disposed = true;
+    if (this.stretchNode) endStretchNode(this.stretchNode);
+    this.stretchNode = null;
     try { this.bypassGain.dispose(); } catch { /* */ }
     try { this.input.dispose(); } catch { /* */ }
     try { this.output.dispose(); } catch { /* */ }
@@ -179,6 +188,8 @@ export class DeckKeyLock {
       await node.configure(STRETCH_CONFIG);
       const latency = await node.latency();
       if (Number.isFinite(latency) && latency >= 0) this.stretchLatencySec = latency;
+      // Disposed while the stretcher was loading: nobody else will end this node.
+      if (this.disposed) { endStretchNode(node); return; }
       this.stretchNode = node;
       // If the caller engaged Key Lock while the stretcher was loading, route now.
       if (this.isActive) this.rewire();

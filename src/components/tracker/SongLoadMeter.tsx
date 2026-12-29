@@ -1,33 +1,34 @@
 /**
- * SongLoadMeter — "Song load 57 %" beside the FPS meter: the share of the sound
- * thread's time the playing song uses (lib/audio/songLoad.ts).
+ * SongLoadMeter — "Sound load 57 %" beside the FPS meter: the share of its time
+ * the whole sound thread is busy (lib/audio/songLoad.ts), song playing or not,
+ * so it agrees with the overload warning (engine/audio/audioHealthMonitor.ts).
  *
- * Costs almost nothing: one read of shared memory a second, only while a song
- * plays and the page is visible; text, colour and tooltip are written straight
- * to the DOM, so nothing re-renders. Renders nothing without the profiler.
+ * Costs almost nothing: one read of shared memory a second, only while the page
+ * is visible; text, colour and tooltip are written straight to the DOM, so
+ * nothing re-renders. Renders nothing without the profiler.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { useTransportStore } from '@stores';
-import { readWorkletTimes, readWorkletNames } from '@engine/audio/workletProfiler';
-import { workletRates, lowerRest, songLoad, songLoadTone, songLoadTitle, type WorkletTimes } from '@/lib/audio/songLoad';
+import { readWorkletTimes, readWorkletNames, readThreadTimes } from '@engine/audio/workletProfiler';
+import {
+  workletRates, threadLoad, threadLoadMeasurable, songLoad, songLoadTone, songLoadTitle, type ThreadTimes, type WorkletTimes,
+} from '@/lib/audio/songLoad';
 
 const TONE_CLASS = { normal: 'text-text-secondary', warning: 'text-accent-warning', error: 'text-accent-error' } as const;
 /** Readings averaged: the profiler's clock ticks in whole milliseconds, one second alone flickers. */
 const WINDOW_READS = 3;
 
-function take(): WorkletTimes | null {
+interface Reading { worklets: WorkletTimes; thread: ThreadTimes }
+
+function take(): Reading | null {
   const ms = readWorkletTimes();
-  return ms && { atMs: performance.now(), ms };
+  const thread = ms && readThreadTimes();
+  return ms && thread && { worklets: { atMs: thread.atMs, ms }, thread };
 }
 
 export const SongLoadMeter: React.FC = () => {
-  const isPlaying = useTransportStore((s) => s.isPlaying);
   const [installed, setInstalled] = useState(() => readWorkletTimes() !== null);
   const boxRef = useRef<HTMLDivElement>(null);
   const numberRef = useRef<HTMLSpanElement>(null);
-  /** Totals when the song last stopped (or the meter appeared), and the app's own cost found from them. */
-  const stoppedRef = useRef<WorkletTimes | null>(null);
-  const restRef = useRef<number[] | null>(null);
   const namesRef = useRef<string[]>([]);
 
   useEffect(() => {
@@ -43,37 +44,30 @@ export const SongLoadMeter: React.FC = () => {
       }
     };
     const start = take();
-    // The profiler loads with the sound engine, which may come after this bar.
-    if (start && !installed) setInstalled(true);
-    if (!isPlaying || !start) {
-      stoppedRef.current ??= start;
-      show('--', 'normal', songLoadTitle(null));
-      return;
-    }
-    // The span since the song stopped says what runs anyway: the app's own cost.
-    const stopped = stoppedRef.current;
-    if (stopped && start.atMs - stopped.atMs >= 2000) {
-      const rest = workletRates(stopped, start);
-      if (rest) restRef.current = lowerRest(restRef.current, rest);
-    }
-    const reads: WorkletTimes[] = [start];
+    const reads: Reading[] = start ? [start] : [];
     const id = window.setInterval(() => {
       if (document.hidden) { reads.length = 0; return; }
       const now = take();
+      // The profiler loads with the sound engine, which may come after this bar.
       if (!now) return;
+      setInstalled(true);
+      // Another output device: its gaps do not compare with the old ones.
+      if (reads[0]?.thread.callbackFrames !== now.thread.callbackFrames) reads.length = 0;
       reads.push(now);
+      if (reads.length < 2) return;
       if (reads.length > WINDOW_READS + 1) reads.shift();
-      const rates = workletRates(reads[0], now);
-      if (!rates) return;
+      const percent = threadLoad(reads[0].thread, now.thread);
+      const rates = workletRates(reads[0].worklets, now.worklets);
+      if (percent === null || !rates) {
+        show('--', 'normal', songLoadTitle(null, threadLoadMeasurable(now.thread)));
+        return;
+      }
       if (rates.length > namesRef.current.length) void readWorkletNames().then((n) => { if (n.length) namesRef.current = n; });
-      const load = songLoad(rates, restRef.current, namesRef.current);
+      const load = songLoad(percent, rates, namesRef.current);
       show(String(load.percent), songLoadTone(load.percent), songLoadTitle(load));
     }, 1000);
-    return () => {
-      window.clearInterval(id);
-      stoppedRef.current = take();
-    };
-  }, [isPlaying, installed]);
+    return () => window.clearInterval(id);
+  }, []);
 
   if (!installed) return null;
   return (
@@ -83,7 +77,7 @@ export const SongLoadMeter: React.FC = () => {
       className={`flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded border border-transparent ${TONE_CLASS.normal}`}
       title={songLoadTitle(null)}
     >
-      <span className="opacity-70">Song load</span>
+      <span className="opacity-70">Sound load</span>
       {/* Fixed width: the bar must not move when the number gains a digit. */}
       <span ref={numberRef} className="font-mono tabular-nums inline-block w-[3ch] text-right">--</span>
       <span className="opacity-70">%</span>
