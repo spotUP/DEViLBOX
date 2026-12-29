@@ -7,7 +7,7 @@
  * notes two seconds) and "words" (sing mode with One Syllable a Note: the ten syllables of the text on the ten notes, at
  * half the note lengths; every note ends one row before the next one, so that the closing consonants have their time).
  * Pink Trombone and FormantSynth have no vowel sequence and no words pattern: there every vowel is an instrument.
- * Left out: S14001A, HC55516 and VLM5030 (their speech ROMs are not shipped), DECtalk and Narrator (they cannot follow notes).
+ * Left out: S14001A, HC55516 and VLM5030 (their speech ROMs are not shipped), Narrator (it cannot follow notes).
  * Measured from the rendered sound in src/lib/song/__tests__/robotsSing.test.ts; table: the report of 2026-12-28.
  */
 import { writeFileSync } from 'node:fs';
@@ -64,6 +64,7 @@ const chip = (who: Who) => ({
  * see the test) on the offsets from before 2026-12-28: `kept` moves them to the present ones. `vowels(n)` is the
  * instrument of note n; `label(n)` names it when every vowel has its own.
  * Sam and V2 Speech play their rendered vowels at 2^((note - C-3) / 12): pitch 52 (26 on V2) puts a C-3 cell on C-3.
+ * DECtalk makes every note itself, on the cell's pitch; Paul is the voice of the electro song.
  * The words voices are those of "Robots Sing The Same Words" (V2 Speech on its Ronan engine, which sings syllables).
  */
 interface Singer { name: string; transpose: number; volume: number; wordsVolume?: number; vowels: (n: number) => Sound; label?: (n: number) => string; words?: Sound }
@@ -80,6 +81,8 @@ export const SINGERS: Singer[] = [
     vowels: (n) => ({ synthType: 'PinkTrombone', pinkTrombone: { ...THROAT.pinkTrombone, vibratoAmount: 0.1, ...MOUTHS[THROAT_VOWELS[n]], preset: THROAT_VOWELS[n] } }) },
   { name: 'FormantSynth', transpose: 0, volume: -17.6, label: (n) => FORMANT_VOWELS[n],
     vowels: (n) => ({ ...partInstrument({ kind: 'melody', sound: 'FormantSynth/Robot Talk', volume: 0, settings: { formantSynth: { envelope: ROBOT_TALK_ENVELOPE, vowel: FORMANT_VOWELS[n], vowelMorph: { target: FORMANT_VOWELS[n], amount: 0, rate: 0, mode: 'manual' } } } as never }, 0) }) },
+  { name: 'DECtalk', transpose: 0, volume: -26, wordsVolume: -24.7,
+    vowels: () => voice('paul', 'dectalk', { singMode: true, vowelSequence: VOWELS, vowelLoopSingle: true }), words: voice('paul', 'dectalk', { singMode: true, syllableMode: true }) },
 ];
 /** Tracker cell of a MIDI note: C-3 is cell 37 and MIDI 48. */
 const cellOf = (midi: number): number => midi - 11;
@@ -123,7 +126,7 @@ export function buildSong() {
     format: 'devilbox-song', version: APP_VERSION,
     metadata: {
       id: 'robots-sing', name: NAME, author: 'DEViLBOX', createdAt: '2026-12-28T00:00:00.000Z', modifiedAt: '2026-12-28T00:00:00.000Z', version: '1.0.0',
-      description: 'Eight speech synths sing the first line of Daisy Bell (Harry Dacre, 1892), one after the other: first a vowel on every note, then the words, one syllable a note.',
+      description: 'Nine speech synths sing the first line of Daisy Bell (Harry Dacre, 1892), one after the other: first a vowel on every note, then the words, one syllable a note.',
     },
     bpm: BPM, speed: 6, instruments,
     patterns, sequence: patterns.map((p) => p.id), patternOrder: patterns.map((_, i) => i),

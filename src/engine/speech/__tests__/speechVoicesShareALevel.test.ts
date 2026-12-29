@@ -8,7 +8,6 @@
  * Two voices share their offset with others and carry a level step of their own: the SAM voice of V2 Speech
  * (V2SpeechSynth.ts) and the speech model of Plaits (plaits_synth.cc), whose offset belongs to all 24 models.
  */
-import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -17,6 +16,7 @@ await vi.hoisted(async () => {
   (await import('@/test/audio/realWebAudio')).installRealWebAudio();
   (globalThis as unknown as { addEventListener?: unknown }).addEventListener ??= () => {};
 });
+import { DectalkWorker } from '@/test/audio/dectalkWorker';
 import { measureBufferLoudness } from '@/lib/audio/loudnessMeter';
 import { OFFSET_STEP } from '../../../../tools/speech-offset-step';
 import { ROOT, inlineWorkletImports, startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
@@ -97,24 +97,6 @@ async function buffered(make: () => Promise<BufferSpeaker>): Promise<Float32Arra
     synth.triggerAttack(NOTE, 0, 1);
     return (await context.startRendering()).getChannelData(0).slice();
   } finally { g.__context = undefined; }
-}
-
-/** The work of public/dectalk/DECtalk.worker.js with the same wasm, in this thread. */
-class DectalkWorker {
-  onmessage: ((e: { data: unknown }) => void) | null = null;
-  async postMessage({ id, text, voice, rate }: { id: number; text: string; voice: number; rate: number }) {
-    interface Dectalk { cwrap(n: string, r: string | null, a: string[]): (v: unknown) => number; _malloc(n: number): number; _synth_init(): void; _synth_get_wav(p: number, n: number): void; _synth_get_wav_size(): number; HEAPU8: Uint8Array }
-    const { default: create } = createRequire(import.meta.url)(resolve(ROOT, 'public/dectalk/dectalk_mini.js')) as { default(o: object): Promise<Dectalk> };
-    const mod = await create({ wasmBinary: readFileSync(resolve(ROOT, 'public/dectalk/dectalk_mini.wasm')) });
-    mod._synth_init();
-    mod.cwrap('synth_set_voice', 'number', ['number'])(voice);
-    mod.cwrap('synth_set_rate', null, ['number'])(rate);
-    mod.cwrap('synth_speak', 'number', ['string'])(text);
-    const size = mod._synth_get_wav_size(), at = mod._malloc(size);
-    mod._synth_get_wav(at, size);
-    this.onmessage?.({ data: { id, wav: mod.HEAPU8.slice(at, at + size) } });
-  }
-  terminate() {}
 }
 
 async function pinkTrombone(): Promise<Float32Array> {

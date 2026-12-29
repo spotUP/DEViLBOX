@@ -707,6 +707,9 @@ export const DECTALK_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'dectalk.rate', name: 'Rate', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 0, isAutomatable: true },
   { id: 'dectalk.pitch', name: 'Pitch', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true },
   { id: 'dectalk.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true },
+  { id: 'dectalk.singMode', name: 'Sing Mode', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 0, index: 3, isAutomatable: true },
+  { id: 'dectalk.syllableMode', name: 'One Syllable a Note', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 0, index: 4, isAutomatable: true },
+  { id: 'dectalk.vowelLoopSingle', name: 'Loop Single Vowel', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 0, index: 5, isAutomatable: true },
 ];
 
 

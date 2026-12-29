@@ -3,6 +3,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { RetryableStart } from '@engine/wasm/RetryableStart';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
+import { DECtalkSinger, type SingerConfig } from './DECtalkSinger';
 
 export interface DECtalkConfig {
   text: string;
@@ -10,6 +11,11 @@ export interface DECtalkConfig {
   rate: number;        // words per minute (75-600, default 200)
   pitch: number;       // 0-1 normalized playback pitch (0.5 = normal)
   volume: number;      // 0-1
+  // Missing in songs saved before DECtalk could sing: those speak
+  singMode?: boolean;       // the note is the pitch, and the voice ends with the key
+  syllableMode?: boolean;   // with singMode: one syllable a note
+  vowelSequence?: string[]; // with singMode: a vowel for each note instead of the words
+  vowelLoopSingle?: boolean; // the vowel is held as long as the key
 }
 
 export const DECTALK_VOICES = [
@@ -22,47 +28,54 @@ export const DEFAULT_DECTALK: DECtalkConfig = {
   rate: 200,
   pitch: 0.5,
   volume: 0.8,
+  singMode: false,
+  syllableMode: true,
+  vowelSequence: [],
+  vowelLoopSingle: true,
 };
 
-// Worker-based synthesis using our single-threaded DECtalkMini WASM build
-let worker: Worker | null = null;
-let msgId = 0;
-const pending = new Map<number, { resolve: (wav: Uint8Array) => void; reject: (err: Error) => void }>();
+/** Our single-threaded DECtalkMini WASM build in a worker of its own. */
+class DECtalkWorker {
+  private worker: Worker | null = null;
+  private msgId = 0;
+  private readonly pending = new Map<number, { resolve: (wav: Uint8Array) => void; reject: (err: Error) => void }>();
 
-function getWorker(): Worker {
-  if (!worker) {
+  private getWorker(): Worker {
+    if (this.worker) return this.worker;
     console.log('[DECtalk] Creating worker...');
-    worker = new Worker('/dectalk/DECtalk.worker.js', { type: 'module' });
+    const worker = new Worker('/dectalk/DECtalk.worker.js', { type: 'module' });
     worker.onerror = (e) => {
       console.error('[DECtalk] Worker error:', e.message, e);
       // It answers nothing any more: tell everyone who waits, and make a new one for the next text.
-      worker?.terminate();
-      worker = null;
-      for (const p of pending.values()) p.reject(new Error('The DECtalk worker did not load'));
-      pending.clear();
+      worker.terminate();
+      this.worker = null;
+      for (const p of this.pending.values()) p.reject(new Error('The DECtalk worker did not load'));
+      this.pending.clear();
     };
     worker.onmessage = (e) => {
       const { id, wav, error } = e.data;
-      const p = pending.get(id);
+      const p = this.pending.get(id);
       if (!p) return;
-      pending.delete(id);
-      if (error) {
-        p.reject(new Error(error));
-      } else {
-        p.resolve(wav);
-      }
+      this.pending.delete(id);
+      if (error) p.reject(new Error(error));
+      else p.resolve(wav);
     };
+    this.worker = worker;
+    return worker;
   }
-  return worker;
+
+  say(text: string, voice: number, rate: number): Promise<Uint8Array> {
+    return new Promise((resolve, reject) => {
+      const id = this.msgId++;
+      this.pending.set(id, { resolve, reject });
+      this.getWorker().postMessage({ id, text, voice, rate });
+    });
+  }
 }
 
-function synthesizeWav(text: string, voice: number, rate: number): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const id = msgId++;
-    pending.set(id, { resolve, reject });
-    getWorker().postMessage({ id, text, voice, rate });
-  });
-}
+const speaker = new DECtalkWorker();
+/** Phoneme mode stays on in the engine and would change the brackets of a spoken text, so the songs have their own engine. */
+const singer = new DECtalkWorker();
 
 export class DECtalkSynth implements DevilboxSynth {
   public readonly name: string = 'DECtalkSynth';
@@ -80,6 +93,7 @@ export class DECtalkSynth implements DevilboxSynth {
   /** The first render. One that fails is told to whoever waits, and the next wait renders again. */
   private readonly start = new RetryableStart(() => this._render(), () => { /* no worklet node */ });
   private _renderTimer: ReturnType<typeof setTimeout> | null = null;
+  private _singer: DECtalkSinger | null = null;
 
   constructor(config?: Partial<DECtalkConfig>) {
     this.audioContext = getDevilboxAudioContext();
@@ -89,6 +103,26 @@ export class DECtalkSynth implements DevilboxSynth {
     this._config = { ...DEFAULT_DECTALK, ...config };
 
     this.start.begin();
+  }
+
+  private get _singerConfig(): SingerConfig {
+    const { singMode, syllableMode, vowelSequence, vowelLoopSingle } = DEFAULT_DECTALK as SingerConfig;
+    return { singMode, syllableMode, vowelSequence, vowelLoopSingle, ...this._config };
+  }
+
+  /** The singing voice, null while the synth speaks or has no words to sing. */
+  private _singing(): DECtalkSinger | null {
+    if (!this._config.singMode) return null;
+    if (!this._singer) {
+      this._singer = new DECtalkSinger(this.audioContext, this._singerConfig, (text, voice, rate) => singer.say(text, voice, rate));
+      this._singer.output.connect(this.output);
+    }
+    return this._singer.canSing ? this._singer : null;
+  }
+
+  /** Renders the notes a song plays, so that no key of it waits for the worker. */
+  public warmUp(notes: readonly string[] = []): void {
+    this._singing()?.warm(notes.map((note) => noteToMidi(note))).catch((e: unknown) => console.error('[DECtalk] Warm-up failed:', e));
   }
 
   public async ready(): Promise<void> {
@@ -144,7 +178,7 @@ export class DECtalkSynth implements DevilboxSynth {
 
     try {
       const t0 = performance.now();
-      const wavData = await synthesizeWav(
+      const wavData = await speaker.say(
         this._config.text,
         this._config.voice,
         this._config.rate,
@@ -162,6 +196,9 @@ export class DECtalkSynth implements DevilboxSynth {
         this._startSource();
       }
 
+      // The first sung note wakes the second engine
+      await this._singing()?.warm([48]);
+
       this.start.done();
     } catch (e) {
       console.error('[DECtalk] Render failed:', e);
@@ -176,7 +213,14 @@ export class DECtalkSynth implements DevilboxSynth {
     const voiceChanged = config.voice !== undefined && config.voice !== this._config.voice;
     const rateChanged = config.rate !== undefined && config.rate !== this._config.rate;
 
+    const sang = this._config.singMode;
     this._config = { ...this._config, ...config };
+    this._singer?.configure(this._singerConfig);
+    if (sang && !this._config.singMode) this._singer?.stop();
+    if (!sang && this._config.singMode) {
+      this._stopSource();
+      this.warmUp(['C3']);
+    }
 
     if (config.volume !== undefined) {
       this._playerGain.gain.value = config.volume;
@@ -202,9 +246,11 @@ export class DECtalkSynth implements DevilboxSynth {
     } else if (param === 'rate') {
       this.applyConfig({ rate: Math.round(value) });
     } else if (param === 'pitch') {
-      this._config.pitch = value;
+      this.applyConfig({ pitch: value });
     } else if (param === 'volume') {
       this.applyConfig({ volume: value });
+    } else if (param === 'singMode' || param === 'syllableMode' || param === 'vowelLoopSingle') {
+      this.applyConfig({ [param]: value >= 0.5 });
     }
   }
 
@@ -214,6 +260,11 @@ export class DECtalkSynth implements DevilboxSynth {
   }
 
   public triggerAttack(note: string | number, time?: number, velocity: number = 1): void {
+    const voice = this._singing();
+    if (voice) {
+      voice.keyDown(typeof note === 'string' ? noteToMidi(note) : note, time, velocity);
+      return;
+    }
     if (!this._buffer) {
       console.log('[DECtalk] triggerAttack: buffer not ready, rendering first...');
       this._attack = this._render().then(() => {
@@ -235,8 +286,13 @@ export class DECtalkSynth implements DevilboxSynth {
     this._startSource(at, ratio);
   }
 
-  public triggerRelease(_note?: string | number, _time?: number): void {
-    // One-shot — let it play to completion
+  /** The key up of a sung note. A spoken text plays to its end. */
+  public triggerRelease(time?: number): void {
+    this._singing()?.keyUp(null, time);
+  }
+
+  public releaseNote(note: string | number, time?: number): void {
+    this._singing()?.keyUp(typeof note === 'string' ? noteToMidi(note) : note, time);
   }
 
   public triggerAttackRelease(note: string | number, _duration: number | string, time?: number, velocity: number = 1): void {
@@ -244,6 +300,7 @@ export class DECtalkSynth implements DevilboxSynth {
   }
 
   public releaseAll(): void {
+    this._singer?.stop();
     if (this._attack) releaseAfterAttack(this._attack, () => this._stopSource());
     this._stopSource();
   }
@@ -252,6 +309,7 @@ export class DECtalkSynth implements DevilboxSynth {
     this.start.stop();
     if (this._renderTimer) clearTimeout(this._renderTimer);
     this._stopSource();
+    this._singer?.dispose();
     this._playerGain.disconnect();
     this.output.disconnect();
   }

@@ -4,6 +4,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 // @ts-expect-error -- SamJs is a JavaScript library without types
 import SamJs from './samjs';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
+import { CARRY_ON_SEC, CROSS_SEC, FADE_SEC, GLIDE_SEC, bestLoop, type LoopSearch } from '@engine/speech/heldLoop';
 import { SungLine, closeScale, type SungToken } from '@engine/speech/sungSyllables';
 
 /** What the vendored SamJs renders with. */
@@ -28,31 +29,7 @@ interface SungConfig {
 interface SungBuffer { buffer: AudioBuffer; loop: [start: number, end: number] | null; tail: AudioBuffer | null; tailFrom: number }
 
 const RATE = 22050;
-/** The shortest loop of a held vowel, and how much of the wave is compared at its ends. */
-const LOOP_SAMPLES = 440;
-const MATCH_SAMPLES = 160;
-
-/** The loop inside `from` to `to` whose ends fit best, so that it turns without a click. */
-function bestLoop(wave: Float32Array, from: number, to: number): [number, number] | null {
-  let best: [number, number] | null = null;
-  let least = Infinity;
-  for (let start = from; start + LOOP_SAMPLES + MATCH_SAMPLES < to; start += 32) {
-    for (let end = start + LOOP_SAMPLES; end + MATCH_SAMPLES < to; end++) {
-      let off = 0;
-      for (let i = 0; i < MATCH_SAMPLES && off < least; i++) off += Math.abs(wave[start + i] - wave[end + i]);
-      if (off < least) { least = off; best = [start, end]; }
-    }
-  }
-  return best;
-}
-
-/** Time constant of the glide between two joined notes. */
-const GLIDE_SEC = 0.06;
-const FADE_SEC = 0.05;
-/** One source goes over into the next in this time, without a click. */
-const CROSS_SEC = 0.008;
-/** How long the words wait after a key up for the next key. */
-const CARRY_ON_SEC = 0.08;
+const LOOP_SEARCH: LoopSearch = { least: 440, match: 160, step: 32 };
 
 /**
  * The voice of Sam and of V2 Speech on SAM: a buffer rendered by SamJs, played at the rate of the note.
@@ -172,7 +149,7 @@ export abstract class SamBufferSynth<C extends SungConfig> implements DevilboxSy
     if (once && twice) {
       const length = twice.length - once.length;
       const from = Math.max(0, twice.length - Math.round(1.5 * length));
-      const loop = bestLoop(twice.getChannelData(0), from, Math.min(twice.length, from + length));
+      const loop = bestLoop(twice.getChannelData(0), from, Math.min(twice.length, from + length), LOOP_SEARCH);
       if (loop) {
         const tail = close.length > 0 ? this._sayClose(spell(held), spell(close), options) : { tail: null, tailFrom: 0 };
         sung = { buffer: twice, loop, ...tail };

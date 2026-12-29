@@ -21,5 +21,13 @@ export const DECTALK_LAYOUT: SynthPanelLayout = {
         { type: 'knob', key: 'volume', label: 'VOLUME', color: '#00ff99', min: 0, max: 1, defaultValue: 0.8, formatValue: fmtPct },
       ],
     },
+    {
+      label: 'MODE',
+      controls: [
+        { type: 'toggle', key: 'singMode', label: 'SING', labels: ['SPEAK', 'SING'] },
+        { type: 'toggle', key: 'syllableMode', label: 'SYLLABLES', labels: ['WORDS', 'ONE A NOTE'] },
+        { type: 'toggle', key: 'vowelLoopSingle', label: 'VOWEL', labels: ['ONCE', 'HELD'] },
+      ],
+    },
   ],
 };

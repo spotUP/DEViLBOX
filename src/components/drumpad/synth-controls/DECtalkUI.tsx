@@ -6,6 +6,7 @@ import React, { useCallback, useMemo } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { DECTALK_PRESETS } from '@constants/dectalkPresets';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 
 const DEFAULT_DECTALK_CONFIG = { text: '', voice: 0, rate: 180, pitch: 0.5, volume: 0.8 };
 
@@ -129,6 +130,18 @@ export const DECtalkUI: React.FC<DECtalkUIProps> = ({ config, onChange }) => {
           <span>Normal (50%)</span>
           <span>High (100%)</span>
         </div>
+      </div>
+
+      {/* Toggles */}
+      <div className="flex gap-6">
+        <label className="flex items-center gap-1 text-sm text-text-primary cursor-pointer">
+          <Toggle label="Sing Mode" hideLabel size="sm" value={dectalk?.singMode ?? false} onChange={(singMode) => onChange({ dectalk: { ...DEFAULT_DECTALK_CONFIG, ...dectalk, singMode } })} />
+          <span className="text-xs">Sing Mode</span>
+        </label>
+        <label className="flex items-center gap-1 text-sm text-text-primary cursor-pointer">
+          <Toggle label="One Syllable a Note" hideLabel size="sm" value={dectalk?.syllableMode ?? true} onChange={(syllableMode) => onChange({ dectalk: { ...DEFAULT_DECTALK_CONFIG, ...dectalk, syllableMode } })} />
+          <span className="text-xs">One Syllable a Note</span>
+        </label>
       </div>
 
       {/* Quick Tips */}

@@ -12,7 +12,8 @@ const dt = (name: string, voice: number, rate: number, pitch: number, text: stri
   type: 'synth',
   name,
   synthType: 'DECtalk',
-  dectalk: { text, voice, rate, pitch, volume: 0.8 },
+  // A preset speaks; with Sing on its words are sung one syllable a note
+  dectalk: { text, voice, rate, pitch, volume: 0.8, singMode: false, syllableMode: true, vowelSequence: [], vowelLoopSingle: true },
   effects: [],
   volume: -6,
   pan: 0,

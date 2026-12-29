@@ -6,6 +6,8 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { getToneEngine } from '@engine/ToneEngine';
 import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
+import { VowelEditor } from './VowelEditor';
 
 interface DECtalkControlsProps {
   config: DECtalkConfig;
@@ -99,7 +101,22 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
               Speak
             </Button>
           </div>
+          <div className="mt-2 flex items-center gap-4">
+            <Toggle label="Sing" value={config.singMode ?? false} onChange={(v) => pushConfig({ ...configRef.current, singMode: v })} size="sm" title="Each note sets the pitch, and the voice ends with the key" />
+            <Toggle label="One Syllable a Note" value={config.syllableMode ?? true} onChange={(v) => pushConfig({ ...configRef.current, syllableMode: v })} size="sm" title="With Sing on: each note sings the next syllable, '_' holds it for one more note" />
+          </div>
         </div>
+
+        {/* Vowel sequence (with Sing on) */}
+        {config.singMode && (
+          <VowelEditor
+            vowelSequence={config.vowelSequence ?? []}
+            loopSingle={config.vowelLoopSingle ?? true}
+            onChange={(vowelSequence) => pushConfig({ ...configRef.current, vowelSequence })}
+            onLoopToggle={(vowelLoopSingle) => pushConfig({ ...configRef.current, vowelLoopSingle })}
+            accentColor={accentColor}
+          />
+        )}
 
         {/* Voice selector */}
         <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>

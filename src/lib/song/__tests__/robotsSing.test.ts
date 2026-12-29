@@ -4,10 +4,11 @@
  * sound code and measured: pitch against the cell, the vowel held for the whole note, silence after the last key up,
  * and the level of each synth. Owner, 2026-12-28: "i still see no robots singing only talking".
  * The speech chips run their real worklet and wasm, Pink Trombone its real worklet, Sam and V2 Speech their own class on
- * an offline Web Audio context, FormantSynth through Tone.Offline. The keys are sent as on one tracker row: key up
+ * an offline Web Audio context, DECtalk too with its real wasm, FormantSynth through Tone.Offline. The keys are sent as on one tracker row: key up
  * of the last note, then the key down. The table is printed; thoughts/spot/reports/robots-sing-2026-12-28.md keeps it.
  * The words patterns sing One Syllable a Note: the switch is on in every words instrument, the text has as many
  * syllables as the pattern has notes, every note sounds, and the words are as loud as the vowels.
+ * The words of DECtalk are measured further: the pitch of every note, which vowel it is, and the sound around its key up.
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 // Stores listen on window when they load; in node the real Web Audio makes the global object the window.
@@ -19,6 +20,7 @@ await vi.hoisted(async () => {
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { realDelay } from '@/test/audio/realWebAudio';
+import { DectalkWorker, dectalkSays } from '@/test/audio/dectalkWorker';
 import { decompressProject } from '@/lib/projectCompression';
 import { ROOT, inlineWorkletImports, startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
 import * as ronan from '@/engine/v2/__tests__/ronanRig';
@@ -68,6 +70,7 @@ let mods: {
   SAMSynth: typeof import('@engine/sam/SAMSynth')['SAMSynth'];
   V2SpeechSynth: typeof import('@engine/v2/V2SpeechSynth')['V2SpeechSynth'];
   V2RonanSynth: typeof import('@engine/v2/V2RonanSynth')['V2RonanSynth'];
+  DECtalkSynth: typeof import('@engine/dectalk/DECtalkSynth')['DECtalkSynth'];
   PinkTromboneSynth: typeof import('@engine/pinktrombone/PinkTromboneSynth')['PinkTromboneSynth'];
   PINK_TROMBONE_PRESETS: typeof import('@engine/pinktrombone/PinkTromboneSynth')['PINK_TROMBONE_PRESETS'];
 };
@@ -87,6 +90,7 @@ beforeAll(async () => {
     ...(await import('@engine/sam/SAMSynth')),
     ...(await import('@engine/v2/V2SpeechSynth')),
     ...(await import('@engine/v2/V2RonanSynth')),
+    ...(await import('@engine/dectalk/DECtalkSynth')),
     ...(await import('@engine/pinktrombone/PinkTromboneSynth')),
   };
 }, 60000);
@@ -173,6 +177,29 @@ async function renderSam(part: Part): Promise<Float32Array> {
     }
     return (await context.startRendering()).getChannelData(0).slice();
   } finally { g.__context = undefined; }
+}
+
+/** DECtalk sings on an offline context. Each key is handed over 0.1 s before it sounds, as the tracker does. */
+async function renderDectalk(part: Part): Promise<Float32Array> {
+  const AHEAD = 0.1;
+  const context = new g.OfflineAudioContext(1, frames(part), RATE);
+  g.__context = context;
+  vi.stubGlobal('Worker', DectalkWorker);
+  try {
+    const synth = new mods.DECtalkSynth(part.keys[0].instrument.dectalk as never);
+    (synth.output as unknown as { connect(d: unknown): void }).connect(context.destination);
+    await synth.ready();
+    const rendered = () => (synth as unknown as { _singer: { settled(): Promise<void> } })._singer.settled();
+    const act = async (step: ReturnType<typeof steps>[number]) => {
+      if (step.up) synth.releaseNote(step.up.midi, step.at);
+      if (step.down) synth.triggerAttack(step.down.midi, step.at, 1);
+      await rendered();
+    };
+    const [first, ...later] = steps(part);
+    await act(first);
+    for (const step of later) void context.suspend(step.at - AHEAD).then(async () => { await act(step); return context.resume(); });
+    return (await context.startRendering()).getChannelData(0).slice();
+  } finally { g.__context = undefined; vi.unstubAllGlobals(); }
 }
 
 interface Proc { port: { postMessage(m: unknown): void; onmessage(e: { data: unknown }): void }; process(i: unknown[], o: Float32Array[][], p: object): boolean }
@@ -262,6 +289,7 @@ async function renderFormant(part: Part): Promise<Float32Array> {
 const table: string[] = ['| pattern | note | cell Hz | measured Hz | cents | sound in the note | lowest 50 ms against the middle one |', '|---|---|---|---|---|---|---|'];
 const totals: string[] = ['| pattern | level, dB RMS with the volume | volume | worst cents | notes held | 0.7 to 1.3 s after the key up |', '|---|---|---|---|---|---|'];
 const levels = new Map<string, number>();
+const dectalk = new Map<string, Float32Array>();
 afterAll(() => { console.log(`\n${totals.join('\n')}\n\n${table.join('\n')}\n`); });
 
 it('is the song the builder makes, with a vowel on every note and no two neighbours alike', () => {
@@ -282,11 +310,12 @@ it('every words instrument sings one syllable a note, and its text has a syllabl
     const [instrument] = used;
     const chip = instrument.parameters as { sing_mode?: number; syllable_mode?: number; speechText?: string } | undefined;
     const sam = instrument.sam as { singmode?: boolean; syllableMode?: boolean; text?: string } | undefined;
+    const paul = instrument.dectalk as { singMode?: boolean; syllableMode?: boolean; text?: string } | undefined;
     const v2 = instrument.v2Speech as { singMode?: boolean; engine?: string; text?: string } | undefined;
     // V2 Speech has no switch: its Ronan engine always sings syllables, the engine of before does not
-    const on = chip ? chip.sing_mode === 1 && chip.syllable_mode === 1 : sam ? sam.singmode === true && sam.syllableMode === true : v2?.singMode === true && v2.engine === 'ronan';
+    const on = chip ? chip.sing_mode === 1 && chip.syllable_mode === 1 : sam ? sam.singmode === true && sam.syllableMode === true : paul ? paul.singMode === true && paul.syllableMode === true : v2?.singMode === true && v2.engine === 'ronan';
     expect(on, `${instrument.name}: One Syllable a Note is on`).toBe(true);
-    const syllables = textSyllables((chip?.speechText ?? sam?.text ?? v2?.text)!);
+    const syllables = textSyllables((chip?.speechText ?? sam?.text ?? paul?.text ?? v2?.text)!);
     expect(syllables.reduce((sum, s) => sum + 1 + s.holds, 0), `${instrument.name}: syllables against notes`).toBe(part.keys.length);
     // The closing consonants have a row of their own
     for (const [n, key] of part.keys.entries()) expect(key.until, `${part.name} note ${n + 1} ends before the next`).toBeLessThan(part.keys[n + 1]?.at ?? Infinity);
@@ -303,10 +332,11 @@ it('the mouths of the Pink Trombone vowels are the presets of the synth', () => 
 it.each(PARTS.map((p) => [p.name, p] as const))('%s: in tune, held, then silent', async (_name, part) => {
   const type = part.keys[0].instrument.synthType;
   const ronanEngine = (part.keys[0].instrument.v2Speech as { engine?: string } | undefined)?.engine === 'ronan';
-  const sound = type.startsWith('MAME') ? await renderChip(part) : type === 'PinkTrombone' ? await renderThroat(part) : type === 'FormantSynth' ? await renderFormant(part) : ronanEngine ? await renderRonan(part) : await renderSam(part);
+  const sound = type.startsWith('MAME') ? await renderChip(part) : type === 'PinkTrombone' ? await renderThroat(part) : type === 'FormantSynth' ? await renderFormant(part) : type === 'DECtalk' ? await renderDectalk(part) : ronanEngine ? await renderRonan(part) : await renderSam(part);
   // FormantSynth sets its own level from the instrument; the others get theirs from the engine
   const level = dB(rms(sound.subarray(0, Math.round(part.end * RATE)))) + (type === 'FormantSynth' ? 0 : mods.getNormalizedVolume(type, part.keys[0].instrument.volume));
   levels.set(part.name, level);
+  if (type === 'DECtalk') dectalk.set(part.name, sound);
   let worst = 0, held = 0;
   part.keys.forEach((key, n) => {
     const from = Math.round(key.at * RATE), to = Math.round(key.until * RATE);
@@ -332,6 +362,73 @@ it.each(PARTS.map((p) => [p.name, p] as const))('%s: in tune, held, then silent'
   totals.push(`| ${part.name} | ${level.toFixed(1)} | ${part.keys[0].instrument.volume} | ${worst.toFixed(0)} | ${held} of ${part.keys.length} | ${after.toFixed(0)} dB |`);
   expect.soft(after, `${part.name}: silent after the last key up`).toBeLessThan(-40);
 }, 240000);
+
+/** Power around each harmonic of `hz` up to 4 kHz in dB, without their mean: the mouth shape, whatever the loudness. */
+function mouth(sound: Float32Array, rate: number, hz: number): number[] {
+  // Every fourth sample is enough at 48 kHz
+  const step = Math.max(1, Math.round(rate / 12000)), size = Math.floor(Math.min(sound.length, 0.3 * rate) / step), slow = rate / step;
+  const wave = Array.from({ length: size }, (_, i) => average(sound.subarray(i * step, (i + 1) * step)) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / size)));
+  const power = Array.from({ length: Math.ceil(4000 * size / slow) }, (_, bin) => {
+    let re = 0, im = 0;
+    wave.forEach((v, i) => { const angle = 2 * Math.PI * bin * i / size; re += v * Math.cos(angle); im += v * Math.sin(angle); });
+    return re * re + im * im;
+  });
+  const out: number[] = [];
+  for (let k = 1; (k + 0.5) * hz < 4000; k++) {
+    out.push(10 * Math.log10(power.slice(Math.round((k - 0.5) * hz * size / slow), Math.round((k + 0.5) * hz * size / slow)).reduce((sum, v) => sum + v, 1e-12)));
+  }
+  const mean = out.reduce((sum, v) => sum + v, 0) / out.length;
+  return out.map((v) => v - mean);
+}
+const average = (s: Float32Array) => s.reduce((sum, v) => sum + v, 0) / s.length;
+/** Hz over the whole of a sound, vibrato averaged out: the reader above picks the clearest tenth of a second. */
+function meanPitch(sound: Float32Array, wanted: number, rate = RATE): number {
+  const from = Math.floor(rate / wanted / 1.3), to = Math.ceil(rate / wanted * 1.3), size = sound.length - to;
+  const match = (lag: number) => { let both = 0; for (let i = 0; i < size; i++) both += sound[i] * sound[i + lag]; return both; };
+  let best = -Infinity, at = 0;
+  for (let lag = from; lag <= to; lag++) { const m = match(lag); if (m > best) { best = m; at = lag; } }
+  return rate / at;
+}
+
+/**
+ * DECtalk's own names of the ten vowels of DAI-SY DAI-SY GIVE ME YOUR AN-SWER DO, the open part where one moves.
+ * YOUR is a sixteenth: the mouth is still on its way from Y to the O (ow) and measures as uh.
+ */
+const SUNG_VOWELS = ['eh', 'iy', 'eh', 'iy', 'ih', 'iy', 'uh', 'ae', 'rr', 'uw'];
+const EVERY_VOWEL = ['iy', 'ih', 'eh', 'ae', 'aa', 'ah', 'ao', 'ow', 'uh', 'uw', 'rr'];
+it('DECtalk sings the words: every note its own syllable, in tune, to the key up and no further', async () => {
+  const part = PARTS.find((p) => p.name === 'DECtalk words')!;
+  const sound = dectalk.get(part.name) ?? await renderDectalk(part);
+  const report = ['| note | cell Hz | mean Hz | cents | vowel | starts after, ms | last 30 ms of the key against the middle | 40 dB down after the key up, ms |', '|---|---|---|---|---|---|---|---|'];
+  for (const [n, key] of part.keys.entries()) {
+    const cut = (from: number, to: number) => sound.subarray(Math.round(from * RATE), Math.round(to * RATE));
+    const wanted = 440 * 2 ** ((key.midi - 69) / 12);
+    // The held part of the vowel; of a sixteenth, 0.167 s, its last 0.075 s
+    const vowel = cut(Math.min(key.at + 0.16, key.until - 0.075), key.until);
+    const hz = meanPitch(vowel, wanted), cents = 1200 * Math.log2(hz / wanted);
+    const level = rms(vowel);
+    const sung = mouth(vowel, RATE, hz);
+    const distances = await Promise.all(EVERY_VOWEL.map(async (name) => {
+      const reference = (await dectalkSays(`[:phoneme on][${name}<800,${key.midi - 35}>]`)).subarray(3000, 7000);
+      const shape = mouth(reference, 11025, meanPitch(reference, wanted, 11025));
+      return shape.slice(0, sung.length).reduce((sum, v, i) => sum + (v - sung[i]) ** 2, 0);
+    }));
+    const heard = EVERY_VOWEL[distances.indexOf(Math.min(...distances))];
+    const quiet = (from: number, below: number) => { let t = from; while (rms(cut(t, t + 0.005)) > level * below) t += 0.005; return t; };
+    let start = key.at;
+    while (rms(cut(start, start + 0.005)) < level * 0.03) start += 0.005;
+    const starts = (start - key.at) * 1000, end = dB(rms(cut(key.until - 0.03, key.until)) / level);
+    const ends = (quiet(key.until, 0.01) - key.until) * 1000;
+    report.push(`| ${n + 1} | ${wanted.toFixed(1)} | ${hz.toFixed(1)} | ${cents.toFixed(0)} | ${heard} | ${starts.toFixed(0)} | ${end.toFixed(1)} dB | ${ends.toFixed(0)} |`);
+    expect.soft(Math.abs(cents), `note ${n + 1}: ${hz.toFixed(1)} Hz for ${wanted.toFixed(1)}`).toBeLessThan(25);
+    expect.soft(heard, `note ${n + 1}: the vowel`).toBe(SUNG_VOWELS[n]);
+    expect.soft(starts, `note ${n + 1} starts with its key`).toBeLessThan(30);
+    expect.soft(end, `note ${n + 1} is held to its key up`).toBeGreaterThan(-6);
+    // The gap in the pattern is one row, 167 ms
+    expect.soft(ends, `note ${n + 1} ends with its key`).toBeLessThan(ROW * 1000 + 1);
+  }
+  console.log(`\n${report.join('\n')}\n`);
+}, 120000);
 
 it('the synths are as loud as each other, words and vowels: within 2 dB', () => {
   const heard = [...levels.values()];
