@@ -1,13 +1,11 @@
 # Work list for the phone and panel work
 
-**Since 16:00 UTC one session has everything: read `../HANDOVER-OTHER-ACCOUNT.md` first. The part "Rules between the two sessions" no longer applies; the Lemus presets are finished and in `work/next-batch`.**
+**Since 16:00 UTC one session has everything: read `../HANDOVER-OTHER-ACCOUNT.md` first. The Lemus presets are finished and in `work/next-batch`.**
 
-The owner's first account has no Fable left until 2 January 2027. This session does the phone and panel work with Fable. The first session (branch `road/todos-2026-12-29`) goes on with sound, engines, plugins, speech, and with all releases.
+The owner's first account has no Fable left until 2 January 2027. This session does the phone and panel work with Fable. The first session (branch `road/todos-2026-12-29`) goes on with sound, engines, plugins, speech.
 
-## Rules between the two sessions
-- This session pushes only to its own branches, named `fable/<topic>`. Never to `main`, never to `road/*` or `work/*`. A push to `main` releases the live site and cancels a release that is running.
-- When something is finished: push the branch and tell the owner its name. The owner passes it to the first session, which tests, merges and releases it.
-- The sessions cannot talk to each other. Shared state is what is on GitHub.
+## Rules
+- Finished work may go to `main` once it is combined and green (owner, 29 December: "There is no main rule"). A push to `main` releases the live site and cancels a release that is running.
 - Not for this session: the common preset menu of the Lemus synths, the outside plugins (WAM), speech, engines, Up Rough Ting. Others are on them. Leave `lemus-presets.patch` alone.
 
 ## Read, in this order
