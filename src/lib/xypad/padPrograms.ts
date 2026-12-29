@@ -329,7 +329,7 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'hallReverb', label: 'Hall reverb', group: 'reverb', effectType: 'DragonflyHall', adds: true, trim: 3, space: [0.1, 0], parameters: {},
     x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -2 },
     y: { param: 'level', label: 'Mix', min: 0.7, max: 1 } },
-  { id: 'plateReverb', label: 'Plate reverb', group: 'reverb', effectType: 'DragonflyPlate', adds: true, trim: 1.5, space: [0.2, 0], parameters: {},
+  { id: 'plateReverb', label: 'Plate reverb', group: 'reverb', effectType: 'DragonflyPlate', adds: true, trim: -0.5, space: [0.2, 0], parameters: {},
     x: { param: 'decay', label: 'Decay', min: 10, max: 100, unit: '%', lift: -1 },
     y: { param: 'level', label: 'Mix', min: 0.7, max: 1 } },
   { id: 'shimmerReverb', label: 'Shimmer reverb', group: 'reverb', effectType: 'ShimmerReverb', adds: true, trim: -4.5, space: [0.1, 0], parameters: {},

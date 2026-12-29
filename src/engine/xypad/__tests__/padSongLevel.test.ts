@@ -11,6 +11,8 @@ import { DEFAULT_PAD_SPACE } from '@/stores/useXyPadStore';
 
 const LOUD = ['warpsFolder', 'warpsVocoder', 'vocoder', 'jet', 'overdrive', 'bandPass', 'squeeze', 'grainCrusher', 'tapeDirt', 'bitCrusher'];
 const WEAK = ['sweepLowPass', 'delayReverb', 'chorus'];
+// Lies over the song, so it always adds to it. Trimmed 2 dB (owner, 2026-12-29); its strongest corner was +4.6 dB.
+const OVER: Record<string, number> = { plateReverb: 3.5 };
 const GRID = [0, 0.5, 1].flatMap((x) => [0, 0.5, 1].map((y) => [x, y] as const));
 const HELD = [[0.5, 0.5], [0.85, 0.85]] as const;
 const TOUCH = 1, FROM = 1.5, END = 7;
@@ -18,7 +20,7 @@ const s = (seconds: number): number => Math.round(seconds * RATE);
 const plain = drumsAndChord(END);
 const gain = 10 ** ((-22 - rmsDb(plain)) / 20);
 const music = plain.map((v) => v * gain) as Float32Array;
-const jobs = [...LOUD.flatMap((id) => GRID.map(([x, y]) => ({ id, x, y }))), ...WEAK.flatMap((id) => HELD.map(([x, y]) => ({ id, x, y })))];
+const jobs = [...[...LOUD, ...Object.keys(OVER)].flatMap((id) => GRID.map(([x, y]) => ({ id, x, y }))), ...WEAK.flatMap((id) => HELD.map(([x, y]) => ({ id, x, y })))];
 let out: Float32Array[];
 
 beforeAll(async () => {
@@ -35,6 +37,11 @@ describe('at the level of a song', () => {
     const spots = over((o) => rmsDb(o, s(FROM), s(END)) - rmsDb(music, s(FROM), s(END)), id);
     console.log(`LEVEL ${id}: ${spots.join(' | ')}`);
     for (const spot of spots) expect(Number(spot.split(' ')[1]), spot).toBeLessThanOrEqual(3);
+  });
+  it.each(Object.entries(OVER))('%s adds at most %s dB to the song', (id, most) => {
+    const spots = over((o) => rmsDb(o, s(FROM), s(END)) - rmsDb(music, s(FROM), s(END)), id);
+    console.log(`LEVEL ${id}: ${spots.join(' | ')}`);
+    for (const spot of spots) expect(Number(spot.split(' ')[1]), spot).toBeLessThanOrEqual(most);
   });
   it.each(WEAK)('%s changes the sound of the song clearly', (id) => {
     // One chorus alone measures 2.5 and 2.2, the old sweep 3.7 and 2.2, the old delay into reverb 2.7 and 2.2.
