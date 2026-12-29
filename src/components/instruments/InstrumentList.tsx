@@ -82,8 +82,6 @@ interface InstrumentListProps {
   showEditButton?: boolean;
   /** Optional: Callback when edit button is clicked */
   onEditInstrument?: (id: number) => void;
-  /** Optional: a finger tap chooses only; Edit and the row's menu open the editor (the phone's instrument sheet) */
-  tapOnlyChooses?: boolean;
   /** Optional: a phone-wide list. No channel column (the type badge says what the instrument is), '#' for the number header */
   narrow?: boolean;
   /** Optional: Use FT2 styling */
@@ -101,14 +99,26 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   showPreviewOnClick = false,
   showEditButton = false,
   onEditInstrument,
-  tapOnlyChooses = false,
   narrow = false,
   variant = 'default',
 }) => {
   const { nameLength } = useSongCapabilities();
-  // A finger has no double-click (iOS turns double-tap into zoom): one tap opens the editor.
+  // A tap selects and nothing else (owner 2026-12-29: "When i tap an instrument in the list it opens it should only
+  // select it"). A finger has no double-click, so on a touch screen each row has its own Edit button.
   const coarsePointer = useIsCoarsePointer();
-  const tapEdits = coarsePointer && !tapOnlyChooses;
+  const rowEdit = coarsePointer && !!onEditInstrument;
+  const editButton = (instrument: InstrumentConfig, selected: boolean, ft2: boolean) => rowEdit && (
+    <Button variant="ghost" size="sm" data-instrument-edit=""
+      title={`Edit ${instrumentDisplayName(instrument)}`} aria-label={`Edit ${instrumentDisplayName(instrument)}`}
+      // The row selects on click and previews on pointer down: this button does neither.
+      onPointerDown={(e) => e.stopPropagation()}
+      // The editor shows the current instrument, so the button makes its row the current one first.
+      onClick={(e) => { e.stopPropagation(); setCurrentInstrument(instrument.id); onEditInstrument?.(instrument.id); }}
+      className={`min-w-[44px] min-h-[44px] !p-0 justify-center rounded ${ft2 ? (selected ? 'text-ft2-bg' : 'text-ft2-textDim') : 'text-text-muted'}`}
+    >
+      <Pencil size={14} />
+    </Button>
+  );
   const {
     instruments,
     currentInstrumentId,
@@ -609,7 +619,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
                 data-empty-slot={soundless ? '' : undefined}
-                onClick={() => { handleSelect(instrument.id, instrument); if (tapEdits) onEditInstrument?.(instrument.id); }}
+                onClick={() => handleSelect(instrument.id, instrument)}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
                 onPointerUp={handlePreviewUp}
@@ -763,6 +773,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 {/* Actions column: one button opens the row's menu (visible on hover, always when selected) */}
                 {showActions && (
                   <div data-selected={isSelected ? '' : undefined} className={`instrument-action-buttons flex justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity`}>
+                    {editButton(instrument, isSelected, true)}
                     <InstrumentActionsButton className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border'}`} iconSize={12} />
                   </div>
                 )}
@@ -778,7 +789,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
                 data-empty-slot={soundless ? '' : undefined}
-                onClick={() => { handleSelect(instrument.id, instrument); if (tapEdits) onEditInstrument?.(instrument.id); }}
+                onClick={() => handleSelect(instrument.id, instrument)}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
                 onPointerUp={handlePreviewUp}
@@ -889,6 +900,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 {/* Actions: one button opens the row's menu (on hover) */}
                 {showActions && (
                   <div className="instrument-action-buttons flex items-center justify-end opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
+                    {editButton(instrument, isSelected, false)}
                     <InstrumentActionsButton className="p-1 text-text-muted hover:text-accent-primary" iconSize={14} />
                   </div>
                 )}

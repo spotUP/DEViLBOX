@@ -137,13 +137,22 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
     requestAnimationFrame(() => {
       isRestoringScroll.current = true;
 
+      // Add Instrument on a phone opens at the top of the list (owner 2026-12-29): the search field, the Category
+      // menu and the first synths. Scrolled to the synth in use, a row stood half under the Category button.
+      if (isPhone && createMode) {
+        container.scrollTop = 0;
+        setTimeout(() => { isRestoringScroll.current = false; }, 100);
+        return;
+      }
+
       // First priority: scroll to currently selected synth
       if (currentInstrument?.synthType) {
         const selectedElement = container.querySelector(
           `[data-synth-type="${currentInstrument.synthType}"]`
         );
         if (selectedElement) {
-          selectedElement.scrollIntoView({ block: 'center', behavior: 'instant' });
+          // Phone: the row goes right below the search field and the Category menu, which stay at the top (scroll-mt on the row).
+          selectedElement.scrollIntoView({ block: isPhone ? 'start' : 'center', behavior: 'instant' });
           setTimeout(() => {
             isRestoringScroll.current = false;
           }, 100);
@@ -328,7 +337,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           aria-disabled={!synthLock.isAllowed(synth.type)}
           aria-current={isSelected ? 'true' : undefined}
           className={`
-            min-w-0 min-h-[48px] px-2 py-1 flex items-center gap-2.5 rounded-lg border cursor-pointer transition-all focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary
+            min-w-0 min-h-[48px] scroll-mt-32 px-2 py-1 flex items-center gap-2.5 rounded-lg border cursor-pointer transition-all focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary
             ${synthLock.isAllowed(synth.type) ? '' : 'opacity-40 cursor-not-allowed'}
             ${isSelected
               ? 'bg-accent-primary/15 border-accent-primary'
@@ -340,8 +349,13 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           <span data-lamp-print className={`p-1.5 rounded-md bg-dark-bgTertiary shrink-0 ${synth.color}`} style={{ color: synthColor(synth.type) }}>
             <IconComponent size={16} />
           </span>
-          <span data-lamp-print data-synth-name="" className="flex-1 min-w-0 truncate text-[13px] text-text-primary" style={{ color: synthColor(synth.type) }}>{synth.name}</span>
-          <span className="shrink-0 max-w-[40%] truncate text-[11px] text-text-muted">{synth.shortName}</span>
+          {/* One line high and wrapping: the kind stands beside the name while both fit. Where they do not, it wraps
+              to a second line that the box does not show, and the name has the whole row (owner 2026-12-29: "Drop
+              the label"; about ten long names ended in dots beside it). */}
+          <span data-synth-name-line="" className="flex-1 min-w-0 h-5 overflow-hidden flex flex-wrap items-baseline justify-between gap-x-2">
+            <span data-lamp-print data-synth-name="" className="max-w-full truncate text-[13px] leading-5 text-text-primary" style={{ color: synthColor(synth.type) }}>{synth.name}</span>
+            <span data-synth-kind="" className="shrink-0 ml-auto text-[11px] leading-5 text-text-muted">{synth.shortName}</span>
+          </span>
           {isSelected && <Check size={14} className="shrink-0 text-accent-primary" />}
         </div>
       );

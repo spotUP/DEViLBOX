@@ -34,15 +34,34 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); useMobilePanelStore.setState({ openPanelId: null }); edit.mockClear(); });
 
-it('one tap in the bottom bar opens the whole list; a tap on a row chooses it and closes the list, and opens no editor', async () => {
+// Owner 2026-12-29: "When i tap an instrument in the list it opens it should only select it".
+it('one tap in the bottom bar opens the whole list; a tap on a row selects it and nothing else: the list stays, no editor opens', () => {
   page();
   expect(listShown()).toBe(false);
   fireEvent.click(screen.getByText('Instruments').closest('button')!);
   expect(listShown()).toBe(true);
   fireEvent.click(row(/Lead line/));
   expect(useInstrumentStore.getState().currentInstrumentId).toBe(2);
-  await waitFor(() => expect(listShown()).toBe(false));
+  expect(listShown(), 'the list stays open').toBe(true);
   expect(edit).not.toHaveBeenCalled();
+  // The selected row is plain to see, and the next tap selects again.
+  expect(row(/Lead line/).className).toMatch(/bg-ft2-cursor/);
+  fireEvent.click(row(/Bass line/));
+  expect(useInstrumentStore.getState().currentInstrumentId).toBe(1);
+  expect(row(/Lead line/).className).not.toMatch(/bg-ft2-cursor/);
+});
+
+it('each row has its own Edit button, 44 px, with the instrument in its name; it opens the editor on that instrument', () => {
+  page();
+  fireEvent.click(screen.getByText('Instruments').closest('button')!);
+  const pencil = screen.getByLabelText('Edit Lead line');
+  expect(pencil.className).toMatch(/min-w-\[44px\]/);
+  expect(pencil.className).toMatch(/min-h-\[44px\]/);
+  expect(document.querySelector('[data-phone-instrument-list]')!.className, 'the sheet does not narrow it').toMatch(/\[&_\[data-instrument-edit\]\]:!min-w-\[44px\]/);
+  fireEvent.click(pencil);
+  expect(useInstrumentStore.getState().currentInstrumentId).toBe(2);
+  expect(edit).toHaveBeenCalledTimes(1);
+  expect(listShown(), 'the editor takes the place of the list').toBe(false);
 });
 
 it('the name of the instrument above the grid opens the same list', () => {

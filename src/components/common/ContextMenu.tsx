@@ -19,6 +19,9 @@ import { createPortal } from 'react-dom';
  * default of 100 every select inside the Auto DJ panel (z 99989, over a
  * click-catching backdrop at 99988) opened behind it and could not be used.
  */
+/** A menu row under a finger is 44 px high (owner 2026-12-29: "Taller in all menus"); a mouse keeps the dense rows. */
+export const TOUCH_ROW = '[@media(pointer:coarse)]:min-h-[44px]';
+
 export const MENU_Z_INDEX = 1_000_000;
 import { ChevronRight, Check, Circle } from 'lucide-react';
 import { useClickOutside } from '@hooks/useClickOutside';
@@ -376,6 +379,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               title={item.title}
               className={`
                 flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap
+                ${TOUCH_ROW}
                 ${item.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-dark-bgHover'}
                 ${item.danger ? 'text-accent-error hover:bg-accent-error/10' : 'text-text-secondary'}
                 ${activeSubmenu === item.id || isHighlighted ? 'bg-dark-bgHover' : ''}
