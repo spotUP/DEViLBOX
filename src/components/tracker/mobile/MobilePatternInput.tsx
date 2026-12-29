@@ -7,8 +7,7 @@
  * the edit actions). Owner 2026-12-26: the grid of 12 equal buttons that could not fold "covers
  * almost the entire pattern view".
  *
- * In the layout flow, never over the grid: under the grid on a phone held upright, a column at the
- * right edge when held sideways (`side`, always full: the tracker keeps that width free anyway).
+ * In the layout flow, never over the grid. A phone held sideways has SidewaysKeys and SidewaysTrackerBar in its place.
  */
 
 import React, { useState } from 'react';
@@ -19,10 +18,8 @@ import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { haptics } from '@/utils/haptics';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
 import { useSongCapabilities } from '@/hooks/useSongCapabilities';
-import { undo } from '@engine/keyboard/commands/history';
-import { deleteAndPull, insertRow } from '@engine/keyboard/commands/edit';
-import { transposeDown, transposeUp } from '@engine/keyboard/commands/transpose';
 import { Button } from '../../ui/Button';
+import { cellEditActions } from './cellEditActions';
 
 interface MobilePatternInputProps {
   onNoteInput: (note: number) => void;
@@ -31,8 +28,6 @@ interface MobilePatternInputProps {
   onCopy: () => void;
   onCut: () => void;
   onPaste: () => void;
-  /** A column at the right edge (phone held sideways) in place of a row under the grid. */
-  side?: boolean;
 }
 
 export type DockHeight = 'folded' | 'keys' | 'full';
@@ -58,13 +53,11 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
   onCopy,
   onCut,
   onPaste,
-  side = false,
 }) => {
   const hex = useCursorStore((s) => s.cursor.columnType !== 'note');
   const currentOctave = useEditorStore((s) => s.currentOctave);
   const hasNoteOff = useSongCapabilities().has('note-off');
-  const [chosen, setChosen] = useState<DockHeight>(savedHeight);
-  const height: DockHeight = side ? 'full' : chosen;
+  const [height, setChosen] = useState<DockHeight>(savedHeight);
   const choose = (next: DockHeight) => {
     haptics.light();
     localStorage.setItem(DOCK_HEIGHT_KEY, next);
@@ -79,16 +72,7 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
     setCurrentOctave(next);
   });
 
-  const editKeys: ReadonlyArray<{ label: string; run: () => void }> = [
-    { label: 'Undo', run: undo },
-    { label: 'Copy', run: onCopy },
-    { label: 'Cut', run: onCut },
-    { label: 'Paste', run: onPaste },
-    { label: 'Insert row', run: insertRow },
-    { label: 'Delete row', run: deleteAndPull },
-    { label: 'Transpose up', run: transposeUp },
-    { label: 'Transpose down', run: transposeDown },
-  ];
+  const editKeys = cellEditActions({ onCopy, onCut, onPaste });
 
   if (height === 'folded') {
     return (
@@ -113,18 +97,14 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
 
   return (
     <div
-      data-input-dock={side ? 'side' : 'bottom'}
+      data-input-dock="bottom"
       data-dock-height={height}
-      className={`shrink-0 p-1 flex flex-col gap-1 bg-dark-bgSecondary border-dark-border ${
-        side ? 'absolute top-0 right-0 bottom-0 w-[330px] border-l overflow-y-auto' : 'border-t'
-      }`}
+      className="shrink-0 p-1 flex flex-col gap-1 bg-dark-bgSecondary border-dark-border border-t"
     >
       <div className="flex items-center gap-1">
-        {!side && (
-          <Button variant="default" size="sm" className={KEY} aria-label="Hide keys" onClick={() => choose('folded')}>
-            <ChevronDown size={18} />
-          </Button>
-        )}
+        <Button variant="default" size="sm" className={KEY} aria-label="Hide keys" onClick={() => choose('folded')}>
+          <ChevronDown size={18} />
+        </Button>
         {hex ? (
           // The four hex digits the twelve piano keys do not hold.
           HEX_KEYS.slice(12).map((key, i) => (
@@ -156,12 +136,10 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
         <Button variant="default" size="sm" className={KEY} aria-label="Clear cell" onClick={() => { haptics.medium(); onDelete(); }}>
           <Delete size={18} />
         </Button>
-        {!side && (
-          <Button variant="default" size="sm" className={`${KEY} ${height === 'full' ? '!bg-accent-primary !text-text-inverse' : ''}`}
-            aria-label="Edit actions" aria-pressed={height === 'full'} onClick={() => choose(height === 'full' ? 'keys' : 'full')}>
-            <MoreHorizontal size={18} />
-          </Button>
-        )}
+        <Button variant="default" size="sm" className={`${KEY} ${height === 'full' ? '!bg-accent-primary !text-text-inverse' : ''}`}
+          aria-label="Edit actions" aria-pressed={height === 'full'} onClick={() => choose(height === 'full' ? 'keys' : 'full')}>
+          <MoreHorizontal size={18} />
+        </Button>
       </div>
 
       <div data-piano className="relative h-20 shrink-0 rounded overflow-hidden bg-dark-bg">

@@ -1,0 +1,158 @@
+/**
+ * The one row of tools above the grid on a phone held sideways (owner 2026-12-29, "A: piano keys below"): Record, Play,
+ * tempo, pattern, instrument, octave, note off, clear, edit actions and panels. A value or a group opens a small box under
+ * its button, so the row needs no steppers and the grid keeps the height.
+ *
+ * SidewaysPlayButtons is what is left of it while the song plays: the keys and this row fold away for the pattern.
+ */
+import React, { useState } from 'react';
+import { Circle, Delete, Play, Square } from 'lucide-react';
+import * as Tone from 'tone';
+import { useShallow } from 'zustand/react/shallow';
+import { useCursorStore, useEditorStore, useInstrumentStore, useTrackerStore, useTransportStore } from '@stores';
+import { useUIStore } from '@stores/useUIStore';
+import { useMixerStore } from '@stores/useMixerStore';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
+import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
+import { useSongCapabilities } from '@/hooks/useSongCapabilities';
+import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
+import { haptics } from '@/utils/haptics';
+import { Button } from '../../ui/Button';
+import { cellEditActions, type CellClipboard } from './cellEditActions';
+
+const TARGET = 'h-11 min-w-[44px] !px-1 shrink-0 text-[11px]';
+type Box = 'BPM' | 'Pattern' | 'Octave' | 'Edit' | 'Panels';
+
+const playSong = () => {
+  void Tone.start();
+  const transport = useTransportStore.getState();
+  // Pattern loop is the store's default; Play here plays the song, as in MobileTransportBar.
+  if (!transport.isPlaying) transport.setIsLooping(false);
+  transport.togglePlayPause().catch(console.error);
+};
+
+/** A small label over its value, the face of a button that opens a stepper. */
+const Value: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <span className="flex flex-col items-center leading-tight">
+    <span className="text-[10px] text-text-muted">{label}</span>
+    <span className="font-mono text-accent-primary">{value}</span>
+  </span>
+);
+
+interface SidewaysTrackerBarProps extends CellClipboard {
+  onNoteOff: () => void;
+  onDelete: () => void;
+}
+
+export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOff, onDelete, ...clipboard }) => {
+  const { isPlaying, bpm } = useTransportStore(useShallow((s) => ({ isPlaying: s.isPlaying, bpm: s.bpm })));
+  const { patternIndex, patternCount } = useTrackerStore(useShallow((s) => ({ patternIndex: s.currentPatternIndex, patternCount: s.patterns.length })));
+  const { recordMode, octave } = useEditorStore(useShallow((s) => ({ recordMode: s.recordMode, octave: s.currentOctave })));
+  const instrument = useInstrumentStore((s) => s.instruments.find((i) => i.id === s.currentInstrumentId));
+  const panels = useMobilePanelStore((s) => s.panels);
+  const hasNoteOff = useSongCapabilities().has('note-off');
+  const onNote = useCursorStore((s) => s.cursor.columnType === 'note');
+  const [open, setOpen] = useState<Box | null>(null);
+
+  const steps: Record<'BPM' | 'Pattern' | 'Octave', { value: string; big: number; step: (by: number) => void }> = {
+    BPM: { value: String(Number(bpm.toFixed(2))), big: 10, step: (by) => {
+      const s = useTransportStore.getState();
+      s.setBPM(Math.max(20, Math.min(999, s.bpm + by)));
+    } },
+    Pattern: { value: String(patternIndex).padStart(2, '0'), big: 10, step: (by) => {
+      const s = useTrackerStore.getState();
+      s.setCurrentPattern(Math.max(0, Math.min(patternCount - 1, s.currentPatternIndex + by)));
+    } },
+    // The keys show two octaves: this one and the next.
+    Octave: { value: String(octave), big: 0, step: (by) => {
+      const s = useEditorStore.getState();
+      s.setCurrentOctave(Math.max(TYPING_OCTAVE_LOWEST, Math.min(TYPING_OCTAVE_HIGHEST, s.currentOctave + by)));
+    } },
+  };
+  const stepping = open === 'BPM' || open === 'Pattern' || open === 'Octave' ? steps[open] : null;
+  const hold = useHoldRepeat((dir) => { haptics.selection(); stepping?.step(dir); });
+  const opener = (box: Box, face: React.ReactNode, className = '') => (
+    <Button variant="default" size="sm" className={`${TARGET} ${className} ${open === box ? '!bg-dark-bgActive' : ''}`} aria-label={box}
+      aria-expanded={open === box} onClick={() => { haptics.selection(); setOpen(open === box ? null : box); }}>{face}</Button>
+  );
+
+  return (
+    <div data-sideways-bar className={`relative z-40 shrink-0 flex items-center gap-1 px-1 py-0.5 border-b ${
+      recordMode ? 'bg-accent-error/10 border-accent-error/30' : 'bg-dark-bgSecondary border-dark-border'}`}>
+      <Button variant="danger" size="sm" className={`${TARGET} w-11 ${recordMode ? '' : 'bg-dark-bgTertiary text-text-muted'}`} aria-label="Record" aria-pressed={recordMode}
+        onClick={() => { haptics.heavy(); useEditorStore.getState().toggleRecordMode(); }}>
+        <Circle size={16} fill={recordMode ? 'currentColor' : 'none'} />
+      </Button>
+      <Button variant="primary" size="sm" className={`${TARGET} w-11`} aria-label={isPlaying ? 'Stop' : 'Play Song'} onClick={playSong}>
+        {isPlaying ? <Square size={16} /> : <Play size={16} />}
+      </Button>
+      {opener('BPM', <Value label="BPM" value={steps.BPM.value} />, 'w-14')}
+      {opener('Pattern', <Value label="Pattern" value={steps.Pattern.value} />, 'w-14')}
+      <Button variant="default" size="sm" className="h-11 min-w-0 flex-1 !px-2 text-[11px]" aria-label="Instruments" title="Open the instrument list"
+        onClick={() => { haptics.selection(); useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET); }}>
+        <span className="truncate">
+          {instrument && <span className="mr-1.5 font-mono text-text-muted">{String(instrument.id).padStart(2, '0')}</span>}
+          {instrument ? instrumentDisplayName(instrument) : 'No instrument'}
+        </span>
+      </Button>
+      {opener('Octave', <Value label="Octave" value={steps.Octave.value} />, 'w-12')}
+      {hasNoteOff && onNote && (
+        <Button variant="default" size="sm" className={`${TARGET} !px-2`} onClick={() => { haptics.medium(); onNoteOff(); }}>Note off</Button>
+      )}
+      <Button variant="default" size="sm" className={`${TARGET} w-11`} aria-label="Clear cell" onClick={() => { haptics.medium(); onDelete(); }}><Delete size={18} /></Button>
+      {opener('Edit', 'Edit')}
+      {opener('Panels', 'Panels', '!px-2')}
+
+      {open && (
+        <>
+          <div data-box-backdrop className="fixed inset-0 z-40" onPointerDown={() => setOpen(null)} />
+          <div role="group" aria-label={open} data-sideways-box={open}
+            className={`absolute top-full z-50 mt-1 rounded border border-dark-borderLight bg-dark-bgSecondary p-1 shadow-xl ${stepping && open !== 'Octave' ? 'left-24' : 'right-1'}`}>
+            {stepping && (
+              <div className="flex items-center gap-1">
+                {stepping.big > 0 && <Button variant="default" size="sm" className={TARGET} aria-label={`${open} down ${stepping.big}`} onClick={() => stepping.step(-stepping.big)}>−{stepping.big}</Button>}
+                <Button variant="default" size="sm" className={`${TARGET} w-14`} aria-label={`${open} down`} {...hold(-1)}>−</Button>
+                <span className="w-14 text-center font-mono text-sm text-accent-primary">{stepping.value}</span>
+                <Button variant="default" size="sm" className={`${TARGET} w-14`} aria-label={`${open} up`} {...hold(1)}>+</Button>
+                {stepping.big > 0 && <Button variant="default" size="sm" className={TARGET} aria-label={`${open} up ${stepping.big}`} onClick={() => stepping.step(stepping.big)}>+{stepping.big}</Button>}
+              </div>
+            )}
+            {open === 'Edit' && (
+              <div className="grid grid-cols-4 gap-1">
+                {cellEditActions(clipboard).map(({ label, run }) => (
+                  <Button variant="default" size="sm" key={label} className="h-11 !px-2 text-[11px]" onClick={() => { haptics.success(); run(); }}>{label}</Button>
+                ))}
+              </div>
+            )}
+            {open === 'Panels' && (
+              <div className="grid grid-cols-3 gap-1">
+                {panels.map((panel) => (
+                  <Button variant="default" size="sm" key={panel.id} className="h-11 !px-3 text-[11px]"
+                    onClick={() => { setOpen(null); if (panel.onPress) panel.onPress(); else useMobilePanelStore.getState().openPanel(panel.id); }}>{panel.title}</Button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+/** While the song plays: mute the cursor's channel, the knob bank, the keys back, stop. In the corner of the right thumb. */
+export const SidewaysPlayButtons: React.FC<{ onShowKeys: () => void }> = ({ onShowKeys }) => {
+  const channel = useCursorStore((s) => s.cursor.channelIndex);
+  const muted = useMixerStore((s) => !!s.channels[channel]?.muted);
+  const target = 'h-11 min-w-[52px] !px-2 text-[11px] shadow-lg';
+  return (
+    <div data-sideways-play className="absolute bottom-2 right-2 z-30 flex gap-1.5 safe-area-bottom">
+      <Button variant={muted ? 'danger' : 'default'} size="sm" className={target} aria-pressed={muted}
+        onClick={() => { haptics.medium(); useTrackerStore.getState().toggleChannelMute(channel); }}>Mute</Button>
+      <Button variant="default" size="sm" className={target} onClick={() => useUIStore.getState().toggleBottomPanel('knobs')}>Knobs</Button>
+      <Button variant="default" size="sm" className={target} onClick={onShowKeys}>Keys</Button>
+      <Button variant="primary" size="sm" className={`${target} w-16`} aria-label="Stop" onClick={playSong}><Square size={16} /></Button>
+    </div>
+  );
+};

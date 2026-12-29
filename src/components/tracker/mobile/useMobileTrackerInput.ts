@@ -57,11 +57,12 @@ export function useMobileTrackerInput(): MobileTrackerInput {
     const { cursor } = useCursorStore.getState();
     if (limitedEntry('note', note) === null) return;
     setCell(cursor.channelIndex, cursor.rowIndex, useFormatStore.getState().uadePatternLayout?.instrumentRows ? { note } : { note, instrument: currentInstrumentId ?? 1 });
-    if (recordMode && editStep > 0) {
+    // With Record off too: the key writes the note, so the next key must not overwrite it (owner 2026-12-29).
+    if (editStep > 0) {
       const patternLength = patterns[currentPatternIndex]?.length ?? 64;
       moveCursorToRow((cursor.rowIndex + editStep) % patternLength);
     }
-  }, [setCell, currentInstrumentId, recordMode, editStep, patterns, currentPatternIndex, moveCursorToRow]);
+  }, [setCell, currentInstrumentId, editStep, patterns, currentPatternIndex, moveCursorToRow]);
 
   const handleHexInput = useCallback((value: number) => {
     haptics.medium();

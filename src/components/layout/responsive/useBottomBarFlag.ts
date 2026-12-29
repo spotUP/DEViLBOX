@@ -1,5 +1,5 @@
 /**
- * Says on <html> that the phone's bottom tab bar is shown (`data-bottom-bar`).
+ * Says on <html> that this is a phone (`data-phone`) and that its bottom tab bar is shown (`data-bottom-bar`).
  *
  * CSS reads it for what must stay clear of the bar wherever it is mounted:
  * dialogs (`dialog-screen`) and notices (`toast-stack`), see the end of
@@ -7,7 +7,13 @@
  */
 import { useEffect } from 'react';
 
-export function useBottomBarFlag(shown: boolean): void {
+export function useBottomBarFlag(shown: boolean, phone: boolean = shown): void {
+  useEffect(() => {
+    if (!phone) return;
+    const root = document.documentElement;
+    root.setAttribute('data-phone', '');
+    return () => root.removeAttribute('data-phone');
+  }, [phone]);
   useEffect(() => {
     if (!shown) return;
     const root = document.documentElement;

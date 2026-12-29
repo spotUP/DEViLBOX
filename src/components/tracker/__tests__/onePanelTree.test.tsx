@@ -49,8 +49,8 @@ describe('TrackerView renders one tree', () => {
 
   it('the phone input surfaces are additive, not a second tree', () => {
     // They render only on a phone, and they render INSIDE the same return.
-    expect(SRC).toContain('{touchLayout.touch && (\n        <MobileTransportBar');
-    expect(SRC).toContain('{inputDockShown && (');
+    expect(SRC).toContain('{touchLayout.touch && !sideways && (\n        <MobileTransportBar');
+    expect(SRC).toContain('{inputDockShown && !sideways && (');
     expect(SRC).toContain('<MobilePanelBar />');
   });
 

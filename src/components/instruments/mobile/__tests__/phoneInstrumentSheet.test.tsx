@@ -3,7 +3,7 @@
  * phone the list was only inside the instrument editor; now the bottom bar and the name above the grid open it.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 const size = vi.hoisted(() => ({ isPhone: true, isMobile: true, isCoarsePointer: true, width: 390, height: 844 }));
@@ -88,7 +88,8 @@ it('a phone held sideways has the entry in the rail; a tablet keeps its side lis
   Object.assign(size, { width: 844, height: 390 });
   page();
   expect(screen.getByRole('navigation', { name: 'Views' }).getAttribute('data-orientation')).toBe('rail');
-  expect(screen.getByText('Instruments')).toBeTruthy();
+  // The narrow rail shows icons alone; the entry keeps its name for a screen reader.
+  expect(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('button', { name: 'Instruments' })).toBeTruthy();
   cleanup();
   Object.assign(size, { isPhone: false, isMobile: false, width: 820, height: 1180 });
   page();

@@ -26,6 +26,14 @@ afterEach(() => {
 });
 
 describe('the bottom bar says that it is there', () => {
+  it('sets data-phone on any phone, held sideways too, where there is no bar', () => {
+    const { rerender } = renderHook(({ bar, phone }) => useBottomBarFlag(bar, phone), { initialProps: { bar: false, phone: true } });
+    expect(document.documentElement.hasAttribute('data-phone')).toBe(true);
+    expect(document.documentElement.hasAttribute('data-bottom-bar')).toBe(false);
+    rerender({ bar: false, phone: false });
+    expect(document.documentElement.hasAttribute('data-phone')).toBe(false);
+  });
+
   it('sets data-bottom-bar on <html> while the bar is shown, and takes it away after', () => {
     const { rerender, unmount } = renderHook(({ shown }) => useBottomBarFlag(shown), { initialProps: { shown: true } });
     expect(document.documentElement.hasAttribute('data-bottom-bar')).toBe(true);
@@ -47,13 +55,13 @@ describe('the stylesheet keeps dialogs and notices off the bar', () => {
 
   it('ends a dialog screen above the bar and caps the dialog to the screen', () => {
     expect(rule('html[data-bottom-bar] .dialog-screen')).toMatch(/bottom:\s*calc\(var\(--mobile-tab-bar-height\)/);
-    const dialog = rule('html[data-bottom-bar] .dialog-screen > *');
+    const dialog = rule('html[data-phone] .dialog-screen > *');
     expect(dialog).toMatch(/max-height:\s*100%/);
     expect(dialog).toMatch(/max-width:\s*100%/);
   });
 
   it('gives buttons, fields and tabs in a dialog finger size, but not a drawn front panel', () => {
-    const at = css.indexOf(':where(html[data-bottom-bar] .dialog-screen)');
+    const at = css.indexOf(':where(html[data-phone] .dialog-screen)');
     expect(at).toBeGreaterThan(-1);
     const touch = css.slice(at, css.indexOf('}', at));
     expect(touch).toMatch(/min-height:\s*44px/);
@@ -61,10 +69,10 @@ describe('the stylesheet keeps dialogs and notices off the bar', () => {
   });
 
   it('puts notices at the top, and shows only the newest and what must not be missed', () => {
-    const stack = rule('html[data-bottom-bar] .toast-stack');
+    const stack = rule('html[data-phone] .toast-stack');
     expect(stack).toMatch(/bottom:\s*auto/);
     expect(stack).toMatch(/top:\s*calc\(/);
-    expect(rule("html[data-bottom-bar] .toast-stack > [data-ui='toast']:not(:last-child):not([data-notice-keep])")).toMatch(/display:\s*none/);
+    expect(rule("html[data-phone] .toast-stack > [data-ui='toast']:not(:last-child):not([data-notice-keep])")).toMatch(/display:\s*none/);
   });
 });
 

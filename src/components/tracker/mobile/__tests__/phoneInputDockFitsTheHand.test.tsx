@@ -18,8 +18,8 @@ vi.mock('tone', async (original) => ({ ...(await original<object>()), start: vi.
 
 const source = (path: string) => readFileSync(resolve(__dirname, '../../../..', path), 'utf8');
 const noop = () => {};
-const dock = (onNoteInput: (note: number) => void = noop, onHexInput: (value: number) => void = noop, side = false) =>
-  render(<MobilePatternInput onNoteInput={onNoteInput} onHexInput={onHexInput} onDelete={noop} onCopy={noop} onCut={noop} onPaste={noop} side={side} />);
+const dock = (onNoteInput: (note: number) => void = noop, onHexInput: (value: number) => void = noop) =>
+  render(<MobilePatternInput onNoteInput={onNoteInput} onHexInput={onHexInput} onDelete={noop} onCopy={noop} onCut={noop} onPaste={noop} />);
 const everyButtonIsATouchTarget = () => {
   for (const button of screen.getAllByRole('button')) expect(button.className, button.getAttribute('aria-label') ?? button.textContent ?? '').toMatch(/min-h-\[44px\]|h-11/);
 };
@@ -34,13 +34,6 @@ it('the dock lies in the page flow, so it cannot cover the grid or the controls 
   const root = container.firstElementChild as HTMLElement;
   expect(root.dataset.inputDock).toBe('bottom');
   expect(root.className).not.toMatch(/\bfixed\b|mobile-pattern-input/);
-});
-
-it('held sideways the dock is a column at the right, and the tracker keeps that width free', () => {
-  const { container } = dock(noop, noop, true);
-  expect((container.firstElementChild as HTMLElement).dataset.inputDock).toBe('side');
-  expect((container.firstElementChild as HTMLElement).className).toContain('w-[330px]');
-  expect(source('components/tracker/TrackerView.tsx')).toContain("inputDockAtSide ? 'relative pr-[330px]' : ''");
 });
 
 it('the piano has twelve keys that enter the note of the current octave, black keys over the white ones', () => {
@@ -93,15 +86,11 @@ it('keys only is the default; one tap folds to a bar, one tap opens it, and the 
   expect(screen.getByRole('button', { name: 'C4' })).toBeTruthy();
 });
 
-it('the chosen height is remembered, and the side column is always full', () => {
+it('the chosen height is remembered', () => {
   const first = dock();
   fireEvent.click(screen.getByRole('button', { name: 'Hide keys' }));
   first.unmount();
   expect(height(dock().container)).toBe('folded');
-  cleanup();
-  const { container } = dock(noop, noop, true);
-  expect(height(container)).toBe('full');
-  expect(screen.queryByRole('button', { name: 'Hide keys' })).toBeNull();
 });
 
 it('every button of the bar above the grid is a 44 px target with a name in full words', () => {

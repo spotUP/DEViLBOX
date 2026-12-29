@@ -12,6 +12,8 @@ import { useCollaborationStore } from '@/stores/useCollaborationStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { LoudnessMeterPanel } from '@/components/audio/LoudnessMeterPanel';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { WifiOff } from 'lucide-react';
 import { BottomPanelClose } from '@components/ui/BottomPanel';
 import { HeightGlide } from '@components/ui/HeightGlide';
@@ -390,6 +392,16 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
   // Local pagination for NKS2/generic banks that exceed 8 knobs
   const [knobPage, setKnobPage] = useReactState(0);
   const [showLoudness, setShowLoudness] = useReactState(false);
+  // A phone held sideways has no height for this row: its two buttons are in the Panels box of the tracker bar.
+  const { isPhone, width, height } = useResponsiveSafe();
+  const sideways = isPhone && width > height;
+  useEffect(() => {
+    if (!sideways) return;
+    const { registerPanel, unregisterPanel } = useMobilePanelStore.getState();
+    registerPanel({ id: 'knob-bank', title: 'Knobs', order: 80, onPress: () => useUIStore.getState().toggleBottomPanel('knobs') });
+    registerPanel({ id: 'loudness', title: 'Loudness meter', order: 90, onPress: () => setShowLoudness((v) => !v) });
+    return () => { unregisterPanel('knob-bank'); unregisterPanel('loudness'); };
+  }, [sideways, setShowLoudness]);
   const online = useOnlineStatus();
   const localTotalPages = Math.max(1, Math.ceil(contextKnobs.length / 8));
 
@@ -513,10 +525,16 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
       )}
       </HeightGlide>
 
+      {showLoudness && (
+        <div className="fixed bottom-10 right-3 z-50">
+          <LoudnessMeterPanel />
+        </div>
+      )}
+
       {/* Main Status Bar */}
       {/* Under 640 px the two groups wrap: the row was wider than a phone, and the app column
           (overflow-y hidden, so overflow-x computes to auto) drew a scroll bar under it. */}
-      <div data-status-bar className="relative bg-dark-bgSecondary border-t border-dark-border flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 py-1 sm:flex-nowrap sm:px-4 sm:py-1.5 text-xs font-mono">
+      <div data-status-bar className={`${sideways ? 'hidden' : 'flex'} relative bg-dark-bgSecondary border-t border-dark-border flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 py-1 sm:flex-nowrap sm:px-4 sm:py-1.5 text-xs font-mono`}>
         {/* Left: View-specific content */}
         {activeView === 'dj' ? <DJStatusContent />
           : activeView === 'vj' ? (
@@ -568,11 +586,6 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
             <span className="font-bold uppercase">LUFS</span>
           </button>
           <div className="w-px h-3 bg-border opacity-50"></div>
-          {showLoudness && (
-            <div className="fixed bottom-10 right-3 z-50">
-              <LoudnessMeterPanel />
-            </div>
-          )}
 
           {/* Collab connected badge */}
           {collabStatus === 'connected' && collabRoomCode && (
