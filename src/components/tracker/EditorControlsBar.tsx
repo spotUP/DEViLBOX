@@ -29,6 +29,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Fader } from '@components/controls/Fader';
 import { MasterFxSwitch } from '@components/effects/MasterFxSwitch';
 import { SongTimeReadout } from './FT2Toolbar/SongTimeReadout';
+import { SongLoadMeter } from './SongLoadMeter';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { GROOVE_TEMPLATES } from '@typedefs/audio';
 import {
@@ -338,6 +339,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
       {/* Right section: play time, FPS */}
       <div className="flex-shrink-0 flex items-center gap-2">
         <SongTimeReadout className="flex-shrink-0" />
+        <SongLoadMeter />
 
         {/* FPS / Quality Indicator - Compact */}
       <div
