@@ -477,6 +477,7 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
             instrBase: instrPtr + 6,
             instrSize: synthLen,
             sections: {
+              sampleVolume: songOffset + i * INSTR_HDR_SIZE + 6,
               voltbl: instrPtr + 22,
               wftbl: instrPtr + 150,
               waveforms: instrPtr + 278,
@@ -569,6 +570,9 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
           instrBase: instrPtr + 6,
           instrSize: synthLen,
           sections: {
+            sampleVolume: songOffset + i * INSTR_HDR_SIZE + 6,
+            // Only a hybrid reads the loop of the record: a synth loops its waveforms.
+            ...(instrType === -2 ? { hybridLoop: instrPtr + 10 } : {}),
             voltbl: instrPtr + 22,
             wftbl: instrPtr + 150,
             waveforms: instrPtr + 278,

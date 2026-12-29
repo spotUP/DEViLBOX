@@ -76,3 +76,49 @@ describe('Delta Music 1 bank preset with no song', () => {
     expect(after).toBeLessThan(before * 0.8); // measured 0.2915 -> 0.1960: the edit is heard
   });
 });
+
+/**
+ * The control audit reported Volume, Decay, Sustain and Release of a new instrument as without effect. The player runs them
+ * after its attack, which takes 0.64 s at the default Attack Step 4 and Delay 1; the audit let the key go after 0.54 s. They
+ * are heard here over a longer note. Decay falls from 64 to Volume, so it has nothing to do while Volume is 64 (the default);
+ * Sustain is the hold after key-up, Release the fall behind it.
+ */
+describe('Delta Music 1 envelope knobs over a whole note', () => {
+  it('are heard, each in its own part', { timeout: 60_000 }, async () => {
+    const TICK = 44100 / 50, UP = 150, END = 300; // ticks: the key goes up at 3 s
+    const p = await makeProcessor();
+    /** Level of each player tick. */
+    const note = async (edit: Partial<typeof DEFAULT_DELTAMUSIC1>): Promise<number[]> => {
+      const inst = { id: 1, name: 'x', type: 'synth', synthType: 'DeltaMusic1Synth', effects: [], volume: 0, pan: 0, deltaMusic1: { ...DEFAULT_DELTAMUSIC1, ...edit } } as unknown as InstrumentConfig;
+      await p.handleMessage({ type: 'previewLoad', buffer: await (await exportDeltaMusic1(previewSong(inst))).data.arrayBuffer() });
+      await p.handleMessage({ type: 'noteOn', instrument: 0, note: dm1NoteForKey(60) });
+      const levels = new Array<number>(END).fill(0);
+      let up = false;
+      for (let at = 0; at + 128 < END * TICK; at += 128) {
+        if (!up && at >= UP * TICK) { up = true; await p.handleMessage({ type: 'noteOff' }); }
+        const L = new Float32Array(128), R = new Float32Array(128);
+        p.process([], [[L, R]]);
+        for (const v of L) levels[Math.floor(at / TICK)] = Math.max(levels[Math.floor(at / TICK)], Math.abs(v));
+      }
+      return levels;
+    };
+    /** The first and last tick at which two notes differ. */
+    const differs = (a: number[], b: number[]): [number, number] => {
+      const at = a.flatMap((v, i) => (Math.abs(v - b[i]) > 0.005 ? [i] : []));
+      return [at[0] ?? -1, at.at(-1) ?? -1];
+    };
+    const base = { volume: 16, sustain: 20 };
+    const plain = await note(base);
+    const [volume] = differs(plain, await note({ ...base, volume: 40 }));
+    const [decayStep, decayStepEnd] = differs(plain, await note({ ...base, decayStep: 8 }));
+    const [decayDelay, decayDelayEnd] = differs(plain, await note({ ...base, decayDelay: 0 }));
+    const [sustain] = differs(plain, await note({ ...base, sustain: 60 }));
+    const [releaseStep] = differs(plain, await note({ ...base, releaseStep: 8 }));
+    const [releaseDelay] = differs(plain, await note({ ...base, releaseDelay: 6 }));
+    for (const from of [volume, decayStep, decayDelay]) { expect(from).toBeGreaterThan(27); expect(from).toBeLessThan(UP); }
+    for (const to of [decayStepEnd, decayDelayEnd]) expect(to).toBeLessThan(UP);
+    for (const from of [sustain, releaseStep, releaseDelay]) expect(from).toBeGreaterThan(UP);
+    // the audit's window saw only the attack
+    expect(differs((await note({})).slice(0, 27), (await note({ volume: 0 })).slice(0, 27))).toEqual([-1, -1]);
+  });
+});

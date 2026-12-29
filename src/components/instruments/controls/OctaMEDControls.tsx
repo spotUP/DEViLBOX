@@ -12,8 +12,6 @@ import type { OctaMEDConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel, SequenceEditor } from '@components/instruments/shared';
-import { UADEChipEditor } from '@engine/uade/UADEChipEditor';
-import { UADEEngine } from '@engine/uade/UADEEngine';
 
 interface OctaMEDControlsProps {
   config: OctaMEDConfig;
@@ -54,43 +52,12 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  // Lazy chip editor singleton — only created when uadeChipRam is present
-  const chipEditorRef = useRef<UADEChipEditor | null>(null);
-  function getEditor(): UADEChipEditor | null {
-    if (!uadeChipRam) return null;
-    if (!chipEditorRef.current) {
-      chipEditorRef.current = new UADEChipEditor(UADEEngine.getInstance());
-    }
-    return chipEditorRef.current;
-  }
-
   const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#44aaff', { knob: '#66bbff', dim: '#001833' });
 
+  // A loaded song hears the edit through its exporter (medSynthRecord.ts), as Play and Save do.
   const upd = useCallback(<K extends keyof OctaMEDConfig>(key: K, value: OctaMEDConfig[K]) => {
     onChange({ [key]: value } as Partial<OctaMEDConfig>);
-
-    // Write-back to chip RAM so edits take effect in the running UADE player
-    const editor = getEditor();
-    if (!editor || !uadeChipRam) return;
-    const base = uadeChipRam.instrBase;
-
-    if (key === 'voltblSpeed') {
-      void editor.writeU8(base + 18, value as number);
-    } else if (key === 'wfSpeed') {
-      void editor.writeU8(base + 19, value as number);
-    } else if (key === 'loopStart') {
-      // loopStart stored as bytes in config; chip RAM stores words
-      void editor.writeU16(base + 10, Math.floor((value as number) / 2));
-    } else if (key === 'loopLen') {
-      // loopLen stored as bytes in config; chip RAM stores words
-      void editor.writeU16(base + 12, Math.floor((value as number) / 2));
-    } else if (key === 'voltbl') {
-      void editor.writeBlock(base + 22, Array.from(value as Uint8Array));
-    } else if (key === 'wftbl') {
-      void editor.writeBlock(base + 150, Array.from(value as Uint8Array));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onChange, uadeChipRam]);
+  }, [onChange]);
 
   // ── PARAMS TAB ──
   const renderParams = () => (
@@ -146,8 +113,8 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
         </div>
       </div>
 
-      {/* Loop section — editable, writes through to chip RAM via upd() */}
-      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
+      {/* Only a hybrid instrument (sample and synth in one) reads these; a synth loops its waveforms */}
+      {uadeChipRam?.sections.hybridLoop !== undefined && <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Loop" />
         <div className="flex gap-4">
           <div className="flex flex-col gap-1">
@@ -179,7 +146,7 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
             />
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 

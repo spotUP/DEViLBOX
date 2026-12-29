@@ -36,7 +36,7 @@ import { gtUltraOwnsTransport, gtUltraSeek } from '@engine/gtultra/gtUltraTransp
 import { idGenerator } from '../utils/idGenerator';
 import { DEFAULT_PATTERN_LENGTH, DEFAULT_NUM_CHANNELS, MAX_PATTERN_LENGTH, MAX_CHANNELS, MIN_CHANNELS, MIN_PATTERN_LENGTH } from '../constants/trackerConstants';
 import { channelCountIsFixed, checkFormatViolation, getActiveFormatLimits, isFormatChecksSuppressed, isViolationConfirmed } from '@/lib/formatCompatibility';
-import { markInstrumentEdited } from '@/lib/song/gridBaseline';
+import { instrumentIsEdited, markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { SYSTEM_PRESETS, DivChanType } from '../constants/systemPresets';
 import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
@@ -127,6 +127,8 @@ let _wasmReexportInterval = REEXPORT_INTERVAL_MS;
 const _hybridRendering = new WeakMap<object, string>();
 const hybridRenderingNow = (): string => hybridRenderingKey(useInstrumentStore.getState().instruments, useFormatStore.getState().amigaHybridFileData);
 
+const isMedLayout = (formatId: string | undefined): boolean => formatId === 'med_mmd0' || formatId === 'med_mmd1';
+
 /** The engine takes an edited module at the playing position. The others reload the song, which restarts or stops it. */
 function reexportKeepsPosition(): boolean {
   try {
@@ -135,7 +137,7 @@ function reexportKeepsPosition(): boolean {
     const formatId = song?.uadePatternLayout?.formatId;
     // A frozen instrument is rendered at load, in silence: once, when the edit rests.
     if (song && formatId === 'amigaHybrid') return hybridRenderingNow() === (_hybridRendering.get(song) ?? hybridRenderingKey(replayer!.loadedInstruments, song.amigaHybridFileData));
-    return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys');
+    return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys' || isMedLayout(formatId));
   } catch { return false; /* replayer not initialized */ }
 }
 
@@ -317,6 +319,23 @@ async function reexportToWasmEngine(instrumentEdited: boolean): Promise<void> {
           } else await applyEditedModuleToChipRam(live);
         } catch (err) {
           console.warn('[TrackerStore] Instrument record live edit failed:', err);
+        }
+      })();
+    } else if (isMedLayout(song.uadePatternLayout?.formatId)) {
+      // OctaMED: a synth instrument edit goes as the patched module, to UADE by a chip-RAM write, to libopenmpt by a hot reload.
+      if (!instrumentEdited || !instrumentIsEdited()) return;
+      // UADE takes the edited module at Play (editedModuleForPlay); libopenmpt plays the bytes the song holds.
+      if (song.uadeEditableFileData && !useTransportStore.getState().isPlaying) return;
+      await (async () => {
+        try {
+          const [{ applyEditedModuleToChipRam }, { applyMedModuleEdits }, { liveTrackerSong }] = await Promise.all([
+            import('@/engine/uade/liveModuleEdits'), import('@/engine/libopenmpt/medModuleEdits'), import('@/lib/song/liveSong'),
+          ]);
+          const live = liveTrackerSong();
+          if (live.uadeEditableFileData) await applyEditedModuleToChipRam(live);
+          else song.libopenmptFileData = applyMedModuleEdits(live) ?? song.libopenmptFileData;
+        } catch (err) {
+          console.warn('[TrackerStore] OctaMED instrument live edit failed:', err);
         }
       })();
     } else if (song.uadePatternLayout?.formatId === 'amigaHybrid') {
