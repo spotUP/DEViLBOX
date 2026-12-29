@@ -6,7 +6,7 @@
  * Delegates to focused sub-factories in ./factories/
  */
 
-import { applyInstrumentOutputLevel } from './instrumentOutputLevel';
+import { applyInstrumentOutputLevel, rememberInstrumentOutputLevel } from './instrumentOutputLevel';
 import * as Tone from 'tone';
 import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
@@ -194,6 +194,7 @@ export class InstrumentFactory {
         if (registryDesc.volumeOffsetDb && 'setVolumeOffset' in instrument) {
           (instrument as unknown as { setVolumeOffset: (offset: number) => void }).setVolumeOffset(registryDesc.volumeOffsetDb);
         }
+        rememberInstrumentOutputLevel(instrument);
       }
       // Every other registry synth starts at the level a live volume update sets (one source)
       else {
@@ -1216,6 +1217,8 @@ export class InstrumentFactory {
       }
     }
 
+    // The create functions set the level themselves; Stop brings it back from here.
+    rememberInstrumentOutputLevel(instrument);
     return instrument;
   }
 
