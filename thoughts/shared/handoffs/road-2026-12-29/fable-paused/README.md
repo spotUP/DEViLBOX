@@ -1,7 +1,7 @@
 # Paused until Fable is back (2 January 2027, 04:00 UTC)
 
 Owner, 29 December 2026: "Wait for Fable". All phone and panel design work stops until then. Other work goes on.
-No automatic reminder is set: the owner starts it by saying so.
+No automatic reminder is set: the owner starts it by saying so, or starts a Fable session on another account with `START-OTHER-ACCOUNT.md`.
 
 Each patch holds the unfinished, uncommitted work of one agent, untested as a whole. Apply it on the commit named, then merge the newest work branch.
 
