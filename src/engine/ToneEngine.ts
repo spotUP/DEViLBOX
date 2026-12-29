@@ -15,7 +15,7 @@ import { isMappedSampleKey, keyVoiceConfig, mappedSampleConfig, sharedKeyChannel
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
 import { watchSignal, isSounding, subscribeSounding } from './audio/signalPresence';
-import { installMasterIdleUnplug, masterActionIsIntent, wakeMaster, wakeMasterForAction, wakeOnActions } from './audio/masterIdle';
+import { installMasterIdleUnplug, masterActionIsIntent, wakeMasterForAction, wakeOnActions } from './audio/masterIdle';
 import { EngineGainDuck } from './engineGainDuck';
 import * as Tone from 'tone';
 import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
