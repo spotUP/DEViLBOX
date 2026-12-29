@@ -141,6 +141,27 @@ describe.each(CHIPS)('%s sings', (chip, Synth) => {
     inTune(await v.render(0.4), 48, 'after a gap');
   }, 60000);
 
+  it('one syllable a note: held as long as its key, closed after it, then the next one', async () => {
+    const v = await start(chip, Synth, { speechText: 'GOT SEA', sing_mode: 1, syllable_mode: 1 });
+    /** Middle of a held note: its brightness tells the vowels apart. */
+    const sing = async (note: number) => {
+      v.on(note);
+      await v.render(0.35);
+      const held = await v.render(0.4);
+      inTune(held, note, 'syllable');
+      const level = rms(held);
+      expect.soft(level, 'sounds').toBeGreaterThan(1e-3);
+      for (let i = 0; i < 6; i++) expect.soft(rms(await v.render(0.25)), `${i / 4 + 1} s`).toBeGreaterThan(level * 0.5);
+      v.off(note);
+      await v.render(0.4);
+      expect.soft(rms(await v.render(0.3)), 'after the key up').toBeLessThan(level * 0.05);
+      return rms(held.map((s, i) => s - (held[i - 1] ?? s))) / level;
+    };
+    const got = await sing(48), sea = await sing(52), again = await sing(48);
+    expect.soft(Math.abs(Math.log2(got / sea)), 'another vowel on the next note').toBeGreaterThan(0.2);
+    expect.soft(Math.abs(Math.log2(got / again)), 'the first syllable after the last').toBeLessThan(0.1);
+  }, 60000);
+
   it('nothing after Stop, and again on the next key', async () => {
     for (const stored of [VOWELS, WORDS]) {
       const v = await start(chip, Synth, stored);
