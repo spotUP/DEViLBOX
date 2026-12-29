@@ -1,4 +1,4 @@
-import { addWorkletModule } from '@engine/audio/loadOnce';
+import { addWorkletModule, importFile } from '@engine/audio/loadOnce';
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 
@@ -224,13 +224,13 @@ export class DeckKeyLock {
   static loadModule(ctx: BaseAudioContext): Promise<CreateStretchNode> {
     let p = this.moduleLoads.get(ctx);
     if (!p) {
-      const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+      const base = import.meta.env.BASE_URL;
       // Resolve against the document: a relative BASE_URL (Electron './') would
       // otherwise resolve against this bundled chunk for the dynamic import.
       const url = (file: string) => new URL(`${base}signalsmith-stretch/${file}`, document.baseURI).href;
       p = (async () => {
         await addWorkletModule(ctx, url('DeckKeyLock.worklet.js'));
-        const mod = await import(/* @vite-ignore */ url('SignalsmithStretch.mjs')) as { default: CreateStretchNode };
+        const mod = await importFile<{ default: CreateStretchNode }>(url('SignalsmithStretch.mjs'));
         return mod.default;
       })();
       p.catch(() => this.moduleLoads.delete(ctx));

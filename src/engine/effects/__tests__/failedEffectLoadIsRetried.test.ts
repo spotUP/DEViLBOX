@@ -17,6 +17,8 @@ const LOADER = /static (?:async )?(ensureInitialized|_ensureRegistered|ensureMod
 const modules = import.meta.glob<Record<string, unknown>>('../*.ts');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.ts') && LOADER.test(readFileSync(join(DIR, f), 'utf8')));
 
+/** Loads its engine with import(), which has no server here: the address holds the module itself, the file name behind it is a comment. */
+const IMPORTS_ITS_ENGINE = ['PitchFormantEffect.ts'];
 let online = true;
 const fetchStub = vi.fn(async () => new Response(online ? 'engine' : 'not found', { status: online ? 200 : 404 }));
 
@@ -48,6 +50,7 @@ describe('an effect whose files failed to load once', () => {
     const name = LOADER.exec(readFileSync(join(DIR, file), 'utf8'))![1];
     const owner = Object.values(await modules[`../${file}`]()).find((v) => typeof v === 'function' && name in v) as unknown as Record<string, Loader>;
     const load: Loader = (ctx) => owner[name](ctx);
+    if (IMPORTS_ITS_ENGINE.includes(file)) vi.stubEnv('BASE_URL', `data:text/javascript,${encodeURIComponent('export default async () => ({});')}//`);
 
     // The server answers 404 for the engine files. First, because the bytes are kept once they are loaded.
     online = false;
