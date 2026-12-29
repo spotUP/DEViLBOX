@@ -1782,7 +1782,7 @@ export class TrackerReplayer {
       if (extChip?.ids.has(instId)) continue; // the C++ sequencer plays this voice
 
       // Effects and volume reach the chip on rows without a note too.
-      this.routeRowToChip(ch, channel, row, instId, time);
+      this.routeRowToChip(ch, row, instId, time);
 
       // Only fire on rows with actual notes — empty rows sustain current note
       if (!held && (row.note <= 0 || row.note >= 97)) { this.setRowVolume(channel, row, time); continue; }
@@ -1857,7 +1857,7 @@ export class TrackerReplayer {
    * Note rows take Cxx and the volume column as the note velocity (processHybridRow), so only a
    * row without a note sends the level as a volume command.
    */
-  private routeRowToChip(chIndex: number, ch: ChannelState, row: TrackerCell, instId: number, time?: number): void {
+  private routeRowToChip(chIndex: number, row: TrackerCell, instId: number, time?: number): void {
     if (this.song?.furnaceNative) return;
     const config = this.instrumentMap.get(instId);
     if (!config?.synthType?.startsWith('Furnace')) return;
@@ -2240,7 +2240,7 @@ export class TrackerReplayer {
       const inst = chanInst ? this.instrumentMap.get(chanInst) : null;
       const isSynth = inst?.synthType && inst.synthType !== 'Sampler';
 
-      if (isSynth && inst) this.routeRowToChip(ch, channel, row, inst.id, time);
+      if (isSynth && inst) this.routeRowToChip(ch, row, inst.id, time);
 
       if (isSynth && !held && !isPitchedNote(row.note)) this.setRowVolume(channel, row, time);
 

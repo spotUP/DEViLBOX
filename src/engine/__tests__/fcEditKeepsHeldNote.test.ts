@@ -13,7 +13,7 @@ import { serializeFCConfig } from '@/engine/fc/FCSynth';
 import { chainedHeapTransform } from './keyboardPreviewHarness';
 import { startWorklet, stereoOutputs } from './workletHarness';
 
-const RATE = 48000, BLOCKS = 375; // one second
+const BLOCKS = 375; // one second at the harness's 48000 Hz
 const EDIT = 150; // the block before which the edit arrives, 0.4 s
 
 /** One second of a held key, with an upload at EDIT. */

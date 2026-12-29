@@ -28,11 +28,11 @@ it('gives every synth the level back that it was made with', async () => {
     vi.stubGlobal('fetch', never);
     Object.defineProperty(getDevilboxAudioContext().audioWorklet, 'addModule', { value: never, configurable: true });
     for (const type of types) {
-      let synth: { output?: { gain?: AudioParam } } | null = null, why = 'no output gain';
+      let gain: AudioParam | undefined, synth: unknown, why = 'no output gain';
       try {
-        synth = InstrumentFactory.createInstrument({ ...getInitialConfig(type as never), id: 1, name: type, volume: -12, pan: 0 } as InstrumentConfig) as never;
+        synth = InstrumentFactory.createInstrument({ ...getInitialConfig(type as never), id: 1, name: type, volume: -12, pan: 0 } as InstrumentConfig);
+        gain = (synth as { output?: { gain?: AudioParam } } | null)?.output?.gain;
       } catch (e) { why = String(e).slice(0, 80); }
-      const gain = synth?.output?.gain;
       if (!gain || typeof gain.value !== 'number') { unmeasured.push(`${type}: ${why}`); continue; }
       const made = gain.value;
       vi.useFakeTimers();
