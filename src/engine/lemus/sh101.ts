@@ -62,6 +62,7 @@ export const SH101: LemusMachine = {
   id: 'sh101',
   label: 'SH-101',
   maker: 'Roland',
+  panel: { factory: 'createLemusSh101UI', width: 1254, height: 722 },
   params: SH101_PARAMS,
   steps: true,
   lamps: ['Gate', 'Load', 'Play', 'Arpeggio Down', 'Arpeggio Up and Down', 'Arpeggio Up', 'Hold', 'Key Transpose', 'Modulator'],

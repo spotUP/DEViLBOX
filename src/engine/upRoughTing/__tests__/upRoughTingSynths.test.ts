@@ -43,13 +43,13 @@ describe('Up Rough Ting synth presets', () => {
     expect(tingValue(config, 'synth', 0, 'oscillator2On')).toBe(1);
   });
 
-  it('keeps the ranges of the core: no sends, no wavetables, and every row of the Hybrid patch is there', () => {
+  it('keeps the ranges of the core: no sends, four wavetables, and every row of the Hybrid patch is there', () => {
     expect(TING_SYNTH_CONTROLS.slice(0, HYBRID_PARAMS[1].length).map((c) => c.key)).toEqual(HYBRID_PARAMS[1].map((p) => p.key));
     expect(TING_SYNTH_CONTROLS.slice(HYBRID_PARAMS[1].length).map((c) => c.key)).toEqual(UP_ROUGH_TING_PARAMS.synth.map((p) => p.key));
     expect(withTingValue({}, 'synth', 0, 'sendReverb', 200).synth?.[0]?.sendReverb).toBe(0);
-    expect(withTingValue({}, 'synth', 0, 'oscillator1Wave', 9).synth?.[0]?.oscillator1Wave).toBe(4);
+    expect(withTingValue({}, 'synth', 0, 'oscillator1Wave', 9).synth?.[0]?.oscillator1Wave).toBe(8);
     expect(tingRange({}, 'synth', 0, 'unisonVoices')).toEqual([1, 7]);
-    expect(TING_SYNTH_CONTROLS.find((c) => c.key === 'oscillator1Wave')?.options).toEqual(['Saw', 'Pulse', 'Triangle', 'Sine', 'Noise']);
+    expect(TING_SYNTH_CONTROLS.find((c) => c.key === 'oscillator1Wave')?.options).toEqual(['Saw', 'Pulse', 'Triangle', 'Sine', 'Noise', 'Saw To Square', 'Growing Harmonics', 'Formant Sweep', 'Organ Drawbars']);
     // a value from a file that is out of range goes to the core inside it
     expect(sent({ synth: { 0: { cutoff: 999, sendDelay1: 80 } } }, 0, 21)).toBe(255);
     expect(sent({ synth: { 0: { cutoff: 999, sendDelay1: 80 } } }, 0, 4)).toBe(0);

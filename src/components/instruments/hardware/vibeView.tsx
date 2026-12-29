@@ -6,16 +6,19 @@
 import React, { useSyncExternalStore } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Toggle } from '@components/controls/Toggle';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
+import { LEMUS_PANEL_TYPES } from '@engine/lemus/lemusMachines';
 import type { SynthType } from '@typedefs/instrument';
 
 /** the synths with the player's views: Editor is their knob panel, Full / Rack / Display the hardware panel (one list) */
 // eslint-disable-next-line react-refresh/only-export-components
 export const VIBE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>([
-  'Fm1Amb', 'Fm1Dub', 'KWasub', 'Chordism', 'Monk', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'LemusProOne', 'LemusMs20', 'LemusSH101',
+  'Fm1Amb', 'Fm1Dub', 'KWasub', 'Chordism', 'Monk', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'LemusMs20', ...LEMUS_PANEL_TYPES,
+  ...SynthRegistry.packages().map((p) => p.id),
 ]);
 /** Eurorack modules: their own faceplate, not the FM-1 device panel, so only Editor and Faceplate (shown as 'full') */
 // eslint-disable-next-line react-refresh/only-export-components
-export const MODULE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>(['Plaits', 'Elements', 'Rings', 'Braids', 'Lace', 'LemusProOne', 'LemusMs20', 'LemusSH101']);
+export const MODULE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>(['Plaits', 'Elements', 'Rings', 'Braids', 'Lace', 'LemusMs20', ...LEMUS_PANEL_TYPES, ...SynthRegistry.packages().map((p) => p.id)]);
 const MODULE_VIEWS: Array<{ value: VibeView; label: string }> = [
   { value: 'editor', label: 'Editor' }, { value: 'full', label: 'Faceplate' },
 ];

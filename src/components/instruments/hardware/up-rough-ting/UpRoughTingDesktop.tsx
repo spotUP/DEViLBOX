@@ -28,12 +28,13 @@ import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
   TING_KEY_COLOR, TING_PALE, TING_CASE_SHADOW, TING_DIM, TING_MATERIALS, TING_WELL, clamp01, grip, print, tingSilent, wrap,
 } from './tingParts';
+import { hybridWaveAt } from '@components/instruments/curves/amigaHybridCurves';
 import { tingPlots, tingTrim } from '@components/instruments/curves/upRoughTingCurves';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
 import {
   TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingEffectOn, tingSoundOf, tingValue, withOnlyTingEffect, withTingBounce, withTingChop, withTingEffect, withTingKeys, withTingValue,
 } from '@/engine/upRoughTing/upRoughTingKit';
-import { TING_SYNTH_CONTROLS, TING_SYNTH_GROUPS, TING_SYNTH_NAMES, tingSynthControl, tingSynthKnob } from '@/engine/upRoughTing/upRoughTingSynths';
+import { TING_SYNTH_CONTROLS, TING_SYNTH_GROUPS, TING_SYNTH_NAMES, tingSynthControl, tingSynthKnob, tingWavetable } from '@/engine/upRoughTing/upRoughTingSynths';
 
 /** The window width from which the panel shows the desktop view when the user never chose. */
 export const TING_DESKTOP_FROM = 1150;
@@ -468,7 +469,7 @@ const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: bool
   const fills = chop.problem ?? `Fills ${tingPadName(chop.pads[0])} to ${tingPadName(chop.pads[parts - 1])}`;
   return (
     <Plate width={width} height={120} title="Pad tools">
-      <KeyCap x={10} y={30} width={92} height={26} text="Note Repeat" label="Note repeat: a held pad repeats at the Timing, in time with the song" on={repeat} onPress={() => onRepeat(!repeat)} />
+      <KeyCap x={10} y={30} width={92} height={26} text="Note Repeat" label="Note repeat: a held pad repeats at the Timing, in time with the song. Press a pad with Shift: it repeats until the next press. With Keys on the keys that are down sound in turn, in the order they were pressed" on={repeat} onPress={() => onRepeat(!repeat)} />
       <Dial id={REPEAT_TIMING} cx={130} cy={42} r={10} />
       <KeyCap x={second} y={30} width={96} height={26} text="Bounce to Pad" label={`Bounce ${name} to a pad: its sound with the main effects and their tails becomes a new sample on an empty pad, which plays it dry. ${lands}`} onPress={() => onBounce?.()} />
       <KeyCap x={10} y={75} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in ${parts} equal parts onto the pads after it. ${fills}`} onPress={() => onChop?.(parts)} />
@@ -531,7 +532,8 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
     const rows = Math.ceil(at / columns);
     const gw = (width - 516 - 14) / 3 - 10, gx = (n: number) => 510 + n * (gw + 10);
     const wave = d.get(patch('oscillator1Wave')), cutoff = norm('cutoff'), resonance = norm('resonance');
-    const shape = (t: number): number => (wave === 0 ? 1 - 2 * t : wave === 1 ? (t < 0.5 ? 1 : -1) : wave === 2 ? 1 - 4 * Math.abs(t - 0.5) : Math.sin(t * Math.PI * 2));
+    const table = tingWavetable(wave), cycle = table && hybridWaveAt(table, d.get(patch('wavePosition')));
+    const shape = (t: number): number => (cycle ? cycle[Math.floor(t * cycle.length)] : wave === 0 ? 1 - 2 * t : wave === 1 ? (t < 0.5 ? 1 : -1) : wave === 2 ? 1 - 4 * Math.abs(t - 0.5) : Math.sin(t * Math.PI * 2));
     const wavePath = Array.from({ length: 81 }, (_, i) => `${i ? 'L' : 'M'}${gx(0) + 6 + (i / 80) * (gw - 12)} ${86 - shape((i / 40) % 1) * 26}`).join('');
     const fx = gx(1) + 6 + cutoff * (gw - 12), fy = 76 - resonance * 34;
     const adsr = env(gx(2), 28, gw, 94, norm('attack'), norm('decay'), norm('sustain'), norm('release'));
@@ -667,6 +669,8 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
   const litPads = TING_KEY_PLACES.flatMap((place, front) => ((sounding[group] ?? 0) >> place & 1 ? [front] : []));
   const [repeat, setRepeat] = useState(false);
   const repeatPad = useTingRepeat(onPad, repeat, desk.get(REPEAT_TIMING));
+  // Keys on: the keys that are held on the drawn keyboard sound in turn. The Keys plate has no pressure to give
+  const repeatKey = useTingRepeat((key, down) => onNote(key, down), repeat && keys.on, desk.get(REPEAT_TIMING), { arpeggio: true });
   const pads: PadsProps = {
     sounding, waiting, onTapPads, onChoosePad, onSoundList,
     onPad: repeatPad, // also with Keys on: here only the keyboard, MIDI and the computer keys play the Keys pad
@@ -695,7 +699,7 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
             <EffectPlate width={W} />
             {wide ? (
               <div className="flex flex-wrap gap-2">
-                <KeysPlate width={W - 500 - 300 - 270 - 24} onKeys={onKeys} onNote={onNote} />
+                <KeysPlate width={W - 500 - 300 - 270 - 24} onKeys={onKeys} onNote={repeatKey} />
                 <PunchPlate width={500} onPunch={onPunch} />
                 <LivePlate width={300} live={live} />
                 <ToolsPlate width={270} repeat={repeat} onRepeat={setRepeat} onChop={onChop} onBounce={onBounce} />
@@ -703,7 +707,7 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
-                  <KeysPlate width={W - 300 - 8} onKeys={onKeys} onNote={onNote} />
+                  <KeysPlate width={W - 300 - 8} onKeys={onKeys} onNote={repeatKey} />
                   <ToolsPlate width={300} repeat={repeat} onRepeat={setRepeat} onChop={onChop} onBounce={onBounce} />
                 </div>
                 <div className="flex flex-wrap gap-2">

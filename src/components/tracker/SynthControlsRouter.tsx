@@ -64,6 +64,10 @@ import { useUIStore } from '@stores/useUIStore';
 import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmParamEditor';
 import { getChipSynthDef, isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
+import type { PackageConfig, PackageControlsProps } from '@engine/registry/SynthDescriptor';
+import { lemusTableOf } from '@engine/lemus/lemusMachines';
+import { LEMUS_EDITORS } from '@components/instruments/controls/lemusEditors';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
 import { hasVibeView } from '@components/instruments/hardware/vibeView';
 import { OpenFirmwareView } from '@components/instruments/hardware/OpenFirmwareView';
@@ -125,12 +129,8 @@ const ElementsControls = lazy(() =>
 const RingsControls = lazy(() =>
   import('@components/instruments/controls/RingsControls').then(m => ({ default: m.RingsControls }))
 );
-const LemusMachineControls = lazy(() =>
-  import('@components/instruments/controls/LemusMachineControls').then(m => ({ default: m.LemusMachineControls }))
-);
-const LemusControls = lazy(() =>
-  import('@components/instruments/controls/LemusControls').then(m => ({ default: m.LemusControls }))
-);
+/** The editors of the packaged synths (src/packages), and of the lemus machines that are not packages yet */
+const PACKAGE_CONTROLS: Partial<Record<string, React.ComponentType<PackageControlsProps>>> = { ...LEMUS_EDITORS, ...Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, lazy(p.loadControls)])) };
 const PlaitsControls = lazy(() =>
   import('@components/instruments/controls/PlaitsControls').then(m => ({ default: m.PlaitsControls }))
 );
@@ -543,13 +543,15 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       const cfg = { ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) };
       return <ChordismControls config={cfg} onChange={(u) => onUpdate({ chordism: { ...cfg, ...u } })} />;
     }
+    // ── Packaged synths (src/packages) ──────────────────────────────────
+    const synthPackage = SynthRegistry.packageOf(synthType) ?? lemusTableOf(synthType);
+    const PackageControls = PACKAGE_CONTROLS[synthType];
+    if (synthPackage && PackageControls) {
+      const { configKey } = synthPackage;
+      const config = (instrument[configKey] as Partial<PackageConfig> | undefined) ?? {};
+      return <PackageControls config={config} onChange={(next) => onUpdate({ [configKey]: next })} instrumentId={instrument.id} />;
+    }
     // ── Plaits and Braids (macro oscillators) ───────────────────────────
-    if (synthType === 'LemusSH101' || synthType === 'LemusTB303') {
-      return <LemusMachineControls synthType={synthType} config={instrument.lemus ?? {}} onChange={(lemus) => onUpdate({ lemus })} instrumentId={instrument.id} />;
-    }
-    if (synthType === 'LemusProOne' || synthType === 'LemusMs20') {
-      return <LemusControls synthType={synthType} config={instrument.lemus ?? {}} onChange={(lemus) => onUpdate({ lemus })} instrumentId={instrument.id} />;
-    }
     if (synthType === 'Plaits') {
       const cfg = { ...DEFAULT_PLAITS, ...(instrument.plaits || {}) };
       return <PlaitsControls config={cfg} onChange={(u) => onUpdate({ plaits: { ...cfg, ...u } })} />;

@@ -8,11 +8,12 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
-import { LEMUS_MACHINES, lemusPresetValues, lemusValues, lemusWithValue, type LemusConfig, type LemusMachine, type LemusParam } from '@engine/lemus/lemusMachines';
-import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
+import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusPresetValues, lemusValues, lemusWithValue, type LemusConfig, type LemusMachine, type LemusParam } from '@engine/lemus/lemusMachines';
+import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@/packages/lemus-shared/source';
 import { showRomDialogForInstrument } from '@/stores/useRomDialogStore';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
-import { useLemusLive } from '../hardware/lemus/useLemusLive';
+import { useLemusLive } from '@/packages/lemus-shared/useLemusLive';
+import type { PackageControlsProps } from '@engine/registry/SynthDescriptor';
 import { useLemusPanelKeys, useLemusRomStored } from '../hardware/lemus/useLemusPanelKeys';
 
 export interface LemusMachineControlsProps {
@@ -32,7 +33,7 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
   const values = lemusValues(machine, config.params);
   const configRef = useRef({ ...config, params: values });
   useEffect(() => { configRef.current = { ...config, params: lemusValues(machine, config.params) }; }, [config, machine]);
-  const lamps = useLemusLive(instrumentId);
+  const lamps = useLemusLive(machine, instrumentId);
   const hasRom = useLemusRomStored(machine);
   const keys = useLemusPanelKeys(instrumentId, hasRom);
 
@@ -73,7 +74,7 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
         <div key={p.key} className={waits ? 'opacity-50' : undefined} title={p.hint}>
           <ParamKnobCell label={label}>
             <Knob
-              value={value} min={p.min} max={p.max} defaultValue={p.def} size="sm" paramKey={`lemus.${p.key}`}
+              value={value} min={p.min} max={p.max} defaultValue={p.def} size="sm" paramKey={`${LEMUS_CONFIG_KEY}.${p.key}`}
               bipolar={p.min < 0} formatValue={(v) => v.toFixed(p.max > 100 ? 0 : p.max - p.min > 2 ? 1 : 2)}
               onChange={(v) => set(index, v)}
             />
@@ -136,3 +137,6 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
     </div>
   );
 };
+
+export const Sh101Controls: React.FC<PackageControlsProps> = (props) => <LemusMachineControls synthType="LemusSH101" {...props} />;
+export const Tb303Controls: React.FC<PackageControlsProps> = (props) => <LemusMachineControls synthType="LemusTB303" {...props} />;

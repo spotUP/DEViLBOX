@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.13)
 project(up-rough-ting-wasm C)
 
 # Up Rough Ting in wasm: the portable C of up-rough-ting/core, the same files the Amiga program compiles.
-# The sound comes from amiga-hybrid/core/hy_core.s, the bytes the Amiga runs, on Musashi's 68020. Needs vasmm68k_mot.
+# The sound comes from amiga-hybrid/core/hy_core.s, the bytes the Amiga runs, on Musashi's 68020. Needs vasmm68k_mot (or HY_CORE_BIN, see below).
 # Page: up-rough-ting/README.md
 #
 #   emcmake cmake -S up-rough-ting-wasm -B up-rough-ting-wasm/build && cmake --build up-rough-ting-wasm/build
@@ -13,15 +13,38 @@ set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
 file(MAKE_DIRECTORY ${GEN_DIR})
 include(${CMAKE_SOURCE_DIR}/../musashi-host/MusashiHost.cmake)
 
-find_program(VASM vasmm68k_mot PATHS /opt/homebrew/bin NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+set(HYBRID_FILES hy_core.s hy_waves.s hy_freeze.s hy_mix.s hy_vowel.s hy_vowel_tab.i hy_tables.i hy_correction.i)
 # Configures again when the core changes, so the assembled bytes are never old.
-foreach(name hy_core.s hy_waves.s hy_freeze.s hy_mix.s hy_vowel.s hy_vowel_tab.i hy_tables.i hy_correction.i)
+foreach(name ${HYBRID_FILES})
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${HYBRID_DIR}/${name})
 endforeach()
-execute_process(COMMAND ${VASM} -quiet -m68020 -no-opt -Fbin -o ${GEN_DIR}/hy_core.bin ${HYBRID_DIR}/hy_core.s
-    WORKING_DIRECTORY ${HYBRID_DIR} RESULT_VARIABLE VASM_RESULT)
-if(NOT VASM_RESULT EQUAL 0)
-    message(FATAL_ERROR "vasm did not assemble hy_core.s")
+# For a machine without vasmm68k_mot: takes the core as bytes that were assembled before, and only while the source is still the one
+# they came from. hy_core_from_wasm.mjs takes them out of a built wasm. Off by default: the normal build assembles.
+set(HY_CORE_BIN "" CACHE FILEPATH "Assembled hy_core.s to use instead of vasmm68k_mot; empty = assemble")
+if(HY_CORE_BIN)
+    # Assembled from amiga-hybrid/core at commit 1e5da497f5aca: the length and SHA-256 of the bytes, and the SHA-256 of the source's
+    # own SHA-256 sums in the order of HYBRID_FILES. A normal build after a change of the core makes both old.
+    set(HY_CORE_BIN_IS 230166 daf9eb7a0796beb23d0c34c3ad74921f52b05370e90ccec0bcd38e9f5d605fb2)
+    set(HY_CORE_SOURCE_IS 3476404e6ab8db51d4aca81844c118d89cb1a2c96766e521ee27ccaa796a6588)
+    set(SUMS "")
+    foreach(name ${HYBRID_FILES})
+        file(SHA256 ${HYBRID_DIR}/${name} SUM)
+        string(APPEND SUMS ${SUM})
+    endforeach()
+    string(SHA256 SOURCE_SUM "${SUMS}")
+    file(SHA256 ${HY_CORE_BIN} BIN_SUM)
+    list(GET HY_CORE_BIN_IS 1 WANTED_SUM)
+    if(NOT SOURCE_SUM STREQUAL HY_CORE_SOURCE_IS OR NOT BIN_SUM STREQUAL WANTED_SUM)
+        message(FATAL_ERROR "HY_CORE_BIN does not belong to this hy_core.s (source ${SOURCE_SUM}, bytes ${BIN_SUM}): build with vasmm68k_mot")
+    endif()
+    configure_file(${HY_CORE_BIN} ${GEN_DIR}/hy_core.bin COPYONLY)
+else()
+    find_program(VASM vasmm68k_mot PATHS /opt/homebrew/bin NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+    execute_process(COMMAND ${VASM} -quiet -m68020 -no-opt -Fbin -o ${GEN_DIR}/hy_core.bin ${HYBRID_DIR}/hy_core.s
+        WORKING_DIRECTORY ${HYBRID_DIR} RESULT_VARIABLE VASM_RESULT)
+    if(NOT VASM_RESULT EQUAL 0)
+        message(FATAL_ERROR "vasm did not assemble hy_core.s")
+    endif()
 endif()
 file(READ ${GEN_DIR}/hy_core.bin CORE_HEX HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," CORE_ARRAY ${CORE_HEX})

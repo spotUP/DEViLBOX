@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getToneEngine } from '@engine/ToneEngine';
-import { lemusMachineOf, lemusValues } from '@engine/lemus/lemusMachines';
+import { lemusValues, type LemusMachine } from './machine';
 
 interface LiveVoice {
   onLamps?: (lamps: number) => void;
@@ -17,15 +17,14 @@ interface LiveVoice {
 }
 
 /** Returns the lamp bits of the voice (bit 0 = GATE). */
-export function useLemusLive(instrumentId: number | undefined): number {
+export function useLemusLive(machine: LemusMachine, instrumentId: number | undefined): number {
   const [lamps, setLamps] = useState(0);
   useEffect(() => {
     if (instrumentId === undefined) return undefined;
     let bound: LiveVoice | undefined;
     const store = (state: number[]) => {
       const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
-      const machine = lemusMachineOf(instrument?.synthType);
-      if (!instrument || !machine) return;
+      if (!instrument) return;
       useInstrumentStore.getState().updateInstrument(instrumentId, { lemus: { params: lemusValues(machine, instrument.lemus?.params), state } });
     };
     // The voice is made on first use, so look for it until it is there.
@@ -44,6 +43,6 @@ export function useLemusLive(instrumentId: number | undefined): number {
       window.clearInterval(timer);
       if (bound) { bound.onLamps = undefined; bound.onState = undefined; }
     };
-  }, [instrumentId]);
+  }, [machine, instrumentId]);
   return lamps;
 }

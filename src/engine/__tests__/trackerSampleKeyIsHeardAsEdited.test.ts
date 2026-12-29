@@ -5,7 +5,7 @@
  * engine returned right after it, before the envelope and the speed report of its own Player branch. What the envelope
  * does to the sound is measured in keysSoundAsTheSong.test.ts.
  */
-import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest';
 import { installRealWebAudio } from '@/test/audio/realWebAudio';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { EnvelopePoints } from '@typedefs/tracker';
@@ -59,6 +59,8 @@ describe('a key on a tracker sample', () => {
   }, 60000);
   beforeEach(() => { engine.invalidateInstrument(ID); clearInstrumentAttack(ID); });
   afterEach(() => { engine.releaseAll(); });
+  // Tone's clock runs on after the last test: a source that ends then asks for a `window` that is gone, and the run fails.
+  afterAll(() => { Tone.getContext().dispose(); });
 
   it('reports the speed it plays at, for the playhead', async () => {
     const c = config();

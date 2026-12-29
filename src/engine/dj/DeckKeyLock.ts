@@ -66,6 +66,14 @@ export class DeckKeyLock {
 
   /** `input` wires here when bypassed; disconnected when active. */
   private bypassGain: Tone.Gain;
+  /**
+   * Where the stretcher's output goes while it is bypassed: a gain that leads nowhere. Chrome renders a worklet
+   * node none of whose outputs is connected by itself, every block, for as long as it lives (read in Chrome's
+   * source, 2026-12-29). A bypassed stretcher was left with nothing connected, so the synth bus and every channel
+   * lane had one that was called 375 times a second to write silence: 11 of them in the song "Duty Cycle". With
+   * its output connected to a node nothing pulls, it is not called at all. It is never in the signal path.
+   */
+  private park: GainNode | null = null;
 
   private stretchNode: StretchNode | null = null;
   private isActive = false;
@@ -152,6 +160,14 @@ export class DeckKeyLock {
     try { this.output.dispose(); } catch { /* */ }
   }
 
+  /** Connect the bypassed stretcher's output to a gain that leads nowhere (see `park`). */
+  private parkStretcher(node: StretchNode): void {
+    try {
+      this.park ??= node.context.createGain();
+      node.connect(this.park);
+    } catch { /* the node stays unconnected: it runs, as before */ }
+  }
+
   private rewire(): void {
     try { this.input.disconnect(); } catch { /* */ }
     try { this.bypassGain.disconnect(); } catch { /* */ }
@@ -173,6 +189,7 @@ export class DeckKeyLock {
       if (node) {
         try { node.disconnect(); } catch { /* */ }
         void node.schedule({ active: false });
+        this.parkStretcher(node);
       }
       this.input.connect(this.bypassGain);
       this.bypassGain.connect(this.output);
@@ -193,6 +210,7 @@ export class DeckKeyLock {
       this.stretchNode = node;
       // If the caller engaged Key Lock while the stretcher was loading, route now.
       if (this.isActive) this.rewire();
+      else this.parkStretcher(node);
     } catch (err) {
       console.error('[DeckKeyLock] Stretcher init failed, staying on the bypass wire:', err);
     }

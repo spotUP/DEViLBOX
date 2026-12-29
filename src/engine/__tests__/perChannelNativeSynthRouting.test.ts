@@ -121,7 +121,7 @@ function makeEngine() {
     if (!join) {
       join = new FakeGain();
       strips.set(ch, join);
-      Map.prototype.set.call(channelOutputs, ch, { input: new FakeGain(), voiceDelay: { delayTime: { value: 0 } }, join, channel: new FakeGain(), scope: new FakeGain(), rms: 0 });
+      Map.prototype.set.call(channelOutputs, ch, { input: new FakeGain(), voiceDelay: { delayTime: { value: 0 } }, join, channel: new FakeGain(), scope: new FakeGain(), untapScope: () => undefined, rms: 0 });
     }
     return join;
   };

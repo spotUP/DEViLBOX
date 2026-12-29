@@ -1,0 +1,13 @@
+/**
+ * The packages of this build: one folder each, one line here. The core never imports a package by name; it asks
+ * SynthRegistry (packageOf, packages), which registers this list.
+ *
+ * What stands here is loaded at start: names, tables, help and a thin class that fetches its engine on use. The
+ * editor and the drawn panel are separate chunks (loadControls, loadPanel).
+ *
+ * A written list, not import.meta.glob: scripts under tools/ run parts of src/ in plain Node, which has no glob.
+ */
+import type { SynthPackage } from '@engine/registry/SynthDescriptor';
+import { proOnePackage } from './lemus-proone';
+
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage];

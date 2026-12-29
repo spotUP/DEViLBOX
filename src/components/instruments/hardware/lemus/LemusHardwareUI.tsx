@@ -2,18 +2,19 @@
  * LemusHardwareUI.tsx - a lemus machine shown with its own panel: the upstream JUCE view, compiled to wasm by
  * juce-wasm/lemus-ui and blitted to a canvas. One component for every machine, synth or effect; what the panel shows and
  * where a moved control goes is passed in (LemusPanelSource): the synths through LemusSynthPanel at the end (the MS-20 here,
- * the Pro-One in ProOnePanel.tsx), the effects in LemusEffectPanel.tsx.
+ * the Pro-One in src/packages/lemus-proone/Panel.tsx), the effects in LemusEffectPanel.tsx.
  *
  * The view works in the units of the machine's table (LEMUS_MACHINES, LEMUS_EFFECTS), so nothing is converted here.
  * Framebuffer: JUCE ARGB little-endian [B,G,R,A], see blitDirtyBox.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { LEMUS_MACHINES, lemusValues, type LemusMachine } from '@engine/lemus/lemusMachines';
+import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusValues, type LemusConfig } from '@engine/lemus/lemusMachines';
+import type { LemusMachine } from '@/packages/lemus-shared/machine';
 import { blitDirtyBox } from '../blitDirtyBox';
 import { usePanelRoomWidth } from '../usePanelRoom';
 import { usePluginKeys } from '../usePanelKeys';
-import { useLemusLive } from './useLemusLive';
+import { useLemusLive } from '@/packages/lemus-shared/useLemusLive';
 
 interface LemusUIModule {
   _lemus_ui_init_scaled: (scale: number) => void;
@@ -268,12 +269,12 @@ export const LemusHardwareUI: React.FC<{ panel: LemusPanel; source: LemusPanelSo
 
 /** A lemus synth with its own panel: the values are `instrument.lemus.params`, the lamps come from its live voice. */
 export const LemusSynthPanel: React.FC<{ panel: LemusPanel; machine: LemusMachine; instrumentId?: number }> = ({ panel, machine, instrumentId }) => {
-  const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.lemus);
-  const lamps = useLemusLive(instrumentId);
+  const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.[LEMUS_CONFIG_KEY] as LemusConfig | undefined);
+  const lamps = useLemusLive(machine, instrumentId);
   const values = useMemo(() => lemusValues(machine, stored?.params), [machine, stored]);
   // The store writes once per frame and keeps the last write only: each write carries the whole config.
   const write: LemusPanelSource['write'] = (_index, _value, params) => {
-    if (instrumentId !== undefined) useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { lemus: { ...stored, params: [...params] } });
+    if (instrumentId !== undefined) useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { [LEMUS_CONFIG_KEY]: { ...stored, params: [...params] } });
   };
   return <LemusHardwareUI panel={panel} source={{ values, write, lamps }} instrumentId={instrumentId} />;
 };

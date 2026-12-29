@@ -10,6 +10,7 @@ import { SongSeparationStage } from '../songSeparation';
 import { connectAudio } from './connectAudio';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { endWorklet } from '../audio/endWorklet';
+import { tapWhileMasterIn } from '../audio/masterIdle';
 import { releaseToneNote } from './toneNoteCut';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
 
@@ -32,7 +33,7 @@ export interface VoiceState {
   chainInput?: Tone.ToneAudioNode;
   nodes: {
     gain: Tone.Gain;
-    filter: Tone.Filter | AudioWorkletNode;
+    filter: VoiceFilter;
     panner: Tone.Panner;
     /** Tone.js node feeding `gain` (chain output or the voice node); dropped when the voice stops. */
     source?: Tone.ToneAudioNode;
@@ -61,6 +62,8 @@ export interface ChannelOutput {
    * wraps, so one node serves both.
    */
   scope: Tone.Analyser;
+  /** Takes `scope` off the strip for good. The scope listens only while the master is in (tapWhileMasterIn). */
+  untapScope: () => void;
   /** Smoothed RMS of `scope` (Tone.Meter's falling-only smoothing). */
   rms: number;
 }
@@ -432,7 +435,7 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
     join.connect(chainInput);
     connectAudio(chainOutput, filterInput);
     connectAudio(filterOutput, channel);
-    channel.connect(scope);
+    const untapScope = tapWhileMasterIn(channel, scope);
     const insert = mapOf(stripInserts, ctx).get(channelIndex);
     if (insert) channel.connect(insert.input);
     joinTo(ctx, channelIndex, channel, destinationOf(ctx, channelIndex));
@@ -450,6 +453,7 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
       join,
       channel,
       scope,
+      untapScope,
       rms: 0,
     });
 
@@ -481,6 +485,43 @@ export function setChannelVoiceDelays(ctx: ChannelRoutingContext, seconds: numbe
 }
 
 /**
+ * The filter of one voice: the IT filter worklet for an IT module, else a 12 dB low-pass that stands open at 20 kHz
+ * until an IT cutoff or resonance command or a filter envelope moves it.
+ */
+export type VoiceFilter = BiquadFilterNode | AudioWorkletNode;
+
+export function isBiquadVoiceFilter(filter: VoiceFilter): filter is BiquadFilterNode {
+  return 'frequency' in filter;
+}
+
+/**
+ * The open low-pass of a voice, as one plain BiquadFilterNode.
+ *
+ * It was a Tone.Filter: the same biquad, behind two gains, with its frequency, Q, detune and gain fed by four
+ * Tone signals. A signal is a ConstantSourceNode that renders every block for as long as it lives, and a biquad
+ * whose settings come from a signal works its coefficients out again for every sample. Every note of every
+ * instrument made one, and the last voice of each channel lives until the next note: "Duty Cycle" held 16 filters
+ * with 64 constant sources and 32 gains for a filter that never moves in that song (EFFECT-CHAIN-COST, 2026-12-29).
+ * The settings are the same numbers, written on the node itself; the render is equal sample for sample
+ * (voiceFilterIsOnePlainBiquad.test.ts).
+ */
+export function createVoiceBiquad(context: BaseAudioContext): BiquadFilterNode {
+  const filter = context.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = Math.min(20000, context.sampleRate / 2);
+  filter.Q.value = 0;
+  return filter;
+}
+
+/**
+ * Set the cutoff at `time`. A signal could carry any number and the biquad took what it could use, at most half
+ * the sample rate (the bypass value 24000 Hz on a 44.1 kHz output); written on the node, the limit is applied here.
+ */
+export function setVoiceCutoff(filter: BiquadFilterNode, hz: number, time: number): void {
+  filter.frequency.setValueAtTime(Math.min(hz, filter.context.sampleRate / 2), time);
+}
+
+/**
  * Create a new voice chain for a note
  */
 export function createVoice(ctx: ChannelRoutingContext, channelIndex: number, instrument: Tone.ToneAudioNode | DevilboxSynth, note: string, config: InstrumentConfig): VoiceState {
@@ -492,7 +533,7 @@ export function createVoice(ctx: ChannelRoutingContext, channelIndex: number, in
   const gain = new Tone.Gain(1);
   
   // Hardware Quirk: Use IT-specific high-fidelity filter for IT modules
-  let filter: Tone.Filter | AudioWorkletNode;
+  let filter: VoiceFilter;
   const isIT = config.metadata?.importedFrom === 'IT';
   
   if (isIT && ctx.itFilterWorkletLoaded) {
@@ -503,26 +544,16 @@ export function createVoice(ctx: ChannelRoutingContext, channelIndex: number, in
       console.error('[ChannelRouting] worklet processor error on channel', channelIndex, ':', event);
     };
   } else {
-    filter = new Tone.Filter({
-      type: 'lowpass',
-      frequency: 20000,
-      Q: 0,
-      rolloff: -12,
-    });
+    filter = createVoiceBiquad(Tone.getContext().rawContext as unknown as BaseAudioContext);
   }
   
   // channelCount: 2 for the same reason as the strip channel in getChannelOutput (no mono downmix, no -3 dB).
   const panner = new Tone.Panner({ pan: 0, channelCount: 2 });
 
   // Connect: Voice → gain → filter → panner → channelInput
-  if (filter instanceof Tone.Filter) {
-    gain.connect(filter);
-    filter.connect(panner);
-  } else {
-    // Raw Web Audio node connection
-    gain.connect(filter);
-    Tone.connect(filter, panner);
-  }
+  // Raw Web Audio node connection, for the biquad and the worklet alike
+  gain.connect(filter);
+  Tone.connect(filter, panner);
   
   // In DJ mode, route voices through deck audio chain instead of per-channel masterInput
   const voiceOverride = ctx.instrumentOutputOverrides.get(config.id);
@@ -600,8 +631,8 @@ export function releaseVoice(voice: VoiceState, time: number): void {
 }
 
 /** An IT voice filters through a raw worklet node, which has no dispose(): every note left one running. */
-function disposeVoiceFilter(filter: VoiceState['nodes']['filter']): void {
-  if (filter instanceof Tone.Filter) filter.dispose();
+function disposeVoiceFilter(filter: VoiceFilter): void {
+  if (isBiquadVoiceFilter(filter)) { try { filter.disconnect(); } catch { /* already gone */ } }
   else endWorklet(filter);
 }
 
@@ -675,8 +706,8 @@ export function setChannelFilterCutoff(ctx: ChannelRoutingContext, channelIndex:
   // Hardware Quirk: Filter is bypassed ONLY if Cutoff=127 AND Resonance=0
   // Or if ITHandler explicitly requested bypass via value 255
   if ((cutoff >= 127 && resonance === 0) || cutoff === 255) {
-    if (filter instanceof Tone.Filter) {
-      filter.frequency.setValueAtTime(24000, now);
+    if (isBiquadVoiceFilter(filter)) {
+      setVoiceCutoff(filter, 24000, now);
       filter.Q.setValueAtTime(0, now);
     } else if (filter instanceof AudioWorkletNode) {
       filter.parameters.get('cutoff')?.setValueAtTime(127, now);
@@ -685,11 +716,11 @@ export function setChannelFilterCutoff(ctx: ChannelRoutingContext, channelIndex:
     return;
   }
 
-  if (filter instanceof Tone.Filter) {
+  if (isBiquadVoiceFilter(filter)) {
     // High-Fidelity IT Mapping:
     // Cutoff 0-127 -> ~100Hz to 10000Hz (Exponential)
     const freq = 100 * Math.pow(100, cutoff / 127);
-    filter.frequency.setValueAtTime(freq, now);
+    setVoiceCutoff(filter, freq, now);
   } else if (filter instanceof AudioWorkletNode) {
     // Worklet uses raw IT values
     filter.parameters.get('cutoff')?.setValueAtTime(cutoff, now);
@@ -712,7 +743,7 @@ export function setChannelFilterResonance(ctx: ChannelRoutingContext, channelInd
   const filter = voice.nodes.filter;
   const now = Tone.now();
 
-  if (filter instanceof Tone.Filter) {
+  if (isBiquadVoiceFilter(filter)) {
     // High-Fidelity IT Mapping:
     // IT resonance was quite aggressive. 0-127 -> Q 0.0 to ~25.0
     // We use an exponential mapping for that "biting" resonance character
@@ -983,6 +1014,7 @@ export function disposeChannelOutputs(ctx: ChannelRoutingContext): void {
     mapOf(stripInserts, ctx).get(channelIndex)?.output.disconnect();
     channelOutput.align.dispose();
     channelOutput.separation?.dispose();
+    channelOutput.untapScope();
     try {
       channelOutput.scope.dispose();
     } catch (e) {
@@ -1104,9 +1136,9 @@ export function updateChannelEnvelopes(ctx: ChannelRoutingContext, channelIndex:
         const finalCutoff = Math.max(0, Math.min(127, baseCutoff + envOffset));
 
         // Apply to voice filter using LUT
-        if (voice.nodes.filter instanceof Tone.Filter) {
+        if (isBiquadVoiceFilter(voice.nodes.filter)) {
           const freq = ctx.FILTER_CUTOFF_LUT[finalCutoff];
-          voice.nodes.filter.frequency.setValueAtTime(freq, now);
+          setVoiceCutoff(voice.nodes.filter, freq, now);
         } else if (voice.nodes.filter instanceof AudioWorkletNode) {
           voice.nodes.filter.parameters.get('cutoff')?.setValueAtTime(finalCutoff, now);
         }

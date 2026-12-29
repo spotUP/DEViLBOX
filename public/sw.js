@@ -12,21 +12,14 @@
  *      revalidate ran the PREVIOUS build's engine on the first load after every
  *      deploy (or local rebuild) — a fixed DefleMask file refused by the old
  *      FurnaceFileOps.wasm until a second reload.
- * 3. WAM plugins (mainline.i3s.unice.fr, webaudiomodules.com) — CACHE-FIRST
- *    Once downloaded, WAM plugins never change. Cache-first for instant offline load.
- * 4. API calls, Modland downloads — NETWORK-ONLY (data goes through IndexedDB)
+ * 3. API calls, Modland downloads, plugins from other servers — NETWORK-ONLY (data goes through IndexedDB)
  */
 
 const SAMPLE_CACHE_NAME = 'sample-packs-v1';
 const APP_CACHE_NAME = 'app-shell-v1';
-const WAM_CACHE_NAME = 'wam-plugins-v1';
-
-// WAM plugin host domains to cache
-const WAM_HOSTS = [
-  'mainline.i3s.unice.fr',
-  'webaudiomodules.com',
-  'www.webaudiomodules.com',
-];
+// Caches earlier versions of this worker filled and nothing uses any more:
+// copies of plugins from other servers.
+const RETIRED_CACHES = ['wam-plugins-v1'];
 
 // App shell file patterns to cache
 const APP_SHELL_PATTERNS = [
@@ -57,10 +50,6 @@ function isImmutableAsset(url) {
   return HASHED_ASSET.test(url.pathname);
 }
 
-function isWAMRequest(url) {
-  return WAM_HOSTS.some(host => url.hostname === host || url.hostname.endsWith('.' + host));
-}
-
 // Install: activate immediately
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -69,9 +58,10 @@ self.addEventListener('install', () => {
 // Caches this worker owns. Older versions of these families are pruned on
 // activate. Every other cache belongs to app code (GM soundfonts, the
 // instrument classifier model) and must survive a worker update.
-const OWN_CACHES = [SAMPLE_CACHE_NAME, APP_CACHE_NAME, WAM_CACHE_NAME];
+const OWN_CACHES = [SAMPLE_CACHE_NAME, APP_CACHE_NAME];
 
 function isStaleOwnCache(name) {
+  if (RETIRED_CACHES.includes(name)) return true;
   if (OWN_CACHES.includes(name)) return false;
   return OWN_CACHES.some((current) => name.startsWith(current.replace(/v\d+$/, '')));
 }
@@ -116,25 +106,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. WAM plugins: cache-first (cross-origin, never change once published)
-  if (isWAMRequest(url) && event.request.method === 'GET') {
-    event.respondWith(
-      caches.open(WAM_CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(event.request);
-        if (cached) return cached;
-        try {
-          const response = await fetch(event.request);
-          storeInCache(cache, event.request, response);
-          return response;
-        } catch {
-          return new Response('WAM plugin unavailable offline', { status: 503 });
-        }
-      })
-    );
-    return;
-  }
-
-  // 3. App shell: cache-first for content-hashed files, network-first for the rest
+  // 2. App shell: cache-first for content-hashed files, network-first for the rest
   if (isAppShellRequest(url) && event.request.method === 'GET') {
     event.respondWith(
       caches.open(APP_CACHE_NAME).then(async (cache) => {
@@ -162,52 +134,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Everything else (API, Modland, etc.): network only
+  // 3. Everything else (API, Modland, other servers): network only
 });
 
-// Version check messaging + WAM prefetch
+// Version check messaging
 self.addEventListener('message', (event) => {
   if (event.data === 'CHECK_VERSION') {
     checkForUpdates();
   }
-  if (event.data?.type === 'PREFETCH_WAMS') {
-    prefetchWAMs(event.data.urls);
-  }
 });
-
-/**
- * Prefetch WAM plugin entry points and cache them.
- * The real caching happens via the fetch interceptor above — when the app
- * loads each WAM plugin, all sub-resources (WASM, worklets, JSON) are
- * automatically cached by the service worker. This pre-warms the entry points.
- */
-async function prefetchWAMs(urls) {
-  const cache = await caches.open(WAM_CACHE_NAME);
-  let cached = 0;
-  let failed = 0;
-
-  for (const url of urls) {
-    try {
-      const existing = await cache.match(url);
-      if (existing) { cached++; continue; }
-      const response = await fetch(url, { mode: 'cors' });
-      if (response.ok) {
-        await cache.put(url, response);
-        cached++;
-      } else {
-        failed++;
-      }
-    } catch {
-      failed++;
-    }
-  }
-
-  // Notify clients of completion
-  const clients = await self.clients.matchAll();
-  clients.forEach((client) => {
-    client.postMessage({ type: 'WAM_PREFETCH_DONE', cached, failed, total: urls.length });
-  });
-}
 
 async function checkForUpdates() {
   try {

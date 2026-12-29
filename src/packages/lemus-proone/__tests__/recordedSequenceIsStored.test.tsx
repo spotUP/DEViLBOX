@@ -15,10 +15,10 @@ vi.mock('@engine/ToneEngine', async (original) => {
 
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import { LEMUS_MACHINES } from '@engine/lemus/lemusMachines';
-import { useLemusLive } from '../lemus/useLemusLive';
+import { useLemusLive } from '../../lemus-shared/useLemusLive';
+import { PRO_ONE } from '../machine';
 
-const Host: React.FC = () => <span data-lamps={useLemusLive(1)} />;
+const Host: React.FC = () => <span data-lamps={useLemusLive(PRO_ONE, 1)} />;
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -31,6 +31,6 @@ it('a recorded sequence and the Gate lamp reach the instrument and the panel', (
   act(() => { voice.onState?.([3, 1, 4, 1, 5]); voice.onLamps?.(1); });
   const lemus = useInstrumentStore.getState().instruments[0].lemus;
   expect(lemus?.state).toEqual([3, 1, 4, 1, 5]);
-  expect(lemus?.params.length).toBe(LEMUS_MACHINES.LemusProOne.params.length);
+  expect(lemus?.params.length).toBe(PRO_ONE.params.length);
   expect(container.querySelector('[data-lamps="1"]')).not.toBeNull();
 });

@@ -805,17 +805,20 @@ static int read_scenes(ur_pack *p, ur_project *j, const ur_u8 *r, ur_u32 size) {
 
 /* A project is a tar of small files. Of pads/<a-d>/p<01-12>, 29 bytes, bytes 1-2 are the sound number (0 = empty, 1000 to
  * 1009 = a built-in synth) and bytes 8-11 a length that is never longer than that sound; a pad that does not fit both is
- * counted, not read. Also read: bytes 4-7 where in the sound it starts, 16 its level and, of a pad with a sound, 20 its release.
- * Not proven, so not read: pitch, pan, attack, choke, MIDI channel, and the two knobs of a synth pad (27 and 28). `live` has one byte for each pad: 1 = this loop starts with the project. */
+ * counted, not read. Also read: bytes 4-7 where in the sound it starts, 16 its level, 17 its pitch in whole semitones, 18 its pan,
+ * 19 its attack and 22 whether it is in the choke group (any value but 0). Of a pad with a sound 20 its release. Not read: the MIDI
+ * channel, the two knobs of a synth pad (27 and 28), and its pitch, which no source names. Where each comes from:
+ * thoughts/shared/research/ep40-project-format-2026-12-27.md. `live` has one byte for each pad: 1 = this loop starts with the project. */
 static void read_project(ur_pack *p, int entry) {
   const struct ur_entry *e = p->entry + entry;
   ur_u8 *tar = unpack(e, e->size);
   ur_project *j = p->project + p->projects;
   ur_u32 at = 0, size;
-  int i, s, number, wrong = 0, refused = 0, faders = 0, odd = 0;
+  int i, s, number, wrong = 0, refused = 0, faders = 0, odd = 0, strange = 0;
   entry_name(e, j->name, UR_NAME, 0);
   if (!tar) { say(p, j->name, ": damaged, not read.", (char *)0); return; }
   j->name[strlen(j->name) - 4] = 0; /* .tar */
+  for (i = 0; i < UR_PROJECT_PADS; i++) j->pitch[i] = j->pan[i] = j->attack[i] = j->choke[i] = UR_UNREAD;
   while (at + 512 <= e->size && tar[at]) {
     const ur_u8 *n = tar + at, *r = n + 512;
     for (size = 0, i = 124; i < 135 && n[i] >= '0' && n[i] <= '7'; i++) size = size * 8 + n[i] - '0';
@@ -842,6 +845,16 @@ static void read_project(ur_pack *p, int entry) {
     i += (n[5] - 'a') * 12 - 1;
     number = size == 29 ? r[1] | r[2] << 8 : UR_NONE;
     if (!number) continue;
+    if (size == 29) {
+      const int pitch = (signed char)r[17], pan = (signed char)r[18], synth = number >= 1000;
+      /* byte 26 is a part of a semitone in records of 27 bytes; in these it is not known */
+      const int no_pitch = pitch < -12 || pitch > 12 || r[26] || (synth && pitch), no_pan = pan < -16 || pan > 16;
+      if (!no_pitch && !synth) j->pitch[i] = pitch * 100;
+      if (!no_pan) j->pan[i] = pan;
+      strange += no_pitch || no_pan;
+      j->attack[i] = r[19];
+      j->choke[i] = r[22] != 0;
+    }
     j->level[i] = size == 29 && r[16] <= 200 ? r[16] : UR_NONE;
     j->release[i] = size == 29 ? r[20] : UR_NONE;
     if (number >= 1000 && number <= 1009) { j->synth[i] = number - 999; continue; }
@@ -860,6 +873,7 @@ static void read_project(ur_pack *p, int entry) {
     if (faders) say(p, j->name, ": ", text(faders), " fader movements in the patterns are not read.", (char *)0);
     if (odd) say(p, j->name, ": ", text(odd), " records in the patterns are no note that is known, left out.", (char *)0);
   }
+  if (strange) say(p, j->name, ": ", text(strange), " pads have a pitch or a pan of a kind that is not known, not read.", (char *)0);
   /* Only a loop can stand in the list, and only one that was read can start. */
   for (i = 0; i < UR_PROJECT_PADS; i++) {
     if (!j->starts[i]) continue;
@@ -925,7 +939,7 @@ ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   }
   if (projects && (p->project = (ur_project *)calloc((size_t)projects, sizeof *p->project)) != 0) {
     for (i = 0; i < p->entries; i++) if (taken[i] == 2) read_project(p, i);
-    say(p, text(projects), " projects: only the sound of each pad with its level, trim and release, the loops that start with the project, and the notes, scenes and song are read. The pitch, pan, attack and choke of a pad, the effects, tempo and settings are not read. The last byte of a note is not known and not used. That group B stands before group C in a scene rests on one source.", (char *)0);
+    say(p, text(projects), " projects: only the sound of each pad with its level, pitch, pan, attack, release, choke and trim, the loops that start with the project, and the notes, scenes and song are read. The knobs of the synth pads, the effects, tempo and settings are not read. The last byte of a note is not known and not used. That group B stands before group C in a scene rests on one source.", (char *)0);
   }
   if (p->sounds) p->kind |= UR_HAS_SOUNDS;
   free(taken);

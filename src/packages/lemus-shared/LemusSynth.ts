@@ -1,6 +1,6 @@
 /**
- * LemusSynth.ts - plays every synth of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus); the machine follows from the
- * synth type (lemusMachines.ts).
+ * LemusSynth.ts - plays every synth of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus); the package of
+ * the synth says which machine.
  *
  * DSP: lemus-wasm (upstream cores, copied unchanged) behind lemus-wasm/src/lemus_abi.h.
  * Worklet: public/lemus/Lemus.worklet.js. Integration pattern: ChordismSynth.
@@ -9,35 +9,23 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
-import { LEMUS_MACHINES, lemusValues, type LemusConfig, type LemusMachine, type LemusSynthType } from './lemusMachines';
+import { lemusValues, type LemusConfig, type LemusMachine } from './machine';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
-import { td3Articulation, td3Velocity } from '@engine/td3Step';
-import { loadROM } from '@engine/mame/MAMEROMStore';
-import { useTransportStore } from '@/stores/useTransportStore';
-import { lemusRomKey } from './lemusRom';
 
-const toMidi = (frequency: number | string): number =>
+export const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
-
-/** Every voice in use: a ROM the user loads goes to all of its machine */
-const live = new Set<LemusSynth>();
 
 export class LemusSynth implements DevilboxSynth {
   readonly name = 'LemusSynth';
   readonly output: GainNode;
 
-  private _worklet: AudioWorkletNode | null = null;
+  protected _worklet: AudioWorkletNode | null = null;
   private params: number[];
-  private isInitialized = false;
+  protected isInitialized = false;
   private isDisposed = false;
-  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number; mode?: number }> = [];
-  /** A machine that takes the 303 steps gets accent, slide and hammer from the tracker (td3Step.ts isTd3Voice) */
-  readonly td3StepCommands: boolean;
-  private rom: Uint8Array | null = null;
-  private note = 60;
-  private unsubscribe?: () => void;
-  private readonly machine: LemusMachine;
+  protected pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number; mode?: number }> = [];
+  protected readonly machine: LemusMachine;
   private state: number[] | undefined;
 
   /** The machine's lamps, a bit each (Pro-One: bit 0 is GATE); called when one changes */
@@ -47,20 +35,11 @@ export class LemusSynth implements DevilboxSynth {
 
   private _initPromise: Promise<void>;
 
-  constructor(config: Partial<LemusConfig> = {}, synthType: LemusSynthType = 'LemusProOne') {
-    this.machine = LEMUS_MACHINES[synthType];
+  constructor(machine: LemusMachine, config: Partial<LemusConfig> = {}) {
+    this.machine = machine;
     this.output = getDevilboxAudioContext().createGain();
     this.params = lemusValues(this.machine, config.params);
     this.state = config.state;
-    this.td3StepCommands = this.machine.steps === true;
-    live.add(this);
-    if (this.machine.rom) {
-      // Nobody waits for it: without the ROM the machine plays its voice
-      void loadROM(lemusRomKey(this.machine)).then((data) => { if (data) this.takeRom(data); }).catch(() => { /* no store, no ROM */ });
-      this.unsubscribe = useTransportStore.subscribe((now, before) => {
-        if (now.isPlaying !== before.isPlaying || now.bpm !== before.bpm) this.sendTransport();
-      });
-    }
     this._initPromise = this.initialize();
   }
 
@@ -100,8 +79,7 @@ export class LemusSynth implements DevilboxSynth {
         this.isInitialized = true;
         if (this.state) this._worklet?.port.postMessage({ type: 'loadState', state: this.state });
         this._worklet?.port.postMessage({ type: 'setParams', values: this.params });
-        if (this.rom) this.takeRom(this.rom);
-        if (this.machine.rom) this.sendTransport();
+        this.started();
         for (const message of this.pendingNotes) {
           this._worklet?.port.postMessage(message);
         }
@@ -124,6 +102,9 @@ export class LemusSynth implements DevilboxSynth {
     } catch { /* keepalive failed */ }
   }
 
+  /** The machine runs and has its settings; the notes that waited follow */
+  protected started(): void { /* for a machine that needs more */ }
+
   applyConfig(config: Partial<LemusConfig>): void {
     if (config.params) {
       const next = lemusValues(this.machine, config.params);
@@ -140,38 +121,16 @@ export class LemusSynth implements DevilboxSynth {
     }
   }
 
-  private takeRom(data: Uint8Array): void {
-    this.rom = data;
-    if (this.isInitialized) this._worklet?.port.postMessage({ type: 'rom', index: 0, data });
-  }
-
-  /** A ROM from the upload dialog: every voice of this machine takes it */
-  loadROM(_bank: number, data: Uint8Array): void {
-    for (const synth of live) if (synth.machine.id === this.machine.id) synth.takeRom(data);
-  }
-
-  /** The machine's own sequencer runs from the song when it is synced */
-  private sendTransport(): void {
-    const { bpm, isPlaying } = useTransportStore.getState();
-    if (this.isInitialized) this._worklet?.port.postMessage({ type: 'transport', bpm, playing: isPlaying });
-  }
-
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
-  triggerAttack(frequency: number | string, time?: number, velocity?: number, accent = false, slide = false, hammer = false): this {
+  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     const note = toMidi(frequency);
-    this.note = note;
-    const { accentVelocity } = this.machine;
-    const vel = accentVelocity === undefined ? Math.round((velocity ?? 0.8) * 127) : td3Velocity(velocity ?? 0.8, accent, accentVelocity);
-    const message = { type: 'noteOn' as const, note, velocity: vel, ...(this.machine.steps && { mode: td3Articulation(slide, hammer) }) };
-    if (!this.isInitialized || !this._worklet) this.pendingNotes.push(message);
-    else this._worklet.port.postMessage({ ...message, time });
+    const vel = Math.round((velocity ?? 0.8) * 127);
+    if (!this.isInitialized || !this._worklet) {
+      this.pendingNotes.push({ type: 'noteOn', note, velocity: vel });
+      return this;
+    }
+    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
     return this;
-  }
-
-  /** Tracker pitch effects: the pitch over that of the note, no new attack. The processor sends the note's own pitch at a new note. */
-  setFrequency(hz: number, _rampTime?: number, noteHz?: number): void {
-    if (!this.machine.steps || !this.isInitialized || !(hz > 0)) return;
-    this._worklet?.port.postMessage({ type: 'bend', semitones: 12 * Math.log2(hz / (noteHz ?? 440 * 2 ** ((this.note - 69) / 12))) });
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {
@@ -205,8 +164,6 @@ export class LemusSynth implements DevilboxSynth {
 
   dispose(): void {
     this.isDisposed = true;
-    live.delete(this);
-    this.unsubscribe?.();
     if (this._worklet) {
       endWorklet(this._worklet);
       this._worklet = null;

@@ -79,8 +79,8 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
       case 'punch': // { punch 0 to 9, pressure 0 to 255; 0 lets go }
         this.module._ur_wasm_punch(data.punch, data.pressure);
         break;
-      case 'pressure': // { value 0 to 255 }: all pads
-        this.module._ur_wasm_pressure(-1, data.value);
+      case 'pressure': // { pad 0 to 47, none = all; value 0 to 255 }
+        this.module._ur_wasm_pressure(data.pad ?? -1, data.value);
         break;
       case 'modulation': // { value 0 to 255 }: all groups
         this.module._ur_wasm_modulation(-1, data.value);

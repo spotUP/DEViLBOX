@@ -3,7 +3,12 @@
  * Base type aliases, enums, and config interfaces used across all instrument domains.
  */
 
+/** The types of the packaged synths: each package under src/packages adds its own key (declare module). */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface PackageSynthTypes {}
+
 export type SynthType =
+  | keyof PackageSynthTypes
   | 'Synth'
   | 'MonoSynth'
   | 'DuoSynth'
@@ -222,7 +227,6 @@ export type SynthType =
   | 'UpRoughTing'      // Up Rough Ting - sampler groovebox: 48 pads over the Amiga Hybrid's 68k core, WASM
   | 'LemusSH101'       // SH-101 circuit emulation by the lemus project (AGPL-3.0, WASM)
   | 'LemusTB303'       // TB-303 circuit emulation by the lemus project (AGPL-3.0, WASM)
-  | 'LemusProOne'      // Pro-One circuit emulation by the lemus project (AGPL-3.0, WASM)
   | 'LemusMs20'
   | 'Chordism'         // Chordism chord synth - four-voice chords, scales, arpeggiator (fm1-chordism port, WASM)
   | 'Monk'             // Monk Vocal Synth - FOF formant singer (MonkSynth by Jonathan Taylor, MIT, WASM)

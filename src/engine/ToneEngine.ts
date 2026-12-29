@@ -15,7 +15,7 @@ import { isMappedSampleKey, keyVoiceConfig, mappedSampleConfig, sharedKeyChannel
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
 import { watchSignal, isSounding, subscribeSounding } from './audio/signalPresence';
-import { installMasterIdleUnplug, masterActionIsIntent, wakeMaster, wakeOnActions } from './audio/masterIdle';
+import { installMasterIdleUnplug, masterActionIsIntent, wakeMasterForAction, wakeOnActions } from './audio/masterIdle';
 import { EngineGainDuck } from './engineGainDuck';
 import * as Tone from 'tone';
 import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
@@ -253,7 +253,7 @@ interface VoiceState {
   chainInput?: Tone.ToneAudioNode;
   nodes: {
     gain: Tone.Gain;
-    filter: Tone.Filter | AudioWorkletNode;
+    filter: BiquadFilterNode | AudioWorkletNode;
     panner: Tone.Panner;
     source?: Tone.ToneAudioNode;
   };
@@ -751,7 +751,7 @@ export class ToneEngine {
       () => this.masterChannel.disconnect(destination),
       () => this._isPlaying,
     );
-    wakeOnActions(this, wakeMaster, masterActionIsIntent);
+    wakeOnActions(this, wakeMasterForAction, masterActionIsIntent);
     if (masterTuningRatio() !== 1) this.setSynthBusPitchRate(masterTuningRatio());
   }
 
@@ -2305,12 +2305,12 @@ export class ToneEngine {
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
       'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular', 'VoodooWasmSynth', 'MusicMakerSynth', 'MusicAssemblerSynth', 'T0astWasmSynth', 'BeRoTrackerWasmSynth', 'RobHubbardSTSynth',
       // Zynthian WASM synths — shared instances
-      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'LemusProOne', 'LemusMs20', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
+      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'LemusMs20', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
       'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
       'ZynAddSubFX', 'Monique', 'VL1',
       'LemusSH101', 'LemusTB303',
       'DX7', 'OPL3', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909',
-    ].includes(config.synthType || '');
+    ].includes(config.synthType || '') || SynthRegistry.packageOf(config.synthType) !== undefined;
     const isVSTBridge = !isWASMSynth && typeof config.synthType === 'string' && SYNTH_REGISTRY.has(config.synthType);
     // Standalone native synths get one instance per tracker channel so the
     // channel strip reaches them (see perChannelNativeSynths.ts). Preview and
@@ -2970,7 +2970,6 @@ export class ToneEngine {
       case 'MiniTone303':
       case 'Atek303':
       case 'UpRoughTing':
-      case 'LemusProOne':
       case 'LemusMs20':
       case 'Chordism':
       case 'Monk':
@@ -3985,7 +3984,7 @@ export class ToneEngine {
     'SuperSaw', 'PolySynth', 'Organ', 'ChipSynth', 'PWMSynth',
     'StringMachine', 'FormantSynth', 'Wavetable', 'WobbleBass',
     // Zynthian WASM synths (polyphony handled internally by WASM)
-    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'LemusProOne', 'LemusMs20', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'ToneAM',
+    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'UpRoughTing', 'LemusMs20', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'ToneAM',
     'Amsynth', 'RaffoSynth', 'CalfMono', 'SetBfree', 'SynthV1',
     'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
     'ZynAddSubFX', 'Monique', 'VL1',
@@ -4057,7 +4056,7 @@ export class ToneEngine {
     // They already support multiple simultaneous notes
     // Also treat undefined synthType as polyphonic (default creates PolySynth)
     const synthType = config.synthType;
-    const isNativePoly = !synthType || ToneEngine.NATIVE_POLY_TYPES.has(synthType);
+    const isNativePoly = !synthType || ToneEngine.NATIVE_POLY_TYPES.has(synthType) || SynthRegistry.packageOf(synthType) !== undefined;
     if (isNativePoly && config.monophonic !== true) {
       // Same note still held: release it first. Overwriting its map entry would orphan that
       // voice, so no later release (or releaseAllPolyNotes) could ever stop it.

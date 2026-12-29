@@ -453,7 +453,6 @@ export class InstrumentFactory {
         break;
       case 'LemusSH101':
       case 'LemusTB303':
-      case 'LemusProOne':
       case 'LemusMs20':
         instrument = createLemus({ ...config, synthType: config.synthType });
         break;

@@ -37,6 +37,11 @@ it('a phone shows each synth as one row: icon, whole name on one line, kind; no 
   expect(name.className).toMatch(/truncate/);
   expect(name.className).not.toMatch(/break-words/);
   expect(row.textContent).toBe(first.name + first.shortName);
+  // The kind gives way where the name does not fit: one line high, wrapping, the second line not shown.
+  const line = row.querySelector('[data-synth-name-line]')!;
+  for (const c of ['flex-wrap', 'overflow-hidden', 'h-5']) expect(line.className.split(/\s+/)).toContain(c);
+  expect(name.className).toMatch(/max-w-full/);
+  expect(row.querySelector('[data-synth-kind]')!.className).not.toMatch(/truncate|max-w-\[/);
   expect(row.querySelector('img')).toBeNull();
   expect(document.body.textContent).not.toContain(first.description);
   expect(row.parentElement!.className).toMatch(/grid-cols-1/);
@@ -81,4 +86,16 @@ it('a tablet and a desktop keep the cards and the category buttons', () => {
     expect(document.body.textContent).toContain(first.synths.find((s) => s?.icon)!.description);
     cleanup();
   }
+});
+
+it('Add Instrument on a phone opens at the top of the list, not at the synth in use', async () => {
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+  localStorage.setItem('devilbox-synth-selector-scroll', '900');
+  const { container } = browser();
+  const list = container.firstElementChild as HTMLElement;
+  list.scrollTop = 900;
+  await new Promise((done) => requestAnimationFrame(() => done(null)));
+  expect(list.scrollTop).toBe(0);
+  expect(scrolled).not.toHaveBeenCalled();
+  scrolled.mockRestore();
 });

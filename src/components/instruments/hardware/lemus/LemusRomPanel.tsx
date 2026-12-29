@@ -10,17 +10,15 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { showRomDialogForInstrument } from '@/stores/useRomDialogStore';
 import { Button } from '@components/ui/Button';
-import { LEMUS_MACHINES, lemusValues, type LemusMachine } from '@engine/lemus/lemusMachines';
+import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, LEMUS_PANEL_TYPES, lemusValues, type LemusConfig, type LemusMachine, type LemusSynthType } from '@engine/lemus/lemusMachines';
 import { LemusHardwareUI, type LemusPanel, type LemusPanelSource } from './LemusHardwareUI';
-import { useLemusLive } from './useLemusLive';
+import { useLemusLive } from '@/packages/lemus-shared/useLemusLive';
 import { useLemusPanelKeys, useLemusRomStored } from './useLemusPanelKeys';
 
-type RomSynthType = 'LemusSH101' | 'LemusTB303';
-
-const RomPanel: React.FC<{ panel: LemusPanel; synthType: RomSynthType; instrumentId?: number }> = ({ panel, synthType, instrumentId }) => {
+const RomPanel: React.FC<{ panel: LemusPanel; synthType: LemusSynthType; instrumentId?: number }> = ({ panel, synthType, instrumentId }) => {
   const machine: LemusMachine = LEMUS_MACHINES[synthType];
-  const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.lemus);
-  const lamps = useLemusLive(instrumentId);
+  const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.[LEMUS_CONFIG_KEY] as LemusConfig | undefined);
+  const lamps = useLemusLive(machine, instrumentId);
   const hasRom = useLemusRomStored(machine);
   const keys = useLemusPanelKeys(instrumentId, hasRom);
   const values = useMemo(() => lemusValues(machine, stored?.params), [machine, stored]);
@@ -33,7 +31,7 @@ const RomPanel: React.FC<{ panel: LemusPanel; synthType: RomSynthType; instrumen
     if (keys.press(machine.params[index], value > 0.5)) return; // a note, not a setting
     // A key that sounds as a note is no setting: it stays as it is stored.
     const settings = params.map((v, i) => (keys.playsNote(machine.params[i]) ? values[i] : v));
-    if (instrumentId !== undefined) useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { lemus: { ...stored, params: settings } });
+    if (instrumentId !== undefined) useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { [LEMUS_CONFIG_KEY]: { ...stored, params: settings } });
   };
   return (
     <div className="[column-span:all] flex flex-col gap-2 w-full flex-1 min-h-0">
@@ -49,7 +47,10 @@ const RomPanel: React.FC<{ panel: LemusPanel; synthType: RomSynthType; instrumen
   );
 };
 
-const SH101: LemusPanel = { id: LEMUS_MACHINES.LemusSH101.id, name: 'SH-101', factory: 'createLemusSh101UI', width: 1254, height: 722 };
-export const Sh101HardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => (
-  <RomPanel key={instrumentId} panel={SH101} synthType="LemusSH101" instrumentId={instrumentId} />
-);
+/** One component for each machine of the table that has a panel, by synth type */
+export const LEMUS_ROM_PANELS: Partial<Record<LemusSynthType, React.FC<{ instrumentId?: number }>>> = Object.fromEntries(LEMUS_PANEL_TYPES.map((synthType) => {
+  const machine: LemusMachine = LEMUS_MACHINES[synthType];
+  const panel: LemusPanel = { id: machine.id, name: machine.label ?? machine.id, ...machine.panel! };
+  const Panel: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => <RomPanel key={instrumentId} panel={panel} synthType={synthType} instrumentId={instrumentId} />;
+  return [synthType, Panel];
+}));

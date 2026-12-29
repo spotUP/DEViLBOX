@@ -4,18 +4,21 @@
  * the panel in the app writes instrument.lemus; the editor holds every row of the table.
  * Inventory: thoughts/shared/research/lemus-proone-parameter-audit-2026-12-28.md
  */
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { beforeAll, describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import { LEMUS_MACHINES, lemusValues, type LemusConfig } from '@engine/lemus/lemusMachines';
-import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
-import { HardwareUIWrapper } from '../HardwareUIWrapper';
-import { setVibeView } from '../vibeView';
-import { LemusControls } from '../../controls/LemusControls';
+import { HardwareUIWrapper } from '@components/instruments/hardware/HardwareUIWrapper';
+import { preloadPackagePanels } from '@components/instruments/hardware/__tests__/preloadPackagePanels';
+import { setVibeView } from '@components/instruments/hardware/vibeView';
+import { lemusValues, type LemusConfig } from '../../lemus-shared/machine';
+import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '../../lemus-shared/source';
+import { ProOneControls } from '../Controls';
+import { PRO_ONE as MACHINE } from '../machine';
 
-const MACHINE = LEMUS_MACHINES.LemusProOne;
+beforeAll(preloadPackagePanels, 120_000);
+
 const at = (key: string): number => {
   const index = MACHINE.params.findIndex((p) => p.key === key);
   if (index < 0) throw new Error(`no ${key} in the Pro-One table`);
@@ -194,7 +197,7 @@ describe('the Pro-One in the app', () => {
 
   it('the editor names every table row, plots six sections, links both sources and writes the whole config', () => {
     const changes: LemusConfig[] = [];
-    const { container, getAllByText } = render(<LemusControls synthType="LemusProOne" config={{}} onChange={(c) => changes.push(c)} />);
+    const { container, getAllByText } = render(<ProOneControls config={{}} onChange={(c) => changes.push(c)} />);
     for (const p of MACHINE.params) expect(getAllByText(p.name).length, p.key).toBeGreaterThan(0);
     expect(container.querySelectorAll('[data-lemus-plot]').length).toBe(6);
     expect(container.querySelector(`a[href="${LEMUS_SOURCE_URL}"]`)).not.toBeNull();
