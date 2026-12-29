@@ -9,6 +9,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { unpackMmdc, repackMmdc } from '@/lib/import/formats/mmdcCodec';
 import { withInstrumentSlots } from './instrumentSlots';
+import { writeMedSynths } from './medSynthRecord';
 import { MED_SONG_SIZE, medCellWriter, medSamples, medSamplesSize, writeMedSamples, writeMedSong } from './medSong';
 
 function writeU32BE(view: DataView, off: number, val: number): void {
@@ -69,8 +70,8 @@ function mapExtendedToMED(sub: number, val: number): [number, number] {
 }
 
 /**
- * A song parsed from an OctaMED MMD0-MMD3 file: the edited cells go back into a copy of the original module,
- * so an unedited song is the file unchanged. Null for a song that did not come from a MED file.
+ * A song parsed from an OctaMED MMD0-MMD3 file: the edited cells and synth instruments go back into a copy of the original
+ * module, so an unedited song is the file unchanged. Null for a song that did not come from a MED file.
  */
 export function patchMedModule(song: TrackerSong): ArrayBuffer | null {
   const layout = song.uadePatternLayout;
@@ -81,6 +82,7 @@ export function patchMedModule(song: TrackerSong): ArrayBuffer | null {
     const off = layout.getCellFileOffset!(p, row, ch);
     if (off > 0) out.set(layout.encodeCell(cell, out.subarray(off, off + layout.bytesPerCell)), off);
   })));
+  writeMedSynths(out, song.instruments);
   return out.buffer;
 }
 
@@ -98,6 +100,7 @@ export function patchMmdcModule(song: TrackerSong): ArrayBuffer | null {
     const off = layout.getCellFileOffset!(p, row, ch);
     if (off > 0) out.set(layout.encodeCell(cell, out.subarray(off, off + layout.bytesPerCell)), off);
   })));
+  writeMedSynths(out, song.instruments);
   const repacked = repackMmdc(packed, out);
   return repacked.buffer.slice(repacked.byteOffset, repacked.byteOffset + repacked.byteLength) as ArrayBuffer;
 }

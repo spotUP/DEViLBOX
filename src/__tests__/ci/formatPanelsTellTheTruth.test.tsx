@@ -30,4 +30,13 @@ describe('OctaMED command tables', () => {
     expect(octamed.tableCellClasses([0x0a, 0xf4, 32, 0xfc, 0, 4, 0xfd, 1, 0xfb], 'wave'))
       .toEqual(['value', 'command', 'command', 'command', 'command', 'command', 'command', 'value', 'hold']);
   });
+  // The player of a synth never reads the record's loop, so its two fields did nothing.
+  it('shows the loop fields only for a hybrid instrument', async () => {
+    const { DEFAULT_OCTAMED } = await import('@/types/instrument/defaults');
+    const chipRam = (sections: Record<string, number>) => ({ moduleBase: 0, moduleSize: 0, instrBase: 0, instrSize: 0, sections });
+    const { rerender } = render(<octamed.OctaMEDControls config={DEFAULT_OCTAMED} onChange={vi.fn()} uadeChipRam={chipRam({})} />);
+    expect(screen.queryByText(/Loop Start/)).toBeNull();
+    rerender(<octamed.OctaMEDControls config={DEFAULT_OCTAMED} onChange={vi.fn()} uadeChipRam={chipRam({ hybridLoop: 10 })} />);
+    expect(screen.getByText(/Loop Start/)).toBeTruthy();
+  });
 });

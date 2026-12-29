@@ -1,7 +1,7 @@
 /**
  * Dx7AlgorithmDiagram - the routing of one of the DX7's 32 six-operator algorithms, drawn from the OPS algorithm ROM
  * (dx7Algorithm walks the ROM, so the carriers and the arrows are the chip's, not a hand-copied chart).
- * Carriers amber, modulators blue, feedback as a dashed arc, same palette and conventions as FMAlgorithmDiagram (which
+ * Carriers in the theme's warning colour, modulators in its accent, feedback as a dashed arc, same palette and conventions as FMAlgorithmDiagram (which
  * draws the 2- and 4-operator chips). Signal flows left to right.
  */
 import React from 'react';

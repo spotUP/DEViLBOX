@@ -29,7 +29,7 @@ const base: P = {
 const getter = (p: P) => (k: string): number => (p as Record<string, number>)[k];
 
 async function rigWith(p: P): Promise<Rig> {
-  const rig = await makeRig('amsynth', 'AMSynth');
+  const rig = await makeRig('amsynth', 'Amsynth');
   for (const [key, index] of Object.entries(INDEX)) await rig.send({ type: 'setParam', index, value: p[key as keyof P] });
   await rig.send({ type: 'watchVoices', on: true });
   return rig;

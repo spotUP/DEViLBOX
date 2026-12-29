@@ -4,6 +4,9 @@
  * opened file, did not find it and refused every edit. Followed here from the instrument store through the real UADEEngine
  * class into the real worklet and its WASM, to the audio.
  */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/engine/ToneEngine', () => {
@@ -29,6 +32,7 @@ import { getCellFileOffset } from '../UADEPatternEncoder';
 import { writeCellToChipRam } from '../writeCellToChipRam';
 import { INSTRUMENT_FIELDS, envelopeLevelField, readField } from '@/lib/import/formats/aProSysInstrument';
 import { startWorklet, type WorkletProc } from '@/engine/__tests__/workletHarness';
+import { buildMedSynthModule } from '@/engine/__tests__/medSynthFixture';
 import { importSong } from '@/engine/__tests__/helpers/liveSwapCheck';
 
 const BLOCKS_PER_SECOND = 375;
@@ -332,5 +336,60 @@ describe('edits in a song that plays on UADE from chip RAM', () => {
     render(proc, 1);
     expect(await block(), 'after stop and play').toEqual(edited);
     expect(bankReads(), 'the bank was read again').toBeGreaterThan(0);
+  }, 240_000);
+});
+
+/**
+ * An OctaMED synth instrument in a song that plays on UADE. The panel wrote its values to file offsets taken for chip-RAM
+ * addresses, six bytes off besides, so the song never heard a knob; Play and Save dropped the edit too.
+ */
+describe('an OctaMED synth instrument edit in a song that plays on UADE', () => {
+  it('is heard while it plays, and is in the module the next Play loads', async () => {
+    const saw = Int8Array.from({ length: 64 }, (_, i) => i * 4 - 128);
+    const module = buildMedSynthModule({ waveforms: [saw], voltbl: [64, 0xff], wftbl: [0, 0xff], volSpeed: 1, wfSpeed: 1, note: 25, everyLines: 8 });
+    const file = join(mkdtempSync(join(tmpdir(), 'med-')), 'knob.mmd0');
+    writeFileSync(file, module);
+    await importSong(file);
+    const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
+    const { useTransportStore } = await import('@/stores/useTransportStore');
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
+    const { engineLoadArgs } = await import('@/engine/replayer/NativeEngineRouting');
+
+    const { engine, proc } = await engineOnWorklet();
+    const next = await engineOnWorklet();
+    vi.spyOn(UADEEngine, 'getInstance').mockReturnValue(engine);
+    vi.spyOn(UADEEngine, 'hasInstance').mockReturnValue(true);
+    const play = async (e: UADEEngine) => {
+      const song = liveTrackerSong();
+      const { data, args } = await engineLoadArgs(song, playingDescriptor(song)!, false);
+      await e.loadTune(data, ...(args as []));
+      e.play();
+      await e.readMemory(0, 1); // the messages before it are taken
+      return new Uint8Array(data as ArrayBuffer);
+    };
+    const level = (x: number[]) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+
+    expect(await play(engine), 'unedited: the file').toEqual(module);
+    const full = level(render(proc, 2));
+    expect(full, 'the instrument sounds').toBeGreaterThan(0.01);
+
+    useTransportStore.setState({ isPlaying: true });
+    const octamed = useInstrumentStore.getState().instruments[0]!.octamed!;
+    const voltbl = Uint8Array.from(octamed.voltbl);
+    voltbl[0] = 16; // a quarter of the volume
+    useInstrumentStore.getState().updateInstrument(1, { octamed: { ...octamed, voltbl } });
+    await vi.waitFor(async () => {
+      const b = await engine.readMemory(0x100, 4);
+      const base = ((b[0]! << 24) | (b[1]! << 16) | (b[2]! << 8) | b[3]!) >>> 0;
+      const at = useInstrumentStore.getState().instruments[0]!.uadeChipRam!.sections.voltbl!;
+      expect((await engine.readMemory(base + at, 1))[0]).toBe(16);
+    }, { timeout: 10_000, interval: 200 });
+    render(proc, 1); // the note that sounded, to its end
+    expect(level(render(proc, 2)) / full, 'the playing song').toBeCloseTo(0.25, 1);
+
+    await play(next.engine);
+    expect(level(render(next.proc, 2)) / full, 'the next Play').toBeCloseTo(0.25, 1);
+    useTransportStore.setState({ isPlaying: false });
   }, 240_000);
 });

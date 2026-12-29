@@ -141,6 +141,8 @@ async function putIn(target: string, pad: XyPadEngine): Promise<void> {
   } catch (error) {
     if (mine === aim) throw error;
   }
+  // The song's beat is not the beat of a deck.
+  if (mine === aim) pad.banks?.post({ type: 'set', deck: target.startsWith('deck:') });
   if (mine === aim) pad.setBpm(await targetBpm(target));
 }
 

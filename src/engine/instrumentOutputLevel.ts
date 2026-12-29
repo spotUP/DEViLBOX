@@ -16,7 +16,8 @@
  * and un-sticks when it finds it at 0. Those paths must come back to the level
  * applied here, never to unity: every write of `output.gain` outside this
  * module goes through restoreInstrumentOutputGain, which reads the level
- * remembered per instance by applyInstrumentOutputLevel.
+ * remembered per instance by applyInstrumentOutputLevel, or by
+ * rememberInstrumentOutputLevel for a synth whose create function set it.
  */
 
 import * as Tone from 'tone';
@@ -44,6 +45,12 @@ const appliedOutputGain = new WeakMap<object, number>();
 export function instrumentOutputGain(synth: unknown): number {
   if (typeof synth !== 'object' || synth === null) return 1;
   return appliedOutputGain.get(synth) ?? 1;
+}
+
+/** Takes the output gain a create function gave a new instance as its applied level. */
+export function rememberInstrumentOutputLevel(synth: unknown): void {
+  const gain = (synth as { output?: { gain?: unknown } } | null)?.output?.gain;
+  if (paramLike(gain)) appliedOutputGain.set(synth as object, gain.value);
 }
 
 /** Puts an instance's output gain back at its applied level, dropping any pending fade. */

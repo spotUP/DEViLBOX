@@ -614,3 +614,62 @@ describe('X/Y pad synth', () => {
     expect(crossings(12) / crossings(0)).toBeCloseTo(2, 1);
   });
 });
+
+describe('the pumping compressor', () => {
+  const BPM = 125, BEAT = (60 / BPM) * RATE;
+  const steady = (seconds: number): Float32Array => new Float32Array(Math.ceil((seconds * RATE) / QUANTUM) * QUANTUM).fill(0.5);
+  const pump = (key: number, more: object = {}): Processor => {
+    const p = new (registered.get('xy-pad-pump')!)({ processorOptions: { key } });
+    send(p, { type: 'set', bpm: BPM, beats: 1, depth: 24, ...more });
+    return p;
+  };
+  const banksOf = (key: number): Processor => new (registered.get('xy-pad-banks')!)({ processorOptions: { key } });
+  /** Where the sound starts to fall: the samples from `from` on at which it leaves its full level. */
+  const falls = (out: Float32Array): number[] => {
+    const at: number[] = [];
+    for (let i = 1; i < out.length; i++) if (out[i] < 0.49 && out[i - 1] >= 0.49) at.push(i);
+    return at;
+  };
+  const row = (time: number, bpm: number, beat = 0) => ({ time, beat, sure: true, bpm, beatsPerBar: 4 });
+
+  it('presses the sound down by its depth on every beat from the touch, and lets it back in between', () => {
+    const p = pump(70);
+    expect(run(p, steady(0.2)).every((v) => v === 0.5), 'not touched: nothing').toBe(true);
+    send(p, { type: 'set', on: true });
+    const out = run(p, steady(2));
+    expect(20 * Math.log10(Math.min(...out) / 0.5)).toBeCloseTo(-24, 0);
+    const starts = falls(out);
+    expect(starts).toHaveLength(5);
+    starts.forEach((at, i) => expect(Math.abs(at - i * BEAT)).toBeLessThan(RATE * 0.002));
+    expect(out[Math.round(BEAT * 0.98)]).toBeCloseTo(0.5, 2);
+  });
+
+  it('pumps twice as often at half the length', () => {
+    const p = pump(71, { beats: 0.5, on: true });
+    expect(falls(run(p, steady(1.9)))).toHaveLength(8);
+  });
+
+  it('keeps the beat of the song that plays, takes its new tempo from the row that brings it, and runs on when it stops', () => {
+    const banks = banksOf(72), p = pump(72);
+    const start = frame / RATE;
+    send(banks, { type: 'set', song: row(start + 0.1, BPM) }); // touched between two beats
+    send(p, { type: 'set', on: true });
+    const first = falls(run(p, steady(0.9))); // beats at 0.1 and 0.58
+    expect(first.filter((at) => at > RATE * 0.05).map((at) => at / RATE)).toEqual([expect.closeTo(0.1, 2), expect.closeTo(0.58, 2)]);
+    const here = frame / RATE;
+    send(banks, { type: 'set', song: row(start + 1.06, 100, 2) }); // told ahead: 0.6 s a beat from there
+    const next = falls(run(p, steady(1.4))).map((at) => at / RATE + here - start);
+    expect(next).toEqual([expect.closeTo(1.06, 2), expect.closeTo(1.66, 2), expect.closeTo(2.26, 2)]);
+    send(banks, { type: 'set', song: null });
+    send(p, { type: 'set', bpm: 100, on: true });
+    expect(falls(run(p, steady(1.2)))).toHaveLength(2);
+  });
+
+  it('on a deck leaves the beat of the song alone', () => {
+    const banks = banksOf(73), p = pump(73);
+    send(banks, { type: 'set', deck: true });
+    send(banks, { type: 'set', song: row(frame / RATE + 0.1, 100) });
+    send(p, { type: 'set', on: true });
+    expect(falls(run(p, steady(0.9))).map((at) => Math.round((at / RATE) * 100) / 100)).toEqual([0, 0.48]);
+  });
+});

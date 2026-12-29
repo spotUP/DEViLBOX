@@ -18,8 +18,27 @@ interface HarmonicVoice {
   osc: OscillatorNode;
   gain: GainNode;
   midiNote: number;
-  releaseTimeout?: ReturnType<typeof setTimeout>;
+  /** The envelope as it was scheduled (seconds, 0-1): what the gain is at any time, also a time not yet reached. */
+  start: number;
+  attackEnd: number;
+  decayEnd: number;
+  peak: number;
+  sustain: number;
+  /** The fall that ends the voice, once it has one. */
+  end?: { at: number; level: number; silentAt: number };
 }
+
+function levelAt(voice: HarmonicVoice, time: number): number {
+  const { start, attackEnd, decayEnd, peak, sustain, end } = voice;
+  if (end && time >= end.at) return time >= end.silentAt ? 0 : end.level * (end.silentAt - time) / (end.silentAt - end.at);
+  if (time <= start) return 0;
+  if (time < attackEnd) return peak * (time - start) / (attackEnd - start);
+  if (time < decayEnd) return peak + (sustain - peak) * (time - attackEnd) / (decayEnd - attackEnd);
+  return sustain;
+}
+
+/** Click guard of a voice that is cut. */
+const CUT_SECONDS = 0.005;
 
 export class HarmonicSynth implements DevilboxSynth {
   readonly name = 'HarmonicSynth';
@@ -148,7 +167,7 @@ export class HarmonicSynth implements DevilboxSynth {
     // Kill existing voice on same note
     const existing = this.voices.get(midiNote);
     if (existing) {
-      this.killVoice(existing);
+      this.endVoice(existing, now, CUT_SECONDS);
       this.voices.delete(midiNote);
       this.voiceOrder = this.voiceOrder.filter(n => n !== midiNote);
     }
@@ -159,7 +178,7 @@ export class HarmonicSynth implements DevilboxSynth {
       const oldestNote = this.voiceOrder.shift()!;
       const oldVoice = this.voices.get(oldestNote);
       if (oldVoice) {
-        this.killVoice(oldVoice);
+        this.endVoice(oldVoice, now, CUT_SECONDS);
         this.voices.delete(oldestNote);
       }
     }
@@ -193,7 +212,16 @@ export class HarmonicSynth implements DevilboxSynth {
     gain.gain.linearRampToValueAtTime(velocity, now + attackTime);
     gain.gain.linearRampToValueAtTime(sustainLevel, now + attackTime + decayTime);
 
-    const voice: HarmonicVoice = { osc, gain, midiNote };
+    const voice: HarmonicVoice = {
+      osc, gain, midiNote, start: now, attackEnd: now + attackTime, decayEnd: now + attackTime + decayTime, peak: velocity, sustain: sustainLevel,
+    };
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+      if (this.voices.get(midiNote) !== voice) return;
+      this.voices.delete(midiNote);
+      this.voiceOrder = this.voiceOrder.filter(n => n !== midiNote);
+    };
     this.voices.set(midiNote, voice);
     this.voiceOrder.push(midiNote);
   }
@@ -204,7 +232,7 @@ export class HarmonicSynth implements DevilboxSynth {
     if (note === undefined) {
       // Release all voices
       for (const voice of this.voices.values()) {
-        this.scheduleRelease(voice, now);
+        this.releaseVoice(voice, now);
       }
       return;
     }
@@ -217,7 +245,7 @@ export class HarmonicSynth implements DevilboxSynth {
 
     const voice = this.voices.get(midiNote);
     if (voice) {
-      this.scheduleRelease(voice, now);
+      this.releaseVoice(voice, now);
     }
   }
 
@@ -234,32 +262,26 @@ export class HarmonicSynth implements DevilboxSynth {
     this.triggerRelease(note, now + duration);
   }
 
-  private scheduleRelease(voice: HarmonicVoice, time: number): void {
-    const releaseTime = this.config.envelope.release / 1000;
-
-    voice.gain.gain.cancelScheduledValues(time);
-    voice.gain.gain.setValueAtTime(voice.gain.gain.value, time);
-    voice.gain.gain.linearRampToValueAtTime(0, time + releaseTime);
-
-    // Schedule cleanup
-    const cleanupDelay = (releaseTime + 0.05) * 1000;
-    voice.releaseTimeout = setTimeout(() => {
-      this.killVoice(voice);
-      this.voices.delete(voice.midiNote);
-      this.voiceOrder = this.voiceOrder.filter(n => n !== voice.midiNote);
-    }, cleanupDelay);
+  private releaseVoice(voice: HarmonicVoice, time: number): void {
+    if (voice.end && time >= voice.end.at) return; // released already
+    this.endVoice(voice, time, this.config.envelope.release / 1000);
   }
 
-  private killVoice(voice: HarmonicVoice): void {
-    if (voice.releaseTimeout) clearTimeout(voice.releaseTimeout);
-    // Anti-click: quick 5ms fade-out before stopping
+  /**
+   * Let a voice fall silent from `time` on, and end it there. All of it is on the audio clock: a release is often
+   * scheduled ahead, and an offline render runs at another speed than a wall-clock timer.
+   */
+  private endVoice(voice: HarmonicVoice, time: number, fallSeconds: number): void {
+    const at = Math.max(time, voice.start, this.audioContext.currentTime);
+    const level = levelAt(voice, at);
+    const silentAt = at + Math.max(fallSeconds, 0.001);
     try {
-      const now = this.audioContext.currentTime;
-      voice.gain.gain.cancelScheduledValues(now);
-      voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
-      voice.gain.gain.linearRampToValueAtTime(0, now + 0.005);
-      voice.osc.stop(now + 0.006);
-    } catch { /* ignored */ }
+      voice.gain.gain.cancelScheduledValues(at);
+      voice.gain.gain.linearRampToValueAtTime(level, at); // the part of the cancelled ramp up to here
+      voice.gain.gain.linearRampToValueAtTime(0, silentAt);
+      voice.osc.stop(silentAt + 0.001);
+    } catch { /* ended already */ }
+    voice.end = { at, level, silentAt };
   }
 
   set(param: string, value: number): void {
@@ -437,7 +459,7 @@ export class HarmonicSynth implements DevilboxSynth {
   dispose(): void {
     // Kill all voices
     for (const voice of this.voices.values()) {
-      this.killVoice(voice);
+      this.endVoice(voice, 0, CUT_SECONDS);
     }
     this.voices.clear();
     this.voiceOrder = [];

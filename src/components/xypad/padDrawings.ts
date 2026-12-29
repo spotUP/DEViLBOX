@@ -389,16 +389,18 @@ const pitchShifter: PadDrawing = (g, w, h, v, p) => {
   spike(g, w, h, w / 2 + (0.45 * w * (v.pitch ?? 0)) / top(p, 'pitch', 12), Math.max(0.05, wet));
 };
 
-/** Loudness in against loudness out: straight up to the threshold, flatter above it by the ratio. The bar is the release. */
-const compressor: PadDrawing = (g, w, h, v, p) => {
-  const knee = clamp(1 + Number(p.parameters.threshold ?? -24) / 60, 0, 1);
-  const ratio = Math.max(1, v.ratio ?? 4);
+/** Four beats of the level: down at every pump, by the depth, and back up. */
+const pump: PadDrawing = (g, w, h, v, p) => {
+  const deep = clamp((v.depth ?? 0) / p.y.max, 0, 1);
+  const wide = (w * (v.beats ?? 1)) / 4;
   g.beginPath();
-  g.moveTo(0, h);
-  g.lineTo(knee * w, h - knee * h);
-  g.lineTo(w, h - (knee + (1 - knee) / ratio) * h);
+  for (let x = 0; x < w - 0.5; x += wide) {
+    for (let i = 0; i <= 8; i++) {
+      const at = Math.min(w, x + (wide * i) / 8), y = 1 + (h - 2) * deep * (1 - i / 8) ** 2;
+      if (x === 0 && i === 0) g.moveTo(at, y); else g.lineTo(at, y);
+    }
+  }
   g.stroke();
-  faded(g, 0.5, () => g.fillRect(0, 0, Math.max(1, (w * (v.release ?? 0.25)) / top(p, 'release', 1)), 2));
 };
 
 /** Echoes on the beat: the box is four of the longest time. A low cut is a line as high as it cuts. */
@@ -544,7 +546,7 @@ export const PAD_DRAWINGS: Record<string, PadDrawing> = {
   RE201: tapeEcho, SpaceEcho: dubEcho, SpringReverb: springReverb,
   GranularFreeze: grainCloud, Vocoder: vocoder, Clouds: clouds, Warps: warps,
   EQ3: isolator, AutoFilter: sweep, Flanger: flanger, Phaser: phaser, AutoPanner: autoPan, Pulsator: slicer,
-  Chorus: chorus, Leslie: rotary, Overdrive: overdrive, PitchShift: pitchShifter, Compressor: compressor,
+  Chorus: chorus, Leslie: rotary, Overdrive: overdrive, PitchShift: pitchShifter,
   ReverseDelay: reverseDelay,
   DragonflyHall: hall, DragonflyPlate: hall, ShimmerReverb: shimmer,
 };
@@ -562,6 +564,7 @@ export const padDrawing = (program: PadProgram): PadDrawing | undefined =>
   program.lfo ? lfoSweep
     : program.worklet === 'xy-bank-player' ? bank
     : program.worklet === 'xy-pad-synth' ? synth
+    : program.worklet === 'xy-pad-pump' ? pump
     : BY_PROGRAM[program.id] ? BY_PROGRAM[program.id]
     : program.effectType === 'Filter' && program.then ? filterThen
     : movesThen(program) ? withThen

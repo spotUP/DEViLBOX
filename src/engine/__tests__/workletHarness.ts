@@ -3,7 +3,7 @@
  * Node with a minimal AudioWorkletGlobalScope, so tests can drive messages and
  * process() calls and read what the worklet posts and writes.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,6 +55,8 @@ export async function startWorklet(dir: string, stem: string, transform?: JsTran
     registerProcessor: (_n: string, cls: new () => WorkletProc) => { Processor = cls; },
     sampleRate: 48000, currentTime: 0,
   };
+  // A Mac's disk forgives a wrong capital, GitHub's and the cloud's do not: fail the same on all.
+  if (!readdirSync(resolve(ROOT, 'public', dir)).includes(`${stem}.worklet.js`)) throw new Error(`public/${dir} has no file named exactly ${stem}.worklet.js`);
   // Imports first: a chip worklet reads the clock in the base class it imports
   const code = inlineWorkletImports(readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8'), dir);
   new Function(...Object.keys(scope), clocked ? code.replace(/\bcurrentTime\b/g, 'globalThis.__workletClock') : code)(...Object.values(scope));

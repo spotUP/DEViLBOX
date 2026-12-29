@@ -46,7 +46,7 @@ function createLooperNode(ctx: AudioContext, program: PadProgram, recordFeed: Au
   };
 }
 
-/** A bank program or a pad synth: one processor of the pad's worklet file, told the program's fields and the two axis values by name. */
+/** A bank program, a pad synth or the pump: one processor of the pad's worklet file, told the program's fields and the two axis values by name. */
 function createWorkletSlot(ctx: AudioContext, program: PadProgram, key: number): PadSlotNode {
   const node = new AudioWorkletNode(ctx, program.worklet!, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { key } });
   return {

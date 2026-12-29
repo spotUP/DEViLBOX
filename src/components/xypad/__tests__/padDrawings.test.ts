@@ -47,6 +47,7 @@ describe('effect pad drawings', () => {
     const ids = PAD_PROGRAMS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of first) expect(getPadProgram(id)?.id, id).toBe(id);
+    expect(getPadProgram('squeeze')?.worklet, 'a slot saved with the old compressor opens the pump').toBe('xy-pad-pump');
     expect(ids).toHaveLength(97);
     // Every program is under a heading of the picker.
     for (const p of PAD_PROGRAMS) expect(PAD_GROUPS.some((g) => g.id === p.group), p.id).toBe(true);

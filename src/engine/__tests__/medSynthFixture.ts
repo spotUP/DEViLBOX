@@ -15,6 +15,8 @@ export interface MedSynthFixture {
   wfSpeed: number;
   /** Raw MED note byte (1..63): the note the block plays on track 0, line 0. */
   note: number;
+  /** Play the note again every so many lines. */
+  everyLines?: number;
   /** Ticks per line. */
   speed?: number;
   /** The instrument's own volume (InstrHdr sampleVolume, 0..64). */
@@ -60,7 +62,7 @@ export function buildMedSynthModule(f: MedSynthFixture): Uint8Array {
   at(blkPtrAt, out.length);
   u8(4); u8(63); // numtracks, numlines (= lines - 1)
   for (let line = 0; line < 64; line++) for (let t = 0; t < 4; t++) {
-    if (line === 0 && t === 0) { u8(f.note & 0x3f); u8(0x10); u8(0); } // note, instrument 1, no command
+    if (t === 0 && (f.everyLines ? line % f.everyLines === 0 : line === 0)) { u8(f.note & 0x3f); u8(0x10); u8(0); } // note, instrument 1, no command
     else { u8(0); u8(0); u8(0); }
   }
 

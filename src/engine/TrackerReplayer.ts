@@ -24,6 +24,7 @@ import { derivedCellSyncInSong, derivedPlayState, neoGeoInstrumentIds, planStruc
 import type { DerivedFurnaceNative } from '@/lib/export/deriveFurnaceNative';
 import { composedFurnaceChip, chipVoices } from '@/lib/export/furnaceChipSpec';
 import { notify } from '@stores/useNotificationStore';
+import { rowChannelVolume, rowWrittenVolume } from './replayer/rowVolume';
 import { isReplacedInstrument, ownModuleKeyVoices, noteVolumeIsVelocity, synthNoteVelocity } from './replayer/hybridInstruments';
 import { isTonePortamentoEffect } from './replayer/SynthEffectProcessor';
 import { isPerChannelNativeSynthType } from './perChannelNativeSynths';
@@ -54,8 +55,8 @@ import { useCursorStore } from '@/stores/useCursorStore';
 import { playheadOwnsCursor } from '@/stores/useSplitPatternStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { orderSubsongLoopStart } from '@/lib/tracker/orderWalk';
-import { decodeVolumeColumn, noteStartLevel } from '@/lib/tracker/volumeColumn';
-import { furnaceCellChipEffects, cellSetVolumeLevel } from './replayer/furnaceCellEffects';
+import { noteStartLevel } from '@/lib/tracker/volumeColumn';
+import { furnaceCellChipEffects } from './replayer/furnaceCellEffects';
 import { SnesFirBlender, isSnesInstrument, SNES_FIR_BLEND_EFFECT, SNES_FIR_TAP_EFFECT, SNES_FIR_TAP_COUNT } from '@/lib/furnace/snesFirBlend';
 import { SNES_FIR_PRESETS } from '@/lib/furnace/snesDsp';
 import { FurnaceTickEffects, TICK_STEPPED_EFFECTS } from './furnace-dispatch/FurnaceTickEffects';
@@ -1771,6 +1772,7 @@ export class TrackerReplayer {
           if (sounding && channel.lastPlayedNoteName) getToneEngine().triggerNoteRelease(sounding.id, channel.lastPlayedNoteName, time, sounding, ch);
         } catch { /* ToneEngine not ready */ }
         channel.lastPlayedNoteName = null;
+        this.setRowVolume(channel, row, time);
         continue;
       }
 
@@ -1780,10 +1782,10 @@ export class TrackerReplayer {
       if (extChip?.ids.has(instId)) continue; // the C++ sequencer plays this voice
 
       // Effects and volume reach the chip on rows without a note too.
-      this.routeRowToChip(ch, channel, row, instId, time);
+      this.routeRowToChip(ch, row, instId, time);
 
       // Only fire on rows with actual notes — empty rows sustain current note
-      if (!held && (row.note <= 0 || row.note >= 97)) continue;
+      if (!held && (row.note <= 0 || row.note >= 97)) { this.setRowVolume(channel, row, time); continue; }
 
       // Update channel instrument config from the instrumentMap
       const updatedInst = this.instrumentMap.get(instId);
@@ -1855,7 +1857,7 @@ export class TrackerReplayer {
    * Note rows take Cxx and the volume column as the note velocity (processHybridRow), so only a
    * row without a note sends the level as a volume command.
    */
-  private routeRowToChip(chIndex: number, ch: ChannelState, row: TrackerCell, instId: number, time?: number): void {
+  private routeRowToChip(chIndex: number, row: TrackerCell, instId: number, time?: number): void {
     if (this.song?.furnaceNative) return;
     const config = this.instrumentMap.get(instId);
     if (!config?.synthType?.startsWith('Furnace')) return;
@@ -1882,7 +1884,8 @@ export class TrackerReplayer {
     // Furnace chip note: MIDI note - 12, as FurnaceDispatchSynth.triggerAttack sends it.
     const chipNote = isPitchedNote(row.note) ? dispatchNoteOfMidi(noteToMidi(xmNoteToNoteName(row.note))) : null;
     this.furnaceTickChannels.set(chIndex, config.id);
-    const rowLevel = cellSetVolumeLevel(row) ?? decodeVolumeColumn(row.volume, useFormatStore.getState().editorMode);
+    const written = rowWrittenVolume(row, useFormatStore.getState().editorMode);
+    const rowLevel = written === null ? null : written / 64;
     const chipVolMax = engine.furnaceChipVolumeMax(config.id, chIndex, config);
     const rowVolume = rowLevel === null ? null : engine.furnaceChipVolumeOfLevel(config.id, chIndex, config, rowLevel);
     for (const c of this.furnaceTick.beginRow(chIndex, chipNote, arp, stepped, chipVolMax, rowVolume)) {
@@ -1890,7 +1893,6 @@ export class TrackerReplayer {
     }
     if (isPitchedNote(row.note)) return;
     if (rowLevel === null) return;
-    ch.volume = Math.round(rowLevel * 64);
     engine.applyFurnaceCellVolume(config.id, chIndex, config, rowLevel);
   }
 
@@ -1942,7 +1944,7 @@ export class TrackerReplayer {
     if (this.isChannelMuted(channelIndex)) return;
     try {
       const noteName = xmNoteToNoteName(xmNote);
-      if (volume > 0 && volume <= 64) {
+      if (volume >= 0 && volume <= 64) {
         ch.volume = volume;
         ch.gainNode?.gain.setValueAtTime(volume / 64, time);
       }
@@ -1951,6 +1953,16 @@ export class TrackerReplayer {
       const velocity = noteVolumeIsVelocity(inst.synthType) ? Math.min(1, volume / 64) : 1;
       getToneEngine().triggerNote(inst.id, noteName, 0, time, velocity, inst, false, false, channelIndex, undefined, undefined, 0, false, ch.keyPitch);
     } catch { /* ignored */ }
+  }
+
+  /** The channel volume after this row's instrument number, volume column and Cxx: rows without a note count too. */
+  private setRowVolume(ch: ChannelState, row: TrackerCell, time: number): void {
+    if (td3StepFlags(row.flag1, row.flag2, row.flag3, row.flag4).mute) return;
+    const inst = row.instrument ? this.instrumentMap.get(row.instrument) : undefined;
+    const volume = rowChannelVolume(row, inst?.metadata?.modPlayback?.defaultVolume ?? 64, useFormatStore.getState().editorMode);
+    if (volume === null) return;
+    ch.volume = volume;
+    ch.gainNode?.gain.setValueAtTime(volume / 64, time);
   }
 
   private processHybridRow(chIndex: number, ch: ChannelState, row: TrackerCell, time: number): void {
@@ -2046,39 +2058,9 @@ export class TrackerReplayer {
       return;
     }
 
-    // FT2: when instrument+note both present, reset channel volume to instrument's default.
-    // This matches FT2 behavior: instrument switch resets volume unless Cxx overrides it.
     const hasNote = isPitchedNote(noteValue) && !held;
-    if (hasNote && instNum > 0 && ch.instrument) {
-      const defaultVol = ch.instrument.metadata?.modPlayback?.defaultVolume ?? 64;
-      ch.volume = defaultVol;
-      ch.gainNode.gain.setValueAtTime(defaultVol / 64, time);
-    }
-
-    // Cxx (set volume): applies regardless of whether there is a note on this row.
-    // FT2: Cxx always fires at tick 0 and overrides instrument default volume.
-    if (effect === 0xC) {
-      ch.volume = Math.min(64, param);
-      ch.gainNode.gain.setValueAtTime(ch.volume / 64, time);
-    }
-    for (const [eTyp, eVal] of [
-      [row.effTyp2, row.eff2], [row.effTyp3, row.eff3], [row.effTyp4, row.eff4],
-      [row.effTyp5, row.eff5], [row.effTyp6, row.eff6], [row.effTyp7, row.eff7],
-      [row.effTyp8, row.eff8],
-    ]) {
-      if (eTyp === 0xC && eVal !== undefined) {
-        ch.volume = Math.min(64, eVal);
-        ch.gainNode.gain.setValueAtTime(ch.volume / 64, time);
-      }
-    }
-
-    // A volume-column level sets the channel volume at tick 0, as Cxx does. A SoundFont or SFZ
-    // note carries that volume in its velocity, so it must be in ch.volume before the trigger;
-    // every other synth gets the volume column on its lane from the SynthEffectProcessor.
-    if (noteVolumeIsVelocity(ch.instrument?.synthType) || (ch.instrument?.synthType?.startsWith('Furnace') && !this.song.furnaceNative)) {
-      const level = decodeVolumeColumn(row.volume, useFormatStore.getState().editorMode);
-      if (level !== null) ch.volume = Math.round(level * 64);
-    }
+    // Before the trigger: a synth without a level of its own on the channel takes the volume from the note velocity.
+    this.setRowVolume(ch, held && isPitchedNote(noteValue) ? { ...row, instrument: 0 } : row, time);
 
     // Normal note trigger
     // A Furnace tone portamento (3xx / 6xy) slides to the note instead of retriggering it.
@@ -2258,7 +2240,9 @@ export class TrackerReplayer {
       const inst = chanInst ? this.instrumentMap.get(chanInst) : null;
       const isSynth = inst?.synthType && inst.synthType !== 'Sampler';
 
-      if (isSynth && inst) this.routeRowToChip(ch, channel, row, inst.id, time);
+      if (isSynth && inst) this.routeRowToChip(ch, row, inst.id, time);
+
+      if (isSynth && !held && !isPitchedNote(row.note)) this.setRowVolume(channel, row, time);
 
       // Note-off
       if (row.note === 97 && !held) {
@@ -3555,6 +3539,10 @@ export class TrackerReplayer {
                 return typeof ch.instrument === 'number' ? ch.instrument
                   : ch.instrument != null && typeof ch.instrument === 'object' && 'id' in ch.instrument
                     ? (ch.instrument as { id: number }).id : 0;
+              },
+              channelVolumeSlid: (channelIndex, volume) => {
+                const ch = replayer.channels[channelIndex];
+                if (ch) ch.volume = Math.round(volume);
               },
               setChannelPan: (channelIndex, pan) => {
                 const ch = replayer.channels[channelIndex];
