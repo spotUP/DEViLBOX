@@ -10,5 +10,6 @@
 import type { SynthPackage } from '@engine/registry/SynthDescriptor';
 import { minimoogPackage } from './lemus-minimoog';
 import { proOnePackage } from './lemus-proone';
+import { matrix1000Package } from './matrix1000';
 
-export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage];
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage, matrix1000Package];

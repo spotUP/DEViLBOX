@@ -1,0 +1,9 @@
+https://github.com/reales/retromulator
+33dc671301be0eba6e564790c64da0fd032d9ed1 (25 December 2026), GPL-3.0-only
+
+From source/matrixLib: clean/ (the controller, written without the unit's firmware), voiceBoard, cem3396, pit8254, halfband2x.
+Not taken: device.cpp (its host glue is redone in ../src/matrix1000_bridge.cpp) and everything that needs the unit's ROM
+(matrixHardware, matrixMachine, m6809, acia6850, romloader, romBankGenerator).
+
+One change, marked "DEViLBOX" in clean/core.h: Core::editsDone(). A knob writes the edit buffer directly; upstream only
+re-reads it after a SysEx message, which holds the controller up for about 65 ms and leaves two parameters out.

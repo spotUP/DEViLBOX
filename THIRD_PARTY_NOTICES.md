@@ -153,6 +153,13 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **License:** GPL-3.0
 - **Used for:** Wurlitzer electric piano emulation (TypeScript port)
 
+### Matrix-1000
+- **Author:** the retromulator project (discoDSP and contributors)
+- **Source:** https://github.com/reales/retromulator, `source/matrixLib` (commit 33dc671301be0eba6e564790c64da0fd032d9ed1, copied into `matrix1000-wasm/upstream/` with one added function, see `matrix1000-wasm/upstream/COMMIT`)
+- **License:** GPL-3.0 (`matrix1000-wasm/upstream/LICENSE.txt`)
+- **Used for:** Matrix-1000 emulation (compiled to WASM). The controller is upstream's own code; no firmware and no factory sound of the unit is included. Not affiliated with Oberheim.
+- **Contains:** in `halfband2x.h` a decimator after hiir by Laurent de Soras (WTFPL).
+
 ### lemus (Pro-One, Minimoog Model D, Korg MS-20, SH-101, TB-303, BBE 362, ProCo RAT, Alesis 3630)
 - **Author:** the lemus project
 - **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied into `lemus-wasm/upstream/`, unchanged but for one line of the SH-101's panel, named in `lemus-wasm/upstream/COMMIT`)

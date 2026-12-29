@@ -7,7 +7,8 @@
     "@engine/registry/SynthDescriptor",
     "@engine/audio/endWorklet",
     "@engine/audio/loadOnce",
-    "@engine/audio/workletKeepalive"
+    "@engine/audio/workletKeepalive",
+    "@stores/useTransportStore"
   ],
   "views": [
     "react",
@@ -17,6 +18,7 @@
     "@components/common/CustomSelect",
     "@components/controls/Knob",
     "@components/controls/Toggle",
+    "@components/ui/Button",
     "@components/ui/controlColor",
     "@components/instruments/curves/CurveCanvas",
     "@components/instruments/curves/commonCurveModels",
