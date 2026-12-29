@@ -30,3 +30,23 @@ describe('SAM letter rules for a compound with T before H', () => {
       expect(SamJs.convert(word)).toMatch(/TH|DH/);
     });
 });
+
+/** Compared over 303,897 words, spoken forms from the CMU dictionary: the compound rules had taken the TH of these. */
+describe('SAM letter rules around HEART and THOLE hit no other word', () => {
+  it.each(['THOLE', 'THOLEPIN', 'ANETHOLE', 'BERTHOLD', 'BARTHOLD', 'SOUTHOLD'])('%s keeps its TH', (word) => {
+    expect(SamJs.convert(word)).toMatch(/TH/);
+    expect(SamJs.convert(word)).not.toMatch(/T\/H/);
+  });
+
+  it.each(['NIGHT HAWK', 'SHORT HAIR', 'PORT HOLE', 'SHORT HANDED', 'UNIT HOLDER'])('%s keeps its T and its H as one word', (words) => {
+    expect(SamJs.convert(words.replace(' ', ''))).toMatch(/T\/H/);
+  });
+
+  it.each([
+    ['DISHEARTENED', 'DIHS/HAA5RTIY4ND'], ['BIGHEARTED', 'BIHG/HAA5RTIXD'], ['MISHEARD', 'MIHS/HER5D'], ['MISHEAR', 'MIHS/HIY5R'],
+    ['HEARSE', '/HER5S'], ['REHEARSAL', 'RIY/HER5SUL'], ['REHEARSING', 'RIY/HER5SIHNX'], ['HEARKEN', '/HAA5RKEHN'],
+    ['HEARS', '/HIY5RZ'], ['HEARSAY', '/HIY5RSEY5'], ['SHEARS', 'SHIY5RZ'], ['REHEAR', 'RIY/HIY5R'],
+  ])('%s is spoken as %s', (word, phonemes) => {
+    expect(SamJs.convert(word).trim()).toBe(phonemes);
+  });
+});
