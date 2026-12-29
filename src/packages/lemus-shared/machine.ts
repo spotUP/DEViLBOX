@@ -6,6 +6,7 @@
  */
 import { NKSSection } from '@/midi/performance/types';
 import type { PackageConfig, PackageParam, SynthPackage } from '@engine/registry/SynthDescriptor';
+import { packageValues } from '@engine/registry/packageValues';
 
 export interface LemusPreset {
   name: string;
@@ -37,13 +38,7 @@ export const LEMUS_KNOB_SECTIONS: Readonly<Record<string, NKSSection>> = {
 };
 
 /** Full vector: defaults where the instrument stores nothing, the rest inside the control's range */
-export const lemusValues = (machine: LemusMachine, params: readonly (number | null | undefined)[] = []): number[] =>
-  machine.params.map((d, i) => {
-    const v = params[i];
-    if (typeof v !== 'number' || !Number.isFinite(v)) return d.def;
-    const inRange = Math.min(d.max, Math.max(d.min, v));
-    return d.continuous ? inRange : Math.round(inRange);
-  });
+export const lemusValues = (machine: LemusMachine, params?: readonly (number | null | undefined)[]): number[] => packageValues(machine.params, params);
 
 export const lemusPresetValues = (machine: LemusMachine, preset: LemusPreset): number[] =>
   machine.params.map((d) => preset.values[d.key] ?? d.def);

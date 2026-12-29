@@ -7,6 +7,9 @@ import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 import { useNotificationStore } from '@stores/useNotificationStore';
 import { withUniqueEffectIds } from '@stores/instrument/effectsChainOps';
 import { migrateStoredInstrument, CURRENT_SCHEMA } from '../index';
+import { SynthRegistry } from '@/engine/registry/SynthRegistry';
+import { packageValues } from '@/engine/registry/packageValues';
+import { instrumentOffsetDb } from '@/engine/factories/volumeNormalization';
 import { ownEffect, ownInstrument } from '../ownPlugins';
 
 const fx = (type: string, parameters: Record<string, unknown> = {}, more: Partial<EffectConfig> = {}): EffectConfig =>
@@ -47,6 +50,7 @@ describe('effects that were plugins on another server', () => {
     ['WAMTS9', { '/TS9_OverdriveFaustGenerated/TubeScreamer/tone': 700 }, 'TS9Overdrive', { drive: 50, tone: 700, level: -16 }],
     ['WAMStonePhaser', { '/StonePhaserStereo/Color': 1, '/StonePhaserStereo/Lo-cut': 90, '/StonePhaserStereo/Stereo_phase': -45 }, 'StonePhaser', { color: 1, rate: 0.2, feedback: 75, lowCut: 90, blend: 50, stereoPhase: -45 }],
     ['WAMQuadraFuzz', { midHighGain: 0.9 }, 'QuadraFuzz', { low: 60, lowMid: 80, highMid: 90, high: 50 }],
+    ['WAMPitchShifter', { pitch_shift: -5, formant_shift: 7 }, 'PitchFormant', { pitch: -5, formant: 7, formantBase: 100, keepFormants: 0 }],
   ])('%s: the knobs keep their places on our own pedal', (type, stored, own, settings) => {
     const pedal = ownEffect(fx(type, stored, { wet: 55 }))!;
     expect(pedal).toMatchObject({ id: 'slot-7', type: own, category: 'wasm', wet: 55, enabled: true });
@@ -81,6 +85,36 @@ describe('instruments that were plugins on another server', () => {
     expect(now).toMatchObject({ id: 3, name: 'Pad', pan: 10, synthType: 'OBXf', parameters: { FilterCutoff: 0.55, Osc1Pitch: 0 } });
     expect(now.volume).toBeCloseTo(-26.6);
     expect(now.wam).toBeUndefined();
+  });
+
+  const FOREIGN = 'https://mainline.i3s.unice.fr/wam2/packages';
+  it.each([
+    ['Synth-101', 'WAMSynth101', `${FOREIGN}/synth101/dist/index.js`, 'LemusSH101'],
+    ['TinySynth', 'WAMTinySynth', `${FOREIGN}/tinySynth/src/index.js`, 'TinySynth'],
+    ['Faust Flute', 'WAMFaustFlute', `${FOREIGN}/faustFlute/index.js`, 'FaustFlute'],
+  ])('%s plays on our own part, by its type and by its address, and no longer names the server', (_name, synthType, moduleUrl, own) => {
+    for (const stored of [{ synthType, volume: -20 }, { synthType: 'WAM', volume: -20, wam: { moduleUrl, pluginState: null } }]) {
+      const now = ownInstrument(inst(stored));
+      expect(now).toMatchObject({ id: 3, name: 'Pad', pan: 10, synthType: own });
+      expect(now.wam).toBeUndefined();
+      // The plugins had no level entry of their own. The SH-101 is 0.7 dB softer than the plugin at this setting (synth101StartSound.test.ts).
+      expect(now.volume! + instrumentOffsetDb(own)).toBeCloseTo(-20 + (own === 'LemusSH101' ? 0.7 : 0), 5);
+    }
+  });
+
+  it('TinySynth starts at program 1, Acoustic Grand Piano, the only one the plugin played', () => {
+    const { params } = ownInstrument(inst({ synthType: 'WAMTinySynth' })).tinySynth!;
+    const table = SynthRegistry.packageOf('TinySynth')!.params;
+    expect(table[0].choices![packageValues(table, params)[0]]).toBe('1 Acoustic Grand Piano');
+  });
+
+  it('the flute is in tune, where its model was not, and keeps the knobs a song did store', () => {
+    const table = SynthRegistry.packageOf('FaustFlute')!.params;
+    const of = (stored: object) => Object.fromEntries(ownInstrument(inst(stored)).faustFlute!.params.map((v, i) => [table[i].key, v]));
+    const start = Object.fromEntries(table.map((p) => [p.key, p.def]));
+    expect(of({ synthType: 'WAMFaustFlute' })).toEqual({ ...start, in_tune: 1 });
+    expect(of({ synthType: 'WAMFaustFlute', wam: { moduleUrl: '', pluginState: null, parameterValues: { '/flute/otherParams/mouthPosition': 0.7, '/flute/midi/envAttack': 12, '/flute/midi/bend': 9 } } }))
+      .toEqual({ ...start, in_tune: 1, mouth_position: 0.7, attack: 12, bend: 2 });
   });
 
   it('a typed address elsewhere, or an unlisted one on the old server, stays a plugin that asks', () => {

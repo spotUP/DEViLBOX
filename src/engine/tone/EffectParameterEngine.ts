@@ -10,6 +10,7 @@ import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { CloudsEffect, WarpsEffect } from '../effects/CloudsWarpsEffect';
 import { LemusEffect } from '../lemus/LemusEffect';
 import { PedalEffect } from '../effects/PedalEffect';
+import { PitchFormantEffect } from '../effects/PitchFormantEffect';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { BiPhaseEffect } from '../effects/BiPhaseEffect';
 import { FilterEffect } from '../factories/dbGainFilter';
@@ -520,6 +521,12 @@ export function applyEffectParametersDiff(
     case 'StonePhaser':
     case 'QuadraFuzz':
       if (node instanceof PedalEffect) {
+        for (const [key, value] of Object.entries(changed)) node.setParam(key, Number(value));
+      }
+      break;
+
+    case 'PitchFormant':
+      if (node instanceof PitchFormantEffect) {
         for (const [key, value] of Object.entries(changed)) node.setParam(key, Number(value));
       }
       break;
@@ -1282,7 +1289,6 @@ export function applyEffectParametersDiff(
     // WAM 2.0 effects
     case 'WAMDistoMachine':
     case 'WAMVoxAmp':
-    case 'WAMPitchShifter':
       if (node instanceof WAMEffectNode) {
         for (const [key, value] of Object.entries(changed)) {
           if (key === 'bpmSync' || key === 'syncDivision') continue;

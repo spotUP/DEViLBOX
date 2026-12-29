@@ -143,7 +143,9 @@ export interface SynthPackage extends SynthDescriptor {
   help: SynthHelp;
   /** The editor and the drawn front panel, fetched when they are first shown */
   loadControls: () => Promise<{ default: FunctionComponent<PackageControlsProps> }>;
-  loadPanel: () => Promise<{ default: FunctionComponent<PackagePanelProps> }>;
+  /** Absent only for a synth that never was a device with a front: then `noPanelReason` says so */
+  noPanelReason?: string;
+  loadPanel?: () => Promise<{ default: FunctionComponent<PackagePanelProps> }>;
   /** Its sounds for the common preset menu: a name and the settings stored under `configKey` */
   factoryPresets?: ReadonlyArray<{ name: string; config: object }>;
   /** What is stored when `update` (a preset, an editor write) goes over the settings `current`. Absent: `update` as it is. */

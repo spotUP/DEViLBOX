@@ -11,7 +11,7 @@ import { WAM_EFFECT_URLS } from '@constants/wamPlugins';
 import { PluginPermissionNotice } from '@components/plugins/PluginPermissionNotice';
 import { usePluginLoadState } from '@components/plugins/usePluginLoadState';
 import { SectionHeader, type VisualEffectEditorProps } from './shared';
-import { createWamGuiFitState, wamFitNeeded, wamNoScaleHeight } from './wamGuiFit';
+import { createWamGuiFitState, wamFitNeeded } from './wamGuiFit';
 import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope } from '../EffectVisualizer';
 
@@ -213,12 +213,7 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         const WAM_MIN_SCALE: Record<string, number> = {
           WAMVoxAmp: 1.15,
         };
-        // Effects that should render at 1:1 and be centered (no zoom scaling)
-        const WAM_NO_SCALE: Set<string> = new Set([
-          'WAMPitchShifter',
-        ]);
         const effectMinScale = WAM_MIN_SCALE[effect.type] ?? 0;
-        const forceNoScale = WAM_NO_SCALE.has(effect.type);
 
         // Try to directly resize canvas-based WAM plugins through their Shadow DOM.
         // This is the ONLY correct approach for canvas plugins that use
@@ -281,18 +276,6 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         const scaleToFit = () => {
           const container = guiContainerRef.current;
           if (!container || !gui) return;
-
-          // No-scale mode: render at 1:1 and center
-          if (forceNoScale) {
-            (gui.style as any).zoom = '';
-            gui.style.transform = '';
-            gui.style.position = 'relative';
-            gui.style.margin = '0 auto';
-            gui.style.display = 'block';
-            const h = wamNoScaleHeight(fit, () => gui.offsetHeight || gui.scrollHeight || gui.clientHeight);
-            if (h) container.style.height = `${h}px`;
-            return;
-          }
 
           // For canvas-based plugins, directly resize canvases (no CSS scaling)
           if (isCanvasPlugin || tryResizeCanvasPlugin(container)) {

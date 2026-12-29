@@ -301,9 +301,6 @@ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   { type: 'synth' as const, name: 'Modular Synth Init', synthType: 'ModularSynth' as const, volume: -8, pan: 0, effects: [] },
   { type: 'synth' as const, name: 'SunVox Init', synthType: 'SunVoxSynth' as const, volume: -8, pan: 0, effects: [] },
   // WAM plugins
-  { type: 'synth' as const, name: 'WAM Synth101 Init', synthType: 'WAMSynth101' as const, volume: -8, pan: 0, effects: [] },
-  { type: 'synth' as const, name: 'WAM TinySynth Init', synthType: 'WAMTinySynth' as const, volume: -8, pan: 0, effects: [] },
-  { type: 'synth' as const, name: 'WAM Faust Flute Init', synthType: 'WAMFaustFlute' as const, volume: -8, pan: 0, effects: [] },
   // External plugin bridges
   { type: 'synth' as const, name: 'DX7 Init', synthType: 'DX7' as const, volume: -8, pan: 0, effects: [] },
   { type: 'synth' as const, name: 'OBXf Init', synthType: 'OBXf' as const, volume: -8, pan: 0, effects: [] },

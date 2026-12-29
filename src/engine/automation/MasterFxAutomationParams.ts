@@ -171,6 +171,7 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
   ...Object.fromEntries(PEDAL_TYPES.map((type) => [type, [
     ...(PEDALS[type] as Pedal).params.filter((p) => !p.step).map((p) => (p.log ? log : lin)(p.key, p.label, p.min, p.max, p.unit)), MIX,
   ]])),
+  PitchFormant: [lin('pitch', 'Pitch', -12, 12, 'st'), lin('formant', 'Formant', -12, 12, 'st'), log('formantBase', 'Voice Pitch', 50, 500, 'Hz'), MIX],
   // The amps on our own site keep the plugins' parameter ids, a slash included.
   ...Object.fromEntries(HOSTED_AMP_TYPES.map((type) => [type, [...HOSTED_AMPS[type].params.filter((p) => !('step' in p)).map((p) => lin(p.key, p.label, p.min, p.max, '')), MIX]])),
   LemusA3630: [...A3630_PARAMS.filter((p) => !p.step).map((p) => lin(p.key, p.label, p.min, p.max, '')), MIX],

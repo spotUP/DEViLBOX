@@ -26,7 +26,6 @@ const EXEMPT: Record<string, string> = {
   ReRebirthDelay: 'no editor ranges to validate against yet',
   ReRebirthCompressor: 'no editor ranges to validate against yet',
   ReRebirthPatternFilter: 'no editor ranges to validate against yet',
-  WAMPitchShifter: 'WAM plugin, parameters live in the plugin',
 };
 
 /** Editors whose knobs run 0..1 while the stored parameter runs 0..100. */

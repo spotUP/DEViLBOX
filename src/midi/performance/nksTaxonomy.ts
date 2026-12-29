@@ -274,7 +274,6 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   // Mono leads
   RaffoSynth:            { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
   CalfMono:              { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
-  WAMSynth101:           { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
   BuzzM3:                { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
 
   // Analog-style polysynths
@@ -364,7 +363,6 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   MAMETMS36XX:           { type: 'Organ', subType: 'Synth', characters: ['Digital'] },
 
   // Flutes
-  WAMFaustFlute:         { type: 'Flute', subType: 'Synth', characters: ['Physical Model'] },
 
   // Modal resonators
   Rings:                 { type: 'Mallet Instruments', subType: 'Other', characters: ['Physical Model'] },
@@ -487,7 +485,6 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   MAMEDOC: CHIP_OR_HOST,
   MAMESWP30: CHIP_OR_HOST,
   SCSP: CHIP_OR_HOST,
-  WAMTinySynth: CHIP_OR_HOST,
   VibeHost: CHIP_OR_HOST,
   FluidSynth: CHIP_OR_HOST,
   Sfizz: CHIP_OR_HOST,

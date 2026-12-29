@@ -153,6 +153,18 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **License:** GPL-3.0
 - **Used for:** Wurlitzer electric piano emulation (TypeScript port)
 
+### webaudio-tinysynth
+- **Author:** g200kg
+- **Source:** https://github.com/g200kg/webaudio-tinysynth, npm `webaudio-tinysynth` 1.1.3 (published file and licence in `third-party/webaudio-tinysynth/`)
+- **License:** Apache-2.0 (`third-party/webaudio-tinysynth/LICENSE`)
+- **Used for:** TinySynth (`src/packages/tiny-synth/`): the sound tables and the engine for one channel, rewritten in TypeScript. What was changed stands at the top of `engine.ts` and `timbres.ts`.
+
+### Faust Flute (fluteMIDI.dsp)
+- **Author:** Romain Michon, CCRMA (Stanford University), GRAME
+- **Source:** https://github.com/grame-cncm/faust at commit 363067177b606d4b6570c81cc1e907976d781d67 (version 2.28.8), `examples/physicalModeling/fluteMIDI.dsp`, copied unchanged into `faust-flute-wasm/`. Compiled with that Faust and https://github.com/grame-cncm/faustlibraries at commit cde57d76dd8c4b124998a5490164e4b58ae9495f.
+- **License:** the program: MIT (its `declare license`). In the compiled module: `filters.lib` by Julius O. Smith III (MIT-style STK-4.3 license); `maths.lib`, `basics.lib`, `signals.lib`, `delays.lib`, `noises.lib`, `oscillators.lib`, `routes.lib` by GRAME (LGPL-2.1 or later, with the exception that lets a compiled program carry any license); `physmodels.lib` by Romain Michon, Pierre-Amaury Grumiaux and Yann Orlarey (the file states no license).
+- **Used for:** Faust Flute (`src/packages/faust-flute/`, `public/faust-flute/`)
+
 ### Matrix-1000
 - **Author:** the retromulator project (discoDSP and contributors)
 - **Source:** https://github.com/reales/retromulator, `source/matrixLib` (commit 33dc671301be0eba6e564790c64da0fd032d9ed1, copied into `matrix1000-wasm/upstream/` with one added function, see `matrix1000-wasm/upstream/COMMIT`)
@@ -550,7 +562,7 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 - **Author:** Geraint Luff / Signalsmith Audio Ltd.
 - **Source:** https://github.com/Signalsmith-Audio/signalsmith-stretch - official JS/WASM AudioWorklet release, npm `signalsmith-stretch` 1.3.2, vendored unmodified as `public/signalsmith-stretch/SignalsmithStretch.mjs` (licence text in `public/signalsmith-stretch/LICENSE.txt`)
 - **License:** MIT - Copyright (c) 2022 Geraint Luff / Signalsmith Audio Ltd.
-- **Used for:** DJ deck Key Lock (pitch compensation of the playbackRate pitch shift, `src/engine/dj/DeckKeyLock.ts`)
+- **Used for:** DJ deck Key Lock (pitch compensation of the playbackRate pitch shift, `src/engine/dj/DeckKeyLock.ts`) and the Pitch and Formant effect (`src/engine/effects/PitchFormantEffect.ts`)
 
 ### demucs.cpp
 - **Source:** https://github.com/sevagh/demucs.cpp (vendored as `third-party/demucs.cpp-main`)

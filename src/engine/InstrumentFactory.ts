@@ -85,7 +85,6 @@ import {
 import {
   createTB303,
   createWAM,
-  createNamedWAM,
   createFormantSynth,
   createWobbleBass,
   createDrumKit,
@@ -426,12 +425,6 @@ export class InstrumentFactory {
 
       case 'Synare':
         instrument = createSynare(config);
-        break;
-
-      case 'WAMSynth101':
-      case 'WAMTinySynth':
-      case 'WAMFaustFlute':
-        instrument = createNamedWAM(config);
         break;
 
       case 'WAM':

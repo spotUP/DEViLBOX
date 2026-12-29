@@ -357,6 +357,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   useLayoutEffect(() => signOn?.(), [signOn]);
   // Always visible, whatever draws the knobs. Editors without this header: EditorWithMacros.
   // Phone: one view (mobile/phoneEditorTabs.ts). The panels below become tabs, the header a preset row.
+  const hasPresets = instrument.synthType !== 'SunVoxSynth' && instrument.synthType !== 'SunVoxModular';
   const phoneTabs = useContext(PhoneEditorTabsContext);
   const phone = phoneTabs !== null;
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -390,7 +391,6 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   }
 
   if (phone) {
-    const hasPresets = instrument.synthType !== 'SunVoxSynth' && instrument.synthType !== 'SunVoxModular';
     const baking = (onBake || onUnbake || onBakePro) && !isSampleType(instrument.synthType);
     const row = 'flex w-full items-center gap-3 min-h-[44px]';
     const wide = 'w-full min-h-[44px] !justify-start gap-3 px-3 text-[13px] font-normal';
@@ -643,7 +643,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             )}
 
             {/* SunVox presets are .sunsynth files: its editor passes its own picker (SunVoxPresetSelect) */}
-            {instrument.synthType !== 'SunVoxSynth' && instrument.synthType !== 'SunVoxModular' && (
+            {hasPresets && (
               <PresetDropdown
                 synthType={instrument.synthType}
                 machineType={instrument.buzzmachine?.machineType}

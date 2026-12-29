@@ -62,7 +62,7 @@ const NAMES_FROM: Partial<Record<SynthType, string>> = {
 /** No set(), or none that takes a filter or performance control: the joystick turns the pad's own filter. */
 const PAD_FILTER: SynthType[] = [
   'TR909', 'Sam', 'V2', 'V2Speech', 'WaveSabreSynth', 'GranularSynth', 'CalfMono', 'Surge',
-  'WAMSynth101', 'FluidSynth', 'Sfizz', 'SCSP', 'MAMEDOC', 'SawteethSynth', 'MAMESN76477',
+  'FluidSynth', 'Sfizz', 'SCSP', 'MAMEDOC', 'SawteethSynth', 'MAMESN76477',
 ];
 
 let frames: FrameRequestCallback[] = [];

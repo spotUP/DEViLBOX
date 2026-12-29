@@ -187,7 +187,7 @@ export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWC
   // The lemus machines with a CPU (SH-101): their own JUCE panels; they write instrument.lemus themselves
   ...(LEMUS_ROM_PANELS as Record<string, React.ComponentType<HWComponentProps>>),
   // Packaged synths (src/packages): fetched when first shown; they write their settings themselves
-  ...Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, lazyNoSuspend(p.loadPanel)])),
+  ...Object.fromEntries(SynthRegistry.packages().flatMap((p) => (p.loadPanel ? [[p.id, lazyNoSuspend(p.loadPanel)]] : []))),
 };
 
 /** Synth types whose dedicated hardware UI includes a built-in keyboard or step sequencer,

@@ -344,13 +344,6 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
     group: 'Amp Simulator',
     description: '1960s guitar amp: Volume, Master, Bass, Middle, Treble and a Clean / Crunch switch',
   },
-  {
-    category: 'wam',
-    type: 'WAMPitchShifter',
-    label: 'Pitch Shifter (WAM)',
-    group: 'Pitch',
-    description: 'Csound-powered pitch shifter (WAM 2.0)',
-  },
 
   // ===== WASM EFFECTS (Zynthian-ported) =====
 
@@ -450,6 +443,9 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'MultiChorus', label: 'Multi Chorus', group: 'Modulation', description: 'Multi-voice chorus with spread' },
   { category: 'wasm', type: 'Pulsator', label: 'Pulsator', group: 'Modulation', description: 'Rhythmic tremolo/pulsation effect' },
   { category: 'wasm', type: 'RingMod', label: 'Ring Modulator', group: 'Modulation', description: 'Ring modulation with carrier frequency control' },
+
+  // ── Pitch ──
+  { category: 'wasm', type: 'PitchFormant', label: 'Pitch and Formant', group: 'Pitch', description: 'Pitch shifter that can move the formants, the colour of a voice, by themselves or hold them still (WASM)' },
 
   // ── Reverb ──
   { category: 'wasm', type: 'DragonflyHall', label: 'Dragonfly Hall', group: 'Reverb & Delay', description: 'Large hall algorithmic reverb' },

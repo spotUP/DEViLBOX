@@ -36,7 +36,6 @@ const EFFECT_GAIN_COMPENSATION_DB: Record<string, number> = {
   WhiteNoiseStereoDist: +10.3,
   OomekExciter:     -4.2,
   TapeSimulator:    -1.8,
-  WAMPitchShifter:  +2.3,
   // ── Measured hot — reduce output ──
   // Dragonfly Hall / Plate / Room: 0 - their reverbs are level-neutral since
   // 2026-09-29 (true all-passes, decay-normalised combs, measured makeup).

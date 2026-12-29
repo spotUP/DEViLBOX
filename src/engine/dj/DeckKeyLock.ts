@@ -1,4 +1,4 @@
-import { addWorkletModule } from '@engine/audio/loadOnce';
+import { addWorkletModule, importFile } from '@engine/audio/loadOnce';
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 
@@ -42,9 +42,9 @@ export const TONALITY_HZ = 20000;
 
 /** The AudioWorkletNode the official Signalsmith factory returns, with its remote methods. */
 export interface StretchNode extends AudioWorkletNode {
-  configure(config: typeof STRETCH_CONFIG): Promise<unknown>;
+  configure(config: { blockMs: number; intervalMs: number; splitComputation: boolean }): Promise<unknown>;
   latency(): Promise<number>;
-  schedule(change: { active?: boolean; rate?: number; semitones?: number; tonalityHz?: number }): Promise<unknown>;
+  schedule(change: { active?: boolean; rate?: number; semitones?: number; tonalityHz?: number; formantSemitones?: number; formantCompensation?: boolean; formantBaseHz?: number }): Promise<unknown>;
   /** Buffer-playback mode (node built with numberOfInputs: 0): one Float32Array per channel. */
   addBuffers(buffers: Float32Array[]): Promise<number>;
 }
@@ -54,7 +54,7 @@ export type CreateStretchNode = (ctx: BaseAudioContext, options: AudioWorkletNod
  * endWorklet() for the stretcher. Its processor reads every message as [id, method, ...arguments] and throws on the plain
  * dispose object, so this one is a call it knows that also carries the type the idle gate stops on.
  */
-function endStretchNode(node: StretchNode): void {
+export function endStretchNode(node: StretchNode): void {
   node.port.postMessage(Object.assign([-1, 'schedule', { active: false }], { type: 'dispose' }));
   node.port.onmessage = null;
   node.disconnect();
@@ -224,13 +224,13 @@ export class DeckKeyLock {
   static loadModule(ctx: BaseAudioContext): Promise<CreateStretchNode> {
     let p = this.moduleLoads.get(ctx);
     if (!p) {
-      const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+      const base = import.meta.env.BASE_URL;
       // Resolve against the document: a relative BASE_URL (Electron './') would
       // otherwise resolve against this bundled chunk for the dynamic import.
       const url = (file: string) => new URL(`${base}signalsmith-stretch/${file}`, document.baseURI).href;
       p = (async () => {
         await addWorkletModule(ctx, url('DeckKeyLock.worklet.js'));
-        const mod = await import(/* @vite-ignore */ url('SignalsmithStretch.mjs')) as { default: CreateStretchNode };
+        const mod = await importFile<{ default: CreateStretchNode }>(url('SignalsmithStretch.mjs'));
         return mod.default;
       })();
       p.catch(() => this.moduleLoads.delete(ctx));

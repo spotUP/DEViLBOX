@@ -12,6 +12,7 @@ import './tonejs';
 import './wasm';
 import './lemus';
 import './pedals';
+import './pitchFormant';
 import './tumult';
 import './rebirth';
 import './tapesimulator';

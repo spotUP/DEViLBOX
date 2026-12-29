@@ -33,7 +33,6 @@ import { Odin2HardwareUI } from '../Odin2HardwareUI';
 import { SurgeHardwareUI } from '../SurgeHardwareUI';
 import { WAMControls } from '../../controls/WAMControls';
 import { usePluginPermissionStore } from '@stores/usePluginPermissionStore';
-import { WAM_SYNTH_URLS } from '@constants/wamPlugins';
 import { WAMSynth } from '@engine/wam/WAMSynth';
 import { DX7Synth } from '@engine/dx7/DX7Synth';
 import { updateWAMParameters } from '@engine/tone/SynthParameterUpdates';
@@ -311,7 +310,7 @@ describe('a knob turned in a hardware view is saved with the song', () => {
     expect(setVcedParam.mock.calls).toEqual([[16, 77]]);
   });
 
-  it.each(['WAM', 'WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'] as const)('Web Audio Module without its own panel: %s', async (synthType) => {
+  it.each(['WAM'] as const)('Web Audio Module without its own panel: %s', async (synthType) => {
     engine.live.mockClear();
     engine.rebuild.mockClear();
     const setParameter = vi.fn();
@@ -319,7 +318,7 @@ describe('a knob turned in a hardware view is saved with the song', () => {
       ensureInitialized: () => Promise.resolve(), createGui: () => Promise.resolve(null), descriptor: { name: 'x' }, setParameter,
       getParameters: () => Promise.resolve({ gain: { minValue: 0, maxValue: 1, defaultValue: 0.5 } }),
     }).map(([k, value]) => [k, { value }])));
-    usePluginPermissionStore.setState({ allowed: ['https://plugins.invalid/x.js', ...Object.values(WAM_SYNTH_URLS)] });
+    usePluginPermissionStore.setState({ allowed: ['https://plugins.invalid/x.js'] });
     put({ synthType, wam: { moduleUrl: 'https://plugins.invalid/x.js', pluginState: null } });
     const view = () => <WAMControls instrument={stored()} onChange={(u) => useInstrumentStore.getState().updateInstrument(ID, u)} />;
     render(view());

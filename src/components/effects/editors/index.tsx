@@ -239,10 +239,10 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   TS9Overdrive: PedalEditor,
   StonePhaser: PedalEditor,
   QuadraFuzz: PedalEditor,
+  PitchFormant: PedalEditor,
   // WAM 2.0 effects — embed native plugin GUI
   WAMDistoMachine: WAMEffectEditor,
   WAMVoxAmp: WAMEffectEditor,
-  WAMPitchShifter: WAMEffectEditor,
 };
 
 /**
@@ -355,10 +355,10 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     TS9Overdrive: <Zap size={18} className="text-text-primary" />,
     StonePhaser: <Waves size={18} className="text-text-primary" />,
     QuadraFuzz: <Zap size={18} className="text-text-primary" />,
+    PitchFormant: <Waves size={18} className="text-text-primary" />,
     // WAM 2.0 effects
     WAMDistoMachine: <Globe size={18} className="text-text-primary" />,
     WAMVoxAmp: <Globe size={18} className="text-text-primary" />,
-    WAMPitchShifter: <Globe size={18} className="text-text-primary" />,
     // ── WASM Dynamics ──
     NoiseGate: <Gauge size={18} className="text-text-primary" />,
     Limiter: <Gauge size={18} className="text-text-primary" />,

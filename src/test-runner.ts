@@ -320,9 +320,6 @@ const SYNTH_CONFIGS: Record<string, Record<string, unknown>> = {
 
   // === WAM Synths (Web Audio Module 2.0 plugins) ===
   'WAM': { synthType: 'WAM', volume: -12, wam: DEFAULT_WAM },
-  'WAMSynth101': { synthType: 'WAMSynth101', volume: -12 },
-  'WAMTinySynth': { synthType: 'WAMTinySynth', volume: -12 },
-  'WAMFaustFlute': { synthType: 'WAMFaustFlute', volume: -12 },
 
   // === SuperCollider ===
   'SuperCollider': { synthType: 'SuperCollider', volume: -12, superCollider: DEFAULT_SUPERCOLLIDER },
@@ -3505,10 +3502,6 @@ const EFFECT_CONFIGS: Record<string, EffectConfig> = {
     id: 'test-wam-voxamp', category: 'wam', type: 'WAMVoxAmp', enabled: true, wet: 50,
     parameters: {},
   },
-  'WAMPitchShifter': {
-    id: 'test-wam-pitchshift', category: 'wam', type: 'WAMPitchShifter', enabled: true, wet: 50,
-    parameters: {},
-  },
 };
 
 // ============================================
@@ -3683,7 +3676,6 @@ const EFFECT_BEHAVIORS: Record<string, EffectBehavior> = {
   // WAM effects
   'WAMDistoMachine': 'modify',
   'WAMVoxAmp': 'modify',
-  'WAMPitchShifter': 'modify',
 };
 
 async function testEffectSignalPath() {

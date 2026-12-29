@@ -7,12 +7,12 @@
  * fit again. This drives that observer loop with a GUI that fills its container.
  */
 import { describe, it, expect } from 'vitest';
-import { createWamGuiFitState, wamFitNeeded, wamNoScaleHeight } from '../wamGuiFit';
+import { createWamGuiFitState, wamFitNeeded } from '../wamGuiFit';
 
-/** One observer pass of the editor's 1:1 fit; returns the new container height. */
+/** One observer pass of a fit that writes the height it measured plus 8 px; returns the new container height. */
 function observerPass(state: ReturnType<typeof createWamGuiFitState>, width: number, containerH: number): number {
   if (!wamFitNeeded(state, width)) return containerH;
-  return wamNoScaleHeight(state, () => containerH) ?? containerH;
+  return containerH + 8;
 }
 
 describe('WAM editor container with a GUI that fills it', () => {
@@ -22,14 +22,6 @@ describe('WAM editor container with a GUI that fills it', () => {
     const heights: number[] = [];
     for (let i = 0; i < 20; i++) { h = observerPass(state, 600, h); heights.push(h); }
     expect(new Set(heights)).toEqual(new Set([208]));
-  });
-
-  it('keeps the measured height when the width changes', () => {
-    const state = createWamGuiFitState();
-    let h = observerPass(state, 600, 200);
-    h = observerPass(state, 700, h);
-    h = observerPass(state, 500, h);
-    expect(h).toBe(208);
   });
 
   it('fits again when the width changes', () => {

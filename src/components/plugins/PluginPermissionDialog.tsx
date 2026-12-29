@@ -13,7 +13,7 @@ import { useUIStore } from '@stores/useUIStore';
 import { useCollaborationStore } from '@stores/useCollaborationStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { pluginAddress } from '@engine/wam/pluginAddress';
-import { WAM_SYNTH_PLUGINS, WAM_SYNTH_URLS } from '@constants/wamPlugins';
+import { WAM_SYNTH_PLUGINS } from '@constants/wamPlugins';
 
 /** A name out of a song, as one short line without control, direction or line-break characters. */
 const plainName = (name: string): string => {
@@ -27,7 +27,7 @@ function useUsers(href: string | null): string {
   const names = instruments
     .filter((i) => {
       if (!i.synthType?.startsWith('WAM')) return false;
-      const a = pluginAddress(WAM_SYNTH_URLS[i.synthType] ?? i.wam?.moduleUrl);
+      const a = pluginAddress(i.wam?.moduleUrl);
       return a.kind !== 'refused' && a.href === href;
     })
     .map((i) => `Instrument ${i.id}, "${plainName(i.name)}"`);

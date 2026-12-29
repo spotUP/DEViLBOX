@@ -2,10 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { getToneEngine } from '@engine/ToneEngine';
 import { WAMSynth } from '@engine/wam/WAMSynth';
 import { wakeMaster } from '@engine/audio/masterIdle';
-import { Globe, RefreshCw, AlertCircle, Sliders, ChevronDown } from 'lucide-react';
-import { CustomSelect } from '@components/common/CustomSelect';
+import { Globe, RefreshCw, AlertCircle, Sliders } from 'lucide-react';
 import type { InstrumentConfig, WAMConfig } from '@typedefs/instrument';
-import { WAM_SYNTH_PLUGINS, WAM_SYNTH_URLS, type WAMPluginEntry } from '@constants/wamPlugins';
 import { pluginAddress } from '@engine/wam/pluginAddress';
 import { usePluginPermissionStore } from '@stores/usePluginPermissionStore';
 import { PluginPermissionNotice } from '@components/plugins/PluginPermissionNotice';
@@ -40,8 +38,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
   const engine = getToneEngine();
   // What the person typed into the address field. The field starts with the song's address, which nobody typed.
   const typedUrl = useRef<string | null>(null);
-  // A named plugin (OB-Xd...) has its address in our list, whatever the song says.
-  const pluginUrl = WAM_SYNTH_URLS[instrument.synthType] ?? instrument.wam?.moduleUrl ?? '';
+  const pluginUrl = instrument.wam?.moduleUrl ?? '';
   const { state: loadState } = usePluginLoadState(pluginUrl);
   const blocked = pluginUrl !== '' && loadState !== 'load';
 
@@ -229,98 +226,32 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
     engine.invalidateInstrument(instrument.id);
   };
 
-  const loadPlugin = useCallback((chosenUrl: string) => {
-    setUrl(chosenUrl);
-    typedUrl.current = null;
-    usePluginPermissionStore.getState().request(chosenUrl);
-    onChange({
-      wam: {
-        ...instrument.wam,
-        moduleUrl: chosenUrl,
-        pluginState: null,
-        parameterValues: undefined,
-      } as WAMConfig
-    });
-    engine.invalidateInstrument(instrument.id);
-  }, [instrument, onChange, engine]);
-
-  const handlePluginSelect = useCallback((selectedUrl: string) => {
-    if (!selectedUrl) return;
-    loadPlugin(selectedUrl);
-  }, [loadPlugin]);
-
-  // Named WAM synths skip the dropdown — they have a preconfigured URL
-  const isNamedWAM = ['WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'].includes(instrument.synthType);
-
-  // Group plugins by type for the dropdown (synths only — effects now live in the effect browser)
-  const groupedPlugins = WAM_SYNTH_PLUGINS
-    .filter(p => p.type === 'instrument')
-    .reduce<Record<string, WAMPluginEntry[]>>((acc, p) => {
-      const groupKey = 'Synthesizers';
-      if (!acc[groupKey]) acc[groupKey] = [];
-      acc[groupKey].push(p);
-      return acc;
-    }, {});
-
   return (
     <div className="flex flex-col min-h-full bg-dark-bgSecondary p-4 space-y-4">
-      {/* Plugin Browser — hidden for named WAM synths which have a preconfigured URL */}
-      {!isNamedWAM && (
-        <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-text-muted uppercase tracking-wider flex items-center gap-2">
-            <Globe size={14} />
-            Web Audio Module
-          </label>
-
-          {/* Plugin dropdown (synths only — effects are in the effect browser) */}
-          <div className="relative">
-            <CustomSelect
-              value={instrument.wam?.moduleUrl || ''}
-              onChange={handlePluginSelect}
-              disabled={isLoading}
-              className="w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors cursor-pointer disabled:opacity-50"
-              placeholder="Select a WAM plugin..."
-              options={Object.entries(groupedPlugins).map(([group, plugins]) => ({
-                label: group,
-                options: plugins.map(p => ({
-                  value: p.url,
-                  label: `${p.name} — ${p.description}`,
-                })),
-              }))}
-            />
-          </div>
-
-          {/* Custom URL (collapsible) */}
-          <details className="group">
-            <summary className="text-[10px] text-text-muted cursor-pointer hover:text-text-secondary select-none flex items-center gap-1">
-              <ChevronDown size={10} className="group-open:rotate-180 transition-transform" />
-              Custom URL
-            </summary>
-            <div className="mt-2 space-y-2">
-              <form onSubmit={handleUrlSubmit} className="flex gap-2">
-                <input
-                  type="text"
-                  value={url}
-                  onChange={(e) => { typedUrl.current = e.target.value; setUrl(e.target.value); }}
-                  placeholder="https://example.com/my-wam-plugin/index.js"
-                  className="flex-1 bg-dark-bg border border-dark-border rounded px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
-                />
-                <Button variant="primary" size="sm" data-ui="button"
-                  type="submit"
-                  disabled={isLoading}
-                  className="bg-accent-primary hover:bg-accent-primary/90 disabled:opacity-50 text-text-inverse px-4 py-1.5 rounded text-sm transition-all flex items-center gap-2"
-                >
-                  {isLoading ? <RefreshCw size={14} className="animate-spin" /> : 'LOAD'}
-                </Button>
-              </form>
-              <p className="text-[10px] text-text-muted italic">
-                Enter any WAM 2.0 module URL. Browse more at{' '}
-                <a href="https://www.webaudiomodules.com/" target="_blank" rel="noreferrer" className="text-accent-primary hover:underline">webaudiomodules.com</a>
-              </p>
-            </div>
-          </details>
-        </div>
-      )}
+      {/* The app lists no plugins of other servers: the user types the address */}
+      <div className="flex flex-col gap-2">
+        <span className="text-[11px] font-medium text-text-secondary flex items-center gap-2">
+          <Globe size={14} />
+          Web Audio Module
+        </span>
+        <form onSubmit={handleUrlSubmit} className="flex gap-2">
+          <input
+            type="text"
+            aria-label="Plugin address"
+            value={url}
+            onChange={(e) => { typedUrl.current = e.target.value; setUrl(e.target.value); }}
+            placeholder="https://example.com/my-wam-plugin/index.js"
+            className="flex-1 bg-dark-bgTertiary border border-dark-borderLight rounded px-3 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
+          />
+          <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
+            {isLoading ? <RefreshCw size={14} className="animate-spin" /> : 'Load'}
+          </Button>
+        </form>
+        <p className="text-[10px] text-text-muted">
+          The address of any WAM 2.0 module. Browse more at{' '}
+          <a href="https://www.webaudiomodules.com/" target="_blank" rel="noreferrer" className="text-accent-primary hover:underline">webaudiomodules.com</a>
+        </p>
+      </div>
 
       {blocked && (
         <PluginPermissionNotice

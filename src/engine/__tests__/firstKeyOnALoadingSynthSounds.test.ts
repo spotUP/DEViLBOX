@@ -222,8 +222,8 @@ for (const [path, mod] of Object.entries(queued)) {
   })(hear), fail: undefined });
 }
 
-/** Packaged synths, made as the registry makes them. */
-for (const { id, create } of SynthRegistry.packages()) {
+/** Packaged synths, made as the registry makes them. TinySynth has no worklet to listen to: src/packages/tiny-synth/__tests__/waitingKey.test.ts. */
+for (const { id, create } of SynthRegistry.packages().filter((p) => p.id !== 'TinySynth')) {
   RIGS[id] = (hear) => ({ ...ownNode(() => create({ id: 1, synthType: id } as InstrumentConfig))(hear), fail: undefined });
 }
 
@@ -272,7 +272,8 @@ describe('a key on a synth that still loads', () => {
     return heard;
   }
 
-  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(33 + 16 + 12 + 12 + SynthRegistry.packages().length));
+  // Less TinySynth, which has no worklet.
+  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(33 + 16 + 12 + 12 + SynthRegistry.packages().length - 1));
 
   it.each(Object.keys(RIGS))('%s: a held key sounds once the synth is ready', async (name) => {
     expect(await play(name, false, (rig) => rig.finish())).toEqual(['on']);

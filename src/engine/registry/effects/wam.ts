@@ -43,9 +43,4 @@ EffectRegistry.register([
   // Distortion
   wamEffect('WAMDistoMachine', 'Disto Machine', 'Distortion', HOSTED_AMPS.WAMDistoMachine),
   wamEffect('WAMVoxAmp', 'Vox Amp 30', 'Distortion', HOSTED_AMPS.WAMVoxAmp),
-  // Reverb & Delay
-  // Pitch
-  wamEffect('WAMPitchShifter', 'Csound Pitch Shifter', 'Pitch'),
-  // EQ & Stereo
-  // Multi-FX
 ]);
