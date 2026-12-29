@@ -103,6 +103,7 @@ export async function runStandalone(rig: StandaloneRig, ms: number, until: () =>
 export function teardownStandalone(): void {
   const dj = getAutoDJ() as unknown as AutoDJInternals;
   dj.stopPolling();
+  dj.abandonPreload(); // as disable() does: a preload still running must not land in the next test
   delete (dj as { preloadNextTrack?: unknown }).preloadNextTrack;
   dj.getJuggle().abort('test end');
   useDJStore.getState().setAutoDJEnabled(false);

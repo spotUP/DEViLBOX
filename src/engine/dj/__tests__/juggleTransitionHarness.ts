@@ -30,7 +30,7 @@ export type AutoDJInternals = {
   activeDeck: 'A' | 'B'; idleDeck: 'A' | 'B'; preloadedDeck: 'A' | 'B' | null; plan: DJTransitionPlan | null; pollCount: number;
   transitionCancel: (() => void) | null; execution: { plan: DJTransitionPlan } | null; preloading: boolean; incomingAnalysis: DJTrackAnalysis | null;
   transitionSweepStarted: boolean; preRenderedTrack: unknown;
-  startPolling(): void; stopPolling(): void; getJuggle(): DJJuggleController;
+  startPolling(): void; stopPolling(): void; abandonPreload(): void; getJuggle(): DJJuggleController;
   anticipate(track: PlaylistTrack, index: number, preRendered: { duration: number; analysis?: unknown }): void;
 };
 
@@ -180,6 +180,9 @@ export async function setupJuggleTransition(holder: HarnessHolder, opts: { mode:
 export function teardownJuggleTransition(): void {
   const dj = getAutoDJ() as unknown as AutoDJInternals;
   dj.stopPolling();
+  // As disable() does. A completed transition preloads the next track, and that preload's server check answers in
+  // real time: left alone it lands in the next test and turns its 'transition-pending' into 'preload-failed'.
+  dj.abandonPreload();
   try { dj.transitionCancel?.(); } catch { /* */ }
   dj.getJuggle().abort('test end');
   // A fresh juggle controller per test: its cooldown and history belong to one set, not to the next test.
