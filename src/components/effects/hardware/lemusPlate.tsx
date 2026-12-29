@@ -3,9 +3,26 @@
  * two-position switch and a lamp, each named by its parameter. The table of the machine (lemusEffects.ts) gives names and ranges.
  */
 import React from 'react';
+import { MODULE_PANEL_HOST } from '@components/instruments/hardware/eurorack/ModulePanel';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 import { RealLamp, realKnob, type KnobLook } from '@components/instruments/hardware/realParts';
 import { fromNormalized, type MutableParam } from '@constants/cloudsWarps';
+
+/**
+ * Classes of the element around a lemus front. The whole front fits the room there is, so no control hides behind a
+ * sideways scroll (owner 2026-12-29); the class outranks the smallest-print width ModulePanel sets inline.
+ * shortcut: the print of a rack front goes below ModulePanel's MIN_PRINT in a narrow editor, PlateState says what a
+ * switch is at; gone when the makers' own GUIs replace these drawings.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const PLATE_HOST = `${MODULE_PANEL_HOST} w-full min-w-0 [&>svg]:mx-auto [&>svg]:!min-w-0`;
+
+/** What a switch of the front is at, in the app's own type: readable however small the front is drawn. */
+export const PlateState: React.FC<{ label: string; name: string; on: boolean }> = ({ label, name, on }) => (
+  <p className="mt-1 text-center text-[11px] text-text-secondary" data-plate-state={label}>
+    {label}: <span className={on ? 'text-accent-success' : 'text-accent-error'}>{name}</span>
+  </p>
+);
 
 const FOCUS = 'opacity-0 group-focus-visible:opacity-100';
 const isPress = (e: React.KeyboardEvent): boolean => e.key === 'Enter' || e.key === ' ';

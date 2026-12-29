@@ -8,14 +8,14 @@
  * One control per row of thoughts/shared/research/lemus-a3630-parameter-audit-2026-12-28.md.
  */
 import React from 'react';
-import { Jack, MODULE_PANEL_HOST, ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
+import { Jack, ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
 import { RealDefs, RealGlass, RealRocker, RealSeam, RealSlide, RealSurface } from '@components/instruments/hardware/realParts';
 import {
   A3630_CHANNELS, A3630_KNOBS, A3630_LEVEL_DB, A3630_LINK, A3630_PARAMS, A3630_POWER, A3630_REDUCTION_DB, A3630_SWITCHES, a3630Lamps,
   a3630Text, type A3630Channel, type A3630Knob, type A3630ParamKey, type A3630Switch,
 } from '@engine/lemus/a3630';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PlateKnob, PlateLamp, PlateSwitch, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PlateKnob, PlateLamp, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
 import { useLemusEffectLevels } from './useLemusEffectLamps';
 
 const S = 2.75;
@@ -164,7 +164,7 @@ export const A3630Faceplate: React.FC<Controls & { effectId: string }> = ({ get,
     );
   };
   return (
-    <div className={`${MODULE_PANEL_HOST} w-full min-w-0 [&>svg]:mx-auto`}>
+    <div className={PLATE_HOST}>
       <ModulePanel bare width={WIDTH} height={FRONT + REAR} title="Alesis 3630">
         <Front />
         <Lamps effectId={effectId} />
@@ -208,6 +208,7 @@ export const A3630Faceplate: React.FC<Controls & { effectId: string }> = ({ get,
           <RealRocker x={x(34.8) - 9} y={67} width={18} height={46} on={on('power')} color="#101012" />
         </PlateSwitch>
       </ModulePanel>
+      <PlateState label="Power" name={A3630_POWER[on('power') ? 1 : 0]} on={on('power')} />
     </div>
   );
 };

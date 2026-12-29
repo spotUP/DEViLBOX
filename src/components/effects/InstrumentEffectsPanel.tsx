@@ -110,6 +110,15 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
         anchor={rootRef.current}
       />
 
+      {/* hideHeader drops the header Add button; without this the empty-state button was the only add path, so a chain stopped at one effect.
+          Above the chain and outside its scroller: at the bottom it was off screen in a short window (owner 2026-12-29). */}
+      {hideHeader && effects.length > 0 && (
+        <div className="px-3 pt-3 shrink-0">
+          <Button variant="ghost" size="sm" fullWidth icon={<Plus size={12} />} onClick={() => setShowBrowser(true)}>
+            Add Effect
+          </Button>
+        </div>
+      )}
       {/* Effects Chain — visual pedal enclosures */}
       <div data-fx-chain className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-3 space-y-3">
         {effects.length === 0 ? (
@@ -169,14 +178,6 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
         )}
       </div>
 
-      {/* hideHeader drops the header Add button; without this the empty-state button was the only add path, so a chain stopped at one effect. */}
-      {hideHeader && effects.length > 0 && (
-        <div className="px-3 pb-3 shrink-0">
-          <Button variant="ghost" size="sm" fullWidth icon={<Plus size={12} />} onClick={() => setShowBrowser(true)}>
-            Add Effect
-          </Button>
-        </div>
-      )}
     </div>
   );
 });

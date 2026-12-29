@@ -7,23 +7,21 @@
  * Input is no control of the unit: lemus puts a gain in front of it. It has its own strip under the front.
  * One control per row of thoughts/shared/research/lemus-bbe362-parameter-audit-2026-12-28.md.
  */
-import React, { useLayoutEffect, useRef } from 'react';
-import { MODULE_PANEL_HOST, ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
+import React from 'react';
+import { ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
 import { RealDefs, RealRocker, RealScrew, RealSurface } from '@components/instruments/hardware/realParts';
 import type { MutableParam } from '@constants/cloudsWarps';
 import { BBE362_FUNCTION, BBE362_PARAMS, BBE362_POWER, type Bbe362ParamKey } from '@engine/lemus/lemusEffects';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PlateKnob, PlateLamp, PlateSwitch, REACH, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PlateKnob, PlateLamp, PlateState, PlateSwitch, REACH, plateKnob } from './lemusPlate';
 import { useBbe362Lamps } from './useBbe362Lamps';
 
-/** Units a millimetre: the panel shrinks to 960 px before it scrolls */
+/** Units a millimetre */
 const S = 2.5;
 const WIDTH = 482.6 * S;
 const FRONT = 44 * S;
 const STRIP = 52;
 const HEIGHT = FRONT + STRIP;
-/** Where the first control stands: a narrow window opens the panel here, not at the empty end cap */
-const FIRST_CONTROL = 104 * S;
 
 const PRINT = '#f3f1ec';
 const PLATE = '#1f2022';
@@ -114,8 +112,6 @@ const Front: React.FC = () => (
     <PanelLabel x={290 * S} y={20.3 * S} text="Out" inverse />
     <PanelLabel x={288.8 * S} y={26 * S} text="In" inverse />
     <PanelLabel x={423.6 * S} y={12.2 * S} text="Power" inverse />
-    <PanelLabel x={414.6 * S} y={34 * S} text="On" inverse />
-    <PanelLabel x={431 * S} y={34 * S} text="Off" inverse />
     <g fontSize={PANEL_TEXT.label} fill={PRINT} style={{ pointerEvents: 'none' }}>
       <text x={173 * S} y={FRONT + 30} opacity={0.75}>Gain in front of the unit, not on the real panel</text>
       <text x={WIDTH - 24} y={FRONT + 22} textAnchor="end">BBE 362 circuit emulation by the lemus project, AGPL-3.0</text>
@@ -125,27 +121,14 @@ const Front: React.FC = () => (
 );
 
 export const Bbe362Faceplate: React.FC<Controls & { effectId: string }> = ({ get, set, effectId }) => {
-  const host = useRef<HTMLDivElement>(null);
-  // The end cap has no control: a window too narrow for the panel starts at the first one. Once, then the hand scrolls.
-  useLayoutEffect(() => {
-    const el = host.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth === 0) return;
-      observer.disconnect();
-      if (el.scrollWidth > el.clientWidth) el.scrollLeft = (FIRST_CONTROL / WIDTH) * el.scrollWidth;
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   const control = (key: Bbe362ParamKey) => ({ param: find(key), value: get(key), onSet: (value: number) => set(key, value) });
   const knob = (key: 'lo' | 'process' | 'input') => ({ ...control(key), route: 'bbe362', text: bbe362Text[key] });
   const pushed = get('function') > 0.5;
+  const powered = get('power') > 0.5;
   const size = (pushed ? 5 : 5.4) * S;
   const [bx, by] = [281.4 * S, 30.4 * S];
   return (
-    <div ref={host} className={`${MODULE_PANEL_HOST} w-full min-w-0 [&>svg]:mx-auto`}>
+    <div className={PLATE_HOST}>
       <ModulePanel bare width={WIDTH} height={HEIGHT} title="BBE 362">
         <Front />
         <Lamps effectId={effectId} />
@@ -164,13 +147,17 @@ export const Bbe362Faceplate: React.FC<Controls & { effectId: string }> = ({ get
         <PlateSwitch {...control('power')} names={BBE362_POWER} x={423.6 * S - 28} y={13.6 * S} width={56} height={40}>
           {/* the rocker lies on its side, On to the left */}
           <g transform={`rotate(90 ${423.6 * S} ${21.6 * S})`}>
-            <RealRocker x={423.6 * S - 14} y={21.6 * S - 19} width={28} height={38} on={get('power') > 0.5} color="#2a2b2e" />
+            <RealRocker x={423.6 * S - 14} y={21.6 * S - 19} width={28} height={38} on={powered} color="#2a2b2e" />
           </g>
         </PlateSwitch>
 
         <PlateKnob {...knob('input')} cx={145.8 * S} cy={FRONT + STRIP / 2} radius={12} look={PLAIN} />
         <text x={155 * S} y={FRONT + 30} fontSize={PANEL_TEXT.label} fill={PRINT} fontWeight={500} style={{ pointerEvents: 'none' }}>Input</text>
+        {/* the side the rocker is at is printed bright, the other one dim */}
+        <g opacity={powered ? 1 : 0.35}><PanelLabel x={414.6 * S} y={34 * S} text="On" size="section" inverse /></g>
+        <g opacity={powered ? 0.35 : 1}><PanelLabel x={431 * S} y={34 * S} text="Off" size="section" inverse /></g>
       </ModulePanel>
+      <PlateState label="Power" name={BBE362_POWER[powered ? 1 : 0]} on={powered} />
     </div>
   );
 };

@@ -7,12 +7,12 @@
  * One control per row of thoughts/shared/research/lemus-rat-parameter-audit-2026-12-28.md.
  */
 import React from 'react';
-import { MODULE_PANEL_HOST, ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
+import { ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
 import { RealDefs, RealSurface } from '@components/instruments/hardware/realParts';
 import type { MutableParam } from '@constants/cloudsWarps';
 import { RAT_ON, RAT_PARAMS, type RatParamKey } from '@engine/lemus/lemusEffects';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PlateKnob, PlateSwitch, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PlateKnob, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
 
 const S = 4.4;
 const WIDTH = 93 * S;
@@ -83,7 +83,7 @@ export const LemusRatFaceplate: React.FC<Pick<FaceplateProps<RatParamKey>, 'get'
   const knob = (key: Exclude<RatParamKey, 'on'>) => ({ ...control(key), route: 'lemusRat', text: ratText[key] });
   const { x, y, r } = FOOT;
   return (
-    <div className={`${MODULE_PANEL_HOST} w-full min-w-0 [&>svg]:mx-auto`}>
+    <div className={PLATE_HOST}>
       <ModulePanel bare width={WIDTH} height={TOP + STRIP} title="ProCo RAT 1984">
         <Top />
         {KNOBS.map(([key, cx, cy]) => <PlateKnob key={key} {...knob(key)} cx={cx * S} cy={cy * S} radius={9.02 * S} look={KNURLED} />)}
@@ -106,6 +106,7 @@ export const LemusRatFaceplate: React.FC<Pick<FaceplateProps<RatParamKey>, 'get'
         <PlateKnob {...knob('input')} cx={36} cy={TOP + STRIP / 2 - 6} radius={13} look={PLAIN} />
         <PanelLabel x={36} y={TOP + STRIP - 8} text="Input" inverse />
       </ModulePanel>
+      <PlateState label="Effect" name={RAT_ON[get('on') > 0.5 ? 1 : 0]} on={get('on') > 0.5} />
     </div>
   );
 };

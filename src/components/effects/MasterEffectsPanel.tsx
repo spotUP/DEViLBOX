@@ -67,6 +67,8 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: effect.id,
   });
+  // the Master FX switch off: no card's header may say Active
+  const chainOff = useAudioStore((st) => st.masterEffectsBypassed);
   const selected = effect.selectedChannels;
   const hasSelection = Array.isArray(selected);
 
@@ -156,6 +158,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
           onUpdateParameter={onUpdateParameter}
           onUpdateParameters={onUpdateParameters}
           onUpdateWet={onWetChange}
+          chainOff={chainOff}
         />
       </div>
       <AddSweepButton effect={effect} />

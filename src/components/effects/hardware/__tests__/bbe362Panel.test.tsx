@@ -46,6 +46,15 @@ describe('the drawn BBE 362', () => {
     reached(key, 1);
   });
 
+  it('says in plain type whether Power is On or Off, and lets the front shrink to the room', () => {
+    const { container } = render(<Slot />);
+    const state = () => container.querySelector('[data-plate-state="Power"]')!.textContent;
+    expect(state()).toBe('Power: On');
+    fireEvent.click(control(container, 'power'));
+    expect(state()).toBe('Power: Off');
+    expect(container.querySelector('svg')!.parentElement!.className).toContain('[&>svg]:!min-w-0');
+  });
+
   it('two controls moved in turn keep each other', () => {
     const { container } = render(<Slot />);
     fireEvent.keyDown(control(container, 'lo').querySelector('[role="slider"]')!, { key: 'End' });

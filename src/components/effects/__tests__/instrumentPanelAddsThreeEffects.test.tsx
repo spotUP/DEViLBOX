@@ -43,7 +43,6 @@ describe('Instrument FX modal (the effects editor opened on the instrument)', ()
   it('adding 3 effects through its browser leaves 3 in the instrument chain, with no channel scope', () => {
     render(<InstrumentEffectsModal isOpen onClose={() => {}} />);
     for (const label of ['Compressor', 'Reverb', 'Compressor']) {
-      fireEvent.click(screen.getByRole('button', { name: 'Add effect' }));
       const buttons = screen.getAllByTitle(`Add ${label}`) as HTMLButtonElement[];
       fireEvent.click(buttons[buttons.length - 1]);
     }

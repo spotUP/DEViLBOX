@@ -2,11 +2,13 @@
  * FxTargetList - the choice of an effect chain: a search box, the five kinds
  * (Master, Channels, Groups, Sends, Instruments) and every chain of the song
  * with the number of effects it holds. Used by the effects editor for
- * "Applies to" and for "Copy to".
+ * "Applies to" and for "Copy to". It chooses a chain and adds no effect: the
+ * heading and the no-match text say so (owner 2026-12-29 searched it for "delay").
  */
 import React, { useMemo, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
+import { getEffectsByGroup } from '@constants/unifiedEffects';
 import {
   FX_KIND_TITLE, fxTargetKey, fxTargetLabel,
   type FxChainTarget, type FxTargetEntry, type FxTargetKind, type FxTargetSection,
@@ -20,7 +22,7 @@ export interface FxTargetListProps {
   recent?: readonly FxChainTarget[];
   onPick: (target: FxChainTarget) => void;
   onClose: () => void;
-  /** Said above the list, e.g. "Copy Reverb to". */
+  /** Said above the list, e.g. "Copy Reverb to"; without it the list says that it chooses where the effects go. */
   heading?: string;
   /** Leave the current chain out (a copy needs another chain). */
   hideCurrent?: boolean;
@@ -61,6 +63,12 @@ export const FxTargetList: React.FC<FxTargetListProps> = ({
   }, [recent, sections, query, kind, currentKey]);
 
   const firstMatch = shown.flatMap((s) => s.entries)[0];
+  /** Effect names the search text matches while no chain does: the owner looked for an effect here. */
+  const effectNames = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || firstMatch) return [];
+    return [...new Set(Object.values(getEffectsByGroup()).flat().map((e) => e.label))].filter((l) => l.toLowerCase().includes(q));
+  }, [query, firstMatch]);
   const rowHeight = touch ? 'min-h-[44px]' : 'min-h-[28px]';
 
   const row = (e: FxTargetEntry, idPrefix: string) => {
@@ -92,14 +100,12 @@ export const FxTargetList: React.FC<FxTargetListProps> = ({
   return (
     <div className="flex flex-col min-h-0 h-full" data-testid="fx-target-list">
       <div className="shrink-0 p-2 space-y-2 border-b border-dark-border bg-dark-bgSecondary">
-        {heading && (
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-text-primary truncate">{heading}</span>
-            <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close the list" className={touch ? 'min-w-[44px] min-h-[44px]' : ''}>
-              <X size={14} />
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-text-primary truncate">{heading ?? 'Choose where the effects go'}</span>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close the list" className={touch ? 'min-w-[44px] min-h-[44px]' : ''}>
+            <X size={14} />
+          </Button>
+        </div>
         <div className="relative">
           <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
           <input
@@ -111,7 +117,7 @@ export const FxTargetList: React.FC<FxTargetListProps> = ({
               if (e.key === 'Enter' && firstMatch) { e.preventDefault(); onPick(firstMatch.target); }
               if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (query) setQuery(''); else onClose(); }
             }}
-            placeholder="Search channels, sends, instruments"
+            placeholder="Search channels, groups, sends, instruments"
             aria-label="Search effect chains"
             className={`w-full pl-7 pr-2 ${touch ? 'h-11' : 'h-7'} bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary`}
           />
@@ -165,7 +171,12 @@ export const FxTargetList: React.FC<FxTargetListProps> = ({
           );
         })}
         {query.trim() && !firstMatch && (
-          <p className="px-3 py-3 text-[11px] text-text-muted">No chain is called "{query.trim()}".</p>
+          <p className="px-3 py-3 text-[11px] text-text-muted" data-testid="fx-target-no-match">
+            No channel, group, send or instrument is called "{query.trim()}". This list chooses where the effects go.{' '}
+            {effectNames.length > 0
+              ? `${effectNames.slice(0, 3).join(', ')}${effectNames.length > 3 ? ` and ${effectNames.length - 3} more` : ''} ${effectNames.length === 1 ? 'is an effect' : 'are effects'}: add ${effectNames.length === 1 ? 'it' : 'them'} in the effect browser.`
+              : 'Effects are added in the effect browser.'}
+          </p>
         )}
       </div>
     </div>
