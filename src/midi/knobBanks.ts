@@ -697,7 +697,7 @@ export function getKnobBankFromNKS2(synthType: SynthType): KnobAssignment[] {
   return nks2Params.map((param, index) => ({
     cc: KNOB_CC_START + index,
     param: param.engineParam as MappableParameter,
-    label: param.name.substring(0, 10), // Truncate for LCD display
+    label: param.name,
   }));
 }
 
@@ -781,7 +781,7 @@ export function getKnobAssignmentsForPage(synthType: SynthType, page: number): K
   return pageParams.map((param, index) => ({
     cc: KNOB_CC_START + index,
     param: param.engineParam as MappableParameter,
-    label: param.name.substring(0, 10),
+    label: param.name,
   }));
 }
 

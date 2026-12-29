@@ -23,6 +23,9 @@ import { getDrumPadEngine, getNoteRepeatEngine } from '@/hooks/drumpad/useMIDIPa
 import { useAudioStore } from '@/stores/useAudioStore';
 import { selectConnectedAgent, useAgentControlStore } from '@stores/useAgentControlStore';
 import { getToneEngine } from '@/engine/ToneEngine';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { KnobColumn } from '@components/layout/KnobRow';
+import { SidewaysPadsBar } from './SidewaysPadsBar';
 import { DockZone } from '@components/layout/dock/DockZone';
 
 
@@ -58,6 +61,11 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
   const [showPadEditor, setShowPadEditor] = useState(false);
   const padEditorMoved = usePanelMoved('drumpad', 'drumpad-pad-editor');
   const [padEditorShowSamples, setPadEditorShowSamples] = useState(false);
+
+  // A phone held sideways: one row of tools, eight big pads and the knobs beside them.
+  const { isPhone, width, height } = useResponsiveSafe();
+  const sideways = isPhone && width > height;
+  const [editingPads, setEditingPads] = useState(false);
 
   // Performance mode: fullscreen pads with minimal UI
   const [performanceMode, setPerformanceMode] = useState(false);
@@ -113,6 +121,14 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
   const loadSampleToPad = useDrumPadStore((s) => s.loadSampleToPad);
 
 
+
+  const openPadEditor = (id: number, samples: boolean) => {
+    setSelectedPadId(id);
+    setPadEditorShowSamples(samples);
+    setShowPadEditor(true);
+  };
+  const editPad = (id: number) => openPadEditor(id, false);
+  const editPadSample = (id: number) => openPadEditor(id, true);
 
   const handleLoadSample = useCallback((sample: SampleData) => {
     if (selectedPadId !== null) {
@@ -214,6 +230,10 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
     <div className={outerClass}>
       <div className={innerClass}>
         {/* Header / Top Bar */}
+        {sideways ? (
+          <SidewaysPadsBar volume={drumpadMaster} onVolume={handleDrumpadMasterChange} formatVolume={formatDrumpadMaster}
+            onKillEffects={handleKillFX} onLoadPreset={handleLoadDJPreset} editing={editingPads} onEditing={setEditingPads} />
+        ) : (
         <div className={`flex flex-wrap items-center justify-between gap-y-2 px-4 py-2 shrink-0 border-b border-dark-border ${
           performanceMode ? 'bg-dark-bg' : 'bg-dark-bgSecondary'
         }`}>
@@ -273,12 +293,13 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
             )}
           </div>
         </div>
+        )}
 
         {/* MPK-aligned status bar (slots 1-8, program name, bank A/B, knob labels) */}
-        {!performanceMode && <MpkStatusBar />}
+        {!performanceMode && !sideways && <MpkStatusBar />}
 
         {/* Preset strip — hidden in perform mode for a minimal live surface */}
-        {!performanceMode && (
+        {!performanceMode && !sideways && (
         <div className="flex items-center gap-1 px-4 py-1.5 border-b border-dark-border bg-dark-bg shrink-0">
           <span className="text-[10px] font-mono text-text-muted mr-1">PRESETS</span>
           <CustomSelect
@@ -293,7 +314,14 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
 
         {/* Main content area */}
         <ErrorBoundary fallbackMessage="An error occurred in the drum pad interface.">
-          {performanceMode ? (
+          {sideways ? (
+            <div className="flex min-h-0 flex-1 safe-area-bottom">
+              <div className="min-w-0 flex-1">
+                <PadGrid sideways editing={editingPads} onPadSelect={editPad} onLoadSample={editPadSample} selectedPadId={selectedPadId} />
+              </div>
+              <KnobColumn />
+            </div>
+          ) : performanceMode ? (
             /* Performance Mode: fullscreen pads with minimal controls.
              * `flex-1 min-h-0` takes the remaining viewport height under the
              * header; the inner div caps width on ultrawide displays while
@@ -318,16 +346,8 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
             <div className="flex-1 min-h-0 min-w-0 px-4 pb-3" data-dock-center>
               <div className="bg-dark-bg border border-dark-border rounded-lg h-full">
                 <PadGrid
-                  onPadSelect={(id) => {
-                    setSelectedPadId(id);
-                    setPadEditorShowSamples(false);
-                    setShowPadEditor(true);
-                  }}
-                  onLoadSample={(id) => {
-                    setSelectedPadId(id);
-                    setPadEditorShowSamples(true);
-                    setShowPadEditor(true);
-                  }}
+                  onPadSelect={editPad}
+                  onLoadSample={editPadSample}
                   selectedPadId={selectedPadId}
                 />
               </div>

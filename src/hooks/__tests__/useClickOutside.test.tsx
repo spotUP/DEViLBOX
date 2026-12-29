@@ -34,6 +34,20 @@ describe('useClickOutside', () => {
     document.body.innerHTML = '';
   });
 
+  it('leaves the press alone that opened the thing, and closes on the next one', () => {
+    const { outside, ref } = setupDom();
+    const onOutside = vi.fn();
+    // The press is made before the listener is there, and reaches the document after.
+    const opening = new Event('pointerdown', { bubbles: true });
+    const early = performance.now();
+    while (performance.now() - early < 2) { /* the clock must move on */ }
+    renderHook(() => useClickOutside(ref, onOutside));
+    outside.dispatchEvent(opening);
+    expect(onOutside).not.toHaveBeenCalled();
+    firePointerDown(outside);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+  });
+
   it('fires the callback on a click outside the ref element', () => {
     const { outside, ref } = setupDom();
     const onOut = vi.fn();
