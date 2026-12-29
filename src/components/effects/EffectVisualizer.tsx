@@ -1,4 +1,5 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback, useContext } from 'react';
+import { EffectPageBareContext } from './effectPageChrome';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { resolveColor } from '@components/ui/controlColor';
 
@@ -44,6 +45,10 @@ interface EffectOscilloscopeProps {
   height?: number;
 }
 
+const SCOPE_HOLD_MS = 1000;
+/** Louder than about -60 dB anywhere in the block. */
+const hasSound = (data: Float32Array): boolean => { for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i]) > 0.001) return true; return false; };
+
 export const EffectOscilloscope: React.FC<EffectOscilloscopeProps> = ({
   pre,
   post,
@@ -54,12 +59,24 @@ export const EffectOscilloscope: React.FC<EffectOscilloscopeProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useHiDpiCanvas(canvasRef, widthProp, heightProp);
   const { width, height } = size;
+  // The phone's effect page: a flat line says nothing and costs a fifth of the screen, so the scope is there only
+  // while sound passes (and a second after, so that it does not flicker between notes).
+  const bare = useContext(EffectPageBareContext);
+  const lastSound = useRef(0);
 
   // No dep array — Float32Array is mutated in-place by the analyser hook;
   // React can't diff it by reference, so we redraw on every parent render (30fps).
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    if (bare) {
+      if (hasSound(pre) || hasSound(post)) lastSound.current = performance.now();
+      const shown = lastSound.current > 0 && performance.now() - lastSound.current < SCOPE_HOLD_MS;
+      canvas.style.display = shown ? 'block' : 'none';
+      canvas.toggleAttribute('data-scope-silent', !shown);
+      if (!shown) return;
+    }
 
     const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;

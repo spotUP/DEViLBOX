@@ -14,7 +14,7 @@ import { effectDisplayName } from '@constants/unifiedEffects';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import React, { useState, useCallback, useMemo, useEffect, useRef, useLayoutEffect } from 'react';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus, Save, Sliders, AlertTriangle } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, MoreHorizontal, Plus, Save, Sliders, AlertTriangle, Trash2, X } from 'lucide-react';
 import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
 import { focusPopout } from '@components/ui/PopOutWindow';
 import {
@@ -58,6 +58,13 @@ import { FxTargetList } from './FxTargetList';
 import { SortableEffectItem } from './EffectChainCard';
 import { Button } from '../ui/Button';
 import { AddSweepButton } from '@components/automation/AddSweepButton';
+import { BottomSheet } from '@components/ui/BottomSheet';
+import { Toggle } from '@components/controls/Toggle';
+import { Knob } from '@components/controls/Knob';
+import { EffectPresetSelector } from './editors/EffectPresetSelector';
+import { EffectPageBareContext } from './effectPageChrome';
+import { PhoneEffectRouting } from './PhoneEffectRouting';
+import { effectRouteLine } from './effectRouteText';
 
 export interface EffectsEditorProps {
   isOpen: boolean;
@@ -112,6 +119,10 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
   const [list, setList] = useState<ListUse | null>(null);
   /** Phone: the chain, or one effect. */
   const [phoneShowsEffect, setPhoneShowsEffect] = useState(false);
+  /** Phone: the rows show move and remove in place of the switch. */
+  const [reorder, setReorder] = useState(false);
+  /** Phone: the sheet that is open over the page. */
+  const [phoneSheet, setPhoneSheet] = useState<'presets' | 'more' | 'effect' | null>(null);
 
   // The chain shown. It starts where the editor was opened and follows the choice at the top.
   const [chosen, setChosen] = useState<FxChainTarget>(openedOn);
@@ -190,6 +201,8 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
     setEditingEffectId(chain.read()[0]?.id ?? null);
     setAdding(false);
     setPhoneShowsEffect(false);
+    setReorder(false);
+    setPhoneSheet(null);
   }, [isOpen, chain]);
 
   const pickTarget = useCallback((t: FxChainTarget) => {
@@ -585,60 +598,282 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
     </div>
   );
 
-  // ── Phone: a full page; the chain, then one effect at a time ──────────────
+  // ── Phone: a full page; the chain as a list, then one effect at a time ────
+  // Owner 2026-12-29: "master effects page is not useable on phone fable needs to design a phone view", then of the
+  // two drawn: "A:list is my pick". Target and main switch on top, a row per effect, Add and Reorder at the thumb.
   if (isPhone) {
     const showEffect = phoneShowsEffect && !!editingEffect && !adding;
     const index = editingEffect ? effects.findIndex((fx) => fx.id === editingEffect.id) : -1;
+    const icon = 'h-11 w-11 !p-0 justify-center shrink-0';
+    const bar = 'shrink-0 flex items-center gap-1 p-1 border-b border-dark-border bg-dark-bgSecondary';
+    const sheetRow = 'w-full min-h-[44px] !justify-start gap-3 px-3 text-[13px] font-normal';
+    const routing = (fx: EffectConfig) => (pendingRouting[fx.id] ? { ...fx, ...pendingRouting[fx.id] } : fx);
+    const closeSheet = () => setPhoneSheet(null);
+
+    const chainPage = (
+      <>
+        <div className={bar}>
+          <Button variant="default" size="sm"
+            data-fx-target-toggle
+            aria-haspopup="listbox"
+            aria-expanded={list?.use === 'target'}
+            onClick={() => setList(list?.use === 'target' ? null : { use: 'target' })}
+            title="Choose the chain to edit: master, a channel, a group, a send or an instrument"
+            className="h-11 flex-1 min-w-0 !justify-start gap-1.5 !px-2.5"
+          >
+            <span className="text-[11px] text-text-muted shrink-0">Applies to</span>
+            <span className="flex-1 min-w-0 truncate text-left text-[13px] text-text-primary" data-testid="fx-phone-target">{label}</span>
+            <span className="font-mono text-[11px] text-text-muted shrink-0" data-testid="fx-chain-count"
+              title={limit === null ? 'Effects in this chain' : `Effects in this chain, of ${limit} at most`}>{countText}</span>
+            <ChevronDown size={14} className="shrink-0 text-text-muted" />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close" title="Close" className={icon}><X size={20} /></Button>
+        </div>
+
+        {masterOff && (
+          <div role="status" data-testid="fx-master-off-notice" className="shrink-0 flex items-center gap-2 pl-3 pr-1 py-1 bg-accent-warning/10 border-b border-accent-warning/40">
+            <span className="flex-1 min-w-0 text-[11px] text-text-primary">Master effects are off. Nothing below is heard.</span>
+            <Button variant="primary" size="sm" className="h-11 px-3 shrink-0" onClick={() => useAudioStore.getState().setMasterEffectsBypassed(false)}>Switch on</Button>
+          </div>
+        )}
+
+        <div className={bar}>
+          {isMaster && (
+            <span className="flex items-center gap-1 pl-1 shrink-0 text-[11px] text-text-secondary">
+              <MasterFxSwitch onEmptyChain={() => setAdding(true)} />
+              <span className="w-5">{masterOff ? 'Off' : 'On'}</span>
+            </span>
+          )}
+          <Button variant="default" size="sm"
+            data-master-preset-toggle
+            aria-haspopup="dialog"
+            aria-expanded={phoneSheet === 'presets'}
+            onClick={() => setPhoneSheet('presets')}
+            title="Presets for the whole chain"
+            className="h-11 flex-1 min-w-0 !justify-start gap-1.5 !px-2.5 text-[11px] font-normal"
+          >
+            <span className="text-text-muted shrink-0">Preset</span>
+            <span className="flex-1 min-w-0 truncate text-left">{presetButtonLabel}</span>
+            <ChevronDown size={14} className="shrink-0 text-text-muted" />
+          </Button>
+          <Button variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={phoneSheet === 'more'} onClick={() => setPhoneSheet('more')}
+            aria-label="More: Quantize, Auto, Copy chain, Save" title="More" className={icon}><MoreHorizontal size={20} /></Button>
+        </div>
+
+        {saveDialog}
+        {(neuralEffectCount >= 3 || (target.kind === 'channel' && !isolationSupported) || (limit !== null && effects.length > limit)) && (
+          <div className="shrink-0 px-3 py-2 space-y-1 border-b border-dark-border bg-dark-bgSecondary">
+            {neuralWarning}
+            {target.kind === 'channel' && !isolationSupported && (
+              <p className="text-[11px] text-accent-warning">{isolationReason ?? 'The engine playing this song cannot take one channel out of the mix, so channel effects are not heard.'}</p>
+            )}
+            {limit !== null && effects.length > limit && (
+              <p className="text-[11px] text-text-muted">This chain came with more than {limit} effects and keeps them all. Nothing can be added until it holds fewer than {limit}.</p>
+            )}
+          </div>
+        )}
+
+        <div role="list" aria-label={`Effects of ${label}`} className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-modern" data-testid="fx-chain-scroll">
+          {effects.length === 0 && (
+            <p className="p-6 text-center text-[11px] text-text-muted">No effects on {label} yet. Add effect puts the first one here.</p>
+          )}
+          {effects.map((stored, i) => {
+            const fx = routing(stored);
+            const name = effectDisplayName(fx);
+            const heard = fx.enabled && !masterOff;
+            return (
+              <div key={fx.id} role="listitem" data-fx-row={fx.id} data-heard={heard ? '' : undefined}
+                className="relative flex items-center min-h-[56px] border-b border-dark-border">
+                {reorder ? (
+                  <>
+                    <span className="w-9 shrink-0 text-center font-mono text-[11px] text-text-muted">{i + 1}</span>
+                    <span className="flex-1 min-w-0 truncate text-[13px] text-text-primary">{name}</span>
+                    <Button variant="ghost" size="sm" className={icon} disabled={i === 0} onClick={() => chain.reorder(i, i - 1)} aria-label={`Move ${name} up`}><ArrowUp size={18} /></Button>
+                    <Button variant="ghost" size="sm" className={icon} disabled={i === effects.length - 1} onClick={() => chain.reorder(i, i + 1)} aria-label={`Move ${name} down`}><ArrowDown size={18} /></Button>
+                    <Button variant="ghost" size="sm" className={`${icon} text-accent-error`} onClick={() => chain.remove(fx.id)} aria-label={`Remove ${name}`}><Trash2 size={18} /></Button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button"
+                      onClick={() => { setEditingEffectId(fx.id); setAdding(false); setPhoneShowsEffect(true); }}
+                      aria-label={`Open ${name}`}
+                      className="flex-1 min-w-0 min-h-[56px] flex items-center gap-1 pl-0 pr-1 text-left active:bg-dark-bgActive focus:outline-none focus-visible:bg-dark-bgHover"
+                    >
+                      <span className="w-9 shrink-0 text-center font-mono text-[11px] text-text-muted">{i + 1}</span>
+                      <span className="flex-1 min-w-0 pb-1.5">
+                        <span className={`block truncate text-[13px] ${heard ? 'text-text-primary' : 'text-text-muted'}`}>{name}</span>
+                        <span className="block truncate text-[11px] text-text-muted">
+                          Mix <span className="font-mono">{Math.round(fx.wet)}%</span>
+                          {isMaster && effectRouteLine(fx) !== 'All channels' ? `, ${effectRouteLine(fx)}` : ''}
+                        </span>
+                      </span>
+                      <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden />
+                    </button>
+                    {/* How much of the effect is mixed in, at a glance */}
+                    <span aria-hidden className="pointer-events-none absolute left-9 right-[108px] bottom-1.5 h-0.5 rounded bg-dark-border">
+                      <span className={`block h-full rounded ${heard ? 'bg-accent-primary' : 'bg-text-muted'}`} style={{ width: `${Math.max(0, Math.min(100, fx.wet))}%` }} />
+                    </span>
+                    <span className="shrink-0 px-2">
+                      <Toggle label={`${name} on`} hideLabel size="sm" value={fx.enabled} onChange={() => handleToggle(fx.id)}
+                        title={fx.enabled ? `${name} is on` : `${name} is off`} />
+                    </span>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="shrink-0 p-1 border-t border-dark-border bg-dark-bgSecondary pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
+          {fullNote}
+          <div className="flex items-center gap-1">
+            <Button variant="primary" size="sm" className="h-11 flex-1 justify-center" disabled={full} title={fullText} onClick={() => setAdding(true)}>
+              <Plus size={14} /> Add effect
+            </Button>
+            <Button variant="default" size="sm" aria-pressed={reorder} disabled={effects.length === 0}
+              className={`h-11 min-w-[96px] justify-center ${reorder ? 'btn-selected' : ''}`} onClick={() => setReorder(!reorder)}
+              title={reorder ? 'Back to the list' : 'Move or remove effects'}>
+              {reorder ? 'Done' : 'Reorder'}
+            </Button>
+          </div>
+        </div>
+      </>
+    );
+
+    const effectPage = showEffect && editingEffect && (
+      <>
+        <div className={bar}>
+          <Button variant="ghost" size="sm" className={icon} onClick={() => setPhoneShowsEffect(false)} aria-label="Back to the chain"><ArrowLeft size={18} /></Button>
+          <div className="flex-1 min-w-0">
+            <div className="text-[13px] text-text-primary truncate" data-testid="fx-phone-effect-name">{effectDisplayName(editingEffect)}</div>
+            <div className="text-[10px] text-text-muted truncate">{label}, <span className="font-mono">{index + 1}</span> of <span className="font-mono">{effects.length}</span></div>
+          </div>
+          <Button variant="ghost" size="sm" className={icon} disabled={index <= 0} onClick={() => setEditingEffectId(effects[index - 1].id)} aria-label="The effect before"><ChevronLeft size={18} /></Button>
+          <Button variant="ghost" size="sm" className={icon} disabled={index >= effects.length - 1} onClick={() => setEditingEffectId(effects[index + 1].id)} aria-label="The effect after"><ChevronRight size={18} /></Button>
+        </div>
+        {/* Switch, mix, preset and the rest in one row: the editor below draws none of them again */}
+        <div className={`${bar} !gap-2`} data-testid="fx-phone-effect-strip">
+          <span className="shrink-0 pl-1">
+            <Toggle label="Effect on" hideLabel size="sm" value={editingEffect.enabled} onChange={() => handleToggle(editingEffect.id)}
+              title={editingEffect.enabled ? 'On' : 'Off'} />
+          </span>
+          <span className="shrink-0" data-testid="fx-phone-mix">
+            <Knob value={editingEffect.wet} min={0} max={100} onChange={(wet) => updateEditing(() => ({ wet }))} label="Mix" size="sm"
+              formatValue={(v) => `${Math.round(v)}%`} />
+          </span>
+          <EffectPageBareContext.Provider value>
+            <span className="flex flex-1 min-w-0">
+              <EffectPresetSelector
+                effect={editingEffect}
+                onApply={(params) => updateEditing((c) => ({ parameters: { ...c.parameters, ...params } }))}
+              />
+            </span>
+          </EffectPageBareContext.Provider>
+          <Button variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={phoneSheet === 'effect'} onClick={() => setPhoneSheet('effect')}
+            aria-label="More: remove, copy, channels" title="More" className={icon}><MoreHorizontal size={20} /></Button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-modern" data-testid="fx-phone-effect-body">
+          <EffectPageBareContext.Provider value>{editor}</EffectPageBareContext.Provider>
+        </div>
+      </>
+    );
+
+    const addPage = (
+      <>
+        <div className={bar}>
+          <Button variant="ghost" size="sm" className={icon} onClick={() => setAdding(false)} aria-label="Back to the chain"><ArrowLeft size={18} /></Button>
+          <span className="flex-1 min-w-0 text-[13px] text-text-primary truncate">Add to {label}</span>
+        </div>
+        <div className="flex-1 min-h-0"><EffectBrowser onSelect={handleAddEffect} blocked={fullText} phone /></div>
+      </>
+    );
+
+    const sheets = (
+      <>
+        <BottomSheet isOpen={phoneSheet === 'presets'} onClose={closeSheet} title="Chain presets" snapPoints={[0.85]}>
+          {/* A choice loads the preset and closes the list: left open it covered the chain it had just changed */}
+          <MasterPresetMenu
+            userPresets={userPresets}
+            onLoadPreset={(preset) => { loadPreset(preset); closeSheet(); }}
+            onLoadUserPreset={(preset) => { loadPreset(preset); closeSheet(); }}
+            onDeleteUserPreset={handleDeleteUserPreset}
+            onClear={() => { handleClearEffects(); closeSheet(); }}
+            currentPresetName={activePresetName}
+            noFxActive={effects.length === 0}
+            onRequestClose={closeSheet}
+            className="h-full min-w-0 [&_button]:min-h-[44px] [&_input]:h-11"
+          />
+        </BottomSheet>
+
+        <BottomSheet isOpen={phoneSheet === 'more'} onClose={closeSheet} title={label} snapPoints={[0.6]}>
+          <div className="p-2 space-y-1" data-testid="fx-phone-more">
+            <p className="px-2 pb-1 text-[11px] text-text-muted" data-testid="fx-target-sentence">{sentence}</p>
+            {isMaster && <div className="px-3 py-1"><MasterFxQuantizeSwitch row /></div>}
+            {(isMaster || target.kind === 'channel') && <div className="px-3 py-1"><AutoFxToggle row /></div>}
+            <Button variant="ghost" size="sm" className={sheetRow} disabled={effects.length === 0}
+              data-fx-target-toggle
+              onClick={() => { closeSheet(); setList({ use: 'copy', effects, what: effects.length === 1 ? effectDisplayName(effects[0]) : `${effects.length} effects` }); }}>
+              <Copy size={16} className="text-accent-primary" /> Copy chain to another chain
+            </Button>
+            <Button variant="ghost" size="sm" className={sheetRow} disabled={effects.length === 0} onClick={() => { closeSheet(); setShowSaveDialog(true); }}>
+              <Save size={16} className="text-accent-primary" /> Save these effects as a preset
+            </Button>
+            {siblings.length > 1 && (
+              <div className="flex gap-1 pt-1">
+                <Button variant="default" size="sm" className="h-11 flex-1 min-w-0 justify-center" disabled={siblingIndex <= 0} onClick={() => step(-1)}>
+                  <ChevronLeft size={14} /> <span className="truncate">{siblings[siblingIndex - 1] ? fxTargetLabel(siblings[siblingIndex - 1]) : 'The chain before'}</span>
+                </Button>
+                <Button variant="default" size="sm" className="h-11 flex-1 min-w-0 justify-center" disabled={siblingIndex < 0 || siblingIndex >= siblings.length - 1} onClick={() => step(1)}>
+                  <span className="truncate">{siblings[siblingIndex + 1] ? fxTargetLabel(siblings[siblingIndex + 1]) : 'The chain after'}</span> <ChevronRight size={14} />
+                </Button>
+              </div>
+            )}
+          </div>
+        </BottomSheet>
+
+        <BottomSheet isOpen={phoneSheet === 'effect' && !!editingEffect} onClose={closeSheet} title={editingEffect ? effectDisplayName(editingEffect) : ''} snapPoints={[0.7]}>
+          {editingEffect && (
+            <div className="p-2 space-y-1" data-testid="fx-phone-effect-more">
+              <Button variant="ghost" size="sm" className={sheetRow}
+                data-fx-target-toggle
+                onClick={() => { closeSheet(); setList({ use: 'copy', effects: [editingEffect], what: effectDisplayName(editingEffect) }); }}>
+                <Copy size={16} className="text-accent-primary" /> Copy to another chain
+              </Button>
+              {isMaster && <AddSweepButton effect={editingEffect} row />}
+              <Button variant="ghost" size="sm" className={`${sheetRow} text-accent-error`}
+                onClick={() => { closeSheet(); setPhoneShowsEffect(false); chain.remove(editingEffect.id); }}>
+                <Trash2 size={16} /> Remove from the chain
+              </Button>
+              {isMaster && (
+                <div className="pt-2 mt-1 border-t border-dark-border px-1">
+                  <PhoneEffectRouting
+                    effect={routing(editingEffect)}
+                    onChannelSelect={(channels) => handleChannelSelect(editingEffect.id, channels)}
+                    onChannelRole={(role) => handleChannelRole(editingEffect.id, role)}
+                    onKeyChange={(source) => chain.update(editingEffect.id, { parameters: { ...editingEffect.parameters, sidechainSource: source } })}
+                    numChannels={numChannels}
+                    channelNames={channelNames}
+                    channelLabels={channelLabels}
+                    isolationSupported={isolationSupported}
+                    isolationReason={isolationReason}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </BottomSheet>
+      </>
+    );
+
     return (
       <Modal isOpen={isOpen} onClose={onClose} size="fullscreen" backdropOpacity="dark" closeOnEnter={false}
-        closeOnEscape={!showSaveDialog && !list} rounded={false}
+        closeOnEscape={!showSaveDialog && !list && !phoneSheet} rounded={false}
         className="fixed inset-0 border-0 overflow-hidden">
-        <ModalHeader title="Effects" onClose={onClose} />
-        {masterOffNotice}
         <div className="relative flex-1 min-h-0 flex flex-col" data-testid="fx-editor-phone">
-          {adding ? (
-            <>
-              <div className="shrink-0 flex items-center gap-1 px-1 border-b border-dark-border bg-dark-bgSecondary">
-                <Button variant="ghost" size="sm" className={hit} onClick={() => setAdding(false)} aria-label="Back to the chain"><ArrowLeft size={16} /></Button>
-                <span className="text-[11px] text-text-primary truncate">Add to {label}</span>
-              </div>
-              <div className="flex-1 min-h-0"><EffectBrowser onSelect={handleAddEffect} /></div>
-            </>
-          ) : showEffect && editingEffect ? (
-            <>
-              <div className="shrink-0 flex items-center gap-1 px-1 border-b border-dark-border bg-dark-bgSecondary">
-                <Button variant="ghost" size="sm" className={hit} onClick={() => setPhoneShowsEffect(false)} aria-label="Back to the chain"><ArrowLeft size={16} /></Button>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[11px] font-medium text-text-primary truncate">{effectDisplayName(editingEffect)}</div>
-                  <div className="text-[10px] text-text-muted truncate">{label}, <span className="font-mono">{index + 1}</span> of <span className="font-mono">{effects.length}</span></div>
-                </div>
-                <Button variant="ghost" size="sm" className={hit} disabled={index <= 0} onClick={() => setEditingEffectId(effects[index - 1].id)} aria-label="The effect before"><ChevronLeft size={16} /></Button>
-                <Button variant="ghost" size="sm" className={hit} disabled={index >= effects.length - 1} onClick={() => setEditingEffectId(effects[index + 1].id)} aria-label="The effect after"><ChevronRight size={16} /></Button>
-              </div>
-              <div className="flex-1 min-h-0 overflow-auto scrollbar-modern p-2">
-                {editor}
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  {isMaster && <AddSweepButton effect={editingEffect} />}
-                  {copyEffectButton}
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="shrink-0 px-2 py-2 space-y-2 border-b border-dark-border bg-dark-bgSecondary">
-                {appliesTo}
-                <div className="flex flex-wrap min-w-0 items-center gap-x-3 gap-y-1">{tools}</div>
-                {neuralWarning}
-                {targetNotes}
-              </div>
-              {saveDialog}
-              {chainHead}
-              {addButton}
-              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-2" data-testid="fx-chain-scroll">{chainList}</div>
-            </>
-          )}
+          {adding ? addPage : effectPage || chainPage}
           {listOverlay}
         </div>
+        {sheets}
       </Modal>
     );
   }

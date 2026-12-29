@@ -2,7 +2,8 @@
  * useModule.tsx - what the editors of the drawn effect units share (Clouds, Warps, the lemus effects): typed access to the
  * parameters, the momentary press, presets and the two views (drawn panel, knobs).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { EffectPageBareContext } from '../effectPageChrome';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
@@ -26,6 +27,8 @@ export function useModule<K extends string>(props: VisualEffectEditorProps, pref
     return () => pending.forEach(clearTimeout);
   }, []);
   const [plate, setPlate] = useState(true);
+  /** The phone's effect page: the unit's name is in the page's top row, and the view is chosen by two finger-high buttons. */
+  const bare = useContext(EffectPageBareContext);
 
   const find = (key: K) => params.find((p) => p.key === key)!;
   const get = (key: K) => getParam(props.effect, key, find(key).def);
@@ -64,6 +67,11 @@ export function useModule<K extends string>(props: VisualEffectEditorProps, pref
       <CustomSelect value="" placeholder="Load preset" options={presets.map((x) => ({ value: x.name, label: x.name }))} onChange={applyPreset} />
     </label>
   );
-  const viewButton = <Button size="sm" onClick={() => setPlate(!plate)}>{plate ? 'Show Knobs' : 'Show Faceplate'}</Button>;
-  return { get, set, pulse, knob, select, presetSelect, viewButton, plate };
+  const viewButton = bare ? (
+    <div data-fx-view-switch="" role="group" aria-label="View" className="flex w-full">
+      <Button size="sm" aria-pressed={plate} onClick={() => setPlate(true)} className={`h-11 flex-1 justify-center rounded-r-none ${plate ? 'btn-selected' : ''}`}>Front panel</Button>
+      <Button size="sm" aria-pressed={!plate} onClick={() => setPlate(false)} className={`h-11 flex-1 justify-center rounded-l-none border-l-0 ${plate ? '' : 'btn-selected'}`}>Knobs</Button>
+    </div>
+  ) : <Button size="sm" onClick={() => setPlate(!plate)}>{plate ? 'Show Knobs' : 'Show Faceplate'}</Button>;
+  return { get, set, pulse, knob, select, presetSelect, viewButton, plate, bare };
 }

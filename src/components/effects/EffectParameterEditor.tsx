@@ -7,7 +7,8 @@
  */
 
 import { effectDisplayName } from '@constants/unifiedEffects';
-import React, { useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
+import { EffectPageBareContext } from './effectPageChrome';
 import type { EffectConfig } from '../../types/instrument';
 import { X, Volume2 } from 'lucide-react';
 import { NeuralParameterMapper } from '@engine/effects/NeuralParameterMapper';
@@ -135,6 +136,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
   chainOff = false,
 }) => {
   const heard = effect.enabled && !chainOff;
+  const bare = useContext(EffectPageBareContext);
   const getParameterValue = (param: EffectParameter): number => {
     const value = effect.parameters[param.key] ?? param.defaultValue;
     return typeof value === 'number' ? value : param.defaultValue;
@@ -147,15 +149,15 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
 
   return (
     <div
-      className="synth-editor-container rounded-xl overflow-hidden select-none"
-      style={{
+      className={bare ? 'effect-page-bare select-none' : 'synth-editor-container rounded-xl overflow-hidden select-none'}
+      style={bare ? undefined : {
         background: 'var(--ft-panel-bg, var(--color-bg-secondary))',
         border: '2px solid var(--ft-panel-border, var(--color-border))',
         boxShadow: ENCLOSURE_SHADOW,
       }}
     >
-      {/* Pedal Header — glass-like with LED */}
-      <div
+      {/* Pedal Header — glass-like with LED. Not on the phone's effect page, which has the name and switch itself. */}
+      {!bare && <div
         className="px-5 py-4 flex items-center justify-between"
         style={{
           background: 'var(--ft-soft-image, linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%))',
@@ -203,7 +205,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
             <X size={16} />
           </Button>
         )}
-      </div>
+      </div>}
 
       {/* Content */}
       <div className="p-4 space-y-4">
@@ -232,8 +234,8 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
           </section>
         )}
 
-        {/* Mix */}
-        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
+        {/* Mix: the phone's effect page has it in its top row */}
+        {!bare && <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
           <SectionHeader size="lg" tone="primary" title="Output" />
           <div className="flex justify-center">
             <Knob
@@ -247,7 +249,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
               formatValue={(v) => `${Math.round(v)}%`}
             />
           </div>
-        </section>
+        </section>}
 
         {/* Info */}
         <div className="rounded-lg p-3 border border-dark-border bg-dark-bgSecondary">

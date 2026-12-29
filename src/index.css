@@ -3106,3 +3106,28 @@ svg [data-choosable] {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
+/* The phone's effect page (EffectPageBareContext): the editor's controls alone. A section is a heading and its controls,
+   not a box in the page; knobs stand in even columns over the full width; a section that held only the second mix knob
+   is gone with it; the Front panel / Knobs switch of a drawn unit comes first. */
+.effect-page-bare { display: flex; flex-direction: column; gap: 16px; padding: 12px; min-width: 0; }
+.effect-page-bare > * { width: 100%; min-width: 0; }
+.effect-page-bare section {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-width: 0;
+}
+.effect-page-bare section:not(:has(.knob-container, button, input, canvas, select, [role="switch"], [role="slider"], [role="group"])) { display: none; }
+.effect-page-bare :is(section, section > div):has(> .knob-container) > .knob-container,
+.effect-page-bare div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
+.effect-page-bare div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 12px 4px;
+  width: 100%;
+}
+.effect-page-bare div:has(> [data-fx-view-switch]) { order: -1; width: 100%; }
+.effect-page-bare button:not(:is([data-phone-front] *, .toggle-switch)) { min-height: 44px; }

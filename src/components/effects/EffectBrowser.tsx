@@ -18,9 +18,11 @@ export interface EffectBrowserProps {
   onSelect: (effect: AvailableEffect) => void;
   /** Why nothing can be added now (a full chain). Shown under the search; every Add is off. */
   blocked?: string;
+  /** Phone: search, one Category menu with counts, and one finger-high row per effect; the whole row adds. */
+  phone?: boolean;
 }
 
-export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked }) => {
+export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked, phone = false }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
 
@@ -37,6 +39,68 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked 
     }
     return filtered;
   }, [effectsByGroup, searchQuery, selectedGroup]);
+
+  if (phone) {
+    const total = Object.values(effectsByGroup).reduce((sum, list) => sum + list.length, 0);
+    return (
+      <div className="flex flex-col min-h-0 h-full" data-effect-browser-phone="">
+        <div className="shrink-0 p-1 space-y-1 border-b border-dark-border bg-dark-bgSecondary">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+            <input
+              type="text"
+              placeholder="Search effects"
+              aria-label="Search effects"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full h-11 pl-9 pr-11 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[13px] placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary"
+            />
+            {searchQuery && (
+              <Button variant="ghost" size="sm" onClick={() => setSearchQuery('')} aria-label="Clear the search" className="absolute right-0 top-0 h-11 w-11 !p-0 justify-center">
+                <X size={14} />
+              </Button>
+            )}
+          </div>
+          <CustomSelect
+            prefix="Category"
+            title="Category"
+            value={selectedGroup}
+            onChange={setSelectedGroup}
+            options={[{ value: 'all', label: `All (${total})` }, ...allGroupNames.map((g) => ({ value: g, label: `${g} (${effectsByGroup[g].length})` }))]}
+            zIndex={100000}
+            className="w-full min-h-[44px] px-3 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] text-left"
+          />
+          {blocked && <p className="px-2 text-[11px] text-accent-warning" role="status">{blocked}</p>}
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-modern">
+          {Object.keys(filteredEffectsByGroup).length === 0 && (
+            <div className="p-6 text-center text-text-muted text-[11px]">No effect matches "{searchQuery}"</div>
+          )}
+          {Object.entries(filteredEffectsByGroup).map(([group, groupEffects]) => (
+            <section key={group} aria-label={group}>
+              {/* The category once, above its effects: not again on every row */}
+              <h4 className="sticky top-0 z-[1] px-3 py-1.5 text-[11px] font-medium text-text-muted bg-dark-bg border-b border-dark-border">{group}</h4>
+              {groupEffects.map((effect) => (
+                <button
+                  key={effect.label}
+                  type="button"
+                  disabled={!!blocked}
+                  onClick={() => onSelect(effect)}
+                  title={`Add ${effect.label}`}
+                  className="w-full min-h-[48px] px-3 flex items-center gap-2 text-left text-[13px] font-normal text-text-primary border-b border-dark-border active:bg-dark-bgActive disabled:opacity-40 focus:outline-none focus-visible:bg-dark-bgHover"
+                >
+                  <span className="flex-1 min-w-0 break-words">{effect.label}</span>
+                  {effect.category === 'neural' && <Cpu size={14} className="shrink-0 text-text-muted" aria-label="Neural effect" />}
+                  {effect.category === 'wam' && <Globe size={14} className="shrink-0 text-text-muted" aria-label="Plugin" />}
+                  <Plus size={16} className="shrink-0 text-accent-primary" aria-hidden />
+                </button>
+              ))}
+            </section>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-0 h-full">

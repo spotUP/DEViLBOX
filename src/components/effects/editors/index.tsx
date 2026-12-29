@@ -45,6 +45,8 @@ import { NeuralEditor } from './NeuralEditor';
 import { ReBirthDistortionEditor, ReBirthDelayEditor, ReBirthCompressorEditor, ReBirthPatternFilterEditor } from './RebirthEffectEditors';
 import { GenericEffectEditor, WAMEffectEditor } from './WAMEffectEditor';
 import { EffectPresetSelector } from './EffectPresetSelector';
+import { EffectPageBareContext } from '../effectPageChrome';
+import { HiddenKnobChangeContext } from '@components/controls/knobHidden';
 import { Button } from '@components/ui/Button';
 
 // Zynthian-ported dynamics editors
@@ -309,6 +311,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
   chainOff = false,
 }) => {
   const heard = effect.enabled && !chainOff;
+  const bare = useContext(EffectPageBareContext);
 
   // Icon mapping
   const iconMap: Record<string, React.ReactNode> = {
@@ -450,6 +453,23 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
   const enc = EFFECT_ENCLOSURE;
   const icon = iconMap[effectType] || <Music size={18} className="text-text-primary" />;
   const isWAM = effectType.startsWith('WAM');
+
+  // The phone's effect page has the name, switch, mix and preset in its own top row: the controls alone, flat.
+  if (bare && !isWAM) {
+    return (
+      <HiddenKnobChangeContext.Provider value={onUpdateWet}>
+        <div data-effect-page-body="" className="effect-page-bare select-none">
+          <EffectEditorDispatch
+            effectType={effect.type}
+            effect={effect}
+            onUpdateParameter={onUpdateParameter}
+            onUpdateParameters={onUpdateParameters}
+            onUpdateWet={onUpdateWet}
+          />
+        </div>
+      </HiddenKnobChangeContext.Provider>
+    );
+  }
 
   // WAM effects render only their native GUI — skip the pedal enclosure wrapper
   if (isWAM) {

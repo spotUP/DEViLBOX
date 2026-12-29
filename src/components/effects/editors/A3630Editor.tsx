@@ -58,7 +58,7 @@ export const A3630Editor: React.FC<VisualEffectEditorProps> = (props) => {
     <div className="flex flex-col items-center space-y-4 w-full">
       <LemusScope effectId={effect.id} />
       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
-        <SectionHeader size="lg" color={MODULE_COLOR} title="Alesis 3630" />
+        {!m.bare && <SectionHeader size="lg" color={MODULE_COLOR} title="Alesis 3630" />}
         {m.plate ? <A3630Panel key={effect.id} effect={effect} set={m.set} /> : (
           <>
             {A3630_CHANNELS.map((channel) => (

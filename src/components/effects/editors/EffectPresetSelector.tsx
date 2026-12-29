@@ -1,10 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useContext, useState, useRef, useEffect } from 'react';
 import { EffectRegistry } from '@engine/registry/EffectRegistry';
 import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParameters';
 import { getUserPresets, saveUserPreset, deleteUserPreset } from '@lib/effectPresetStorage';
 import type { EffectPreset, EffectConfig } from '@typedefs/instrument';
-import { Save, Trash2, X } from 'lucide-react';
+import { ChevronDown, Save, Trash2, X } from 'lucide-react';
 import { Button } from '../../ui/Button';
+import { BottomSheet } from '@components/ui/BottomSheet';
+import { EffectPageBareContext } from '../effectPageChrome';
 
 interface Props {
   effect: EffectConfig;
@@ -12,12 +14,23 @@ interface Props {
   onUpdateParameter?: (key: string, value: number | string) => void;
 }
 
+/** The list's frame: a menu under the button, or on the phone a sheet with finger-high rows. */
+const PresetShell: React.FC<{ phone: boolean; onClose: () => void; children: React.ReactNode }> = ({ phone, onClose, children }) => (phone ? (
+  <BottomSheet isOpen onClose={onClose} title="Presets" snapPoints={[0.6]}>
+    <div data-effect-preset-list="" className="[&_button]:min-h-[44px] [&_button]:!justify-start [&_button]:!text-[13px] [&_input]:h-11 [&_input]:!text-[13px]">{children}</div>
+  </BottomSheet>
+) : (
+  <div className="absolute top-full left-0 mt-1 w-52 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl z-50 overflow-hidden max-h-[60vh] overflow-y-auto">{children}</div>
+));
+
 export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdateParameter }) => {
   const [open, setOpen] = useState(false);
   const [showSave, setShowSave] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [userPresets, setUserPresets] = useState<EffectPreset[]>([]);
   const ref = useRef<HTMLDivElement>(null);
+  // The phone's effect page: a 44 px button in its top row, and the list as a sheet that fits the screen.
+  const phone = useContext(EffectPageBareContext);
   const effectType = effect.type ?? '';
 
   const factoryPresets = EffectRegistry.getPresets(effectType);
@@ -47,7 +60,8 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
 
   // Close on click outside
   useEffect(() => {
-    if (!open) return;
+    // The phone's list is a sheet with its own way out; it is not inside `ref`.
+    if (!open || phone) return;
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
@@ -56,7 +70,7 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
+  }, [open, phone]);
 
   const hasPresets = factoryPresets.length > 0 || userPresets.length > 0;
 
@@ -89,7 +103,20 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
   };
 
   return (
-    <div ref={ref} className="relative inline-block">
+    <div ref={ref} className={phone ? 'relative flex flex-1 min-w-0' : 'relative inline-block'}>
+      {phone ? (
+        <Button variant="default" size="sm" data-effect-preset-toggle=""
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          title="Presets of this effect"
+          className="h-11 min-w-0 flex-1 !justify-start gap-1.5 !px-2.5 text-[11px] font-normal"
+        >
+          <span className="text-text-muted shrink-0">Preset</span>
+          <span className="truncate flex-1 text-left">{activePresetName ?? 'None'}</span>
+          <ChevronDown size={12} className="shrink-0 text-text-muted" />
+        </Button>
+      ) : (
       <Button variant="default" size="sm"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
@@ -97,8 +124,9 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
       >
         {activePresetName ?? 'Presets'} ▾
       </Button>
+      )}
       {open && (
-        <div className="absolute top-full left-0 mt-1 w-52 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl z-50 overflow-hidden max-h-[60vh] overflow-y-auto">
+        <PresetShell phone={phone} onClose={() => { setOpen(false); setShowSave(false); }}>
           {/* Factory Presets */}
           {factoryPresets.length > 0 && (
             <>
@@ -165,7 +193,7 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
               No presets yet — save your first!
             </div>
           )}
-        </div>
+        </PresetShell>
       )}
     </div>
   );
