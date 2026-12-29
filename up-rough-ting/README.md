@@ -66,7 +66,7 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
 | `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines |
 | `ur_keys_on(ur, pad, note, velocity)`, `ur_keys_off(ur, pad, note)` | a key of Keys. On a Loop pad the loop the hand started plays on and the key sounds over it until its own release |
-| `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The host sends aftertouch, or a ramp while a key or button is held |
+| `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The page sends channel pressure of a keyboard for all pads, key pressure for the pad of that key, and the pressure of a pen on a drawn pad |
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1. The pedal holds Key, Legato and synth notes played by hand, not those of a song; modulation 0-255 is vibrato on top of the group's own, group -1 = all |
 | `ur_bend(ur, value)` | -8192 to 8191: two semitones down to two up. Not for a loop whose tempo is its pitch |
 | `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. 10 and 11 (0 and ENTER) do nothing. A punch without a source does nothing |

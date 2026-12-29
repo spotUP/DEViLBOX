@@ -48,6 +48,7 @@ import { TING_CHOP_PARTS, TING_LIVE_SIZES, TING_LIVE_STATES, TingViewSwitch, UpR
 import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat, type TingPlayPad } from './useTingRepeat';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTingPunch } from './useTingPunch';
+import { useTingPadPressure } from './useTingPadPressure';
 
 /** `voice`: a control of the voice section (upRoughTingVoice.ts). */
 type Control = readonly [block: UpRoughTingBlock | 'voice', key: string];
@@ -307,6 +308,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
 
   const sendPunch = (punch: number, pressure: number): void => { const synth = synthOf(); if (synth) synth.punch(punch, pressure); else if (pressure) withSynth((made) => made.punch(punch, pressure)); };
   const punch = useTingPunch(sendPunch);
+  const pressPad = useTingPadPressure((p, pressure) => synthOf()?.padPressure(p, pressure));
   /** The live loop: the press goes to the synth, the plate shows what the synth says after it. */
   const onLive = (state: 0 | 1 | 2): void => { synthOf()?.live(state); watch(); };
   const onLiveWindow = (window: { size?: number; start?: number }): void => { synthOf()?.liveWindow(window); setLive((now) => ({ ...now, ...window })); };
@@ -349,6 +351,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     const id = idOf(front);
     if (!keys.on) choosePad(instrumentId, id);
     fronts.current.set(front, id);
+    pressPad(keys.on ? keys.pad : id);
     repeatPad(id, true);
   };
 
@@ -560,7 +563,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       {view === 'desktop' ? (
         <UpRoughTingDesktop
           config={config} change={change} pad={pad} onChoosePad={(next) => choosePad(instrumentId, next)} sounding={sounding} waiting={waiting} onTapPads={tapPads}
-          onPad={(p, down, pressure) => hold(DESK_PADS + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true, pressure)} onNote={(key, down) => hold(DESK_KEYS + key, key, down)} onKeys={onKeys}
+          onPad={(p, down, pressure) => { if (down && pressure === undefined) pressPad(p); hold(DESK_PADS + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true, pressure); }} onNote={(key, down) => { if (down) pressPad(keys.pad); hold(DESK_KEYS + key, key, down); }} onKeys={onKeys}
           onSoundList={openList} onLoad={() => fileInput.current?.click()}
           display={display} playing={playing} recording={recording} voice={voice}
           onPunch={sendPunch} onChop={chop} onBounce={bounce} live={{ ...live, onLive, onWindow: onLiveWindow }}
