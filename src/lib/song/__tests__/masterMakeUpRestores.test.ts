@@ -53,7 +53,8 @@ describe('the master chain make-up gain survives a save and a restore', () => {
     const r = await openSong({ kind: 'bytes', name: basename(rel), bytes: bytesOf(rel) }, { origin: 'mcp' });
     expect(r.ok).toBe(true);
 
-    const preset = FX_PRESETS.find((p) => p.name === 'Big Room')!;
+    // The preset with the largest make-up, whatever the last measurement made it: a small one would hide a lost gain.
+    const preset = FX_PRESETS.reduce((a, b) => ((b.gainCompensationDb ?? 0) > (a.gainCompensationDb ?? 0) ? b : a));
     expect(preset.gainCompensationDb).toBeGreaterThan(3);
     const effects = preset.effects.map((fx, i) => ({ ...fx, id: `master-fx-1-${i}` }));
     useAudioStore.getState().setMasterEffects(effects as never, preset.gainCompensationDb);
