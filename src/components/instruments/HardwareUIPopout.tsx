@@ -10,6 +10,8 @@ import React, { useEffect } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { HardwareUIWrapper, hasHardwareUI } from './hardware/HardwareUIWrapper';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
+import { lemusTableOf } from '@engine/lemus/lemusMachines';
 import { PresetDropdown } from './presets/PresetDropdown';
 import { rebuildStoredEffects } from './presets/rebuildStoredEffects';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -76,11 +78,11 @@ export const HardwareUIPopout: React.FC = () => {
             <ChevronRight size={16} />
           </button>
         </div>
-        {/* The 303 panel has no preset list of its own: like the editor and the strip, this header holds it */}
-        {currentInstrument.synthType === 'TB303' && (
+        {/* These panels have no preset list of their own: like the editor and the strip, this header holds it */}
+        {(currentInstrument.synthType === 'TB303' || (SynthRegistry.packageOf(currentInstrument.synthType) ?? lemusTableOf(currentInstrument.synthType))?.factoryPresets) && (
           <PresetDropdown
             key={currentInstrument.id}
-            synthType="TB303"
+            synthType={currentInstrument.synthType}
             currentPresetName={currentInstrument.name}
             onChange={(updates) => {
               updateInstrument(currentInstrument.id, updates);

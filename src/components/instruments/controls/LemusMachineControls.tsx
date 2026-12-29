@@ -8,7 +8,7 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
-import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusPresetValues, lemusValues, lemusWithValue, type LemusConfig, type LemusMachine, type LemusParam } from '@engine/lemus/lemusMachines';
+import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusValues, lemusWithValue, type LemusConfig, type LemusMachine, type LemusParam } from '@engine/lemus/lemusMachines';
 import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@/packages/lemus-shared/source';
 import { showRomDialogForInstrument } from '@/stores/useRomDialogStore';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
@@ -42,13 +42,6 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
     onChange(configRef.current);
   };
   const set = (index: number, value: number) => write(lemusWithValue(machine, configRef.current.params, index, value));
-  const loadPreset = (name: string) => {
-    const preset = machine.presets.find((p) => p.name === name);
-    if (!preset) return;
-    // A preset is a sound: the sequencer stays as it is
-    const sound = lemusPresetValues(machine, preset);
-    write(sound.map((value, i) => (machine.params[i].needsRom ? configRef.current.params[i] : value)));
-  };
 
   const control = (p: LemusParam, index: number) => {
     const value = values[index];
@@ -96,10 +89,6 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
   return (
     <div className="flex flex-col gap-3 p-3" data-lemus-editor={synthType}>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2">
-          <span className={PARAM_LABEL}>Preset</span>
-          <CustomSelect value="" onChange={loadPreset} options={machine.presets.map((p) => ({ value: p.name, label: p.name }))} placeholder="Choose a preset" className={SELECT_CLASS} />
-        </label>
         {machine.lamps?.map((name, bit) => (hasRom || machine.ownLamps?.includes(name)) && (
           <span key={name} className="flex items-center gap-1 text-[10px] text-text-secondary" data-lemus-lamp={name} data-lit={((lamps >> bit) & 1) === 1}>
             <span className={`inline-block w-2 h-2 rounded-full ${((lamps >> bit) & 1) === 1 ? 'bg-accent-error' : 'bg-dark-bgTertiary'}`} />

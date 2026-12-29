@@ -13,7 +13,7 @@ import { resolveColor } from '@components/ui/controlColor';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '@components/instruments/shared/ParamSection';
 import { CurveCanvas } from '@components/instruments/curves/CurveCanvas';
 import type { PackageControlsProps, PackageParam } from '@engine/registry/SynthDescriptor';
-import { lemusPresetValues, lemusValues } from '../lemus-shared/machine';
+import { lemusValues } from '../lemus-shared/machine';
 import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '../lemus-shared/source';
 import { useLemusLive } from '../lemus-shared/useLemusLive';
 import { proOnePlots, type ProOnePlotSection } from './curves';
@@ -37,12 +37,6 @@ export const ProOneControls: React.FC<PackageControlsProps> = ({ config, onChang
     const params = [...configRef.current.params];
     params[index] = value;
     configRef.current = { ...configRef.current, params };
-    onChange(configRef.current);
-  };
-  const loadPreset = (name: string) => {
-    const preset = MACHINE.presets.find((p) => p.name === name);
-    if (!preset) return;
-    configRef.current = { ...configRef.current, params: lemusPresetValues(MACHINE, preset) };
     onChange(configRef.current);
   };
 
@@ -86,16 +80,6 @@ export const ProOneControls: React.FC<PackageControlsProps> = ({ config, onChang
   return (
     <div className="flex flex-col gap-3 p-3" data-lemus-editor="LemusProOne">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2">
-          <span className={PARAM_LABEL}>Preset</span>
-          <CustomSelect
-            value=""
-            onChange={loadPreset}
-            options={MACHINE.presets.map((p) => ({ value: p.name, label: p.name }))}
-            placeholder="Choose a preset"
-            className={SELECT_CLASS}
-          />
-        </label>
         <span className="flex items-center gap-1 text-[10px] text-text-secondary" data-lemus-gate={(lamps & 1) === 1}>
           <span className={`inline-block w-2 h-2 rounded-full ${(lamps & 1) === 1 ? 'bg-accent-error' : 'bg-dark-bgTertiary'}`} />
           Gate

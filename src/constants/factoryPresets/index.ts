@@ -46,6 +46,8 @@ import { D50_INIT_PATCH } from '@engine/d50/d50Patch';
 import { D50_NAMES, d50NameOf } from '@engine/d50/d50Params';
 import { RINGS_PRESETS } from '@engine/rings/ringsPresets';
 import { getPresetsForSynthType } from '../synthPresets/allPresets';
+import { LEMUS_TYPES, lemusTableOf } from '@engine/lemus/lemusMachines';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
 import { synthPresetToInstrumentFields } from '@lib/presets/synthPresetFields';
 
 // Re-export all per-category preset arrays
@@ -218,7 +220,15 @@ const SOFT_SYNTH_FACTORY_PRESETS: InstrumentPreset['config'][] = SOFT_SYNTH_PRES
 /** The MAME chip presets whose chip has an engine. */
 export const PLAYABLE_MAME_CHIP_PRESETS = MAME_CHIP_PRESETS.filter((p) => !p.synthType || !NO_ENGINE_SYNTH_TYPES.has(p.synthType));
 
+/** The packaged synths, and the lemus machines that are not packages yet, bring their sounds themselves */
+const tableOf = (synthType: string) => SynthRegistry.packageOf(synthType) ?? lemusTableOf(synthType);
+const PACKAGE_PRESETS = [...LEMUS_TYPES, ...SynthRegistry.packages().map((p) => p.id)].flatMap((synthType) => {
+  const { configKey = '', factoryPresets = [] } = tableOf(synthType) ?? {};
+  return factoryPresets.map((preset) => ({ type: 'synth', synthType, name: preset.name, [configKey]: preset.config }) as InstrumentPreset['config']);
+});
+
 export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
+  ...PACKAGE_PRESETS,
   ...BASS_PRESETS,
   ...LEAD_PRESETS,
   ...PAD_PRESETS,
@@ -344,7 +354,7 @@ export const PRESET_CATEGORIES = {
   'DJ FX': DJ_ONE_SHOT_PRESETS,
   'Up Rough': UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   'Wobble Bass': WOBBLE_BASS_FACTORY_PRESETS,
-  'Soft Synths': SOFT_SYNTH_FACTORY_PRESETS,
+  'Soft Synths': [...SOFT_SYNTH_FACTORY_PRESETS, ...PACKAGE_PRESETS],
   Odin2: ODIN2_FACTORY_PRESETS,
   'Roland D-50': D50_FACTORY_PRESETS,
   Plaits: PLAITS_FACTORY_PRESETS,
@@ -412,7 +422,11 @@ export function getFirstPresetForSynthType(synthType: string): InstrumentPreset[
 
   // Fall back to main factory presets array
   const fromFactory = FACTORY_PRESETS.find(p => p.synthType === synthType);
-  if (fromFactory) return fromFactory;
+  if (fromFactory) {
+    // A new instrument has no value for what the preset leaves open
+    const table = tableOf(synthType);
+    return table?.mergeConfig ? { ...fromFactory, [table.configKey]: table.mergeConfig(undefined, (fromFactory as Record<string, unknown>)[table.configKey]) } : fromFactory;
+  }
 
   // Check collections not included in FACTORY_PRESETS
   const fromTB303 = TB303_PRESETS.find(p => p.synthType === synthType);

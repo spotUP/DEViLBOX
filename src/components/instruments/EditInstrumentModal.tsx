@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { useInstrumentStore, buildInstrumentConfig, routeEngineUpdate } from '@stores/useInstrumentStore';
+import { useInstrumentStore, buildInstrumentConfig, routeEngineUpdate, withOpenSettingsKept } from '@stores/useInstrumentStore';
 import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { UnifiedInstrumentEditor } from './editors';
@@ -285,6 +285,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   const handleUpdateTempInstrument = useCallback((updates: Partial<InstrumentConfig>) => {
     const prev = tempInstrumentRef.current;
     if (!prev) return;
+    updates = withOpenSettingsKept(prev, updates);
     // The chip panels send only the knob that moved: merged key by key, as updateInstrument does
     const merged: InstrumentConfig = {
       ...prev, ...updates, ...(updates.parameters && { parameters: { ...prev.parameters, ...updates.parameters } }),

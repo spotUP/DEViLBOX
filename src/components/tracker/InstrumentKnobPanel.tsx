@@ -30,6 +30,8 @@ import { FormatDocsHelp } from '@components/instruments/shared/FormatDocsHelp';
 import { AssignableKnobs } from '@components/instruments/modulation/AssignableKnobs';
 import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { isMAMEChipType } from '@constants/chipParameters';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
+import { lemusTableOf } from '@engine/lemus/lemusMachines';
 import { PresetDropdown } from '@components/instruments/presets/PresetDropdown';
 import { rebuildStoredEffects } from '@components/instruments/presets/rebuildStoredEffects';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
@@ -552,7 +554,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           {/* Synth controls — takes more space */}
           <div className={`${stacked ? '' : 'flex-[2]'} min-w-0 flex flex-col`}>
             <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<>
-              {targetInstrument && (isMAMEChipType(targetInstrument.synthType) || PRESET_HEADER_TYPES.includes(targetInstrument.synthType)) && (
+              {targetInstrument && (isMAMEChipType(targetInstrument.synthType) || PRESET_HEADER_TYPES.includes(targetInstrument.synthType) || (SynthRegistry.packageOf(targetInstrument.synthType) ?? lemusTableOf(targetInstrument.synthType))?.factoryPresets) && (
                 <PresetDropdown key={targetInstrument.id} synthType={targetInstrument.synthType} currentPresetName={targetInstrument.name} onChange={handlePreset} floating />
               )}
               <FormatDocsHelp />

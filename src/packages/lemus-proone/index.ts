@@ -1,6 +1,6 @@
 /** The Pro-One as a package: everything the app has to know about it. Its settings are `config.lemus`, as in every song so far. */
 import type { SynthPackage } from '@engine/registry/SynthDescriptor';
-import { LEMUS_KNOB_SECTIONS } from '../lemus-shared/machine';
+import { LEMUS_KNOB_SECTIONS, lemusSounds } from '../lemus-shared/machine';
 import { LemusSynth } from '../lemus-shared/LemusSynth';
 import { PRO_ONE } from './machine';
 
@@ -25,6 +25,7 @@ export const proOnePackage: SynthPackage = {
   nks: { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   loadControls: () => import('./Controls').then((m) => ({ default: m.ProOneControls })),
   loadPanel: () => import('./Panel').then((m) => ({ default: m.ProOnePanel })),
+  ...lemusSounds(PRO_ONE),
   catalog: {
     categories: ['juce-synths'],
     name: 'Pro-One (Analog Mono Synth)',

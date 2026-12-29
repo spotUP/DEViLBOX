@@ -14,7 +14,7 @@
  "components/instruments/AddInstrumentDialog.tsx": 7,
  "components/instruments/EditInstrumentModal.tsx": 1,
  "components/instruments/FurnacePresetBrowser.tsx": 73,
- "components/instruments/HardwareUIPopout.tsx": 2,
+ "components/instruments/HardwareUIPopout.tsx": 1,
  "components/instruments/InstrumentContextMenu.tsx": 2,
  "components/instruments/InstrumentEditorPopout.tsx": 1,
  "components/instruments/InstrumentList.tsx": 20,

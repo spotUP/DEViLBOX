@@ -81,6 +81,19 @@ import { getNormalizedVolume } from '@engine/factories/volumeNormalization';
 import { SynthRegistry } from '@engine/registry/SynthRegistry';
 import { lemusTableOf } from '@engine/lemus/lemusMachines';
 
+/** A packaged synth, or a lemus machine that is no package yet */
+const packageTableOf = (synthType: string | undefined) => SynthRegistry.packageOf(synthType) ?? lemusTableOf(synthType);
+
+/** `updates` with what a preset of a packaged synth or lemus machine leaves open taken from the instrument: a recorded sequence, say. */
+export function withOpenSettingsKept<U extends { synthType?: SynthType }>(instrument: InstrumentConfig | undefined, updates: U): U {
+  const synthType = updates.synthType ?? instrument?.synthType;
+  const table = packageTableOf(synthType);
+  const settings = table && (updates as Record<string, unknown>)[table.configKey];
+  if (!settings || !table.mergeConfig) return updates;
+  const current = instrument?.synthType === synthType ? (instrument as unknown as Record<string, unknown>)[table.configKey] : undefined;
+  return { ...updates, [table.configKey]: table.mergeConfig(current, settings) };
+}
+
 /** The DX7 live-edit surface used by the store: every method is optional because older builds lack some. */
 interface DX7LiveSynth {
   loadSysex?: unknown;
@@ -817,7 +830,7 @@ export function routeEngineUpdate(
     TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
     Sfizz: 'sfizz', ZynAddSubFX: 'zynaddsubfx',
   };
-  const zynthConfigKey = zynthianConfigMap[inst.synthType] ?? (SynthRegistry.packageOf(inst.synthType) ?? lemusTableOf(inst.synthType))?.configKey;
+  const zynthConfigKey = zynthianConfigMap[inst.synthType] ?? packageTableOf(inst.synthType)?.configKey;
   if (zynthConfigKey) {
     // ZynAddSubFX XML presets require synth recreation (native XML loading)
     if (zynthConfigKey === 'zynaddsubfx' && (updates as Record<string, unknown>).zynaddsubfxXmlPreset) {
@@ -1163,6 +1176,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       if (updates.name && updates.name !== retyped?.name) updates = { ...updates, name: capName(updates.name) };
       if (updates.parameters && PATCH_KNOB_SYNTHS.has(updates.synthType ?? retyped?.synthType ?? '')) updates = { ...updates, parameters: replace ? withPatchReplaced(updates.parameters) : patchEditsToStore(retyped, updates.parameters) };
       if (updates.effects) updates = { ...updates, effects: withUniqueEffectIds(updates.effects as EffectConfig[], effectIdsBeside(get().instruments, id)) };
+      updates = withOpenSettingsKept(retyped, updates);
       // A native setBfree preset is the instrument's setbfree config: the editor and later knob moves read it from there.
       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
       if (bfreePreset && !(replace && updates.setbfree)) {
@@ -1307,6 +1321,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
           noteSampleEdit(instrument, updates);
           // Before the merge, so a volume in the updates wins
           if (synthTypeChanging) dropWaveSabreStartVolume(instrument);
+          // Two machines can store under one key: the memory of the old one is not the new one's
+          const left = synthTypeChanging && packageTableOf(instrument.synthType)?.configKey;
+          if (left && left === packageTableOf(updates.synthType)?.configKey) delete (instrument as unknown as Record<string, unknown>)[left];
           // Explicitly exclude 'id' from updates to prevent ID from being changed
           const safeUpdates = Object.fromEntries(
             Object.entries(updates as Record<string, unknown>).filter(([k]) => k !== 'id')
@@ -1485,6 +1502,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       if (!current) return;
       if (updates.name && updates.name !== current.name) updates = { ...updates, name: capName(updates.name) };
       if (updates.parameters && PATCH_KNOB_SYNTHS.has(current.synthType)) updates = { ...updates, parameters: patchEditsToStore(current, updates.parameters) };
+      updates = withOpenSettingsKept(current, updates);
       // A sample edit, a native preset or an XML preset is no knob drag: only updateInstrument does
       // its work (sample-edit propagation, preset preprocessing, rebuild).
       if (REALTIME_FORWARD_KEYS.some((k) => k in updates)) {

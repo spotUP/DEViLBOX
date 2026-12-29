@@ -5,7 +5,7 @@
  * Each machine is its own wasm module, public/lemus/<id>.js + .wasm, built from lemus-wasm/ behind one C interface.
  */
 import { NKSSection } from '@/midi/performance/types';
-import type { PackageConfig, PackageParam } from '@engine/registry/SynthDescriptor';
+import type { PackageConfig, PackageParam, SynthPackage } from '@engine/registry/SynthDescriptor';
 
 export interface LemusPreset {
   name: string;
@@ -47,3 +47,23 @@ export const lemusValues = (machine: LemusMachine, params: readonly (number | nu
 
 export const lemusPresetValues = (machine: LemusMachine, preset: LemusPreset): number[] =>
   machine.params.map((d) => preset.values[d.key] ?? d.def);
+
+/** A preset for the common preset menu. `null`: this row is no part of the sound (only the CPU reads it). */
+const lemusPresetSound = (machine: LemusMachine, preset: LemusPreset): { params: (number | null)[] } =>
+  ({ params: lemusPresetValues(machine, preset).map((v, i) => ((machine.params[i] as { needsRom?: boolean }).needsRom ? null : v)) });
+
+/**
+ * What an instrument stores when `update` (a preset, an editor write) goes over `current`: a preset has no memory of the
+ * machine, so the recorded sequence stays, and the rows it leaves open keep their values.
+ */
+export function lemusWithSound(machine: LemusMachine, current: Partial<LemusConfig> | undefined, update: { params?: readonly (number | null)[]; state?: number[] }): LemusConfig {
+  const params = (update.params ?? current?.params ?? []).map((v, i) => v ?? current?.params?.[i] ?? machine.params[i].def);
+  const state = update.state ?? current?.state;
+  return { ...update, params, ...(state && { state }) };
+}
+
+/** The presets of a machine in the common preset menu, and what choosing one stores */
+export const lemusSounds = (machine: LemusMachine): Required<Pick<SynthPackage, 'factoryPresets' | 'mergeConfig'>> => ({
+  factoryPresets: machine.presets.map((preset) => ({ name: preset.name, config: lemusPresetSound(machine, preset) })),
+  mergeConfig: (current, update) => lemusWithSound(machine, current as LemusConfig | undefined, update as LemusConfig),
+});
