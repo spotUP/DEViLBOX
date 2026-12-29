@@ -9,12 +9,12 @@ Up Rough Ting does what the EP-40 does, in DEViLBOX and on the Amiga. Amiga Hybr
 ## Where the work is
 Tags on GitHub, made on the Mac while its battery ran out. There is no `road/*-2026-12-29` branch yet: make it.
 
-- `archive/road-2026-12-29-final2`: the Mac's last state. Use it if it exists.
-- `archive/road-2026-12-29-final`: some minutes older. Use it if `-final2` is missing.
+- `archive/road-2026-12-29-final3`: the Mac's last state. Use it if it exists.
+- `archive/road-2026-12-29-final2`: some minutes older. Use it if `-final3` is missing.
 - `archive/road-2026-12-29-wip`: a snapshot made some minutes earlier. Use it if both are missing.
 - `archive/road-2026-12-29`: the older safety copy, without the unfinished work.
 
-Start: `git fetch origin tag archive/road-2026-12-29-final2` (or `-final`), then `git checkout -b road/todos-2026-12-29 <that tag>`.
+Start: `git fetch origin tag archive/road-2026-12-29-final3` (or `-final2`), then `git checkout -b road/todos-2026-12-29 <that tag>`.
 The top commit whose title starts with "Snapshot" is unfinished work that was not fully tested. Commits below it passed the affected tests.
 `main` on GitHub is behind. A push to `main` releases the live site.
 Tag `archive/road-2026-12-28-wip`: old unfinished edits, never merge.
@@ -33,10 +33,8 @@ Done on the Mac: the DJ Key Lock merge (88319a295a), the two red release tests (
 
 1. In the snapshot, check and finish each of these. Agent notes: `agent-panels.md`, `agent-load-meter.md`, `agent-ting-kit.md`.
    - LEMUS-FX-REAL-GUI (`lemus-fx-real-gui-2026-12-29.md`): the BBE 362, RAT and 3630 show their real panels; the drawn plates are removed. The type-check passes and the panel tests pass. Before the release add the licence texts of Michroma and the three Nimbus Sans fonts (the Nimbus one is already at `lemus-wasm/upstream/machines/ms20/fonts/`). In the narrow side panel the BBE 362 and the 3630 are only 29 pixels high: ask the owner (question below).
-   - TRUE-SOUND-LOAD (`true-sound-load-2026-12-29.md`): the song load meter now times every sound block. The measurement against the real sound thread was made on the Mac; the numbers are in the notes. Its own tests and the type-check pass. RED, fix before the release: `src/engine/__tests__/replacedSongLeavesNoWorklets.test.ts` finds one extra live `signalsmith-stretch` worklet after songs are replaced.
-     Read in the code, not proven by a run: every `DeckKeyLock` makes its stretch node in the constructor. `ToneEngine.ts:700` makes one for the synth bus, which lives as long as the page; `ToneEngine.ts:1763` makes one per channel lane. Find out which one is left. If it is the synth bus, add it to `ONCE_PER_PAGE` in the test. Check also if the test is red without the load meter files.
-     A separate fault, also read only: `DeckKeyLock.dispose()` (`src/engine/dj/DeckKeyLock.ts`) disconnects its node but never ends it with `endWorklet`, and a lock disposed while its stretcher loads still gets a node. The vendored message handler expects an array, so a plain `{ type: 'dispose' }` message throws inside it; handle that in `idleWhenBypassed.js`, not in the vendored file.
-   - TING-KIT-AUTOSTART: a kit opened from the Workbench starts its song (`up-rough-ting/amiga/tw_main.c`). Built, NOT proven: nobody has double-clicked a kit yet. That needs the Mac or the A1200. It is not part of the web site.
+   - TRUE-SOUND-LOAD (`true-sound-load-2026-12-29.md`): the song load meter now times every sound block. The measurement against the real sound thread was made on the Mac; the numbers are in the notes. Its own tests and the type-check pass. The worklet test `replacedSongLeavesNoWorklets` is fixed: the one stretcher that stays belongs to the synth bus and lives with the page. `DeckKeyLock.dispose()` now ends its stretcher, also when it is disposed while loading. Still open before the release: the full test run.
+   - TING-KIT-AUTOSTART: done. A kit that is double-clicked on the Workbench starts its song; proven in the emulator on 29 December (`agent-ting-kit.md`). Not tried on a real A1200. It is not part of the web site.
    - REC-WRITES-KNOBS: the pattern's REC also records knob moves. 80 tests in 8 files passed.
 2. Release, approved once by the owner for this day's work: after task 1, when the type-check and the full test run pass, push `main` one time. Then give the owner the test list below.
 3. EFFECT-CHAIN-COST, `effect-chain-cost-2026-12-29.md` (Fable). Song "Duty Cycle", 47 instruments: sound thread 51 % busy while stopped, 99 % and 69 % while playing. Summary of the readings: `sound-thread-samples.txt`. An offline render in Node can prove equal sound and count nodes; the real cost needs the Mac. The cause of the cost while stopped is found and a fix is proposed: part "Findings of 29 December" in that file. Nothing is built yet.
