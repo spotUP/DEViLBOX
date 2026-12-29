@@ -97,6 +97,12 @@ public/roms/
   - `roland_sa_ic7.bin` (128KB) - Wave ROM IC7
 - Total: 384KB
 
+### DMX (Drum Machine)
+Not read from this folder: load one .zip with the upload dialog of the synth. The files stay in your browser.
+- **Needed, 4096 bytes each:** `21kick.u7`, `snare6.u7`, `hat1a.u7`, `stom5.u7`, `sfltom2.u7`, `stik.u7`, `shake6.u7`, `crash1.u12`, `crash2.u11`, `crash3.u10`, `crash4.u9`, `ride2a1.u8`, `ride2a2.u7`, `ride2a3.u6`, `ride2a4.u5`
+- **For its display and sequencer, 4096 bytes each:** `dmx_f0.u18` and `dmx_f1.u17` (revision F), or `dmx_b0.u18` and `dmx_b1.u17` (revision B)
+- The file set of the TR-707's DMX bank is taken as well (`21KICK.BIN`, `CLAPS.bin` and so on)
+
 ## How to Obtain ROM Files
 
 ### Legal Methods:

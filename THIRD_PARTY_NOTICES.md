@@ -172,6 +172,12 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **Used for:** Matrix-1000 emulation (compiled to WASM). The controller is upstream's own code; no firmware and no factory sound of the unit is included. Not affiliated with Oberheim.
 - **Contains:** in `halfband2x.h` a decimator after hiir by Laurent de Soras (WTFPL).
 
+### MAME (DMX drum machine)
+- **Authors:** m1macrophage (`oberheim/dmx.cpp`, `va_eg.cpp`), Dirk Best (`dac76.cpp`), K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo, Jonathan Gevaryahu (`flt_biquad.cpp`), Derrick Renaud, Couriersud (`flt_rc.cpp`), Juergen Buchmueller, Derrick Renaud, Curt Coder (`rescap.h`), Dirk Best, Vas Crabb (`dl1416.cpp`)
+- **Source:** https://github.com/mamedev/mame, `src/mame/oberheim/dmx.cpp` and the devices above (commit b0e3e305f499d9ca02b3cedfd8f7c02eba966089), rewritten in `dmx-wasm/src/voice_card.h` and `dmx-wasm/src/dmx_machine.h`
+- **License:** BSD-3-Clause (`dmx-wasm/LICENSE-BSD-3-Clause.txt`). The places of the controls on the drawn panel follow `src/mame/layout/oberheim_dmx.lay` (CC0-1.0, m1macrophage).
+- **Used for:** the DMX drum machine (compiled to WASM together with aylet's Z80 core, GPL-2.0-or-later, see aylet). No ROM of the unit is included; the user loads their own. Not affiliated with Oberheim.
+
 ### lemus (Pro-One, Minimoog Model D, Korg MS-20, SH-101, TB-303, BBE 362, ProCo RAT, Alesis 3630)
 - **Author:** the lemus project
 - **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied into `lemus-wasm/upstream/`, unchanged but for one line of the SH-101's panel, named in `lemus-wasm/upstream/COMMIT`)

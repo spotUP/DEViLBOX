@@ -122,12 +122,23 @@ export interface PackagePanelProps {
   instrumentId?: number;
 }
 
+export interface PackageRom {
+  /** Where MAMEROMStore keeps the image */
+  key: string;
+  /** The files, for the dialog */
+  files: string;
+  /** What the synth does without them, and that they stay in this browser */
+  note: string;
+  /** The image `loadROM(0, image)` of the synth takes, from an uploaded .zip or ROM file; throws with the reason when it is not usable */
+  read: (fileName: string, bytes: ArrayBuffer) => Promise<Uint8Array>;
+}
+
 /**
  * A synth that lives in one folder under src/packages: the core asks this descriptor (SynthRegistry.packageOf) and names
  * the synth nowhere. The older synths are not packages yet; their wiring is spread over the core.
  *
  * Every package synth has an engine of its own: one instance per tracker channel, one more for the keys, which handles
- * held keys itself; a changed setting goes to the running instances through `applyConfig`, never a new instance.
+ * held keys itself (with `sharedInstance` one instance for all of them); a changed setting goes to the running instances through `applyConfig`, never a new instance.
  */
 export interface SynthPackage extends SynthDescriptor {
   /** The type songs store. Never renamed. */
@@ -148,6 +159,8 @@ export interface SynthPackage extends SynthDescriptor {
   loadPanel?: () => Promise<{ default: FunctionComponent<PackagePanelProps> }>;
   /** Its sounds for the common preset menu: a name and the settings stored under `configKey` */
   factoryPresets?: ReadonlyArray<{ name: string; config: object }>;
+  /** ROM files the user has to bring, for the common upload dialog (showRomDialogForInstrument) */
+  rom?: PackageRom;
   /** What is stored when `update` (a preset, an editor write) goes over the settings `current`. Absent: `update` as it is. */
   mergeConfig?: (current: unknown, update: unknown) => object;
 }

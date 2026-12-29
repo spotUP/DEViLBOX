@@ -34,8 +34,8 @@
  * - The other MAME chips, CZ101, CEM3394, SCSP: still past the strip. Most set a held key's level themselves
  *   (`setKeyLevel`), so with a lane a volume command would count twice; the wave chips need their ROM per instance.
  *
- * `ToneEngine` and the tests both import it; nothing here may import the engine. Packaged synths (src/packages) are
- * all per channel and come from the registry.
+ * `ToneEngine` and the tests both import it; nothing here may import the engine. Packaged synths (src/packages) come
+ * from the registry: per channel, unless the package is one machine for all channels (`sharedInstance`).
  */
 import type { SynthType } from '@/types/instrument/base';
 import { SynthRegistry } from './registry/SynthRegistry';
@@ -49,7 +49,7 @@ export const PER_CHANNEL_NATIVE_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<Sy
   'LemusSH101', 'LemusTB303',
   'Monique', 'VL1', 'DX7', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'WobbleBass', 'UpRoughSoftsynth',
   'MAMEVotrax', 'MAMEMEA8000', 'MAMESP0250', 'MAMETMS5220', 'MAMES14001A', 'MAMEVLM5030', 'MAMEHC55516',
-  ...SynthRegistry.packages().map((p) => p.id),
+  ...SynthRegistry.packages().filter((p) => !p.sharedInstance).map((p) => p.id),
 ]);
 
 /** Pooled Amiga per-note replayers: one engine singleton, fixed player pool. Shared across channels. */

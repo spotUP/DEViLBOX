@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { CHIP_SYNTH_DEFS } from '../constants/chipParameters';
 import { LEMUS_ROM_DIALOGS } from '../engine/lemus/lemusRom';
+import { SynthRegistry } from '../engine/registry/SynthRegistry';
 import { TR707_USER_BANKS } from '../engine/tr707/soundBanks';
 
 export interface RomRequest {
@@ -56,7 +57,11 @@ const OTHER_ROM_SYNTHS: Record<string, { name: string; romConfig: { requiredZip:
  * (MAMEBaseSynth._updateRomStatus, DX7Synth). Returns false when the synth type has no romConfig.
  */
 export function showRomDialogForInstrument(instrumentId: number, synthType: string): boolean {
-  const chipDef = CHIP_SYNTH_DEFS[synthType] ?? OTHER_ROM_SYNTHS[synthType];
+  const synthPackage = SynthRegistry.packageOf(synthType);
+  const other = synthPackage?.rom
+    ? { name: synthPackage.name, romConfig: { requiredZip: synthPackage.rom.files, bankCount: 1 }, note: synthPackage.rom.note, optional: false }
+    : OTHER_ROM_SYNTHS[synthType];
+  const chipDef = CHIP_SYNTH_DEFS[synthType] ?? other;
   if (!chipDef?.romConfig) return false;
   // A held chord or a running pattern must not stack requests: one is already waiting for this instrument.
   if (useRomDialogStore.getState().pendingRomRequest?.instrumentId === instrumentId) return true;
@@ -66,8 +71,8 @@ export function showRomDialogForInstrument(instrumentId: number, synthType: stri
     chipName: chipDef.name,
     requiredZip: chipDef.romConfig.requiredZip,
     bankCount: chipDef.romConfig.bankCount,
-    note: OTHER_ROM_SYNTHS[synthType]?.note,
-    optional: OTHER_ROM_SYNTHS[synthType]?.optional,
+    note: other?.note,
+    optional: other?.optional,
   });
   return true;
 }

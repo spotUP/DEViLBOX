@@ -9,13 +9,16 @@
     "@engine/audio/endWorklet",
     "@engine/audio/loadOnce",
     "@engine/audio/workletKeepalive",
-    "@stores/useTransportStore"
+    "@stores/useTransportStore",
+    "@engine/mame/MAMEROMStore",
+    "@/stores/storeAccess"
   ],
   "views": [
     "react",
     "@/types/synthPanel",
     "@engine/ToneEngine",
     "@stores/useInstrumentStore",
+    "@stores/useRomDialogStore",
     "@components/common/CustomSelect",
     "@components/controls/Knob",
     "@components/controls/Toggle",

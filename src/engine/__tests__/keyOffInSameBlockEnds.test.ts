@@ -167,7 +167,8 @@ for (const [path, mod] of Object.entries(synths)) {
   if (Synth) ROWS[label(path)] = ['C4', 'C3'].map((n) => synthKey(Synth, undefined, n));
 }
 // TinySynth has no worklet: src/packages/tiny-synth/__tests__/waitingKey.test.ts
-for (const { id, create } of SynthRegistry.packages().filter((p) => p.id !== 'TinySynth')) ROWS[id] = [madeKey(id, () => create({ id: 1, synthType: id } as InstrumentConfig))];
+// A package that needs the user's ROM files is silent here; its own tests cover its keys
+for (const { id, create } of SynthRegistry.packages().filter((p) => p.id !== 'TinySynth' && !p.rom)) ROWS[id] = [madeKey(id, () => create({ id: 1, synthType: id } as InstrumentConfig))];
 const wavesabre = import.meta.glob<object>('../wavesabre/WaveSabreSynth.ts', { eager: true });
 for (const type of ['slaughter', 'falcon']) ROWS[`WaveSabreSynth ${type}`] = [synthKey((Object.values(wavesabre)[0] as { WaveSabreSynth: Cls }).WaveSabreSynth, type)];
 

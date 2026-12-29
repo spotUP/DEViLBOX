@@ -21,6 +21,7 @@
 import { normalizeUrl } from '@/utils/urlUtils';
 import { loadROM as loadROMFromIDB, saveROM } from './MAMEROMStore';
 import { LEMUS_ROM_CONFIGS } from '../lemus/lemusRom';
+import { SynthRegistry } from '../registry/SynthRegistry';
 import { TR707_USER_BANKS, romFileOffsets } from '../tr707/soundBanks';
 
 export interface ROMFile {
@@ -836,6 +837,7 @@ const BANKED_UPLOAD_SYNTH_TYPES: ReadonlySet<string> = new Set(['MAMEVFX']);
 
 /** True when the engine receives the uploaded ROM as one combined buffer at offset 0. */
 export function usesCombinedRomUpload(synthType: string): boolean {
+  if (SynthRegistry.packageOf(synthType)?.rom) return true;
   return synthType in ROM_CONFIG_BY_SYNTH_TYPE && !BANKED_UPLOAD_SYNTH_TYPES.has(synthType);
 }
 
@@ -861,9 +863,11 @@ async function romBySha1(config: ChipROMConfig, fileName: string, bytes: ArrayBu
 /**
  * Turn an uploaded file into the combined ROM image loadChipROMs expects: a .zip is unpacked at the
  * config offsets, any other file is taken as the combined image as-is. Null when the synth type has no
- * loadChipROMs-based config; throws when the zip lacks a required file.
+ * loadChipROMs-based config; throws when the zip lacks a required file. A packaged synth reads its own files.
  */
 export async function resolveUploadedRom(synthType: string, fileName: string, bytes: ArrayBuffer): Promise<Uint8Array | null> {
+  const packageRom = SynthRegistry.packageOf(synthType)?.rom;
+  if (packageRom) return packageRom.read(fileName, bytes);
   const config = ROM_CONFIG_BY_SYNTH_TYPE[synthType];
   if (!config) return null;
   if (config.files.every((f) => f.sha1)) return romBySha1(config, fileName, bytes);
@@ -878,8 +882,8 @@ export async function resolveUploadedRom(synthType: string, fileName: string, by
 
 /** Store a combined ROM image so later sessions load it without another upload. */
 export async function cacheRomImage(synthType: string, data: Uint8Array): Promise<void> {
-  const config = ROM_CONFIG_BY_SYNTH_TYPE[synthType];
-  if (config) await saveROM(config.chipName, data);
+  const key = SynthRegistry.packageOf(synthType)?.rom?.key ?? ROM_CONFIG_BY_SYNTH_TYPE[synthType]?.chipName;
+  if (key) await saveROM(key, data);
 }
 
 /**
