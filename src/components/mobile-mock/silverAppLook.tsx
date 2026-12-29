@@ -281,6 +281,12 @@ export const ROOM_BEVEL = 2;
  * shade stays above 0.4, where the lit wall of the slide cap reaches KEY_SIDE_EDGE.
  */
 export const ROOM_TILT = 0.35;
+/**
+ * How far the light falls across a knob (its two sides stand this far from the middle of the side map). A knob is a
+ * drawing, so the room lays its light over it (hard light: the side that faces the lamp gains, the far side loses).
+ * Seen in the page 2026-12-29: 0.15 does not show on the dark cap, 0.25 shows and stays calm.
+ */
+export const KNOB_TILT = 0.25;
 /** What a wall that faces away from the lamp keeps of the lit colour: a raised part, and the deeper wall of a sunk one. */
 export const ROOM_SHADE = { raised: 0.41, sunk: 0.25 } as const;
 /** How much of its own colour the floor of a sunk part keeps; the rest is the room's light on it. */
@@ -421,6 +427,13 @@ function controlCss(night: boolean, worn: boolean): string {
     return `background-size:calc(${SLIDE_CAP_SHARE}% - 6px) calc(100% - 6px),${SLIDE_CAP_SHARE}% calc(100% - 2px),${SLIDE_CAP_SHARE}% calc(100% - 2px),100% 100%!important;background-position:${at(4)},${at(1)},${at(1)},0 0!important`;
   };
   const CHECK = `${ROOT} input[type=checkbox]:not(.sr-only,.opacity-0)`;
+  // At night the open slot of the unchecked checkbox stands in the room light like the Toggle's: the same four layers over the room's.
+  const capSize = `${SLIDE_CAP_SHARE}% calc(100% - 2px)`;
+  const checkRoom = (color = slideColor, ridged = true): string => roomSlot('#000000', [
+    own(ridged ? ridge(90) : 'linear-gradient(transparent,transparent)', `calc(${SLIDE_CAP_SHARE}% - 6px) calc(100% - 6px)`, '4px center'),
+    own(image(slideKey), capSize, '1px center'), own(flat(color), capSize, '1px center'), own(slideLampOff, '100% 100%'),
+  ]);
+  const knobSide = (value: number): string => { const level = Math.round(value * 255); return `rgb(${level} ${level} ${level})`; };
   // A grip: the key face with ridges, as paint layers in the middle of a slot (long = the length along the slot).
   const grip = (deg: number, long: string, top = cleanKey): string => {
     const size = (length: string): string => (deg === 180 ? `calc(100% - 2px) ${length}` : `${length} calc(100% - 2px)`);
@@ -436,7 +449,10 @@ ${CHECK}:checked:focus-visible{background-image:${slider(slideKey, slideLampOn, 
 /* Disabled: the cap has no grip. The lamp still tells the state. */
 ${CHECK}:disabled{cursor:default;background-image:${slider(slideKey, slideLampOff).replace(ridge(90), 'linear-gradient(transparent,transparent)')}!important}
 ${CHECK}:checked:disabled{background-image:${slider(slideKey, slideLampOn).replace(ridge(90), 'linear-gradient(transparent,transparent)')}!important}
-/* At finger size the checkbox is the Toggle's finger size, in a 44 px high place. */
+${night ? `${CHECK}:not(:checked){${checkRoom()}}
+${CHECK}:not(:checked):focus-visible{${checkRoom(SLIDE_FOCUS[1])}}
+${CHECK}:not(:checked):disabled{${checkRoom(slideColor, false)}}
+` : ''}/* At finger size the checkbox is the Toggle's finger size, in a 44 px high place. */
 ${ROOT} .instrument-touch input[type=checkbox]:not(.sr-only,.opacity-0){width:${TOUCH_TOGGLE.width}px!important;height:${TOUCH_TOGGLE.height}px!important;margin-block:${(TOUCH_TOGGLE.target - TOUCH_TOGGLE.height) / 2}px}
 /* Switch3Way: a three-position slide switch, the key under the chosen legend. */
 ${ROOT} .switch3way-track{border-radius:1px!important;${slotCut}${slotRoom}}
@@ -472,7 +488,7 @@ ${ROOT} .piano-key-black:active{background:${night ? '#16161a' : '#38383b'}!impo
 ${ROOT} [role=tooltip]{background-color:${keyColor}!important;background-image:none!important;color:${ink}!important;border:0!important;border-radius:1px!important;box-shadow:0 0 0 1px ${night ? '#000' : '#77787a'},${cast}!important}
 ${ROOT} [data-ui=toast]{background-color:${lcd.window}!important;background-image:none!important;border:0!important;border-radius:2px!important;box-shadow:inset 0 0 0 1px ${night ? '#000' : '#1c1c20'},inset 2px 3px 4px rgba(0,0,0,${night ? 1 : 0.45}),${cast}!important}
 ${ROOT} [data-ui=toast] p{color:${lcdPrint}!important;font-weight:400!important}`;
-  const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}}
+  const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}${slotRoom}}
 ${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;${lift}${cap(90)}}
 ${RANGE}:focus-visible${thumb}{${night ? nightCap(90, KEY_FACE_DOWN) : `background-image:${ridge(90)},${image(cleanDown)}!important`}}
 ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px', '-9px')}}`;
@@ -554,6 +570,8 @@ ${PANEL}{${step}}
 /* Every shared Knob carries the drawn 303 face (Knob.tsx takes the registered face): its own drawing steps back. */
 ${ROOT} .knob-body:has(>.db303-face)>svg:not(.db303-face){opacity:0}
 ${night ? nightDrawnCss(`${ROOT} .db303-face`) : ''}
+${night ? `/* The knob in the room light: paint only, on the knob's own box, nothing that moves with the value. */
+${ROOT} .knob-body:has(>.db303-face)::after{content:"";position:absolute;inset:1px;border-radius:50%;pointer-events:none;mix-blend-mode:hard-light;${paintOf([[`linear-gradient(90deg,${knobSide(0.5 + KNOB_TILT)},${knobSide(0.5 - KNOB_TILT)})`, 'auto', '0 0', 'scroll', 'exclusion'], [`var(--silver-far-side,linear-gradient(90deg,#fff 0,#808080 ${LAMP_X * 100}%,#000 100%))`, 'auto', '0 0', 'fixed', 'normal']])}}` : ''}
 ${ROOT} .knob-value{color:${ink}!important}
 /* The shared Fader: a slot with a key cap at the value end of its fill (the fill colour is inline). */
 ${ROOT} [data-ui=fader-track]{${slot}${slotRoom}}

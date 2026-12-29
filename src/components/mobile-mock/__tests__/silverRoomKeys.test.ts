@@ -14,7 +14,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { contrastRatio } from '@components/ui/controlColor';
 import { COLOUR_CATEGORIES, panelCategoryColors } from '@stores/instrumentCategoryColors';
 import { lightRig, POOL_PEAK } from '../hardwareLight';
-import { applySilverLook, KEY_SIDE_EDGE, OWN_SPACE, ROOM_BEVEL, ROOM_SHADE, ROOM_TILT, roomKeyPaint, roomLit, roomShare, silverTheme, startSilverLook } from '../silverAppLook';
+import { applySilverLook, KEY_SIDE_EDGE, KNOB_TILT, OWN_SPACE, ROOM_BEVEL, ROOM_SHADE, ROOM_TILT, roomKeyPaint, roomLit, roomShare, silverTheme, startSilverLook } from '../silverAppLook';
 import type { SilverLight } from '../mobileMockFlag';
 
 const ROOT = 'html[data-silver-look]';
@@ -57,6 +57,8 @@ const PARTS: Record<string, [RegExp, boolean]> = {
   'fader slot': [/^html\[data-silver-look\] \[data-ui=fader-slot\]\{/, true],
   'fader track': [/^html\[data-silver-look\] \[data-ui=fader-track\]\{/, true],
   'fader cap': [/^html\[data-silver-look\] \[data-ui=fader-cap\]\{/, false],
+  'range track': [/^html\[data-silver-look\] input\[type=range\][^{]*::-webkit-slider-runnable-track\{height/, true],
+  'unchecked checkbox slot': [/^html\[data-silver-look\] input\[type=checkbox\]:not\(\.sr-only,\.opacity-0\):not\(:checked\)\{/, true],
   'range thumb': [/^html\[data-silver-look\] input\[type=range\][^{]*::-webkit-slider-thumb\{-webkit-appearance/, false],
   'text field and number window': [/^html\[data-silver-look\] :is\(input:not\(\[type\]\),input\[type=text\],input\[type=number\][^{]*\{color:/, true],
   'scrollbar track': [/^html\[data-silver-look\] :not\(\.scrollbar-hidden\)::-webkit-scrollbar-track\{/, true],
@@ -92,6 +94,22 @@ describe('silver night: every control stands in the room light', () => {
         expect(blends[2]).toBe('multiply');
       });
     }
+
+    it(`${light}: a knob takes the side light of its place in the window, laid over its drawing`, () => {
+      const rule = ruleOf(sheet(light), /^html\[data-silver-look\] \.knob-body:has\(>\.db303-face\)::after\{/);
+      const level = (value: number): number => Math.round(value * 255);
+      expect(rule).toContain('mix-blend-mode:hard-light');
+      expect(rule).toContain('pointer-events:none');
+      // Its own form (left side to right side) over the room's side map, which is fixed to the window.
+      expect(layers(rule, 'image')[0]).toBe(`linear-gradient(90deg,rgb(${level(0.5 + KNOB_TILT)} ${level(0.5 + KNOB_TILT)} ${level(0.5 + KNOB_TILT)}),rgb(${level(0.5 - KNOB_TILT)} ${level(0.5 - KNOB_TILT)} ${level(0.5 - KNOB_TILT)}))`);
+      expect(layers(rule, 'image')[1]).toContain('var(--silver-far-side,');
+      expect(layers(rule, 'attachment')).toEqual(['scroll', 'fixed']);
+      expect(layers(rule, 'blend-mode')).toEqual(['exclusion', 'normal']);
+      // Under the lamp (map 0.5) the layer is mid grey, which hard light leaves alone; at the wall the lit side gains at most 2 * KNOB_TILT.
+      expect(roomShare(0.5, 0.5 + KNOB_TILT, 0)).toBeCloseTo(0.5, 5);
+      expect(roomShare(1, 0.5 - KNOB_TILT, 0)).toBeCloseTo(0.5 + KNOB_TILT, 5);
+      expect(KNOB_TILT).toBeLessThanOrEqual(ROOM_TILT);
+    });
 
     for (const [kind, [start, sunk]] of Object.entries(PARTS)) {
       it(`${light}: the ${kind} is ${sunk ? 'sunk' : 'raised'} in the same room light`, () => {
