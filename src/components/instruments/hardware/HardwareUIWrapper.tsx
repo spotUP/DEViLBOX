@@ -14,7 +14,8 @@ import { TR707Hardware } from './TR707Hardware';
 import { TR808Hardware } from './TR808Hardware';
 import { TR909Hardware } from './TR909Hardware';
 import { SynareHardware } from './SynareHardware';
-import { ProOneHardware } from './lemus/ProOneHardware';
+import { ProOneHardwareUI } from './lemus/ProOnePanel';
+import { Sh101HardwareUI } from './lemus/LemusRomPanel';
 import { Ms20HardwareUI } from './lemus/LemusHardwareUI';
 import { SpeakAndSpellHardware } from './SpeakAndSpellHardware';
 import { TB303Hardware } from './TB303Hardware';
@@ -109,8 +110,9 @@ export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWC
   // DrumMachine is not mapped: TR808Hardware's io-808 kit keys (kick_tone, ...) do not exist in DrumMachineConfig.
   TR808: TR808Hardware,         // Roland TR-808 (io-808 synth engine)
   TR909: TR909Hardware,         // Roland TR-909: drawn panel, every knob of the engine, keys play the drums
-  LemusProOne: ProOneHardware as unknown as React.ComponentType<HWComponentProps>, // lemus Pro-One: the measured panel, wheels and 37 keys; writes instrument.lemus itself
+  LemusProOne: ProOneHardwareUI as unknown as React.ComponentType<HWComponentProps>, // lemus Pro-One: its own JUCE panel (juce-wasm/lemus-ui) with the wheels and 37 keys; writes instrument.lemus
   LemusMs20: Ms20HardwareUI as unknown as React.ComponentType<HWComponentProps>, // lemus MS-20: its own JUCE panel (juce-wasm/lemus-ui) with the patch bay and 37 keys; writes instrument.lemus
+  LemusSH101: Sh101HardwareUI as unknown as React.ComponentType<HWComponentProps>, // lemus SH-101: its own JUCE panel with the bender, the seven buttons and 32 keys; writes instrument.lemus
   Synare: SynareHardware,       // Star Instruments Synare 3: the pad plays, every knob of the engine around it
   MAMETMS5220: SpeakAndSpellHardware, // Texas Instruments Speak & Spell: letter keys speak through the speech chip
 

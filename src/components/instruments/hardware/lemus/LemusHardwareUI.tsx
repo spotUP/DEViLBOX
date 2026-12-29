@@ -1,14 +1,15 @@
 /**
  * LemusHardwareUI.tsx - a lemus machine shown with its own panel: the upstream JUCE view, compiled to wasm by
  * juce-wasm/lemus-ui and blitted to a canvas. One component for every machine, synth or effect; what the panel shows and
- * where a moved control goes is passed in (LemusPanelSource): the MS-20 at the end, the effects in LemusEffectPanel.tsx.
+ * where a moved control goes is passed in (LemusPanelSource): the synths through LemusSynthPanel at the end (the MS-20 here,
+ * the Pro-One in ProOnePanel.tsx), the effects in LemusEffectPanel.tsx.
  *
  * The view works in the units of the machine's table (LEMUS_MACHINES, LEMUS_EFFECTS), so nothing is converted here.
  * Framebuffer: JUCE ARGB little-endian [B,G,R,A], see blitDirtyBox.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { LEMUS_MACHINES, lemusValues } from '@engine/lemus/lemusMachines';
+import { LEMUS_MACHINES, lemusValues, type LemusMachine } from '@engine/lemus/lemusMachines';
 import { blitDirtyBox } from '../blitDirtyBox';
 import { usePanelRoomWidth } from '../usePanelRoom';
 import { usePluginKeys } from '../usePanelKeys';
@@ -31,6 +32,8 @@ interface LemusUIModule {
   _lemus_ui_set_lamps: (bits: number) => void;
   /** Not in the MS-20's build, which has no meters */
   _lemus_ui_set_level?: (index: number, level: number) => void;
+  /** Only in the builds of this session and later */
+  _lemus_ui_set_rom?: (loaded: number) => void;
   _lemus_ui_shutdown: () => void;
   HEAPU8: Uint8Array;
 }
@@ -58,8 +61,10 @@ export interface LemusPanelSource {
   write: (index: number, value: number, values: readonly number[]) => void;
   /** Lamp bits of the worklet */
   lamps?: number;
-  /** Brightness 0-1 of each lamp of the meters */
+  /** Brightness 0-1 of each lamp of the meters; for a synth, readings the page has for it (the SH-101: the song's tempo) */
   levels?: readonly number[];
+  /** A machine with a CPU: whether its ROM is in the engine. Without it the panel says so. */
+  rom?: boolean;
 }
 
 const page = window as unknown as Record<string, unknown>;
@@ -84,7 +89,7 @@ const modsOf = (e: MouseEvent): number =>
  * component another `key`: what the hand holds is then let go in the one that was shown.
  */
 export const LemusHardwareUI: React.FC<{ panel: LemusPanel; source: LemusPanelSource; instrumentId?: number }> = ({ panel, source, instrumentId }) => {
-  const { values, lamps = 0, levels } = source;
+  const { values, lamps = 0, levels, rom } = source;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const moduleRef = useRef<LemusUIModule | null>(null);
@@ -228,6 +233,7 @@ export const LemusHardwareUI: React.FC<{ panel: LemusPanel; source: LemusPanelSo
     if (loaded) values.forEach((value, index) => moduleRef.current?._lemus_ui_set_param(index, value));
   }, [loaded, values]);
   useEffect(() => { if (loaded) moduleRef.current?._lemus_ui_set_lamps(lamps); }, [loaded, lamps]);
+  useEffect(() => { if (loaded && rom !== undefined) moduleRef.current?._lemus_ui_set_rom?.(rom ? 1 : 0); }, [loaded, rom]);
   // A stopped effect reports nothing: its lamps go dark.
   const lit = useRef(0);
   useEffect(() => {
@@ -260,15 +266,19 @@ export const LemusHardwareUI: React.FC<{ panel: LemusPanel; source: LemusPanelSo
   );
 };
 
-const MS20: LemusPanel = { id: LEMUS_MACHINES.LemusMs20.id, name: 'MS-20', factory: 'createLemusMs20UI', width: 1366, height: 713 };
-const Ms20Panel: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
+/** A lemus synth with its own panel: the values are `instrument.lemus.params`, the lamps come from its live voice. */
+export const LemusSynthPanel: React.FC<{ panel: LemusPanel; machine: LemusMachine; instrumentId?: number }> = ({ panel, machine, instrumentId }) => {
   const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.lemus);
   const lamps = useLemusLive(instrumentId);
-  const values = useMemo(() => lemusValues(LEMUS_MACHINES.LemusMs20, stored?.params), [stored]);
+  const values = useMemo(() => lemusValues(machine, stored?.params), [machine, stored]);
   // The store writes once per frame and keeps the last write only: each write carries the whole config.
   const write: LemusPanelSource['write'] = (_index, _value, params) => {
     if (instrumentId !== undefined) useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { lemus: { ...stored, params: [...params] } });
   };
-  return <LemusHardwareUI panel={MS20} source={{ values, write, lamps }} instrumentId={instrumentId} />;
+  return <LemusHardwareUI panel={panel} source={{ values, write, lamps }} instrumentId={instrumentId} />;
 };
-export const Ms20HardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => <Ms20Panel key={instrumentId} instrumentId={instrumentId} />;
+
+const MS20: LemusPanel = { id: LEMUS_MACHINES.LemusMs20.id, name: 'MS-20', factory: 'createLemusMs20UI', width: 1366, height: 713 };
+export const Ms20HardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => (
+  <LemusSynthPanel key={instrumentId} panel={MS20} machine={LEMUS_MACHINES.LemusMs20} instrumentId={instrumentId} />
+);
