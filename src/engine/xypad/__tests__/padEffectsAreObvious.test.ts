@@ -46,10 +46,7 @@ beforeAll(async () => {
 
 describe.skipIf(row !== undefined || space !== 0)('over the surface of the pad', () => {
   const check = (id: string): void => expect(weak.get(id)!.length, `too weak at ${weak.get(id)!.join(', ')}`).toBeLessThanOrEqual(1);
-  it.each(ids.filter((id) => id !== 'squeeze'))('%s changes the music so that nobody can miss it', check);
-  // Known gap, not a pass: a compressor changes the loudness over time and little else. Five harsher settings (down to
-  // -60 dB, hard knee) reached the limit in one place at most. Goes red once the compressor is strong enough: drop it then.
-  it.fails('squeeze is still too subtle', () => check('squeeze'));
+  it.each(ids)('%s changes the music so that nobody can miss it', check);
 
   it('the bit crusher does not swallow music 30 dB down', () => {
     const plain = rmsDb(music, s(FROM), s(END)) - 30.1;

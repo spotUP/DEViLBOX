@@ -478,6 +478,7 @@ class XyPadSum extends AudioWorkletProcessor {
  *   grain, and the cross fades between bank 1 to 4). It plays the banks that play, or all that hold
  *   sound when none does. Its input is not used.
  * xy-pad-synth: a slot's own sound source, one voice. It starts and stops with the touch.
+ * xy-pad-pump: a slot's compressor whose key is the beat of the song, not the sound that goes through it.
  */
 const BANK_SETS = new Map();
 const BANK_SECONDS = 20;
@@ -485,7 +486,7 @@ const BANK_SECONDS = 20;
 function bankSet(key) {
   let set = BANK_SETS.get(key);
   if (!set) {
-    set = { banks: [], taken: false };
+    set = { banks: [], taken: false, song: null, deck: false };
     for (let i = 0; i < 4; i++) {
       set.banks.push({ l: null, r: null, len: 0, state: 'empty', loop: true, level: 1, lev: 1, gain: 0, pos: 0, stopAt: 0, cap: 0, after: 'playing' });
     }
@@ -576,6 +577,8 @@ class XyPadBanks extends AudioWorkletProcessor {
     if (d.type === 'set') {
       if (d.bpm > 0) this.bpm = d.bpm;
       if (d.song !== undefined) this.song = d.song && d.song.bpm > 0 && d.song.beatsPerBar > 0 ? d.song : null;
+      if (d.song !== undefined) this.set.song = this.song; // the pump keeps the same beat
+      if (d.deck !== undefined) this.set.deck = !!d.deck;
       if (d.levels && d.loops) this.set.banks.forEach((b, i) => { b.level = d.levels[i]; b.loop = !!d.loops[i]; });
       return;
     }
@@ -981,6 +984,60 @@ class XyPadSynth extends AudioWorkletProcessor {
   }
 }
 
+/**
+ * Beats of 1/4, 1/8 or 1/16 press the sound down by `depth` dB at once and let it come back over the rest of the beat.
+ * While the song plays the beats are the song's (the row of songClock.ts that the banks get); with the song stopped, or on
+ * a deck, they run from the touch at the tempo.
+ */
+class XyPadPump extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = (options && options.processorOptions) || {};
+    this.set = bankSet(o.key || 0);
+    this.on = false;
+    this.beats = 1;
+    this.depth = 24;
+    this.bpm = 120;
+    this.place = 0; // beats
+    this.song = null; // the row the place was last taken from
+    this.gain = 1;
+    this.port.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.type !== 'set') return;
+      if (d.beats > 0) this.beats = d.beats;
+      if (d.depth >= 0) this.depth = d.depth;
+      if (d.bpm > 0) this.bpm = d.bpm;
+      if (d.on && !this.on) { this.place = 0; this.song = null; }
+      this.on = !!d.on;
+    };
+  }
+
+  process(inputs, outputs) {
+    const input = inputs[0], out = outputs[0], n = out[0].length;
+    const song = this.set.deck ? null : this.set.song;
+    // A row is told ahead of its time, with the tempo it has from then on.
+    if (!song) this.song = null;
+    else if (song !== this.song && (!this.song || currentFrame >= song.time * sampleRate)) {
+      this.song = song;
+      this.place = song.beat + ((currentFrame / sampleRate - song.time) * song.bpm) / 60;
+    }
+    const step = (this.song ? this.song.bpm : this.bpm) / 60 / sampleRate;
+    const down = 1 - Math.exp(-1 / (0.002 * sampleRate));
+    for (let i = 0; i < n; i++) {
+      let want = 1;
+      if (this.on) {
+        const at = this.place / this.beats;
+        const left = Math.max(0, 1 - Math.max(0, at - Math.floor(at) - 0.08) / 0.8);
+        want = Math.pow(10, (-this.depth * left * left) / 20);
+      }
+      this.gain += (want - this.gain) * down;
+      this.place += step;
+      for (let c = 0; c < out.length; c++) out[c][i] = input.length ? (input[c] || input[0])[i] * this.gain : 0;
+    }
+    return true;
+  }
+}
+
 registerProcessor('xy-beat-looper', XyBeatLooper);
 registerProcessor('xy-pad-space', XyPadSpace);
 registerProcessor('xy-pad-limiter', XyPadLimiter);
@@ -988,3 +1045,4 @@ registerProcessor('xy-pad-sum', XyPadSum);
 registerProcessor('xy-pad-banks', XyPadBanks);
 registerProcessor('xy-bank-player', XyBankPlayer);
 registerProcessor('xy-pad-synth', XyPadSynth);
+registerProcessor('xy-pad-pump', XyPadPump);

@@ -145,7 +145,8 @@ describe('what plays on top of the music and what replaces it', () => {
   };
   const out = new Map<string, Sound>();
   // Bank programs and pad synths are sound sources, not effects on the music: the drum test above and xyPadWorklet.test.ts hear them.
-  const effects = PAD_PROGRAMS.filter((p) => !p.worklet);
+  // The pump is a worklet of the pad too, but an effect.
+  const effects = PAD_PROGRAMS.filter((p) => !p.worklet || p.worklet === 'xy-pad-pump');
   const adding = effects.filter((p) => p.adds).map((p) => p.id).filter((id) => id !== 'tapeEcho');
   beforeAll(async () => {
     const jobs = adding.flatMap((id) => ([[0, 1], [1, 1], [0.5, 0.5]] as Spot[]).map((spot): [string, PadSlot[], Spot] => [id, [padSlot(id)], spot]));
@@ -165,7 +166,7 @@ describe('what plays on top of the music and what replaces it', () => {
   const of = (name: string, x: number, y: number): Sound => out.get(key(name, x, y))!;
 
   it('says so in the table: echoes, reverb and cloud add, the rest replace', () => {
-    expect(PAD_PROGRAMS.filter((p) => p.worklet && !p.looper).every((p) => p.adds)).toBe(true);
+    expect(PAD_PROGRAMS.filter((p) => p.worklet && !p.looper && !effects.includes(p)).every((p) => p.adds)).toBe(true);
     expect(effects.filter((p) => p.adds).map((p) => p.id)).toEqual(['tapeEcho', 'dubEcho', 'springReverb', 'grainCloud', 'cloudsGranular', 'cloudsStretch', 'cloudsDelay', 'cloudsSpectral',
       'beatDelay', 'reverseDelay', 'singleEcho', 'brokenEcho', 'delayReverb', 'hallReverb', 'plateReverb', 'shimmerReverb']);
   });

@@ -57,10 +57,11 @@ export interface PadProgram {
   effectType?: string;
   /**
    * Set: the slot runs this processor of the pad's worklet file, told `parameters` and the two axis values by name
-   * (a length in beats as seconds). The bank player plays the pad's sample banks, the synth is its own sound source.
+   * (a length in beats as seconds). The bank player plays the pad's sample banks, the synth is its own sound source,
+   * the pump turns what goes through it down on the beat.
    * With `looper` too, the looper runs beside it.
    */
-  worklet?: 'xy-bank-player' | 'xy-pad-synth';
+  worklet?: 'xy-bank-player' | 'xy-pad-synth' | 'xy-pad-pump';
   /** The effect plays on top of the music (an echo); not set: in its place (a filter). Its own output must hold no dry sound. */
   adds?: true;
   /** dB on the whole effect, where it is measured louder than the music it replaces or lies over. */
@@ -298,10 +299,11 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'pitchShifter', label: 'Pitch shifter', group: 'dirt', effectType: 'PitchShift', trim: -1, space: [0.3, 0.4], parameters: {},
     x: { param: 'pitch', label: 'Pitch', min: -12, max: 12, unit: 'st' },
     y: { param: 'wet', label: 'Mix', min: 50, max: 100, unit: '%' } },
-  // The threshold stays put: Tone ramps a decibel value as a ratio and refuses one below zero.
-  { id: 'squeeze', label: 'Compressor', group: 'dirt', effectType: 'Compressor', trim: -5, space: [0.2, 0.3], parameters: { threshold: -30, attack: 0.003 },
-    x: { param: 'ratio', label: 'Ratio', min: 4, max: 20, lift: -1 },
-    y: { param: 'release', label: 'Release', min: 0.02, max: 0.6, unit: 's' } },
+  // The id is that of the compressor it replaced (owner, 2026-12-29), so a saved slot opens this one. A slicer switches the
+  // music off and on from the touch; this one presses it down on the song's own beat and lets it swell back.
+  { id: 'squeeze', label: 'Pumping compressor', group: 'motion', worklet: 'xy-pad-pump', trim: 2, space: [0.2, 0.3], parameters: {},
+    x: { param: 'beats', label: 'Pump length', min: 0, max: 0, beats: [1, 0.5, 0.25] },
+    y: { param: 'depth', label: 'Depth', min: 14, max: 36, unit: 'dB' } },
 
   // Echoes on the beat, on the dub echo's tape. They lie over the music, all wet. Feedback ends where the repeats are still
   // apart: above that they pile up into the music's own sound, and the corner needs so much taken off that nobody hears them.
