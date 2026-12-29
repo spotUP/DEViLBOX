@@ -151,7 +151,7 @@ export class FCSynth implements DevilboxSynth {
       const units = Math.round(value);
       if ((this._held[key] ?? this._config?.[key]) === units) return;
       this._held = { ...this._held, [key]: units };
-      this._envelopeDue = true; // an upload ends the sounding note, so the next key takes it
+      this._envelopeDue = true; // the player reads the envelope from its start with the next key, so that uploads it
       return;
     }
     if (param !== 'volume') this._held = { ...this._held, [key]: Math.round(value) }; // an upload must not lose it

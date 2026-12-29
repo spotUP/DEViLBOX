@@ -373,14 +373,8 @@ void fc_destroy_player(void* ctxPtr, int handle) {
   ctx->slotBusy[handle] = 0;
 }
 
-EMSCRIPTEN_KEEPALIVE
-int fc_load_instrument(void* ctxPtr, int handle, const uint8_t* d, int n) {
-  Ctx *ctx = (Ctx*)ctxPtr;
-  if (!ctx || handle < 0 || handle >= MAX_PLAYERS) return -1;
-  if (!d || n < 67 || d[0] != 2) return -2;
-  Player *p = &ctx->players[handle];
-  free_player(p);
-
+/* Read the blob into `p`, whose tables are empty. */
+static int read_instrument(Player *p, const uint8_t *d, int n) {
   memcpy(p->volMacro, d + 1, 64);
   p->entryMacro = d[65];
   int macros = d[66];
@@ -413,7 +407,46 @@ int fc_load_instrument(void* ctxPtr, int handle, const uint8_t* d, int n) {
     }
     at += len;
   }
+  return 0;
+}
+
+/* The song replayer reads its tables where they lie in memory, so an edited table is heard from the place the note has
+ * reached. A load does the same with a sounding note: only the memory under it changes. */
+EMSCRIPTEN_KEEPALIVE
+int fc_load_instrument(void* ctxPtr, int handle, const uint8_t* d, int n) {
+  Ctx *ctx = (Ctx*)ctxPtr;
+  if (!ctx || handle < 0 || handle >= MAX_PLAYERS) return -1;
+  if (!d || n < 67 || d[0] != 2) return -2;
+  Player *p = &ctx->players[handle];
+  const Player old = *p;
+  int sounding = -1;
+  if (old.playing && old.ch.active)
+    for (int i = 0; i < NUM_WAVES; i++) if (old.waves[i].data && old.waves[i].data == old.ch.data) sounding = i;
+
+  free_player(p);
+  memset(p->waves, 0, sizeof p->waves);
+  int result = read_instrument(p, d, n);
+  if (result != 0) { free_player(p); return result; }
   p->loaded = 1;
+  if (!old.playing) return 0;
+
+  p->playing = 1;
+  /* the vibrato bytes are read at the start of a note: take a changed one now, as fc_set_param does */
+  if (p->volMacro[2] != old.volMacro[2]) p->vibSpeed = (int8_t)p->volMacro[2];
+  if (p->volMacro[3] != old.volMacro[3]) p->vibDepth = (int8_t)p->volMacro[3];
+  if (sounding < 0 || !p->waves[sounding].data) return 0;
+  const Wave *w = &p->waves[sounding], *was = &old.waves[sounding];
+  Chan *c = &p->ch;
+  c->data = w->data;
+  c->active = 1;
+  if (w->length != was->length || w->loopStart != was->loopStart || w->loopLength != was->loopLength) {
+    /* another shape of wave: play on inside its loop, or from its start */
+    c->loopStart = w->loopStart;
+    c->loopLength = w->loopLength > 2 && w->loopStart < w->length ? w->loopLength : 0;
+    if (c->loopLength && c->loopLength > w->length - c->loopStart) c->loopLength = w->length - c->loopStart;
+    c->length = c->loopLength ? c->loopStart + c->loopLength : w->length;
+    if ((c->pos >> 16) >= c->length) c->pos = c->loopLength ? (uint64_t)c->loopStart << 16 : (uint64_t)c->length << 16;
+  }
   return 0;
 }
 
