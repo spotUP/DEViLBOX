@@ -200,9 +200,6 @@ export type SynthType =
   | 'WaveSabreSynth'   // WaveSabre synths (Falcon, Slaughter) from XRNS
   | 'TunefishSynth'    // Tunefish 4 additive synth from XRNS
   // Named WAM Synths (WAM 2.0 instruments with preconfigured URLs)
-  | 'WAMSynth101'       // Synth-101 WAM synth
-  | 'WAMTinySynth'      // TinySynth WAM synth
-  | 'WAMFaustFlute'     // Faust Flute WAM synth
   // MDA Instrument Plugins
   | 'MdaEPiano'        // MDA ePiano - Fender Rhodes electric piano (sample-based, 32-voice)
   | 'MdaJX10'          // MDA JX-10 - Roland-inspired 8-voice polyphonic subtractive

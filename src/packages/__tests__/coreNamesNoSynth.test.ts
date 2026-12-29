@@ -72,7 +72,8 @@ describe('the core and the packaged synths', () => {
 
 describe('the synths that are not packages yet', () => {
   it('are named no more often than synthNames.json says, file by file', () => {
-    const now = countNames(SRC, coreSynthNames(SRC), core);
+    // A migration of old songs has to name what a song says and what plays it now
+    const now = countNames(SRC, coreSynthNames(SRC), core.filter((f) => !f.startsWith('lib/persistence/migrations/')));
     let allowed = JSON.parse(readFileSync(BASELINE, 'utf8')) as Record<string, number>;
     if (process.env.LOWER_SYNTH_NAMES === '1') {
       allowed = Object.fromEntries(Object.entries(allowed).map(([file, n]) => [file, Math.min(n, now[file] ?? 0)] as const).filter(([, n]) => n > 0));

@@ -241,7 +241,6 @@ export function synthTypeToInstrumentType(synthType: string): InstrumentType | n
     case 'SurgeXT':
     case 'VASynth':
     case 'AMSynth':
-    case 'WAMTinySynth':
     case 'PWMSynth':
     case 'SuperSaw':
     case 'PolySynth':

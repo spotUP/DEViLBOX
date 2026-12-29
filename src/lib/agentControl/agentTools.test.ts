@@ -22,7 +22,6 @@ describe('what a paired agent may call', () => {
     const refused: Array<Record<string, unknown>> = [
       { config: { superCollider: { params: [] } } },
       { config: { synthType: 'SuperCollider' } },
-      { config: { synthType: 'WAM' } },
       { config: { wam: { moduleUrl: 'x' } } },
       { config: { effects: [{ parameters: { impulseURL: 'x' } }] } },
       { config: { sample: { source: 'https://evil.example/a.wav' } } },
@@ -31,7 +30,7 @@ describe('what a paired agent may call', () => {
       { config: { source: '\u0001https://evil.example/a.wav' } },
       { config: { source: '//evil.example/a.wav' } },
       { config: { source: '/\\evil.example/a.wav' } },
-      { config: { synthType: 'WAMTinySynth' } },
+      { config: { synthType: 'WAM' } },
       { effectType: 'WAMVoxAmp' },
       { effects: [{ category: 'wam', type: 'WAMVoxAmp' }] },
       { configKey: 'superCollider', updates: {} },

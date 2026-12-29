@@ -47,7 +47,7 @@ SynthRegistry.registerLazy(
 
 // ── WAM synths ───────────────────────────────────────────────────────────────
 SynthRegistry.registerLazy(
-  ['WAM', 'WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'],
+  ['WAM'],
   () => import('./wam').then(() => {}),
 );
 

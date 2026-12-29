@@ -623,7 +623,7 @@ const VOLUME_NKS_PARAMETERS: NKSParameter[] = page('mixer', knobs(OUTPUT, 0, 1, 
  */
 export const VOLUME_ONLY_TYPES = [
   // Hosts: the parameters differ per plugin, patch, SynthDef or project.
-  'WAM', 'WAMFaustFlute', 'WAMSynth101', 'WAMTinySynth', 'SuperCollider', 'SunVoxSynth', 'SunVoxModular', 'ModularSynth',
+  'WAM', 'SuperCollider', 'SunVoxSynth', 'SunVoxModular', 'ModularSynth',
   // The generic Buzz type: the parameters differ per machine.
   'Buzzmachine',
   // Keyboard voices of a song format: the imported instrument data is the sound.

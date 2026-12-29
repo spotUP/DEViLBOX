@@ -8,6 +8,8 @@
  */
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 import { hostedAmpUrl, type HostedAmpType } from '@/constants/hostedAmps';
+import { SynthRegistry } from '@/engine/registry/SynthRegistry';
+import { SH101 } from '@/engine/lemus/sh101';
 import { reportOwnPlugin } from './ownPluginNotice';
 
 type Values = Record<string, number>;
@@ -166,18 +168,68 @@ const OBXD_START: Values = {
 /** OB-Xf comes out 14.6 dB louder at the same volume: 20 dB of its registry entry, less 5.4 dB measured. */
 const OBXD_LEVEL_DB = 14.6;
 
+/**
+ * The Synth-101 plugin's start sound on the Lemus SH-101: one saw an octave down, a filter that hardly moves, a fade of
+ * 0.4 s. Its panel was never saved either. The partials lie about 1 dB around the plugin's (synth101StartSound.test.ts).
+ */
+const SYNTH101_START: Values = {
+  range: 0, saw_level: 10, sub_level: 0, pulse_level: 0, cutoff: 6.5, resonance: 3.2, vcf_env: 0.5, vcf_kybd: 1,
+  attack: 0, decay: 4, sustain: 0.4, release: 0, volume: 10,
+};
+/** What brings the SH-101 to the loudness of the plugin at the same volume: its registry entry of -1 dB taken back, and 0.7 dB measured */
+const SYNTH101_LEVEL_DB = 1.7;
+/** The plugins had no level entry in the registry; where the engine is the same, taking the package's own back gives the old loudness. */
+const levelBack = (id: string): number => -(SynthRegistry.packageOf(id)?.volumeOffsetDb ?? 0);
+
+/** The flute's knobs, which the plugin's songs hold under their Faust paths (/flute/midi/bend), if at all */
+const FLUTE_KNOBS: Record<string, string> = {
+  mouth_position: 'mouthPosition', attack: 'envAttack', vibrato_frequency: 'vibratoFreq', vibrato_gain: 'vibratoGain',
+  bend: 'bend', sustain: 'sustain', output_gain: 'outGain',
+};
+function fluteKnobs(stored: Readonly<Record<string, unknown>> = {}): number[] {
+  return SynthRegistry.packageOf('FaustFlute')!.params.map(({ key, min, max, def }) => {
+    if (key === 'in_tune') return 0;
+    const value = Object.entries(stored).find(([path]) => path.endsWith(`/${FLUTE_KNOBS[key]}`))?.[1];
+    return typeof value === 'number' && Number.isFinite(value) ? clamp(value, min, max) : def;
+  });
+}
+
+const louder = (inst: InstrumentConfig, db: number): number => Math.max(-60, (inst.volume ?? -12) + db);
+
 const SYNTHS: Record<string, { name: string; differs?: true; convert: (inst: InstrumentConfig) => InstrumentConfig }> = {
   WAMOBXd: {
     name: 'OB-Xd', differs: true,
     convert: ({ wam: _wam, ...inst }) => ({
-      ...inst, synthType: 'OBXf', parameters: { ...OBXD_START }, volume: Math.max(-60, (inst.volume ?? -12) - OBXD_LEVEL_DB),
+      ...inst, synthType: 'OBXf', parameters: { ...OBXD_START }, volume: louder(inst, -OBXD_LEVEL_DB),
+    }),
+  },
+  WAMSynth101: {
+    name: 'Synth-101', differs: true,
+    convert: ({ wam: _wam, ...inst }) => ({
+      ...inst, synthType: 'LemusSH101', volume: louder(inst, SYNTH101_LEVEL_DB),
+      lemus: { params: SH101.params.map((p) => SYNTH101_START[p.key] ?? p.def) },
+    }),
+  },
+  // The same engine and the same start: Acoustic Grand Piano, the only program the plugin ever played
+  WAMTinySynth: {
+    name: 'TinySynth',
+    convert: ({ wam: _wam, ...inst }) => ({
+      ...inst, synthType: 'TinySynth', volume: louder(inst, levelBack('TinySynth')), tinySynth: { params: [] },
+    }),
+  },
+  // The same model, out of tune as it was: the correction of our own port is for new instruments
+  WAMFaustFlute: {
+    name: 'Faust Flute',
+    convert: ({ wam, ...inst }) => ({
+      ...inst, synthType: 'FaustFlute', volume: louder(inst, levelBack('FaustFlute')),
+      faustFlute: { params: fluteKnobs(wam?.parameterValues) },
     }),
   },
 };
 
 const OLD_HOST = 'mainline.i3s.unice.fr';
 /** Folder on the old server to the named synth, for the generic plugin instrument that holds the address itself. */
-const SYNTH_FOLDERS: Record<string, string> = { obxd: 'WAMOBXd' };
+const SYNTH_FOLDERS: Record<string, string> = { obxd: 'WAMOBXd', synth101: 'WAMSynth101', tinySynth: 'WAMTinySynth', faustFlute: 'WAMFaustFlute' };
 /** The amps we host ourselves, for a generic plugin instrument that plays one with the built-in tone. */
 const AMP_FOLDERS: Record<string, { type: HostedAmpType; name: string }> = {
   GuitarAmpSim60s: { type: 'WAMVoxAmp', name: 'Vox Amp 30' }, disto_machine: { type: 'WAMDistoMachine', name: 'Disto Machine' },

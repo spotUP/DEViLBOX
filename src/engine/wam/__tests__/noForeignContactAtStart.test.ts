@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { FX_PRESETS } from '@constants/fxPresets';
-import { WAM_EFFECT_URLS } from '@constants/wamPlugins';
+import { WAM_EFFECT_URLS, WAM_SYNTH_PLUGINS } from '@constants/wamPlugins';
 import { pluginAddress } from '../pluginAddress';
 
 const root = resolve(__dirname, '../../../..');
@@ -23,6 +23,13 @@ describe('starting the app contacts no plugin server', () => {
     expect(read('src/main.tsx')).not.toMatch(/prefetch/i);
     expect(read('public/sw.js')).not.toMatch(/PREFETCH_WAMS/);
   });
+});
+
+it('no plugin the app lists or names comes from another server', () => {
+  const addresses = [...WAM_SYNTH_PLUGINS.map((p) => p.url), ...Object.values(WAM_EFFECT_URLS)];
+  expect(addresses.filter((url) => pluginAddress(url).kind !== 'own')).toEqual([]);
+  // webaudiomodules.com is only a link the user can click, in the address form
+  expect(foreign(read('src/constants/wamPlugins.ts'))).toEqual([]);
 });
 
 it('no built-in effect preset needs a plugin from another server', () => {

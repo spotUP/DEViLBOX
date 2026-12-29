@@ -320,9 +320,6 @@ const SYNTH_CONFIGS: Record<string, Record<string, unknown>> = {
 
   // === WAM Synths (Web Audio Module 2.0 plugins) ===
   'WAM': { synthType: 'WAM', volume: -12, wam: DEFAULT_WAM },
-  'WAMSynth101': { synthType: 'WAMSynth101', volume: -12 },
-  'WAMTinySynth': { synthType: 'WAMTinySynth', volume: -12 },
-  'WAMFaustFlute': { synthType: 'WAMFaustFlute', volume: -12 },
 
   // === SuperCollider ===
   'SuperCollider': { synthType: 'SuperCollider', volume: -12, superCollider: DEFAULT_SUPERCOLLIDER },

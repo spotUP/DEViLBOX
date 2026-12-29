@@ -85,7 +85,6 @@ import { D50Synth } from '../d50/D50Synth';
 import { RdPianoSynth } from '../rdpiano/RdPianoSynth';
 import { MU2000Synth } from '../mu2000/MU2000Synth';
 import { WAMSynth } from '../wam/WAMSynth';
-import { WAM_SYNTH_URLS } from '@/constants/wamPlugins';
 // MAME Hardware Synths
 import { ASCSynth } from '../asc/ASCSynth';
 import { AstrocadeSynth } from '../astrocade/AstrocadeSynth';
@@ -144,18 +143,6 @@ export function createWAM(config: InstrumentConfig): WAMSynth {
   // WAMs usually have their own internal gain — set the native GainNode level
   synth.output.gain.value = Tone.dbToGain(config.volume ?? -12);
 
-  return synth;
-}
-
-export function createNamedWAM(config: InstrumentConfig): WAMSynth {
-  const url = WAM_SYNTH_URLS[config.synthType];
-  if (!url) {
-    console.warn(`[InstrumentFactory] No URL found for WAM synth type: ${config.synthType}`);
-    return createWAM(config);
-  }
-  const wamConfig = { ...config.wam, moduleUrl: url, pluginState: config.wam?.pluginState ?? null };
-  const synth = new WAMSynth(wamConfig);
-  synth.output.gain.value = Tone.dbToGain(config.volume ?? -12);
   return synth;
 }
 
