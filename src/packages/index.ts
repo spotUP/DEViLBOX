@@ -9,5 +9,6 @@
  */
 import type { SynthPackage } from '@engine/registry/SynthDescriptor';
 import { proOnePackage } from './lemus-proone';
+import { matrix1000Package } from './matrix1000';
 
-export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage];
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, matrix1000Package];
