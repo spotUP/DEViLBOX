@@ -77,7 +77,6 @@ export const A3630Editor: React.FC<VisualEffectEditorProps> = (props) => {
             ))}
             <div className="flex flex-wrap items-center gap-6">
               {toggle('link', 'Stereo Link', A3630_LINK)}
-              {toggle('power', 'Power', ['Off', 'On'])}
             </div>
           </>
         )}

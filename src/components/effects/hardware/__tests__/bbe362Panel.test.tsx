@@ -35,7 +35,7 @@ describe('the drawn BBE 362', () => {
     reached(key, p.def);
   });
 
-  it.each(['function', 'power'] as const)('the %s switch reaches the machine, by click and by key', (key) => {
+  it.each(['function'] as const)('the %s switch reaches the machine, by click and by key', (key) => {
     const { container } = render(<Slot />);
     const knob = () => control(container, key);
     expect(knob().getAttribute('aria-checked')).toBe('true');
@@ -46,12 +46,10 @@ describe('the drawn BBE 362', () => {
     reached(key, 1);
   });
 
-  it('says in plain type whether Power is On or Off, and lets the front shrink to the room', () => {
+  it('has no power switch of its own: stored off, the machine still runs', () => rig.heldOn('power'), 60000);
+
+  it('lets the front shrink to the room', () => {
     const { container } = render(<Slot />);
-    const state = () => container.querySelector('[data-plate-state="Power"]')!.textContent;
-    expect(state()).toBe('Power: On');
-    fireEvent.click(control(container, 'power'));
-    expect(state()).toBe('Power: Off');
     expect(container.querySelector('svg')!.parentElement!.className).toContain('[&>svg]:!min-w-0');
   });
 
@@ -114,8 +112,6 @@ describe('the BBE 362 editor', () => {
     }
     fireEvent.click(container.querySelector('[aria-label="Function"]')!);
     reached('function', 0);
-    fireEvent.click(container.querySelector('[aria-label="Power"]')!);
-    reached('power', 0);
     lamps(0x200 | 15);
     const level = (name: string) => container.querySelector(`[data-lamp="${name}"]`)!.getAttribute('data-level');
     expect([level('Clip A'), level('Clip B'), level('Function Lamp')]).toEqual(['1', '0', '1']);

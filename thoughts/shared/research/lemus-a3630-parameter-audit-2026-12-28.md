@@ -3,7 +3,7 @@
 Upstream: https://github.com/lemus-dev/lemus @ cbbfb921ad9ddb9883ae058cafe2933d0f905153. Licence: AGPL-3.0; credit the lemus project.
 Sources read: machines/a3630/plugin/PluginProcessor.cpp and .h, HardwareView.cpp, Scales.cpp, core/unit.h and unit.cpp (process, meters, sleep, power, link), docs/panel.json, docs/panel.md, README.md, tools/a3630bench/main.cpp.
 
-**Result: 28 of 28 controls exposed, and all 52 lamps.** Live check in the page and by ear: open.
+**Result: 27 of 28 controls exposed, and all 52 lamps; not applicable: row 28, Power.** The machine's parameter stays in the wasm and is held on by `fixed` in the table (src/engine/lemus/lemusEffects.ts, honoured in LemusEffect.ts). Live check in the page and by ear: open.
 
 Effect type `LemusA3630`, name "Alesis 3630", stored in `effect.parameters.<key>`, table `A3630_PARAMS` in `src/engine/lemus/a3630.ts`. Editor: `src/components/effects/editors/A3630Editor.tsx` (Show Knobs). Faceplate: `src/components/effects/hardware/A3630Faceplate.tsx`.
 
@@ -36,7 +36,7 @@ Effect type `LemusA3630`, name "Alesis 3630", stored in `effect.parameters.<key>
 | 25 | B IN/OUT LEVEL (rear) | slide switch, +4 dBu or -10 dBV | createLayout `b_level` | `b_level` | Toggle | slide switch on the rear strip | `a3630.b_level` | exposed |
 | 26 | B SIDE CHAIN (rear) | jack, no plug or plug in | createLayout `b_sidechain` | `b_sidechain` | Toggle | Jack on the rear strip | `a3630.b_sidechain` | exposed |
 | 27 | STEREO LINK / DUAL MONO | push switch, in = Stereo Link | createLayout `link` | `link` | Toggle | push switch | `a3630.link` | exposed |
-| 28 | POWER | rocker | createLayout `power` | `power` | Toggle | rocker | `a3630.power` | exposed |
+| 28 | POWER | rocker | createLayout `power` | `power`, held at 1 | none | none, not drawn | none | not applicable: the effect list has the switch (owner, 29 December 2026) |
 | 29 | A GAIN REDUCTION | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
 | 30 | A INPUT/OUTPUT DISPLAY | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
 | 31 | A GATE OPEN and CLOSE | 2 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |

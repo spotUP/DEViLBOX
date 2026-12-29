@@ -24,6 +24,8 @@ describe('the drawn 3630', () => {
     expect(container.querySelectorAll('svg [data-level]').length).toBe(52);
   });
 
+  it('has no power switch of its own: stored off, the machine still runs', () => rig.heldOn('power'), 60000);
+
   it.each(KNOBS.map((p) => p.key))('the %s knob reaches the machine at both ends, and a double click returns it', (key) => {
     const { container } = render(<Slot />);
     const p = rig.find(key);

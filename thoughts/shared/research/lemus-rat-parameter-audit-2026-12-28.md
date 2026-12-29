@@ -3,7 +3,7 @@
 Upstream: https://github.com/lemus-dev/lemus @ cbbfb921ad9ddb9883ae058cafe2933d0f905153. Licence: AGPL-3.0; credit the lemus project.
 Sources read: machines/rat/plugin/PluginProcessor.cpp and .h, HardwareView.cpp, PanelData.h, core/unit.h and .cpp, core/pedal.h, README.md, docs/panel.md, tools/ratgolden/ratgolden.cpp.
 
-**Result: 5 of 5 controls exposed.** Live check in the page and by ear: open.
+**Result: 4 of 5 controls exposed; not applicable: row 4, the footswitch.** The machine's parameter stays in the wasm and is held on by `fixed` in the table (src/engine/lemus/lemusEffects.ts, honoured in LemusEffect.ts). The drawn pedal ends under its print block. Live check in the page and by ear: open.
 
 Effect type `LemusRat`, name "ProCo RAT 1984" (apart from our neural capture "ProCo RAT"), stored in `effect.parameters.<key>`, table `RAT_PARAMS` in `src/engine/lemus/lemusEffects.ts`. Editor: `src/components/effects/editors/LemusRatEditor.tsx` (Show Knobs). Faceplate: `src/components/effects/hardware/LemusRatFaceplate.tsx`.
 
@@ -12,7 +12,7 @@ Effect type `LemusRat`, name "ProCo RAT 1984" (apart from our neural capture "Pr
 | 1 | DISTORTION | knob, 0-10, 300 degrees | PluginProcessor.cpp createLayout `distortion` | `distortion` | Knob | EurorackKnob | `lemusRat.distortion` | exposed |
 | 2 | FILTER (darker to the right) | knob, 0-10 | createLayout `filter` | `filter` | Knob | EurorackKnob | `lemusRat.filter` | exposed |
 | 3 | VOLUME | knob, 0-10 | createLayout `volume` | `volume` | Knob | EurorackKnob | `lemusRat.volume` | exposed |
-| 4 | Footswitch, true bypass | latching switch | createLayout `on` | `on` | Toggle | drawn footswitch, with "On" or "Bypassed" beside it | `lemusRat.on` | exposed |
+| 4 | Footswitch, true bypass | latching switch | createLayout `on` | `on`, held at 1 | none | none, not drawn | none | not applicable: the effect list has the switch (owner, 29 December 2026) |
 | 5 | INPUT (lemus' own bar, not on the pedal) | gain, -12 to +24 dB | createLayout `input` | `input` | Knob | EurorackKnob on a strip under the pedal | `lemusRat.input` | exposed |
 
 ## Not applicable (one line each, with the reason)

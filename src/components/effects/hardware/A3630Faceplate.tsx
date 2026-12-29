@@ -5,17 +5,18 @@
  * number is printed, so that all print can be read. The knobs' scales have the unit's ticks; the first, middle and last are named.
  * Original drawing: no brand marks. Not affiliated with Alesis.
  *
+ * The unit's Power rocker is not drawn: the effect list has the switch (owner, 29 December 2026).
  * One control per row of thoughts/shared/research/lemus-a3630-parameter-audit-2026-12-28.md.
  */
 import React from 'react';
 import { Jack, ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
-import { RealDefs, RealGlass, RealRocker, RealSeam, RealSlide, RealSurface } from '@components/instruments/hardware/realParts';
+import { RealDefs, RealGlass, RealSeam, RealSlide, RealSurface } from '@components/instruments/hardware/realParts';
 import {
-  A3630_CHANNELS, A3630_KNOBS, A3630_LEVEL_DB, A3630_LINK, A3630_PARAMS, A3630_POWER, A3630_REDUCTION_DB, A3630_SWITCHES, a3630Lamps,
+  A3630_CHANNELS, A3630_KNOBS, A3630_LEVEL_DB, A3630_LINK, A3630_PARAMS, A3630_REDUCTION_DB, A3630_SWITCHES, a3630Lamps,
   a3630Text, type A3630Channel, type A3630Knob, type A3630ParamKey, type A3630Switch,
 } from '@engine/lemus/a3630';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateLamp, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateLamp, PlateSwitch, plateKnob } from './lemusPlate';
 import { useLemusEffectLevels } from './useLemusEffectLamps';
 
 const S = 2.75;
@@ -100,7 +101,6 @@ const Front: React.FC = () => (
     <g aria-hidden="true">
       {[13, WIDTH - 13].map((cx) => [36, FRONT - 36].map((cy) => <rect key={`${cx}-${cy}`} x={cx - 9} y={cy - 12} width={18} height={24} rx={9} fill="#0b0b0d" />))}
     </g>
-    <PanelLabel x={x(34.8)} y={52} text="Power" inverse />
     <text x={x(45.76)} y={24} fontSize={PANEL_TEXT.label} fill={PRINT} style={{ pointerEvents: 'none' }}>Dual channel compressor, limiter and gate</text>
     {A3630_CHANNELS.map((channel) => <ChannelPrint key={channel} channel={channel} />)}
     <g fontSize={PANEL_TEXT.label} fill={PRINT} style={{ pointerEvents: 'none' }}>
@@ -204,13 +204,8 @@ export const A3630Faceplate: React.FC<Controls & { effectId: string }> = ({ get,
           <PlateSwitch {...control('link')} names={A3630_LINK} x={x(248.4) - 18} y={66} width={36} height={24}><Cap cx={x(248.4)} cy={78} pressed={linked} /></PlateSwitch>
           <Legend cx={x(248.4)} y={103} text="Dual" dim={linked} />
           <Legend cx={x(248.4)} y={116} text="mono" dim={linked} />
-  
-          <PlateSwitch {...control('power')} names={A3630_POWER} x={x(34.8) - 16} y={60} width={32} height={60}>
-            <RealRocker x={x(34.8) - 9} y={67} width={18} height={46} on={on('power')} color="#101012" />
-          </PlateSwitch>
         </ModulePanel>
       </div>
-      <PlateState label="Power" name={A3630_POWER[on('power') ? 1 : 0]} on={on('power')} />
     </>
   );
 };

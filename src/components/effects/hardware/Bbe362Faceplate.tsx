@@ -5,15 +5,16 @@
  * Original drawing: no brand marks, no maker artwork, plain end caps. Not affiliated with BBE Sound.
  *
  * Input is no control of the unit: lemus puts a gain in front of it. It has its own strip under the front.
+ * The unit's Power rocker is not drawn: the effect list has the switch (owner, 29 December 2026).
  * One control per row of thoughts/shared/research/lemus-bbe362-parameter-audit-2026-12-28.md.
  */
 import React from 'react';
 import { ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
-import { RealDefs, RealRocker, RealScrew, RealSurface } from '@components/instruments/hardware/realParts';
+import { RealDefs, RealScrew, RealSurface } from '@components/instruments/hardware/realParts';
 import type { MutableParam } from '@constants/cloudsWarps';
-import { BBE362_FUNCTION, BBE362_PARAMS, BBE362_POWER, type Bbe362ParamKey } from '@engine/lemus/lemusEffects';
+import { BBE362_FUNCTION, BBE362_PARAMS, type Bbe362ParamKey } from '@engine/lemus/lemusEffects';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateLamp, PlateState, PlateSwitch, REACH, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateLamp, PlateSwitch, REACH, plateKnob } from './lemusPlate';
 import { useBbe362Lamps } from './useBbe362Lamps';
 
 /** Units a millimetre */
@@ -93,8 +94,6 @@ const Front: React.FC = () => (
         {/* the Function signs: the button standing out, and pushed in */}
         <path d={`M${279.1 * S} ${17 * S} h${3.6 * S} v${2.6 * S} h${1.2 * S} v1.5 h${-6 * S} v-1.5 h${1.2 * S} z`} />
         <path d={`M${279.1 * S} ${24 * S} h${3.6 * S} v${0.8 * S} h${1.2 * S} v1.5 h${-6 * S} v-1.5 h${1.2 * S} z`} />
-        {/* the arrows of Power */}
-        <path d="M1047 81.5 l6 -3.5 v7 z M1066 81.5 l-6 -3.5 v7 z" />
       </g>
     </g>
     {[113.3, 230.2].map((x) => <PanelLabel key={x} x={x * S} y={21.4 * S} text="Clip" inverse />)}
@@ -111,7 +110,6 @@ const Front: React.FC = () => (
     <PanelLabel x={281.4 * S} y={40.6 * S} text="Function" inverse />
     <PanelLabel x={290 * S} y={20.3 * S} text="Out" inverse />
     <PanelLabel x={288.8 * S} y={26 * S} text="In" inverse />
-    <PanelLabel x={423.6 * S} y={12.2 * S} text="Power" inverse />
     <g fontSize={PANEL_TEXT.label} fill={PRINT} style={{ pointerEvents: 'none' }}>
       <text x={173 * S} y={FRONT + 30} opacity={0.75}>Gain in front of the unit, not on the real panel</text>
       <text x={WIDTH - 24} y={FRONT + 22} textAnchor="end">BBE 362 circuit emulation by the lemus project, AGPL-3.0</text>
@@ -124,7 +122,6 @@ export const Bbe362Faceplate: React.FC<Controls & { effectId: string }> = ({ get
   const control = (key: Bbe362ParamKey) => ({ param: find(key), value: get(key), onSet: (value: number) => set(key, value) });
   const knob = (key: 'lo' | 'process' | 'input') => ({ ...control(key), route: 'bbe362', text: bbe362Text[key] });
   const pushed = get('function') > 0.5;
-  const powered = get('power') > 0.5;
   const size = (pushed ? 5 : 5.4) * S;
   const [bx, by] = [281.4 * S, 30.4 * S];
   return (
@@ -145,21 +142,10 @@ export const Bbe362Faceplate: React.FC<Controls & { effectId: string }> = ({ get
             {pushed && <rect x={bx - size / 2} y={by - size / 2} width={size} height={size} rx={1} fill="#000" opacity={0.35} />}
           </PlateSwitch>
   
-          <PlateSwitch {...control('power')} names={BBE362_POWER} x={423.6 * S - 28} y={13.6 * S} width={56} height={40}>
-            {/* the rocker lies on its side, On to the left */}
-            <g transform={`rotate(90 ${423.6 * S} ${21.6 * S})`}>
-              <RealRocker x={423.6 * S - 14} y={21.6 * S - 19} width={28} height={38} on={powered} color="#2a2b2e" />
-            </g>
-          </PlateSwitch>
-  
           <PlateKnob {...knob('input')} cx={145.8 * S} cy={FRONT + STRIP / 2} radius={12} look={PLAIN} />
           <text x={155 * S} y={FRONT + 30} fontSize={PANEL_TEXT.label} fill={PRINT} fontWeight={500} style={{ pointerEvents: 'none' }}>Input</text>
-          {/* the side the rocker is at is printed bright, the other one dim */}
-          <g opacity={powered ? 1 : 0.35}><PanelLabel x={414.6 * S} y={34 * S} text="On" size="section" inverse /></g>
-          <g opacity={powered ? 0.35 : 1}><PanelLabel x={431 * S} y={34 * S} text="Off" size="section" inverse /></g>
         </ModulePanel>
       </div>
-      <PlateState label="Power" name={BBE362_POWER[powered ? 1 : 0]} on={powered} />
     </>
   );
 };

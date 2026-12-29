@@ -32,16 +32,7 @@ describe('the drawn RAT', () => {
     reached(key, p.def);
   });
 
-  it('the footswitch bypasses and engages, by click and by key, and the panel says which', () => {
-    const { container } = render(<Slot />);
-    expect(control(container, 'on').getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(control(container, 'on'));
-    reached('on', 0);
-    expect(container.querySelector('svg[aria-label$="front panel"]')!.textContent).toContain('Bypassed');
-    fireEvent.keyDown(control(container, 'on'), { key: 'Enter' });
-    reached('on', 1);
-    expect(container.querySelector('svg[aria-label$="front panel"]')!.textContent).not.toContain('BypassedInput');
-  });
+  it('has no footswitch of its own: stored bypassed, the machine still runs', () => rig.heldOn('on'), 60000);
 
   it('two controls moved in turn keep each other', () => {
     const { container } = render(<Slot />);
@@ -66,8 +57,6 @@ describe('the RAT editor', () => {
       fireEvent.doubleClick(getByRole('slider', { name: rig.find(key).label }));
       reached(key, rig.find(key).def);
     }
-    fireEvent.click(container.querySelector('[aria-label="On"]')!);
-    reached('on', 0);
   });
 });
 

@@ -1,5 +1,7 @@
 /**
- * LemusRatFaceplate.tsx - drawn top of the ProCo RAT of 1984: a black pedal, 93 x 104.4 mm, three knobs, a footswitch, no lamp.
+ * LemusRatFaceplate.tsx - drawn top of the ProCo RAT of 1984: a black pedal 93 mm wide, three knobs, no lamp. The pedal is
+ * 104.4 mm long; the drawing ends under the print block, because the footswitch below it (a true bypass) is not drawn: the
+ * effect list has the switch (owner, 29 December 2026).
  * Positions follow the measurement in the lemus project (machines/rat/plugin/PanelData.h, millimetres), here S units a millimetre.
  * Original drawing: the white block holds our own print, no brand marks. Not affiliated with Pro Co Sound.
  *
@@ -10,13 +12,14 @@ import React from 'react';
 import { ModulePanel, PANEL_TEXT, PanelLabel } from '@components/instruments/hardware/eurorack/ModulePanel';
 import { RealDefs, RealSurface } from '@components/instruments/hardware/realParts';
 import type { MutableParam } from '@constants/cloudsWarps';
-import { RAT_ON, RAT_PARAMS, type RatParamKey } from '@engine/lemus/lemusEffects';
+import { RAT_PARAMS, type RatParamKey } from '@engine/lemus/lemusEffects';
 import type { FaceplateProps } from './MutableFaceplates';
-import { PLATE_HOST, PLATE_PRINT, PlateKnob, PlateState, PlateSwitch, plateKnob } from './lemusPlate';
+import { PLATE_HOST, PLATE_PRINT, PlateKnob, plateKnob } from './lemusPlate';
 
 const S = 4.4;
 const WIDTH = 93 * S;
-const TOP = 104.4 * S;
+/** The print block ends at 68.13 mm; the same 6.2 mm of plate under it as beside the name boxes above */
+const TOP = 76.7 * S;
 const STRIP = 66;
 const PRINT = '#c5c6c0';
 const PLATE = '#121110';
@@ -25,14 +28,13 @@ const ARC = 135;
 const SCALE_R = 12.69 * S;
 
 const KNOBS = [['distortion', 19.99, 30.48], ['filter', 46.95, 30.54], ['volume', 73.81, 30.5]] as const;
-const FOOT = { x: 45.7 * S, y: 83.72 * S, r: 8.44 * S };
 const KNURLED = plateKnob(40, SCALE_R);
 const PLAIN = plateKnob();
 
 const find = (key: RatParamKey): MutableParam => RAT_PARAMS.find((p) => p.key === key)!;
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const ratText: Record<Exclude<RatParamKey, 'on'>, (value: number) => string> = {
+export const ratText: Record<RatParamKey, (value: number) => string> = {
   distortion: (v) => v.toFixed(2),
   filter: (v) => v.toFixed(2),
   volume: (v) => v.toFixed(2),
@@ -48,7 +50,7 @@ const Top: React.FC = () => (
     <RealDefs />
     <RealSurface width={WIDTH} height={TOP + STRIP} rx={6} color="#33353a" />
     <RealSurface width={WIDTH} height={TOP} rx={6} color="#1a1919" />
-    <RealSurface x={3.62 * S} y={2.33 * S} width={85.49 * S} height={99.8 * S} rx={2} color={PLATE} />
+    <RealSurface x={3.62 * S} y={2.33 * S} width={85.49 * S} height={TOP - 4.66 * S} rx={2} color={PLATE} />
     <g aria-hidden="true" stroke={PRINT} strokeWidth={0.48 * S} fill="none">
       <rect x={6.73 * S} y={6.17 * S} width={79.79 * S} height={9.93 * S} />
       {[33.19, 59.98].map((x) => <line key={x} x1={x * S} x2={x * S} y1={6.17 * S} y2={16.1 * S} />)}
@@ -80,8 +82,7 @@ const Top: React.FC = () => (
 
 export const LemusRatFaceplate: React.FC<Pick<FaceplateProps<RatParamKey>, 'get' | 'set'>> = ({ get, set }) => {
   const control = (key: RatParamKey) => ({ param: find(key), value: get(key), onSet: (value: number) => set(key, value) });
-  const knob = (key: Exclude<RatParamKey, 'on'>) => ({ ...control(key), route: 'lemusRat', text: ratText[key] });
-  const { x, y, r } = FOOT;
+  const knob = (key: RatParamKey) => ({ ...control(key), route: 'lemusRat', text: ratText[key] });
   return (
     <>
       <div className={PLATE_HOST} {...PLATE_PRINT}>
@@ -89,26 +90,10 @@ export const LemusRatFaceplate: React.FC<Pick<FaceplateProps<RatParamKey>, 'get'
           <Top />
           {KNOBS.map(([key, cx, cy]) => <PlateKnob key={key} {...knob(key)} cx={cx * S} cy={cy * S} radius={9.02 * S} look={KNURLED} />)}
   
-          <PlateSwitch {...control('on')} names={RAT_ON} x={x - r - 4} y={y - r - 4} width={2 * r + 8} height={2 * r + 8} round>
-            {/* nut, groove, bushing and the plunger; a press darkens it */}
-            <circle cx={x + 3} cy={y + 5} r={r * 1.15} fill="url(#rp-shadow)" />
-            <circle cx={x} cy={y} r={r} fill="url(#rp-metal)" />
-            {Array.from({ length: 60 }, (_, i) => (
-              <line key={i} x1={x} x2={x} y1={y - r} y2={y - r * 0.94} stroke="#000" strokeOpacity={0.45} transform={`rotate(${i * 6} ${x} ${y})`} />
-            ))}
-            <circle cx={x} cy={y} r={r * 0.77} fill="#3f3c39" />
-            <circle cx={x} cy={y} r={r * 0.71} fill="url(#rp-metal)" />
-            <circle cx={x} cy={y} r={r * 0.63} fill="#8d8a86" />
-            <circle cx={x} cy={y} r={r * 0.63} fill="url(#rp-sheen)" />
-            <circle cx={x} cy={y} r={r * 0.63} fill="#000" className="opacity-0 group-active:opacity-25" />
-          </PlateSwitch>
-          <PanelLabel x={x + 19 * S} y={y + 4} text={RAT_ON[get('on') > 0.5 ? 1 : 0]} inverse />
-  
           <PlateKnob {...knob('input')} cx={36} cy={TOP + STRIP / 2 - 6} radius={13} look={PLAIN} />
           <PanelLabel x={36} y={TOP + STRIP - 8} text="Input" inverse />
         </ModulePanel>
       </div>
-      <PlateState label="Effect" name={RAT_ON[get('on') > 0.5 ? 1 : 0]} on={get('on') > 0.5} />
     </>
   );
 };

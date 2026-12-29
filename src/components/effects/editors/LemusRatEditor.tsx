@@ -6,8 +6,7 @@
  */
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
-import { Toggle } from '@components/controls/Toggle';
-import { RAT_ON, RAT_PARAMS, type RatParamKey } from '@engine/lemus/lemusEffects';
+import { RAT_PARAMS, type RatParamKey } from '@engine/lemus/lemusEffects';
 import { LemusRatFaceplate, ratText } from '../hardware/LemusRatFaceplate';
 import { LemusCredit } from './LemusCredit';
 import { LemusScope } from './LemusScope';
@@ -16,7 +15,6 @@ import { MODULE_COLOR, useModule } from './useModule';
 
 export const LemusRatEditor: React.FC<VisualEffectEditorProps> = (props) => {
   const m = useModule<RatParamKey>(props, 'lemusRat', RAT_PARAMS, []);
-  const on = m.get('on') > 0.5;
   return (
     <div className="flex flex-col items-center space-y-4 w-full">
       <LemusScope effectId={props.effect.id} />
@@ -25,7 +23,6 @@ export const LemusRatEditor: React.FC<VisualEffectEditorProps> = (props) => {
         {m.plate ? <LemusRatFaceplate get={m.get} set={m.set} /> : (
           <div className="flex flex-wrap items-center justify-center gap-6">
             {(['distortion', 'filter', 'volume', 'input'] as const).map((key) => m.knob(key, ratText[key]))}
-            <Toggle label="On" value={on} onChange={(v) => m.set('on', v ? 1 : 0)} color={MODULE_COLOR} title={`Footswitch: ${RAT_ON[on ? 1 : 0]}`} />
           </div>
         )}
         <div className="flex flex-wrap items-center justify-center gap-4">

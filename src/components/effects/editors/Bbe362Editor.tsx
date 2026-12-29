@@ -51,7 +51,6 @@ export const Bbe362Editor: React.FC<VisualEffectEditorProps> = (props) => {
                 label="Function" value={processing} onChange={(on) => m.set('function', on ? 1 : 0)} color={MODULE_COLOR}
                 title={`Function: ${BBE362_FUNCTION[processing ? 1 : 0]}`}
               />
-              <Toggle label="Power" value={m.get('power') > 0.5} onChange={(on) => m.set('power', on ? 1 : 0)} color={MODULE_COLOR} />
             </div>
             <div className="flex justify-center"><Lamps effectId={props.effect.id} /></div>
           </>
