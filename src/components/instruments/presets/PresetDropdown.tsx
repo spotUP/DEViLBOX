@@ -16,6 +16,7 @@ import { usePresetStore } from '@stores/usePresetStore';
 
 import { AnchoredPopover } from '../../ui/AnchoredPopover';
 import { Button } from '../../ui/Button';
+import { BottomSheet } from '@components/ui/BottomSheet';
 interface PresetDropdownProps {
   synthType: SynthType;
   /**
@@ -30,6 +31,8 @@ interface PresetDropdownProps {
   bank?: PresetBank;
   /** Opens the list over the page: for a header inside a panel that clips. */
   floating?: boolean;
+  /** Phone: a full-width 44 px "Preset" button, and the list as a sheet with finger-high rows. */
+  phone?: boolean;
 }
 
 export const PresetDropdown: React.FC<PresetDropdownProps> = ({
@@ -39,6 +42,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   onChange,
   bank,
   floating = false,
+  phone = false,
 }) => {
   const currentPresetName = bank?.current ?? instrumentName;
   const [isOpen, setIsOpen] = useState(false);
@@ -94,7 +98,8 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
 
   const close = useCallback(() => setIsOpen(false), []);
   // Close dropdown when clicking outside (the floating list closes itself)
-  useClickOutside(dropdownRef, () => { if (!floating) close(); });
+  // The phone's list is a sheet outside this element, with its own way out.
+  useClickOutside(dropdownRef, () => { if (!floating && !phone) close(); });
 
   const toggleOpen = () => {
     if (!isOpen) {
@@ -144,14 +149,14 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
         style={{ paddingLeft: 12 + depth * 12 }}
         data-selected={isSelected}
         onClick={() => applyPreset(preset)}
-        className={`w-full px-3 py-2 text-left transition-colors flex flex-col gap-0.5 ${
+        className={`w-full px-3 py-2 text-left transition-colors flex flex-col gap-0.5 ${phone ? '!items-start justify-center font-normal ' : ''}${
           isSelected
             ? 'bg-accent-primary/15 border-l-2 border-accent-primary'
             : 'hover:bg-dark-bgTertiary border-l-2 border-transparent'
         }`}
       >
         <div className="flex items-center gap-2">
-          <span className={`text-sm font-bold truncate ${isSelected ? 'text-accent-primary' : 'text-text-primary'}`}>
+          <span className={`${phone ? 'text-[13px]' : 'text-sm font-bold'} truncate ${isSelected ? 'text-accent-primary' : 'text-text-primary'}`}>
             {preset.name}
           </span>
           {preset.effects && preset.effects.length > 0 && (
@@ -159,9 +164,10 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
           )}
         </div>
         <div className="flex items-center justify-between text-[10px]">
-          <span className="text-text-muted uppercase font-mono">
+          {/* The phone's sheet has the synth in its title */}
+          {!phone && <span className="text-text-muted uppercase font-mono">
             {preset.synthType}
-          </span>
+          </span>}
           {preset.effects && preset.effects.length > 0 && (
             <span className="text-accent-success/70">+{preset.effects.length} FX</span>
           )}
@@ -186,7 +192,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
               className="w-full pr-3 py-1.5 text-left flex items-center gap-1 border-b border-dark-border bg-dark-bgTertiary hover:bg-dark-bgHover text-[10px] font-mono text-text-secondary"
             >
               {open ? <ChevronDown size={12} className="text-text-muted flex-shrink-0" /> : <ChevronRight size={12} className="text-text-muted flex-shrink-0" />}
-              <span className="truncate">{sub.label}</span>
+              <span className="truncate leading-normal">{sub.label}</span>
               <span className="ml-auto text-text-muted">{countPresets(sub)}</span>
             </Button>
             {open && renderGroup(sub, key, depth + 1)}
@@ -197,6 +203,14 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   );
 
   if (presets.length === 0) {
+    if (phone) {
+      return (
+        <div data-phone-preset="" className="flex flex-1 min-w-0 items-center gap-1.5 h-11 px-2.5 rounded border border-dark-border text-[11px] text-text-muted">
+          <span className="shrink-0">Preset</span>
+          <span className="truncate">None for this synth</span>
+        </div>
+      );
+    }
     return (
       <div className="flex items-center gap-2 h-6 px-3 rounded-lg bg-dark-bgSecondary border border-dark-border opacity-50 cursor-not-allowed text-[10px]" title="No presets available for this synth type">
         <Music size={14} className="text-text-muted" />
@@ -220,6 +234,24 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
       </div>
     </>
   );
+
+  if (phone) {
+    return (
+      <div className="flex flex-1 min-w-0" ref={dropdownRef}>
+        <Button variant="default" size="sm" data-phone-preset="" aria-haspopup="dialog" aria-expanded={isOpen}
+          onClick={toggleOpen} title="Presets of this synth"
+          className="h-11 flex-1 min-w-0 !justify-start gap-1.5 !px-2.5 text-[11px] font-normal"
+        >
+          <span className="text-text-muted shrink-0">Preset</span>
+          <span className="flex-1 min-w-0 truncate text-left text-[13px] text-text-primary">{selectedName || `Choose from ${presets.length}`}</span>
+          <ChevronDown size={14} className="shrink-0 text-text-muted" />
+        </Button>
+        <BottomSheet isOpen={isOpen} onClose={close} title={`${getSynthInfo(synthType).name} presets (${presets.length})`} snapPoints={[0.85]}>
+          <div ref={listRef} data-phone-preset-list="" className="[&_button]:min-h-[44px]">{renderGroup(tree, '', 0)}</div>
+        </BottomSheet>
+      </div>
+    );
+  }
 
   return (
     <div className="relative" ref={dropdownRef}>

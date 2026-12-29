@@ -4,7 +4,7 @@
  * list was not drawn at all. Now a phone shows one section of the present editor per tab, and every section
  * has a tab; a desktop gets nothing of it.
  */
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -79,11 +79,16 @@ describe('which layout the instrument editor takes', () => {
 /** The titles of the cards that are drawn now, read from the page. */
 const drawn = (root: HTMLElement) => [...root.querySelectorAll('[data-section-title]')].filter((t) => !t.closest('[hidden]')).map((t) => t.textContent);
 
+/** The header's panels of a real editor are tabs after its sections (phoneEditorOneView.test.tsx). */
+const headerTabs = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>('[data-phone-tab]')].filter((el) => el.childElementCount > 0).map((el) => el.dataset.phoneTab ?? '');
+
 /** Every section has a tab, and choosing a tab shows the cards of that section and no other card. */
 const walkTabs = (root: HTMLElement): string[] => {
   const sections = collectSections(root);
-  const tabs = within(screen.getByRole('tablist', { name: 'Section' })).getAllByRole('tab');
-  expect(tabs.map((t) => t.textContent)).toEqual(sections.map((s) => s.title));
+  const all = within(screen.getByRole('tablist', { name: 'Section' })).getAllByRole('tab');
+  expect(all.map((t) => t.textContent)).toEqual([...sections.map((s) => s.title), ...headerTabs(root)]);
+  const tabs = all.slice(0, sections.length);
   tabs.forEach((tab, i) => {
     expect(tab.style.minHeight, 'a finger target').toBe('44px');
     fireEvent.click(tab);
@@ -92,13 +97,19 @@ const walkTabs = (root: HTMLElement): string[] => {
   return tabs.map((t) => t.textContent ?? '');
 };
 
-/** An editor with tabs of its own: one tab row, each of its tabs opens, and nothing on any of them is hidden. */
+/** The tabs an editor draws itself, without the phone's own strip above them. */
+const ownTabs = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[role="tab"]')].filter((t) => !t.closest('[data-phone-section-strip]'));
+
+/** An editor with tabs of its own is the page "Sound": each of its tabs opens, the strip repeats none of them, nothing is hidden. */
 const walkOwnTabs = (root: HTMLElement, names: string[]) => {
+  const tab = (name: string) => ownTabs(root).find((t) => t.textContent?.trim() === name)!;
   for (const name of names) {
-    fireEvent.click(within(root).getByRole('tab', { name }));
-    expect(within(root).getByRole('tab', { name }).getAttribute('aria-selected'), name).toBe('true');
-    expect(screen.queryByRole('tablist', { name: 'Section' }), `${name}: no second tab row`).toBeNull();
+    fireEvent.click(tab(name));
+    expect(tab(name).getAttribute('aria-selected'), name).toBe('true');
+    const strip = within(screen.getByRole('tablist', { name: 'Section' })).getAllByRole('tab').map((t) => t.textContent);
+    expect(strip, `${name}: the strip has no section of the editor`).toEqual(['Sound', ...headerTabs(root)]);
     expect(root.querySelector('[data-phone-section]'), `${name}: nothing hidden`).toBeNull();
+    expect(root.hasAttribute('data-phone-extra'), `${name}: the controls are shown`).toBe(false);
   }
 };
 
@@ -162,12 +173,17 @@ describe('one section per tab on a phone', () => {
     await act(async () => { ({ container } = render(<UnifiedInstrumentEditor instrument={instrument} onChange={() => {}} />)); });
     await act(async () => { await vi.dynamicImportSettled(); });
     expect(container.querySelector('.instrument-touch'), 'touch sizes are on').not.toBeNull();
+    // On a phone the editor's own switches, Hardware UI among them, are in the Options sheet.
+    const options = screen.queryByRole('button', { name: 'Options' });
+    if (options) fireEvent.click(options);
     const hardware = screen.queryAllByRole('button', { name: /Hardware UI/, pressed: true })[0];
     if (hardware) {
       expect(container.querySelector('[data-faceplate-frame]'), 'the faceplate is in the fit frame').not.toBeNull();
       expect(screen.getByRole('button', { name: 'Fit width' })).toBeTruthy();
       fireEvent.click(hardware);
     }
+    const closeSheet = screen.queryByRole('dialog', { name: 'Instrument options' });
+    if (closeSheet) fireEvent.keyDown(document, { key: 'Escape' });
     return container.querySelector<HTMLElement>('[data-phone-sections-root]')!;
   };
   const slow = { timeout: 60_000 };
@@ -175,7 +191,12 @@ describe('one section per tab on a phone', () => {
 
   it('Synth: every section of the editor is reachable on a phone', slow, async () => {
     const body = await open('Synth');
-    await screen.findByRole('tablist', { name: 'Section' }, wait);
+    // The strip stands at once with "Sound"; the editor's own sections come when its panels are loaded.
+    await waitFor(() => {
+      const strip = within(screen.getByRole('tablist', { name: 'Section' })).getAllByRole('tab').map((t) => t.textContent);
+      expect(strip).not.toContain('Sound');
+      expect(strip.length).toBeGreaterThan(2);
+    }, wait);
     const names = walkTabs(body);
     expect(names.length).toBeGreaterThan(2);
     expect(names.filter((n) => /^Section \d+$/.test(n)), 'no invented name').toEqual([]);
@@ -197,7 +218,7 @@ describe('one section per tab on a phone', () => {
   it('Surge: every section of the editor is reachable on a phone', slow, async () => {
     const body = await open('Surge');
     await screen.findByRole('tab', { name: 'Filters' }, wait);
-    walkOwnTabs(body, within(body).getAllByRole('tab').map((t) => t.textContent ?? ''));
+    walkOwnTabs(body, ownTabs(body).map((t) => t.textContent?.trim() ?? ''));
     expect(screen.getByRole('status')).toBeTruthy();
   });
 

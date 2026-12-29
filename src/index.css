@@ -3131,3 +3131,7 @@ svg [data-choosable] {
 }
 .effect-page-bare div:has(> [data-fx-view-switch]) { order: -1; width: 100%; }
 .effect-page-bare button:not(:is([data-phone-front] *, .toggle-switch)) { min-height: 44px; }
+
+/* The instrument editor on a phone (mobile/phoneEditorTabs.ts): on the Modulators or Scope tab the editor's own
+   controls, which follow the header's end mark, are away. */
+[data-phone-sections-root][data-phone-extra] [data-phone-header-end] ~ * { display: none !important; }

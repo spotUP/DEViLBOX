@@ -40,10 +40,13 @@ export interface PhoneSection {
 
 const titleOf = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>(TITLE_SELECTOR)].find((el) => el.textContent?.trim());
 
+/** The header's own panels on a phone (macros, scope). They have a tab each; what is in them is no part of the editor. */
+const HEADER_PANEL = '[data-phone-tab]';
+
 /** Tabs of the editor itself (DX7, Surge, DOMSynthPanel). Tabs below a card's title belong to that card only. */
 function hasOwnTabs(root: HTMLElement, cards: HTMLElement[]): boolean {
   return [...root.querySelectorAll('[role="tab"]')].some((tab) => {
-    if (tab.closest('[data-phone-section-strip]')) return false;
+    if (tab.closest(`[data-phone-section-strip], ${HEADER_PANEL}`)) return false;
     const title = cards.filter((card) => card.contains(tab)).map(titleOf)[0];
     return !title || !(title.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
@@ -56,7 +59,7 @@ function hasOwnTabs(root: HTMLElement, cards: HTMLElement[]): boolean {
  * own tabs, or with fewer than two titled cards, has no sections and stays one page.
  */
 export function collectSections(root: HTMLElement): PhoneSection[] {
-  const containers = [...root.querySelectorAll<HTMLElement>(SECTIONS_SELECTOR)].filter((c) => !c.querySelector(SECTIONS_SELECTOR));
+  const containers = [...root.querySelectorAll<HTMLElement>(SECTIONS_SELECTOR)].filter((c) => !c.querySelector(SECTIONS_SELECTOR) && !c.closest(HEADER_PANEL));
   const cards = containers.map((c) => flowItems(c).filter((el) => !el.matches('[role="status"], [role="alert"]')));
   if (hasOwnTabs(root, cards.flat())) return [];
   const sections: PhoneSection[] = [];
