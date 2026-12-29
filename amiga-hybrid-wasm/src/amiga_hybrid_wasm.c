@@ -151,6 +151,11 @@ static uint32_t g_one_product; /* samples of the loops that multiply once for bo
 
 static void begin(uint32_t entry, const uint32_t *a, int an, const uint32_t *d, int dn) {
   int i;
+  /* What read16 looks at: hs_carry and the voices, on the way to a place (skip_mixing) all of the work memory. */
+  if (g_out) {
+    if (g_chase >= LOOK) ah_set_read_range(g_work, g_out - g_work, g_work + HS_CARRY);
+    else ah_set_read_range(g_work + VOICES, (uint32_t)g_tracks * VOICE_SIZE, g_work + HS_CARRY);
+  }
   for (i = 0; i < an; i++) m68k_set_reg((m68k_register_t)(M68K_REG_A0 + i), a[i]);
   for (i = 0; i < dn; i++) m68k_set_reg((m68k_register_t)(M68K_REG_D0 + i), d[i]);
   ah_wr32(STACK_TOP - 4, RETURN_ADDR);
@@ -486,6 +491,7 @@ int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate
   g_block = (int)w16(file + 10);
   g_tracks = file[0x10];
   g_rate = sampleRate;
+  g_out = 0;
   g_loaded = 1;
   const uint32_t size = call(HY_SIZE, SONG, 0, 0, 0, 0);
   if (!g_loaded || !size) return -3;

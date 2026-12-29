@@ -52,6 +52,10 @@ typedef struct {
 void ah_reset(int sampleRate);
 void ah_set_hooks(const AhHooks *hooks);
 
+/* The only addresses whose reads the ram_read16 hook has to see: a range, and one word besides that is never read as half of a
+ * longword. ah_set_hooks makes it all of them. */
+void ah_set_read_range(uint32_t addr, uint32_t len, uint32_t word);
+
 /* Advance the machine by one output sample. `l`/`r` get Paula's stereo mix
  * (ch 0+3 left, 1+2 right, halved); `voices` (NULL or 4 floats) each voice. */
 void ah_step(float *l, float *r, float *voices);
