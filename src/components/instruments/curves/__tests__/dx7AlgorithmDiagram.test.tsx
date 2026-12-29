@@ -1,6 +1,6 @@
 /**
  * The DX7 algorithm diagram is drawn from the OPS ROM walk: every algorithm places all six operators, the arrows run left
- * to right (loops through several operators are the algorithms' own feedback), and the amber boxes are the carriers.
+ * to right (loops through several operators are the algorithms' own feedback), and the boxes in the theme's warning colour are the carriers.
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
@@ -36,11 +36,13 @@ describe('layoutOperators', () => {
 });
 
 describe('Dx7AlgorithmDiagram', () => {
-  it.each([[0], [4], [31]])('algorithm %i: one amber box per carrier', (a) => {
+  it.each([[0], [4], [31]])('algorithm %i: one box in the carrier colour per carrier', (a) => {
     const { container } = render(<Dx7AlgorithmDiagram algorithm={a} feedback={3} />);
     const rects = Array.from(container.querySelectorAll('rect'));
     expect(rects).toHaveLength(6);
-    expect(rects.filter((r) => r.getAttribute('fill') === '#f59e0b')).toHaveLength(dx7Algorithm(a).carriers.length);
+    const filled = (colour: string) => rects.filter((r) => r.getAttribute('fill') === colour);
+    expect(filled('var(--color-warning)')).toHaveLength(dx7Algorithm(a).carriers.length);
+    expect(filled('var(--color-accent)')).toHaveLength(6 - dx7Algorithm(a).carriers.length);
   });
   it('draws the feedback arc only with feedback > 0', () => {
     const arcs = (fb: number) => { const { container } = render(<Dx7AlgorithmDiagram algorithm={0} feedback={fb} />); const n = container.querySelectorAll('path[stroke-dasharray]').length; cleanup(); return n; };
