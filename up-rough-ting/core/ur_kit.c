@@ -23,6 +23,7 @@ enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_
 #define VOICE_PATCH 140u  /* hv_patch: the voice's own copy of its patch */
 #define VOICE_BEND 136u   /* hv_bend: added to the pitch, 1/64 semitones; a kit has no song ticks, so it stays until it is written */
 #define VOICE_WIDTH 92u   /* hv_width: the core lets it run down in a voice that is off */
+#define VOICE_GLIDE 78u   /* hv_glidefrom and hv_glidenow, words in 1/64 semitones above the note; hv_glide, a long, at 84: ENV_FULL down to 0 */
 #define VOICE_LEVEL 48u   /* hv_amp: the level of the envelope, a long, and its stage, a word */
 #define VOICE_POS 20u     /* hv_pos, hv_frac, hv_step, hv_end, hv_loop, hv_pitch: longs */
 #define SOFT 128          /* samples in which a loop goes when it is cut, 4.5 ms, */
@@ -564,6 +565,24 @@ static int takes(const ur_kit *k, const ur_kit_voice *v, int mode, int note) {
 
 void ur_key_on(ur_kit *k, int pad, int note, int velocity) { start_at(k, pad, note, velocity, -1); }
 
+/* Pitch of the patch a synth voice plays now, 1/64 semitones. */
+static int patch_pitch(const ur_kit *k, int v) {
+  const ur_u8 *patch = k->ram + record_of(k, v) + VOICE_PATCH;
+  return (signed char)patch[P_TRANSPOSE] * 64 + (signed char)patch[P_FINE];
+}
+
+/* A synth voice went on to another key without a new note: from where it was it glides, as hy_note_on does it, in the Glide Time of its
+ * preset. The key is in the patch here, so the way is what the patch moved. */
+static void glide_from(ur_kit *k, int v, int before) {
+  const ur_u32 at = record_of(k, v);
+  const int moved = before - patch_pitch(k, v), now = (short)(k->ram[at + VOICE_GLIDE + 2] << 8 | k->ram[at + VOICE_GLIDE + 3]);
+  const int from = limit(now + moved, -96 * 64, 96 * 64);
+  if (!moved || !preset_of(k, k->voice + v)[S_GLIDE]) return;
+  w16(k, at + VOICE_GLIDE, (ur_u32)from);
+  w16(k, at + VOICE_GLIDE + 2, (ur_u32)from);
+  w32(k, at + VOICE_GLIDE + 6, 255u * 0x808080u);
+}
+
 /* own: the voice that starts anew, -1 = look for one */
 static void start_at(ur_kit *k, int pad, int note, int velocity, int own) {
   const int *p;
@@ -615,8 +634,10 @@ static void start_at(ur_kit *k, int pad, int note, int velocity, int own) {
     if (k->live.state && !voice->silent) { voice->song = k->song; voice->age = ++k->notes; } /* played over the live loop */
     voice->root = k->root;
     voice->keys = k->keys;
-    voice->note = note; /* shortcut: legato on a synth steps to the new key without the glide of its preset; hy_core.s needs a note on that keeps the envelopes for that */
+    voice->note = note;
+    i = voice->key ? patch_pitch(k, v) : 0;
     refresh(k, v);
+    if (mode == UR_PLAY_LEGATO && voice->key) glide_from(k, v, i);
     return;
   }
   if (v == UR_VOICES) for (v = 0; v < UR_VOICES && sounds_on(k, v); v++) {}

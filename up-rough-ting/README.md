@@ -88,7 +88,7 @@ heard over it. It keeps its length when the tempo changes or the song stops. `UR
 a bar of four from 53 BPM on; build with `-DUR_LIVE_FRAMES=65536` for 256 KB and 105 BPM. A longer bar is halved until it fits.
 
 Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
-place; Loop: a press turns the pad on or off while its place runs on, a press at another key plays on at that key; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
+place, and a synth pad glides to it in the Glide Time of its preset (0 = at once); Loop: a press turns the pad on or off while its place runs on, a press at another key plays on at that key; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
 group that have it on. A Loop under a One-shot is only muted: it runs on unheard and is back at the first half beat after the One-shot has ended. Voices: 12, then the oldest one is taken.
 
 Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
