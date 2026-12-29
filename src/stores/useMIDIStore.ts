@@ -10,6 +10,7 @@ import { persist } from 'zustand/middleware';
 import type { MIDIDeviceInfo, CCMapping, TB303Parameter, KnobBankMode, MappableParameter, GridMappableParameter, GridMIDIMapping } from '../midi/types';
 import { getMIDIManager } from '../midi/MIDIManager';
 import { getCCMapManager } from '../midi/CCMapManager';
+import { isLearnedController } from '../midi/learnedKnobs';
 import { getButtonMapManager } from '../midi/ButtonMapManager';
 import { midiToTrackerNote } from '../midi/types';
 import { deriveLiveNoteFlags } from '../midi/liveNoteFlags';
@@ -713,6 +714,9 @@ export const useMIDIStore = create<MIDIStore>()(
                 if (deviceId !== 'maschine-hid' && getDJControllerMapper().hasActivePreset() && ((message.cc >= 1 && message.cc <= 25) || (message.cc >= 28 && message.cc <= 52))) {
                   return;
                 }
+
+                // A learned controller belongs to its knob (CCMapManager), not to the knob bank as well
+                if (!isDJContext() && isLearnedController(message.cc, message.channel)) return;
 
                 // Handle Mod Wheel (CC 1) -> Y-axis on MPK Mini joystick
                 if (message.cc === 1) {

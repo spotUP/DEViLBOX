@@ -26,7 +26,7 @@ import {
   ORGANYA_NKS_PARAMETERS, OPENMPT_NKS_PARAMETERS,
   KLYSTRACK_NKS_PARAMETERS,
 } from './remainingParameterMaps';
-import { STANDALONE_PAGES, V2_SPEECH_VOICE_PAGE } from './standalonePages';
+import { HYBRID_PAGES, HYBRID_PAGE_NAMES, STANDALONE_PAGES, V2_SPEECH_VOICE_PAGE } from './standalonePages';
 import { WOBBLE_SYNC_STEPS } from '@/lib/automation/laneSteps';
 
 // ============================================================================
@@ -1829,7 +1829,8 @@ const C64SID_VOICE_PARAMETERS: NKSParameter[] = [...FURNACE_C64_NKS_PARAMETERS, 
  * The knob page of an instrument, for every function here and in knobBanks that takes a synth type. A C64SID instrument
  * sounds on the Furnace SID only with a `furnace` block (InstrumentFactory); without one it has no filter to turn.
  */
-export function knobPageOf({ synthType, furnace, v2Speech }: Pick<InstrumentConfig, 'synthType' | 'furnace' | 'v2Speech'>): SynthType {
+export function knobPageOf({ synthType, furnace, v2Speech, amigaHybrid }: Pick<InstrumentConfig, 'synthType' | 'furnace' | 'v2Speech' | 'amigaHybrid'>): SynthType {
+  if (synthType === 'AmigaHybridSynth' && amigaHybrid) return HYBRID_PAGE_NAMES[amigaHybrid.kind] as SynthType;
   if (synthType === 'V2Speech' && v2Speech?.engine === 'ronan') return V2SPEECH_VOICE_PAGE;
   return synthType === 'C64SID' && furnace ? C64SID_VOICE_PAGE : synthType;
 }
@@ -1840,7 +1841,7 @@ export function knobPageOf({ synthType, furnace, v2Speech }: Pick<InstrumentConf
 export function getNKSParametersForSynth(synthType: SynthType): NKSParameter[] {
   if (synthType === C64SID_VOICE_PAGE) return C64SID_VOICE_PARAMETERS;
   if (synthType === V2SPEECH_VOICE_PAGE) return V2_SPEECH_VOICE_PAGE;
-  return SYNTH_PARAMETER_MAPS[synthType] || GENERIC_NKS_PARAMETERS;
+  return HYBRID_PAGES[synthType] ?? (SYNTH_PARAMETER_MAPS[synthType] || GENERIC_NKS_PARAMETERS);
 }
 
 // ============================================================================
@@ -2375,6 +2376,11 @@ export function getNKS2Profile(synthType: SynthType): NKS2SynthProfile {
 export function getPerformanceParams(synthType: SynthType): NKS2Parameter[] {
   const profile = getNKS2Profile(synthType);
   return profile.navigation.performance.flatMap(s => s.parameters).slice(0, 16);
+}
+
+/** Every knob of a synth in page order; the first 16 are the performance parameters. */
+export function getAllKnobParams(synthType: SynthType): NKS2Parameter[] {
+  return buildNKSPages(getNKSParametersForSynth(synthType)).flatMap((p) => p.parameters.map(toNKS2Parameter));
 }
 
 /**

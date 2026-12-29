@@ -668,7 +668,7 @@ export function getKnobBankForSynth(synthType: SynthType): KnobBankMode | null {
 // Falls back to legacy KNOB_BANKS for synths with hardcoded banks.
 // ============================================================================
 
-import { getKnob8Params, getPerformanceParams, getNKS2Profile } from './performance/synthParameterMaps';
+import { getAllKnobParams, getKnob8Params, getNKS2Profile } from './performance/synthParameterMaps';
 
 /** CC numbers for the 8 knobs on Akai MPK Mini MK3 (CC 70-77) */
 const KNOB_CC_START = 70;
@@ -738,7 +738,7 @@ function getMultiPageBank(legacyBank: KnobBankMode): { pages: KnobAssignment[][]
 
 /**
  * Get knob assignments for a specific page of an NKS2 profile.
- * page 0 = params [0..7], page 1 = params [8..15].
+ * page 0 = params [0..7], page 1 = params [8..15], and so on to the last knob.
  * Falls back to legacy KNOB_BANKS (1 page only) or Mixer as last resort.
  * Multi-page synths (303, Klystrack, DX7) have dedicated page arrays.
  */
@@ -755,8 +755,8 @@ export function getKnobAssignmentsForPage(synthType: SynthType, page: number): K
     return page === 0 ? KNOB_BANKS[legacyBank] : [];
   }
 
-  // NKS2: get all performance params (up to 16), slice into 8-knob pages
-  const allParams = getPerformanceParams(synthType);
+  // NKS2: every knob of the synth, in 8-knob pages
+  const allParams = getAllKnobParams(synthType);
   if (allParams.length === 0) {
     return page === 0 ? KNOB_BANKS['MasterFX'] : [];
   }
@@ -772,7 +772,7 @@ export function getKnobAssignmentsForPage(synthType: SynthType, page: number): K
 
 /**
  * Get total page count for a synth's NKS2 profile.
- * Legacy synths = 1 page (except multi-page banks). NKS2 synths = ceil(performanceParams / 8).
+ * Legacy synths = 1 page (except multi-page banks). NKS2 synths = ceil(knobs / 8).
  */
 export function getKnobPageCount(synthType: SynthType): number {
   const legacyBank = getKnobBankForSynth(synthType);
@@ -781,7 +781,7 @@ export function getKnobPageCount(synthType: SynthType): number {
     return multi ? multi.pages.length : 1;
   }
 
-  const allParams = getPerformanceParams(synthType);
+  const allParams = getAllKnobParams(synthType);
   if (allParams.length === 0) return 1; // Mixer fallback = 1 page
   return Math.ceil(allParams.length / 8);
 }
