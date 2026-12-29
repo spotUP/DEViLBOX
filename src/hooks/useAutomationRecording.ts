@@ -1,8 +1,8 @@
 /**
  * useAutomationRecording - Wires ManualOverrideManager to automation store for knob recording
  *
- * When record mode is active and playback is running, knob movements are captured
- * as automation points at the current playback position.
+ * While automation Record or the pattern's REC is on and playback is running, knob movements are captured
+ * as automation points at the current playback position (owner, 2026-12-29: "REC writes both").
  */
 
 import { useEffect } from 'react';
@@ -10,6 +10,7 @@ import { useAutomationStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useTrackerStore } from '@stores';
 import { getManualOverrideManager } from '@/engine/ManualOverrideManager';
+import { useEditorStore } from '@stores/useEditorStore';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { startHybridLanes } from '@/lib/automation/hybridLanes';
@@ -87,10 +88,12 @@ function closeRecordingPass(): void {
  * Mount this once at the app level (e.g., in the main tracker component).
  */
 export function useAutomationRecording(): void {
-  const recordMode = useAutomationStore((s) => s.recordMode);
+  const automationRecord = useAutomationStore((s) => s.recordMode);
+  const patternRecord = useEditorStore((s) => s.recordMode);
+  const recording = automationRecord || patternRecord;
 
   useEffect(() => {
-    if (!recordMode) {
+    if (!recording) {
       // Clear callback when recording is off
       getManualOverrideManager().setRecordCallback(null);
       return;
@@ -125,7 +128,7 @@ export function useAutomationRecording(): void {
     return () => {
       getManualOverrideManager().setRecordCallback(null);
     };
-  }, [recordMode]);
+  }, [recording]);
 
   // The lanes of an Amiga Hybrid song are drawn from its cells and written into them.
   useEffect(() => startHybridLanes(), []);
@@ -147,7 +150,7 @@ export function useAutomationRecording(): void {
   // lane. Lane playback writes the store only on stop / seek, under
   // masterFxLaneFlush, so its own values are never recorded back.
   useEffect(() => {
-    if (!recordMode) return;
+    if (!recording) return;
     const touched = new Set<string>();
     const unsubFx = useAudioStore.subscribe((state, prevState) => {
       if (state.masterEffects === prevState.masterEffects || masterFxLaneFlush.active) return;
@@ -156,7 +159,10 @@ export function useAutomationRecording(): void {
       const { patterns, currentPatternIndex } = useTrackerStore.getState();
       const pattern = patterns[currentPatternIndex];
       if (!pattern) return;
-      for (const { param, value } of masterFxChanges(prevState.masterEffects, state.masterEffects)) {
+      const moves = masterFxChanges(prevState.masterEffects, state.masterEffects);
+      // REC stays on while the user edits, so a preset picked on an effect card is no knob move. Automation Record draws it.
+      if (moves.length > MAX_KNOBS_AT_ONCE && !useAutomationStore.getState().recordMode) return;
+      for (const { param, value } of moves) {
         recordTouch(pattern.id, -1, param, transport.currentRow, value);
         touched.add(`${pattern.id}|-1|${param}`);
       }
@@ -181,5 +187,5 @@ export function useAutomationRecording(): void {
       if (prevState.isPlaying && !state.isPlaying) endPass();
     });
     return () => { unsubFx(); unsubTransport(); pad.stop(); endPass(); };
-  }, [recordMode]);
+  }, [recording]);
 }
