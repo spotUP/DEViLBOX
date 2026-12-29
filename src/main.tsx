@@ -191,10 +191,6 @@ if (import.meta.env.DEV) {
   import('./debug/soakActions').then(m => m.installSoakHooks()).catch(() => {});
 }
 
-// Register service worker for caching (samples, app shell, WAM plugins).
+// Register service worker for caching (samples, app shell).
 // Production only: development unregisters any earlier worker instead.
-setupServiceWorker(import.meta.env.DEV, () => {
-  // Prefetch all WAM synth/FX plugins in background so they're cached
-  // and load instantly when needed (also enables offline use)
-  import('./engine/wam/WAMPrefetch').then(m => m.prefetchWAMPlugins()).catch(() => {});
-});
+setupServiceWorker(import.meta.env.DEV);

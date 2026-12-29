@@ -19,12 +19,11 @@ describe('removeServiceWorker (development)', () => {
       { keys: async () => names, delete: async (n) => { deleted.push(n); return true; } },
     );
     expect(unregistered).toBe(2);
-    expect(deleted.sort()).toEqual(['app-shell-v0', 'app-shell-v1']);
+    expect(deleted.sort()).toEqual(['app-shell-v0', 'app-shell-v1', 'wam-plugins-v1']);
   });
 
   it('keeps caches app code reads directly', () => {
     expect(isWorkerOnlyCache('sample-packs-v1')).toBe(false);
-    expect(isWorkerOnlyCache('wam-plugins-v1')).toBe(false);
     expect(isWorkerOnlyCache('instrument-classifier-ced-v1')).toBe(false);
   });
 });
@@ -62,7 +61,13 @@ function loadWorker(cacheNames: string[], network: () => Promise<Response>) {
       respondWith: (p: Promise<Response>) => { p.then(() => done()); },
     });
   });
-  return { activate, get, stored, deleted };
+  /** Whether the worker answers a request to another server itself, instead of leaving it to the browser. */
+  const takesOver = (url: string): boolean => {
+    let taken = false;
+    listeners.get('fetch')!({ request: { url, method: 'GET', headers: new Headers() }, respondWith: () => { taken = true; } });
+    return taken;
+  };
+  return { activate, get, stored, deleted, takesOver };
 }
 
 describe('the service worker caches', () => {
@@ -72,7 +77,12 @@ describe('the service worker caches', () => {
       async () => new Response('x'),
     );
     await sw.activate();
-    expect(sw.deleted).toEqual(['app-shell-v0']);
+    expect(sw.deleted).toEqual(['app-shell-v0', 'wam-plugins-v1']);
+  });
+
+  it('keeps no copies of plugins from other servers', () => {
+    const sw = loadWorker([], async () => new Response('x'));
+    expect(sw.takesOver('https://mainline.i3s.unice.fr/wam2/packages/BigMuff/index.js')).toBe(false);
   });
 
   it('does not store a partial (206) response', async () => {
