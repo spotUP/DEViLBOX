@@ -86,6 +86,8 @@ export interface SynthEffectDeps {
   noteVolumeIsVelocity(instrumentId: number): boolean;
   /** Set volume on a channel's gain node (0-1 linear) */
   setChannelGain(channelIndex: number, gain: number, time: number): void;
+  /** A volume slide or note cut moved the channel's volume (0-64): a later note without an instrument number starts there. */
+  channelVolumeSlid?(channelIndex: number, volume: number): void;
   /** Set panning on a channel (0=full left, 128=center, 255=full right) */
   setChannelPan(channelIndex: number, pan: number): void;
   /** Get the last triggered frequency for a channel from ToneEngine */
@@ -282,11 +284,12 @@ export class SynthEffectProcessor {
         this.sendFrequency(ch, state, state.currentFrequency, time);
       }
 
-      // FT2: a note with an instrument starts at the instrument's default volume; a note
-      // without one keeps the channel's volume.
-      if (hasNote && cell.instrument) {
+      // An instrument number sets the channel to that instrument's default volume, also on a row without a note
+      // (rowVolume.ts); a note without one keeps the channel's volume.
+      if (cell.instrument && (!cell.note || hasNote)) {
         state.baseVolume = this.deps.getInstrumentDefaultVolume(cell.instrument);
         state.currentVolume = state.baseVolume;
+        if (!hasNote) this.sendVolume(ch, state, state.currentVolume, time);
       }
 
       // Volume column: an XM byte (0x10-0x50) in classic mode, a raw 0-64 level in native-replayer
@@ -426,18 +429,18 @@ export class SynthEffectProcessor {
           case EFX_FINE_VOLUME_UP:
             state.currentVolume = Math.min(64, state.currentVolume + subParam);
             state.baseVolume = state.currentVolume;
-            this.sendVolume(ch, state, state.currentVolume, time);
+            this.slideVolume(ch, state, time);
             break;
           case EFX_FINE_VOLUME_DOWN:
             state.currentVolume = Math.max(0, state.currentVolume - subParam);
             state.baseVolume = state.currentVolume;
-            this.sendVolume(ch, state, state.currentVolume, time);
+            this.slideVolume(ch, state, time);
             break;
           case EFX_NOTE_CUT:
             // EC0 fires immediately on tick 0 (FT2 behavior)
             if (subParam === 0) {
               state.currentVolume = 0;
-              this.sendVolume(ch, state, 0, time);
+              this.slideVolume(ch, state, time);
             }
             break;
         }
@@ -489,7 +492,7 @@ export class SynthEffectProcessor {
           const subParam = state.effectParam & 0x0F;
           if (subCmd === EFX_NOTE_CUT && tick === subParam) {
             state.currentVolume = 0;
-            this.sendVolume(ch, state, 0, time);
+            this.slideVolume(ch, state, time);
           }
           if (subCmd === EFX_NOTE_RETRIGGER && state.retriggerInterval > 0) {
             state.retriggerCounter--;
@@ -644,10 +647,16 @@ export class SynthEffectProcessor {
     this.deps.setChannelGain(ch, gain, time);
   }
 
+  /** state.currentVolume moved without a level in the cell: tell the synth and the replayer's channel. */
+  private slideVolume(ch: number, state: EffectChannelState, time: number): void {
+    this.sendVolume(ch, state, state.currentVolume, time);
+    this.deps.channelVolumeSlid?.(ch, state.currentVolume);
+  }
+
   private processVolSlide(ch: number, state: EffectChannelState, time: number): void {
     state.currentVolume += state.volSlideSpeed;
     state.currentVolume = Math.max(0, Math.min(64, state.currentVolume));
-    this.sendVolume(ch, state, state.currentVolume, time);
+    this.slideVolume(ch, state, time);
   }
 }
 

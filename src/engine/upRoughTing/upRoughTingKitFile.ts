@@ -10,6 +10,7 @@ import { liveTrackerSong } from '@/lib/song/liveSong';
 import { timeOrderPositions } from '@/lib/tracker/orderWalk';
 import { isPitchedNote, noteValueToMidi } from '@/lib/tracker/noteValue';
 import { decodeVolumeColumn } from '@/lib/tracker/volumeColumn';
+import { rowChannelVolume, rowWrittenVolume } from '@engine/replayer/rowVolume';
 import { songBeatBpm } from '@engine/songClock';
 import { td3StepFlags } from '@engine/td3Step';
 import { useAudioStore } from '@stores/useAudioStore';
@@ -53,17 +54,39 @@ const noteNumber = (note: number): number => {
   return 1 + Math.min(127, Math.max(0, noteValueToMidi(note) ?? 0));
 };
 
-const columnNumber = (volume: number | undefined): number => {
-  const level = decodeVolumeColumn(volume, useFormatStore.getState().editorMode);
-  return level !== null ? 1 + Math.round(level * 64) : volume ? KIT_COLUMN_EFFECT : 0;
-};
+const columnNumber = (volume: number | undefined): number =>
+  (volume && decodeVolumeColumn(volume, useFormatStore.getState().editorMode) === null ? KIT_COLUMN_EFFECT : 0);
 
-function cellNumbers(cell: TrackerCell | undefined, instrument: TingKitProject['instrument']): number[] {
+/**
+ * The volume each cell of a channel writes for the notes from it on, 1 + 0 to 64, or 0. The kit writer reads volumes
+ * on note rows only, so a volume written on a row without a note goes to the next note without an instrument number,
+ * as the replayer plays it (rowVolume.ts). Two passes: the song loops, and the volume with it.
+ */
+function noteVolumes(rows: readonly TingKitRow[], channel: number, instrumentVolume: number): number[] {
+  const { editorMode } = useFormatStore.getState(), made = rows.map(() => 0);
+  let carried: number | null = null, tied = false;
+  for (const looped of [false, true]) rows.forEach(({ cells }, i) => {
+    const cell = cells[channel];
+    const flags = td3StepFlags(cell?.flag1, cell?.flag2, cell?.flag3, cell?.flag4), held = tied;
+    tied = flags.tie;
+    if (!cell || flags.mute) return;
+    if (held || !isPitchedNote(cell.note)) {
+      carried = rowChannelVolume(isPitchedNote(cell.note) ? { ...cell, instrument: 0 } : cell, instrumentVolume, editorMode) ?? carried;
+      return;
+    }
+    const written = rowWrittenVolume(cell, editorMode) ?? (cell.instrument ? null : carried);
+    if (looped && written !== null) made[i] = 1 + written;
+    carried = null;
+  });
+  return made;
+}
+
+function cellNumbers(cell: TrackerCell | undefined, volume: number, instrument: TingKitProject['instrument']): number[] {
   if (!cell) return new Array<number>(21).fill(0);
   const { accent, slide, mute, hammer, tie } = td3StepFlags(cell.flag1, cell.flag2, cell.flag3, cell.flag4);
   return [
     noteNumber(cell.note ?? 0), instrument(cell.instrument ?? 0), (mute ? 1 : 0) | (accent || slide || hammer || tie ? 2 : 0) | (tie ? 4 : 0),
-    cell.probability ?? 0, columnNumber(cell.volume),
+    cell.probability ?? 0, volume || columnNumber(cell.volume),
     // The old way to write the first effect, read as TrackerReplayer.processHybridRow does
     cell.effTyp ?? (cell.effect ? parseInt(cell.effect[0], 16) : 0), cell.eff ?? (cell.effect ? parseInt(cell.effect.substring(1), 16) : 0),
     cell.effTyp2 ?? 0, cell.eff2 ?? 0, cell.effTyp3 ?? 0, cell.eff3 ?? 0, cell.effTyp4 ?? 0, cell.eff4 ?? 0, cell.effTyp5 ?? 0, cell.eff5 ?? 0,
@@ -74,12 +97,13 @@ function cellNumbers(cell: TrackerCell | undefined, instrument: TingKitProject['
 export async function writeTingKit(p: TingKitProject): Promise<TingKitFile> {
   const m = await getUpRoughTingWasm();
   const pcm = p.sounds.map((s) => base64ToBytes(s.pcm));
+  const volumes = p.muted.map((_, c) => noteVolumes(p.rows, c, p.volume));
   const numbers = Int32Array.from([
     p.controls.length, p.sounds.length, p.muted.length, p.rows.length, p.endTick, p.beatTicks, p.volume, p.tempo, p.tempos, p.swing ? 1 : 0, p.loopsInside ? 1 : 0,
     ...p.controls.flat(),
     ...p.sounds.flatMap((s, i) => [s.number, s.rate, s.channels, Math.floor(pcm[i].length / 2 / s.channels)]),
     ...p.muted.map(Number),
-  ].concat(...p.rows.map((r) => [r.tick, r.first ? 1 : 0, ...p.muted.flatMap((_, c) => cellNumbers(r.cells[c], p.instrument))])));
+  ].concat(...p.rows.map((r, i) => [r.tick, r.first ? 1 : 0, ...p.muted.flatMap((_, c) => cellNumbers(r.cells[c], volumes[c][i], p.instrument))])));
   const project = m._malloc(numbers.byteLength), samples = m._malloc(pcm.reduce((n, b) => n + b.length, 1));
   let file = 0;
   try {
