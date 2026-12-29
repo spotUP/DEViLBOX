@@ -468,7 +468,7 @@ const ToolsPlate: React.FC<{ width: number; repeat: boolean; onRepeat: (on: bool
   const fills = chop.problem ?? `Fills ${tingPadName(chop.pads[0])} to ${tingPadName(chop.pads[parts - 1])}`;
   return (
     <Plate width={width} height={120} title="Pad tools">
-      <KeyCap x={10} y={30} width={92} height={26} text="Note Repeat" label="Note repeat: a held pad repeats at the Timing, in time with the song" on={repeat} onPress={() => onRepeat(!repeat)} />
+      <KeyCap x={10} y={30} width={92} height={26} text="Note Repeat" label="Note repeat: a held pad repeats at the Timing, in time with the song. Press a pad with Shift: it repeats until the next press. With Keys on the keys that are down sound in turn, in the order they were pressed" on={repeat} onPress={() => onRepeat(!repeat)} />
       <Dial id={REPEAT_TIMING} cx={130} cy={42} r={10} />
       <KeyCap x={second} y={30} width={96} height={26} text="Bounce to Pad" label={`Bounce ${name} to a pad: its sound with the main effects and their tails becomes a new sample on an empty pad, which plays it dry. ${lands}`} onPress={() => onBounce?.()} />
       <KeyCap x={10} y={75} width={92} height={26} text="Chop to Pads" label={`Chop ${name} in ${parts} equal parts onto the pads after it. ${fills}`} onPress={() => onChop?.(parts)} />
@@ -667,6 +667,8 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
   const litPads = TING_KEY_PLACES.flatMap((place, front) => ((sounding[group] ?? 0) >> place & 1 ? [front] : []));
   const [repeat, setRepeat] = useState(false);
   const repeatPad = useTingRepeat(onPad, repeat, desk.get(REPEAT_TIMING));
+  // Keys on: the keys that are held on the drawn keyboard sound in turn. The Keys plate has no pressure to give
+  const repeatKey = useTingRepeat((key, down) => onNote(key, down), repeat && keys.on, desk.get(REPEAT_TIMING), { arpeggio: true });
   const pads: PadsProps = {
     sounding, waiting, onTapPads, onChoosePad, onSoundList,
     onPad: repeatPad, // also with Keys on: here only the keyboard, MIDI and the computer keys play the Keys pad
@@ -695,7 +697,7 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
             <EffectPlate width={W} />
             {wide ? (
               <div className="flex flex-wrap gap-2">
-                <KeysPlate width={W - 500 - 300 - 270 - 24} onKeys={onKeys} onNote={onNote} />
+                <KeysPlate width={W - 500 - 300 - 270 - 24} onKeys={onKeys} onNote={repeatKey} />
                 <PunchPlate width={500} onPunch={onPunch} />
                 <LivePlate width={300} live={live} />
                 <ToolsPlate width={270} repeat={repeat} onRepeat={setRepeat} onChop={onChop} onBounce={onBounce} />
@@ -703,7 +705,7 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
-                  <KeysPlate width={W - 300 - 8} onKeys={onKeys} onNote={onNote} />
+                  <KeysPlate width={W - 300 - 8} onKeys={onKeys} onNote={repeatKey} />
                   <ToolsPlate width={300} repeat={repeat} onRepeat={setRepeat} onChop={onChop} onBounce={onBounce} />
                 </div>
                 <div className="flex flex-wrap gap-2">

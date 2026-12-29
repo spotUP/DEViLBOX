@@ -82,6 +82,8 @@ const TEMPO = UP_ROUGH_TING_PARAMS.master.find((p) => p.key === 'tempo')!;
 const isTempo = ([block, key]: Control): boolean => block === 'master' && key === 'tempo';
 
 const FILES = '.zip,.json,.wav,.pak';
+/** `playPad`: from here on the front pads of Keys. The slots of the desktop view (`hold`) start at DESK_PADS. */
+const KEY_IDS = 48, DESK_PADS = 100, DESK_KEYS = 200;
 /** Who plays the pads of Hear: no channel of the song and not the hand, so neither ends the other's note. */
 const HEAR_CHANNEL = -1;
 const PLOT_HUES = ['cyan', 'violet'] as const;
@@ -309,38 +311,48 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const onLive = (state: 0 | 1 | 2): void => { synthOf()?.live(state); watch(); };
   const onLiveWindow = (window: { size?: number; start?: number }): void => { synthOf()?.liveWindow(window); setLive((now) => ({ ...now, ...window })); };
 
-  const onPad: TingPlayPad = (front, down, pressure) => {
-    if (!down) punch.hold(front, false); // nothing when it holds none; a pad that began a note ends that note below
-    if (punching && down) {
+  /**
+   * `id`: a pad of the kit, or with Keys on KEY_IDS + the front pad: the twelve pads are then the scale of the Keys pad, so no pad is
+   * chosen and the note is the key that sounds. A repeat names its own pad, so the group can change under it.
+   */
+  const playPad: TingPlayPad = (id, down, pressure) => {
+    if (!down) {
+      const key = held.current.get(id);
+      if (key === undefined) return;
+      held.current.delete(id);
+      note(key, false);
+      setLit((now) => now.filter((p) => p !== id));
+      return;
+    }
+    const key = id >= KEY_IDS ? tingScaleNote(keys, TING_KEY_PLACES[id - KEY_IDS]) : UP_ROUGH_TING_FIRST_NOTE + id;
+    held.current.set(id, key);
+    note(key, true, false, pressure);
+    setLit((now) => [...now, id]);
+  };
+  /** Note Repeat of the box view. A pad that punches an effect in never comes here. Fine stands where the box has Shift. */
+  const repeatPad = useTingRepeat(playPad, repeat, timing, { latch: fine, arpeggio: keys.on });
+  const idOf = (front: number): number => (keys.on ? KEY_IDS + front : group * TING_GROUP_PADS + TING_KEY_PLACES[front]);
+  /** What each front pad began: the group or Keys can change before it is let go. */
+  const fronts = useRef(new Map<number, number>());
+  const onPad = (front: number, down: boolean): void => {
+    if (!down) {
+      punch.hold(front, false); // nothing when it holds none
+      const id = fronts.current.get(front);
+      fronts.current.delete(front);
+      if (id !== undefined) repeatPad(id, false);
+      return;
+    }
+    if (punching) {
       if (front < UP_ROUGH_TING_PUNCHES.length) punch.hold(front, true);
       return;
     }
-    if (down && keys.on) {
-      // Keys: the twelve pads are the scale of the Keys pad, so no pad is chosen and the note is the key that sounds
-      const key = tingScaleNote(keys, TING_KEY_PLACES[front]);
-      held.current.set(front, key);
-      note(key, true, false, pressure);
-      setLit((now) => [...now, front]);
-      return;
-    }
-    if (down) {
-      const next = group * TING_GROUP_PADS + TING_KEY_PLACES[front];
-      choosePad(instrumentId, next);
-      held.current.set(front, UP_ROUGH_TING_FIRST_NOTE + next);
-      note(UP_ROUGH_TING_FIRST_NOTE + next, true, false, pressure);
-      setLit((now) => [...now, front]);
-      return;
-    }
-    const key = held.current.get(front);
-    if (key === undefined) return;
-    held.current.delete(front);
-    note(key, false);
-    setLit((now) => now.filter((p) => p !== front));
+    const id = idOf(front);
+    if (!keys.on) choosePad(instrumentId, id);
+    fronts.current.set(front, id);
+    repeatPad(id, true);
   };
-  /** Note Repeat of the box view. A pad that punches an effect in is held, never repeated. */
-  const repeatPad = useTingRepeat(onPad, repeat && !punching, timing);
 
-  /** The desktop view: a pad or a key of the drawn keyboard starts its own note. `slot` is past the twelve front pads. */
+  /** The desktop view: a pad or a key of the drawn keyboard starts its own note. `slot` is past the ids of `playPad`. */
   const hold = (slot: number, key: number, down: boolean, asPad = false, pressure?: number): void => {
     if (down) { held.current.set(slot, key); note(key, true, asPad, pressure); return; }
     if (held.current.delete(slot)) note(key, false, asPad);
@@ -490,7 +502,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const middle = punching ? 'Punch: hold a pad. Effect again: back' : told ? told : mode === 'sample' ? 'Plus: open a sample for this pad, or a pack for all pads'
     : mode === 'loop' ? `Live loop ${TING_LIVE_STATES[live.state]}  X ${TING_LIVE_SIZES[live.size]}  Y Start ${live.start}  Plus: catch the last bar  Minus: leave on the bar  Loop again: leave now`
     : mode === 'commit' ? 'Commit again: print this pad with its effects to an empty pad'
-    : mode === 'timing' ? `Note Repeat ${repeat ? 'On' : 'Off'}  Timing ${TING_REPEAT_NAMES[timing]}  Minus Plus: Timing  Timing again: Note Repeat ${repeat ? 'Off' : 'On'}`
+    : mode === 'timing' ? `Note Repeat ${repeat ? 'On' : 'Off'}  Timing ${TING_REPEAT_NAMES[timing]}  Minus Plus: Timing  ${repeat ? `Fine: pads stay on${keys.on ? ', Keys: in turn' : ''}  ` : ''}Timing again: Note Repeat ${repeat ? 'Off' : 'On'}`
     : mode === 'effect' && !x ? 'Effect Off. Plus: next effect. Effect again: punch'
       : x ? [mode === 'effect' && tingParam('master', 'effect')!.options![effect], `X ${say(x)}`, y && `Y ${say(y)}`, mode === 'sound' && 'Sound again: list', mode === 'effect' && 'Effect again: punch', mode === 'chop' && `${parts} parts  Minus Plus: parts  Chop again: chop to pads`].filter(Boolean).join('  ')
         : `${TING_MODES[mode].label} has no function here: use the tracker`;
@@ -548,7 +560,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       {view === 'desktop' ? (
         <UpRoughTingDesktop
           config={config} change={change} pad={pad} onChoosePad={(next) => choosePad(instrumentId, next)} sounding={sounding} waiting={waiting} onTapPads={tapPads}
-          onPad={(p, down, pressure) => hold(100 + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true, pressure)} onNote={(key, down) => hold(200 + key, key, down)} onKeys={onKeys}
+          onPad={(p, down, pressure) => hold(DESK_PADS + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true, pressure)} onNote={(key, down) => hold(DESK_KEYS + key, key, down)} onKeys={onKeys}
           onSoundList={openList} onLoad={() => fileInput.current?.click()}
           display={display} playing={playing} recording={recording} voice={voice}
           onPunch={sendPunch} onChop={chop} onBounce={bounce} live={{ ...live, onLive, onWindow: onLiveWindow }}
@@ -558,7 +570,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         group={group} mode={mode} faderTarget={tingValue(config, 'group', group, 'faderTarget')} choosingTarget={choosingTarget}
         keys={keys.on} fine={fine} recording={recording} playing={playing}
         volume={position(['master', 'volume'])} x={keys.on ? keys.scale / (TING_SCALES.length - 1) : liveKnobs ? live.size / (TING_LIVE_SIZES.length - 1) : position(x)} y={keys.on ? keys.key / 11 : liveKnobs ? live.start / 255 : position(y)} fader={position(fader)} display={display}
-        litPads={punching ? punch.held : TING_KEY_PLACES.flatMap((place, front) => (lit.includes(front) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
+        litPads={punching ? punch.held : TING_KEY_PLACES.flatMap((place, front) => (lit.includes(idOf(front)) || (sounding[group] ?? 0) >> place & 1 ? [front] : []))}
         punches={punching ? TING_PAD_LABELS.map((_, i) => UP_ROUGH_TING_PUNCHES[i] ?? '') : undefined}
         chosenPad={TING_KEY_PLACES.indexOf(pad % TING_GROUP_PADS)}
         onGroup={(next) => choosePad(instrumentId, next * TING_GROUP_PADS + pad % TING_GROUP_PADS)}
@@ -573,7 +585,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
           setPunching(next === 'effect' && mode === 'effect' && !punching);
           setMode(next); setPage(0); setTold('');
         }}
-        onPad={repeatPad}
+        onPad={onPad}
         onFaderTarget={(target) => { change((now) => withTingValue(now, 'group', group, 'faderTarget', target)); setChoosingTarget(false); }}
         onChoosingTarget={setChoosingTarget} onKeys={onKeys} onFine={setFine}
         onRecord={() => useEditorStore.getState().toggleRecordMode()}
