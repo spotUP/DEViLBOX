@@ -98,3 +98,20 @@ Single blocks cost two to three times the mean, mostly when a key goes down. A p
 1. **Measure on the Mac first (recommended):** port the MS-20 engine without a panel, play it in Chrome, then decide on all three. The MS-20 leaves the most room.
 2. Leave batch 2 for later and go on with batch 3, starting with sh101 and tb303, which sound without a ROM.
 3. Port all three now and mark them as heavy, for fast computers only. The LA-2A runs its two sides in stereo at double the cost.
+
+## TR-606 and TR-808, voice mode (2026-12-29)
+
+Nothing is ported. Voice boards of the same commit, unchanged, in wasm with the flags above, on the same shared server; two runs of 4 seconds each, one pass per block, so the worst blocks include disturbance by other jobs. No CPU board and no panel. 48 kHz, 120 BPM. "Kit" is bass drum, snare and hats.
+
+| Workload | TR-606 wasm mean | TR-808 wasm mean |
+|---|---|---|
+| idle | 5 to 7 % | 4 % |
+| kit | 128 to 154 % | 50 to 53 % |
+| every voice on every 16th | 132 to 136 % | 210 to 217 % |
+
+The MS-20 gives the scale: its held note takes 51 % here and 35 % on the owner's M1 Pro (wasm, `lemus-ms20-parameter-audit-2026-12-28.md`). By that factor of 0.7, an estimate and not a measurement:
+
+- TR-808: a kit about 35 % of a core, everything at once about 150 %. Usable for ordinary patterns.
+- TR-606: about 90 to 105 % as soon as it plays. Not in real time.
+- Minimoog: held note about 50 %, filter driven hard about 80 %, noise sweep about 85 %, feedback about 130 %. This replaces the lower estimate in the table above.
+- TR-909: not measured. Upstream gives 1.85 billion cycles a second for a busy kit.
