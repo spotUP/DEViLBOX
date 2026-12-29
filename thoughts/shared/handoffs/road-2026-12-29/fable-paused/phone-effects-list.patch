@@ -1,0 +1,1147 @@
+diff --git a/src/components/controls/Knob.tsx b/src/components/controls/Knob.tsx
+index 3f130140106..8d0e7b3e880 100644
+--- a/src/components/controls/Knob.tsx
++++ b/src/components/controls/Knob.tsx
+@@ -6,6 +6,7 @@
+ import React, { useRef, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
+ import { KnobFaceContext, useKnobFace } from './knobFace';
+ import { KnobChooserContext } from './knobChoice';
++import { HiddenKnobChangeContext } from './knobHidden';
+ import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
+ import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
+ import { createPortal } from 'react-dom';
+@@ -127,6 +128,8 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
+ 
+   // A panel asks for a knob (see knobChoice.ts): marked and clickable when it can be the answer, else as always.
+   const chooser = useContext(KnobChooserContext);
++  // A page that shows this value itself (knobHidden.ts): this knob draws nothing. Null in normal use.
++  const hiddenChange = useContext(HiddenKnobChangeContext);
+   const choiceKey = modulationLane ?? paramKey;
+   const choice = chooser && choiceKey && !disabled ? chooser.find(choiceKey) : null;
+   const choose = choice?.choose ?? null;
+@@ -663,6 +666,8 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [imperativeSubscribe, paramKey, radius, center, bipolar]);
+ 
++  if (hiddenChange !== null && hiddenChange === onChange) return null;
++
+   return (
+     <>
+     <div
+diff --git a/src/components/controls/knobHidden.ts b/src/components/controls/knobHidden.ts
+new file mode 100644
+index 00000000000..acb39647c15
+--- /dev/null
++++ b/src/components/controls/knobHidden.ts
+@@ -0,0 +1,10 @@
++/**
++ * knobHidden: lets a page that shows one value itself keep the editors below from showing it a second time.
++ *
++ * The context holds null in normal use. A page gives it the change handler of that value; a shared Knob whose
++ * `onChange` is that very function draws nothing. Matched by the handler, not by a label: an effect's own "Mix"
++ * parameter is another handler and stays. Used by the phone's effect page, which has the mix in its top row.
++ */
++import { createContext } from 'react';
++
++export const HiddenKnobChangeContext = createContext<((value: number) => void) | null>(null);
+diff --git a/src/components/effects/EffectBrowser.tsx b/src/components/effects/EffectBrowser.tsx
+index 1df76f04aaf..e16ab7c5c6f 100644
+--- a/src/components/effects/EffectBrowser.tsx
++++ b/src/components/effects/EffectBrowser.tsx
+@@ -18,9 +18,11 @@ export interface EffectBrowserProps {
+   onSelect: (effect: AvailableEffect) => void;
+   /** Why nothing can be added now (a full chain). Shown under the search; every Add is off. */
+   blocked?: string;
++  /** Phone: search, one Category menu with counts, and one finger-high row per effect; the whole row adds. */
++  phone?: boolean;
+ }
+ 
+-export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked }) => {
++export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked, phone = false }) => {
+   const [searchQuery, setSearchQuery] = useState('');
+   const [selectedGroup, setSelectedGroup] = useState<string>('all');
+ 
+@@ -38,6 +40,68 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked
+     return filtered;
+   }, [effectsByGroup, searchQuery, selectedGroup]);
+ 
++  if (phone) {
++    const total = Object.values(effectsByGroup).reduce((sum, list) => sum + list.length, 0);
++    return (
++      <div className="flex flex-col min-h-0 h-full" data-effect-browser-phone="">
++        <div className="shrink-0 p-1 space-y-1 border-b border-dark-border bg-dark-bgSecondary">
++          <div className="relative">
++            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
++            <input
++              type="text"
++              placeholder="Search effects"
++              aria-label="Search effects"
++              value={searchQuery}
++              onChange={(e) => setSearchQuery(e.target.value)}
++              className="w-full h-11 pl-9 pr-11 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[13px] placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary"
++            />
++            {searchQuery && (
++              <Button variant="ghost" size="sm" onClick={() => setSearchQuery('')} aria-label="Clear the search" className="absolute right-0 top-0 h-11 w-11 !p-0 justify-center">
++                <X size={14} />
++              </Button>
++            )}
++          </div>
++          <CustomSelect
++            prefix="Category"
++            title="Category"
++            value={selectedGroup}
++            onChange={setSelectedGroup}
++            options={[{ value: 'all', label: `All (${total})` }, ...allGroupNames.map((g) => ({ value: g, label: `${g} (${effectsByGroup[g].length})` }))]}
++            zIndex={100000}
++            className="w-full min-h-[44px] px-3 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] text-left"
++          />
++          {blocked && <p className="px-2 text-[11px] text-accent-warning" role="status">{blocked}</p>}
++        </div>
++        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-modern">
++          {Object.keys(filteredEffectsByGroup).length === 0 && (
++            <div className="p-6 text-center text-text-muted text-[11px]">No effect matches "{searchQuery}"</div>
++          )}
++          {Object.entries(filteredEffectsByGroup).map(([group, groupEffects]) => (
++            <section key={group} aria-label={group}>
++              {/* The category once, above its effects: not again on every row */}
++              <h4 className="sticky top-0 z-[1] px-3 py-1.5 text-[11px] font-medium text-text-muted bg-dark-bg border-b border-dark-border">{group}</h4>
++              {groupEffects.map((effect) => (
++                <button
++                  key={effect.label}
++                  type="button"
++                  disabled={!!blocked}
++                  onClick={() => onSelect(effect)}
++                  title={`Add ${effect.label}`}
++                  className="w-full min-h-[48px] px-3 flex items-center gap-2 text-left text-[13px] font-normal text-text-primary border-b border-dark-border active:bg-dark-bgActive disabled:opacity-40 focus:outline-none focus-visible:bg-dark-bgHover"
++                >
++                  <span className="flex-1 min-w-0 break-words">{effect.label}</span>
++                  {effect.category === 'neural' && <Cpu size={14} className="shrink-0 text-text-muted" aria-label="Neural effect" />}
++                  {effect.category === 'wam' && <Globe size={14} className="shrink-0 text-text-muted" aria-label="Plugin" />}
++                  <Plus size={16} className="shrink-0 text-accent-primary" aria-hidden />
++                </button>
++              ))}
++            </section>
++          ))}
++        </div>
++      </div>
++    );
++  }
++
+   return (
+     <div className="flex flex-col min-h-0 h-full">
+       <div className={`p-3 border-b border-dark-border bg-dark-bgSecondary space-y-2 shrink-0`}>
+diff --git a/src/components/effects/EffectParameterEditor.tsx b/src/components/effects/EffectParameterEditor.tsx
+index 5b585c1ac63..602d6031dc8 100644
+--- a/src/components/effects/EffectParameterEditor.tsx
++++ b/src/components/effects/EffectParameterEditor.tsx
+@@ -7,7 +7,8 @@
+  */
+ 
+ import { effectDisplayName } from '@constants/unifiedEffects';
+-import React, { useMemo } from 'react';
++import React, { useContext, useMemo } from 'react';
++import { EffectPageBareContext } from './effectPageChrome';
+ import type { EffectConfig } from '../../types/instrument';
+ import { X, Volume2 } from 'lucide-react';
+ import { NeuralParameterMapper } from '@engine/effects/NeuralParameterMapper';
+@@ -135,6 +136,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
+   chainOff = false,
+ }) => {
+   const heard = effect.enabled && !chainOff;
++  const bare = useContext(EffectPageBareContext);
+   const getParameterValue = (param: EffectParameter): number => {
+     const value = effect.parameters[param.key] ?? param.defaultValue;
+     return typeof value === 'number' ? value : param.defaultValue;
+@@ -147,15 +149,15 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
+ 
+   return (
+     <div
+-      className="synth-editor-container rounded-xl overflow-hidden select-none"
+-      style={{
++      className={bare ? 'effect-page-bare select-none' : 'synth-editor-container rounded-xl overflow-hidden select-none'}
++      style={bare ? undefined : {
+         background: 'var(--ft-panel-bg, var(--color-bg-secondary))',
+         border: '2px solid var(--ft-panel-border, var(--color-border))',
+         boxShadow: ENCLOSURE_SHADOW,
+       }}
+     >
+-      {/* Pedal Header — glass-like with LED */}
+-      <div
++      {/* Pedal Header — glass-like with LED. Not on the phone's effect page, which has the name and switch itself. */}
++      {!bare && <div
+         className="px-5 py-4 flex items-center justify-between"
+         style={{
+           background: 'var(--ft-soft-image, linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%))',
+@@ -203,7 +205,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
+             <X size={16} />
+           </Button>
+         )}
+-      </div>
++      </div>}
+ 
+       {/* Content */}
+       <div className="p-4 space-y-4">
+@@ -232,8 +234,8 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
+           </section>
+         )}
+ 
+-        {/* Mix */}
+-        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
++        {/* Mix: the phone's effect page has it in its top row */}
++        {!bare && <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark">
+           <SectionHeader size="lg" tone="primary" title="Output" />
+           <div className="flex justify-center">
+             <Knob
+@@ -247,7 +249,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
+               formatValue={(v) => `${Math.round(v)}%`}
+             />
+           </div>
+-        </section>
++        </section>}
+ 
+         {/* Info */}
+         <div className="rounded-lg p-3 border border-dark-border bg-dark-bgSecondary">
+diff --git a/src/components/effects/EffectVisualizer.tsx b/src/components/effects/EffectVisualizer.tsx
+index db38a783f57..3137fad620f 100644
+--- a/src/components/effects/EffectVisualizer.tsx
++++ b/src/components/effects/EffectVisualizer.tsx
+@@ -1,4 +1,5 @@
+-import React, { useRef, useEffect, useCallback } from 'react';
++import React, { useRef, useEffect, useCallback, useContext } from 'react';
++import { EffectPageBareContext } from './effectPageChrome';
+ import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
+ import { resolveColor } from '@components/ui/controlColor';
+ 
+@@ -44,6 +45,10 @@ interface EffectOscilloscopeProps {
+   height?: number;
+ }
+ 
++const SCOPE_HOLD_MS = 1000;
++/** Louder than about -60 dB anywhere in the block. */
++const hasSound = (data: Float32Array): boolean => { for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i]) > 0.001) return true; return false; };
++
+ export const EffectOscilloscope: React.FC<EffectOscilloscopeProps> = ({
+   pre,
+   post,
+@@ -54,6 +59,10 @@ export const EffectOscilloscope: React.FC<EffectOscilloscopeProps> = ({
+   const canvasRef = useRef<HTMLCanvasElement>(null);
+   const size = useHiDpiCanvas(canvasRef, widthProp, heightProp);
+   const { width, height } = size;
++  // The phone's effect page: a flat line says nothing and costs a fifth of the screen, so the scope is there only
++  // while sound passes (and a second after, so that it does not flicker between notes).
++  const bare = useContext(EffectPageBareContext);
++  const lastSound = useRef(0);
+ 
+   // No dep array — Float32Array is mutated in-place by the analyser hook;
+   // React can't diff it by reference, so we redraw on every parent render (30fps).
+@@ -61,6 +70,14 @@ export const EffectOscilloscope: React.FC<EffectOscilloscopeProps> = ({
+     const canvas = canvasRef.current;
+     if (!canvas) return;
+ 
++    if (bare) {
++      if (hasSound(pre) || hasSound(post)) lastSound.current = performance.now();
++      const shown = lastSound.current > 0 && performance.now() - lastSound.current < SCOPE_HOLD_MS;
++      canvas.style.display = shown ? 'block' : 'none';
++      canvas.toggleAttribute('data-scope-silent', !shown);
++      if (!shown) return;
++    }
++
+     const ctx = prepareHiDpiCanvas(canvas, size);
+     if (!ctx) return;
+ 
+diff --git a/src/components/effects/EffectsEditor.tsx b/src/components/effects/EffectsEditor.tsx
+index 76f50a346ee..3a8a739f1c7 100644
+--- a/src/components/effects/EffectsEditor.tsx
++++ b/src/components/effects/EffectsEditor.tsx
+@@ -14,7 +14,7 @@ import { effectDisplayName } from '@constants/unifiedEffects';
+ import { Modal } from '@components/ui/Modal';
+ import { ModalHeader } from '@components/ui/ModalHeader';
+ import React, { useState, useCallback, useMemo, useEffect, useRef, useLayoutEffect } from 'react';
+-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus, Save, Sliders, AlertTriangle } from 'lucide-react';
++import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, MoreHorizontal, Plus, Save, Sliders, AlertTriangle, Trash2, X } from 'lucide-react';
+ import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
+ import { focusPopout } from '@components/ui/PopOutWindow';
+ import {
+@@ -58,6 +58,13 @@ import { FxTargetList } from './FxTargetList';
+ import { SortableEffectItem } from './EffectChainCard';
+ import { Button } from '../ui/Button';
+ import { AddSweepButton } from '@components/automation/AddSweepButton';
++import { BottomSheet } from '@components/ui/BottomSheet';
++import { Toggle } from '@components/controls/Toggle';
++import { Knob } from '@components/controls/Knob';
++import { EffectPresetSelector } from './editors/EffectPresetSelector';
++import { EffectPageBareContext } from './effectPageChrome';
++import { PhoneEffectRouting } from './PhoneEffectRouting';
++import { effectRouteLine } from './effectRouteText';
+ 
+ export interface EffectsEditorProps {
+   isOpen: boolean;
+@@ -112,6 +119,10 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
+   const [list, setList] = useState<ListUse | null>(null);
+   /** Phone: the chain, or one effect. */
+   const [phoneShowsEffect, setPhoneShowsEffect] = useState(false);
++  /** Phone: the rows show move and remove in place of the switch. */
++  const [reorder, setReorder] = useState(false);
++  /** Phone: the sheet that is open over the page. */
++  const [phoneSheet, setPhoneSheet] = useState<'presets' | 'more' | 'effect' | null>(null);
+ 
+   // The chain shown. It starts where the editor was opened and follows the choice at the top.
+   const [chosen, setChosen] = useState<FxChainTarget>(openedOn);
+@@ -190,6 +201,8 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
+     setEditingEffectId(chain.read()[0]?.id ?? null);
+     setAdding(false);
+     setPhoneShowsEffect(false);
++    setReorder(false);
++    setPhoneSheet(null);
+   }, [isOpen, chain]);
+ 
+   const pickTarget = useCallback((t: FxChainTarget) => {
+@@ -585,60 +598,282 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
+     </div>
+   );
+ 
+-  // ── Phone: a full page; the chain, then one effect at a time ──────────────
++  // ── Phone: a full page; the chain as a list, then one effect at a time ────
++  // Owner 2026-12-29: "master effects page is not useable on phone fable needs to design a phone view", then of the
++  // two drawn: "A:list is my pick". Target and main switch on top, a row per effect, Add and Reorder at the thumb.
+   if (isPhone) {
+     const showEffect = phoneShowsEffect && !!editingEffect && !adding;
+     const index = editingEffect ? effects.findIndex((fx) => fx.id === editingEffect.id) : -1;
+-    return (
+-      <Modal isOpen={isOpen} onClose={onClose} size="fullscreen" backdropOpacity="dark" closeOnEnter={false}
+-        closeOnEscape={!showSaveDialog && !list} rounded={false}
+-        className="fixed inset-0 border-0 overflow-hidden">
+-        <ModalHeader title="Effects" onClose={onClose} />
+-        {masterOffNotice}
+-        <div className="relative flex-1 min-h-0 flex flex-col" data-testid="fx-editor-phone">
+-          {adding ? (
+-            <>
+-              <div className="shrink-0 flex items-center gap-1 px-1 border-b border-dark-border bg-dark-bgSecondary">
+-                <Button variant="ghost" size="sm" className={hit} onClick={() => setAdding(false)} aria-label="Back to the chain"><ArrowLeft size={16} /></Button>
+-                <span className="text-[11px] text-text-primary truncate">Add to {label}</span>
++    const icon = 'h-11 w-11 !p-0 justify-center shrink-0';
++    const bar = 'shrink-0 flex items-center gap-1 p-1 border-b border-dark-border bg-dark-bgSecondary';
++    const sheetRow = 'w-full min-h-[44px] !justify-start gap-3 px-3 text-[13px] font-normal';
++    const routing = (fx: EffectConfig) => (pendingRouting[fx.id] ? { ...fx, ...pendingRouting[fx.id] } : fx);
++    const closeSheet = () => setPhoneSheet(null);
++
++    const chainPage = (
++      <>
++        <div className={bar}>
++          <Button variant="default" size="sm"
++            data-fx-target-toggle
++            aria-haspopup="listbox"
++            aria-expanded={list?.use === 'target'}
++            onClick={() => setList(list?.use === 'target' ? null : { use: 'target' })}
++            title="Choose the chain to edit: master, a channel, a group, a send or an instrument"
++            className="h-11 flex-1 min-w-0 !justify-start gap-1.5 !px-2.5"
++          >
++            <span className="text-[11px] text-text-muted shrink-0">Applies to</span>
++            <span className="flex-1 min-w-0 truncate text-left text-[13px] text-text-primary" data-testid="fx-phone-target">{label}</span>
++            <span className="font-mono text-[11px] text-text-muted shrink-0" data-testid="fx-chain-count"
++              title={limit === null ? 'Effects in this chain' : `Effects in this chain, of ${limit} at most`}>{countText}</span>
++            <ChevronDown size={14} className="shrink-0 text-text-muted" />
++          </Button>
++          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close" title="Close" className={icon}><X size={20} /></Button>
++        </div>
++
++        {masterOff && (
++          <div role="status" data-testid="fx-master-off-notice" className="shrink-0 flex items-center gap-2 pl-3 pr-1 py-1 bg-accent-warning/10 border-b border-accent-warning/40">
++            <span className="flex-1 min-w-0 text-[11px] text-text-primary">Master effects are off. Nothing below is heard.</span>
++            <Button variant="primary" size="sm" className="h-11 px-3 shrink-0" onClick={() => useAudioStore.getState().setMasterEffectsBypassed(false)}>Switch on</Button>
++          </div>
++        )}
++
++        <div className={bar}>
++          {isMaster && (
++            <span className="flex items-center gap-1 pl-1 shrink-0 text-[11px] text-text-secondary">
++              <MasterFxSwitch onEmptyChain={() => setAdding(true)} />
++              <span className="w-5">{masterOff ? 'Off' : 'On'}</span>
++            </span>
++          )}
++          <Button variant="default" size="sm"
++            data-master-preset-toggle
++            aria-haspopup="dialog"
++            aria-expanded={phoneSheet === 'presets'}
++            onClick={() => setPhoneSheet('presets')}
++            title="Presets for the whole chain"
++            className="h-11 flex-1 min-w-0 !justify-start gap-1.5 !px-2.5 text-[11px] font-normal"
++          >
++            <span className="text-text-muted shrink-0">Preset</span>
++            <span className="flex-1 min-w-0 truncate text-left">{presetButtonLabel}</span>
++            <ChevronDown size={14} className="shrink-0 text-text-muted" />
++          </Button>
++          <Button variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={phoneSheet === 'more'} onClick={() => setPhoneSheet('more')}
++            aria-label="More: Quantize, Auto, Copy chain, Save" title="More" className={icon}><MoreHorizontal size={20} /></Button>
++        </div>
++
++        {saveDialog}
++        {(neuralEffectCount >= 3 || (target.kind === 'channel' && !isolationSupported) || (limit !== null && effects.length > limit)) && (
++          <div className="shrink-0 px-3 py-2 space-y-1 border-b border-dark-border bg-dark-bgSecondary">
++            {neuralWarning}
++            {target.kind === 'channel' && !isolationSupported && (
++              <p className="text-[11px] text-accent-warning">{isolationReason ?? 'The engine playing this song cannot take one channel out of the mix, so channel effects are not heard.'}</p>
++            )}
++            {limit !== null && effects.length > limit && (
++              <p className="text-[11px] text-text-muted">This chain came with more than {limit} effects and keeps them all. Nothing can be added until it holds fewer than {limit}.</p>
++            )}
++          </div>
++        )}
++
++        <div role="list" aria-label={`Effects of ${label}`} className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-modern" data-testid="fx-chain-scroll">
++          {effects.length === 0 && (
++            <p className="p-6 text-center text-[11px] text-text-muted">No effects on {label} yet. Add effect puts the first one here.</p>
++          )}
++          {effects.map((stored, i) => {
++            const fx = routing(stored);
++            const name = effectDisplayName(fx);
++            const heard = fx.enabled && !masterOff;
++            return (
++              <div key={fx.id} role="listitem" data-fx-row={fx.id} data-heard={heard ? '' : undefined}
++                className="relative flex items-center min-h-[56px] border-b border-dark-border">
++                {reorder ? (
++                  <>
++                    <span className="w-9 shrink-0 text-center font-mono text-[11px] text-text-muted">{i + 1}</span>
++                    <span className="flex-1 min-w-0 truncate text-[13px] text-text-primary">{name}</span>
++                    <Button variant="ghost" size="sm" className={icon} disabled={i === 0} onClick={() => chain.reorder(i, i - 1)} aria-label={`Move ${name} up`}><ArrowUp size={18} /></Button>
++                    <Button variant="ghost" size="sm" className={icon} disabled={i === effects.length - 1} onClick={() => chain.reorder(i, i + 1)} aria-label={`Move ${name} down`}><ArrowDown size={18} /></Button>
++                    <Button variant="ghost" size="sm" className={`${icon} text-accent-error`} onClick={() => chain.remove(fx.id)} aria-label={`Remove ${name}`}><Trash2 size={18} /></Button>
++                  </>
++                ) : (
++                  <>
++                    <button type="button"
++                      onClick={() => { setEditingEffectId(fx.id); setAdding(false); setPhoneShowsEffect(true); }}
++                      aria-label={`Open ${name}`}
++                      className="flex-1 min-w-0 min-h-[56px] flex items-center gap-1 pl-0 pr-1 text-left active:bg-dark-bgActive focus:outline-none focus-visible:bg-dark-bgHover"
++                    >
++                      <span className="w-9 shrink-0 text-center font-mono text-[11px] text-text-muted">{i + 1}</span>
++                      <span className="flex-1 min-w-0 pb-1.5">
++                        <span className={`block truncate text-[13px] ${heard ? 'text-text-primary' : 'text-text-muted'}`}>{name}</span>
++                        <span className="block truncate text-[11px] text-text-muted">
++                          Mix <span className="font-mono">{Math.round(fx.wet)}%</span>
++                          {isMaster && effectRouteLine(fx) !== 'All channels' ? `, ${effectRouteLine(fx)}` : ''}
++                        </span>
++                      </span>
++                      <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden />
++                    </button>
++                    {/* How much of the effect is mixed in, at a glance */}
++                    <span aria-hidden className="pointer-events-none absolute left-9 right-[108px] bottom-1.5 h-0.5 rounded bg-dark-border">
++                      <span className={`block h-full rounded ${heard ? 'bg-accent-primary' : 'bg-text-muted'}`} style={{ width: `${Math.max(0, Math.min(100, fx.wet))}%` }} />
++                    </span>
++                    <span className="shrink-0 px-2">
++                      <Toggle label={`${name} on`} hideLabel size="sm" value={fx.enabled} onChange={() => handleToggle(fx.id)}
++                        title={fx.enabled ? `${name} is on` : `${name} is off`} />
++                    </span>
++                  </>
++                )}
+               </div>
+-              <div className="flex-1 min-h-0"><EffectBrowser onSelect={handleAddEffect} /></div>
+-            </>
+-          ) : showEffect && editingEffect ? (
+-            <>
+-              <div className="shrink-0 flex items-center gap-1 px-1 border-b border-dark-border bg-dark-bgSecondary">
+-                <Button variant="ghost" size="sm" className={hit} onClick={() => setPhoneShowsEffect(false)} aria-label="Back to the chain"><ArrowLeft size={16} /></Button>
+-                <div className="flex-1 min-w-0">
+-                  <div className="text-[11px] font-medium text-text-primary truncate">{effectDisplayName(editingEffect)}</div>
+-                  <div className="text-[10px] text-text-muted truncate">{label}, <span className="font-mono">{index + 1}</span> of <span className="font-mono">{effects.length}</span></div>
+-                </div>
+-                <Button variant="ghost" size="sm" className={hit} disabled={index <= 0} onClick={() => setEditingEffectId(effects[index - 1].id)} aria-label="The effect before"><ChevronLeft size={16} /></Button>
+-                <Button variant="ghost" size="sm" className={hit} disabled={index >= effects.length - 1} onClick={() => setEditingEffectId(effects[index + 1].id)} aria-label="The effect after"><ChevronRight size={16} /></Button>
++            );
++          })}
++        </div>
++
++        <div className="shrink-0 p-1 border-t border-dark-border bg-dark-bgSecondary pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
++          {fullNote}
++          <div className="flex items-center gap-1">
++            <Button variant="primary" size="sm" className="h-11 flex-1 justify-center" disabled={full} title={fullText} onClick={() => setAdding(true)}>
++              <Plus size={14} /> Add effect
++            </Button>
++            <Button variant="default" size="sm" aria-pressed={reorder} disabled={effects.length === 0}
++              className={`h-11 min-w-[96px] justify-center ${reorder ? 'btn-selected' : ''}`} onClick={() => setReorder(!reorder)}
++              title={reorder ? 'Back to the list' : 'Move or remove effects'}>
++              {reorder ? 'Done' : 'Reorder'}
++            </Button>
++          </div>
++        </div>
++      </>
++    );
++
++    const effectPage = showEffect && editingEffect && (
++      <>
++        <div className={bar}>
++          <Button variant="ghost" size="sm" className={icon} onClick={() => setPhoneShowsEffect(false)} aria-label="Back to the chain"><ArrowLeft size={18} /></Button>
++          <div className="flex-1 min-w-0">
++            <div className="text-[13px] text-text-primary truncate" data-testid="fx-phone-effect-name">{effectDisplayName(editingEffect)}</div>
++            <div className="text-[10px] text-text-muted truncate">{label}, <span className="font-mono">{index + 1}</span> of <span className="font-mono">{effects.length}</span></div>
++          </div>
++          <Button variant="ghost" size="sm" className={icon} disabled={index <= 0} onClick={() => setEditingEffectId(effects[index - 1].id)} aria-label="The effect before"><ChevronLeft size={18} /></Button>
++          <Button variant="ghost" size="sm" className={icon} disabled={index >= effects.length - 1} onClick={() => setEditingEffectId(effects[index + 1].id)} aria-label="The effect after"><ChevronRight size={18} /></Button>
++        </div>
++        {/* Switch, mix, preset and the rest in one row: the editor below draws none of them again */}
++        <div className={`${bar} !gap-2`} data-testid="fx-phone-effect-strip">
++          <span className="shrink-0 pl-1">
++            <Toggle label="Effect on" hideLabel size="sm" value={editingEffect.enabled} onChange={() => handleToggle(editingEffect.id)}
++              title={editingEffect.enabled ? 'On' : 'Off'} />
++          </span>
++          <span className="shrink-0" data-testid="fx-phone-mix">
++            <Knob value={editingEffect.wet} min={0} max={100} onChange={(wet) => updateEditing(() => ({ wet }))} label="Mix" size="sm"
++              formatValue={(v) => `${Math.round(v)}%`} />
++          </span>
++          <EffectPageBareContext.Provider value>
++            <span className="flex flex-1 min-w-0">
++              <EffectPresetSelector
++                effect={editingEffect}
++                onApply={(params) => updateEditing((c) => ({ parameters: { ...c.parameters, ...params } }))}
++              />
++            </span>
++          </EffectPageBareContext.Provider>
++          <Button variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={phoneSheet === 'effect'} onClick={() => setPhoneSheet('effect')}
++            aria-label="More: remove, copy, channels" title="More" className={icon}><MoreHorizontal size={20} /></Button>
++        </div>
++        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-modern" data-testid="fx-phone-effect-body">
++          <EffectPageBareContext.Provider value>{editor}</EffectPageBareContext.Provider>
++        </div>
++      </>
++    );
++
++    const addPage = (
++      <>
++        <div className={bar}>
++          <Button variant="ghost" size="sm" className={icon} onClick={() => setAdding(false)} aria-label="Back to the chain"><ArrowLeft size={18} /></Button>
++          <span className="flex-1 min-w-0 text-[13px] text-text-primary truncate">Add to {label}</span>
++        </div>
++        <div className="flex-1 min-h-0"><EffectBrowser onSelect={handleAddEffect} blocked={fullText} phone /></div>
++      </>
++    );
++
++    const sheets = (
++      <>
++        <BottomSheet isOpen={phoneSheet === 'presets'} onClose={closeSheet} title="Chain presets" snapPoints={[0.85]}>
++          {/* A choice loads the preset and closes the list: left open it covered the chain it had just changed */}
++          <MasterPresetMenu
++            userPresets={userPresets}
++            onLoadPreset={(preset) => { loadPreset(preset); closeSheet(); }}
++            onLoadUserPreset={(preset) => { loadPreset(preset); closeSheet(); }}
++            onDeleteUserPreset={handleDeleteUserPreset}
++            onClear={() => { handleClearEffects(); closeSheet(); }}
++            currentPresetName={activePresetName}
++            noFxActive={effects.length === 0}
++            onRequestClose={closeSheet}
++            className="h-full min-w-0 [&_button]:min-h-[44px] [&_input]:h-11"
++          />
++        </BottomSheet>
++
++        <BottomSheet isOpen={phoneSheet === 'more'} onClose={closeSheet} title={label} snapPoints={[0.6]}>
++          <div className="p-2 space-y-1" data-testid="fx-phone-more">
++            <p className="px-2 pb-1 text-[11px] text-text-muted" data-testid="fx-target-sentence">{sentence}</p>
++            {isMaster && <div className="flex items-center min-h-[44px] px-2"><MasterFxQuantizeSwitch /></div>}
++            {(isMaster || target.kind === 'channel') && <div className="flex items-center min-h-[44px] px-2"><AutoFxToggle /></div>}
++            <Button variant="ghost" size="sm" className={sheetRow} disabled={effects.length === 0}
++              data-fx-target-toggle
++              onClick={() => { closeSheet(); setList({ use: 'copy', effects, what: effects.length === 1 ? effectDisplayName(effects[0]) : `${effects.length} effects` }); }}>
++              <Copy size={16} className="text-accent-primary" /> Copy chain to another chain
++            </Button>
++            <Button variant="ghost" size="sm" className={sheetRow} disabled={effects.length === 0} onClick={() => { closeSheet(); setShowSaveDialog(true); }}>
++              <Save size={16} className="text-accent-primary" /> Save these effects as a preset
++            </Button>
++            {siblings.length > 1 && (
++              <div className="flex gap-1 pt-1">
++                <Button variant="default" size="sm" className="h-11 flex-1 min-w-0 justify-center" disabled={siblingIndex <= 0} onClick={() => step(-1)}>
++                  <ChevronLeft size={14} /> <span className="truncate">{siblings[siblingIndex - 1] ? fxTargetLabel(siblings[siblingIndex - 1]) : 'The chain before'}</span>
++                </Button>
++                <Button variant="default" size="sm" className="h-11 flex-1 min-w-0 justify-center" disabled={siblingIndex < 0 || siblingIndex >= siblings.length - 1} onClick={() => step(1)}>
++                  <span className="truncate">{siblings[siblingIndex + 1] ? fxTargetLabel(siblings[siblingIndex + 1]) : 'The chain after'}</span> <ChevronRight size={14} />
++                </Button>
+               </div>
+-              <div className="flex-1 min-h-0 overflow-auto scrollbar-modern p-2">
+-                {editor}
+-                <div className="flex items-center justify-end gap-2 pt-2">
+-                  {isMaster && <AddSweepButton effect={editingEffect} />}
+-                  {copyEffectButton}
++            )}
++          </div>
++        </BottomSheet>
++
++        <BottomSheet isOpen={phoneSheet === 'effect' && !!editingEffect} onClose={closeSheet} title={editingEffect ? effectDisplayName(editingEffect) : ''} snapPoints={[0.7]}>
++          {editingEffect && (
++            <div className="p-2 space-y-1" data-testid="fx-phone-effect-more">
++              <Button variant="ghost" size="sm" className={sheetRow}
++                data-fx-target-toggle
++                onClick={() => { closeSheet(); setList({ use: 'copy', effects: [editingEffect], what: effectDisplayName(editingEffect) }); }}>
++                <Copy size={16} className="text-accent-primary" /> Copy to another chain
++              </Button>
++              {isMaster && <div className="flex items-center min-h-[44px] px-3 [&_button]:min-h-[44px]"><AddSweepButton effect={editingEffect} /></div>}
++              <Button variant="ghost" size="sm" className={`${sheetRow} text-accent-error`}
++                onClick={() => { closeSheet(); setPhoneShowsEffect(false); chain.remove(editingEffect.id); }}>
++                <Trash2 size={16} /> Remove from the chain
++              </Button>
++              {isMaster && (
++                <div className="pt-2 mt-1 border-t border-dark-border px-1">
++                  <PhoneEffectRouting
++                    effect={routing(editingEffect)}
++                    onChannelSelect={(channels) => handleChannelSelect(editingEffect.id, channels)}
++                    onChannelRole={(role) => handleChannelRole(editingEffect.id, role)}
++                    onKeyChange={(source) => chain.update(editingEffect.id, { parameters: { ...editingEffect.parameters, sidechainSource: source } })}
++                    numChannels={numChannels}
++                    channelNames={channelNames}
++                    channelLabels={channelLabels}
++                    isolationSupported={isolationSupported}
++                    isolationReason={isolationReason}
++                  />
+                 </div>
+-              </div>
+-            </>
+-          ) : (
+-            <>
+-              <div className="shrink-0 px-2 py-2 space-y-2 border-b border-dark-border bg-dark-bgSecondary">
+-                {appliesTo}
+-                <div className="flex flex-wrap min-w-0 items-center gap-x-3 gap-y-1">{tools}</div>
+-                {neuralWarning}
+-                {targetNotes}
+-              </div>
+-              {saveDialog}
+-              {chainHead}
+-              {addButton}
+-              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-2" data-testid="fx-chain-scroll">{chainList}</div>
+-            </>
++              )}
++            </div>
+           )}
++        </BottomSheet>
++      </>
++    );
++
++    return (
++      <Modal isOpen={isOpen} onClose={onClose} size="fullscreen" backdropOpacity="dark" closeOnEnter={false}
++        closeOnEscape={!showSaveDialog && !list && !phoneSheet} rounded={false}
++        className="fixed inset-0 border-0 overflow-hidden">
++        <div className="relative flex-1 min-h-0 flex flex-col" data-testid="fx-editor-phone">
++          {adding ? addPage : effectPage || chainPage}
+           {listOverlay}
+         </div>
++        {sheets}
+       </Modal>
+     );
+   }
+diff --git a/src/components/effects/PhoneEffectRouting.tsx b/src/components/effects/PhoneEffectRouting.tsx
+new file mode 100644
+index 00000000000..523be3b29d2
+--- /dev/null
++++ b/src/components/effects/PhoneEffectRouting.tsx
+@@ -0,0 +1,80 @@
++/**
++ * Which channels a master effect processes, and the key of a sidechain effect, at finger size: the same choices as
++ * on the chain card of the desktop (EffectChainCard), through the same helpers. Shown in the "…" sheet of the
++ * phone's effect page.
++ */
++import React from 'react';
++import { CustomSelect } from '@components/common/CustomSelect';
++import { Button } from '@components/ui/Button';
++import { EffectRegistry } from '@engine/registry/EffectRegistry';
++import { SIDECHAIN_KEY_DRUMS } from '@engine/tone/sidechainKey';
++import { toggleChannelTarget } from '@/lib/masterFx/quantizedChannelRouting';
++import type { EffectConfig } from '@typedefs/instrument';
++import { effectRouteLine } from './effectRouteText';
++import { sidechainKeyOptions } from './sidechainKeyOptions';
++import { useDetectedDrumChannels } from './useDetectedDrumChannels';
++
++export interface PhoneEffectRoutingProps {
++  effect: EffectConfig;
++  onChannelSelect: (channels: number[] | undefined) => void;
++  onChannelRole: (role: EffectConfig['channelRole']) => void;
++  onKeyChange: (source: number) => void;
++  numChannels: number;
++  channelNames: string[];
++  channelLabels?: readonly string[];
++  isolationSupported: boolean;
++  isolationReason?: string | null;
++}
++
++const PICK = 'min-h-[44px] min-w-[44px] px-2 justify-center text-[11px] font-normal disabled:opacity-40 disabled:cursor-not-allowed';
++
++export const PhoneEffectRouting: React.FC<PhoneEffectRoutingProps> = ({
++  effect, onChannelSelect, onChannelRole, onKeyChange, numChannels, channelNames, channelLabels, isolationSupported, isolationReason = null,
++}) => {
++  const sidechainKeyed = EffectRegistry.get(effect.type)?.sidechainKeyed === true;
++  const nonDrums = effect.channelRole === 'nonDrums';
++  const allChannels = !nonDrums && !Array.isArray(effect.selectedChannels);
++  const keySource = Math.round(Number(effect.parameters?.sidechainSource ?? -1));
++  const detected = useDetectedDrumChannels(nonDrums, sidechainKeyed && keySource === SIDECHAIN_KEY_DRUMS);
++  // "No drums" lights the channels the classifier left in; a tap turns that set into a chosen one.
++  const sel = nonDrums ? (detected.nonDrumChannels ?? undefined) : effect.selectedChannels;
++  return (
++    <div data-phone-effect-routing="" className="space-y-2">
++      {sidechainKeyed && (
++        <div className="flex items-center gap-2">
++          <span className="text-[11px] text-text-secondary" title="The channel that triggers this effect: every hit on it ducks the channels below">Key</span>
++          <CustomSelect
++            value={String(keySource)}
++            onChange={(v) => onKeyChange(Number(v))}
++            options={sidechainKeyOptions(numChannels, channelNames, detected.drumKey)}
++            zIndex={100000}
++            className="flex-1 min-h-[44px] px-3 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] text-left"
++          />
++        </div>
++      )}
++      <div className="flex items-center gap-1.5">
++        <span className="text-[11px] text-text-secondary mr-1">Apply to</span>
++        <Button variant="default" size="sm" disabled={!isolationSupported} aria-pressed={allChannels}
++          onClick={() => onChannelSelect(undefined)} className={`${PICK} ${allChannels ? 'btn-selected' : ''}`}>All</Button>
++        <Button variant="default" size="sm" disabled={!isolationSupported} aria-pressed={nonDrums}
++          onClick={() => onChannelRole(nonDrums ? undefined : 'nonDrums')} title="Every channel except the drums, found for each song"
++          className={`${PICK} ${nonDrums ? 'btn-selected' : ''}`}>No drums</Button>
++        <span className="ml-auto min-w-0 truncate text-[11px] text-text-muted">{effectRouteLine(effect)}</span>
++      </div>
++      <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1">
++        {Array.from({ length: numChannels }, (_, i) => {
++          const isOn = Array.isArray(sel) && sel.includes(i);
++          return (
++            <Button variant="default" size="sm" key={i} disabled={!isolationSupported} aria-pressed={isOn}
++              onClick={() => onChannelSelect(toggleChannelTarget(sel, i, numChannels))}
++              title={`Channel ${channelLabels?.[i] ?? i + 1}`}
++              className={`${PICK} font-mono ${isOn ? 'btn-selected' : ''}`}>
++              {channelLabels?.[i] ?? i + 1}
++            </Button>
++          );
++        })}
++      </div>
++      {!isolationSupported && isolationReason && <p className="text-[11px] text-accent-warning">{isolationReason}</p>}
++    </div>
++  );
++};
+diff --git a/src/components/effects/editors/A3630Editor.tsx b/src/components/effects/editors/A3630Editor.tsx
+index 3573aeca4ec..95017fece83 100644
+--- a/src/components/effects/editors/A3630Editor.tsx
++++ b/src/components/effects/editors/A3630Editor.tsx
+@@ -58,7 +58,7 @@ export const A3630Editor: React.FC<VisualEffectEditorProps> = (props) => {
+     <div className="flex flex-col items-center space-y-4 w-full">
+       <LemusScope effectId={effect.id} />
+       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
+-        <SectionHeader size="lg" color={MODULE_COLOR} title="Alesis 3630" />
++        {!m.bare && <SectionHeader size="lg" color={MODULE_COLOR} title="Alesis 3630" />}
+         {m.plate ? <A3630Panel key={effect.id} effect={effect} set={m.set} /> : (
+           <>
+             {A3630_CHANNELS.map((channel) => (
+diff --git a/src/components/effects/editors/Bbe362Editor.tsx b/src/components/effects/editors/Bbe362Editor.tsx
+index 1209bc30ae0..0a0c1985281 100644
+--- a/src/components/effects/editors/Bbe362Editor.tsx
++++ b/src/components/effects/editors/Bbe362Editor.tsx
+@@ -42,7 +42,7 @@ export const Bbe362Editor: React.FC<VisualEffectEditorProps> = (props) => {
+     <div className="flex flex-col items-center space-y-4 w-full">
+       <LemusScope effectId={props.effect.id} />
+       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
+-        <SectionHeader size="lg" color={MODULE_COLOR} title="BBE 362" />
++        {!m.bare && <SectionHeader size="lg" color={MODULE_COLOR} title="BBE 362" />}
+         {m.plate ? <Bbe362Panel key={props.effect.id} effect={props.effect} set={m.set} /> : (
+           <>
+             <div className="flex flex-wrap items-center justify-center gap-6">
+diff --git a/src/components/effects/editors/EffectPresetSelector.tsx b/src/components/effects/editors/EffectPresetSelector.tsx
+index a393fbd3278..cde1a978471 100644
+--- a/src/components/effects/editors/EffectPresetSelector.tsx
++++ b/src/components/effects/editors/EffectPresetSelector.tsx
+@@ -1,10 +1,12 @@
+-import React, { useState, useRef, useEffect } from 'react';
++import React, { useContext, useState, useRef, useEffect } from 'react';
+ import { EffectRegistry } from '@engine/registry/EffectRegistry';
+ import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParameters';
+ import { getUserPresets, saveUserPreset, deleteUserPreset } from '@lib/effectPresetStorage';
+ import type { EffectPreset, EffectConfig } from '@typedefs/instrument';
+-import { Save, Trash2, X } from 'lucide-react';
++import { ChevronDown, Save, Trash2, X } from 'lucide-react';
+ import { Button } from '../../ui/Button';
++import { BottomSheet } from '@components/ui/BottomSheet';
++import { EffectPageBareContext } from '../effectPageChrome';
+ 
+ interface Props {
+   effect: EffectConfig;
+@@ -12,12 +14,23 @@ interface Props {
+   onUpdateParameter?: (key: string, value: number | string) => void;
+ }
+ 
++/** The list's frame: a menu under the button, or on the phone a sheet with finger-high rows. */
++const PresetShell: React.FC<{ phone: boolean; onClose: () => void; children: React.ReactNode }> = ({ phone, onClose, children }) => (phone ? (
++  <BottomSheet isOpen onClose={onClose} title="Presets" snapPoints={[0.6]}>
++    <div data-effect-preset-list="" className="[&_button]:min-h-[44px] [&_button]:!justify-start [&_button]:!text-[13px] [&_input]:h-11 [&_input]:!text-[13px]">{children}</div>
++  </BottomSheet>
++) : (
++  <div className="absolute top-full left-0 mt-1 w-52 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl z-50 overflow-hidden max-h-[60vh] overflow-y-auto">{children}</div>
++));
++
+ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdateParameter }) => {
+   const [open, setOpen] = useState(false);
+   const [showSave, setShowSave] = useState(false);
+   const [saveName, setSaveName] = useState('');
+   const [userPresets, setUserPresets] = useState<EffectPreset[]>([]);
+   const ref = useRef<HTMLDivElement>(null);
++  // The phone's effect page: a 44 px button in its top row, and the list as a sheet that fits the screen.
++  const phone = useContext(EffectPageBareContext);
+   const effectType = effect.type ?? '';
+ 
+   const factoryPresets = EffectRegistry.getPresets(effectType);
+@@ -47,7 +60,8 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
+ 
+   // Close on click outside
+   useEffect(() => {
+-    if (!open) return;
++    // The phone's list is a sheet with its own way out; it is not inside `ref`.
++    if (!open || phone) return;
+     const handler = (e: MouseEvent) => {
+       if (ref.current && !ref.current.contains(e.target as Node)) {
+         setOpen(false);
+@@ -56,7 +70,7 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
+     };
+     document.addEventListener('mousedown', handler);
+     return () => document.removeEventListener('mousedown', handler);
+-  }, [open]);
++  }, [open, phone]);
+ 
+   const hasPresets = factoryPresets.length > 0 || userPresets.length > 0;
+ 
+@@ -89,7 +103,20 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
+   };
+ 
+   return (
+-    <div ref={ref} className="relative inline-block">
++    <div ref={ref} className={phone ? 'relative flex min-w-0' : 'relative inline-block'}>
++      {phone ? (
++        <Button variant="default" size="sm" data-effect-preset-toggle=""
++          onClick={() => setOpen(!open)}
++          aria-expanded={open}
++          aria-haspopup="dialog"
++          title="Presets of this effect"
++          className="h-11 min-w-0 flex-1 !justify-start gap-1.5 !px-2.5 text-[11px] font-normal"
++        >
++          <span className="text-text-muted shrink-0">Preset</span>
++          <span className="truncate flex-1 text-left">{activePresetName ?? 'None'}</span>
++          <ChevronDown size={12} className="shrink-0 text-text-muted" />
++        </Button>
++      ) : (
+       <Button variant="default" size="sm"
+         onClick={() => setOpen(!open)}
+         aria-expanded={open}
+@@ -97,8 +124,9 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
+       >
+         {activePresetName ?? 'Presets'} ▾
+       </Button>
++      )}
+       {open && (
+-        <div className="absolute top-full left-0 mt-1 w-52 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl z-50 overflow-hidden max-h-[60vh] overflow-y-auto">
++        <PresetShell phone={phone} onClose={() => { setOpen(false); setShowSave(false); }}>
+           {/* Factory Presets */}
+           {factoryPresets.length > 0 && (
+             <>
+@@ -165,7 +193,7 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
+               No presets yet — save your first!
+             </div>
+           )}
+-        </div>
++        </PresetShell>
+       )}
+     </div>
+   );
+diff --git a/src/components/effects/editors/LemusRatEditor.tsx b/src/components/effects/editors/LemusRatEditor.tsx
+index 29b82c87942..9399c61d415 100644
+--- a/src/components/effects/editors/LemusRatEditor.tsx
++++ b/src/components/effects/editors/LemusRatEditor.tsx
+@@ -19,7 +19,7 @@ export const LemusRatEditor: React.FC<VisualEffectEditorProps> = (props) => {
+     <div className="flex flex-col items-center space-y-4 w-full">
+       <LemusScope effectId={props.effect.id} />
+       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
+-        <SectionHeader size="lg" color={MODULE_COLOR} title="ProCo RAT 1984" />
++        {!m.bare && <SectionHeader size="lg" color={MODULE_COLOR} title="ProCo RAT 1984" />}
+         {m.plate ? <RatPanel key={props.effect.id} effect={props.effect} set={m.set} /> : (
+           <div className="flex flex-wrap items-center justify-center gap-6">
+             {(['distortion', 'filter', 'volume', 'input'] as const).map((key) => m.knob(key, key === 'input' ? lemusInputText : lemusKnobText))}
+diff --git a/src/components/effects/editors/index.tsx b/src/components/effects/editors/index.tsx
+index 370f21c2b45..8f351c9fe8e 100644
+--- a/src/components/effects/editors/index.tsx
++++ b/src/components/effects/editors/index.tsx
+@@ -45,6 +45,8 @@ import { NeuralEditor } from './NeuralEditor';
+ import { ReBirthDistortionEditor, ReBirthDelayEditor, ReBirthCompressorEditor, ReBirthPatternFilterEditor } from './RebirthEffectEditors';
+ import { GenericEffectEditor, WAMEffectEditor } from './WAMEffectEditor';
+ import { EffectPresetSelector } from './EffectPresetSelector';
++import { EffectPageBareContext } from '../effectPageChrome';
++import { HiddenKnobChangeContext } from '@components/controls/knobHidden';
+ import { Button } from '@components/ui/Button';
+ 
+ // Zynthian-ported dynamics editors
+@@ -309,6 +311,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
+   chainOff = false,
+ }) => {
+   const heard = effect.enabled && !chainOff;
++  const bare = useContext(EffectPageBareContext);
+ 
+   // Icon mapping
+   const iconMap: Record<string, React.ReactNode> = {
+@@ -451,6 +454,23 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
+   const icon = iconMap[effectType] || <Music size={18} className="text-text-primary" />;
+   const isWAM = effectType.startsWith('WAM');
+ 
++  // The phone's effect page has the name, switch, mix and preset in its own top row: the controls alone, flat.
++  if (bare && !isWAM) {
++    return (
++      <HiddenKnobChangeContext.Provider value={onUpdateWet}>
++        <div data-effect-page-body="" className="effect-page-bare select-none">
++          <EffectEditorDispatch
++            effectType={effect.type}
++            effect={effect}
++            onUpdateParameter={onUpdateParameter}
++            onUpdateParameters={onUpdateParameters}
++            onUpdateWet={onUpdateWet}
++          />
++        </div>
++      </HiddenKnobChangeContext.Provider>
++    );
++  }
++
+   // WAM effects render only their native GUI — skip the pedal enclosure wrapper
+   if (isWAM) {
+     return (
+diff --git a/src/components/effects/editors/useModule.tsx b/src/components/effects/editors/useModule.tsx
+index 2c2505a30b1..d12a3d535be 100644
+--- a/src/components/effects/editors/useModule.tsx
++++ b/src/components/effects/editors/useModule.tsx
+@@ -2,7 +2,8 @@
+  * useModule.tsx - what the editors of the drawn effect units share (Clouds, Warps, the lemus effects): typed access to the
+  * parameters, the momentary press, presets and the two views (drawn panel, knobs).
+  */
+-import { useEffect, useRef, useState } from 'react';
++import { useContext, useEffect, useRef, useState } from 'react';
++import { EffectPageBareContext } from '../effectPageChrome';
+ import { Knob } from '@components/controls/Knob';
+ import { CustomSelect } from '@components/common/CustomSelect';
+ import { Button } from '@components/ui/Button';
+@@ -26,6 +27,8 @@ export function useModule<K extends string>(props: VisualEffectEditorProps, pref
+     return () => pending.forEach(clearTimeout);
+   }, []);
+   const [plate, setPlate] = useState(true);
++  /** The phone's effect page: the unit's name is in the page's top row, and the view is chosen by two finger-high buttons. */
++  const bare = useContext(EffectPageBareContext);
+ 
+   const find = (key: K) => params.find((p) => p.key === key)!;
+   const get = (key: K) => getParam(props.effect, key, find(key).def);
+@@ -64,6 +67,11 @@ export function useModule<K extends string>(props: VisualEffectEditorProps, pref
+       <CustomSelect value="" placeholder="Load preset" options={presets.map((x) => ({ value: x.name, label: x.name }))} onChange={applyPreset} />
+     </label>
+   );
+-  const viewButton = <Button size="sm" onClick={() => setPlate(!plate)}>{plate ? 'Show Knobs' : 'Show Faceplate'}</Button>;
+-  return { get, set, pulse, knob, select, presetSelect, viewButton, plate };
++  const viewButton = bare ? (
++    <div data-fx-view-switch="" role="group" aria-label="View" className="flex w-full">
++      <Button size="sm" aria-pressed={plate} onClick={() => setPlate(true)} className={`h-11 flex-1 justify-center rounded-r-none ${plate ? 'btn-selected' : ''}`}>Front panel</Button>
++      <Button size="sm" aria-pressed={!plate} onClick={() => setPlate(false)} className={`h-11 flex-1 justify-center rounded-l-none border-l-0 ${plate ? '' : 'btn-selected'}`}>Knobs</Button>
++    </div>
++  ) : <Button size="sm" onClick={() => setPlate(!plate)}>{plate ? 'Show Knobs' : 'Show Faceplate'}</Button>;
++  return { get, set, pulse, knob, select, presetSelect, viewButton, plate, bare };
+ }
+diff --git a/src/components/effects/effectPageChrome.ts b/src/components/effects/effectPageChrome.ts
+new file mode 100644
+index 00000000000..2982530ef28
+--- /dev/null
++++ b/src/components/effects/effectPageChrome.ts
+@@ -0,0 +1,8 @@
++/**
++ * True below the phone's effect page: the page itself has the effect's name, switch, mix and preset in its top row,
++ * so the editor draws its controls and nothing around them (no title card, no enclosure, no second mix knob), a
++ * scope shows only while there is sound, and a 19 inch front stands at a readable height and scrolls sideways.
++ */
++import { createContext } from 'react';
++
++export const EffectPageBareContext = createContext(false);
+diff --git a/src/components/effects/effectRouteText.ts b/src/components/effects/effectRouteText.ts
+index 82e78a000d2..b8c8274efed 100644
+--- a/src/components/effects/effectRouteText.ts
++++ b/src/components/effects/effectRouteText.ts
+@@ -7,3 +7,7 @@ export function effectRouteText(selectedChannels: number[] | undefined, label?:
+       : `${selectedChannels.length === 1 ? 'Channel' : 'Channels'} ${selectedChannels.map((c) => c + 1).join(', ')}`;
+   return label ? `${label} - ${route.charAt(0).toLowerCase()}${route.slice(1)}` : route;
+ }
++
++/** The route of an effect as a row says it: "All channels", "All but drums (auto)" or the chosen channels. */
++export const effectRouteLine = (effect: { channelRole?: string; selectedChannels?: number[]; label?: string }): string =>
++  effect.channelRole === 'nonDrums' ? 'All but drums (auto)' : effectRouteText(effect.selectedChannels, effect.label);
+diff --git a/src/components/effects/hardware/LemusEffectPanel.tsx b/src/components/effects/hardware/LemusEffectPanel.tsx
+index fcd8fdcb8bc..5e1dc52d3d0 100644
+--- a/src/components/effects/hardware/LemusEffectPanel.tsx
++++ b/src/components/effects/hardware/LemusEffectPanel.tsx
+@@ -3,12 +3,20 @@
+  * writes through `set` of the editor, as the knobs do. The unit's own power or bypass switch (`fixed`) stays on: the effect
+  * list has the switch.
+  */
+-import React, { useMemo } from 'react';
++import React, { useContext, useMemo } from 'react';
+ import type { EffectConfig } from '@typedefs/instrument';
+ import { LemusHardwareUI, type LemusPanel, type LemusPanelSource } from '@components/instruments/hardware/lemus/LemusHardwareUI';
+ import { LEMUS_EFFECTS, type LemusEffectType, type LemusMachineParam } from '@engine/lemus/lemusEffects';
+ import { getParam } from '../editors/shared';
+ import { useLemusEffectLamps, useLemusEffectLevels } from './useLemusEffectLamps';
++import { PhoneFrontScroller } from './PhoneFrontScroller';
++import { EffectPageBareContext } from '../effectPageChrome';
++
++/** A 19 inch strip: on the phone's effect page at a readable height, moved sideways (PhoneFrontScroller); elsewhere as it is. */
++const Front: React.FC<{ panel: LemusPanel; children: React.ReactNode }> = ({ panel, children }) => {
++  const phone = useContext(EffectPageBareContext);
++  return phone ? <PhoneFrontScroller name={panel.name} aspect={panel.width / panel.height}>{children}</PhoneFrontScroller> : <>{children}</>;
++};
+ 
+ type Set<K extends string> = (key: K, value: number) => void;
+ interface Props<K extends string> { effect: EffectConfig; set: Set<K> }
+@@ -26,7 +34,7 @@ export function Bbe362Panel<K extends string>(props: Props<K>): React.ReactEleme
+   // Several copies running: the brightest of each lamp. The Clip lamps are four bits each.
+   const clip = (shift: number) => Math.max(0, ...copies.map((bits) => (bits >> shift) & 15)) << shift;
+   const lamps = clip(0) | clip(4) | copies.reduce((all, bits) => all | (bits & 0x300), 0);
+-  return <LemusHardwareUI panel={BBE362} source={{ ...useSource('LemusBbe362', props), lamps }} />;
++  return <Front panel={BBE362}><LemusHardwareUI panel={BBE362} source={{ ...useSource('LemusBbe362', props), lamps }} /></Front>;
+ }
+ 
+ /** As tall as wide and a half: at the full width of an editor it would not fit a screen. */
+@@ -38,5 +46,5 @@ export function RatPanel<K extends string>(props: Props<K>): React.ReactElement
+ const A3630: LemusPanel = { id: LEMUS_EFFECTS.LemusA3630.id, name: 'Alesis 3630', factory: 'createLemusA3630UI', width: 1255, height: 156 };
+ export function A3630Panel<K extends string>(props: Props<K>): React.ReactElement {
+   const levels = useLemusEffectLevels(props.effect.id);
+-  return <LemusHardwareUI panel={A3630} source={{ ...useSource('LemusA3630', props), levels }} />;
++  return <Front panel={A3630}><LemusHardwareUI panel={A3630} source={{ ...useSource('LemusA3630', props), levels }} /></Front>;
+ }
+diff --git a/src/components/effects/hardware/PhoneFrontScroller.tsx b/src/components/effects/hardware/PhoneFrontScroller.tsx
+new file mode 100644
+index 00000000000..5dcb8ccc4f8
+--- /dev/null
++++ b/src/components/effects/hardware/PhoneFrontScroller.tsx
+@@ -0,0 +1,103 @@
++/**
++ * A 19 inch front on a phone: at a height where its legends can be read, wider than the screen, moved sideways.
++ * At the phone's width the whole strip is about 37 px high (BBE 362, Alesis 3630), which nobody can read or hit.
++ *
++ * One finger does two things on such a front, so the first movement decides which, and the control under the finger
++ * hears nothing until then:
++ *  - mostly sideways: the front moves, and no control is touched (a swipe never turns a knob by accident);
++ *  - mostly up or down, or a tap: the touch goes on to the control under it, from where it began.
++ * The two arrow buttons move the front a screen at a time, so the swipe is not the only way.
++ */
++import React, { useCallback, useEffect, useRef, useState } from 'react';
++import { ChevronLeft, ChevronRight } from 'lucide-react';
++import { Button } from '@components/ui/Button';
++
++/** The front's height on a phone, in CSS pixels: its 2 mm legends come out at about 9 px. */
++export const PHONE_FRONT_HEIGHT = 150;
++/** How far the finger goes before the gesture is called a swipe or a turn. */
++const DECIDE_PX = 8;
++
++export const PhoneFrontScroller: React.FC<{ name: string; aspect: number; children: React.ReactNode }> = ({ name, aspect, children }) => {
++  const scroller = useRef<HTMLDivElement>(null);
++  const [edges, setEdges] = useState({ left: false, right: true });
++  const width = Math.round(PHONE_FRONT_HEIGHT * aspect);
++
++  const measure = useCallback(() => {
++    const el = scroller.current;
++    if (el) setEdges({ left: el.scrollLeft > 1, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 });
++  }, []);
++  useEffect(() => { measure(); }, [measure]);
++
++  // The touch that is being judged, and the one handed on to the control (which must pass this very listener again).
++  const held = useRef<{ id: number; x: number; y: number; from: number; target: EventTarget; decided: 'swipe' | 'control' | null } | null>(null);
++  const handingOn = useRef(false);
++
++  useEffect(() => {
++    const el = scroller.current;
++    if (!el) return undefined;
++    const handOn = (h: NonNullable<typeof held.current>) => {
++      h.decided = 'control';
++      handingOn.current = true;
++      // From where the finger came down: the control is grabbed at that point, not where the finger is by now.
++      h.target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: h.id, pointerType: 'touch', isPrimary: true, clientX: h.x, clientY: h.y, button: 0, buttons: 1 }));
++      handingOn.current = false;
++    };
++    const down = (e: PointerEvent) => {
++      if (handingOn.current || e.pointerType !== 'touch') return; // a mouse turns and scrolls as everywhere
++      e.stopPropagation();
++      held.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: el.scrollLeft, target: e.target as EventTarget, decided: null };
++    };
++    const move = (e: PointerEvent) => {
++      const h = held.current;
++      if (!h || e.pointerId !== h.id) return;
++      const dx = e.clientX - h.x, dy = e.clientY - h.y;
++      if (!h.decided) {
++        if (Math.abs(dx) >= DECIDE_PX && Math.abs(dx) > Math.abs(dy)) h.decided = 'swipe';
++        else if (Math.abs(dy) >= DECIDE_PX) handOn(h);
++        else { e.stopPropagation(); return; }
++      }
++      if (h.decided === 'swipe') { e.stopPropagation(); el.scrollLeft = h.from - dx; }
++    };
++    const up = (e: PointerEvent) => {
++      const h = held.current;
++      if (!h || e.pointerId !== h.id) return;
++      held.current = null;
++      if (h.decided === 'swipe') { e.stopPropagation(); return; }
++      if (!h.decided && e.type === 'pointerup') handOn(h); // a tap: down and up at the control
++    };
++    // Capture, on the way down to the front: before the front's own listeners (on its canvas and on the document).
++    el.addEventListener('pointerdown', down, true);
++    window.addEventListener('pointermove', move, true);
++    window.addEventListener('pointerup', up, true);
++    window.addEventListener('pointercancel', up, true);
++    return () => {
++      el.removeEventListener('pointerdown', down, true);
++      window.removeEventListener('pointermove', move, true);
++      window.removeEventListener('pointerup', up, true);
++      window.removeEventListener('pointercancel', up, true);
++    };
++  }, []);
++
++  const step = (by: number) => scroller.current?.scrollBy({ left: by * scroller.current.clientWidth * 0.8, behavior: 'smooth' });
++
++  return (
++    <div data-phone-front="" className="w-full min-w-0">
++      <div ref={scroller} onScroll={measure} data-phone-front-scroller=""
++        role="group" aria-label={`${name} front panel, scrolls sideways`}
++        className="w-full overflow-x-auto overflow-y-hidden scrollbar-hidden overscroll-x-contain"
++        style={{ touchAction: 'none' }}
++      >
++        <div style={{ width, height: PHONE_FRONT_HEIGHT }}>{children}</div>
++      </div>
++      <div className="flex items-center gap-1 pt-1">
++        <Button variant="ghost" size="sm" disabled={!edges.left} onClick={() => step(-1)} aria-label="Move the front to the left" className="h-11 w-11 !p-0 justify-center shrink-0">
++          <ChevronLeft size={18} />
++        </Button>
++        <p className="flex-1 min-w-0 text-center text-[10px] text-text-muted">Swipe sideways to move the front. Drag up or down on a knob to turn it.</p>
++        <Button variant="ghost" size="sm" disabled={!edges.right} onClick={() => step(1)} aria-label="Move the front to the right" className="h-11 w-11 !p-0 justify-center shrink-0">
++          <ChevronRight size={18} />
++        </Button>
++      </div>
++    </div>
++  );
++};
+diff --git a/src/index.css b/src/index.css
+index 5592bbb4408..7f5d62cd8a5 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -3106,3 +3106,28 @@ svg [data-choosable] {
+   outline: 2px solid var(--color-accent);
+   outline-offset: 2px;
+ }
++
++/* The phone's effect page (EffectPageBareContext): the editor's controls alone. A section is a heading and its controls,
++   not a box in the page; knobs stand in even columns over the full width; a section that held only the second mix knob
++   is gone with it; the Front panel / Knobs switch of a drawn unit comes first. */
++.effect-page-bare { display: flex; flex-direction: column; gap: 16px; padding: 12px; min-width: 0; }
++.effect-page-bare > * { width: 100%; min-width: 0; }
++.effect-page-bare section {
++  border: 0 !important;
++  border-radius: 0 !important;
++  background: transparent !important;
++  box-shadow: none !important;
++  padding: 0 !important;
++  min-width: 0;
++}
++.effect-page-bare section:not(:has(.knob-container, button, input, canvas, select, [role="switch"], [role="slider"], [role="group"])) { display: none; }
++.effect-page-bare :is(section, section > div):has(> .knob-container) > .knob-container,
++.effect-page-bare div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
++.effect-page-bare div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
++  display: grid !important;
++  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
++  gap: 12px 4px;
++  width: 100%;
++}
++.effect-page-bare div:has(> [data-fx-view-switch]) { order: -1; width: 100%; }
++.effect-page-bare button:not(:is([data-phone-front] *, .toggle-switch)) { min-height: 44px; }

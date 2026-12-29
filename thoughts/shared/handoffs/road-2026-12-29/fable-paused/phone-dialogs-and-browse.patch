@@ -1,0 +1,1216 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 1052456ee75..1e42af097ea 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1177,7 +1177,7 @@ function App() {
+ 
+         {/* Effect Parameter Editor Modal */}
+         {editingEffect && (
+-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in">
++          <div className="dialog-screen fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in">
+             <div className="max-w-md w-full mx-4 animate-slide-in-up">
+               <EffectParameterEditor
+                 effect={editingEffect.effect}
+diff --git a/src/components/collaboration/CollaborationModal.tsx b/src/components/collaboration/CollaborationModal.tsx
+index bf52dc8e330..c690a24a632 100644
+--- a/src/components/collaboration/CollaborationModal.tsx
++++ b/src/components/collaboration/CollaborationModal.tsx
+@@ -43,7 +43,7 @@ export const CollaborationModal: React.FC<CollaborationModalProps> = ({ isOpen,
+   if (!isOpen) return null;
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
+       <div className="bg-dark-bg border-2 border-accent-primary rounded-xl p-6 max-w-md w-full mx-4 animate-slide-in-up shadow-2xl">
+         {/* Header */}
+         <div className="flex items-center justify-between mb-6">
+diff --git a/src/components/common/ConfirmDialog.tsx b/src/components/common/ConfirmDialog.tsx
+index c0f0dd303cd..441326e0fde 100644
+--- a/src/components/common/ConfirmDialog.tsx
++++ b/src/components/common/ConfirmDialog.tsx
+@@ -67,7 +67,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
+ 
+   return createPortal(
+     <div
+-      className="fixed inset-0 bg-dark-bg/50 flex items-center justify-center z-[999999]"
++      className="dialog-screen fixed inset-0 bg-dark-bg/50 flex items-center justify-center z-[999999]"
+       onClick={doCancel}
+     >
+       <div
+diff --git a/src/components/common/RenameDialog.tsx b/src/components/common/RenameDialog.tsx
+index bdc80ff66fa..0e58e59cd08 100644
+--- a/src/components/common/RenameDialog.tsx
++++ b/src/components/common/RenameDialog.tsx
+@@ -55,7 +55,7 @@ export const RenameDialog: React.FC<RenameDialogProps> = ({
+ 
+   return createPortal(
+     <div
+-      className="fixed inset-0 bg-dark-bg/50 flex items-center justify-center z-[60]"
++      className="dialog-screen fixed inset-0 bg-dark-bg/50 flex items-center justify-center z-[60]"
+       onClick={onClose}
+     >
+       <div
+diff --git a/src/components/controls/Knob.tsx b/src/components/controls/Knob.tsx
+index 3f130140106..fd252d3d4bd 100644
+--- a/src/components/controls/Knob.tsx
++++ b/src/components/controls/Knob.tsx
+@@ -842,7 +842,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
+     {/* Mobile numeric input modal */}
+     {showNumericInput && (
+       <div
+-        className="fixed inset-0 z-[99990] bg-dark-bg/50 flex items-center justify-center"
++        className="dialog-screen fixed inset-0 z-[99990] bg-dark-bg/50 flex items-center justify-center"
+         onClick={() => setShowNumericInput(false)}
+       >
+         <div
+diff --git a/src/components/dialogs/AcidPatternGeneratorDialog.tsx b/src/components/dialogs/AcidPatternGeneratorDialog.tsx
+index 37f830b1de4..66ba68dd2a1 100644
+--- a/src/components/dialogs/AcidPatternGeneratorDialog.tsx
++++ b/src/components/dialogs/AcidPatternGeneratorDialog.tsx
+@@ -128,7 +128,7 @@ export const AcidPatternGeneratorDialog: React.FC<AcidPatternGeneratorDialogProp
+   if (showOverwriteConfirm) {
+     return (
+       <div
+-        className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
++        className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+         onClick={() => setShowOverwriteConfirm(false)}
+       >
+         <div
+@@ -164,7 +164,7 @@ export const AcidPatternGeneratorDialog: React.FC<AcidPatternGeneratorDialogProp
+ 
+   return (
+     <div
+-      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
++      className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+       onClick={onClose}
+     >
+       <div
+diff --git a/src/components/dialogs/DownloadModal.tsx b/src/components/dialogs/DownloadModal.tsx
+index 952baf497a0..88e60264d57 100644
+--- a/src/components/dialogs/DownloadModal.tsx
++++ b/src/components/dialogs/DownloadModal.tsx
+@@ -41,7 +41,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ isOpen, onClose })
+   ];
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[100] animate-fade-in">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[100] animate-fade-in">
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden animate-slide-in-up">
+         {/* Header */}
+         <div className="bg-dark-bgTertiary px-6 py-4 flex items-center justify-between border-b border-dark-border">
+diff --git a/src/components/dialogs/FileBrowser.tsx b/src/components/dialogs/FileBrowser.tsx
+index 7314df3e5f2..c6783c69597 100644
+--- a/src/components/dialogs/FileBrowser.tsx
++++ b/src/components/dialogs/FileBrowser.tsx
+@@ -10,10 +10,12 @@ import React, { useState, useRef, useCallback } from 'react';
+ import { X, Folder, FolderOpen, FileAudio, ArrowLeft, Trash2, File, Cloud, HardDrive, History, RotateCcw, Globe, ListFilter } from 'lucide-react';
+ import '@cubone/react-file-manager/dist/style.css';
+ import { hasElectronFS } from '@utils/electron';
++import { isFileSystemAccessSupported } from '@/lib/fileSystemAccess';
+ import { useFileNavigation, isTrackerModule, type FileSource, getLastFileSource, setLastFileSource } from './useFileNavigation';
+ import { OnlinePanel } from './FilePreviewPanel';
+ import { useModalClose } from '@hooks/useDialogKeyboard';
+ import { useIsCoarsePointer } from '@hooks/useBreakpoint';
++import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+ import { useDialogTypingTrap } from '@hooks/useDialogTypingTrap';
+ import { Button } from '@components/ui/Button';
+ import { SortHeaderCell } from '@components/common/SortHeaderCell';
+@@ -39,6 +41,9 @@ interface FileBrowserProps {
+ 
+ const noopLoad = (): void => {};
+ 
++/** Finger height for the dialog's own buttons on a touch screen; a mouse keeps the compact row. */
++const TOUCH_ROW = '[@media(pointer:coarse)]:min-h-[44px]';
++
+ export const FileBrowser: React.FC<FileBrowserProps> = ({
+   isOpen,
+   onClose,
+@@ -65,6 +70,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+   }, [onPickFile, onClose]);
+   // A finger has no double-click (iOS turns double-tap into zoom): one tap loads a file.
+   const coarsePointer = useIsCoarsePointer();
++  const { isPhone } = useResponsiveSafe();
+   const navKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+   const typingTrap = useDialogTypingTrap((e) => navKeyRef.current(e));
+ 
+@@ -87,7 +93,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+   if (!isOpen) return null;
+ 
+   return (
+-    <div {...typingTrap} className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] focus:outline-none" onClick={onClose}>
++    <div {...typingTrap} className="dialog-screen fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] focus:outline-none" onClick={onClose}>
+       <div
+         className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[800px] h-[90vh] md:h-[600px] max-h-[80vh] flex flex-col overflow-hidden"
+         onClick={(e) => e.stopPropagation()}
+@@ -99,7 +105,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+           </h2>
+           <Button variant="ghost" size="sm"
+             onClick={onClose}
+-            className="text-text-muted hover:text-text-primary"
++            className={`text-text-muted hover:text-text-primary ${TOUCH_ROW} [@media(pointer:coarse)]:min-w-[44px]`}
+             aria-label="Close"
+           >
+             <X size={18} />
+@@ -142,14 +148,15 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+         )}
+ 
+         {/* View Mode Tabs */}
+-        <div className="flex-shrink-0 flex border-b border-dark-border bg-dark-bgTertiary">
++        {/* The row wraps on a phone: four entries are wider than the dialog, and "Open Folder..." was off the edge. */}
++        <div data-file-sources className="flex-shrink-0 flex flex-wrap border-b border-dark-border bg-dark-bgTertiary">
+           {/* Demo Files Tab */}
+           <Button variant="default" size="sm"
+             onClick={() => {
+               setFileSource('demo');
+               nav.setSelectedFile(null);
+             }}
+-            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
++            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] transition-colors ${
+               fileSource === 'demo'
+                 ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgSecondary'
+                 : 'text-text-muted hover:text-text-primary'
+@@ -167,7 +174,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+                 nav.setSelectedFile(null);
+                 nav.setCurrentPath('');
+               }}
+-              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
++              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] transition-colors ${
+                 fileSource === 'cloud'
+                   ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgSecondary'
+                   : 'text-text-muted hover:text-text-primary'
+@@ -185,7 +192,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+                 setFileSource('online');
+                 nav.setSelectedFile(null);
+               }}
+-              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
++              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] transition-colors ${
+                 fileSource === 'online'
+                   ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgSecondary'
+                   : 'text-text-muted hover:text-text-primary'
+@@ -197,7 +204,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+           )}
+ 
+           {/* Spacer */}
+-          <div className="flex-1" />
++          <div className="hidden sm:block flex-1" />
+ 
+           {/* Browse Files button - opens native file picker */}
+           {pickMode && (
+@@ -216,17 +223,18 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+           {!pickMode && mode === 'load' && (
+             <Button variant="ghost" size="sm"
+               onClick={nav.handleBrowseFiles}
+-              className="px-4 py-2 text-sm font-medium text-text-muted hover:text-text-primary transition-colors"
++              className="px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] text-text-muted hover:text-text-primary transition-colors"
+             >
+               Browse Files...
+             </Button>
+           )}
+           
+           {/* Open Folder button (when Web FS API available) */}
+-          {!pickMode && !hasElectronFS() && fileSource === 'demo' && (
++          {/* Only where the browser can open a folder: on iPhone Safari it cannot, and the button did nothing. */}
++          {!pickMode && !hasElectronFS() && isFileSystemAccessSupported() && fileSource === 'demo' && (
+             <Button variant="ghost" size="sm"
+               onClick={nav.handleRequestFilesystemAccess}
+-              className="px-4 py-2 text-sm font-medium text-text-muted hover:text-text-primary transition-colors"
++              className="px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] text-text-muted hover:text-text-primary transition-colors"
+             >
+               {nav.hasFilesystemAccess ? 'Filesystem' : 'Open Folder...'}
+             </Button>
+@@ -375,10 +383,10 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+                   {/* Sortable column headers, aligned with the row cells below */}
+                   <div className="flex items-center gap-3 px-3 py-1 border-x border-transparent">
+                     <div className="w-[18px] flex-shrink-0" />
+-                    <SortHeaderCell column="name" label="Name" sort={nav.sort} onSort={nav.setSort} className="flex-1" />
+-                    <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className="w-16" align="right" />
+-                    <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className="w-20" align="right" />
+-                    <div className="w-16 flex-shrink-0" />
++                    <SortHeaderCell column="name" label="Name" sort={nav.sort} onSort={nav.setSort} className={`flex-1 ${TOUCH_ROW}`} />
++                    <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className={`sm:w-16 ${TOUCH_ROW}`} align="right" />
++                    <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className={`sm:w-20 ${TOUCH_ROW}`} align="right" />
++                    <div className="hidden sm:block w-16 flex-shrink-0" />
+                   </div>
+                   <div className="flex flex-col gap-2" style={nav.fileRowsPadding}>
+                   {nav.fileRows.map(({ file, index }) => (
+@@ -424,14 +432,23 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+                             ? <FileAudio size={18} />
+                             : <File size={18} />}
+                       </div>
+-                      <div className="flex-1 min-w-0 font-medium text-text-primary truncate">{file.name}</div>
+-                      <div className="w-16 flex-shrink-0 text-right text-xs font-mono text-text-muted">
++                      {/* Narrow dialog (phone): the name has the row to itself and wraps, so it is whole also at 320 px;
++                          size and date stand small under it. From `sm` up they are the columns under the headers. */}
++                      <div className="flex-1 min-w-0">
++                        <div data-file-name className="font-medium text-text-primary break-words sm:truncate">{file.name}</div>
++                        {!file.isDirectory && (file.size !== undefined || file.modifiedAt) && (
++                          <div data-file-meta className="sm:hidden text-[10px] font-mono text-text-muted">
++                            {[file.size !== undefined ? formatFileSize(file.size) : '', file.modifiedAt?.toLocaleDateString()].filter(Boolean).join('  ')}
++                          </div>
++                        )}
++                      </div>
++                      <div className="hidden sm:block w-16 flex-shrink-0 text-right text-xs font-mono text-text-muted">
+                         {file.isDirectory ? '' : formatFileSize(file.size)}
+                       </div>
+-                      <div className="w-20 flex-shrink-0 text-right text-xs font-mono text-text-muted">
++                      <div className="hidden sm:block w-20 flex-shrink-0 text-right text-xs font-mono text-text-muted">
+                         {file.modifiedAt?.toLocaleDateString() ?? ''}
+                       </div>
+-                      <div className="w-16 flex-shrink-0 flex items-center justify-end gap-1">
++                      <div className="sm:w-16 flex-shrink-0 flex items-center justify-end gap-1">
+                       {/* Version history button for cloud files */}
+                       {file.source === 'cloud' && file.cloudId && (
+                         <Button variant="ghost" size="sm"
+@@ -467,8 +484,10 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+           </>
+         )}
+ 
+-        {/* Footer */}
+-        <div className="flex-shrink-0 flex items-center gap-4 px-4 py-3 border-t border-dark-border">
++        {/* Footer. On a phone one tap on a file loads it and the Close button is at the top, so a load
++            dialog has no use for Cancel and Load: the room they took goes to the file list. */}
++        {!(isPhone && coarsePointer && mode === 'load' && !pickMode) && (
++        <div data-file-footer className="flex-shrink-0 flex items-center gap-4 px-4 py-3 border-t border-dark-border">
+           {mode === 'save' && fileSource !== 'online' && (
+             <input
+               type="text"
+@@ -481,7 +500,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+           <div className="flex-1" />
+           <Button variant="ghost" size="sm"
+             onClick={onClose}
+-            className="px-4 py-2 text-text-muted hover:text-text-primary"
++            className={`px-4 py-2 text-text-muted hover:text-text-primary ${TOUCH_ROW}`}
+           >
+             {fileSource === 'online' ? 'Close' : 'Cancel'}
+           </Button>
+@@ -489,7 +508,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+             <Button variant="default" size="sm"
+               onClick={mode === 'load' ? () => nav.handleLoad() : nav.handleSave}
+               disabled={mode === 'load' && (!nav.selectedFile || nav.selectedFile.isDirectory)}
+-              className={`flex items-center gap-2 px-6 py-2 rounded font-medium ${
++              className={`flex items-center gap-2 px-6 py-2 rounded font-medium ${TOUCH_ROW} ${
+                 (mode === 'load' && (!nav.selectedFile || nav.selectedFile.isDirectory))
+                   ? 'bg-dark-bgTertiary text-text-muted cursor-not-allowed'
+                   : 'bg-accent-primary text-text-inverse hover:bg-accent-primary/80'
+@@ -500,11 +519,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
+             </Button>
+           )}
+         </div>
++        )}
+       </div>
+ 
+       {/* Version History Modal */}
+       {nav.showRevisions && (
+-        <div className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[60]">
++        <div className="dialog-screen fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[60]">
+           <div className="bg-dark-bg border border-dark-border rounded-lg w-full max-w-[90vw] md:max-w-[400px] h-[500px] overflow-hidden max-h-[80vh] flex flex-col">
+             {/* Header */}
+             <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-dark-border">
+diff --git a/src/components/dialogs/GrooveSettingsModal.tsx b/src/components/dialogs/GrooveSettingsModal.tsx
+index 479512886d3..849b2c1cb36 100644
+--- a/src/components/dialogs/GrooveSettingsModal.tsx
++++ b/src/components/dialogs/GrooveSettingsModal.tsx
+@@ -29,7 +29,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
+   } = useGrooveSettings();
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
+       <div className="bg-ft2-bg border-2 border-ft2-border w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
+         {/* Header */}
+         <div className="flex items-center justify-between px-4 py-3 bg-ft2-header border-b-2 border-ft2-border">
+diff --git a/src/components/dialogs/ImportAudioDialog.tsx b/src/components/dialogs/ImportAudioDialog.tsx
+index cc4e0628a75..e849345fd32 100644
+--- a/src/components/dialogs/ImportAudioDialog.tsx
++++ b/src/components/dialogs/ImportAudioDialog.tsx
+@@ -377,7 +377,7 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
+   if (!isOpen) return null;
+ 
+   return (
+-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
++    <div {...typingTrap} className="dialog-screen fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[440px] max-h-[85vh] overflow-hidden flex flex-col">
+ 
+         {/* Header */}
+diff --git a/src/components/dialogs/ImportDBXDialog.tsx b/src/components/dialogs/ImportDBXDialog.tsx
+index 61821242a50..a2eeb6cb6b9 100644
+--- a/src/components/dialogs/ImportDBXDialog.tsx
++++ b/src/components/dialogs/ImportDBXDialog.tsx
+@@ -66,7 +66,7 @@ export const ImportDBXDialog: React.FC<ImportDBXDialogProps> = ({
+   if (!isOpen || !file) return null;
+ 
+   return (
+-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
++    <div {...typingTrap} className="dialog-screen fixed inset-0 focus:outline-none bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
+       <div className="bg-dark-bg border-2 border-accent-primary rounded-xl p-6 max-w-md w-full mx-4 animate-slide-in-up shadow-2xl">
+ 
+         {/* Header */}
+diff --git a/src/components/dialogs/ImportInstrumentDialog.tsx b/src/components/dialogs/ImportInstrumentDialog.tsx
+index 8310130327e..6b9f338e58c 100644
+--- a/src/components/dialogs/ImportInstrumentDialog.tsx
++++ b/src/components/dialogs/ImportInstrumentDialog.tsx
+@@ -89,7 +89,7 @@ export const ImportInstrumentDialog: React.FC<ImportInstrumentDialogProps> = ({
+   const typeLabel = preview ? (SYNTH_LABELS[preview.synthType] ?? preview.synthType) : '';
+ 
+   return (
+-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
++    <div {...typingTrap} className="dialog-screen fixed inset-0 focus:outline-none bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
+       <div className="bg-dark-bg border-2 border-accent-primary rounded-xl p-6 max-w-sm w-full mx-4 animate-slide-in-up shadow-2xl">
+ 
+         {/* Header */}
+diff --git a/src/components/dialogs/ImportMIDIDialog.tsx b/src/components/dialogs/ImportMIDIDialog.tsx
+index 216b1c66dd7..d58ff0c6be7 100644
+--- a/src/components/dialogs/ImportMIDIDialog.tsx
++++ b/src/components/dialogs/ImportMIDIDialog.tsx
+@@ -167,7 +167,7 @@ export const ImportMIDIDialog: React.FC<ImportMIDIDialogProps> = ({
+     : '0:00';
+ 
+   return (
+-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
++    <div {...typingTrap} className="dialog-screen fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[480px] max-h-[85vh] overflow-hidden flex flex-col">
+ 
+         {/* Header */}
+diff --git a/src/components/dialogs/ImportModuleDialog.tsx b/src/components/dialogs/ImportModuleDialog.tsx
+index bc6355353b1..a1d929d91c0 100644
+--- a/src/components/dialogs/ImportModuleDialog.tsx
++++ b/src/components/dialogs/ImportModuleDialog.tsx
+@@ -328,7 +328,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
+   const displayedCompanions = activeCompanions;
+ 
+   return (
+-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
++    <div {...typingTrap} className="dialog-screen fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
+       {/* Hidden input for companion file (step 2 of two-part loader) */}
+       <input
+         ref={companionInputRef}
+diff --git a/src/components/dialogs/ImportTD3Dialog.tsx b/src/components/dialogs/ImportTD3Dialog.tsx
+index 468839c6ec9..a76da7ded58 100644
+--- a/src/components/dialogs/ImportTD3Dialog.tsx
++++ b/src/components/dialogs/ImportTD3Dialog.tsx
+@@ -88,7 +88,7 @@ export const ImportTD3Dialog: React.FC<ImportTD3DialogProps> = ({
+   if (!isOpen) return null;
+ 
+   return (
+-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
++    <div {...typingTrap} className="dialog-screen fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[420px] max-h-[75vh] overflow-hidden flex flex-col">
+ 
+         {/* Header */}
+diff --git a/src/components/dialogs/MIDIControllerWizard.tsx b/src/components/dialogs/MIDIControllerWizard.tsx
+index 8db77996c7e..0037fd8c131 100644
+--- a/src/components/dialogs/MIDIControllerWizard.tsx
++++ b/src/components/dialogs/MIDIControllerWizard.tsx
+@@ -150,7 +150,7 @@ export const MIDIControllerWizard: React.FC = () => {
+   const steps: WizardStep[] = ['detect', 'select', 'profile', 'done'];
+   const stepLabels = ['Detect', 'Device', 'Profile', 'Ready'];
+ 
+-  const overlayClass = 'fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
++  const overlayClass = 'dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
+   const panelClass = 'bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-full max-w-[90vw] md:max-w-[480px] max-h-[85vh] overflow-hidden';
+ 
+   return (
+diff --git a/src/components/dialogs/ModuleInfoModal.tsx b/src/components/dialogs/ModuleInfoModal.tsx
+index f1bcf58c98e..91e7f90ca49 100644
+--- a/src/components/dialogs/ModuleInfoModal.tsx
++++ b/src/components/dialogs/ModuleInfoModal.tsx
+@@ -126,7 +126,7 @@ export const ModuleInfoModal: React.FC<Props> = ({ isOpen, onClose }) => {
+   const hasSongDB = !!(info.album || info.year || info.authors.length || info.publishers.length);
+ 
+   return (
+-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60" onClick={onClose}>
++    <div className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60" onClick={onClose}>
+       <div
+         className="bg-dark-bg border border-dark-border rounded-lg w-full max-w-md max-h-[80vh] flex flex-col"
+         onClick={(e) => e.stopPropagation()}
+diff --git a/src/components/dialogs/NKSSetupWizard.tsx b/src/components/dialogs/NKSSetupWizard.tsx
+index ef0db12cb72..c4b76624950 100644
+--- a/src/components/dialogs/NKSSetupWizard.tsx
++++ b/src/components/dialogs/NKSSetupWizard.tsx
+@@ -67,7 +67,7 @@ export const NKSSetupWizard: React.FC = () => {
+   const steps: WizardStep[] = ['intro', 'pages', 'export', 'done'];
+   const stepLabels = ['Intro', 'Pages', 'Export', 'Ready'];
+ 
+-  const overlayClass = 'fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
++  const overlayClass = 'dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
+   const panelClass = 'bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-full max-w-[90vw] md:max-w-[480px] max-h-[85vh] overflow-hidden';
+ 
+   const synthName = nksActiveSynthType || currentInstrument?.type || 'Synth';
+diff --git a/src/components/dialogs/NewSongWizard.tsx b/src/components/dialogs/NewSongWizard.tsx
+index c386fa60e60..93a03f2e134 100644
+--- a/src/components/dialogs/NewSongWizard.tsx
++++ b/src/components/dialogs/NewSongWizard.tsx
+@@ -47,7 +47,7 @@ export const NewSongWizard: React.FC = () => {
+   if (!isOpen) return null;
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-2xl w-full max-w-2xl flex flex-col" style={{ height: 'min(92vh, 700px)' }}>
+         {/* Header */}
+         <div className="flex items-center justify-between px-5 py-4 border-b border-dark-border shrink-0">
+diff --git a/src/components/dialogs/NonEditableDialog.tsx b/src/components/dialogs/NonEditableDialog.tsx
+index bc164640593..dbd64e7483c 100644
+--- a/src/components/dialogs/NonEditableDialog.tsx
++++ b/src/components/dialogs/NonEditableDialog.tsx
+@@ -21,7 +21,7 @@ export const NonEditableDialog: React.FC = () => {
+   if (!isOpen) return null;
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990]">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990]">
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[420px] overflow-hidden">
+         {/* Header */}
+         <div className="flex items-center gap-3 px-5 py-4 border-b border-dark-border">
+diff --git a/src/components/dialogs/PatternOrderModal.tsx b/src/components/dialogs/PatternOrderModal.tsx
+index cbfe71a3b59..ff4b8613eea 100644
+--- a/src/components/dialogs/PatternOrderModal.tsx
++++ b/src/components/dialogs/PatternOrderModal.tsx
+@@ -102,7 +102,7 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
+ 
+   return (
+     <div
+-      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
++      className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+       onClick={onClose}
+     >
+       <div
+diff --git a/src/components/dialogs/RandomizeDialog.tsx b/src/components/dialogs/RandomizeDialog.tsx
+index f573fcd108a..ac9abc3ffb5 100644
+--- a/src/components/dialogs/RandomizeDialog.tsx
++++ b/src/components/dialogs/RandomizeDialog.tsx
+@@ -236,7 +236,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
+   if (showOverwriteConfirm) {
+     return (
+       <div
+-        className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
++        className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+         onClick={() => { setShowOverwriteConfirm(false); setPendingAction(null); }}
+       >
+         <div
+@@ -274,7 +274,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
+ 
+   return (
+     <div
+-      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
++      className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+       onClick={onClose}
+     >
+       <div
+diff --git a/src/components/dialogs/SettingsModal.tsx b/src/components/dialogs/SettingsModal.tsx
+index 6cd1318c6a8..eeeee123966 100644
+--- a/src/components/dialogs/SettingsModal.tsx
++++ b/src/components/dialogs/SettingsModal.tsx
+@@ -102,7 +102,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
+ 
+   return (
+     // No backdrop (owner 2026-12-17): settings apply live, so the app behind stays visible and clickable.
+-    <div className="fixed inset-0 flex items-center justify-center z-[99990] p-4 pointer-events-none">
++    <div className="dialog-screen fixed inset-0 flex items-center justify-center z-[99990] p-4 pointer-events-none">
+       <div
+         role="dialog"
+         aria-modal="false"
+diff --git a/src/components/dialogs/TipOfTheDay.tsx b/src/components/dialogs/TipOfTheDay.tsx
+index c8f2640513d..8e820b2b5ea 100644
+--- a/src/components/dialogs/TipOfTheDay.tsx
++++ b/src/components/dialogs/TipOfTheDay.tsx
+@@ -119,7 +119,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
+   const accentColor = getCurrentTheme().colors.accent;
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
+       <div 
+         role="dialog"
+         aria-modal="true"
+diff --git a/src/components/dialogs/USBSIDWizard.tsx b/src/components/dialogs/USBSIDWizard.tsx
+index d5f02a7ec70..5f698c6c2f5 100644
+--- a/src/components/dialogs/USBSIDWizard.tsx
++++ b/src/components/dialogs/USBSIDWizard.tsx
+@@ -156,7 +156,7 @@ export const USBSIDWizard: React.FC = () => {
+ 
+   if (!isOpen) return null;
+ 
+-  const overlayClass = 'fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
++  const overlayClass = 'dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
+   const panelClass = 'bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-full max-w-[90vw] md:max-w-[440px] max-h-[85vh] overflow-hidden';
+ 
+   return (
+diff --git a/src/components/dialogs/__tests__/loadDialogOnAPhone.test.tsx b/src/components/dialogs/__tests__/loadDialogOnAPhone.test.tsx
+new file mode 100644
+index 00000000000..182c2fac7eb
+--- /dev/null
++++ b/src/components/dialogs/__tests__/loadDialogOnAPhone.test.tsx
+@@ -0,0 +1,96 @@
++/**
++ * Owner 2026-12-29, phone tour: in Browse the file names showed one letter at 390 px and
++ * nothing at 320 px, because three fixed columns stood beside the name; "Open Folder..." was
++ * off the edge and does nothing on iPhone Safari; Cancel and Load took room from the list
++ * although one tap already loads on a touch screen.
++ *
++ * jsdom has no layout, so the tests hold what makes the layout right: the name is in its own
++ * block that wraps below `sm`, the columns are `sm` and up only, the source row wraps.
++ */
++import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
++import { render, cleanup } from '@testing-library/react';
++import { FileBrowser } from '../FileBrowser';
++import { resetFileBrowserMemory, updateFileBrowserMemory } from '../fileBrowserMemory';
++import * as serverFS from '@/lib/serverFS';
++
++const noop = () => {};
++const size = vi.hoisted(() => ({ isPhone: true }));
++vi.mock('@/contexts/ResponsiveContext', () => ({ useResponsiveSafe: () => size, useResponsive: () => size }));
++const LONG = 'a very long song name that never fits beside three columns (final mix 2).mod';
++
++const touch = (coarse: boolean, isPhone = coarse) => { size.isPhone = isPhone; stubPointer(coarse); };
++const stubPointer = (coarse: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({
++  matches: coarse && query.includes('pointer: coarse'), media: query,
++  addEventListener: noop, removeEventListener: noop, addListener: noop, removeListener: noop, onchange: null, dispatchEvent: () => false,
++}));
++
++beforeEach(() => {
++  resetFileBrowserMemory();
++  updateFileBrowserMemory({ fileSource: 'demo', currentPath: 'songs' });
++  const list = async (dir: string) => [
++    { name: 'folder', path: `${dir}/folder`, isDirectory: true, size: 0 },
++    { name: LONG, path: `${dir}/${LONG}`, isDirectory: false, size: 2048 },
++  ];
++  vi.spyOn(serverFS, 'isServerFSAvailable').mockResolvedValue(true);
++  vi.spyOn(serverFS, 'isManifestAvailable').mockResolvedValue(true);
++  vi.spyOn(serverFS, 'listServerDirectory').mockImplementation(list as never);
++  vi.spyOn(serverFS, 'listManifestDirectory').mockImplementation(list as never);
++});
++afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); resetFileBrowserMemory(); });
++
++const open = () => render(<FileBrowser isOpen mode="load" onClose={noop} onLoad={noop} onLoadTrackerModule={async () => {}} />);
++
++describe('load dialog on a phone', () => {
++  it('gives the file name its own wrapping block, with size under it below sm', async () => {
++    touch(true);
++    const { findByText } = open();
++    const name = await findByText(LONG);
++    expect(name.hasAttribute('data-file-name')).toBe(true);
++    expect(name.className).toContain('break-words');
++    expect(name.className).toContain('sm:truncate');
++    expect(name.className).not.toMatch(/(^|\s)truncate/);
++    const row = name.closest('[data-file-row]') as HTMLElement;
++    // Size and date, where the list has them, stand under the name and only below sm.
++    const meta = row.querySelector('[data-file-meta]');
++    if (meta) expect(meta.className).toContain('sm:hidden');
++    // Nothing of a fixed width stands beside the name below sm.
++    const beside = [...name.parentElement!.parentElement!.children].filter((el) => el !== name.parentElement);
++    for (const el of beside) {
++      const fixed = el.className.split(/\s+/).filter((c) => /^w-(16|20)$/.test(c));
++      if (fixed.length) expect(el.className).toContain('hidden sm:block');
++    }
++  });
++
++  it('wraps the source row, and offers Open Folder only where the browser can open one', async () => {
++    touch(true);
++    const { findByText, queryByText, container } = open();
++    await findByText(LONG);
++    expect((container.ownerDocument.querySelector('[data-file-sources]') as HTMLElement).className).toContain('flex-wrap');
++    expect(queryByText('Open Folder...')).toBeNull();
++    cleanup();
++    vi.stubGlobal('showOpenFilePicker', noop);
++    vi.stubGlobal('showDirectoryPicker', noop);
++    const again = open();
++    await again.findByText(LONG);
++    expect(again.queryByText('Open Folder...')).not.toBeNull();
++  });
++
++  it('has no Cancel and Load row on a phone, and keeps it for a mouse and on a tablet', async () => {
++    touch(true);
++    const onTouch = open();
++    await onTouch.findByText(LONG);
++    expect(document.querySelector('[data-file-footer]')).toBeNull();
++    expect(onTouch.getByLabelText('Close')).toBeTruthy();
++    cleanup();
++    touch(true, false);
++    const onTablet = open();
++    await onTablet.findByText(LONG);
++    expect(document.querySelector('[data-file-footer]')).not.toBeNull();
++    cleanup();
++    touch(false);
++    const withMouse = open();
++    await withMouse.findByText(LONG);
++    expect(document.querySelector('[data-file-footer]')).not.toBeNull();
++    expect(withMouse.getByText('Load')).toBeTruthy();
++  });
++});
+diff --git a/src/components/dj/HeadphoneSetupDialog.tsx b/src/components/dj/HeadphoneSetupDialog.tsx
+index 23f961e6f78..d3b255fd846 100644
+--- a/src/components/dj/HeadphoneSetupDialog.tsx
++++ b/src/components/dj/HeadphoneSetupDialog.tsx
+@@ -127,7 +127,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
+ 
+   return createPortal(
+     <div
+-      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[999999]"
++      className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[999999]"
+       onClick={onClose}
+     >
+       <div
+diff --git a/src/components/drumpad/DrumPadManager.tsx b/src/components/drumpad/DrumPadManager.tsx
+index 72969da7e10..fc9a3b86c97 100644
+--- a/src/components/drumpad/DrumPadManager.tsx
++++ b/src/components/drumpad/DrumPadManager.tsx
+@@ -202,7 +202,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
+     ? `fixed inset-0 z-[99995] bg-dark-bg flex flex-col overflow-hidden select-none font-mono ${agentInControl ? 'pt-14' : ''}`
+     : isViewMode
+       ? 'flex flex-col h-full w-full overflow-hidden select-none bg-dark-bg font-mono'
+-      : 'fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-300';
++      : 'dialog-screen fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-300';
+ 
+   const innerClass = performanceMode
+     ? 'flex flex-col h-full w-full overflow-hidden'
+@@ -355,7 +355,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
+         {/* Pad Editor Modal */}
+         {showPadEditor && selectedPadId !== null && (
+           <div
+-            className={padEditorMoved ? 'contents' : 'fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-200'}
++            className={padEditorMoved ? 'contents' : 'dialog-screen fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-200'}
+             onPointerDown={(e) => { if (!padEditorMoved && e.target === e.currentTarget) setShowPadEditor(false); }}
+           >
+             <div className={padEditorMoved ? 'contents' : 'max-w-6xl w-full mx-4 max-h-[95vh]'}>
+diff --git a/src/components/export/NanoExportDialog.tsx b/src/components/export/NanoExportDialog.tsx
+index f3266dc4695..63a2ab7401a 100644
+--- a/src/components/export/NanoExportDialog.tsx
++++ b/src/components/export/NanoExportDialog.tsx
+@@ -66,7 +66,7 @@ export const NanoExportDialog: React.FC<NanoExportDialogProps> = ({ onClose }) =
+   };
+ 
+   return (
+-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-dark-bg/80 backdrop-blur-sm p-4">
++    <div className="dialog-screen fixed inset-0 z-[100] flex items-center justify-center bg-dark-bg/80 backdrop-blur-sm p-4">
+       <div className="w-full max-w-2xl bg-[var(--color-bg-secondary)] border-2 border-accent-warning/50 shadow-[0_0_30px_rgba(245,158,11,0.2)] rounded-xl overflow-hidden flex flex-col">
+         {/* Header */}
+         <div className="px-6 py-4 bg-gradient-to-r from-accent-warning/40 to-transparent border-b border-accent-warning/30 flex items-center justify-between">
+diff --git a/src/components/gtultra/GTUltraTableStudioModal.tsx b/src/components/gtultra/GTUltraTableStudioModal.tsx
+index abcc00aecde..4d8196fd3e6 100644
+--- a/src/components/gtultra/GTUltraTableStudioModal.tsx
++++ b/src/components/gtultra/GTUltraTableStudioModal.tsx
+@@ -74,7 +74,7 @@ export const GTUltraTableStudioModal: React.FC<GTUltraTableStudioModalProps> = (
+   if (!isOpen) return null;
+ 
+   return (
+-    <div className="fixed inset-0 z-[9999] bg-dark-bg/70 flex items-center justify-center p-4">
++    <div className="dialog-screen fixed inset-0 z-[9999] bg-dark-bg/70 flex items-center justify-center p-4">
+       <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-full max-w-[1100px] max-h-[90vh] flex flex-col">
+         <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border">
+           <div>
+diff --git a/src/components/help/HelpModal.tsx b/src/components/help/HelpModal.tsx
+index a83764ead6a..8399513ac57 100644
+--- a/src/components/help/HelpModal.tsx
++++ b/src/components/help/HelpModal.tsx
+@@ -129,7 +129,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
+ 
+   return (
+     <div
+-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg bg-opacity-60"
++      className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg bg-opacity-60"
+       onClick={onClose}
+       onKeyDown={handleKeyDown}
+     >
+diff --git a/src/components/instruments/AmiResamplerModal.tsx b/src/components/instruments/AmiResamplerModal.tsx
+index f87cf99ac93..4ed4e760392 100644
+--- a/src/components/instruments/AmiResamplerModal.tsx
++++ b/src/components/instruments/AmiResamplerModal.tsx
+@@ -339,7 +339,7 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
+ 
+   return (
+     <div
+-      className="fixed inset-0 z-[99990] flex items-center justify-center p-4 bg-dark-bg/60"
++      className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center p-4 bg-dark-bg/60"
+       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+     >
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden">
+diff --git a/src/components/instruments/AmigaPalModal.tsx b/src/components/instruments/AmigaPalModal.tsx
+index 52c610e7a2f..76503820b9f 100644
+--- a/src/components/instruments/AmigaPalModal.tsx
++++ b/src/components/instruments/AmigaPalModal.tsx
+@@ -470,7 +470,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
+   if (!isOpen) return null;
+ 
+   return (
+-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90 p-4">
++    <div className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90 p-4">
+       <div className="w-full max-w-[640px] max-h-full bg-ft2-bg flex flex-col overflow-hidden text-ft2-text font-mono text-xs border-2 border-ft2-border rounded shadow-2xl">
+         {/* Title Bar */}
+         <div className="flex items-center justify-between px-3 py-2 border-b-2 border-ft2-border bg-ft2-header">
+diff --git a/src/components/instruments/AudioToMidiModal.tsx b/src/components/instruments/AudioToMidiModal.tsx
+index fb2f96808e5..8a9c4a45301 100644
+--- a/src/components/instruments/AudioToMidiModal.tsx
++++ b/src/components/instruments/AudioToMidiModal.tsx
+@@ -395,7 +395,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
+     : `${Math.floor(durationSec / 60)}:${(durationSec % 60).toFixed(0).padStart(2, '0')}`;
+ 
+   return (
+-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70">
++    <div className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70">
+       <div className="bg-dark-bg border border-ft2-border rounded-lg shadow-2xl w-[520px] max-h-[90vh] overflow-y-auto">
+         {/* ─── Header ─────────────────────────────────────────────── */}
+         <div className="flex items-center justify-between px-4 py-3 border-b border-ft2-border bg-ft2-header">
+diff --git a/src/components/instruments/FurnacePresetBrowser.tsx b/src/components/instruments/FurnacePresetBrowser.tsx
+index 8ca25813bea..b19699e40f2 100644
+--- a/src/components/instruments/FurnacePresetBrowser.tsx
++++ b/src/components/instruments/FurnacePresetBrowser.tsx
+@@ -182,7 +182,7 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
+   const content = (
+     // Backdrop
+     <div
+-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
++      className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
+       onClick={handleBackdropClick}
+     >
+       {/* Modal panel */}
+diff --git a/src/components/instruments/SunVoxImportDialog.tsx b/src/components/instruments/SunVoxImportDialog.tsx
+index 165ea3c3b16..9925ca8c973 100644
+--- a/src/components/instruments/SunVoxImportDialog.tsx
++++ b/src/components/instruments/SunVoxImportDialog.tsx
+@@ -64,7 +64,7 @@ export const SunVoxImportDialog: React.FC<SunVoxImportDialogProps> = ({ onClose,
+   useDialogKeyboard({ isOpen: true, onConfirm: handleImport, onCancel: onClose });
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[10050]" onClick={onClose}>
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[10050]" onClick={onClose}>
+       <div
+         className="bg-ft2-bg border border-ft2-border p-4 rounded min-w-[340px] max-w-[500px] shadow-xl"
+         onClick={e => e.stopPropagation()}
+diff --git a/src/components/instruments/presets/LoadPresetModal.tsx b/src/components/instruments/presets/LoadPresetModal.tsx
+index a2a7be4193c..f7312041d61 100644
+--- a/src/components/instruments/presets/LoadPresetModal.tsx
++++ b/src/components/instruments/presets/LoadPresetModal.tsx
+@@ -702,7 +702,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
+   }
+ 
+   return createPortal(
+-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
++    <div className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
+       {innerContent}
+     </div>,
+     document.body
+diff --git a/src/components/layout/AppLayout.tsx b/src/components/layout/AppLayout.tsx
+index 74d19505050..14a494ec5da 100644
+--- a/src/components/layout/AppLayout.tsx
++++ b/src/components/layout/AppLayout.tsx
+@@ -7,6 +7,7 @@ import { NavBar } from './NavBar';
+ import { AgentControlSign } from './AgentControlSign';
+ import { MobileMenu } from './MobileMenu';
+ import { MobileTabBar } from './MobileTabBar';
++import { useBottomBarFlag } from './responsive/useBottomBarFlag';
+ import { PhoneInstrumentSheet } from '@components/instruments/mobile/PhoneInstrumentSheet';
+ import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
+ import { useMobilePanelStore } from '@stores/useMobilePanelStore';
+@@ -54,6 +55,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
+   const touchNav = isPhone || !!isCoarsePointer;
+   const railShown = useSideRailShown();
+   const bottomBar = isPhone && !railShown;
++  useBottomBarFlag(bottomBar);
+   const [menuOpen, setMenuOpen] = useState(false);
+   const instrumentListOpen = useMobilePanelStore((s) => s.openPanelId === PHONE_INSTRUMENT_SHEET);
+   // A tablet has the list beside the pattern, a phone only here.
+diff --git a/src/components/layout/responsive/useBottomBarFlag.ts b/src/components/layout/responsive/useBottomBarFlag.ts
+new file mode 100644
+index 00000000000..66a9a98edc3
+--- /dev/null
++++ b/src/components/layout/responsive/useBottomBarFlag.ts
+@@ -0,0 +1,17 @@
++/**
++ * Says on <html> that the phone's bottom tab bar is shown (`data-bottom-bar`).
++ *
++ * CSS reads it for what must stay clear of the bar wherever it is mounted:
++ * dialogs (`dialog-screen`) and notices (`toast-stack`), see the end of
++ * src/index.css. One flag, set where the bar is decided (AppLayout).
++ */
++import { useEffect } from 'react';
++
++export function useBottomBarFlag(shown: boolean): void {
++  useEffect(() => {
++    if (!shown) return;
++    const root = document.documentElement;
++    root.setAttribute('data-bottom-bar', '');
++    return () => root.removeAttribute('data-bottom-bar');
++  }, [shown]);
++}
+diff --git a/src/components/midi/MIDILearnModal.tsx b/src/components/midi/MIDILearnModal.tsx
+index fc1a23b51af..3a1ee885d6e 100644
+--- a/src/components/midi/MIDILearnModal.tsx
++++ b/src/components/midi/MIDILearnModal.tsx
+@@ -360,8 +360,8 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose
+   );
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[99990]">
+-      <div className="bg-dark-bg border border-dark-border rounded-lg w-[800px] max-h-[85vh] flex flex-col">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[99990]">
++      <div className="bg-dark-bg border border-dark-border rounded-lg w-full max-w-[800px] max-h-[85vh] flex flex-col">
+         {/* Header */}
+         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
+           <h2 className="text-lg font-semibold text-text-primary flex items-center gap-2">
+@@ -409,8 +409,8 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose
+           </div>
+         )}
+ 
+-        {/* Tabs */}
+-        <div className="flex border-b border-dark-border">
++        {/* Tabs: five of them are wider than a phone, so the row scrolls sideways */}
++        <div data-midi-setup-tabs className="flex shrink-0 overflow-x-auto scrollbar-hidden border-b border-dark-border">
+           {[
+             { id: 'devices' as TabId, label: 'Devices', icon: Cable },
+             { id: 'parameters' as TabId, label: 'Parameters', icon: Sliders },
+@@ -422,7 +422,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose
+               key={tab.id}
+               onClick={() => setActiveTab(tab.id)}
+               className={`
+-                flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors
++                shrink-0 whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors
+                 ${activeTab === tab.id
+                   ? 'text-accent-primary border-b-2 border-accent-primary'
+                   : 'text-text-muted hover:text-text-secondary'
+diff --git a/src/components/midi/MIDIMapperModal.tsx b/src/components/midi/MIDIMapperModal.tsx
+index eec682cd588..cb3a5ddf67b 100644
+--- a/src/components/midi/MIDIMapperModal.tsx
++++ b/src/components/midi/MIDIMapperModal.tsx
+@@ -332,7 +332,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
+       {layoutEntries.length > 1 && !layoutIdProp && (
+         <div className="px-4 pt-2 flex items-center gap-2">
+           <span className="text-[10px] font-mono text-text-muted">Controller:</span>
+-          <div className="flex gap-1">
++          <div className="flex flex-wrap gap-1">
+             {layoutEntries.map(entry => (
+               <Button variant="default" size="sm"
+                 key={entry.id}
+@@ -414,7 +414,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
+       </div>
+ 
+       <ModalFooter align="between">
+-        <div className="flex gap-2">
++        <div className="flex flex-wrap gap-2">
+           <Button
+             variant={isLearnMode ? 'primary' : 'default'}
+             size="sm"
+@@ -430,7 +430,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
+             Import
+           </Button>
+         </div>
+-        <div className="flex gap-2">
++        <div className="flex flex-wrap gap-2">
+           <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={handleReset}>
+             Factory Reset
+           </Button>
+diff --git a/src/components/midi/NKSLibraryModal.tsx b/src/components/midi/NKSLibraryModal.tsx
+index fe5187a0904..39806e0f6ab 100644
+--- a/src/components/midi/NKSLibraryModal.tsx
++++ b/src/components/midi/NKSLibraryModal.tsx
+@@ -24,7 +24,7 @@ export const NKSLibraryModal: React.FC = () => {
+   };
+ 
+   return (
+-    <div className="fixed inset-0 z-50 flex items-stretch justify-stretch bg-dark-bg/70 backdrop-blur-sm">
++    <div className="dialog-screen fixed inset-0 z-50 flex items-stretch justify-stretch bg-dark-bg/70 backdrop-blur-sm">
+       <div className="flex flex-col w-full h-full bg-dark-bg">
+         <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border bg-dark-bgSecondary flex-shrink-0">
+           <span className="text-sm font-semibold text-text-primary tracking-wide">Preset Library Browser</span>
+diff --git a/src/components/midi/TD3PatternDialog.tsx b/src/components/midi/TD3PatternDialog.tsx
+index d16742152c4..d93cc942b43 100644
+--- a/src/components/midi/TD3PatternDialog.tsx
++++ b/src/components/midi/TD3PatternDialog.tsx
+@@ -364,7 +364,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
+   if (!isOpen) return null;
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] animate-fade-in">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] animate-fade-in">
+       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-[480px] max-h-[80vh] overflow-hidden animate-slide-in-up">
+         {/* Header */}
+         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
+diff --git a/src/components/midi/__tests__/midiDialogsFitAPhone.test.tsx b/src/components/midi/__tests__/midiDialogsFitAPhone.test.tsx
+new file mode 100644
+index 00000000000..67b8761c0e7
+--- /dev/null
++++ b/src/components/midi/__tests__/midiDialogsFitAPhone.test.tsx
+@@ -0,0 +1,32 @@
++/**
++ * Owner 2026-12-29, phone tour: MIDI Controller Setup was 800 px wide whatever the screen, so
++ * its left half and its title were off a phone; the Controller Mapper's "Done" was off the right
++ * edge, because a dialog footer did not wrap.
++ */
++import { describe, it, expect, afterEach } from 'vitest';
++import { render, cleanup } from '@testing-library/react';
++import { readFileSync } from 'node:fs';
++import { join } from 'node:path';
++import { ModalFooter } from '@components/ui/ModalFooter';
++
++afterEach(cleanup);
++
++describe('MIDI dialogs on a phone', () => {
++  const setup = readFileSync(join(__dirname, '..', 'MIDILearnModal.tsx'), 'utf8');
++
++  it('MIDI Controller Setup is as wide as the screen allows, 800 px at most', () => {
++    expect(setup).not.toMatch(/[\s"'`]w-\[800px\]/);
++    expect(setup).toContain('w-full max-w-[800px]');
++  });
++
++  it('its tab row scrolls sideways and no tab is squeezed', () => {
++    const row = setup.slice(setup.indexOf('data-midi-setup-tabs'), setup.indexOf('data-midi-setup-tabs') + 200);
++    expect(row).toContain('overflow-x-auto');
++    expect(setup).toMatch(/shrink-0 whitespace-nowrap flex items-center gap-2 px-4/);
++  });
++
++  it('a dialog footer wraps its buttons', () => {
++    render(<ModalFooter align="between"><button>MIDI Learn</button><button>Done</button></ModalFooter>);
++    expect(document.querySelector('[data-ui="modal-footer"]')!.className).toContain('flex-wrap');
++  });
++});
+diff --git a/src/components/modland/PatternMatchModal.tsx b/src/components/modland/PatternMatchModal.tsx
+index e700030d96a..4dd313ab0fa 100644
+--- a/src/components/modland/PatternMatchModal.tsx
++++ b/src/components/modland/PatternMatchModal.tsx
+@@ -51,7 +51,7 @@ export const PatternMatchModal: React.FC = () => {
+   };
+ 
+   return (
+-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm">
++    <div className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm">
+       <div className="relative w-full max-w-3xl max-h-[80vh] bg-ft2-bg border-2 border-ft2-border shadow-2xl flex flex-col">
+         {/* Header */}
+         <div className="flex items-center justify-between px-4 py-3 border-b border-ft2-border bg-ft2-rowEven">
+diff --git a/src/components/tracker/ChannelManager.tsx b/src/components/tracker/ChannelManager.tsx
+index 01bd8a55bf0..e25261c64cd 100644
+--- a/src/components/tracker/ChannelManager.tsx
++++ b/src/components/tracker/ChannelManager.tsx
+@@ -187,7 +187,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose
+   if (!isOpen || !pattern) return null;
+ 
+   return (
+-    <div className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990]">
++    <div className="dialog-screen fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990]">
+       <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[600px] max-h-[80vh] flex flex-col">
+         {/* Header */}
+         <div className="flex items-center justify-between px-4 py-3 bg-dark-bgSecondary border-b border-dark-border">
+diff --git a/src/components/tracker/KeyboardShortcutSheet.tsx b/src/components/tracker/KeyboardShortcutSheet.tsx
+index 1bfe9d68c67..4b77773be81 100644
+--- a/src/components/tracker/KeyboardShortcutSheet.tsx
++++ b/src/components/tracker/KeyboardShortcutSheet.tsx
+@@ -114,7 +114,7 @@ export const KeyboardShortcutSheet: React.FC<KeyboardShortcutSheetProps> = ({ is
+   return (
+     <div
+       ref={overlayRef}
+-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
++      className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
+       onClick={onClose}
+     >
+       <div
+diff --git a/src/components/ui/Modal.tsx b/src/components/ui/Modal.tsx
+index dacabcc22a2..1a9af4fed77 100644
+--- a/src/components/ui/Modal.tsx
++++ b/src/components/ui/Modal.tsx
+@@ -205,7 +205,7 @@ export const Modal: React.FC<ModalProps> = ({
+   };
+ 
+   const backdropClasses = `
+-    fixed inset-0 z-[99990] flex items-center justify-center p-4
++    dialog-screen fixed inset-0 z-[99990] flex items-center justify-center p-4
+     ${backdropOpacityMap[backdropOpacity]}
+   `;
+ 
+diff --git a/src/components/ui/ModalFooter.tsx b/src/components/ui/ModalFooter.tsx
+index 21e7bccd120..2c892a2a535 100644
+--- a/src/components/ui/ModalFooter.tsx
++++ b/src/components/ui/ModalFooter.tsx
+@@ -30,8 +30,9 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
+     between: 'justify-between',
+   };
+ 
++  // The row wraps: on a phone four buttons are wider than the dialog, and the last one (Done) was cut off.
+   return (
+-    <div data-ui="modal-footer" className={`flex gap-2 ${theme === 'retro' ? 'px-4 py-3' : 'px-3 py-2'} ${borderClasses} ${themeClasses} ${alignmentMap[align]}`}>
++    <div data-ui="modal-footer" className={`flex flex-wrap shrink-0 gap-2 ${theme === 'retro' ? 'px-4 py-3' : 'px-3 py-2'} ${borderClasses} ${themeClasses} ${alignmentMap[align]}`}>
+       {children}
+     </div>
+   );
+diff --git a/src/components/ui/ToastNotification.tsx b/src/components/ui/ToastNotification.tsx
+index 495a96f22be..02866d03fa2 100644
+--- a/src/components/ui/ToastNotification.tsx
++++ b/src/components/ui/ToastNotification.tsx
+@@ -27,7 +27,7 @@ export const ToastNotification: React.FC = () => {
+   if (notifications.length === 0) return null;
+ 
+   return (
+-    <div className="fixed bottom-4 right-4 z-[99999] flex flex-col gap-2 max-w-sm backdrop-blur-sm">
++    <div className="toast-stack fixed bottom-4 right-4 z-[99999] flex flex-col gap-2 max-w-sm backdrop-blur-sm">
+       {notifications.map((notification) => (
+         <div
+           key={notification.id}
+diff --git a/src/components/ui/__tests__/phoneDialogRule.test.tsx b/src/components/ui/__tests__/phoneDialogRule.test.tsx
+new file mode 100644
+index 00000000000..28c38ce876d
+--- /dev/null
++++ b/src/components/ui/__tests__/phoneDialogRule.test.tsx
+@@ -0,0 +1,108 @@
++/**
++ * Dialogs and notices stay clear of the phone's bottom tab bar (owner 2026-12-29,
++ * phone tour: "Next" of New Song and "Accept" of Groove Settings lay under the bar,
++ * a notice covered the bar and the keys).
++ *
++ * One rule, at the end of src/index.css, keyed on `html[data-bottom-bar]`: a
++ * `dialog-screen` ends above the bar and its dialog is never larger than it; the
++ * `toast-stack` goes to the top. jsdom has no layout, so the tests hold the three
++ * parts of the chain: the flag is set, the rule is in the stylesheet, and every
++ * dialog carries the class.
++ */
++import { describe, it, expect, afterEach } from 'vitest';
++import { render, cleanup, renderHook, act } from '@testing-library/react';
++import { readFileSync, readdirSync, statSync } from 'node:fs';
++import { join } from 'node:path';
++import { Modal } from '../Modal';
++import { ToastNotification } from '../ToastNotification';
++import { notify, useNotificationStore } from '@stores/useNotificationStore';
++import { useBottomBarFlag } from '@components/layout/responsive/useBottomBarFlag';
++
++const SRC = join(__dirname, '..', '..', '..');
++
++afterEach(() => {
++  cleanup();
++  act(() => useNotificationStore.getState().clearAll());
++});
++
++describe('the bottom bar says that it is there', () => {
++  it('sets data-bottom-bar on <html> while the bar is shown, and takes it away after', () => {
++    const { rerender, unmount } = renderHook(({ shown }) => useBottomBarFlag(shown), { initialProps: { shown: true } });
++    expect(document.documentElement.hasAttribute('data-bottom-bar')).toBe(true);
++    rerender({ shown: false });
++    expect(document.documentElement.hasAttribute('data-bottom-bar')).toBe(false);
++    rerender({ shown: true });
++    unmount();
++    expect(document.documentElement.hasAttribute('data-bottom-bar')).toBe(false);
++  });
++});
++
++describe('the stylesheet keeps dialogs and notices off the bar', () => {
++  const css = readFileSync(join(SRC, 'index.css'), 'utf8');
++  const rule = (selector: string): string => {
++    const at = css.indexOf(`${selector} {`);
++    expect(at, `rule "${selector}" is in index.css`).toBeGreaterThan(-1);
++    return css.slice(at, css.indexOf('}', at));
++  };
++
++  it('ends a dialog screen above the bar and caps the dialog to the screen', () => {
++    expect(rule('html[data-bottom-bar] .dialog-screen')).toMatch(/bottom:\s*calc\(var\(--mobile-tab-bar-height\)/);
++    const dialog = rule('html[data-bottom-bar] .dialog-screen > *');
++    expect(dialog).toMatch(/max-height:\s*100%/);
++    expect(dialog).toMatch(/max-width:\s*100%/);
++  });
++
++  it('puts notices at the top, and shows only the newest', () => {
++    const stack = rule('html[data-bottom-bar] .toast-stack');
++    expect(stack).toMatch(/bottom:\s*auto/);
++    expect(stack).toMatch(/top:\s*calc\(/);
++    expect(rule("html[data-bottom-bar] .toast-stack > [data-ui='toast']:not(:last-child)")).toMatch(/display:\s*none/);
++  });
++});
++
++describe('every dialog follows the rule', () => {
++  it('Modal: the screen carries dialog-screen and the dialog is its only child', () => {
++    render(<Modal isOpen onClose={() => {}}>body</Modal>);
++    const dialog = document.querySelector('[data-ui="modal"]')!;
++    expect(dialog.parentElement!.classList.contains('dialog-screen')).toBe(true);
++    expect(dialog.parentElement!.children.length).toBe(1);
++  });
++
++  it('the notice stack carries toast-stack, newest notice last', () => {
++    render(<ToastNotification />);
++    act(() => { notify.success('first'); notify.success('second'); });
++    const stack = document.querySelector('.toast-stack')!;
++    expect(stack).not.toBeNull();
++    expect(stack.lastElementChild!.textContent).toContain('second');
++  });
++
++  /**
++   * A full-screen box that centres its child is a dialog screen. These are not dialogs, or are another lane's:
++   * - GlobalDragDropHandler: the "drop a file" hint, no buttons, gone when the drag ends.
++   * - ExposeOverlay: the window overview of the desktop.
++   * - EditInstrumentModal: its phone view is being rebuilt by the instrument editor lane (2026-12-29).
++   */
++  const NOT_A_DIALOG = ['ui/GlobalDragDropHandler.tsx', 'ui/ExposeOverlay.tsx', 'instruments/EditInstrumentModal.tsx'];
++
++  it('no one-off "fixed inset-0" dialog is without dialog-screen', () => {
++    const files: string[] = [];
++    const walk = (dir: string) => {
++      for (const name of readdirSync(dir)) {
++        const path = join(dir, name);
++        if (statSync(path).isDirectory()) { if (name !== '__tests__' && name !== 'node_modules') walk(path); }
++        else if (name.endsWith('.tsx') && !name.includes('.test.')) files.push(path);
++      }
++    };
++    walk(SRC);
++    const missing: string[] = [];
++    for (const file of files) {
++      if (NOT_A_DIALOG.some((known) => file.endsWith(known))) continue;
++      readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
++        if (line.includes('fixed inset-0') && line.includes('items-center') && line.includes('justify-center') && !line.includes('dialog-screen')) {
++          missing.push(`${file.slice(SRC.length + 1)}:${index + 1}`);
++        }
++      });
++    }
++    expect(missing).toEqual([]);
++  });
++});
+diff --git a/src/index.css b/src/index.css
+index 5592bbb4408..5947e29dd8b 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -3106,3 +3106,39 @@ svg [data-choosable] {
+   outline: 2px solid var(--color-accent);
+   outline-offset: 2px;
+ }
++
++/* Phone with the bottom tab bar (html[data-bottom-bar], set by useBottomBarFlag in AppLayout).
++ *
++ * One rule for every dialog: its screen (`dialog-screen`, the fixed full-screen
++ * box that centres the dialog) ends above the bar, and the dialog is never
++ * larger than that screen. Before it, each dialog took `90vh` of the whole
++ * viewport, so the button that finishes it (Next, Accept, Load) lay under the
++ * bar. `Modal` carries the class, and so does every one-off `fixed inset-0`
++ * dialog; the guard test is src/components/ui/__tests__/phoneDialogRule.test.ts.
++ * Without the attribute (desktop, tablet, phone held sideways) nothing changes.
++ * Unlayered and with the attribute in the selector, so it wins over `inset-0`,
++ * `p-4` and `max-h-[90vh]` whatever the order of the utilities.
++ */
++html[data-bottom-bar] .dialog-screen {
++  bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
++  padding: 8px;
++}
++
++html[data-bottom-bar] .dialog-screen > * {
++  max-height: 100%;
++  max-width: 100%;
++}
++
++/* Notices: at the top on such a phone, under the transport row, never over the
++ * bottom bar or the keys. Only the newest shows, so a pile cannot cover the view. */
++html[data-bottom-bar] .toast-stack {
++  top: calc(env(safe-area-inset-top, 0px) + 52px);
++  bottom: auto;
++  left: 8px;
++  right: 8px;
++  max-width: none;
++}
++
++html[data-bottom-bar] .toast-stack > [data-ui='toast']:not(:last-child) {
++  display: none;
++}
+diff --git a/src/lib/export/ExportDialog.tsx b/src/lib/export/ExportDialog.tsx
+index a38b933e23c..8b2ca9ef8db 100644
+--- a/src/lib/export/ExportDialog.tsx
++++ b/src/lib/export/ExportDialog.tsx
+@@ -193,7 +193,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
+   };
+ 
+   return (
+-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
++    <div className="dialog-screen fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+       <div className="bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col animate-fade-in">
+         {/* Header */}
+         <div className="bg-dark-bgTertiary border-b border-dark-border px-5 py-4 flex items-center justify-between">

@@ -1,5 +1,7 @@
 # Start here: DEViLBOX from a cloud session (29 December 2026)
 
+**Newest state: `HANDOVER-OTHER-ACCOUNT.md` in this folder. The tasks below are the morning's; most are done.**
+
 The owner is on the road with only the phone. This folder holds what the private notes on the Mac held since the last trip.
 Rules, earlier decisions and older rows: `../road-2026-12-28/START.md` and `HANDOVER.md` (both still valid, except the state tables).
 

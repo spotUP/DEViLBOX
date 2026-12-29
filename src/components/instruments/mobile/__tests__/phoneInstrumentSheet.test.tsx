@@ -3,7 +3,7 @@
  * phone the list was only inside the instrument editor; now the bottom bar and the name above the grid open it.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 const size = vi.hoisted(() => ({ isPhone: true, isMobile: true, isCoarsePointer: true, width: 390, height: 844 }));
