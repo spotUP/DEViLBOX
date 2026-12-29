@@ -2,7 +2,7 @@
  * useModule.tsx - what the editors of the drawn effect units share (Clouds, Warps, the lemus effects): typed access to the
  * parameters, the momentary press, presets and the two views (drawn panel, knobs).
  */
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EffectPageBareContext } from '../effectPageChrome';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -14,11 +14,16 @@ export const MODULE_COLOR = 'var(--color-accent)';
 /** Longer than one store write to the engine, so the module sees the press and the release. */
 const PRESS_MS = 80;
 
+/** A 19 inch unit drawn narrower than this has knobs and legends too small to use (owner 2026-12-29: "A: knobs"). */
+export const RACK_PANEL_MIN_PX = 480;
+
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 type Preset<K extends string> = { name: string; params: Partial<Record<K, number>> };
 
-export function useModule<K extends string>(props: VisualEffectEditorProps, prefix: string, params: readonly MutableParam<K>[], presets: Preset<K>[]) {
+export function useModule<K extends string>(props: VisualEffectEditorProps, prefix: string, params: readonly MutableParam<K>[], presets: Preset<K>[],
+  /** The panel is a rack unit: in a place narrower than RACK_PANEL_MIN_PX the editor (`frame` on its card) opens on the knobs. */
+  rack = false) {
   const latest = useRef(props);
   useEffect(() => { latest.current = props; });
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -26,9 +31,26 @@ export function useModule<K extends string>(props: VisualEffectEditorProps, pref
     const pending = timers.current;
     return () => pending.forEach(clearTimeout);
   }, []);
-  const [plate, setPlate] = useState(true);
   /** The phone's effect page: the unit's name is in the page's top row, and the view is chosen by two finger-high buttons. */
   const bare = useContext(EffectPageBareContext);
+  /** What the user chose; until then the room decides. The phone's page scrolls the panel instead, so it opens on it. */
+  const [chosen, setPlate] = useState<boolean | null>(null);
+  const frame = useRef<HTMLElement>(null);
+  const measured = rack && !bare;
+  const [narrow, setNarrow] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!measured || !el) return;
+    // Width 0: not laid out (hidden), which says nothing about the room.
+    const measure = () => setNarrow((was) => (el.clientWidth > 0 ? el.clientWidth < RACK_PANEL_MIN_PX : was ?? false));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [measured]);
+  // Not measured yet counts as narrow: the panel is a wasm that must not load only to be put away.
+  const plate = chosen ?? (!measured || narrow === false);
 
   const find = (key: K) => params.find((p) => p.key === key)!;
   const get = (key: K) => getParam(props.effect, key, find(key).def);
@@ -73,5 +95,5 @@ export function useModule<K extends string>(props: VisualEffectEditorProps, pref
       <Button size="sm" aria-pressed={!plate} onClick={() => setPlate(false)} className={`h-11 flex-1 justify-center rounded-l-none border-l-0 ${plate ? '' : 'btn-selected'}`}>Knobs</Button>
     </div>
   ) : <Button size="sm" onClick={() => setPlate(!plate)}>{plate ? 'Show Knobs' : 'Show Faceplate'}</Button>;
-  return { get, set, pulse, knob, select, presetSelect, viewButton, plate, bare };
+  return { get, set, pulse, knob, select, presetSelect, viewButton, plate, bare, frame };
 }
