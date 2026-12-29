@@ -20,8 +20,8 @@ interface FaderProps {
   max?: number;
   onChange: (value: number) => void;
 
-  /** Overall size — default 'md' is 16px wide × 80px tall */
-  size?: 'sm' | 'md' | 'lg';
+  /** Overall size — default 'md' is 16px wide × 80px tall. 'touch' is 40px wide for a finger and draws a slim line with a cap. */
+  size?: 'sm' | 'md' | 'lg' | 'touch';
 
   /**
    * Stretch to the height of whatever contains it instead of the fixed height
@@ -86,6 +86,7 @@ const SIZE_PX: Record<NonNullable<FaderProps['size']>, { w: number; h: number }>
   sm: { w: 14, h: 56 },
   md: { w: 18, h: 80 },
   lg: { w: 22, h: 120 },
+  touch: { w: 40, h: 120 }, // a finger
 };
 
 /** The shared tone names, onto this component's own fill tokens. */
@@ -271,7 +272,7 @@ export const Fader: React.FC<FaderProps> = React.memo(({
         ref={trackRef}
         data-ui="fader-track"
         className={
-          'relative rounded-sm bg-dark-bgTertiary border border-dark-border ' + (horizontal ? 'cursor-ew-resize' : 'cursor-ns-resize') +
+          (size === 'touch' ? 'relative ' : 'relative rounded-sm bg-dark-bgTertiary border border-dark-border ') + (horizontal ? 'cursor-ew-resize' : 'cursor-ns-resize') +
           (disabled ? ' cursor-not-allowed' : ' hover:border-dark-borderLight')
         }
         style={horizontal
@@ -283,12 +284,22 @@ export const Fader: React.FC<FaderProps> = React.memo(({
         onPointerCancel={onPointerUp}
         onDoubleClick={onDoubleClick}
       >
+        {size === 'touch' && (
+          <div className={`pointer-events-none absolute rounded-full bg-dark-bg ${horizontal ? 'inset-x-0 top-1/2 h-1 -translate-y-1/2' : 'inset-y-0 left-1/2 w-1 -translate-x-1/2'}`} />
+        )}
         {/* Fill: the value. Grows up from the bottom (rightwards when horizontal). */}
         <div
           ref={fillRef}
-          className={`absolute ${horizontal ? 'top-0 bottom-0 left-0' : 'bottom-0 left-0 right-0'} ${fillColor ? '' : COLOR_FILL[fillToken]} transition-none pointer-events-none`}
-          style={horizontal ? { width: '0%', backgroundColor: fillColor } : { height: '0%', backgroundColor: fillColor }}
-        />
+          className={`absolute ${horizontal ? 'top-0 bottom-0 left-0' : 'bottom-0 left-0 right-0'} ${size === 'touch' || fillColor ? '' : COLOR_FILL[fillToken]} transition-none pointer-events-none`}
+          style={{ [horizontal ? 'width' : 'height']: '0%', backgroundColor: size === 'touch' ? undefined : fillColor }}
+        >
+          {size === 'touch' && (
+            <>
+              <div className={`absolute rounded-full ${fillColor ? '' : COLOR_FILL[fillToken]} ${horizontal ? 'inset-x-0 top-1/2 h-1 -translate-y-1/2' : 'inset-y-0 left-1/2 w-1 -translate-x-1/2'}`} style={{ backgroundColor: fillColor }} />
+              <div data-ui="fader-cap" className={`absolute rounded border border-text-muted bg-dark-borderLight ${horizontal ? 'right-0 top-1/2 h-9 w-6 translate-x-1/2 -translate-y-1/2' : 'left-1/2 top-0 h-6 w-9 -translate-x-1/2 -translate-y-1/2'}`} />
+            </>
+          )}
+        </div>
       </div>
       {readoutText && (
         // `tabular-nums` so the digits keep one width as the value changes,

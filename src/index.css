@@ -3136,6 +3136,25 @@ svg [data-choosable] {
    controls, which follow the header's end mark, are away. */
 [data-phone-sections-root][data-phone-extra] [data-phone-header-end] ~ * { display: none !important; }
 
+/* The same editor on a phone held sideways: knobs six to a row, and no second title under the tab that names the section. */
+[data-sideways-sections] [data-phone-section]:not([data-section-tab]) > div:first-child > [data-section-title] { display: none; }
+/* An editor's own title block: the top row has the name, so only its buttons stay. */
+[data-sideways-sections] .synth-editor-header { padding: 4px 8px; }
+[data-sideways-sections] .synth-editor-header :is([data-lamp-tile], h2, p) { display: none; }
+/* A drawn panel gets the height: its zoom buttons stand beside it. */
+[data-sideways-sections] [data-faceplate-touch] { flex-direction: row; }
+[data-sideways-sections] [data-faceplate-touch] > :first-child { flex-direction: column; align-items: stretch; gap: 4px; padding: 0 4px; }
+/* One section is on screen: it takes the whole width, not one of the columns the desktop flows its cards into. */
+[data-sideways-sections] :is(.synth-controls-flow, .synth-editor-content) { display: block !important; columns: auto !important; max-height: none !important; }
+[data-sideways-sections] .synth-editor-header:not(:has(button)) { display: none; }
+[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px 4px;
+  width: 100%;
+}
+[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
+
 /* Phone with the bottom tab bar (html[data-bottom-bar], set by useBottomBarFlag in AppLayout).
  *
  * One rule for every dialog: its screen (`dialog-screen`, the fixed full-screen

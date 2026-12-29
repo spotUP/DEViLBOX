@@ -28,7 +28,7 @@ vi.mock('@/lib/import/formats/UADEParser', () => ({}));
 vi.mock('@/engine/dj/DJUADEPrerender', () => ({}));
 vi.mock('@/engine/dj/DJPipeline', () => ({}));
 vi.mock('@/engine/dj/DJTrackLoader', () => ({}));
-for (const m of ['DeckScopes', 'DeckTrackInfo', 'DeckTrackOverview', 'DeckBeatGrid', 'DeckVisualizer', 'DeckPatternDisplay', 'DeckPitchSlider', 'DeckTransport', 'DeckNudge', 'DeckTurntable', 'DeckCssTurntable', 'DeckCScratchLanes', 'DeckFXPads', 'DeckCuePoints', 'DeckLoopControls', 'DeckQuantize', 'DeckQuickEQ', 'DeckStemControls']) {
+for (const m of ['DeckScopes', 'DeckTrackInfo', 'DeckTrackOverview', 'DeckBeatGrid', 'DeckVisualizer', 'DeckPatternDisplay', 'DeckPitchSlider', 'DeckTransport', 'DeckNudge', 'DeckTurntable', 'DeckCssTurntable', 'DeckCScratchLanes', 'DeckFXPads', 'DeckCuePoints', 'DeckLoopControls', 'DeckQuantize', 'DeckQuickEQ', 'DeckStemControls', 'SidewaysDeck']) {
   vi.doMock(`../${m}`, () => ({ [m]: () => <div data-testid={m} /> }));
 }
 

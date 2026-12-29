@@ -57,6 +57,9 @@ import { onNextBeat } from '@/engine/dj/DJAutoSync';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { CalmGroup, useCalmLayout, useMoreControls } from '@components/ui/CalmLayout';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { BottomSheet } from '@components/ui/BottomSheet';
+import { SidewaysMixer } from './SidewaysDeck';
 import { DockZone } from '@components/layout/dock/DockZone';
 import './djDawLook.css';
 
@@ -115,6 +118,14 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   // Modern Dark only: labelled groups, rarely used controls behind More.
   const more = useMoreControls();
   const calm = useCalmLayout();
+  // A phone held sideways: decks and mixer in one view, this bar behind More, the full mixer in a sheet.
+  const { isPhone, width: screenWidth, height: screenHeight } = useResponsiveSafe();
+  const sideways = isPhone && screenWidth > screenHeight;
+  const rare = (controls: React.ReactNode) => (sideways ? controls : more.wrap(controls));
+  const [showMore, setShowMore] = useState(false);
+  const [showMixer, setShowMixer] = useState(false);
+  const [rightDeckC, setRightDeckC] = useState(false);
+  const rightDeck = rightDeckC && thirdDeckActive ? 'C' : 'B';
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
   const [showAutoDJ, setShowAutoDJ] = useState(false);
   const crateMoved = usePanelMoved('dj', 'dj-crate');
@@ -446,7 +457,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       data-dj-view
       data-dock-frame="dj"
       data-dj-look={DJ_LOOK ?? undefined}
-      className={`relative flex flex-col ${layout.floor.scroll ? 'overflow-y-auto' : 'overflow-hidden'} select-none bg-dark-bg font-mono ${layoutFrame ? 'shrink-0' : 'h-full w-full'}`}
+      className={`relative flex flex-col ${layout.floor.scroll && !sideways ? 'overflow-y-auto' : 'overflow-hidden'} ${sideways ? 'safe-area-bottom' : ''} select-none bg-dark-bg font-mono ${layoutFrame ? 'shrink-0' : 'h-full w-full'}`}
       style={layoutFrame ? { width: layoutFrame.width, height: layoutFrame.height, zoom: layoutFrame.zoom } : undefined}
     >
       {/* Audio health indicator — only visible when AudioContext is not running */}
@@ -468,15 +479,19 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       {/* ================================================================== */}
       {/* TOP BAR                                                            */}
       {/* ================================================================== */}
-      <div ref={topBarRef} className={`relative shrink-0 border-b border-dark-border ${calm ? 'bg-dark-bg' : 'bg-dark-bgSecondary'}`}>
+      {sideways && showMore && <div data-box-backdrop className="absolute inset-0 z-40" onPointerDown={() => setShowMore(false)} />}
+      <div ref={topBarRef} data-dj-top-bar className={sideways
+        ? `${showMore ? '' : 'hidden'} absolute left-1/2 top-12 z-50 max-h-[calc(100%-56px)] w-[600px] max-w-[96%] -translate-x-1/2 overflow-y-auto rounded border border-dark-borderLight bg-dark-bgSecondary p-1 shadow-xl [&_button:not(.toggle-switch)]:min-h-[44px] [&_button:not(.toggle-switch)]:min-w-[44px]`
+        : `relative shrink-0 border-b border-dark-border ${calm ? 'bg-dark-bg' : 'bg-dark-bgSecondary'}`}>
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2 py-0.5 [&>*]:shrink-0">
           <>
-            {more.wrap(<>
+            {rare(<>
             <DJControllerSelector />
             <DJFxQuickPresets />
             </>)}
             <CalmGroup label="Decks">
-            <CustomSelect
+            {sideways && <Button variant="ghost" size="md" onClick={() => { setShowMore(false); setShowMixer(true); }}>Full mixer</Button>}
+            {!sideways && <CustomSelect
               value={deckViewMode}
               onChange={(v) => useDJStore.getState().setDeckViewMode(v as 'visualizer' | 'vinyl' | '3d')}
               options={[
@@ -485,8 +500,8 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
                 { value: '3d', label: 'Deck: 3D' },
               ]}
               title="Select deck view mode"
-            />
-            {more.wrap(
+            />}
+            {rare(
             <Button
               variant="ghost"
               size="md"
@@ -508,25 +523,25 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             </Button>
             {autoDJEnabled && <DJAutoMixNowButton />}
             </CalmGroup>
-            {more.wrap(<>
+            {rare(<>
             <AutoDubPanel busEnabled={dubBusEnabledDJ} />
             <DJVocoderControl />
             <DJRemoteControlButton />
             </>)}
             <CalmGroup label="Music">
-            <Button
+            {!sideways && <Button
               variant="ghost"
               size="md"
               className={showCrate ? 'btn-on' : ''}
               onClick={() => setShowCrate(!showCrate)}
             >
               Crate
-            </Button>
+            </Button>}
             <Button
               variant="ghost"
               size="md"
               className="max-w-[280px]"
-              onClick={() => setShowPlaylistModal(true)}
+              onClick={() => { setShowMore(false); setShowPlaylistModal(true); }}
               title={activePlaylistName ? `Active playlist: ${activePlaylistName}` : 'Open playlist manager'}
             >
               <span className="shrink-0">Playlist</span>
@@ -539,7 +554,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             </Button>
             </CalmGroup>
             {/* View switch and Settings are in the fixed top bar; Panels and DJ Sets stay here. */}
-            {more.wrap(<>
+            {rare(<>
             <DropdownButton items={djPanelsMenuItems} zIndex={200} dataUi="button"
               className="inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn-ghost btn-md">
               <PanelsTopLeft size={14} />
@@ -547,7 +562,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             </DropdownButton>
             <DJSetBrowser />
             </>)}
-            {more.button}
+            {!sideways && more.button}
           </>
         </div>
         <AnchoredPopover
@@ -572,7 +587,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
           style={crateMoved ? undefined : { top: topBarRef.current?.offsetHeight ?? 48 }}
           onClick={(e) => { if (!crateMoved && e.target === e.currentTarget) setShowCrate(false); }}
         >
-          <div className={crateMoved ? 'contents' : 'max-h-[50vh]'}>
+          <div className={crateMoved ? 'contents' : sideways ? 'h-full' : 'max-h-[50vh]'}>
             <ResponsivePanel id="dj-crate" title="Crate" phone="keep" onClose={() => setShowCrate(false)}>
               <DJCratePanel
                 onClose={() => setShowCrate(false)}
@@ -597,7 +612,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       {/* FULL-WIDTH WAVEFORMS — Serato-style stacked at top               */}
       {/* ================================================================== */}
       <DockZone zone="top" />
-      <ResponsivePanel id="dj-waveforms" title="Waveforms" phone="keep">
+      {!sideways && <ResponsivePanel id="dj-waveforms" title="Waveforms" phone="keep">
       <div className={`flex flex-col w-full shrink-0 border-b relative transition-shadow duration-300 ${
         syncDriftMs !== null && syncDriftMs < 30
           ? 'border-accent-primary/50 shadow-glow-sm'
@@ -621,9 +636,9 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
           </div>
         )}
       </div>
-      </ResponsivePanel>
+      </ResponsivePanel>}
 
-      {layout.regionTabs && deckViewMode !== '3d' && (
+      {layout.regionTabs && !sideways && deckViewMode !== '3d' && (
         <div className="px-2 pt-2 flex-shrink-0" data-dj-region-tabs>
           <TabStrip
             tabs={thirdDeckActive ? REGION_TABS : REGION_TABS.filter((t) => t.id !== 'C')}
@@ -645,10 +660,24 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
         data-dj-steps={layout.steps.join(' ')}
         data-dj-input={JSON.stringify(layout.input)}
         data-dj-floor={layout.floor.scroll ? 'true' : 'false'}
-        className={`relative flex-1 grid gap-2 ${layout.scale === 'compact' ? 'p-1' : 'p-2'} overflow-hidden min-h-0`}
-        style={{ gridTemplateColumns: layout.columns, minHeight: layout.floor.scroll ? layout.floor.minHeight : undefined }}
+        className={`relative flex-1 grid ${sideways ? 'gap-1' : `gap-2 ${layout.scale === 'compact' ? 'p-1' : 'p-2'}`} overflow-hidden min-h-0`}
+        style={sideways ? { gridTemplateColumns: 'minmax(0,1fr) 146px minmax(0,1fr)', gridTemplateRows: 'minmax(0,1fr)' }
+          : { gridTemplateColumns: layout.columns, minHeight: layout.floor.scroll ? layout.floor.minHeight : undefined }}
       >
-        {deckViewMode === '3d' ? (
+        {sideways ? (
+          <>
+            <div data-dj-region="deckA" className="min-h-0 min-w-0"><DJDeck deckId="A" sideways /></div>
+            <div data-dj-region="mixer" className="min-h-0 min-w-0">
+              <SidewaysMixer rightDeck={rightDeck} driftMs={syncDriftMs} crateOpen={showCrate} moreOpen={showMore}
+                onCrate={() => { setShowMore(false); setShowCrate(!showCrate); }} onMore={() => setShowMore(!showMore)} />
+            </div>
+            {(thirdDeckActive ? ['B', 'C'] as const : ['B'] as const).map((id) => (
+              <div key={id} data-dj-region={`deck${id}`} className={`min-h-0 min-w-0 ${id === rightDeck ? '' : 'hidden'}`}>
+                <DJDeck deckId={id} sideways onSwapDeck={thirdDeckActive ? () => setRightDeckC(!rightDeckC) : undefined} />
+              </div>
+            ))}
+          </>
+        ) : deckViewMode === '3d' ? (
           /* ── 3D mode: Unified scene with decks + mixer side by side ──── */
           <div className="col-span-full min-h-0 min-w-0 overflow-hidden">
             <Suspense fallback={
@@ -687,6 +716,9 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
         )}
       </div>
       <DockZone zone="bottom" />
+      <BottomSheet isOpen={sideways && showMixer} onClose={() => setShowMixer(false)} title="Mixer" snapPoints={[0.96]}>
+        <div data-dj-full-mixer className="flex min-h-[440px] justify-center p-2" style={{ zoom: 1.6 }}><DJMixer /></div>
+      </BottomSheet>
     </div>
     </DJLayoutContext.Provider>
   );

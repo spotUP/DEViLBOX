@@ -9,7 +9,7 @@ import React, { useCallback } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { useDJStore } from '@/stores/useDJStore';
 import * as DJActions from '@/engine/dj/DJActions';
-import { deckNumber } from '@/lib/deckIdentity';
+import { deckAccent, deckNumber } from '@/lib/deckIdentity';
 import { useDJLayoutContext } from '@/components/dj/DJLayoutContext';
 
 interface MixerEQProps {
@@ -17,7 +17,7 @@ interface MixerEQProps {
 }
 
 /** Single filter knob for one deck */
-export const MixerFilterKnob: React.FC<MixerEQProps> = ({ deckId }) => {
+export const MixerFilterKnob: React.FC<MixerEQProps & { touch?: boolean }> = ({ deckId, touch = false }) => {
   const layout = useDJLayoutContext();
   const filterPosition = useDJStore((s) => s.decks[deckId].filterPosition);
 
@@ -39,9 +39,9 @@ export const MixerFilterKnob: React.FC<MixerEQProps> = ({ deckId }) => {
       min={-1}
       max={1}
       onChange={handleChange}
-      label="FLT"
-      size={layout.mixer.knob}
-      tone="neutral"
+      label={touch ? 'Filter' : 'FLT'}
+      size={touch ? 'sm' : layout.mixer.knob}
+      {...(touch ? { color: deckAccent(deckId) } : { tone: 'neutral' as const })}
       bipolar
       defaultValue={0}
       formatValue={formatFilter}

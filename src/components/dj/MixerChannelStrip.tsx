@@ -19,11 +19,13 @@ import { deckNumber } from '@/lib/deckIdentity';
 interface MixerChannelStripProps {
   deckId: 'A' | 'B' | 'C';
   stretch?: boolean;
+  /** A cap and a track the size of a finger. */
+  touch?: boolean;
 }
 
 const TRACK_HEIGHT = 80;
-const THUMB_HEIGHT = 12;
-const THUMB_WIDTH = 24;
+const THUMB = { height: 12, width: 24 };
+const TOUCH_THUMB = { height: 24, width: 38 };
 
 /** Convert linear volume (0-1) to dB display string */
 function volumeToDb(volume: number): string {
@@ -34,7 +36,8 @@ function volumeToDb(volume: number): string {
   return `${dB.toFixed(0)}dB`;
 }
 
-export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, stretch }) => {
+export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, stretch, touch = false }) => {
+  const { height: thumbHeight, width: thumbWidth } = touch ? TOUCH_THUMB : THUMB;
   const { volume, trimGain, scratchFaderGain, activePatternName, faderLFOActive } = useDJStore(
     useShallow((s) => ({
       volume: s.decks[deckId].volume,
@@ -62,13 +65,13 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
     const track = trackRef.current;
     if (!track) return volume;
     const rect = track.getBoundingClientRect();
-    const y = clientY - rect.top - THUMB_HEIGHT / 2;
+    const y = clientY - rect.top - thumbHeight / 2;
     // Top = 1 (max volume), bottom = 0 (min volume).
     // Use usable height (track minus thumb) so the mapping matches the
     // thumb rendering and fader travels the full 0–1 range.
-    const usable = rect.height - THUMB_HEIGHT;
+    const usable = rect.height - thumbHeight;
     return 1 - Math.max(0, Math.min(1, y / usable));
-  }, [volume]);
+  }, [volume, thumbHeight]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
@@ -102,7 +105,7 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const usableHeight = trackHeight - THUMB_HEIGHT;
+  const usableHeight = trackHeight - thumbHeight;
   const thumbTop = (1 - volume) * usableHeight;
 
   // Scratch fader state: show cut indicator when fader is closed during scratch
@@ -121,7 +124,7 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
       <div
         ref={trackRef}
         className={`relative cursor-pointer select-none${stretch ? ' flex-1' : ''}`}
-        style={{ width: THUMB_WIDTH + 4, ...(!stretch ? { height: TRACK_HEIGHT } : { minHeight: TRACK_HEIGHT }) }}
+        style={{ touchAction: 'none', width: thumbWidth + (touch ? 6 : 4), ...(!stretch ? { height: TRACK_HEIGHT } : { minHeight: TRACK_HEIGHT }) }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -176,8 +179,8 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
                 : 'bg-dark-borderLight border-dark-border hover:bg-text-muted'
           }`}
           style={{
-            width: THUMB_WIDTH,
-            height: THUMB_HEIGHT,
+            width: thumbWidth,
+            height: thumbHeight,
             left: '50%',
             transform: 'translateX(-50%)',
             top: thumbTop,

@@ -10,7 +10,7 @@
  * - Everything else → VisualSynthEditor
  */
 
-import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useInstrumentStore, buildInstrumentConfig, routeEngineUpdate } from '@stores/useInstrumentStore';
 import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
@@ -36,6 +36,9 @@ import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { ChannelColorPicker } from '@components/tracker/ChannelColorPicker';
 import { PhoneEditorHeader } from './mobile/PhoneEditorHeader';
+import { SidewaysEditorContext } from './mobile/phoneEditorTabs';
+import { SidewaysInstrumentKeys } from './mobile/SidewaysInstrumentKeys';
+import { useEditorStore } from '@stores/useEditorStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { measureInstrumentEditorFirstPaint } from '@/lib/perf/instrumentEditorOpenMarks';
 import { InstrumentEffectsModal } from '@components/effects/InstrumentEffectsModal';
@@ -70,6 +73,10 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   const { isPhone } = responsive;
   // Phone: the list is a sheet. Phone and tablet: 44 px targets (class instrument-touch). Desktop: unchanged.
   const touch = instrumentTouchLayout(responsive);
+  // Held sideways: one top row, tabs at the left, keys below, and the view rail stays on screen.
+  const sideways = isPhone && responsive.width > responsive.height;
+  const [presetSlot, setPresetSlot] = useState<HTMLElement | null>(null);
+  const sidewaysEditor = useMemo(() => (sideways ? { presetSlot } : null), [sideways, presetSlot]);
   const touchRoot = touch.touch ? ' instrument-touch pb-[env(safe-area-inset-bottom)]' : '';
   const [showListSheet, setShowListSheet] = useState(false);
   const { nameLength } = useSongCapabilities();
@@ -471,8 +478,8 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-[99990] bg-dark-bg/90">
-      <div className={`bg-dark-bg w-full h-full flex flex-col overflow-hidden${touchRoot}`}>
+    <div data-sideways-editor={sideways ? '' : undefined} className="fixed inset-0 z-[99990] bg-dark-bg/90" style={sideways ? { left: 'calc(48px + env(safe-area-inset-left))', paddingRight: 'env(safe-area-inset-right)' } : undefined}>
+      <div className={`bg-dark-bg w-full h-full flex flex-col overflow-hidden${sideways ? ' instrument-touch' : touchRoot}`}>
         <div className="flex h-full">
           {/* Left Sidebar: Instrument List (Collapsible) — hidden on mobile */}
           {!isPhone && <div className={`border-r border-dark-border flex-shrink-0 bg-dark-bgSecondary transition-all duration-200 ${leftPanelCollapsed ? (touch.touch ? 'w-11' : 'w-8') : 'w-fit min-w-52 max-w-[26rem]'}`}>
@@ -535,6 +542,8 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                     onSavePreset={() => setShowSaveDialog(true)}
                     onColor={(color) => updateInstrument(currentInstrument.id, { color: color ?? undefined })}
                     onPopOut={handlePopOut}
+                    presetSlot={sideways ? setPresetSlot : undefined}
+                    onOctave={sideways ? (by) => { const s = useEditorStore.getState(); s.setCurrentOctave(s.currentOctave + by); } : undefined}
                   />
                 ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-dark-border bg-dark-bgSecondary shrink-0">
@@ -658,12 +667,14 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                 )}
 
                 {/* Tab Content */}
-                <div className="flex-1 overflow-y-auto scrollbar-modern">
+                <div className={`flex-1 overflow-y-auto scrollbar-modern${sideways ? ' min-h-0' : ''}`}>
                   {activeTab === 'sound' && (
-                    <InstrumentEditor
-                      instrument={currentInstrument}
-                      onChange={(updates) => updateInstrumentRealtime(currentInstrument.id, updates)}
-                    />
+                    <SidewaysEditorContext.Provider value={sidewaysEditor}>
+                      <InstrumentEditor
+                        instrument={currentInstrument}
+                        onChange={(updates) => updateInstrumentRealtime(currentInstrument.id, updates)}
+                      />
+                    </SidewaysEditorContext.Provider>
                   )}
 
                 </div>
@@ -728,7 +739,10 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
             )}
 
             {/* Test Keyboard (Collapsible) — hidden when hardware UI has its own input */}
-            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && (
+            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && sideways && (
+              <SidewaysInstrumentKeys key={currentInstrument.id} instrument={currentInstrument} />
+            )}
+            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && !sideways && (
               <div className="border-t border-dark-border">
                 <Button variant="default" size="sm"
                   onClick={() => setShowKeyboard(!showKeyboard)}

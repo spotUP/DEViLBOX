@@ -36,7 +36,7 @@ const Frame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   const zoom = faceplateZoom(natural, frame, userZoom);
   return (
-    <div className="min-w-0 min-h-0 max-h-full flex flex-col">
+    <div data-faceplate-touch className="min-w-0 min-h-0 max-h-full flex flex-col">
       <div className="shrink-0 flex items-center gap-2 px-2 py-1">
         <Button variant="default" size="sm" className="min-h-[44px] font-normal" onClick={() => setUserZoom((z) => Math.max(1, z / 1.5))} disabled={userZoom <= 1}>Zoom out</Button>
         <Button variant="default" size="sm" className="min-h-[44px] font-normal" onClick={() => setUserZoom((z) => Math.min(8, z * 1.5))}>Zoom in</Button>

@@ -19,3 +19,10 @@ export const PHONE_SCOPE_TAB = 'Scope';
 
 /** The tab of an editor whose controls are one page: everything that is not Modulators or Scope. */
 export const PHONE_SOUND_TAB = 'Sound';
+
+/**
+ * A phone held sideways (owner 2026-12-29, layout "A: twelve knobs and the keys"): one top row, the section tabs in a
+ * column at the left, two octaves of keys below. `presetSlot` is the place in the top row where EditorHeader puts its
+ * preset button and Options. Null: held upright, or no phone.
+ */
+export const SidewaysEditorContext = createContext<{ presetSlot: HTMLElement | null } | null>(null);

@@ -88,13 +88,17 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   const [quickActions, setQuickActions] = useState<{ actions: QuickAction[]; tabId: MobileTab } | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rail = orientation === 'rail';
+  // Sideways the instrument editor leaves the rail on screen: the rail marks it, and any entry leaves it.
+  const editorOpen = useUIStore((s) => s.modalOpen === 'instruments') && narrow;
 
   const handleTabChange = useCallback((tab: MobileTab) => {
     haptics.selection();
+    const ui = useUIStore.getState();
+    if (ui.modalOpen === 'instruments') ui.closeModal();
     if (tab === 'browse') onBrowse?.();
     else if (tab === 'menu') onShowMenu?.();
     else if (tab === 'instruments') onShowInstrumentList?.();
-    else useUIStore.getState().setActiveView(tab);
+    else ui.setActiveView(tab);
   }, [onBrowse, onShowMenu, onShowInstrumentList]);
 
   const handlePointerDown = useCallback((tab: MobileTab) => {
@@ -131,8 +135,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
       >
         <div className={rail ? `flex flex-col items-stretch ${narrow ? 'min-h-full' : ''}` : 'flex items-stretch'}>
           {tabs.filter((tab) => tab.id !== 'instruments' || onShowInstrumentList).map((tab) => {
-            const opens = tab.id === 'menu' ? menuOpen : tab.id === 'instruments' ? instrumentListOpen : undefined;
-            const isActive = opens ?? activeView === tab.id;
+            const opens = tab.id === 'menu' ? menuOpen : tab.id === 'instruments' ? instrumentListOpen || editorOpen : undefined;
+            const isActive = opens ?? (activeView === tab.id && !editorOpen);
             return (
               <button
                 key={tab.id}

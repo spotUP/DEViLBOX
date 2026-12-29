@@ -38,6 +38,8 @@ export interface PhoneSection {
   cards: HTMLElement[];
 }
 
+/** A row of several cards that make one tab carries the tab's name itself (`data-section-tab`, Wobble Bass). */
+const tabName = (card: HTMLElement) => card.dataset.sectionTab ?? titleOf(card)?.textContent?.trim();
 const titleOf = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>(TITLE_SELECTOR)].find((el) => el.textContent?.trim());
 
 /** The header's own panels on a phone (macros, scope). They have a tab each; what is in them is no part of the editor. */
@@ -65,7 +67,7 @@ export function collectSections(root: HTMLElement): PhoneSection[] {
   const sections: PhoneSection[] = [];
   let untitled: HTMLElement[] = [];
   for (const card of cards.flat()) {
-    const title = titleOf(card)?.textContent?.trim();
+    const title = tabName(card);
     if (title) {
       sections.push({ title, cards: [...untitled, card] });
       untitled = [];

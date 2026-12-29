@@ -37,6 +37,10 @@ export interface PhoneEditorHeaderProps {
   onSavePreset: () => void;
   onColor: (color: string | null) => void;
   onPopOut: () => void;
+  /** Held sideways: where the preset button and Options go. */
+  presetSlot?: (el: HTMLElement | null) => void;
+  /** Held sideways: the keys below, an octave down or up. */
+  onOctave?: (by: -1 | 1) => void;
 }
 
 const ICON_BUTTON = 'h-11 w-11 !p-0 justify-center shrink-0';
@@ -80,6 +84,10 @@ export const PhoneEditorHeader: React.FC<PhoneEditorHeaderProps> = (p) => {
     ['Save as Preset', <Save size={16} />, () => pick(p.onSavePreset)],
     ['Instrument Colour', <Palette size={16} />, () => setMenu('colour')],
     ['Pop Out', <ExternalLink size={16} />, () => pick(p.onPopOut)],
+    ...(p.onOctave ? [
+      ['Keys One Octave Lower', <ChevronLeft size={16} />, () => p.onOctave?.(-1)],
+      ['Keys One Octave Higher', <ChevronRight size={16} />, () => p.onOctave?.(1)],
+    ] as Array<[string, React.ReactNode, () => void]> : []),
   ];
 
   return (
@@ -115,6 +123,7 @@ export const PhoneEditorHeader: React.FC<PhoneEditorHeaderProps> = (p) => {
       <Button variant="ghost" size="sm" onClick={p.onNext} disabled={p.single} title="Next instrument" aria-label="Next instrument" className={STEP_BUTTON}>
         <ChevronRight size={20} />
       </Button>
+      {p.presetSlot && <div ref={p.presetSlot} className="contents" />}
       <Button variant="default" size="sm" onClick={p.onEffects} title="Effects of this instrument" className="h-11 !px-2.5 shrink-0 text-[11px] font-normal">
         Effects
       </Button>

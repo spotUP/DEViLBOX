@@ -15,14 +15,20 @@
  */
 import '@/engine/dj/DJEngine'; // the mock first, alone: it must be registered before the store/engine import cycle starts
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 
-const { deepStub, leaf } = vi.hoisted(() => {
+const { deepStub, leaf, phone } = vi.hoisted(() => {
   const make = (): unknown => new Proxy(function stub() { /* callable */ }, {
     get: (_t, key) => (key === 'then' ? undefined : key === Symbol.toPrimitive ? () => 0 : make()),
     apply: () => make(),
   });
-  return { deepStub: make, leaf: (name: string) => () => ({ [name]: () => null }) };
+  return { deepStub: make, phone: { on: false }, leaf: (name: string) => () => ({ [name]: () => null }) };
+});
+
+// The phone held sideways, for its own block at the end
+vi.mock('@/contexts/ResponsiveContext', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/contexts/ResponsiveContext')>();
+  return { ...real, useResponsiveSafe: () => ({ ...real.useResponsiveSafe(), ...(phone.on ? { isPhone: true, isMobile: true, width: 844, height: 390 } : {}) }) };
 });
 
 // Engine, audio and worker seams
@@ -209,5 +215,64 @@ describe('DJView at the common screen resolutions', () => {
         .reduce((sum, b) => sum + Number(b.dataset.djBudget), 0);
       expect(budgets, `${col.dataset.djRegion} bands`).toBeLessThanOrEqual(expected.rowHeight);
     }
+  });
+});
+
+/** Owner 2026-12-29: "A: decks, mixer, cues and loop in one view". */
+describe('a phone held sideways', () => {
+  beforeAll(() => { phone.on = true; box = { width: 795, height: 340, bar: 160 }; });
+  afterEach(() => useDJStore.getState().setThirdDeckActive(false));
+
+  const deck = (id: string) => container!.querySelector<HTMLElement>(`[data-sideways-deck="${id}"]`)!;
+  let container: HTMLElement | null = null;
+  const show = () => { container = render(<DJView />).container; };
+
+  it('shows both decks and the mixer at once: no tabs, no top bar until More, cues 1 to 4, a loop, words on Cue and Sync', () => {
+    show();
+    expect(container!.querySelector('[data-dj-region-tabs]')).toBeNull();
+    expect(container!.querySelector('[data-dj-region="deckA"]')!.className).not.toContain('hidden');
+    for (const id of ['A', 'B']) {
+      const names = [...deck(id).querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+      expect(names).toEqual(expect.arrayContaining(['Hot cue 1', 'Hot cue 2', 'Hot cue 3', 'Hot cue 4', 'Play', 'Cue', 'Sync']));
+      expect(names.some((n) => n?.startsWith('Loop'))).toBe(true);
+    }
+    const mixer = container!.querySelector('[data-sideways-mixer]')!;
+    expect(mixer.textContent).toContain('Crate');
+    const bar = container!.querySelector<HTMLElement>('[data-dj-top-bar]')!;
+    expect(bar.className).toContain('hidden');
+    fireEvent.click([...mixer.querySelectorAll('button')].find((b) => b.textContent === 'More')!);
+    expect(bar.className).not.toContain('hidden');
+    expect(bar.textContent).toContain('Full mixer');
+    expect(bar.textContent).toContain('Deck C');
+  });
+
+  it('opens the rest of a deck from the name of its track', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Deck 1: all controls' }));
+    expect(document.querySelector('[data-deck-sheet] [data-deck-panel-mode="docked"]')).not.toBeNull();
+  });
+
+  it('shows Deck C in the place of Deck B, one tap away, and keeps both mounted', () => {
+    useDJStore.getState().setThirdDeckActive(true);
+    show();
+    const region = (id: string) => container!.querySelector(`[data-dj-region="deck${id}"]`)!.className;
+    expect(region('C')).toContain('hidden');
+    fireEvent.click([...deck('B').querySelectorAll('button')].find((b) => b.textContent === 'Deck 2')!);
+    expect(region('C')).not.toContain('hidden');
+    expect(region('B')).toContain('hidden');
+  });
+
+  it('a hold on a set cue deletes it and does not jump', () => {
+    vi.useFakeTimers();
+    try {
+      useDJStore.getState().setHotCue('A', 0, { position: 1000, color: '#E91E63', name: '' });
+      show();
+      const cue = deck('A').querySelector<HTMLElement>('[aria-label="Hot cue 1"]')!;
+      fireEvent.pointerDown(cue);
+      vi.advanceTimersByTime(700);
+      fireEvent.pointerUp(cue);
+      fireEvent.click(cue);
+      expect(useDJStore.getState().decks.A.hotCues[0]).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 });
