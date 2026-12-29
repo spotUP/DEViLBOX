@@ -6,8 +6,14 @@
  */
 
 import type { ToneAudioNode } from 'tone';
+import type { FunctionComponent } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
+import type { PackageSynthTypes } from '@typedefs/instrument/base';
 import type { DevilboxSynth } from '@typedefs/synth';
+import type { NKSSection } from '@/midi/performance/types';
+import type { NKSTypeMapping } from '@/midi/performance/nksTaxonomy';
+import type { SynthInfo } from '@constants/synthCategories/types';
+import type { SynthHelp } from '@constants/synthHelp';
 
 export type SynthCategory = 'tone' | 'wasm' | 'wam' | 'native';
 export type LoadMode = 'eager' | 'lazy';
@@ -79,4 +85,63 @@ export interface SynthDescriptor {
   presetIds?: string[];
   commands?: string[];
   romConfig?: RomConfig;
+}
+
+/** One control of a packaged synth: the source of its stored value, knob page, MIDI route and lane. */
+export interface PackageParam {
+  key: string;
+  name: string;
+  /** Panel section the control sits in */
+  section: string;
+  min: number;
+  max: number;
+  def: number;
+  /** A knob or wheel. Absent: whole steps, named by `choices`. */
+  continuous?: true;
+  choices?: readonly string[];
+  /** The MIDI controller number a keyboard sends for it */
+  cc?: number;
+}
+
+/** What an instrument stores for a packaged synth, under the package's `configKey` */
+export interface PackageConfig {
+  /** One value per row of `params`, in its order and units. So a row is only ever added at the end: elsewhere it shifts every value of every saved song. */
+  params: number[];
+  /** Memory of the machine itself, e.g. a recorded sequence */
+  state?: number[];
+}
+
+export interface PackageControlsProps {
+  config: Partial<PackageConfig>;
+  onChange: (config: PackageConfig) => void;
+  /** The instrument whose live voice reports lamps and memory */
+  instrumentId?: number;
+}
+
+export interface PackagePanelProps {
+  instrumentId?: number;
+}
+
+/**
+ * A synth that lives in one folder under src/packages: the core asks this descriptor (SynthRegistry.packageOf) and names
+ * the synth nowhere. The older synths are not packages yet; their wiring is spread over the core.
+ *
+ * Every package synth has an engine of its own: one instance per tracker channel, one more for the keys, which handles
+ * held keys itself; a changed setting goes to the running instances through `applyConfig`, never a new instance.
+ */
+export interface SynthPackage extends SynthDescriptor {
+  /** The type songs store. Never renamed. */
+  id: keyof PackageSynthTypes;
+  /** The instrument field with the settings (PackageConfig), and the prefix of the knob ids: `<configKey>.<param key>`. Never renamed. */
+  configKey: keyof InstrumentConfig & string;
+  params: readonly PackageParam[];
+  /** Knob page section of a panel section; the rest is synthesis */
+  knobSections: Readonly<Record<string, NKSSection>>;
+  nks: NKSTypeMapping;
+  /** Its entry in the synth browser */
+  catalog: Omit<SynthInfo, 'type'>;
+  help: SynthHelp;
+  /** The editor and the drawn front panel, fetched when they are first shown */
+  loadControls: () => Promise<{ default: FunctionComponent<PackageControlsProps> }>;
+  loadPanel: () => Promise<{ default: FunctionComponent<PackagePanelProps> }>;
 }

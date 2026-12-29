@@ -75,8 +75,6 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // Measured 2026-12-27: the core keeps one pad 6 dB under full scale, so at 0 a loop left at -26 LUFS / -18 dBFS peak,
   // 15 dB under the same loop in the Sampler. +10 is the Sampler's own offset; the core's soft limit keeps the peak at -2 dBFS.
   'UpRoughTing': 10,
-  // Measured 2026-12-28 (proone.wasm in node, 48 kHz, C3 held 2 s): Default -18.3 dBFS RMS, peak -10.9. +1.7 puts it on Braids' -16.6.
-  'LemusProOne': 1.7,
   // Measured 2026-12-28 (sh101.wasm and tb303.wasm in node, 48 kHz, one note held, first 0.25 s, as the 303s above): SH-101 -15.4 dBFS
   // RMS, TB-303 -32.8 (upstream leaves the level of the unit's jack). Both land near -16.3.
   'LemusSH101': -1,

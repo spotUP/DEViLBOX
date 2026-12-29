@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TB303 } from '../tb303';
+import { TB303_MACHINE as TB303 } from '../tb303';
 import { lemusValues, lemusWithValue } from '../lemusMachines';
 import { HAMMER, SLIDE, RATE, BLOCK, cents, checkEveryControl, checkPresets, checkTable, lemusRig, peak, rmsDb, same, testProgram, type Values } from './lemusMachineRig';
 

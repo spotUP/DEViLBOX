@@ -1,3 +1,4 @@
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
 import type { SynthInfo } from './types';
 
 // Credit shown with every re-rebirth synth description.
@@ -329,16 +330,8 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Zap',
     color: 'text-accent-highlight',
   },
-  LemusProOne: {
-    type: 'LemusProOne',
-    categories: ['juce-synths'],
-    name: 'Pro-One (Analog Mono Synth)',
-    shortName: 'Pro-One',
-    description: 'Circuit emulation of the Pro-One by the lemus project (AGPL-3.0): two oscillators, resonant filter, modulation matrix, arpeggiator, two-sequence memory. Not affiliated with Sequential.',
-    bestFor: ['Bass', 'Leads', 'Sync sweeps', 'Sequences'],
-    icon: 'Music',
-    color: 'text-accent-highlight',
-  },
+  // The packages (src/packages) stand here: a category lists its synths in this order
+  ...Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, { type: p.id, ...p.catalog }])),
   LemusMs20: {
     type: 'LemusMs20',
     categories: ['juce-synths'],

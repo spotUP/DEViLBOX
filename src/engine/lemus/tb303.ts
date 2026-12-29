@@ -70,7 +70,7 @@ const UNIT_TRIMS = [
   { tm3: 6.896, tm4: 2.23102, tm5: 2.092805, full_cutoff: 2635 },
 ] as const;
 
-export const TB303: LemusMachine = {
+export const TB303_MACHINE: LemusMachine = {
   id: 'tb303',
   label: 'TB-303',
   maker: 'Roland',

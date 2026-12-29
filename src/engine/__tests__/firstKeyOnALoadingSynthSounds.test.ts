@@ -35,6 +35,7 @@ vi.mock('@/lib/import/formats/amigaHybridWasm', async (orig) => ({
   withHybridPatches: () => ({ bytes: new Uint8Array(1) }),
 }));
 
+import type { InstrumentConfig } from '@typedefs/instrument';
 import { useFormatStore } from '@/stores/useFormatStore';
 import '@/engine/registry/sdk/misc'; // registers the two release routes below
 import { SynthRegistry } from '@/engine/registry/SynthRegistry';
@@ -221,6 +222,11 @@ for (const [path, mod] of Object.entries(queued)) {
   })(hear), fail: undefined });
 }
 
+/** Packaged synths, made as the registry makes them. */
+for (const { id, create } of SynthRegistry.packages()) {
+  RIGS[id] = (hear) => ({ ...ownNode(() => create({ id: 1, synthType: id } as InstrumentConfig))(hear), fail: undefined });
+}
+
 /** Engines that post a key straight to their worklet. */
 const direct = import.meta.glob<object>('../{jxs/JxsEngine,protrekkr/ProTrekkrEngine,startrekker-am/StartrekkerAMEngine,quadracomposer/QuadraComposerEngine,soundfx/SoundFxEngine,ma/MaEngine,pumatracker/PumaTrackerEngine,geonkick/GeonkickEngine,sonic-arranger/SonicArrangerEngine,digmug/DigMugEngine,deltamusic1/DeltaMusic1Engine,deltamusic2/DeltaMusic2Engine,instereo1/InStereo1Engine,instereo2/InStereo2Engine,sidmon1/SidMon1ReplayerEngine,sidmon2/Sd2Engine}.ts', { eager: true });
 /** Engines that load a template module for the first key. */
@@ -266,7 +272,7 @@ describe('a key on a synth that still loads', () => {
     return heard;
   }
 
-  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(32 + 16 + 12 + 13));
+  it('covers every class of the audit', () => expect(Object.keys(RIGS).length).toBe(33 + 16 + 12 + 13));
 
   it.each(Object.keys(RIGS))('%s: a held key sounds once the synth is ready', async (name) => {
     expect(await play(name, false, (rig) => rig.finish())).toEqual(['on']);

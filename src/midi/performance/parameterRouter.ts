@@ -31,6 +31,8 @@ import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
 import { knobLane, knobLanes, panelControl, readAt, replacedAt, type KnobLane } from '../../lib/automation/layoutLanes';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
+import { SynthRegistry } from '../../engine/registry/SynthRegistry';
+import { LEMUS_CONFIG_KEY, lemusTableOf } from '../../engine/lemus/lemusMachines';
 import { getEngineParam, getNKSParametersForSynth, knobPageOf } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
 import { waveSabreVariantOf } from '../../engine/wavesabre/waveSabreVariant';
@@ -359,7 +361,7 @@ function routeSid303Parameter(key: string, value: number): void {
 
 /**
  * A knob of a synth whose config is one table (`params[]`, whole numbers unless the row says `continuous`): DUB-1 (`fm1dub.<index>`, ranges from
- * the shipped wasm's own table), AMB-1 (`fm1amb.<index>`, likewise), Chordism (`chordism.<key>`, CHORDISM_PARAMS), Monk (`monk.<key>`, MONK_PARAMS) and the lemus machines (`lemus.<key>`, LEMUS_MACHINES by synth type).
+ * the shipped wasm's own table), AMB-1 (`fm1amb.<index>`, likewise), Chordism (`chordism.<key>`, CHORDISM_PARAMS), Monk (`monk.<key>`, MONK_PARAMS). Packaged synths: routePackageKnob.
  * The value goes through the store only; the store's fm1dub/chordism/monk update path applies it to the engine, so the synth never sees a
  * normalized 0..1 in its integer set().
  */
@@ -628,7 +630,7 @@ function routeAmigaHybridKnob(key: string, normalized: number, instrumentId?: nu
 
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
-  const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk' | 'lemus';
+  const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk';
   const field = param.slice(dot + 1);
   const ranges = configKey === 'fm1dub'
     ? import('@/engine/fm1dub/fm1dubWasm').then(m => m.loadFm1DubWasmData()).then(d => ({ index: Number(field), defs: d.params }))
@@ -642,30 +644,38 @@ function routeParamTableKnob(param: string, normalized: number, instrumentId?: n
     ? import('@/engine/fm1amb/fm1ambWasm').then(m => m.loadFm1AmbWasmData()).then(d => ({ index: Number(field), defs: d.params }))
     : configKey === 'monk'
     ? import('@/engine/monk/monkParams').then(m => ({ index: m.monkParamIndex(field), defs: m.MONK_PARAMS }))
-    : configKey === 'lemus'
-    ? import('@/engine/lemus/lemusMachines').then(m => {
-      const store = useInstrumentStore.getState();
-      const defs = m.lemusMachineOf(store.instruments.find(i => i.id === (instrumentId ?? store.currentInstrumentId))?.synthType)?.params ?? [];
-      return { index: defs.findIndex(d => d.key === field), defs };
-    })
     : import('@/engine/chordism/chordismParams').then(m => ({ index: m.CHORDISM_PARAMS.findIndex(d => d.key === field), defs: m.CHORDISM_PARAMS }));
-  void ranges.then(({ index, defs }) => {
-    const def = defs[index];
-    if (!def) return;
-    const store = useInstrumentStore.getState();
-    const id = instrumentId ?? store.currentInstrumentId;
-    const instrument = store.instruments.find(i => i.id === id);
-    if (!instrument || id === null || id === undefined) return;
-    // Start from a pending (not yet flushed) write, so two knobs moved inside one frame both land.
-    const pending = _pendingConfigUpdates.get(id)?.[configKey] as { params?: number[] } | undefined;
-    const current = (instrument as unknown as Record<string, { params?: number[] } | undefined>)[configKey];
-    const params = [...(pending?.params ?? current?.params ?? [])];
-    for (let i = params.length; i <= index; i++) params[i] = defs[i]?.def ?? 0;
-    const n = Math.min(1, Math.max(0, normalized));
-    const value = def.min + n * (def.max - def.min);
-    params[index] = 'continuous' in def && def.continuous ? value : Math.round(value);
-    scheduleConfigUpdate(id, { [configKey]: { ...current, ...pending, params } });
-  });
+  void ranges.then(({ index, defs }) => writeTableKnob(configKey, defs, index, normalized, instrumentId));
+}
+
+/** A knob of a packaged synth (src/packages) or of a lemus machine that is not a package yet, `<configKey>.<key>`; nothing on an instrument of another type. */
+function routePackageKnob(param: string, normalized: number, instrumentId?: number): void {
+  const { instruments, currentInstrumentId } = useInstrumentStore.getState();
+  const type = instruments.find(i => i.id === (instrumentId ?? currentInstrumentId))?.synthType;
+  const synthPackage = SynthRegistry.packageOf(type) ?? lemusTableOf(type);
+  if (!synthPackage) return;
+  const index = synthPackage.params.findIndex((d) => param === `${synthPackage.configKey}.${d.key}`);
+  writeTableKnob(synthPackage.configKey, synthPackage.params, index, normalized, instrumentId);
+}
+
+type TableRow = { min: number; max: number; def: number; continuous?: boolean };
+
+function writeTableKnob(configKey: string, defs: readonly TableRow[], index: number, normalized: number, instrumentId?: number): void {
+  const def = defs[index];
+  if (!def) return;
+  const store = useInstrumentStore.getState();
+  const id = instrumentId ?? store.currentInstrumentId;
+  const instrument = store.instruments.find(i => i.id === id);
+  if (!instrument || id === null || id === undefined) return;
+  // Start from a pending (not yet flushed) write, so two knobs moved inside one frame both land.
+  const pending = _pendingConfigUpdates.get(id)?.[configKey] as { params?: number[] } | undefined;
+  const current = (instrument as unknown as Record<string, { params?: number[] } | undefined>)[configKey];
+  const params = [...(pending?.params ?? current?.params ?? [])];
+  for (let i = params.length; i <= index; i++) params[i] = defs[i]?.def ?? 0;
+  const n = Math.min(1, Math.max(0, normalized));
+  const value = def.min + n * (def.max - def.min);
+  params[index] = def.continuous ? value : Math.round(value);
+  scheduleConfigUpdate(id, { [configKey]: { ...current, ...pending, params } });
 }
 
 function routeTransportParameter(param: string, value: number): void {
@@ -1760,9 +1770,14 @@ export function routeParameterToEngine(
     return;
   }
 
-  // DUB-1, Chordism, Monk and lemus knobs: `fm1dub.<index>` / `chordism.<key>` / `monk.<key>` / `lemus.<key>` into the engine's param table.
-  if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('kwasub.') || param.startsWith('loafbreaker.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('lemus.') || param.startsWith('monk.')) {
+  // DUB-1, Chordism and Monk knobs: `fm1dub.<index>` / `chordism.<key>` / `monk.<key>` into the engine's param table.
+  if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('kwasub.') || param.startsWith('loafbreaker.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
     routeParamTableKnob(param, normalizedValue, instrumentId);
+    return;
+  }
+
+  if (SynthRegistry.packages().some((p) => param.startsWith(`${p.configKey}.`)) || param.startsWith(`${LEMUS_CONFIG_KEY}.`)) {
+    routePackageKnob(param, normalizedValue, instrumentId);
     return;
   }
 

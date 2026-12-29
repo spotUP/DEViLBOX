@@ -24,7 +24,7 @@ vi.stubGlobal('fetch', async (url: string) => { fetched.push(String(url)); retur
 import { cacheRomImage, resolveUploadedRom, usesCombinedRomUpload } from '@engine/mame/MAMEROMLoader';
 import { isTd3Voice } from '@engine/td3Step';
 import { LEMUS_MACHINES } from '../lemusMachines';
-import { LemusSynth } from '../LemusSynth';
+import { LemusMachineSynth } from '../LemusMachineSynth';
 
 afterEach(() => { vi.restoreAllMocks(); kept.roms = {}; audio.sent = []; fetched.length = 0; });
 
@@ -48,7 +48,7 @@ describe.each(['LemusSH101', 'LemusTB303'] as const)('%s', (type) => {
   });
 
   it('starts without it, takes the stored one, and hands a new one to every voice', async () => {
-    const bare = new LemusSynth({}, type);
+    const bare = new LemusMachineSynth({}, type);
     await bare.ensureInitialized();
     audio.node!.port.onmessage!({ data: { type: 'ready' } });
     expect(isTd3Voice(bare)).toBe(true);
@@ -59,7 +59,7 @@ describe.each(['LemusSH101', 'LemusTB303'] as const)('%s', (type) => {
 
     const data = new Uint8Array(rom.size).fill(3);
     await cacheRomImage(type, data);
-    const stocked = new LemusSynth({}, type);
+    const stocked = new LemusMachineSynth({}, type);
     await stocked.ensureInitialized();
     audio.node!.port.onmessage!({ data: { type: 'ready' } });
     expect(audio.sent.filter((m) => m.type === 'rom')).toEqual([{ type: 'rom', index: 0, data }]);
@@ -70,8 +70,8 @@ describe.each(['LemusSH101', 'LemusTB303'] as const)('%s', (type) => {
   });
 });
 
-it('the Pro-One takes no steps and asks for no ROM', async () => {
-  const synth = new LemusSynth();
+it('the MS-20 takes no steps and asks for no ROM', async () => {
+  const synth = new LemusMachineSynth({}, 'LemusMs20');
   await synth.ensureInitialized();
   audio.node!.port.onmessage!({ data: { type: 'ready' } });
   synth.triggerAttack('C3', 1, 1, true, true);
