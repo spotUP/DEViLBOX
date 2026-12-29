@@ -25,5 +25,16 @@ Build (through the queue): `cmake` configured with the Emscripten toolchain, the
 7. Tests: a row in `OWN_GUI` (`modulePortGate`), `PLUGIN_VIEWS` (`drawnPianoKeysPlay`), `FITTED_IN_OWN_VIEW`
    (`drawnPanelFitsEditor`), `pluginViewsRestWhenIdle`, `pluginPianosPlay` when it has keys, and a copy of `lemusMs20Panel`.
 
-An effect (BBE 362, RAT, Alesis 3630) takes steps 1 to 4 as they are. Its config is not `instrument.lemus`, so
-`LemusHardwareUI` then needs its value source (read, write, lamps) passed in instead of the instrument id.
+## An effect (BBE 362, RAT, Alesis 3630)
+
+Steps 1 to 4 as they are; targets `lemus-ui-bbe362`, `lemus-ui-rat`, `lemus-ui-a3630`. Then:
+
+5. Its unit's own power or bypass switch is a `LemusFixedOn` parameter in the adapter's layout (`LemusMachine.h`): the
+   effect list has the switch, so the panel shows it on and a click changes nothing. The row is `fixed` in `LEMUS_EFFECTS`.
+6. Meters: the adapter overrides `setLevel` (the worklet's `levels` message); lamps go through `setLamps`.
+7. `src/components/effects/hardware/LemusEffectPanel.tsx`: one `LemusPanel` line and one component. `LemusHardwareUI` gets
+   its values, its write and its lamps passed in (`LemusPanelSource`); the write is the editor's `set`, the same path as
+   the knobs of "Show Knobs", so MIDI, lanes and undo see it. A tall panel gets a `maxWidth`.
+8. The editor in `src/components/effects/editors/` shows the component in place of a drawn plate, with `key={effect.id}`.
+9. Tests: a copy of `src/components/effects/hardware/__tests__/bbe362Panel.test.tsx` (`panelTests` in `lemusPanelRig.tsx`
+   holds what every effect panel must do).

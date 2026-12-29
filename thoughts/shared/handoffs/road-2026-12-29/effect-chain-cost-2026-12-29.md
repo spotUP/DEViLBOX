@@ -9,3 +9,18 @@ Goal: the sound does not change; stopped cost close to zero; playing cost at lea
 Earlier finished work: grep EFFECT-CHAIN-FAST and AUDIO-LEAK-UNDERRUN in thoughts/spot/todos.md. Read them first; do not redo.
 Proof: offline render before and after equal (state the tolerance), node count and thread share before and after, tests for sleep, wake and tail. CLAUDE.md rule: endWorklet(node), never a bare disconnect on a worklet node.
 Not your files: src/lib/audio/songLoad.ts, workletProfiler.ts, SongLoadMeter.tsx (another agent), src/components/effects/** and juce-wasm/** (another agent).
+
+# Findings of 29 December (Mac, own tab, Duty Cycle loaded, never played)
+| State | Sound thread busy |
+|---|---|
+| Stopped, first 60 s, master connected | 45 / 46 / 49 % (886 to 944 nodes pulled by the output) |
+| Stopped, after the existing idle cut (`src/engine/audio/masterIdle.ts`) | 20 % (one good sample; 4 nodes pulled by the output) |
+| Context suspended | 0 % |
+| Playing | not measured in this run |
+
+- Cause of the 20 % that is left: Chrome runs every worklet node that has a connected input, with everything before it, also when the output does not hear it. 19 effect worklets (master chain, send buses, dub bus) keep 460 to 680 nodes running each. The analysers of ChannelRouting and InstrumentAnalyser do the same.
+- One cut is not enough: a cut between `masterEffectsInput` and `masterSeparation` gave 20 to 22 %.
+- Proposed fix, NOT BUILT: one helper beside `src/engine/audio/workletKeepalive.ts` that connects the input of every effect worklet and analyser through `followMasterPlug`. These connections then leave with the master and return in `wakeMaster()` before the first note. Tests for sleep, wake and tail go beside `src/engine/audio/__tests__/masterIdleUnplug.test.ts`. Expected about 2 % while stopped; that is an estimate.
+- The cloud can build and test this. The thread share needs the Mac.
+- The cost while PLAYING (69 to 99 %) is the owner's complaint and is still untouched: instrument chains, send buses, dub bus, DeckKeyLock gains in the tracker view, speech synths that run while silent.
+- Owner question (ask with choices): the first 60 s after Stop still cost 45 to 49 %. Shorten that time after a manual Stop?

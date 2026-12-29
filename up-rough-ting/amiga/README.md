@@ -63,7 +63,7 @@ A song may follow: `SONG`, number of bars (16 bits), number of lanes (16 bits, 1
 pad's own sound), velocity, length in rows (bytes, the length is for a note) and one 16-bit word for each bar, a bit for each of its 16
 rows, the highest bit first. Without it the song of `tg_play.c` plays. The tempo is control 1 of the master block, in 1/100 BPM; the
 rows are placed to 4 samples and the rest is carried on, so the song keeps the tempo however long it plays.
-`python3.11 tools/up-rough-ting-amiga.py --song-kit FILE` writes the built-in kit and song as such a file, and `FILE.info`: a project icon whose default tool is `UpRoughTingMT`. A double click on it on the Workbench plays it in the program beside the system, as long as the program is in the same drawer or in the path; so does a click on the program's icon with Shift held and a double click on any kit file.
+`python3.11 tools/up-rough-ting-amiga.py --song-kit FILE` writes the built-in kit and song as such a file, and `FILE.info`: a project icon whose default tool is `UpRoughTingMT`. A double click on it on the Workbench opens it in the program beside the system and starts its song (F9 stops it), as long as the program is in the same drawer or in the path; so does a click on the program's icon with Shift held and a double click on any kit file.
 
 In DEViLBOX, Save Amiga Kit on the front of Up Rough Ting writes the instrument and the song as such a file, without an icon. The writer
 is `core/ur_song_kit.c`; it tells what the player cannot play. `src/engine/upRoughTing/__tests__/upRoughTingKitFile.test.ts` compares its

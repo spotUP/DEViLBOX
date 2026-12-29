@@ -45,7 +45,7 @@ describe('EditorControlsBar uses the design-system Button', () => {
       />,
     );
     const voice = screen.getByTitle('Record your voice and turn it into notes');
-    const rec = screen.getByTitle('Toggle Recording Mode (Space)');
+    const rec = screen.getByTitle('Record notes and knob moves into the pattern (Space)');
     for (const el of [voice, rec]) {
       expect(el.className).toContain('btn-compact');
       expect(el.className).toContain('focus-visible:ring-accent-primary');
