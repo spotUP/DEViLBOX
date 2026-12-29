@@ -9,8 +9,7 @@
  * Native filters and every native EQ the master chain offers (plan
  * master-fx-automation-lanes.md). Keys are the ones the effect's editor sends
  * through applyEffectParametersDiff, so the lane drives the node the same way.
- * Not here: Fil4EQ (its bands are stored, but no lanes are defined for them) and
- * WAMGraphicEQ (its parameter ids exist only once the plugin has loaded).
+ * Not here: Fil4EQ (its bands are stored, but no lanes are defined for them).
  */
 
 import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';

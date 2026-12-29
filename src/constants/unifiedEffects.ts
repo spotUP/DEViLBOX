@@ -374,38 +374,10 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   },
   {
     category: 'wam',
-    type: 'WAMPingPongDelay',
-    label: 'Ping Pong Delay (WAM)',
-    group: 'Reverb & Delay',
-    description: 'Stereo ping-pong delay (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMFaustDelay',
-    label: 'Faust Delay (WAM)',
-    group: 'Reverb & Delay',
-    description: 'Ping-pong delay powered by Faust DSP (WAM 2.0)',
-  },
-  {
-    category: 'wam',
     type: 'WAMPitchShifter',
     label: 'Pitch Shifter (WAM)',
     group: 'Pitch',
     description: 'Csound-powered pitch shifter (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMGraphicEQ',
-    label: 'Graphic EQ (WAM)',
-    group: 'Dynamics',
-    description: 'Multi-band graphic equalizer (WAM 2.0)',
-  },
-  {
-    category: 'wam',
-    type: 'WAMPedalboard',
-    label: 'Pedalboard (WAM)',
-    group: 'Multi-FX',
-    description: 'Drag-and-drop guitar pedalboard (WAM 2.0)',
   },
 
   // ===== WASM EFFECTS (Zynthian-ported) =====

@@ -1,7 +1,7 @@
 /**
  * WAM 2.0 effect registrations — lazy loaded
  *
- * 11 Web Audio Module 2.0 effects loaded from external URLs.
+ * Web Audio Module 2.0 effects loaded from external URLs.
  */
 
 import type { EffectConfig } from '@typedefs/instrument';
@@ -44,12 +44,8 @@ EffectRegistry.register([
   // Modulation
   wamEffect('WAMStonePhaser', 'Stone Phaser', 'Modulation'),
   // Reverb & Delay
-  wamEffect('WAMPingPongDelay', 'Ping Pong Delay', 'Reverb & Delay'),
-  wamEffect('WAMFaustDelay', 'Faust Delay', 'Reverb & Delay'),
   // Pitch
   wamEffect('WAMPitchShifter', 'Csound Pitch Shifter', 'Pitch'),
   // EQ & Stereo
-  wamEffect('WAMGraphicEQ', 'Graphic Equalizer', 'EQ & Stereo'),
   // Multi-FX
-  wamEffect('WAMPedalboard', 'Pedalboard', 'Multi-FX'),
 ]);

@@ -215,8 +215,8 @@ const HAS_EDITOR = new Set([
   'BuzzCompressor', 'BuzzLimiter', 'BuzzExciter', 'BuzzMasterizer', 'BuzzStereoGain',
   // WAM 2.0 effects
   'WAMBigMuff', 'WAMTS9', 'WAMDistoMachine', 'WAMQuadraFuzz', 'WAMVoxAmp',
-  'WAMStonePhaser', 'WAMPingPongDelay', 'WAMFaustDelay', 'WAMPitchShifter',
-  'WAMGraphicEQ', 'WAMPedalboard',
+  'WAMStonePhaser', 'WAMPitchShifter',
+  
 ]);
 
 // Effects that have EffectParameterEngine case (parameter routing) — 144 cases
@@ -244,8 +244,8 @@ const HAS_PARAM_ENGINE = new Set([
   'SpaceEcho', 'SpaceyDelayer', 'SpringReverb', 'StereoWidener', 'TapeDegradation',
   'TapeSaturation', 'TapeSimulator', 'ToneArm', 'TransientDesigner', 'Tremolo',
   'TubeAmp', 'Tumult', 'Vibrato', 'Vihda', 'VintageDelay', 'Vinyl', 'VinylNoise',
-  'Vocoder', 'WAMBigMuff', 'WAMDistoMachine', 'WAMFaustDelay', 'WAMGraphicEQ',
-  'WAMPedalboard', 'WAMPingPongDelay', 'WAMPitchShifter', 'WAMQuadraFuzz',
+  'Vocoder', 'WAMBigMuff', 'WAMDistoMachine', 
+  'WAMPitchShifter', 'WAMQuadraFuzz',
   'WAMStonePhaser', 'WAMTS9', 'WAMVoxAmp', 'X42Comp', 'ZamDelay', 'ZamEQ2',
 ]);
 

@@ -311,7 +311,7 @@ describe('a knob turned in a hardware view is saved with the song', () => {
     expect(setVcedParam.mock.calls).toEqual([[16, 77]]);
   });
 
-  it.each(['WAM', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'] as const)('Web Audio Module without its own panel: %s', async (synthType) => {
+  it.each(['WAM', 'WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'] as const)('Web Audio Module without its own panel: %s', async (synthType) => {
     engine.live.mockClear();
     engine.rebuild.mockClear();
     const setParameter = vi.fn();

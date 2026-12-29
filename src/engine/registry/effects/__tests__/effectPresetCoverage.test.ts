@@ -32,11 +32,7 @@ const EXEMPT: Record<string, string> = {
   WAMDistoMachine: 'WAM plugin, parameters live in the plugin',
   WAMVoxAmp: 'WAM plugin, parameters live in the plugin',
   WAMStonePhaser: 'WAM plugin, parameters live in the plugin',
-  WAMPingPongDelay: 'WAM plugin, parameters live in the plugin',
-  WAMFaustDelay: 'WAM plugin, parameters live in the plugin',
   WAMPitchShifter: 'WAM plugin, parameters live in the plugin',
-  WAMGraphicEQ: 'WAM plugin, parameters live in the plugin',
-  WAMPedalboard: 'WAM plugin, parameters live in the plugin',
 };
 
 /** Editors whose knobs run 0..1 while the stored parameter runs 0..100. */

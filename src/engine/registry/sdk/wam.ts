@@ -23,20 +23,6 @@ const wamDescs: SynthDescriptor[] = [
     },
   },
   {
-    id: 'WAMOBXd',
-    name: 'OB-Xd (WAM)',
-    category: 'wam',
-    loadMode: 'lazy',
-    useSynthBus: true,
-    create: (config) => {
-      const url = WAM_SYNTH_URLS['WAMOBXd'];
-      const wamConfig = { ...config.wam, moduleUrl: url || '', pluginState: config.wam?.pluginState ?? null };
-      const synth = new WAMSynth(wamConfig);
-      synth.output.gain.value = Tone.dbToGain(config.volume ?? -12);
-      return synth;
-    },
-  },
-  {
     id: 'WAMSynth101',
     name: 'Synth-101 (WAM)',
     category: 'wam',

@@ -899,18 +899,6 @@
   "WAMDistoMachine": [
     {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
-  "WAMFaustDelay": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
-  "WAMGraphicEQ": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
-  "WAMPedalboard": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
-  "WAMPingPongDelay": [
-    {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
-  ],
   "WAMPitchShifter": [
     {"key":"wet","label":"Mix","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],

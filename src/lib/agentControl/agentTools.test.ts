@@ -31,7 +31,7 @@ describe('what a paired agent may call', () => {
       { config: { source: '\u0001https://evil.example/a.wav' } },
       { config: { source: '//evil.example/a.wav' } },
       { config: { source: '/\\evil.example/a.wav' } },
-      { config: { synthType: 'WAMOBXd' } },
+      { config: { synthType: 'WAMTinySynth' } },
       { effectType: 'WAMBigMuff' },
       { effects: [{ category: 'wam', type: 'WAMBigMuff' }] },
       { configKey: 'superCollider', updates: {} },

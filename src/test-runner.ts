@@ -320,7 +320,6 @@ const SYNTH_CONFIGS: Record<string, Record<string, unknown>> = {
 
   // === WAM Synths (Web Audio Module 2.0 plugins) ===
   'WAM': { synthType: 'WAM', volume: -12, wam: DEFAULT_WAM },
-  'WAMOBXd': { synthType: 'WAMOBXd', volume: -12 },
   'WAMSynth101': { synthType: 'WAMSynth101', volume: -12 },
   'WAMTinySynth': { synthType: 'WAMTinySynth', volume: -12 },
   'WAMFaustFlute': { synthType: 'WAMFaustFlute', volume: -12 },
@@ -3522,24 +3521,8 @@ const EFFECT_CONFIGS: Record<string, EffectConfig> = {
     id: 'test-wam-stonephaser', category: 'wam', type: 'WAMStonePhaser', enabled: true, wet: 50,
     parameters: {},
   },
-  'WAMPingPongDelay': {
-    id: 'test-wam-ppdelay', category: 'wam', type: 'WAMPingPongDelay', enabled: true, wet: 50,
-    parameters: {},
-  },
-  'WAMFaustDelay': {
-    id: 'test-wam-faustdelay', category: 'wam', type: 'WAMFaustDelay', enabled: true, wet: 50,
-    parameters: {},
-  },
   'WAMPitchShifter': {
     id: 'test-wam-pitchshift', category: 'wam', type: 'WAMPitchShifter', enabled: true, wet: 50,
-    parameters: {},
-  },
-  'WAMGraphicEQ': {
-    id: 'test-wam-graphiceq', category: 'wam', type: 'WAMGraphicEQ', enabled: true, wet: 100,
-    parameters: {},
-  },
-  'WAMPedalboard': {
-    id: 'test-wam-pedalboard', category: 'wam', type: 'WAMPedalboard', enabled: true, wet: 50,
     parameters: {},
   },
 };
@@ -3720,11 +3703,7 @@ const EFFECT_BEHAVIORS: Record<string, EffectBehavior> = {
   'WAMQuadraFuzz': 'modify',
   'WAMVoxAmp': 'modify',
   'WAMStonePhaser': 'modulation',
-  'WAMPingPongDelay': 'tail',
-  'WAMFaustDelay': 'tail',
   'WAMPitchShifter': 'modify',
-  'WAMGraphicEQ': 'passthrough',
-  'WAMPedalboard': 'passthrough',
 };
 
 async function testEffectSignalPath() {

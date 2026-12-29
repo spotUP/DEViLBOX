@@ -276,7 +276,6 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   // Analog-style polysynths
   CEM3394:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
   OBXf:                  { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
-  WAMOBXd:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
   SynthV1:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
   TalNoizeMaker:         { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
   ZynAddSubFX:           { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },

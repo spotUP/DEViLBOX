@@ -238,11 +238,7 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   WAMQuadraFuzz: WAMEffectEditor,
   WAMVoxAmp: WAMEffectEditor,
   WAMStonePhaser: WAMEffectEditor,
-  WAMPingPongDelay: WAMEffectEditor,
-  WAMFaustDelay: WAMEffectEditor,
   WAMPitchShifter: WAMEffectEditor,
-  WAMGraphicEQ: WAMEffectEditor,
-  WAMPedalboard: WAMEffectEditor,
 };
 
 /**
@@ -357,11 +353,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     WAMQuadraFuzz: <Globe size={18} className="text-text-primary" />,
     WAMVoxAmp: <Globe size={18} className="text-text-primary" />,
     WAMStonePhaser: <Globe size={18} className="text-text-primary" />,
-    WAMPingPongDelay: <Globe size={18} className="text-text-primary" />,
-    WAMFaustDelay: <Globe size={18} className="text-text-primary" />,
     WAMPitchShifter: <Globe size={18} className="text-text-primary" />,
-    WAMGraphicEQ: <Globe size={18} className="text-text-primary" />,
-    WAMPedalboard: <Globe size={18} className="text-text-primary" />,
     // ── WASM Dynamics ──
     NoiseGate: <Gauge size={18} className="text-text-primary" />,
     Limiter: <Gauge size={18} className="text-text-primary" />,

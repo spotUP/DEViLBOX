@@ -15,12 +15,11 @@ import './tumult';
 import './rebirth';
 import './tapesimulator';
 
-// ── Lazy: WAM 2.0 effects (11 effects) ───────────────────────────────────
+// ── Lazy: WAM 2.0 effects ───────────────────────────────────
 EffectRegistry.registerLazy(
   [
     'WAMBigMuff', 'WAMTS9', 'WAMDistoMachine', 'WAMQuadraFuzz', 'WAMVoxAmp',
-    'WAMStonePhaser', 'WAMPingPongDelay', 'WAMFaustDelay', 'WAMPitchShifter',
-    'WAMGraphicEQ', 'WAMPedalboard',
+    'WAMStonePhaser', 'WAMPitchShifter',
   ],
   () => import('./wam').then(() => {}),
 );

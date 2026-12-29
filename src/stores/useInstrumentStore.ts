@@ -18,6 +18,7 @@ import { classifySampleEdit, propagateSampleEditToSong } from '@/lib/song/sample
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
 import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { create } from 'zustand';
+import { ownInstrument } from '@/lib/persistence/migrations/ownPlugins';
 import { immer } from 'zustand/middleware/immer';
 import type {
   InstrumentConfig,
@@ -1567,6 +1568,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
     },
 
     createInstrument: (config) => {
+      if (config) config = ownInstrument(config);
       if (config?.name) config = { ...config, name: capName(config.name) };
       const built = buildInstrumentConfig(0, config);
       if (refuseSynth(built.synthType)) return -1;
@@ -1602,6 +1604,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
     },
 
     addInstrument: (config) => {
+      config = ownInstrument(config);
       if (refuseSynth(config.synthType)) return undefined;
       if (config.name) config = { ...config, name: capName(config.name) };
       // An out-of-range id (0, a Date.now() timestamp) asks for a new one. A sample instrument in a
@@ -2134,6 +2137,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     // Presets
     loadPreset: (preset, targetInstrumentId) => {
+      preset = { ...preset, config: ownInstrument(preset.config) };
       if (refuseSynth(preset.config.synthType)) return;
       set((state) => {
         const instrument = state.instruments.find((inst) => inst.id === targetInstrumentId);
@@ -2164,6 +2168,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     // Import instruments from song file
     loadInstruments: (newInstruments, options) => {
+      newInstruments = newInstruments.map(ownInstrument);
 
       // Recognize Cinter instruments by their sample names (any import path funnels
       // through here). Tags param-encoded sample voices as live Cinter synths;

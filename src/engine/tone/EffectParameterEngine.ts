@@ -1276,11 +1276,7 @@ export function applyEffectParametersDiff(
     case 'WAMQuadraFuzz':
     case 'WAMVoxAmp':
     case 'WAMStonePhaser':
-    case 'WAMPingPongDelay':
-    case 'WAMFaustDelay':
     case 'WAMPitchShifter':
-    case 'WAMGraphicEQ':
-    case 'WAMPedalboard':
       if (node instanceof WAMEffectNode) {
         for (const [key, value] of Object.entries(changed)) {
           if (key === 'bpmSync' || key === 'syncDivision') continue;

@@ -25,13 +25,6 @@ export interface WAMPluginEntry {
 export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
   // ── INSTRUMENTS / SYNTHESIZERS ────────────────────────────────────────
   {
-    name: 'OB-Xd',
-    url: `${WAM_HOST}/obxd/index.js`,
-    type: 'instrument',
-    category: 'Synthesizer',
-    description: 'Oberheim OB-X virtual analog synth (WASM)',
-  },
-  {
     name: 'Synth-101',
     url: `${WAM_HOST}/synth101/dist/index.js`,
     type: 'instrument',
@@ -101,22 +94,6 @@ export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
     description: 'Stereo phaser effect (Faust DSP)',
   },
 
-  // ── EFFECTS: DELAY ───────────────────────────────────────────────────
-  {
-    name: 'Ping Pong Delay',
-    url: `${WAM_HOST}/pingpongdelay/dist/index.js`,
-    type: 'effect',
-    category: 'Delay',
-    description: 'Stereo ping-pong delay',
-  },
-  {
-    name: 'Faust Delay',
-    url: `${WAM_HOST}/faustPingPongDelay/plugin/index.js`,
-    type: 'effect',
-    category: 'Delay',
-    description: 'Ping-pong delay (Faust DSP)',
-  },
-
   // ── EFFECTS: PITCH ───────────────────────────────────────────────────
   {
     name: 'Csound Pitch Shifter',
@@ -126,23 +103,6 @@ export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
     description: 'Pitch shifter powered by Csound',
   },
 
-  // ── EFFECTS: EQ / FILTER ─────────────────────────────────────────────
-  {
-    name: 'Graphic Equalizer',
-    url: `${WAM_HOST}/graphicEqualizer/src/index.js`,
-    type: 'effect',
-    category: 'EQ & Filter',
-    description: 'Multi-band graphic equalizer',
-  },
-
-  // ── EFFECTS: MULTI-FX ────────────────────────────────────────────────
-  {
-    name: 'Pedalboard',
-    url: `${WAM_HOST}/pedalboard/dist/index.js`,
-    type: 'effect',
-    category: 'Multi-FX',
-    description: 'Drag-and-drop guitar pedalboard',
-  },
 ];
 
 /**
@@ -156,11 +116,7 @@ export const WAM_EFFECT_URLS: Record<string, string> = {
   WAMQuadraFuzz: `${WAM_HOST}/quadrafuzz/dist/index.js`,
   WAMVoxAmp: `${WAM_HOST}/GuitarAmpSim60s/index.js`,
   WAMStonePhaser: `${WAM_HOST}/StonePhaserStereo/index.js`,
-  WAMPingPongDelay: `${WAM_HOST}/pingpongdelay/dist/index.js`,
-  WAMFaustDelay: `${WAM_HOST}/faustPingPongDelay/plugin/index.js`,
   WAMPitchShifter: `${WAM_HOST}/csoundPitchShifter/dist/index.js`,
-  WAMGraphicEQ: `${WAM_HOST}/graphicEqualizer/src/index.js`,
-  WAMPedalboard: `${WAM_HOST}/pedalboard/dist/index.js`,
 };
 
 /**
@@ -168,7 +124,6 @@ export const WAM_EFFECT_URLS: Record<string, string> = {
  * Used by InstrumentFactory.createInstrument() for named WAM synths
  */
 export const WAM_SYNTH_URLS: Record<string, string> = {
-  WAMOBXd: `${WAM_HOST}/obxd/index.js`,
   WAMSynth101: `${WAM_HOST}/synth101/dist/index.js`,
   WAMTinySynth: `${WAM_HOST}/tinySynth/src/index.js`,
   WAMFaustFlute: `${WAM_HOST}/faustFlute/index.js`,

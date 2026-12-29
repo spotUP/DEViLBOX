@@ -250,7 +250,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
   }, [loadPlugin]);
 
   // Named WAM synths skip the dropdown — they have a preconfigured URL
-  const isNamedWAM = ['WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'].includes(instrument.synthType);
+  const isNamedWAM = ['WAMSynth101', 'WAMTinySynth', 'WAMFaustFlute'].includes(instrument.synthType);
 
   // Group plugins by type for the dropdown (synths only — effects now live in the effect browser)
   const groupedPlugins = WAM_SYNTH_PLUGINS
