@@ -1,14 +1,14 @@
 /**
- * Bbe362Editor.tsx - the editor of the BBE 362 effect of the lemus project: the drawn rack front, or every parameter as a
- * design-system control. Both write the same stored parameters; names and ranges come from BBE362_PARAMS.
+ * Bbe362Editor.tsx - the editor of the BBE 362 effect of the lemus project: the unit's own front panel (upstream's, as wasm), or
+ * every parameter as a design-system control. Both write the same stored parameters; names and ranges come from BBE362_PARAMS.
  *
  * Reference: thoughts/shared/research/lemus-bbe362-parameter-audit-2026-12-28.md
  */
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
-import { BBE362_FUNCTION, BBE362_PARAMS, type Bbe362ParamKey } from '@engine/lemus/lemusEffects';
-import { Bbe362Faceplate, bbe362Text } from '../hardware/Bbe362Faceplate';
+import { BBE362_FUNCTION, BBE362_PARAMS, lemusInputText, lemusKnobText, type Bbe362ParamKey } from '@engine/lemus/lemusEffects';
+import { Bbe362Panel } from '../hardware/LemusEffectPanel';
 import { useBbe362Lamps } from '../hardware/useBbe362Lamps';
 import { LemusCredit } from './LemusCredit';
 import { LemusScope } from './LemusScope';
@@ -43,10 +43,10 @@ export const Bbe362Editor: React.FC<VisualEffectEditorProps> = (props) => {
       <LemusScope effectId={props.effect.id} />
       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
         <SectionHeader size="lg" color={MODULE_COLOR} title="BBE 362" />
-        {m.plate ? <Bbe362Faceplate effectId={props.effect.id} get={m.get} set={m.set} /> : (
+        {m.plate ? <Bbe362Panel key={props.effect.id} effect={props.effect} set={m.set} /> : (
           <>
             <div className="flex flex-wrap items-center justify-center gap-6">
-              {m.knob('lo', bbe362Text.lo)}{m.knob('process', bbe362Text.process)}{m.knob('input', bbe362Text.input)}
+              {m.knob('lo', lemusKnobText)}{m.knob('process', lemusKnobText)}{m.knob('input', lemusInputText)}
               <Toggle
                 label="Function" value={processing} onChange={(on) => m.set('function', on ? 1 : 0)} color={MODULE_COLOR}
                 title={`Function: ${BBE362_FUNCTION[processing ? 1 : 0]}`}

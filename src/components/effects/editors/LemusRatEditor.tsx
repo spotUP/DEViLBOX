@@ -1,13 +1,13 @@
 /**
- * LemusRatEditor.tsx - the editor of the ProCo RAT of the lemus project: the drawn pedal, or every parameter as a design-system
- * control. Both write the same stored parameters; names and ranges come from RAT_PARAMS.
+ * LemusRatEditor.tsx - the editor of the ProCo RAT of the lemus project: the pedal's own panel (upstream's, as wasm), or every
+ * parameter as a design-system control. Both write the same stored parameters; names and ranges come from RAT_PARAMS.
  *
  * Reference: thoughts/shared/research/lemus-rat-parameter-audit-2026-12-28.md
  */
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
-import { RAT_PARAMS, type RatParamKey } from '@engine/lemus/lemusEffects';
-import { LemusRatFaceplate, ratText } from '../hardware/LemusRatFaceplate';
+import { RAT_PARAMS, lemusInputText, lemusKnobText, type RatParamKey } from '@engine/lemus/lemusEffects';
+import { RatPanel } from '../hardware/LemusEffectPanel';
 import { LemusCredit } from './LemusCredit';
 import { LemusScope } from './LemusScope';
 import { SectionHeader, type VisualEffectEditorProps } from './shared';
@@ -20,9 +20,9 @@ export const LemusRatEditor: React.FC<VisualEffectEditorProps> = (props) => {
       <LemusScope effectId={props.effect.id} />
       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
         <SectionHeader size="lg" color={MODULE_COLOR} title="ProCo RAT 1984" />
-        {m.plate ? <LemusRatFaceplate get={m.get} set={m.set} /> : (
+        {m.plate ? <RatPanel key={props.effect.id} effect={props.effect} set={m.set} /> : (
           <div className="flex flex-wrap items-center justify-center gap-6">
-            {(['distortion', 'filter', 'volume', 'input'] as const).map((key) => m.knob(key, ratText[key]))}
+            {(['distortion', 'filter', 'volume', 'input'] as const).map((key) => m.knob(key, key === 'input' ? lemusInputText : lemusKnobText))}
           </div>
         )}
         <div className="flex flex-wrap items-center justify-center gap-4">

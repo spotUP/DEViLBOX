@@ -71,3 +71,7 @@ export const LEMUS_EFFECTS = {
 } as const;
 
 export type LemusEffectType = keyof typeof LEMUS_EFFECTS;
+
+/** Values as the two units show them. Knob positions run in the units of the printed dots. */
+export const lemusKnobText = (value: number) => value.toFixed(2);
+export const lemusInputText = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} dB`;

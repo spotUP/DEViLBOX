@@ -8,6 +8,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "host/PanelFrame.h"
+
 struct LemusMachine
 {
     virtual ~LemusMachine() = default;
@@ -16,6 +18,7 @@ struct LemusMachine
     virtual float value(int index) const = 0;
     virtual void setValue(int index, float value) = 0; // from the page; never reported back
     virtual void setLamps(int bits) = 0;               // the worklet's `lamps` message
+    virtual void setLevel(int, float) {}               // the worklet's `levels` message, one lamp of a meter
     virtual void idle() = 0;                           // once a frame: what upstream's view does in its timer
     virtual juce::Point<float> place(const juce::String& part) const = 0; // for the checks, in view pixels
     virtual int unmappedControls() const = 0;
@@ -26,6 +29,14 @@ std::unique_ptr<LemusMachine> createLemusMachine(); // the adapter
 // In the bridge: what the panel did.
 void lemusValueChanged(int index, float value);
 void lemusNoteChanged(int midi, bool down);
+
+// An effect's own power or bypass switch: the effect list has the switch, so the machine's stays on whatever is clicked.
+struct LemusFixedOn : juce::AudioParameterBool
+{
+    LemusFixedOn(const char* id, const char* name) : AudioParameterBool(juce::ParameterID{id, 1}, name, true) {}
+private:
+    void setValue(float) override {}
+};
 
 // The parts of an AudioProcessor that mean nothing here: the sound is made by our worklet engine.
 class LemusStandInProcessor : public juce::AudioProcessor, private juce::AudioProcessorParameter::Listener
@@ -89,3 +100,19 @@ private:
     std::vector<bool> m_held;
     bool m_fromPage = false;
 };
+
+// For the effects' adapters. The INPUT slider of upstream's bar below the panel: the middle of its track.
+inline juce::Point<float> lemusBarInput(int width, int panelHeight, int barHeight)
+{
+    lemus::panel::Bar bar{width, panelHeight, barHeight};
+    return lemus::panel::barSliderTrack(bar[bar.add(lemus::panel::Bar::kSlider, "")], 52.0f).getCentre(); // kInputLabelWidth
+}
+
+// How many of the plugin's parameters have no place on the panel.
+inline int lemusUnmapped(const LemusMachine& machine, const juce::AudioProcessor& processor)
+{
+    int n = 0;
+    for (auto* p : processor.getParameters())
+        n += machine.place(static_cast<juce::RangedAudioParameter*>(p)->getParameterID()).x < 0;
+    return n;
+}

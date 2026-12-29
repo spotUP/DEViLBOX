@@ -1,12 +1,12 @@
 /**
- * BBE 362: every control of the drawn front and of the editor reaches the stored parameters and from there the machine's
+ * BBE 362: every control of the unit's own panel and of the editor reaches the stored parameters and from there the machine's
  * worklet, the lamps show what the machine reports, and each parameter has a MIDI route.
  * Inventory: thoughts/shared/research/lemus-bbe362-parameter-audit-2026-12-28.md
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { BBE362_PARAMS } from '@engine/lemus/lemusEffects';
-import { control, lemusPanelRig } from './lemusPanelRig';
+import { lemusPanelRig, panelTests } from './lemusPanelRig';
 
 const live = vi.hoisted(() => ({ nodes: [] as unknown[] }));
 vi.mock('@engine/ToneEngine', () => ({ getToneEngine: () => ({ getEffectNodes: () => live.nodes }) }));
@@ -16,82 +16,48 @@ const { Slot, reached } = rig;
 /** The machine reports its lamps, as the worklet posts them */
 const lamps = (bits: number) => rig.report({ type: 'lamps', lamps: bits });
 
-describe('the drawn BBE 362', () => {
-  it('has exactly one control for each parameter and shows its three lamps', () => {
-    const { container } = render(<Slot />);
-    for (const p of BBE362_PARAMS) expect(container.querySelectorAll(`svg [data-param="${p.key}"]`).length, p.key).toBe(1);
-    for (const lamp of ['clipA', 'clipB', 'functionLamp']) expect(control(container, lamp), lamp).not.toBeNull();
-  });
+panelTests(rig, 'LemusBbe362', 'BBE 362', ['lo', 'process', 'input']);
 
-  it.each(['lo', 'process', 'input'] as const)('the %s knob reaches the machine at both ends, and a double click returns it', (key) => {
-    const { container } = render(<Slot />);
-    const p = rig.find(key);
-    const knob = control(container, key).querySelector('[role="slider"]')!;
-    fireEvent.keyDown(knob, { key: 'End' });
-    reached(key, p.max);
-    fireEvent.keyDown(knob, { key: 'Home' });
-    reached(key, p.min);
-    fireEvent.doubleClick(knob);
-    reached(key, p.def);
-  });
-
-  it.each(['function'] as const)('the %s switch reaches the machine, by click and by key', (key) => {
-    const { container } = render(<Slot />);
-    const knob = () => control(container, key);
-    expect(knob().getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(knob());
-    reached(key, 0);
-    expect(knob().getAttribute('aria-checked')).toBe('false');
-    fireEvent.keyDown(knob(), { key: 'Enter' });
-    reached(key, 1);
-  });
+describe('the BBE 362 panel in the editor', () => {
+  it('the Function switch reaches the machine', async () => {
+    const p = await rig.panel();
+    p.click('function');
+    reached('function', 0);
+    p.click('function');
+    reached('function', 1);
+  }, 60000);
 
   it('has no power switch of its own: stored off, the machine still runs', () => rig.heldOn('power'), 60000);
 
-  it('lets the front shrink to the room', () => {
-    const { container } = render(<Slot />);
-    expect(container.querySelector('svg')!.parentElement!.className).toContain('[&>svg]:!min-w-0');
-  });
+  it('two controls moved in turn keep each other', async () => {
+    const p = await rig.panel();
+    p.press('lo', 40); p.release('lo', 40);
+    p.press('process', -40); p.release('process', -40);
+    expect(Object.keys(rig.stored())).toEqual(['lo', 'process']);
+    expect(p.shown('lo')).toBe(rig.stored().lo);
+    expect(p.shown('process')).toBe(rig.stored().process);
+  }, 60000);
 
-  it('two controls moved in turn keep each other', () => {
-    const { container } = render(<Slot />);
-    fireEvent.keyDown(control(container, 'lo').querySelector('[role="slider"]')!, { key: 'End' });
-    fireEvent.keyDown(control(container, 'process').querySelector('[role="slider"]')!, { key: 'Home' });
-    expect(rig.stored()).toEqual({ lo: 9, process: 1 });
-  });
-
-  it('points each knob at the first and the last printed dot at its ends', () => {
-    const { container } = render(<Slot parameters={{ lo: 1, process: 9 }} />);
-    const pointer = (key: string) => control(container, key).querySelector<SVGGElement>('g[style*="rotate"]')!.style.transform;
-    expect(pointer('lo')).toBe('rotate(-120deg)');
-    expect(pointer('process')).toBe('rotate(120deg)');
-  });
-
-  it('shows the lamps the machine reports, with the brightness of Clip', () => {
-    const { container } = render(<Slot />);
-    const level = (id: string) => Number(control(container, id).getAttribute('data-level'));
+  it('gets the lamps the machine reports, with the brightness of Clip', async () => {
+    await rig.panel();
     lamps(0x100 | 15 | (3 << 4));
-    expect([level('clipA'), level('clipB'), level('functionLamp')]).toEqual([1, 0.2, 1]);
-    expect(control(container, 'functionLamp').getAttribute('aria-label')).toBe('Function Lamp: Green, In');
+    expect(rig.lit().lamps).toBe(0x100 | 15 | (3 << 4));
     lamps(0x200);
-    expect([level('clipA'), level('clipB')]).toEqual([0, 0]);
-    expect(control(container, 'functionLamp').getAttribute('aria-label')).toBe('Function Lamp: Red, Out');
-    lamps(0);
-    expect(level('functionLamp')).toBe(0);
-  });
+    expect(rig.lit().lamps).toBe(0x200);
+  }, 60000);
 
   // The worklet reports changes only: the lamp of a unit that was already on stayed dark in a panel opened later
-  it('shows the lamps as they stand when it opens after the machine reported them', () => {
+  it('gets the lamps as they stand when it opens after the machine reported them', async () => {
     lamps(0x100);
-    const { container } = render(<Slot />);
-    expect(control(container, 'functionLamp').getAttribute('data-level')).toBe('1');
-  });
+    await rig.panel();
+    await waitFor(() => expect(rig.lit().lamps).toBe(0x100));
+  }, 60000);
 
-  it('is dark, and does not fail, while no copy runs', () => {
+  it('is dark, and does not fail, while no copy runs', async () => {
     live.nodes = [];
-    const { container } = render(<Slot />);
-    expect(control(container, 'functionLamp').getAttribute('data-level')).toBe('0');
-  });
+    await rig.panel();
+    expect(rig.lit().lamps).toBe(0);
+  }, 60000);
 
   it('names its origin and carries no maker claim', () => {
     const { container } = render(<Slot />);
@@ -104,7 +70,7 @@ describe('the BBE 362 editor', () => {
   it('has a control for each parameter that reaches the machine, and the three lamps', () => {
     const { container, getByText, getByRole } = render(<Slot />);
     fireEvent.click(getByText('Show Knobs'));
-    expect(container.querySelector('svg[aria-label$="front panel"]')).toBeNull();
+    expect(container.querySelector('canvas[aria-label$="front panel"]')).toBeNull();
     for (const key of ['lo', 'process', 'input'] as const) {
       const p = rig.find(key);
       fireEvent.doubleClick(getByRole('slider', { name: p.label }));

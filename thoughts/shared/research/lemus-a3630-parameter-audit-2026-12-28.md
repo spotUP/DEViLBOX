@@ -5,44 +5,44 @@ Sources read: machines/a3630/plugin/PluginProcessor.cpp and .h, HardwareView.cpp
 
 **Result: 27 of 28 controls exposed, and all 52 lamps; not applicable: row 28, Power.** The machine's parameter stays in the wasm and is held on by `fixed` in the table (src/engine/lemus/lemusEffects.ts, honoured in LemusEffect.ts). Live check in the page and by ear: open.
 
-Effect type `LemusA3630`, name "Alesis 3630", stored in `effect.parameters.<key>`, table `A3630_PARAMS` in `src/engine/lemus/a3630.ts`. Editor: `src/components/effects/editors/A3630Editor.tsx` (Show Knobs). Faceplate: `src/components/effects/hardware/A3630Faceplate.tsx`.
+Effect type `LemusA3630`, name "Alesis 3630", stored in `effect.parameters.<key>`, table `A3630_PARAMS` in `src/engine/lemus/a3630.ts`. Editor: `src/components/effects/editors/A3630Editor.tsx` (Show Knobs). Faceplate, from 29 December 2026: the unit's own panel, upstream's `machines/a3630/plugin/HardwareView.cpp` compiled to wasm (`juce-wasm/lemus-ui/machines/a3630`, shown by `src/components/effects/hardware/LemusEffectPanel.tsx`). It replaces the drawn plate, which is removed; notes below that speak of what is "drawn" describe that removed plate. Tests: `src/components/effects/hardware/__tests__/`.
 
 | # | Control (panel name) | Kind | Upstream (plugin/PluginProcessor.cpp) | Config key | Editor control | Faceplate control | MIDI route | Status |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A THRESHOLD | knob, -40 to +20 dB | createLayout `a_threshold` | `a_threshold` | Knob | EurorackKnob | `a3630.a_threshold` | exposed |
-| 2 | A RATIO | knob, 1:1 to infinite | createLayout `a_ratio` | `a_ratio` | Knob | EurorackKnob | `a3630.a_ratio` | exposed |
-| 3 | A ATTACK (works in PEAK) | knob, 0.1 to 200 ms | createLayout `a_attack` | `a_attack` | Knob | EurorackKnob | `a3630.a_attack` | exposed |
-| 4 | A RELEASE (works in PEAK) | knob, 50 ms to 3 s | createLayout `a_release` | `a_release` | Knob | EurorackKnob | `a3630.a_release` | exposed |
-| 5 | A OUTPUT | knob, -20 to +20 dB | createLayout `a_output` | `a_output` | Knob | EurorackKnob | `a3630.a_output` | exposed |
-| 6 | A GATE THRESHOLD | knob, Off, -45 to -10 dB | createLayout `a_gate` | `a_gate` | Knob | EurorackKnob | `a3630.a_gate` | exposed |
-| 7 | A GATE RATE | knob, 20 ms to 2 s | createLayout `a_rate` | `a_rate` | Knob | EurorackKnob | `a3630.a_rate` | exposed |
-| 8 | A PEAK / RMS | push switch, in = Peak | createLayout `a_peak` | `a_peak` | Toggle | push switch | `a3630.a_peak` | exposed |
-| 9 | A HARD KNEE / SOFT KNEE | push switch, in = Hard | createLayout `a_knee` | `a_knee` | Toggle | push switch | `a3630.a_knee` | exposed |
-| 10 | A INPUT / OUTPUT | push switch, in = Input | createLayout `a_meter` | `a_meter` | Toggle | push switch | `a3630.a_meter` | exposed |
-| 11 | A BYPASS / COMP | push switch, in = Bypass | createLayout `a_bypass` | `a_bypass` | Toggle | push switch | `a3630.a_bypass` | exposed |
-| 12 | A IN/OUT LEVEL (rear) | slide switch, +4 dBu or -10 dBV | createLayout `a_level` | `a_level` | Toggle | slide switch on the rear strip | `a3630.a_level` | exposed |
-| 13 | A SIDE CHAIN (rear) | jack, no plug or plug in | createLayout `a_sidechain` | `a_sidechain` | Toggle | Jack on the rear strip | `a3630.a_sidechain` | exposed |
-| 14 | B THRESHOLD | knob, -40 to +20 dB | createLayout `b_threshold` | `b_threshold` | Knob | EurorackKnob | `a3630.b_threshold` | exposed |
-| 15 | B RATIO | knob, 1:1 to infinite | createLayout `b_ratio` | `b_ratio` | Knob | EurorackKnob | `a3630.b_ratio` | exposed |
-| 16 | B ATTACK (works in PEAK) | knob, 0.1 to 200 ms | createLayout `b_attack` | `b_attack` | Knob | EurorackKnob | `a3630.b_attack` | exposed |
-| 17 | B RELEASE (works in PEAK) | knob, 50 ms to 3 s | createLayout `b_release` | `b_release` | Knob | EurorackKnob | `a3630.b_release` | exposed |
-| 18 | B OUTPUT | knob, -20 to +20 dB | createLayout `b_output` | `b_output` | Knob | EurorackKnob | `a3630.b_output` | exposed |
-| 19 | B GATE THRESHOLD | knob, Off, -45 to -10 dB | createLayout `b_gate` | `b_gate` | Knob | EurorackKnob | `a3630.b_gate` | exposed |
-| 20 | B GATE RATE | knob, 20 ms to 2 s | createLayout `b_rate` | `b_rate` | Knob | EurorackKnob | `a3630.b_rate` | exposed |
-| 21 | B PEAK / RMS | push switch, in = Peak | createLayout `b_peak` | `b_peak` | Toggle | push switch | `a3630.b_peak` | exposed |
-| 22 | B HARD KNEE / SOFT KNEE | push switch, in = Hard | createLayout `b_knee` | `b_knee` | Toggle | push switch | `a3630.b_knee` | exposed |
-| 23 | B INPUT / OUTPUT | push switch, in = Input | createLayout `b_meter` | `b_meter` | Toggle | push switch | `a3630.b_meter` | exposed |
-| 24 | B BYPASS / COMP | push switch, in = Bypass | createLayout `b_bypass` | `b_bypass` | Toggle | push switch | `a3630.b_bypass` | exposed |
-| 25 | B IN/OUT LEVEL (rear) | slide switch, +4 dBu or -10 dBV | createLayout `b_level` | `b_level` | Toggle | slide switch on the rear strip | `a3630.b_level` | exposed |
-| 26 | B SIDE CHAIN (rear) | jack, no plug or plug in | createLayout `b_sidechain` | `b_sidechain` | Toggle | Jack on the rear strip | `a3630.b_sidechain` | exposed |
-| 27 | STEREO LINK / DUAL MONO | push switch, in = Stereo Link | createLayout `link` | `link` | Toggle | push switch | `a3630.link` | exposed |
-| 28 | POWER | rocker | createLayout `power` | `power`, held at 1 | none | none, not drawn | none | not applicable: the effect list has the switch (owner, 29 December 2026) |
-| 29 | A GAIN REDUCTION | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
-| 30 | A INPUT/OUTPUT DISPLAY | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
-| 31 | A GATE OPEN and CLOSE | 2 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
-| 32 | B GAIN REDUCTION | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
-| 33 | B INPUT/OUTPUT DISPLAY | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
-| 34 | B GATE OPEN and CLOSE | 2 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | lamps | not applicable: an output | exposed |
+| 1 | A THRESHOLD | knob, -40 to +20 dB | createLayout `a_threshold` | `a_threshold` | Knob | its knob on the own panel | `a3630.a_threshold` | exposed |
+| 2 | A RATIO | knob, 1:1 to infinite | createLayout `a_ratio` | `a_ratio` | Knob | its knob on the own panel | `a3630.a_ratio` | exposed |
+| 3 | A ATTACK (works in PEAK) | knob, 0.1 to 200 ms | createLayout `a_attack` | `a_attack` | Knob | its knob on the own panel | `a3630.a_attack` | exposed |
+| 4 | A RELEASE (works in PEAK) | knob, 50 ms to 3 s | createLayout `a_release` | `a_release` | Knob | its knob on the own panel | `a3630.a_release` | exposed |
+| 5 | A OUTPUT | knob, -20 to +20 dB | createLayout `a_output` | `a_output` | Knob | its knob on the own panel | `a3630.a_output` | exposed |
+| 6 | A GATE THRESHOLD | knob, Off, -45 to -10 dB | createLayout `a_gate` | `a_gate` | Knob | its knob on the own panel | `a3630.a_gate` | exposed |
+| 7 | A GATE RATE | knob, 20 ms to 2 s | createLayout `a_rate` | `a_rate` | Knob | its knob on the own panel | `a3630.a_rate` | exposed |
+| 8 | A PEAK / RMS | push switch, in = Peak | createLayout `a_peak` | `a_peak` | Toggle | its push switch on the own panel | `a3630.a_peak` | exposed |
+| 9 | A HARD KNEE / SOFT KNEE | push switch, in = Hard | createLayout `a_knee` | `a_knee` | Toggle | its push switch on the own panel | `a3630.a_knee` | exposed |
+| 10 | A INPUT / OUTPUT | push switch, in = Input | createLayout `a_meter` | `a_meter` | Toggle | its push switch on the own panel | `a3630.a_meter` | exposed |
+| 11 | A BYPASS / COMP | push switch, in = Bypass | createLayout `a_bypass` | `a_bypass` | Toggle | its push switch on the own panel | `a3630.a_bypass` | exposed |
+| 12 | A IN/OUT LEVEL (rear) | slide switch, +4 dBu or -10 dBV | createLayout `a_level` | `a_level` | Toggle | its slide switch on the rear view of the own panel (REAR in the bar) | `a3630.a_level` | exposed |
+| 13 | A SIDE CHAIN (rear) | jack, no plug or plug in | createLayout `a_sidechain` | `a_sidechain` | Toggle | its jack on the rear view of the own panel (REAR in the bar) | `a3630.a_sidechain` | exposed |
+| 14 | B THRESHOLD | knob, -40 to +20 dB | createLayout `b_threshold` | `b_threshold` | Knob | its knob on the own panel | `a3630.b_threshold` | exposed |
+| 15 | B RATIO | knob, 1:1 to infinite | createLayout `b_ratio` | `b_ratio` | Knob | its knob on the own panel | `a3630.b_ratio` | exposed |
+| 16 | B ATTACK (works in PEAK) | knob, 0.1 to 200 ms | createLayout `b_attack` | `b_attack` | Knob | its knob on the own panel | `a3630.b_attack` | exposed |
+| 17 | B RELEASE (works in PEAK) | knob, 50 ms to 3 s | createLayout `b_release` | `b_release` | Knob | its knob on the own panel | `a3630.b_release` | exposed |
+| 18 | B OUTPUT | knob, -20 to +20 dB | createLayout `b_output` | `b_output` | Knob | its knob on the own panel | `a3630.b_output` | exposed |
+| 19 | B GATE THRESHOLD | knob, Off, -45 to -10 dB | createLayout `b_gate` | `b_gate` | Knob | its knob on the own panel | `a3630.b_gate` | exposed |
+| 20 | B GATE RATE | knob, 20 ms to 2 s | createLayout `b_rate` | `b_rate` | Knob | its knob on the own panel | `a3630.b_rate` | exposed |
+| 21 | B PEAK / RMS | push switch, in = Peak | createLayout `b_peak` | `b_peak` | Toggle | its push switch on the own panel | `a3630.b_peak` | exposed |
+| 22 | B HARD KNEE / SOFT KNEE | push switch, in = Hard | createLayout `b_knee` | `b_knee` | Toggle | its push switch on the own panel | `a3630.b_knee` | exposed |
+| 23 | B INPUT / OUTPUT | push switch, in = Input | createLayout `b_meter` | `b_meter` | Toggle | its push switch on the own panel | `a3630.b_meter` | exposed |
+| 24 | B BYPASS / COMP | push switch, in = Bypass | createLayout `b_bypass` | `b_bypass` | Toggle | its push switch on the own panel | `a3630.b_bypass` | exposed |
+| 25 | B IN/OUT LEVEL (rear) | slide switch, +4 dBu or -10 dBV | createLayout `b_level` | `b_level` | Toggle | its slide switch on the rear view of the own panel (REAR in the bar) | `a3630.b_level` | exposed |
+| 26 | B SIDE CHAIN (rear) | jack, no plug or plug in | createLayout `b_sidechain` | `b_sidechain` | Toggle | its jack on the rear view of the own panel (REAR in the bar) | `a3630.b_sidechain` | exposed |
+| 27 | STEREO LINK / DUAL MONO | push switch, in = Stereo Link | createLayout `link` | `link` | Toggle | its push switch on the own panel | `a3630.link` | exposed |
+| 28 | POWER | rocker | createLayout `power` | `power`, held at 1 | none | shown on; a click changes nothing | none | not applicable: the effect list has the switch (owner, 29 December 2026) |
+| 29 | A GAIN REDUCTION | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | its lamps on the own panel | not applicable: an output | exposed |
+| 30 | A INPUT/OUTPUT DISPLAY | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | its lamps on the own panel | not applicable: an output | exposed |
+| 31 | A GATE OPEN and CLOSE | 2 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | its lamps on the own panel | not applicable: an output | exposed |
+| 32 | B GAIN REDUCTION | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | its lamps on the own panel | not applicable: an output | exposed |
+| 33 | B INPUT/OUTPUT DISPLAY | 12 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | its lamps on the own panel | not applicable: an output | exposed |
+| 34 | B GATE OPEN and CLOSE | 2 LEDs with brightness | core/unit.h `Lamps` | none (read-out) | lamps | its lamps on the own panel | not applicable: an output | exposed |
 
 ## Side chain
 
