@@ -23,8 +23,10 @@ import { modulatorsOf, turnMacroParameter } from '../../stores/instrumentModulat
 import { MACRO_PREFIX, macroParameter, type MacroSource } from '../../types/instrument/modulators';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { getToneEngine } from '../../engine/ToneEngine';
+import { fcFieldUpdate, writeFCReplayerParam } from '../../engine/futurecomposer/fcReplayerParams';
+import { markInstrumentEdited } from '../../lib/song/gridBaseline';
 import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFxLaneFlush } from '../../engine/automation/MasterFxAutomationParams';
-import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
+import type { EffectConfig, FCConfig, InstrumentConfig } from '../../types/instrument';
 import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
 import { knobLane, knobLanes, panelControl, readAt, replacedAt, type KnobLane } from '../../lib/automation/layoutLanes';
@@ -1859,7 +1861,14 @@ export function routeParameterToEngine(
         base.envelope = { decay: 0, sustain: 100, ...instrument.envelope, attack: 0, release: 0 };
       }
       const stored = route.valueAt?.(normalizedValue, readPath(base as InstrumentConfig, route.path)) ?? value;
-      const update = buildNestedUpdate(route.path, stored, base as unknown as Record<string, unknown>);
+      let update = buildNestedUpdate(route.path, stored, base as unknown as Record<string, unknown>);
+      if (block === 'fc') { // as the panel does (FCControls): the song plays on a replayer the store does not reach
+        const field = route.path.slice('fc.'.length) as keyof FCConfig;
+        const fc = { ...(base as InstrumentConfig).fc!, ...fcFieldUpdate(field, Number(stored)) };
+        update = { fc };
+        markInstrumentEdited();
+        writeFCReplayerParam(instrument.uadeChipRam, fc, field, Number(stored));
+      }
       scheduleConfigUpdate(instrument.id, update as Record<string, unknown>);
       let merged = { ...base, ...update } as unknown as Record<string, unknown>; // each one on top of the last, or it puts the old values back
       for (const [key, with_] of Object.entries(route.alongside?.(Number(readPath(base as InstrumentConfig, route.path) ?? 0), Number(stored)) ?? {})) {

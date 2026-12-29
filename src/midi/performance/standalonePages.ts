@@ -631,7 +631,7 @@ export const VOLUME_ONLY_TYPES = [
   // Whole-song replayers.
   'V2MSynth', 'UADEEditableSynth', 'MaxTraxSynth', 'AyletSynth', 'PiyoPiyoSynth', 'PsgplaySynth', 'GmeSynth', 'S98Synth', 'TFMSynth',
   'StoneTrackerSynth', 'NuadeSynth', 'EaglePlayerSynth', 'MusicMakerSynth', 'QsfSynth', 'GsfSynth', 'FmplayerSynth', 'SawteethSynth', 'EupminiSynth', 'RobHubbardSTSynth',
-  'FutureComposerWasmSynth', 'QuadraComposerWasmSynth', 'ArtOfNoiseSynth', 'MusicAssemblerSynth', 'BenDaglishSynth',
+  'QuadraComposerWasmSynth', 'ArtOfNoiseSynth', 'MusicAssemblerSynth', 'BenDaglishSynth',
   'SoundControlWasmSynth', 'ActionamicsWasmSynth', 'JxsWasmSynth', 'BeRoTrackerWasmSynth', 'AxsWasmSynth', 'BuzWasmSynth',
   'KdmWasmSynth', 'PieceWasmSynth', 'T0astWasmSynth', 'Voices8WasmSynth', 'MonotoneWasmSynth', 'ActivisionProWasmSynth',
   'FaceTheMusicWasmSynth', 'SonixSynth', 'IxalanceSynth', 'CpsycleSynth', 'ProTrekkrSynth', 'PumaTrackerSynth', 'HippelSynth',

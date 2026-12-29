@@ -17,6 +17,11 @@ import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetc
 import { ToneEngine } from '@/engine/ToneEngine';
 import { HYBRID_PARAMS, type HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
 import { MIDILearnModal } from '@/components/midi/MIDILearnModal';
+import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
+import { applyWholeSongAutomation } from '@/engine/wholeSongAutomation';
+import { encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
+import { parseFCFile } from '@/lib/import/formats/FCParser';
+import type { FCConfig } from '@/types/instrument';
 import { useAutomationRecording } from '@/hooks/useAutomationRecording';
 import { useMIDIActions } from '@/hooks/useMIDIActions';
 import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
@@ -118,6 +123,65 @@ describe('a controller turned while recording', () => {
     await settled();
     expect(patch().params[0]).not.toBe(before);
     expect(cells().flatMap((_, row) => commandsAt(row))).toEqual([]);
+  });
+});
+
+/** Controller, knob, its largest value in the replayer, its page. Four of these were on the controller before, no envelope knob was. */
+const FC_KNOBS: Array<[page: number, cc: number, key: keyof FCConfig, max: number]> = [
+  [0, 70, 'synthSpeed', 15], [0, 71, 'vibSpeed', 63], [0, 72, 'vibDepth', 63], [0, 73, 'vibDelay', 255],
+  [1, 70, 'atkLength', 255], [1, 71, 'atkVolume', 64], [1, 72, 'decLength', 255], [1, 73, 'decVolume', 64], [1, 74, 'sustVolume', 64], [1, 75, 'relLength', 255],
+];
+
+describe('a Future Composer song', () => {
+  const setVolBytes = vi.fn();
+  const fcSong = () => {
+    const file = readFileSync(resolve('public/data/songs/future-composer-1.4/starglide1.fc'));
+    return parseFCFile(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer, 'starglide1.fc');
+  };
+  const play = (id: number, key: string, value: number) => applyWholeSongAutomation(id, `fc.${key}`, value, 'FutureComposerWasmSynth');
+  async function loadFC() {
+    const { instruments, patterns, songPositions } = fcSong();
+    useAutomationStore.getState().reset();
+    useFormatStore.setState({ amigaHybridFileData: null });
+    useInstrumentStore.setState({ instruments, currentInstrumentId: instruments[0].id });
+    useTrackerStore.setState({ patterns, patternOrder: [...songPositions], currentPatternIndex: songPositions[0], currentPositionIndex: 0 });
+    useTransportStore.setState({ isPlaying: true, currentRow: 4 });
+    await settled();
+    return instruments[0];
+  }
+  beforeEach(() => {
+    vi.spyOn(FutureComposerEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(FutureComposerEngine, 'getInstance').mockReturnValue({ setVolBytes } as never);
+  });
+
+  it.each(FC_KNOBS)('page %i controller %i turns and records %s, and the lane plays the same bytes', async (page, cc, key, max) => {
+    const loaded = await loadFC();
+    useAutomationStore.getState().setRecordMode(true);
+    await settled();
+    useMIDIStore.getState().setKnobPage(page);
+    expect(useMIDIStore.getState().nksKnobAssignments[cc - 70]?.param).toBe(`fc.${key}`);
+    for (const value of loaded.fc![key] === max ? [64, 0] : [64, 127]) {
+      setVolBytes.mockClear();
+      turn(cc, value);
+      await settled();
+      const now = useInstrumentStore.getState().instruments[0].fc!;
+      expect(now[key]).toBe(Math.round((value / 127) * max));
+      const heard = setVolBytes.mock.lastCall;
+      expect(heard).toBeDefined();
+      const lane = useAutomationStore.getState().curves.find((c) => c.parameter === `fc.${key}`)!;
+      expect(lane.points).toHaveLength(1);
+      useInstrumentStore.setState((s) => { s.instruments[0].fc = { ...loaded.fc! }; });
+      setVolBytes.mockClear();
+      expect(play(loaded.id, key, lane.points[0].value)).toBe(true);
+      expect(setVolBytes.mock.lastCall).toEqual(heard);
+    }
+  });
+
+  it('two envelope lanes play together', async () => {
+    const { id, fc } = await loadFC();
+    play(id, 'atkVolume', 1);
+    play(id, 'decVolume', 0.25);
+    expect(setVolBytes.mock.lastCall?.[2]).toEqual(Array.from(encodeFCVolEnvelope({ ...fc!, atkVolume: 64, decVolume: 16 })));
   });
 });
 

@@ -230,10 +230,10 @@ export const KNOB_BANKS: Record<KnobBankMode, KnobAssignment[]> = {
   ],
   // ── Future Composer ───────────────────────────────────────────────────────
   'FC': [
-    { cc: 70, param: 'fc.synthSpeed', label: 'Synth' },
-    { cc: 71, param: 'fc.vibSpeed', label: 'Vib Spd' },
-    { cc: 72, param: 'fc.vibDepth', label: 'Vib Dep' },
-    { cc: 73, param: 'fc.vibDelay', label: 'Vib Dly' },
+    { cc: 70, param: 'fc.synthSpeed', label: 'Synth Speed' },
+    { cc: 71, param: 'fc.vibSpeed', label: 'Vibrato Speed' },
+    { cc: 72, param: 'fc.vibDepth', label: 'Vibrato Depth' },
+    { cc: 73, param: 'fc.vibDelay', label: 'Vibrato Delay' },
     { cc: 74, param: 'mixer.filterPosition', label: 'Filter' },
     { cc: 75, param: 'mixer.pan', label: 'Pan' },
     { cc: 76, param: 'mixer.volume', label: 'Volume' },
@@ -486,6 +486,20 @@ const KNOB_DX7_PAGES: KnobAssignment[][] = [
 ];
 const KNOB_DX7_PAGE_NAMES = ['FM Main', 'Ops & Mix'];
 
+/** Multi-page banks for Future Composer: page 0 = speed, vibrato and mixer, page 1 = the volume envelope */
+const KNOB_FC_PAGES: KnobAssignment[][] = [
+  KNOB_BANKS['FC'],
+  [
+    { cc: 70, param: 'fc.atkLength', label: 'Attack Length' },
+    { cc: 71, param: 'fc.atkVolume', label: 'Attack Volume' },
+    { cc: 72, param: 'fc.decLength', label: 'Decay Length' },
+    { cc: 73, param: 'fc.decVolume', label: 'Decay Volume' },
+    { cc: 74, param: 'fc.sustVolume', label: 'Sustain Volume' },
+    { cc: 75, param: 'fc.relLength', label: 'Release Length' },
+  ],
+];
+const KNOB_FC_PAGE_NAMES = ['Synthesis & Modulation', 'Envelope'];
+
 /** Joystick axis mappings per bank (X = pitch bend, Y = CC1 mod wheel) */
 export const JOYSTICK_MAP: Partial<Record<KnobBankMode, JoystickMapping>> = {
   '303': {
@@ -732,6 +746,7 @@ function getMultiPageBank(legacyBank: KnobBankMode): { pages: KnobAssignment[][]
     case '303': return { pages: KNOB_303_PAGES, names: KNOB_303_PAGE_NAMES };
     case 'Klystrack': return { pages: KNOB_KLYSTRACK_PAGES, names: KNOB_KLYSTRACK_PAGE_NAMES };
     case 'DX7': return { pages: KNOB_DX7_PAGES, names: KNOB_DX7_PAGE_NAMES };
+    case 'FC': return { pages: KNOB_FC_PAGES, names: KNOB_FC_PAGE_NAMES };
     default: return null;
   }
 }

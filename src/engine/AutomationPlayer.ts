@@ -36,7 +36,7 @@ import { holdInstrumentFxLane, releaseInstrumentFxLanes } from './automation/ins
 import { INSTRUMENT_FX_PREFIX, findInstrumentFx, parseInstrumentFxParam } from './automation/InstrumentFxAutomationParams';
 
 /** Synths whose set() takes the stored setting in engine units (Hz, 0-63, ...), where the others take the 0-1 lane value. */
-const ENGINE_UNIT_SYNTHS: ReadonlySet<string> = new Set(['CalfMono', 'FCSynth', 'SidMon1Synth', 'HippelCoSoSynth']);
+const ENGINE_UNIT_SYNTHS: ReadonlySet<string> = new Set(['CalfMono', 'FCSynth', 'FutureComposerWasmSynth', 'SidMon1Synth', 'HippelCoSoSynth']);
 
 /** Lanes of the 303 panel whose last word is not the name set() knows, with the size of a full turn where it is not 1. */
 const SETTER_OF_303_LANE: Readonly<Record<string, readonly [key: string, fullTurn?: number]>> = {
@@ -417,7 +417,9 @@ export class AutomationPlayer {
     // any instrument (see `getColumnValue`), but a curve or another column
     // still would, and those replayers apply their own per-channel values
     // internally, so there is nothing to add.
-    if (isWholeSongSynth(engine.getInstrumentSynthType(instrumentId, channelIndex))) return;
+    // FutureComposerWasmSynth as an instrument is a keyboard voice of its own (InstrumentFactory), not the replayer.
+    const synthType = engine.getInstrumentSynthType(instrumentId, channelIndex);
+    if (isWholeSongSynth(synthType) && synthType !== 'FutureComposerWasmSynth') return;
 
     try {
       // Tone.js synths: their own set() takes an options object and ignores a name and a value.
