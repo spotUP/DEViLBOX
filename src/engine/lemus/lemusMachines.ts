@@ -24,6 +24,8 @@ export interface LemusParam {
   needsRom?: true;
   /** A panel button: on while it is held down */
   button?: true;
+  /** The MIDI note a panel key plays while the ROM is not there; with it the CPU reads the key */
+  note?: number;
   /** A plain sentence for the editor */
   hint?: string;
   /** The MIDI controller it answers to by default */

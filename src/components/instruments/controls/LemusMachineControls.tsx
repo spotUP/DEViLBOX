@@ -1,20 +1,19 @@
 /**
  * LemusMachineControls.tsx - the plain editor of a lemus machine that has a CPU ROM (SH-101, TB-303): every control from the
- * machine's table, one section per panel section. What only the CPU reads is marked while the ROM is not there, with the
+ * machine's table, one section per panel section. The note keys of the TB-303 play notes until its ROM is there. What only the CPU reads is marked while the ROM is not there, with the
  * sentence that says what is missing and the button that loads it. Nothing here blocks playing.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
 import { LEMUS_MACHINES, lemusPresetValues, lemusValues, lemusWithValue, type LemusConfig, type LemusMachine, type LemusParam } from '@engine/lemus/lemusMachines';
-import { lemusRomKey } from '@engine/lemus/lemusRom';
 import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
-import { hasROM } from '@engine/mame/MAMEROMStore';
-import { showRomDialogForInstrument, useRomDialogStore } from '@/stores/useRomDialogStore';
+import { showRomDialogForInstrument } from '@/stores/useRomDialogStore';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
 import { useLemusLive } from '../hardware/lemus/useLemusLive';
+import { useLemusPanelKeys, useLemusRomStored } from '../hardware/lemus/useLemusPanelKeys';
 
 export interface LemusMachineControlsProps {
   synthType: 'LemusSH101' | 'LemusTB303';
@@ -28,26 +27,14 @@ const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded 
 const LINK_CLASS = 'text-accent-primary underline';
 const isOnOff = (p: LemusParam): boolean => p.choices?.length === 2 && p.choices[0] === 'Off' && p.choices[1] === 'On';
 
-/** Whether this browser keeps the machine's ROM; looked up again when the upload dialog closes */
-function useRomStored(machine: LemusMachine): boolean {
-  const [stored, setStored] = useState(false);
-  const asking = useRomDialogStore((s) => s.pendingRomRequest);
-  useEffect(() => {
-    if (asking) return undefined;
-    let gone = false;
-    void hasROM(lemusRomKey(machine)).then((has) => { if (!gone) setStored(has); }).catch(() => { /* no store, no ROM */ });
-    return () => { gone = true; };
-  }, [machine, asking]);
-  return stored;
-}
-
 export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synthType, config, onChange, instrumentId }) => {
   const machine: LemusMachine = LEMUS_MACHINES[synthType];
   const values = lemusValues(machine, config.params);
   const configRef = useRef({ ...config, params: values });
   useEffect(() => { configRef.current = { ...config, params: lemusValues(machine, config.params) }; }, [config, machine]);
   const lamps = useLemusLive(instrumentId);
-  const hasRom = useRomStored(machine);
+  const hasRom = useLemusRomStored(machine);
+  const keys = useLemusPanelKeys(instrumentId, hasRom);
 
   const write = (params: number[]) => {
     configRef.current = { ...configRef.current, params };
@@ -64,17 +51,18 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
 
   const control = (p: LemusParam, index: number) => {
     const value = values[index];
-    const waits = p.needsRom && !hasRom;
+    const waits = p.needsRom && !hasRom && !keys.playsNote(p);
     const label = waits ? `${p.name} (needs ROM)` : p.name;
     if (p.button) {
-      const press = (on: boolean) => { if ((configRef.current.params[index] > 0.5) !== on) set(index, on ? 1 : 0); };
+      const isDown = value > 0.5 || keys.isDown(p);
+      const press = (on: boolean) => { if (!keys.press(p, on) && (configRef.current.params[index] > 0.5) !== on) set(index, on ? 1 : 0); };
       return (
         <Button
-          key={p.key} size="sm" variant={value > 0.5 ? 'primary' : 'default'} disabled={waits} aria-pressed={value > 0.5} aria-label={label} title={label}
+          key={p.key} size="sm" variant={isDown ? 'primary' : 'default'} disabled={waits} aria-pressed={isDown} aria-label={label} title={label}
           onPointerDown={(e) => { if (e.button === 0) press(true); }}
           onPointerUp={(e) => { if (e.button === 0) press(false); }}
           onPointerLeave={(e) => { if (e.buttons & 1) press(false); }}
-          onContextMenu={(e) => { e.preventDefault(); press(value < 0.5); }}
+          onContextMenu={(e) => { e.preventDefault(); press(!isDown); }}
         >
           {p.name}
         </Button>

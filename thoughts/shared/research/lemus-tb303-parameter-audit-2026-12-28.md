@@ -30,19 +30,19 @@ Sources read: machines/tb303/plugin/PluginProcessor.cpp and .h, PowerSwitch.h, c
 | 19 | Track / Pattern Group | switch | 0 to 6 (0) | `track` | CustomSelect | rotary switch | ROM |
 | 20 | Run | switch | 0 to 1 (0) | `run` | Toggle | RUN/STOP key with LED | ROM |
 | 21 | Sync to Song | switch | 0 to 1 (0) | `sync` | Toggle | none: a plug in SYNC IN | ROM |
-| 22 | Key C | button | 0 to 1 (0) | `key_c` | button, held; right-click keeps it down | key with LED | ROM |
-| 23 | Key C# | button | 0 to 1 (0) | `key_cs` | button, held; right-click keeps it down | key with LED | ROM |
-| 24 | Key D | button | 0 to 1 (0) | `key_d` | button, held; right-click keeps it down | key with LED | ROM |
-| 25 | Key D# | button | 0 to 1 (0) | `key_ds` | button, held; right-click keeps it down | key with LED | ROM |
-| 26 | Key E | button | 0 to 1 (0) | `key_e` | button, held; right-click keeps it down | key with LED | ROM |
-| 27 | Key F | button | 0 to 1 (0) | `key_f` | button, held; right-click keeps it down | key with LED | ROM |
-| 28 | Key F# | button | 0 to 1 (0) | `key_fs` | button, held; right-click keeps it down | key with LED | ROM |
-| 29 | Key G | button | 0 to 1 (0) | `key_g` | button, held; right-click keeps it down | key with LED | ROM |
-| 30 | Key G# | button | 0 to 1 (0) | `key_gs` | button, held; right-click keeps it down | key with LED | ROM |
-| 31 | Key A | button | 0 to 1 (0) | `key_a` | button, held; right-click keeps it down | key with LED | ROM |
-| 32 | Key A# | button | 0 to 1 (0) | `key_as` | button, held; right-click keeps it down | key with LED | ROM |
-| 33 | Key B | button | 0 to 1 (0) | `key_b` | button, held; right-click keeps it down | key with LED | ROM |
-| 34 | Key C High | button | 0 to 1 (0) | `key_c2` | button, held; right-click keeps it down | key with LED | ROM |
+| 22 | Key C | button | 0 to 1 (0) | `key_c` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 23 | Key C# | button | 0 to 1 (0) | `key_cs` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 24 | Key D | button | 0 to 1 (0) | `key_d` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 25 | Key D# | button | 0 to 1 (0) | `key_ds` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 26 | Key E | button | 0 to 1 (0) | `key_e` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 27 | Key F | button | 0 to 1 (0) | `key_f` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 28 | Key F# | button | 0 to 1 (0) | `key_fs` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 29 | Key G | button | 0 to 1 (0) | `key_g` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 30 | Key G# | button | 0 to 1 (0) | `key_gs` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 31 | Key A | button | 0 to 1 (0) | `key_a` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 32 | Key A# | button | 0 to 1 (0) | `key_as` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 33 | Key B | button | 0 to 1 (0) | `key_b` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
+| 34 | Key C High | button | 0 to 1 (0) | `key_c2` | button, held; right-click keeps it down | key with LED | - (a note without the ROM) |
 | 35 | Transpose Down | button | 0 to 1 (0) | `key_down` | button, held; right-click keeps it down | key with LED | ROM |
 | 36 | Transpose Up | button | 0 to 1 (0) | `key_up` | button, held; right-click keeps it down | key with LED | ROM |
 | 37 | Accent Key | button | 0 to 1 (0) | `key_accent` | button, held; right-click keeps it down | key with LED | ROM |
@@ -84,7 +84,7 @@ Sources read: machines/tb303/plugin/PluginProcessor.cpp and .h, PowerSwitch.h, c
 - RUN/STOP toggles `run`.
 - Keys are parameters that are 1 while pressed; the engine keeps a short press long enough for the firmware. Two at once are needed (a pattern key with Pattern Clear, Tap with Accent or Slide), so a press must be able to stay.
 - The six trimmers, Full Cut Off and Unit are not on the front: they stay in the editor.
-- Without the ROM the keys do nothing on the unit. The other 303 fronts let their keys play notes: the owner may want that here too.
+- Without the ROM the 13 note keys play C2 to C3 (owner, 2026-12-29), the other keys do nothing; with it the CPU reads all of them. One hook decides it for the editor and the front: `hardware/lemus/useLemusPanelKeys.ts` (`press(param, on)`; false: write the parameter).
 - The sentence and the button "Load CPU ROM" stay in sight (`TB303.rom.missing`, `showRomDialogForInstrument`).
 
 ## Measured (shipped wasm, Emscripten 5.0.0)
