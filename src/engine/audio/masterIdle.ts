@@ -8,8 +8,10 @@
  * limiter) still cost ~28 % of the audio thread (measured 2026-10-13).
  * ctx.suspend() is excluded (resume adds device-start latency), so the master
  * edge to the destination is cut instead once the app has been silent for a
- * minute (MASTER_IDLE_MS). Below -80 dBFS that long, the cut cannot click, and
- * the frozen graph holds a silent state, so plugging it back cannot click either.
+ * minute (MASTER_IDLE_MS), or, after a Stop, for MASTER_REST_MS: until the last
+ * echo has faded (owner, 2026-12-29). Below -80 dBFS that long, the cut cannot
+ * click, and the frozen graph holds a silent state, so plugging it back cannot
+ * click either.
  *
  * An unplugged master cannot make the sound that would wake the signal gate,
  * so the wake comes from intent: wakeMaster() plugs it back synchronously,
@@ -40,6 +42,19 @@ export const IDLE_RECHECK_MS = 2500;
  */
 export const MASTER_IDLE_MS = 60_000;
 
+/**
+ * After a Stop (the last hold released) the song's effects ring out and the master leaves once its output, behind
+ * the master effects, has stayed silent this long. Owner, 2026-12-29: "Until it is silent", where the first 60 s
+ * after Stop cost 45 to 49 % of the sound thread in "Duty Cycle".
+ *
+ * Silence is the signal gate's report: under -80 dBFS for about 2 s (signalPresence.ts). This hold comes on top, so
+ * the cut falls about 12 s after the last sample over -80 dBFS: an echo may pause up to that long between two
+ * repeats that are still heard, and each repeat starts the hold again. Feedback that never falls is never cut.
+ * Only a Stop uses it: a key, a panel that plays by itself or a new Play puts the minute back (wake), so a rest
+ * in a firmware's own sequence is not taken for the end.
+ */
+export const MASTER_REST_MS = 10_000;
+
 export interface IdleUnplugOptions {
   plug: () => void;
   unplug: () => void;
@@ -47,6 +62,8 @@ export interface IdleUnplugOptions {
   isBusy?: () => boolean;
   /** How long silence must last, after a wake or a sound. */
   recheckMs?: number;
+  /** How long silence must last after rest() (a Stop). Defaults to recheckMs: no shorter window. */
+  restMs?: number;
   /** Injected for tests; defaults to signalPresence. */
   signal?: {
     isSounding: () => boolean;
@@ -59,8 +76,20 @@ export interface IdleUnplugOptions {
 export interface IdleUnplug {
   /** Plug back in (synchronously) and stay in for at least the recheck window. */
   wake(): void;
+  /**
+   * The playing has stopped: from now on silence needs to last only `restMs`, until the next wake(). Does not plug
+   * back in, and does not cut by itself: the tails ring out first.
+   */
+  rest(): void;
+  /**
+   * A change that makes no sound by itself (a setting, a rebuild): plug back in, and stay in for the window in
+   * force, the short one after a Stop. Unlike wake() it does not put the long window back.
+   */
+  touch(): void;
   /** Unplug now if nothing keeps the output in. Called at the end of a window. */
   recheck(): void;
+  /** The silence that is needed right now, ms (tests). */
+  readonly windowMs: number;
   readonly pluggedIn: boolean;
   dispose(): void;
 }
@@ -72,7 +101,10 @@ export interface IdleUnplug {
 export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
   const signal = opts.signal ?? { isSounding, isWatched: isSignalWatched, subscribe: subscribeSounding };
   const recheckMs = opts.recheckMs ?? MASTER_IDLE_MS;
+  const restMs = opts.restMs ?? recheckMs;
   const now = opts.now ?? (() => Date.now());
+  /** The window in force: recheckMs, or restMs between a rest() and the next wake(). */
+  let windowMs = recheckMs;
   let plugged = true;
   let disposed = false;
   let awakeUntil = 0;
@@ -89,8 +121,8 @@ export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
   };
 
   const startWindow = () => {
-    awakeUntil = now() + recheckMs;
-    arm(recheckMs);
+    awakeUntil = now() + windowMs;
+    arm(windowMs);
   };
 
   function recheck(): void {
@@ -102,12 +134,30 @@ export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
     plugged = false;
   }
 
+  const plugIn = () => {
+    if (plugged) return;
+    try { opts.plug(); } catch { /* node gone */ }
+    plugged = true;
+  };
+
   function wake(): void {
     if (disposed) return;
-    if (!plugged) {
-      try { opts.plug(); } catch { /* node gone */ }
-      plugged = true;
-    }
+    plugIn();
+    windowMs = recheckMs;
+    startWindow();
+  }
+
+  function touch(): void {
+    if (disposed) return;
+    plugIn();
+    startWindow();
+  }
+
+  function rest(): void {
+    if (disposed || !plugged) return;
+    windowMs = restMs;
+    // The timer may stand at the end of a long window: this one ends sooner.
+    if (timer !== null) { clearTimeout(timer); timer = null; }
     startWindow();
   }
 
@@ -118,8 +168,11 @@ export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
 
   return {
     wake,
+    rest,
+    touch,
     recheck,
     get pluggedIn() { return plugged; },
+    get windowMs() { return windowMs; },
     dispose() {
       disposed = true;
       unsub();
@@ -136,7 +189,7 @@ export function createIdleUnplug(opts: IdleUnplugOptions): IdleUnplug {
  * by the same rule. Shared by DeckEngine (every action but reads) and
  * ToneEngine (masterActionIsIntent).
  */
-export function wakeOnActions(target: object, wake: () => void, isIntent: (name: string) => boolean): void {
+export function wakeOnActions(target: object, wake: (name: string) => void, isIntent: (name: string) => boolean): void {
   const proto = Object.getPrototypeOf(target) as Record<string, unknown>;
   for (const name of Object.getOwnPropertyNames(proto)) {
     if (name === 'constructor' || name.startsWith('_') || !isIntent(name)) continue;
@@ -145,7 +198,7 @@ export function wakeOnActions(target: object, wake: () => void, isIntent: (name:
     const action = desc.value as (...a: unknown[]) => unknown;
     Object.defineProperty(target, name, {
       configurable: true, writable: true,
-      value: function (this: unknown, ...args: unknown[]) { wake(); return action.apply(this, args); },
+      value: function (this: unknown, ...args: unknown[]) { wake(name); return action.apply(this, args); },
     });
   }
 }
@@ -157,6 +210,20 @@ export function wakeOnActions(target: object, wake: () => void, isIntent: (name:
  */
 export function masterActionIsIntent(name: string): boolean {
   return /^(trigger|start|play|preview|audition|syncResume$|update|apply|set|rebuild|throw|schedule|bake|ensure|connectNativeSynth$|routeNativeEngineOutput$|rerouteNativeEngine$|restoreNativeEngineRouting$)/.test(name);
+}
+
+/**
+ * The intents that start sound (a note, a preview, playback, a scheduled or thrown sound). The others of
+ * masterActionIsIntent change what sounds: they need the master in, but after a Stop they do not bring the
+ * minute back (touchMaster), or a setting written right after Stop would keep the effects running for it.
+ */
+export function masterActionStartsSound(name: string): boolean {
+  return /^(trigger|start|play|preview|audition|syncResume$|throw|schedule|bake)/.test(name);
+}
+
+/** The wake for a ToneEngine action, by its name. */
+export function wakeMasterForAction(name: string): void {
+  if (masterActionStartsSound(name)) wakeMaster(); else touchMaster();
 }
 
 // ── The app's master ────────────────────────────────────────────────────────
@@ -181,6 +248,7 @@ export function installMasterIdleUnplug(plug: () => void, unplug: () => void, is
       for (const f of followers) { try { f.unplug(); } catch { /* node gone */ } }
     },
     isBusy: () => holds.size > 0 || isBusy(),
+    restMs: MASTER_REST_MS,
   });
   return master;
 }
@@ -230,19 +298,34 @@ export function wakeMaster(): void {
   master?.wake();
 }
 
-/** Keep the master in while `on` (the playing transport, a synth that plays by itself: pass the synth); recheck after release. */
+/** Plug the master back in for a change that makes no sound by itself; after a Stop it keeps the short window. */
+export function touchMaster(): void {
+  master?.touch();
+}
+
+/**
+ * Keep the master in while `on` (the playing transport, a synth that plays by itself: pass the synth, live input
+ * through the master effects). The release of the last hold is a Stop: the tails ring out, and the master leaves
+ * once the output has been silent for MASTER_REST_MS.
+ */
 export function holdMasterAwake(key: string | object, on: boolean): void {
   if (on) {
     holds.add(key);
     master?.wake();
   } else if (holds.delete(key)) {
-    master?.wake(); // tails: unplug only after the window, and only in silence
+    if (holds.size === 0) master?.rest();
+    else master?.touch();
   }
 }
 
 /** Unplug now if a whole window passed in silence and nothing holds the master (what the window's timer does). */
 export function recheckMasterIdle(): void {
   master?.recheck();
+}
+
+/** The silence the master needs right now before it leaves, ms: MASTER_REST_MS after a Stop, else MASTER_IDLE_MS (tests, MCP). */
+export function masterIdleWindowMs(): number {
+  return master?.windowMs ?? MASTER_IDLE_MS;
 }
 
 /** Whether the master reaches the destination right now (tests, MCP). */
