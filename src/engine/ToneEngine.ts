@@ -15,7 +15,7 @@ import { isMappedSampleKey, keyVoiceConfig, mappedSampleConfig, sharedKeyChannel
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
 import { watchSignal, isSounding, subscribeSounding } from './audio/signalPresence';
-import { installMasterIdleUnplug, masterActionIsIntent, wakeMaster, wakeOnActions } from './audio/masterIdle';
+import { installMasterIdleUnplug, masterActionIsIntent, wakeMasterForAction, wakeOnActions } from './audio/masterIdle';
 import { EngineGainDuck } from './engineGainDuck';
 import * as Tone from 'tone';
 import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
@@ -253,7 +253,7 @@ interface VoiceState {
   chainInput?: Tone.ToneAudioNode;
   nodes: {
     gain: Tone.Gain;
-    filter: Tone.Filter | AudioWorkletNode;
+    filter: BiquadFilterNode | AudioWorkletNode;
     panner: Tone.Panner;
     source?: Tone.ToneAudioNode;
   };
@@ -751,7 +751,7 @@ export class ToneEngine {
       () => this.masterChannel.disconnect(destination),
       () => this._isPlaying,
     );
-    wakeOnActions(this, wakeMaster, masterActionIsIntent);
+    wakeOnActions(this, wakeMasterForAction, masterActionIsIntent);
     if (masterTuningRatio() !== 1) this.setSynthBusPitchRate(masterTuningRatio());
   }
 

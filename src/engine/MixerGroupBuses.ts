@@ -13,6 +13,7 @@ import * as Tone from 'tone';
 import { getChannelEffectsManager } from './ChannelEffectsManager';
 import { AlignDelay } from './tone/AlignDelay';
 import { SongSeparationStage } from './songSeparation';
+import { tapWhileMasterIn } from './audio/masterIdle';
 import { chainKey, isGroupSilenced, type MixerGroupState } from '@/lib/mixer/mixerRouting';
 
 const RAMP_SEC = 0.05;
@@ -30,6 +31,8 @@ interface GroupBus {
   pan: Tone.Panner;
   align: AlignDelay;
   meter: Tone.Meter;
+  /** Takes `meter` off the bus for good. It listens only while the master is in (tapWhileMasterIn). */
+  untapMeter: () => void;
 }
 
 export class MixerGroupBuses {
@@ -63,7 +66,7 @@ export class MixerGroupBuses {
         out.connect(exitSeparation.inputTone);
         exitSeparation.outputTone.connect(pan);
         pan.connect(this.destination);
-        pan.connect(meter);
+        const untapMeter = tapWhileMasterIn(pan, meter);
         const entrySeparation = new SongSeparationStage(false);
         entrySeparation.outputTone.connect(pannedInput);
         const input = entrySeparation.inputTone;
@@ -71,7 +74,7 @@ export class MixerGroupBuses {
         stripInput.connect(input);
         const pannedStripInput = new Tone.Gain(this.stripGain);
         pannedStripInput.connect(pannedInput);
-        bus = { input, stripInput, pannedInput, pannedStripInput, entrySeparation, exitSeparation, level: out, pan, meter, align: new AlignDelay(pan, this.destination) };
+        bus = { input, stripInput, pannedInput, pannedStripInput, entrySeparation, exitSeparation, level: out, pan, meter, untapMeter, align: new AlignDelay(pan, this.destination) };
         this.buses.set(g.id, bus);
       } else {
         bus.level.gain.rampTo(level, RAMP_SEC);
@@ -90,6 +93,7 @@ export class MixerGroupBuses {
       bus.entrySeparation.dispose();
       bus.exitSeparation.dispose();
       bus.align.dispose();
+      bus.untapMeter();
       bus.pan.dispose();
       bus.meter.dispose();
       getChannelEffectsManager().disposeChannel(chainKey({ kind: 'group', id }));

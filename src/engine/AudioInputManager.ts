@@ -19,6 +19,7 @@
  *   // buffer is an AudioBuffer ready to be used as a sample instrument
  */
 
+import { holdMasterAwake } from './audio/masterIdle';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 
 export interface AudioInputDevice {
@@ -178,6 +179,8 @@ class AudioInputManager {
       // Tap the master channel output for recording
       engine.masterChannel.connect(this.effectsDestination);
       this.effectsConnected = true;
+      // Live input plays through the master: it stays in for as long as the input is routed there.
+      holdMasterAwake(this, true);
       console.log('[AudioInputManager] Effects routing enabled');
     } catch (err) {
       console.error('[AudioInputManager] Failed to enable effects routing:', err);
@@ -198,6 +201,7 @@ class AudioInputManager {
         this.effectsDestination = null;
       }
       this.effectsConnected = false;
+      holdMasterAwake(this, false);
       console.log('[AudioInputManager] Effects routing disabled');
     } catch { /* ok */ }
   }

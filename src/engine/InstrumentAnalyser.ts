@@ -14,6 +14,7 @@ import type { DevilboxSynth } from '@typedefs/synth';
 import { isDevilboxSynth } from '@typedefs/synth';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { computeSpectrum } from '@/lib/audio/SpectralFilter';
+import { tapWhileMasterIn } from './audio/masterIdle';
 
 /** Below this peak the tap counts as silent. */
 const SILENT_PEAK = 0.0001;
@@ -36,6 +37,9 @@ export class InstrumentAnalyser {
   private cachedFFT: Float32Array | null = null;
   /** The longer window of getLongWaveform, made on first use. */
   private long: Tone.Analyser | null = null;
+  /** The taps listen only while the master is in (tapWhileMasterIn): each of these takes one off for good. */
+  private untaps: Array<() => void> = [];
+  private untapLong: (() => void) | null = null;
 
   /** The instrument's voices in a song a native replayer mixes itself, read while the tap is silent. */
   private readonly songWaveform?: () => Float32Array | null;
@@ -56,8 +60,7 @@ export class InstrumentAnalyser {
     this.fft = new Tone.FFT(1024);
 
     // Connect: input → analyser → fft → output
-    this.input.connect(this.analyser);
-    this.input.connect(this.fft);
+    this.untaps.push(tapWhileMasterIn(this.input, this.analyser), tapWhileMasterIn(this.input, this.fft));
     this.input.connect(this.output);
   }
 
@@ -94,7 +97,7 @@ export class InstrumentAnalyser {
     if (this.disposed) return null;
     if (!this.long) {
       this.long = new Tone.Analyser('waveform', 4096);
-      this.input.connect(this.long);
+      this.untapLong = tapWhileMasterIn(this.input, this.long);
     }
     return this.long.getValue() as Float32Array;
   }
@@ -104,7 +107,8 @@ export class InstrumentAnalyser {
     const long = this.long;
     if (!long) return;
     this.long = null;
-    try { this.input.disconnect(long); } catch { /* not connected */ }
+    this.untapLong?.();
+    this.untapLong = null;
     long.dispose();
   }
 
@@ -211,6 +215,8 @@ export class InstrumentAnalyser {
     if (this.disposed) return;
     this.dropLongWaveform();
     this.disposed = true;
+    this.untaps.forEach((untap) => untap());
+    this.untaps = [];
 
     try {
       this.input.disconnect();
