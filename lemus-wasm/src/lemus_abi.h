@@ -31,6 +31,13 @@ LEMUS_API void lemus_set_param(int index, float value);
 LEMUS_API void lemus_note_on(int note, int velocity);
 LEMUS_API void lemus_note_off(int note);
 LEMUS_API void lemus_all_notes_off();
+// Only in machines that take the tracker's 303 steps. mode: how the note joins the one before, as td3Step.ts Td3Articulation:
+// 0 a new note, 1 slides from it, 2 follows it without a glide. A note that joins takes the place of the one before.
+LEMUS_API void lemus_note_step(int note, int velocity, int mode);
+// Only in machines that take the tracker's pitch effects: semitones on top of the note.
+LEMUS_API void lemus_bend(float semitones);
+// Only in machines whose own sequencer runs from an outside clock: the song's tempo, and whether it plays. A start begins on a beat.
+LEMUS_API void lemus_transport(float bpm, int playing);
 
 constexpr int kLemusBlock = 128;
 // frames <= kLemusBlock. in may be null (nothing plugged in); the right channel starts kLemusBlock samples after the left,

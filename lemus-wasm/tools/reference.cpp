@@ -2,6 +2,7 @@
 // and a block of the right in turn.
 //   <id>-reference <script> <out.f32> [<in.f32>]      in: a block of each input in turn: left, right, side chain left, side chain right
 //   script lines: rate <hz> | set <param> <value> | on <note> | off <note> | render <blocks of 128>
+//     only in machines that have them: step <note> <velocity> <mode> | bend <semitones> | song <bpm> <playing> | rom <index> <bytes in hex>
 #include "lemus_abi.h"
 
 #include <chrono>
@@ -9,6 +10,14 @@
 #include <cstring>
 #include <fstream>
 #include <string>
+#include <vector>
+
+constexpr int kTestRomBytes = 2048;
+
+// A machine without these calls gets the empty ones
+LEMUS_API __attribute__((weak)) void lemus_note_step(int, int, int) {}
+LEMUS_API __attribute__((weak)) void lemus_bend(float) {}
+LEMUS_API __attribute__((weak)) void lemus_transport(float, int) {}
 
 int main(int argc, char **argv)
 {
@@ -31,6 +40,25 @@ int main(int argc, char **argv)
 			lemus_note_on(int(a), 100);
 		else if (op == "off")
 			lemus_note_off(int(a));
+		else if (op == "step") {
+			int velocity, mode;
+			script >> velocity >> mode;
+			lemus_note_step(int(a), velocity, mode);
+		} else if (op == "bend")
+			lemus_bend(float(a));
+		else if (op == "song") {
+			int playing;
+			script >> playing;
+			lemus_transport(float(a), playing);
+		} else if (op == "rom") {
+			std::string hex;
+			script >> hex;
+			std::vector<uint8_t> bytes(kTestRomBytes);
+			for (size_t i = 0; 2 * i + 1 < hex.size(); ++i)
+				bytes[i] = uint8_t(std::stoi(hex.substr(2 * i, 2), nullptr, 16));
+			if (lemus_set_rom(int(a), bytes.data(), int(bytes.size())) != 0)
+				return 5;
+		}
 		else if (op == "render") {
 			float l[kLemusBlock], r[kLemusBlock], plugged[4 * kLemusBlock];
 			for (int i = 0; i < int(a); ++i, ++blocks) {

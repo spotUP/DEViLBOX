@@ -1,3 +1,4 @@
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
 import type { SynthInfo } from './types';
 
 // Credit shown with every re-rebirth synth description.
@@ -309,16 +310,28 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Drum',
     color: 'text-accent-highlight',
   },
-  LemusProOne: {
-    type: 'LemusProOne',
+  LemusSH101: {
+    type: 'LemusSH101',
     categories: ['juce-synths'],
-    name: 'Pro-One (Analog Mono Synth)',
-    shortName: 'Pro-One',
-    description: 'Circuit emulation of the Pro-One by the lemus project (AGPL-3.0): two oscillators, resonant filter, modulation matrix, arpeggiator, two-sequence memory. Not affiliated with Sequential.',
-    bestFor: ['Bass', 'Leads', 'Sync sweeps', 'Sequences'],
+    name: 'SH-101 (Lemus Circuit Model)',
+    shortName: 'Lemus SH-101',
+    description: 'Circuit emulation of the SH-101 by the lemus project (AGPL-3.0): every slider and switch, portamento, bender. Its sequencer and arpeggiator need your own CPU ROM. Not affiliated with Roland.',
+    bestFor: ['Bass', 'Leads', 'Acid', 'Effects'],
     icon: 'Music',
     color: 'text-accent-highlight',
   },
+  LemusTB303: {
+    type: 'LemusTB303',
+    categories: ['juce-synths'],
+    name: 'TB-303 (Lemus Circuit Model)',
+    shortName: 'Lemus TB-303',
+    description: 'Circuit emulation of the TB-303 by the lemus project (AGPL-3.0), fitted to recordings of real units: accent, slide and hammer from the pattern. Its own sequencer needs your own CPU ROM. Not affiliated with Roland.',
+    bestFor: ['Acid', 'Bass'],
+    icon: 'Zap',
+    color: 'text-accent-highlight',
+  },
+  // The packages (src/packages) stand here: a category lists its synths in this order
+  ...Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, { type: p.id, ...p.catalog }])),
   LemusMs20: {
     type: 'LemusMs20',
     categories: ['juce-synths'],

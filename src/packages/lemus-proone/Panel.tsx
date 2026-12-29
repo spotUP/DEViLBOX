@@ -1,26 +1,27 @@
 /**
- * ProOneHardware.tsx - drawn front panel for LemusProOne, the Pro-One circuit emulation of the lemus project.
+ * Panel.tsx - drawn front panel of the Pro-One, the Pro-One circuit emulation of the lemus project.
  * Laid out from the upstream measurement of the real unit (lemus machines/proone/docs/panel.json, millimetres, here
  * two units a millimetre): black plate with white keylines round each section, wooden cheeks, the wheels left of
  * the 37 keys. The rear of the unit (POWER and the seven jacks) is drawn as a strip along the top.
  * Original drawing, no maker artwork and no brand marks. Not affiliated with Sequential.
  *
  * One control per row of thoughts/shared/research/lemus-proone-parameter-audit-2026-12-28.md. Names, ranges and
- * choices come from LEMUS_MACHINES, the other view of the same config. The panel writes the instrument through the
+ * choices come from machine.ts, as those of Controls.tsx, the other view of the same config. The panel writes the instrument through the
  * store itself: the config is an array (`instrument.lemus.params`), not the flat record the wrapper hands a panel.
  */
 import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { LEMUS_MACHINES, lemusValues, type LemusParam } from '@engine/lemus/lemusMachines';
-import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, Jack, PANEL_TEXT } from '../eurorack/ModulePanel';
-import { EurorackKnob } from '../eurorack/EurorackKnob';
-import { usePanelDrag } from '../eurorack/usePanelDrag';
-import { RealDefs, RealSurface, RealRocker, RealScrew, RealSlide, RealLamp, realKnob } from '../realParts';
-import { KeyBed } from '../keyboardPanelParts';
-import { useLemusLive } from './useLemusLive';
+import type { PackagePanelProps, PackageParam } from '@engine/registry/SynthDescriptor';
+import { MODULE_PANEL_HOST, ModulePanel, PanelLabel, Jack, PANEL_TEXT } from '@components/instruments/hardware/eurorack/ModulePanel';
+import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
+import { usePanelDrag } from '@components/instruments/hardware/eurorack/usePanelDrag';
+import { RealDefs, RealSurface, RealRocker, RealScrew, RealSlide, RealLamp, realKnob } from '@components/instruments/hardware/realParts';
+import { KeyBed } from '@components/instruments/hardware/keyboardPanelParts';
+import { lemusValues } from '../lemus-shared/machine';
+import { useLemusLive } from '../lemus-shared/useLemusLive';
+import { PRO_ONE as MACHINE } from './machine';
 
-const MACHINE = LEMUS_MACHINES.LemusProOne;
-const PARAMS = new Map<string, LemusParam>(MACHINE.params.map((p) => [p.key, p]));
+const PARAMS = new Map<string, PackageParam>(MACHINE.params.map((p) => [p.key, p]));
 const INDEX = new Map<string, number>(MACHINE.params.map((p, i) => [p.key, i]));
 
 /** Units a millimetre, and the height of the rear strip above the panel */
@@ -85,7 +86,7 @@ const isPress = (e: React.KeyboardEvent): boolean => e.key === 'Enter' || e.key 
 const FOCUS = 'opacity-0 group-focus-visible:opacity-100';
 
 /** A slide switch of two or three positions. On is the upper position; other choices read downward in table order. */
-const Slide: React.FC<{ cx: number; cy: number; param: LemusParam; value: number; onChange: (value: number) => void }> = ({ cx, cy, param, value, onChange }) => {
+const Slide: React.FC<{ cx: number; cy: number; param: PackageParam; value: number; onChange: (value: number) => void }> = ({ cx, cy, param, value, onChange }) => {
   const choices = param.choices ?? [];
   const last = choices.length - 1;
   const onOff = choices[1] === 'On' && last === 1;
@@ -114,7 +115,7 @@ const Slide: React.FC<{ cx: number; cy: number; param: LemusParam; value: number
 };
 
 /** A performance wheel in its slot: up is more. The pitch wheel springs back to its centre when let go. */
-const Wheel: React.FC<{ cx: number; cy: number; param: LemusParam; value: number; onChange: (value: number) => void; spring?: boolean }> = ({ cx, cy, param, value, onChange, spring = false }) => {
+const Wheel: React.FC<{ cx: number; cy: number; param: PackageParam; value: number; onChange: (value: number) => void; spring?: boolean }> = ({ cx, cy, param, value, onChange, spring = false }) => {
   const span = param.max - param.min;
   const rest = (param.def - param.min) / span;
   const { shown, handlers } = usePanelDrag({
@@ -142,18 +143,18 @@ const Wheel: React.FC<{ cx: number; cy: number; param: LemusParam; value: number
 const legendY = (text: string, cy: number, half: number, below: boolean): number =>
   below ? cy + half + 15 : cy - half - 7 - (text.split('\n').length - 1) * LINE;
 
-export const ProOneHardware: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
+export const ProOnePanel: React.FC<PackagePanelProps> = ({ instrumentId }) => {
   const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.lemus);
   const values = lemusValues(MACHINE, stored?.params);
   // The store writes once per frame and keeps the last write only: each write carries the whole config as it stands here.
   const configRef = useRef({ ...stored, params: values });
   useEffect(() => { configRef.current = { ...stored, params: lemusValues(MACHINE, stored?.params) }; }, [stored]);
-  const lamps = useLemusLive(instrumentId);
+  const lamps = useLemusLive(MACHINE, instrumentId);
 
   const value = (key: string): number => values[INDEX.get(key) ?? -1] ?? 0;
-  const param = (key: string): LemusParam => {
+  const param = (key: string): PackageParam => {
     const p = PARAMS.get(key);
-    if (!p) throw new Error(`Pro-One panel: no "${key}" in LEMUS_MACHINES`);
+    if (!p) throw new Error(`Pro-One panel: no "${key}" in its table`);
     return p;
   };
   const set = (key: string, next: number) => {

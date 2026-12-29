@@ -6,6 +6,7 @@
 
 import { create } from 'zustand';
 import { CHIP_SYNTH_DEFS } from '../constants/chipParameters';
+import { LEMUS_ROM_DIALOGS } from '../engine/lemus/lemusRom';
 import { TR707_USER_BANKS } from '../engine/tr707/soundBanks';
 
 export interface RomRequest {
@@ -16,6 +17,8 @@ export interface RomRequest {
   bankCount: number;
   /** Shown in place of the text about a silent synth and /public/roms/. */
   note?: string;
+  /** The synth plays without it */
+  optional?: boolean;
 }
 
 interface RomDialogStore {
@@ -37,7 +40,8 @@ export const useRomDialogStore = create<RomDialogStore>((set) => ({
 }));
 
 /** Synths outside CHIP_SYNTH_DEFS that need a ROM, and sound banks made from the user's ROM files. */
-const OTHER_ROM_SYNTHS: Record<string, { name: string; romConfig: { requiredZip: string; bankCount: number }; note?: string }> = {
+const OTHER_ROM_SYNTHS: Record<string, { name: string; romConfig: { requiredZip: string; bankCount: number }; note?: string; optional?: boolean }> = {
+  ...LEMUS_ROM_DIALOGS,
   DX7: { name: 'DX7', romConfig: { requiredZip: 'DX7 firmware ROM (.bin, 16384 bytes)', bankCount: 1 } },
   ...Object.fromEntries(TR707_USER_BANKS.map((bank) => [bank.rom, {
     name: `The ${bank.label} bank of the TR-707`,
@@ -63,6 +67,7 @@ export function showRomDialogForInstrument(instrumentId: number, synthType: stri
     requiredZip: chipDef.romConfig.requiredZip,
     bankCount: chipDef.romConfig.bankCount,
     note: OTHER_ROM_SYNTHS[synthType]?.note,
+    optional: OTHER_ROM_SYNTHS[synthType]?.optional,
   });
   return true;
 }

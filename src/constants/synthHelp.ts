@@ -3,6 +3,7 @@
  * Provides tutorials, parameter explanations, and usage tips
  */
 
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
 import type { SynthType } from '@typedefs/instrument';
 
 export interface SynthHelp {
@@ -558,33 +559,49 @@ Famous for the iconic "SA Piano" and "EP" sounds that defined 80s pop and gospel
       'Essential for that classic 80s studio piano sound.',
     ],
   },
-  LemusProOne: {
-    overview: `A circuit emulation of the Pro-One monophonic synthesizer from the lemus project: two oscillators, a noise
-source, a four-pole low-pass filter, two envelopes, an LFO, a modulation matrix with Wheel and Direct routes, a
-two-sequence step recorder and an arpeggiator. The Faceplate view draws the whole panel with its wheels and 37 keys;
-the Editor view shows the same controls with a plot for each section.
+  LemusSH101: {
+    overview: `A circuit emulation of the SH-101 monophonic synthesizer from the lemus project. It plays in full without a ROM.
+Its sequencer, arpeggiator, their buttons and the Random wave are a program in the CPU: load your own dump to use them.
 Source: https://github.com/lemus-dev/lemus (AGPL-3.0). DEViLBOX is open under the same terms:
-https://github.com/spotUP/DEViLBOX. Not affiliated with Sequential.`,
+https://github.com/spotUP/DEViLBOX. Not affiliated with Roland.`,
     keyParameters: [
-      { name: 'Oscillator A / Oscillator B', description: 'Frequency, Octave and one switch per wave shape. Shapes add up; with every shape off the oscillator is silent. Sync locks Oscillator A to Oscillator B.' },
-      { name: 'Mixer', description: 'Levels of Oscillator A, Oscillator B and Noise into the filter. High levels drive the filter.' },
-      { name: 'Filter', description: 'Cutoff and Resonance of the low-pass filter. Envelope Amount sets how far the Filter Envelope opens it, Keyboard Amount how far the cutoff follows the note.' },
-      { name: 'Filter Envelope / Amplifier Envelope', description: 'Attack, Decay, Sustain and Release for the filter sweep and for the loudness.' },
-      { name: 'Modulation', description: 'Three sources (Filter Envelope, Oscillator B, LFO), each with an amount and a route: Direct is always on, Wheel passes through the Modulation wheel. Five destination switches pick the Wheel bus, the Direct bus or neither.' },
-      { name: 'Glide', description: 'Slide time between notes. Auto glides only when notes overlap.' },
-      { name: 'Mode', description: 'Retrigger restarts the envelopes on every key, Repeat fires them at the LFO rate, Drone holds the amplifier open.' },
-      { name: 'Sequencer and Arpeggiator', description: 'Record on, pick Sequence 1 or 2 and play up to 40 notes; Record off plays the sequence at the LFO rate, transposed by the held key. The recorded sequence is saved with the instrument.' },
-      { name: 'Power', description: 'Off silences the unit and restarts its circuits when switched on again.' },
+      { name: 'Source Mixer', description: 'Levels of Pulse, Sawtooth, Sub Oscillator and Noise. All of them come from one oscillator.' },
+      { name: 'Pulse Width', description: 'Set by hand, by the LFO or by the envelope (Pulse Width Source).' },
+      { name: 'Filter', description: 'Frequency and Resonance, opened by the envelope, the modulator and the keyboard. At full Resonance it whistles by itself.' },
+      { name: 'Envelope Trigger', description: 'Gate and Trigger restarts the envelope on every note, Gate only after a gap, LFO at the LFO rate.' },
+      { name: 'Portamento Mode', description: 'On glides always, Auto only between joined notes, Off never.' },
+      { name: 'Bender', description: 'The lever: how far it bends the oscillator and the filter is set by the two Bender sliders, Bender Push adds LFO vibrato.' },
+      { name: 'Sequencer and Arpeggiator', description: 'Needs the CPU ROM. Load, Play, the three arpeggio buttons, Hold and Key Transpose work as on the unit. Right-click a button to keep it down. Sync to Song clocks them from the tracker.' },
     ],
     tips: [
-      'The LFO Frequency knob is the clock of the sequencer, the arpeggiator and Repeat.',
-      'Switch Oscillator B to Low Frequency with Keyboard off to use it as a second LFO.',
-      'Sync on, then Filter Envelope routed Direct to Oscillator A Frequency, gives the classic sync sweep.',
-      'The unit has no velocity: use Volume, the envelopes or the tracker volume column for dynamics.',
-      'The rear jacks are drawn but not connected.',
+      'Set Portamento Mode to Auto and give a row the slide flag: only that note glides into the next.',
+      'The unit has no velocity: use the volume column for dynamics.',
+      'The sequence you load into the unit is saved with the instrument.',
     ],
-    trackerUsage: 'Monophonic: one note per row on one channel. Overlapping notes glide when Glide Auto is on. Every knob has a MIDI route under lemus.<key>.',
+    trackerUsage: 'Monophonic: one note per row on one channel. A slide flag joins a note to the next without a gap. Pitch effects bend the oscillator. Every control has a MIDI route under lemus.<key>.',
   },
+  LemusTB303: {
+    overview: `A circuit emulation of the TB-303 from the lemus project, with part values fitted to recordings of real units. It plays
+in full without a ROM. Its own sequencer, tempo and panel keys are a program in the CPU: load your own dump to use them.
+Source: https://github.com/lemus-dev/lemus (AGPL-3.0). DEViLBOX is open under the same terms:
+https://github.com/spotUP/DEViLBOX. Not affiliated with Roland.`,
+    keyParameters: [
+      { name: 'Cut Off Frequency / Resonance', description: 'The filter. As on the unit, resonance alone does not make it whistle for ever.' },
+      { name: 'Envelope Modulation / Decay', description: 'How far each note opens the filter, and how long it takes to close. An accented note always closes fast.' },
+      { name: 'Accent', description: 'How much louder and brighter accented notes are. Accents in a row build up.' },
+      { name: 'Volume', description: 'All the way down switches the unit off.' },
+      { name: 'Unit', description: 'Which TB-303 plays: Factory, or one of the real units the lemus project measured. It turns the trimmers with it.' },
+      { name: 'Service', description: 'The trimmers inside the unit: filter frequency, tuning, octave width, control voltage, and the reach of the Cut Off knob.' },
+      { name: 'Sequencer', description: 'Needs the CPU ROM. Mode, Track, Tempo, Run and the panel keys work as on the unit. Right-click a key to keep it down. Sync to Song runs it from the tracker.' },
+    ],
+    tips: [
+      'Use the flag columns as on the other 303s: accent, slide, mute, hammer and tie.',
+      'High Resonance with a low Cut Off and Envelope Modulation past 7 is the classic range.',
+      'The patterns written on the unit are saved with the instrument.',
+    ],
+    trackerUsage: 'Monophonic: one note per row on one channel. The accent flag accents, the slide flag glides into the next note, hammer changes pitch without a glide, tie holds. Every control has a MIDI route under lemus.<key>.',
+  },
+  ...Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, p.help])),
   LemusMs20: {
     overview: `A circuit emulation of the MS-20 monophonic synthesizer from the lemus project: two oscillators, a high pass and a low
 pass filter that both oscillate on their own, two envelopes, a modulation generator, sample and hold, an external signal processor

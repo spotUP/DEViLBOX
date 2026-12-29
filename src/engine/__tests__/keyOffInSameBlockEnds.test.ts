@@ -17,6 +17,8 @@ vi.mock('@/utils/audio-context', async (orig) => ({
   ...(await orig<object>()), getDevilboxAudioContext: () => audio.ctx, audioNow: () => (audio.ctx as { currentTime: number }).currentTime,
 }));
 
+import type { InstrumentConfig } from '@typedefs/instrument';
+import { SynthRegistry } from '@/engine/registry/SynthRegistry';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { registerTrackerStore } from '@/stores/storeAccess';
 
@@ -150,12 +152,13 @@ const classes = (mod: object) => Object.values(mod).filter((v): v is Cls => type
 const label = (path: string) => path.split('/').at(-1)!.replace('.ts', '');
 
 // ── Synths: the class itself, a key while it loads ─────────────────────────────
-const synthKey = (Synth: Cls, config: unknown, note: unknown = 'C4'): MakeKey => () => {
-  const s = new Synth(config) as Keys;
+const synthKey = (Synth: Cls, config: unknown, note?: unknown): MakeKey => madeKey(Synth.name, () => new Synth(config), note);
+const madeKey = (name: string, make: () => object, note: unknown = 'C4'): MakeKey => () => {
+  const s = make() as Keys;
   void s.init?.();
   return {
     attack: () => { if (s.triggerAttack) s.triggerAttack(note); else s.noteOn!(note); },
-    release: () => { if (s.triggerRelease) s.triggerRelease(s.triggerRelease.length && Synth.name === 'PinkTromboneSynth' ? undefined : note); else s.noteOff!(note); },
+    release: () => { if (s.triggerRelease) s.triggerRelease(s.triggerRelease.length && name === 'PinkTromboneSynth' ? undefined : note); else s.noteOff!(note); },
   };
 };
 const synths = import.meta.glob<object>('../{tulle,atek303,braids,mda-epiano,setbfree,monk,mda-dx10,aeolus,sfizz,fm1dub,bass303,dubplate,tal-noizemaker,plaits,loafbreaker,mda-jx10,synthv1,lace,dfd-acid,elements,kwasub,fm1amb,rings,zynaddsubfx,minitone303,chordism,lemus,raffo,monique,amsynth,oidos,tunefish,pinktrombone,vl1,d50}/*Synth.ts', { eager: true });
@@ -163,6 +166,7 @@ for (const [path, mod] of Object.entries(synths)) {
   const Synth = classes(mod).find((c) => 'triggerAttack' in c.prototype || 'noteOn' in c.prototype);
   if (Synth) ROWS[label(path)] = ['C4', 'C3'].map((n) => synthKey(Synth, undefined, n));
 }
+for (const { id, create } of SynthRegistry.packages()) ROWS[id] = [madeKey(id, () => create({ id: 1, synthType: id } as InstrumentConfig))];
 const wavesabre = import.meta.glob<object>('../wavesabre/WaveSabreSynth.ts', { eager: true });
 for (const type of ['slaughter', 'falcon']) ROWS[`WaveSabreSynth ${type}`] = [synthKey((Object.values(wavesabre)[0] as { WaveSabreSynth: Cls }).WaveSabreSynth, type)];
 

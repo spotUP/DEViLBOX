@@ -3,10 +3,11 @@
 // is the machine's own GUI (OWN_GUI: one canvas, and its wasm must hold every row of the parameter table), or
 // renders a front-panel <svg> (ModulePanel: aria-label "... front panel"); icon SVGs do not count. The per-control inventory lives in
 // thoughts/shared/research/<name>-parameter-audit-<date>.md (skill synth-port, step 0 and 9).
-import { describe, it, expect, afterEach } from 'vitest';
+import { beforeAll, describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { HardwareUIWrapper } from '../HardwareUIWrapper';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
+import { preloadPackagePanels } from './preloadPackagePanels';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CloudsEditor, WarpsEditor } from '@components/effects/editors/CloudsWarpsEditors';
 import { Bbe362Editor } from '@components/effects/editors/Bbe362Editor';
@@ -21,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import { hasRoute } from '@/midi/performance/parameterRouter';
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 
+beforeAll(preloadPackagePanels, 120_000);
 afterEach(() => { cleanup(); setVibeView('editor'); });
 
 /** Synths and effects that show the machine's own GUI from a wasm build instead of a drawing: build, factory, the table it must cover. */

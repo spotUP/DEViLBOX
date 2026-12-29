@@ -8,11 +8,11 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { LEMUS_MACHINES, lemusValues } from '@engine/lemus/lemusMachines';
+import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusValues, type LemusConfig } from '@engine/lemus/lemusMachines';
 import { blitDirtyBox } from '../blitDirtyBox';
 import { usePanelRoomWidth } from '../usePanelRoom';
 import { usePluginKeys } from '../usePanelKeys';
-import { useLemusLive } from './useLemusLive';
+import { useLemusLive } from '@/packages/lemus-shared/useLemusLive';
 
 interface LemusUIModule {
   _lemus_ui_init_scaled: (scale: number) => void;
@@ -262,12 +262,12 @@ export const LemusHardwareUI: React.FC<{ panel: LemusPanel; source: LemusPanelSo
 
 const MS20: LemusPanel = { id: LEMUS_MACHINES.LemusMs20.id, name: 'MS-20', factory: 'createLemusMs20UI', width: 1366, height: 713 };
 const Ms20Panel: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
-  const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.lemus);
-  const lamps = useLemusLive(instrumentId);
+  const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.[LEMUS_CONFIG_KEY] as LemusConfig | undefined);
+  const lamps = useLemusLive(LEMUS_MACHINES.LemusMs20, instrumentId);
   const values = useMemo(() => lemusValues(LEMUS_MACHINES.LemusMs20, stored?.params), [stored]);
   // The store writes once per frame and keeps the last write only: each write carries the whole config.
   const write: LemusPanelSource['write'] = (_index, _value, params) => {
-    if (instrumentId !== undefined) useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { lemus: { ...stored, params: [...params] } });
+    if (instrumentId !== undefined) useInstrumentStore.getState().updateInstrumentRealtime(instrumentId, { [LEMUS_CONFIG_KEY]: { ...stored, params: [...params] } });
   };
   return <LemusHardwareUI panel={MS20} source={{ values, write, lamps }} instrumentId={instrumentId} />;
 };

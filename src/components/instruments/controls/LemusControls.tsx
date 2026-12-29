@@ -1,5 +1,5 @@
 /**
- * LemusControls.tsx - the editor of a lemus machine (Pro-One, MS-20), chosen by the synth type.
+ * LemusControls.tsx - the editor of a lemus machine (the MS-20 today), chosen by the synth type.
  * Every control is generated from the machine's table in LEMUS_MACHINES, one section per panel section, with the
  * plot of that section above its controls where the machine's curve model has one. The panel (hardware/lemus/) is
  * the other view of the same config.
@@ -11,16 +11,19 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
-import { LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusMachine, type LemusParam, type LemusSynthType } from '@engine/lemus/lemusMachines';
-import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
+import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusMachine, type LemusParam, type LemusSynthType } from '@engine/lemus/lemusMachines';
+import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@/packages/lemus-shared/source';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
 import { CurveCanvas } from '../curves/CurveCanvas';
-import { lemusProOnePlots, type LemusPlot } from '../curves/lemusProOneCurves';
-import { lemusMs20Plots } from '../curves/lemusMs20Curves';
-import { useLemusLive } from '../hardware/lemus/useLemusLive';
+import { lemusMs20Plots, type LemusPlot } from '../curves/lemusMs20Curves';
+import { useLemusLive } from '@/packages/lemus-shared/useLemusLive';
+import type { PackageControlsProps } from '@engine/registry/SynthDescriptor';
+
+/** The machines with plots. The two with a CPU ROM have LemusMachineControls, the Pro-One is a package. */
+export type LemusPlottedType = Exclude<LemusSynthType, 'LemusSH101' | 'LemusTB303'>;
 
 export interface LemusControlsProps {
-  synthType: LemusSynthType;
+  synthType: LemusPlottedType;
   config: Partial<LemusConfig>;
   onChange: (config: LemusConfig) => void;
   /** The instrument whose live voice reports the lamp and the recorded sequence */
@@ -34,8 +37,7 @@ interface MachineView {
   lamps: readonly string[];
   plots: (get: (key: string) => number, colors: readonly string[]) => Partial<Record<string, LemusPlot>>;
 }
-const VIEWS: Record<LemusSynthType, MachineView> = {
-  LemusProOne: { title: 'Pro-One', maker: 'Sequential', lamps: ['Gate'], plots: lemusProOnePlots },
+const VIEWS: Record<LemusPlottedType, MachineView> = {
   LemusMs20: { title: 'MS-20', maker: 'Korg', lamps: ['Keyboard Trigger', 'Modulation Generator', 'Peak', 'Trigger'], plots: lemusMs20Plots },
 };
 const PLOT_HUES = ['cyan', 'amber', 'violet'] as const;
@@ -52,7 +54,7 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config,
   const configRef = useRef({ ...config, params: values });
   useEffect(() => { configRef.current = { ...config, params: lemusValues(machine, config.params) }; }, [config, machine]);
   // Keeps the recorded sequence: the live voice hands it over and the hook stores it in instrument.lemus.state.
-  const lamps = useLemusLive(instrumentId);
+  const lamps = useLemusLive(machine, instrumentId);
 
   const set = (index: number, value: number) => {
     const params = [...configRef.current.params];
@@ -75,14 +77,12 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config,
   const control = (p: LemusParam, index: number) => {
     const value = values[index];
     if (!p.choices) {
-      // MASTER TUNE reads from its centre, as the dial of the unit is printed
-      const offset = synthType === 'LemusProOne' && p.key === 'tune' ? 5 : 0;
       return (
         <ParamKnobCell key={p.key} label={p.name}>
           <Knob
-            value={value} min={p.min} max={p.max} defaultValue={p.def} size="sm" paramKey={`lemus.${p.key}`}
-            bipolar={p.min < 0 || offset > 0}
-            formatValue={(v) => (v - offset).toFixed(p.max - p.min > 2 ? 1 : 2)}
+            value={value} min={p.min} max={p.max} defaultValue={p.def} size="sm" paramKey={`${LEMUS_CONFIG_KEY}.${p.key}`}
+            bipolar={p.min < 0}
+            formatValue={(v) => v.toFixed(p.max - p.min > 2 ? 1 : 2)}
             onChange={(v) => set(index, v)}
           />
         </ParamKnobCell>
@@ -155,3 +155,5 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config,
     </div>
   );
 };
+
+export const Ms20Controls: React.FC<PackageControlsProps> = (props) => <LemusControls synthType="LemusMs20" {...props} />;

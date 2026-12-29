@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { LEMUS_MACHINES, lemusPresetValues } from '../lemusMachines';
-import { startWorklet } from '../../__tests__/workletHarness';
+import { startWorklet } from '@/engine/__tests__/workletHarness';
+import { lemusPresetValues } from '../../lemus-shared/machine';
+import { PRO_ONE as machine } from '../machine';
 
 const RATE = 48000, BLOCK = 128;
 const dir = resolve(__dirname, '../../../../public/lemus');
-const machine = LEMUS_MACHINES.LemusProOne;
 const index = (key: string) => {
   const i = machine.params.findIndex((p) => p.key === key);
   if (i < 0) throw new Error(`no parameter ${key}`);

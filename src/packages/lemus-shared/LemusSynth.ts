@@ -1,6 +1,6 @@
 /**
- * LemusSynth.ts - plays every synth of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus); the machine follows from the
- * synth type (lemusMachines.ts).
+ * LemusSynth.ts - plays every synth of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus); the package of
+ * the synth says which machine.
  *
  * DSP: lemus-wasm (upstream cores, copied unchanged) behind lemus-wasm/src/lemus_abi.h.
  * Worklet: public/lemus/Lemus.worklet.js. Integration pattern: ChordismSynth.
@@ -9,23 +9,23 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
-import { LEMUS_MACHINES, lemusValues, type LemusConfig, type LemusMachine, type LemusSynthType } from './lemusMachines';
+import { lemusValues, type LemusConfig, type LemusMachine } from './machine';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
 
-const toMidi = (frequency: number | string): number =>
+export const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
 
 export class LemusSynth implements DevilboxSynth {
   readonly name = 'LemusSynth';
   readonly output: GainNode;
 
-  private _worklet: AudioWorkletNode | null = null;
+  protected _worklet: AudioWorkletNode | null = null;
   private params: number[];
-  private isInitialized = false;
+  protected isInitialized = false;
   private isDisposed = false;
-  private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
-  private readonly machine: LemusMachine;
+  protected pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number; mode?: number }> = [];
+  protected readonly machine: LemusMachine;
   private state: number[] | undefined;
 
   /** The machine's lamps, a bit each (Pro-One: bit 0 is GATE); called when one changes */
@@ -35,8 +35,8 @@ export class LemusSynth implements DevilboxSynth {
 
   private _initPromise: Promise<void>;
 
-  constructor(config: Partial<LemusConfig> = {}, synthType: LemusSynthType = 'LemusProOne') {
-    this.machine = LEMUS_MACHINES[synthType];
+  constructor(machine: LemusMachine, config: Partial<LemusConfig> = {}) {
+    this.machine = machine;
     this.output = getDevilboxAudioContext().createGain();
     this.params = lemusValues(this.machine, config.params);
     this.state = config.state;
@@ -79,6 +79,7 @@ export class LemusSynth implements DevilboxSynth {
         this.isInitialized = true;
         if (this.state) this._worklet?.port.postMessage({ type: 'loadState', state: this.state });
         this._worklet?.port.postMessage({ type: 'setParams', values: this.params });
+        this.started();
         for (const message of this.pendingNotes) {
           this._worklet?.port.postMessage(message);
         }
@@ -100,6 +101,9 @@ export class LemusSynth implements DevilboxSynth {
       connectKeepalive(this._worklet, rawContext);
     } catch { /* keepalive failed */ }
   }
+
+  /** The machine runs and has its settings; the notes that waited follow */
+  protected started(): void { /* for a machine that needs more */ }
 
   applyConfig(config: Partial<LemusConfig>): void {
     if (config.params) {

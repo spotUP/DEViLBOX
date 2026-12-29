@@ -3,17 +3,19 @@
 // PANEL-KEYS-PLAY-ALL (owner 2026-12-26: "the pianos needs to be playable in all hw ui's"): every panel of the
 // dispatch table is listed here by what it draws; a new panel fails until it is listed, and a listed piano is played.
 // Inventory: thoughts/shared/research/panel-keyboards-audit-2026-12-26.md
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { beforeAll, describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import { DEDICATED_UI_MAP, HardwareUIWrapper } from '../HardwareUIWrapper';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { preloadPackagePanels } from './preloadPackagePanels';
 import { AcidStepRow } from '../AcidStepRow';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 const engine = vi.hoisted(() => ({ ensureInstrumentReady: vi.fn(async () => undefined), triggerNoteAttack: vi.fn(), triggerNoteRelease: vi.fn() }));
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => engine }));
+beforeAll(preloadPackagePanels, 120_000);
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 

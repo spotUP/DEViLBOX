@@ -1,4 +1,4 @@
-// The Pro-One parameter table: P(id, name, min, max, default, continuous). Same order as LEMUS_PROONE_PARAMS in src/engine/lemus/lemusMachines.ts
+// The Pro-One parameter table: P(id, name, min, max, default, continuous). Same order as PARAMS in src/packages/lemus-proone/machine.ts
 // (lemusProOne.test.ts compares the two). 0-53 are upstream PluginProcessor.cpp:46-109; 54-56 are its wheels and rear POWER switch.
 P(osca_freq, "Oscillator A Frequency", 0, 10, 0, 1)
 P(osca_octave, "Oscillator A Octave", 0, 3, 1, 0)

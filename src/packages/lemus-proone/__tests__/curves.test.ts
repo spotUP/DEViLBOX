@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { LEMUS_MACHINES } from '@engine/lemus/lemusMachines';
-import { envelopeTimes, filterPoleHz, lemusProOnePlots, lfoHz, pulseWidth, type LemusProOnePlotSection } from '../lemusProOneCurves';
+import { envelopeTimes, filterPoleHz, proOnePlots, lfoHz, pulseWidth, type ProOnePlotSection } from '../curves';
+import { PRO_ONE } from '../machine';
 
-const PARAMS = LEMUS_MACHINES.LemusProOne.params;
+const PARAMS = PRO_ONE.params;
 const COLORS = ['#111111', '#222222', '#333333'];
 const plotsWith = (changes: Record<string, number> = {}) =>
-  lemusProOnePlots((key) => changes[key] ?? PARAMS.find((p) => p.key === key)?.def ?? 0, COLORS);
+  proOnePlots((key) => changes[key] ?? PARAMS.find((p) => p.key === key)?.def ?? 0, COLORS);
 
 describe('Pro-One plot laws', () => {
   it('the LFO runs from about 0.1 Hz to about 33 Hz over its dial', () => {
@@ -29,7 +29,7 @@ describe('Pro-One plot laws', () => {
     expect(pulseWidth(5)).toBeLessThan(1);
   });
   // The editor draws these plots straight from its values, so a changed plot here is a moved plot on screen.
-  it.each<[LemusProOnePlotSection, string, number]>([
+  it.each<[ProOnePlotSection, string, number]>([
     ['Oscillator A', 'osca_pw', 9], ['Oscillator B', 'oscb_tri', 1], ['Filter', 'cutoff', 9], ['Filter', 'resonance', 9],
     ['Filter Envelope', 'filt_d', 9], ['Amplifier Envelope', 'amp_r', 9], ['LFO', 'lfo_freq', 9],
   ])('the %s plot moves with %s', (section, key, value) => {

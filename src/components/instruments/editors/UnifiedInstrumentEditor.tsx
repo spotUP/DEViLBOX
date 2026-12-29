@@ -16,6 +16,8 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { rebuildStoredEffects } from '../presets/rebuildStoredEffects';
 import { EditorHeader, EditorWithMacros, type VizMode } from '../shared/EditorHeader';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
+import { lemusTableOf } from '@engine/lemus/lemusMachines';
 import { useInstrumentStore } from '@stores';
 import { useCheeseCutterStore } from '@stores/useCheeseCutterStore';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -206,7 +208,7 @@ export function getEditorMode(
   if (synthType === 'Braids') return 'braids';
   if (synthType === 'UpRoughTing') return 'uproughting';
   if (synthType === 'Plaits') return 'plaits';
-  if (synthType === 'LemusProOne' || synthType === 'LemusMs20') return 'lemus';
+  if (SynthRegistry.packageOf(synthType) || lemusTableOf(synthType)) return 'package';
   if (synthType === 'Elements') return 'elements';
   if (synthType === 'Rings') return 'rings';
   if (synthType === 'Lace') return 'lace';

@@ -1,0 +1,31 @@
+{
+  "about": "What a package may import from the app, beside its own folder and lemus-shared. 'start' is for what is loaded with the app (index.ts and what it imports), 'views' for the editor and the drawn panel as well. An addition needs a package that uses it. Read by __tests__/coreNamesNoSynth.test.ts.",
+  "start": [
+    "@/types/synth",
+    "@/utils/audio-context",
+    "@/midi/performance/types",
+    "@engine/registry/SynthDescriptor",
+    "@engine/audio/endWorklet",
+    "@engine/audio/loadOnce",
+    "@engine/audio/workletKeepalive"
+  ],
+  "views": [
+    "react",
+    "@/types/synthPanel",
+    "@engine/ToneEngine",
+    "@stores/useInstrumentStore",
+    "@components/common/CustomSelect",
+    "@components/controls/Knob",
+    "@components/controls/Toggle",
+    "@components/ui/controlColor",
+    "@components/instruments/curves/CurveCanvas",
+    "@components/instruments/curves/commonCurveModels",
+    "@components/instruments/curves/wasmSubtractiveModels",
+    "@components/instruments/shared/ParamSection",
+    "@components/instruments/hardware/eurorack/EurorackKnob",
+    "@components/instruments/hardware/eurorack/ModulePanel",
+    "@components/instruments/hardware/eurorack/usePanelDrag",
+    "@components/instruments/hardware/keyboardPanelParts",
+    "@components/instruments/hardware/realParts"
+  ]
+}

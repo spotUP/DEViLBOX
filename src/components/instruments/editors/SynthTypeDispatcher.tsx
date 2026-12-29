@@ -14,8 +14,11 @@ import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOp
 import type { InstrumentConfig, ReBirth303Config, ReBirth808Config, ReBirth909Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
+import { SynthRegistry } from '@engine/registry/SynthRegistry';
+import type { PackageConfig, PackageControlsProps } from '@engine/registry/SynthDescriptor';
 import type { GTUltraConfig } from '@typedefs/instrument/exotic';
-import type { LemusSynthType } from '@engine/lemus/lemusMachines';
+import { LEMUS_EDITORS } from '../controls/lemusEditors';
+import { lemusTableOf } from '@engine/lemus/lemusMachines';
 import {
   DEFAULT_FURNACE, DEFAULT_DUB_SIREN, DEFAULT_SPACE_LASER, DEFAULT_V2, DEFAULT_V2_SPEECH, DEFAULT_SYNARE, DEFAULT_REBIRTH303, DEFAULT_REBIRTH808, DEFAULT_REBIRTH909,
   DEFAULT_MAME_VFX, DEFAULT_MAME_DOC, DEFAULT_SAM, DEFAULT_NARRATOR,
@@ -163,7 +166,8 @@ const MdaJX10Controls = lazy(() => import('../controls/MdaJX10Controls').then(m 
 const MdaDX10Controls = lazy(() => import('../controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls })));
 const UpRoughTingPanel = lazy(() => import('../hardware/up-rough-ting/UpRoughTingPanel').then(m => ({ default: m.UpRoughTingPanel })));
 const BraidsControls = lazy(() => import('../controls/BraidsControls').then(m => ({ default: m.BraidsControls })));
-const LemusControls = lazy(() => import('../controls/LemusControls').then(m => ({ default: m.LemusControls })));
+/** The editors of the packaged synths (src/packages), and of the lemus machines that are not packages yet */
+const PACKAGE_CONTROLS: Partial<Record<string, React.ComponentType<PackageControlsProps>>> = { ...LEMUS_EDITORS, ...Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, lazy(p.loadControls)])) };
 const PlaitsControls = lazy(() => import('../controls/PlaitsControls').then(m => ({ default: m.PlaitsControls })));
 const ElementsControls = lazy(() => import('../controls/ElementsControls').then(m => ({ default: m.ElementsControls })));
 const RingsControls = lazy(() => import('../controls/RingsControls').then(m => ({ default: m.RingsControls })));
@@ -291,7 +295,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'amigahybrid' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'plaits' | 'lemus' | 'elements' | 'rings' | 'lace' | 'vibeHost' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'uproughting' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'syntracker' | 'aprosys' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'amigahybrid' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'plaits' | 'package' | 'elements' | 'rings' | 'lace' | 'vibeHost' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'uproughting' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'syntracker' | 'aprosys' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -3385,9 +3389,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   }
 
   // ============================================================================
-  // PLAITS (macro oscillator 2): opens on its own faceplate, the knob view is the alternative
+  // PACKAGED SYNTHS (src/packages): open on their drawn panel, the knob view is the alternative
   // ============================================================================
-  if (editorMode === 'lemus') {
+  const synthPackage = SynthRegistry.packageOf(instrument.synthType) ?? lemusTableOf(instrument.synthType);
+  const PackageControls = PACKAGE_CONTROLS[instrument.synthType];
+  if (editorMode === 'package' && synthPackage && PackageControls) {
+    const { configKey } = synthPackage;
     return (
       <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
@@ -3406,7 +3413,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
             <OpenFirmwareView instrument={instrument}>
-              <LemusControls synthType={instrument.synthType as LemusSynthType} config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />
+              <PackageControls
+                config={(instrument[configKey] as Partial<PackageConfig> | undefined) ?? {}}
+                onChange={(config) => handleChange({ [configKey]: config })}
+                instrumentId={instrument.id}
+              />
             </OpenFirmwareView>
           </Suspense>
         </div>
@@ -3415,7 +3426,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   }
 
   // ============================================================================
-  // ELEMENTS (modal voice): opens on its own faceplate, the knob view is the alternative
+  // PLAITS (macro oscillator 2): opens on its own faceplate, the knob view is the alternative
   // ============================================================================
   if (editorMode === 'plaits') {
     return (

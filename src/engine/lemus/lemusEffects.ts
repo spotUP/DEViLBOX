@@ -1,6 +1,6 @@
 /**
  * The effects of the lemus project (AGPL-3.0, https://github.com/lemus-dev/lemus), by effect type: the single source for the
- * engine, the registry, the MIDI routes, the editor and the drawn panel. The synths are in lemusMachines.ts.
+ * engine, the registry, the MIDI routes, the editor and the drawn panel. The synths are in lemusMachines.ts and src/packages.
  * A machine table's order is the parameter number in the machine's wasm (lemus-wasm/src/machines/<id>_params.inc).
  */
 import type { MutableParam } from '@constants/cloudsWarps';

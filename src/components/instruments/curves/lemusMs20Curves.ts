@@ -9,10 +9,16 @@
  * are solved as circuits; the only number is the trim point "500 Hz at CUTOFF 5, PEAK 10") and the Modulation
  * Generator's rate in Hz (a fitted track in mg.cir).
  */
-import type { LemusPlot } from './lemusProOneCurves';
+import type { CurveSeries } from '@/types/synthPanel';
 import type { ResolvedCurve } from './CurveCanvas';
 import { fmtMs } from './commonCurveModels';
 import { linspace } from './wasmSubtractiveModels';
+
+export interface LemusPlot {
+  curve: ResolvedCurve;
+  series: CurveSeries[];
+  readout?: string;
+}
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 const knob = (dial: number): number => clamp(dial / 10, 0, 1);

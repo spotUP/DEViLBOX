@@ -1,5 +1,5 @@
 /**
- * lemusProOneCurves.ts - what the Pro-One knobs do, as plot lines. Every law is the lemus core's own
+ * curves.ts - what the Pro-One knobs do, as plot lines. Every law is the lemus core's own
  * (lemus-wasm/upstream/machines/proone/core): voice.cpp (the pots, the oscillator and LFO summers, the pulse width
  * and cutoff currents, the LFO generator), cem3310.cpp (the envelope's RC segments), cem3320.cpp (the filter's
  * pole frequency).
@@ -9,9 +9,9 @@
  * four-pole loop with its gain rising to the edge of oscillation at 5.5 on the dial, where cem3320.h:41 puts it.
  */
 import type { CurveSeries } from '@/types/synthPanel';
-import type { ResolvedCurve } from './CurveCanvas';
-import { FILTER_DB_MAX, FILTER_DB_MIN, fmtHz, fmtMs, logFrequencies } from './commonCurveModels';
-import { linspace } from './wasmSubtractiveModels';
+import type { ResolvedCurve } from '@components/instruments/curves/CurveCanvas';
+import { FILTER_DB_MAX, FILTER_DB_MIN, fmtHz, fmtMs, logFrequencies } from '@components/instruments/curves/commonCurveModels';
+import { linspace } from '@components/instruments/curves/wasmSubtractiveModels';
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 const KVT = 0.025852; // kT/q at 27 degrees C
@@ -114,9 +114,9 @@ export function ladderDb(hz: number, poleHz: number, resonance: number): number 
 
 /* ------------------------------------------------------------------ plots --- */
 
-export type LemusProOnePlotSection = 'Oscillator A' | 'Oscillator B' | 'Filter' | 'Filter Envelope' | 'Amplifier Envelope' | 'LFO';
+export type ProOnePlotSection = 'Oscillator A' | 'Oscillator B' | 'Filter' | 'Filter Envelope' | 'Amplifier Envelope' | 'LFO';
 
-export interface LemusPlot {
+export interface ProOnePlot {
   curve: ResolvedCurve;
   series: CurveSeries[];
   readout?: string;
@@ -130,11 +130,11 @@ const cycle = (phase: number): number => phase - Math.floor(phase);
 const percent = (x: number): string => `${Math.round(x * 100)} %`;
 
 /** The plots of the Pro-One, one per panel section that shapes the sound. `get` reads a table key in panel units. */
-export function lemusProOnePlots(get: (key: string) => number, colors: readonly string[]): Record<LemusProOnePlotSection, LemusPlot> {
+export function proOnePlots(get: (key: string) => number, colors: readonly string[]): Record<ProOnePlotSection, ProOnePlot> {
   const [line, second = line] = colors;
   const on = (key: string): boolean => get(key) > 0.5;
   const widthA = pulseWidth(get('osca_pw')), widthB = pulseWidth(get('oscb_pw'));
-  const envelope = (prefix: 'filt' | 'amp', label: string): LemusPlot => {
+  const envelope = (prefix: 'filt' | 'amp', label: string): ProOnePlot => {
     const t = envelopeTimes(get(`${prefix}_a`), get(`${prefix}_d`), get(`${prefix}_s`), get(`${prefix}_r`));
     const points = envelopePoints(t);
     return {

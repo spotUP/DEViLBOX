@@ -128,7 +128,7 @@ export const RomUploadDialog: React.FC = () => {
 
   if (!pendingRomRequest) return null;
 
-  const { chipName, requiredZip, note } = pendingRomRequest;
+  const { chipName, requiredZip, note, optional } = pendingRomRequest;
 
   return (
     <Modal
@@ -139,8 +139,8 @@ export const RomUploadDialog: React.FC = () => {
       closeOnEscape={true}
     >
       <ModalHeader
-        title="ROM Required"
-        subtitle={`${chipName} needs ROM data to produce sound`}
+        title={optional ? 'Load a ROM' : 'ROM Required'}
+        subtitle={optional ? chipName : `${chipName} needs ROM data to produce sound`}
         icon={<HardDrive className="w-6 h-6 text-accent-warning" />}
       />
 

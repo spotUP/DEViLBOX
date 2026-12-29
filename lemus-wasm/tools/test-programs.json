@@ -1,0 +1,5 @@
+{
+  "about": "Programs of our own for the CPUs, a few bytes each (the rest of the 2048 is zero), to run the ROM path without Roland's ROMs. sh101 (MCS-48): the pressed keys' matrix bits go to the pitch, GATE follows the clock input. tb303 (uCOM-43): plays C2 while the tempo clock is high.",
+  "sh101": "23fe0209533f0223670223b0561023303a0400",
+  "tb303": "9f870e1e7091850e8857c9960e940e57d2cf900ec9"
+}

@@ -182,7 +182,9 @@ export function isValidNKSEffectCharacter(character: string): boolean {
 // DEViLBOX SynthType -> NKS Type/Sub-Type/Character Defaults
 // ============================================================================
 
+import { SynthRegistry } from '@/engine/registry/SynthRegistry';
 import type { SynthType } from '@typedefs/instrument';
+import type { PackageSynthTypes } from '@typedefs/instrument/base';
 
 export interface NKSTypeMapping {
   type: NKSInstrumentType;
@@ -198,6 +200,7 @@ const CHIP_OR_HOST: NKSTypeMapping = { type: 'Synth Misc', subType: 'Classic', c
  * Used when exporting presets without explicit tagging.
  */
 export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
+  ...(Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, p.nks])) as Record<keyof PackageSynthTypes, NKSTypeMapping>),
   // Acid / Bass synths
   TB303:          { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   Buzz3o3DF:      { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
@@ -263,7 +266,8 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   Atek303:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   OscBass:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   CrushBass:             { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
-  LemusProOne:           { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  LemusSH101:            { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  LemusTB303:            { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   LemusMs20:           { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   KWasub:                { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
 

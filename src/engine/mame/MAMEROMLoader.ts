@@ -20,6 +20,7 @@
 
 import { normalizeUrl } from '@/utils/urlUtils';
 import { loadROM as loadROMFromIDB, saveROM } from './MAMEROMStore';
+import { LEMUS_ROM_CONFIGS } from '../lemus/lemusRom';
 import { TR707_USER_BANKS, romFileOffsets } from '../tr707/soundBanks';
 
 export interface ROMFile {
@@ -27,6 +28,7 @@ export interface ROMFile {
   offset: number;
   size?: number;  // Expected size (optional validation)
   required?: boolean;  // If true, throw error if missing
+  sha1?: string;  // User upload only: the file is recognised by this, whatever it is called
 }
 
 export interface ChipROMConfig {
@@ -812,6 +814,8 @@ export const ROM_CONFIG_BY_SYNTH_TYPE: Readonly<Record<string, ChipROMConfig>> =
   MAMES14001A: S14001A_ROM_CONFIG,
   MAMEVLM5030: VLM5030_ROM_CONFIG,
   MAMEHC55516: HC55516_ROM_CONFIG,
+  // Optional CPU ROMs of the lemus machines, from the user
+  ...LEMUS_ROM_CONFIGS,
   // Sound banks of the TR-707 from the user's own EPROM images: stored in this browser, never fetched from public/
   ...Object.fromEntries(TR707_USER_BANKS.map((bank): [string, ChipROMConfig] => {
     const offsets = romFileOffsets(bank);
@@ -835,6 +839,25 @@ export function usesCombinedRomUpload(synthType: string): boolean {
   return synthType in ROM_CONFIG_BY_SYNTH_TYPE && !BANKED_UPLOAD_SYNTH_TYPES.has(synthType);
 }
 
+/** The files a config knows by SHA-1, from a .zip or a loose file, each at its offset. */
+async function romBySha1(config: ChipROMConfig, fileName: string, bytes: ArrayBuffer): Promise<Uint8Array> {
+  let given: Uint8Array[] = [new Uint8Array(bytes)];
+  if (fileName.toLowerCase().endsWith('.zip')) {
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(bytes);
+    given = await Promise.all(Object.values(zip.files).filter((f) => !f.dir).map((f) => f.async('uint8array')));
+  }
+  const digests = await Promise.all(given.map(async (data) =>
+    Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', data as BufferSource)), (b) => b.toString(16).padStart(2, '0')).join('')));
+  const image = new Uint8Array(Math.max(...config.files.map((f) => f.offset + (f.size ?? 0))));
+  for (const file of config.files) {
+    const found = given[digests.indexOf(file.sha1!)];
+    if (!found) throw new Error(`${fileName} is not the ROM that is needed: ${file.name}, ${file.size} bytes, SHA-1 ${file.sha1}`);
+    image.set(found, file.offset);
+  }
+  return image;
+}
+
 /**
  * Turn an uploaded file into the combined ROM image loadChipROMs expects: a .zip is unpacked at the
  * config offsets, any other file is taken as the combined image as-is. Null when the synth type has no
@@ -843,6 +866,7 @@ export function usesCombinedRomUpload(synthType: string): boolean {
 export async function resolveUploadedRom(synthType: string, fileName: string, bytes: ArrayBuffer): Promise<Uint8Array | null> {
   const config = ROM_CONFIG_BY_SYNTH_TYPE[synthType];
   if (!config) return null;
+  if (config.files.every((f) => f.sha1)) return romBySha1(config, fileName, bytes);
   if (!fileName.toLowerCase().endsWith('.zip')) {
     if (config.exact) throw new Error(`${fileName} is not a .zip with the ROM files ${config.chipName} needs`);
     return new Uint8Array(bytes);
