@@ -9,15 +9,22 @@ Up Rough Ting does what the EP-40 does, in DEViLBOX and on the Amiga. Amiga Hybr
 ## Where the work is
 Tags on GitHub, made on the Mac while its battery ran out. There is no `road/*-2026-12-29` branch yet: make it.
 
-- `archive/road-2026-12-29-final3`: the Mac's last state. Use it if it exists.
+- `archive/road-2026-12-29-final4`: the Mac's last state. Use it if it exists.
+- `archive/road-2026-12-29-final3`: the same code, without the folder `from-mac/`.
 - `archive/road-2026-12-29-final2`: some minutes older. Use it if `-final3` is missing.
 - `archive/road-2026-12-29-wip`: a snapshot made some minutes earlier. Use it if both are missing.
 - `archive/road-2026-12-29`: the older safety copy, without the unfinished work.
 
-Start: `git fetch origin tag archive/road-2026-12-29-final3` (or `-final2`), then `git checkout -b road/todos-2026-12-29 <that tag>`.
-In `-final3` everything is in normal commits that passed the affected tests and the type-check. Only the older tags end in a "Snapshot" commit of unfinished work.
+Start: `git fetch origin tag archive/road-2026-12-29-final4` (or `-final3`), then `git checkout -b road/todos-2026-12-29 <that tag>`.
+In `-final3` and `-final4` everything is in normal commits that passed the affected tests and the type-check. Only the older tags end in a "Snapshot" commit of unfinished work.
 `main` on GitHub is behind. A push to `main` releases the live site.
 Tag `archive/road-2026-12-28-wip`: old unfinished edits, never merge.
+
+## Files copied from the Mac: `from-mac/`
+- `rows-29-december.md`: open rows that `open-todos.md` misses.
+- `effect-chain-cost`, `playback-cpu`, `playback-lean`, `duty-cycle-load`: for task 3.
+- `ting-gap-plan`, `project-synth-pads...patch`, the other `ting-*` files: for task 4.
+- The `.patch` files are old trials. Some may be in the code already: compare with the code before you apply one.
 
 ## Standing words of the owner
 - The new synths and effects have their own real panels: "use those"; "the fake plate dont cut it". Never draw a Lemus panel.

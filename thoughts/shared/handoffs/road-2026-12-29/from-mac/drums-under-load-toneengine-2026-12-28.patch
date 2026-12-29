@@ -1,0 +1,20 @@
+--- a/src/engine/ToneEngine.ts
++++ b/src/engine/ToneEngine.ts
+@@ -99,7 +99,7 @@
+ import { AlignDelay } from './tone/AlignDelay';
+ import { computeAlignment, anythingSoloed, MAX_ALIGN_DELAY_SEC, type AlignableMixer, type MixerGroupState } from '@/lib/mixer/mixerRouting';
+ import { getNormalizedVolume } from './factories/volumeNormalization';
+-import { setInstrumentVolumeOn, restoreInstrumentOutputGain, fadeOutThenRestoreInstrumentOutput } from './instrumentOutputLevel';
++import { setInstrumentVolumeOn, restoreInstrumentOutputGain, restoreToneVolume, fadeOutThenRestoreInstrumentOutput } from './instrumentOutputLevel';
+ 
+ // Extracted modules
+ import { applyEffectParametersDiff as _applyEffectParamsDiff } from './tone/EffectParameterEngine';
+@@ -4933,7 +4933,7 @@
+             this.releaseRestores.delete(key);
+             try {
+               if (instAny.volume) {
+-                instAny.volume.value = currentVolume;
++                restoreToneVolume(instAny.volume, currentVolume);
+               }
+             } catch {
+               // Instrument may be disposed

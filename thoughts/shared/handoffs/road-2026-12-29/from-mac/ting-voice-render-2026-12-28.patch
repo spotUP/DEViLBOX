@@ -1,0 +1,290 @@
+--- a/up-rough-ting/amiga/tg_fx.s
++++ b/up-rough-ting/amiga/tg_fx.s
+@@ -13,7 +13,15 @@
+         xdef    tg_phaser
+         xdef    tg_add
+         xdef    tg_filter
++        xdef    tg_in
++        xdef    tg_out
++        xdef    tg_scaled
++        xdef    tg_scaled_more
+ 
++        ifnd    RMUTANT                 ; 1 to 3: for the check of the check of tg_in, tg_out, tg_scaled
++RMUTANT equ     0
++        endc
++
+ ; places in ur_fx_part; ur_fx.c refuses to compile when they move
+ P_FRESH equ     0
+ P_GOAL3 equ     36
+@@ -696,7 +704,125 @@
+ fl_13:  FRUN    1,0,1,1
+ fl_14:  FRUN    0,1,1,1
+ fl_15:  FRUN    1,1,1,1
++
++; ---- the samples of ur_voice_render and scaled() of ../core/ur_voice.c around the effect loops; n from 0 up ----
++; \1: the macro of one sample; d3 and d1 are its counts: n & 3 alone, then four in a row
++ROW     macro
++        moveq   #3,d3
++        and.l   d1,d3
++        beq.s   .f\@
++.s\@    \1      \2
++        subq.l  #1,d3
++        bne.s   .s\@
++.f\@    lsr.l   #2,d1
++        beq.s   .o\@
++.n\@    \1      \2
++        \1      \2
++        \1      \2
++        \1      \2
++        subq.l  #1,d1
++        bne.s   .n\@
++.o\@
++        endm
++
++IN1     macro
++        move.w  (a0)+,d0
++        ext.l   d0
++        lsl.l   d2,d0
++        move.l  d0,(a1)+
++        endm
++
++; void tg_in(int *to, const short *in, int n): to[] = in[] * 512
++tg_in:
++        movem.l d2-d3,-(sp)
++        move.l  12(sp),a1
++        move.l  16(sp),a0
++        move.l  20(sp),d1
++        ifeq    RMUTANT-1
++        moveq   #8,d2
++        else
++        moveq   #9,d2
++        endc
++        ROW     IN1
++        movem.l (sp)+,d2-d3
++        rts
++
++; a number outside a short is rare: the word, made long again, is then another number
++OUT1    macro
++        move.l  (a0)+,d0
++        add.l   d4,d0
++        asr.l   d2,d0
++        move.w  d0,a2
++        cmp.l   d0,a2
++        beq.s   .k\@
++        tst.l   d0
++        smi     d0
++        ext.w   d0
++        eor.w   #$7fff,d0               ; -32768 or 32767
++.k\@    move.w  d0,(a1)+
++        endm
+ 
++; void tg_out(short *out, const int *x, int n): out[] = (x[] + 256) >> 9 held to a short; |x| is ROOM at most
++tg_out:
++        movem.l d2-d4/a2,-(sp)
++        move.l  20(sp),a1
++        move.l  24(sp),a0
++        move.l  28(sp),d1
++        moveq   #9,d2
++        ifeq    RMUTANT-2
++        move.l  #257,d4
++        else
++        move.l  #256,d4
++        endc
++        ROW     OUT1
++        movem.l (sp)+,d2-d4/a2
++        rts
++
++; \1: 1 = added to what is there
++SC1     macro
++        move.l  (a0)+,d0
++        MUL     d0,d2,d1
++        ifne    \1
++        add.l   d0,(a1)+
++        else
++        move.l  d0,(a1)+
++        endc
++        endm
++
++; void tg_scaled(int *to, const int *x, int gain, int n), tg_scaled_more: to[] = or += mul(x[], gain); to may be x
++SCALED  macro
++        movem.l d2-d4/d7,-(sp)
++        move.l  20(sp),a1
++        move.l  24(sp),a0
++        move.l  28(sp),d2
++        move.l  32(sp),d4
++        moveq   #15,d7
++        ifeq    RMUTANT-3
++        addq.l  #1,d2
++        endc
++        moveq   #3,d3
++        and.l   d4,d3
++        beq.s   .f\@
++.s\@    SC1     \1
++        subq.l  #1,d3
++        bne.s   .s\@
++.f\@    lsr.l   #2,d4
++        beq     .o\@
++.n\@    SC1     \1
++        SC1     \1
++        SC1     \1
++        SC1     \1
++        subq.l  #1,d4
++        bne     .n\@
++.o\@    movem.l (sp)+,d2-d4/d7
++        rts
++        endm
++
++tg_scaled:
++        SCALED  0
++tg_scaled_more:
++        SCALED  1
++
+ ; ---- void tg_add(ur_u8 *high, ur_u8 *low, const short *effect, int n, loud): add() of ../core/ur_kit.c at full level ----
+ ; The effect onto one side of the 14 bit output. a2 high, a3 low, a4 effect, d3 n, d4 wet, d5 2 * KNEE, d6 the low byte.
+ ; A loud sum goes to loud(high, low, wet), the C of add_loud, which has a divide; a5. Same bytes: tools/up-rough-ting-amiga.py --check.
+--- a/up-rough-ting/core/ur_voice.c
++++ b/up-rough-ting/core/ur_voice.c
+@@ -271,6 +271,9 @@
+   else if (spare >= t->grow) top = ONE;
+   else if (spare >= t->grow >> 2) top = ONE / 2;
+   else return 0;
++#ifdef UR_FX_ASM
++  if (peak == 2 && top >= ONE) return 1; /* a short x 512 lies in -1.0 to below 1.0: nothing to look at */
++#endif
+   if (peak && top == 2 * ONE) return 1;
+   {
+     int i;
+@@ -324,8 +327,23 @@
+   else { filter_still(f, t, l, n, which, peak); filter_still(f + 1, t, r, n, which, peak); }
+ }
+ /* to[] = x[] at this gain, or that much more with `more`; the ramp is a copy, so both sides move alike. */
++#ifdef UR_FX_ASM
++/* the loop of scaled() for a gain that stands, ../amiga/tg_fx.s: the same bits */
++void tg_scaled(int *to, const int *x, int gain, int n);
++void tg_scaled_more(int *to, const int *x, int gain, int n);
++/* the way in and out of ur_voice_render: to[] = in[] * 512; out[] = (x[] + 256) >> 9 held to a short */
++void tg_in(int *to, const short *in, int n);
++void tg_out(short *out, const int *x, int n);
++/* 2 for the first row: it hears what came in, a short x 512 (the lead only makes it smaller), which small_enough() need not read */
++#define STRAIGHT(v, e) ((e) == (v)->row ? 2 : 0)
++#else
++#define STRAIGHT(v, e) 0
++#endif
+ ALWAYS void scaled(int *to, const int *x, ur_ramp r, int n, int more) {
+   const int *const end = x + n, gain = r.v >> 8;
++#ifdef UR_FX_ASM
++  if (!r.step) { if (more) tg_scaled_more(to, x, gain, n); else tg_scaled(to, x, gain, n); return; }
++#endif
+   if (r.step) for (; x != end; x++, to++) { const int y = mul(*x, next(&r)); *to = more ? *to + y : y; }
+   else for (; x != end; x++, to++) { const int y = mul(*x, gain); *to = more ? *to + y : y; }
+ }
+@@ -337,7 +355,7 @@
+   const int pass = e->effect == UR_E_HIGHPASS;
+   tune(v, &e->low, e->now[0], e->now[1], CUT);
+   ramp(e->ramp, pass ? 32768 - 16384 * limit(e->now[1], 0, UR_ONE / 4) / (UR_ONE / 4) : 32768, n, e->fresh);
+-  if (pass) filter_pair(e->f, &e->low, l, r, n, HIGH, 0, 1); else filter_pair(e->f, &e->low, l, r, n, LOW, 0, 1);
++  if (pass) filter_pair(e->f, &e->low, l, r, n, HIGH, STRAIGHT(v, e), 1); else filter_pair(e->f, &e->low, l, r, n, LOW, STRAIGHT(v, e), 1);
+   if (!still(e->ramp, 32768)) { scaled(l, l, *e->ramp, n, 0); scaled(r, r, *e->ramp, n, 0); }
+   return 1;
+ }
+@@ -1030,10 +1048,18 @@
+     int main_bus[2][UR_VOICE_BLOCK], side[2][UR_VOICE_BLOCK], apart[2][UR_VOICE_BLOCK], i, c, row;
+     for (c = 0; c < 2; c++) {
+       const short *in = c ? right : left;
++#ifdef UR_FX_ASM
++      if (in) tg_in(main_bus[c], in, n);
++#else
+       if (in) for (i = 0; i < n; i++) main_bus[c][i] = in[i] * 512;
++#endif
+       else memset(main_bus[c], 0, sizeof main_bus[c]);
+     }
+     for (i = 0; i < n && v->lead; i++, v->lead--) for (c = 0; c < 2; c++) main_bus[c][i] -= main_bus[c][i] / 64 * v->lead;
++#ifdef UR_FX_ASM /* no row reads the side bus when none sends to it */
++    for (i = 0, row = 0; row < v->rows; row++) i |= v->row[row].bus;
++    if (i)
++#endif
+     memset(side, 0, sizeof side);
+     controls(v, n);
+     for (row = 0; row < v->rows; row++) {
+@@ -1051,7 +1077,11 @@
+     }
+     for (c = 0; c < 2; c++) {
+       short *out = c ? out_right : out_left;
++#ifdef UR_FX_ASM
++      if (!v->rest[c]) tg_out(out, main_bus[c], n);
++#else
+       if (!v->rest[c]) for (i = 0; i < n; i++) out[i] = (short)limit((main_bus[c][i] + 256) >> 9, -32768, 32767);
++#endif
+       else for (i = 0; i < n; i++) {
+         const int y = limit((main_bus[c][i] + v->rest[c] + 256) >> 9, -32768, 32767);
+         out[i] = (short)y;
+--- a/up-rough-ting/amiga/tg_tank_check.c
++++ b/up-rough-ting/amiga/tg_tank_check.c
+@@ -18,7 +18,7 @@
+   while (n--) *t++ = (unsigned char)v;
+   return to;
+ }
+-/* d0 = seed, d1 = 1 Delay, 2 Reverb, 3 Filter (a low and a high pass, as ur_fx.c chains them; tg_filter of tg_fx.s), d2: bit 0: 0 = the sound is made and hashed, but no effect runs (gives the count of
++/* d0 = seed, d1 = 1 Delay, 2 Reverb, 4 the low pass behind the Distortion, 3 Filter (a low and a high pass, as ur_fx.c chains them; tg_filter of tg_fx.s), d2: bit 0: 0 = the sound is made and hashed, but no effect runs (gives the count of
+  * samples), 1 = the effect runs (gives the hash); bit 1: for the cost, full blocks of loud sound, the knobs still as the kit
+  * sets them in the middle. The time of the Delay stays under 1/16 s, or no repeat would come back in the 96 blocks. */
+ __asm__(".globl e_c\ne_c: move.l %d2,-(%sp)\n move.l %d1,-(%sp)\n move.l %d0,-(%sp)\n jsr run_c\n lea 12(%sp),%sp\n rts\n"
+@@ -36,17 +36,18 @@
+ }
+ unsigned RUN(unsigned seed, int kind, int go) {
+   static ur_voice v;
+-  static const int effect[4] = {0, UR_E_DELAY, UR_E_REVERB, UR_E_LOWPASS}, pair[2] = {UR_E_LOWPASS, UR_E_HIGHPASS};
++  static const int effect[5] = {0, UR_E_DELAY, UR_E_REVERB, UR_E_LOWPASS, UR_E_LOWPASS}, pair[2] = {UR_E_LOWPASS, UR_E_HIGHPASS};
+   const int rows = kind == 3 ? 2 : 1;
+   /* as ur_fx.c sets them: only the wet sound; the kit's two knobs are the time and the echo, or the size and the colour */
+   static const int still[3][8] = {{0}, {U / 32, U, 0, U, 0, 128 * 9500 / 255, 0, U / 2}, {0, U, U / 2, U, 0, 6 * U / 10 + 128 * 4000 / 255, 0}};
+   static const int middle[2][2] = {{30147, 1606}, {1505, 1606}}; /* what ur_fx.c sets with both knobs of the Filter at 128 */
++  static const int colour[2] = {5 * U / 10 + 128 * 5000 / 255, 2500}; /* and for the low pass behind the Distortion, kind 4 */
+   short l[UR_VOICE_BLOCK], r[UR_VOICE_BLOCK];
+   unsigned h = 2166136261u, samples = 0;
+   int b, i, row, loud = 2;
+   ur_voice_init(&v, (void *)MEMORY, BYTES, 28604);
+   if (!ur_voice_chain(&v, rows, kind == 3 ? pair : effect + kind, 0)) return 0xdead;
+-  if (kind == 3) for (i = 0; i < 4; i++) ur_voice_set(&v, i / 2, i % 2, middle[i / 2][i % 2]);
++  if (kind >= 3) for (i = 0; i < 2 * rows; i++) ur_voice_set(&v, i / 2, i % 2, kind == 4 ? colour[i] : middle[i / 2][i % 2]);
+   else for (i = 0; i < 8; i++) ur_voice_set(&v, 0, i, still[kind][i]);
+   for (b = 0; b < BLOCKS; b++) {
+     const int n = !(go & 2) && b % 5 == 4 ? 1 + (int)(rnd(&seed) % UR_VOICE_BLOCK) : UR_VOICE_BLOCK;
+@@ -56,7 +57,7 @@
+         const ur_voice_param *p = ur_voice_effects[kind == 3 ? pair[row] : effect[kind]].params + i;
+         const unsigned k = rnd(&seed);
+         const int kits = kind == 1 ? i == 0 || i == 5 : i == 2 || i == 5 || i == 6;
+-        if (!p->key || (kind != 3 && wide_ones && !kits)) continue;
++        if (!p->key || (kind < 3 && wide_ones && !kits)) continue;
+         ur_voice_set(&v, row, i, k % 8 == 0 ? p->low : k % 8 == 1 && (kind != 1 || i) ? p->high
+           : p->low + (int)((long long)(k >> 3 & 0xffff) * ((kind == 1 && !i ? U / 16 : p->high) - p->low) / 65535));
+       }
+--- a/tools/up-rough-ting-fx-check.py
++++ b/tools/up-rough-ting-fx-check.py
+@@ -17,6 +17,8 @@
+ The row Filter is the effect Filter (low pass, then high pass, both knobs in the middle for the cost) against tg_filter of
+ tg_fx.s; its mutant adds 1 to the lows it keeps. Without --tank, --mutant 2 puts the wrong number of the Chorus in the loop
+ for ramps that stand.
++The row Distortion low pass is the one low pass ur_fx.c runs behind the bend, its knob in the middle for the cost. --mutant 4, 5,
++6: only the way into ur_voice_render (tg_in), the way out (tg_out) or the gain loop (tg_scaled) of tg_fx.s is wrong.
+ """
+ import argparse, math, os, struct, subprocess, sys
+ 
+@@ -25,7 +27,7 @@
+ MUSASHI, HOST, RUNTIME = (os.path.join(ROOT, p) for p in ("third-party/musashi", "musashi-host", "tools/asm68k-to-c/runtime"))
+ PATCH = os.path.join(ROOT, "thoughts/spot/patches/ting-fx-asm-core-2026-12-27.patch")
+ BASE, TABLES, RAM, RATE = 0x10000, 0x200000, 0x800000, 28604
+-TANK = [("Delay", 1), ("Reverb", 2), ("Filter", 3)]
++TANK = [("Delay", 1), ("Reverb", 2), ("Filter", 3), ("Distortion low pass", 4)]
+ KINDS = [("Distortion (bend)", 3), ("Chorus", 4), ("Compressor", 6), ("Output compressor", 0), ("Phaser", 7)]
+ 
+ 
+@@ -44,7 +46,7 @@
+     if o.tank: pass
+     elif "UR_FX_ASM" in source: open(os.path.join(work, "ur_fx.c"), "w").write(source)
+     else: run("patch", "-s", "-o", os.path.join(work, "ur_fx.c"), os.path.join(CORE, "ur_fx.c"), PATCH)
+-    for name in loops: run("vasmm68k_mot", "-quiet", "-m68060", "-Felf", *(["-DMUTANT=%d" % o.mutant] if o.mutant else []), "-o", os.path.join(work, name + ".o"), os.path.join(HERE, name + ".s"))
++    for name in loops: run("vasmm68k_mot", "-quiet", "-m68060", "-Felf", *(["-DRMUTANT=%d" % (o.mutant - 3)] if o.mutant > 3 else ["-DMUTANT=%d" % o.mutant] if o.mutant else []), "-o", os.path.join(work, name + ".o"), os.path.join(HERE, name + ".s"))
+     flags = ["-std=gnu99", "-O2", "-m68060", "-msoft-float", "-fomit-frame-pointer", "-ffreestanding", "-fno-delete-null-pointer-checks",
+              "-fno-tree-loop-distribute-patterns", "-Wall", "-Wextra", "-Wno-array-bounds", "-Wno-unused-function", "-I" + work, "-I" + HERE, "-I" + CORE, "-c", os.path.join(HERE, check)]
+     names = lambda x: ["-Dur_%s=%s_%s" % (n, x, n) for n in (["voice_" + m for m in "effects presets init preset chain set get target lfo handle shake sample trigger render".split()]
