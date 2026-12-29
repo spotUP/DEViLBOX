@@ -25,6 +25,8 @@ const PHONE_LIST_FRAME = [
   '[&_[data-instrument-list-header]_button]:min-h-[36px]',
   '[&_.instrument-list-item]:!py-0',
   '[&_.instrument-action-buttons_button]:min-h-[44px] [&_.instrument-action-buttons_button]:min-w-[36px] [&_.instrument-action-buttons_button]:justify-center',
+  // The row's Edit button is a full 44 px wide; the menu button beside it keeps its 36.
+  '[&_[data-instrument-edit]]:!min-w-[44px]',
   '[&_[data-instrument-list]]:overscroll-contain',
   '[@media(max-height:500px)]:[&_[data-instrument-list-footer]]:hidden',
 ].join(' ');

@@ -57,6 +57,7 @@ it('each row has its own Edit button, 44 px, with the instrument in its name; it
   const pencil = screen.getByLabelText('Edit Lead line');
   expect(pencil.className).toMatch(/min-w-\[44px\]/);
   expect(pencil.className).toMatch(/min-h-\[44px\]/);
+  expect(document.querySelector('[data-phone-instrument-list]')!.className, 'the sheet does not narrow it').toMatch(/\[&_\[data-instrument-edit\]\]:!min-w-\[44px\]/);
   fireEvent.click(pencil);
   expect(useInstrumentStore.getState().currentInstrumentId).toBe(2);
   expect(edit).toHaveBeenCalledTimes(1);
