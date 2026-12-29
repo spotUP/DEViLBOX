@@ -18,13 +18,14 @@ enum { LFO_SINE, LFO_TRIANGLE, LFO_SAW, LFO_SQUARE };
 /* KNOB_X and KNOB_Y name a control by its place in HYBRID_PARAMS; Age comes after the last of them. */
 enum { K_TRANSPOSE = 2, K_DECAY = 9, K_PHASE = 22, K_UNISON_DETUNE = 24, K_PITCH_ENVELOPE = 27, K_CUTOFF = 31, K_RESONANCE = 32, K_LFO_RATE = 42, K_LFO_WIDTH = 45, K_AGE = 50 };
 
-/* shortcut: the first oscillator has no wavetables (values from 5 on), the kit gives the core none; when a sound wants one, attach it in ur_init */
+/* The first oscillator plays the wavetables of ur_waves.h with the values from FIRST_TABLE on. */
+enum { FIRST_TABLE = 5 };
 #define UR_BYTE {0, 255, 0},
 #define UR_SIGNED {-128, 127, 0},
 #define UR_PATCH_RANGES \
   {0, 255, 255}, {0, 255, 128}, UR_SIGNED UR_SIGNED \
   {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, /* the sends: the Effect Send of the group does this */ \
-  UR_BYTE UR_BYTE {0, 255, 255}, UR_BYTE {0, 7, 0}, {0, 4, 0}, {0, 255, 128}, \
+  UR_BYTE UR_BYTE {0, 255, 255}, UR_BYTE {0, 7, 0}, {0, 8, 0}, {0, 255, 128}, \
   {0, 4, 0}, UR_SIGNED UR_SIGNED {0, 255, 255}, UR_BYTE \
   {0, 2, 0}, {0, 255, 255}, UR_BYTE UR_SIGNED UR_BYTE UR_BYTE {0, 255, 255}, UR_BYTE UR_BYTE UR_BYTE \
   UR_BYTE {0, 3, 0}, UR_BYTE UR_BYTE UR_BYTE UR_SIGNED UR_BYTE \

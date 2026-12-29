@@ -212,9 +212,9 @@ describe('Up Rough Ting panel', () => {
     routeParameterToEngine('upRoughTing.synth.cutoff', 0);
     await waitFor(() => expect(stored().synth?.[2]?.cutoff).toBe(0));
     // a control without use stays as it is
-    routeParameterToEngine('upRoughTing.synth.wavePosition', 1);
+    routeParameterToEngine('upRoughTing.synth.sendReverb', 1);
     await new Promise((done) => setTimeout(done, 50));
-    expect(stored().synth?.[2]?.wavePosition).toBeUndefined();
+    expect(stored().synth?.[2]?.sendReverb).toBeUndefined();
 
     // a sample from the same list makes it a sample pad again
     press('Sound');

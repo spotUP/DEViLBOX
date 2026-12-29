@@ -28,12 +28,13 @@ import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
   TING_KEY_COLOR, TING_PALE, TING_CASE_SHADOW, TING_DIM, TING_MATERIALS, TING_WELL, clamp01, grip, print, tingSilent, wrap,
 } from './tingParts';
+import { hybridWaveAt } from '@components/instruments/curves/amigaHybridCurves';
 import { tingPlots, tingTrim } from '@components/instruments/curves/upRoughTingCurves';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
 import {
   TING_GROUP_PADS, TING_KEY_NAMES, TING_KEY_PLACES, TING_KEYS_RANGES, TING_SCALES, tingKeys, tingRange, tingScaleNote, tingEffectOn, tingSoundOf, tingValue, withOnlyTingEffect, withTingBounce, withTingChop, withTingEffect, withTingKeys, withTingValue,
 } from '@/engine/upRoughTing/upRoughTingKit';
-import { TING_SYNTH_CONTROLS, TING_SYNTH_GROUPS, TING_SYNTH_NAMES, tingSynthControl, tingSynthKnob } from '@/engine/upRoughTing/upRoughTingSynths';
+import { TING_SYNTH_CONTROLS, TING_SYNTH_GROUPS, TING_SYNTH_NAMES, tingSynthControl, tingSynthKnob, tingWavetable } from '@/engine/upRoughTing/upRoughTingSynths';
 
 /** The window width from which the panel shows the desktop view when the user never chose. */
 export const TING_DESKTOP_FROM = 1150;
@@ -531,7 +532,8 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
     const rows = Math.ceil(at / columns);
     const gw = (width - 516 - 14) / 3 - 10, gx = (n: number) => 510 + n * (gw + 10);
     const wave = d.get(patch('oscillator1Wave')), cutoff = norm('cutoff'), resonance = norm('resonance');
-    const shape = (t: number): number => (wave === 0 ? 1 - 2 * t : wave === 1 ? (t < 0.5 ? 1 : -1) : wave === 2 ? 1 - 4 * Math.abs(t - 0.5) : Math.sin(t * Math.PI * 2));
+    const table = tingWavetable(wave), cycle = table && hybridWaveAt(table, d.get(patch('wavePosition')));
+    const shape = (t: number): number => (cycle ? cycle[Math.floor(t * cycle.length)] : wave === 0 ? 1 - 2 * t : wave === 1 ? (t < 0.5 ? 1 : -1) : wave === 2 ? 1 - 4 * Math.abs(t - 0.5) : Math.sin(t * Math.PI * 2));
     const wavePath = Array.from({ length: 81 }, (_, i) => `${i ? 'L' : 'M'}${gx(0) + 6 + (i / 80) * (gw - 12)} ${86 - shape((i / 40) % 1) * 26}`).join('');
     const fx = gx(1) + 6 + cutoff * (gw - 12), fy = 76 - resonance * 34;
     const adsr = env(gx(2), 28, gw, 94, norm('attack'), norm('decay'), norm('sustain'), norm('release'));

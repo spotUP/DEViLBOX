@@ -4,7 +4,7 @@
  *
  * The two tables below repeat up-rough-ting/core/ur_synths.h; upRoughTingSynthsHeader.test.ts holds them to it.
  */
-import { HYBRID_PARAMS } from '../amigahybrid/amigaHybridParams';
+import { HYBRID_FIRST_WAVETABLE, HYBRID_PARAMS, HYBRID_WAVE_GENERATORS, type HybridWavetable } from '../amigahybrid/amigaHybridParams';
 import { UP_ROUGH_TING_BLOCKS, UP_ROUGH_TING_PARAMS, type UpRoughTingConfig, type UpRoughTingParam } from './upRoughTingParams';
 
 /** Presets 1 to 12, in the order of ur_synth_starts. 11 and 12 are the plain voice, for sounds of your own. */
@@ -15,7 +15,7 @@ export const TING_SYNTH_NAMES: readonly string[] = [
 /** [low, high, start] of the 48 patch bytes: UR_PATCH_RANGES of up-rough-ting/core/ur_synths.h. */
 export const TING_SYNTH_RANGES: readonly (readonly [number, number, number])[] = [
   [0, 255, 255], [0, 255, 128], [-128, 127, 0], [-128, 127, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0],
-  [0, 255, 0], [0, 255, 0], [0, 255, 255], [0, 255, 0], [0, 7, 0], [0, 4, 0], [0, 255, 128], [0, 4, 0],
+  [0, 255, 0], [0, 255, 0], [0, 255, 255], [0, 255, 0], [0, 7, 0], [0, 8, 0], [0, 255, 128], [0, 4, 0],
   [-128, 127, 0], [-128, 127, 0], [0, 255, 255], [0, 255, 0], [0, 2, 0], [0, 255, 255], [0, 255, 0], [-128, 127, 0],
   [0, 255, 0], [0, 255, 0], [0, 255, 255], [0, 255, 0], [0, 255, 0], [0, 255, 0], [0, 255, 0], [0, 3, 0],
   [0, 255, 0], [0, 255, 0], [0, 255, 0], [-128, 127, 0], [0, 255, 0], [1, 7, 1], [0, 100, 0], [0, 255, 0],
@@ -45,10 +45,8 @@ export const TING_SYNTH_GROUPS: Record<string, string> = {
 /** UR_PATCH of ur_core.h: the six controls of the table (Age, pressure, Knob X, Knob Y) come after the patch bytes. */
 const PATCH_BYTES = 48;
 const NO_SEND = 'the Effect Send of the group sends a synth pad to the effects';
-const NO_WAVETABLE = 'a synth pad has no wavetables';
 const UNUSED: Record<string, string> = {
   sendDelay1: NO_SEND, sendDelay2: NO_SEND, sendReverb: NO_SEND, sendChorus: NO_SEND,
-  wavePosition: NO_WAVETABLE, wavePositionEnvelope: NO_WAVETABLE, wavePositionLfo: NO_WAVETABLE,
 };
 
 export interface TingSynthControl extends UpRoughTingParam {
@@ -61,11 +59,20 @@ export interface TingSynthControl extends UpRoughTingParam {
   unused?: string;
 }
 
+/** Oscillator 1 by name: its waves, then the wavetables of up-rough-ting/core/ur_waves.h. Position and its two amounts move only a wavetable. */
+const waveOptions = (options: readonly string[]): readonly string[] => [...options.slice(0, HYBRID_FIRST_WAVETABLE), ...HYBRID_WAVE_GENERATORS.map((g) => g.label)];
+/** The wavetable a value of Oscillator 1 Wave plays, undefined = one of the plain waves. */
+const tables = new Map<number, HybridWavetable>();
+export function tingWavetable(wave: number): HybridWavetable | undefined {
+  const made = HYBRID_WAVE_GENERATORS[wave - HYBRID_FIRST_WAVETABLE];
+  if (made && !tables.has(wave)) tables.set(wave, made.make());
+  return tables.get(wave);
+}
 const patch: TingSynthControl[] = HYBRID_PARAMS[1].map((p) => {
   const [min, max, def] = p.bit === undefined ? TING_SYNTH_RANGES[p.offset] : [0, 1, 0];
   return {
     key: p.key, label: p.label, min, max, def, unit: String(p.unit), id: p.offset, group: p.group,
-    ...(p.options && { options: p.options.slice(0, max - min + 1) }), ...(p.bit !== undefined && { bit: p.bit }), ...(UNUSED[p.key] && { unused: UNUSED[p.key] }),
+    ...(p.options && { options: (p.key === 'oscillator1Wave' ? waveOptions(p.options) : p.options).slice(0, max - min + 1) }), ...(p.bit !== undefined && { bit: p.bit }), ...(UNUSED[p.key] && { unused: UNUSED[p.key] }),
   };
 });
 const extra: TingSynthControl[] = UP_ROUGH_TING_PARAMS.synth.map((p, i) => ({ ...p, id: PATCH_BYTES + i, group: 'pad', ...(UNUSED[p.key] && { unused: UNUSED[p.key] }) }));

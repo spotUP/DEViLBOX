@@ -138,8 +138,11 @@ repository or on the site.
 - Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
 - A pad whose Source is Synth plays the subtractive voice of the Amiga Hybrid with one of 12 presets, ten of them our own sounds
   (`core/ur_synths.h`), two plain ones. It goes through the same voices, groups, send, mute groups and punches as a sample. The key
-  ends it, also as One-shot; as Loop it sounds until the next press. A preset is shared by all pads that play it. Not there yet:
-  wavetables, and glide between legato keys.
+  ends it, also as One-shot; as Loop it sounds until the next press. A preset is shared by all pads that play it.
+- Oscillator 1 of a preset has four wavetables after its five waves: the starter wavetables of the Hybrid (`core/ur_waves.h`, written by
+  `tools/up-rough-ting-waves.ts`). `ur_set` makes them when the first preset asks for one, all four at once, before it returns: 142
+  million counted 68020 cycles, some 65 ms natively here, not timed on a 68060; 265 KB behind the kit in its own memory. A kit
+  that plays none pays nothing. Without the memory the preset plays a saw. A wavetable of the user's own cannot be loaded yet.
 - The kit plays 54 of its 61 controls, and the presets: pad Source, Synth Preset, Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
   Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send, Low Pass, High Pass, Modulation, Time; master Volume, Tempo, Layer Out, Effect Solo, the output compressor (Master Drive, Master Speed), the sidechain (Duck Source, Targets, Length, Shape), Effect with the two knobs
   of each of its seven kinds (Delay, Reverb, Distortion, Chorus, Filter, Compressor, Phaser). It keeps the others and does
