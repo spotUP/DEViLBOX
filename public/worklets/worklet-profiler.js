@@ -17,6 +17,16 @@
  * processor without showing in the process() total. Those are timed too, and
  * the worst single call of each kind is kept: a one-off block that drops
  * audio is invisible in a per-second average.
+ *
+ * Neither total sees the browser's own nodes (filters, gains, reverbs), so the
+ * whole graph is timed too, per quantum: from the first process() call of any
+ * processor to the return of the last. Two nodes of the profiler are always
+ * there: one feeds the destination, one hangs on it with no way out, and Chrome
+ * runs such nodes after everything the destination pulls. Work ahead of the
+ * first call falls between the last return and the next first call, together
+ * with the thread's sleep when the next quantum belongs to the device's next
+ * request. Only the page knows the request size, so the times are summed per
+ * position in the request and src/lib/audio/songLoad.ts tells work from sleep.
  */
 if (!globalThis.__dbxWorkletProfiler) {
   const names = [];
@@ -34,6 +44,24 @@ if (!globalThis.__dbxWorkletProfiler) {
     if (ms > (worst.get(key) || 0)) worst.set(key, ms);
   };
 
+  /** Three numbers per frame position in the device request: [first call to last return ms, last return to this first call ms, quanta]. */
+  let quanta = null;
+  let frame = -1; let firstMs = 0; let lastMs = 0;
+  /** Every process() call says when it began; the first of a quantum closes the quantum before. */
+  const began = (now) => {
+    if (frame === currentFrame) return;
+    // A longer pause is a sleeping computer, not work.
+    if (quanta && frame === currentFrame - 128 && now - lastMs <= 1000) {
+      const size = quanta.length / 3;
+      const slot = (currentFrame % size) * 3;
+      quanta[(frame % size) * 3] += lastMs - firstMs;
+      quanta[slot + 1] += now - lastMs;
+      quanta[slot + 2] += 1;
+    }
+    frame = currentFrame;
+    firstMs = lastMs = now;
+  };
+
   const originalRegister = globalThis.registerProcessor;
   globalThis.registerProcessor = function (name, cls) {
     const idx = names.length;
@@ -43,10 +71,12 @@ if (!globalThis.__dbxWorkletProfiler) {
     if (typeof process === 'function') {
       proto.process = function (inputs, outputs, parameters) {
         const t0 = Date.now();
+        began(t0);
         const keep = process.call(this, inputs, outputs, parameters);
+        lastMs = Date.now();
         const base = idx * SLOTS;
         if (view && base + SLOTS <= view.length) {
-          const ms = Date.now() - t0;
+          const ms = lastMs - t0;
           view[base] += ms;
           view[base + 1] += 1;
           if (ms > view[base + 2]) view[base + 2] = ms;
@@ -101,13 +131,14 @@ if (!globalThis.__dbxWorkletProfiler) {
 
   globalThis.__dbxWorkletProfiler = { names };
 
-  /** A node of this type carries the buffer in and the names out. */
+  /** The first node carries the buffers in and the names out; the second only marks the end of the quantum. */
   class DbxWorkletProfilerProcessor extends AudioWorkletProcessor {
     constructor() {
       super();
       this.port.onmessage = (e) => {
         const d = e.data || {};
         if (d.type === 'attach' && d.buffer) view = new Float64Array(d.buffer);
+        if (d.type === 'quanta') { quanta = new Float64Array(d.buffer); frame = -1; }
         if (d.type === 'names') {
           const calls = [];
           for (const [key, ms] of worst) {
@@ -119,7 +150,12 @@ if (!globalThis.__dbxWorkletProfiler) {
         }
       };
     }
-    process() { return true; }
+    process() {
+      const now = Date.now();
+      began(now);
+      lastMs = now;
+      return true;
+    }
   }
   originalRegister.call(globalThis, 'dbx-worklet-profiler', DbxWorkletProfilerProcessor);
 }

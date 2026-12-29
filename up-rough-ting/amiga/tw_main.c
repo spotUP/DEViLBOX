@@ -561,7 +561,7 @@ static const char *session(visit *v) {
     for (s = (const char *)arg[0]; s && *s; s++) if (*s >= '1' && *s <= '7') tg_key(&play, 0x50 + *s - '1'); /* as F1 to F7 */
     for (i = count((const ur_u32 *)arg[2], TG_TEST_VOICES); i; i--) tg_key(&play, 0x4E);
     for (i = count((const ur_u32 *)arg[1], TG_TEST_VOICES); i; i--) tg_key(&play, 0x4C);
-    if (arg[4]) tg_key(&play, 0x58);
+    if (arg[4] || (v->message && play.lanes)) tg_key(&play, 0x58); /* SONG, or a kit with a song opened on the Workbench: it starts by itself */
     if (arg[6]) tg_key(&play, 0x5F); /* as Help: no effect is stopped, for measuring a load over 100 % */
     anew();
     shown = w;

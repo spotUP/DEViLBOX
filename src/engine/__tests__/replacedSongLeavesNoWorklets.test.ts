@@ -10,8 +10,8 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { VoiceState } from '@engine/tone/ChannelRouting';
 
 const live = new Map<object, string>();
-/** Kept once per page on purpose: the silence detector of slotSleep.ts and the worklet profiler. */
-const ONCE_PER_PAGE = ['dbx-worklet-profiler', 'signal-presence'];
+/** Kept once per page on purpose: the silence detector of slotSleep.ts and the two nodes of the worklet profiler. */
+const ONCE_PER_PAGE = ['dbx-worklet-profiler', 'dbx-worklet-profiler', 'signal-presence'];
 
 function countWorklets(): void {
   const g = globalThis as unknown as Record<string, unknown> & { window: Record<string, unknown> };
