@@ -6,7 +6,7 @@
 import { isTd3Voice } from './td3Step';
 import { instrumentIdFromKey } from './instrumentKey';
 import { endWorklet } from '@engine/audio/endWorklet';
-import { applyMainOutputDevice } from './audio/mainOutputDevice';
+import { applyMainOutputDevice, followMainOutput, startMainOutput } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, aimWholeSongKeyboard, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
 import { isWholeSongSynth } from './wholeSongSynths';
@@ -600,8 +600,8 @@ export class ToneEngine {
     // Keep the ONE Tone wrapper: every Tone.setContext(raw) builds a new wrapper
     // with its own Destination gain on the raw destination (a leaked feeder).
     this._toneContext = Tone.getContext();
-    // Main Output picker: route the main mix to the chosen device (system default when none).
-    void applyMainOutputDevice(this._nativeContext);
+    // Main Output picker: route the main mix to the chosen device (system default when none), and follow its faults.
+    followMainOutput(this._nativeContext);
     // Register globally so WAM/WASM synths can access it without importing ToneEngine
     setDevilboxAudioContext(this._nativeContext);
     // Effect worklets stop computing silence once idle; every later module
@@ -1047,9 +1047,13 @@ export class ToneEngine {
    * Initialize audio context (must be called after user interaction)
    * Native AudioContext was already created in the constructor and passed to Tone.js.
    * This method resumes the context (which starts suspended until user gesture).
+   *
+   * It waits until the context runs, however long that takes. A Play press passes `forPlay`: it rejects
+   * when the output does not start (the user is told), so the song never starts later by itself.
    */
-  public async init(): Promise<void> {
+  public async init(options?: { forPlay?: boolean }): Promise<void> {
     const nativeCtx = this._nativeContext!;
+    if (options?.forPlay && !await startMainOutput()) throw new Error('The sound output did not start');
 
     // Resume if EITHER Tone.js or the native AudioContext is not running.
     // Tone.js can cache a stale 'running' state after the browser auto-suspends

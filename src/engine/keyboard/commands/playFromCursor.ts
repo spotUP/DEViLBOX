@@ -31,7 +31,7 @@ export function playFromCursor(): boolean {
 
   // Start playback (async)
   getToneEngine()
-    .init()
+    .init({ forPlay: true })
     .then(() => play())
     .catch((error) => {
       console.error('[playFromCursor] Failed to initialize audio engine:', error);

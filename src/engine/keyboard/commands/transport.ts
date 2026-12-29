@@ -36,7 +36,7 @@ export function playStopToggle(): boolean {
       store.play();
     } else {
       getToneEngine()
-        .init()
+        .init({ forPlay: true })
         .then(() => useTransportStore.getState().play())
         .catch((error) => {
           console.error('[playStopToggle] Failed to initialize audio engine:', error);
@@ -76,7 +76,7 @@ export function playPattern(): boolean {
   if (ctx.state === 'running') {
     store.play();
   } else {
-    getToneEngine().init()
+    getToneEngine().init({ forPlay: true })
       .then(() => useTransportStore.getState().play())
       .catch(e => console.error('[playPattern]', e));
   }
@@ -114,7 +114,7 @@ export function playSong(): boolean {
   if (ctx.state === 'running') {
     store.play();
   } else {
-    getToneEngine().init()
+    getToneEngine().init({ forPlay: true })
       .then(() => useTransportStore.getState().play())
       .catch(e => console.error('[playSong]', e));
   }

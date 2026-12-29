@@ -25,7 +25,7 @@ export function ccPlayFrom(start: CCPlayStart): void {
   useTrackerStore.getState().setCurrentPosition(start.trk[0] ?? 0, true);
   setCurrentRow(start.seq[0] ?? 0);
   getToneEngine()
-    .init()
+    .init({ forPlay: true })
     .then(() => play())
     .catch((error) => {
       console.error('[ccPlayFrom] Failed to initialize audio engine:', error);
