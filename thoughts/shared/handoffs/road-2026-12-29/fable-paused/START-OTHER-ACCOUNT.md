@@ -1,4 +1,6 @@
-# Start here: Fable session on the owner's other account
+# Work list for the phone and panel work
+
+**Since 16:00 UTC one session has everything: read `../HANDOVER-OTHER-ACCOUNT.md` first. The part "Rules between the two sessions" no longer applies; the Lemus presets are finished and in `work/next-batch`.**
 
 The owner's first account has no Fable left until 2 January 2027. This session does the phone and panel work with Fable. The first session (branch `road/todos-2026-12-29`) goes on with sound, engines, plugins, speech, and with all releases.
 
