@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { startWorklet } from '../../__tests__/workletHarness';
 import { onSongRow, songRow, type SongRow } from '../../songClock';
 import { UpRoughTingSynth, upRoughTingValues } from '../UpRoughTingSynth';
-import { tingValue } from '../upRoughTingKit';
+import { TING_LOOP_SLICES, tingValue } from '../upRoughTingKit';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { UP_ROUGH_TING_FIRST_NOTE, UP_ROUGH_TING_PARAMS, type UpRoughTingConfig } from '../upRoughTingParams';
 
@@ -177,6 +177,28 @@ describe('Up Rough Ting, loop layers and the beat', () => {
     expect(worst(hits, every(0.25, 4, 5)), 'bars: a quarter of a beat of four is half a beat of eight').toBeLessThan(LIMIT_MS);
     // the hit of 30 ms at beat 3 ends 0.4 s - 30 ms before the end, stretched from 150 to 120
     expect(worst(hits, every((0.4 - HIT) * 1.25, 2, 9)), 'reverse').toBeLessThan(LIMIT_MS);
+  }, 60000);
+
+  it('the 8 slices of a new Loop pad stay on the beat when Pitch is turned', async () => {
+    for (const pitch of [-500, 300]) {
+      const k = await rig({ pad: { 0: pad(1, 90, { slices: TING_LOOP_SLICES, pitch }) } }, [loop(90, 4, [0, 1, 2, 3])]);
+      k.start(0);
+      await k.press(0);
+      await k.until(8.6);
+      expect(worst(k.hits(), every(0, 0.5, 17)), `pitch ${pitch}`).toBeLessThan(LIMIT_MS);
+    }
+  }, 60000);
+
+  it('a slice that is over before its time brings no early hit, pitched up or in a slower song', async () => {
+    for (const [bpm, pitch] of [[120, 700], [120, 100], [140, 0]]) {
+      const k = await rig({ pad: { 0: pad(1, bpm, { slices: TING_LOOP_SLICES, pitch }) } }, [loop(bpm, 4, [0, 1, 2, 3])]);
+      k.start(0);
+      await k.press(0);
+      await k.until(8.6);
+      const hits = k.hits();
+      expect(worst(hits, every(0, 0.5, 18)), `${bpm} BPM, pitch ${pitch}`).toBeLessThan(LIMIT_MS);
+      expect(hits.length, `${bpm} BPM, pitch ${pitch}`).toBe(18); // the last one at 8.5 s
+    }
   }, 60000);
 
   it('silence in front of the first hit does not make a loop late', async () => {

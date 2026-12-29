@@ -14,7 +14,7 @@ buffers byte for byte with the same core on the Musashi host.
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --kind song --correction  14-bit through the correction table
   python3.11 tools/amiga-hybrid-disk.py --purpose ... --adf FILE.adf            a disk the app exported (plan step 12)
   python3.11 tools/amiga-hybrid-disk.py --publish public/amiga-adf              the template of the app's disk export
-  python3.11 tools/amiga-hybrid-disk.py --host-check SONG.hyb                   loader, checksum, meters and mouse on the Musashi host, no emulator
+  python3.11 tools/amiga-hybrid-disk.py --host-check SONG.hyb                   loader, checksum, meters, mouse and keys on the Musashi host, no emulator
   python3.11 tools/amiga-hybrid-disk.py --build-only OUT.adf                    with --song-only the song file alone
 
 PASS: the first 250 blocks equal, none changed while the disk copied it, the Paula pointers alternate between the two
@@ -33,7 +33,7 @@ CLI = os.path.join(ROOT, "musashi-host/tools/build/hy_cli")
 BOOT = os.path.join(ROOT, "third-party/amiga-adf/adf/adf_boot.s")
 RESULTS = os.path.join(ROOT, "test-data/amiga-hybrid-disk.json")
 BLOCK, PERIOD, BLOCKS, CLOCK = 572, 124, 250, 3546895
-MIX_BLOCK, NOTE_ON, NOTE_OFF = 8, 12, 16  # hy_core.s
+MIX_BLOCK, NOTE_ON, NOTE_OFF, MUTE = 8, 12, 16, 60  # hy_core.s
 NOTE_BLOCKS, SCALE = 15, (0, 2, 4, 5, 7, 9, 11, 12, 12, 11, 9, 7, 5, 4, 2, 0)
 IMG_BASE, CHIP_BASE = 0x100000, 0x40000
 RESULT, CAPTURE = CHIP_BASE + 0x1400, CHIP_BASE + 0x2000  # hy_disk.s
@@ -519,6 +519,54 @@ def host_check(work, path):
         assert moved[at_song:at_song + len(song)] == changed, "the mouse sets the cutoff of the acid voices and nothing else"
         cut = at_out + middle * size
         assert moved[at_out:cut] == bare[at_out:cut] and (moved[cut:sound.stop] != bare[cut:sound.stop]) == bool(acid), "the mouse is heard when it moves"
+
+    # the keys: F1 is $50, Shift $60 and $61, bit 7 = let go; F9 and F10 change the bank, Shift solos, mute wins over solo
+    reach, every = min(song[0x10], 32), (1 << min(song[0x10], 32)) - 1
+    key = lambda code: call(symbol("key_down"), 0, 0, 0, 0, 0, code)
+    solo = lambda f: (0x60, 0x4F + f, 0xCF + f, 0xE0)
+    only = lambda *tracks: 0xFFFFFFFF & ~sum(1 << t - 1 for t in tracks)
+
+    def bank_shown(m):
+        return bytes(m[symbol("t_bank"):]).split(b"\0")[0].decode().rstrip()
+
+    def label(m, t):  # colour of the number under a meter
+        at = SCREEN + 27 * 8 * 40 + struct.unpack_from(">H", m, symbol("label_at"))[0] + t * wide
+        return sum(any(m[at + p * 10240 + 40 * y] for y in range(8)) << p for p in range(3))
+
+    for codes, mask in (((0x50, 0xD0), 1), ((0x50, 0xD0, 0x50), 0), ((0x51, 0x53), 0b1010), (solo(2), only(2)), ((*solo(2), *solo(2)), 0),
+                        ((*solo(2), *solo(3)), only(2, 3)), ((*solo(2), 0x51), 0xFFFFFFFF), ((0x61, 0x60, 0xE1, 0x52), only(3)),
+                        ((0x58, 0x50), 1), ((0x45, 0x5A, 0x7F, 0xD1), 0)):
+        after, _ = run(m, *map(key, codes))
+        assert reach < 4 or struct.unpack_from(">I", after, symbol("key_mask"))[0] == mask, "keys %s" % (codes,)
+        assert reach < 4 or [label(after, t) == 6 for t in range(bars)] == [mask >> t & 1 == 1 for t in range(bars)], "the silent tracks are red"
+    for bank in range((reach + 7) // 8 + 1):  # one F10 too many stays on the last bank
+        first = min(bank, (reach - 1) // 8) * 8
+        after, _ = run(m, *[key(0x59)] * bank, key(0x50))
+        assert bank_shown(after) == "BANK %d TRACKS %d-%d" % (first // 8 + 1, first + 1, min(first + 8, reach)), bank_shown(after)
+        assert struct.unpack_from(">I", after, symbol("key_mask"))[0] == 1 << first, "F1 is the first track of the bank"
+        assert [t for t in range(bars) if label(after, t) == 1] == [t for t in range(first + 1, min(first + 8, bars))], "the numbers of the bank are bright"
+
+    # what the keys make is what the core plays with the same mask from the same block on
+    all_keys = [key(c) for bank in range((reach + 7) // 8) for c in (*range(0x50, 0x58), 0x59)]
+    for codes, mask in ([key(0x50)], 1), ([key(c) for c in solo(2)], only(2)), (all_keys, every):
+        keyed, _ = run(m, *(c for i, b in enumerate(disk_block) for c in (still, *(codes if i == middle else ()), b)))
+        want, _ = run(m, *(c for i, b in enumerate(plain) for c in (*([call(blob + MUTE, at_work, 0, 0, 0, 0, mask)] if i == middle else ()), b)))
+        assert keyed[sound] == want[sound], "the keys mute as the core does"
+    assert want[cut:sound.stop] != bare[cut:sound.stop], "all tracks muted are heard as such"
+    assert song[0x10] > 24 or not any(keyed[symbol("bars") + 6 * t + 1] for t in range(bars)), "the meters of muted tracks fall"
+
+    # the keyboard's port, moved to where the host has memory: one code, answered for a whole frame
+    port, wired = 0xA000, bytearray(m)
+    for name, at in dict(sdr=0xBFEC01, icr=0xBFED01, cra=0xBFEE01).items():
+        old, new = struct.pack(">I", at), struct.pack(">I", port + (at >> 8 & 15))
+        assert old in wired[IMG_BASE:blob], name
+        wired[IMG_BASE:blob] = wired[IMG_BASE:blob].replace(old, new)
+    f2 = ~0x51 & 0xFF
+    wired[port + 12], wired[port + 13] = (f2 << 1 | f2 >> 7) & 0xFF, 8
+    wired, _ = run(wired, still)
+    assert struct.unpack_from(">I", wired, symbol("key_mask"))[0] == 2 and wired[port + 14] == 0x40, "a key from the port, and the answer to it"
+    wired, _ = run(wired, still)
+    assert struct.unpack_from(">I", wired, symbol("key_mask"))[0] == 2 and wired[port + 14] == 0, "the answer ends a frame later"
 
     # once the mouse has moved, the song's own cutoff commands on the tracks of the acid voices are gone, and nothing else
     tracks, table = song[0x10], struct.unpack_from(">I", song, 0x2C)[0]

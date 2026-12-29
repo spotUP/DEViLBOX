@@ -4,7 +4,7 @@
  * Features:
  * - Auto-detects connected MIDI controllers
  * - Suggests mappings based on controller profile
- * - Maps both TB-303 parameters and tracker actions
+ * - Maps TB-303 parameters, the knobs of the current instrument and tracker actions
  * - MIDI Learn mode for custom mappings
  */
 
@@ -13,6 +13,7 @@ import { useMIDI } from '../../hooks/useMIDI';
 import { useInstrumentStore } from '../../stores';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { getCCMapManager, type GeneralCCMapping } from '../../midi/CCMapManager';
+import { knobsToLearn } from '../../midi/performance/parameterRouter';
 import { getMPKMiniDisplay } from '../../midi/MPKMiniDisplay';
 import {
   CONTROLLER_PROFILES,
@@ -48,7 +49,7 @@ interface MIDILearnModalProps {
 
 type MappingTarget = {
   type: 'parameter';
-  id: TB303Parameter;
+  id: string;
   label: string;
   min: number;
   max: number;
@@ -66,6 +67,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
   const { devices, isSupported, isEnabled, lastMessage, enableMIDI } = useMIDI();
   const ccManager = getCCMapManager();
   const instruments = useInstrumentStore((state) => state.instruments);
+  const currentInstrument = useInstrumentStore((state) => state.instruments.find((i) => i.id === state.currentInstrumentId));
 
   useModalClose({ isOpen, onClose });
 
@@ -205,14 +207,15 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
   const startLearning = async (target: MappingTarget) => {
     setIsLearning(true);
     setLearningTarget(target);
+    const curve = target.id in TB303_PARAMETERS && target.id.includes('cutoff') ? 'logarithmic' : 'linear';
 
     const result = await ccManager.startLearn(
-      0, // Instrument ID 0 for global TB-303
+      0, // every TB-303, or the current instrument when it has the knob
       target.id,
       target.label,
       target.type === 'parameter' ? target.min : 0,
       target.type === 'parameter' ? target.max : 127,
-      target.type === 'parameter' && target.id.includes('cutoff') ? 'logarithmic' : 'linear'
+      curve
     );
 
     if (result) {
@@ -225,7 +228,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
         parameterPath: target.id,
         min: target.type === 'parameter' ? target.min : 0,
         max: target.type === 'parameter' ? target.max : 127,
-        curve: target.type === 'parameter' && target.id.includes('cutoff') ? 'logarithmic' : 'linear',
+        curve,
         displayName: target.label,
       });
     }
@@ -334,11 +337,16 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
     (acc, [id, param]) => {
       const category = param.category;
       if (!acc[category]) acc[category] = [];
-      acc[category].push({ id: id as TB303Parameter, ...param });
+      acc[category].push({ id, ...param });
       return acc;
     },
-    {} as Record<string, Array<{ id: TB303Parameter; label: string; min: number; max: number; category: string }>>
+    {} as Record<string, Array<{ id: string; label: string; min: number; max: number; category: string }>>
   );
+  if (currentInstrument) {
+    const category = currentInstrument.name ? `Current Instrument: ${currentInstrument.name}` : 'Current Instrument';
+    const knobs = knobsToLearn(currentInstrument).filter(({ id }) => !(id in TB303_PARAMETERS));
+    if (knobs.length) parameterCategories[category] = knobs.map(({ id, name }) => ({ id, label: name, min: 0, max: 1, category }));
+  }
 
   // Group actions by category
   const actionCategories = Object.entries(TRACKER_ACTIONS).reduce(
@@ -405,7 +413,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
         <div className="flex border-b border-dark-border">
           {[
             { id: 'devices' as TabId, label: 'Devices', icon: Cable },
-            { id: 'parameters' as TabId, label: 'TB-303', icon: Sliders },
+            { id: 'parameters' as TabId, label: 'Parameters', icon: Sliders },
             { id: 'actions' as TabId, label: 'Tracker', icon: Music },
             { id: 'mappings' as TabId, label: 'Mappings', icon: Zap },
             { id: 'settings' as TabId, label: 'Settings', icon: Settings },
@@ -549,7 +557,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
             </div>
           )}
 
-          {/* Parameters Tab (TB-303) */}
+          {/* Parameters Tab (TB-303 and the current instrument) */}
           {activeTab === 'parameters' && (
             <div className="space-y-3">
               {Object.entries(parameterCategories).map(([category, params]) => (

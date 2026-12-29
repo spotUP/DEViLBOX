@@ -264,7 +264,7 @@ export function createDefaultPadFX(): EffectConfig[] {
       type: 'SpringReverb',
       enabled: true,
       wet: 35,
-      parameters: { decay: 0.75, damping: 0.3, tension: 0.45, mix: 0.45, drip: 0.7, diffusion: 0.75 },
+      parameters: { decay: 0.75, damping: 0.3, tension: 0.45, mix: 1, drip: 0.7, diffusion: 0.75 },
     },
   ] as EffectConfig[];
 }

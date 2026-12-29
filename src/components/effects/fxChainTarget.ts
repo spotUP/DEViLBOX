@@ -89,7 +89,11 @@ export function fxChainActions(target: FxChainTarget): FxChainActions {
       remove: (id) => audio().removeMasterEffect(id),
       update: (id, u) => audio().updateMasterEffect(id, u),
       reorder: (a, b) => audio().reorderMasterEffects(a, b),
-      setAll: (fx, gain) => audio().setMasterEffects(fx, gain),
+      setAll: (fx, gain) => {
+        audio().setMasterEffects(fx, gain);
+        // A preset chosen by hand is meant to be heard.
+        if (fx.some((e) => e.enabled)) audio().setMasterEffectsBypassed(false);
+      },
       read: () => audio().masterEffects,
     };
   }

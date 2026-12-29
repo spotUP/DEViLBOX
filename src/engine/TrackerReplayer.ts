@@ -65,6 +65,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
 import { useOscilloscopeStore } from '@/stores/useOscilloscopeStore';
 import { unlockIOSAudio } from '@utils/ios-audio-unlock';
+import { startMainOutput } from '@engine/audio/mainOutputDevice';
 import { shouldSeekBackToLoop } from '@/lib/tracker/playbackOrder';
 import { ft2NoteToPeriod, ft2Period2Hz, ft2GetSampleC4Rate } from './effects/FT2Tables';
 // HivelyEngine used via dynamic import
@@ -1791,7 +1792,7 @@ export class TrackerReplayer {
       }
 
       // EDx Note Delay: suppress tick-0 trigger — SynthEffectProcessor fires at tick N
-      if (hasEdNoteDelay(row)) continue;
+      if (hasEdNoteDelay(row)) { channel.keyPitch = tingRowPitch(row); continue; }
 
       // Fire the note — it sustains until the next note, note-off, or instrument switch.
       // No scheduled release. This matches tracker behavior: notes ring until explicitly stopped.
@@ -1948,7 +1949,7 @@ export class TrackerReplayer {
       ch.lastPlayedNoteName = noteName;
       ch.soundingInstrument = inst;
       const velocity = noteVolumeIsVelocity(inst.synthType) ? Math.min(1, volume / 64) : 1;
-      getToneEngine().triggerNote(inst.id, noteName, 0, time, velocity, inst, false, false, channelIndex);
+      getToneEngine().triggerNote(inst.id, noteName, 0, time, velocity, inst, false, false, channelIndex, undefined, undefined, 0, false, ch.keyPitch);
     } catch { /* ignored */ }
   }
 
@@ -3086,30 +3087,7 @@ export class TrackerReplayer {
     await unlockIOSAudio(); // Play silent MP3 + pump AudioContext for iOS
     _playLog('unlockIOSAudio');
     if (gen !== this._playGeneration) return; // stale — another play/stop happened
-    await Tone.start();
-    _playLog('Tone.start');
-    if (gen !== this._playGeneration) return;
-
-    // CRITICAL: Wait for AudioContext to actually be running
-    // Tone.start() may return before context state changes
-    // Use raw AudioContext for state check (Tone.context.state has narrower TS types)
-    const rawCtx = Tone.getContext().rawContext;
-    const getState = () => rawCtx.state as string;
-    if (getState() !== 'running') {
-      await Tone.getContext().resume();
-      if (gen !== this._playGeneration) return;
-      // Poll for running state with timeout
-      const maxWait = 2000;
-      const startTime = Date.now();
-      while (getState() !== 'running' && Date.now() - startTime < maxWait) {
-        await new Promise(resolve => setTimeout(resolve, 50));
-        if (gen !== this._playGeneration) return;
-      }
-      if (getState() !== 'running') {
-        console.error(`[TrackerReplayer] AudioContext failed to start: ${getState()}`);
-        return;
-      }
-    }
+    if (!await startMainOutput() || gen !== this._playGeneration) return;
     _playLog('AudioContext running');
 
     // Eagerly initialize the scratch buffer so it starts capturing audio from

@@ -11,7 +11,7 @@
 import { resolveColor } from '@components/ui/controlColor';
 import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
-import React, { useCallback, useEffect, useRef, memo } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, memo } from 'react';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTrackerStore, useSettingsStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
@@ -46,6 +46,25 @@ function parseColor(s: string): [number, number, number] {
   const hex = s.replace('#', '');
   if (hex.length >= 6) return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
   return [34, 197, 94]; // fallback green
+}
+
+/**
+ * The strip of the overlay the meters can reach, in CSS px of the overlay: the canvas is only that large, so each frame
+ * clears and hands the compositor the meters' band instead of the whole pattern area (a third of each frame's
+ * compositing on a machine that draws on the CPU). Null: the whole area ('fill' style reaches the top edge).
+ */
+export function vuMeterBand(
+  editRow: { top: number; bottom: number },
+  meterScale: number,
+  mirror: boolean,
+  style: string,
+): { top: number; height: number } | null {
+  if (style === 'fill') return null;
+  const reach = ((NUM_SEGMENTS - 1) * (SEGMENT_HEIGHT + SEGMENT_GAP) + SEGMENT_HEIGHT) * meterScale;
+  // Whole px, one spare each side: the segments are drawn at rounded positions, which must not move.
+  const top = Math.max(0, Math.floor(editRow.top - reach) - 1);
+  const bottom = Math.ceil(mirror ? editRow.bottom + reach : editRow.top) + 1;
+  return { top, height: Math.max(1, bottom - top) };
 }
 
 interface MeterState {
@@ -132,6 +151,15 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
   useEffect(() => { meterCentersRef.current = meterCenters; }, [meterCenters]);
   useEffect(() => { editRowBandRef.current = editRowBandProp ?? { top: 0, bottom: 0 }; }, [editRowBandProp]);
 
+  // The canvas covers the meters' band only. What sets the band is read here, so a change re-renders and moves the canvas.
+  const mirror = useSettingsStore((s) => s.vuMeterMirror);
+  const style = useSettingsStore((s) => s.vuMeterStyle);
+  const lookScale = useThemeStore((s) => vuMeterLookScale(s.getCurrentTheme().layers?.font));
+  const band = vuMeterBand(editRowBandProp ?? { top: 0, bottom: 0 }, scaleProp * lookScale, mirror, style);
+  const bandTop = band?.top ?? 0;
+  const bandTopRef = useRef(bandTop);
+  useLayoutEffect(() => { bandTopRef.current = bandTop; }, [bandTop]); // with the canvas move, before the next frame
+
   // Initialize meter states
   useEffect(() => {
     meterStates.current = Array.from({ length: numChannels }, () => ({
@@ -193,8 +221,10 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       const cw = canvas.width / dpr;
       const ch = canvas.height / dpr;
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, cw, ch);
+      // Drawn in the overlay's coordinates: the canvas starts bandTop below the overlay's top edge.
+      const bandTop = bandTopRef.current;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, -bandTop * dpr);
+      ctx.clearRect(0, bandTop, cw, ch);
 
       const nc = numChannelsRef.current;
       const base = channelIndexOffsetRef.current;
@@ -335,7 +365,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
             : 0;
           const meterX = centerX - meterW / 2 - sl + swingPos;
 
-          const activeSegments = Math.round(meter.level * NUM_SEGMENTS);
+          const activeSegments = Math.min(NUM_SEGMENTS, Math.round(meter.level * NUM_SEGMENTS)); // the band ends at the top segment
           const segStep = segH + segGap;
 
           for (let s = 0; s < activeSegments; s++) {
@@ -381,9 +411,10 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       className="vu-meters-canvas"
       style={{
         position: 'absolute',
-        inset: 0,
+        left: 0,
+        top: bandTop,
         width: '100%',
-        height: '100%',
+        height: band ? band.height : '100%',
         pointerEvents: 'none',
       }}
     />

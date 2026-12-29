@@ -1,11 +1,17 @@
 /**
  * MacroLanes - Overlay showing internal macro values (cutoff, resonance, etc.) for all channels
- * Positioned to align with channel columns in the pattern editor
+ * Positioned to align with channel columns in the pattern editor.
+ * A lane is horizontal bars, one per row, the same bars as the open automation lane (LaneBars):
+ * a row with a value is a full bar, a row without one shows the last value pale. Drag paints
+ * values, Shift + click clears a row.
  */
 
 import React, { useMemo, useCallback, useRef, useState } from 'react';
 import { useTrackerStore, useEditorStore } from '@stores';
-import type { Pattern, TrackerCell } from '@typedefs';
+import type { Pattern } from '@typedefs';
+import { cellBarData } from '@/lib/automation/laneBars';
+import { laneColor } from '@/lib/automation/laneColors';
+import { LaneBars } from './LaneEditLayer';
 import { PTK303_LANE_COMMANDS } from '@/lib/import/formats/protrekkr303EffectGlyphs';
 
 const PTK303_LANES = PTK303_LANE_COMMANDS.map(([lane]) => lane);
@@ -19,45 +25,7 @@ interface MacroLanesProps {
   rowNumWidth: number;
 }
 
-// Get color based on parameter
-// ... (rest of the helper functions)
-const getParameterColor = (parameter: string): string => {
-  const colors: Record<string, string> = {
-    cutoff: '#22c55e',    // Green
-    resonance: '#eab308', // Yellow
-    envMod: '#06b6d4',    // Cyan
-    pan: '#3b82f6',       // Blue
-  };
-  return colors[parameter] || '#22c55e';
-};
-
-const LANE_WIDTH = 14; // Slightly wider for interaction
-
-// Generate SVG path strings for a single macro parameter
-const generateMacroPaths = (
-  cells: TrackerCell[],
-  parameter: 'cutoff' | 'resonance' | 'envMod' | 'pan',
-  rowHeight: number
-): { linePath: string; points: { x: number; y: number }[] } => {
-  const pathPoints: string[] = [];
-  const points: { x: number; y: number }[] = [];
-
-  for (let row = 0; row < cells.length; row++) {
-    const value = cells[row][parameter];
-    if (value !== undefined && value !== null) {
-      // Scale 0-255 to 0-(LANE_WIDTH-2)
-      const x = (value / 255) * (LANE_WIDTH - 4) + 2;
-      const y = row * rowHeight + rowHeight / 2;
-      pathPoints.push(`${pathPoints.length === 0 ? 'M' : 'L'} ${x} ${y}`);
-      points.push({ x, y });
-    }
-  }
-
-  return {
-    linePath: pathPoints.join(' '),
-    points,
-  };
-};
+const LANE_WIDTH = 14;
 
 export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
   pattern,
@@ -100,9 +68,9 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
 
     // Calculate value from X position within the lane
     if (rowIndex >= 0 && rowIndex < pattern.length) {
-      // In a 14px lane, we use 2px padding on each side
+      // The span the bars are drawn in (laneBarRect): x 1 to LANE_WIDTH - 1.
       const laneX = e.clientX - rect.left;
-      const normalizedX = Math.max(0, Math.min(1, (laneX - 2) / (LANE_WIDTH - 4)));
+      const normalizedX = Math.max(0, Math.min(1, (laneX - 1) / (LANE_WIDTH - 2)));
       const value = Math.round(normalizedX * 255);
 
       setCell(channelIndex, rowIndex, { [parameter]: value });
@@ -176,9 +144,7 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
         if (channelWidth <= 0) return null; // hidden channel
 
         return lanes.map((param) => {
-          const { linePath, points } = generateMacroPaths(channel.rows, param, rowHeight);
-          const color = getParameterColor(param);
-          
+          const active = isDrawing && activeLane?.channelIndex === channelIndex && activeLane?.parameter === param;
           const paramIndex = lanes.indexOf(param);
           const laneLeft = colX + channelWidth - (lanes.length - paramIndex) * (LANE_WIDTH + 2) - 4;
 
@@ -187,7 +153,8 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
               key={`${channelIndex}-${param}`}
               onPointerDown={(e) => handlePointerDown(channelIndex, param, e)}
               onPointerMove={handlePointerMove}
-              className="group cursor-crosshair"
+              data-macro-lane={param}
+              className={`group cursor-crosshair ${active ? 'bg-dark-bgHover' : ''}`}
               style={{
                 touchAction: 'none',
                 position: 'absolute',
@@ -196,37 +163,12 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
                 width: LANE_WIDTH,
                 height: pattern.length * rowHeight,
                 pointerEvents: 'auto',
-                backgroundColor: isDrawing && activeLane?.channelIndex === channelIndex && activeLane?.parameter === param
-                  ? 'rgba(255,255,255,0.05)' 
-                  : 'transparent'
               }}
             >
               {/* Background track */}
               <div className="absolute inset-y-0 left-[2px] right-[2px] bg-dark-bgHover opacity-0 group-hover:opacity-100" />
               
-              <svg width={LANE_WIDTH} height={pattern.length * rowHeight}>
-                {linePath && (
-                  <path
-                    d={linePath}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth={1.5}
-                    strokeOpacity={0.6}
-                  />
-                )}
-                {points.map((pt, i) => (
-                  <rect
-                    key={i}
-                    x={pt.x - 1.5}
-                    y={pt.y - 1.5}
-                    width={3}
-                    height={3}
-                    fill={color}
-                    fillOpacity={0.9}
-                    className="shadow-glow"
-                  />
-                ))}
-              </svg>
+              <LaneBars data={cellBarData(channel.rows.map((cell) => cell[param]), 255)} rowHeight={rowHeight} color={laneColor(param)} width={LANE_WIDTH} />
             </div>
           );
         });

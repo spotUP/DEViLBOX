@@ -1,6 +1,6 @@
 /** The Alesis 3630 of lemus as an effect: the shipped wasm against its table, each control, both channels, the side chain, the lamps. */
 import { describe, it, expect } from 'vitest';
-import { A3630_PARAMS, a3630Lamps, a3630Text, a3630Value, type A3630Channel, type A3630ParamKey } from '../a3630';
+import { A3630_MACHINE_PARAMS as A3630_PARAMS, a3630Lamps, a3630Text, a3630Value, type A3630Channel, type A3630ParamKey } from '../a3630';
 import { startWorklet } from '../../__tests__/workletHarness';
 import { BLOCK, RATE, chord, expectSameTable, lemusEffectRig, peak, silence, sine, toneDb } from './lemusEffectRig';
 

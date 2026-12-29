@@ -137,7 +137,7 @@ drawer: movem.l d2-d7/a2-a6,-(sp)
         blo.s   .out
         btst    #1,297(a6)              ; AttnFlags: the C code needs a 68020
         beq.s   .out
-        tst.l   d7
+        move.l  d7,-(sp)                ; the message of the Workbench, 0 from a shell
         seq     d0
         andi.l  #1,d0
         move.l  d0,-(sp)                ; 1 = from a shell
@@ -147,7 +147,7 @@ drawer: movem.l d2-d7/a2-a6,-(sp)
         addq.l  #4,d0
         move.l  d0,-(sp)
         jsr     tw_start
-        addq.l  #8,sp
+        lea     12(sp),sp
         move.l  d0,d6
         movea.l 4.w,a6
 .out    tst.l   d7

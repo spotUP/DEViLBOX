@@ -9,7 +9,7 @@ import { EurorackKnob } from '../eurorack/EurorackKnob';
 import { RealGlass, RealLamp, type KnobLook } from '../realParts';
 import { KNOB_WHITE } from './upRoughTingKnobs';
 import { UpRoughTingVoiceFront, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
-import { KeyCap, Plate, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_INK, TING_WELL, clamp01, print, wrap } from './tingParts';
+import { KeyCap, Plate, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_CASE_SHADOW, TING_INK, TING_MATERIALS, TING_WELL, clamp01, print, wrap } from './tingParts';
 import type { UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import {
   TING_VOICE_EFFECTS, TING_VOICE_LFO_PARAMS, TING_VOICE_MOVERS, TING_VOICE_ONE, TING_VOICE_ROWS, TING_VOICE_SLOTS, TING_VOICE_VALUES,
@@ -147,8 +147,7 @@ export const UpRoughTingVoicePlates: React.FC<UpRoughTingVoicePlatesProps> = ({ 
   const chainTitle = `${config.voice?.name ? `Effect chain: ${config.voice.name}` : 'Effect chain'}${rows.length ? '' : ' (empty: the voice section is silent)'}${full ? ' (full)' : ''}`;
 
   return (
-    // shortcut: the case's shadow is spelled as in UpRoughTingDesktop.tsx, move both to one name in tingParts.tsx when that file is free
-    <div data-voice-plates className="flex flex-col gap-2 p-3.5 rounded-lg" style={{ width, background: TING_CASE, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -3px 0 rgba(0,0,0,0.14), 0 2px 6px rgba(0,0,0,0.45)' }}>
+    <div data-voice-plates className="flex flex-col gap-2 p-3.5 rounded-lg" style={{ ...TING_MATERIALS, width, background: TING_CASE, boxShadow: TING_CASE_SHADOW }}>
       <div className="flex gap-2">
         {/* the microphone lies in a dark well of the case, as the display does */}
         <div className="shrink-0 rounded flex items-center justify-center" style={{ width: WELL, background: TING_WELL, boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.6)' }}>

@@ -203,7 +203,7 @@ describe('Up Rough Ting: the controllers of a keyboard', () => {
   /** What the synth posts for these calls, given to the real worklet. */
   const posted = (act: (synth: UpRoughTingSynth) => void) => {
     const all: { type: string }[] = [];
-    act(Object.assign(Object.create(UpRoughTingSynth.prototype), { ready: true, worklet: { port: { postMessage: (m: { type: string }) => all.push(m) } } }));
+    act(Object.assign(Object.create(UpRoughTingSynth.prototype), { ready: true, punches: new Map(), worklet: { port: { postMessage: (m: { type: string }) => all.push(m) } } }));
     return all;
   };
   it.each<[string, Values, (synth: UpRoughTingSynth) => void]>([
@@ -217,6 +217,10 @@ describe('Up Rough Ting: the controllers of a keyboard', () => {
     const plain = await render(kit(pad), key), moved = await render(kit(pad), async (k, c) => { await k.send(messages[0]); await key(k, c); });
     expect(note(name, apart(plain, moved))).toBeGreaterThan(HEARD);
   }, 60000);
+  it('channel pressure is the pressure of the punch effects that are held; without it they have their own', () => {
+    const punches = posted((s) => { s.punch(2, 64); s.midiIn(0xd0, 127, 0); s.punch(2, 70); s.midiIn(0xd0, 0, 0); s.punch(2, 0); s.midiIn(0xd0, 50, 0); }).filter((m) => m.type === 'punch');
+    expect(punches).toEqual([64, 255, 255, 70, 0].map((pressure) => ({ type: 'punch', punch: 2, pressure })));
+  });
   it('another controller posts nothing', () => expect(posted((s) => { s.midiIn(0xb0, 7, 100); s.midiIn(0x90, 60, 100); })).toEqual([]));
 });
 

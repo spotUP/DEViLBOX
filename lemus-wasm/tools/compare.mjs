@@ -42,6 +42,11 @@ const chord = (t) => 0.15 * [110, 110.7, 164.8, 220.9, 277.2].reduce((v, hz, i) 
 const vu = 10 ** (-18 / 20) * Math.SQRT2;
 const pad = (t, ch) => { let v = 0; for (let h = 1; h <= 10; h++) v += (Math.sin(2 * Math.PI * (ch ? 270 : 180) * h * t) / (h * h)) * (1 + 0.5 * sine(3, t)); return 0.25 * v; };
 
+const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
+const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
+const ms20Everything = { vco1_wave: 2, vco1_pw: 4, vco2_wave: 3, vco2_level: 7, vco2_pitch: 3, portamento: 4, fm_mg: 3, fm_eg1: 2, eg1_attack: 4,
+  hpf_cutoff: 3, hpf_peak: 6, hpf_mg: 5, lpf_peak: 8, lpf_eg2: 5, mg_freq: 7 };
+
 // machine: { workload: [rate, settings, events, input signal (seconds, channel) if the bench plugs one in, side chain signal] }
 const machines = {
   proone: {
@@ -79,6 +84,19 @@ const machines = {
     'threshold-sweep': [48000, {}, moving(1500, (t) => both({ threshold: 1 - t / 4 })), (t) => 2 * vu * sine(220, t)],
     'side-chain': [48000, { ...both({ threshold: 0.3, ratio: 1 }), a_sidechain: 1 }, ['render 1125'], pad, (t) => 0.5 * drums(t)],
     'power off and on': [48000, {}, ['render 200', 'set power 0', 'render 1500', 'set power 1', 'render 500'], (t) => vu * sine(1000, t)],
+  },
+  ms20: {
+    idle: [48000, {}, ['render 1500']],
+    note: [48000, {}, ['on 60', 'render 750', 'off 60', 'render 375']],
+    bass: [48000, ms20Bass, melody([12, 12, 24, 19, 15, 12, 22, 17], 75)],
+    scream: [48000, ms20Scream, melody([7, 12, 0], 300)],
+    everything: [44100, ms20Everything, melody([0, 7, 12, 24, 19, 31, 36, 12, 5], 138)],
+    'self-oscillation': [48000, { vco1_level: 0, lpf_cutoff: 5, lpf_peak: 10 }, ['on 60', 'render 1125']],
+    'scream, Rev 2': [48000, { ...ms20Scream, filter_rev: 1 }, melody([7, 12, 0], 300)],
+    'everything, Rev 2': [44100, { ...ms20Everything, filter_rev: 1 }, melody([0, 7, 12, 24, 19, 31, 36, 12, 5], 138)],
+    'low pass at the top': [48000, { lpf_cutoff: 10, lpf_peak: 10 }, ['on 60', 'render 750']],
+    'both filters at the top': [48000, { lpf_cutoff: 10, lpf_peak: 10, hpf_cutoff: 10, hpf_peak: 10 }, ['on 60', 'render 750']],
+    'cables, signal processor': [48000, { in_esp: 20, esp_level: 8, in_trig: 17, in_sh: 7, in_sh_clock: 2, in_total_ext: 9, fm_mg: 3, in_vco_cv: 15 }, ['render 1125'], guitar(1)],
   },
 };
 

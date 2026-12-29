@@ -134,6 +134,8 @@ interface UIStore {
   showPatterns: boolean;
   editorFullscreen: boolean;
   showAutomationLanes: boolean;
+  /** Amiga Hybrid: the knob column shows its S and Z codes for exact typing; off (the default) = one bar column per knob. */
+  showKnobCodes: boolean;
   showMacroLanes: boolean;
   showMacroSlots: boolean;
   patternEditorScrollLeft: number; // Horizontal scroll offset shared with automation lanes
@@ -256,6 +258,7 @@ interface UIStore {
   toggleEditorFullscreen: () => void;
   setEditorFullscreen: (v: boolean) => void;
   toggleAutomationLanes: () => void;
+  toggleKnobCodes: () => void;
   toggleMacroLanes: () => void;
   toggleMacroSlots: () => void;
   toggleSidebar: () => void;
@@ -384,6 +387,7 @@ export const useUIStore = create<UIStore>()(
       showPatterns: false,
       editorFullscreen: false,
       showAutomationLanes: false,
+      showKnobCodes: false,
       showMacroLanes: false,
       showMacroSlots: false,
       patternEditorScrollLeft: 0,
@@ -565,6 +569,11 @@ export const useUIStore = create<UIStore>()(
           state.editorFullscreen = v;
         });
       },
+
+      toggleKnobCodes: () =>
+        set((state) => {
+          state.showKnobCodes = !state.showKnobCodes;
+        }),
 
       toggleAutomationLanes: () =>
         set((state) => {
@@ -1040,6 +1049,8 @@ export const useUIStore = create<UIStore>()(
         // Only persist layout preferences, not transient UI state
         showPatterns: state.showPatterns,
         showAutomationLanes: state.showAutomationLanes,
+        // No version step: a stored setting without this key takes the default (bars) through `merge` below.
+        showKnobCodes: state.showKnobCodes,
         showMacroLanes: state.showMacroLanes,
         showMacroSlots: state.showMacroSlots,
         knobPanelCollapsed: state.knobPanelCollapsed,

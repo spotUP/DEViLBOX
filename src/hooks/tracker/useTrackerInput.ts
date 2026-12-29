@@ -1523,7 +1523,7 @@ export const useTrackerInput = () => {
               if (ctx.state === 'running') {
                 play();
               } else {
-                getToneEngine().init().then(() => play());
+                getToneEngine().init({ forPlay: true }).then(() => play()).catch((err) => console.error('[Play]', err));
               }
               useUIStore.getState().setStatusMessage('PLAYING');
             }
@@ -1542,7 +1542,7 @@ export const useTrackerInput = () => {
         if (ctx.state === 'running') {
           play();
         } else {
-          getToneEngine().init().then(() => play());
+          getToneEngine().init({ forPlay: true }).then(() => play()).catch((err) => console.error('[Play]', err));
         }
         useUIStore.getState().setStatusMessage('PLAYING');
         return;

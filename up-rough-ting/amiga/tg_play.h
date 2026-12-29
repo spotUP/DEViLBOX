@@ -8,13 +8,20 @@
 #define TG_BLOCK 572
 #define TG_CHANNELS 4
 #define TG_TEST_VOICES 12
+#define TG_LANES 128
 
 typedef struct {
   ur_kit kit;
   int effects;                  /* UR_MASTER_EFFECTS as set */
   int voices, sent;             /* test voices, and how many of them go to the effect */
   ur_u8 test[TG_TEST_VOICES];   /* the pad each one plays + 1, 0 = none */
-  int song, row, wait;          /* 1 = plays; the row that comes; blocks until then */
+  int song, row;                /* 1 = plays; the row that comes */
+  ur_u32 wait, carry;           /* samples until it comes; what the length of the rows before was rounded down */
+  int bar;                      /* 0 = the whole song, else only this bar, from the end of the one that plays */
+  const ur_u8 *lanes;           /* the song of the kit file, 0 = the built-in one */
+  int bars, lane_count;
+  ur_u8 held[TG_LANES];         /* rows until the note of a lane is let go */
+  int knob;                     /* the control that the keypad turns, see tg_knob */
   /* the overload rule, see tg_load */
   int turn[7], turns;           /* when each effect was switched on: the highest is the newest */
   int keep;                     /* 1 = the rule is off (Help) */
@@ -24,11 +31,13 @@ typedef struct {
   ur_u32 load8, before, after, calm, trial, cost[7]; /* in the host's unit of time; load8 is 8 times the smoothed time of a block */
 } tg_play;
 
-/* `file` is a kit of tools/up-rough-ting-amiga.py. 1 = ready, 0 = no such kit or not enough memory. */
+/* `file` is a kit as README.md describes it; it must stay where it is. 1 = ready, 0 = no such kit or not enough memory. */
 int tg_init(tg_play *t, ur_u8 *ram, ur_u32 base, ur_u32 end, ur_call *call, void *host, const ur_u8 *file, ur_u32 length);
 int tg_key(tg_play *t, int raw);       /* a raw key code of the Amiga, bit 7 = let go. 1 = the load is another now: measure anew */
 void tg_block(tg_play *t, ur_u8 *out); /* four Paula channels of TG_BLOCK bytes, in the order of ur_render */
 int tg_sounding(const tg_play *t);     /* voices of the 68k core that sound */
+const char *tg_knob(const tg_play *t, int *value); /* the name and value of the control that the keypad turns */
+const char *tg_knob_at(const tg_play *t, int index, int *value); /* of control `index` in the keypad's order: Tempo, Volume, then two of each effect F1 to F7 */
 
 /* The overload rule (owner, 2026-12-27: the newest effect tail stops, not a block). The host calls it after each block it has timed:
  * `took` is the time of the work, `whole` the time a block sounds, in the same unit. Never called = no rule (the byte check).

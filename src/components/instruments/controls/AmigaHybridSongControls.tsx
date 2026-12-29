@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   HYBRID_SONG_PARAMS, hybridSongMax, hybridSongPeriod, hybridSongValue, hybridSongValueText, type HybridSongGroup, type HybridSongParam,
 } from '@/engine/amigahybrid/amigaHybridParams';
-import { useAmigaHybridLoad } from '@/engine/amigahybrid/amigaHybridCost';
+import { useAmigaHybridLoad, useAmigaHybridSum } from '@/engine/amigahybrid/amigaHybridCost';
 import { getAmigaHybridWasm, type AmigaHybridWasmModule } from '@/lib/import/formats/amigaHybridWasm';
 import { readHybridSong, setHybridSongValue } from '@/lib/song/amigaHybridSongEdits';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -78,6 +78,32 @@ const ProcessorLoad: React.FC = () => {
   );
 };
 
+/** Changes when the player holds a new sum, every 256 blocks (about five seconds), so it can be read while the song plays. */
+const OutputChecksum: React.FC = () => {
+  const held = useAmigaHybridSum((s) => s.held);
+  const shown = held && held.comparable && held.block > 0;
+  const rows = [
+    ['Block', shown ? String(held.block).padStart(6, '0') : '-'],
+    ['Checksum', shown ? held.sum.toString(16).toUpperCase().padStart(8, '0') : '-'],
+  ] as const;
+  return (
+    <ParamSection title="Output Checksum">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-center justify-between">
+          <span className={PARAM_LABEL}>{label}</span>
+          <span className="font-mono text-xs text-text-primary">{value}</span>
+        </div>
+      ))}
+      <p className={`text-[10px] ${held && !held.comparable ? 'text-accent-warning' : 'text-text-muted'}`}>
+        {!held ? 'Play the song from its start to see the checksum of its sound.'
+          : !held.comparable ? 'No checksum: a track was muted, a key was played, the song was edited or it did not play from its start. Play it from the start again.'
+            : held.block === 0 ? 'The first checksum comes at block 256, about five seconds after the start.'
+              : 'Calculated over every byte of sound from the start of the song up to this block. The Amiga disk of this song shows the same checksum at the same block.'}
+      </p>
+    </ParamSection>
+  );
+};
+
 export const AmigaHybridSongControls: React.FC<{ colors: readonly string[] }> = ({ colors }) => {
   const file = useFormatStore((s) => s.amigaHybridFileData);
   const [wasm, setWasm] = useState<{ m: AmigaHybridWasmModule } | null>(null);
@@ -130,6 +156,7 @@ export const AmigaHybridSongControls: React.FC<{ colors: readonly string[] }> = 
           </ParamSection>
         ))}
         <ProcessorLoad />
+        <OutputChecksum />
       </div>
     </>
   );

@@ -14,8 +14,7 @@ afterEach(cleanup);
 beforeEach(() => useAudioStore.getState().setMasterEffects([]));
 
 function clickBrowserEffect(label: string): void {
-  // The browser takes the editor's place while an effect is added (one effects view, 2026-12-28).
-  fireEvent.click(screen.getByRole('button', { name: 'Add effect' }));
+  // Desktop: the browser is a permanent column at the right (2026-12-29); no "Add effect" press comes first.
   // Each browser row carries its own Add button (0b8bbf312); the row itself is not clickable.
   const buttons = screen.getAllByTitle(`Add ${label}`);
   fireEvent.click(buttons[buttons.length - 1]);

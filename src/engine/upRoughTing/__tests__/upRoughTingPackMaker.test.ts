@@ -31,9 +31,9 @@ function madeKit(): UpRoughTingConfig {
   kit = withTingMadeSound(kit, 14, { name: 'bass line', ...tone(110000) });
   kit = set(kit, 14, { trimStart: 1000, trimLength: TWO_BARS, playMode: 3, timeMode: 2, bars: 2 });
   kit = withTingMadeSound(kit, 30, { name: 'skank', ...tone(500, 2) });
-  kit = set(kit, 30, { playMode: 3, timeMode: 1 });
+  kit = set(kit, 30, { playMode: 3, timeMode: 1, slices: 16 });
   kit = withTingMadeSound(kit, 31, { name: 'organ', ...tone(400) });
-  kit = set(kit, 31, { playMode: 3, timeMode: 1, trimStart: 10, trimLength: 200 });
+  kit = set(kit, 31, { playMode: 3, timeMode: 1, trimStart: 10, trimLength: 200, slices: 0 });
   kit = withTingMadeSound(kit, 47, { name: 'shout', ...tone(250) });
   return set(kit, 47, { playMode: 1 });
 }
@@ -63,6 +63,9 @@ describe('a pack made in DEViLBOX', () => {
     expect([value(30, 'playMode'), value(30, 'timeMode'), value(30, 'sampleTempo')]).toEqual([3, 1, 8800]);
     expect(frames(loaded.config, 31)).toEqual(frames(kit, 31).slice(20, 420));
     expect(value(47, 'playMode')).toBe(1);
+    // a new Loop pad has 8 slices, one was turned to 16, one to none; a pad that is no loop has none in the file
+    expect([14, 30, 31, 47].map((pad) => value(pad, 'slices'))).toEqual([8, 16, 0, 0]);
+    expect(pack.sounds.map((s) => s.slices).sort()).toEqual([16, 8, undefined, undefined, undefined]);
 
     // edited again and saved again: the same pack
     const again = await openTingPack(await makeTingPack(tingKitForPack(loaded.config), 88), 'again.zip');

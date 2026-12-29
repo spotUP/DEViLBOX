@@ -452,6 +452,7 @@ export class InstrumentFactory {
         instrument = createUpRoughTing(config);
         break;
       case 'LemusProOne':
+      case 'LemusMs20':
         instrument = createLemus({ ...config, synthType: config.synthType });
         break;
 

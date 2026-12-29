@@ -15,6 +15,7 @@ import type { InstrumentConfig, ReBirth303Config, ReBirth808Config, ReBirth909Co
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import type { GTUltraConfig } from '@typedefs/instrument/exotic';
+import type { LemusSynthType } from '@engine/lemus/lemusMachines';
 import {
   DEFAULT_FURNACE, DEFAULT_DUB_SIREN, DEFAULT_SPACE_LASER, DEFAULT_V2, DEFAULT_V2_SPEECH, DEFAULT_SYNARE, DEFAULT_REBIRTH303, DEFAULT_REBIRTH808, DEFAULT_REBIRTH909,
   DEFAULT_MAME_VFX, DEFAULT_MAME_DOC, DEFAULT_SAM, DEFAULT_NARRATOR,
@@ -3405,7 +3406,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
             <OpenFirmwareView instrument={instrument}>
-              <LemusControls config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />
+              <LemusControls synthType={instrument.synthType as LemusSynthType} config={instrument.lemus ?? {}} onChange={(lemus) => handleChange({ lemus })} instrumentId={instrument.id} />
             </OpenFirmwareView>
           </Suspense>
         </div>

@@ -77,6 +77,8 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'UpRoughTing': 10,
   // Measured 2026-12-28 (proone.wasm in node, 48 kHz, C3 held 2 s): Default -18.3 dBFS RMS, peak -10.9. +1.7 puts it on Braids' -16.6.
   'LemusProOne': 1.7,
+  // Measured 2026-12-29 (ms20.wasm in node, 48 kHz, C3 held 2 s): Default -23.4 dBFS RMS, peak -15.5. +6.8 puts it on Braids' -16.6.
+  'LemusMs20': 6.8,
   'Chordism': 4,         // Estimate, not measured: phase 1a smoke run gave Init -19.4 dBFS RMS (other presets -28 to -39) against Braids' -12.6 - 4
   'Monk': 8,             // Measured (monk host test, Jerry at A3): -20.4 dBFS RMS against Braids' -12.6
   'MdaDX10': 4,          // Initial estimate

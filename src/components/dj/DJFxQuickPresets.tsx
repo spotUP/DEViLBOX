@@ -198,7 +198,6 @@ export const DJFxQuickPresets: React.FC = () => {
   const handleAddEffect = useCallback(
     (availableEffect: AvailableEffect) => {
       addMasterEffectConfig(buildEffectConfigFromAvailable(availableEffect, DYNAMICS_EFFECTS.has((availableEffect.type as AudioEffectType) || 'Distortion') ? 100 : 50));
-      useAudioStore.getState().setMasterEffectsBypassed(false);
       // activePresetName auto-recomputes from the new masterEffects chain.
       // Don't close — let user add multiple effects
     },

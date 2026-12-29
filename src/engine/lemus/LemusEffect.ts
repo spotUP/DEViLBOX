@@ -49,7 +49,7 @@ export class LemusEffect extends Tone.ToneAudioNode {
     super();
     this.name = type;
     this.machine = LEMUS_EFFECTS[type];
-    this.values = this.machine.params.map((p) => fit(p, options[p.key] ?? p.def));
+    this.values = this.machine.machine.map((p) => fit(p, p.fixed ? p.def : options[p.key] ?? p.def));
     this._wet = clamp(options.wet ?? 1, 0, 1);
     this.dryGain = new Tone.Gain(1 - this._wet);
     this.wetGain = new Tone.Gain(this._wet);
@@ -58,15 +58,15 @@ export class LemusEffect extends Tone.ToneAudioNode {
     void this.start();
   }
 
-  getParam(key: string): number | undefined { return this.values[this.machine.params.findIndex((p) => p.key === key)]; }
+  getParam(key: string): number | undefined { return this.values[this.machine.machine.findIndex((p) => p.key === key)]; }
 
-  /** Set one parameter by key; unknown keys are ignored ('wet' sets the outer dry/wet). */
+  /** Set one parameter by key; unknown keys and the machine's fixed switch are ignored ('wet' sets the outer dry/wet). */
   setParam(key: string, value: number): void {
     if (!Number.isFinite(value)) return;
     if (key === 'wet') { this.wet = value; return; }
-    const index = this.machine.params.findIndex((p) => p.key === key);
-    if (index < 0) return;
-    this.values[index] = fit(this.machine.params[index], value);
+    const index = this.machine.machine.findIndex((p) => p.key === key);
+    if (index < 0 || this.machine.machine[index].fixed) return;
+    this.values[index] = fit(this.machine.machine[index], value);
     if (this.ready) this.node?.port.postMessage({ type: 'setParam', index, value: this.values[index] });
   }
 

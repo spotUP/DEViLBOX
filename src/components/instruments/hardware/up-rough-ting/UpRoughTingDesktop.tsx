@@ -23,10 +23,10 @@ import { UpRoughTingVoicePlates } from './UpRoughTingVoicePlates';
 import { TingEffectDrawing } from './upRoughTingEffectDrawings';
 import { tingPointerPressure, useTingPunch } from './useTingPunch';
 import { isPress } from './usePressHold';
-import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat } from './useTingRepeat';
+import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat, type TingPlayPad } from './useTingRepeat';
 import {
   ChokeGlyph, KeyCap, ModeGlyph, Plate, Plot, Ring, Slider, SourceGlyph, TING_ACCENT, TING_CASE, TING_DARK, TING_GLASS, TING_GROUP_GLYPHS, TING_INK,
-  TING_KEY_COLOR, TING_PALE, TING_WELL, clamp01, grip, print, tingSilent, wrap,
+  TING_KEY_COLOR, TING_PALE, TING_CASE_SHADOW, TING_DIM, TING_MATERIALS, TING_WELL, clamp01, grip, print, tingSilent, wrap,
 } from './tingParts';
 import { tingPlots, tingTrim } from '@components/instruments/curves/upRoughTingCurves';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES, type UpRoughTingBlock, type UpRoughTingConfig, type UpRoughTingParam } from '@/engine/upRoughTing/upRoughTingParams';
@@ -74,7 +74,7 @@ export interface UpRoughTingDesktopProps {
   /** pads (0..47) pressed and let go together, at one time: the switch of a bank */
   onTapPads: (pads: number[]) => void;
   /** a pad (0..47) played as itself */
-  onPad: (pad: number, down: boolean) => void;
+  onPad: TingPlayPad;
   /** a key of the drawn keyboard (MIDI number): with Keys on it plays the Keys pad at that note */
   onNote: (midi: number, down: boolean) => void;
   onKeys: (on: boolean) => void;
@@ -181,14 +181,14 @@ const routeOf = (id: string, pad: number): string | undefined => {
 };
 
 /** A knob of the desk: the table row gives name, range and steps; the legend is printed under it. */
-const Dial: React.FC<{ id: string; cx: number; cy: number; r?: number; label?: string; look?: KnobLook; marked?: boolean; onLabel?: () => void; text?: (v: number) => string; /** a shorter travel than the range of the row */ travel?: [number, number]; /** what a screen reader calls the knob, when two knobs turn one row */ name?: string }> = ({ id, cx, cy, r = 12, label, look = KNOB_WHITE, marked, onLabel, text, travel, name }) => {
+const Dial: React.FC<{ id: string; cx: number; cy: number; r?: number; label?: string; look?: KnobLook; marked?: boolean; onLabel?: () => void; text?: (v: number) => string; /** a shorter travel than the range of the row */ travel?: [number, number]; /** what a screen reader calls the knob, when two knobs turn one row */ name?: string; /** the most letters of a legend line, where the knobs stand closer than the usual legend is wide */ fit?: number }> = ({ fit, id, cx, cy, r = 12, label, look = KNOB_WHITE, marked, onLabel, text, travel, name }) => {
   const d = useDesk();
   const p = rowOf(id);
   if (!p) return null;
   const [block, , key] = id.split('.');
   const [low, high] = d.range(id), min = Math.max(low, travel?.[0] ?? low), max = Math.min(high, travel?.[1] ?? high), span = max - min, v = d.get(id);
   const say = (value: number): string => text?.(value) ?? valueText(p, value);
-  const lines = wrap(label ?? p.label);
+  const lines = wrap(label ?? p.label, fit);
   // a control that changes nothing in the sound is shown with its reason and cannot be turned
   const unused = block === 'synth' ? tingSynthControl(key)?.unused : undefined;
   if (unused) return (
@@ -261,8 +261,8 @@ const GroupPlate: React.FC<PadsProps & { group: number; width: number; padWidth:
             className="group text-accent-primary focus:outline-none" style={{ cursor: 'pointer', touchAction: 'none' }}>
             <title>{`Pad ${label}: ${name}${loaded ? `, ${source === 1 ? `synth${tingSilent('pad.source') ? ' (no sound yet)' : ''}` : 'sample'}, plays ${modes[mode]}` : ''}. Double-click: the sound list`}</title>
             <RealKey x={x} y={y} width={pw} height={ph} color={TING_KEY_COLOR} well={TING_WELL} lamp={TING_ACCENT} lit={((sounding[group] ?? 0) >> place & 1) === 1} />
-            {print(x + 4, y + 14, label === 'Dot' ? '.' : label === 'Enter' ? 'Ent' : label, { opacity: 0.6 })}
-            {print(x + pw / 2, y + 33, name.length > pw / 5.6 ? `${name.slice(0, Math.max(3, Math.floor(pw / 5.6) - 1))}...` : name, { anchor: 'middle', opacity: loaded ? 1 : 0.45, weight: loaded ? 500 : undefined })}
+            {print(x + 4, y + 14, label === 'Dot' ? '.' : label === 'Enter' ? 'Ent' : label, { opacity: TING_DIM })}
+            {print(x + pw / 2, y + 33, name.length > pw / 5.6 ? `${name.slice(0, Math.max(3, Math.floor(pw / 5.6) - 1))}...` : name, { anchor: 'middle', opacity: loaded ? 1 : TING_DIM, weight: loaded ? 500 : undefined })}
             {loaded && <SourceGlyph x={x + 11} y={y + ph - 11} source={source} />}
             {loaded && source === 1 && tingSilent('pad.source') && <Ring x={x + 22} y={y + ph - 14} r={2.2} />}
             {loaded && <ModeGlyph x={x + pw - 12} y={y + ph - 10} mode={mode} />}
@@ -421,7 +421,7 @@ const PunchPlate: React.FC<{ width: number; onPunch?: (punch: number, pressure: 
     <Plate width={width} height={120} title="Punch effects">
       {PUNCH.map((name, i) => {
         const x = 10 + (i % 6) * (kw + 5), y = 28 + Math.floor(i / 6) * 34;
-        if (!name) return <g key={i} data-punch-empty><TingKey x={x - 2} y={y - 2} width={kw + 4} height={33} color={TING_KEY_COLOR} />{print(x + kw / 2, y + 17.5, 'Empty', { anchor: 'middle', opacity: 0.45 })}<title>Empty</title></g>;
+        if (!name) return <g key={i} data-punch-empty><TingKey x={x - 2} y={y - 2} width={kw + 4} height={33} color={TING_KEY_COLOR} />{print(x + kw / 2, y + 17.5, 'Empty', { anchor: 'middle', opacity: TING_DIM })}<title>Empty</title></g>;
         const press = (e: React.PointerEvent): void => punch.press(i, tingPointerPressure(e));
         return (
           <g key={i} data-punch={i} onPointerDown={press} onPointerMove={press} onPointerCancel={() => punch.hold(i, false)}>
@@ -596,7 +596,7 @@ const EditorPlate: React.FC<{ width: number; onSoundList: () => void; onLoad: ()
       </Plot>
       {print(10, 163, 'Time mode', { opacity: 0.7 })}
       {times.map((name, i) => <KeyCap key={name} x={10 + i * (timeKey + 5)} y={170} width={timeKey} text={name} label={`Time mode ${name}`} row="pad.timeMode" on={d.get(id('timeMode')) === i} onPress={() => d.set(id('timeMode'), i)} />)}
-      {['sampleTempo', 'bars', 'slices', 'trimStart', 'trimLength'].map((key, i) => <Dial key={key} id={id(key)} cx={4 * (timeKey + 5) + 40 + i * 50} cy={168} r={10}
+      {['sampleTempo', 'bars', 'slices', 'trimStart', 'trimLength'].map((key, i) => <Dial key={key} id={id(key)} cx={4 * (timeKey + 5) + 40 + i * 50} cy={168} r={10} fit={9}
         text={key === 'sampleTempo' ? (v) => `${(v / 100).toFixed(2)} BPM` : undefined} />)}
 
       <Plot x={gx} y={28} width={170} height={118} title="Envelope" onDrag={(x, _y, first) => {
@@ -676,8 +676,8 @@ export const UpRoughTingDesktop: React.FC<UpRoughTingDesktopProps> = ({ config, 
     <DeskContext.Provider value={desk}>
       <div ref={host} className="w-full min-w-0 overflow-x-auto">
         <svg width={0} height={0} className="absolute" aria-hidden="true"><RealDefs /></svg>
-        <div data-drawn-picture className="flex flex-col gap-2.5" style={{ width: cw, fontFamily: 'Inter, sans-serif', textTransform: 'none', '--theme-font-sans': 'Inter' } as React.CSSProperties}>
-          <div className="flex flex-col gap-2 p-3.5 rounded-lg" style={{ width: W + 28, background: TING_CASE, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -3px 0 rgba(0,0,0,0.14), 0 2px 6px rgba(0,0,0,0.45)' }}>
+        <div data-drawn-picture className="flex flex-col gap-2.5" style={{ width: cw, fontFamily: 'Inter, sans-serif', textTransform: 'none', '--theme-font-sans': 'Inter', ...TING_MATERIALS } as React.CSSProperties}>
+          <div className="flex flex-col gap-2 p-3.5 rounded-lg" style={{ width: W + 28, background: TING_CASE, boxShadow: TING_CASE_SHADOW }}>
             <div className="flex flex-wrap gap-2">
               <BrandPlate width={112} />
               <svg width={526} height={150} viewBox="0 0 526 150" className="shrink-0 block" role="status" aria-label="Display">

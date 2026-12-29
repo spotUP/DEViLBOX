@@ -393,15 +393,17 @@ export const DeckFXPads: React.FC<DeckFXPadsProps> = ({ deckId }) => {
           return (
             <button
               key={pad.id}
+              aria-pressed={active}
               onPointerDown={() => handlePadDown(pad)}
               onPointerUp={() => handlePadUp(pad)}
               onPointerLeave={() => (pad.mode === 'momentary') && handlePadUp(pad)}
-              className="relative flex flex-col items-center justify-center rounded-md select-none touch-none overflow-hidden transform-gpu will-change-transform"
+              className="relative flex flex-col items-center justify-center rounded-md select-none touch-none overflow-hidden"
               style={{
                 height: 40,
                 gridColumn: `span ${padColumnSpan(padIndex, pads.length, PAD_COLUMNS)}`,
                 transition: pressed ? 'transform 50ms' : 'transform 120ms ease-out',
-                transform: pressed ? 'scale(0.92)' : 'scale(1)',
+                // No transform at rest: a transformed pad is painted in its own space and loses the room light of the Silver night looks.
+                transform: pressed ? 'scale(0.92)' : undefined,
                 backgroundColor: look.backgroundColor,
                 color: look.color,
                 border: `1px solid ${look.borderColor}`,

@@ -10,10 +10,9 @@ interface Props {
   effect: EffectConfig;
   onApply?: (params: Record<string, number | string>) => void;
   onUpdateParameter?: (key: string, value: number | string) => void;
-  color?: string;
 }
 
-export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdateParameter, color = 'var(--color-accent)' }) => {
+export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdateParameter }) => {
   const [open, setOpen] = useState(false);
   const [showSave, setShowSave] = useState(false);
   const [saveName, setSaveName] = useState('');
@@ -93,8 +92,8 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
     <div ref={ref} className="relative inline-block">
       <Button variant="default" size="sm"
         onClick={() => setOpen(!open)}
-        className="px-2 py-0.5 text-[9px] uppercase rounded border transition-colors"
-        style={{ color, borderColor: `color-mix(in srgb, ${color} 38%, transparent)`, background: activePresetName ? `color-mix(in srgb, ${color} 13%, transparent)` : open ? `color-mix(in srgb, ${color} 8%, transparent)` : 'transparent' }}
+        aria-expanded={open}
+        className={`px-2 text-[9px] ${activePresetName || open ? 'btn-selected' : ''}`}
       >
         {activePresetName ?? 'Presets'} ▾
       </Button>

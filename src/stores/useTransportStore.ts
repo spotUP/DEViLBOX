@@ -24,6 +24,7 @@ import { useUIStore } from './useUIStore';
 import { gtUltraOwnsTransport, gtUltraPlay, gtUltraStop, gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { getFormatStoreRefOrNull } from './storeAccess';
 import { holdMasterAwake, wakeMaster } from '@engine/audio/masterIdle';
+import { onMainOutputLost, startMainOutput } from '@engine/audio/mainOutputDevice';
 import { dropHeldPlay, holdPlay } from '@/lib/startup/bootRestore';
 
 /** The format store's editor mode, late-bound (the format store imports this store). */
@@ -313,6 +314,7 @@ export const useTransportStore = create<TransportStore>()(
       // GoatTracker: its own engine plays; the TS scheduler has nothing to voice.
       if (gtUltraOwnsTransport(editorModeNow())) {
         if (await gtUltraPlay()) { set((state) => { state.isPlaying = true; state.isPaused = false; }); return; }
+        if (gen !== _playGeneration) return; // the output did not start
       }
 
       // Auto-bake any instruments that need it before starting playback
@@ -322,7 +324,7 @@ export const useTransportStore = create<TransportStore>()(
       // Dynamic import creates async delay that breaks iOS gesture chain
       // See: https://github.com/Tonejs/Tone.js/issues/164
       await unlockIOSAudio(); // Play silent MP3 + pump AudioContext for iOS
-      await Tone.start();
+      if (!await startMainOutput()) return;
 
       // If stop() was called while we were awaiting, abort — don't override
       // isPlaying=false with isPlaying=true. This race happens when play() is
@@ -381,7 +383,7 @@ export const useTransportStore = create<TransportStore>()(
       }
       const isPlaying = _get().isPlaying;
       if (gtUltraOwnsTransport(editorModeNow())) {
-        await gtUltraTogglePlay();
+        if (!await gtUltraTogglePlay()) return;
         set((state) => { state.isPlaying = !isPlaying; state.isPaused = false; });
         return;
       }
@@ -398,7 +400,7 @@ export const useTransportStore = create<TransportStore>()(
         // Dynamic import creates async delay that breaks iOS gesture chain
         // See: https://github.com/Tonejs/Tone.js/issues/164
         await unlockIOSAudio(); // Play silent MP3 + pump AudioContext for iOS
-        await Tone.start();
+        if (!await startMainOutput()) return;
         const { countInEnabled, bpm, timeSignature, metronomeVolume } = _get();
         if (countInEnabled && recordArmed() && !await countIn(gen, bpm, timeSignature[0], metronomeVolume)) return;
       }
@@ -667,3 +669,6 @@ keepAcrossHmr(import.meta.hot, useTransportStore, 'transport');
 // A playing transport keeps the master in the graph, through silent rows too
 // (engine/audio/masterIdle.ts); play() plugs it in before its first await.
 useTransportStore.subscribe((s) => holdMasterAwake('transport', s.isPlaying));
+
+// No sound output: the transport goes back to stopped, whoever pressed Play.
+onMainOutputLost(() => useTransportStore.getState().stop());

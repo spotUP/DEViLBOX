@@ -23,8 +23,10 @@ import { modulatorsOf, turnMacroParameter } from '../../stores/instrumentModulat
 import { MACRO_PREFIX, macroParameter, type MacroSource } from '../../types/instrument/modulators';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { getToneEngine } from '../../engine/ToneEngine';
+import { fcFieldUpdate, writeFCReplayerParam } from '../../engine/futurecomposer/fcReplayerParams';
+import { markInstrumentEdited } from '../../lib/song/gridBaseline';
 import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFxLaneFlush } from '../../engine/automation/MasterFxAutomationParams';
-import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
+import type { EffectConfig, FCConfig, InstrumentConfig } from '../../types/instrument';
 import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
 import { knobLane, knobLanes, panelControl, readAt, replacedAt, type KnobLane } from '../../lib/automation/layoutLanes';
@@ -424,6 +426,7 @@ function routeUpRoughTingKnob(field: string, normalized: number, instrumentId?: 
       else if (key === 'start') ting.liveWindow({ start: Math.round(normalized * 255) });
       return;
     }
+    if (field === 'master.tempo') { kit.turnTingTempo(normalized); return; }
     const pad = useUpRoughTingStore.getState().pads[id] ?? 0;
     const now = (_pendingConfigUpdates.get(id)?.upRoughTing ?? instrument.upRoughTing ?? {}) as UpRoughTingConfig;
     // `synth.<key>`: the preset of the chosen pad; a sample pad has none, and a control without use stays as it is
@@ -1478,7 +1481,8 @@ export function showLaneOnKnobs(lane: string, instrument: InstrumentConfig, valu
 /** A knob in the performer's hand: its lane stands down while it moves, and an armed recording writes the move. */
 function noteKnobMove(param: string, value: number, instrumentId?: number): void {
   for (const { lane, owner } of lanesOfKnob(param, instrumentId)) getManualOverrideManager().touch(lane, value, owner);
-  if (NOT_AN_INSTRUMENT_KNOB.test(param)) return;
+  // An Amiga Hybrid turn is recorded from the byte it stores (hybridMoves): the lane has the scale of the byte, not of the turn.
+  if (NOT_AN_INSTRUMENT_KNOB.test(param) || param.startsWith(HYBRID_LANE)) return;
   const store = useInstrumentStore.getState();
   const id = instrumentId ?? store.currentInstrumentId;
   const instrument = store.instruments.find((i) => i.id === id);
@@ -1511,6 +1515,7 @@ function namedRoute(id: string, instrument: InstrumentConfig | undefined): Param
  * shows, as the instrument volume. Undefined: the synth has no stored place for it, and only its set() can take the turn.
  */
 function routeOf(param: string, instrument: InstrumentConfig | undefined): { name: string; route: ParameterRoute } | undefined {
+  if (param.startsWith(HYBRID_LANE)) return undefined; // a byte of the patch, see routeAmigaHybridKnob
   // The WaveSabre page is the Slaughter's; on the other two synths only the knobs their own panel has are stored.
   const otherWaveSabre = param.startsWith('waveSabre.') && instrument && waveSabreVariantOf(instrument) !== 'slaughter';
   const named = namedRoute(param, instrument);
@@ -1540,6 +1545,12 @@ export function ownKnobLanes(instrument: InstrumentConfig): KnobLane[] {
   return knobLanes(instrument).filter(({ path }) => !named.has(path.join('.')));
 }
 
+/** The knobs of an instrument that MIDI Learn can give to a controller: those on its pages, and the other panel knobs with a lane. */
+export function knobsToLearn(instrument: InstrumentConfig): Array<{ id: string; name: string }> {
+  return [...getNKSParametersForSynth(knobPageOf(instrument)).filter((p) => p.isAutomatable !== false), ...ownKnobLanes(instrument)]
+    .map(({ id, name }) => ({ id, name }));
+}
+
 const inKnobRange = ({ min, max }: KnobLane, stored: number): number => Math.max(0, Math.min(1, (stored - min) / (max - min)));
 
 /** The 0-1 turn that stores `stored` through this route. */
@@ -1558,6 +1569,10 @@ export function storedPathOfLane(param: string, config: InstrumentConfig): strin
 export function knobValue(param: string, config: InstrumentConfig): number | null {
   if (param.startsWith(MACRO_PREFIX)) {
     return modulatorsOf(config).sources.find((s): s is MacroSource => s.kind === 'macro' && macroParameter(s.id) === param)?.value ?? null;
+  }
+  if (param.startsWith(HYBRID_LANE)) {
+    const def = config.amigaHybrid && hybridParam(config.amigaHybrid.kind, param.slice(HYBRID_LANE.length));
+    return def && def.bit === undefined ? hybridLaneValue(config.amigaHybrid!.params[def.offset] ?? 0, hybridKnobLimits(def)) : null;
   }
   if (isToneParameterSynth(config.synthType)) return toneParameterValue(config, param);
   const own = knobLane(config, param);
@@ -1604,6 +1619,7 @@ function hybridMoves(prev: InstrumentConfig['amigaHybrid'], next: InstrumentConf
 /** The lanes an edit of an instrument moved, with their 0-1 values: the way back from a stored config to its lanes. */
 export function knobLaneMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
   const moves = [...(prev.modulators === next.modulators ? [] : macroMoves(prev, next)), ...hybridMoves(prev.amigaHybrid, next.amigaHybrid)];
+  if (next.synthType === 'AmigaHybridSynth') return moves;
   if (isToneParameterSynth(next.synthType)) return [...moves, ...toneParameterMoves(prev, next)];
   for (const { id } of getNKSParametersForSynth(knobPageOf(next))) {
     const route = namedRoute(id, next) ?? PARAMETER_ROUTES[withoutPrefix(id)];
@@ -1845,7 +1861,14 @@ export function routeParameterToEngine(
         base.envelope = { decay: 0, sustain: 100, ...instrument.envelope, attack: 0, release: 0 };
       }
       const stored = route.valueAt?.(normalizedValue, readPath(base as InstrumentConfig, route.path)) ?? value;
-      const update = buildNestedUpdate(route.path, stored, base as unknown as Record<string, unknown>);
+      let update = buildNestedUpdate(route.path, stored, base as unknown as Record<string, unknown>);
+      if (block === 'fc') { // as the panel does (FCControls): the song plays on a replayer the store does not reach
+        const field = route.path.slice('fc.'.length) as keyof FCConfig;
+        const fc = { ...(base as InstrumentConfig).fc!, ...fcFieldUpdate(field, Number(stored)) };
+        update = { fc };
+        markInstrumentEdited();
+        writeFCReplayerParam(instrument.uadeChipRam, fc, field, Number(stored));
+      }
       scheduleConfigUpdate(instrument.id, update as Record<string, unknown>);
       let merged = { ...base, ...update } as unknown as Record<string, unknown>; // each one on top of the last, or it puts the old values back
       for (const [key, with_] of Object.entries(route.alongside?.(Number(readPath(base as InstrumentConfig, route.path) ?? 0), Number(stored)) ?? {})) {

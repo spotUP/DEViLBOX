@@ -1,8 +1,10 @@
 /**
  * EffectsEditor - the one effects view. "Applies to" at the top picks the
  * chain: the master bus, a mixer channel, a group, a send bus or an
- * instrument. Below it: the chain at the side and the chosen effect's editor
- * beside it; on a phone a full page with one effect at a time.
+ * instrument. Below it on a desktop three columns, all always there: the
+ * chain, the chosen effect's editor, and the effect browser at the right.
+ * A tablet has no room for the third: "Add effect" puts the browser in the
+ * editor's place. A phone is a full page with one effect at a time.
  *
  * Every edit is written to the owning store at once (fxChainTarget.ts), so
  * switching the target loses nothing and rebuilds nothing in the engine.
@@ -37,6 +39,7 @@ import { useBreakpoint } from '@hooks/useBreakpoint';
 import { requestChannelRouting, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
 import { AutoFxToggle } from './AutoFxToggle';
 import { MasterFxQuantizeSwitch } from './MasterFxQuantizeSwitch';
+import { MasterFxSwitch } from './MasterFxSwitch';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { EffectParameterEditor } from './EffectParameterEditor';
@@ -104,8 +107,8 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [editingEffectId, setEditingEffectId] = useState<string | null>(null);
-  /** The effect browser takes the editor's place while an effect is being added. */
-  const [adding, setAdding] = useState(false);
+  /** Tablet and phone: the effect browser takes the editor's place while an effect is being added. */
+  const [addingPressed, setAdding] = useState(false);
   const [list, setList] = useState<ListUse | null>(null);
   /** Phone: the chain, or one effect. */
   const [phoneShowsEffect, setPhoneShowsEffect] = useState(false);
@@ -137,10 +140,17 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
   const effects = useFxChainEffects(target);
   const chain = useMemo(() => fxChainActions(target), [targetKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const isMaster = target.kind === 'master';
+  // The Master FX quick switch empties the built chain (MasterEffectsChain): say so
+  // here, or the dialog shows a chain that reads as on while nothing of it is heard.
+  const masterOff = useAudioStore((s) => s.masterEffectsBypassed) && isMaster;
   const limit = fxChainLimit(target);
   const full = limit !== null && effects.length >= limit;
 
   const { isPhone, isCoarsePointer, isDesktop } = useBreakpoint();
+  /** Desktop: the browser is a column of its own, always there; a phone is never a three-column layout. */
+  const browserColumn = isDesktop && !isPhone;
+  const adding = addingPressed && !browserColumn;
+  const fullText = full ? `${label} is full. Remove an effect to add another.` : undefined;
   const touch = isCoarsePointer;
 
   const numChannels = useTrackerStore(s => s.patterns[s.currentPatternIndex]?.channels?.length ?? 16);
@@ -230,7 +240,8 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
   const neuralEffectCount = effects.filter(fx => fx.category === 'neural').length;
 
   // Picking an effect in the browser adds it to the chain and opens its
-  // editor; the chain card's remove button takes it out again.
+  // editor; the chain card's remove button takes it out again. The desktop
+  // browser column stays as it is: search text and category are its own state.
   const handleAddEffect = useCallback((availableEffect: AvailableEffect) => {
     if (limit !== null && chain.read().length >= limit) return;
     // Warn before adding 4th neural effect
@@ -399,6 +410,17 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
     </Button>
   );
 
+  const masterOffNotice = masterOff && (
+    <div role="status" data-testid="fx-master-off-notice"
+      className="shrink-0 flex items-center gap-2 px-3 py-2 bg-dark-bgTertiary border-b border-dark-border">
+      <AlertTriangle size={14} className="shrink-0 text-accent-warning" />
+      <span className="flex-1 min-w-0 text-[11px] text-text-primary">
+        Master effects are switched off. Nothing in this chain is heard, and no lamp or visualizer runs, until they are switched on.
+      </span>
+      <MasterFxSwitch onEmptyChain={() => {}} />
+    </div>
+  );
+
   const targetNotes = (
     <>
       <p className="text-[11px] text-text-muted" data-testid="fx-target-sentence">{sentence}</p>
@@ -415,7 +437,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
 
   const chainList = effects.length === 0 ? (
     <div className="p-6 text-center text-text-muted text-[11px] border border-dashed border-dark-border rounded-lg">
-      No effects on {label} yet. Add effect puts the first one here.
+      No effects on {label} yet. {browserColumn ? 'Add in the effect browser at the right puts the first one here.' : 'Add effect puts the first one here.'}
     </div>
   ) : (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -438,6 +460,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
             isolationSupported={isolationSupported}
             isolationReason={isolationReason}
             showChannelRouting={isMaster}
+            chainOff={masterOff}
             touch={touch}
             routingCollapsible
           />
@@ -462,8 +485,16 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
     </div>
   );
 
-  const addButton = (
-    <div className="shrink-0 p-2 border-t border-dark-border bg-dark-bgSecondary space-y-1">
+  const fullNote = full && limit !== null && effects.length === limit && (
+    <p className="text-[10px] text-text-muted text-center">Full: a mixer chain holds {limit} effects. Remove one to add another.</p>
+  );
+  // Desktop adds from the browser column alone (one entry point per action); only the note for a full chain stays.
+  // Elsewhere "Add effect" sits above the chain, outside its scroller: at the bottom it was off screen
+  // in a short window (owner 2026-12-29: "i didnt see it").
+  const addButton = browserColumn ? fullNote && (
+    <div className="shrink-0 p-2 border-b border-dark-border bg-dark-bgSecondary">{fullNote}</div>
+  ) : (
+    <div className="shrink-0 p-2 border-b border-dark-border bg-dark-bgSecondary space-y-1">
       <Button variant={adding ? 'default' : 'primary'} size="sm" fullWidth
         className={touch ? 'min-h-[44px]' : ''}
         disabled={full}
@@ -472,9 +503,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
       >
         <Plus size={12} /> Add effect
       </Button>
-      {full && limit !== null && effects.length === limit && (
-        <p className="text-[10px] text-text-muted text-center">Full: a mixer chain holds {limit} effects. Remove one to add another.</p>
-      )}
+      {fullNote}
     </div>
   );
 
@@ -490,6 +519,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
       onUpdateParameter={(key, value) => updateEditing((c) => ({ parameters: { ...c.parameters, [key]: value } }))}
       onUpdateParameters={(params) => updateEditing((c) => ({ parameters: { ...c.parameters, ...params } }))}
       onUpdateWet={(wet) => updateEditing(() => ({ wet }))}
+      chainOff={masterOff}
     />
   );
 
@@ -547,7 +577,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
         current={target}
         recent={recent}
         touch={touch}
-        heading={list.use === 'copy' ? `Copy ${list.what} to` : isPhone ? 'Applies to' : undefined}
+        heading={list.use === 'copy' ? `Copy ${list.what} to` : undefined}
         hideCurrent={list.use === 'copy'}
         onPick={list.use === 'copy' ? handleCopy : pickTarget}
         onClose={() => setList(null)}
@@ -564,6 +594,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
         closeOnEscape={!showSaveDialog && !list} rounded={false}
         className="fixed inset-0 border-0 overflow-hidden">
         <ModalHeader title="Effects" onClose={onClose} />
+        {masterOffNotice}
         <div className="relative flex-1 min-h-0 flex flex-col" data-testid="fx-editor-phone">
           {adding ? (
             <>
@@ -602,8 +633,8 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
               </div>
               {saveDialog}
               {chainHead}
-              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-2">{chainList}</div>
               {addButton}
+              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-2" data-testid="fx-chain-scroll">{chainList}</div>
             </>
           )}
           {listOverlay}
@@ -612,7 +643,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
     );
   }
 
-  // ── Tablet and desktop: the chain at the side, the chosen effect beside it ─
+  // ── Desktop: chain, chosen effect, effect browser. Tablet: chain and chosen effect ─
   return (
     <Modal
       isOpen={isOpen}
@@ -622,7 +653,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
       animation="scale"
       closeOnEnter={false}
       closeOnEscape={!showSaveDialog && !list}
-      className="max-w-[1400px] max-h-[90vh] rounded-xl overflow-hidden"
+      className="max-w-[1640px] max-h-[90vh] rounded-xl overflow-hidden"
     >
         <ModalHeader
           title="Effects"
@@ -636,6 +667,7 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
           {popOut}
         </ModalHeader>
 
+        {masterOffNotice}
         {saveDialog}
 
         {/* Applies to: the chain this editor shows */}
@@ -645,16 +677,20 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
           {listOverlay}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-hidden flex">
+        {/* Desktop under 2xl: the browser sits under the chain in one side column, so the chosen effect keeps the
+            width a drawn rack front needs (about 960 px for print that reads); from 2xl on it has a column of its own. */}
+        <div className={`flex-1 min-h-0 overflow-hidden grid ${browserColumn
+          ? 'grid-cols-[300px_minmax(0,1fr)] grid-rows-[minmax(0,2fr)_minmax(0,3fr)] 2xl:grid-cols-[300px_minmax(0,1fr)_260px] 2xl:grid-rows-[minmax(0,1fr)]'
+          : 'grid-cols-[300px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]'}`}>
           {/* The chain */}
-          <div className={`${isDesktop ? 'w-[360px]' : 'w-[300px]'} shrink-0 border-r border-dark-border flex flex-col min-h-0`}>
+          <div className="col-start-1 row-start-1 border-r border-dark-border flex flex-col min-h-0" data-testid="fx-chain-column">
             {chainHead}
-            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-2">{chainList}</div>
             {addButton}
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modern p-2" data-testid="fx-chain-scroll">{chainList}</div>
           </div>
 
-          {/* The chosen effect, or the browser while one is added */}
-          <div className="flex-1 min-w-0 flex flex-col min-h-0">
+          {/* The chosen effect; on a tablet the browser while one is added */}
+          <div className={`col-start-2 row-start-1 min-w-0 flex flex-col min-h-0 ${browserColumn ? 'row-span-2 2xl:row-span-1' : ''}`} data-testid="fx-effect-column">
             {adding ? (
               <EffectBrowser onSelect={handleAddEffect} />
             ) : editingEffect ? (
@@ -671,11 +707,18 @@ export const EffectsEditor: React.FC<EffectsEditorProps> = ({ isOpen, onClose, t
               <div className="flex-1 flex items-center justify-center text-text-muted">
                 <div className="text-center space-y-2">
                   <Sliders size={28} className="mx-auto opacity-30" />
-                  <p className="text-[11px]">{effects.length === 0 ? `Add effect starts the chain of ${label}.` : 'Pick an effect in the chain to edit it.'}</p>
+                  <p className="text-[11px]">{effects.length > 0 ? 'Pick an effect in the chain to edit it.' : browserColumn ? `Add in the effect browser at the right starts the chain of ${label}.` : `Add effect starts the chain of ${label}.`}</p>
                 </div>
               </div>
             )}
           </div>
+
+          {/* Desktop: the effect browser, always mounted, so its search and category outlive every add */}
+          {browserColumn && (
+            <div className="col-start-1 row-start-2 2xl:col-start-3 2xl:row-start-1 border-t border-r 2xl:border-t-0 2xl:border-r-0 2xl:border-l border-dark-border flex flex-col min-h-0" data-testid="fx-browser-column">
+              <EffectBrowser onSelect={handleAddEffect} blocked={fullText} />
+            </div>
+          )}
         </div>
     </Modal>
   );

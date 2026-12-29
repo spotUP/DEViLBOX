@@ -3011,9 +3011,11 @@ button[class*="rounded"] {
  * would smear or shift the pixels too. Card looks (pixelFont) name their own
  * cell in --ft-font-px / --ft-font-row: some fonts are drawn for 16 px.
  * The text inside [data-drawn-picture] (cover designer) is part of a picture and keeps its own fonts and sizes.
+ * The picture's own element is left alone too: a face it sets on itself was overruled here and then inherited by
+ * all its text (Up Rough Ting desktop view in the PT2 look, owner check 2026-12-29).
  */
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body,
-:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body *:not(:where([data-drawn-picture] *)) {
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body *:not(:where([data-drawn-picture], [data-drawn-picture] *)) {
   font-family: var(--theme-font-mono) !important;
   font-size: var(--ft-font-px, 8px) !important;
   line-height: var(--ft-font-row, 12px) !important;

@@ -1,0 +1,8 @@
+# TRUE-SOUND-LOAD: the load meter must show the whole sound thread
+Owner: "i switched song it says song load 6% but: The sound may break up".
+Measured with macOS `sample` on the owner's tab, song "Duty Cycle" (47 instruments, 16 channels, all with effects): thread busy 51 % stopped, 99 % and 69 % playing. Worklet profiler sees only 11 % stopped. The rest is Chrome's own nodes (about 1470 pulled each quantum), which src/lib/audio/songLoad.ts does not count.
+Goal: the number next to the FPS meter is the busy share of the whole sound thread, so it agrees with the overload warning (src/engine/audio/audioHealthMonitor.ts).
+Idea to prove or reject: the device callback renders several 128-frame quanta back to back, then the thread sleeps (baseLatency 5.33 ms = 2 quanta here). One worklet's process() start times inside one callback therefore differ by the full cost of one quantum. The clock ticks in whole ms, so average over many callbacks. Load = cost of a quantum / 2.667 ms. Handle a callback of one quantum, and a callback size that varies (measure it). Compare the result against `sample <renderer pid> 3` and /private/tmp/claude-501/s/767449106213/scratchpad/fxcost/thr.py at no less than three loads.
+If the idea fails, find another honest measure; if none exists, say so in the meter rather than show a low number.
+Keep: costliest engine in the tooltip, one store-free DOM write per second, English in full words, limits in songLoad.ts, design tokens. Label must fit the new meaning.
+Files: src/lib/audio/songLoad.ts, src/engine/audio/workletProfiler.ts and its worklet, src/components/tracker/SongLoadMeter.tsx, their tests. Regression test: a song with cheap worklets and costly native nodes must not read low.

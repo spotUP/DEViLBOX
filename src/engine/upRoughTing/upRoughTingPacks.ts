@@ -63,23 +63,40 @@ export interface TingPackSound {
   /** Beats a minute. */
   tempo?: number;
   followsTempo?: boolean;
+  /** Beat Slices: only in a pack made in DEViLBOX. */
+  slices?: number;
   loopStart?: number;
   /** The frame behind the last one of the loop. */
   loopEnd?: number;
   zones?: TingPackZone[];
 }
 
+/** A note of a project pattern. `tick`: 96 to a quarter note. `pad` 0 to 11 in its group, the file's p01 first. `key` 60 = as recorded. */
+export interface TingPackNote { tick: number; pad: number; key: number; velocity: number; length: number }
+
+/** `group` 0 to 3. `number` 1 to 99, as the scenes name it. */
+export interface TingPackPattern { group: number; number: number; bars: number; notes: TingPackNote[] }
+
 /** A project of a .pak. Pads count as in `pads`. */
 export interface TingPackProject {
   name: string;
   /** Pads whose sound is not in this pack or does not fit it. Empty pads are not counted. */
   other: number;
-  /** Pads that play a built-in synth of the box, not built yet. Not there = none. */
-  synths?: number;
+  /** Pads that play a built-in synth of the box: `synth` 1 to 10 in the order of the box, which our presets keep. `pad` as in `pads`. */
+  synths?: { pad: number; synth: number; amplitude?: number }[];
   /** The loops that start with the project. Not there when the project has no such list. */
   starts?: number[];
-  /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack. */
-  pads: { pad: number; sound: number }[];
+  /** Not there when the project has none, or in a layout that is not known: the notices say which. */
+  patterns?: TingPackPattern[];
+  /** The scenes in 4/4 that are not empty. `patterns`: the number for group a to d, 0 = none. */
+  scenes?: { number: number; patterns: number[] }[];
+  /** The selected scene, 1 to 99. */
+  scene?: number;
+  /** The numbers of the scenes in the order the song plays them. */
+  song?: number[];
+  /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack.
+   *  The rest is what the project sets on the pad itself, over the settings of the sound; trim in frames, not there = the whole sound. */
+  pads: { pad: number; sound: number; amplitude?: number; release?: number; trimStart?: number; trimLength?: number }[];
 }
 export interface TingPack {
   name: string;
@@ -94,13 +111,16 @@ export interface TingPack {
   close(): void;
 }
 
-interface UpRoughTingWasm {
+export interface UpRoughTingWasm {
   _malloc(n: number): number;
   _free(p: number): void;
   _ur_wasm_pack_open(file: number, length: number, name: number): number;
   _ur_wasm_pack_read(sound: number, out: number): number;
   _ur_wasm_pack_close(): void;
   _ur_wasm_voice_presets(): number;
+  _ur_wasm_kit_file(project: number, pcm: number): number;
+  _ur_wasm_kit_length(): number;
+  _ur_wasm_kit_notices(): number;
   UTF8ToString(at: number): string;
   HEAPU8: Uint8Array;
 }
@@ -110,7 +130,7 @@ const ONE = 10000;
 
 let loading: Promise<UpRoughTingWasm> | null = null;
 
-function getUpRoughTingWasm(): Promise<UpRoughTingWasm> {
+export function getUpRoughTingWasm(): Promise<UpRoughTingWasm> {
   loading ??= (async () => {
     const base = `${import.meta.env.BASE_URL || '/'}up-rough-ting/UpRoughTing`;
     const [js, wasmBinary] = await Promise.all([

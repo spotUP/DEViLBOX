@@ -3,6 +3,8 @@
 ;
 ; Nothing here is in the way of the sound: screen_frame runs in the vertical blank below the mixer's interrupt, only reads
 ; what the mixer has left in its voice records, and hands the mouse over as one byte (hands_on takes it before a block).
+; The keys likewise: F1 to F8 mute the tracks of the bank the screen names, with Shift they solo them, F9 and F10 go to the
+; bank before and the next. key_down makes a mask of it, play_block gives it to the core.
 ;
 ; In the meters' part of the picture the copper gives the third bitplane another meaning: a set bit hides. All bars stand there
 ; at full height, so a line of a bar that comes or goes is one or two writes to chip RAM instead of nine.
@@ -216,6 +218,11 @@ screen_song:
 ; the meters: as wide as the picture allows, 1 to 4 letters each
         moveq   #0,d5
         move.b  $10(a2),d5              ; tracks
+        moveq   #32,d0                  ; hy_mute reaches no more
+        cmp.w   d0,d5
+        bhs.s   .keys
+        move.w  d5,d0
+.keys   move.w  d0,key_tracks
         moveq   #BARS,d0
         cmp.w   d0,d5
         bls.s   .fits
@@ -247,15 +254,8 @@ screen_song:
         subq.w  #1,d0
         lsr.w   #1,d0
         add.w   d0,d1
-        lea     t_labels(pc),a1
-        moveq   #27,d2
-        moveq   #C_DIM,d3
-        move.w  d5,d4
-        subq.w  #1,d4
-.label  move.b  (a1)+,d0
-        bsr.w   draw_char
-        add.w   d6,d1
-        dbf     d4,.label
+        move.w  d1,label_at
+        bsr.w   draw_tracks
 
         lea     HIDE+BARS_TOP*8*LINE,a1 ; nothing of them shows yet
         move.w  #BARS_HIGH*LINE/4-1,d0
@@ -455,6 +455,23 @@ screen_frame:
         bsr.w   draw_cutoff
 .still
 
+; the keyboard: it waits for its data line to be held low, 85 us or more. Here
+; that is a whole frame, so a key takes two; the keyboard keeps the next ones.
+        tst.b   key_held
+        beq.s   .listen
+        clr.b   key_held
+        bclr    #6,$bfee01              ; CIA A: the line is an input again
+        bra.s   .nokey
+.listen btst    #3,$bfed01              ; a whole code has come; the read clears it
+        beq.s   .nokey
+        move.b  $bfec01,d0
+        bset    #6,$bfee01
+        st      key_held
+        not.b   d0
+        ror.b   #1,d0
+        bsr.w   key_down
+.nokey
+
 ; the clock
         subq.w  #1,clock_frames
         bne.s   .sameclock
@@ -477,10 +494,11 @@ screen_frame:
         moveq   #C_TIME,d3
         bsr.w   draw_text
         bsr.w   draw_load
+        bsr.w   draw_sum
 .sameclock
 
 ; The meters. A track's level is what the mixer worked with last: envelope x
-; volume of the instrument x volume column.
+; volume of the instrument x volume column. A muted track has none.
         movea.l hl_vars+hl_work,a2
         adda.l  #HS_VOICES,a2
         lea     bars,a3
@@ -489,6 +507,12 @@ screen_frame:
         move.w  bar_count(pc),d7
         subq.w  #1,d7
 .bar    moveq   #0,d6
+        move.w  bar_count(pc),d0
+        sub.w   d7,d0
+        subq.w  #1,d0
+        move.l  key_mask(pc),d1
+        btst    d0,d1
+        bne.s   .silent
         tst.w   HV_ON(a2)
         beq.s   .silent
         move.w  HV_AMP(a2),d6           ; 0-32767
@@ -685,6 +709,52 @@ draw_load:
         lea     t_load_digits(pc),a0
         bra.w   draw_text
 
+; Once a second: the sum of the output at the last 256th block (hy_disk.s keeps it), the same number the app shows at that
+; block. Keys and mouse change the sound, and a block that was lost ends the sum: then the line says why there is none.
+; Draws only what has changed. Uses d0-d4/a0-a1.
+draw_sum:
+        movem.l sum_held(pc),d0/d4
+        lea     t_sum_lost(pc),a0
+        tst.b   sum_lost
+        bne.s   .why
+        lea     t_sum_keys(pc),a0
+        tst.b   sum_muted
+        bne.s   .why
+        lea     t_sum_mouse(pc),a0
+        tst.b   mouse_moved
+        bne.s   .why
+        lea     t_sum_wait(pc),a0
+        tst.l   d0
+        beq.s   .why
+        cmp.l   sum_drawn(pc),d0
+        beq.s   .same
+        move.l  d0,sum_drawn
+        lea     t_out_block_end(pc),a1
+        moveq   #6-1,d1
+.digit  divul.l #10,d2:d0
+        add.b   #'0',d2
+        move.b  d2,-(a1)
+        dbf     d1,.digit
+        move.l  d4,d0
+        lea     t_out_digits(pc),a1
+        bsr.w   put_hex
+        lea     t_out(pc),a0
+        moveq   #C_TEXT,d3
+        bra.s   .draw
+.why    cmp.l   sum_drawn(pc),a0
+        beq.s   .same
+        move.l  a0,sum_drawn
+        moveq   #C_DIM,d3
+.draw   lea     SCREEN,a1               ; the line before it had another colour
+        moveq   #8*LINE/4-1,d0
+.clear  clr.l   PLANE(a1)
+        clr.l   (a1)+
+        dbf     d0,.clear
+        moveq   #1,d1
+        moveq   #0,d2
+        bra.w   draw_text
+.same   rts
+
 ; Once, when the mouse first moves, beside the mixer: takes the song's own
 ; cutoff commands out of the tracks of the acid voices. A command runs inside a
 ; block, after hands_on, and would have the filter to itself for that block.
@@ -769,6 +839,121 @@ draw_cutoff:
         bne.s   .digit
         rts
 
+; d0 raw code of a key, bit 7 = let go. A muted track stays silent when it is
+; soloed too, as in the app's mixer. Uses d0-d2.
+key_down:
+        moveq   #$7e,d1
+        and.b   d0,d1
+        cmp.b   #$60,d1                 ; $60 left Shift, $61 right
+        bne.s   .notshift
+        moveq   #1,d1
+        and.b   d0,d1
+        bset    d1,key_shift
+        tst.b   d0
+        bpl.s   .exit
+        bclr    d1,key_shift
+.exit   rts
+.notshift
+        sub.b   #$50,d0                 ; F1
+        cmp.b   #10,d0
+        bhs.s   .exit
+        ext.w   d0
+        moveq   #0,d2
+        move.b  key_bank(pc),d2
+        subq.w  #8,d0
+        bmi.s   .track
+        bne.s   .up
+        subq.w  #8,d2                   ; F9
+        bmi.s   .exit
+        bra.s   .bank
+.up     addq.w  #8,d2                   ; F10
+        cmp.w   key_tracks(pc),d2
+        bhs.s   .exit
+.bank   move.b  d2,key_bank
+        bra.s   draw_tracks
+.track  addq.w  #8,d0
+        add.w   d2,d0
+        cmp.w   key_tracks(pc),d0
+        bhs.s   .exit
+        movem.l key_muted(pc),d1-d2     ; and key_soloed
+        tst.b   key_shift
+        bne.s   .solo
+        bchg    d0,d1
+        bra.s   .set
+.solo   bchg    d0,d2
+.set    movem.l d1-d2,key_muted
+        tst.l   d2
+        beq.s   .nosolo
+        not.l   d2
+.nosolo or.l    d1,d2
+        move.l  d2,key_mask
+        st      key_new                 ; after the mask: the mixer interrupts this
+
+; The numbers under the meters, those of the bank bright and the silent ones
+; red, and the name of the bank. Keeps all registers.
+draw_tracks:
+        movem.l d0-d7/a0-a1,-(sp)
+        lea     t_labels(pc),a1
+        move.w  label_at(pc),d1
+        moveq   #27,d2
+        move.l  key_mask(pc),d5
+        moveq   #0,d6
+        moveq   #0,d7
+        move.b  key_bank(pc),d7
+.label  moveq   #' ',d0                 ; empties the letter in all three planes
+        moveq   #7,d3
+        bsr.w   draw_char
+        moveq   #C_DIM,d3
+        move.w  d6,d0
+        sub.w   d7,d0
+        cmp.w   #8,d0
+        bhs.s   .other
+        moveq   #C_TEXT,d3
+.other  btst    d6,d5
+        beq.s   .sounds
+        moveq   #C_LOGO,d3
+.sounds move.b  (a1)+,d0
+        bsr.w   draw_char
+        add.w   bar_wide(pc),d1
+        addq.w  #1,d6
+        cmp.w   bar_count(pc),d6
+        blo.s   .label
+
+        lea     t_bank_tracks(pc),a0
+        move.l  #'    ',(a0)            ; "17-24" may have stood there
+        move.b  #' ',4(a0)
+        move.w  d7,d0
+        lsr.w   #3,d0
+        add.b   #'1',d0
+        move.b  d0,t_bank_number
+        moveq   #1,d0
+        add.w   d7,d0
+        bsr.s   .number
+        move.b  #'-',(a0)+
+        moveq   #8,d0
+        add.w   d7,d0
+        cmp.w   key_tracks(pc),d0
+        bls.s   .last
+        move.w  key_tracks(pc),d0
+.last   bsr.s   .number
+        lea     t_bank(pc),a0
+        moveq   #7,d1
+        moveq   #3,d2
+        moveq   #C_TEXT,d3
+        bsr.w   draw_text
+        movem.l (sp)+,d0-d7/a0-a1
+        rts
+
+; d0.l 1-99 -> its digits at a0, a0 behind them
+.number divu.w  #10,d0
+        beq.s   .ones
+        add.b   #'0',d0
+        move.b  d0,(a0)+
+.ones   swap    d0
+        add.b   #'0',d0
+        move.b  d0,(a0)+
+        rts
+
 ; Before a block, a0 work memory: once the mouse has moved it is the cutoff of
 ; every acid voice. Goes a quarter of the way per block, so the filter glides.
 ; The song in memory changes too: a note that starts inside the block loads its
@@ -827,6 +1012,12 @@ scroll_next: dc.l 0
 song_text:   dc.l 0                     ; the scroller of a processor in time
 load_seen:   dc.l 0,0                   ; load_sum a second ago
 late_seen:   dc.l 0
+sum_drawn:   dc.l 0                     ; the block or the text on the output line
+key_muted:   dc.l 0                     ; bit n = track n
+key_soloed:  dc.l 0                     ; behind key_muted, see key_down
+key_mask:    dc.l 0                     ; what both leave silent, for hy_mute
+key_tracks:  dc.w 0                     ; that the keys reach
+label_at:    dc.w 0                     ; column of the number of track 1
 load_shown:  dc.w 0                     ; percent
 block_lines: dc.w 0                     ; raster lines a block plays
 slow_for:    dc.w 0
@@ -841,6 +1032,10 @@ mouse_works: dc.b 0                     ; the song has an acid voice
 mouse_moved: dc.b 0
 mouse_ours:  dc.b 0                     ; mouse_owns has been
 slow_shown:  dc.b 0
+key_held:    dc.b 0                     ; the line to the keyboard is held low
+key_shift:   dc.b 0                     ; bit 0 left, bit 1 right
+key_bank:    dc.b 0                     ; its first track, from 0
+key_new:     dc.b 0                     ; key_mask waits for the next block
         even
 bars:   ds.b    BARS*ba_sizeof
 
@@ -872,8 +1067,18 @@ copper_end:
 t_logo: dc.b    'DEVILBOX',0
 t_sum:  dc.b    'SONG DATA CHECKSUM '
 t_sum_digits: dc.b '00000000 CORRECT',0
+t_out:  dc.b    'OUTPUT CHECKSUM '
+t_out_digits: dc.b '00000000 BLOCK 000000'
+t_out_block_end: dc.b 0
+t_sum_wait:  dc.b 'OUTPUT CHECKSUM COMES AT BLOCK 256    ',0
+t_sum_keys:  dc.b 'OUTPUT CHECKSUM NONE: A KEY WAS USED  ',0
+t_sum_mouse: dc.b 'OUTPUT CHECKSUM NONE: MOUSE WAS MOVED ',0
+t_sum_lost:  dc.b 'OUTPUT CHECKSUM NONE: A BLOCK WAS LOST',0
 t_chip: dc.b    'PAULA',0
 t_format: dc.b  'AMIGA HYBRID',0
+t_bank: dc.b    'BANK '
+t_bank_number: dc.b '1 TRACKS '
+t_bank_tracks: dc.b '     ',0
 t_labels: dc.b  '123456789ABCDEFGHIJKLMNO'
 t_clock: dc.b   '` 00:00'
 t_clock_end: dc.b 0
@@ -888,7 +1093,8 @@ t_needs: dc.b   'THE PROCESSOR IS TOO SLOW: 100% IS ALL IT HAS, AND SOUND THAT C
         dc.b    'AND STOP OTHER HEAVY PROGRAMS.     ',0
 t_cutoff: dc.b  'CUTOFF ',0
 t_mouse: dc.b   'MOVE THE MOUSE: IT IS THE CUTOFF OF THE ACID VOICES. LEFT CLOSES THE FILTER, RIGHT OPENS IT.     '
-t_nomouse: dc.b 'EVERY SOUND IS CALCULATED BY THE PROCESSOR WHILE YOU LISTEN.     ',0
+t_nomouse: dc.b 'EVERY SOUND IS CALCULATED BY THE PROCESSOR WHILE YOU LISTEN.     '
+        dc.b    'F1 TO F8 MUTE THE TRACKS OF THE BANK, WITH SHIFT THEY SOLO THEM. F9 AND F10 CHANGE THE BANK.     ',0
 m_machine: dc.b 'THIS DISK NEEDS A 68020 PROCESSOR',0,'AND KICKSTART 2, OR BETTER.',0,0
 m_nosong: dc.b  'THERE IS NO SONG ON THIS DISK.',0,0
 m_memory: dc.b  'THERE IS NOT ENOUGH FREE MEMORY',0,'FOR THIS SONG.',0,0

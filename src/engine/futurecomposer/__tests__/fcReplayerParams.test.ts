@@ -9,7 +9,7 @@ vi.mock('@/engine/fc/FCEngine', () => ({ FCEngine: {} }));
 
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
 import { encodeFCFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
-import { serializeFCConfig } from '@/engine/fc/FCSynth';
+import { FCSynth, serializeFCConfig } from '@/engine/fc/FCSynth';
 import { fcFieldUpdate, writeFCReplayerFreqMacro } from '../fcReplayerParams';
 
 const imported = {
@@ -27,6 +27,26 @@ describe('Future Composer knob edits reach both playback paths', () => {
     const vol = new Uint8Array(serializeFCConfig(cfg), 1 + 5, 59);
     const expected = encodeFCVolEnvelope(cfg);
     expect(Array.from(vol.subarray(0, expected.length))).toEqual(Array.from(expected));
+  });
+
+  it('an envelope lane on the keyboard voice sounds from the next key, and gives the imported bytes back', () => {
+    const sendMessage = vi.fn();
+    const synth = Object.assign(Object.create(FCSynth.prototype) as object, { _playerHandle: 0, _held: {}, _config: imported, engine: { sendMessage } }) as unknown as FCSynth;
+    const uploads = () => sendMessage.mock.calls.filter(([m]) => m.type === 'loadInstrument').map(([m]) => m.buffer as ArrayBuffer);
+    synth.set('vibDepth', 7);
+    synth.set('atkVolume', 20);
+    synth.set('decVolume', 10);
+    expect(uploads()).toHaveLength(0); // the sounding note goes on
+    synth.triggerAttack(48);
+    const lanes = { ...imported, vibDepth: 7, atkVolume: 20, decVolume: 10, volMacroData: undefined };
+    expect(new Uint8Array(uploads()[0])).toEqual(new Uint8Array(serializeFCConfig(lanes)));
+    synth.set('vibDepth', 0);
+    synth.set('atkVolume', 64);
+    synth.set('decVolume', 32);
+    synth.triggerAttack(48);
+    synth.triggerAttack(48);
+    expect(uploads()).toHaveLength(2);
+    expect(new Uint8Array(uploads()[1])).toEqual(new Uint8Array(serializeFCConfig(imported)));
   });
 
   it('a header knob keeps the imported volume bytes', () => {

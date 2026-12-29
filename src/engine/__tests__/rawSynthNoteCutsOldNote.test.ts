@@ -13,6 +13,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TrackerReplayer } from '../TrackerReplayer';
+import { TING_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { flowRules } from '@/lib/tracker/flowRules';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { TrackerCell } from '@/types';
@@ -280,6 +281,13 @@ describe('a channel that changes instrument', () => {
     (r.playDelayedNote as (...a: number[]) => void).call(r, 0, B, 2, 64, 1.06);
     expect(ended(engine.triggerNoteCut)).toEqual([[1, first, 1.06]]);
     expect(played()).toHaveLength(2);
+  });
+
+  it('plays a delayed note at the key its row names', () => {
+    const { r, play } = song([{ note: A, instrument: 1, effTyp: 0xE, eff: 0xD3, effTyp2: TING_FX.key, eff2: 64 }], ['UpRoughTing', 'ChipSynth']);
+    play('fireHybridNotesForRow');
+    (r.playDelayedNote as (...a: number[]) => void).call(r, 0, A, 1, 64, 0.06);
+    expect(engine.triggerNote.mock.calls[0][13]).toBe(64);
   });
 
   it.each([['on the voice gain', true, 1], ['nowhere else', false, 0.5]])(

@@ -7,6 +7,7 @@
  * Own drawing after the maker's product photos and the line drawing in the guide; nothing traced.
  */
 import type { KnobLook } from '../realParts';
+import { TING_ACCENT, TING_ACCENT_CROWN, TING_DARK, TING_DARK_CROWN, TING_KNOB, TING_KNOB_CROWN, TING_PALE } from './tingMaterials';
 
 /** Crown width against the brim, as in the guide's drawing of the front. */
 const CROWN = 0.5;
@@ -45,8 +46,8 @@ const hatKnob = (brim: string, crown: string, mark: string): KnobLook => (radius
 };
 
 /** Volume, and every plain knob of the desktop view. */
-export const KNOB_WHITE = hatKnob('#ebe7db', '#f8f6f0', '#0f4a3d');
+export const KNOB_WHITE = hatKnob(TING_KNOB, TING_KNOB_CROWN, TING_DARK);
 /** Knob X. */
-export const KNOB_ACCENT = hatKnob('#f4511e', '#ff6a36', '#f8f6f0');
+export const KNOB_ACCENT = hatKnob(TING_ACCENT, TING_ACCENT_CROWN, TING_PALE);
 /** Knob Y. */
-export const KNOB_DARK = hatKnob('#0f4a3d', '#1b5c4d', '#f8f6f0');
+export const KNOB_DARK = hatKnob(TING_DARK, TING_DARK_CROWN, TING_PALE);

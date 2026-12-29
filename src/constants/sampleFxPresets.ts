@@ -9,10 +9,11 @@
  */
 
 import type { EffectConfig } from '@typedefs/instrument';
+import { MICROPHONE_FX_PRESETS } from './fxPresets';
 
 export interface SampleFxPreset {
   name: string;
-  category: 'Dub Classics' | 'Echo Chamber' | 'Lo-Fi Vibes' | 'Clean & Punchy' | 'Extreme FX';
+  category: 'Dub Classics' | 'Echo Chamber' | 'Lo-Fi Vibes' | 'Clean & Punchy' | 'Microphone' | 'Extreme FX';
   effects: EffectConfig[];
 }
 
@@ -26,7 +27,7 @@ const DUB_PLATE_SPECIAL: SampleFxPreset = {
   effects: [
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 3, mid: -2, high: -1.5 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 40, parameters: { drive: 35, frequency: 1600 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.35, tension: 0.45, mix: 0.35, drip: 0.6, diffusion: 0.7 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.35, tension: 0.45, mix: 1, drip: 0.6, diffusion: 0.7 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 35, parameters: { mode: 4, rate: 300, intensity: 0.25, echoVolume: 0.4, reverbVolume: 0.15, bpmSync: 1, syncDivision: '1/4' } },
   ],
 };
@@ -37,7 +38,7 @@ const KING_TUBBYS: SampleFxPreset = {
   effects: [
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4, mid: -3, high: -2 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 50, parameters: { drive: 45, frequency: 1200 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.3, tension: 0.4, mix: 0.45, drip: 0.65, diffusion: 0.8 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.3, tension: 0.4, mix: 1, drip: 0.65, diffusion: 0.8 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 45, parameters: { mode: 4, rate: 350, intensity: 0.3, echoVolume: 0.45, reverbVolume: 0.25, bpmSync: 1, syncDivision: '1/4' } },
   ],
 };
@@ -48,7 +49,7 @@ const SCIENTIST_DUB: SampleFxPreset = {
   effects: [
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 3.5, mid: -1.5, high: -1 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 35, parameters: { drive: 30, frequency: 2000 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.65, damping: 0.25, tension: 0.5, mix: 0.4, drip: 0.55, diffusion: 0.75 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.65, damping: 0.25, tension: 0.5, mix: 1, drip: 0.55, diffusion: 0.75 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 40, parameters: { mode: 3, rate: 250, intensity: 0.25, echoVolume: 0.4, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/8' } },
     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -10, ratio: 6, attack: 0.003, release: 0.05 } },
   ],
@@ -60,7 +61,7 @@ const LEE_PERRY_BLACK_ARK: SampleFxPreset = {
   effects: [
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 5, mid: -4, high: -3 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 60, parameters: { drive: 55, frequency: 1000 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 45, parameters: { decay: 0.8, damping: 0.2, tension: 0.35, mix: 0.5, drip: 0.7, diffusion: 0.85 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 45, parameters: { decay: 0.8, damping: 0.2, tension: 0.35, mix: 1, drip: 0.7, diffusion: 0.85 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 50, parameters: { mode: 4, rate: 400, intensity: 0.3, echoVolume: 0.45, reverbVolume: 0.3, bpmSync: 1, syncDivision: '1/4' } },
   ],
 };
@@ -71,7 +72,7 @@ const REGGAE_SOUNDSYSTEM: SampleFxPreset = {
   effects: [
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4, mid: -2, high: -2 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 45, parameters: { drive: 40, frequency: 1400 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.4, tension: 0.5, mix: 0.35, drip: 0.55, diffusion: 0.7 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.55, damping: 0.4, tension: 0.5, mix: 1, drip: 0.55, diffusion: 0.7 } },
     // intensity 0.45 at rate 300ms → ~2s tail (tail stays below -40 dB within ~2s).
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 35, parameters: { mode: 4, rate: 300, intensity: 0.45, echoVolume: 0.45, reverbVolume: 0.15, bpmSync: 1, syncDivision: '1/4' } },
   ],
@@ -87,7 +88,7 @@ const TAPE_ECHO_DUB: SampleFxPreset = {
   effects: [
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 45, parameters: { drive: 40, frequency: 1400 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 55, parameters: { mode: 4, rate: 280, intensity: 0.3, echoVolume: 0.45, reverbVolume: 0.1, bpmSync: 1, syncDivision: '1/4' } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.4, damping: 0.4, tension: 0.5, mix: 0.25, drip: 0.45, diffusion: 0.6 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.4, damping: 0.4, tension: 0.5, mix: 1, drip: 0.45, diffusion: 0.6 } },
   ],
 };
 
@@ -107,7 +108,7 @@ const DUB_SIREN_ECHO: SampleFxPreset = {
   effects: [
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 50, parameters: { drive: 50, frequency: 1600 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 60, parameters: { mode: 4, rate: 350, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/4' } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.45, mix: 0.35, drip: 0.6, diffusion: 0.7 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.45, mix: 1, drip: 0.6, diffusion: 0.7 } },
   ],
 };
 
@@ -116,7 +117,7 @@ const INFINITE_ECHO: SampleFxPreset = {
   category: 'Echo Chamber',
   effects: [
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 65, parameters: { mode: 4, rate: 400, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.3, bpmSync: 1, syncDivision: '1/4' } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.75, damping: 0.2, tension: 0.4, mix: 0.4, drip: 0.5, diffusion: 0.8 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.75, damping: 0.2, tension: 0.4, mix: 1, drip: 0.5, diffusion: 0.8 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 40, parameters: { drive: 35, frequency: 1200 } },
   ],
 };
@@ -131,7 +132,7 @@ const VINYL_DUB: SampleFxPreset = {
   effects: [
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 2, mid: -1, high: -4 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 60, parameters: { drive: 55, frequency: 800 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.45, tension: 0.5, mix: 0.3, drip: 0.4, diffusion: 0.6 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.45, tension: 0.5, mix: 1, drip: 0.4, diffusion: 0.6 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 30, parameters: { mode: 3, rate: 300, intensity: 0.2, echoVolume: 0.35, reverbVolume: 0.15, bpmSync: 1, syncDivision: '1/4' } },
   ],
 };
@@ -143,7 +144,7 @@ const ROOTS_RIDDIM: SampleFxPreset = {
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4.5, mid: -2, high: -2.5 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 55, parameters: { drive: 50, frequency: 1000 } },
     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -12, ratio: 8, attack: 0.005, release: 0.06 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.45, damping: 0.4, tension: 0.5, mix: 0.25, drip: 0.5, diffusion: 0.65 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 20, parameters: { decay: 0.45, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.65 } },
   ],
 };
 
@@ -165,7 +166,7 @@ const SOUND_SYSTEM_BASS: SampleFxPreset = {
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 6, mid: -3, high: -4 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 50, parameters: { drive: 45, frequency: 600 } },
     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -6, ratio: 12, attack: 0.001, release: 0.03 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.35, damping: 0.5, tension: 0.55, mix: 0.2, drip: 0.3, diffusion: 0.5 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.35, damping: 0.5, tension: 0.55, mix: 1, drip: 0.3, diffusion: 0.5 } },
   ],
 };
 
@@ -187,7 +188,7 @@ const TIGHT_ROOM: SampleFxPreset = {
   name: 'Tight Room',
   category: 'Clean & Punchy',
   effects: [
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.25, damping: 0.5, tension: 0.6, mix: 0.2, drip: 0.3, diffusion: 0.5 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 15, parameters: { decay: 0.25, damping: 0.5, tension: 0.6, mix: 1, drip: 0.3, diffusion: 0.5 } },
     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -12, ratio: 4, attack: 0.003, release: 0.06 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 20, parameters: { drive: 15, frequency: 2400 } },
   ],
@@ -198,7 +199,7 @@ const NATURAL_VERB: SampleFxPreset = {
   category: 'Clean & Punchy',
   effects: [
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 1, mid: 0, high: -0.5 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.35, tension: 0.5, mix: 0.3, drip: 0.45, diffusion: 0.65 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 25, parameters: { decay: 0.5, damping: 0.35, tension: 0.5, mix: 1, drip: 0.45, diffusion: 0.65 } },
   ],
 };
 
@@ -213,7 +214,7 @@ const SOUND_CLASH: SampleFxPreset = {
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 5, mid: -2, high: 1 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 70, parameters: { drive: 65, frequency: 1400 } },
     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -6, ratio: 12, attack: 0.001, release: 0.03 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.2, tension: 0.35, mix: 0.45, drip: 0.7, diffusion: 0.8 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 40, parameters: { decay: 0.7, damping: 0.2, tension: 0.35, mix: 1, drip: 0.7, diffusion: 0.8 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 50, parameters: { mode: 4, rate: 350, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.25, bpmSync: 1, syncDivision: '1/4' } },
   ],
 };
@@ -225,7 +226,7 @@ const EARTHQUAKE_BASS: SampleFxPreset = {
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 8, mid: -5, high: -6 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 70, parameters: { drive: 60, frequency: 500 } },
     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -4, ratio: 14, attack: 0.001, release: 0.02 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.4, mix: 0.35, drip: 0.5, diffusion: 0.7 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 30, parameters: { decay: 0.6, damping: 0.3, tension: 0.4, mix: 1, drip: 0.5, diffusion: 0.7 } },
   ],
 };
 
@@ -234,7 +235,7 @@ const DUB_DESTROYER: SampleFxPreset = {
   category: 'Extreme FX',
   effects: [
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 80, parameters: { drive: 75, frequency: 1000 } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 50, parameters: { decay: 0.85, damping: 0.15, tension: 0.3, mix: 0.55, drip: 0.75, diffusion: 0.9 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 50, parameters: { decay: 0.85, damping: 0.15, tension: 0.3, mix: 1, drip: 0.75, diffusion: 0.9 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 60, parameters: { mode: 4, rate: 450, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.35, bpmSync: 1, syncDivision: '1/4' } },
     { id: 'sfx-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -6, ratio: 10, attack: 0.001, release: 0.04 } },
   ],
@@ -247,7 +248,7 @@ const REWIND_MADNESS: SampleFxPreset = {
     { id: 'sfx-eq', category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 4, mid: -1, high: 2 } },
     { id: 'sfx-sat', category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 55, parameters: { drive: 50, frequency: 1800 } },
     { id: 'sfx-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 55, parameters: { mode: 3, rate: 150, intensity: 0.35, echoVolume: 0.3, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/8' } },
-    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.55, damping: 0.3, tension: 0.45, mix: 0.4, drip: 0.6, diffusion: 0.7 } },
+    { id: 'sfx-spring', category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.55, damping: 0.3, tension: 0.45, mix: 1, drip: 0.6, diffusion: 0.7 } },
   ],
 };
 
@@ -276,6 +277,12 @@ export const SAMPLE_FX_PRESETS: SampleFxPreset[] = [
   CLEAN_PUNCH,
   TIGHT_ROOM,
   NATURAL_VERB,
+  // Microphone: the voice repair chains of the effect preset library
+  ...MICROPHONE_FX_PRESETS.map((p): SampleFxPreset => ({
+    name: p.name,
+    category: 'Microphone',
+    effects: p.effects.map((e, i) => ({ ...e, id: `sfx-microphone-${i}` })),
+  })),
   // Extreme FX
   SOUND_CLASH,
   EARTHQUAKE_BASS,

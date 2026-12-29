@@ -382,6 +382,7 @@ static void read_settings(ur_pack *p, json *j, ur_sound *s) {
       else if (!strcmp(k, "sound.amplitude")) { to = &s->amplitude; high = 200; }
       else if (!strcmp(k, "envelope.attack")) to = &s->attack;
       else if (!strcmp(k, "envelope.release")) to = &s->release;
+      else if (!strcmp(k, "sound.slices")) { to = &s->slices; high = 64; } /* our own, not of the box */
       else if (!strcmp(k, "sound.pan")) { low = -16; high = 16; }
       else if (strcmp(k, "sound.pitch") && strcmp(k, "sound.bpm")) { say(p, "Settings of a sound: \"", k, "\" is not known, left out.", (char *)0); skip(j, 0); continue; }
       if (!number(j, &v)) { say(p, s->name, ": ", k, " is not a number, left out.", (char *)0); continue; }
@@ -492,7 +493,7 @@ static ur_sound *add_sound(ur_pack *p, int entry) {
     memset(s, 0, sizeof *s);
     entry_name(e, s->name, UR_NAME, 0);
     s->entry = entry;
-    s->slot = s->number = s->mode = s->root = s->amplitude = s->attack = s->release = UR_NONE;
+    s->slot = s->number = s->slices = s->mode = s->root = s->amplitude = s->attack = s->release = UR_NONE;
     b = unpack(e, have);
     if (!b) break;
     ok = walk(p, b, have, e->size, s, &w);
@@ -743,15 +744,75 @@ static int read_meta(ur_pack *p, int entry) {
   return version != 0;
 }
 
+/* patterns/<a-d><01-99>: a head of 4 bytes (0, bars, number of records) or of 6 (1, bars, FF FF, number of records) and 8 bytes a
+ * record: tick, pad times 8, key, velocity, length, and a byte nobody knows. 0 = a layout the sources do not agree on. */
+static int read_pattern(ur_pack *p, ur_project *j, const ur_u8 *n, const ur_u8 *r, ur_u32 size, int *faders, int *odd) {
+  ur_pattern *t;
+  ur_pattern_note *notes;
+  ur_u32 head, count, i;
+  if (n[9] < 'a' || n[9] > 'd' || n[10] < '0' || n[10] > '9' || n[11] < '0' || n[11] > '9' || n[12] || (n[10] == '0' && n[11] == '0')) return 0;
+  if (size >= 4 && r[0] == 0) { head = 4; count = le16(r + 2); }
+  else if (size >= 6 && r[0] == 1 && r[2] == 0xFF && r[3] == 0xFF) { head = 6; count = le16(r + 4); }
+  else return 0;
+  if (!r[1] || size != head + 8 * count) return 0;
+  t = (ur_pattern *)realloc(j->pattern, (size_t)(j->patterns + 1) * sizeof *t);
+  if (t) j->pattern = t;
+  notes = (ur_pattern_note *)realloc(j->note, (size_t)(j->notes + (int)count + 1) * sizeof *notes);
+  if (notes) j->note = notes;
+  if (!t || !notes) { p->failed = 1; return 0; }
+  t += j->patterns++;
+  t->group = n[9] - 'a';
+  t->number = (n[10] - '0') * 10 + n[11] - '0';
+  t->bars = r[1];
+  t->note = j->notes;
+  for (i = 0, r += head; i < count; i++, r += 8) {
+    ur_pattern_note *o = j->note + j->notes;
+    if (r[2] == 1) { ++*faders; continue; }
+    if (r[2] % 8 || r[2] > 88 || r[3] > 127 || !r[4] || r[4] > 127 || (int)le16(r) >= t->bars * UR_BAR) { ++*odd; continue; }
+    o->tick = (int)le16(r);
+    o->pad = (ur_u8)(r[2] / 8);
+    o->key = r[3];
+    o->velocity = r[4];
+    o->length = (int)le16(r + 5);
+    j->notes++;
+  }
+  t->notes = j->notes - t->note;
+  return 1;
+}
+
+/* scenes: from byte 7 on 6 bytes a scene, the pattern numbers of group a to d and the time signature; 604 the selected scene; a file of
+ * 712 bytes has the song too, its length at 612 and the scenes from 613 on. 0 = another layout. */
+static int read_scenes(ur_pack *p, ur_project *j, const ur_u8 *r, ur_u32 size) {
+  int i, odd = 0;
+  if (size != 612 && size != 712) return 0;
+  for (i = 0; i < UR_SCENES; i++) {
+    const ur_u8 *s = r + 7 + 6 * i;
+    if (!s[0] && !s[1] && !s[2] && !s[3]) continue;
+    if (s[0] > 99 || s[1] > 99 || s[2] > 99 || s[3] > 99) return 0;
+    if (s[4] != 4 || s[5] != 4) odd++;
+    else memcpy(j->scene[i], s, 4);
+  }
+  j->has_scenes = 1;
+  if (odd) say(p, j->name, ": ", text(odd), " scenes are not in 4/4. Where the box keeps the time signature is not confirmed, so these scenes are not read.", (char *)0);
+  if (r[604] >= 1 && r[604] <= UR_SCENES) j->selected = r[604];
+  else say(p, j->name, ": the selected scene is outside 1 to 99, not read.", (char *)0);
+  if (size == 612) return 1;
+  for (i = 0; i < r[612] && i < UR_SCENES && r[613 + i] >= 1 && r[613 + i] <= UR_SCENES; i++) {}
+  if (i == r[612]) { j->song_length = i; memcpy(j->song, r + 613, (size_t)i); }
+  else say(p, j->name, ": its song names a scene outside 1 to 99 or is too long, not read.", (char *)0);
+  return 1;
+}
+
 /* A project is a tar of small files. Of pads/<a-d>/p<01-12>, 29 bytes, bytes 1-2 are the sound number (0 = empty, 1000 to
  * 1009 = a built-in synth) and bytes 8-11 a length that is never longer than that sound; a pad that does not fit both is
- * counted, not read. `live` has one byte for each pad: 1 = this loop starts with the project. */
+ * counted, not read. Also read: bytes 4-7 where in the sound it starts, 16 its level and, of a pad with a sound, 20 its release.
+ * Not proven, so not read: pitch, pan, attack, choke, MIDI channel, and the two knobs of a synth pad (27 and 28). `live` has one byte for each pad: 1 = this loop starts with the project. */
 static void read_project(ur_pack *p, int entry) {
   const struct ur_entry *e = p->entry + entry;
   ur_u8 *tar = unpack(e, e->size);
   ur_project *j = p->project + p->projects;
   ur_u32 at = 0, size;
-  int i, s, number, wrong = 0;
+  int i, s, number, wrong = 0, refused = 0, faders = 0, odd = 0;
   entry_name(e, j->name, UR_NAME, 0);
   if (!tar) { say(p, j->name, ": damaged, not read.", (char *)0); return; }
   j->name[strlen(j->name) - 4] = 0; /* .tar */
@@ -767,17 +828,37 @@ static void read_project(ur_pack *p, int entry) {
       else say(p, j->name, ": its list of loops that start is of a kind that is not known, not read.", (char *)0);
       continue;
     }
+    if (!memcmp(n, "patterns/", 9) && n[9]) {
+      if (!read_pattern(p, j, n, r, size, &faders, &odd)) refused = 1;
+      continue;
+    }
+    if (!memcmp(n, "scenes", 7)) {
+      if (!read_scenes(p, j, r, size)) refused = 1;
+      continue;
+    }
     if (!same((const char *)n, "pads/", 5) || n[5] < 'a' || n[5] > 'd' || n[6] != '/' || n[7] != 'p' || n[8] < '0' || n[8] > '1' || n[9] < '0' || n[9] > '9' || n[10]) continue;
     i = (n[8] - '0') * 10 + n[9] - '0';
     if (i < 1 || i > 12) continue;
     i += (n[5] - 'a') * 12 - 1;
     number = size == 29 ? r[1] | r[2] << 8 : UR_NONE;
     if (!number) continue;
-    if (number >= 1000 && number <= 1009) { j->synths++; continue; }
+    j->level[i] = size == 29 && r[16] <= 200 ? r[16] : UR_NONE;
+    j->release[i] = size == 29 ? r[20] : UR_NONE;
+    if (number >= 1000 && number <= 1009) { j->synth[i] = number - 999; continue; }
     s = p->sounds;
     if (number != UR_NONE) for (s = 0; s < p->sounds && p->sound[s].number != number; s++) {}
-    if (s < p->sounds && le32(r + 8) <= (ur_u32)p->sound[s].frames) j->sound[i] = p->sound[s].number;
-    else j->other++;
+    if (s < p->sounds && le32(r + 8) <= (ur_u32)p->sound[s].frames && (p->sound[s].regions || le32(r + 4) <= p->sound[s].frames - le32(r + 8))) {
+      j->sound[i] = p->sound[s].number;
+      /* with key zones the two numbers are those of one zone: the zones say what plays */
+      if (!p->sound[s].regions && (int)le32(r + 8) < p->sound[s].frames) { j->start[i] = (int)le32(r + 4); j->length[i] = (int)le32(r + 8); }
+    } else j->other++;
+  }
+  if (refused) {
+    j->patterns = j->notes = j->has_scenes = j->selected = j->song_length = 0;
+    say(p, j->name, ": its patterns or scenes have a layout on which the sources do not agree, as version 2.6.1 of the box writes them. No pattern and no scene of this project is read; its sounds are.", (char *)0);
+  } else {
+    if (faders) say(p, j->name, ": ", text(faders), " fader movements in the patterns are not read.", (char *)0);
+    if (odd) say(p, j->name, ": ", text(odd), " records in the patterns are no note that is known, left out.", (char *)0);
   }
   /* Only a loop can stand in the list, and only one that was read can start. */
   for (i = 0; i < UR_PROJECT_PADS; i++) {
@@ -844,7 +925,7 @@ ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   }
   if (projects && (p->project = (ur_project *)calloc((size_t)projects, sizeof *p->project)) != 0) {
     for (i = 0; i < p->entries; i++) if (taken[i] == 2) read_project(p, i);
-    say(p, text(projects), " projects: only the sound of each pad and the loops that start with the project are read. What a pad changes on its sound, the patterns, scenes, effects and settings are not read.", (char *)0);
+    say(p, text(projects), " projects: only the sound of each pad with its level, trim and release, the loops that start with the project, and the notes, scenes and song are read. The pitch, pan, attack and choke of a pad, the effects, tempo and settings are not read. The last byte of a note is not known and not used. That group B stands before group C in a scene rests on one source.", (char *)0);
   }
   if (p->sounds) p->kind |= UR_HAS_SOUNDS;
   free(taken);
@@ -852,7 +933,9 @@ ur_pack *ur_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
 }
 
 void ur_pack_close(ur_pack *p) {
+  int i;
   if (!p) return;
+  for (i = 0; p->project && i < p->projects; i++) { free(p->project[i].pattern); free(p->project[i].note); }
   free(p->entry);
   free(p->sound);
   free(p->project);

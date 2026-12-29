@@ -298,8 +298,6 @@ export interface LaneSnapshot {
   /** Lane colour as CSS hex (Canvas2D) and as 0..1 red, green, blue (WebGL). */
   color: string;
   rgb: [number, number, number];
-  /** Four values per row, 0..1 (lanePath.ts sampleLane). */
-  samples: Float32Array;
   /** Stripe of bars: one value per row, 0..1 (lib/automation/laneBars.ts laneBarData). */
   bars?: Float32Array;
   /** Stripe of bars: per row BAR_HELD, BAR_SLIDE or BAR_SET (laneRects.ts). */
@@ -321,6 +319,11 @@ export interface ChannelLanesSnapshot {
    * `others` are then unused: nothing is drawn behind the notes.
    */
   stripes?: (LaneSnapshot | null)[];
+  /**
+   * Amiga Hybrid, bar view: one bar column per knob of the track, drawn in the knob column (effect
+   * column 0) in place of its codes, in the same order in every pattern (null = no command here).
+   */
+  knobBars?: (LaneSnapshot | null)[];
 }
 /** Pattern id -> per channel index its lanes (null = none). Only patterns and channels with a drawn lane are present. */
 export type TrackerLanesSnapshot = Record<string, (ChannelLanesSnapshot | null)[]>;

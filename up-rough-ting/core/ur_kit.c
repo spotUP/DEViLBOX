@@ -325,6 +325,8 @@ int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *
   return 1;
 }
 
+static void start_at(ur_kit *k, int pad, int note, int velocity, int own);
+
 /* A loop that plays takes another sound or trim at once, at its own place on the clock: its next press only switches it off.
  * One that is switched off, or has nothing left to play, ends: its next press starts it anew. One that was cut stays cut. */
 static void reload(ur_kit *k, int v) {
@@ -341,7 +343,7 @@ static void reload(ur_kit *k, int v) {
   }
   k->song = 1; /* neither a second press nor a wait for the bar */
   k->root = was.root;
-  ur_key_on(k, was.pad, was.note, was.velocity);
+  start_at(k, was.pad, was.note, was.velocity, v);
   k->song = song;
   k->root = 0;
   k->duck.gone = duck[0]; k->duck.length = duck[1]; k->duck.from = duck[2]; /* it is no note */
@@ -353,7 +355,7 @@ static void reload(ur_kit *k, int v) {
       w32(k, at + VOICE_POS + 4, (ur_u32)pos << 16);
     }
   }
-  k->voice[v].song = was.song; k->voice[v].age = was.age; k->voice[v].held = was.held;
+  k->voice[v].song = was.song; k->voice[v].keys = was.keys; k->voice[v].age = was.age; k->voice[v].held = was.held;
   k->voice[v].start = was.start; k->voice[v].on = was.on;
   k->voice[v].mute = was.mute; k->voice[v].gate = was.gate;
   second_volume(k, v, split(share_of(k, k->voice + v, 0), k->ram + at + VOICE_PATCH + P_VOLUME));
@@ -370,8 +372,10 @@ void ur_set(ur_kit *k, int block, int index, int id, int value) {
     if (k->wait_root[index]) k->wait_note[index] = (ur_u8)value;
   }
   *at = value;
-  if (block == UR_BLOCK_PAD && (id == UR_PAD_SOURCE || (!k->pad[index][UR_PAD_SOURCE] && (id == UR_PAD_SOUND || id == UR_PAD_TRIM_START || id == UR_PAD_TRIM_LENGTH))) && k->pad[index][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP)
-    for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v) && k->voice[v].pad == index) { reload(k, v); return; }
+  if (block == UR_BLOCK_PAD && (id == UR_PAD_SOURCE || (!k->pad[index][UR_PAD_SOURCE] && (id == UR_PAD_SOUND || id == UR_PAD_TRIM_START || id == UR_PAD_TRIM_LENGTH))) && k->pad[index][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP) {
+    for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v) && k->voice[v].pad == index) { reload(k, v); all = 1; } /* the loop of the hand, and a key of Keys over it */
+    if (all) return;
+  }
   if (block == UR_BLOCK_MASTER) {
     const int live = k->fx.live;
     if (id == UR_MASTER_TEMPO && !k->runs) k->step = step_of(k->tempo = value);
@@ -421,19 +425,30 @@ static ur_u32 lead_of(const ur_kit *k, ur_loaded *s, ur_u32 at, ur_u32 frames) {
   return s->lead;
 }
 
-int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate) {
-  ur_u32 i, n, at, step = 1;
-  if (sound < 1 || sound >= UR_SOUNDS || !frames || rate < 1 || channels < 1 || channels > 2) return 0;
-  while (rate > 65535) { rate /= 2; step *= 2; } /* the core holds a rate in 16 bits */
-  n = frames / step;
-  if (!n || !(at = take(k, n))) return 0;
-  for (i = 0; i < n; i++) {
+ur_u32 ur_sample_frames(ur_u32 frames, int *rate, ur_u32 *step) {
+  *step = 1;
+  if (*rate < 1) return 0;
+  while (*rate > 65535) { *rate /= 2; *step *= 2; } /* the core holds a rate in 16 bits */
+  return frames / *step;
+}
+
+void ur_sample_bytes(const short *pcm, ur_u32 frames, int channels, ur_u32 step, ur_u8 *out) {
+  ur_u32 i;
+  for (i = 0; i < frames; i++) {
     int sum = 0;
     ur_u32 s;
     for (s = 0; s < step * (ur_u32)channels; s++) sum += pcm[i * step * (ur_u32)channels + s];
     sum = sum / (int)(step * (ur_u32)channels) + 128;
-    k->ram[at + i] = (ur_u8)(limit(sum, -32768, 32767) >> 8);
+    out[i] = (ur_u8)(limit(sum, -32768, 32767) >> 8);
   }
+}
+
+int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate) {
+  ur_u32 n, at, step;
+  if (sound < 1 || sound >= UR_SOUNDS || channels < 1 || channels > 2) return 0;
+  n = ur_sample_frames(frames, &rate, &step);
+  if (!n || !(at = take(k, n))) return 0;
+  ur_sample_bytes(pcm, n, channels, step, k->ram + at);
   k->ram[at + n] = 0; /* the straight line behind the last sample */
   k->sound[sound].at = at;
   k->sound[sound].frames = n;
@@ -475,7 +490,7 @@ static int is_loop(const ur_kit *k, int v) { return k->pad[k->voice[v].pad][UR_P
 static int waits(ur_kit *k, int pad, int note, int velocity) {
   int v, beat = k->runs || k->live.state;
   for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v)) {
-    if (k->voice[v].pad == pad) return 0; /* it runs: the press switches it off or on */
+    if (k->voice[v].pad == pad && !k->voice[v].keys) return 0; /* it runs: the press switches it off or on */
     if (is_loop(k, v) && (!k->voice[v].silent || k->voice[v].leave)) beat = 1;
   }
   if (k->wait[pad] && k->wait_note[pad] == limit(note, 0, 127)) { k->wait[pad] = 0; return 1; }
@@ -540,7 +555,17 @@ static void duck(ur_kit *k, int pad) {
   k->duck.length = SOFT + RATE / 20 + length * length * 2 / 3;
 }
 
-void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
+/* Whether a note takes this voice of its pad. On a Loop pad a key of Keys leaves the loop of the hand alone, also one that is switched
+ * off, and the hand leaves the key alone; a note of the song takes the pad. */
+static int takes(const ur_kit *k, const ur_kit_voice *v, int mode, int note) {
+  if (mode == UR_PLAY_LOOP) return k->keys ? v->song : k->song || !v->keys;
+  return mode != UR_PLAY_KEY || v->note == note;
+}
+
+void ur_key_on(ur_kit *k, int pad, int note, int velocity) { start_at(k, pad, note, velocity, -1); }
+
+/* own: the voice that starts anew, -1 = look for one */
+static void start_at(ur_kit *k, int pad, int note, int velocity, int own) {
   const int *p;
   ur_loaded *s;
   ur_kit_voice *voice;
@@ -558,7 +583,7 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
   length = (ur_u32)p[UR_PAD_TRIM_LENGTH];
   if (!length || length > s->frames - start) length = s->frames - start;
   if (mode == UR_PLAY_LOOP && !k->song && !k->due && waits(k, pad, note, velocity)) return;
-  k->wait[pad] = 0;
+  if (own < 0 && !k->keys) k->wait[pad] = 0; /* the loop that waits is the hand's: a key of Keys leaves it */
 
   if (p[UR_PAD_MUTE_GROUP])
     for (v = 0; v < UR_VOICES; v++)
@@ -568,8 +593,10 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
       }
 
   /* the voice: the pad's own one (Key: the one of this note), else a silent one, else the oldest */
-  for (v = 0; v < UR_VOICES; v++)
-    if (sounds_on(k, v) && k->voice[v].pad == pad && (mode != UR_PLAY_KEY || k->voice[v].note == note)) break;
+  for (v = own < 0 ? 0 : own; v < UR_VOICES; v++)
+    if (v == own || (sounds_on(k, v) && k->voice[v].pad == pad && takes(k, k->voice + v, mode, note))) break;
+  if (mode == UR_PLAY_LOOP && own < 0 && k->song && !k->keys) /* the pad is the song's now: nothing of it plays beside the note */
+    for (i = v + 1; i < UR_VOICES; i++) if (sounds_on(k, i) && k->voice[i].pad == pad) cut(k, i);
   if (v < UR_VOICES && ((mode == UR_PLAY_LOOP && !k->song) || (mode == UR_PLAY_LEGATO && k->voice[v].held && !k->voice[v].key == !synth))) {
     voice = k->voice + v;
     voice->pedal = 0;
@@ -587,19 +614,23 @@ void ur_key_on(ur_kit *k, int pad, int note, int velocity) {
     if (!voice->silent) duck(k, pad);
     if (k->live.state && !voice->silent) { voice->song = k->song; voice->age = ++k->notes; } /* played over the live loop */
     voice->root = k->root;
+    voice->keys = k->keys;
     voice->note = note; /* shortcut: legato on a synth steps to the new key without the glide of its preset; hy_core.s needs a note on that keeps the envelopes for that */
     refresh(k, v);
     return;
   }
   if (v == UR_VOICES) for (v = 0; v < UR_VOICES && sounds_on(k, v); v++) {}
-  if (v == UR_VOICES) for (v = 0, i = 1; i < UR_VOICES; i++) if (k->notes - k->voice[i].age > k->notes - k->voice[v].age) v = i;
+  if (v == UR_VOICES) for (v = -1, i = 0; i < UR_VOICES; i++) {
+    if (k->keys && mode == UR_PLAY_LOOP && k->voice[i].pad == pad) continue; /* the loop of the hand under this key */
+    if (v < 0 || k->notes - k->voice[i].age > k->notes - k->voice[v].age) v = i;
+  }
 
   duck(k, pad);
   voice = k->voice + v;
   anew = voice->pad != pad || !voice->key; /* a glide comes from a note of the same pad only */
   voice->key = synth ? limit(BASE_NOTE + note - p[UR_PAD_ROOT_NOTE], 1, 96) : 0;
   voice->pad = pad; voice->note = note; voice->root = k->root; voice->velocity = limit(velocity, 1, 127);
-  voice->held = 1; voice->pedal = 0; voice->gate = SOFT; voice->mute = 0; voice->silent = 0; voice->song = k->song; voice->age = ++k->notes;
+  voice->held = 1; voice->pedal = 0; voice->gate = SOFT; voice->mute = 0; voice->silent = 0; voice->song = k->song; voice->keys = k->keys; voice->age = ++k->notes;
   if (looped(k, voice)) voice->gate = 0;
   voice->timed = 0;
   voice->start = voice->on = k->due ? k->from : k->clock;
@@ -657,13 +688,24 @@ void ur_key_off(ur_kit *k, int pad, int note) {
   if (pad < 0 || pad >= UR_PADS) return;
   mode = k->pad[pad][UR_PAD_PLAY_MODE];
   if (mode == UR_PLAY_LOOP) /* a loop the song started ends with the song's note; the hand's runs on */
-    for (v = 0; v < UR_VOICES; v++) if (k->voice[v].song && k->voice[v].pad == pad && sounds_on(k, v)) { cut(k, v); k->voice[v].song = 0; }
+    for (v = 0; v < UR_VOICES; v++) if (k->voice[v].song && !k->voice[v].keys == !k->keys && k->voice[v].pad == pad && sounds_on(k, v)) { cut(k, v); k->voice[v].song = 0; }
   if (mode == UR_PLAY_LOOP) return;
   for (v = 0; v < UR_VOICES; v++)
-    if ((mode != UR_PLAY_ONESHOT || k->voice[v].key) && k->voice[v].held && /* a synth has no end of its own: the key ends it as One-shot too */ k->voice[v].pad == pad && k->voice[v].note == note) {
+    if ((mode != UR_PLAY_ONESHOT || k->voice[v].key) && k->voice[v].held && (!k->keys || k->voice[v].keys) && /* a synth has no end of its own: the key ends it as One-shot too */ k->voice[v].pad == pad && k->voice[v].note == note) {
       if (k->sustain && !k->voice[v].song && sounds_on(k, v)) k->voice[v].pedal = 1;
       else let_up(k, v);
     }
+}
+
+void ur_keys_on(ur_kit *k, int pad, int note, int velocity) {
+  k->song = k->keys = 1;
+  ur_key_on(k, pad, note, velocity);
+  k->song = k->keys = 0;
+}
+void ur_keys_off(ur_kit *k, int pad, int note) {
+  k->keys = 1;
+  ur_key_off(k, pad, note);
+  k->keys = 0;
 }
 
 /* A pad alone plays its sound as it is: at the root note. A loop that runs is switched off, whatever its key. */
@@ -673,7 +715,7 @@ void ur_note_on(ur_kit *k, int pad, int velocity) {
   note = k->pad[pad][UR_PAD_ROOT_NOTE];
   k->root = 1;
   for (v = 0; v < UR_VOICES; v++)
-    if (sounds_on(k, v) && k->voice[v].pad == pad && is_loop(k, v) && !k->voice[v].silent) { note = k->voice[v].note; k->root = k->voice[v].root; }
+    if (sounds_on(k, v) && k->voice[v].pad == pad && is_loop(k, v) && !k->voice[v].silent && !k->voice[v].keys) { note = k->voice[v].note; k->root = k->voice[v].root; }
   ur_key_on(k, pad, note, velocity);
   k->root = 0;
 }
@@ -814,6 +856,10 @@ static int place(ur_kit *k, ur_kit_voice *voice, ur_u32 record, ur_beats pace, i
       w32(k, at, pos);
       w32(k, at + 4, part << 16);
     }
+    /* A slice that is over before its time lets the voice run on unheard. Behind the last frame the core goes back to the first one,
+     * which would sound before its beat: the voice stays at the end. */
+    else if (pos < voice->slice_at) w32(k, at, pos = voice->slice_end);
+    voice->slice_at = pos;
     w32(k, at + 16, voice->frames);
     end = voice->slice_end;
     if (!step || step > 1024u << 16) step = (ur_u32)(((ur_beats)voice->rate << 16) / RATE); /* a new voice: the core has not worked it out */
@@ -821,7 +867,7 @@ static int place(ur_kit *k, ur_kit_voice *voice, ur_u32 record, ur_beats pace, i
   if (next) {
     const ur_u32 left = pos < end ? (ur_u32)(((ur_beats)(end - pos) << 16) / step) : 0, until = (ur_u32)(next / pace) + 1;
     if (until < (ur_u32)most) most = (int)((until + 3) & ~3u);
-    if (until > left + 16) { /* a gap: the sound goes down in its last 4 ms */
+    if (until > left + 16 || (!left && !voice->fade)) { /* a gap: the sound goes down in its last 4 ms, and stays down up to the next one */
       if (left < 4) fade = 0;
       else { fade = left < 128 ? (int)left : 128; if (left < (ur_u32)most) most = (int)(left & ~3u); }
     }

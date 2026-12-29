@@ -382,6 +382,7 @@ export const UADE_PARAMETER_MAP: Record<string, NKSParameter[]> = {
   'SidMon1Synth': SIDMON1_NKS_PARAMETERS,
   'DigMugSynth': DIGMUG_NKS_PARAMETERS,
   'FCSynth': FC_NKS_PARAMETERS,
+  'FutureComposerWasmSynth': FC_NKS_PARAMETERS, // picker type: the same keyboard voice (InstrumentFactory)
   'FredSynth': FRED_NKS_PARAMETERS,
   'TFMXSynth': TFMX_NKS_PARAMETERS,
   'HippelCoSoSynth': HIPPELCOSO_NKS_PARAMETERS,

@@ -37,7 +37,7 @@ describe('cover text stays in its box', () => {
       const active = rules.map(([, selector]) => selector.trim()).filter((selector) => panel.matches(selector));
       expect(active.length, path).toBeGreaterThan(0);
       // Read as text: jsdom does not follow `:where(a b)` inside `:not`; that Chrome does was measured in the page.
-      for (const selector of active) expect(selector.replaceAll('body *:not(:where([data-drawn-picture] *))', ''), path).not.toContain('body *');
+      for (const selector of active) expect(selector.replaceAll('body *:not(:where([data-drawn-picture], [data-drawn-picture] *))', ''), path).not.toContain('body *');
     }
   });
 

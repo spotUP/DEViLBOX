@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react';
+import { isSixtyFrame } from '@/utils/sixtyFrames';
 import { useFrameGate, useViewActive } from './useFrameGate';
 
 // 30fps = ~33.33ms per frame
@@ -129,7 +130,8 @@ export function useVisualizationAnimation({
         ? frameInterval * 2  // Half rate when idle
         : frameInterval;
 
-      if (elapsed < currentInterval) {
+      // 60 a second: the frames every CPU-drawn view shares (the pattern grid without WebGL2), so they change together.
+      if (currentInterval === 1000 / 60 ? !isSixtyFrame(timestamp) : elapsed < currentInterval) {
         animationRef.current = requestAnimationFrame(tick);
         return;
       }

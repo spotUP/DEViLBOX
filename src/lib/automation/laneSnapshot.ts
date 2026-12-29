@@ -6,10 +6,9 @@
 import type { AutomationCurve } from '@typedefs/automation';
 import { songLaneKey, type ChannelLanesSnapshot, type LaneSnapshot, type TrackerLanesSnapshot } from '@engine/renderer/worker-types';
 import { parseColor } from '@engine/renderer/glyph-atlas';
-import { sampleLane, LANE_SAMPLES_PER_CELL, type LaneSamples } from './lanePath';
+import { sampleLane, type LaneSamples } from './lanePath';
 import { laneColor } from './laneColors';
 import { isAtRest } from './laneRest';
-import { laneSteps } from './laneSteps';
 import { laneBarData, stripeParameters } from './laneBars';
 
 export interface LaneInfo extends LaneSamples {
@@ -32,17 +31,15 @@ export interface ChannelLaneInfo {
 interface LaneSelection { activeParameter?: string }
 interface PatternShape { id: string; length: number }
 
-// Store curves are immutable (immer): an unchanged curve keeps its samples across rebuilds.
+// Store curves are immutable (immer): an unchanged curve keeps its bars across rebuilds.
 const sampled = new WeakMap<AutomationCurve, { length: number; info: LaneInfo | null }>();
 
 function laneInfo(curve: AutomationCurve, patternLength: number): LaneInfo | null {
   const hit = sampled.get(curve);
   if (hit && hit.length === patternLength) return hit.info;
-  const s = sampleLane(curve.points, patternLength, curve.mode);
+  const s = sampleLane(curve.points, curve.mode);
   const info = s ? {
     ...s,
-    // Its one value on every row: a straight line, and the fill while the lane is edited.
-    samples: s.held ? new Float32Array(patternLength * LANE_SAMPLES_PER_CELL).fill(s.value) : s.samples,
     parameter: curve.parameter,
     color: laneColor(curve.parameter),
     drawn: !s.held || !isAtRest(curve, s.value),
@@ -69,10 +66,8 @@ export function chosenLane(activeParameter: string | undefined, lanes: readonly 
 
 /** Value (0..1) of a lane at the middle of `row`; the held value for a held lane. */
 export function laneValueAtRow(lane: LaneInfo, row: number): number {
-  const k = Math.floor(row) * LANE_SAMPLES_PER_CELL;
-  if (lane.held || k < 0 || k + 2 >= lane.samples.length) return lane.value;
-  if (laneSteps(lane.parameter)) return lane.samples[k + 1]; // no value between two steps
-  return (lane.samples[k + 1] + lane.samples[k + 2]) / 2;
+  // The bar of the row (laneBarData): the value the lane has on it.
+  return lane.held ? lane.value : lane.bars[Math.floor(row)] ?? lane.value;
 }
 
 /** Lanes of one channel of one pattern (channel -1 = the song lane). */
@@ -95,7 +90,7 @@ export function channelLaneInfo(
 
 const toSnapshot = (l: LaneInfo): LaneSnapshot => {
   const [r, g, b] = parseColor(l.color);
-  return { parameter: l.parameter, color: l.color, rgb: [r, g, b], samples: l.samples, bars: l.bars, kinds: l.kinds };
+  return { parameter: l.parameter, color: l.color, rgb: [r, g, b], bars: l.bars, kinds: l.kinds };
 };
 
 export interface LanesSnapshotOptions {
@@ -103,6 +98,10 @@ export interface LanesSnapshotOptions {
   hover?: { channelIndex: number; parameter: string } | null;
   /** Width of the song lane's column in canvas pixels; 0 = the song lane is not drawn. */
   songLaneWidth?: number;
+  /** Amiga Hybrid, bar view: the lanes that are a view of cells (`fromCells`) are bar columns of the knob column, not stripes. */
+  knobBars?: boolean;
+  /** Only the knob bars: the lanes are switched off, so no stripes and no song lane. */
+  knobBarsOnly?: boolean;
 }
 
 /**
@@ -117,8 +116,9 @@ export function buildLanesSnapshot(
   curves: readonly AutomationCurve[],
   channelLanes: ReadonlyMap<number, LaneSelection>,
   editing: { channelIndex: number; parameter: string } | null = null,
-  { hover = null, songLaneWidth = 0 }: LanesSnapshotOptions = {},
+  { hover = null, songLaneWidth = 0, knobBars = false, knobBarsOnly = false }: LanesSnapshotOptions = {},
 ): TrackerLanesSnapshot | null {
+  if (knobBarsOnly) { curves = curves.filter((c) => c.fromCells); songLaneWidth = 0; }
   if (curves.length === 0) return null;
   const lengths = new Map<string, number>();
   for (const p of patterns) lengths.set(p.id, p.length);
@@ -152,7 +152,8 @@ export function buildLanesSnapshot(
   // Channels: every lane is a stripe of bars, held lanes too, in the same place in every pattern
   // of the song, so a channel keeps its width from pattern to pattern.
   const striped = new Map<number, string[]>();
-  for (const c of curves) if (c.channelIndex >= 0 && !striped.has(c.channelIndex)) striped.set(c.channelIndex, stripeParameters(curves, c.channelIndex));
+  for (const c of curves) if (c.channelIndex >= 0 && !striped.has(c.channelIndex)) striped.set(c.channelIndex, stripeParameters(curves, c.channelIndex, knobBars ? false : undefined));
+  const laneOf = (lanes: LaneInfo[] | undefined, parameter: string) => { const l = lanes?.find((x) => x.parameter === parameter); return l ? toSnapshot(l) : null; };
   if (striped.size > 0) {
     for (const p of patterns) {
       const row = ((out ??= {})[p.id] ??= []);
@@ -160,8 +161,10 @@ export function buildLanesSnapshot(
         const lanes = byChannel.get(p.id)?.get(ch);
         const entry: ChannelLanesSnapshot = {
           chosen: null, others: [],
-          stripes: parameters.map((parameter) => { const l = lanes?.find((x) => x.parameter === parameter); return l ? toSnapshot(l) : null; }),
+          stripes: parameters.map((parameter) => laneOf(lanes, parameter)),
         };
+        const knobs = knobBars ? stripeParameters(curves, ch, true) : [];
+        if (knobs.length > 0) entry.knobBars = knobs.map((parameter) => laneOf(lanes, parameter));
         if (hover?.channelIndex === ch) entry.strong = hover.parameter;
         while (row.length < ch) row.push(null);
         row[ch] = entry;

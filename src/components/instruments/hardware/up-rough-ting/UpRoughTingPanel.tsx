@@ -8,6 +8,7 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { notify } from '@stores/useNotificationStore';
+import { midiVolumeColumn } from '@stores/useMIDIStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useUpRoughTingStore } from '@stores/useUpRoughTingStore';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -15,8 +16,12 @@ import { playSong, stopPlayback } from '@engine/keyboard/commands/transport';
 import { songBeatBpm } from '@engine/songClock';
 import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPackTempo, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
-  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingBounce, withTingChop, tingShownEffect, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
+  TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingBounce, withTingChop, tingShownEffect, turnTingTempo, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
 } from '@engine/upRoughTing/upRoughTingKit';
+import { tingKitFile } from '@engine/upRoughTing/upRoughTingKitFile';
+import { tingKitFileName } from '@engine/upRoughTing/upRoughTingPackMaker';
+import { downloadBlob } from '@components/dialogs/coverDesigner/coverExport';
+import { useProjectStore } from '@stores/useProjectStore';
 import { UpRoughTingPackCreator } from './UpRoughTingPackCreator';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
@@ -38,9 +43,9 @@ import { TING_FIRST_SYNTH_NUMBER, TING_SYNTH_NAMES } from '@engine/upRoughTing/u
 import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
 import { UpRoughTingKeysEditor } from './UpRoughTingKeysEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
-import { songHasNoNotes, tingRecord, tingRecordTogether, writeTingStarts } from './tingRecord';
+import { songHasNoNotes, tingRecord, tingRecordTogether, writeTingProject } from './tingRecord';
 import { TING_CHOP_PARTS, TING_LIVE_SIZES, TING_LIVE_STATES, TingViewSwitch, UpRoughTingDesktop, tingPadName, useTingView, type TingLive } from './UpRoughTingDesktop';
-import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat } from './useTingRepeat';
+import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat, type TingPlayPad } from './useTingRepeat';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTingPunch } from './useTingPunch';
 
@@ -246,9 +251,10 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     notify.success(`Chopped pad ${tingPadName(pad)} onto ${tingPadName(filled[0])} to ${tingPadName(filled[parts - 1])}. Undo brings the pads back`);
   };
 
-  /** `asPad`: a pad of the desktop view, which plays itself also with Keys on. */
-  const note = (key: number, down: boolean, asPad = false): void => {
-    tingRecord(`front:${instrumentId}:${key}`, instrumentId, key, down, undefined, asPad); // first: a Loop pad is switched by what sounds until now
+  /** `asPad`: a pad of the desktop view, which plays itself also with Keys on. `pressure`: of a repeat, see TingPlayPad. */
+  const note = (key: number, down: boolean, asPad = false, pressure?: number): void => {
+    const loud = pressure === undefined ? 0 : pressure || (synthOf()?.aftertouch ?? 0), velocity = loud ? loud / 255 : 0.8;
+    tingRecord(`front:${instrumentId}:${key}`, instrumentId, key, down, loud ? midiVolumeColumn(Math.max(1, Math.round(velocity * 127))) : undefined, asPad); // first: a Loop pad is switched by what sounds until now
     const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
     if (!instrument) return;
     const engine = getToneEngine(), name = noteName(key);
@@ -257,8 +263,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       // Let go before the synth was ready: starting now would leave the note on
       if ([...held.current.values()].includes(key)) {
         const past = pastKeys(asPad);
-        if (past) past.padAttack(name, Tone.now(), 0.8);
-        else engine.triggerNoteAttack(instrumentId, name, Tone.now(), 0.8, instrument);
+        if (past) past.padAttack(name, Tone.now(), velocity);
+        else engine.triggerNoteAttack(instrumentId, name, Tone.now(), velocity, instrument);
       }
       watch();
     });
@@ -303,7 +309,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const onLive = (state: 0 | 1 | 2): void => { synthOf()?.live(state); watch(); };
   const onLiveWindow = (window: { size?: number; start?: number }): void => { synthOf()?.liveWindow(window); setLive((now) => ({ ...now, ...window })); };
 
-  const onPad = (front: number, down: boolean): void => {
+  const onPad: TingPlayPad = (front, down, pressure) => {
     if (!down) punch.hold(front, false); // nothing when it holds none; a pad that began a note ends that note below
     if (punching && down) {
       if (front < UP_ROUGH_TING_PUNCHES.length) punch.hold(front, true);
@@ -313,7 +319,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       // Keys: the twelve pads are the scale of the Keys pad, so no pad is chosen and the note is the key that sounds
       const key = tingScaleNote(keys, TING_KEY_PLACES[front]);
       held.current.set(front, key);
-      note(key, true);
+      note(key, true, false, pressure);
       setLit((now) => [...now, front]);
       return;
     }
@@ -321,7 +327,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       const next = group * TING_GROUP_PADS + TING_KEY_PLACES[front];
       choosePad(instrumentId, next);
       held.current.set(front, UP_ROUGH_TING_FIRST_NOTE + next);
-      note(UP_ROUGH_TING_FIRST_NOTE + next, true);
+      note(UP_ROUGH_TING_FIRST_NOTE + next, true, false, pressure);
       setLit((now) => [...now, front]);
       return;
     }
@@ -335,8 +341,8 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const repeatPad = useTingRepeat(onPad, repeat && !punching, timing);
 
   /** The desktop view: a pad or a key of the drawn keyboard starts its own note. `slot` is past the twelve front pads. */
-  const hold = (slot: number, key: number, down: boolean, asPad = false): void => {
-    if (down) { held.current.set(slot, key); note(key, true, asPad); return; }
+  const hold = (slot: number, key: number, down: boolean, asPad = false, pressure?: number): void => {
+    if (down) { held.current.set(slot, key); note(key, true, asPad, pressure); return; }
     if (held.current.delete(slot)) note(key, false, asPad);
   };
 
@@ -347,6 +353,18 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     if (songHasNoNotes()) { setBPM(tempo); return; }
     const semitones = Math.round(12 * Math.log2(bpm / tempo));
     if (semitones) notify.warning(`The pack is ${tempo} BPM, the song ${bpm} BPM: loops play ${Math.abs(semitones)} semitones ${semitones > 0 ? 'higher' : 'lower'}. At ${tempo} BPM they keep their pitch.`);
+  };
+
+  const saveKit = async (): Promise<void> => {
+    try {
+      const { bytes, notices } = await tingKitFile(instrumentId);
+      const name = tingKitFileName(useProjectStore.getState().metadata?.name ?? '');
+      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), name);
+      for (const notice of notices) notify.warning(notice);
+      notify.success(`${name} saved for the Amiga player.`);
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : 'The Amiga kit could not be made.');
+    }
   };
 
   const load = async (file: File): Promise<void> => {
@@ -408,14 +426,15 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     if (!opened) return;
     synthOf()?.triggerRelease();
     try { replaceKit(`Open project ${project.name}`, (now) => withTingProject(now, opened, project)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
-    const { synths = 0, starts = [], other } = project;
-    const written = writeTingStarts(instrumentId, starts);
+    const { synths = [], starts = [], other } = project;
+    const { starts: written, told } = writeTingProject(instrumentId, project);
     setTold([
       `${project.name}: ${project.pads.length} pads read`,
-      ...(synths ? [`${synths} synth pads left empty`] : []),
+      ...(synths.length ? [`${synths.length} synth pads with our own sounds`] : []),
       ...(other ? [`${other} pads without their sound`] : []),
       ...(starts.length ? [`${written} of ${starts.length} start loops written on row 0`] : []),
-    ].join(', ') + '. Patterns, scenes, pad changes: not read');
+      ...told,
+    ].join(', ') + '. Pad pitch: not read');
     if (written < starts.length) notify.warning(`${starts.length - written} loops that start with ${project.name} are not in the pattern: ${written ? 'there is no free channel for them.' : 'the song has notes already, or its format cannot hold them.'}`);
     setListed(null);
   };
@@ -432,8 +451,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
   const turn = (control?: Control) => (value: number): void => {
     if (!control) return;
     if (isTempo(control)) {
-      const { beatTicks, setBPM } = useTransportStore.getState();
-      setBPM((TEMPO.min + value * (TEMPO.max - TEMPO.min)) / 100 / songBeatBpm(1, beatTicks));
+      turnTingTempo(value);
       return;
     }
     const [block, key] = control;
@@ -514,6 +532,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         <TingViewSwitch view={view} onView={setView} />
         <Button size="sm" title="Load a pack: its sounds replace the pads of the whole instrument" onClick={() => fileInput.current?.click()}>Load Pack</Button>
         <Button size="sm" title="Make a sound pack of your own and save it as a file that Load Pack opens" onClick={() => setCreating(true)}>Create Pack</Button>
+        <Button size="sm" title="Save the controls, sounds and song as one file for the Up Rough Ting player on the Amiga" onClick={() => void saveKit()}>Save Amiga Kit</Button>
         {/* The open pack is not stored with the song: after a reload only its sounds are left, and this says so */}
         <span data-ting-pack className="min-w-0 max-w-full truncate text-[11px] text-text-secondary" title={open?.pack.name}>
           {open ? open.pack.name : stored ? `No pack open, ${stored} ${stored === 1 ? 'sound' : 'sounds'} stored in the instrument` : 'No pack loaded'}
@@ -521,7 +540,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         {project && (
           <>
             <CustomSelect value={project.name} onChange={setProjectName} options={projects.map((p) => ({ value: p.name, label: p.name }))} prefix="Project"
-              title="Project of the pack. Its patterns and scenes are not read." />
+              title="Project of the pack. Its patterns and scenes go only into a song without notes." />
             <Button size="sm" title="All 48 pads get the sounds of the project" onClick={() => openProject(project)}>Open project</Button>
           </>
         )}
@@ -529,7 +548,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
       {view === 'desktop' ? (
         <UpRoughTingDesktop
           config={config} change={change} pad={pad} onChoosePad={(next) => choosePad(instrumentId, next)} sounding={sounding} waiting={waiting} onTapPads={tapPads}
-          onPad={(p, down) => hold(100 + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true)} onNote={(key, down) => hold(200 + key, key, down)} onKeys={onKeys}
+          onPad={(p, down, pressure) => hold(100 + p, UP_ROUGH_TING_FIRST_NOTE + p, down, true, pressure)} onNote={(key, down) => hold(200 + key, key, down)} onKeys={onKeys}
           onSoundList={openList} onLoad={() => fileInput.current?.click()}
           display={display} playing={playing} recording={recording} voice={voice}
           onPunch={sendPunch} onChop={chop} onBounce={bounce} live={{ ...live, onLive, onWindow: onLiveWindow }}

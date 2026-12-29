@@ -213,10 +213,6 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       const s = document.createElement('style');
       s.id = id;
       s.textContent = `
-        @keyframes ft2-select-flash {
-          0%   { opacity: 1; }
-          100% { opacity: 0; }
-        }
         @keyframes ced-scan {
           0%   { transform: translateX(-100%); }
           100% { transform: translateX(500%); }
@@ -226,20 +222,12 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     }
   }, []);
 
-  // Flash animation — briefly highlights a newly selected row
-  const [flashId, setFlashId] = useState<number | null>(null);
-  const flashTimerRef = useRef<number | null>(null);
-
-  // Scroll to selected + fire flash animation when selection changes
+  // Scroll to the selected row when the selection changes. No flash: the selected line is steady (owner 2026-12-29: "it blinks").
   useEffect(() => {
     if (currentInstrumentId == null) return;
-    setFlashId(currentInstrumentId);
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = window.setTimeout(() => setFlashId(null), 380);
     if (selectedRef.current && listRef.current) {
       selectedRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    return () => { if (flashTimerRef.current) clearTimeout(flashTimerRef.current); };
   }, [currentInstrumentId]);
 
   // Start previewing an instrument (called after hold delay)
@@ -640,17 +628,6 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   }
                 `}
               >
-                {/* Flash overlay — fades out after selection */}
-                {flashId === instrument.id && (
-                  <span
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      background: 'color-mix(in srgb, var(--color-text) 18%, transparent)',
-                      animation: 'ft2-select-flash 380ms cubic-bezier(0.4,0,0.2,1) forwards',
-                    }}
-                  />
-                )}
-
                 {/* ID */}
                 <span className={`font-mono text-xs font-bold ${isSelected ? 'text-ft2-bg' : 'text-ft2-highlight'}`} style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[1] }}>
                   {useHexNumbers

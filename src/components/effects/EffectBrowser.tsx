@@ -1,7 +1,8 @@
 /**
  * EffectBrowser - the one effect picker (group select + search + grouped list).
- * Used by every effect chain: the effects editor shows it in place of the
- * effect's editor while one is added; the small panels (instrument panel,
+ * Used by every effect chain: the effects editor keeps it as a permanent
+ * right column on a desktop and shows it in place of the effect's editor on a
+ * tablet or phone while one is added; the small panels (instrument panel,
  * master effects panel) open it through EffectBrowserModal. Only the target callback differs.
  */
 import React, { useMemo, useState } from 'react';
@@ -15,9 +16,11 @@ import { CustomSelect } from '@components/common/CustomSelect';
 
 export interface EffectBrowserProps {
   onSelect: (effect: AvailableEffect) => void;
+  /** Why nothing can be added now (a full chain). Shown under the search; every Add is off. */
+  blocked?: string;
 }
 
-export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
+export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
 
@@ -64,6 +67,7 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
             </Button>
           )}
         </div>
+        {blocked && <p className="text-[11px] text-accent-warning" role="status">{blocked}</p>}
       </div>
       <div className="flex-1 overflow-y-auto scrollbar-modern p-3">
         <div className="space-y-3">
@@ -81,10 +85,11 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
                     className="w-full px-3 py-1.5 text-[11px] text-text-primary rounded border border-dark-border bg-dark-bgSecondary
                              flex items-center justify-between gap-2"
                   >
-                    <span className="truncate flex-1">{effect.label}</span>
+                    {/* the whole name, on two lines where one is too short (owner 2026-12-29) */}
+                    <span className="flex-1 min-w-0 break-words">{effect.label}</span>
                     {effect.category === 'neural' && <Cpu size={12} className="flex-shrink-0 opacity-60" />}
                     {effect.category === 'wam' && <Globe size={12} className="flex-shrink-0 opacity-60" />}
-                    <Button variant="primary" size="sm" onClick={() => onSelect(effect)} title={`Add ${effect.label}`}>
+                    <Button variant="primary" size="sm" disabled={!!blocked} onClick={() => onSelect(effect)} title={`Add ${effect.label}`}>
                       <Plus size={12} />
                       Add
                     </Button>

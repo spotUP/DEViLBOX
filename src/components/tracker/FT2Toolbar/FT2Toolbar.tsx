@@ -24,6 +24,7 @@ import { notify } from '@stores/useNotificationStore';
 import { reviewNextReply, useShareInboxStore } from '@lib/share/shareInbox';
 import { useOpenedShareStore } from '@lib/share/openedShare';
 import { getToneEngine } from '@engine/ToneEngine';
+import { startMainOutput } from '@engine/audio/mainOutputDevice';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { computePlayButtonAction } from '@/lib/tracker/playbackButtonAction';
@@ -296,6 +297,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
     setIsLooping(false);
     // Play Song starts at the cursor row of the current order position, not the song start.
     setCurrentRow(songStartRow());
+    if (!await startMainOutput()) return;
     await engine.init();
 
     // WASM singleton engines (MusicLine, JamCracker): skip engine.stop()+delay.
@@ -330,7 +332,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
       const gtEngine = gtStore.engine;
       if (!gtEngine) return;
       const ctx = Tone.getContext().rawContext as AudioContext;
-      if (ctx.state !== 'running') await ctx.resume();
+      if (ctx.state !== 'running' && !await startMainOutput()) return;
       if (gtStore.playing) {
         gtEngine.stop();
         gtStore.setPlaying(false);
@@ -371,6 +373,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
     }
     setIsLooping(true);
     setCurrentRow(0);
+    if (!await startMainOutput()) return;
     await engine.init();
     // Reset ToneEngine state before first play — matches what playStopToggle does.
     // Without this, native synth audio routing is broken on first play.

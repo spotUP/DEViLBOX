@@ -27,12 +27,13 @@ typedef struct {
   int key;      /* 0 = a sample, else a synth and the note of the core it plays, 1 to 96 */
   int silent;   /* a loop that is switched off: its place runs on */
   int song;     /* started by a note of the song: its note off stops a loop */
+  int keys;     /* a key of Keys, song = 1 too: only its own release ends it, and on a Loop pad it sounds over the loop of the hand */
   ur_u32 age;
   int rate, timed;      /* timed: 0 own speed, 1 fitted by pitch, 2 by slices */
   ur_u32 frames, lead;  /* what plays; frames of silence before its first hit, which a loop skips */
   ur_beats start;       /* the clock where it began: the place of a fitted voice is always worked out from here */
   ur_beats span, loop;  /* how long the frames last, and after how long they come again */
-  ur_u32 slice, slice_end; /* the slice that plays, counted from 1 */
+  ur_u32 slice, slice_end, slice_at; /* the slice that plays, counted from 1; its end; where it was a block ago */
   int second, fade;     /* the word for VOICE_VOLUME, and 0 to 128 of it */
   /* the way out of a loop the hand has switched off: silent = 1, and it still sounds while leave is not 0 */
   int leave, level;     /* 1 + UR_OUT_*; 1024 = as loud as it was */
@@ -58,6 +59,7 @@ typedef struct {
   int block;
   ur_u32 notes;
   int song;              /* the note that comes in is one of the song, see ur_song_on */
+  int keys;              /* the note that comes in is a key of Keys, see ur_keys_on */
   int root;              /* the note that comes in has no key, see ur_kit_voice */
   int pad[UR_PADS][UR_PAD_COUNT], group[UR_GROUPS][UR_GROUP_COUNT], master[UR_MASTER_COUNT], synth[UR_SYNTHS][UR_PATCH + UR_SYNTH_COUNT];
   ur_loaded sound[UR_SOUNDS];
@@ -99,6 +101,10 @@ int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *
 void ur_set(ur_kit *k, int block, int index, int id, int value);
 int ur_get(const ur_kit *k, int block, int index, int id);
 int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate);
+/* What ur_load_sample makes of a sound, also for the writer of kit files: the frames that are kept, with the rate and how many frames
+ * become one; then those frames as signed 8-bit mono. */
+ur_u32 ur_sample_frames(ur_u32 frames, int *rate, ur_u32 *step);
+void ur_sample_bytes(const short *pcm, ur_u32 frames, int channels, ur_u32 step, ur_u8 *out);
 void ur_clear_samples(ur_kit *k);
 void ur_note_on(ur_kit *k, int pad, int velocity);
 void ur_note_off(ur_kit *k, int pad);
@@ -106,6 +112,10 @@ void ur_note_off(ur_kit *k, int pad);
  * it; a note from the hand (ur_note_on) switches a running loop off and on. The other modes: as ur_note_on. */
 void ur_song_on(ur_kit *k, int pad, int velocity);
 void ur_song_key_on(ur_kit *k, int pad, int note, int velocity); /* the same at a key; its note off is ur_key_off */
+/* A key of Keys: as ur_song_key_on, but on a Loop pad the loop the hand started plays on, or waits on for its bar, and the key has a
+ * voice of its own over it. ur_keys_off ends only what a key of Keys began. */
+void ur_keys_on(ur_kit *k, int pad, int note, int velocity);
+void ur_keys_off(ur_kit *k, int pad, int note);
 /* The song is `phase` into its bar of `beats` beats, at `tempo` hundredths of BPM. `sure`: this is the beat itself, not a row that swing
  * may have moved. From now on a loop pressed by hand waits for the next bar of the song. */
 void ur_clock(ur_kit *k, ur_beats phase, int tempo, int beats, int sure);

@@ -58,7 +58,7 @@ const sameSlots = (a: readonly TingVoiceSlot[], b: readonly TingVoiceSlot[]): bo
  * `id`: the attack; its release carries the same one, and the worklet ends that note only while it still has its voice.
  * `key`: `pitch`, or the root note the pad had at the attack. `single`: the pad has one voice for all its keys.
  */
-type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; id: number; pitch?: number; key?: number; single?: boolean; velocity?: number; time?: number; song?: boolean };
+type NoteMessage = { type: 'noteOn' | 'noteOff'; note: number; id: number; pitch?: number; key?: number; single?: boolean; velocity?: number; time?: number; song?: boolean; keys?: boolean };
 /** `playMode` of a pad that has a voice for each key. */
 const PLAY_KEY = 1;
 /** The owner of the notes that no tracker channel plays: keyboard, front and MIDI. */
@@ -232,9 +232,16 @@ export class UpRoughTingSynth implements DevilboxSynth {
     if (this.ready) this.worklet?.port.postMessage({ type: 'voicePlay', slot, on });
   }
 
-  /** Hold a punch effect, 0 to 9 in the order of the front. Pressure 1 to 255; 0 lets go. */
+  /** The last channel pressure of the keyboard, 0 to 255. */
+  aftertouch = 0;
+  /** The punch effects that are held, with the pressure they were held with. */
+  private readonly punches = new Map<number, number>();
+
+  /** Hold a punch effect, 0 to 9 in the order of the front. Pressure 1 to 255; 0 lets go. A pressed keyboard gives the pressure instead. */
   punch(punch: number, pressure: number): void {
-    if (this.ready) this.worklet?.port.postMessage({ type: 'punch', punch, pressure });
+    if (!this.ready) return;
+    if (pressure) this.punches.set(punch, pressure); else this.punches.delete(punch);
+    this.worklet?.port.postMessage({ type: 'punch', punch, pressure: pressure && (this.aftertouch || pressure) });
   }
 
   /** The live loop: 1 catches the last bar of the output, 0 lets go at once, 2 on the next bar line. A new catch is the whole bar;
@@ -259,11 +266,15 @@ export class UpRoughTingSynth implements DevilboxSynth {
     if (this.ready) this.worklet?.port.postMessage({ type: 'pitchBend', value: Math.round(bend * (bend < 0 ? 8192 : 8191)) });
   }
 
-  /** Raw MIDI of the keyboard: channel pressure, the modulation wheel (controller 1) and the sustain pedal (64). */
+  /** Raw MIDI of the keyboard: channel pressure (sirens, held punch effects, repeated notes), the modulation wheel (controller 1) and the sustain pedal (64). */
   midiIn(status: number, d1: number, d2: number): void {
     if (!this.ready) return;
     const kind = status & 0xf0, port = this.worklet?.port, byte = (v: number) => Math.round((v * 255) / 127);
-    if (kind === 0xd0) port?.postMessage({ type: 'pressure', value: byte(d1) });
+    if (kind === 0xd0) {
+      this.aftertouch = byte(d1);
+      port?.postMessage({ type: 'pressure', value: this.aftertouch });
+      for (const [punch, pressure] of this.punches) this.punch(punch, pressure);
+    }
     else if (kind === 0xb0 && d1 === 1) port?.postMessage({ type: 'modulation', value: byte(d2) });
     else if (kind === 0xb0 && d1 === 64) port?.postMessage({ type: 'sustain', on: d2 >= 64 });
   }
@@ -319,8 +330,8 @@ export class UpRoughTingSynth implements DevilboxSynth {
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     // Keys: a key played by hand (front, keyboard, MIDI) is the Keys pad at that key, in all twelve tones
     const midi = toMidi(frequency), key = tingPlayed(this.config, midi);
-    // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release
-    this.begin(HAND, midi, { note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, time, song: key ? true : undefined }, velocity);
+    // A key of Keys is a note, not the switch of a loop: as a note of the song it starts at once and ends with its release. A loop the hand started plays on under it
+    this.begin(HAND, midi, { note: key ? UP_ROUGH_TING_FIRST_NOTE + key.pad : midi, pitch: key?.pitch, time, song: key ? true : undefined, keys: key ? true : undefined }, velocity);
     return this;
   }
 
@@ -341,7 +352,7 @@ export class UpRoughTingSynth implements DevilboxSynth {
     if (before && before.pitch !== keyPitch) this.send({ type: 'noteOff', ...before, time });
   }
 
-  private begin(owner: number | typeof HAND, midi: number, played: Pick<NoteMessage, 'note' | 'pitch' | 'time' | 'song'>, velocity = 0.8): void {
+  private begin(owner: number | typeof HAND, midi: number, played: Pick<NoteMessage, 'note' | 'pitch' | 'time' | 'song' | 'keys'>, velocity = 0.8): void {
     const { note, pitch } = played, pad = note - UP_ROUGH_TING_FIRST_NOTE, id = ++this.attacks;
     this.begun.set(`${owner}:${midi}`, { note, pitch, id });
     this.send({

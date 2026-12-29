@@ -18,29 +18,32 @@ import { makeLaneEvaluator } from './lanePath';
 const MOVES = 0.0005;
 
 /** Parameters of the lanes of a channel across the whole song, in curve order: one stripe each, the same in every pattern. */
-export function stripeParameters(curves: readonly AutomationCurve[], channelIndex: number): string[] {
+export function stripeParameters(curves: readonly AutomationCurve[], channelIndex: number, fromCells?: boolean): string[] {
   const out: string[] = [];
-  for (const c of curves) if (c.channelIndex === channelIndex && !out.includes(c.parameter)) out.push(c.parameter);
+  for (const c of curves) if (c.channelIndex === channelIndex && (fromCells === undefined || fromCells === !!c.fromCells) && !out.includes(c.parameter)) out.push(c.parameter);
   return out;
 }
 
-let countsOf: readonly AutomationCurve[] | null = null;
-let counts: number[] = [];
-/** Stripes per channel index (a hole = none). The same array for the same curve list, so a selector can return it. */
-export function stripeCounts(curves: readonly AutomationCurve[]): number[] {
-  if (curves === countsOf) return counts;
+type CountedLanes = 'all' | 'cells' | 'stored';
+const counted: Record<CountedLanes, { of: readonly AutomationCurve[] | null; counts: number[] }> = {
+  all: { of: null, counts: [] }, cells: { of: null, counts: [] }, stored: { of: null, counts: [] },
+};
+/** `which`: every lane, only the lanes that are a view of cells (`fromCells`, the knob bars of Amiga Hybrid), or only the stored ones. */
+export function stripeCounts(curves: readonly AutomationCurve[], which: CountedLanes = 'all'): number[] {
+  const cache = counted[which];
+  if (curves === cache.of) return cache.counts;
   const seen = new Set<string>();
   const next: number[] = [];
   for (const c of curves) {
     const key = `${c.channelIndex}/${c.parameter}`;
-    if (c.channelIndex < 0 || seen.has(key)) continue;
+    if (c.channelIndex < 0 || seen.has(key) || (which !== 'all' && (which === 'cells') !== !!c.fromCells)) continue;
     seen.add(key);
     next[c.channelIndex] = (next[c.channelIndex] ?? 0) + 1;
   }
   // A point edit makes a new curve list with the same counts: keep the old array so the layout is not rebuilt.
-  if (next.length !== counts.length || next.some((n, i) => n !== counts[i])) counts = next;
-  countsOf = curves;
-  return counts;
+  if (next.length !== cache.counts.length || next.some((n, i) => n !== cache.counts[i])) cache.counts = next;
+  cache.of = curves;
+  return cache.counts;
 }
 
 /** The bars of a lane: its value on every row, and whether the row holds a point, lies in a move between two, or holds. */
@@ -57,6 +60,18 @@ export function laneBarData(points: readonly AutomationPoint[], mode: Automation
     }
     if (Number.isInteger(p.row) && p.row >= 0 && p.row < patternLength) kinds[p.row] = BAR_SET;
   }
+  return { bars, kinds };
+}
+
+/** The bars of a cell column that holds values 0..max (the macro columns): a value is a Set, a row without one shows the last value as held. */
+export function cellBarData(values: readonly (number | null | undefined)[], max: number): { bars: Float32Array; kinds: Uint8Array } {
+  const bars = new Float32Array(values.length);
+  const kinds = new Uint8Array(values.length).fill(BAR_HELD);
+  let last = 0;
+  values.forEach((v, r) => {
+    if (v !== null && v !== undefined) { last = clamp01(v / max); kinds[r] = BAR_SET; }
+    bars[r] = last;
+  });
   return { bars, kinds };
 }
 

@@ -230,10 +230,10 @@ export const KNOB_BANKS: Record<KnobBankMode, KnobAssignment[]> = {
   ],
   // ── Future Composer ───────────────────────────────────────────────────────
   'FC': [
-    { cc: 70, param: 'fc.synthSpeed', label: 'Synth' },
-    { cc: 71, param: 'fc.vibSpeed', label: 'Vib Spd' },
-    { cc: 72, param: 'fc.vibDepth', label: 'Vib Dep' },
-    { cc: 73, param: 'fc.vibDelay', label: 'Vib Dly' },
+    { cc: 70, param: 'fc.synthSpeed', label: 'Synth Speed' },
+    { cc: 71, param: 'fc.vibSpeed', label: 'Vibrato Speed' },
+    { cc: 72, param: 'fc.vibDepth', label: 'Vibrato Depth' },
+    { cc: 73, param: 'fc.vibDelay', label: 'Vibrato Delay' },
     { cc: 74, param: 'mixer.filterPosition', label: 'Filter' },
     { cc: 75, param: 'mixer.pan', label: 'Pan' },
     { cc: 76, param: 'mixer.volume', label: 'Volume' },
@@ -486,6 +486,20 @@ const KNOB_DX7_PAGES: KnobAssignment[][] = [
 ];
 const KNOB_DX7_PAGE_NAMES = ['FM Main', 'Ops & Mix'];
 
+/** Multi-page banks for Future Composer: page 0 = speed, vibrato and mixer, page 1 = the volume envelope */
+const KNOB_FC_PAGES: KnobAssignment[][] = [
+  KNOB_BANKS['FC'],
+  [
+    { cc: 70, param: 'fc.atkLength', label: 'Attack Length' },
+    { cc: 71, param: 'fc.atkVolume', label: 'Attack Volume' },
+    { cc: 72, param: 'fc.decLength', label: 'Decay Length' },
+    { cc: 73, param: 'fc.decVolume', label: 'Decay Volume' },
+    { cc: 74, param: 'fc.sustVolume', label: 'Sustain Volume' },
+    { cc: 75, param: 'fc.relLength', label: 'Release Length' },
+  ],
+];
+const KNOB_FC_PAGE_NAMES = ['Synthesis & Modulation', 'Envelope'];
+
 /** Joystick axis mappings per bank (X = pitch bend, Y = CC1 mod wheel) */
 export const JOYSTICK_MAP: Partial<Record<KnobBankMode, JoystickMapping>> = {
   '303': {
@@ -668,7 +682,7 @@ export function getKnobBankForSynth(synthType: SynthType): KnobBankMode | null {
 // Falls back to legacy KNOB_BANKS for synths with hardcoded banks.
 // ============================================================================
 
-import { getKnob8Params, getPerformanceParams, getNKS2Profile } from './performance/synthParameterMaps';
+import { getAllKnobParams, getKnob8Params, getNKS2Profile } from './performance/synthParameterMaps';
 
 /** CC numbers for the 8 knobs on Akai MPK Mini MK3 (CC 70-77) */
 const KNOB_CC_START = 70;
@@ -732,13 +746,14 @@ function getMultiPageBank(legacyBank: KnobBankMode): { pages: KnobAssignment[][]
     case '303': return { pages: KNOB_303_PAGES, names: KNOB_303_PAGE_NAMES };
     case 'Klystrack': return { pages: KNOB_KLYSTRACK_PAGES, names: KNOB_KLYSTRACK_PAGE_NAMES };
     case 'DX7': return { pages: KNOB_DX7_PAGES, names: KNOB_DX7_PAGE_NAMES };
+    case 'FC': return { pages: KNOB_FC_PAGES, names: KNOB_FC_PAGE_NAMES };
     default: return null;
   }
 }
 
 /**
  * Get knob assignments for a specific page of an NKS2 profile.
- * page 0 = params [0..7], page 1 = params [8..15].
+ * page 0 = params [0..7], page 1 = params [8..15], and so on to the last knob.
  * Falls back to legacy KNOB_BANKS (1 page only) or Mixer as last resort.
  * Multi-page synths (303, Klystrack, DX7) have dedicated page arrays.
  */
@@ -755,8 +770,8 @@ export function getKnobAssignmentsForPage(synthType: SynthType, page: number): K
     return page === 0 ? KNOB_BANKS[legacyBank] : [];
   }
 
-  // NKS2: get all performance params (up to 16), slice into 8-knob pages
-  const allParams = getPerformanceParams(synthType);
+  // NKS2: every knob of the synth, in 8-knob pages
+  const allParams = getAllKnobParams(synthType);
   if (allParams.length === 0) {
     return page === 0 ? KNOB_BANKS['MasterFX'] : [];
   }
@@ -772,7 +787,7 @@ export function getKnobAssignmentsForPage(synthType: SynthType, page: number): K
 
 /**
  * Get total page count for a synth's NKS2 profile.
- * Legacy synths = 1 page (except multi-page banks). NKS2 synths = ceil(performanceParams / 8).
+ * Legacy synths = 1 page (except multi-page banks). NKS2 synths = ceil(knobs / 8).
  */
 export function getKnobPageCount(synthType: SynthType): number {
   const legacyBank = getKnobBankForSynth(synthType);
@@ -781,7 +796,7 @@ export function getKnobPageCount(synthType: SynthType): number {
     return multi ? multi.pages.length : 1;
   }
 
-  const allParams = getPerformanceParams(synthType);
+  const allParams = getAllKnobParams(synthType);
   if (allParams.length === 0) return 1; // Mixer fallback = 1 page
   return Math.ceil(allParams.length / 8);
 }

@@ -6,10 +6,11 @@
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { VibeHostConfig, VibeParamInfo } from '@/engine/vibe/VibeHostSynth';
-import { groupVibeParams, useVibeFirmwareList, useVibeFirmwareParams } from '@/engine/vibe/vibeFirmwareParams';
+import { groupVibeParams, useVibeFirmwareParams } from '@/engine/vibe/vibeFirmwareParams';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ParamSection } from '../shared/ParamSection';
+import { VibeFirmwarePicker } from './VibeFirmwarePicker';
 
 export interface VibeHostControlsProps {
   config: VibeHostConfig;
@@ -22,14 +23,6 @@ export const VibeHostControls: React.FC<VibeHostControlsProps> = ({ config, onCh
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
   const params = useVibeFirmwareParams(config.firmwareId);
-  const firmwares = useVibeFirmwareList();
-  const firmware = firmwares.find((f) => f.id === config.firmwareId);
-
-  // Param indexes and store files belong to one firmware, so a switch starts from the new firmware's defaults
-  const setFirmware = useCallback((firmwareId: string) => {
-    if (firmwareId !== configRef.current.firmwareId) onChange({ firmwareId, params: {}, store: {} });
-  }, [onChange]);
-
   const setParam = useCallback((index: number, value: number) => {
     onChange({ params: { ...configRef.current.params, [index]: value } });
   }, [onChange]);
@@ -57,19 +50,7 @@ export const VibeHostControls: React.FC<VibeHostControlsProps> = ({ config, onCh
 
   return (
     <div className="p-2">
-      <div className="flex flex-wrap items-end gap-3 mb-3">
-        <div className="flex flex-col gap-1 w-72">
-          <span className="text-[10px] text-text-secondary">Firmware</span>
-          <CustomSelect value={config.firmwareId} onChange={setFirmware}
-            options={firmwares.map((f) => ({ value: f.id, label: `${f.name} by ${f.author} (${f.licence})` }))} />
-        </div>
-        {firmware && (
-          <div className="text-[10px] text-text-muted">
-            Licence {firmware.licence}. Source:{' '}
-            <a className="text-accent-primary underline" href={firmware.sourceUrl} target="_blank" rel="noreferrer">{firmware.sourceUrl.replace(/^https?:\/\//, '')}</a>
-          </div>
-        )}
-      </div>
+      <div className="mb-3"><VibeFirmwarePicker firmwareId={config.firmwareId} onChange={onChange} /></div>
       {params.length === 0 && <div className="text-[10px] font-mono text-text-muted">Loading firmware parameters...</div>}
       {groupVibeParams(params).map(([group, list]) => (
         <ParamSection key={group} title={titleCase(group)} className="break-inside-avoid mb-3">

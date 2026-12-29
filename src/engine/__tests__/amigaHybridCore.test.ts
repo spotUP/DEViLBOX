@@ -20,7 +20,7 @@ const PYTHON = '/opt/homebrew/bin/python3.11';
 
 const SONG = 0x40000, SAMPLE = 0x50000, WORK = 0x60000;
 const OUT = [0x7c000, 0x7d000, 0x7e000, 0x7f000]; // behind the work area of 255 voices
-const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, setParam: 20, setPos: 24, state: 28 };
+const ENTRY = { size: 0, init: 4, mixBlock: 8, noteOn: 12, noteOff: 16, setParam: 20, setPos: 24, state: 28, mute: 60 };
 const BLOCK = 572, SLICE = 32;
 const MIX_RATE = 3546895 / 124;
 const GUARD = 0x55;
@@ -433,6 +433,41 @@ describe.skipIf(!TOOLS)('Amiga hybrid core on the Musashi host', () => {
     // step 1.5 in a loop of 4: 0, 1.5, 3, 4.5 = 0.5, 2, 3.5, 5 = 1, 2.5, 4 = 0
     const { out } = mix([{ sample: [10, 20, 30, 40], loop: 4, rate: 42906, pan: 0 }]);
     expect(out[0]).toEqual(repeat([10, 20, 40, 10, 30, 40, 20, 30]));
+  });
+
+  it('a muted track is silent and comes back where it would have been', () => {
+    const voices: Voice[] = [
+      { sample: saw, loop: 1024, patch: { volume: 60 } },
+      { sample: [0], loop: 0, synth: { wave1: SAW }, patch: { volume: 60 } },
+      { sample: [0], loop: 0, acid: { cutoff: 128, decay: 64, slide: 40 }, patch: { volume: 60 } },
+      // Its level stands still, so control skips it until the mask changes.
+      { sample: [50, -50, 20], loop: 3, patch: { volume: 60 } },
+    ];
+    const all = 15;
+    const mute = (mask: number) => [0x1000 + ENTRY.mute, WORK, 0, 0, 0, 0, mask];
+    // The tracks in `on` play; four blocks before `calls`, one block after.
+    const last = (on: number, calls: number[][] = []) => {
+      const { ram } = run(song(voices), [init(), ...voices.flatMap((v, i) => (on >> i) & 1 ? [noteOn(i, i + 1, v.note ?? BASE)] : []), ...times(4, block()), ...calls, block()]);
+      return OUT.map((o) => ram.subarray(o, o + BLOCK).toString('hex'));
+    };
+    const quiet = last(0);
+    for (let track = 0; track < voices.length; track++) {
+      const others = all & ~(1 << track);
+      expect(last(1 << track), `track ${track} sounds`).not.toEqual(quiet);
+      expect(last(all, [mute(1 << track)]), `mute ${track}`).toEqual(last(others));
+      expect(last(all, [mute(others)]), `solo ${track}`).toEqual(last(1 << track));
+      expect(last(all, [mute(1 << track), mute(0)]), `back ${track}`).toEqual(last(all));
+    }
+  });
+
+  it('a mask reaches the first 32 tracks only, as in the wasm host', () => {
+    const voices: Voice[] = Array.from({ length: 33 }, () => ({ sample: saw, loop: 1024, patch: { volume: 60 } }));
+    const last = (tracks: number[], mask: number) => {
+      const { ram } = run(song(voices), [init(), ...tracks.map((t) => noteOn(t, t + 1, BASE)), ...times(4, block()), [0x1000 + ENTRY.mute, WORK, 0, 0, 0, 0, mask], block()]);
+      return OUT.map((o) => ram.subarray(o, o + BLOCK).toString('hex'));
+    };
+    expect(last([0, 32], 1), 'track 1 is silent, track 33 is not').toEqual(last([32], 0));
+    expect(last([32], 1)).not.toEqual(last([], 0));
   });
 
   it('adds voices and clips a loud sum instead of wrapping', () => {

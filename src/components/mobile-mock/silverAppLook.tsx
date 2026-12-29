@@ -23,7 +23,7 @@ import { setKnobFace } from '@components/controls/knobFace';
 import { TOUCH_TOGGLE } from '@components/controls/Toggle';
 import { capPaint, DB303_CAP_STOPS, DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
 import type { CapStops } from './Db303SilverLook';
-import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_PLATE_POOL, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
+import { LAMP_X, lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_PLATE_POOL, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
 import { EDITORS, nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
@@ -267,6 +267,97 @@ ${BUTTON}:focus-visible{${keyDown}}
 ${SMALL}:focus-visible{${smallDown}}`;
 }
 
+/**
+ * The most a wall that faces the lamp stands above its face, as a share of white. The strength of the room light comes
+ * from the form (a wall of ROOM_BEVEL px on each side, light falling across the face, a dark wall on the far side),
+ * never from a brighter edge: the owner had the edge light of the night themes halved (55a48567a6).
+ */
+export const KEY_SIDE_EDGE = 0.12;
+/** The width of a control's side walls, in px. */
+export const ROOM_BEVEL = 2;
+/**
+ * How far the light falls across a face: its two ends stand this far from the middle of the side map. The fall across
+ * the whole face is what shows at normal size (the 2 px walls only show on zoom, owner check 2026-12-29); the raised
+ * shade stays above 0.4, where the lit wall of the slide cap reaches KEY_SIDE_EDGE.
+ */
+export const ROOM_TILT = 0.35;
+/**
+ * How far the light falls across a knob (its two sides stand this far from the middle of the side map). A knob is a
+ * drawing, so the room lays its light over it (hard light: the side that faces the lamp gains, the far side loses).
+ * Seen in the page 2026-12-29: 0.15 does not show on the dark cap, 0.25 shows and stays calm.
+ */
+export const KNOB_TILT = 0.25;
+/** What a wall that faces away from the lamp keeps of the lit colour: a raised part, and the deeper wall of a sunk one. */
+export const ROOM_SHADE = { raised: 0.41, sunk: 0.25 } as const;
+/** How much of its own colour the floor of a sunk part keeps; the rest is the room's light on it. */
+export const ROOM_FLOOR = 0.75;
+/**
+ * The share of its lit colour that a point of a control shows. `map` is the room's side map at that point of the window
+ * (1 at the left wall, 0.5 under the lamp, 0 at the right wall); `profile` is the control's own (1 on its left wall, 0 on
+ * its right, the face between). The browser computes the same with an `exclusion` blend: a wall that faces the lamp
+ * shows 1, the wall that faces away shows `shade`, and under the lamp both are equal.
+ */
+export const roomShare = (map: number, profile: number, shade: number): number => shade + (1 - shade) * (map + profile - 2 * map * profile);
+/** The lit colour of `hex`: the colour that shows `hex` in the middle of a face under the lamp. The lamp's own colour comes with the pool. */
+export function roomLit(hex: string, shade: number): string {
+  const rest = roomShare(0.5, 0.5, shade);
+  return `#${[0, 1, 2].map((i) => Math.min(255, Math.round(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / rest)).toString(16).padStart(2, '0')).join('')}`;
+}
+const sideDecl = (name: string): string => `[style^="${name}:"],[style*="; ${name}:"],[style*=";${name}:"]`;
+const ownClass = (name: string): string => `[class^="${name}-"],[class*=" ${name}-"],[class^="-${name}-"],[class*=" -${name}-"],[class*="hover:${name}-"]:hover,[class*="active:${name}-"]:active`;
+/**
+ * Surfaces the browser paints in their own space (a transform on them or above them): `fixed` falls back to `scroll`
+ * there, so every key would show a whole pool and a whole side map of its own. Their keys take a flat share of the lamp.
+ * Only a declared transform counts: `transition: transform` in a style, or `active:scale-95` in a class list while the
+ * key is not held, transforms nothing.
+ * shortcut: found by class and inline style, so a transform set in a stylesheet is missed; give that surface `data-own-space`.
+ */
+export const OWN_SPACE = `:is([data-own-space],${sideDecl('transform')},${sideDecl('scale')},${sideDecl('translate')},${ownClass('translate')},${ownClass('scale')},.animate-scale-in,.animate-slide-in-up)`;
+export type Layer = [image: string, size: string, position: string, attachment: string, blend: string];
+const flat = (color: string): string => `linear-gradient(${color},${color})`;
+/** Paint layers as the five background lists, always in step. */
+export const paintOf = (layers: readonly Layer[], must = false): string =>
+  [...['image', 'size', 'position', 'attachment', 'blend-mode'].map((name, index) => `background-${name}:${layers.map((layer) => layer[index]).join(',')}`), 'background-repeat:no-repeat'].map((part) => (must ? `${part}!important` : part)).join(';');
+/**
+ * A control under the room's one lamp, as paint layers of the control itself (no element, no measuring, no script).
+ * Bottom to top: the room's side map, fixed to the window (white at the left wall, black at the right); the control's
+ * own profile laid over it as an exclusion (a wall of ROOM_BEVEL px on each side, the face falling ROOM_TILT to each
+ * side of the middle), which gives every point its share of the light (roomShare); a white veil that keeps the far wall
+ * from going black; the lit colour, multiplied; the room's shade and pool, fixed to the window like on the panels, so a
+ * control near the lamp is lit more than one far away. A sunk part (`sunk`: a key that is down, a slot, a window) turns
+ * its profile round: the wall that faces the lamp is the far one. `floor` is the dark floor of a slot or window, laid
+ * over the middle so that only ROOM_FLOOR of it is its own colour.
+ */
+export function roomLayers(face: readonly [top: string, bottom: string], sunk: boolean, shade: number = ROOM_SHADE.raised, floor?: string): Layer[] {
+  const grey = (value: number): string => { const level = Math.round(value * 255); return `rgb(${level} ${level} ${level})`; };
+  const far = `calc(100% - ${ROOM_BEVEL}px)`;
+  return [
+    ...(floor ? [[flat(floor), `calc(100% - ${ROOM_BEVEL * 2}px) 100%`, 'center', 'scroll', 'normal'] as Layer] : []),
+    ['var(--silver-far,var(--silver-pool))', 'auto', '0 0', 'fixed', 'normal'],
+    ['var(--silver-far-shade,var(--silver-unlit))', 'auto', '0 0', 'fixed', 'normal'],
+    [`linear-gradient(180deg,${roomLit(face[0], shade)},${roomLit(face[1], shade)})`, 'auto', '0 0', 'scroll', 'multiply'],
+    [flat(`rgb(255 255 255/${shade})`), 'auto', '0 0', 'scroll', 'normal'],
+    [`linear-gradient(${sunk ? 270 : 90}deg,#fff ${ROOM_BEVEL}px,${grey(0.5 + ROOM_TILT)} ${ROOM_BEVEL}px,${grey(0.5 - ROOM_TILT)} ${far},#000 ${far})`, 'auto', '0 0', 'scroll', 'exclusion'],
+    [`var(--silver-far-side,linear-gradient(90deg,#fff 0,#808080 ${LAMP_X * 100}%,#000 100%))`, 'auto', '0 0', 'fixed', 'normal'],
+  ];
+}
+/** The night key: its own lamp, if it has one, over the room layers. */
+export function roomKeyPaint(face: readonly [top: string, bottom: string], down: boolean, lamp?: string): string {
+  return paintOf([...(lamp ? [[lamp, 'auto', '0 0', 'scroll', 'normal'] as Layer] : []), ...roomLayers(face, down)]);
+}
+/** The night key face at rest and down, and the cap of the slide switch. */
+const KEY_FACE = ['#26262b', '#202025'] as const;
+const KEY_FACE_DOWN = ['#131316', '#202025'] as const;
+const SLIDE_FACE = ['#484851', '#35353c'] as const;
+/** The walls of a slot or window, and a layer that takes no part in the room light (a lamp, a grip's ridges). */
+const SLOT_FACE = ['#1c1c21', '#1c1c21'] as const;
+const own = (image: string, size = 'auto', position = '0 0'): Layer => [image, size, position, 'scroll', 'normal'];
+/** A slot or window in the room light: lit on its far wall, its floor `floor` (a hex colour). */
+const roomSlot = (floor: string, top: readonly Layer[] = [], must = true): string => {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(floor.slice(at, at + 2), 16));
+  return paintOf([...top, ...roomLayers(SLOT_FACE, true, ROOM_SHADE.sunk, `rgb(${r} ${g} ${b}/${ROOM_FLOOR})`)], must);
+};
+
 function controlCss(night: boolean, worn: boolean): string {
   const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
   const ink = night ? 'var(--hwl-ink)' : '#232126';
@@ -283,6 +374,12 @@ function controlCss(night: boolean, worn: boolean): string {
     : `background-image:linear-gradient(180deg,#cdcdd1,#dcdce0);box-shadow:inset 0 1px 2px rgba(20,18,26,.35),0 0 0 1px #77787a,${cast}`;
   const important = (css: string): string => css.split(';').map((part) => `${part}!important`).join(';');
   const image = (css: string): string => /background-image:([^;]+)/.exec(css)?.[1] ?? 'none';
+  // Every key, tab, select and pad takes the room's light at night (roomKeyPaint); the day key is lit by its own sheen. The down face is cleanDown's veil on the key colour, opaque so the edge layers stay under it.
+  const paint = (isDown: boolean, lampLayer?: string): string => (night
+    ? roomKeyPaint(isDown ? KEY_FACE_DOWN : KEY_FACE, isDown, lampLayer)
+    : `background-image:${lampLayer ? `${lampLayer},` : ''}${image(isDown ? cleanDown : cleanKey)}`);
+  const key = night ? `${cleanKey};${paint(false)}` : cleanKey;
+  const down = night ? `${cleanDown};${paint(true)}` : cleanDown;
   // The 303's lamp (LAMP_ON / LAMP_OFF) as a paint layer in the key's upper right corner: no element, no layout, no filter.
   const lampAt = 'circle at calc(100% - 4px) 4px';
   const lampOn = night
@@ -293,13 +390,20 @@ function controlCss(night: boolean, worn: boolean): string {
     : `radial-gradient(${lampAt},#b06a80 0,#6b1a3b 1.1px,#3a0a1c 2.3px,#2a1820 2.7px,rgba(42,24,32,0) 2.9px)`;
   // The thumb is a small key: the same face, with the edge only (a full key's cast shadow would leave the slot).
   const face = important(cleanKey.split(';').filter((part) => !part.startsWith('box-shadow')).join(';'));
-  const thumbEdge = `box-shadow:inset 1px 1px 0 ${night ? nightEdge(0.2) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important`;
+  // At night the cap's side walls come from the room (nightCap): its own edge is the top one only.
+  const thumbEdge = `box-shadow:inset ${night ? `0 1px 0 ${nightEdge(0.2)}` : '1px 1px 0 #fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important`;
   const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),0 1px 0 ${nightEdge(0.2)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
   // A hardware control has no see-through state: a disabled one keeps its face and only its print turns grey.
   const grey = night ? '#6c6c74' : '#8a8890';
   // The fader cap: the key face with ridges milled across the travel (90 = travels sideways, 180 = up and down).
   const ridge = (deg: number): string => `repeating-linear-gradient(${deg}deg,${night ? '#000' : '#8e8995'} 0 1px,${night ? wash(0.25) : '#fff'} 1px 2px,transparent 2px 4px)`;
-  const cap = (deg: number, top = cleanKey): string => `border:0!important;border-radius:1px!important;background-color:${/background-color:([^;]+)/.exec(top)?.[1]}!important;background-image:${ridge(deg)},${image(top)}!important;background-size:calc(100% - 4px) calc(100% - 6px),100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}`;
+  const dayCap = (deg: number, top = cleanKey): string => `border:0!important;border-radius:1px!important;background-color:${/background-color:([^;]+)/.exec(top)?.[1]}!important;background-image:${ridge(deg)},${image(top)}!important;background-size:calc(100% - 4px) calc(100% - 6px),100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}`;
+  // At night a cap is a raised part in the room light: its ridges over the room layers.
+  const nightCap = (deg: number, face: readonly [string, string], ridged = true, grip = 'calc(100% - 4px) calc(100% - 6px)'): string =>
+    paintOf([...(ridged ? [own(ridge(deg), grip, 'center')] : []), ...roomLayers(face, false)], true);
+  const cap = (deg: number, top = cleanKey): string => (night ? `${dayCap(deg, top)};${nightCap(deg, top === cleanKey ? KEY_FACE : SLIDE_FACE)}` : dayCap(deg, top));
+  // A slot that holds nothing but its own paint: sunk in the room light, lit on the wall that faces the lamp.
+  const slotRoom = night ? `;box-shadow:inset 0 2px 3px rgba(0,0,0,.9),0 1px 0 ${nightEdge(0.2)}!important;${roomSlot('#000000')}` : '';
   const lamp = night ? '#e0281c' : '#c2271f';
   const slotCut = slot.split(';').map((part) => (part.endsWith('!important') ? part : `${part}!important`)).join(';');
   // Group 2 parts. A slide switch: the slot with a ridged key that sits left (off) or right (on, slot lit like a switched-on toggle).
@@ -323,6 +427,13 @@ function controlCss(night: boolean, worn: boolean): string {
     return `background-size:calc(${SLIDE_CAP_SHARE}% - 6px) calc(100% - 6px),${SLIDE_CAP_SHARE}% calc(100% - 2px),${SLIDE_CAP_SHARE}% calc(100% - 2px),100% 100%!important;background-position:${at(4)},${at(1)},${at(1)},0 0!important`;
   };
   const CHECK = `${ROOT} input[type=checkbox]:not(.sr-only,.opacity-0)`;
+  // At night the open slot of the unchecked checkbox stands in the room light like the Toggle's: the same four layers over the room's.
+  const capSize = `${SLIDE_CAP_SHARE}% calc(100% - 2px)`;
+  const checkRoom = (color = slideColor, ridged = true): string => roomSlot('#000000', [
+    own(ridged ? ridge(90) : 'linear-gradient(transparent,transparent)', `calc(${SLIDE_CAP_SHARE}% - 6px) calc(100% - 6px)`, '4px center'),
+    own(image(slideKey), capSize, '1px center'), own(flat(color), capSize, '1px center'), own(slideLampOff, '100% 100%'),
+  ]);
+  const knobSide = (value: number): string => { const level = Math.round(value * 255); return `rgb(${level} ${level} ${level})`; };
   // A grip: the key face with ridges, as paint layers in the middle of a slot (long = the length along the slot).
   const grip = (deg: number, long: string, top = cleanKey): string => {
     const size = (length: string): string => (deg === 180 ? `calc(100% - 2px) ${length}` : `${length} calc(100% - 2px)`);
@@ -338,10 +449,13 @@ ${CHECK}:checked:focus-visible{background-image:${slider(slideKey, slideLampOn, 
 /* Disabled: the cap has no grip. The lamp still tells the state. */
 ${CHECK}:disabled{cursor:default;background-image:${slider(slideKey, slideLampOff).replace(ridge(90), 'linear-gradient(transparent,transparent)')}!important}
 ${CHECK}:checked:disabled{background-image:${slider(slideKey, slideLampOn).replace(ridge(90), 'linear-gradient(transparent,transparent)')}!important}
-/* At finger size the checkbox is the Toggle's finger size, in a 44 px high place. */
+${night ? `${CHECK}:not(:checked){${checkRoom()}}
+${CHECK}:not(:checked):focus-visible{${checkRoom(SLIDE_FOCUS[1])}}
+${CHECK}:not(:checked):disabled{${checkRoom(slideColor, false)}}
+` : ''}/* At finger size the checkbox is the Toggle's finger size, in a 44 px high place. */
 ${ROOT} .instrument-touch input[type=checkbox]:not(.sr-only,.opacity-0){width:${TOUCH_TOGGLE.width}px!important;height:${TOUCH_TOGGLE.height}px!important;margin-block:${(TOUCH_TOGGLE.target - TOUCH_TOGGLE.height) / 2}px}
 /* Switch3Way: a three-position slide switch, the key under the chosen legend. */
-${ROOT} .switch3way-track{border-radius:1px!important;${slotCut}}
+${ROOT} .switch3way-track{border-radius:1px!important;${slotCut}${slotRoom}}
 ${ROOT} .switch3way-indicator{top:2px;bottom:2px;height:auto!important;${cap(90, slideKey)};transition:none!important}
 ${ROOT} .switch3way-option{color:${night ? grey : '#c9c9ce'}!important;text-shadow:none!important;font-weight:400!important;text-transform:none!important;transition:none!important}
 ${ROOT} .switch3way-option-active{color:${ink}!important}
@@ -349,12 +463,15 @@ ${ROOT} .switch3way-option:focus-visible{color:#fff!important;text-decoration:un
 ${ROOT} .switch3way-label{color:${ink}!important;font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
 /* Scrollbars: a milled slot with a ridged grip. The thin bars (scrollbar-color) take no room in the layout and can only hold two flat colours: the key and the slot. */
 ${ROOT} :is(.scrollbar-modern,.scrollbar-ft2):not(.scrollbar-hidden){scrollbar-color:${keyColor} ${night ? '#000' : '#38383b'}}
-${BAR}-track{border-radius:1px!important;${slotCut}}
+${BAR}-track{border-radius:1px!important;${slotCut}${slotRoom}}
 ${BAR}-corner{background:${night ? '#000' : '#38383b'}!important}
-${BAR}-thumb{border:0!important;border-radius:1px!important;background-color:${keyColor}!important;background-image:${ridge(180)},${image(cleanKey)}!important;background-size:calc(100% - 4px) 14px,100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}}
+${night ? `${BAR}-thumb{border:0!important;border-radius:1px!important;background-color:${keyColor}!important;${nightCap(180, KEY_FACE, true, 'calc(100% - 4px) 14px')};${thumbEdge}}
+${BAR}-thumb:horizontal{${nightCap(90, KEY_FACE, true, '14px calc(100% - 4px)')}}
+${BAR}-thumb:is(:hover,:active){${nightCap(180, KEY_FACE_DOWN, true, 'calc(100% - 4px) 14px')}}
+${BAR}-thumb:horizontal:is(:hover,:active){${nightCap(90, KEY_FACE_DOWN, true, '14px calc(100% - 4px)')}}` : `${BAR}-thumb{border:0!important;border-radius:1px!important;background-color:${keyColor}!important;background-image:${ridge(180)},${image(cleanKey)}!important;background-size:calc(100% - 4px) 14px,100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}}
 ${BAR}-thumb:horizontal{background-image:${ridge(90)},${image(cleanKey)}!important;background-size:14px calc(100% - 4px),100% 100%!important}
 ${BAR}-thumb:is(:hover,:active){background-image:${ridge(180)},${image(cleanDown)}!important}
-${BAR}-thumb:horizontal:is(:hover,:active){background-image:${ridge(90)},${image(cleanDown)}!important}
+${BAR}-thumb:horizontal:is(:hover,:active){background-image:${ridge(90)},${image(cleanDown)}!important}`}
 /* Resize handles: the same slot, with a ridged grip in its middle. Held or focused, the grip is the key held down, and longer. */
 ${HANDLE}{border:0!important;border-radius:1px;transition:none!important;${slot};${grip(90, '30px')}}
 ${HANDLE}:is([aria-orientation=vertical],.cursor-col-resize){${grip(180, '30px')}}
@@ -371,43 +488,48 @@ ${ROOT} .piano-key-black:active{background:${night ? '#16161a' : '#38383b'}!impo
 ${ROOT} [role=tooltip]{background-color:${keyColor}!important;background-image:none!important;color:${ink}!important;border:0!important;border-radius:1px!important;box-shadow:0 0 0 1px ${night ? '#000' : '#77787a'},${cast}!important}
 ${ROOT} [data-ui=toast]{background-color:${lcd.window}!important;background-image:none!important;border:0!important;border-radius:2px!important;box-shadow:inset 0 0 0 1px ${night ? '#000' : '#1c1c20'},inset 2px 3px 4px rgba(0,0,0,${night ? 1 : 0.45}),${cast}!important}
 ${ROOT} [data-ui=toast] p{color:${lcdPrint}!important;font-weight:400!important}`;
-  const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}}
+  const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}${slotRoom}}
 ${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;${lift}${cap(90)}}
-${RANGE}:focus-visible${thumb}{background-image:${ridge(90)},${image(cleanDown)}!important}
+${RANGE}:focus-visible${thumb}{${night ? nightCap(90, KEY_FACE_DOWN) : `background-image:${ridge(90)},${image(cleanDown)}!important`}}
 ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px', '-9px')}}`;
   // The level meter: an LED ladder behind a dark window. The segments read these tokens inline, so the frame loop is untouched.
   const meter = `--color-bg-tertiary:${night ? '#2c0812' : '#3a0a1c'};--color-success:#ff5f56;--color-warning:#ff5f56;--color-error:#ff9488;background-color:${night ? '#000' : '#101012'}!important;border-radius:1px;box-shadow:0 0 0 2px ${night ? '#000' : '#101012'},0 0 0 3px ${night ? '#000' : '#121214'},1px 1px 0 3px ${night ? nightEdge(0.3) : '#f7f5fa'}`;
   const window_ = night
-    ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${nightEdge(0.32)};transform:none`
+    ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};${roomSlot(LCD_NIGHT.window, [own(`linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,rgb(0 0 0/0) 7px)`)], false)};border:1px solid #000;box-shadow:inset 0 3px 4px rgba(0,0,0,.7),1px 1px 2px ${nightEdge(0.32)};transform:none`
     : 'color:#121214;background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none';
   const step = `border-color:${night ? '#000' : '#85787d'};box-shadow:${PANEL_STEP[night ? 1 : 0]}`;
   const chip = night
-    ? 'color:var(--hwl-ink);background:#0c0c0f;border-color:#000;border-radius:1px;box-shadow:none'
+    ? 'color:var(--hwl-ink);background:#0c0c0f;border-color:#000;border-radius:1px;box-shadow:none;background-image:var(--silver-far,var(--silver-pool));background-attachment:fixed'
     : 'color:#f4f4f6;background:#38383b;border-color:#38383b;border-radius:1px;box-shadow:none';
   const skirt = night
     ? `radial-gradient(circle closest-side,#0a0a0d 55%,#17171c 80%,${wash(0.3)} 92%,transparent 94%)`
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
-  return `${BUTTON}{${cleanKey};color:${ink};transition:none}
-/* Down = on or held, never the variant: a primary action at rest (Play Song) is a raised key (owner 2026-12-22). */
-${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary),${BUTTON}:active:not(:disabled){--color-text:${lit};color:${lit};${cleanDown}}
-${SMALL}{${cleanKey};transition:none}
-${SMALL}${ON},${SMALL}${FILLED},${SMALL}:active:not(:disabled){--color-text:${lit};color:${lit};${cleanDown}}
+  return `${night ? `/* Keys on a surface in its own space take a flat share of the lamp (OWN_SPACE). */
+${ROOT} :is(${OWN_SPACE},.toggle-on){--silver-far:linear-gradient(${wash(0.08)},${wash(0.08)});--silver-far-side:linear-gradient(#808080,#808080);--silver-far-shade:none}
+` : ''}${BUTTON}{${key};color:${ink};transition:none}
+/* Down = on or held, never the variant: a primary action at rest (Play Song) is a raised key (owner 2026-12-22).
+   The print of a down key is set !important: a key that reverses its own print (!text-text-inverse, the active view key) printed dark on the dark down face. */
+${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary),${BUTTON}:active:not(:disabled){--color-text:${lit};color:${lit}!important;${down}}
+${SMALL}{${key};transition:none}
+/* A key that sets a border in its own style (a currentColor frame) would draw it round the key face: the key has no frame. */
+:is(${BUTTON},${SMALL})[style*="border"]{border-color:transparent!important}
+${SMALL}${ON},${SMALL}${FILLED},${SMALL}:active:not(:disabled){--color-text:${lit};color:${lit}!important;${down}}
 /* The lit lamp. :active:not(:disabled) and the filled classes stay out of :is() lists above: inside one they raised its weight over this rule, and a key that was on showed no lamp at all. */
-:is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{background-image:${lampOn},${image(cleanDown)}}
+:is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{${paint(true, lampOn)}}
 /* Key print is plain: no bold, no forced capitals, no spread letters. */
 :is(${BUTTON},${SMALL},${PAD},${KEY}){font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
 /* A primary key at rest prints in the key's ink, not the theme's inverse text. */
 :is(${BUTTON},${SMALL}).btn-primary{--color-text:${lit};color:${lit}}
-:is(${BUTTON},${SMALL})[aria-pressed=false]{background-image:${lampOff},${image(cleanKey)}}
+:is(${BUTTON},${SMALL})[aria-pressed=false]{${paint(false, lampOff)}}
 /* A key that stacks a picture over its label (waveform pickers) grows to hold both; the fixed 18px of .btn-compact let them stick out. */
 ${ROOT} .btn-compact.flex-col{height:auto}
 ${DISABLED}{opacity:1!important;color:${grey}!important;--color-text:${grey}}
 ${DISABLED} *{color:inherit!important}
 ${ROOT} [data-disabled] :is(.knob-label,.knob-value,.toggle-label){color:${grey}!important}
-${noDrawnEdgeCss(cleanDown, cleanDown)}
+${noDrawnEdgeCss(down, down)}
 /* A tab is the same key as every button: the knob cap top, pressed with its lamp lit when chosen. */
-${TAB}{${cleanKey};color:${ink};transition:none}
-${TAB}[aria-selected=true]{--color-text:${lit};color:${lit};${cleanDown};background-image:${lampOn},${image(cleanDown)}}
+${TAB}{${key};color:${ink};transition:none}
+${TAB}[aria-selected=true]{--color-text:${lit};color:${lit};${cleanDown};${paint(true, lampOn)}}
 ${ROOT} :is([class*="text-accent-primary"],[class*="text-accent-error"],[style*="color: var(--color-accent)"]){color:${ink}!important}
 ${ROOT} .knob-label{color:${ink}}
 /* A chip is a printed block, the 303's reversed legend: flat, no hue, no wash. Its colours are inline or accent classes. */
@@ -416,29 +538,29 @@ ${CHIP} *{color:inherit!important}
 /* A drawn key has a frame and a cast shadow outside its box: footer keys need room for them. */
 ${ROOT} [data-pattern-footer] button:not(${NOT_KEY}){margin-inline:2px}
 ${FIELD}{${window_}}
-${SELECT}{${cleanKey};color:${ink};transition:none}
-${SELECT}:is(:focus-visible,[aria-expanded=true]){${cleanDown}}
+${SELECT}{${key};color:${ink};transition:none}
+${SELECT}:is(:focus-visible,[aria-expanded=true]){${down}}
 /* Dub move buttons and deck pads carry inline calm-palette colours: the key replaces them, the lamp shows a live one. */
-${PAD}{${important(cleanKey)};color:${ink}!important;transition:none}
-${PAD}:is(.is-active,[aria-pressed=true]){${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
+${PAD}{${important(key)};color:${ink}!important;transition:none}
+${PAD}:is(.is-active,[aria-pressed=true]){${important(`${cleanDown};${paint(true, lampOn)}`)}}
 /* Drum pad legends carry an inline pad colour; the DJ Sets panel is a 303 panel step with the shared cast. */
-${KEY}{${important(cleanKey)};transition:none!important}
+${KEY}{${important(key)};transition:none!important}
 ${KEY}:not([data-led][aria-pressed=true]){color:${ink}!important}
-${KEY}[aria-pressed=false]{background-image:${lampOff},${image(cleanKey)}!important}
-${KEY}[aria-pressed=true]{${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
-${KEY}[data-led][aria-pressed=true]{background-image:radial-gradient(${lampAt},#fff 0,currentColor 1.2px,currentColor 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px),${image(cleanDown)}!important}
+${KEY}[aria-pressed=false]{${important(paint(false, lampOff))}}
+${KEY}[aria-pressed=true]{${important(`${cleanDown};${paint(true, lampOn)}`)}}
+${KEY}[data-led][aria-pressed=true]{${important(paint(true, `radial-gradient(${lampAt},#fff 0,currentColor 1.2px,currentColor 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px)`))}}
 /* A loop or cue key lights its whole face when on: a corner lamp is too faint to read in the middle of a set. */
 ${KEY}[data-lit][aria-pressed=true]:not([data-led]){color:#ff5f56!important}
 ${KEY}[data-lit][aria-pressed=true]{background-color:currentColor!important;background-image:none!important;-webkit-text-fill-color:#1a1a1d!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.45),0 0 9px 1px currentColor!important}
 ${KEY}[data-lit][aria-pressed=true] svg{color:#1a1a1d!important}
 ${ROOT} button[data-pad-id] span{color:${ink}!important}
 ${ROOT} [data-dj-set-panel]{border-radius:2px!important;${important(`${step},${cast}`)}}
-${ROOT} .toggle-switch{${slot};background-image:${slideLampOff}!important}
+${ROOT} .toggle-switch{${slot};${night ? roomSlot('#000000', [own(slideLampOff)]) : `background-image:${slideLampOff}!important`}}
 ${ROOT} .toggle-thumb{${face};${thumbEdge}}
 ${ROOT} .toggle-switch>.toggle-thumb{aspect-ratio:${SLIDE_CAP_ASPECT};${cap(90, slideKey).replace(thumbEdge, slideEdge)}}
 ${ROOT} .toggle-on{${litSlot};background-image:${slideLampOn}!important}
 ${ROOT} .toggle-touch>.toggle-thumb{aspect-ratio:1}
-${ROOT} .toggle-switch:disabled>.toggle-thumb{background-image:linear-gradient(transparent,transparent),${image(slideKey)}!important}
+${ROOT} .toggle-switch:disabled>.toggle-thumb{${night ? nightCap(90, SLIDE_FACE, false) : `background-image:linear-gradient(transparent,transparent),${image(slideKey)}!important`}}
 ${ROOT} .toggle-switch:focus-visible>.toggle-thumb{background-color:${SLIDE_FOCUS[night ? 1 : 0]}!important}
 ${KNOB}{border-radius:50%;background:${skirt};box-shadow:${night ? '3px 4px 5px rgba(0,0,0,.8)' : '2px 3px 4px rgba(10,8,16,.45)'}}
 ${KNOB} path:first-of-type{stroke:${night ? wash(0.22) : 'rgba(18,18,20,.5)'}}
@@ -448,9 +570,11 @@ ${PANEL}{${step}}
 /* Every shared Knob carries the drawn 303 face (Knob.tsx takes the registered face): its own drawing steps back. */
 ${ROOT} .knob-body:has(>.db303-face)>svg:not(.db303-face){opacity:0}
 ${night ? nightDrawnCss(`${ROOT} .db303-face`) : ''}
+${night ? `/* The knob in the room light: paint only, on the knob's own box, nothing that moves with the value. */
+${ROOT} .knob-body:has(>.db303-face)::after{content:"";position:absolute;inset:1px;border-radius:50%;pointer-events:none;mix-blend-mode:hard-light;${paintOf([[`linear-gradient(90deg,${knobSide(0.5 + KNOB_TILT)},${knobSide(0.5 - KNOB_TILT)})`, 'auto', '0 0', 'scroll', 'exclusion'], [`var(--silver-far-side,linear-gradient(90deg,#fff 0,#808080 ${LAMP_X * 100}%,#000 100%))`, 'auto', '0 0', 'fixed', 'normal']])}}` : ''}
 ${ROOT} .knob-value{color:${ink}!important}
 /* The shared Fader: a slot with a key cap at the value end of its fill (the fill colour is inline). */
-${ROOT} [data-ui=fader-track]{${slot}}
+${ROOT} [data-ui=fader-track]{${slot}${slotRoom}}
 ${ROOT} [data-ui=fader-track]>div{background-color:transparent!important}
 ${ROOT} [data-ui=fader-track]>div::after{content:"";position:absolute}
 ${ROOT} [data-ui=fader-track]>div.right-0::after{left:-3px;right:-3px;top:-5px;height:10px;${cap(180)}}
@@ -459,7 +583,7 @@ ${ROOT} [data-ui=fader-track]>div.top-0::after{top:-3px;bottom:-3px;right:-5px;w
 ${RANGE}{background:transparent!important}
 ${rangeCss('::-webkit-slider-runnable-track', '::-webkit-slider-thumb', 'margin-top:-7px;')}
 ${rangeCss('::-moz-range-track', '::-moz-range-thumb', '')}
-${ROOT} [data-ui=fader-slot]{border-radius:1px!important;${slotCut}}
+${ROOT} [data-ui=fader-slot]{border-radius:1px!important;${slotCut}${slotRoom}}
 ${ROOT} [data-ui=fader-cap]{${cap(180)};transition:none!important}
 ${ROOT} [data-ui=fader-cap]>*{display:none}
 /* The small stem fader, the detent mark (a printed tick on each side of the slot, never a bar across it), the scratch level in the slot, the cut slot (lit like a switched-on toggle), a progress slot and a single lamp. */
@@ -467,7 +591,7 @@ ${ROOT} [data-ui=fader-cap][data-mini]{height:6px!important;margin-bottom:-2px}
 ${ROOT} [data-ui=fader-fill]{background-color:transparent!important}
 ${ROOT} [data-ui=fader-mark]{background:linear-gradient(90deg,${ink} 0 7px,transparent 7px calc(100% - 7px),${ink} calc(100% - 7px))!important}
 ${ROOT} [data-ui=fader-level]{background-color:${lamp}!important;border-radius:1px!important;opacity:.7;transition:none!important}
-${ROOT} [data-ui=fader-slot][data-cut]{background-color:${lamp}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)!important}
+${ROOT} [data-ui=fader-slot][data-cut]{background-color:${lamp}!important;background-image:none!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)!important}
 ${ROOT} [data-ui=progress]{border-radius:1px!important;${slotCut}}
 ${ROOT} [data-ui=progress]>div{background-color:${lamp}!important;transition:none!important}
 ${ROOT} [data-ui=lamp]{background-color:${night ? '#2c0812' : '#6b1a3b'}!important;box-shadow:0 0 0 1px ${night ? '#000' : '#2a1820'};transition:none!important}

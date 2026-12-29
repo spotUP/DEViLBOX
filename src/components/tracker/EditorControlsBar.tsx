@@ -29,6 +29,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Fader } from '@components/controls/Fader';
 import { MasterFxSwitch } from '@components/effects/MasterFxSwitch';
 import { SongTimeReadout } from './FT2Toolbar/SongTimeReadout';
+import { SongLoadMeter } from './SongLoadMeter';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { GROOVE_TEMPLATES } from '@typedefs/audio';
 import {
@@ -285,7 +286,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           variant="compact"
           onClick={c.handleToggleRecord}
           className={"h-6 " + (c.recordMode ? 'btn-on-danger' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
-          title="Toggle Recording Mode (Space)"
+          title="Record notes and knob moves into the pattern (Space)"
         >
           <div className={`w-2 h-2 rounded-full ${c.recordMode ? 'bg-current' : 'bg-accent-error'}`} />
           REC
@@ -338,6 +339,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
       {/* Right section: play time, FPS */}
       <div className="flex-shrink-0 flex items-center gap-2">
         <SongTimeReadout className="flex-shrink-0" />
+        <SongLoadMeter />
 
         {/* FPS / Quality Indicator - Compact */}
       <div

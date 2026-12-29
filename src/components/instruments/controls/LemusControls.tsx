@@ -1,42 +1,56 @@
 /**
- * LemusControls.tsx - the editor of a lemus machine (the Pro-One circuit emulation today).
+ * LemusControls.tsx - the editor of a lemus machine (Pro-One, MS-20), chosen by the synth type.
  * Every control is generated from the machine's table in LEMUS_MACHINES, one section per panel section, with the
- * plot of that section above its controls where lemusProOneCurves has one (both oscillators, filter, both
- * envelopes, LFO). The drawn panel (hardware/lemus/ProOneHardware) is the other view of the same config.
+ * plot of that section above its controls where the machine's curve model has one. The panel (hardware/lemus/) is
+ * the other view of the same config.
  *
- * Reference: thoughts/shared/research/lemus-proone-parameter-audit-2026-12-28.md
+ * Reference: thoughts/shared/research/lemus-proone-parameter-audit-2026-12-28.md, lemus-ms20-parameter-audit-2026-12-28.md
  */
 import React, { useEffect, useRef } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
-import { LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusParam } from '@engine/lemus/lemusMachines';
+import { LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusMachine, type LemusParam, type LemusSynthType } from '@engine/lemus/lemusMachines';
 import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@engine/lemus/lemusSource';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
 import { CurveCanvas } from '../curves/CurveCanvas';
-import { lemusProOnePlots, type LemusProOnePlotSection } from '../curves/lemusProOneCurves';
+import { lemusProOnePlots, type LemusPlot } from '../curves/lemusProOneCurves';
+import { lemusMs20Plots } from '../curves/lemusMs20Curves';
 import { useLemusLive } from '../hardware/lemus/useLemusLive';
 
 export interface LemusControlsProps {
+  synthType: LemusSynthType;
   config: Partial<LemusConfig>;
   onChange: (config: LemusConfig) => void;
   /** The instrument whose live voice reports the lamp and the recorded sequence */
   instrumentId?: number;
 }
 
-const MACHINE = LEMUS_MACHINES.LemusProOne;
-const SECTIONS = [...new Set(MACHINE.params.map((p) => p.section))];
+interface MachineView {
+  title: string;
+  maker: string;
+  /** What each lamp bit of the voice means, bit 0 first */
+  lamps: readonly string[];
+  plots: (get: (key: string) => number, colors: readonly string[]) => Partial<Record<string, LemusPlot>>;
+}
+const VIEWS: Record<LemusSynthType, MachineView> = {
+  LemusProOne: { title: 'Pro-One', maker: 'Sequential', lamps: ['Gate'], plots: lemusProOnePlots },
+  LemusMs20: { title: 'MS-20', maker: 'Korg', lamps: ['Keyboard Trigger', 'Modulation Generator', 'Peak', 'Trigger'], plots: lemusMs20Plots },
+};
 const PLOT_HUES = ['cyan', 'amber', 'violet'] as const;
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 const LINK_CLASS = 'text-accent-primary underline';
 const noMarkerValue = () => 0;
 const isOnOff = (p: LemusParam): boolean => p.choices?.length === 2 && p.choices[0] === 'Off' && p.choices[1] === 'On';
 
-export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, instrumentId }) => {
-  const values = lemusValues(MACHINE, config.params);
+export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config, onChange, instrumentId }) => {
+  const machine: LemusMachine = LEMUS_MACHINES[synthType];
+  const view = VIEWS[synthType];
+  const sections = [...new Set(machine.params.map((p) => p.section))];
+  const values = lemusValues(machine, config.params);
   const configRef = useRef({ ...config, params: values });
-  useEffect(() => { configRef.current = { ...config, params: lemusValues(MACHINE, config.params) }; }, [config]);
+  useEffect(() => { configRef.current = { ...config, params: lemusValues(machine, config.params) }; }, [config, machine]);
   // Keeps the recorded sequence: the live voice hands it over and the hook stores it in instrument.lemus.state.
   const lamps = useLemusLive(instrumentId);
 
@@ -47,14 +61,14 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, 
     onChange(configRef.current);
   };
   const loadPreset = (name: string) => {
-    const preset = MACHINE.presets.find((p) => p.name === name);
+    const preset = machine.presets.find((p) => p.name === name);
     if (!preset) return;
-    configRef.current = { ...configRef.current, params: lemusPresetValues(MACHINE, preset) };
+    configRef.current = { ...configRef.current, params: lemusPresetValues(machine, preset) };
     onChange(configRef.current);
   };
 
-  const plots = lemusProOnePlots(
-    (key) => values[MACHINE.params.findIndex((p) => p.key === key)] ?? 0,
+  const plots = view.plots(
+    (key) => values[machine.params.findIndex((p) => p.key === key)] ?? 0,
     PLOT_HUES.map((hue) => resolveColor(`var(--hue-${hue})`)),
   );
 
@@ -62,7 +76,7 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, 
     const value = values[index];
     if (!p.choices) {
       // MASTER TUNE reads from its centre, as the dial of the unit is printed
-      const offset = p.key === 'tune' ? 5 : 0;
+      const offset = synthType === 'LemusProOne' && p.key === 'tune' ? 5 : 0;
       return (
         <ParamKnobCell key={p.key} label={p.name}>
           <Knob
@@ -91,34 +105,39 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, 
   };
 
   return (
-    <div className="flex flex-col gap-3 p-3" data-lemus-editor="LemusProOne">
+    <div className="flex flex-col gap-3 p-3" data-lemus-editor={synthType}>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2">
           <span className={PARAM_LABEL}>Preset</span>
           <CustomSelect
             value=""
             onChange={loadPreset}
-            options={MACHINE.presets.map((p) => ({ value: p.name, label: p.name }))}
+            options={machine.presets.map((p) => ({ value: p.name, label: p.name }))}
             placeholder="Choose a preset"
             className={SELECT_CLASS}
           />
         </label>
-        <span className="flex items-center gap-1 text-[10px] text-text-secondary" data-lemus-gate={(lamps & 1) === 1}>
-          <span className={`inline-block w-2 h-2 rounded-full ${(lamps & 1) === 1 ? 'bg-accent-error' : 'bg-dark-bgTertiary'}`} />
-          Gate
-        </span>
+        {view.lamps.map((lamp, bit) => {
+          const lit = ((lamps >> bit) & 1) === 1;
+          return (
+            <span key={lamp} className="flex items-center gap-1 text-[10px] text-text-secondary" data-lemus-lamp={lamp} data-lit={lit}>
+              <span className={`inline-block w-2 h-2 rounded-full ${lit ? 'bg-accent-error' : 'bg-dark-bgTertiary'}`} />
+              {lamp}
+            </span>
+          );
+        })}
         <span className="text-[10px] text-text-muted">
-          Pro-One circuit emulation from the{' '}
+          {view.title} circuit emulation from the{' '}
           <a className={LINK_CLASS} href={LEMUS_SOURCE_URL} target="_blank" rel="noreferrer">lemus source</a>, licence AGPL-3.0.
           DEViLBOX runs it unchanged and is open under the same terms:{' '}
           <a className={LINK_CLASS} href={DEVILBOX_SOURCE_URL} target="_blank" rel="noreferrer">DEViLBOX source</a>.
-          Not affiliated with Sequential.
+          Not affiliated with {view.maker}.
         </span>
       </div>
 
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
-        {SECTIONS.map((section) => {
-          const plot = plots[section as LemusProOnePlotSection];
+        {sections.map((section) => {
+          const plot = plots[section];
           return (
             <ParamSection key={section} title={section}>
               {plot && (
@@ -127,7 +146,7 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ config, onChange, 
                 </div>
               )}
               <div className="flex flex-wrap items-end gap-3">
-                {MACHINE.params.map((p, index) => (p.section === section ? control(p, index) : null))}
+                {machine.params.map((p, index) => (p.section === section ? control(p, index) : null))}
               </div>
             </ParamSection>
           );

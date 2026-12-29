@@ -659,6 +659,21 @@ export const PRESET_CLAIMS: Record<ClaimGroup, Record<string, Claim[]>> = {
       thd('tape warmth: a 1 kHz sine', 1000, -40),
       am('chorus: the level moves', 1),
     ],
+    'Clean Microphone': [
+      tilt('high-pass takes the rumble: 35 Hz under 1 kHz', 35, undefined, -15),
+      tilt('the voice at 200 Hz stays', 200, -1, 1),
+      thd('adds nothing: a 1 kHz sine', 1000, undefined, -60),
+    ],
+    'Remove Mains Hum 50 Hz': [
+      tilt('high-pass: 35 Hz under 1 kHz', 35, undefined, -15),
+      tilt('narrow cuts: the voice at 350 Hz stays', 350, -1, 1),
+      thd('adds nothing: a 1 kHz sine', 1000, undefined, -60),
+    ],
+    'Remove Mains Hum 60 Hz': [
+      tilt('high-pass: 35 Hz under 1 kHz', 35, undefined, -15),
+      tilt('narrow cuts: the voice at 350 Hz stays', 350, -1, 1),
+      thd('adds nothing: a 1 kHz sine', 1000, undefined, -60),
+    ],
     'Clean Vocal': [
       gr('compression', 0.4, 4),
       thd('clean: a 1 kHz sine', 1000, undefined, -60),

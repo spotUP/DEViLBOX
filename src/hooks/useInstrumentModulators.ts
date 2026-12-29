@@ -44,7 +44,8 @@ export function useModulationReading(instrumentId: number, parameter: string, dr
 /** The knobs a source can be given to: those with a lane name whose value can be read back. */
 export function modulationTargets(instrument: InstrumentConfig): Array<{ parameter: string; name: string }> {
   return getNKSParametersForSynth(knobPageOf(instrument))
-    .filter((p) => storedKnob(p.id, instrument) !== null && !isUnusedSetting(instrument.synthType, storedPathOfLane(p.id, instrument)))
+    // The Amiga Hybrid player reads its patch bytes; no modulator reaches them.
+    .filter((p) => !p.id.startsWith('amigaHybrid.') && storedKnob(p.id, instrument) !== null && !isUnusedSetting(instrument.synthType, storedPathOfLane(p.id, instrument)))
     .map((p) => ({ parameter: p.id, name: p.name }));
 }
 

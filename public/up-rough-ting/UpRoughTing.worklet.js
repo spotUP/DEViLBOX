@@ -31,7 +31,7 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
     this.voiceSend = 0;
     this.voicePlaying = 0;
     this.live = 0;
-    this.notes = new Map(); // id of the attack: { pad, key } of the note whose voice it still has
+    this.notes = new Map(); // id of the attack: { pad, key, keys } of the note whose voice it still has; keys: a key of Keys
     this.voiceSettings = []; // [mode, loop, duck] of each voice slot
 
     this.port.onmessage = (event) => {
@@ -225,17 +225,19 @@ class UpRoughTingProcessor extends AudioWorkletProcessor {
         // The note takes the voice of another one at its key, or at any key of a pad with one voice: that note's release ends nothing now
         if (ev.id !== undefined) {
           const pad = ev.note - FIRST_NOTE;
-          for (const [id, n] of this.notes) if (n.pad === pad && (ev.single || n.key === ev.key)) this.notes.delete(id);
-          this.notes.set(ev.id, { pad, key: ev.key });
+          // A pad press leaves a key of Keys its release: on a Loop pad both sound. Where it took the voice, the core ends nothing with it
+          for (const [id, n] of this.notes) if (n.pad === pad && (ev.single || n.key === ev.key) && (ev.song || !n.keys)) this.notes.delete(id);
+          this.notes.set(ev.id, { pad, key: ev.key, keys: ev.keys });
         }
-        if (ev.pitch !== undefined) (ev.song ? this.module._ur_wasm_song_key_on : this.module._ur_wasm_key_on)(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
+        if (ev.keys) this.module._ur_wasm_keys_on(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
+        else if (ev.pitch !== undefined) (ev.song ? this.module._ur_wasm_song_key_on : this.module._ur_wasm_key_on)(ev.note - FIRST_NOTE, ev.pitch, ev.velocity);
         else (ev.song ? this.module._ur_wasm_song_on : this.module._ur_wasm_note_on)(ev.note - FIRST_NOTE, ev.velocity);
         break;
       case 'noteOff':
         if (ev.id !== undefined) {
           const n = this.notes.get(ev.id);
           this.notes.delete(ev.id);
-          if (n) this.module._ur_wasm_key_off(n.pad, n.key);
+          if (n) (n.keys ? this.module._ur_wasm_keys_off : this.module._ur_wasm_key_off)(n.pad, n.key);
         } else if (ev.pitch !== undefined) this.module._ur_wasm_key_off(ev.note - FIRST_NOTE, ev.pitch);
         else this.module._ur_wasm_note_off(ev.note - FIRST_NOTE);
         break;

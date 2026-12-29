@@ -24,6 +24,7 @@ import { DexedHardwareUI } from '../DexedHardwareUI';
 import { MoniqueHardwareUI } from '../MoniqueHardwareUI';
 import { HelmHardwareUI } from '../HelmHardwareUI';
 import { SurgeHardwareUI } from '../SurgeHardwareUI';
+import { Ms20HardwareUI } from '../lemus/LemusHardwareUI';
 import { usePluginKeys } from '../usePanelKeys';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { noteToMidi } from '@/utils/audio-context';
@@ -77,6 +78,7 @@ const PIANOS = [
   ['Monique', MoniqueHardwareUI, 'monique/MoniqueUI', 'createMoniqueUIModule', 512, 843, 'A1', undefined],
   ['Helm', HelmHardwareUI, 'helm/HelmUI', 'createHelmUIModule', 496, 714, 'E4', undefined],
   ['Surge', SurgeHardwareUI, 'surge/SurgeUI', 'createSurgeUI', 570, 769, 'A4', showSurgeKeyboard],
+  ['MS-20', Ms20HardwareUI, 'lemus-ui/ms20', 'createLemusMs20UI', 524, 612, 'C4', undefined],
 ] as const;
 
 describe.each(PIANOS)('the piano in the %s view', (_name, View, file, factory, x, y, note, before) => {

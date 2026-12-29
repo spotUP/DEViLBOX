@@ -76,7 +76,6 @@ afterEach(cleanup);
 
 const trigger = (): HTMLElement => screen.getByTitle(/^Choose the chain to edit/);
 function addFromBrowser(label: string): void {
-  fireEvent.click(screen.getByRole('button', { name: 'Add effect' }));
   const buttons = screen.getAllByTitle(`Add ${label}`);
   fireEvent.click(buttons[buttons.length - 1]);
 }
@@ -151,13 +150,16 @@ describe('one effects view: each target has its own chain', () => {
 });
 
 describe('one effects view: the limit of a mixer chain', () => {
-  it('a channel takes 8 effects; then Add effect is off and says why', () => {
+  it('a channel takes 8 effects; then every Add in the browser is off and it says why', () => {
     for (let i = 0; i < MAX_INSERT_EFFECTS + 2; i++) fxChainActions(CHANNEL).add(fx());
     expect(readFxChain(CHANNEL)).toHaveLength(MAX_INSERT_EFFECTS);
     render(<EffectsEditor isOpen onClose={() => {}} target={CHANNEL} />);
     expect(screen.getByTestId('fx-chain-count').textContent).toBe(`${MAX_INSERT_EFFECTS}/${MAX_INSERT_EFFECTS}`);
-    expect((screen.getByRole('button', { name: 'Add effect' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getAllByTitle('Add Compressor')[0] as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/a mixer chain holds 8 effects/)).toBeTruthy();
+    expect(within(screen.getByTestId('fx-browser-column')).getByRole('status').textContent).toMatch(/Channel 2 is full/);
+    fireEvent.click(screen.getAllByTitle('Add Compressor')[0]);
+    expect(readFxChain(CHANNEL)).toHaveLength(MAX_INSERT_EFFECTS);
   });
 
   it('the master and an instrument have no limit', () => {
@@ -167,7 +169,7 @@ describe('one effects view: the limit of a mixer chain', () => {
     }
     render(<EffectsEditor isOpen onClose={() => {}} />);
     expect(screen.getByTestId('fx-chain-count').textContent).toBe(String(MAX_INSERT_EFFECTS + 2));
-    expect((screen.getByRole('button', { name: 'Add effect' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getAllByTitle('Add Compressor')[0] as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('a preset replaces a mixer chain, cut to the limit', () => {
@@ -314,5 +316,88 @@ describe('one effects view: copy to another chain', () => {
     expect(types(MASTER)).toEqual(['Reverb', 'Delay']);
     // the editor still shows the master
     expect(trigger().textContent).toBe('Master');
+  });
+});
+
+describe('one effects view: the effect browser is always there on a desktop', () => {
+  const search = (): HTMLInputElement => screen.getByPlaceholderText('Search effects...') as HTMLInputElement;
+
+  it('shows the search on open with an empty chain; one press on Add adds, and the search stays as typed', () => {
+    render(<EffectsEditor isOpen onClose={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Add effect' })).toBeNull();
+    expect(screen.getByText(/effect browser at the right puts the first one here/)).toBeTruthy();
+    fireEvent.change(search(), { target: { value: 'compressor' } });
+    fireEvent.click(screen.getAllByTitle('Add Compressor')[0]);
+    expect(types(MASTER)).toEqual(['Compressor']);
+    expect(search().value).toBe('compressor');
+    fireEvent.click(screen.getAllByTitle('Add Compressor')[0]);
+    expect(types(MASTER)).toEqual(['Compressor', 'Compressor']);
+  });
+
+  it('on a phone the Add effect flow still adds', () => {
+    const width = window.innerWidth;
+    window.innerWidth = 390;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('pointer: coarse'), media: query,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+    }));
+    try {
+      render(<EffectsEditor isOpen onClose={() => {}} />);
+      expect(screen.getByTestId('fx-editor-phone')).toBeTruthy();
+      expect(screen.queryByPlaceholderText('Search effects...')).toBeNull();
+      // above the chain and outside its scroller: never off screen below a long chain
+      const add = screen.getByRole('button', { name: 'Add effect' });
+      const scroller = screen.getByTestId('fx-chain-scroll');
+      expect(scroller.contains(add)).toBe(false);
+      expect(add.compareDocumentPosition(scroller) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(add);
+      fireEvent.click(screen.getAllByTitle('Add Compressor')[0]);
+      expect(types(MASTER)).toEqual(['Compressor']);
+    } finally {
+      window.innerWidth = width;
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('one effects view: "Applies to" chooses a chain, it adds no effect', () => {
+  it('says what it chooses, and a search for an effect name points to the effect browser', () => {
+    render(<EffectsEditor isOpen onClose={() => {}} />);
+    fireEvent.click(trigger());
+    const list = within(screen.getByTestId('fx-target-list'));
+    expect(list.getByText('Choose where the effects go')).toBeTruthy();
+    fireEvent.change(list.getByLabelText('Search effect chains'), { target: { value: 'delay' } });
+    const text = list.getByTestId('fx-target-no-match').textContent ?? '';
+    expect(text).toMatch(/No channel, group, send or instrument is called "delay"/);
+    expect(text).toMatch(/Delay.* (is an effect|are effects): add (it|them) in the effect browser/);
+    fireEvent.change(list.getByLabelText('Search effect chains'), { target: { value: 'zzqq' } });
+    expect(list.getByTestId('fx-target-no-match').textContent).toMatch(/Effects are added in the effect browser/);
+  });
+});
+
+describe('one effects view: the Master FX quick switch is told in the dialog', () => {
+  afterEach(() => useAudioStore.getState().setMasterEffectsBypassed(false));
+
+  it('says master effects are off, cards do not read On, and its switch turns them on again', () => {
+    useAudioStore.getState().setMasterEffects([fx('Compressor')]);
+    useAudioStore.getState().setMasterEffectsBypassed(true);
+    render(<EffectsEditor isOpen onClose={() => {}} />);
+    const notice = screen.getByTestId('fx-master-off-notice');
+    expect(notice.textContent).toMatch(/Master effects are switched off/);
+    const chainText = () => screen.getByTestId('fx-chain-scroll').textContent ?? '';
+    expect(chainText()).toMatch(/Not heard, mix/);
+    expect(chainText()).not.toMatch(/On, mix/);
+    // the header over the open effect's editor does not claim it either
+    expect(document.body.textContent).not.toMatch(/Active \| Mix/);
+    fireEvent.click(within(notice).getByLabelText('Master effects'));
+    expect(useAudioStore.getState().masterEffectsBypassed).toBe(false);
+    expect(screen.queryByTestId('fx-master-off-notice')).toBeNull();
+    expect(chainText()).toMatch(/On, mix/);
+  });
+
+  it('a channel chain shows no such notice: the switch is the master chain only', () => {
+    useAudioStore.getState().setMasterEffectsBypassed(true);
+    render(<EffectsEditor isOpen onClose={() => {}} target={CHANNEL} />);
+    expect(screen.queryByTestId('fx-master-off-notice')).toBeNull();
   });
 });

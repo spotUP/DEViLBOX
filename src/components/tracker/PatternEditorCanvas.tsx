@@ -35,7 +35,8 @@ import { sunVoxDescribeCell } from '@/lib/song/sunvoxEffectDescription';
 import { sunVoxPatternEdges, sunVoxRowNumbers } from '@/lib/song/sunvoxTimeline';
 import { proTracker4DescribeCell, proTracker4SubEffects } from '@/lib/song/protracker4EffectDescription';
 import { effectCellWidth, gridEffectColumns } from '@/lib/tracker/effectNotation';
-import { namedEffectTexts, namedEffectDescription } from '@/lib/tracker/namedEffectColumn';
+import { namedEffectTexts, namedEffectDescription, namedKnobReading } from '@/lib/tracker/namedEffectColumn';
+import { HYBRID_LANE } from '@/lib/automation/hybridKnobLane';
 import { openNamedEffectPicker } from './namedEffectPickerStore';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
@@ -43,8 +44,8 @@ import { isChannelVisible, phoneChannelScroll } from '@/lib/tracker/visibleChann
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { useSongCapabilities, activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatEffectColumns } from '@/lib/formats/songCapabilities';
-import { LaneEditLayer, LaneHoverTag, openLaneBox } from './LaneEditLayer';
-import { LANE_OPEN_W, LANE_STRIPE_W, stripedChannel } from '@engine/renderer/laneRects';
+import { KnobBarNames, LaneEditLayer, LaneHoverTag, openLaneBox } from './LaneEditLayer';
+import { KNOB_BAR_GAP, LANE_OPEN_W, LANE_STRIPE_W, stripedChannel } from '@engine/renderer/laneRects';
 import { stripeCounts, stripeParameters } from '@/lib/automation/laneBars';
 import { ChannelFocusLanes, writeFocusRows } from './ChannelFocusLanes';
 import { GlobalLaneHeader } from './GlobalLaneHeader';
@@ -78,7 +79,7 @@ import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlayback
 import { rowAtUnits, rowTop, textLaneLeft, textLanesWidth } from '@/lib/tracker/rowHeights';
 import { foldsEffectColumns, shownEffectColumns, shownLaneEffectColumns, widestOpenWidths } from '@/lib/tracker/shownEffectColumns';
 import { EFFECT_COLUMNS_TWEEN_MS } from '@engine/renderer/layoutTween';
-import { createChannelRowsClock, createRowProgressClock } from '@engine/rowProgressClock';
+import { createChannelRowsClock, createRowProgressClock, rowAhead } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { displayRingTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -254,6 +255,9 @@ interface PatternEditorCanvasProps {
   /** Two patterns side by side: which pane this grid is. Undefined is the one editor (useSplitPatternStore). */
   pane?: PaneIndex;
 }
+
+/** Rows of a pattern of the song, for the row clock (it never runs past the last row). */
+const patternRows = (pattern: number): number | undefined => useTrackerStore.getState().patterns[pattern]?.length;
 
 // PERFORMANCE: Memoize to prevent re-renders on every scroll step
 export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.memo(({
@@ -637,9 +641,18 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // editors have their own channel numbering and get none.
   const lanesOn = showAutomationLanes && !hideAutoLanesProp && !isFormatMode;
   // Stripes per channel, song-wide: the same array until a lane is added or removed, so painting never rebuilds the layout.
-  const laneStripeCounts = useAutomationStore(s => stripeCounts(s.curves));
+  // Amiga Hybrid, bars first (owner 2026-12-29): the knob column is one bar column per knob of the track, with or without
+  // the lanes switched on. Those lanes are a view of the cells (fromCells) and are then no stripes.
+  const knobBarsOn = !useUIStore(s => s.showKnobCodes) && !jingleActive && !hideAutoLanesProp && !isFormatMode;
+  const laneStripeCounts = useAutomationStore(s => stripeCounts(s.curves, knobBarsOn ? 'stored' : 'all'));
+  const knobBarCounts = useAutomationStore(s => stripeCounts(s.curves, 'cells'));
   const stripesOf = useCallback((ch: number): number =>
     (lanesOn && pattern?.channels[ch] && stripedChannel(pattern.channels[ch]) ? laneStripeCounts[ch] ?? 0 : 0), [lanesOn, pattern, laneStripeCounts]);
+  const knobBarsOf = useCallback((ch: number): number =>
+    (knobBarsOn && pattern?.channels[ch] && stripedChannel(pattern.channels[ch]) ? knobBarCounts[ch] ?? 0 : 0), [knobBarsOn, pattern, knobBarCounts]);
+  /** Width a channel keeps free of its centred text, at pattern scale 1: its stripes, and the bar columns of the knob column past the first (laneRects.ts laneStripeReserve). */
+  const laneReserve = useCallback((ch: number, charWidth: number): number =>
+    stripesOf(ch) * LANE_STRIPE_W + Math.max(0, knobBarsOf(ch) - 1) * effectCellWidth(charWidth, pattern?.channels[ch]?.channelMeta?.effectNotation), [stripesOf, knobBarsOf, pattern]);
   const { numChannels, channelOffsets: rawChannelOffsets, channelWidths, totalChannelsWidth, fitScale, drawnEffectCols } = useMemo((): {
     numChannels: number; channelOffsets: number[]; channelWidths: number[]; totalChannelsWidth: number; fitScale: number;
     /** Effect columns drawn per channel; absent when every channel draws all of its own. */
@@ -726,7 +739,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         return textLanesWidth(channel?.textLanes ?? 1, shownLaneEffectColumns(channel?.laneEffectCols, effectCols), effectCols, noteWidth + paramWidth, effectCellWidth(CW, channel?.channelMeta?.effectNotation))
           + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom
           // Room for the channel's stripes of bars. An open lane takes none: it lies over what is to its right.
-          + stripesOf(ch) * LANE_STRIPE_W;
+          + laneReserve(ch, CW);
       }
     };
     const totals = pattern.channels.map(c => formatEffectColumns(gridEffectColumns(c.channelMeta), activeSongCapabilities().ui));
@@ -915,6 +928,36 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [pattern, isMobile]);
 
   // Handle tap on pattern canvas - move cursor to tapped cell
+  /** What a channel draws and how wide, at pattern scale 1: shared by the hit test and the place of the knob column. */
+  const channelContent = useCallback((channelIndex: number) => {
+    // Match the GL renderer's centering: content is centered within channel width
+    const cell = pattern?.channels[channelIndex]?.rows[0];
+    const channel = pattern?.channels[channelIndex];
+    // Shown columns, as the renderer draws them: columns switched on over empty cells take their width too.
+    const vis = effectiveColumnVisibility();
+    const hasAcid = !!(vis.flag1 || vis.flag2 || vis.flag3 || vis.flag4);
+    const hasProb = vis.probability;
+    const hasOrn = cell?.ornament !== undefined;
+    const channelEffectCols = drawnEffectCols?.[channelIndex] ?? formatEffectColumns(gridEffectColumns(channel?.channelMeta), activeSongCapabilities().ui);
+    const laneEffectCols = shownLaneEffectColumns(channel?.laneEffectCols, channelEffectCols);
+    const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
+    // For multi-note cols: each group = note+inst+vol+gaps
+    const hasVolume = vis.volume;
+    const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, hasVolume, channel?.channelMeta?.instrumentDigits);
+    const effectNotation = channel?.channelMeta?.effectNotation;
+    const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
+    const fullContentWidth = NOTE_COL_GROUP_W * totalNoteCols + channelEffectCols * effCellW
+      + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
+      + (hasOrn ? CHAR_WIDTH + 4 : 0) + mixBlockWidth(CHAR_WIDTH, vis);
+    return { channel, vis, hasAcid, hasProb, hasOrn, channelEffectCols, laneEffectCols, totalNoteCols, hasVolume, NOTE_COL_GROUP_W, effectNotation, effCellW, fullContentWidth };
+  }, [pattern, drawnEffectCols]);
+  /** Left edge of the knob column of a channel in screen pixels from the channel's left edge, as the renderer centres it. */
+  const knobColumnLeft = useCallback((ch: number): number => {
+    const g = channelContent(ch);
+    const textWidth = (channelWidths[ch] ?? 0) / fitScale - laneReserve(ch, CHAR_WIDTH);
+    return (Math.floor((textWidth - g.fullContentWidth) / 2) + g.totalNoteCols * g.NOTE_COL_GROUP_W) * fitScale;
+  }, [channelContent, channelWidths, fitScale, laneReserve]);
+
   const getCellFromCoords = useCallback((clientX: number, clientY: number) => {
     if (!pattern || !containerRef.current) return null;
 
@@ -958,25 +1001,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       }
     }
 
-    // Match the GL renderer's centering: content is centered within channel width
-    const cell = pattern.channels[channelIndex]?.rows[0];
-    const channel = pattern.channels[channelIndex];
-    // Shown columns, as the renderer draws them: columns switched on over empty cells take their width too.
-    const vis = effectiveColumnVisibility();
-    const hasAcid = !!(vis.flag1 || vis.flag2 || vis.flag3 || vis.flag4);
-    const hasProb = vis.probability;
-    const hasOrn = cell?.ornament !== undefined;
-    const channelEffectCols = drawnEffectCols?.[channelIndex] ?? formatEffectColumns(gridEffectColumns(channel?.channelMeta), activeSongCapabilities().ui);
-    const laneEffectCols = shownLaneEffectColumns(channel?.laneEffectCols, channelEffectCols);
-    const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
-    // For multi-note cols: each group = note+inst+vol+gaps
-    const hasVolume = vis.volume;
-    const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, hasVolume, channel?.channelMeta?.instrumentDigits);
-    const effectNotation = channel?.channelMeta?.effectNotation;
-    const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
-    const fullContentWidth = NOTE_COL_GROUP_W * totalNoteCols + channelEffectCols * effCellW
-      + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
-      + (hasOrn ? CHAR_WIDTH + 4 : 0) + mixBlockWidth(CHAR_WIDTH, vis);
+    const { channel, vis, hasAcid, hasProb, hasOrn, channelEffectCols, laneEffectCols, totalNoteCols, hasVolume, NOTE_COL_GROUP_W, effectNotation, effCellW, fullContentWidth } = channelContent(channelIndex);
 
     // A column with rows of unequal height: the row drawn under the pointer (the inverse of the renderer's placement).
     // With several text columns (rowHeights.ts) the pointer's text column picks the row, and x counts from that column.
@@ -984,7 +1009,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const textLanes = channel?.collapsed ? 1 : channel?.textLanes ?? 1;
     const channelX = relativeX - (channelOffsets[channelIndex] ?? 0);
     // The text is centred left of the channel's stripes of bars, as the renderer draws it.
-    const laneLeft = (l: number) => textLaneLeft(l, textLanes, laneEffectCols, channelEffectCols, fullContentWidth, effCellW, (channelWidths[channelIndex] ?? 0) - stripesOf(channelIndex) * LANE_STRIPE_W * fitScale);
+    const laneLeft = (l: number) => textLaneLeft(l, textLanes, laneEffectCols, channelEffectCols, fullContentWidth, effCellW, (channelWidths[channelIndex] ?? 0) - laneReserve(channelIndex, CHAR_WIDTH) * fitScale);
     let lane = 0;
     while (lane < textLanes - 1 && channelX >= laneLeft(lane + 1)) lane++;
     if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current, channel?.rowLanes, lane);
@@ -998,7 +1023,15 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // The renderer draws at fitScale, so cell geometry is measured in scale-1 px.
     const chW = (laneLeft(lane + 1) - laneLeft(lane)) / fitScale;
     const centeringOffset = Math.floor((chW - chContentWidth) / 2);
-    const localX = Math.max(0, (channelX - laneLeft(lane)) / fitScale - centeringOffset);
+    let localX = Math.max(0, (channelX - laneLeft(lane)) / fitScale - centeringOffset);
+    // The knob column as bar columns: every bar column is the knob column, and what lies right of them is that far right.
+    const knobBars = knobBarsOf(channelIndex);
+    const knobStart = totalNoteCols * NOTE_COL_GROUP_W;
+    let knobBar: number | undefined;
+    if (knobBars > 0 && localX >= knobStart) {
+      if (localX < knobStart + knobBars * effCellW) { knobBar = Math.floor((localX - knobStart) / effCellW); localX -= knobBar * effCellW; }
+      else localX -= (knobBars - 1) * effCellW;
+    }
 
     // Pure decider resolves the exact column AND nibble (see cellHitTest.ts).
     const hit = resolveCellColumn({
@@ -1023,8 +1056,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       columnType: hit.columnType as CursorPosition['columnType'],
       digitIndex: hit.digitIndex,
       effectColumnIndex: hit.effectColumnIndex,
+      knobBar,
     };
-  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, drawnEffectCols, stripesOf]);
+  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, channelContent, laneReserve, knobBarsOf]);
 
   const isScratchDragRef = useRef(false);
   /** The cell a dragged instrument is over: read by the main-thread renderer, posted to the worker. */
@@ -1170,8 +1204,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     setIsDragging(true);
   }, [isMobile, getCellFromCoords, fitScale]);
 
+  // A knob bar has its own tag (LaneHoverTag): one box at the pointer, not two.
+  const cellForEffectHelp = useCallback((x: number, y: number) => { const hit = getCellFromCoords(x, y); return hit?.knobBar === undefined ? hit : null; }, [getCellFromCoords]);
   const { onHoverMove, onHoverEnd, tooltip: effectHoverTooltip } = useEffectCellHover(
-    getCellFromCoords,
+    cellForEffectHelp,
     (ch, row) => pattern?.channels[ch]?.rows[row],
     songHoverDescriber,
     (ch, row, columnType, slot) => namedEffectDescription(pattern?.channels[ch], row, columnType, slot),
@@ -1752,8 +1788,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const a = useAutomationStore.getState();
       const patterns = useTrackerStore.getState().patterns;
       shape = a.curves.length ? patterns.map((p) => `${p.id}:${p.length}`).join() : '';
-      const next = lanesOn
-        ? buildLanesSnapshot(patterns, a.curves, a.channelLanes, a.editingLane, { hover: laneHoverRef.current, songLaneWidth: globalLanePx })
+      const next = lanesOn || knobBarsOn
+        ? buildLanesSnapshot(patterns, a.curves, a.channelLanes, a.editingLane, { hover: laneHoverRef.current, songLaneWidth: globalLanePx, knobBars: knobBarsOn, knobBarsOnly: !lanesOn })
         : null;
       if (next === null && lanesSnapshotRef.current === null) return;
       lanesSnapshotRef.current = next;
@@ -1761,7 +1797,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     };
     sendLanesRef.current = send;
     send();
-    if (!lanesOn) return;
+    if (!lanesOn && !knobBarsOn) return;
     const unsubCurves = useAutomationStore.subscribe((s, prev) => {
       if (s.curves !== prev.curves || s.channelLanes !== prev.channelLanes || s.editingLane !== prev.editingLane) send();
     });
@@ -1771,7 +1807,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (s.patterns.map((p) => `${p.id}:${p.length}`).join() !== shape) send();
     });
     return () => { unsubCurves(); unsubPatterns(); };
-  }, [lanesOn, globalLanePx]);
+  }, [lanesOn, knobBarsOn, globalLanePx]);
   // Editing a lane belongs to the pattern it was started in, and ends when the lanes are hidden.
   const lanesShown = showAutomationLanes && !hideAutoLanesProp;
   useEffect(() => () => { useAutomationStore.getState().setEditingLane(null); }, [pattern?.id, lanesShown, paneActive]);
@@ -2742,7 +2778,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             const now = performance.now();
             channelRows = wasmChannelRows(wasmPos, !!useFormatStore.getState().tfmxNative, getEffectiveSmoothScrolling(), now, wasmChannelRowsClockRef.current);
             const at = wasmGridPosition(wasmPos, channelRows, now, wasmRowClockRef.current, {
-              patternOrder: useTrackerStore.getState().patternOrder, held: wasmPatternRef.current,
+              patternOrder: useTrackerStore.getState().patternOrder, held: wasmPatternRef.current, rowsOf: patternRows,
               fallback: pane === undefined ? paneView(pane).patternIndex : useSplitPatternStore.getState().playingPattern ?? paneView(pane).patternIndex,
             });
             playRow = at.row;
@@ -3117,8 +3153,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           } else if (viewFollows && !formatRowsArePositionsRef.current && view.scratchFraction === null) {
             // Host passes whole engine rows with no FormatPlaybackState clock (MusicLine per-channel rows): measure this
             // column's own row length so it glides like the classic editor instead of stepping one row at a time.
-            const rowProgress = hostRowClockRef.current.update(newRow, performance.now());
-            if (getEffectiveSmoothScrolling()) smoothOffset = rowProgress * rowHeightRef.current;
+            const ahead = rowAhead(newRow, hostRowClockRef.current.update(newRow, performance.now()), formatPatternSnapshotRef.current[0]?.length ?? 0);
+            if (getEffectiveSmoothScrolling()) { newRow = ahead.row; smoothOffset = ahead.progress * rowHeightRef.current; }
           }
 
           // Send EVERY frame during playback for smooth scrolling; dedup when stopped
@@ -3223,7 +3259,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         wasmRowClockRef.current.hold(scratchState.row, scratchState.smoothOffset / rowHeightRef.current, performance.now());
       } else if (wasmPos.active) {
         const at = wasmGridPosition(wasmPos, channelRows, performance.now(), wasmRowClockRef.current,
-          { patternOrder: trackerState.patternOrder, held: wasmPatternRef.current, fallback: unnamedPattern });
+          { patternOrder: trackerState.patternOrder, held: wasmPatternRef.current, fallback: unnamedPattern, rowsOf: patternRows });
         currentRow = at.row;
         rowProgress = at.rowProgress;
         if (getEffectiveSmoothScrolling()) smoothOffset = at.scroll * rowHeightRef.current;
@@ -4063,27 +4099,44 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             pointer tag and the one open lane: that overlay follows the rows from the RAF loop. */}
         {pattern && (
           <>
-            {lanesOn && !hideVUMeters && (
+            {knobBarsOn && !hideVUMeters && (
+              <KnobBarNames
+                channels={pattern.channels.map((_, c) => knobBarsOf(c))}
+                leftOf={(c) => (channelOffsets[c] ?? 0) + knobColumnLeft(c) - scrollLeft}
+                columnWidth={effectCellWidth(CHAR_WIDTH, 'named') * fitScale}
+                clipLeft={lnwCanvasPx}
+              />
+            )}
+            {(lanesOn || knobBarsOn) && !hideVUMeters && (
               <LaneHoverTag
+                knobBars={knobBarsOn}
+                describe={(c, row, parameter, value) => namedKnobReading(pattern.channels[c], row, parameter.slice(HYBRID_LANE.length), value)}
                 patternId={pattern.id}
                 patternLength={pattern.length}
                 cellAt={getCellFromCoords}
                 channelOffsets={channelOffsets}
                 channelWidths={channelWidths}
-                striped={(c) => stripesOf(c) > 0}
+                striped={(c) => stripesOf(c) > 0 || knobBarsOf(c) > 0}
                 scale={fitScale}
                 scrollLeft={scrollLeft}
                 onHover={onLaneHover}
               />
             )}
-            {lanesShown && !hideVUMeters && paneActive && editingLane && (() => {
+            {(lanesShown || knobBarsOn) && !hideVUMeters && paneActive && editingLane && (() => {
               // The song lane (channel -1) is the fixed column left of channel 1; a channel scrolls sideways with the grid.
               const song = editingLane.channelIndex === -1;
               const ch = editingLane.channelIndex - formatChannelOffset;
-              if (song ? !globalLaneVisible : stripesOf(ch) === 0) return null;
+              if (song ? !globalLaneVisible : stripesOf(ch) === 0 && knobBarsOf(ch) === 0) return null;
+              const laneCurves = useAutomationStore.getState().curves;
+              // A knob bar column is painted where it stands, at its own width.
+              const knobBar = !song && knobBarsOf(ch) > 0 ? stripeParameters(laneCurves, editingLane.channelIndex, true).indexOf(editingLane.parameter) : -1;
+              const knobCellW = effectCellWidth(CHAR_WIDTH, 'named') * fitScale;
               // A channel's open lane lies on its own stripe and over what is to its right; no width changes.
-              const box = song ? { left: lnwCanvasPx, width: globalLanePx } : openLaneBox(channelWidths[ch] ?? 0, stripesOf(ch),
-                stripeParameters(useAutomationStore.getState().curves, editingLane.channelIndex).indexOf(editingLane.parameter), fitScale);
+              const box = song ? { left: lnwCanvasPx, width: globalLanePx }
+                : knobBar >= 0 ? { left: knobColumnLeft(ch) + knobBar * knobCellW, width: Math.round(knobCellW - KNOB_BAR_GAP * fitScale) }
+                : openLaneBox(channelWidths[ch] ?? 0, stripesOf(ch),
+                  stripeParameters(laneCurves, editingLane.channelIndex, knobBarsOn ? false : undefined).indexOf(editingLane.parameter), fitScale);
+              if (!song && knobBar < 0 && stripesOf(ch) === 0) return null;
               return (
                 // The RAF loop clips this overlay to the channel area (clipPath), clear of the row numbers.
                 <div

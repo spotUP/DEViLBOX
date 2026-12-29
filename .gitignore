@@ -346,6 +346,7 @@ third-party/rtosc-build-wasm/
 nuade-wasm/build/
 up-rough-ting-wasm/build/
 !third-party/nuade/docs/
+!lemus-wasm/upstream/machines/*/docs/
 tools/master-fx-claims-live.json
 
 # Preset banks: separate repo spotUP/devilbox-presets (npm run presets:sync)

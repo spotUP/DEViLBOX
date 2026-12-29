@@ -11,6 +11,7 @@ Build effects and voices against this page. State today: the end of the page.
 | Sample loops, effects | `core/*.s`, 68k integer code | on Musashi (`musashi-host/`), the same bytes | as it is |
 | Control: pads, groups, voices, fader, duck, pressure | `core/ur_*.c`, portable C | compiled into the wasm | `m68k-amigaos-gcc -m68060` |
 | Pack files | `core/ur_pack.c`, `core/tinfl.c` | the same wasm | the same compiler |
+| Writer of the Amiga kit file | `core/ur_song_kit.c` | the same wasm | not in the program |
 | Host | `up-rough-ting-wasm/src/`, later `up-rough-ting/amiga/` | worklet and page | Paula, screen, keys |
 
 Rules: no sound code in TypeScript or in a host. The C has no floating point, no library beyond `string.h` and `malloc`, and
@@ -63,7 +64,8 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | `ur_set(ur, block, index, id, value)`, `ur_get` | one control: block `UR_BLOCK_PAD` 0-47, `GROUP` 0-3, `MASTER` 0, `SYNTH` 0-11. Synth ids 0-47 are the Hybrid's patch bytes, from 48 the `UR_SYNTH` list. A pad plays one with `UR_PAD_SOURCE` 1 and its number, 1-12, in `UR_PAD_SYNTH_PRESET` |
 | `ur_load_sample(k, sound, pcm, frames, channels, rate)`, `ur_clear_samples(k)` | 16-bit frames to a sound number 1-999, turned into 8 bit. The pad's Root Note gives the pitch. 0 = no memory left |
 | `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
-| `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines and Keys |
+| `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines |
+| `ur_keys_on(ur, pad, note, velocity)`, `ur_keys_off(ur, pad, note)` | a key of Keys. On a Loop pad the loop the hand started plays on and the key sounds over it until its own release |
 | `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The host sends aftertouch, or a ramp while a key or button is held |
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1. The pedal holds Key, Legato and synth notes played by hand, not those of a song; modulation 0-255 is vibrato on top of the group's own, group -1 = all |
 | `ur_bend(ur, value)` | -8192 to 8191: two semitones down to two up. Not for a loop whose tempo is its pitch |
@@ -91,7 +93,7 @@ group that have it on. A Loop under a One-shot is only muted: it runs on unheard
 
 Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
 hand waits for the next bar. The place in a loop is worked out from the clock, not counted up, so layers cannot drift. Tempo
-(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. Silence
+(Sample Tempo) and Bars change the pitch to fit (a key changes the speed, and the loop is then the whole bars or beats nearest to its new length), or with Beat Slices play equal slices at their own pitch; no stretch. In the page a pad that is made a Loop pad starts with 8 slices (`TING_LOOP_SLICES`), so its pitch can be turned; stored pads keep what they have, and a pack loop has slices only when the pack was made in DEViLBOX (`sound.slices`, our own key). Silence
 before the first hit is played ahead of the beat only when it makes the file longer than its beats; else a late first hit is how it was played. How and why: `thoughts/spot/ting-loop-sync-2026-12-26.md`.
 
 Layer Out (master) is how a loop leaves that the hand switches off. `ur_sounding` calls it off at once, its place runs on, and a
@@ -126,7 +128,7 @@ A value in use = value + depth x handle + depth x shake + depth x LFO, limited t
 | zip with `config.json` that has `presets`, or that file alone | four effect presets; the samples stay |
 | zip with `config.json` that has `samples` | sounds with voice slot 0-3 and play mode; the effects stay |
 | zip with WAV files only, or one WAV | sounds without a slot: the user puts them on slots or pads |
-| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project only the sound of each pad; patterns, scenes and what a pad changes on its sound are not read |
+| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project the sound of each pad with its level, trim and release, the synth of a synth pad with its level, the loops that start with it, and its patterns, scenes, selected scene and song; pitch, pan, attack and choke of a pad, the two knobs of a synth pad, fader movements, tempo and scenes that are not in 4/4 are not read; patterns and scenes in another layout (version 2.6.1 of the box) are refused, the sounds of that project are not |
 
 Everything the reader does not know is a line in `notices`, which the user sees. Nothing of a pack is stored in the
 repository or on the site.

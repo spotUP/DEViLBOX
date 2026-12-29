@@ -9,6 +9,7 @@ describe.each([
   ['amsynth/AmsynthUI', 'createAmsynthUIModule', 'amsynth'],
   ['dexed/DexedUI', 'createDexedUIModule', 'dexed'],
   ['helm/HelmUI', 'createHelmUIModule', 'helm'],
+  ['lemus-ui/ms20', 'createLemusMs20UI', 'lemus'],
   ['monique/MoniqueUI', 'createMoniqueUIModule', 'monique'],
   ['obxf/OBXfUI', 'createOBXfUIModule', 'obxf'],
   ['odin2/Odin2UI', 'createOdin2UIModule', 'odin2'],
