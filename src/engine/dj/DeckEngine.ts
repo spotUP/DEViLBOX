@@ -213,6 +213,8 @@ export class DeckEngine {
 
   // Current pitch state (for hot-swap)
   private _currentPitchSemitones = 0;
+  /** Semitones the deck plays at: the fader's, or the ones Fader Lock holds. */
+  private _heldPitchSemitones = 0;
 
   // Repitch lock — when true, fader moves update the store visually but do
   // NOT change the audible rate. Unlocking re-applies the fader position.
@@ -438,6 +440,15 @@ export class DeckEngine {
     // Starts muted — only audible when stem mode is explicitly enabled.
     this.stemPlayer = new DeckStemPlayer(this.keyLock.input);
 
+    // The store outlives the engine (leaving the DJ view disposes it): a new engine takes over the
+    // fader and Fader Lock the view still shows, else the deck plays at 0 under a fader at +4.
+    const shown = useDJStore.getState().decks[this.id];
+    if (shown?.repitchLock) {
+      this.setPitch(shown.repitchLockedPitch ?? shown.pitchOffset);
+      this._repitchLocked = true;
+    }
+    this.setPitch(shown?.pitchOffset ?? 0);
+
     // Per-deck turntable physics (one instance shared by all views)
     this.physics = new TurntablePhysics();
 
@@ -538,7 +549,6 @@ export class DeckEngine {
   async hotSwapToAudio(wavData: ArrayBuffer, filename: string): Promise<void> {
     const wasPlaying = this.isPlaying();
     const positionSec = this.replayer.getElapsedMs() / 1000;
-    const pitch = this._currentPitchSemitones;
 
     // Clear any pattern-scratch state before the mode swap — leftover
     // patternScratchActive=true in audio mode suppresses reverb-send cleanup
@@ -553,7 +563,7 @@ export class DeckEngine {
     const info = await this.loadAudioFile(wavData, filename);
 
     // Sync state
-    this.setPitch(pitch);
+    this._applyPitch(this._heldPitchSemitones);
     this.audioPlayer.seek(positionSec);
 
     // Update store state to reflect the new playback mode and data
@@ -1086,6 +1096,12 @@ export class DeckEngine {
     // but we don't touch the audio graph. restMultiplier is also held so
     // scratch recovery returns to the locked rate, not the fader position.
     if (this._repitchLocked) return;
+    this._applyPitch(semitones);
+  }
+
+  /** Put `semitones` on the audio, split into tempo and key by Key Lock. */
+  private _applyPitch(semitones: number): void {
+    this._heldPitchSemitones = semitones;
 
     // KEY LOCK: when on, pitch/detune are pinned to neutral so the audible
     // pitch stays at the track's original key. Tempo still follows the fader.
@@ -1228,7 +1244,8 @@ export class DeckEngine {
     if (this.keyLockEnabled === enabled) return;
     this.keyLockEnabled = enabled;
     this.syncKeyLockInsert();
-    this.setPitch(this._currentPitchSemitones);
+    // Not setPitch: Fader Lock stops that, and Key Lock pressed meanwhile left the key where it was.
+    this._applyPitch(this._heldPitchSemitones);
   }
   getKeyLock(): boolean { return this.keyLockEnabled; }
 
