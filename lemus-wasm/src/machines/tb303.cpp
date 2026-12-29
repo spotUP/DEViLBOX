@@ -2,7 +2,8 @@
 // machines/tb303/plugin/PluginProcessor.cpp (AGPL-3.0). ROM 0 is the CPU's program (2048 bytes): with it the unit's own sequencer
 // runs, and its pattern sounds while no note plays. Notes always drive the voice, as upstream.
 // Ours: the tracker's steps (accent, slide, hammer, tie) set the CPU's lines themselves, where upstream reads overlapping notes.
-// Lamps: bit 0 GATE, bits 1-21 the LEDs in the order of Machine::Led.
+// Lamps: bit 0 GATE, bits 1-21 the LEDs in the order of Machine::Led; for the panel's status line and service scope also what is
+// at the voice: bits 22-28 the note, 29 ACCENT, 30 SLIDE.
 #include "../lemus_abi.h"
 #include "../panel_keys.h"
 #include "tb303/core/machine.h"
@@ -45,8 +46,9 @@ constexpr float kOnFrom = 0.05f;    // VOLUME under this is off (plugin/PowerSwi
 constexpr float kUnitTopHz = 1848;  // PluginProcessor.cpp: where FULL CUT OFF is the unit's own pot law
 constexpr double kSyncGap = 1.15, kSyncStop = 3; // PluginProcessor.h: in periods of the CPU's scan clock
 constexpr int kSyncLate = 5, kLong = 1 << 20;
-// The units upstream lists, without its older versions of Factory (they are for sessions saved with them)
-constexpr Unit kUnits[] = {Unit::Factory, Unit::DinSync, Unit::Adolf, Unit::KaiTracid, Unit::AcidvoiceRe303};
+// The units upstream lists, in the order they came here
+constexpr Unit kUnits[] = {Unit::Factory, Unit::DinSync, Unit::Adolf, Unit::KaiTracid, Unit::AcidvoiceRe303,
+                           Unit::FactoryV1, Unit::FactoryV2, Unit::FactoryV3};
 
 struct Box {
 	Machine machine;
@@ -64,6 +66,7 @@ CpuLines g_note;
 unsigned g_triggers = 0;
 int g_ties = 0; // steps that joined at the same pitch: their notes' ends are still to come
 bool g_notesPlay = true, g_linesDirty = true, g_gate = false;
+CpuLines g_lines; // what is at the voice
 float g_bend = 0;
 
 // The song as DIN sync master
@@ -87,11 +90,12 @@ void wake()
 }
 
 // The CUT OFF pot's law that reaches `hz` at full CUT OFF (PluginProcessor.cpp topLaw, potMidForTop)
-double potMidForTop(double hz)
+double potMidForTop(double hz, int model)
 {
-	static const std::vector<std::pair<double, double>> law = [] {
-		auto c = unitCalibration();
-		c.vcfRingHz = trims::tm3RingHz(trims::tm3For(500));
+	const auto work = [](int m) {
+		auto c = unitCalibration(m);
+		if (m >= 2)
+			c.vcfRingHz = trims::tm3RingHz(trims::tm3For(500));
 		std::vector<double> mids{c.taperAMid};
 		for (double x = 0.6; x > 0.003; x *= 0.94)
 			if (std::abs(x / c.taperAMid - 1) > 0.01)
@@ -103,7 +107,11 @@ double potMidForTop(double hz)
 			points.push_back({std::log(fullCutOffHz(c)), std::log(x)});
 		}
 		return points;
-	}();
+	};
+	static std::vector<std::pair<double, double>> laws[kLatestModel];
+	auto &law = laws[model - 1];
+	if (law.empty())
+		law = work(model);
 	const double x = std::log(hz);
 	if (x <= law.front().first)
 		return std::exp(law.front().second);
@@ -120,22 +128,29 @@ double trimmer(int param, double nominal)
 	return std::abs(knob(param) - nominal) < 1e-4 ? nominal : knob(param);
 }
 
+int model() { return unitModel(kUnits[int(p[unit])]); }
+
+// Where the Factory of a model has TM3 (PluginProcessor.h trimDefaults)
+double factoryTm3(int m) { return trims::tm3For(m >= 2 ? 500.0 : unitCalibration(1).vcfRingHz); }
+
 trims::Trims trimmers()
 {
 	const trims::Trims def;
-	return {trimmer(tm1, def.tm1), trimmer(tm2, def.tm2), trimmer(tm3, trims::tm3For(500)),
+	return {trimmer(tm1, def.tm1), trimmer(tm2, def.tm2), trimmer(tm3, factoryTm3(model())),
 	        trimmer(tm4, def.tm4), trimmer(tm5, def.tm5), trimmer(tm6, def.tm6)};
 }
 
 void calibrate()
 {
-	Calibration c = unitCalibration();
-	applyUnitParts(kUnits[int(p[unit])], kLatestModel, c);
+	const int m = model();
+	Calibration c = unitCalibration(m);
+	applyUnitParts(kUnits[int(p[unit])], m, c);
 	const auto t = trimmers();
-	c.vcfRingHz = trims::tm3RingHz(t.tm3);
+	if (m >= 2 || t.tm3 != factoryTm3(m)) // model 1: at its own TM3 the unit's ring exactly
+		c.vcfRingHz = trims::tm3RingHz(t.tm3);
 	c.vcoScale = trims::vcoScale(t);
 	c.tuneCents = trims::tuneCents(t) + 100 * double(g_bend);
-	c.cutoffTaperMid = std::abs(p[full_cutoff] - kUnitTopHz) < 0.5f ? 0.0 : potMidForTop(p[full_cutoff]);
+	c.cutoffTaperMid = m >= 2 && std::abs(p[full_cutoff] - kUnitTopHz) < 0.5f ? 0.0 : potMidForTop(p[full_cutoff], m);
 	g->voice.setCalibration(c);
 	g->machine.setIrqSeconds(trims::irqSeconds(t.tm2));
 }
@@ -231,6 +246,7 @@ void giveLines()
 		lines.gate = lines.accent = lines.slide = false;
 	g->voice.setLines(lines, g_notesPlay ? g_triggers : g->machine.strobes());
 	g_gate = lines.gate;
+	g_lines = lines;
 	wake();
 }
 
@@ -279,7 +295,7 @@ int lemus_create(double sampleRate, uint32_t) // the hiss has a fixed seed in th
 	g_rate = sampleRate;
 	g_dirty = g_calDirty = g_notesPlay = g_linesDirty = g_on = true;
 	g_started = g_rom = g_gate = false;
-	g_note = {};
+	g_note = g_lines = {};
 	g_triggers = 0;
 	g_ties = 0;
 	g_bend = 0;
@@ -424,7 +440,7 @@ void lemus_process(const float *, float *outL, float *outR, int frames)
 
 uint32_t lemus_lamps()
 {
-	uint32_t bits = g_gate ? 1u : 0u;
+	uint32_t bits = (g_gate ? 1u : 0u) | uint32_t(g_lines.note & 127) << 22 | (g_lines.accent ? 1u << 29 : 0u) | (g_lines.slide ? 1u << 30 : 0u);
 	if (g_on && g_rom)
 		for (int l = 0; l < int(Machine::Led::Count); ++l)
 			bits |= g->machine.led(Machine::Led(l)) > 0.5f ? 2u << l : 0u;

@@ -23,7 +23,7 @@ const TB303_PARAMS: readonly LemusParam[] = [
   knob('accent', 'Accent', 'Voice', 5, 16),
   { ...knob('volume', 'Volume', 'Voice', 7, 11), hint: 'All the way down switches the unit off.' },
   choice('waveform', 'Waveform', 'Voice', 0, ['Sawtooth', 'Square']),
-  { ...choice('unit', 'Unit', 'Service', 0, ['Factory', 'Din Sync', 'Adolf', 'Kai Tracid', 'AV-RE303']), hint: 'Real units, each fitted by the lemus project to recordings of it. Choosing one turns the trimmers to where that unit has them.' },
+  { ...choice('unit', 'Unit', 'Service', 0, ['Factory', 'Din Sync', 'Adolf', 'Kai Tracid', 'AV-RE303', 'Factory v1', 'Factory v2', 'Factory v3']), hint: 'Real units, each fitted by the lemus project to recordings of it, and Factory as its earlier releases had it. Choosing one turns the trimmers to where that unit has them.' },
   { key: 'full_cutoff', name: 'Full Cut Off', section: 'Service', min: 1200, max: 3000, def: 2300, continuous: true },
   knob('tm3', 'TM3 Filter Frequency', 'Service', 5),
   knob('tm4', 'TM4 Tune', 'Service', 2.2175068),
@@ -68,12 +68,16 @@ const UNIT_TRIMS = [
   { tm3: 7.8511, tm4: 2.21822, tm5: 2.16278, full_cutoff: 2069 },
   { tm3: 6.2473, tm4: 2.2175068, tm5: 2.092805, full_cutoff: 2300 },
   { tm3: 6.896, tm4: 2.23102, tm5: 2.092805, full_cutoff: 2635 },
+  { tm3: 6.7819147, tm4: 2.2175068, tm5: 2.092805, full_cutoff: 2300 },
+  { tm3: 5, tm4: 2.2175068, tm5: 2.092805, full_cutoff: 2300 },
+  { tm3: 5, tm4: 2.2175068, tm5: 2.092805, full_cutoff: 2300 },
 ] as const;
 
 export const TB303_MACHINE: LemusMachine = {
   id: 'tb303',
   label: 'TB-303',
   maker: 'Roland',
+  panel: { factory: 'createLemusTb303UI', width: 1200, height: 608 },
   params: TB303_PARAMS,
   steps: true,
   accentVelocity: 100,

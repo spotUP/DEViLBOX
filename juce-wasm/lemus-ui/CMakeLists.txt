@@ -110,3 +110,22 @@ lemus_ui(sh101 createLemusSh101UI
     "${CMAKE_SOURCE_DIR}/machines/sh101/Sh101Adapter.cpp"
     "${UPSTREAM}/machines/sh101/plugin/HardwareView.cpp" "${UPSTREAM}/machines/sh101/plugin/Fonts.cpp"
     ${SH101_FONTS} ${SH101_SYSTEM_FONTS})
+
+lemus_embed(TB303_FONTS TB303Fonts ${PLEX})
+lemus_embed(TB303_SYSTEM_FONTS Tb303SystemFonts ${NIMBUS_SANS_REGULAR} ${NIMBUS_SANS_BOLD}
+    "${CMAKE_SOURCE_DIR}/fonts/NimbusRoman-Bold.ttf" "${CMAKE_SOURCE_DIR}/fonts/NimbusRoman-BoldItalic.ttf")
+lemus_ui(tb303 createLemusTb303UI
+    "${CMAKE_SOURCE_DIR}/machines/tb303/Tb303Adapter.cpp"
+    "${UPSTREAM}/machines/tb303/plugin/HardwareView.cpp" "${UPSTREAM}/machines/tb303/plugin/HardwareService.cpp"
+    "${UPSTREAM}/machines/tb303/plugin/Fonts.cpp"
+    "${UPSTREAM}/machines/tb303/core/voice.cpp" "${UPSTREAM}/machines/tb303/core/oversampler.cpp" # SERVICE's instruments
+    ${TB303_FONTS} ${TB303_SYSTEM_FONTS})
+
+lemus_embed(MINIMOOG_PANEL MinimoogPanel "${UPSTREAM}/machines/minimoog/docs/panel.json")
+lemus_embed(MINIMOOG_FONTS MinimoogFonts ${PLEX} "${UPSTREAM}/machines/minimoog/fonts/JostMedium.ttf"
+    "${UPSTREAM}/machines/minimoog/fonts/JostBold.ttf")
+lemus_embed(MINIMOOG_SYSTEM_FONTS MinimoogSystemFonts ${NIMBUS_SANS_BOLD})
+lemus_ui(minimoog createLemusMinimoogUI
+    "${CMAKE_SOURCE_DIR}/machines/minimoog/MinimoogAdapter.cpp"
+    "${UPSTREAM}/machines/minimoog/plugin/HardwareView.cpp" "${UPSTREAM}/machines/minimoog/plugin/Fonts.cpp"
+    ${MINIMOOG_PANEL} ${MINIMOOG_FONTS} ${MINIMOOG_SYSTEM_FONTS})

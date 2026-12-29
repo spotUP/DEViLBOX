@@ -136,11 +136,11 @@ describe('the SH-101 panel build', () => {
     expect(keys).toEqual([['noteOn', 53], ['noteOff', 53], ['noteOn', 84], ['noteOff', 84], ['noteOn', 60], ['noteOff', 60]]);
   }, 60000);
 
-  // Upstream's view (commit in lemus-wasm/upstream/COMMIT) takes POWER's click at the right arrow head under the bender:
-  // a fall-through in its constructor. The view is shown unchanged, so this holds until upstream mends it.
-  it('switches the power where the view takes the click, which is not the rocker it draws', async () => {
+  // Upstream's constructor lets twelve kinds of element fall through to POWER, so its click sat on an arrow head under the
+  // bender; lemus-wasm/upstream/machines/sh101/plugin/HardwareView.cpp has the missing break.
+  it('switches the power with the rocker it draws, and nowhere else', async () => {
     const { m, moved, click } = await open();
-    click(...place(m, 'power:drawn'));
+    click(65 * 2.2, 299.8 * 2.2); // that arrow head: ah_bend_r in upstream's panel.json, at 2.2 pixels to the mm
     expect(moved).toEqual([]);
     click(...place(m, `value:${at('power')}`));
     expect(moved).toEqual([[at('power'), 0]]);

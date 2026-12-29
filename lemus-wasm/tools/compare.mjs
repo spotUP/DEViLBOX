@@ -71,6 +71,8 @@ const wave = (t, rate, phase = 0) => 5 + 5 * Math.sin(t * rate + phase);
 const programs = JSON.parse(readFileSync(join(root, 'lemus-wasm/tools/test-programs.json'), 'utf8'));
 const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
 const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
+const minimoogBass = { range1: 1, on2: 1, vol2: 8, freq2: 0.42, cutoff: -2, emphasis: 5.5, amount: 7, f_decay: 3.5, f_sustain: 1, l_sustain: 6, kbd1: 1 };
+const minimoogLine = [-12, -12, 0, -5, -9, -12, -2, -7, -12, -12, 0, -5, -9, -12, -2, -7, -12, -12, 0, -5, -9, -12, -2, -7];
 const ms20Everything = { vco1_wave: 2, vco1_pw: 4, vco2_wave: 3, vco2_level: 7, vco2_pitch: 3, portamento: 4, fm_mg: 3, fm_eg1: 2, eg1_attack: 4,
   hpf_cutoff: 3, hpf_peak: 6, hpf_mg: 5, lpf_peak: 8, lpf_eg2: 5, mg_freq: 7 };
 
@@ -135,7 +137,7 @@ const machines = {
     'longrun-resmax': [48000, { cutoff: 10, resonance: 10, env_mod: 6, decay: 4, accent: 8 }, line(acidLine, 125, 20)],
     'waveform-switch': [48000, {}, automated(line(acidLine, 125, 6), (t) => ({ waveform: Math.floor(t / 0.37) % 2 }))],
     'idle, then asleep': [48000, {}, ['render 38', 'on 36', 'render 75', 'off 36', 'render 2900']],
-    'the other units': [48000, {}, [1, 2, 3, 4].flatMap((u) => [`set unit ${u}`, ...line(acidLine, 125, 2)])],
+    'the other units': [48000, {}, [1, 2, 3, 4, 5, 6, 7].flatMap((u) => [`set unit ${u}`, ...line(acidLine, 125, 2)])],
     'hammer, tie, bend': [48000, { resonance: 8 }, ['step 36 90 0', 'render 60', 'step 48 90 2', 'render 60', 'step 48 127 1', 'render 60', 'off 48', 'render 60', 'bend -5', 'render 60', 'off 48', 'render 200']],
     'test program': [48000, {}, [`rom 0 ${programs.tb303}`, 'song 130 1', 'render 400', 'step 48 127 0', 'render 60', 'off 48', 'render 200', 'set sync 1', 'render 700', 'set volume 0', 'render 200', 'set volume 7', 'render 500']],
   },
@@ -151,6 +153,24 @@ const machines = {
     'low pass at the top': [48000, { lpf_cutoff: 10, lpf_peak: 10 }, ['on 60', 'render 750']],
     'both filters at the top': [48000, { lpf_cutoff: 10, lpf_peak: 10, hpf_cutoff: 10, hpf_peak: 10 }, ['on 60', 'render 750']],
     'cables, signal processor': [48000, { in_esp: 20, esp_level: 8, in_trig: 17, in_sh: 7, in_sh_clock: 2, in_total_ext: 9, fm_mg: 3, in_vco_cv: 15 }, ['render 1125'], guitar(1)],
+  },
+  minimoog: {
+    'new note at the instant of the key-up': [48000, { l_decay: 3, l_sustain: 0 }, ['on 48', 'render 1400', 'off 48', 'on 50', 'render 400', 'off 50', 'on 50', 'render 300']],
+    'idle, falls asleep': [48000, {}, ['render 1500']],
+    note: [48000, { on2: 1, vol2: 8, emphasis: 6 }, ['render 4', 'on 48', 'render 934', 'off 48', 'render 187']],
+    pulses: [48000, { wave1: 3, on2: 1, wave2: 4, vol2: 8, on3: 1, wave3: 5, vol3: 8, freq2: 0.28, freq3: -0.42, cutoff: 2 }, ['on 48', 'render 934', 'off 48', 'render 187']],
+    hard: [48000, { range1: 5, cutoff: 5 }, ['on 81', 'render 934', 'off 81', 'render 187']],
+    'hard, 44.1 kHz': [44100, { range1: 5, cutoff: 5 }, ['on 81', 'render 858', 'off 81', 'render 172']],
+    'emphasis 10': [48000, { on2: 1, on3: 1, vol2: 10, vol3: 10, freq2: 0.28, freq3: -0.42, emphasis: 10, cutoff: 1 }, ['on 48', 'render 934', 'off 48', 'render 187']],
+    'filter contour': [48000, { cutoff: -3, emphasis: 5, amount: 10, f_decay: 2.5, f_sustain: 0 }, melody([0, 7, 12, 7, 0, 7, 12, 7, 0, 7, 12, 7], 45)],
+    'oscillator 3 sweeps the filter': [48000, { filter_mod: 1, osc3_control: 0, range3: 0, freq3: 2.8, cutoff: -1, emphasis: 6, mod_wheel: 1 }, ['on 48', 'render 934', 'off 48', 'render 187']],
+    'noise sweeps the filter': [48000, { filter_mod: 1, mod_mix: 10, cutoff: -1, emphasis: 6, mod_wheel: 1 }, ['on 48', 'render 934', 'off 48', 'render 187']],
+    'cable from phones': [48000, { phones_to_ext: 1, on_ext: 1, vol_ext: 6, phones: 7, emphasis: 3 }, ['on 48', 'render 934', 'off 48', 'render 187']],
+    'feedback screams': [48000, { phones_to_ext: 1, on_ext: 1, vol_ext: 10, phones: 10, cutoff: 3.5, emphasis: 10, kbd1: 1, kbd2: 1, l_decay: 3, volume: 10 }, ['on 48', 'render 934', 'off 48', 'render 187']],
+    bass: [48000, minimoogBass, melody(minimoogLine, 38)],
+    'bass, 44.1 kHz': [44100, minimoogBass, melody(minimoogLine, 34)],
+    'knobs turned': [48000, { on2: 1, vol2: 7 }, ['on 48', ...moving(1050, (t) => ({ cutoff: 4 * sine(0.7, t), emphasis: 4 + 3 * sine(0.3, t) }))]],
+    'power, A-440, wheels': [48000, {}, ['set a440 1', 'render 200', 'set power 0', 'render 100', 'set power 1', 'render 900', 'set a440 0', 'on 60', 'set pitch_wheel 1', 'render 200', 'set osc_mod 1', 'set on3 1', 'set mod_wheel 0.8', 'render 300']],
   },
 };
 

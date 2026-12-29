@@ -25,6 +25,7 @@ import { MoniqueHardwareUI } from '../MoniqueHardwareUI';
 import { HelmHardwareUI } from '../HelmHardwareUI';
 import { SurgeHardwareUI } from '../SurgeHardwareUI';
 import { Ms20HardwareUI } from '../lemus/LemusHardwareUI';
+import { MinimoogPanel } from '@/packages/lemus-minimoog/Panel';
 import { ProOnePanel } from '@/packages/lemus-proone/Panel';
 import { LEMUS_ROM_PANELS } from '../lemus/LemusRomPanel';
 import { usePluginKeys } from '../usePanelKeys';
@@ -82,6 +83,7 @@ const PIANOS = [
   ['Surge', SurgeHardwareUI, 'surge/SurgeUI', 'createSurgeUI', 570, 769, 'A4', showSurgeKeyboard],
   ['MS-20', Ms20HardwareUI, 'lemus-ui/ms20', 'createLemusMs20UI', 524, 612, 'C4', undefined],
   ['Pro-One', ProOnePanel, 'lemus-ui/proone', 'createLemusProOneUI', 775, 670, 'C4', undefined],
+  ['Minimoog', MinimoogPanel, 'lemus-ui/minimoog', 'createLemusMinimoogUI', 652, 736, 'C4', undefined],
   ['SH-101', LEMUS_ROM_PANELS.LemusSH101!, 'lemus-ui/sh101', 'createLemusSh101UI', 433, 657, 'C4', undefined],
 ] as const;
 
