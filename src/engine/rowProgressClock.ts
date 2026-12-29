@@ -4,34 +4,61 @@
  * holds for any engine, tempo or tempo multiplier, with no format knowledge.
  */
 export interface RowProgressClock {
-  /** Feed the row seen this frame; returns sub-row progress 0..1 at `now` (ms). */
+  /** Feed the row seen this frame; returns sub-row progress at `now` (ms): 0..1, below 0 when the row was reported early and above 1 while the next report is late (see rowAhead). */
   update(row: number, now: number): number;
   /** Pin the clock to a known position (a scratch's play head), so the handover keeps its sub-row place. */
   hold(row: number, progress: number, now: number): void;
 }
 
+/** How far outside the reported row the clock may be: its report came early, or the next one is late (rows). */
+const LEAD = 0.5;
+
 export function createRowProgressClock(): RowProgressClock {
   let lastRow = -1;
   let rowStart = 0;
+  let seenAt = 0;
   let rowMs = 0;
   return {
     update(row, now) {
       if (row !== lastRow) {
-        const dt = now - rowStart;
-        // Only a plain one-row step measures the row length; a jump, wrap or stall would skew it.
-        if (lastRow >= 0 && row === lastRow + 1 && dt > 5 && dt < 2000) {
-          rowMs = rowMs > 0 ? rowMs * 0.8 + dt * 0.2 : dt;
+        // Rows passed since the last frame; a wrap or a jump counts as one.
+        const rows = row > lastRow && row - lastRow <= 8 ? row - lastRow : 1;
+        const dt = (now - seenAt) / rows;
+        const late = now - (rowStart + rows * rowMs);
+        if (lastRow >= 0 && rowMs > 0 && Math.abs(late) < rowMs / 2) {
+          // On time. A frame sees the new row up to a frame after it began (60 frames a second, a 108 ms row: 0 and
+          // 8 ms late in turn), so the row does not restart at `now`, which made every row one frame short or long.
+          // It starts where the clock says, pulled gently toward the sighting; far off (a tempo change), it hurries.
+          const far = Math.abs(late) > rowMs / 5;
+          rowMs += far ? (dt - rowMs) * 0.5 : (dt - rowMs) * 0.1 + late * 0.01;
+          rowStart = now - late * (far ? 0.5 : 0.95);
+        } else {
+          // Only a plain one-row step measures the row length; a jump, wrap or stall would skew it.
+          if (lastRow >= 0 && row === lastRow + 1 && dt > 5 && dt < 2000) {
+            rowMs = rowMs > 0 ? rowMs * 0.8 + dt * 0.2 : dt;
+          }
+          rowStart = now;
         }
         lastRow = row;
-        rowStart = now;
+        seenAt = now;
       }
-      return rowMs > 0 ? Math.min(Math.max((now - rowStart) / rowMs, 0), 1) : 0;
+      return rowMs > 0 ? Math.min(Math.max((now - rowStart) / rowMs, -LEAD), 1 + LEAD) : 0;
     },
     hold(row, progress, now) {
       lastRow = row;
       rowStart = rowMs > 0 ? now - progress * rowMs : now;
+      seenAt = rowStart;
     },
   };
+}
+
+/**
+ * The row and sub-row progress to draw for a clock outside the reported `row`: the next row when its report is late,
+ * the previous one when this report came early. Held at the first row and at the end of the last of the pattern's `rows`.
+ */
+export function rowAhead(row: number, progress: number, rows: number): { row: number; progress: number } {
+  if (progress < 0) return row > 0 ? { row: row - 1, progress: progress + 1 } : { row, progress: 0 };
+  return progress >= 1 && row + 1 < rows ? { row: row + 1, progress: progress - 1 } : { row, progress: Math.min(progress, 1) };
 }
 
 /**

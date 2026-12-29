@@ -79,7 +79,7 @@ import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlayback
 import { rowAtUnits, rowTop, textLaneLeft, textLanesWidth } from '@/lib/tracker/rowHeights';
 import { foldsEffectColumns, shownEffectColumns, shownLaneEffectColumns, widestOpenWidths } from '@/lib/tracker/shownEffectColumns';
 import { EFFECT_COLUMNS_TWEEN_MS } from '@engine/renderer/layoutTween';
-import { createChannelRowsClock, createRowProgressClock } from '@engine/rowProgressClock';
+import { createChannelRowsClock, createRowProgressClock, rowAhead } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { displayRingTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -93,8 +93,7 @@ import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 import type { CursorPosition } from '@typedefs';
 // OffscreenCanvas + WebGL2 worker bridge
 import { TrackerOffscreenBridge, swapWorkerCanvas } from '@engine/renderer/OffscreenBridge';
-import { canDrawGridInWorker, pageHasWebGL2 } from '@engine/renderer/offscreenCanvasSupport';
-import { isSixtyFrame } from '@/utils/sixtyFrames';
+import { canDrawGridInWorker } from '@engine/renderer/offscreenCanvasSupport';
 import { feedWorkerFromTracker } from './trackerWorkerFeed';
 import { reportSynthError } from '@stores/useSynthErrorStore';
 import { nextWorkerStartState, GL_INIT_GRACE_MS, type WorkerStartEvent, type WorkerStartState } from './trackerWatchdog';
@@ -256,6 +255,9 @@ interface PatternEditorCanvasProps {
   /** Two patterns side by side: which pane this grid is. Undefined is the one editor (useSplitPatternStore). */
   pane?: PaneIndex;
 }
+
+/** Rows of a pattern of the song, for the row clock (it never runs past the last row). */
+const patternRows = (pattern: number): number | undefined => useTrackerStore.getState().patterns[pattern]?.length;
 
 // PERFORMANCE: Memoize to prevent re-renders on every scroll step
 export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.memo(({
@@ -2776,7 +2778,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             const now = performance.now();
             channelRows = wasmChannelRows(wasmPos, !!useFormatStore.getState().tfmxNative, getEffectiveSmoothScrolling(), now, wasmChannelRowsClockRef.current);
             const at = wasmGridPosition(wasmPos, channelRows, now, wasmRowClockRef.current, {
-              patternOrder: useTrackerStore.getState().patternOrder, held: wasmPatternRef.current,
+              patternOrder: useTrackerStore.getState().patternOrder, held: wasmPatternRef.current, rowsOf: patternRows,
               fallback: pane === undefined ? paneView(pane).patternIndex : useSplitPatternStore.getState().playingPattern ?? paneView(pane).patternIndex,
             });
             playRow = at.row;
@@ -3092,12 +3094,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       subscribeChannelLayout(wake),
     ];
 
-    const tick = (now: number) => {
+    const tick = () => {
       // Perf: no worker feeding while the tab is hidden; loop stays armed.
       if (document.hidden) { rafId = requestAnimationFrame(tick); return; }
-      // No WebGL2: each frame is rastered and composited on the CPU, so the grid moves on the 60 frames a second the
-      // meters draw on. With WebGL2 it keeps the display's own rate.
-      if (!pageHasWebGL2() && !isSixtyFrame(now)) { rafId = requestAnimationFrame(tick); return; }
       // FORMAT MODE: use format engine's playback state (skip all tracker store reads)
       if (isFormatModeRef.current) {
         const bridge = bridgeRef.current;
@@ -3154,8 +3153,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           } else if (viewFollows && !formatRowsArePositionsRef.current && view.scratchFraction === null) {
             // Host passes whole engine rows with no FormatPlaybackState clock (MusicLine per-channel rows): measure this
             // column's own row length so it glides like the classic editor instead of stepping one row at a time.
-            const rowProgress = hostRowClockRef.current.update(newRow, performance.now());
-            if (getEffectiveSmoothScrolling()) smoothOffset = rowProgress * rowHeightRef.current;
+            const ahead = rowAhead(newRow, hostRowClockRef.current.update(newRow, performance.now()), formatPatternSnapshotRef.current[0]?.length ?? 0);
+            if (getEffectiveSmoothScrolling()) { newRow = ahead.row; smoothOffset = ahead.progress * rowHeightRef.current; }
           }
 
           // Send EVERY frame during playback for smooth scrolling; dedup when stopped
@@ -3260,7 +3259,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         wasmRowClockRef.current.hold(scratchState.row, scratchState.smoothOffset / rowHeightRef.current, performance.now());
       } else if (wasmPos.active) {
         const at = wasmGridPosition(wasmPos, channelRows, performance.now(), wasmRowClockRef.current,
-          { patternOrder: trackerState.patternOrder, held: wasmPatternRef.current, fallback: unnamedPattern });
+          { patternOrder: trackerState.patternOrder, held: wasmPatternRef.current, fallback: unnamedPattern, rowsOf: patternRows });
         currentRow = at.row;
         rowProgress = at.rowProgress;
         if (getEffectiveSmoothScrolling()) smoothOffset = at.scroll * rowHeightRef.current;

@@ -260,7 +260,7 @@ let frameLoop: ReturnType<typeof createWorkerFrameLoop> | null = null;
 function startRAF(): void {
   frameLoop ??= createWorkerFrameLoop(() => {
     // During playback WebGL2 renders every display frame. Canvas2D (no WebGL2: every frame is rastered and composited
-    // on the CPU) draws a frame per message; the picture only changes with one, and the page paces them to 60 a second.
+    // on the CPU) draws a frame per message; the picture only changes with one, and the page sends one every display frame.
     const everyFrame = playback.isPlaying && !(renderer instanceof TrackerCanvas2DRenderer);
     if (everyFrame) dirty = true;
     if (tween.active && tween.sample(performance.now())) { drawVersion++; dirty = true; }

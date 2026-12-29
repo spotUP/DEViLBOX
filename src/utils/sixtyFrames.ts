@@ -1,5 +1,6 @@
 /**
- * One shared choice of display frames, at most 60 a second, for everything that draws on the CPU.
+ * One shared choice of display frames, at most 60 a second, for the meters and scopes that draw on the CPU. The
+ * pattern grid is not one of them: it moves every display frame (owner 2026-12-29: "it used to reach 120 fps").
  *
  * Callers pass their requestAnimationFrame timestamp, which is the same for every callback of a frame: all of them
  * then draw in the same frames, so the compositor has 60 pictures to put together and not 120 halves. The limit sits
