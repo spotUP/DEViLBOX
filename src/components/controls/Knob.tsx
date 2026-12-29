@@ -847,7 +847,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     {/* Mobile numeric input modal */}
     {showNumericInput && (
       <div
-        className="fixed inset-0 z-[99990] bg-dark-bg/50 flex items-center justify-center"
+        className="dialog-screen fixed inset-0 z-[99990] bg-dark-bg/50 flex items-center justify-center"
         onClick={() => setShowNumericInput(false)}
       >
         <div

@@ -134,9 +134,9 @@ describe('the synth cards of the synth browser', () => {
     const selector = 'html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [data-silver-look])';
     expect(css).toContain(`${selector} [data-synth-card] {\n  background-color: var(--color-bg);`);
     expect(css).toContain(`${selector} [data-synth-browser-ground] {\n  background-color: var(--color-bg-secondary);`);
-    // Both card layouts carry the mark; the search header and the browser popup carry the lighter ground.
+    // All three card layouts (phone rows, full, compact) carry the mark; the search header and the browser popup carry the lighter ground.
     const cards = read('components', 'instruments', 'shared', 'CategorizedSynthSelector.tsx');
-    expect(cards.split("data-synth-card={isSelected ? undefined : ''}").length).toBe(3);
+    expect(cards.split("data-synth-card={isSelected ? undefined : ''}").length).toBe(4);
     expect(cards).toContain('data-synth-browser-ground');
     expect(read('components', 'instruments', 'EditInstrumentModal.tsx')).toContain('data-synth-browser-ground');
   });

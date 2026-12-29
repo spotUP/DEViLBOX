@@ -114,7 +114,7 @@ export const KeyboardShortcutSheet: React.FC<KeyboardShortcutSheetProps> = ({ is
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
+      className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
       onClick={onClose}
     >
       <div

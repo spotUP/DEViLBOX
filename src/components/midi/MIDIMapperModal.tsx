@@ -332,7 +332,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
       {layoutEntries.length > 1 && !layoutIdProp && (
         <div className="px-4 pt-2 flex items-center gap-2">
           <span className="text-[10px] font-mono text-text-muted">Controller:</span>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {layoutEntries.map(entry => (
               <Button variant="default" size="sm"
                 key={entry.id}
@@ -414,7 +414,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
       </div>
 
       <ModalFooter align="between">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant={isLearnMode ? 'primary' : 'default'}
             size="sm"
@@ -430,7 +430,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
             Import
           </Button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={handleReset}>
             Factory Reset
           </Button>

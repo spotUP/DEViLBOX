@@ -189,6 +189,6 @@ describe('audio health monitor', () => {
     const r = rig();
     await r.run(30, () => lose(r.ctx));
     expect(warnings()).toHaveLength(1);
-    expect(warnings()[0].message).toContain('cannot calculate the audio in time');
+    expect(warnings()[0].message).toContain('this device cannot keep up');
   });
 });

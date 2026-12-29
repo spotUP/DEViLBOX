@@ -702,7 +702,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
+    <div className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
       {innerContent}
     </div>,
     document.body

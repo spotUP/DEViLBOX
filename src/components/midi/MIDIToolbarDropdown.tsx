@@ -16,9 +16,11 @@ import { Button } from '../ui/Button';
 
 interface MIDIToolbarDropdownProps {
   inline?: boolean; // If true, always shows expanded without button (for mobile menu)
+  /** The place this stands in closes when the setup opens (phone menu), so it shows the setup dialog itself. */
+  onOpenSetup?: () => void;
 }
 
-const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inline = false }) => {
+const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inline = false, onOpenSetup }) => {
   const [isOpen, setIsOpen] = useState(inline); // Start open if inline mode
   const [isInitializing, setIsInitializing] = useState(false);
   const [showLearnModal, setShowLearnModal] = useState(false);
@@ -239,7 +241,8 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
             <Button variant="primary" size="sm"
               onClick={() => {
                 setIsOpen(false);
-                setShowLearnModal(true);
+                if (onOpenSetup) onOpenSetup();
+                else setShowLearnModal(true);
               }}
               className="w-full flex items-center justify-center gap-2"
             >

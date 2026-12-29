@@ -360,8 +360,8 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
   );
 
   return (
-    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[99990]">
-      <div className="bg-dark-bg border border-dark-border rounded-lg w-[800px] max-h-[85vh] flex flex-col">
+    <div className="dialog-screen fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[99990]">
+      <div className="bg-dark-bg border border-dark-border rounded-lg w-full max-w-[800px] max-h-[85vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
           <h2 className="text-lg font-semibold text-text-primary flex items-center gap-2">
@@ -409,8 +409,8 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="flex border-b border-dark-border">
+        {/* Tabs: five of them are wider than a phone, so the row scrolls sideways */}
+        <div data-midi-setup-tabs className="flex shrink-0 overflow-x-auto scrollbar-hidden border-b border-dark-border">
           {[
             { id: 'devices' as TabId, label: 'Devices', icon: Cable },
             { id: 'parameters' as TabId, label: 'Parameters', icon: Sliders },
@@ -422,7 +422,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`
-                flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors
+                shrink-0 whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors
                 ${activeTab === tab.id
                   ? 'text-accent-primary border-b-2 border-accent-primary'
                   : 'text-text-muted hover:text-text-secondary'

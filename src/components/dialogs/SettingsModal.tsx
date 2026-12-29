@@ -102,15 +102,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
 
   return (
     // No backdrop (owner 2026-12-17): settings apply live, so the app behind stays visible and clickable.
-    <div className="fixed inset-0 flex items-center justify-center z-[99990] p-4 pointer-events-none">
+    <div className="dialog-screen fixed inset-0 flex items-center justify-center z-[99990] p-4 pointer-events-none">
       <div
         role="dialog"
         aria-modal="false"
         tabIndex={-1}
-        className="bg-dark-bg border border-dark-border rounded w-full max-w-2xl shadow-xl outline-none pointer-events-auto"
+        className="bg-dark-bg border border-dark-border rounded w-full max-w-2xl max-h-full flex flex-col shadow-xl outline-none pointer-events-auto"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2 bg-dark-bgSecondary border-b border-dark-border">
+        <div className="shrink-0 flex items-center justify-between px-4 py-2 bg-dark-bgSecondary border-b border-dark-border">
           <h2 className="text-text-primary font-medium text-xs">Settings</h2>
           <Button variant="icon" size="icon" onClick={onClose} aria-label="Close">
             <X size={16} />
@@ -118,7 +118,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         </div>
 
         {/* Search */}
-        <div className="px-4 py-2 border-b border-dark-border relative">
+        <div className="shrink-0 px-4 py-2 border-b border-dark-border relative">
           <Search size={12} className="absolute left-6 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
           <input
             type="text"
@@ -142,7 +142,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
 
         {/* Tab Bar */}
         {/* overflow-x-auto makes overflow-y auto too: nothing may reach past the row bottom (the old -mb-px did) */}
-        <div className="flex border-b border-dark-border bg-dark-bgSecondary px-2 overflow-x-auto overflow-y-hidden">
+        <div className="shrink-0 flex border-b border-dark-border bg-dark-bgSecondary px-2 overflow-x-auto overflow-y-hidden">
           {SETTINGS_TABS.map((tab) => (
             <Button variant="ghost" size="sm"
               key={tab.id}
@@ -160,7 +160,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         </div>
 
         {/* Content: every tab is sections of SettingRow (label left, control right) */}
-        <div className="p-4 space-y-5 h-[60vh] overflow-y-auto scroll-list">
+        <div className="p-4 space-y-5 h-[60vh] min-h-0 overflow-y-auto scroll-list">
           <SettingsVisibleSectionsContext.Provider value={visibleSections}>
           {visibleSections && visibleSections.size === 0 && (
             <p className="text-text-muted text-[11px]">No settings match</p>
@@ -715,7 +715,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2 bg-dark-bgSecondary border-t border-dark-border flex justify-end">
+        <div className="shrink-0 px-4 py-2 bg-dark-bgSecondary border-t border-dark-border flex justify-end">
           <Button variant="primary" size="sm" onClick={onClose}>
             Close
           </Button>

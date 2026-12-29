@@ -127,7 +127,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[999999]"
+      className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[999999]"
       onClick={onClose}
     >
       <div

@@ -74,7 +74,7 @@ export const GTUltraTableStudioModal: React.FC<GTUltraTableStudioModalProps> = (
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-dark-bg/70 flex items-center justify-center p-4">
+    <div className="dialog-screen fixed inset-0 z-[9999] bg-dark-bg/70 flex items-center justify-center p-4">
       <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-full max-w-[1100px] max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border">
           <div>

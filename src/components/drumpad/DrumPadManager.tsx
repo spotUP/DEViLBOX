@@ -202,7 +202,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
     ? `fixed inset-0 z-[99995] bg-dark-bg flex flex-col overflow-hidden select-none font-mono ${agentInControl ? 'pt-14' : ''}`
     : isViewMode
       ? 'flex flex-col h-full w-full overflow-hidden select-none bg-dark-bg font-mono'
-      : 'fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-300';
+      : 'dialog-screen fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-300';
 
   const innerClass = performanceMode
     ? 'flex flex-col h-full w-full overflow-hidden'
@@ -355,7 +355,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
         {/* Pad Editor Modal */}
         {showPadEditor && selectedPadId !== null && (
           <div
-            className={padEditorMoved ? 'contents' : 'fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-200'}
+            className={padEditorMoved ? 'contents' : 'dialog-screen fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-200'}
             onPointerDown={(e) => { if (!padEditorMoved && e.target === e.currentTarget) setShowPadEditor(false); }}
           >
             <div className={padEditorMoved ? 'contents' : 'max-w-6xl w-full mx-4 max-h-[95vh]'}>

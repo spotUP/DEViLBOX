@@ -27,7 +27,7 @@ export const ToastNotification: React.FC = () => {
   if (notifications.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[99999] flex flex-col gap-2 max-w-sm backdrop-blur-sm">
+    <div className="toast-stack fixed bottom-4 right-4 z-[99999] flex flex-col gap-2 max-w-sm backdrop-blur-sm">
       {notifications.map((notification) => (
         <div
           key={notification.id}
@@ -38,6 +38,8 @@ export const ToastNotification: React.FC = () => {
           `}
           role="alert"
           data-ui="toast"
+          // On a phone only the newest notice shows, and these (index.css, `toast-stack`).
+          data-notice-keep={notification.type === 'error' || notification.action ? '' : undefined}
           onMouseEnter={() => pauseDismiss(notification.id)}
           onMouseLeave={() => resumeDismiss(notification.id)}
           onFocus={() => pauseDismiss(notification.id)}

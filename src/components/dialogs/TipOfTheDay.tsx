@@ -119,7 +119,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
   const accentColor = getCurrentTheme().colors.accent;
 
   return (
-    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
+    <div className="dialog-screen fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
       <div 
         role="dialog"
         aria-modal="true"

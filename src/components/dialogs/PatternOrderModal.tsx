@@ -102,7 +102,7 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
 
   return (
     <div
-      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+      className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
       onClick={onClose}
     >
       <div
