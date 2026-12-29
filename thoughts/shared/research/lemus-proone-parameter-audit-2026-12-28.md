@@ -3,7 +3,7 @@
 Upstream: https://github.com/lemus-dev/lemus @ cbbfb921ad9ddb9883ae058cafe2933d0f905153. Licence: AGPL-3.0; credit the lemus project.
 Sources read: machines/proone/plugin/PluginProcessor.cpp (parameters 46-109, MIDI, wheels, audio input, session state), machines/proone/core/machine.h, controls.h, board.h, firmware.h, and machines/proone/docs/panel.json (243 panel elements).
 
-**Result: 60 of 60 controls exposed (2026-12-28, checks queued, live check open).** Rows 1-57: editor control in `src/packages/lemus-proone/Controls.tsx` (generated from the table: Knob with `paramKey`, Toggle for Off/On, CustomSelect for other choices), drawn control in `src/packages/lemus-proone/Panel.tsx` (positions from upstream `docs/panel.json`), MIDI route `lemus.<key>`. Row 58: lamp in both views from `onLamps` bit 0. Row 59: 37 drawn keys; editor not applicable (tracker keyboard). Row 60: `useLemusLive` stores `onState` in `instrument.lemus.state`; no control on the unit. Proof: `hardware/__tests__/lemusProOnePanel.test.tsx` (one drawn control per table row, every row named in the editor), `lemusRecordedSequenceIsStored.test.tsx`, `modulePortGate.test.tsx`. Unverified: the up/down direction of each slide switch against the real panel (panel.json has no position legends; On and the first choice are drawn at the top). Not applicable: listed below.
+**Result: 60 of 60 controls exposed (2026-12-29: on the unit's own panel).** Rows 1-57: editor control in `src/packages/lemus-proone/Controls.tsx` (generated from the table: Knob with `paramKey`, Toggle for Off/On, CustomSelect for other choices), control on the machine's own panel (upstream `plugin/HardwareView.cpp` compiled to `public/lemus-ui/proone`, shown by `src/packages/lemus-proone/Panel.tsx`; `src/packages/lemus-proone/__tests__/views.test.tsx` moves each of the 57 from its place on that panel), MIDI route `lemus.<key>`. "drawn panel" in the table below now reads: the machine's own panel. POWER is on its REAR view (button REAR in the bar under the panel). The drawn plate `ProOneHardware.tsx` is removed.
 
 Synth type `LemusProOne`, stored in `config.lemus.params[]`, table `src/packages/lemus-proone/machine.ts`. Panel positions, sizes, colours and legends: panel.json upstream (`machines/proone/docs/panel.json`).
 
@@ -66,16 +66,16 @@ Synth type `LemusProOne`, stored in `config.lemus.params[]`, table `src/packages
 | 55 | Pitch Wheel | wheel -1..1 | machine.h setWheels (pitch) | `lemus.params[54]` (pitch_wheel) | Knob "Pitch Wheel" in Performance | spring-loaded wheel | `lemus.pitch_wheel` | exposed: editor, drawn panel, MIDI route |
 | 56 | Modulation Wheel | wheel 0..1 | machine.h setWheels (mod) | `lemus.params[55]` (mod_wheel) | Knob "Modulation Wheel" in Performance | wheel | `lemus.mod_wheel` | exposed: editor, drawn panel, MIDI route |
 | 57 | Power | switch off/on | machine.h powerOn / powerOff | `lemus.params[56]` (power) | Toggle "Power" in Performance | rocker switch, rear view | `lemus.power` | exposed: editor, drawn panel, MIDI route |
-| 58 | GATE | LED | core/board.h gate() | none (read-out) | lamp | Led | n/a (output) | exposed: Gate lamp in the editor header row and RealLamp on the drawn panel, both from `onLamps` bit 0 through `useLemusLive` |
-| 59 | Keyboard, 37 keys C-C | keys | PluginProcessor.cpp handleMidi | note 36-72; other notes fold in by octaves and turn the OCTAVE switches, so 24-96 sound as written with the switches at 2 | n/a (tracker keyboard) | 37 keys calling triggerAttack / triggerRelease | notes | exposed: 37 drawn keys (KeyBed 36-72) on the panel; editor not applicable (tracker keyboard) |
+| 58 | GATE | LED | core/board.h gate() | none (read-out) | lamp | Led | n/a (output) | exposed: Gate lamp in the editor header row and the GATE LED of the panel, both from `onLamps` bit 0 through `useLemusLive` |
+| 59 | Keyboard, 37 keys C-C | keys | PluginProcessor.cpp handleMidi | note 36-72; other notes fold in by octaves and turn the OCTAVE switches, so 24-96 sound as written with the switches at 2 | n/a (tracker keyboard) | 37 keys calling triggerAttack / triggerRelease | notes | exposed: the 37 keys of the panel (notes 36-72, through usePluginKeys); editor not applicable (tracker keyboard) |
 | 60 | Sequence memory (2 sequences, 40 notes together) | recorded notes | core/firmware.h saveRam / loadRam | `lemus.state` | store `LemusSynth.onState` in the instrument | none on the unit | n/a (recorded with RECORD and the keys) | exposed: `useLemusLive` (called by editor and panel) stores `onState` in `instrument.lemus.state`, so a save keeps the sequence |
 
 ## Not applicable (one line each, with the reason)
 
-- AUDIO IN (rear): the engine takes it and the worklet passes a connected input on, but DEViLBOX has no side-chain route into an instrument. Draw the jack without a function.
+- AUDIO IN (rear, and the pill "AUDIO IN: DAW SIDECHAIN" in the bar of the panel): the engine takes it and the worklet passes a connected input on, but DEViLBOX has no side-chain route into an instrument. The panel shows the jack empty; a click on the pill does nothing.
 - AUDIO OUT (rear): the instrument's own output.
 - GATE/CLK IN, CV IN, FILTER CV IN, CV OUT, GATE OUT (rear): drawn but not connected in the upstream model.
 - Seven trimmers (oscillator offset, scale and high trim, -1 V trim): factory calibration, not modelled upstream; the model is calibrated.
 - Fuse, voltage selector, mains cord: no sound function.
-- Brand logos: not drawn. The page says "Not affiliated with Sequential".
+- Brand logos: not part of lemus (its panel has an empty slot for the name badge, filled only from a user's own artwork file, which DEViLBOX does not load). The editor says "Not affiliated with Sequential".
 - Velocity: the unit's keyboard has none, so note velocity has no effect.

@@ -27,14 +27,13 @@ const PIANOS: Array<[SynthType, number, string, string]> = [
   ['MdaEPiano', 73, 'E1', 'E7'], ['MdaJX10', 61, 'C2', 'C7'], ['Melodica', 37, 'F3', 'F6'], ['Aeolus', 61, 'C2', 'C7'],
   ['OpenWurli', 64, 'A1', 'C7'], ['SetBfree', 61, 'C2', 'C7'], ['TonewheelOrgan', 61, 'C2', 'C7'],
   ['D50', 61, 'C2', 'C7'], ['MAMEES5503', 61, 'C2', 'C7'], ['CZ101', 49, 'C2', 'C6'], ['ZynAddSubFX', 97, 'C0', 'C8'],
-  ['LemusProOne', 37, 'C2', 'C5'],
 ];
 /** The FM-1 device panel (VibePanel): 27 keys from F3, played in openFirmwareHardwareUI.test.tsx and vibeHostHardwareUI.test.tsx. */
 const FM1_KEYBEDS: SynthType[] = ['Chordism', 'Fm1Amb', 'Monk', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'KWasub', 'Fm1Dub', 'VibeHost'];
 /** A drawn piano that makes no sound yet, each with the reason it is still open. Adding to this list needs the owner's word. */
 const DEAD_PIANOS: Partial<Record<SynthType, string>> = {};
 /** Views drawn by the plugin itself (WASM): pluginPianosPlay.test.tsx plays those that draw a keyboard. */
-const PLUGIN_VIEWS: SynthType[] = ['DX7', 'OBXf', 'Odin2', 'Helm', 'Surge', 'Monique', 'Amsynth', 'LemusMs20'];
+const PLUGIN_VIEWS: SynthType[] = ['DX7', 'OBXf', 'Odin2', 'Helm', 'Surge', 'Monique', 'Amsynth', 'LemusMs20', 'LemusProOne', 'LemusSH101'];
 /** Panels that draw no piano: drum machines, rack modules, pads, step keys, letter keys, screens. */
 const NO_PIANO: SynthType[] = [
   'MAMETR707', 'TR808', 'TR909', 'Synare', 'MAMETMS5220', 'MAMECMI', 'TB303', 'RaffoSynth', 'MAMERSA', 'MAMEVFX', 'MAMEDOC',

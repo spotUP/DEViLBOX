@@ -92,3 +92,21 @@ lemus_ui(a3630 createLemusA3630UI
     "${CMAKE_SOURCE_DIR}/machines/a3630/A3630Adapter.cpp"
     "${UPSTREAM}/machines/a3630/plugin/HardwareView.cpp" "${UPSTREAM}/machines/a3630/plugin/Fonts.cpp"
     "${UPSTREAM}/machines/a3630/plugin/Scales.cpp" ${A3630_PANEL} ${A3630_FONTS})
+
+lemus_embed(PROONE_PANEL ProOnePanel "${UPSTREAM}/machines/proone/docs/panel.json")
+lemus_embed(PROONE_FONTS ProOneFonts ${PLEX} "${UPSTREAM}/machines/proone/fonts/Michroma-Regular.ttf")
+lemus_ui(proone createLemusProOneUI
+    "${CMAKE_SOURCE_DIR}/machines/proone/ProOneAdapter.cpp"
+    "${UPSTREAM}/machines/proone/plugin/HardwareView.cpp" "${UPSTREAM}/machines/proone/plugin/Fonts.cpp"
+    ${PROONE_PANEL} ${PROONE_FONTS})
+
+# The SH-101 and the TB-303 ask the computer for Helvetica Neue and Times New Roman: SystemFonts.h, fonts/README.md
+set(NIMBUS_SANS_BOLD "${UPSTREAM}/machines/rat/fonts/NimbusSans-Bold.ttf")
+set(NIMBUS_SANS_REGULAR "${UPSTREAM}/machines/bbe362/fonts/NimbusSans-Regular.ttf")
+
+lemus_embed(SH101_FONTS SH101Fonts ${PLEX})
+lemus_embed(SH101_SYSTEM_FONTS Sh101SystemFonts ${NIMBUS_SANS_BOLD})
+lemus_ui(sh101 createLemusSh101UI
+    "${CMAKE_SOURCE_DIR}/machines/sh101/Sh101Adapter.cpp"
+    "${UPSTREAM}/machines/sh101/plugin/HardwareView.cpp" "${UPSTREAM}/machines/sh101/plugin/Fonts.cpp"
+    ${SH101_FONTS} ${SH101_SYSTEM_FONTS})

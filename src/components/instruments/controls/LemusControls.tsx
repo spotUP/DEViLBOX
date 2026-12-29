@@ -11,7 +11,7 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
-import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusMachine, type LemusParam, type LemusSynthType } from '@engine/lemus/lemusMachines';
+import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusValues, type LemusConfig, type LemusMachine, type LemusParam, type LemusSynthType } from '@engine/lemus/lemusMachines';
 import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@/packages/lemus-shared/source';
 import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
 import { CurveCanvas } from '../curves/CurveCanvas';
@@ -62,12 +62,6 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config,
     configRef.current = { ...configRef.current, params };
     onChange(configRef.current);
   };
-  const loadPreset = (name: string) => {
-    const preset = machine.presets.find((p) => p.name === name);
-    if (!preset) return;
-    configRef.current = { ...configRef.current, params: lemusPresetValues(machine, preset) };
-    onChange(configRef.current);
-  };
 
   const plots = view.plots(
     (key) => values[machine.params.findIndex((p) => p.key === key)] ?? 0,
@@ -107,16 +101,6 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config,
   return (
     <div className="flex flex-col gap-3 p-3" data-lemus-editor={synthType}>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2">
-          <span className={PARAM_LABEL}>Preset</span>
-          <CustomSelect
-            value=""
-            onChange={loadPreset}
-            options={machine.presets.map((p) => ({ value: p.name, label: p.name }))}
-            placeholder="Choose a preset"
-            className={SELECT_CLASS}
-          />
-        </label>
         {view.lamps.map((lamp, bit) => {
           const lit = ((lamps >> bit) & 1) === 1;
           return (

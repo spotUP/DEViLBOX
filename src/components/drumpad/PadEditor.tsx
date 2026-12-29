@@ -22,6 +22,7 @@ import { SAMPLE_FX_PRESETS } from '@constants/sampleFxPresets';
 import { useMIDIPadRouting } from '@/hooks/drumpad/useMIDIPadRouting';
 import { DJ_ONE_SHOT_PRESETS } from '@constants/djOneShotPresets';
 import { PAD_INSTRUMENT_BASE } from '@/types/drumpad';
+import { withOpenSettingsKept } from '@stores/useInstrumentStore';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { X, Trash2, Play } from 'lucide-react';
 import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
@@ -129,6 +130,7 @@ export const PadEditor: React.FC<PadEditorProps> = ({ padId, onClose, initialSho
 
   const handleSynthChange = useCallback((updates: Partial<InstrumentConfig>) => {
     if (!pad?.synthConfig) return;
+    updates = withOpenSettingsKept(pad.synthConfig, updates);
     const patch: Partial<DrumPad> = {
       synthConfig: { ...pad.synthConfig, ...updates },
     };

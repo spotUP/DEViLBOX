@@ -7,7 +7,7 @@
 import type { SynthType } from '@typedefs/instrument/base';
 import type { PackageParam, SynthPackage } from '@engine/registry/SynthDescriptor';
 import { NKSSection } from '@/midi/performance/types';
-import { LEMUS_KNOB_SECTIONS, lemusPresetValues, lemusValues, type LemusConfig, type LemusPreset, type LemusMachine as SharedMachine } from '@/packages/lemus-shared/machine';
+import { LEMUS_KNOB_SECTIONS, lemusPresetValues, lemusSounds, lemusValues, type LemusConfig, type LemusPreset, type LemusMachine as SharedMachine } from '@/packages/lemus-shared/machine';
 import { SH101 } from './sh101';
 import { TB303_MACHINE } from './tb303';
 
@@ -40,6 +40,8 @@ export interface LemusMachine extends SharedMachine {
   label?: string;
   maker?: string;
   rom?: LemusRom;
+  /** The machine's own front panel (juce-wasm/lemus-ui): the Emscripten factory of public/lemus-ui/<id>.js and the view's size in its own pixels */
+  panel?: { factory: string; width: number; height: number };
   /** Takes the tracker's 303 steps (td3Step.ts): a slide joins the note before */
   steps?: true;
   /** Accents notes from this velocity up */
@@ -166,11 +168,10 @@ const KNOB_SECTIONS: Readonly<Record<string, NKSSection>> = {
 };
 
 /** What the store, the router, the knob pages and the editors ask a package for (SynthRegistry.packageOf), for a machine that is none yet */
-export type LemusTable = Pick<SynthPackage, 'configKey' | 'params' | 'knobSections'>;
-export const lemusTableOf = (synthType: string | undefined): LemusTable | undefined => {
-  const machine = lemusMachineOf(synthType);
-  return machine && { configKey: LEMUS_CONFIG_KEY, params: machine.params, knobSections: KNOB_SECTIONS };
-};
+export type LemusTable = Pick<SynthPackage, 'configKey' | 'params' | 'knobSections' | 'factoryPresets' | 'mergeConfig'>;
+const TABLES: Partial<Record<string, LemusTable>> = Object.fromEntries(LEMUS_TYPES.map((type) =>
+  [type, { configKey: LEMUS_CONFIG_KEY, params: LEMUS_MACHINES[type].params, knobSections: KNOB_SECTIONS, ...lemusSounds(LEMUS_MACHINES[type]) }]));
+export const lemusTableOf = (synthType: string | undefined): LemusTable | undefined => TABLES[synthType ?? ''];
 
 /** `params` with one control set, and the controls that turn with it */
 export const lemusWithValue = (machine: LemusMachine, params: readonly number[], index: number, value: number): number[] => {
@@ -180,3 +181,6 @@ export const lemusWithValue = (machine: LemusMachine, params: readonly number[],
   if (along) machine.params.forEach((p, i) => { if (p.key in along) next[i] = along[p.key]; });
   return next;
 };
+
+/** The machines that are shown with their own panel through this table (LemusRomPanel.tsx) */
+export const LEMUS_PANEL_TYPES = (Object.keys(LEMUS_MACHINES) as LemusSynthType[]).filter((type) => (LEMUS_MACHINES[type] as LemusMachine).panel !== undefined);

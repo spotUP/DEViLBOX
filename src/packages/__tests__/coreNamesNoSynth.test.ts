@@ -30,6 +30,7 @@ const MAY_IMPORT: Record<string, string> = {
   'components/instruments/controls/LemusControls.tsx': 'the editor of the MS-20: shared lamps and source links',
   'components/instruments/controls/LemusMachineControls.tsx': 'the editor of the SH-101 and the TB-303: shared lamps and source links',
   'components/instruments/hardware/lemus/LemusHardwareUI.tsx': 'the panel of the MS-20: shared lamps',
+  'components/instruments/hardware/lemus/LemusRomPanel.tsx': 'the panels of the SH-101 and the TB-303: shared lamps',
 };
 
 const importsOf = (file: string): string[] =>

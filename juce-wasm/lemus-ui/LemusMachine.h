@@ -18,7 +18,8 @@ struct LemusMachine
     virtual float value(int index) const = 0;
     virtual void setValue(int index, float value) = 0; // from the page; never reported back
     virtual void setLamps(int bits) = 0;               // the worklet's `lamps` message
-    virtual void setLevel(int, float) {}               // the worklet's `levels` message, one lamp of a meter
+    virtual void setLevel(int, float) {}               // the worklet's `levels` message, one lamp of a meter; or a reading of the page
+    virtual void setRom(bool) {}                       // the machine's CPU program is there
     virtual void idle() = 0;                           // once a frame: what upstream's view does in its timer
     virtual juce::Point<float> place(const juce::String& part) const = 0; // for the checks, in view pixels
     virtual int unmappedControls() const = 0;
@@ -80,6 +81,10 @@ public:
     }
 
 protected:
+    // The panel moved parameter `index`. A machine whose table has another order or other units than the plugin's
+    // parameters reports it its own way.
+    virtual void parameterMoved(int index) { lemusValueChanged(index, parameterValue(index)); }
+
     void listenToParameters()
     {
         m_held.assign(size_t(getParameters().size()), false);
@@ -93,7 +98,7 @@ private:
     }
     void parameterValueChanged(int index, float) override
     {
-        if (!m_fromPage) lemusValueChanged(index, parameterValue(index));
+        if (!m_fromPage) parameterMoved(index);
     }
     void parameterGestureChanged(int index, bool starting) override { m_held[size_t(index)] = starting; }
 

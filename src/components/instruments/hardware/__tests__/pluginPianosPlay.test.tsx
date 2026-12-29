@@ -25,6 +25,8 @@ import { MoniqueHardwareUI } from '../MoniqueHardwareUI';
 import { HelmHardwareUI } from '../HelmHardwareUI';
 import { SurgeHardwareUI } from '../SurgeHardwareUI';
 import { Ms20HardwareUI } from '../lemus/LemusHardwareUI';
+import { ProOnePanel } from '@/packages/lemus-proone/Panel';
+import { LEMUS_ROM_PANELS } from '../lemus/LemusRomPanel';
 import { usePluginKeys } from '../usePanelKeys';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { noteToMidi } from '@/utils/audio-context';
@@ -79,6 +81,8 @@ const PIANOS = [
   ['Helm', HelmHardwareUI, 'helm/HelmUI', 'createHelmUIModule', 496, 714, 'E4', undefined],
   ['Surge', SurgeHardwareUI, 'surge/SurgeUI', 'createSurgeUI', 570, 769, 'A4', showSurgeKeyboard],
   ['MS-20', Ms20HardwareUI, 'lemus-ui/ms20', 'createLemusMs20UI', 524, 612, 'C4', undefined],
+  ['Pro-One', ProOnePanel, 'lemus-ui/proone', 'createLemusProOneUI', 775, 670, 'C4', undefined],
+  ['SH-101', LEMUS_ROM_PANELS.LemusSH101!, 'lemus-ui/sh101', 'createLemusSh101UI', 433, 657, 'C4', undefined],
 ] as const;
 
 describe.each(PIANOS)('the piano in the %s view', (_name, View, file, factory, x, y, note, before) => {

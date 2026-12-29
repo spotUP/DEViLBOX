@@ -171,6 +171,10 @@ void lemus_ui_set_lamps(int bits) { if (g_machine) g_machine->setLamps(bits); }
 EMSCRIPTEN_KEEPALIVE
 void lemus_ui_set_level(int index, float level) { if (g_machine) g_machine->setLevel(index, level); }
 
+// Whether the machine's CPU ROM is in the engine: without it the view says so and the firmware's lamps stay dark.
+EMSCRIPTEN_KEEPALIVE
+void lemus_ui_set_rom(int loaded) { if (g_machine) g_machine->setRom(loaded != 0); }
+
 // ── For the checks ──
 
 // Where a part is, in view pixels ("vco1_pw", "jack:espin", "key:12"); -1, -1 when there is none.

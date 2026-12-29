@@ -16,6 +16,7 @@ import { TR707Hardware } from './TR707Hardware';
 import { TR808Hardware } from './TR808Hardware';
 import { TR909Hardware } from './TR909Hardware';
 import { SynareHardware } from './SynareHardware';
+import { LEMUS_ROM_PANELS } from './lemus/LemusRomPanel';
 import { Ms20HardwareUI } from './lemus/LemusHardwareUI';
 import { SpeakAndSpellHardware } from './SpeakAndSpellHardware';
 import { TB303Hardware } from './TB303Hardware';
@@ -183,6 +184,8 @@ export const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWC
   WaveSabreSynth: WaveSabreHardwareRouter,
   OidosSynth: OidosHardware,
 
+  // The lemus machines with a CPU (SH-101): their own JUCE panels; they write instrument.lemus themselves
+  ...(LEMUS_ROM_PANELS as Record<string, React.ComponentType<HWComponentProps>>),
   // Packaged synths (src/packages): fetched when first shown; they write their settings themselves
   ...Object.fromEntries(SynthRegistry.packages().map((p) => [p.id, lazyNoSuspend(p.loadPanel)])),
 };

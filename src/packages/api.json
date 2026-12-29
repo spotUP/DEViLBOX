@@ -26,6 +26,7 @@
     "@components/instruments/hardware/eurorack/ModulePanel",
     "@components/instruments/hardware/eurorack/usePanelDrag",
     "@components/instruments/hardware/keyboardPanelParts",
-    "@components/instruments/hardware/realParts"
+    "@components/instruments/hardware/realParts",
+    "@components/instruments/hardware/lemus/LemusHardwareUI"
   ]
 }

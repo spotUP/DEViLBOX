@@ -94,7 +94,7 @@ const KEEPS_DRAWN_SIZE: Partial<Record<SynthType, string>> = {
 };
 // Their editor view has no columns and the picture is fitted to its width and height (or --s of the player panel).
 const FITTED_IN_OWN_VIEW: SynthType[] = ['OBXf', 'Odin2', 'Helm', 'Surge', 'TR808', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303',
-  'Atek303', 'Chordism', 'Fm1Dub', 'KWasub', 'Fm1Amb', 'Monk', 'LemusMs20', ...SynthRegistry.packages().map((p) => p.id)];
+  'Atek303', 'Chordism', 'Fm1Dub', 'KWasub', 'Fm1Amb', 'Monk', 'LemusMs20', 'LemusSH101', ...SynthRegistry.packages().map((p) => p.id)];
 
 describe('every hardware panel fills the width of the editor', () => {
   for (const synthType of Object.keys(DEDICATED_UI_MAP) as SynthType[]) {

@@ -4,7 +4,20 @@ Compiles the JUCE panel of a lemus machine, unchanged from `lemus-wasm/upstream/
 `public/lemus-ui/<id>.js` and `.wasm`. The sound stays in the worklet engine (`lemus-wasm`). The panel is a view only: it
 speaks in the index and units of the machine's row in `LEMUS_MACHINES` (`src/engine/lemus/lemusMachines.ts`).
 
-Build (through the queue): `cmake` configured with the Emscripten toolchain, then target `lemus-ui-ms20`.
+Build (through the queue): `cmake` configured with the Emscripten toolchain, then target `lemus-ui-<id>`.
+
+## What a build needs
+
+- Emscripten: 5.0.0 builds every panel here (2026-12-29, Linux). The RAT built with it draws the same picture, pixel
+  for pixel, as the build of the Mac that is in the repository; the bytes of the files differ (another Emscripten).
+- JUCE 8.0.10, Surge's copy: `third-party/surge-xt/libs/JUCE` (surge commit of the submodule, JUCE commit
+  3678c585525ac9337309cd107d36c90ef79c69d3 of https://github.com/surge-synthesizer/JUCE). Only `modules/` is read.
+- One change to that JUCE, or `juce-lib` does not compile: `juce-wasm/juce-lib/juce-AudioPluginInstance-emscripten5.patch`
+  (`git apply` in the JUCE folder). Clang 23 refuses a constructor template of `AudioPluginInstance` that nothing uses.
+- `juce-wasm/juce-lib/build/libjuce-wasm.a`, built first by the same Emscripten (`RequireCurrentJuceLib.cmake` checks it):
+  `emcmake cmake -S juce-wasm/juce-lib -B juce-wasm/juce-lib/build -G Ninja -DCMAKE_BUILD_TYPE=Release`, then build.
+- Then: `emcmake cmake -S juce-wasm/lemus-ui -B <build folder> -G Ninja -DCMAKE_BUILD_TYPE=Release` and
+  `cmake --build <build folder> --target lemus-ui-<id>`.
 
 ## How to do the next machine
 
@@ -18,8 +31,16 @@ Build (through the queue): `cmake` configured with the Emscripten toolchain, the
    `createLemusMachine()`. Example: `machines/ms20`.
    Its machine struct calls `setSize` on the view: upstream's editor does that, and a view of size 0 draws nothing.
    Its `idle` runs what the view does in its timer: JUCE timers never fire in this build, and without it no set value is drawn.
+   A view without `timerCallbackForTests` (SH-101): its timer is a private base, reached by a C cast (`Sh101Adapter.cpp`).
+   A table in another order or other units than the plugin's parameters (SH-101: sliders 0 to 1 upstream, 0 to 10 in the
+   table): the stand-in overrides `parameterMoved` and converts in `value` and `setFromPage`.
+   A view that asks the computer for a font by name (SH-101, TB-303: "Helvetica Neue", "Times New Roman") draws no text in
+   a browser: the adapter gives those names the URW faces of the same design before it builds the view (`SystemFonts.h`,
+   `fonts/README.md`).
 4. `CMakeLists.txt`: one `lemus_embed()` for its data files and one `lemus_ui(<id> <factory> <sources>)`.
-5. `src/components/instruments/hardware/lemus/LemusHardwareUI.tsx`: one `LemusPanel` line and one exported component.
+5. One `LemusPanel` line and one exported component, in a file of its own beside
+   `src/components/instruments/hardware/lemus/LemusHardwareUI.tsx` (`ProOnePanel.tsx`; `LemusSynthPanel` there does the
+   rest). A machine with a CPU ROM: `LemusRomPanel.tsx`, which names the missing ROM and passes `rom` to the panel.
    A machine with its own memory or lamps reports them through `useLemusLive`.
 6. `HardwareUIWrapper.tsx` (`DEDICATED_UI_MAP`), and `VIEWS` in `LemusControls.tsx` when the machine is new there.
 7. Tests: a row in `OWN_GUI` (`modulePortGate`), `PLUGIN_VIEWS` (`drawnPianoKeysPlay`), `FITTED_IN_OWN_VIEW`
