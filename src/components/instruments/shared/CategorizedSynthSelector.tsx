@@ -137,13 +137,22 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
     requestAnimationFrame(() => {
       isRestoringScroll.current = true;
 
+      // Add Instrument on a phone opens at the top of the list (owner 2026-12-29): the search field, the Category
+      // menu and the first synths. Scrolled to the synth in use, a row stood half under the Category button.
+      if (isPhone && createMode) {
+        container.scrollTop = 0;
+        setTimeout(() => { isRestoringScroll.current = false; }, 100);
+        return;
+      }
+
       // First priority: scroll to currently selected synth
       if (currentInstrument?.synthType) {
         const selectedElement = container.querySelector(
           `[data-synth-type="${currentInstrument.synthType}"]`
         );
         if (selectedElement) {
-          selectedElement.scrollIntoView({ block: 'center', behavior: 'instant' });
+          // Phone: the row goes right below the search field and the Category menu, which stay at the top (scroll-mt on the row).
+          selectedElement.scrollIntoView({ block: isPhone ? 'start' : 'center', behavior: 'instant' });
           setTimeout(() => {
             isRestoringScroll.current = false;
           }, 100);
@@ -328,7 +337,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           aria-disabled={!synthLock.isAllowed(synth.type)}
           aria-current={isSelected ? 'true' : undefined}
           className={`
-            min-w-0 min-h-[48px] px-2 py-1 flex items-center gap-2.5 rounded-lg border cursor-pointer transition-all focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary
+            min-w-0 min-h-[48px] scroll-mt-32 px-2 py-1 flex items-center gap-2.5 rounded-lg border cursor-pointer transition-all focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary
             ${synthLock.isAllowed(synth.type) ? '' : 'opacity-40 cursor-not-allowed'}
             ${isSelected
               ? 'bg-accent-primary/15 border-accent-primary'

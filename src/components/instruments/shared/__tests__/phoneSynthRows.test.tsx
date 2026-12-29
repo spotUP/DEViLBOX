@@ -87,3 +87,15 @@ it('a tablet and a desktop keep the cards and the category buttons', () => {
     cleanup();
   }
 });
+
+it('Add Instrument on a phone opens at the top of the list, not at the synth in use', async () => {
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+  localStorage.setItem('devilbox-synth-selector-scroll', '900');
+  const { container } = browser();
+  const list = container.firstElementChild as HTMLElement;
+  list.scrollTop = 900;
+  await new Promise((done) => requestAnimationFrame(() => done(null)));
+  expect(list.scrollTop).toBe(0);
+  expect(scrolled).not.toHaveBeenCalled();
+  scrolled.mockRestore();
+});
