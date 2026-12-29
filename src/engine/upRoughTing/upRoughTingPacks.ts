@@ -77,13 +77,16 @@ export interface TingPackNote { tick: number; pad: number; key: number; velocity
 /** `group` 0 to 3. `number` 1 to 99, as the scenes name it. */
 export interface TingPackPattern { group: number; number: number; bars: number; notes: TingPackNote[] }
 
+/** What a project sets on a pad itself, by the names of our pad controls. `pitch` in cents. Not there = not in the file, or not a value that is known. */
+export interface TingPackPadSettings { amplitude?: number; pitch?: number; pan?: number; attack?: number; release?: number; muteGroup?: number }
+
 /** A project of a .pak. Pads count as in `pads`. */
 export interface TingPackProject {
   name: string;
   /** Pads whose sound is not in this pack or does not fit it. Empty pads are not counted. */
   other: number;
   /** Pads that play a built-in synth of the box: `synth` 1 to 10 in the order of the box, which our presets keep. `pad` as in `pads`. */
-  synths?: { pad: number; synth: number; amplitude?: number }[];
+  synths?: ({ pad: number; synth: number } & TingPackPadSettings)[];
   /** The loops that start with the project. Not there when the project has no such list. */
   starts?: number[];
   /** Not there when the project has none, or in a layout that is not known: the notices say which. */
@@ -96,7 +99,7 @@ export interface TingPackProject {
   song?: number[];
   /** `pad` 0 to 47: group a first, the file's p01 first (TING_KEY_PLACES gives its key). `sound` is the sound number of the pack.
    *  The rest is what the project sets on the pad itself, over the settings of the sound; trim in frames, not there = the whole sound. */
-  pads: { pad: number; sound: number; amplitude?: number; release?: number; trimStart?: number; trimLength?: number }[];
+  pads: ({ pad: number; sound: number; trimStart?: number; trimLength?: number } & TingPackPadSettings)[];
 }
 export interface TingPack {
   name: string;

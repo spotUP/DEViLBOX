@@ -177,6 +177,13 @@ describe('Up Rough Ting kit', () => {
     expect(first.pad?.[9]).toEqual({ sound: 824, amplitude: 64, release: 0, trimStart: 1, trimLength: 2 });
     expect(tingValue(first, 'pad', 10, 'amplitude')).toBe(112);
     expect(withTingProject(first, open, { name: 'P02', other: 0, pads: [{ pad: 0, sound: 824, amplitude: 90, release: 255 }] }).pad?.[9]).toEqual({ sound: 824, amplitude: 90, release: 255 });
+    // pitch, pan, attack and choke, on a sample pad and on a synth pad; the next project that does not say them leaves none behind
+    const settings = { pitch: -300, pan: 7, attack: 40, muteGroup: 1 };
+    const set = withTingProject({}, open, { name: 'P03', other: 0, pads: [{ pad: 0, sound: 824, ...settings }], synths: [{ pad: 1, synth: 5, pan: -4, attack: 9, muteGroup: 1 }] });
+    expect(set.pad?.[9]).toEqual({ sound: 824, amplitude: 100, release: 15, ...settings });
+    expect(['pan', 'attack', 'muteGroup'].map((key) => tingValue(set, 'pad', 10, key))).toEqual([-4, 9, 1]);
+    const next = withTingProject(set, open, { name: 'P04', other: 0, pads: [{ pad: 0, sound: 824 }], synths: [{ pad: 1, synth: 5 }] });
+    for (const pad of [9, 10]) expect(['pitch', 'pan', 'attack', 'muteGroup'].map((key) => tingValue(next, 'pad', pad, key))).toEqual([0, 0, 0, 0]);
   });
 
   it('opens a project over synth pads: the project replaces them, also where its pad is empty', () => {

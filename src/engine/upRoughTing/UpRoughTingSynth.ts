@@ -234,6 +234,8 @@ export class UpRoughTingSynth implements DevilboxSynth {
 
   /** The last channel pressure of the keyboard, 0 to 255. */
   aftertouch = 0;
+  /** Key pressure of a keyboard by MIDI note, 1 to 255. */
+  private readonly keyPressure = new Map<number, number>();
   /** The punch effects that are held, with the pressure they were held with. */
   private readonly punches = new Map<number, number>();
 
@@ -266,11 +268,24 @@ export class UpRoughTingSynth implements DevilboxSynth {
     if (this.ready) this.worklet?.port.postMessage({ type: 'pitchBend', value: Math.round(bend * (bend < 0 ? 8192 : 8191)) });
   }
 
-  /** Raw MIDI of the keyboard: channel pressure (sirens, held punch effects, repeated notes), the modulation wheel (controller 1) and the sustain pedal (64). */
+  /** The pressure on one pad, 0 to 255: what the synth preset of the pad says it moves (pitch, rate, cutoff). A sample ignores it. */
+  padPressure(pad: number, value: number): void {
+    if (this.ready && pad >= 0 && pad < UP_ROUGH_TING_BLOCKS.pad) this.worklet?.port.postMessage({ type: 'pressure', pad, value });
+  }
+
+  /** The pressure of one key, for the pad it plays. With Keys on all keys play one pad, which has one pressure: the greatest. */
+  private pressKey(midi: number, value: number): void {
+    if (value) this.keyPressure.set(midi, value); else if (!this.keyPressure.delete(midi)) return;
+    const keys = tingPlayed(this.config, midi);
+    this.padPressure(keys ? keys.pad : midi - UP_ROUGH_TING_FIRST_NOTE, keys ? Math.max(0, ...this.keyPressure.values()) : value);
+  }
+
+  /** Raw MIDI of the keyboard: key pressure (the pad of that key), channel pressure (sirens, held punch effects, repeated notes), the modulation wheel (controller 1) and the sustain pedal (64). */
   midiIn(status: number, d1: number, d2: number): void {
     if (!this.ready) return;
     const kind = status & 0xf0, port = this.worklet?.port, byte = (v: number) => Math.round((v * 255) / 127);
-    if (kind === 0xd0) {
+    if (kind === 0xa0) this.pressKey(d1, byte(d2));
+    else if (kind === 0xd0) {
       this.aftertouch = byte(d1);
       port?.postMessage({ type: 'pressure', value: this.aftertouch });
       for (const [punch, pressure] of this.punches) this.punch(punch, pressure);
@@ -370,8 +385,13 @@ export class UpRoughTingSynth implements DevilboxSynth {
 
   /** With a note: the hand lets it go. Without one: Stop. */
   triggerRelease(frequency?: number | string, time?: number): this {
-    if (frequency !== undefined) { this.releaseNote(frequency, time); return this; }
+    if (frequency !== undefined) {
+      this.releaseNote(frequency, time);
+      this.pressKey(toMidi(frequency), 0); // not every keyboard says that the pressure is gone
+      return this;
+    }
     this.begun.clear();
+    this.keyPressure.clear();
     if (this.ready) this.allOff(time);
     else this.pendingNotes = [];
     return this;

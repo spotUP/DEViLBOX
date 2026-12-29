@@ -66,7 +66,7 @@ All values are `int`. A value outside its range is limited. Names and ranges: `c
 | `ur_note_on(ur, pad, velocity)`, `ur_note_off(ur, pad)` | pad 0-47 = MIDI note 36-83. Velocity 1-127 |
 | `ur_key_on(ur, pad, note, velocity)`, `ur_key_off(ur, pad, note)` | the same pad at another note, for bass lines |
 | `ur_keys_on(ur, pad, note, velocity)`, `ur_keys_off(ur, pad, note)` | a key of Keys. On a Loop pad the loop the hand started plays on and the key sounds over it until its own release |
-| `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The host sends aftertouch, or a ramp while a key or button is held |
+| `ur_pressure(ur, pad, value)` | 0-255, pad -1 = all. Moves what the synth preset says (Pressure to Pitch, Rate, Cutoff); samples ignore it. The page sends channel pressure of a keyboard for all pads, key pressure for the pad of that key, and the pressure of a pen on a drawn pad |
 | `ur_sustain(ur, on)`, `ur_modulation(ur, group, value)` | controllers 64 and 1. The pedal holds Key, Legato and synth notes played by hand, not those of a song; modulation 0-255 is vibrato on top of the group's own, group -1 = all |
 | `ur_bend(ur, value)` | -8192 to 8191: two semitones down to two up. Not for a loop whose tempo is its pitch |
 | `ur_punch(ur, punch, pressure)` | 0 lets go. Order 7 8 9 4 5 6 1 2 3 dot 0 ENTER. 10 and 11 (0 and ENTER) do nothing. A punch without a source does nothing |
@@ -88,7 +88,7 @@ heard over it. It keeps its length when the tempo changes or the song stops. `UR
 a bar of four from 53 BPM on; build with `-DUR_LIVE_FRAMES=65536` for 256 KB and 105 BPM. A longer bar is halved until it fits.
 
 Play modes: Oneshot one voice, whole sample; Key a voice per note until it is let go; Legato one voice, a new note keeps the
-place; Loop: a press turns the pad on or off while its place runs on, a press at another key plays on at that key; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
+place, and a synth pad glides to it in the Glide Time of its preset (0 = at once); Loop: a press turns the pad on or off while its place runs on, a press at another key plays on at that key; a note from a song (`ur_song_on`, at a key `ur_song_key_on`) starts it from its beginning and the note off stops it. Mute Group: a pad with it on stops the others of its
 group that have it on. A Loop under a One-shot is only muted: it runs on unheard and is back at the first half beat after the One-shot has ended. Voices: 12, then the oldest one is taken.
 
 Time: the kit has one clock, in beats. The song sets it, row by row; without a song the first loop starts it. A loop pressed by
@@ -128,7 +128,7 @@ A value in use = value + depth x handle + depth x shake + depth x LFO, limited t
 | zip with `config.json` that has `presets`, or that file alone | four effect presets; the samples stay |
 | zip with `config.json` that has `samples` | sounds with voice slot 0-3 and play mode; the effects stay |
 | zip with WAV files only, or one WAV | sounds without a slot: the user puts them on slots or pads |
-| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project the sound of each pad with its level, trim and release, the synth of a synth pad with its level, the loops that start with it, and its patterns, scenes, selected scene and song; pitch, pan, attack and choke of a pad, the two knobs of a synth pad, fader movements, tempo and scenes that are not in 4/4 are not read; patterns and scenes in another layout (version 2.6.1 of the box) are refused, the sounds of that project are not |
+| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project the sound of each pad with its level, pitch in semitones, pan, attack, release, choke and trim, the synth of a synth pad with its level, pan, attack and choke, the loops that start with it, and its patterns, scenes, selected scene and song; the two knobs and the pitch of a synth pad, fader movements, tempo and scenes that are not in 4/4 are not read; patterns and scenes in another layout (version 2.6.1 of the box) are refused, the sounds of that project are not |
 
 Everything the reader does not know is a line in `notices`, which the user sees. Nothing of a pack is stored in the
 repository or on the site.
@@ -138,8 +138,11 @@ repository or on the site.
 - Built: the control table, the pack reader, and a kit that plays samples (`core/ur_kit.c`, synth type `UpRoughTing`).
 - A pad whose Source is Synth plays the subtractive voice of the Amiga Hybrid with one of 12 presets, ten of them our own sounds
   (`core/ur_synths.h`), two plain ones. It goes through the same voices, groups, send, mute groups and punches as a sample. The key
-  ends it, also as One-shot; as Loop it sounds until the next press. A preset is shared by all pads that play it. Not there yet:
-  wavetables, and glide between legato keys.
+  ends it, also as One-shot; as Loop it sounds until the next press. A preset is shared by all pads that play it.
+- Oscillator 1 of a preset has four wavetables after its five waves: the starter wavetables of the Hybrid (`core/ur_waves.h`, written by
+  `tools/up-rough-ting-waves.ts`). `ur_set` makes them when the first preset asks for one, all four at once, before it returns: 142
+  million counted 68020 cycles, some 65 ms natively here, not timed on a 68060; 265 KB behind the kit in its own memory. A kit
+  that plays none pays nothing. Without the memory the preset plays a saw. A wavetable of the user's own cannot be loaded yet.
 - The kit plays 54 of its 61 controls, and the presets: pad Source, Synth Preset, Sound, Amplitude, Pitch, Play Mode, Pan, Trim Start, Trim Length, Attack, Release,
   Root Note, Mute Group, Time Mode, Sample Tempo, Bars, Beat Slices; group Level, Pitch, Attack, Release, Pan, Tune, Velocity, Effect Send, Low Pass, High Pass, Modulation, Time; master Volume, Tempo, Layer Out, Effect Solo, the output compressor (Master Drive, Master Speed), the sidechain (Duck Source, Targets, Length, Shape), Effect with the two knobs
   of each of its seven kinds (Delay, Reverb, Distortion, Chorus, Filter, Compressor, Phaser). It keeps the others and does

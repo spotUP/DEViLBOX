@@ -308,7 +308,7 @@ describe('Up Rough Ting desktop view, synth pads', () => {
     const { container } = render(<Desk start={SYNTH_PAD} />);
     const unused = TING_SYNTH_CONTROLS.filter((c) => c.unused);
     expect(TING_SYNTH_CONTROLS).toHaveLength(56);
-    expect(unused.map((c) => c.key)).toEqual(['sendDelay1', 'sendDelay2', 'sendReverb', 'sendChorus', 'wavePosition', 'wavePositionEnvelope', 'wavePositionLfo']);
+    expect(unused.map((c) => c.key)).toEqual(['sendDelay1', 'sendDelay2', 'sendReverb', 'sendChorus']);
     for (const c of TING_SYNTH_CONTROLS) {
       const at = container.querySelector(`[data-row="synth.${c.key}"]`);
       expect(at, c.key).toBeTruthy();

@@ -70,6 +70,7 @@ typedef struct {
  * thoughts/shared/research/ep40-project-format-2026-12-27.md */
 #define UR_PROJECT_PADS 48
 #define UR_SCENES 99
+#define UR_UNREAD (-32768)
 #define UR_BAR 384 /* 96 ticks to a quarter note; only scenes in 4/4 are read */
 typedef struct { int tick, length; ur_u8 pad, key, velocity; } ur_pattern_note; /* pad 0 to 11, p01 first; key 60 = as recorded; velocity 1 to 127 */
 typedef struct { int group, number, bars, note, notes; } ur_pattern; /* group 0 to 3, number 1 to 99, `note` is its first in the notes of the project */
@@ -78,6 +79,8 @@ typedef struct {
   int sound[UR_PROJECT_PADS];     /* sound number, 0 = the pad holds no sound of this pack */
   int synth[UR_PROJECT_PADS];     /* 1 to 10 = the pad plays that built-in synth of the box (numbers 1000 to 1009), 0 = none */
   int level[UR_PROJECT_PADS], release[UR_PROJECT_PADS]; /* the pad's own, over those of the sound or synth; UR_NONE = no usable value */
+  int pitch[UR_PROJECT_PADS], pan[UR_PROJECT_PADS], attack[UR_PROJECT_PADS], choke[UR_PROJECT_PADS]; /* the pad's own too: cents, -16 to 16,
+                                   * 0 to 255, 0 or 1; UR_UNREAD = not a value that is known, or the pad is empty */
   int start[UR_PROJECT_PADS], length[UR_PROJECT_PADS];  /* the part of the sound that plays, in frames; both 0 = all of it */
   int other;                      /* pads whose sound is not in this pack or does not fit it; an empty pad is not counted */
   int has_starts;                 /* the project has a list of loops that start with it */

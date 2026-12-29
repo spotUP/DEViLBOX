@@ -359,23 +359,27 @@ export const tingFilePad = (filePad: number): number => {
 
 /**
  * A project of a .pak on the pads: each pad gets the sound the project names for it, with the sound's own settings and over
- * them the level, trim and release the project gives the pad, and the
+ * them what the project gives the pad itself: level, pitch, pan, attack, release, choke and trim. The
  * other pads become empty. Keys goes off: each pad plays its own sound.
  */
+/** The controls a project sets on each pad it fills: nothing of the kit before stays in them. */
+const PROJECT_PAD_KEYS = ['amplitude', 'pitch', 'pan', 'attack', 'release', 'muteGroup'];
+
 export function withTingProject(config: UpRoughTingConfig, open: OpenTingPack, project: TingPackProject): UpRoughTingConfig {
   let next = withTingKeys(config, { on: false });
   for (let filePad = 0; filePad < UP_ROUGH_TING_BLOCKS.pad; filePad++) {
     const { pad: _pad, sound: own, ...settings } = project.pads.find((p) => p.pad === filePad) ?? {};
     const pad = tingFilePad(filePad);
     const at = own ? open.pack.sounds.findIndex((s) => s.number === own) : -1;
+    if (next.pad?.[pad] && (own || project.synths?.some((p) => p.pad === filePad))) next = { ...next, pad: { ...next.pad, [pad]: Object.fromEntries(Object.entries(next.pad[pad]).filter(([key]) => !PROJECT_PAD_KEYS.includes(key))) } };
     if (tingSynthOf(next, pad)) next = withTingValue(next, 'pad', pad, 'source', 0); // the pads of a project replace a synth pad too, also with an empty one
     next = soundOnPad(next, pad, at >= 0 ? open.numbers[at] : 0, open);
     if (at >= 0) next = { ...next, pad: { ...next.pad, [pad]: { ...next.pad?.[pad], ...settings } } };
   }
-  for (const { pad: filePad, synth, amplitude } of project.synths ?? []) {
+  for (const { pad: filePad, synth, ...settings } of project.synths ?? []) {
     const pad = tingFilePad(filePad);
     next = withTingSynth(next, pad, synth);
-    if (amplitude !== undefined) next = withTingValue(next, 'pad', pad, 'amplitude', amplitude);
+    next = { ...next, pad: { ...next.pad, [pad]: { ...next.pad?.[pad], ...settings } } };
   }
   return withSends(next);
 }

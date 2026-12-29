@@ -26,8 +26,10 @@ function wav(data: number[], bits = 16, channels = 1, format = 1, before: Chunk[
   return new Uint8Array([...bytesOf('RIFF'), ...u32(body.length + 4), ...bytesOf('WAVE'), ...body]);
 }
 
-/** A pad of a project: 29 bytes with the sound number in bytes 1-2, start and length in frames in 4-7 and 8-11, level in 16, release in 20. */
-const padOf = (sound: number, frames: number, start = 0, level = 100, release = 255): Uint8Array => { const r = new Uint8Array(29); r.set(u16(sound), 1); r.set(u32(start), 4); r.set(u32(frames), 8); r[16] = level; r[20] = release; return r; };
+/** A pad of a project: 29 bytes with the sound number in bytes 1-2, start and length in frames in 4-7 and 8-11, level in 16, release in 20; `more` sets other bytes. */
+const padOf = (sound: number, frames: number, start = 0, level = 100, release = 255, more: Record<number, number> = {}): Uint8Array => { const r = new Uint8Array(29); r.set(u16(sound), 1); r.set(u32(start), 4); r.set(u32(frames), 8); r[16] = level; r[20] = release; for (const [at, value] of Object.entries(more)) r[Number(at)] = value; return r; };
+/** What a pad of `padOf` says of itself when nothing else is set. */
+const PLAIN = { pitch: 0, pan: 0, attack: 0, muteGroup: 0 };
 function tar(files: Record<string, Uint8Array>): Uint8Array {
   const out: number[] = [];
   for (const [name, body] of Object.entries(files)) {
@@ -136,14 +138,14 @@ describe('Up Rough Ting packs', () => {
       // sound 335 on a p01 and, with a length the sound does not have, on b p02; a number the pack has no sound for; a file that is no pad
       'x/projects/P01.tar': tar({ 'pads/a/p01': padOf(335, 4), 'pads/b/p02': padOf(335, 5), 'pads/d/p12': padOf(1005, 0, 0, 112), 'pads/d/p11': padOf(335, 3, 0, 64, 15), patterns: new Uint8Array(40), 'pads/a/p13': padOf(335, 4) }),
     }), 'x.pak');
-    expect(pack.projects).toEqual([{ name: 'P02', other: 0, synths: [], pads: [] }, { name: 'P01', other: 1, synths: [{ pad: 47, synth: 6, amplitude: 112 }], pads: [{ pad: 0, sound: 335, amplitude: 100, release: 255 }, { pad: 46, sound: 335, amplitude: 64, release: 15 }] }]); // a sound with key zones has no trim
+    expect(pack.projects).toEqual([{ name: 'P02', other: 0, synths: [], pads: [] }, { name: 'P01', other: 1, synths: [{ pad: 47, synth: 6, amplitude: 112, pan: 0, attack: 0, muteGroup: 0 }], pads: [{ pad: 0, sound: 335, amplitude: 100, release: 255, ...PLAIN }, { pad: 46, sound: 335, amplitude: 64, release: 15, ...PLAIN }] }]); // a sound with key zones has no trim
     expect(pack.pak).toBe(true);
     expect(pack.sounds).toEqual([{
       name: '335 ours.wav', rate: 22050, channels: 1, bits: 16, frames: 4, number: 335, mode: 'legato', root: 48, pitch: -50, pan: -3, amplitude: 90,
       attack: 1, release: 255, tempo: 85.5, followsTempo: true, zones: [{ start: 0, end: 4, lowKey: 0, highKey: 60, root: 48, loopStart: 1, loopEnd: 3 }, { start: 0, end: 2, lowKey: 60, highKey: 127, root: 72 }],
     }]);
     const said = pack.notices.join('\n');
-    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects: only the sound of each pad with its level, trim and release, the loops that start with the project, and the notes, scenes and song are read']) expect(said).toContain(part);
+    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects: only the sound of each pad with its level, pitch, pan, attack, release, choke and trim, the loops that start with the project, and the notes, scenes and song are read']) expect(said).toContain(part);
     expect(pack.notices).toHaveLength(3);
   });
 
@@ -153,8 +155,33 @@ describe('Up Rough Ting packs', () => {
       'projects/P01.tar': tar({ 'pads/a/p01': padOf(1, 4), 'pads/a/p02': padOf(1, 3, 1), 'pads/a/p03': padOf(1, 2, 0, 201, 0), 'pads/a/p04': padOf(1, 3, 2), 'pads/a/p05': padOf(1, 1, 0xffffffff) }),
     }), 'x.pak');
     expect(pack.projects).toEqual([{ name: 'P01', other: 2, synths: [], pads: [
-      { pad: 0, sound: 1, amplitude: 100, release: 255 }, { pad: 1, sound: 1, amplitude: 100, release: 255, trimStart: 1, trimLength: 3 }, { pad: 2, sound: 1, release: 0, trimStart: 0, trimLength: 2 },
+      { pad: 0, sound: 1, amplitude: 100, release: 255, ...PLAIN }, { pad: 1, sound: 1, amplitude: 100, release: 255, ...PLAIN, trimStart: 1, trimLength: 3 }, { pad: 2, sound: 1, release: 0, ...PLAIN, trimStart: 0, trimLength: 2 },
     ] }]);
+  });
+
+  it('reads pitch, pan, attack and choke of a pad; what no source describes is refused and told', async () => {
+    const pack = await openTingPack(await zip({
+      'meta.json': '{"pak_version":1}', 'sounds/001 a.wav': wav([0, 0, 1, 0, 2, 0, 3, 0]),
+      'projects/P01.tar': tar({
+        'pads/a/p01': padOf(1, 4, 0, 100, 255, { 17: 0x100 - 12, 18: 16, 19: 200, 22: 1 }), 'pads/a/p02': padOf(1, 4, 0, 100, 255, { 17: 7, 18: 0x100 - 16, 22: 200 }),
+        // 13 semitones, a pan of 17, a part of a semitone where only the records of 27 bytes have it
+        'pads/a/p03': padOf(1, 4, 0, 100, 255, { 17: 13, 18: 17 }), 'pads/a/p04': padOf(1, 4, 0, 100, 255, { 17: 2, 26: 50 }),
+        'pads/b/p01': padOf(1007, 0, 0, 90, 255, { 18: 5, 19: 30, 22: 1 }), 'pads/b/p02': padOf(1007, 0, 0, 90, 255, { 17: 3 }),
+        // the record of a real box on version 1.0.4, from the post of November 2025 in the research page
+        'pads/d/p01': Uint8Array.from([0, 1, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0xaa, 0x42, 0x64, 0, 0, 0, 0x0f, 1, 1, 3, 0x3c, 0, 0, 7, 0x58]),
+      }),
+    }), 'x.pak');
+    const own = { sound: 1, amplitude: 100, release: 255 };
+    expect(pack.projects[0]).toMatchObject({
+      pads: [
+        { pad: 0, ...own, pitch: -1200, pan: 16, attack: 200, muteGroup: 1 }, { pad: 1, ...own, pitch: 700, pan: -16, attack: 0, muteGroup: 1 },
+        { pad: 2, ...own, attack: 0, muteGroup: 0 }, { pad: 3, ...own, pan: 0, attack: 0, muteGroup: 0 }, { pad: 36, ...own, release: 15, ...PLAIN, muteGroup: 1 },
+      ],
+      synths: [{ pad: 12, synth: 8, amplitude: 90, pan: 5, attack: 30, muteGroup: 1 }, { pad: 13, synth: 8, amplitude: 90, pan: 0, attack: 0, muteGroup: 0 }],
+    });
+    expect([2, 3].map((i) => pack.projects[0].pads[i].pitch)).toEqual([undefined, undefined]);
+    expect(pack.projects[0].pads[2].pan).toBeUndefined();
+    expect(pack.notices.join('\n')).toContain('P01: 3 pads have a pitch or a pan of a kind that is not known, not read.');
   });
 
   it('reads which loops start with a project; an empty pad is not counted, a list of another kind is refused', async () => {
@@ -225,7 +252,7 @@ describe('Up Rough Ting packs', () => {
       ['a scene file of another size', { scenes: scenes([[1, 0, 0, 0]], 1, [], 700) }],
     ])('refuses the patterns and scenes of a project with %s, and keeps its sounds', async (_name, wrong) => {
       const { project, said } = await open({ 'patterns/b01': short(1, [[0, 0, 60, 100, 24]]), scenes: scenes([[0, 1, 0, 0]]), ...wrong });
-      expect(project).toEqual({ name: 'P01', other: 0, synths: [], pads: [{ pad: 0, sound: 1, amplitude: 100, release: 255 }] });
+      expect(project).toEqual({ name: 'P01', other: 0, synths: [], pads: [{ pad: 0, sound: 1, amplitude: 100, release: 255, ...PLAIN }] });
       expect(said).toContain(REFUSED);
     });
   });

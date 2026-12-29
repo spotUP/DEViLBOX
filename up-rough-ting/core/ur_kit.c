@@ -5,11 +5,12 @@
 
 #include "ur_curves.h"
 #include "ur_synths.h"
+#include "ur_waves.h"
 #include "ur_kit.h"
 
 /* hy_core.s: its jump table, the song header, and the first word of a voice record (0 = silent) */
-enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF = 16, HY_SET_PARAM = 20, HY_MIX_TWO = 56 };
-enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_SIZE = 0x3D0 };
+enum { HY_SIZE = 0, HY_INIT = 4, HY_MIX_BLOCK = 8, HY_NOTE_ON = 12, HY_NOTE_OFF = 16, HY_SET_PARAM = 20, HY_WAVE_SIZE = 32, HY_WAVE_BUILD = 36, HY_WAVE_ATTACH = 40, HY_MIX_TWO = 56 };
+enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, WAVETABLES = 0x3C, SONG_SIZE = 0x3D0 };
 #define INSTRUMENT_SIZE 24
 #define VOICE_RECORDS 0x834u
 #define VOICE_SIZE 352u
@@ -23,6 +24,7 @@ enum { EFFECTS = 0x40, TRACKS = 0x60, INSTRUMENTS = 0x70, PATCHES = 0x190, SONG_
 #define VOICE_PATCH 140u  /* hv_patch: the voice's own copy of its patch */
 #define VOICE_BEND 136u   /* hv_bend: added to the pitch, 1/64 semitones; a kit has no song ticks, so it stays until it is written */
 #define VOICE_WIDTH 92u   /* hv_width: the core lets it run down in a voice that is off */
+#define VOICE_GLIDE 78u   /* hv_glidefrom and hv_glidenow, words in 1/64 semitones above the note; hv_glide, a long, at 84: ENV_FULL down to 0 */
 #define VOICE_LEVEL 48u   /* hv_amp: the level of the envelope, a long, and its stage, a word */
 #define VOICE_POS 20u     /* hv_pos, hv_frac, hv_step, hv_end, hv_loop, hv_pitch: longs */
 #define SOFT 128          /* samples in which a loop goes when it is cut, 4.5 ms, */
@@ -361,6 +363,25 @@ static void reload(ur_kit *k, int v) {
   second_volume(k, v, split(share_of(k, k->voice + v, 0), k->ram + at + VOICE_PATCH + P_VOLUME));
 }
 
+/* The wavetables, all of them, made when the first preset asks for one: a kit without them pays nothing. It takes time (README.md), so
+ * the first time belongs to loading. Without room for them the core plays a saw. They lie behind the kit in its own memory. */
+static void make_waves(ur_kit *k) {
+  const ur_u32 block = (k->free + 3) & ~3u, d0[3] = {0};
+  ur_u32 a[5] = {0}, d[3] = {0}, size, i;
+  if (k->waves || k->end - block < sizeof ur_waves + 4) return;
+  memcpy(k->ram + block, ur_waves, sizeof ur_waves);
+  for (i = 0; i < UR_WAVES; i++) w32(k, block + 4 + 8 * i, r32(k, block + 4 + 8 * i) + block - k->base);
+  w32(k, k->base + WAVETABLES, block - k->base);
+  a[0] = k->base;
+  a[1] = (block + (ur_u32)sizeof ur_waves + 3) & ~3u;
+  size = k->call(k->host, HY_WAVE_SIZE, a, d0);
+  if (!size || a[1] >= k->end || k->end - a[1] < size) { w32(k, k->base + WAVETABLES, 0); return; }
+  do d[0] = k->call(k->host, HY_WAVE_BUILD, a, d); while (d[0]);
+  k->waves = a[1];
+  k->free = (a[1] + size + 3) & ~3u;
+  for (i = 0; i < 2; i++) { a[0] = i ? k->send : k->work; k->call(k->host, HY_WAVE_ATTACH, a, d0); }
+}
+
 void ur_set(ur_kit *k, int block, int index, int id, int value) {
   const range *r;
   int *at = values(k, block, index, id, &r), v, all = 0;
@@ -372,6 +393,7 @@ void ur_set(ur_kit *k, int block, int index, int id, int value) {
     if (k->wait_root[index]) k->wait_note[index] = (ur_u8)value;
   }
   *at = value;
+  if (block == UR_BLOCK_SYNTH && id == S_WAVE && value >= FIRST_TABLE) make_waves(k);
   if (block == UR_BLOCK_PAD && (id == UR_PAD_SOURCE || (!k->pad[index][UR_PAD_SOURCE] && (id == UR_PAD_SOUND || id == UR_PAD_TRIM_START || id == UR_PAD_TRIM_LENGTH))) && k->pad[index][UR_PAD_PLAY_MODE] == UR_PLAY_LOOP) {
     for (v = 0; v < UR_VOICES; v++) if (sounds_on(k, v) && k->voice[v].pad == index) { reload(k, v); all = 1; } /* the loop of the hand, and a key of Keys over it */
     if (all) return;
@@ -471,7 +493,11 @@ void ur_clear_samples(ur_kit *k) {
   for (v = 0; v < UR_VOICES; v++) { w16(k, record_of(k, v), 0); w16(k, k->again_records + (ur_u32)v * VOICE_SIZE, 0); } /* silent now: their sound goes */
   hush(k);
   memset(k->sound, 0, sizeof k->sound);
+  if (k->more) return; /* the sounds were not here */
   k->free = k->samples;
+  if (!k->waves) return;
+  k->waves = 0; /* they may lie between the sounds: made anew at the start */
+  make_waves(k);
 }
 
 /* Where a sound lies backwards; made on the first call. Without the memory for it: 0. */
@@ -564,6 +590,24 @@ static int takes(const ur_kit *k, const ur_kit_voice *v, int mode, int note) {
 
 void ur_key_on(ur_kit *k, int pad, int note, int velocity) { start_at(k, pad, note, velocity, -1); }
 
+/* Pitch of the patch a synth voice plays now, 1/64 semitones. */
+static int patch_pitch(const ur_kit *k, int v) {
+  const ur_u8 *patch = k->ram + record_of(k, v) + VOICE_PATCH;
+  return (signed char)patch[P_TRANSPOSE] * 64 + (signed char)patch[P_FINE];
+}
+
+/* A synth voice went on to another key without a new note: from where it was it glides, as hy_note_on does it, in the Glide Time of its
+ * preset. The key is in the patch here, so the way is what the patch moved. */
+static void glide_from(ur_kit *k, int v, int before) {
+  const ur_u32 at = record_of(k, v);
+  const int moved = before - patch_pitch(k, v), now = (short)(k->ram[at + VOICE_GLIDE + 2] << 8 | k->ram[at + VOICE_GLIDE + 3]);
+  const int from = limit(now + moved, -96 * 64, 96 * 64);
+  if (!moved || !preset_of(k, k->voice + v)[S_GLIDE]) return;
+  w16(k, at + VOICE_GLIDE, (ur_u32)from);
+  w16(k, at + VOICE_GLIDE + 2, (ur_u32)from);
+  w32(k, at + VOICE_GLIDE + 6, 255u * 0x808080u);
+}
+
 /* own: the voice that starts anew, -1 = look for one */
 static void start_at(ur_kit *k, int pad, int note, int velocity, int own) {
   const int *p;
@@ -615,8 +659,10 @@ static void start_at(ur_kit *k, int pad, int note, int velocity, int own) {
     if (k->live.state && !voice->silent) { voice->song = k->song; voice->age = ++k->notes; } /* played over the live loop */
     voice->root = k->root;
     voice->keys = k->keys;
-    voice->note = note; /* shortcut: legato on a synth steps to the new key without the glide of its preset; hy_core.s needs a note on that keeps the envelopes for that */
+    voice->note = note;
+    i = voice->key ? patch_pitch(k, v) : 0;
     refresh(k, v);
+    if (mode == UR_PLAY_LEGATO && voice->key) glide_from(k, v, i);
     return;
   }
   if (v == UR_VOICES) for (v = 0; v < UR_VOICES && sounds_on(k, v); v++) {}
