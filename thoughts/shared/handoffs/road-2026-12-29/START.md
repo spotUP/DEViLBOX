@@ -15,7 +15,7 @@ Tags on GitHub, made on the Mac while its battery ran out. There is no `road/*-2
 - `archive/road-2026-12-29`: the older safety copy, without the unfinished work.
 
 Start: `git fetch origin tag archive/road-2026-12-29-final3` (or `-final2`), then `git checkout -b road/todos-2026-12-29 <that tag>`.
-The top commit whose title starts with "Snapshot" is unfinished work that was not fully tested. Commits below it passed the affected tests.
+In `-final3` everything is in normal commits that passed the affected tests and the type-check. Only the older tags end in a "Snapshot" commit of unfinished work.
 `main` on GitHub is behind. A push to `main` releases the live site.
 Tag `archive/road-2026-12-28-wip`: old unfinished edits, never merge.
 
@@ -31,7 +31,7 @@ Tag `archive/road-2026-12-28-wip`: old unfinished edits, never merge.
 ## Tasks, in order
 Done on the Mac: the DJ Key Lock merge (88319a295a), the two red release tests (6bbd573f50).
 
-1. In the snapshot, check and finish each of these. Agent notes: `agent-panels.md`, `agent-load-meter.md`, `agent-ting-kit.md`.
+1. State of each of these; only what is marked as missing is left to do. Agent notes: `agent-panels.md`, `agent-load-meter.md`, `agent-ting-kit.md`.
    - LEMUS-FX-REAL-GUI (`lemus-fx-real-gui-2026-12-29.md`): the BBE 362, RAT and 3630 show their real panels; the drawn plates are removed. The type-check passes and the panel tests pass. Before the release add the licence texts of Michroma and the three Nimbus Sans fonts (the Nimbus one is already at `lemus-wasm/upstream/machines/ms20/fonts/`). In the narrow side panel the BBE 362 and the 3630 are only 29 pixels high: ask the owner (question below).
    - TRUE-SOUND-LOAD (`true-sound-load-2026-12-29.md`): the song load meter now times every sound block. The measurement against the real sound thread was made on the Mac; the numbers are in the notes. Its own tests and the type-check pass. The worklet test `replacedSongLeavesNoWorklets` is fixed: the one stretcher that stays belongs to the synth bus and lives with the page. `DeckKeyLock.dispose()` now ends its stretcher, also when it is disposed while loading. Still open before the release: the full test run.
    - TING-KIT-AUTOSTART: done. A kit that is double-clicked on the Workbench starts its song; proven in the emulator on 29 December (`agent-ting-kit.md`). Not tried on a real A1200. It is not part of the web site.
