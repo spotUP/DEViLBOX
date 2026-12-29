@@ -6,6 +6,7 @@
   python3.11 tools/up-rough-ting-amiga.py --work DIR --program FILE    the same as a program for a drawer on a hard disk, and its icon
   python3.11 tools/up-rough-ting-amiga.py --work DIR --check           also the check; compiles Musashi with emcc, so through buildq
   python3.11 tools/up-rough-ting-amiga.py --work DIR --check --break   the check with the pads of the disk's program struck a little softer: must fail
+  python3.11 tools/up-rough-ting-amiga.py --work DIR --song-check KIT PROJECT   a kit file of DEViLBOX against the project it was made from (tg_song_check.c)
 
 The check runs the program bytes of the disk on the Musashi host (musashi-host/tools/hy_cli.c): its own relocation, its own C code as
 the 68060 gets it, its own core. The other side is the same C as wasm on the browser's 68k host (tg_check.c). Both get the same keys
@@ -380,6 +381,17 @@ require(%r)().then((m) => {
     return open(out, "rb").read(), voices
 
 
+def song_check(work, kit_path, project):
+    """tg_song_check.c, made for this machine. -> its exit code: 0 = every byte equal"""
+    core = vasm(os.path.join(work, "hy_core.bin"), os.path.join(HYBRID, "hy_core.s"), "-m68020", "-no-opt", "-Fbin")
+    open(os.path.join(work, "hy_core_bin.h"), "w").write("static const unsigned char g_hy_core[] = {%s};\n" % ",".join(map(str, core)))
+    _, gen = hy_cli(work)
+    exe = os.path.join(work, "tg_song_check")
+    run("cc", "-O2", "-w", '-DMUSASHI_CNF="m68kconf_host.h"', "-DAH_RAM_SIZE=0x800000u", "-DTING_ROOM=0u", *core_offsets(work), "-I" + work, "-I" + CORE, "-I" + HERE, *include(gen),
+        "-o", exe, os.path.join(HERE, "tg_song_check.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES, *host_sources(gen), "-lm")
+    return subprocess.run([exe, kit_path, project]).returncode
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--kit", help="only write the kit file here; needs no compiler")
@@ -389,6 +401,7 @@ def main():
     p.add_argument("--program", help="write the program for a drawer here, with its icon")
     p.add_argument("--multitask", help="write the program that runs beside the system here, with its icon, and compare its sound with the disk's")
     p.add_argument("--check", action="store_true")
+    p.add_argument("--song-check", nargs=2, metavar=("KIT", "PROJECT"))
     p.add_argument("--break", dest="broken", action="store_true")
     a = p.parse_args()
     if a.kit:
@@ -402,6 +415,8 @@ def main():
         p.error("--work is needed")
     a.work = os.path.abspath(a.work)
     os.makedirs(a.work, exist_ok=True)
+    if a.song_check:
+        sys.exit(song_check(a.work, *a.song_check))
     data = kit()
     disk, sizes = build(a.work, data, a.program)
     print(" ".join("%s=%d" % kv for kv in sizes.items()))

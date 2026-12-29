@@ -14,6 +14,10 @@ vi.mock('@engine/ToneEngine', () => ({
 const packs = vi.hoisted(() => ({ next: null as unknown }));
 vi.mock('@engine/upRoughTing/upRoughTingPacks', async (actual) => ({ ...(await actual<typeof import('@engine/upRoughTing/upRoughTingPacks')>()), openTingPack: async () => packs.next }));
 
+const kits = vi.hoisted(() => ({ file: vi.fn(async () => ({ bytes: new Uint8Array(4), notices: ['Swing is left out.'] })), saved: vi.fn() }));
+vi.mock('@engine/upRoughTing/upRoughTingKitFile', () => ({ tingKitFile: kits.file }));
+vi.mock('@components/dialogs/coverDesigner/coverExport', () => ({ downloadBlob: kits.saved }));
+
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -661,5 +665,14 @@ describe('Up Rough Ting panel: Chop to Pads', () => {
     expect(useHistoryStore.getState().undoStack).toHaveLength(1);
     act(() => useTrackerStore.getState().undoEdit());
     expect(stored().pad).toEqual(before);
+  });
+
+  it('Save Amiga Kit saves the file and tells what is not in it', async () => {
+    const warn = vi.spyOn(notify, 'warning');
+    render(<UpRoughTingPanel instrumentId={ID} />);
+    press('Save Amiga Kit');
+    await waitFor(() => expect(kits.saved).toHaveBeenCalledWith(expect.any(Blob), expect.stringMatching(/\.kit$/)));
+    expect(kits.file).toHaveBeenCalledWith(ID);
+    expect(warn).toHaveBeenCalledWith('Swing is left out.');
   });
 });

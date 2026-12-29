@@ -106,6 +106,9 @@ function wavFile(rate: number, channels: number, data: Uint8Array, settings: str
 /** A file name any system takes, short enough for the reader's 64 characters with the pad in front. */
 const fileName = (name: string): string => [...name].map((c) => (c < ' ' || '\\/:*?"<>|'.includes(c) ? ' ' : c)).join('').replace(/\s+/g, ' ').trim().slice(0, 48) || 'sound';
 
+/** The kit file of the Amiga player. */
+export const tingKitFileName = (name: string): string => `${fileName(name)}.kit`;
+
 /** "name 88 BPM.zip", as the packs of loops are named. */
 export const tingPackFileName = (name: string, tempo: number): string => `${fileName(name)} ${Math.round(tempo * 100) / 100} BPM.zip`;
 

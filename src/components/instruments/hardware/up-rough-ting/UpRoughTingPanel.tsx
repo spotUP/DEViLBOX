@@ -18,6 +18,10 @@ import {
   listTingSounds, loadTingPack, numberTingPack, stepTingSound, tingPackTempo, tingParam, tingPosition, tingSoundOf, tingValue, TING_GROUP_PADS, TING_KEY_PLACES,
   TING_SCALES, tingKeys, tingKeysRootName, tingScaleNote, withTingBounce, withTingChop, tingShownEffect, turnTingTempo, withTingKeys, withOnlyTingEffect, withTingKeysPosition, withTingPosition, withTingProject, withTingSound, withTingValue, withoutTingHeard, type OpenTingPack, type TingHeard,
 } from '@engine/upRoughTing/upRoughTingKit';
+import { tingKitFile } from '@engine/upRoughTing/upRoughTingKitFile';
+import { tingKitFileName } from '@engine/upRoughTing/upRoughTingPackMaker';
+import { downloadBlob } from '@components/dialogs/coverDesigner/coverExport';
+import { useProjectStore } from '@stores/useProjectStore';
 import { UpRoughTingPackCreator } from './UpRoughTingPackCreator';
 import { openTingPack, ownTingVoicePresets, type TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import {
@@ -351,6 +355,18 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     if (semitones) notify.warning(`The pack is ${tempo} BPM, the song ${bpm} BPM: loops play ${Math.abs(semitones)} semitones ${semitones > 0 ? 'higher' : 'lower'}. At ${tempo} BPM they keep their pitch.`);
   };
 
+  const saveKit = async (): Promise<void> => {
+    try {
+      const { bytes, notices } = await tingKitFile(instrumentId);
+      const name = tingKitFileName(useProjectStore.getState().metadata?.name ?? '');
+      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), name);
+      for (const notice of notices) notify.warning(notice);
+      notify.success(`${name} saved for the Amiga player.`);
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : 'The Amiga kit could not be made.');
+    }
+  };
+
   const load = async (file: File): Promise<void> => {
     try {
       const pack = await openTingPack(new Uint8Array(await file.arrayBuffer()), file.name);
@@ -516,6 +532,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         <TingViewSwitch view={view} onView={setView} />
         <Button size="sm" title="Load a pack: its sounds replace the pads of the whole instrument" onClick={() => fileInput.current?.click()}>Load Pack</Button>
         <Button size="sm" title="Make a sound pack of your own and save it as a file that Load Pack opens" onClick={() => setCreating(true)}>Create Pack</Button>
+        <Button size="sm" title="Save the controls, sounds and song as one file for the Up Rough Ting player on the Amiga" onClick={() => void saveKit()}>Save Amiga Kit</Button>
         {/* The open pack is not stored with the song: after a reload only its sounds are left, and this says so */}
         <span data-ting-pack className="min-w-0 max-w-full truncate text-[11px] text-text-secondary" title={open?.pack.name}>
           {open ? open.pack.name : stored ? `No pack open, ${stored} ${stored === 1 ? 'sound' : 'sounds'} stored in the instrument` : 'No pack loaded'}

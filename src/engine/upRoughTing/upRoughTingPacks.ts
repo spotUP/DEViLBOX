@@ -111,13 +111,16 @@ export interface TingPack {
   close(): void;
 }
 
-interface UpRoughTingWasm {
+export interface UpRoughTingWasm {
   _malloc(n: number): number;
   _free(p: number): void;
   _ur_wasm_pack_open(file: number, length: number, name: number): number;
   _ur_wasm_pack_read(sound: number, out: number): number;
   _ur_wasm_pack_close(): void;
   _ur_wasm_voice_presets(): number;
+  _ur_wasm_kit_file(project: number, pcm: number): number;
+  _ur_wasm_kit_length(): number;
+  _ur_wasm_kit_notices(): number;
   UTF8ToString(at: number): string;
   HEAPU8: Uint8Array;
 }
@@ -127,7 +130,7 @@ const ONE = 10000;
 
 let loading: Promise<UpRoughTingWasm> | null = null;
 
-function getUpRoughTingWasm(): Promise<UpRoughTingWasm> {
+export function getUpRoughTingWasm(): Promise<UpRoughTingWasm> {
   loading ??= (async () => {
     const base = `${import.meta.env.BASE_URL || '/'}up-rough-ting/UpRoughTing`;
     const [js, wasmBinary] = await Promise.all([

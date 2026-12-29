@@ -101,6 +101,10 @@ int ur_init(ur_kit *k, ur_u8 *ram, ur_u32 base, ur_u32 end, int block, ur_call *
 void ur_set(ur_kit *k, int block, int index, int id, int value);
 int ur_get(const ur_kit *k, int block, int index, int id);
 int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate);
+/* What ur_load_sample makes of a sound, also for the writer of kit files: the frames that are kept, with the rate and how many frames
+ * become one; then those frames as signed 8-bit mono. */
+ur_u32 ur_sample_frames(ur_u32 frames, int *rate, ur_u32 *step);
+void ur_sample_bytes(const short *pcm, ur_u32 frames, int channels, ur_u32 step, ur_u8 *out);
 void ur_clear_samples(ur_kit *k);
 void ur_note_on(ur_kit *k, int pad, int velocity);
 void ur_note_off(ur_kit *k, int pad);

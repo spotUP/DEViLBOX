@@ -65,6 +65,11 @@ rows, the highest bit first. Without it the song of `tg_play.c` plays. The tempo
 rows are placed to 4 samples and the rest is carried on, so the song keeps the tempo however long it plays.
 `python3.11 tools/up-rough-ting-amiga.py --song-kit FILE` writes the built-in kit and song as such a file, and `FILE.info`: a project icon whose default tool is `UpRoughTingMT`. A double click on it on the Workbench plays it in the program beside the system, as long as the program is in the same drawer or in the path; so does a click on the program's icon with Shift held and a double click on any kit file.
 
+In DEViLBOX, Save Amiga Kit on the front of Up Rough Ting writes the instrument and the song as such a file, without an icon. The writer
+is `core/ur_song_kit.c`; it tells what the player cannot play. `src/engine/upRoughTing/__tests__/upRoughTingKitFile.test.ts` compares its
+bytes with those of the Python tool and reads its file back with `tg_play.c`. With vasm it also runs `--song-check KIT PROJECT`
+(`tg_song_check.c`): the player with the kit file must make every byte that the core makes from the controls, sounds and notes of the app.
+
 ## The program that runs beside the system
 
 `python3 tools/up-rough-ting-amiga.py --work <folder> --multitask <file>` also writes a second program (`tw_head.s`, `tw_main.c`) and its icon.

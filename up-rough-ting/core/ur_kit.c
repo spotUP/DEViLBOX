@@ -425,19 +425,30 @@ static ur_u32 lead_of(const ur_kit *k, ur_loaded *s, ur_u32 at, ur_u32 frames) {
   return s->lead;
 }
 
-int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate) {
-  ur_u32 i, n, at, step = 1;
-  if (sound < 1 || sound >= UR_SOUNDS || !frames || rate < 1 || channels < 1 || channels > 2) return 0;
-  while (rate > 65535) { rate /= 2; step *= 2; } /* the core holds a rate in 16 bits */
-  n = frames / step;
-  if (!n || !(at = take(k, n))) return 0;
-  for (i = 0; i < n; i++) {
+ur_u32 ur_sample_frames(ur_u32 frames, int *rate, ur_u32 *step) {
+  *step = 1;
+  if (*rate < 1) return 0;
+  while (*rate > 65535) { *rate /= 2; *step *= 2; } /* the core holds a rate in 16 bits */
+  return frames / *step;
+}
+
+void ur_sample_bytes(const short *pcm, ur_u32 frames, int channels, ur_u32 step, ur_u8 *out) {
+  ur_u32 i;
+  for (i = 0; i < frames; i++) {
     int sum = 0;
     ur_u32 s;
     for (s = 0; s < step * (ur_u32)channels; s++) sum += pcm[i * step * (ur_u32)channels + s];
     sum = sum / (int)(step * (ur_u32)channels) + 128;
-    k->ram[at + i] = (ur_u8)(limit(sum, -32768, 32767) >> 8);
+    out[i] = (ur_u8)(limit(sum, -32768, 32767) >> 8);
   }
+}
+
+int ur_load_sample(ur_kit *k, int sound, const short *pcm, ur_u32 frames, int channels, int rate) {
+  ur_u32 n, at, step;
+  if (sound < 1 || sound >= UR_SOUNDS || channels < 1 || channels > 2) return 0;
+  n = ur_sample_frames(frames, &rate, &step);
+  if (!n || !(at = take(k, n))) return 0;
+  ur_sample_bytes(pcm, n, channels, step, k->ram + at);
   k->ram[at + n] = 0; /* the straight line behind the last sample */
   k->sound[sound].at = at;
   k->sound[sound].frames = n;

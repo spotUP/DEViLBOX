@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ur_song_kit.h"
 #include "ur_voice.h"
 
 static ur_pack *g_pack;
@@ -234,3 +235,10 @@ const char *ur_wasm_voice_presets(void) {
   close("}");
   return g_text;
 }
+
+/* The project as a kit file of the Amiga player (ur_song_kit.h); 0 = no memory. The caller frees it. */
+static ur_u32 g_kit_length;
+static char g_kit_notices[4096];
+ur_u8 *ur_wasm_kit_file(const int *project, const short *pcm) { return ur_song_kit(project, pcm, &g_kit_length, g_kit_notices, sizeof g_kit_notices); }
+int ur_wasm_kit_length(void) { return (int)g_kit_length; }
+const char *ur_wasm_kit_notices(void) { return g_kit_notices; }

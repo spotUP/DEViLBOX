@@ -11,6 +11,7 @@ Build effects and voices against this page. State today: the end of the page.
 | Sample loops, effects | `core/*.s`, 68k integer code | on Musashi (`musashi-host/`), the same bytes | as it is |
 | Control: pads, groups, voices, fader, duck, pressure | `core/ur_*.c`, portable C | compiled into the wasm | `m68k-amigaos-gcc -m68060` |
 | Pack files | `core/ur_pack.c`, `core/tinfl.c` | the same wasm | the same compiler |
+| Writer of the Amiga kit file | `core/ur_song_kit.c` | the same wasm | not in the program |
 | Host | `up-rough-ting-wasm/src/`, later `up-rough-ting/amiga/` | worklet and page | Paula, screen, keys |
 
 Rules: no sound code in TypeScript or in a host. The C has no floating point, no library beyond `string.h` and `malloc`, and
