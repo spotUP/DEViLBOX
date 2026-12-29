@@ -340,8 +340,13 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           <span data-lamp-print className={`p-1.5 rounded-md bg-dark-bgTertiary shrink-0 ${synth.color}`} style={{ color: synthColor(synth.type) }}>
             <IconComponent size={16} />
           </span>
-          <span data-lamp-print data-synth-name="" className="flex-1 min-w-0 truncate text-[13px] text-text-primary" style={{ color: synthColor(synth.type) }}>{synth.name}</span>
-          <span className="shrink-0 max-w-[40%] truncate text-[11px] text-text-muted">{synth.shortName}</span>
+          {/* One line high and wrapping: the kind stands beside the name while both fit. Where they do not, it wraps
+              to a second line that the box does not show, and the name has the whole row (owner 2026-12-29: "Drop
+              the label"; about ten long names ended in dots beside it). */}
+          <span data-synth-name-line="" className="flex-1 min-w-0 h-5 overflow-hidden flex flex-wrap items-baseline justify-between gap-x-2">
+            <span data-lamp-print data-synth-name="" className="max-w-full truncate text-[13px] leading-5 text-text-primary" style={{ color: synthColor(synth.type) }}>{synth.name}</span>
+            <span data-synth-kind="" className="shrink-0 ml-auto text-[11px] leading-5 text-text-muted">{synth.shortName}</span>
+          </span>
           {isSelected && <Check size={14} className="shrink-0 text-accent-primary" />}
         </div>
       );
