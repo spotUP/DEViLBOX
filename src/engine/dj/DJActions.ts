@@ -11,6 +11,7 @@
  * some only the engine, and some both — with no consistency.
  */
 
+import { startMainOutput } from '@engine/audio/mainOutputDevice';
 import * as Tone from 'tone';
 import { useDJStore, type CrossfaderCurve } from '@/stores/useDJStore';
 import { spinbackTrack, rewindTrack, type PlatterTrack } from '@/engine/turntable/platterGestures';
@@ -86,13 +87,11 @@ export async function togglePlay(
     spinDownCurve = 'exponential',
   } = options;
 
-  // Ensure AudioContext is running (browser suspends until user gesture)
-  if (Tone.getContext().state !== 'running') {
-    await Tone.start();
-  }
-
   const store = useDJStore.getState();
   const isPlaying = store.decks[deckId].isPlaying;
+
+  // Ensure AudioContext is running (browser suspends until user gesture)
+  if (!isPlaying && Tone.getContext().state !== 'running' && !await startMainOutput()) return;
 
   if (isPlaying) {
     // ── PAUSE ──

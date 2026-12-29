@@ -8,6 +8,7 @@
  * reports when done. When nothing is pending the root is shown and the boot
  * screen fades out. A part that never reports cannot hold the app: at the
  * ceiling the app shows anyway and the console names the parts that missed it.
+ * Only the restored session holds it longer (RESTORE_TIMEOUT_MS).
  *
  * Findings behind the parts: thoughts/shared/research/startup-reveal-2026-12-17.md
  */
@@ -15,6 +16,12 @@
 import { useEffect } from 'react';
 
 export const REVEAL_TIMEOUT_MS = 4000;
+/**
+ * The restored session replaces the song and empties the undo history, so an edit made before it ends is lost.
+ * The app does not show at the ceiling while it runs, only at this last limit, for a restore that hangs.
+ */
+export const RESTORE_TIMEOUT_MS = 20000;
+export const RESTORE_PART = 'session-restore';
 
 export interface RevealGate {
   /** A part that must finish before the app shows. Counted: expect twice, report twice. */
@@ -42,7 +49,12 @@ export function createRevealGate({ timeoutMs, onReveal, onReady, setTimer = (fn,
     onReveal(missed);
     if (missed.length === 0) onReady?.();
   };
-  setTimer(() => reveal([...pending.keys()]), timeoutMs);
+  let pastCeiling = false;
+  const revealAtCeiling = () => reveal([...pending.keys()]);
+  setTimer(() => {
+    pastCeiling = true;
+    if (pending.has(RESTORE_PART)) setTimer(revealAtCeiling, RESTORE_TIMEOUT_MS - timeoutMs); else revealAtCeiling();
+  }, timeoutMs);
   return {
     expect(part) {
       if (!revealed) pending.set(part, (pending.get(part) ?? 0) + 1);
@@ -51,7 +63,11 @@ export function createRevealGate({ timeoutMs, onReveal, onReady, setTimer = (fn,
       const n = pending.get(part);
       if (n === undefined) return;
       if (n > 1) pending.set(part, n - 1); else pending.delete(part);
-      if (pending.size > 0) return;
+      if (pending.size > 0) {
+        // Past the ceiling only the restore held the app back.
+        if (pastCeiling && part === RESTORE_PART) revealAtCeiling();
+        return;
+      }
       if (revealed) onReady?.(); else reveal([]);
     },
     get revealed() { return revealed; },
@@ -60,7 +76,7 @@ export function createRevealGate({ timeoutMs, onReveal, onReady, setTimer = (fn,
 
 function showApp(missed: string[]): void {
   if (missed.length > 0 && !document.hidden) {
-    console.warn(`[reveal] App shown at the ${REVEAL_TIMEOUT_MS} ms ceiling; still waiting on: ${missed.join(', ')}`);
+    console.warn(`[reveal] App shown past the ${REVEAL_TIMEOUT_MS} ms ceiling; still waiting on: ${missed.join(', ')}`);
   }
   // Two frames: the last report's own paint (a worker frame, a resolved chunk) lands first.
   requestAnimationFrame(() => requestAnimationFrame(() => {

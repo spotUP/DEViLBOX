@@ -153,12 +153,14 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **License:** GPL-3.0
 - **Used for:** Wurlitzer electric piano emulation (TypeScript port)
 
-### lemus (Pro-One, BBE 362, ProCo RAT, Alesis 3630, SH-101, TB-303)
+### lemus (Pro-One, Korg MS-20, SH-101, TB-303, BBE 362, ProCo RAT, Alesis 3630)
 - **Author:** the lemus project
 - **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied unchanged into `lemus-wasm/upstream/`)
 - **License:** AGPL-3.0 (`lemus-wasm/upstream/LICENSE`)
-- **Used for:** Pro-One, BBE 362, ProCo RAT, Alesis 3630, SH-101 and TB-303 circuit emulations (compiled to WASM). Not affiliated with Sequential, BBE Sound, Pro Co Sound, Alesis or Roland.
+- **Used for:** Pro-One, Korg MS-20, SH-101, TB-303, BBE 362, ProCo RAT and Alesis 3630 circuit emulations (compiled to WASM). Not affiliated with Sequential, Korg, Roland, BBE Sound, Pro Co Sound or Alesis.
 - **Contains:** in the SH-101 a port of MAME's MCS-48 core (Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud) and in the TB-303 a port of MAME's uCOM-4 core (Copyright hap), both BSD-3-Clause, text in `lemus-wasm/upstream/NOTICES.txt`. The CPU programs of the two units are not included.
+- **MS-20 panel:** the project's own JUCE panel, compiled to WASM by `juce-wasm/lemus-ui/` (same licence). It embeds IBM Plex Mono (IBM Corp., SIL Open Font License 1.1, `lemus-wasm/upstream/third_party/fonts/OFL-ibmplexmono.txt`) and Nimbus Sans Narrow (URW++ base 35 fonts, AGPL-3.0 with the PostScript and PDF embedding exception, `lemus-wasm/upstream/machines/ms20/fonts/LICENSE-urw-base35.txt`).
+- **BBE 362, ProCo RAT and Alesis 3630 panels:** the project's own JUCE panels, compiled to WASM by `juce-wasm/lemus-ui/` (same licence). They embed IBM Plex Mono (as above), Nimbus Sans Regular (BBE 362), Nimbus Sans Bold (RAT) and Nimbus Sans Narrow Bold (Alesis 3630), all three of the URW++ base 35 fonts like the MS-20's, (AGPL-3.0 with the PostScript and PDF embedding exception, `lemus-wasm/upstream/machines/ms20/fonts/LICENSE-urw-base35.txt` and `COPYING-urw-base35.txt`), and Michroma Regular (Alesis 3630; Copyright 2011 The Michroma Project Authors, SIL Open Font License 1.1, `lemus-wasm/upstream/machines/a3630/fonts/OFL-michroma.txt`).
 
 ### Pink Trombone
 - **Author:** Neil Thapen

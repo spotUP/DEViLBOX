@@ -2,13 +2,14 @@
  * useTingRepeat.ts - Note Repeat of Up Rough Ting, both views: a held pad is let go and pressed again at the Timing.
  * Every repeat goes through the same call as a pad press, so the sound and the pattern recording are those of a press.
  * The song plays: the repeats fall on the grid of the song clock (songClock.ts). The song is stopped: they run at the
- * song tempo from the press. It stops on release (the pad sends one on pointer up, cancel and lost focus), when the
+ * song tempo from the press. A repeat is as loud as the pad is pressed then, when the pointer or the keyboard gives a pressure. It stops on release (the pad sends one on pointer up, cancel and lost focus), when the
  * window loses focus, when Note Repeat goes off and when the view closes.
  */
 import { useEffect, useRef } from 'react';
 import { onSongRow } from '@/engine/songClock';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { tingPointerPressure } from './useTingPunch';
 
 /** Repeats in a quarter note, by the Timing choice: Quarter, Eighth, Eighth Triplet, Sixteenth, Sixteenth Triplet, Thirty-second. */
 export const TING_REPEAT_PER_QUARTER: readonly number[] = [1, 2, 3, 4, 6, 8];
@@ -30,10 +31,15 @@ export function tingRepeatWait(timing: number, bpm: number, beat: number | null)
 
 const clock = (): number => performance.now();
 
-export function useTingRepeat(play: (pad: number, down: boolean) => void, on: boolean, timing: number): (pad: number, down: boolean) => void {
+/** A pad goes down or up. `pressure` comes with a repeat only: 1 to 255 of the pointer, 0 when it gives none. */
+export type TingPlayPad = (pad: number, down: boolean, pressure?: number) => void;
+
+export function useTingRepeat(play: TingPlayPad, on: boolean, timing: number): (pad: number, down: boolean) => void {
   const now = useRef({ play, on, timing });
   useEffect(() => { now.current = { play, on, timing }; });
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  /** shortcut: one pressure for all pads held at once, that of the pointer that moved last; keep one per pointer when a multi-touch pressure screen is used */
+  const pressed = useRef(0);
   /** the last row of the song: its beat, its real tempo and when it sounds, in milliseconds of performance.now() */
   const song = useRef<{ at: number; beat: number; bpm: number } | null>(null);
 
@@ -43,7 +49,7 @@ export function useTingRepeat(play: (pad: number, down: boolean) => void, on: bo
     const beat = row ? row.beat + (clock() - row.at) * bpm / 60000 : null;
     timers.current.set(pad, setTimeout(() => {
       now.current.play(pad, false);
-      now.current.play(pad, true);
+      now.current.play(pad, true, pressed.current);
       wait(pad);
     }, tingRepeatWait(now.current.timing, bpm, beat)));
   };
@@ -59,7 +65,16 @@ export function useTingRepeat(play: (pad: number, down: boolean) => void, on: bo
     });
     // a pad let go outside the window never tells us
     window.addEventListener('blur', end);
-    return () => { off(); window.removeEventListener('blur', end); end(); };
+    const press = (e: PointerEvent): void => { pressed.current = tingPointerPressure(e) ?? 0; };
+    window.addEventListener('pointerdown', press);
+    window.addEventListener('pointermove', press);
+    return () => {
+      off();
+      window.removeEventListener('blur', end);
+      window.removeEventListener('pointerdown', press);
+      window.removeEventListener('pointermove', press);
+      end();
+    };
   }, []);
 
   return (pad, down) => {

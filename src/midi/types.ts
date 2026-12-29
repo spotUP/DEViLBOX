@@ -254,6 +254,12 @@ export type MappableParameter =
   | 'fc.vibSpeed'
   | 'fc.vibDepth'
   | 'fc.vibDelay'
+  | 'fc.atkLength'
+  | 'fc.atkVolume'
+  | 'fc.decLength'
+  | 'fc.decVolume'
+  | 'fc.sustVolume'
+  | 'fc.relLength'
   // Rob Hubbard
   | 'robhubbard.divider'
   | 'robhubbard.portaSpeed'

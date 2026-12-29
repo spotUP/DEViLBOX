@@ -31,6 +31,7 @@ describe('standalone key is heard', () => {
     g.AudioWorkletProcessor = Base;
     g.registerProcessor = (n: string, c: unknown) => { registered.set(n, c); };
     g.currentTime = 0;
+    g.currentFrame = 0;
     // Page order: the profiler loads right after the context exists, the scheduler with the first engine.
     // eslint-disable-next-line no-new-func
     new Function(readFileSync('public/worklets/worklet-profiler.js', 'utf8'))();

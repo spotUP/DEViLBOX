@@ -11,6 +11,7 @@
  */
 
 import * as Tone from 'tone';
+import { startMainOutput } from '../audio/mainOutputDevice';
 import { PLAYER_FADE_S, afterPendingMix, contextNow, stopPlayerNow } from './stopPlayerNow';
 import { decodeAudio, type DecodeResult } from '../../lib/audio/UnifiedAudioDecoder';
 
@@ -215,8 +216,8 @@ export class DeckAudioPlayer {
     }
     
     // Ensure AudioContext is running (essential for audio output)
-    if (Tone.getContext().state !== 'running') {
-      await Tone.start();
+    if (Tone.getContext().state !== 'running' && !await startMainOutput()) {
+      throw new Error('The sound output did not start'); // callers put the deck back to stopped
     }
 
     // Tiny fade-in (10ms) to prevent DC offset clicks/ticks

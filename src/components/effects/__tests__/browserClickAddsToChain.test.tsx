@@ -7,13 +7,14 @@
  */
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, fireEvent, cleanup, screen } from '@testing-library/react';
-import { MasterEffectsModal } from '../MasterEffectsModal';
+import { EffectsEditor } from '../EffectsEditor';
 import { useAudioStore } from '@stores/useAudioStore';
 
 afterEach(cleanup);
 beforeEach(() => useAudioStore.getState().setMasterEffects([]));
 
 function clickBrowserEffect(label: string): void {
+  // Desktop: the browser is a permanent column at the right (2026-12-29); no "Add effect" press comes first.
   // Each browser row carries its own Add button (0b8bbf312); the row itself is not clickable.
   const buttons = screen.getAllByTitle(`Add ${label}`);
   fireEvent.click(buttons[buttons.length - 1]);
@@ -21,7 +22,7 @@ function clickBrowserEffect(label: string): void {
 
 describe('Master FX browser', () => {
   it('each click adds the effect to the chain, with no confirm step', () => {
-    render(<MasterEffectsModal isOpen onClose={() => {}} />);
+    render(<EffectsEditor isOpen onClose={() => {}} />);
     clickBrowserEffect('Compressor');
     clickBrowserEffect('Reverb');
     const types = useAudioStore.getState().masterEffects.map((fx) => fx.type);

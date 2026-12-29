@@ -10,6 +10,7 @@ import type { SynthType } from '@typedefs/instrument';
 import type { NKSParameter } from './types';
 import { NKSParameterType, NKSSection } from './types';
 import { MINITONE303_PARAMS, MINITONE303_WAVES } from '@/engine/minitone303/miniTone303Params';
+import { HYBRID_PARAMS, type HybridGroup, type HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
 import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES } from '@/engine/upRoughTing/upRoughTingParams';
@@ -629,8 +630,8 @@ export const VOLUME_ONLY_TYPES = [
   'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'MajorTomSynth', 'AProSysSynth', 'JxsSynth',
   // Whole-song replayers.
   'V2MSynth', 'UADEEditableSynth', 'MaxTraxSynth', 'AyletSynth', 'PiyoPiyoSynth', 'PsgplaySynth', 'GmeSynth', 'S98Synth', 'TFMSynth',
-  'StoneTrackerSynth', 'AmigaHybridSynth', 'NuadeSynth', 'EaglePlayerSynth', 'MusicMakerSynth', 'QsfSynth', 'GsfSynth', 'FmplayerSynth', 'SawteethSynth', 'EupminiSynth', 'RobHubbardSTSynth',
-  'FutureComposerWasmSynth', 'QuadraComposerWasmSynth', 'ArtOfNoiseSynth', 'MusicAssemblerSynth', 'BenDaglishSynth',
+  'StoneTrackerSynth', 'NuadeSynth', 'EaglePlayerSynth', 'MusicMakerSynth', 'QsfSynth', 'GsfSynth', 'FmplayerSynth', 'SawteethSynth', 'EupminiSynth', 'RobHubbardSTSynth',
+  'QuadraComposerWasmSynth', 'ArtOfNoiseSynth', 'MusicAssemblerSynth', 'BenDaglishSynth',
   'SoundControlWasmSynth', 'ActionamicsWasmSynth', 'JxsWasmSynth', 'BeRoTrackerWasmSynth', 'AxsWasmSynth', 'BuzWasmSynth',
   'KdmWasmSynth', 'PieceWasmSynth', 'T0astWasmSynth', 'Voices8WasmSynth', 'MonotoneWasmSynth', 'ActivisionProWasmSynth',
   'FaceTheMusicWasmSynth', 'SonixSynth', 'IxalanceSynth', 'CpsycleSynth', 'ProTrekkrSynth', 'PumaTrackerSynth', 'HippelSynth',
@@ -651,7 +652,32 @@ export const NO_KNOB_PAGE: Partial<Record<SynthType, string>> = {
 
 const VFX_PAGE = page('mamevfx', VFX_ROWS);
 
+const HYBRID_SECTIONS: Record<HybridGroup, NKSSection> = {
+  voice: OUTPUT, sample: SYNTHESIS, oscillator1: SYNTHESIS, oscillator2: SYNTHESIS, unison: SYNTHESIS, phaseModulation: SYNTHESIS, wavetable: SYNTHESIS,
+  pitch: SYNTHESIS, acid: FILTER, filter: FILTER, vowel: FILTER, amplitude: ENVELOPE, filterEnvelope: ENVELOPE, lfo: LFO, drive: EFFECTS, sends: EFFECTS,
+};
+const groupWords = (group: HybridGroup): string => group.replace(/[A-Z0-9]/g, ' $&').replace(/^./, (c) => c.toUpperCase());
+
+/** The knobs of one kind of Amiga Hybrid patch: its parameters with a lane. A switch is a bit of a byte, has no lane and is left out. */
+const hybridPage = (kind: HybridKind): NKSParameter[] => {
+  const defs = HYBRID_PARAMS[kind].filter((def) => def.bit === undefined);
+  return page('amigaHybrid', defs.map(({ key, label, group, def, min, max, options }) => ({
+    // The panel shows Attack under two titles; a controller has no titles.
+    key, name: defs.some((d) => d.key !== key && d.label === label) ? `${label} (${groupWords(group)})` : label,
+    section: HYBRID_SECTIONS[group], def, min, max, whole: true, choices: options,
+  })));
+};
+
+/** The page name of each kind of Amiga Hybrid patch, for knobPageOf; a frozen patch has the subtractive knobs. */
+export const HYBRID_PAGE_NAMES: Readonly<Record<HybridKind, string>> = {
+  0: 'Amiga Hybrid Sample', 1: 'Amiga Hybrid Subtractive', 2: 'Amiga Hybrid Acid', 3: 'Amiga Hybrid Subtractive',
+};
+export const HYBRID_PAGES: Readonly<Record<string, NKSParameter[]>> = {
+  [HYBRID_PAGE_NAMES[0]]: hybridPage(0), [HYBRID_PAGE_NAMES[1]]: hybridPage(1), [HYBRID_PAGE_NAMES[2]]: hybridPage(2),
+};
+
 export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
+  AmigaHybridSynth: HYBRID_PAGES[HYBRID_PAGE_NAMES[1]], // an instrument has the page of its kind: knobPageOf
   ...Object.fromEntries(VOLUME_ONLY_TYPES.map((t) => [t, VOLUME_NKS_PARAMETERS])),
   MiniTone303: page('miniTone303', MINITONE303_ROWS),
   Atek303: page('atek303', ATEK303_ROWS),

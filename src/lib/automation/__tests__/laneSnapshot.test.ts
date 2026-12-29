@@ -76,7 +76,7 @@ describe('lanes worker message', () => {
       const ch = songOf([closed], channelLanes)!;
       expect(ch.chosen).toBeNull();
       expect(ch.others.map((l) => [l.parameter, l.color])).toEqual([['mixer.filterPosition', laneColor('mixer.filterPosition')]]);
-      expect(ch.others[0].samples).toEqual(new Float32Array(64).fill(0.85));
+      expect(ch.others[0].bars).toEqual(new Float32Array(16).fill(0.85));
     }
     expect(channelLaneInfo([closed], none, 'p0', -1, 16).chosen).toBeNull();
   });
@@ -124,11 +124,10 @@ describe('lanes worker message', () => {
     expect(song.chosen?.parameter).toBe('tb303.decay');
   });
 
-  it('reuses the samples and bars of an unchanged curve', () => {
+  it('reuses the bars of an unchanged curve', () => {
     const c = curve('p0', 0, 'tb303.cutoff', [[0, 0.1], [15, 0.9]]);
     const a = buildLanesSnapshot(patterns, [c], none)!.p0[0]!.stripes![0]!;
     const b = buildLanesSnapshot(patterns, [c], none)!.p0[0]!.stripes![0]!;
-    expect(b.samples).toBe(a.samples);
     expect(b.bars).toBe(a.bars);
   });
 });
@@ -144,8 +143,8 @@ describe('part 2: editing, pointer, song lane', () => {
     const lane = songOf([curve('p0', -1, 'tb303.decay', [[0, 0.43], [15, 0.43]])], none, { channelIndex: -1, parameter: 'tb303.decay' })!;
     expect(lane.dimText).toBe(true);
     expect(lane.chosen!.color).toBe(laneColor('tb303.decay'));
-    expect(lane.chosen!.samples.length).toBeGreaterThan(16);
-    expect(new Set(Array.from(lane.chosen!.samples, (v) => Math.round(v * 1000)))).toEqual(new Set([430]));
+    expect(lane.chosen!.bars).toHaveLength(16);
+    expect(new Set(Array.from(lane.chosen!.bars!, (v) => Math.round(v * 1000)))).toEqual(new Set([430]));
   });
 
   it('marks the lane under the pointer', () => {

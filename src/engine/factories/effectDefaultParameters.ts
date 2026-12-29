@@ -70,7 +70,7 @@ switch (type) {
   case 'MoogFilter':
     return { cutoff: 1000, resonance: 10, drive: 1.0, model: 0, filterMode: 0 };
   case 'MVerb':
-    return { damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 0.4, earlyMix: 0.5 };
+    return { damping: 0.5, density: 0.5, bandwidth: 0.5, decay: 0.7, predelay: 0.0, size: 0.8, gain: 1.0, mix: 1, earlyMix: 0.5 };
   case 'MadProfessorPlate':
     return { decay: 0.85, damping: 0.75, density: 0.80, predelay: 0.18, size: 0.70, hpfHz: 200, lpfHz: 5000 };
   case 'DattorroPlate':
@@ -78,7 +78,7 @@ switch (type) {
   case 'Leslie':
     return { speed: 0.0, hornRate: 6.8, drumRate: 5.9, hornDepth: 0.7, drumDepth: 0.5, doppler: 0.5, width: 0.8, acceleration: 0.5 };
   case 'SpringReverb':
-    return { decay: 0.6, damping: 0.4, tension: 0.5, mix: 0.35, drip: 0.5, diffusion: 0.7 };
+    return { decay: 0.6, damping: 0.4, tension: 0.5, mix: 1, drip: 0.5, diffusion: 0.7 };
   case 'VinylNoise':
     return { hiss: 50, dust: 58, age: 45, speed: 5.5,
              riaa: 52, stylusResonance: 50, wornStylus: 28,

@@ -69,6 +69,10 @@ const automated = (events, at) => {
 };
 const wave = (t, rate, phase = 0) => 5 + 5 * Math.sin(t * rate + phase);
 const programs = JSON.parse(readFileSync(join(root, 'lemus-wasm/tools/test-programs.json'), 'utf8'));
+const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
+const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
+const ms20Everything = { vco1_wave: 2, vco1_pw: 4, vco2_wave: 3, vco2_level: 7, vco2_pitch: 3, portamento: 4, fm_mg: 3, fm_eg1: 2, eg1_attack: 4,
+  hpf_cutoff: 3, hpf_peak: 6, hpf_mg: 5, lpf_peak: 8, lpf_eg2: 5, mg_freq: 7 };
 
 // machine: { workload: [rate, settings, events, input signal (seconds, channel) if the bench plugs one in, side chain signal] }
 const machines = {
@@ -134,6 +138,19 @@ const machines = {
     'the other units': [48000, {}, [1, 2, 3, 4].flatMap((u) => [`set unit ${u}`, ...line(acidLine, 125, 2)])],
     'hammer, tie, bend': [48000, { resonance: 8 }, ['step 36 90 0', 'render 60', 'step 48 90 2', 'render 60', 'step 48 127 1', 'render 60', 'off 48', 'render 60', 'bend -5', 'render 60', 'off 48', 'render 200']],
     'test program': [48000, {}, [`rom 0 ${programs.tb303}`, 'song 130 1', 'render 400', 'step 48 127 0', 'render 60', 'off 48', 'render 200', 'set sync 1', 'render 700', 'set volume 0', 'render 200', 'set volume 7', 'render 500']],
+  },
+  ms20: {
+    idle: [48000, {}, ['render 1500']],
+    note: [48000, {}, ['on 60', 'render 750', 'off 60', 'render 375']],
+    bass: [48000, ms20Bass, melody([12, 12, 24, 19, 15, 12, 22, 17], 75)],
+    scream: [48000, ms20Scream, melody([7, 12, 0], 300)],
+    everything: [44100, ms20Everything, melody([0, 7, 12, 24, 19, 31, 36, 12, 5], 138)],
+    'self-oscillation': [48000, { vco1_level: 0, lpf_cutoff: 5, lpf_peak: 10 }, ['on 60', 'render 1125']],
+    'scream, Rev 2': [48000, { ...ms20Scream, filter_rev: 1 }, melody([7, 12, 0], 300)],
+    'everything, Rev 2': [44100, { ...ms20Everything, filter_rev: 1 }, melody([0, 7, 12, 24, 19, 31, 36, 12, 5], 138)],
+    'low pass at the top': [48000, { lpf_cutoff: 10, lpf_peak: 10 }, ['on 60', 'render 750']],
+    'both filters at the top': [48000, { lpf_cutoff: 10, lpf_peak: 10, hpf_cutoff: 10, hpf_peak: 10 }, ['on 60', 'render 750']],
+    'cables, signal processor': [48000, { in_esp: 20, esp_level: 8, in_trig: 17, in_sh: 7, in_sh_clock: 2, in_total_ext: 9, fm_mg: 3, in_vco_cv: 15 }, ['render 1125'], guitar(1)],
   },
 };
 

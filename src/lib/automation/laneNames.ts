@@ -6,6 +6,8 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { effectDisplayName } from '@constants/unifiedEffects';
 import { findInstrumentFx, instrumentFxDefsOfType, parseInstrumentFxParam } from '@engine/automation/InstrumentFxAutomationParams';
 import { laneSteps } from './laneSteps';
+import { HYBRID_PARAMS } from '@/engine/amigahybrid/amigaHybridParams';
+import { HYBRID_LANE } from './hybridKnobLane';
 
 /** Dub lanes whose id says nothing to a reader; other dub.<moveId> lanes split the id. */
 const DUB_LANE_NAMES: Record<string, string> = { channelSend: 'Send', shapeSlot: 'Shape' };
@@ -31,6 +33,12 @@ export function laneLabel(parameter: string): string {
   if (parameter.startsWith('knob.')) {
     const path = parameter.split('.').slice(1);
     return (path.length > 1 ? path.slice(1) : path).map(words).join(' ');
+  }
+  // A knob of an Amiga Hybrid patch has the name its patch table gives it; the track shows the engine already.
+  if (parameter.startsWith(HYBRID_LANE)) {
+    const key = parameter.slice(HYBRID_LANE.length);
+    for (const defs of Object.values(HYBRID_PARAMS)) { const def = defs.find((d) => d.key === key && d.bit === undefined); if (def) return def.label; }
+    return words(key);
   }
   if (parameter.startsWith('performance.')) return words(parameter.slice('performance.'.length));
   const parts = parameter.split('.');

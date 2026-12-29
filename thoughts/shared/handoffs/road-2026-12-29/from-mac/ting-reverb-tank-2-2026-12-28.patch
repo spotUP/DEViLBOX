@@ -1,0 +1,328 @@
+--- a/up-rough-ting/amiga/tg_tank.s
++++ b/up-rough-ting/amiga/tg_tank.s
+@@ -9,6 +9,7 @@
+         xdef    tg_tank
+         xdef    tg_tank_tone
+         xdef    tg_tank_rate
++        xdef    tg_reverb
+ 
+ ; places from `count` on in ur_voice_row; ur_voice.c refuses to compile when they move
+ T_ALIKE equ     4
+@@ -36,6 +37,9 @@
+         else
+ SPREAD  equ     17367>>4                ; the numbers of mulq() have 4 bits less
+         endc
++        ifnd    RMUTANT                 ; 4: the loop of tg_reverb, 5: SMALL, 6: the spring (for the check of the check)
++RMUTANT equ     0
++        endc
+ SMEAR   equ     19661>>4
+ DEEP    equ     8
+ 
+@@ -97,12 +101,22 @@
+ .l\@
+         endm
+ 
+-; small() of ur_voice.c
++; small() of ur_voice.c, the low word of \1 only: with 2.0 added first every value in range gives 0 .. 65535, so one
++; compare finds both ends; what lies outside becomes 0 or 65535, and 32768 comes off again as a word. \1 below 2^30.
+ SMALL   macro
+-        CLAMP   \1,$2000000-1024,-$2000000
+-        add.l   #512,\1
++        ifeq    RMUTANT-5
++        add.l   #$2000201,\1
++        else
++        add.l   #$2000200,\1
++        endc
+         asr.l   #8,\1
+         asr.l   #2,\1
++        cmp.l   #65535,\1
++        bls.s   .s\@
++        tst.l   \1
++        spl     \1
++        ext.w   \1
++.s\@    add.w   #$8000,\1
+         endm
+ 
+ ; an all-pass, first half: d0 = what goes in, d2 = what its line gives times SMEAR, \2 = place in the line \1.
+@@ -110,6 +124,10 @@
+ PASS    macro
+         add.l   d2,d0
+         CLAMP   d0,ROOM,-ROOM
++        PUT     \1,\2
++        endm
++; the line \1 takes d0 at its place \2
++PUT     macro
+         move.l  d0,(\2)+
+         cmp.l   \1+L_END(a4),\2
+         bne.s   .k\@
+@@ -319,34 +337,35 @@
+         TONE    16,0,1
+         TONE    32,168,0
+         move.l  d0,52(sp)
+-        bra.s   tank
++        bra.s   sprung                  ; d0, d6, d7 and a5 are what the tank begins with
+ 
+ ; ---- void tg_tank(int *t, int x, int spring, int move) ----
+ ; t: `count` of the row; move: where the moving line is read, samples x 32768
+ tg_tank:
+         movem.l d2-d7/a2-a6,-(sp)       ; 44 bytes: t 48, x 52, spring 56, move 60
+-tank:   move.l  48(sp),a4
+-        moveq   #9,d7
++tank:   moveq   #9,d7
+         moveq   #15,d6
+         move.w  #256,a5
+-        move.l  #SPREAD,d5
+         move.l  52(sp),d0               ; s
++sprung: move.l  48(sp),a4
++        move.l  #SPREAD,d5
+         lea     T_SPRING(a4),a0
+         move.l  (a0),d1                 ; was
+-        rept    12                      ; two stages; what goes into one came out of the one before
+-        move.l  4(a0),d2
+-        move.l  d0,d3
+-        sub.l   d2,d3
+-        MULQ    d3,d5
+-        add.l   d1,d3
+-        move.l  8(a0),d1
+-        move.l  d0,(a0)
+-        move.l  d3,4(a0)
+-        addq.l  #8,a0
+-        move.l  d3,d0
++        rept    12                      ; two stages; what goes into one came out of the one before: each is
++        move.l  d0,(a0)+                ; written as the place moves on, and worked on where it lies (18 for 23)
++        move.l  (a0),d2
++        sub.l   d2,d0
++        MULQ    d0,d5
++        add.l   d1,d0
++        move.l  d0,(a0)+
++        move.l  (a0),d1
+         sub.l   d1,d0
+         MULQ    d0,d5
++        ifeq    RMUTANT-6
++        add.l   d1,d0
++        else
+         add.l   d2,d0
++        endc
+         endr
+         move.l  d0,(a0)
+         sub.l   52(sp),d0
+@@ -363,7 +382,8 @@
+         add.l   52(sp),d0
+         CLAMP   d0,$4000000,-$4000000
+         asr.l   #3,d0
+-        PASS    T_DIFF,a0
++        add.l   d2,d0                   ; no hold: 1/16 of ROOM and .6 of what a line holds stay inside ROOM
++        PUT     T_DIFF,a0
+         move.l  T_DIFF+12+L_AT(a4),a1
+         move.l  (a1),d2
+         move.l  d2,a2
+@@ -450,3 +470,86 @@
+         UP      48,T_AHEAD+4
+ .out    movem.l (sp)+,d2-d7/a2-a6
+         rts
++
++; ---- void tg_reverb(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold,
++;        int *l, int *r, int *wet_l, int *wet_r, int n, short *mem, short **at, const short *sine, ur_u32 *phase, ur_u32 turn) ----
++; The loop of reverb() of ur_voice.c over n samples of the sound when tg_tank_rate does the tank (fold made, the tank at
++; half the rate): l + r made small into the ring `mem` kept twice (at: the place in it), for every second sample the place
++; of the moving line from the sine and tg_tank_rate, and the wet sound from `ahead`. The first seven lie as tg_tank_rate
++; takes them; z and move are filled in here. t[0] = count, 0 or 1. wet_l, wet_r may be l, r.
++tg_reverb:
++        movem.l d2-d7/a2-a6,-(sp)
++        rept    7
++        move.l  72(sp),-(sp)            ; the seven again, for the calls: t 0, z 4, move 12
++        endr                            ; l 104, r 108, wet 112 116, n 120, mem 124, at 128, sine 132, phase 136, turn 140
++        move.l  120(sp),d7
++        ble     .none
++        move.l  104(sp),a2
++        move.l  108(sp),a3
++        move.l  112(sp),a4
++        move.l  116(sp),a5
++        move.l  128(sp),a0
++        move.l  (a0),a6
++        move.l  124(sp),d5
++        move.l  136(sp),a0
++        move.l  (a0),d4
++        move.l  (sp),a0
++        move.l  (a0),d6
++.next   cmp.l   d5,a6
++        bne.s   .room
++        lea     48(a6),a6
++.room   move.l  (a2)+,d0
++        add.l   (a3)+,d0
++        SMALL   d0
++        move.w  d0,-(a6)
++        move.w  d0,48(a6)
++        bchg    #0,d6
++        beq.s   .between                ; count was 0: no sample of the tank yet
++        move.l  a6,4(sp)
++        move.l  d4,d0                   ; sine() of ur_voice.c
++        moveq   #22,d1
++        lsr.l   d1,d0
++        move.l  132(sp),a1
++        lea     (a1,d0.l*2),a1
++        move.w  (a1)+,d0
++        ext.l   d0
++        move.w  (a1),d1
++        ext.l   d1
++        sub.l   d0,d1
++        move.l  d4,d2
++        lsr.l   #7,d2
++        and.l   #32767,d2
++        muls.l  d2,d1
++        moveq   #15,d2
++        asr.l   d2,d1
++        add.l   d1,d0
++        add.l   #32768,d0
++        ifeq    RMUTANT-4
++        asl.l   #1,d0
++        else
++        asl.l   #2,d0                   ; DEEP / 2
++        endc
++        move.l  d0,12(sp)
++        bsr     tg_tank_rate
++        add.l   140(sp),d4
++        move.l  (sp),a0
++        move.l  T_AHEAD(a0),(a4)+
++        move.l  T_AHEAD+4(a0),(a5)+
++        subq.l  #1,d7
++        bne     .next
++        bra.s   .done
++.between
++        move.l  (sp),a0
++        move.l  T_AHEAD+8(a0),(a4)+
++        move.l  T_AHEAD+12(a0),(a5)+
++        subq.l  #1,d7
++        bne     .next
++.done   move.l  (sp),a0
++        move.l  d6,(a0)
++        move.l  136(sp),a0
++        move.l  d4,(a0)
++        move.l  128(sp),a0
++        move.l  a6,(a0)
++.none   lea     28(sp),sp
++        movem.l (sp)+,d2-d7/a2-a6
++        rts
+--- a/up-rough-ting/core/ur_voice.c
++++ b/up-rough-ting/core/ur_voice.c
+@@ -148,6 +148,9 @@
+   r->v = r->goal;
+   r->goal = gain * 256;
+   if (fresh) r->v = r->goal;
++#ifdef UR_FX_ASM /* a ramp that stands: no divide on the 68060, the same 0 */
++  if (r->goal == r->v) { r->step = 0; return; }
++#endif
+   r->step = (r->goal - r->v) / n;
+ }
+ static int next(ur_ramp *r) { r->v += r->step; return r->v >> 8; }
+@@ -621,6 +624,10 @@
+ /* All of a sample of the tank at half the rate of the sound, the kit's case: the low pass down to the tank over z[0..23], the
+  * rumble by its shift, the two tone filters, the tank, and the low pass back up into `ahead`. fold: what fold_taps() made. */
+ void tg_tank_rate(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold);
++/* The loop of reverb() over a block with tg_tank_rate in it: the sound into the ring, the sine for the moving line, the wet
++ * sound out of `ahead`. z, move: 0. t[0] is the count, and *at and *phase move on. */
++void tg_reverb(int *t, const short *z, int spring, int move, ur_filter *f, const ur_tuning *low, const int *fold,
++  int *l, int *r, int *wet_l, int *wet_r, int n, short *mem, short **at, const short *sine, ur_u32 *phase, ur_u32 turn);
+ typedef char tone_places[sizeof(ur_tuning) == 84 && __builtin_offsetof(ur_tuning, now) == 36 && sizeof(ur_filter) == 16
+   && __builtin_offsetof(ur_voice_row, high) - __builtin_offsetof(ur_voice_row, low) == 84
+   && __builtin_offsetof(ur_voice_row, tone) - __builtin_offsetof(ur_voice_row, low) == 168 ? 1 : -1];
+@@ -690,7 +697,7 @@
+  * differs, or a sum could pass 2^30 (twice it is formed), and the C runs. fold: 12 taps, 6 sums and differences of the even
+  * taps, then for the way down and the way up: where the sample of the odd pair lies (bytes from the end of the first half
+  * read), and the difference.
+- * shortcut: made again in each block of 32 samples (about 5 cycles a sample); into ur_voice at init when its layout is free. */
++ * shortcut: reverb() keeps one set for the last rate it saw, outside ur_voice; into ur_voice at init when its layout is free. */
+ static int fold_taps(const short *t, int *fold) {
+   int i, size = 0;
+   fold[24] = fold[25] = fold[26] = fold[27] = 0;
+@@ -713,7 +720,8 @@
+   int i, k, side, whole, rumble, room[2][UR_VOICE_BLOCK], *wet[2], count = e->count;
+   short *mem = e->mem, *at = mem + e->at;
+ #ifdef UR_FX_ASM
+-  int stands, fold[28], folded;
++  static int fold[28], fold_rate, fold_good; /* the taps come from the rate alone: made once for a rate */
++  int stands, folded;
+ #endif
+   if (e->fresh || e->block != now[RE_TIME]) { tank_time(v, e); e->block = now[RE_TIME]; }
+   /* The three tone filters work on the one sound that goes into the tank, at its rate, not on left and right behind it. */
+@@ -724,12 +732,20 @@
+   if (rumble) settle(e->f, &e->high);
+ #ifdef UR_FX_ASM
+   stands = TONE_STANDS(e->low) && TONE_STANDS(e->tone); /* a filter that stands does so for the block */
+-  folded = stands && rumble && down == 2 && fold_taps(v->taps, fold);
++  if (fold_rate != v->rate) { fold_good = fold_taps(v->taps, fold); fold_rate = v->rate; }
++  folded = stands && rumble && down == 2 && fold_good;
+ #endif
+   ramp(e->ramp, part(now[RE_DRY]), n, e->fresh);
+   ramp(e->ramp + 1, part(now[RE_WET]), n, e->fresh);
+   whole = still(e->ramp, 0) && still(e->ramp + 1, 32768);
+   wet[0] = whole ? l : room[0]; wet[1] = whole ? r : room[1];
++#ifdef UR_FX_ASM
++  if (folded) { /* the loop below with the kit's tank in it */
++    short *place = at;
++    tg_reverb(&e->count, 0, spring, 0, e->f, &e->low, fold, l, r, wet[0], wet[1], n, mem, &place, v->sine, &e->phase, v->turn);
++    at = place; count = e->count;
++  } else
++#endif
+   for (i = 0; i < n; i++) {
+     if (at == mem) at += taps; /* a ring kept twice, as push() does */
+     at--;
+@@ -738,14 +754,6 @@
+       const short *z = at, *t = v->taps, *end = t + taps;
+       int sum = 0;
+       count = 0;
+-#ifdef UR_FX_ASM
+-      if (folded) {
+-        tg_tank_rate(&e->count, at, spring, TANK_MOVE(v, e), e->f, &e->low, fold);
+-        e->phase += v->turn;
+-        wet[0][i] = e->ahead[0][0]; wet[1][i] = e->ahead[0][1];
+-        continue;
+-      }
+-#endif
+       for (; t != end; z += 12, t += 12) sum += weigh(z, t);
+       sum >>= 5;
+       /* the rumble, at 0 as the kit holds it: by a shift */
+@@ -974,9 +982,19 @@
+   v->gain.goal = 32768 * 256; /* the attack of the sample stays whole */
+ }
+ 
++#ifdef UR_FX_ASM /* the 64 bit divide of per_sample() once for a speed and a rate, not in every block: the same number */
++static ur_u32 lfo_step(const ur_voice *v, int hz) {
++  static int of_hz = -1, of_rate;
++  static ur_u32 step;
++  if (hz != of_hz || v->rate != of_rate) { step = per_sample(v, hz); of_hz = hz; of_rate = v->rate; }
++  return step;
++}
++#else
++#define lfo_step per_sample
++#endif
+ /* The LFO, -32768 to 32768, and one block on. */
+ static int wobble(ur_voice *v, int speed, int start, int n) {
+-  const ur_u32 at = v->phase + (ur_u32)(((wide)start << 32) / UR_ONE), step = per_sample(v, limit(speed, 0, 200 * UR_ONE)) * (ur_u32)n;
++  const ur_u32 at = v->phase + (ur_u32)(((wide)start << 32) / UR_ONE), step = lfo_step(v, limit(speed, 0, 200 * UR_ONE)) * (ur_u32)n;
+   int y;
+   switch (v->shape) {
+     case UR_SHAPE_SQUARE: y = at < 0x80000000u ? 32768 : -32768; break;
+@@ -992,7 +1010,11 @@
+   int goal[UR_VOICE_ROWS][UR_VALUES], way[3], lfo[3], i, k;
+   const int slow = limit(v->rate / 7031, 1, 16); /* blocks in 4.5 ms: a value moves there softly, so nothing jumps */
+   const int left = v->shake_goal * 256 - v->shake, time = left > 0 ? 20 : 10; /* 50 ms up, 100 ms down */
++#ifdef UR_FX_ASM /* nothing left to go: no 64 bit divide on the 68060, the same 0 */
++  const int move = left ? (int)((wide)left * n * time / v->rate) : 0;
++#else
+   const int move = (int)((wide)left * n * time / v->rate);
++#endif
+   v->shake = move ? v->shake + move : v->shake_goal * 256;
+   way[UR_VOICE_HANDLE] = v->handle;
+   way[UR_VOICE_SHAKE] = v->shake / 256;
+--- a/tools/up-rough-ting-fx-check.py
++++ b/tools/up-rough-ting-fx-check.py
+@@ -19,6 +19,8 @@
+ for ramps that stand.
+ The row Distortion low pass is the one low pass ur_fx.c runs behind the bend, its knob in the middle for the cost. --mutant 4, 5,
+ 6: only the way into ur_voice_render (tg_in), the way out (tg_out) or the gain loop (tg_scaled) of tg_fx.s is wrong.
++--tank --mutant 7, 8, 9: only the loop of the Reverb around the tank (tg_reverb), the making small of a sample (SMALL) or the
++spring (its 24 stages as they are written now) of tg_tank.s is wrong.
+ """
+ import argparse, math, os, struct, subprocess, sys
+ 

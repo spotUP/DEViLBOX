@@ -58,7 +58,7 @@ export class SpringReverbEffect extends Tone.ToneAudioNode {
       decay: options.decay ?? 0.6,
       damping: options.damping ?? 0.4,
       tension: options.tension ?? 0.5,
-      mix: options.mix ?? 0.35,
+      mix: options.mix ?? 1,
       drip: options.drip ?? 0.5,
       diffusion: options.diffusion ?? 0.7,
       wet: options.wet ?? 1.0,

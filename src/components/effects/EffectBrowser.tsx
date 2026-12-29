@@ -1,8 +1,9 @@
 /**
  * EffectBrowser - the one effect picker (group select + search + grouped list).
- * Used by every effect chain: the master FX modal shows it as a column,
- * every other chain (instrument panel, instrument FX modal, master FX panel)
- * opens it through EffectBrowserModal. Only the target callback differs.
+ * Used by every effect chain: the effects editor keeps it as a permanent
+ * right column on a desktop and shows it in place of the effect's editor on a
+ * tablet or phone while one is added; the small panels (instrument panel,
+ * master effects panel) open it through EffectBrowserModal. Only the target callback differs.
  */
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,9 +16,11 @@ import { CustomSelect } from '@components/common/CustomSelect';
 
 export interface EffectBrowserProps {
   onSelect: (effect: AvailableEffect) => void;
+  /** Why nothing can be added now (a full chain). Shown under the search; every Add is off. */
+  blocked?: string;
 }
 
-export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
+export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect, blocked }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
 
@@ -37,8 +40,8 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
 
   return (
     <div className="flex flex-col min-h-0 h-full">
-      <div className={`p-4 border-b border-dark-border bg-dark-bgSecondary space-y-2 shrink-0`}>
-        <h3 className="text-sm font-bold text-text-primary">Effect Browser</h3>
+      <div className={`p-3 border-b border-dark-border bg-dark-bgSecondary space-y-2 shrink-0`}>
+        <h3 className="text-[11px] font-medium text-text-primary">Effect browser</h3>
         <CustomSelect
           value={selectedGroup}
           onChange={setSelectedGroup}
@@ -64,6 +67,7 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
             </Button>
           )}
         </div>
+        {blocked && <p className="text-[11px] text-accent-warning" role="status">{blocked}</p>}
       </div>
       <div className="flex-1 overflow-y-auto scrollbar-modern p-3">
         <div className="space-y-3">
@@ -72,18 +76,20 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
           )}
           {Object.entries(filteredEffectsByGroup).map(([group, groupEffects]) => (
             <div key={group}>
-              <h4 className="text-xs text-text-muted font-medium uppercase tracking-wide mb-1.5">{group}</h4>
-              <div className="space-y-1">
+              <h4 className="text-[11px] text-text-muted mb-1.5">{group}</h4>
+              {/* One column in a narrow dialog, several where the editor gives it the width */}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-1">
                 {groupEffects.map((effect) => (
                   <div
                     key={effect.label}
-                    className="w-full px-3 py-1.5 text-sm rounded-lg border border-dark-border bg-dark-bgSecondary
+                    className="w-full px-3 py-1.5 text-[11px] text-text-primary rounded border border-dark-border bg-dark-bgSecondary
                              flex items-center justify-between gap-2"
                   >
-                    <span className="truncate flex-1">{effect.label}</span>
+                    {/* the whole name, on two lines where one is too short (owner 2026-12-29) */}
+                    <span className="flex-1 min-w-0 break-words">{effect.label}</span>
                     {effect.category === 'neural' && <Cpu size={12} className="flex-shrink-0 opacity-60" />}
                     {effect.category === 'wam' && <Globe size={12} className="flex-shrink-0 opacity-60" />}
-                    <Button variant="primary" size="sm" onClick={() => onSelect(effect)} title={`Add ${effect.label}`}>
+                    <Button variant="primary" size="sm" disabled={!!blocked} onClick={() => onSelect(effect)} title={`Add ${effect.label}`}>
                       <Plus size={12} />
                       Add
                     </Button>

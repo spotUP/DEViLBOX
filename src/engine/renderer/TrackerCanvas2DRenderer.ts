@@ -49,7 +49,7 @@ import {
 import { nativeFlowOf } from '@/lib/tracker/flowRules';
 import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
 import { hasTd3FlagColumns, TD3_FLAG_KEYS, td3FlagBlockWidth } from '../td3Step';
-import { drawsLanes, laneCellRects, laneStripeReserve, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { drawsLanes, knobBarRects, knobBarsExtra, laneCellRects, laneStripeReserve, pastKnobBars, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
 
 const ROW_HEIGHT   = 24;
@@ -363,12 +363,15 @@ export class TrackerCanvas2DRenderer {
     /** The text of a fixed-column cell: centred in the text column of its row, as the header and the pointer count it. */
     const cellBox = (chan: ChannelSnapshot, ch: number, row: number) => {
       // The stripes of bars take the right edge; the text is centred in the rest.
-      const chW = (chanWidths[ch] ?? cw * 9) - laneStripeReserve(opts.lanes?.[pattern.id]?.[ch], chan);
+      const cellW = effectCellWidth(cw, chan.effectNotation);
+      const chW = (chanWidths[ch] ?? cw * 9) - laneStripeReserve(opts.lanes?.[pattern.id]?.[ch], chan, cellW);
       const column = textColumnOfRow(cw, vis, chan, row, layout.effectCols?.[ch] ?? chan.effectCols ?? 2, chW);
       const content = chan.collapsed ? cw * 3 + 4 : cellContentWidth(cw, vis, chan, column.effectCols);
       const left = (chanOffsets[ch] ?? 0) - scrollX + column.left;
       return { left, x: left + Math.max(2, Math.floor((column.width - content) / 2)), right: left + column.width,
-        effectCols: column.effectCols, ownEffectCols: column.ownEffectCols, mixOff: content - mixBlockWidth(cw, vis) };
+        effectCols: column.effectCols, ownEffectCols: column.ownEffectCols, mixOff: content - mixBlockWidth(cw, vis),
+        /** The knob column as bar columns: how far right everything after it is drawn (laneRects.ts knobBarsExtra). */
+        knobExtra: knobBarsExtra(opts.lanes?.[pattern.id]?.[ch], chan, cellW) };
     };
     /** The same for format columns. */
     const formatX = (columns: NonNullable<typeof ui.columns>, ch: number): number => (chanOffsets[ch] ?? 0) - scrollX
@@ -561,9 +564,15 @@ export class TrackerCanvas2DRenderer {
           const effW = effectCellWidth(cw, chan.effectNotation);
           let drawnEffects = 0;
           for (let k = 0; k < box.effectCols; k++) {
-            const effX = effBaseX + k * effW;
+            const effX = effBaseX + k * effW + (k > 0 ? box.knobExtra : 0);
             if (k > 0 && effX + effW > box.right) break; // phone columns can be narrower than their text
             drawnEffects++;
+            // Bar view of the knob column: a bar column per knob in place of the code; a code no bar shows keeps its text.
+            if (k === 0 && chLanes?.knobBars) {
+              const command = knobBarRects(chLanes, r, effX, placed.textY, effW, rowH, baseAlpha, laneSink);
+              ctx.globalAlpha = rowAlpha;
+              if (command || !chan.effectTexts?.[0]?.[r]) continue;
+            }
             const eff  = cell ? effectTypeAt(cell, k) : 0;
             const effp = cell ? effectValueAt(cell, k) : 0;
             const namedText = chan.effectNotation === 'named' ? chan.effectTexts?.[k]?.[r] ?? '' : null;
@@ -585,11 +594,11 @@ export class TrackerCanvas2DRenderer {
           if (cell && opts.layout.effectCols && (chan.effectNotation === 'named' ? hasHiddenText(chan.effectTexts, r, drawnEffects) : hasHiddenEffect(cell, drawnEffects, box.ownEffectCols))) {
             if (isPlayRow) ctx.fillStyle = playText;
             else tint(theme.textEffect, false);
-            ctx.fillRect(effBaseX + drawnEffects * effW, y - Math.floor(HIDDEN_EFFECT_MARK_PX / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX);
+            ctx.fillRect(effBaseX + drawnEffects * effW + box.knobExtra, y - Math.floor(HIDDEN_EFFECT_MARK_PX / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX);
           }
 
           // 303 flags, probability, ornament: behind the effect columns, each in its own block
-          let px = effBaseX + box.effectCols * effW;
+          let px = effBaseX + box.effectCols * effW + box.knobExtra;
           if (vis.flag1 || vis.flag2 || vis.flag3 || vis.flag4) {
             if (hasTd3FlagColumns(cell)) {
               TD3_FLAG_KEYS.forEach((key, i) => {
@@ -615,7 +624,7 @@ export class TrackerCanvas2DRenderer {
             else tint(theme.textMuted, !has);
             put(has ? HEX1[cell.ornament & 15] : '·', px, !has);
           }
-          const mixX = box.x + box.mixOff;
+          const mixX = box.x + box.mixOff + box.knobExtra;
           mixCols.forEach((c, i) => {
             const v = cell?.[c];
             if (isPlayRow) ctx.fillStyle = playText;
@@ -670,10 +679,11 @@ export class TrackerCanvas2DRenderer {
           mixColumns: mixCols,
         };
         const rect = computeCaretRect(caretInput);
-        caretX = box.x + rect.offX;
+        const knobColumnEnd = noteColGroupWidth(cw, caretInput.hasVolume, chan?.instrumentDigits) * caretInput.noteCols + effectCellWidth(cw, chan?.effectNotation);
+        caretX = box.x + pastKnobBars(rect.offX, knobColumnEnd, box.knobExtra);
         caretW = rect.width;
         const field = computeFieldRect(caretInput);
-        fieldX = box.x + field.offX;
+        fieldX = box.x + pastKnobBars(field.offX, knobColumnEnd, box.knobExtra);
         fieldW = field.width;
       }
       // Field outline: lights up the whole field the caret is in.

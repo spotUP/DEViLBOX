@@ -84,7 +84,7 @@ describe('Up Rough Ting kit', () => {
   it('leaves the sounds after the 48th in the list and says so', () => {
     const { config, open, notices } = loadTingPack(full(), 0, many(49));
     expect(soundsOf(config, 0, 48)).toEqual(upTo(48));
-    expect(notices).toEqual(['1 sound of the pack found no pad, all 48 are in use: s48. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad.']);
+    expect(notices).toEqual(['1 sound of the pack found no pad, all 48 are in use: s48. Press Sound twice for the list of sounds, or Minus and Plus, to put a sound of the pack on a pad. The song keeps only the sounds that are on a pad: after a reload, load the pack again for the others.']);
     expect(listTingSounds(config, open).map((s) => s.number)).toEqual(upTo(49));
     expect(loadTingPack({}, 0, many(52)).notices[0]).toMatch(/^4 sounds of the pack found no pad, all 48 are in use\. Press/);
   });
@@ -152,6 +152,13 @@ describe('Up Rough Ting kit', () => {
     expect(config.sounds?.map((s) => s.number)).toEqual([2]);
   });
 
+  it('a loop of a pack plays as the pack says, also on a pad that was made a Loop pad by hand', () => {
+    const open = numberTingPack({}, pack([{ mode: 'loop', tempo: 90, followsTempo: true }, { mode: 'loop' }]));
+    const byHand = withTingValue({}, 'pad', 0, 'playMode', 3);
+    for (const start of [{}, byHand]) expect(withTingSound(start, 0, 1, open).pad?.[0]).toEqual({ sound: 1, playMode: 3, sampleTempo: 9000, timeMode: 1 });
+    expect(withTingSound(withTingValue(byHand, 'pad', 0, 'slices', 16), 0, 1, open).pad?.[0].slices).toBe(16); // what the user turned stays
+  });
+
   it('opens a project: each pad gets the sound the project names with its own settings, the other pads become empty', () => {
     const before = withTingValue(withTingValue({}, 'pad', 5, 'sound', 500), 'pad', 5, 'pan', 3);
     const open = numberTingPack(before, pack([{ number: 824, mode: 'loop', tempo: 85 }, { number: 48 }, { number: 9 }]));
@@ -164,10 +171,19 @@ describe('Up Rough Ting kit', () => {
     expect(config.sounds?.map((s) => s.number)).toEqual([824, 48]);
   });
 
+  it('opens a project with what it sets on a pad over the settings of the sound, and nothing of the project before it', () => {
+    const open = numberTingPack({}, pack([{ number: 824, amplitude: 100, release: 15 }]));
+    const first = withTingProject({}, open, { name: 'P01', other: 0, pads: [{ pad: 0, sound: 824, amplitude: 64, release: 0, trimStart: 1, trimLength: 2 }], synths: [{ pad: 1, synth: 5, amplitude: 112 }] });
+    expect(first.pad?.[9]).toEqual({ sound: 824, amplitude: 64, release: 0, trimStart: 1, trimLength: 2 });
+    expect(tingValue(first, 'pad', 10, 'amplitude')).toBe(112);
+    expect(withTingProject(first, open, { name: 'P02', other: 0, pads: [{ pad: 0, sound: 824, amplitude: 90, release: 255 }] }).pad?.[9]).toEqual({ sound: 824, amplitude: 90, release: 255 });
+  });
+
   it('opens a project over synth pads: the project replaces them, also where its pad is empty', () => {
     const before = withTingSynth(withTingSynth({}, 9, 3), 5, 4);
     const open = numberTingPack(before, pack([{ number: 824 }]));
     const config = withTingProject(before, open, { name: 'P01', other: 0, pads: [{ pad: 0, sound: 824 }] });
+    expect(tingSynthOf(withTingProject(before, open, { name: 'P02', other: 0, pads: [], synths: [{ pad: 0, synth: 6 }] }), 9)).toBe(6);
     expect([5, 9].map((p) => [tingSynthOf(config, p), tingValue(config, 'pad', p, 'sound')])).toEqual([[0, 0], [0, 824]]);
   });
 

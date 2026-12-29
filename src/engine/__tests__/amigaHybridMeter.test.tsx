@@ -13,7 +13,7 @@ import { parseAmigaHybridFile } from '@/lib/import/formats/AmigaHybridParser';
 import { exportAmigaHybrid } from '@/lib/export/AmigaHybridExporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { hybridParam, withHybridValue, type HybridKind } from '@/engine/amigahybrid/amigaHybridParams';
-import { hybridLoadPercent, useAmigaHybridLoad } from '@/engine/amigahybrid/amigaHybridCost';
+import { hybridLoadPercent, useAmigaHybridLoad, useAmigaHybridSum } from '@/engine/amigahybrid/amigaHybridCost';
 import { WASM_ENGINES } from '@/engine/replayer/wasmEngineRegistry';
 import { AmigaHybridSongControls } from '@components/instruments/controls/AmigaHybridSongControls';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -29,6 +29,7 @@ interface Player extends AmigaHybridWasmModule {
   _hy_wasm_render(out: number, frames: number): number;
   _hy_wasm_seek(order: number, row: number): void;
   _hy_wasm_set_mute_mask(mask: number): void;
+  _hy_wasm_sum(what: number): number;
 }
 type Posted = WorkletMsg & { songPos?: number; row?: number; tracks?: number; counts?: number[] | null };
 
@@ -208,6 +209,55 @@ describe('the cost meter gives plan section 11.4', () => {
     act(() => useAmigaHybridLoad.setState({ percent: null }));
     expect(container.textContent).toContain('Calculated-');
     useFormatStore.setState({ amigaHybridFileData: null });
+  });
+
+  it('shows the output checksum the player holds, and none once the sound was touched', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    useFormatStore.setState({ amigaHybridFileData: songBuffer(EFFECTS) });
+    const { container, findByText } = render(<AmigaHybridSongControls colors={[]} />);
+    await findByText('Output Checksum');
+    expect(container.textContent).toContain('Block-Checksum-');
+    act(() => useAmigaHybridSum.setState({ held: { block: 256, sum: 0x0a2b3c4d, comparable: true } }));
+    await waitFor(() => expect(container.textContent).toContain('Block000256Checksum0A2B3C4D'));
+    act(() => useAmigaHybridSum.setState({ held: { block: 512, sum: 1, comparable: false } }));
+    await waitFor(() => expect(container.textContent).toContain('Block-Checksum-No checksum'));
+    useAmigaHybridSum.setState({ held: null });
+    useFormatStore.setState({ amigaHybridFileData: null });
+  });
+
+  // The disk sums the same bytes in its main loop (hy_disk.s); tools/amiga-hybrid-watch.py "sum" compares the two in the emulator.
+  it('sums the output from the start of the song, another song gives another sum, and a mute ends it', async () => {
+    const m = player;
+    /** The sum at block 256, the same sum made here from the blocks themselves, then block, sum and "not comparable" at 512. */
+    const sums = (file: Uint8Array): number[] => {
+      const p = m._malloc(file.length), o = m._malloc(4 * 572);
+      m.HEAPU8.set(file, p);
+      expect(m._hy_wasm_load(p, file.length, 48000)).toBe(0);
+      const out: number[] = [];
+      let own = 0x811c9dc5;
+      for (let b = 1; b <= 512; b++) {
+        const view = new DataView(m.HEAPU8.buffer, o, 4 * m._hy_wasm_mix_block(o));
+        for (let i = 0; i < view.byteLength; i += 4) own = Math.imul(own ^ view.getUint32(i), 16777619);
+        if (b === 256) out.push(m._hy_wasm_sum(1) >>> 0, own >>> 0);
+      }
+      out.push(m._hy_wasm_sum(0), m._hy_wasm_sum(1) >>> 0, m._hy_wasm_sum(2));
+      m._free(p); m._free(o);
+      return out;
+    };
+    const song = new Uint8Array(songBuffer(EFFECTS)), other = new Uint8Array(songBuffer(SONG));
+    const a = sums(song);
+    expect(a[0]).toBe(a[1]);
+    expect(a.slice(2)).toEqual([512, a[3], 0]);
+    expect(sums(song)).toEqual(a);
+    const b = sums(other);
+    expect(b[0]).not.toBe(a[0]);
+    expect(b[3]).not.toBe(a[3]);
+    m._hy_wasm_set_mute_mask(0xFFFFFFFE);
+    expect(m._hy_wasm_sum(2)).toBe(1);
+    m._hy_wasm_set_mute_mask(0xFFFFFFFF);
+    expect(m._hy_wasm_sum(2)).toBe(1);
+    expect(sums(song)).toEqual(a);
   });
 });
 

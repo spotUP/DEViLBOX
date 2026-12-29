@@ -405,12 +405,20 @@ describe('Up Rough Ting desktop view: pad tools and output', () => {
         calls.pad.mockClear();
         fireEvent.pointerDown(pad);
         run(125 * 3 + 10); // Sixteenth at 120 BPM: every 125 ms
-        expect(calls.pad.mock.calls).toEqual([[9, true], [9, false], [9, true], [9, false], [9, true], [9, false], [9, true]]);
+        expect(calls.pad.mock.calls).toEqual([[9, true], [9, false], [9, true, 0], [9, false], [9, true, 0], [9, false], [9, true, 0]]);
         letGo();
         run(1000);
         expect(calls.pad.mock.calls).toHaveLength(8);
         expect(calls.pad.mock.calls[7]).toEqual([9, false]);
       }
+      // a pen gives each repeat the pressure of that moment
+      calls.pad.mockClear();
+      fireEvent.pointerDown(pad, { pointerType: 'pen', pressure: 0.2 });
+      run(130);
+      fireEvent.pointerMove(pad, { pointerType: 'pen', pressure: 0.8 });
+      run(125);
+      fireEvent.pointerUp(pad);
+      expect(calls.pad.mock.calls).toEqual([[9, true], [9, false], [9, true, 51], [9, false], [9, true, 204], [9, false]]);
       // switched off while a pad is held: the repeats end, the pad stays down
       calls.pad.mockClear();
       fireEvent.pointerDown(pad);
@@ -426,5 +434,17 @@ describe('Up Rough Ting desktop view: pad tools and output', () => {
     expect(tingRepeatWait(3, 120, 1.1)).toBeCloseTo(75, 6); // to beat 1.25
     expect(tingRepeatWait(3, 120, 1.24)).toBeCloseTo(130, 6); // 1.25 is too near: to beat 1.5
     expect(tingRepeatWait(0, 120, 3.5)).toBeCloseTo(250, 6);
+  });
+
+  it('gives the desktop view and the voice plates both sets of materials, so the theme picks the cream box or the dark edition', () => {
+    const { container } = render(<Desk start={SAMPLE_PAD} />);
+    for (const root of ['[data-drawn-picture]', '[data-voice-plates]']) {
+      expect(container.querySelector<HTMLElement>(root)!.style.getPropertyValue('--ting-case')).toBe('light-dark(#e9e2d0, #2e2f32)');
+      expect(container.querySelector<HTMLElement>(root)!.style.getPropertyValue('--ting-white')).toBe('light-dark(#f8f6f0, #1f2022)');
+    }
+    const paints = [...container.querySelectorAll('[fill], [stroke]')].flatMap((el) => [el.getAttribute('fill'), el.getAttribute('stroke')]);
+    expect(paints).toContain('var(--ting-white)');
+    expect(paints).toContain('var(--ting-ink)');
+    expect(paints.filter((p) => p && ['#e9e2d0', '#ece6d6', '#ebe7db', '#0f4a3d'].includes(p))).toEqual([]);
   });
 });

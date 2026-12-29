@@ -31,8 +31,8 @@ function playLane(synthType: string, synth: object, sound: object, parameter: st
 }
 const wrapper = { set, output: { connect() {}, disconnect() {}, numberOfOutputs: 1 } };
 
-it('an FC vibrato lane sends the depth of the format, 0-63, and gives the stored one back on stop', () => {
-  const player = playLane('FCSynth', wrapper, { fc: { ...DEFAULT_FC, vibDepth: 9 } }, 'fc.vibDepth', 1);
+it.each(['FCSynth', 'FutureComposerWasmSynth'])('a vibrato lane of a %s sends the depth of the format, 0-63, and gives the stored one back on stop', (type) => {
+  const player = playLane(type, wrapper, { fc: { ...DEFAULT_FC, vibDepth: 9 } }, 'fc.vibDepth', 1);
   expect(set).toHaveBeenLastCalledWith('vibDepth', 63);
   player.releaseLanes();
   expect(set).toHaveBeenLastCalledWith('vibDepth', 9);

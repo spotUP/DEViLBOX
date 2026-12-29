@@ -10,8 +10,8 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { VoiceState } from '@engine/tone/ChannelRouting';
 
 const live = new Map<object, string>();
-/** Kept once per page on purpose: the silence detector of slotSleep.ts and the worklet profiler. */
-const ONCE_PER_PAGE = ['dbx-worklet-profiler', 'signal-presence'];
+/** Kept once per page on purpose: the silence detector of slotSleep.ts, the two nodes of the worklet profiler and the pitch shifter of the synth bus. */
+const ONCE_PER_PAGE = ['dbx-worklet-profiler', 'dbx-worklet-profiler', 'signal-presence', 'signalsmith-stretch'];
 
 function countWorklets(): void {
   const g = globalThis as unknown as Record<string, unknown> & { window: Record<string, unknown> };
@@ -44,7 +44,7 @@ describe('opening songs in turn', () => {
     const { getToneEngine } = await import('@engine/ToneEngine');
     const engine = getToneEngine();
     vi.spyOn(engine as unknown as { isContextActuallyRunning(): boolean }, 'isContextActuallyRunning').mockReturnValue(true);
-    const inside = engine as unknown as { instrumentEffectChains: Map<number, unknown>; instrumentEffectNodes: Map<string, unknown>; activeVoices: Map<number, VoiceState[]> };
+    const inside = engine as unknown as { instrumentEffectChains: Map<number, unknown>; instrumentEffectNodes: Map<string, unknown>; activeVoices: Map<number, VoiceState[]>; synthBusPitchShift: { stretchNode: object | null } };
 
     const song = (firstId: number, parts: [string, string][]) => parts.map(([synthType, effect], i) => ({
       ...getInitialConfig(synthType), id: firstId + i, name: synthType,
@@ -78,6 +78,19 @@ describe('opening songs in turn', () => {
     await realDelay(500);
     expect(peak, 'the songs do make worklets').toBeGreaterThan(ONCE_PER_PAGE.length);
     expect([...live.values()].sort()).toEqual(ONCE_PER_PAGE);
+    expect(live.get(inside.synthBusPitchShift.stretchNode!), 'the stretcher left is the one of the synth bus').toBe('signalsmith-stretch');
+
+    // A channel lane's pitch shifter ends with its lane, loaded or still loading.
+    const { DeckKeyLock } = await import('@engine/dj/DeckKeyLock');
+    const loaded = new DeckKeyLock();
+    await vi.waitFor(() => expect(loaded.ready).toBe(true), 10_000);
+    expect([...live.values()].filter((n) => n === 'signalsmith-stretch').length).toBe(2);
+    loaded.dispose();
+    new DeckKeyLock().dispose();
+    await audioLoadsSettled();
+    await realDelay(500);
+    expect([...live.values()].sort()).toEqual(ONCE_PER_PAGE);
+
     expect(inside.instrumentEffectChains.size).toBe(0);
     expect(inside.instrumentEffectNodes.size).toBe(0);
     expect(voices.length).toBeGreaterThan(0);

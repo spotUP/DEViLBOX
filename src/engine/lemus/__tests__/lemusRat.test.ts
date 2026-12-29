@@ -1,6 +1,6 @@
 /** The ProCo RAT of lemus as an effect: the shipped wasm against its table, each control, both sides, and the shared worklet. */
 import { describe, it, expect } from 'vitest';
-import { RAT_PARAMS } from '../lemusEffects';
+import { RAT_MACHINE_PARAMS as RAT_PARAMS } from '../lemusEffects';
 import { startWorklet } from '../../__tests__/workletHarness';
 import { BLOCK, RATE, chord, expectSameTable, lemusEffectRig, peak, same, silence, sine, toneDb } from './lemusEffectRig';
 

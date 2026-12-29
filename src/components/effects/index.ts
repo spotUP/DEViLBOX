@@ -4,7 +4,6 @@
  */
 
 export { MasterEffectsPanel } from './MasterEffectsPanel';
-export { MasterEffectsModal } from './MasterEffectsModal';
+export { EffectsEditor } from './EffectsEditor';
 export { InstrumentEffectsModal } from './InstrumentEffectsModal';
 export { EffectParameterEditor } from './EffectParameterEditor';
-export { ChannelInsertEffectsModal } from './ChannelInsertEffectsModal';

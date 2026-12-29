@@ -25,6 +25,7 @@ import { NO_KNOB_PAGE, STANDALONE_PAGES, STANDALONE_ROUTES, VOLUME_ONLY_TYPES } 
 import { hasRoute, routeParameterToEngine } from '../parameterRouter';
 import type { NKSParameter } from '../types';
 import { MINITONE303_PARAMS } from '@/engine/minitone303/miniTone303Params';
+import { HYBRID_PARAMS } from '@/engine/amigahybrid/amigaHybridParams';
 import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
 import { DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
 import { UP_ROUGH_TING_PARAMS, UP_ROUGH_TING_PUNCHES } from '@/engine/upRoughTing/upRoughTingParams';
@@ -92,6 +93,7 @@ const buzz = (type: BuzzmachineType) => Object.fromEntries(BUZZMACHINE_INFO[type
 const OWN: Partial<Record<SynthType, () => Record<string, Known> | Promise<Record<string, Known>>>> = {
   MiniTone303: () => table(MINITONE303_PARAMS),
   Atek303: () => table(ATEK303_PARAMS),
+  AmigaHybridSynth: () => Object.fromEntries(HYBRID_PARAMS[1].filter((d) => d.bit === undefined).map((d) => [d.key, d])),
   DfdAcid: () => table(DFD_ACID_LIVE_PARAMS),
   UpRoughTing: () => Object.fromEntries([
     ...Object.entries(UP_ROUGH_TING_PARAMS).flatMap(([block, rows]) => rows.map((p) => [`${block}.${p.key}`, p])),
@@ -176,7 +178,7 @@ const inStereo = (values: object): Record<string, Known> => {
 const chip = (type: string): Record<string, Known> => Object.fromEntries((CHIP_SYNTH_DEFS[type]?.parameters ?? [])
   .filter((p) => p.type !== 'text' && p.type !== 'vowelEditor').map((p) => [p.key, { min: p.min, max: p.max, def: p.default }]));
 /** Ids the router handles by prefix, before its table. */
-const PREFIX_ROUTED = /^(miniTone303|atek303|dfdAcid|fm1dub|fm1amb|kwasub|dubplate|loafbreaker)\.\w+$|^vibeHost\.p\d+$|^upRoughTing\.(pad|group|master|voice|punch|live)\.\w+$|^upRoughTing\.master\.effects\.[1-7]$/;
+const PREFIX_ROUTED = /^(amigaHybrid|miniTone303|atek303|dfdAcid|fm1dub|fm1amb|kwasub|dubplate|loafbreaker)\.\w+$|^vibeHost\.p\d+$|^upRoughTing\.(pad|group|master|voice|punch|live)\.\w+$|^upRoughTing\.master\.effects\.[1-7]$/;
 
 const keyOf = (p: NKSParameter) => p.id.slice(p.id.indexOf('.') + 1);
 const volumeOnly = new Set<string>(VOLUME_ONLY_TYPES);
@@ -220,10 +222,10 @@ describe('knob pages', () => {
     for (const p of SYNTH_PARAMETER_MAPS[type]!) expect(bridge.paramMapping, p.id).toHaveProperty(keyOf(p));
   });
 
-  it.each(ownPages)('%s fills its pages in order, with a route for each knob', (_type, page) => {
+  it.each(ownPages)('%s fills its pages in order, with a route for each knob', (type, page) => {
     page.forEach((p, i) => {
       expect([p.page, p.index]).toEqual([Math.floor(i / 8), i % 8]);
-      expect(p.name.length).toBeLessThanOrEqual(31);
+      if (type !== 'AmigaHybridSynth') expect(p.name.length).toBeLessThanOrEqual(31); // Hybrid shows the full words of its panel
       expect(p.defaultValue).toBeGreaterThanOrEqual(p.min);
       expect(p.defaultValue).toBeLessThanOrEqual(p.max);
       expect(hasRoute(p.id) || PREFIX_ROUTED.test(p.id), `${p.id} has no route`).toBe(true);

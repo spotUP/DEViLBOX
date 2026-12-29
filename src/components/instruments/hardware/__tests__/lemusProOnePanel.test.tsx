@@ -41,7 +41,7 @@ describe('Lemus Pro-One controls', () => {
 
   it('the editor names every table row, plots six sections, links both sources and writes the whole config', () => {
     const changes: LemusConfig[] = [];
-    const { container, getAllByText } = render(<LemusControls config={{}} onChange={(c) => changes.push(c)} />);
+    const { container, getAllByText } = render(<LemusControls synthType="LemusProOne" config={{}} onChange={(c) => changes.push(c)} />);
     for (const p of MACHINE.params) expect(getAllByText(p.name).length, p.key).toBeGreaterThan(0);
     expect(container.querySelectorAll('[data-lemus-plot]').length).toBe(6);
     expect(container.querySelector(`a[href="${LEMUS_SOURCE_URL}"]`)).not.toBeNull();

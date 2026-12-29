@@ -37,6 +37,8 @@ interface EffectParameterEditorProps {
   onUpdateParameters?: (params: Record<string, number | string>) => void;
   onUpdateWet: (wet: number) => void;
   onClose?: () => void;
+  /** The whole chain is switched off (master effects bypassed) */
+  chainOff?: boolean;
 }
 
 export const EffectParameterEditor: React.FC<EffectParameterEditorProps> = ({
@@ -45,6 +47,7 @@ export const EffectParameterEditor: React.FC<EffectParameterEditorProps> = ({
   onUpdateParameters,
   onUpdateWet,
   onClose,
+  chainOff = false,
 }) => {
   // Check if we have a visual editor for this effect type
   const hasVisualEditor = useMemo(() => {
@@ -86,6 +89,7 @@ export const EffectParameterEditor: React.FC<EffectParameterEditorProps> = ({
         onUpdateParameter={onUpdateParameter}
         onUpdateWet={onUpdateWet}
         onClose={onClose}
+        chainOff={chainOff}
       />
     );
   }
@@ -101,6 +105,7 @@ export const EffectParameterEditor: React.FC<EffectParameterEditorProps> = ({
       onUpdateParameters={onUpdateParameters}
       onUpdateWet={onUpdateWet}
       onClose={onClose}
+      chainOff={chainOff}
     />
   );
 };
@@ -115,6 +120,7 @@ interface NeuralEffectEditorProps {
   onUpdateParameter: (key: string, value: number | string) => void;
   onUpdateWet: (wet: number) => void;
   onClose?: () => void;
+  chainOff?: boolean;
 }
 
 import { SectionHeader } from '@components/instruments/shared';
@@ -126,7 +132,9 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
   onUpdateParameter,
   onUpdateWet,
   onClose,
+  chainOff = false,
 }) => {
+  const heard = effect.enabled && !chainOff;
   const getParameterValue = (param: EffectParameter): number => {
     const value = effect.parameters[param.key] ?? param.defaultValue;
     return typeof value === 'number' ? value : param.defaultValue;
@@ -174,15 +182,15 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
                   width: 7,
                   height: 7,
                   borderRadius: '50%',
-                  backgroundColor: effect.enabled ? 'var(--color-accent-secondary)' : 'var(--color-bg-tertiary)',
-                  boxShadow: effect.enabled
+                  backgroundColor: heard ? 'var(--color-accent-secondary)' : 'var(--color-bg-tertiary)',
+                  boxShadow: heard
                     ? 'var(--ft-soft-shadow, 0 0 4px 1px color-mix(in srgb, var(--color-accent-secondary) 50%, transparent))'
                     : 'var(--ft-soft-shadow, inset 0 1px 2px rgba(0,0,0,0.5))',
                   transition: 'all 0.3s ease',
                 }}
               />
               <p className="text-[11px] text-text-secondary font-medium">
-                Neural Effect | {effect.enabled ? 'Active' : 'Bypassed'}
+                Neural Effect | {heard ? 'Active' : effect.enabled ? 'Not heard' : 'Bypassed'}
               </p>
             </div>
           </div>

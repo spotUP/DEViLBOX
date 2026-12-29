@@ -1,6 +1,6 @@
 /** The BBE 362 of lemus as an effect: the shipped wasm against its table, each control, both channels, and the shared worklet. */
 import { describe, it, expect } from 'vitest';
-import { BBE362_PARAMS, BBE362_PRESETS, bbe362Lamps } from '../lemusEffects';
+import { BBE362_MACHINE_PARAMS as BBE362_PARAMS, BBE362_PRESETS, bbe362Lamps } from '../lemusEffects';
 import { startWorklet } from '../../__tests__/workletHarness';
 import { BLOCK, RATE, chord, expectSameTable, lemusEffectRig, peak, same, silence, sine, toneDb } from './lemusEffectRig';
 

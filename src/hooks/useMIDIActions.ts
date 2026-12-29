@@ -10,6 +10,8 @@ import { getCCMapManager } from '../midi/CCMapManager';
 import { useTrackerStore, useTransportStore, useInstrumentStore } from '../stores';
 import { useEditorStore } from '../stores/useEditorStore';
 import { getToneEngine } from '../engine/ToneEngine';
+import { TB303_PARAMETERS } from '../midi/controllerProfiles';
+import { routeLearnedKnob } from '../midi/learnedKnobs';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
 
 /**
@@ -237,11 +239,13 @@ export function useMIDIActions() {
       }
 
       // Handle TB-303 parameters
-      if (parameterPath.startsWith('tb303.')) {
+      if (parameterPath in TB303_PARAMETERS) {
         const paramName = parameterPath.replace('tb303.', '');
         handleTB303Parameter(paramName, value);
         return;
       }
+
+      routeLearnedKnob(parameterPath, value);
     },
     [handleAction, handleTB303Parameter]
   );

@@ -547,8 +547,8 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'LemusSH101' || synthType === 'LemusTB303') {
       return <LemusMachineControls synthType={synthType} config={instrument.lemus ?? {}} onChange={(lemus) => onUpdate({ lemus })} instrumentId={instrument.id} />;
     }
-    if (synthType === 'LemusProOne') {
-      return <LemusControls config={instrument.lemus ?? {}} onChange={(lemus) => onUpdate({ lemus })} instrumentId={instrument.id} />;
+    if (synthType === 'LemusProOne' || synthType === 'LemusMs20') {
+      return <LemusControls synthType={synthType} config={instrument.lemus ?? {}} onChange={(lemus) => onUpdate({ lemus })} instrumentId={instrument.id} />;
     }
     if (synthType === 'Plaits') {
       const cfg = { ...DEFAULT_PLAITS, ...(instrument.plaits || {}) };

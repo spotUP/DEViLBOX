@@ -129,3 +129,35 @@ describe.each(views)('$name without WebGL2', ({ load, init, size }) => {
     expect(notes(fresh)).toBe(4);
   });
 });
+
+describe('pattern editor while a song plays', () => {
+  const play = (row: number) => post({ type: 'playback', row, smoothOffset: 0, patternIndex: 0, isPlaying: true });
+  const start = async (canvas: FakeCanvas) => {
+    await views[1].load();
+    post({ type: 'init', canvas, dpr: 1, theme, ...views[1].init });
+    runFrames();
+  };
+
+  // Owner 2026-12-29, 150 % CPU while a song plays: without WebGL2 the worker rastered the whole grid on every
+  // display frame (120 a second), whatever the page sent.
+  it('without WebGL2 draws one frame per playback message and sleeps between them', async () => {
+    const canvas = new FakeCanvas(['2d']);
+    await start(canvas);
+    play(1);
+    runFrames();
+    expect(frames).toHaveLength(0);
+    canvas.texts.length = 0;
+    play(2);
+    runFrames();
+    expect(notes(canvas)).toBeGreaterThan(0);
+    expect(notes(canvas)).toBeLessThanOrEqual(4); // one frame of a four row pattern
+    expect(frames).toHaveLength(0);
+  });
+
+  it('with WebGL2 keeps drawing every display frame', async () => {
+    await start(new FakeCanvas(['webgl2', '2d']));
+    play(1);
+    runFrames();
+    expect(frames).toHaveLength(1);
+  });
+});

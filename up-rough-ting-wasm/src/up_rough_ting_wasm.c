@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ur_song_kit.h"
 #include "ur_voice.h"
 
 static ur_pack *g_pack;
@@ -96,6 +97,43 @@ static void presets(const ur_preset *list) {
   close("],");
 }
 
+/* The patterns, scenes and song of a project; what the file does not hold has no key. */
+static void song(const ur_project *j) {
+  int i, n;
+  if (j->patterns) {
+    put("\"patterns\":[");
+    for (i = 0; i < j->patterns; i++) {
+      const ur_pattern *t = j->pattern + i;
+      put("{"); number("group", t->group); number("number", t->number); number("bars", t->bars);
+      put("\"notes\":[");
+      for (n = 0; n < t->notes; n++) {
+        const ur_pattern_note *o = j->note + t->note + n;
+        put("{"); number("tick", o->tick); number("pad", o->pad); number("key", o->key); number("velocity", o->velocity); number("length", o->length);
+        close("},");
+      }
+      close("],");
+      close("},");
+    }
+    close("],");
+  }
+  if (!j->has_scenes) return;
+  put("\"scenes\":[");
+  for (i = 0; i < UR_SCENES; i++) {
+    const ur_u8 *s = j->scene[i];
+    if (!s[0] && !s[1] && !s[2] && !s[3]) continue;
+    put("{"); number("number", i + 1);
+    put("\"patterns\":["); for (n = 0; n < 4; n++) digits(s[n]);
+    close("],");
+    close("},");
+  }
+  close("],");
+  if (j->selected) number("scene", j->selected);
+  if (j->song_length) {
+    put("\"song\":["); for (i = 0; i < j->song_length; i++) digits(j->song[i]);
+    close("],");
+  }
+}
+
 /* Opens a pack; the file must stay where it is until the next call. The text says what is in it; 0 = no memory. */
 const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   static const char *const modes[] = {"oneshot", "hold", "startstop", "key", "legato", "loop"};
@@ -126,6 +164,7 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     if (s->amplitude >= 0) number("amplitude", s->amplitude);
     if (s->attack >= 0) number("attack", s->attack);
     if (s->release >= 0) number("release", s->release);
+    if (s->slices >= 0) number("slices", s->slices);
     if (s->tempo) number("tempo", s->tempo);
     if (s->timed) put("\"followsTempo\":true,");
     if (s->loopend) { number("loopStart", s->loopstart); number("loopEnd", s->loopend); }
@@ -149,14 +188,28 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
     put("{");
     string("name", g_pack->project[i].name);
     number("other", g_pack->project[i].other);
-    if (g_pack->project[i].synths) number("synths", g_pack->project[i].synths);
+    put("\"synths\":[");
+    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].synth[n]) {
+      put("{"); number("pad", n); number("synth", g_pack->project[i].synth[n]);
+      if (g_pack->project[i].level[n] >= 0) number("amplitude", g_pack->project[i].level[n]);
+      close("},");
+    }
+    close("],");
     if (g_pack->project[i].has_starts) {
       put("\"starts\":[");
       for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].starts[n]) digits(n);
       close("],");
     }
+    song(g_pack->project + i);
     put("\"pads\":[");
-    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) { put("{"); number("pad", n); number("sound", g_pack->project[i].sound[n]); close("},"); }
+    for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) {
+      const ur_project *j = g_pack->project + i;
+      put("{"); number("pad", n); number("sound", j->sound[n]);
+      if (j->level[n] >= 0) number("amplitude", j->level[n]);
+      if (j->release[n] >= 0) number("release", j->release[n]);
+      if (j->length[n]) { number("trimStart", j->start[n]); number("trimLength", j->length[n]); }
+      close("},");
+    }
     close("],");
     close("},");
   }
@@ -182,3 +235,10 @@ const char *ur_wasm_voice_presets(void) {
   close("}");
   return g_text;
 }
+
+/* The project as a kit file of the Amiga player (ur_song_kit.h); 0 = no memory. The caller frees it. */
+static ur_u32 g_kit_length;
+static char g_kit_notices[4096];
+ur_u8 *ur_wasm_kit_file(const int *project, const short *pcm) { return ur_song_kit(project, pcm, &g_kit_length, g_kit_notices, sizeof g_kit_notices); }
+int ur_wasm_kit_length(void) { return (int)g_kit_length; }
+const char *ur_wasm_kit_notices(void) { return g_kit_notices; }

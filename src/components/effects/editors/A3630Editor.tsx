@@ -1,6 +1,6 @@
 /**
- * A3630Editor.tsx - the editor of the Alesis 3630 of the lemus project: the drawn rack front, or every parameter as a
- * design-system control. Both write the same stored parameters; names and ranges come from src/engine/lemus/a3630.ts.
+ * A3630Editor.tsx - the editor of the Alesis 3630 of the lemus project: the unit's own front and rear panel (upstream's, as
+ * wasm), or every parameter as a design-system control. Both write the same stored parameters; names and ranges come from src/engine/lemus/a3630.ts.
  *
  * Reference: thoughts/shared/research/lemus-a3630-parameter-audit-2026-12-28.md
  */
@@ -15,7 +15,7 @@ import {
   type A3630Channel, type A3630ParamKey,
 } from '@engine/lemus/a3630';
 import { sidechainKeyOptions } from '../sidechainKeyOptions';
-import { A3630Faceplate } from '../hardware/A3630Faceplate';
+import { A3630Panel } from '../hardware/LemusEffectPanel';
 import { useLemusEffectLevels } from '../hardware/useLemusEffectLamps';
 import { LemusCredit } from './LemusCredit';
 import { LemusScope } from './LemusScope';
@@ -59,7 +59,7 @@ export const A3630Editor: React.FC<VisualEffectEditorProps> = (props) => {
       <LemusScope effectId={effect.id} />
       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
         <SectionHeader size="lg" color={MODULE_COLOR} title="Alesis 3630" />
-        {m.plate ? <A3630Faceplate effectId={effect.id} get={m.get} set={m.set} /> : (
+        {m.plate ? <A3630Panel key={effect.id} effect={effect} set={m.set} /> : (
           <>
             {A3630_CHANNELS.map((channel) => (
               <div key={channel} className="flex flex-col gap-2 border-b border-dark-border pb-3">
@@ -77,7 +77,6 @@ export const A3630Editor: React.FC<VisualEffectEditorProps> = (props) => {
             ))}
             <div className="flex flex-wrap items-center gap-6">
               {toggle('link', 'Stereo Link', A3630_LINK)}
-              {toggle('power', 'Power', ['Off', 'On'])}
             </div>
           </>
         )}

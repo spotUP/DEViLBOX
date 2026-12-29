@@ -263,6 +263,8 @@ interface VisualEffectEditorWrapperProps {
   onUpdateParameters?: (params: Record<string, number | string>) => void;
   onUpdateWet: (wet: number) => void;
   onClose?: () => void;
+  /** The whole chain is switched off (master effects bypassed): the header must not say Active. */
+  chainOff?: boolean;
 }
 
 /**
@@ -304,7 +306,9 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
   onUpdateParameters,
   onUpdateWet,
   onClose,
+  chainOff = false,
 }) => {
+  const heard = effect.enabled && !chainOff;
 
   // Icon mapping
   const iconMap: Record<string, React.ReactNode> = {
@@ -502,21 +506,20 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
                   width: 7,
                   height: 7,
                   borderRadius: '50%',
-                  backgroundColor: effect.enabled ? 'var(--color-success)' : 'var(--color-bg-tertiary)',
-                  boxShadow: effect.enabled
+                  backgroundColor: heard ? 'var(--color-success)' : 'var(--color-bg-tertiary)',
+                  boxShadow: heard
                     ? 'var(--ft-soft-shadow, 0 0 4px 1px color-mix(in srgb, var(--color-success) 50%, transparent))'
                     : 'var(--ft-soft-shadow, inset 0 1px 2px rgba(0,0,0,0.5))',
                   transition: 'all 0.3s ease',
                 }}
               />
               <p className="text-[11px] text-text-secondary font-medium">
-                {effect.enabled ? 'Active' : 'Bypassed'} | Mix: {effect.wet}%
+                {heard ? 'Active' : effect.enabled ? 'Not heard' : 'Bypassed'} | Mix: {effect.wet}%
               </p>
               <EffectPresetSelector
                 effect={effect}
                 onApply={onUpdateParameters}
                 onUpdateParameter={onUpdateParameter}
-                color={enc.accent}
               />
             </div>
           </div>

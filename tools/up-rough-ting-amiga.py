@@ -6,6 +6,7 @@
   python3.11 tools/up-rough-ting-amiga.py --work DIR --program FILE    the same as a program for a drawer on a hard disk, and its icon
   python3.11 tools/up-rough-ting-amiga.py --work DIR --check           also the check; compiles Musashi with emcc, so through buildq
   python3.11 tools/up-rough-ting-amiga.py --work DIR --check --break   the check with the pads of the disk's program struck a little softer: must fail
+  python3.11 tools/up-rough-ting-amiga.py --work DIR --song-check KIT PROJECT   a kit file of DEViLBOX against the project it was made from (tg_song_check.c)
 
 The check runs the program bytes of the disk on the Musashi host (musashi-host/tools/hy_cli.c): its own relocation, its own C code as
 the 68060 gets it, its own core. The other side is the same C as wasm on the browser's 68k host (tg_check.c). Both get the same keys
@@ -19,7 +20,7 @@ HERE, CORE, HYBRID = (os.path.join(ROOT, p) for p in ("up-rough-ting/amiga", "up
 MUSASHI, HOST, RUNTIME = (os.path.join(ROOT, p) for p in ("third-party/musashi", "musashi-host", "tools/asm68k-to-c/runtime"))
 KIT_SOURCES = [os.path.join(CORE, f + ".c") for f in ("ur_kit", "ur_fx", "ur_live", "ur_punch", "ur_voice")]
 BLOCK, RATE, ADF_SIZE, IMG_DISK = 572, 28604, 901120, 1024
-IMG_BASE, CHIP_BASE, CHIP_LEN, RELOCS_ROOM = 0x100000, 0x40000, 0x7200, 0x4000
+IMG_BASE, CHIP_BASE, CHIP_LEN, RELOCS_ROOM = 0x100000, 0x40000, 0xE000, 0x4000  # CHIP_LEN: the audio buffers, two bitplanes, the copper list, the scroller (tg_main.c)
 SCREEN, FONT_FIRST = 0x2000, 32
 MOVE, SETUP, PRESS, BLOCKS, PICTURE, MEMORY, SUM = (IMG_BASE + 16 + 4 * i for i in range(7))  # tg_head.s
 MOVED, ARENA, FILE, OUT = 0x200010, 0x300000, 0x500000, 0x5A0000  # where the check puts the program, its memory, the kit and the sound
@@ -78,6 +79,15 @@ def kit():
     for i, s in enumerate(sounds):
         data += struct.pack(">HHI", i + 1, RATE, len(s)) + s + bytes(-len(s) % 4)
     return data
+
+
+def with_song(data):
+    """The kit with the song of tg_play.c behind it, as a kit file carries a song of its own."""
+    source = open(os.path.join(HERE, "tg_play.c")).read()
+    lanes = [[int(n, 0) for n in lane.split(",")] for lane in re.findall(r"\{([^{}]*)\}", re.search(r"\} song\[\] = \{(.*?)\n\};", source, re.S).group(1))]
+    bars = int(re.search(r"SONG_BARS = (\d+)", source).group(1))
+    song = b"".join(struct.pack(">4B", *lane[:4]) + b"".join(struct.pack(">H", lane[5] if lane[4] >> bars - 1 - b & 1 else 0) for b in range(bars)) for lane in lanes)
+    return data + struct.pack(">4sHH", b"SONG", bars, len(lanes)) + song
 
 
 # --- the disk ---
@@ -199,14 +209,15 @@ def program(image, at, places, data):
                      struct.pack(">2I", 0x3EA, sizes[1]), data, struct.pack(">I", 0x3F2)))
 
 
-def icon():
-    """A tool icon: four pads."""
+def icon(tool=None):
+    """A tool icon: four pads. With `tool` the icon of a project (a kit file) that this program opens."""
     width, height = 40, 24
     rows = [[1 if x in (0, width - 1) or y in (0, height - 1) else 2 if 4 <= x % 18 + 1 < 16 and 3 <= y % 11 + 1 < 10 and x < 37 else 3 for x in range(width)] for y in range(height)]
     planes = b"".join(sum((row[x] >> bit & 1) << 47 - x for x in range(width)).to_bytes(6, "big") for bit in (0, 1) for row in rows)
     gadget = struct.pack(">I4h3H5IHI", 0, 0, 0, width, height, 5, 3, 1, 1, 0, 0, 0, 0, 0, 1)
-    return (struct.pack(">2H", 0xE310, 1) + gadget + struct.pack(">BB2I2i3I", 3, 0, 0, 0, -0x80000000, -0x80000000, 0, 0, 16384)
-            + struct.pack(">5HIBBI", 0, 0, width, height, 2, 1, 3, 0, 0) + planes)
+    return (struct.pack(">2H", 0xE310, 1) + gadget + struct.pack(">BB2I2i3I", 4 if tool else 3, 0, 1 if tool else 0, 0, -0x80000000, -0x80000000, 0, 0, 16384)
+            + struct.pack(">5HIBBI", 0, 0, width, height, 2, 1, 3, 0, 0) + planes
+            + (struct.pack(">I", len(tool) + 1) + tool.encode() + b"\0" if tool else b""))
 
 
 def multitask(work, data, exe):
@@ -267,6 +278,8 @@ def script():
     then(10, *range(0x50, 0x57))         # all seven
     then(6, *[0x4F] * 4, *[0x4D] * 6)
     then(6, 0x58), then(4, 0x45, 0x59)
+    then(20, 0x58, *[0x2F] * 6, 0x0F), then(30, 0x2D)  # the song faster, so its rows start inside blocks, and its first bar alone
+    then(12, 0x1E, *[0x2D] * 9, 0x1E, 0x2F, 0x50), then(12, *[0x3E] * 3, 0x2D), then(4, 0x57, *[0x0F] * 4, 0x45)  # softer, Delay with its time, Phaser Feedback
     then(6, 0x20, 0xA0), then(6, 0x20, 0xA0)  # a loop on and off again: main() wants no voice on the screen after it
     return keys, at
 
@@ -323,8 +336,15 @@ def screen_text(memory, disk):
         if "dc.b" in line and "$" in line and len(font) < 65:
             glyph = bytes(int(b.strip()[1:], 16) for b in line.split("dc.b")[1].split(";")[0].split(","))
             font.setdefault(glyph, chr(FONT_FIRST + len(font)))
-    at = CHIP_BASE + SCREEN
-    return "\n".join("".join(font.get(bytes(memory[at + (row * 8 + i) * 80 + c] for i in range(8)), "?") for c in range(80)).rstrip() for row in range(22))
+    font.setdefault(bytes([0, 0, 0, 255, 0, 0, 0, 0]), "-")  # a rule
+    one, two = CHIP_BASE + SCREEN, CHIP_BASE + SCREEN + 256 * 80
+
+    def cell(row, c):
+        """A letter in either bitplane, or dark on a lit field in both; # = a bar or anything else."""
+        a, b = (bytes(memory[plane + (row * 8 + i) * 80 + c] for i in range(8)) for plane in (one, two))
+        lit = bytes(x ^ 255 for x in a)
+        return font.get(lit, "#") if a == b and lit in font and any(lit) else font.get(bytes(x | y for x, y in zip(a, b)), "#")
+    return "\n".join("".join(cell(row, c) for c in range(80)).rstrip() for row in range(29))
 
 
 def from_browser(work, gen, data):
@@ -361,23 +381,42 @@ require(%r)().then((m) => {
     return open(out, "rb").read(), voices
 
 
+def song_check(work, kit_path, project):
+    """tg_song_check.c, made for this machine. -> its exit code: 0 = every byte equal"""
+    core = vasm(os.path.join(work, "hy_core.bin"), os.path.join(HYBRID, "hy_core.s"), "-m68020", "-no-opt", "-Fbin")
+    open(os.path.join(work, "hy_core_bin.h"), "w").write("static const unsigned char g_hy_core[] = {%s};\n" % ",".join(map(str, core)))
+    _, gen = hy_cli(work)
+    exe = os.path.join(work, "tg_song_check")
+    run("cc", "-O2", "-w", '-DMUSASHI_CNF="m68kconf_host.h"', "-DAH_RAM_SIZE=0x800000u", "-DTING_ROOM=0u", *core_offsets(work), "-I" + work, "-I" + CORE, "-I" + HERE, *include(gen),
+        "-o", exe, os.path.join(HERE, "tg_song_check.c"), os.path.join(HERE, "tg_play.c"), *KIT_SOURCES, *host_sources(gen), "-lm")
+    return subprocess.run([exe, kit_path, project]).returncode
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--kit", help="only write the kit file here; needs no compiler")
+    p.add_argument("--song-kit", help="only write the kit here with the song in the file, for KIT of the program beside the system")
     p.add_argument("--work", help="folder for what is built on the way")
     p.add_argument("--adf", help="write the disk here")
     p.add_argument("--program", help="write the program for a drawer here, with its icon")
     p.add_argument("--multitask", help="write the program that runs beside the system here, with its icon, and compare its sound with the disk's")
     p.add_argument("--check", action="store_true")
+    p.add_argument("--song-check", nargs=2, metavar=("KIT", "PROJECT"))
     p.add_argument("--break", dest="broken", action="store_true")
     a = p.parse_args()
     if a.kit:
         open(a.kit, "wb").write(kit())
         return
+    if a.song_kit:
+        open(a.song_kit, "wb").write(with_song(kit()))
+        open(a.song_kit + ".info", "wb").write(icon("UpRoughTingMT"))  # a double click on the Workbench opens it in the program beside the system
+        return
     if not a.work:
         p.error("--work is needed")
     a.work = os.path.abspath(a.work)
     os.makedirs(a.work, exist_ok=True)
+    if a.song_check:
+        sys.exit(song_check(a.work, *a.song_check))
     data = kit()
     disk, sizes = build(a.work, data, a.program)
     print(" ".join("%s=%d" % kv for kv in sizes.items()))
@@ -392,10 +431,13 @@ def main():
     ours, fixed, loaded, screen = from_disk(a.work, cli, disk, data)
     print("memory of the kit without samples=%d, with them=%d" % (fixed, loaded))
     print(screen)
-    if screen.split("\n")[3].split()[-1] != "0":
+    if not re.search(r"VOICES SOUNDING +0$", screen, re.M):
         sys.exit("FAIL: a loop that is switched off counts as a sounding voice")
     if not any(ours):
         sys.exit("FAIL: silence")
+    if from_disk(a.work, cli, disk, with_song(data))[0] != ours:
+        sys.exit("FAIL: the song out of the kit file does not sound as the same song built in")
+    print("PASS: the song out of the kit file makes the bytes of the same song built in")
     if a.multitask:
         beside = from_disk(a.work, cli, multitask(os.path.join(a.work, "multitask"), data, a.multitask), data)
         if beside[:3] != (ours, fixed, loaded):

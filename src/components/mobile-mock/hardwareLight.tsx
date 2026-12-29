@@ -77,7 +77,7 @@ const FLAKE = `${NIGHT_FLAKE_VEIL_LAYER},url("${new URL('./db303-flake.png', imp
 /** The strongest the lamp gets on a matt surface; the contrast test reads it. */
 export const POOL_PEAK = 0.26;
 /** The lamp stands above the middle of the room (owner 2026-12-22: at 0.1 the right side was too dark). */
-const LAMP_X = 0.5;
+export const LAMP_X = 0.5;
 /** The lamp on the casing: a pool at the top middle of the room. */
 const POOL = roomEllipse(0.9, 1.3, LAMP_X, 0, `${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%`);
 /** The least light on a plate in the beam (PLATE_POOL). */

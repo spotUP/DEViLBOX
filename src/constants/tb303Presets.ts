@@ -434,7 +434,7 @@ export const TB303_PRESETS: InstrumentPreset['config'][] = [
         type: 'SpringReverb',
         enabled: true,
         wet: 25,
-        parameters: { decay: 0.6, damping: 0.5, tension: 0.4, mix: 0.5, drip: 0.3 },
+        parameters: { decay: 0.6, damping: 0.5, tension: 0.4, mix: 1, drip: 0.3 },
       },
     ],
     volume: 0,

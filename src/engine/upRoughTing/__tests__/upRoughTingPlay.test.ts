@@ -722,6 +722,24 @@ describe('a release of Up Rough Ting ends the note it belongs to', () => {
     expect(await t.heard()).toBe(0);
   }, 60000);
 
+  it('a loop started by hand plays on under a key of Keys on its pad, and the key ends with its release', async () => {
+    const t = await ting(PLAY_MODE.loop, { keys: { on: 1, pad: 0 }, pad: { 0: { sound: 1, playMode: PLAY_MODE.loop, amplitude: 60 } } });
+    const press = () => { t.synth.padAttack('C2'); t.synth.triggerRelease('C2'); };
+    press();
+    expect(await t.heard()).toBe(500);
+    t.synth.triggerAttack('C6'); // two octaves up: more crossings
+    expect(await t.heard()).not.toBe(500);
+    t.synth.triggerRelease('C6');
+    expect(await t.heard()).toBe(500);
+    t.synth.triggerAttack('C5');
+    await t.heard();
+    press(); // the pad switches its loop off (Echo Out may ring), the key stays
+    t.synth.triggerRelease('C5');
+    t.synth.triggerRelease(); // Stop
+    for (let i = 0; i < 40; i++) await t.heard();
+    expect(await t.heard()).toBe(0);
+  }, 60000);
+
   it('a second key of the same channel ends the first one, and a release that comes twice ends nothing more', async () => {
     const t = await ting(PLAY_MODE.key);
     t.song(0, 60);

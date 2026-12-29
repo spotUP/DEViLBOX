@@ -11,3 +11,12 @@ import { isIOSDevice } from '@/midi/BluetoothMIDIManager';
  */
 export const canDrawGridInWorker = (): boolean =>
   !isIOSDevice() && 'transferControlToOffscreen' in HTMLCanvasElement.prototype;
+
+let webgl2: boolean | undefined;
+/** Whether this page gets WebGL2 at all. Without it (graphics acceleration off) every canvas frame is rastered and composited on the CPU. */
+export function pageHasWebGL2(): boolean {
+  if (webgl2 !== undefined) return webgl2;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext(); // asked only: a page has few contexts
+  return (webgl2 = !!gl);
+}

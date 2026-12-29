@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useTrackerStore, useAutomationStore } from '@stores';
-import { AutomationCurveCanvas } from './AutomationCurve';
+import { AutomationBarEditor } from './AutomationCurve';
 import { LaneList } from './LaneList';
 import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
 import { songPositionStarts } from '@/lib/automation/songRows';
@@ -234,10 +234,11 @@ export const AutomationPanel: React.FC = () => {
       {/* Automation Curve Editor */}
       <div className="flex-1 overflow-y-auto scrollbar-modern">
         {automationCurve ? (
-          <AutomationCurveCanvas
+          <AutomationBarEditor
             curve={automationCurve}
             key={listedLane?.id ?? 'pattern'}
             parameter={automationCurve.parameter}
+            name={groups.flatMap((g) => g.params).find((p) => p.key === automationCurve.parameter)?.name}
             patternLength={editedRows}
             onChange={handleCurveChange}
           />

@@ -7,7 +7,7 @@
  * loaded. openSong awaits whenBootRestoreDone() next to whenStartupJingleDone().
  */
 
-import { expectRevealPart, reportRevealPart } from './revealGate';
+import { expectRevealPart, reportRevealPart, RESTORE_PART } from './revealGate';
 
 let pending = false;
 let waiters: Array<() => void> = [];
@@ -34,13 +34,13 @@ export function dropHeldPlay(): void {
 export function beginBootRestore(): void {
   pending = true;
   // The restored song is part of the first view: the app shows with it, not before it.
-  expectRevealPart('session-restore');
+  expectRevealPart(RESTORE_PART);
 }
 
 /** The restore has applied, found nothing, or failed. Releases every waiting load. */
 export function endBootRestore(): void {
   pending = false;
-  reportRevealPart('session-restore');
+  reportRevealPart(RESTORE_PART);
   const release = waiters;
   waiters = [];
   for (const fn of release) fn();

@@ -60,7 +60,7 @@ import {
   CHANNEL_EDGE_ALPHA, HIGHLIGHT_TINT_ALPHA, DRAG_OVER_TINT_ALPHA,
 } from './channelOverlayStyle';
 import { hasTd3FlagColumns, td3FlagBlockWidth, TD3_FLAG_KEYS } from '../td3Step';
-import { drawsLanes, laneCellRects, laneStripeReserve, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { drawsLanes, knobBarRects, knobBarsExtra, laneCellRects, laneStripeReserve, pastKnobBars, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
 
 // ─── Constants matching PatternEditorCanvas ───────────────────────────────────
@@ -701,7 +701,9 @@ export class TrackerGLRenderer {
       // The caret is in the text column of its row (ChannelData.rowLanes).
       const caretLanes = chData?.textLanes ?? 1;
       const caretLane = Math.max(0, chData?.rowLanes?.[cursor.rowIndex] ?? 0);
-      let chW  = (channelWidths[cursor.channelIndex] - laneStripeReserve(lanes?.[pattern.id]?.[cursor.channelIndex], chData)) / caretLanes;
+      const caretCellW = effectCellWidth(CHAR_WIDTH, chData?.effectNotation);
+      const caretKnobExtra = knobBarsExtra(lanes?.[pattern.id]?.[cursor.channelIndex], chData, caretCellW);
+      let chW  = (channelWidths[cursor.channelIndex] - laneStripeReserve(lanes?.[pattern.id]?.[cursor.channelIndex], chData, caretCellW)) / caretLanes;
       let colX = channelOffsets[cursor.channelIndex] - scrollX + caretLane * chW;
       const chColumns = chData?.columnSpecs ?? ui.columns;
       const colIdx = parseInt(cursor.columnType, 10);
@@ -762,11 +764,13 @@ export class TrackerGLRenderer {
           hasVolume: showVolume,
           instrumentDigits: chData?.instrumentDigits,
         };
+        // What lies right of a knob column of several bar columns is drawn that far right (laneRects.ts knobBarsExtra).
+        const knobColumnEnd = CURSOR_NOTE_COL_GROUP_W * cursorNoteCols + caretCellW;
         const rect = computeCaretRect(caretInput);
-        caretOffX = rect.offX;
+        caretOffX = pastKnobBars(rect.offX, knobColumnEnd, caretKnobExtra);
         caretW = rect.width;
         const field = computeFieldRect(caretInput);
-        fieldOffX = field.offX;
+        fieldOffX = pastKnobBars(field.offX, knobColumnEnd, caretKnobExtra);
         fieldW = field.width;
       }
 
@@ -905,12 +909,12 @@ export class TrackerGLRenderer {
         const laneX = colX;
         const laneW = chW;
         // The stripes of bars take the right edge; the text is centred in the rest.
-        chW -= laneStripeReserve(lanes?.[chSource.id]?.[ch], chData);
         // The channel's own effect columns, and those drawn now (shownEffectColumns.ts).
         let ownEffectCols = chData.effectCols ?? 2;
         let effectCols = layout.effectCols?.[ch] ?? ownEffectCols;
         const effectNotation = chData.effectNotation;
         const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
+        chW -= laneStripeReserve(lanes?.[chSource.id]?.[ch], chData, effCellW);
         if ((chData.textLanes ?? 1) > 1) {
           const column = textColumnOfRow(CHAR_WIDTH, ui.columnVisibility, chData, cellRow, effectCols, chW);
           colX += column.left;
@@ -1009,6 +1013,7 @@ export class TrackerGLRenderer {
             + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
             + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
           const x = colX + Math.floor((chW - chContentWidth) / 2);
+          const knobExtra = chLanes ? knobBarsExtra(chLanes, chData, effCellW) : 0;
 
           // Render each note column group (note + inst + vol)
           for (let nc = 0; nc < totalNoteCols; nc++) {
@@ -1071,7 +1076,7 @@ export class TrackerGLRenderer {
 
           if (layout.effectCols && (effectNotation === 'named' ? hasHiddenText(chData.effectTexts, cellRow, effectCols) : hasHiddenEffect(cell, effectCols, ownEffectCols))) {
             const mc = instPair ? instPair[0] : colors.textEffect;
-            this.addRect(x + chContentWidth, textY + Math.floor((rowH - HIDDEN_EFFECT_MARK_PX) / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX, [mc[0], mc[1], mc[2], cellAlpha]);
+            this.addRect(x + chContentWidth + knobExtra, textY + Math.floor((rowH - HIDDEN_EFFECT_MARK_PX) / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX, [mc[0], mc[1], mc[2], cellAlpha]);
           }
 
           // Effects start after all note column groups
@@ -1083,6 +1088,11 @@ export class TrackerGLRenderer {
             const colEff = effectValueAt(cell, ecol);
 
             const namedText = effectNotation === 'named' ? chData.effectTexts?.[ecol]?.[cellRow] ?? '' : null;
+            // Bar view of the knob column: a bar column per knob in place of the code, and the rest of the row right of them.
+            if (ecol === 0 && chLanes?.knobBars) {
+              // A code that no bar shows (a knob the track's instrument does not have) keeps its text.
+              if (knobBarRects(chLanes, cellRow, px, textY, effCellW, rowH, cellAlpha, this.laneSink) || namedText === '') { px += effCellW + knobExtra; continue; }
+            }
             const hasEff = namedText !== null ? namedText !== '' : colEffTyp !== 0 || colEff !== 0;
             if (hasEff) {
               // Commands take the row's instrument colour like the note (letter and parameter alike).
@@ -1184,7 +1194,7 @@ export class TrackerGLRenderer {
               this.setTmpColor(this.lit(instPair ? instPair[0] : colors.textMuted, 0), instPair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString(emptyEffectText(effectNotation), px, gy, atlas, this.tmpColor, false);
             }
-            px += effCellW;
+            px += effCellW + (ecol === 0 ? knobExtra : 0);
           }
 
           // Flag columns
@@ -1234,7 +1244,7 @@ export class TrackerGLRenderer {
             const has = v !== undefined;
             if (!has && ui.blankEmpty) return;
             this.setTmpColor(this.lit(has ? (c === 'mixPan' ? colors.flagAccent : colors.flagSlide) : colors.textMuted, has ? glow : 0), cellAlpha);
-            this.addGlyphString(has ? HEX_TABLE[v & 0xff] : '..', x + chContentWidth - mixW + i * mixColumnWidth(CHAR_WIDTH), gy, atlas, this.tmpColor, has && bold);
+            this.addGlyphString(has ? HEX_TABLE[v & 0xff] : '..', x + chContentWidth + knobExtra - mixW + i * mixColumnWidth(CHAR_WIDTH), gy, atlas, this.tmpColor, has && bold);
           });
         } // end fixed-column path
 

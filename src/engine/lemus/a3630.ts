@@ -3,6 +3,7 @@
  * A (left) and B (right), but Stereo Link and Power. Order and defaults: lemus-wasm/src/machines/a3630_params.inc.
  */
 import type { MutableParam } from '@constants/cloudsWarps';
+import type { LemusMachineParam } from './lemusEffects';
 
 export const A3630_CHANNELS = ['a', 'b'] as const;
 export type A3630Channel = (typeof A3630_CHANNELS)[number];
@@ -31,9 +32,8 @@ export const A3630_SWITCHES = [
 export type A3630Switch = (typeof A3630_SWITCHES)[number]['name'];
 
 export const A3630_LINK = ['Dual mono', 'Stereo link'] as const;
-export const A3630_POWER = ['Off', 'On'] as const;
 
-export type A3630ParamKey = `${A3630Channel}_${A3630Knob | A3630Switch}` | 'link' | 'power';
+export type A3630ParamKey = `${A3630Channel}_${A3630Knob | A3630Switch}` | 'link';
 
 export const A3630_PARAMS: readonly MutableParam<A3630ParamKey>[] = [
   ...A3630_CHANNELS.flatMap((ch): MutableParam<A3630ParamKey>[] => [
@@ -41,8 +41,9 @@ export const A3630_PARAMS: readonly MutableParam<A3630ParamKey>[] = [
     ...A3630_SWITCHES.map(({ name, label }) => ({ key: `${ch}_${name}` as const, label: `${ch.toUpperCase()} ${label}`, min: 0, max: 1, def: 0, step: true as const })),
   ]),
   { key: 'link', label: 'Stereo Link', min: 0, max: 1, def: 0, step: true },
-  { key: 'power', label: 'Power', min: 0, max: 1, def: 1, step: true },
 ];
+/** The wasm's table: Power is its last parameter, held on (LemusMachineParam). */
+export const A3630_MACHINE_PARAMS: readonly LemusMachineParam[] = [...A3630_PARAMS, { key: 'power', label: 'Power', min: 0, max: 1, def: 1, step: true, fixed: true }];
 
 /** The knobs turn 300 degrees. */
 export const A3630_SWEEP = 300;

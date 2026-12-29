@@ -38,6 +38,9 @@ extern "C" {
 #endif
 
 #include "m68k.h"
+#ifdef M68K_BUS_HEADER /* a host's inline memory accesses (DEViLBOX addition) */
+#include M68K_BUS_HEADER
+#endif
 
 #include <assert.h>
 #include <limits.h>

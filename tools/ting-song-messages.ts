@@ -16,7 +16,9 @@ import { TING_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { liveTrackerSong } from '@/lib/song/liveSong';
 import { savedSongToApply } from '@/lib/song/savedSong';
 import { setDevilboxAudioContext } from '@/utils/audio-context';
+import { decodeVolumeColumn } from '@/lib/tracker/volumeColumn';
 import { decompressProject } from '@/lib/projectCompression';
+import { useFormatStore } from '@/stores/useFormatStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useTransportStore } from '@/stores/useTransportStore';
@@ -27,7 +29,7 @@ export interface TingPart { name: string; gainDb: number; messages: TingMessage[
 export interface TingSongMessages { parts: TingPart[]; passSeconds: number; passes: number; seconds: number; notes: number; info: string[]; notPlayed: string[] }
 
 const RATE = 48000; // of workletHarness.ts, which plays the messages
-/** What the replayer plays by itself: Cxx, the flow commands, the key of a pad. The rest acts on nodes that are not here. */
+/** What the replayer plays by itself: Cxx, the levels of the volume column, the flow commands, the key of a pad. The rest acts on nodes that are not here. */
 const PLAYED = new Set<number>([0x0b, 0x0c, 0x0d, 0x0f, TING_FX.key]);
 const isPlayed = (type: number, value: number): boolean => PLAYED.has(type) || (type === 0x0e && (value >> 4 === 0x6 || value >> 4 === 0xe));
 
@@ -54,7 +56,7 @@ export async function tingSongMessages(file: ArrayBuffer, seconds: number, passe
     others.set(name, [...(others.get(name) ?? []), { place }]);
   }
   for (const [name, places] of others) tell(name, places);
-  tell('volume column', cells.filter(({ cell }) => cell.volume));
+  tell('volume column effect', cells.filter(({ cell }) => cell.volume && decodeVolumeColumn(cell.volume, useFormatStore.getState().editorMode) === null));
   tell('accent, slide and the other 303 flags', cells.filter(({ cell }) => cell.flag1 || cell.flag2 || cell.flag3 || cell.flag4));
   const list = (what: string, items: unknown): void => { const n = Array.isArray(items) ? items.filter(Boolean).length : 0; if (n) notPlayed.push(`${what}: ${n}`); };
   list('master effects', song.extras?.masterEffects);

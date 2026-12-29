@@ -60,6 +60,7 @@ typedef struct {
   int has_pan, has_pitch;
   int tempo;           /* hundredths of BPM, 0 = not known */
   int timed;           /* time.mode is bpm */
+  int slices;          /* Beat Slices, our own key: only packs made in DEViLBOX have it; UR_NONE = not in the file */
   int loopstart, loopend; /* frames, loopend 0 = none */
   int regions;
   ur_region region[UR_REGIONS];
@@ -68,13 +69,27 @@ typedef struct {
 /* A project of a .pak, group a first, pad p01 first. Only this is read. Proof of each field and what stays unread:
  * thoughts/shared/research/ep40-project-format-2026-12-27.md */
 #define UR_PROJECT_PADS 48
+#define UR_SCENES 99
+#define UR_BAR 384 /* 96 ticks to a quarter note; only scenes in 4/4 are read */
+typedef struct { int tick, length; ur_u8 pad, key, velocity; } ur_pattern_note; /* pad 0 to 11, p01 first; key 60 = as recorded; velocity 1 to 127 */
+typedef struct { int group, number, bars, note, notes; } ur_pattern; /* group 0 to 3, number 1 to 99, `note` is its first in the notes of the project */
 typedef struct {
   char name[UR_NAME];
   int sound[UR_PROJECT_PADS];     /* sound number, 0 = the pad holds no sound of this pack */
-  int synths;                     /* pads that play a built-in synth of the box (numbers 1000 to 1009) */
+  int synth[UR_PROJECT_PADS];     /* 1 to 10 = the pad plays that built-in synth of the box (numbers 1000 to 1009), 0 = none */
+  int level[UR_PROJECT_PADS], release[UR_PROJECT_PADS]; /* the pad's own, over those of the sound or synth; UR_NONE = no usable value */
+  int start[UR_PROJECT_PADS], length[UR_PROJECT_PADS];  /* the part of the sound that plays, in frames; both 0 = all of it */
   int other;                      /* pads whose sound is not in this pack or does not fit it; an empty pad is not counted */
   int has_starts;                 /* the project has a list of loops that start with it */
   ur_u8 starts[UR_PROJECT_PADS];  /* 1 = this loop starts with the project */
+  int patterns, notes;            /* both 0 also when the project holds patterns of a layout that is not known */
+  ur_pattern *pattern;
+  ur_pattern_note *note;
+  int has_scenes;
+  ur_u8 scene[UR_SCENES][4];      /* the pattern number of group a to d, 0 = none; all 0 = the scene is empty or was refused */
+  int selected;                   /* scene 1 to 99, 0 = not in the file */
+  int song_length;                /* 0 = the file has no song */
+  ur_u8 song[UR_SCENES];          /* scenes 1 to 99 in the order they play */
 } ur_project;
 enum { UR_HAS_EFFECTS = 1, UR_HAS_LIST = 2, UR_HAS_SOUNDS = 4, UR_IS_PAK = 8 };
 

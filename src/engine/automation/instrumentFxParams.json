@@ -407,7 +407,7 @@
     {"key":"predelay","label":"Pre-Delay","min":0,"max":1,"scale":"linear","unit":"","rest":0},
     {"key":"earlyMix","label":"Early Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
     {"key":"gain","label":"Gain","min":0,"max":1,"scale":"linear","unit":"","rest":1},
-    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.4},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
     {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
   "MadProfessorPlate": [
@@ -727,7 +727,7 @@
     {"key":"tension","label":"Tension","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
     {"key":"drip","label":"Drip","min":0,"max":1,"scale":"linear","unit":"","rest":0.5},
     {"key":"diffusion","label":"Diffusion","min":0,"max":1,"scale":"linear","unit":"","rest":0.7},
-    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":0.35},
+    {"key":"mix","label":"Internal Mix","min":0,"max":1,"scale":"linear","unit":"","rest":1},
     {"key":"wet","label":"Wet","min":0,"max":100,"scale":"linear","unit":"","rest":50}
   ],
   "StereoWidener": [

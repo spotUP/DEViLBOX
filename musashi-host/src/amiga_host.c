@@ -25,7 +25,17 @@
 #define RAM_GUARD 0x20000u
 uint8_t ah_ram[AH_RAM_SIZE + RAM_GUARD];
 
+/* The bus functions below are the way out of the inline accesses (m68k_bus.h). */
+#undef m68k_read_memory_8
+#undef m68k_read_memory_16
+#undef m68k_read_memory_32
+#undef m68k_write_memory_8
+#undef m68k_write_memory_16
+#undef m68k_write_memory_32
+
 static AhHooks g_hooks;
+uint32_t ah_tap_at, ah_tap_size, ah_tap_word;
+int ah_tap_writes;
 
 /* ---- custom chips ------------------------------------------------------ */
 static uint16_t intena, intreq, dmacon;
@@ -559,7 +569,11 @@ void ah_reset(int sampleRate) {
 
 void ah_set_hooks(const AhHooks *hooks) {
   if (hooks) g_hooks = *hooks; else memset(&g_hooks, 0, sizeof g_hooks);
+  ah_set_read_range(0, g_hooks.ram_read16 ? AH_RAM_SIZE : 0, 0xFFFFFFFFu);
+  ah_tap_writes = g_hooks.ram_write8 != NULL;
 }
+
+void ah_set_read_range(uint32_t addr, uint32_t len, uint32_t word) { ah_tap_at = addr; ah_tap_size = len; ah_tap_word = word; }
 
 void ah_set_crash_range(uint32_t addr, uint32_t len) { g_crashAddr = addr; g_crashLen = len; }
 int ah_crashed(void) { return g_crashed; }

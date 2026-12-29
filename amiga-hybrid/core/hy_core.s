@@ -430,7 +430,8 @@ ran_waveMorphPhase rs.l 1
 ran_waveSecond  rs.l    1
 hs_modulation   rs.l    SLICE+1         ; how far oscillator 2 bends the phase;
                                         ; the loops read one too many
-                rs.l    4               ; free
+hs_mute         rs.l    1               ; hy_mute: bit n = track n is silent
+                rs.l    3               ; free
 hs_vowelstep    rs.l    1               ; step 6, vowel filter
                 rs.w    1               ; free
 hs_voweldry     rs.w    1
@@ -481,6 +482,7 @@ hs_voices       rs.b    0               ; one record per track
         bra.w   hy_freeze_build
         bra.w   hy_freeze_attach
         bra.w   hy_mix_two
+        bra.w   hy_mute
 
 ; a0 song -> d0 bytes of work memory
 hy_size:
@@ -1929,7 +1931,19 @@ control:
         beq.s   .noduck
         bsr.w   mix_duck
 .noduck
-        move.w  #128,d2
+        tst.l   hs_mute(a6)
+        beq.s   .sounds
+        move.l  a2,d1                   ; the track of this voice
+        sub.l   a6,d1
+        sub.l   #hs_voices,d1
+        divu.w  #hv_sizeof,d1
+        cmp.w   #32,d1                  ; btst counts from 0 again at 32
+        bhs.s   .sounds
+        move.l  hs_mute(a6),d2
+        btst    d1,d2
+        beq.s   .sounds
+        moveq   #0,d0                   ; it runs on in silence, its sends too
+.sounds move.w  #128,d2
         move.w  d2,d3
         btst    #FL_FOUR,hs_flags+1(a6)
         bne.s   .panned                 ; four channels have no pan
@@ -3800,6 +3814,20 @@ hy_mix_two:
         clr.w   hs_second(a1)
         clr.w   hs_second(a0)
         movem.l (sp)+,a0/a5
+        rts
+
+; a0 work memory, d0 the tracks to silence, bit n = track n, for the first 32.
+; Later tracks always sound, as in the wasm host. Between two blocks. The voices
+; run on, so a track comes back where it would have been. Solo is the mask of all
+; the other tracks. hy_mix_two: only in this work memory. Uses d0/d1/a0.
+hy_mute:
+        move.l  d0,hs_mute(a0)
+        move.w  hs_tracks(a0),d1
+        lea     hs_voices(a0),a0
+        bra.s   .next
+.voice  clr.l   hv_skey(a0)             ; control makes the gains anew
+        lea     hv_sizeof(a0),a0
+.next   dbf     d1,.voice
         rts
 
 ; a0 work memory, a1-a4 buffers of Paula channels 0-3, one block each:

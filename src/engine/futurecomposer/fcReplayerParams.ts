@@ -19,7 +19,7 @@ const FC_HEADER_BYTE: Partial<Record<keyof FCConfig, number>> = {
 };
 
 /** Fields encoded together into the envelope opcodes, bytes 5..63. */
-const FC_ENVELOPE_FIELDS: ReadonlySet<keyof FCConfig> = new Set<keyof FCConfig>([
+export const FC_ENVELOPE_FIELDS: ReadonlySet<keyof FCConfig> = new Set<keyof FCConfig>([
   'atkLength', 'atkVolume', 'decLength', 'decVolume', 'sustVolume', 'relLength',
 ]);
 
@@ -54,11 +54,13 @@ export function writeFCReplayerParam(
 /**
  * The config change for one edited field. An envelope edit drops the imported
  * volume bytes (volMacroData): they no longer describe the envelope, and
- * FCSynth plays them in preference to the knobs.
+ * FCSynth plays them in preference to the knobs. The same holds for the
+ * imported speed (volMacroSpeed).
  */
 export function fcFieldUpdate<K extends keyof FCConfig>(key: K, value: FCConfig[K]): Partial<FCConfig> {
   const update: Partial<FCConfig> = { [key]: value };
   if (FC_ENVELOPE_FIELDS.has(key)) update.volMacroData = undefined;
+  if (key === 'synthSpeed') update.volMacroSpeed = value as number;
   return update;
 }
 
@@ -72,6 +74,12 @@ export function writeFCReplayerFreqMacro(chipRam: UADEChipRamInfo | undefined, c
   return true;
 }
 
+/**
+ * Envelope lane values in force: the six fields are one block of bytes, so each lane builds on the others.
+ * shortcut: a value stays until the instrument is edited or the song is loaded again, also after its lane is deleted.
+ */
+const heldEnvelopes = new WeakMap<FCConfig, Partial<FCConfig>>();
+
 /** Automation: `paramId` is `fc.<FCConfig field>`, `normalized` 0-1. */
 export function applyFCAutomation(instrumentId: number, paramId: string, normalized: number): void {
   const key = paramId.slice(paramId.indexOf('.') + 1) as keyof FCConfig;
@@ -79,5 +87,7 @@ export function applyFCAutomation(instrumentId: number, paramId: string, normali
   const inst = (getInstrumentStoreRef().getState() as ReturnType<typeof InstrumentStoreType.getState>).getInstrument(instrumentId);
   if (max === undefined || !inst?.fc) return;
   const value = Math.round(Math.max(0, Math.min(1, normalized)) * max);
-  writeFCReplayerParam(inst.uadeChipRam, inst.fc, key, value);
+  const held = { ...heldEnvelopes.get(inst.fc), ...(FC_ENVELOPE_FIELDS.has(key) && { [key]: value }) };
+  heldEnvelopes.set(inst.fc, held);
+  writeFCReplayerParam(inst.uadeChipRam, { ...inst.fc, ...held }, key, value);
 }

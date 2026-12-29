@@ -9,11 +9,12 @@
  * shaded at the foot. Own drawing, nothing traced.
  */
 import React from 'react';
+import { TING_EDGE, TING_KEY_COLOR } from './tingMaterials';
 
 const OPENING = '#131311';
 
 /** A cap in its opening. x, y, width, height are the OPENING: the place the part takes on the case. */
-export const TingKey: React.FC<{ x: number; y: number; width: number; height: number; color?: string }> = ({ x, y, width, height, color = '#ece6d6' }) => {
+export const TingKey: React.FC<{ x: number; y: number; width: number; height: number; color?: string }> = ({ x, y, width, height, color = TING_KEY_COLOR }) => {
   const cx = x + 1.5, cy = y + 1.5, w = width - 3, h = height - 4;
   const rx = Math.min(4, h / 3);
   return (
@@ -23,7 +24,7 @@ export const TingKey: React.FC<{ x: number; y: number; width: number; height: nu
       <rect x={cx} y={cy} width={w} height={h} rx={rx} fill="url(#rp-sheen)" />
       {/* shaded foot and right side, lit top and left side: the dome of the cap */}
       <path d={`M${cx + rx} ${cy + h - 0.7} H${cx + w - rx} Q${cx + w - 0.7} ${cy + h - 0.7} ${cx + w - 0.7} ${cy + h - rx} V${cy + rx}`} fill="none" stroke="#000" strokeOpacity={0.22} strokeWidth={1.4} />
-      <path d={`M${cx + 0.7} ${cy + h - rx} V${cy + rx} Q${cx + 0.7} ${cy + 0.7} ${cx + rx} ${cy + 0.7} H${cx + w - rx}`} fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={1.1} />
+      <path d={`M${cx + 0.7} ${cy + h - rx} V${cy + rx} Q${cx + 0.7} ${cy + 0.7} ${cx + rx} ${cy + 0.7} H${cx + w - rx}`} fill="none" stroke={TING_EDGE} strokeOpacity={0.7} strokeWidth={1.1} />
       <rect x={cx} y={cy} width={w} height={h} rx={rx} fill="#000" className="opacity-0 group-active:opacity-25" />
     </g>
   );
@@ -33,7 +34,7 @@ export const TingKey: React.FC<{ x: number; y: number; width: number; height: nu
 export const TING_FADER_CAP = 12;
 
 /** The fader cap: a round stem of the case colour standing out of the slot, seen from above. */
-export const TingFaderCap: React.FC<{ cx: number; cy: number; r?: number; color?: string }> = ({ cx, cy, r = TING_FADER_CAP, color = '#ece6d6' }) => (
+export const TingFaderCap: React.FC<{ cx: number; cy: number; r?: number; color?: string }> = ({ cx, cy, r = TING_FADER_CAP, color = TING_KEY_COLOR }) => (
   <g style={{ pointerEvents: 'none' }}>
     {/* it stands high: a long shadow away from the light */}
     <circle cx={cx + r * 0.3} cy={cy + r * 0.42} r={r * 1.3} fill="url(#rp-shadow)" />

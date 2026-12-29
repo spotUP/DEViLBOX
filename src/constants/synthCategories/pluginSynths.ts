@@ -339,6 +339,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Music',
     color: 'text-accent-highlight',
   },
+  LemusMs20: {
+    type: 'LemusMs20',
+    categories: ['juce-synths'],
+    name: 'MS-20 (Analog Mono Synth)',
+    shortName: 'MS-20',
+    description: 'Circuit emulation of the MS-20 by the lemus project (AGPL-3.0): two oscillators, high pass and low pass filters that scream, two envelopes, a patch panel and an external signal processor. Not affiliated with Korg.',
+    bestFor: ['Bass', 'Leads', 'Noise', 'Patching'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   Chordism: {
     type: 'Chordism',
     categories: ['open-firmware'],

@@ -30,6 +30,7 @@ import type {
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
 import { startPatternRenderer, type PatternRenderer } from './patternRenderer';
+import { TrackerCanvas2DRenderer } from '../engine/renderer/TrackerCanvas2DRenderer';
 import { loadThemeFonts, themeAtScale } from './themeFont';
 import { hasTd3FlagColumns, td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
 
@@ -258,8 +259,10 @@ let frameLoop: ReturnType<typeof createWorkerFrameLoop> | null = null;
 
 function startRAF(): void {
   frameLoop ??= createWorkerFrameLoop(() => {
-    // During playback, always render (smooth scrolling needs continuous updates)
-    if (playback.isPlaying) dirty = true;
+    // During playback WebGL2 renders every display frame. Canvas2D (no WebGL2: every frame is rastered and composited
+    // on the CPU) draws a frame per message; the picture only changes with one, and the page sends one every display frame.
+    const everyFrame = playback.isPlaying && !(renderer instanceof TrackerCanvas2DRenderer);
+    if (everyFrame) dirty = true;
     if (tween.active && tween.sample(performance.now())) { drawVersion++; dirty = true; }
     applyPendingResize();
 
@@ -268,7 +271,7 @@ function startRAF(): void {
     if (dirty && (tween.fadingOut || layoutHold.canDraw(performance.now()))) {
       renderFrame();
     }
-    return renderer !== null && (playback.isPlaying || tween.active || pendingResize || dirty);
+    return renderer !== null && (everyFrame || tween.active || pendingResize || dirty);
   });
   frameLoop.wake();
 }

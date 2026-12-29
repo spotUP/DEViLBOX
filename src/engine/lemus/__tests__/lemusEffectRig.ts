@@ -33,7 +33,7 @@ export const chord: Signal = (i) => sine(60, 0.1)(i) + sine(1000, 0.05)(i) + sin
 
 /** `rig(type)` gives `make(values)`: one running unit with fixed noise. */
 export function lemusEffectRig(type: LemusEffectType) {
-  const { id, params } = LEMUS_EFFECTS[type];
+  const { id, machine: params } = LEMUS_EFFECTS[type];
   const factory = new Function(`${readFileSync(resolve(dir, `${id}.js`), 'utf8')}\nreturn createLemus;`)() as Factory;
   const wasmBinary = readFileSync(resolve(dir, `${id}.wasm`));
   return async (values: Record<string, number> = {}) => {
@@ -68,7 +68,7 @@ export function lemusEffectRig(type: LemusEffectType) {
 
 /** The table in the wasm is the table of lemusEffects.ts. */
 export function expectSameTable(m: LemusModule, type: LemusEffectType): void {
-  const { params } = LEMUS_EFFECTS[type];
+  const { machine: params } = LEMUS_EFFECTS[type];
   expect(m._lemus_get_num_params()).toBe(params.length);
   params.forEach((p, i) => {
     expect([m.UTF8ToString(m._lemus_param_name(i)), m._lemus_param_min(i), m._lemus_param_max(i), m._lemus_param_default(i), m._lemus_param_continuous(i)])

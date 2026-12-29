@@ -118,7 +118,7 @@ export const DJFxQuickPresets: React.FC = () => {
   // ── Active preset detection (driven by the live master FX chain) ────────
   // Derived rather than stored: the button must reflect whatever preset is
   // currently applied, regardless of how it got there — dropdown click,
-  // MasterEffectsModal load, playlist restore on reload, cloud sync, etc.
+  // EffectsEditor load, playlist restore on reload, cloud sync, etc.
   // A fingerprint compares effect type sequence + enabled flag + sorted
   // parameters (id/category ignored). First match wins: factory presets
   // are checked before user presets so a factory name isn't shadowed by a
@@ -198,7 +198,6 @@ export const DJFxQuickPresets: React.FC = () => {
   const handleAddEffect = useCallback(
     (availableEffect: AvailableEffect) => {
       addMasterEffectConfig(buildEffectConfigFromAvailable(availableEffect, DYNAMICS_EFFECTS.has((availableEffect.type as AudioEffectType) || 'Distortion') ? 100 : 50));
-      useAudioStore.getState().setMasterEffectsBypassed(false);
       // activePresetName auto-recomputes from the new masterEffects chain.
       // Don't close — let user add multiple effects
     },

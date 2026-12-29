@@ -223,6 +223,7 @@ export type SynthType =
   | 'LemusSH101'       // SH-101 circuit emulation by the lemus project (AGPL-3.0, WASM)
   | 'LemusTB303'       // TB-303 circuit emulation by the lemus project (AGPL-3.0, WASM)
   | 'LemusProOne'      // Pro-One circuit emulation by the lemus project (AGPL-3.0, WASM)
+  | 'LemusMs20'
   | 'Chordism'         // Chordism chord synth - four-voice chords, scales, arpeggiator (fm1-chordism port, WASM)
   | 'Monk'             // Monk Vocal Synth - FOF formant singer (MonkSynth by Jonathan Taylor, MIT, WASM)
   // Ported Zynthian Synths

@@ -207,6 +207,7 @@ export const useAudioStore = create<AudioStore>()(
       }),
 
     // Engine rebuild handled by the views' useEffect on their master chain key.
+    // Adding or enabling an effect turns the switch on: the user means to hear it (owner, 2026-12-29).
     setMasterEffectsBypassed: (bypassed) => {
       set((state) => { state.masterEffectsBypassed = bypassed; });
       try { localStorage.setItem(MASTER_FX_OFF_KEY, String(bypassed)); } catch { /* storage blocked: kept for this visit */ }
@@ -248,10 +249,11 @@ export const useAudioStore = create<AudioStore>()(
         state.masterEffects.push(newEffect);
         // Engine rebuild handled by usePatternPlayback's useEffect on masterEffectsKey
       });
+      get().setMasterEffectsBypassed(false);
     },
 
     // Add master effect with full configuration (for unified effects system)
-    addMasterEffectConfig: (effect) =>
+    addMasterEffectConfig: (effect) => {
       set((state) => {
         const newEffect: EffectConfig = {
           ...effect,
@@ -260,7 +262,9 @@ export const useAudioStore = create<AudioStore>()(
         };
         state.masterEffects.push(newEffect);
         // Engine rebuild handled by usePatternPlayback's useEffect on masterEffectsKey
-      }),
+      });
+      if (effect.enabled) get().setMasterEffectsBypassed(false);
+    },
 
     removeMasterEffect: (effectId) =>
       set((state) => {
@@ -284,6 +288,7 @@ export const useAudioStore = create<AudioStore>()(
           const fx = state.masterEffects.find((e) => e.id === effectId);
           if (fx) Object.assign(fx, updates);
         });
+        if (updates.enabled && !effect.enabled) get().setMasterEffectsBypassed(false);
         if (targetsChannels(effect)) {
           import('./useMixerStore').then(({ scheduleWasmEffectRebuild }) => {
             scheduleWasmEffectRebuild();

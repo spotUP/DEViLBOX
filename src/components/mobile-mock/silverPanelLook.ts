@@ -24,7 +24,7 @@ const LINE = ':is([class*="border-dark-border"],[class*="border-ft2-border"])';
 
 /** Night edge light, as a share of the drawn values below (owner 2026-12-21: edge glow on panels, dialogs and buttons down by about 50%). */
 const NIGHT_EDGE = 0.5;
-const edgeAlpha = (alpha: number): number => +(alpha * NIGHT_EDGE).toFixed(3);
+export const edgeAlpha = (alpha: number): number => +(alpha * NIGHT_EDGE).toFixed(3);
 /** The lamp's light on an edge at night. */
 export const nightEdge = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${edgeAlpha(alpha)})`;
 const wash = nightEdge;

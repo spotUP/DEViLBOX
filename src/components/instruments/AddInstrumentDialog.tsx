@@ -25,6 +25,7 @@ import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { Modal } from '@components/ui/Modal';
 
 import { Button } from '../ui/Button';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 type AddTab = 'synth' | 'preset' | 'sample' | 'library' | 'au';
 
 interface AddInstrumentDialogProps {
@@ -45,6 +46,9 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
   onCreateWithSynthType,
 }) => {
   const [activeTab, setActiveTab] = useState<AddTab>('synth');
+  // Phone: the title and a 44 px close button in one row, the five tabs in a row of their own below, each a fifth wide.
+  // In one line with the title the tab row was cut at the fourth tab and Close was 30 px.
+  const { isPhone } = useResponsiveSafe();
 
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
   const instruments = useInstrumentStore((s) => s.instruments);
@@ -154,6 +158,34 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
       className="!max-w-5xl h-[85vh] max-h-[85vh]"
     >
         {/* Header with tabs */}
+        {isPhone ? (
+        <div data-add-instrument-header="" className="border-b border-dark-border flex-shrink-0">
+          <div className="flex items-center justify-between pl-3 pr-1">
+            <h3 className="text-sm font-medium text-text-primary flex items-center gap-2 min-w-0">
+              <Music2 size={16} className="text-accent-primary shrink-0" />
+              <span className="truncate">Add Instrument</span>
+            </h3>
+            <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close" title="Close" className="h-11 w-11 !p-0 justify-center shrink-0">
+              <X size={20} />
+            </Button>
+          </div>
+          <div role="tablist" aria-label="Kind of instrument" className="grid grid-cols-5 gap-1 px-1 pb-1">
+            {TABS.map((tab) => (
+              <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-w-0 min-h-[44px] px-0.5 flex flex-col items-center justify-center gap-0.5 rounded border text-[10px] font-normal transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary ${
+                  activeTab === tab.id
+                    ? 'bg-accent-primary border-accent-primary text-text-inverse'
+                    : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary'
+                }`}
+              >
+                {tab.icon}
+                <span className="max-w-full truncate">{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        ) : (
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border flex-shrink-0">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
             <h3 className="text-sm font-medium text-text-primary flex items-center gap-2">
@@ -184,6 +216,7 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
             <X size={18} />
           </Button>
         </div>
+        )}
 
         {/* Tab content */}
         <div className="flex-1 overflow-hidden min-h-0 flex flex-col">

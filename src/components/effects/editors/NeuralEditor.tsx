@@ -110,8 +110,8 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
             <div ref={presetsRef} className="relative inline-block">
               <Button variant="default" size="sm"
                 onClick={() => setPresetsOpen(v => !v)}
-                className="px-2 py-0.5 text-[9px] uppercase rounded border transition-colors"
-                style={{ color: ACCENT, borderColor: `color-mix(in srgb, ${ACCENT} 38%, transparent)`, background: presetsOpen ? `color-mix(in srgb, ${ACCENT} 8%, transparent)` : 'transparent' }}
+                aria-expanded={presetsOpen}
+                className={`px-2 text-[9px] ${presetsOpen ? 'btn-selected' : ''}`}
               >
                 Presets ▾
               </Button>

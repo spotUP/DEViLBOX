@@ -53,6 +53,35 @@ describe('selected line of the order list and the instrument list', () => {
     expect(bad).toEqual([]);
   });
 
+  // PT-SAMPLE-BORDER-BLINKS (owner 2026-12-29): the ProTracker look drew the selected sample as an outline, and a
+  // 380 ms flash overlay ran on it at every selection. Now the order list's bar, steady.
+  it('ProTracker look: the same bar on both lists, no outline', () => {
+    const pt = `[data-format-treatments~="panelBevel"] ${ROWS}`;
+    const bar = rule('src/styles/pt23-look.css', `${pt} {`);
+    expect(bar).toContain('background-color: var(--ft-row-sel, var(--color-tracker-row-current))');
+    expect(bar).not.toContain('box-shadow');
+    expect(rule('src/styles/pt23-look.css', `${pt} :is(div, span, svg) {`)).toContain('color: var(--ft-row-sel-text, var(--ft-value-text, var(--color-text)))');
+    expect(readFileSync('src/styles/pt23-look.css', 'utf8')).not.toMatch(/\.instrument-list-item\.bg-ft2-cursor\s*\{[^}]*box-shadow/);
+  });
+
+  it('ProTracker look: the text reads at 4.5:1 on the bar and the bar stands apart from the list', () => {
+    const bad = Object.keys(pt23LookRegistry().formats).flatMap((key) => {
+      const theme = themeOf(key);
+      if (!theme.layers?.treatments?.includes('panelBevel')) return [];
+      const vars = theme.layers.cssVars;
+      const value = vars?.['--ft-row-sel-text'] ?? vars?.['--ft-value-text'];
+      const text = value && value.startsWith('#') ? value : theme.colors.text;
+      const bar = vars?.['--ft-row-sel'] ?? theme.colors.trackerRowCurrent, list = theme.colors.trackerRowEven;
+      return contrastRatio(text, bar) >= 4.5 && contrastRatio(bar, list) >= LIST_SEL_APART ? [] : [`${key}: ${text} on ${bar}, list ${list}`];
+    });
+    expect([...new Set(bad)]).toEqual([]);
+  });
+
+  it('the selected row does not flash or fade when the selection changes', () => {
+    expect(readFileSync('src/components/instruments/InstrumentList.tsx', 'utf8')).not.toMatch(/select-flash|flashId/);
+    expect(rule('src/styles/pt23-look.css', '[data-format-treatments~="panelBevel"] :is([data-order-list] [draggable], .instrument-list-item) :is(div, span) {')).toContain('transition: none');
+  });
+
   it('names no bar when it would be lost in the list or no text reads on it', () => {
     expect(listSelection({ trackerRowCurrent: '#777777', text: '#ffffff' }, ['#757575'])).toBeUndefined();
     expect(listSelection({ trackerRowCurrent: '#777777', text: '#888888' }, ['#000000'])).toBeUndefined();

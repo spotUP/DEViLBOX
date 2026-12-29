@@ -12,5 +12,8 @@
 #define M68K_TRAP_HAS_CALLBACK   2   /* M68K_OPT_SPECIFY_HANDLER */
 #define M68K_TRAP_CALLBACK(t)    ah_trap_callback(t)
 int ah_trap_callback(int n);   /* amiga_host.c */
+#define M68K_EMULATE_BUS_ERROR   0   /* nothing here raises one: no copy of the registers before every instruction */
+#define M68K_SEPARATE_READS      1   /* m68k_bus.h reads the instruction words */
+#define M68K_BUS_HEADER          "m68k_bus.h"
 #include "m68kconf.h"
 #endif

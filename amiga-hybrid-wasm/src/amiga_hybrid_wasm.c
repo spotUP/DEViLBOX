@@ -142,10 +142,20 @@ static int16_t g_view[SCOPES][VIEW];
 static int g_sounding, g_voice = -1;
 static int32_t g_bus[4][SLICE];               /* the bus before the voice that is mixed now */
 static uint32_t g_count[COUNTS], g_core_count[CORE_COUNTS];
+/* The running sum of the output, as the disk's main loop keeps it (amiga-hybrid/disk/hy_disk.s): FNV-1a over the longwords of
+ * the four Paula buffers of every block since the song started, held at every 256th block so two listeners read the same number. */
+#define SUM_START 0x811C9DC5u
+static uint32_t g_sum = SUM_START, g_sum_blocks, g_sum_held[2];
+static int g_sum_other; /* something other than the song shaped the output: no disk gives this sum */
 static uint32_t g_one_product; /* samples of the loops that multiply once for both sides */
 
 static void begin(uint32_t entry, const uint32_t *a, int an, const uint32_t *d, int dn) {
   int i;
+  /* What read16 looks at: hs_carry and the voices, on the way to a place (skip_mixing) all of the work memory. */
+  if (g_out) {
+    if (g_chase >= LOOK) ah_set_read_range(g_work, g_out - g_work, g_work + HS_CARRY);
+    else ah_set_read_range(g_work + VOICES, (uint32_t)g_tracks * VOICE_SIZE, g_work + HS_CARRY);
+  }
   for (i = 0; i < an; i++) m68k_set_reg((m68k_register_t)(M68K_REG_A0 + i), a[i]);
   for (i = 0; i < dn; i++) m68k_set_reg((m68k_register_t)(M68K_REG_D0 + i), d[i]);
   ah_wr32(STACK_TOP - 4, RETURN_ADDR);
@@ -225,10 +235,31 @@ int hy_wasm_volume(int channel) {
   return (m + (m >> 7)) >> 2;
 }
 
+static void sum_start(void) {
+  g_sum = SUM_START;
+  g_sum_blocks = g_sum_held[0] = g_sum_held[1] = 0;
+  g_sum_other = g_mask != 0xFFFFFFFFu;
+}
+
+static void sum_block(void) {
+  uint32_t v = 0;
+  for (int n = 0; n < 4 * g_block; n++) {
+    v = v << 8 | ah_ram[g_out + (uint32_t)(n / g_block) * MAX_BLOCK + (uint32_t)(n % g_block)];
+    if ((n & 3) == 3) g_sum = (g_sum ^ v) * 16777619u;
+  }
+  if (!(++g_sum_blocks & 255)) { g_sum_held[0] = g_sum_blocks; g_sum_held[1] = g_sum; }
+}
+
+/* 0 the block number of the held sum (0: none yet), 1 that sum, 2 whether it cannot be compared with a disk, 3 blocks so far. */
+uint32_t hy_wasm_sum(int what) {
+  return what == 0 ? g_sum_held[0] : what == 1 ? g_sum_held[1] : what == 2 ? (uint32_t)g_sum_other : g_sum_blocks;
+}
+
 static void take_block(void) {
   int i, c, volume[4];
   finish_block();
   if (!g_loaded) return;
+  sum_block();
   g_cost = g_slices + 1;
   for (c = 0; c < 4; c++) volume[c] = hy_wasm_volume(c);
   for (i = 0; i < g_block; i++) {
@@ -385,6 +416,7 @@ void hy_wasm_set_mute_mask(uint32_t mask) {
   if (mask == g_mask) return;
   finish_block();
   g_mask = mask;
+  g_sum_other = 1;
   if (g_loaded) forget_gains();
 }
 
@@ -459,6 +491,7 @@ int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate
   g_block = (int)w16(file + 10);
   g_tracks = file[0x10];
   g_rate = sampleRate;
+  g_out = 0;
   g_loaded = 1;
   const uint32_t size = call(HY_SIZE, SONG, 0, 0, 0, 0);
   if (!g_loaded || !size) return -3;
@@ -479,6 +512,7 @@ int hy_wasm_load(const unsigned char *file, unsigned long length, int sampleRate
   g_state = call(HY_STATE, g_work, 0, 0, 0, 0);
   if (!g_loaded || g_state < g_work || g_state >= g_out) { g_loaded = 0; return -3; }
   g_phase = g_block; /* the first render takes the first block */
+  sum_start();
   g_order = g_row = 0;
   g_owed = 0;
   g_cost = 1;
@@ -546,6 +580,7 @@ int hy_wasm_replace(const unsigned char *file, unsigned long length) {
   if ((frames = changed_frames(file, ah_ram + SONG, changed)) < 0) return -2;
   if (!same_frozen(file, ah_ram + SONG, frames && memchr(changed, 1, (size_t)frames))) return -2;
   finish_block();
+  g_sum_other = 1;
   for (track = 0; track < g_tracks; track++) {
     const uint32_t i = ah_rd16(g_work + VOICES + (uint32_t)track * VOICE_SIZE + HV_INSTRUMENT);
     if (i) set_changed(file, w32(file + w32(file + 0x2C) + (i - 1) * 24 + 4), PATCH, (uint32_t)track, 0);
@@ -559,6 +594,7 @@ int hy_wasm_replace(const unsigned char *file, unsigned long length) {
 }
 
 static void from_start(void) {
+  sum_start();
   memset(ah_ram + g_work, 0, g_out - g_work);
   call(HY_INIT, SONG, g_work, 0, 0, 0);
   call(HY_WAVE_ATTACH, g_work, g_waves, 0, 0, 0);
@@ -639,6 +675,7 @@ void hy_wasm_set_pos(int order, int row) {
   finish_block();
   if (g_chase > FIRST) { from_start(); arrive(); }
   g_chase = AT_PLACE;
+  g_sum_other = 1;
   if (order >= (int)w16(ah_ram + SONG + 0x14)) order = row = 0; /* the order list got shorter: the core would stop */
   if (g_loaded) call(HY_SET_POS, g_work, 0, (uint32_t)order, (uint32_t)row, 0);
 }
@@ -658,18 +695,21 @@ void hy_wasm_seek(int order, int row) {
   g_notes = 0;
   memset(g_view, 0, sizeof g_view);
   set_out(LOOK);
+  g_sum_other = 1;
 }
 
 /* track from 0, instrument from 1, note 1-96, volume 0-64 */
 void hy_wasm_note_on(int track, int instrument, int note, int volume) {
   finish_block();
   if (!g_loaded || track < 0 || track >= g_tracks || instrument < 1 || instrument > ah_ram[SONG + 0x11] || note < 1 || note > 96) return;
+  g_sum_other = 1;
   call(HY_NOTE_ON, g_work, 0, (uint32_t)track, (uint32_t)instrument, (uint32_t)note);
   ah_wr16(g_work + VOICES + (uint32_t)track * VOICE_SIZE + HV_VOLUME, (uint16_t)(volume < 0 ? 0 : volume > 64 ? 64 : volume));
 }
 
 void hy_wasm_note_off(int track) {
   finish_block();
+  g_sum_other = 1;
   if (g_loaded && track >= 0 && track < g_tracks) call(HY_NOTE_OFF, g_work, 0, (uint32_t)track, 0, 0);
 }
 
@@ -730,6 +770,7 @@ int hy_wasm_mix_block(unsigned char *out) {
   if (!g_making) begin_block();
   finish_block();
   g_making = 0;
+  if (g_loaded) sum_block();
   for (int c = 0; c < 4; c++) memcpy(out + c * g_block, ah_ram + g_out + c * MAX_BLOCK, g_block);
   return g_loaded ? g_block : 0;
 }

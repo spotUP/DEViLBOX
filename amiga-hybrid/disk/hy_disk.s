@@ -195,10 +195,37 @@ takeover:
         bsr.w   mouse_owns
         movem.l (sp)+,d0-d7/a0-a3
 .songs
+; The sum of the output, here and not beside the mixer: its interrupt goes first, so the sum costs the sound nothing.
+; A block the mixer overwrote before it was summed ends the sum: sum_lost, and the screen says so.
+        move.l  sum_blocks(pc),d1
+        cmp.l   (a4),d1
+        beq.s   .summed
+        lea     CHIP_BUFFERS,a0
+        btst    #0,d1
+        beq.s   .first
+        lea     (a0,d5.l*4),a0
+.first  move.l  sum_now(pc),d2
+        move.l  d5,d0
+.sum    move.l  (a0)+,d3                ; as checksum of hy_screen.i, and sum_block of amiga_hybrid_wasm.c
+        eor.l   d3,d2
+        mulu.l  #16777619,d2
+        subq.l  #1,d0
+        bne.s   .sum
+        addq.l  #1,d1
+        move.l  (a4),d0
+        sub.l   d1,d0
+        cmp.l   #1,d0
+        bls.s   .whole
+        st      sum_lost
+.whole  movem.l d1-d2,sum_blocks
+        tst.b   d1
+        bne.s   .summed
+        movem.l d1-d2,sum_held          ; both at once, for the screen
+.summed
         cmp.l   #CAPTURE_BLOCKS,d7
         beq.s   .done
         cmp.l   (a4),d7
-        beq.s   .loop
+        beq.w   .loop
 
 ; Block n sits in buffer A when n is even. It stays there until block n+2 is
 ; mixed, one block after block n+1 is ready.
@@ -214,9 +241,9 @@ takeover:
         move.l  (a4),d0
         sub.l   d7,d0
         cmp.l   #1,d0
-        bls.s   .loop
+        bls.w   .loop
         addq.l  #1,d6
-        bra.s   .loop
+        bra.w   .loop
 .done   tst.l   120(a4)                 ; ticks still to trace
         bne.w   .loop
         move.l  #'PLAY',$400.w
@@ -224,7 +251,7 @@ takeover:
 
 ; The layer gets this in place of the core's jump table: hy_mix_block starts
 ; and stops the notes that are due, then mixes. So every note falls on the
-; same block here and on the host. The mouse comes in here too: no entry of the
+; same block here and on the host. The mouse and the keys come in here too: no entry of the
 ; core may run beside the mixer.
 player: ds.b    8
         bra.w   play_block
@@ -232,11 +259,18 @@ player: ds.b    8
         jmp     ([core_at],28)          ; hy_state
 
 play_block:
-        bsr.s   lines
+        bsr.w   lines
         move.l  d0,load_from
         movem.l d2/a0-a5,-(sp)
         movea.l a0,a4
         bsr.w   hands_on
+        tst.b   key_new
+        beq.s   .due
+        clr.b   key_new
+        st      sum_muted
+        move.l  key_mask(pc),d0
+        movea.l a4,a0
+        jsr     ([core_at],60)          ; hy_mute
 .due    movea.l next_call,a5
         move.w  (a5)+,d0
         cmp.w   block_now,d0
@@ -282,7 +316,12 @@ core_at:   dc.l 0
 next_call: dc.l calls
 load_from: dc.l 0
 load_sum:  dc.l 0,0                     ; raster lines spent on blocks, blocks
+sum_blocks: dc.l 0                      ; blocks summed, and their sum
+sum_now:   dc.l $811c9dc5
+sum_held:  dc.l 0,0                     ; the same at the last 256th block, for the screen
 block_now: dc.w 0
+sum_lost:  dc.b 0
+sum_muted: dc.b 0                       ; a key has changed the sound: no other player gives this sum
 
         include "hy_amiga.s"
         include "hy_screen.i"

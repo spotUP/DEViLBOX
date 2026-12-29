@@ -8,6 +8,7 @@
  * the context's first module and reads it back.
  */
 import { addWorkletModule } from '@engine/audio/loadOnce';
+import type { ThreadTimes } from '@/lib/audio/songLoad';
 
 const MAX_PROCESSORS = 1024;
 /** Per processor: [processMs, processCalls, worstProcessMs, messageMs, messageCalls, worstMessageMs]. */
@@ -15,6 +16,10 @@ const SLOTS = 6;
 
 let buffer: SharedArrayBuffer | null = null;
 let node: AudioWorkletNode | null = null;
+/** Marks the end of every quantum; held here so it is not collected. */
+let endNode: AudioWorkletNode | null = null;
+/** Quantum times, three numbers per frame position in the device request; its length says the request size. */
+let quantaBuffer: SharedArrayBuffer | null = null;
 let installing: Promise<void> | null = null;
 
 /**
@@ -205,6 +210,11 @@ export function installWorkletProfiler(ctx: AudioContext): Promise<void> {
     buffer = new SharedArrayBuffer(MAX_PROCESSORS * SLOTS * Float64Array.BYTES_PER_ELEMENT);
     node = new AudioWorkletNode(ctx, 'dbx-worklet-profiler', { numberOfInputs: 0, numberOfOutputs: 1 });
     node.port.postMessage({ type: 'attach', buffer });
+    // Chrome runs a node without inputs only when the destination pulls it. It puts out silence.
+    node.connect(ctx.destination);
+    // An input and no way out: Chrome runs it after everything the destination pulls.
+    endNode = new AudioWorkletNode(ctx, 'dbx-worklet-profiler');
+    node.connect(endNode);
   }).catch(() => { /* profiling is diagnostics only */ });
   return installing;
 }
@@ -230,21 +240,71 @@ export interface WorkletProfileEntry {
 
 interface WorstCall { processor: string; kind: string; ms: number }
 
-/** Processor names, and the worst calls since the last reset (then reset them). */
-function names(): Promise<{ names: string[]; worstCalls: WorstCall[] }> {
+/** Processor names, and the worst calls since the last reset (reset them when `resetWorst`). */
+function names(resetWorst = true): Promise<{ names: string[]; worstCalls: WorstCall[] }> {
   return new Promise((resolve) => {
     const none = { names: [], worstCalls: [] };
     if (!node) { resolve(none); return; }
     const port = node.port;
-    const timer = setTimeout(() => resolve(none), 2000);
-    port.onmessage = (e) => {
-      if (e.data?.type === 'names') {
-        clearTimeout(timer);
-        resolve({ names: e.data.names as string[], worstCalls: (e.data.worstCalls ?? []) as WorstCall[] });
-      }
+    // A listener per call, not port.onmessage: the song load meter and a profile read may ask at the same time.
+    const done = (value: { names: string[]; worstCalls: WorstCall[] }) => {
+      clearTimeout(timer);
+      port.removeEventListener('message', onMessage);
+      resolve(value);
     };
-    port.postMessage({ type: 'names', resetWorst: true });
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'names') done({ names: e.data.names as string[], worstCalls: (e.data.worstCalls ?? []) as WorstCall[] });
+    };
+    const timer = setTimeout(() => done(none), 2000);
+    port.addEventListener('message', onMessage);
+    port.start();
+    port.postMessage({ type: 'names', resetWorst });
   });
+}
+
+/**
+ * Milliseconds each processor has spent on the audio thread since the profiler
+ * started (process() plus message handlers), by processor index. A plain read
+ * of shared memory: no message, no wait. Null when the profiler is not installed.
+ */
+export function readWorkletTimes(): number[] | null {
+  if (!buffer) return null;
+  const view = new Float64Array(buffer);
+  const out: number[] = [];
+  for (let i = 0; i < MAX_PROCESSORS; i++) {
+    const ms = view[i * SLOTS] + view[i * SLOTS + 3];
+    if (ms > 0) out[i] = ms;
+  }
+  return Array.from(out, (v) => v ?? 0);
+}
+
+/**
+ * Running totals for the load of the whole sound thread, browser nodes
+ * included (threadLoad in lib/audio/songLoad.ts). A plain read of shared
+ * memory. Null when the profiler is not installed.
+ */
+export function readThreadTimes(): ThreadTimes | null {
+  if (!buffer || !node) return null;
+  const ctx = node.context as AudioContext;
+  const callbackFrames = Math.max(1, Math.round(ctx.baseLatency * ctx.sampleRate));
+  const bytes = callbackFrames * 3 * Float64Array.BYTES_PER_ELEMENT;
+  if (quantaBuffer?.byteLength !== bytes) {
+    // First read, or another output device: a new buffer, so old times never mix with new ones.
+    quantaBuffer = new SharedArrayBuffer(bytes);
+    node.port.postMessage({ type: 'quanta', buffer: quantaBuffer });
+  }
+  const view = new Float64Array(buffer);
+  let messageMs = 0;
+  for (let i = 0; i < MAX_PROCESSORS; i++) messageMs += view[i * SLOTS + 3];
+  return {
+    atMs: performance.now(), sampleRate: ctx.sampleRate, callbackFrames, messageMs,
+    quanta: Array.from(new Float64Array(quantaBuffer)),
+  };
+}
+
+/** Processor names by index, for readWorkletTimes. Leaves the worst-call record alone. */
+export async function readWorkletNames(): Promise<string[]> {
+  return (await names(false)).names;
 }
 
 /**

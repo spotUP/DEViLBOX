@@ -45,7 +45,7 @@ export const UpRoughTingSoundList: React.FC<UpRoughTingSoundListProps> = ({ padN
             <span className="text-[10px] text-text-secondary">Project of the pack</span>
             <CustomSelect value={project} onChange={setProject} options={projects.map((p) => ({ value: p.name, label: p.name }))} />
             <Button size="sm" onClick={() => { const chosen = projects.find((p) => p.name === project); if (chosen) onProject(chosen); }}>Open project</Button>
-            <span className="text-[10px] text-text-muted">All 48 pads get the sounds of the project. Its patterns and scenes are not read.</span>
+            <span className="text-[10px] text-text-muted">All 48 pads get the sounds of the project. Its patterns and scenes go only into a song without notes.</span>
           </div>
         )}
         <div className="h-80 overflow-y-auto border border-dark-border rounded bg-dark-bgSecondary">

@@ -8,6 +8,7 @@
  */
 import * as Tone from 'tone';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { startMainOutput } from '@engine/audio/mainOutputDevice';
 import { setFormatPlaybackPlaying, resetFormatPlaybackState } from '@engine/FormatPlaybackState';
 
 /** True when the GTUltra engine owns playback (editor mode goattracker and the engine is up). */
@@ -21,7 +22,7 @@ export async function gtUltraPlay(fromPos = 0): Promise<boolean> {
   const gtEngine = gtStore.engine;
   if (!gtEngine) return false;
   const ctx = Tone.getContext().rawContext as AudioContext;
-  if (ctx.state !== 'running') await ctx.resume();
+  if (ctx.state !== 'running' && !await startMainOutput()) return false;
   resetFormatPlaybackState();
   // The engine isolates voices (master effects aimed at channels); lazy import keeps the store graph acyclic
   const { registerLoadedSongEngine } = await import('@engine/replayer/NativeEngineRouting');

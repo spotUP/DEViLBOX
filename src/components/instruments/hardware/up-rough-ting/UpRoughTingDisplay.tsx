@@ -70,7 +70,8 @@ export interface UpRoughTingDisplayProps {
 
 const INK = '#083327';
 const PALE = '#f8f6f0';
-const RED = '#e2341a';
+// dark enough for the pale letter of the lit tile to be read on it (4.5:1)
+const RED = '#d42c14';
 const GOLD = '#ffd84a';
 const BLUE = '#1b3fae';
 const GROUP_COLORS = [RED, BLUE, GOLD, PALE] as const;
@@ -198,7 +199,7 @@ export const UpRoughTingDisplay: React.FC<UpRoughTingDisplayProps> = (p) => {
           return (
             <g key={name} data-group={name} data-lit={lit}>
               <rect x={8} y={y} width={29} height={29} rx={4} fill={lit ? GROUP_COLORS[i] : 'none'} stroke={INK} strokeWidth={lit ? 1.4 : 1.2} strokeOpacity={lit ? 1 : 0.3} />
-              <text x={22.5} y={y + 22} fontSize={22} fontWeight={700} textAnchor="middle" fill={lit && i === 1 ? PALE : INK} opacity={lit ? 1 : 0.36}>{'ABCD'[i]}</text>
+              <text x={22.5} y={y + 22} fontSize={22} fontWeight={700} textAnchor="middle" fill={lit && i < 2 ? PALE : INK} opacity={lit ? 1 : 0.36}>{'ABCD'[i]}</text>
               <text x={43} y={y + 19} fontSize={11.5} fontWeight={lit ? 600 : 500} fill={INK} opacity={lit ? 1 : 0.5}>{name}</text>
             </g>
           );

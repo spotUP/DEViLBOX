@@ -2,7 +2,7 @@
  * tingParts.tsx - the drawn parts the desktop view of Up Rough Ting is built from: the materials of the case, a plate,
  * a key, the fader, a curve under glass, the small glyphs and the hollow ring of a control that makes no sound yet.
  * Props in, events out: no store, no engine. The knobs are in upRoughTingKnobs.tsx, key and fader cap in upRoughTingKeys.tsx.
- * shortcut: the colours are also in UpRoughTingFront.tsx (not exported there); the front imports them from here once it is free to edit
+ * The colours are in tingMaterials.ts.
  */
 import React from 'react';
 import { usePanelDrag } from '../eurorack/usePanelDrag';
@@ -11,16 +11,9 @@ import { TingFaderCap, TingKey } from './upRoughTingKeys';
 import { usePressHold } from './usePressHold';
 import { UP_ROUGH_TING_SILENT } from '@/engine/upRoughTing/upRoughTingParams';
 
-export const TING_CASE = '#e9e2d0';
-export const TING_KEY_COLOR = '#ece6d6';
-export const TING_WHITE = '#f8f6f0';
-export const TING_ACCENT = '#f4511e';
-export const TING_DARK = '#0f4a3d';
-export const TING_WELL = '#2b2a26';
-export const TING_GLASS = '#3fc48f';
-export const TING_PALE = '#f8f6f0';
-/** the ink of the display */
-export const TING_INK = '#083327';
+// eslint-disable-next-line react-refresh/only-export-components
+export * from './tingMaterials';
+import { TING_ACCENT, TING_DARK, TING_GLASS, TING_INK, TING_KEY_COLOR, TING_PALE, TING_WHITE } from './tingMaterials';
 const TEXT = 10;
 
 // eslint-disable-next-line react-refresh/only-export-components

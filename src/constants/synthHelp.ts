@@ -627,6 +627,32 @@ https://github.com/spotUP/DEViLBOX. Not affiliated with Sequential.`,
     ],
     trackerUsage: 'Monophonic: one note per row on one channel. Overlapping notes glide when Glide Auto is on. Every knob has a MIDI route under lemus.<key>.',
   },
+  LemusMs20: {
+    overview: `A circuit emulation of the MS-20 monophonic synthesizer from the lemus project: two oscillators, a high pass and a low
+pass filter that both oscillate on their own, two envelopes, a modulation generator, sample and hold, an external signal processor
+and a patch panel with fifteen inputs.
+Source: https://github.com/lemus-dev/lemus (AGPL-3.0). DEViLBOX is open under the same terms:
+https://github.com/spotUP/DEViLBOX. Not affiliated with Korg.`,
+    keyParameters: [
+      { name: 'VCO 1 / VCO 2', description: 'Wave Form and Scale of each oscillator, Pulse Width of VCO 1, Pitch of VCO 2. Ring on VCO 2 multiplies the two.' },
+      { name: 'VCO 1 Level / VCO 2 Level', description: 'How much of each oscillator goes into the filters.' },
+      { name: 'High Pass Filter / Low Pass Filter', description: 'Cutoff Frequency and Peak. A high Peak screams, and at the top the filter oscillates. Two amounts per filter: Modulation Generator and Envelope 2.' },
+      { name: 'Envelope 1', description: 'Delay, Attack and Release. It moves the pitch through Frequency Modulation by Envelope 1.' },
+      { name: 'Envelope 2', description: 'Hold, Attack, Decay, Sustain and Release for the loudness and the filters.' },
+      { name: 'Modulation Generator', description: 'The LFO. Wave Form bends the triangle to a falling or a rising ramp, and sets the width of the rectangle.' },
+      { name: 'Patch Panel', description: 'Each input takes one cable: pick the output it comes from. No Cable leaves the connection the instrument has inside.' },
+      { name: 'Signal Processor', description: 'Turns a signal at its input into a pitch voltage, an envelope and a trigger.' },
+      { name: 'Volume', description: 'The left end also switches the unit off.' },
+      { name: 'Filter Revision', description: 'Revision 1 has the early filters, Revision 2 the later and smoother ones.' },
+    ],
+    tips: [
+      'Pink Noise into Sample and Hold In, Modulation Generator Rectangle into its Clock In, Sample and Hold into Total External Modulation In gives random filter steps.',
+      'The highest key wins, and overlapping notes do not start the envelopes again.',
+      'The unit has no velocity: use Volume, the envelopes or the tracker volume column for dynamics.',
+      'Both filters wide open with Peak at 10 cost several times the processor time of a normal patch.',
+    ],
+    trackerUsage: 'Monophonic: one note per row on one channel. Every knob, switch and patch input has a MIDI route under lemus.<key>.',
+  },
 };
 
 /**

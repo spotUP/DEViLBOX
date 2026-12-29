@@ -106,7 +106,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
         if (ctx.state === 'running') {
           play();
         } else {
-          getToneEngine().init().then(() => play());
+          getToneEngine().init({ forPlay: true }).then(() => play()).catch((err) => console.error('[Play]', err));
         }
       };
 

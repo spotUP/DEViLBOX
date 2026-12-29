@@ -11,6 +11,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { FCEngine } from './FCEngine';
 import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 import { encodeFCFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
+import { FC_ENVELOPE_FIELDS, fcFieldUpdate } from '@/engine/futurecomposer/fcReplayerParams';
 import { fcMacroReach, fcModuleTables, fcTableWave, type FCModuleTables } from '@/lib/import/formats/FCParser';
 import { useFormatStore } from '@/stores/useFormatStore';
 
@@ -22,7 +23,10 @@ export class FCSynth implements DevilboxSynth {
   private audioContext: AudioContext;
   private _disposed = false;
   private _playerHandle = -1;
-
+  /** The stored sound, the lane values over it, and whether an envelope value waits for the next key. */
+  private _config: FCConfig | null = null;
+  private _held: Partial<FCConfig> = {};
+  private _envelopeDue = false;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -42,6 +46,7 @@ export class FCSynth implements DevilboxSynth {
   private _setup: Promise<void> | null = null;
 
   setInstrument(config: FCConfig): Promise<void> {
+    this.keep(config);
     this._setup = this.loadInstrument(config);
     return this._setup;
   }
@@ -72,6 +77,17 @@ export class FCSynth implements DevilboxSynth {
   /** Re-upload instrument config to running WASM synth (for live parameter editing) */
   updateConfig(config: FCConfig): void {
     if (this._disposed || this._playerHandle < 0) return;
+    this.keep(config);
+    this.upload(config);
+  }
+
+  private keep(config: FCConfig): void {
+    this._config = config;
+    this._held = {};
+    this._envelopeDue = false;
+  }
+
+  private upload(config: FCConfig): void {
     const blob = serializeFCConfig(config);
     this.engine.sendMessage(
       { type: 'loadInstrument', handle: this._playerHandle, buffer: blob },
@@ -93,6 +109,15 @@ export class FCSynth implements DevilboxSynth {
       midiNote = note;
     } else {
       midiNote = 48; // default C-3
+    }
+
+    if (this._envelopeDue && this._config) {
+      this._envelopeDue = false;
+      let config = this._config;
+      for (const [key, value] of Object.entries(this._held) as Array<[keyof FCConfig, number]>) {
+        if (value !== this._config[key]) config = { ...config, ...fcFieldUpdate(key, value) };
+      }
+      this.upload(config);
     }
 
     const vel = Math.round((velocity ?? 0.8) * 127);
@@ -121,6 +146,15 @@ export class FCSynth implements DevilboxSynth {
   }
 
   set(param: string, value: number): void {
+    const key = param as keyof FCConfig;
+    if (FC_ENVELOPE_FIELDS.has(key)) {
+      const units = Math.round(value);
+      if ((this._held[key] ?? this._config?.[key]) === units) return;
+      this._held = { ...this._held, [key]: units };
+      this._envelopeDue = true; // an upload ends the sounding note, so the next key takes it
+      return;
+    }
+    if (param !== 'volume') this._held = { ...this._held, [key]: Math.round(value) }; // an upload must not lose it
     switch (param) {
       case 'volume':
         this.output.gain.value = Math.max(0, Math.min(1, value));

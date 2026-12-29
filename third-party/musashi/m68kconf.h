@@ -85,6 +85,14 @@
 #endif
 
 
+/* If ON, m68k_pulse_bus_error() works: the registers are saved before every
+ * instruction. (DEViLBOX addition)
+ */
+#ifndef M68K_EMULATE_BUS_ERROR
+#define M68K_EMULATE_BUS_ERROR      M68K_OPT_ON
+#endif
+
+
 /* If ON, the CPU will call m68k_read_immediate_xx() for immediate addressing
  * and m68k_read_pcrelative_xx() for PC-relative addressing.
  * If off, all read requests from the CPU will be redirected to m68k_read_xx()
