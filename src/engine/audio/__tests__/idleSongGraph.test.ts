@@ -64,6 +64,9 @@ describe('Duty Cycle, loaded and silent for a minute', () => {
     // A voice's filter is one plain biquad: before, each of the 16 last voices held four constant sources (64).
     expect(playing.byMaker.filter(([maker]) => maker === 'ConstantSource engine/tone/ChannelRouting.ts'), 'constant sources made by a voice or a strip').toEqual([]);
 
+    // The bypassed pitch shifters of the synth bus and the channel lanes are not rendered (they were: 10 here).
+    expect(playing.byMaker.filter(([maker]) => maker.startsWith('Worklet:signalsmith-stretch')), 'bypassed stretchers that Chrome renders').toEqual([]);
+
     // A minute of silence: the master leaves.
     presence._setSignalWatchedForTest(true);
     presence._setSoundingForTest(false);
