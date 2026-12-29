@@ -36,6 +36,7 @@ import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { ChannelColorPicker } from '@components/tracker/ChannelColorPicker';
 import { PhoneEditorHeader } from './mobile/PhoneEditorHeader';
+import { useModalClose } from '@hooks/useDialogKeyboard';
 import { measureInstrumentEditorFirstPaint } from '@/lib/perf/instrumentEditorOpenMarks';
 import { InstrumentEffectsModal } from '@components/effects/InstrumentEffectsModal';
 
@@ -102,6 +103,21 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   const [showFx, setShowFx] = useState(false);
   const [showSynthBrowser, setShowSynthBrowser] = useState(false);
   useEffect(() => setShowListSheet(false), [currentInstrumentId]);
+  // Add Instrument is drawn by an instrument list, and on a phone no list is on screen while the editor is open: the
+  // header's entry opened nothing, and the dialog came up later, with the next list. So the entry brings the editor's
+  // list sheet with it, and the sheet leaves again with the dialog.
+  const addDialogShown = useUIStore((s) => s.showNewInstrumentBrowser);
+  const sheetCameWithAdd = useRef(false);
+  const addFromPhoneHeader = useCallback(() => {
+    sheetCameWithAdd.current = true;
+    setShowListSheet(true);
+    useUIStore.getState().setShowNewInstrumentBrowser(true);
+  }, []);
+  useEffect(() => {
+    if (addDialogShown || !sheetCameWithAdd.current) return;
+    sheetCameWithAdd.current = false;
+    setShowListSheet(false);
+  }, [addDialogShown]);
 
   // Left panel collapsed state (persisted)
   const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(() => {
@@ -176,6 +192,10 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
     setTempInstrument(null);
     onClose();
   };
+
+  // The synth browser lies over the editor and takes Escape first, the way every dialog does (document, capture, stopped
+  // there). Without it the editor's own listener below was the only one: Escape closed browser and editor together.
+  useModalClose({ isOpen: isOpen && showSynthBrowser, onClose: () => setShowSynthBrowser(false), enableEnter: false });
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -511,7 +531,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                     onClose={handleClose}
                     onRename={(name) => updateInstrument(currentInstrument.id, { name })}
                     onBrowseSynths={() => setShowSynthBrowser(true)}
-                    onAddInstrument={() => useUIStore.getState().setShowNewInstrumentBrowser(true)}
+                    onAddInstrument={addFromPhoneHeader}
                     onSavePreset={() => setShowSaveDialog(true)}
                     onColor={(color) => updateInstrument(currentInstrument.id, { color: color ?? undefined })}
                     onPopOut={handlePopOut}
