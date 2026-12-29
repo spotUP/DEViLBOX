@@ -69,3 +69,26 @@ lemus_ui(ms20 createLemusMs20UI
     "${UPSTREAM}/machines/ms20/plugin/HardwareView.cpp" "${UPSTREAM}/machines/ms20/plugin/Fonts.cpp"
     "${UPSTREAM}/machines/ms20/core/board.cpp" "${UPSTREAM}/machines/ms20/core/circuit.cpp"
     ${MS20_PANEL} ${MS20_FONTS})
+
+set(PLEX "${UPSTREAM}/third_party/fonts/IBMPlexMono-Regular.ttf" "${UPSTREAM}/third_party/fonts/IBMPlexMono-Medium.ttf"
+    "${UPSTREAM}/third_party/fonts/IBMPlexMono-SemiBold.ttf")
+
+lemus_embed(BBE362_FONTS Bbe362Fonts ${PLEX} "${UPSTREAM}/machines/bbe362/fonts/NimbusSans-Regular.ttf")
+lemus_ui(bbe362 createLemusBbe362UI
+    "${CMAKE_SOURCE_DIR}/machines/bbe362/Bbe362Adapter.cpp"
+    "${UPSTREAM}/machines/bbe362/plugin/HardwareView.cpp" "${UPSTREAM}/machines/bbe362/plugin/Fonts.cpp"
+    ${BBE362_FONTS})
+
+lemus_embed(RAT_FONTS RatFonts ${PLEX} "${UPSTREAM}/machines/rat/fonts/NimbusSans-Bold.ttf")
+lemus_ui(rat createLemusRatUI
+    "${CMAKE_SOURCE_DIR}/machines/rat/RatAdapter.cpp"
+    "${UPSTREAM}/machines/rat/plugin/HardwareView.cpp" "${UPSTREAM}/machines/rat/plugin/Fonts.cpp"
+    ${RAT_FONTS})
+
+lemus_embed(A3630_PANEL A3630Panel "${UPSTREAM}/machines/a3630/docs/panel.json")
+lemus_embed(A3630_FONTS A3630Fonts ${PLEX} "${UPSTREAM}/machines/a3630/fonts/Michroma-Regular.ttf"
+    "${UPSTREAM}/machines/a3630/fonts/NimbusSansNarrow-Bold.ttf")
+lemus_ui(a3630 createLemusA3630UI
+    "${CMAKE_SOURCE_DIR}/machines/a3630/A3630Adapter.cpp"
+    "${UPSTREAM}/machines/a3630/plugin/HardwareView.cpp" "${UPSTREAM}/machines/a3630/plugin/Fonts.cpp"
+    "${UPSTREAM}/machines/a3630/plugin/Scales.cpp" ${A3630_PANEL} ${A3630_FONTS})

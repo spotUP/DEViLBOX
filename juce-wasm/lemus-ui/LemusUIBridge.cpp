@@ -167,6 +167,10 @@ int lemus_ui_get_param_count() { return g_machine ? g_machine->valueCount() : 0;
 EMSCRIPTEN_KEEPALIVE
 void lemus_ui_set_lamps(int bits) { if (g_machine) g_machine->setLamps(bits); }
 
+// One lamp of a meter, 0-1.
+EMSCRIPTEN_KEEPALIVE
+void lemus_ui_set_level(int index, float level) { if (g_machine) g_machine->setLevel(index, level); }
+
 // ── For the checks ──
 
 // Where a part is, in view pixels ("vco1_pw", "jack:espin", "key:12"); -1, -1 when there is none.

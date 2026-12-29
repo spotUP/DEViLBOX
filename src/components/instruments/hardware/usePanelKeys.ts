@@ -61,10 +61,12 @@ export function usePluginKeys(instrumentId: number | undefined, callback: string
   const { play } = usePanelKeys(instrumentId);
   const playRef = useRef(play);
   useEffect(() => { playRef.current = play; });
+  const plays = instrumentId !== undefined;
   useEffect(() => {
+    if (!plays) return undefined; // the panel of an effect: leave the callback to the synth's
     const page = window as unknown as Record<string, unknown>;
     // JUCE gives velocity 0 at the very top of a key
     page[callback] = (type: 'noteOn' | 'noteOff', midi: number, velocity: number) => playRef.current(midi, type === 'noteOn', Math.max(1, velocity) / 127);
     return () => { delete page[callback]; };
-  }, [callback]);
+  }, [callback, plays]);
 }

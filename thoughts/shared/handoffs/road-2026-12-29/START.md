@@ -6,13 +6,17 @@ Rules, earlier decisions and older rows: `../road-2026-12-28/START.md` and `HAND
 ## Finish line
 Up Rough Ting does what the EP-40 does, in DEViLBOX and on the Amiga. Amiga Hybrid has no open owner faults. The Lemus synths and effects show their own real panels. Playing a song no longer overloads the computer.
 
-## Branches
-- `road/todos-2026-12-29`: the work branch. It holds everything committed on the Mac up to this file. Start here.
-- `road/fx-panels-2026-12-29`: one commit on top of the work branch, unfinished (task 3).
-- `road/todos-2026-12-28`: merged into the work branch (DJ Key Lock).
-- Tag `archive/road-2026-12-28-wip`: old unfinished edits, never merge; still the newest copy of those files.
-- Whether `main` already equals the work branch: compare `git log origin/main..origin/road/todos-2026-12-29`. A push to `main` releases the live site.
-- Tag `archive/road-2026-12-29`: safety copy of the Mac's commits, sent before the full test run. Use it only if `road/todos-2026-12-29` is missing on GitHub (the battery died).
+## Where the work is
+Two tags on GitHub, made on the Mac while its battery ran out. There is no `road/*-2026-12-29` branch yet: make it.
+
+- `archive/road-2026-12-29-final`: the Mac's last state. Use it if it exists.
+- `archive/road-2026-12-29-wip`: a snapshot made some minutes earlier. Use it if `-final` is missing.
+- `archive/road-2026-12-29`: the older safety copy, without the unfinished work.
+
+Start: `git fetch origin tag archive/road-2026-12-29-final` (or `-wip`), then `git checkout -b road/todos-2026-12-29 <that tag>`.
+The top commit whose title starts with "Snapshot" is unfinished work that was not fully tested. Commits below it passed the affected tests.
+`main` on GitHub is behind. A push to `main` releases the live site.
+Tag `archive/road-2026-12-28-wip`: old unfinished edits, never merge.
 
 ## Standing words of the owner
 - The new synths and effects have their own real panels: "use those"; "the fake plate dont cut it". Never draw a Lemus panel.
@@ -24,13 +28,18 @@ Up Rough Ting does what the EP-40 does, in DEViLBOX and on the Amiga. Amiga Hybr
 - An effect that is added or enabled switches the master effects on by itself (done).
 
 ## Tasks, in order
-1. Merge `origin/road/todos-2026-12-28`. The last release run on GitHub (52393032066) was red on two tests: `src/hooks/__tests__/useBreakpoint.test.tsx` ("no second width-threshold definition") and `src/components/instruments/mobile/__tests__/phoneSectionsReachable.test.tsx` ("a drawn panel keeps its own sizes"). State on this branch: see "Test state" below.
-2. TRUE-SOUND-LOAD, `true-sound-load-2026-12-29.md`. The song load meter said 6 % while the sound broke up. The warning is right, the meter is wrong: it counts only our own worklets. Code and unit tests can be done in the cloud; the comparison against the real sound thread needs the Mac.
-3. LEMUS-FX-REAL-GUI, `lemus-fx-real-gui-2026-12-29.md`, branch `road/fx-panels-2026-12-29`. The agent lost its connection before it reported. Present: the three WebAssembly panels are built, the editors use them, the type-check was 0. Left: tests (values reach the panel and back, `fixed` power stays on, lamps and meters), check nothing else uses the drawn `Bbe362Faceplate`, `LemusRatFaceplate`, `A3630Faceplate` and then remove them, `COMMIT` list and `THIRD_PARTY_NOTICES.md` for the new files and fonts, README of `juce-wasm/lemus-ui`. Never seen on a page.
-4. EFFECT-CHAIN-COST, `effect-chain-cost-2026-12-29.md` (Fable). Song "Duty Cycle", 47 instruments: sound thread 51 % busy while stopped, 99 % and 69 % while playing. Summary of the readings: `sound-thread-samples.txt`. An offline render in Node can prove equal sound and count nodes; the real cost needs the Mac.
-5. Remaining Up Rough Ting gaps: pitch, pan, attack and choke per pad, wavetables, legato glide, pressure per pad, Shift latch, press-order arpeggio, seven display marks.
-6. SYNTH-VOLUME-ON-EMPTY-ROW, row in `open-todos.md`.
-7. Real panels for Pro-One, SH-101 and TB-303, only if the cloud can build JUCE with emcc; else they wait for the Mac.
+Done on the Mac: the DJ Key Lock merge (88319a295a), the two red release tests (6bbd573f50).
+
+1. In the snapshot, check and finish each of these. Agent notes: `agent-panels.md`, `agent-load-meter.md`, `agent-ting-kit.md`.
+   - LEMUS-FX-REAL-GUI (`lemus-fx-real-gui-2026-12-29.md`): the BBE 362, RAT and 3630 show their real panels; the drawn plates are removed. If the type-check reports the unused `LEFT` in `lemusPanelRig.tsx`, remove it. Before the release add the licence texts of Michroma and the three Nimbus Sans fonts (the Nimbus one is already at `lemus-wasm/upstream/machines/ms20/fonts/`). In the narrow side panel the BBE 362 and the 3630 are only 29 pixels high: ask the owner (question below).
+   - TRUE-SOUND-LOAD (`true-sound-load-2026-12-29.md`): the song load meter now times every sound block. The measurement against the real sound thread was made on the Mac; the numbers are in the notes. The rewritten test file has never run and the type-check has no result.
+   - TING-KIT-AUTOSTART: a kit opened from the Workbench starts its song (`up-rough-ting/amiga/tw_main.c`). Built, NOT proven: nobody has double-clicked a kit yet. That needs the Mac or the A1200. It is not part of the web site.
+   - REC-WRITES-KNOBS: the pattern's REC also records knob moves. 80 tests in 8 files passed.
+2. Release, approved once by the owner for this day's work: after task 1, when the type-check and the full test run pass, push `main` one time. Then give the owner the test list below.
+3. EFFECT-CHAIN-COST, `effect-chain-cost-2026-12-29.md` (Fable). Song "Duty Cycle", 47 instruments: sound thread 51 % busy while stopped, 99 % and 69 % while playing. Summary of the readings: `sound-thread-samples.txt`. An offline render in Node can prove equal sound and count nodes; the real cost needs the Mac. The cause of the cost while stopped is found and a fix is proposed: part "Findings of 29 December" in that file. Nothing is built yet.
+4. Remaining Up Rough Ting gaps: pitch, pan, attack and choke per pad, wavetables, legato glide, pressure per pad, Shift latch, press-order arpeggio, seven display marks.
+5. SYNTH-VOLUME-ON-EMPTY-ROW, row in `open-todos.md`.
+6. Real panels for Pro-One, SH-101 and TB-303, only if the cloud can build JUCE with emcc; else they wait for the Mac.
 
 ## Owner tests on the live site, after a release
 Scroll smoothness; sample list of the ProTracker look (no blinking red border); BBE 362 sounds at once; FX dialog on a small window; bars in macro lanes and song lanes; Up Rough Ting plays the volume column.
@@ -43,5 +52,7 @@ Real sound thread readings, the DEViLBOX MCP server and Chrome, the Amiga rigs a
 - Pattern record (REC) also writes knob moves into the lanes.
 - One release of main was approved for this day's work.
 
-## Question for the owner (ask with choices)
+## Questions for the owner (ask with choices)
+- The real BBE 362 and 3630 panels are wide rack strips, too small in the narrow side panel. Show the knobs there, or a panel that scrolls sideways?
+- After a manual Stop the effects keep running for 60 seconds. Make that shorter?
 - The curve editor lost its selection tools, point drag and Bezier handles with the bars. Bring any back?
