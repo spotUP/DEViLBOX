@@ -1,0 +1,2 @@
+import base from '/home/user/DEViLBOX/.claude/worktrees/agent-aad00d3ca54682d69/vite.config.ts';
+export default { ...(base as any), root: '/home/user/DEViLBOX/.claude/worktrees/agent-aad00d3ca54682d69', optimizeDeps: { ...(base as any).optimizeDeps, entries: ['src/main.tsx'] }, cacheDir: '/tmp/claude-0/s/446122975109/scratchpad/phonetour/.vite', server: { ...(base as any).server, port: 5247, strictPort: true, host: '127.0.0.1', watch: null } };

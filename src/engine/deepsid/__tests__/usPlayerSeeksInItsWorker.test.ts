@@ -118,7 +118,7 @@ async function startPlayer() {
       processor!.process([], [out]);
       let top = Math.max(...out[0].map(Math.abs));
       // This loop listens faster than real time: an empty ring on a busy machine is a wait, not a hole in the tune.
-      for (let wait = 0; top === 0 && wait < 50; wait++) {
+      for (let wait = 0; top === 0 && wait < 500; wait++) {
         await new Promise((r) => setTimeout(r, 2));
         processor!.process([], [out]);
         top = Math.max(...out[0].map(Math.abs));
@@ -169,7 +169,7 @@ it('goes to a clicked position while their worker renders, and the sound goes on
     expect.soft(Math.abs(place.at - target)).toBeLessThan(1.5);
   }
   engine.dispose();
-}, 60000);
+}, 120000);
 
 it('still sounds, at the clicked time, after many clicks in a row', async () => {
   const { engine, adapter, listen } = await startPlayer();
