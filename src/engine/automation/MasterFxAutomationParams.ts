@@ -209,7 +209,7 @@ export function pendingMasterFxParamId(effectType: string, key: string): string 
 }
 
 export function parsePendingMasterFxParam(param: string): { effectType: string; key: string } | null {
-  const m = /^masterFxAdd\.([A-Za-z0-9]+)\.([A-Za-z0-9_]+)$/.exec(param);
+  const m = /^masterFxAdd\.([A-Za-z0-9]+)\.([A-Za-z0-9_/]+)$/.exec(param);
   return m ? { effectType: m[1], key: m[2] } : null;
 }
 
