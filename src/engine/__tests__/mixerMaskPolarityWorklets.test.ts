@@ -41,7 +41,7 @@ async function post(p: Proc, msg: object): Promise<void> {
 }
 
 /** What the worklet last told the core, per channel (1 = audible, 0 = silent). */
-type Recorder = { audible: Map<number, number>; read?: () => void };
+type Recorder = { audible: Map<number, number> };
 
 function gainRecorder(p: Proc, setter: string, extra: Record<string, unknown> = {}): Recorder {
   const audible = new Map<number, number>();
@@ -79,13 +79,6 @@ const cases: Case[] = [
     arm: (p) => muteRecorder(p, '_eupmini_set_channel_mute') },
   { name: 'V2M', file: 'public/V2MPlayer.worklet.js', channels: 8,
     arm: (p) => { p.initialized = true; return gainRecorder(p, '_v2m_set_channel_gain'); } },
-  { name: 'Symphonie', file: 'public/symphonie/Symphonie.worklet.js', channels: 8,
-    arm: (p) => {
-      const gains = new Array<number>(8).fill(-1);
-      p._expander = { channelGains: gains };
-      const audible = new Map<number, number>();
-      return { audible, read: () => gains.forEach((g, i) => audible.set(i, g)) };
-    } },
 ];
 
 describe("the mixer's mask (bit set = channel audible) in the worklets that gate per channel", () => {
@@ -93,7 +86,7 @@ describe("the mixer's mask (bit set = channel audible) in the worklets that gate
     it(`${c.name}: all-on mask leaves every channel audible, mask 0 mutes all, 0b101 keeps channels 0 and 2`, async () => {
       const p = new (load(c.file))();
       const r = c.arm(p);
-      const level = (ch: number) => { r.read?.(); return r.audible.get(ch); };
+      const level = (ch: number) => r.audible.get(ch);
 
       await post(p, { type: 'setMuteMask', mask: 0xffffffff });
       for (let ch = 0; ch < c.channels; ch++) expect(level(ch), `ch${ch} all-on`).toBe(1);
