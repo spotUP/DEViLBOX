@@ -304,6 +304,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
       id: `master-fx-${Date.now()}-${index}`,
     }));
     setMasterEffects(effects, preset.gainCompensationDb);
+    useAudioStore.getState().setMasterEffectsBypassed(false);
   }, [setMasterEffects]);
 
   // Load user preset — the menu stays open so the owner can audition presets.
@@ -313,6 +314,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
       id: `master-fx-${Date.now()}-${index}`,
     }));
     setMasterEffects(effects, preset.gainCompensationDb);
+    useAudioStore.getState().setMasterEffectsBypassed(false);
   }, [setMasterEffects]);
 
   // Clear all effects — the menu stays open so the owner can audition presets.
