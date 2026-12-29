@@ -143,7 +143,7 @@ describe('Up Rough Ting packs', () => {
       attack: 1, release: 255, tempo: 85.5, followsTempo: true, zones: [{ start: 0, end: 4, lowKey: 0, highKey: 60, root: 48, loopStart: 1, loopEnd: 3 }, { start: 0, end: 2, lowKey: 60, highKey: 127, root: 72 }],
     }]);
     const said = pack.notices.join('\n');
-    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects: only the sound of each pad with its level, trim and release, and the loops that start with the project are read']) expect(said).toContain(part);
+    for (const part of ['"sound.new"', 'key zone is not complete', '2 projects: only the sound of each pad with its level, trim and release, the loops that start with the project, and the notes, scenes and song are read']) expect(said).toContain(part);
     expect(pack.notices).toHaveLength(3);
   });
 
@@ -174,6 +174,60 @@ describe('Up Rough Ting packs', () => {
     expect(pack.projects[0].synths).toEqual([]);
     const said = pack.notices.join('\n');
     for (const part of ['P02: 2 pads in its list', 'P03: its list of loops', 'P04: its list of loops']) expect(said).toContain(part);
+  });
+
+  // Synthetic: made here after the research page. They prove the reader, not that the box writes velocity, length and scenes this way.
+  describe('patterns and scenes of a project, synthetic files', () => {
+    type Record8 = [tick: number, pad: number, key: number, velocity: number, length: number];
+    const records = (notes: Record8[]): number[] => notes.flatMap(([tick, pad, key, velocity, length]) => [...u16(tick), pad, key, velocity, ...u16(length), 0xa5]);
+    const short = (bars: number, notes: Record8[]): Uint8Array => new Uint8Array([0, bars, ...u16(notes.length), ...records(notes)]);
+    const long = (bars: number, notes: Record8[]): Uint8Array => new Uint8Array([1, bars, 0xff, 0xff, ...u16(notes.length), ...records(notes)]);
+    const scenes = (list: number[][], selected = 1, song: number[] = [], size = 712): Uint8Array => {
+      const r = new Uint8Array(size);
+      list.forEach((s, i) => r.set([...s, ...(s.length === 4 ? [4, 4] : [])], 7 + 6 * i));
+      r[604] = selected;
+      if (size > 612) { r[612] = song.length; r.set(song, 613); }
+      return r;
+    };
+    const open = async (files: Record<string, Uint8Array>) => {
+      const pack = await openTingPack(await zip({ 'meta.json': '{"pak_version":1}', 'sounds/001 a.wav': wav([0, 0, 1, 0]), 'projects/P01.tar': tar({ 'pads/a/p01': padOf(1, 2), ...files }) }), 'x.pak');
+      return { project: pack.projects[0], said: pack.notices.join('\n') };
+    };
+    const REFUSED = 'No pattern and no scene of this project is read; its sounds are.';
+
+    it('reads both headers, each note with its own velocity and 16-bit length, the scenes, the selected scene and the song', async () => {
+      const { project, said } = await open({
+        'patterns/a01': short(1, [[0, 0, 60, 1, 24], [383, 88, 127, 127, 700], [48, 1, 9, 9, 9]]), 'patterns/d12': long(2, [[384, 8, 48, 90, 96]]),
+        scenes: scenes([[1, 0, 0, 12], [0, 0, 0, 0], [1, 2, 3, 4]], 3, [3, 1, 3]),
+      });
+      expect(project.patterns).toEqual([
+        { group: 0, number: 1, bars: 1, notes: [{ tick: 0, pad: 0, key: 60, velocity: 1, length: 24 }, { tick: 383, pad: 11, key: 127, velocity: 127, length: 700 }] },
+        { group: 3, number: 12, bars: 2, notes: [{ tick: 384, pad: 1, key: 48, velocity: 90, length: 96 }] },
+      ]);
+      expect(project).toMatchObject({ scenes: [{ number: 1, patterns: [1, 0, 0, 12] }, { number: 3, patterns: [1, 2, 3, 4] }], scene: 3, song: [3, 1, 3] });
+      for (const part of ['1 fader movements', 'The last byte of a note is not known and not used']) expect(said).toContain(part);
+      expect(said).not.toContain(REFUSED);
+    });
+
+    it('leaves out a record that is no known note and a scene that is not in 4/4, and says so', async () => {
+      const { project, said } = await open({
+        'patterns/a01': short(1, [[0, 4, 60, 100, 24], [384, 0, 60, 100, 24], [0, 0, 60, 0, 24], [24, 0, 60, 100, 24]]), scenes: scenes([[1, 0, 0, 0], [1, 0, 0, 0, 3, 4]]),
+      });
+      expect(project.patterns?.[0].notes.map((n) => n.tick)).toEqual([24]);
+      expect(project.scenes?.map((s) => s.number)).toEqual([1]);
+      for (const part of ['3 records in the patterns are no note', '1 scenes are not in 4/4']) expect(said).toContain(part);
+    });
+
+    it.each<[string, Record<string, Uint8Array>]>([
+      ['another first byte', { 'patterns/a01': new Uint8Array([2, 1, 0, 0]) }],
+      ['a header of 1 without the two bytes 255', { 'patterns/a01': new Uint8Array([1, 1, 1, 0, ...records([[0, 0, 60, 100, 24]])]) }],
+      ['a count that does not fit the size', { 'patterns/a01': short(1, [[0, 0, 60, 100, 24]]).slice(0, 11) }],
+      ['a scene file of another size', { scenes: scenes([[1, 0, 0, 0]], 1, [], 700) }],
+    ])('refuses the patterns and scenes of a project with %s, and keeps its sounds', async (_name, wrong) => {
+      const { project, said } = await open({ 'patterns/b01': short(1, [[0, 0, 60, 100, 24]]), scenes: scenes([[0, 1, 0, 0]]), ...wrong });
+      expect(project).toEqual({ name: 'P01', other: 0, synths: [], pads: [{ pad: 0, sound: 1, amplitude: 100, release: 255 }] });
+      expect(said).toContain(REFUSED);
+    });
   });
 
   it('survives cut and damaged files', async () => {

@@ -27,7 +27,7 @@ import { withTingKeys } from '@engine/upRoughTing/upRoughTingKit';
 import type { UpRoughTingConfig } from '@engine/upRoughTing/upRoughTingParams';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { UpRoughTingPanel } from '../up-rough-ting/UpRoughTingPanel';
-import { writeTingStarts } from '../up-rough-ting/tingRecord';
+import { writeTingProject, writeTingStarts } from '../up-rough-ting/tingRecord';
 
 const ID = 1, OFF = 97, LOOP = 3, KEY = 1;
 const SOUND = { number: 1, name: 'one', rate: 22050, channels: 1 as const, pcm: btoa('\0'.repeat(300)) };
@@ -422,5 +422,42 @@ describe('The loops that start with a project of a pack', () => {
   it('two of one group take two channels', () => {
     expect(writeTingStarts(ID, [0, 1])).toBe(2);
     expect(written()).toEqual([`0:0:${PAD7}`, `1:0:${PAD8}`]);
+  });
+});
+
+describe('The patterns and scenes of a project of a pack (synthetic project)', () => {
+  const project = {
+    name: 'P01', other: 0, synths: [], pads: [], starts: [],
+    patterns: [
+      { group: 0, number: 1, bars: 1, notes: [0, 1, 2, 3, 4].map((pad) => ({ tick: 24 * pad, pad, key: 60, velocity: 127, length: 24 })) },
+      { group: 0, number: 2, bars: 1, notes: [{ tick: 0, pad: 0, key: 60, velocity: 127, length: 24 }] },
+    ],
+    scenes: [{ number: 1, patterns: [1, 0, 0, 0] }, { number: 2, patterns: [2, 0, 0, 0] }], song: [2, 1],
+  };
+
+  it('stand behind the patterns of the song, in the order of its song, and go away with one Undo', () => {
+    const before = useTrackerStore.getState();
+    const { told } = writeTingProject(ID, project);
+    const s = useTrackerStore.getState(), n = before.patterns.length;
+    expect(told[0]).toBe('2 scenes as patterns with 6 notes');
+    expect(s.patterns).toHaveLength(n + 2);
+    expect(s.patternOrder).toEqual([n + 1, n]);
+    expect(s.currentPatternIndex).toBe(n + 1);
+    expect(new Set(s.patterns.map((p) => p.channels.length))).toEqual(new Set([5]));
+    expect(written()).toEqual([`0:0:${PAD7}`]);
+    useTrackerStore.getState().undoEdit();
+    expect(useTrackerStore.getState().patternOrder).toEqual(before.patternOrder);
+    expect(useTrackerStore.getState().patterns.every((p) => p.channels.every((c) => c.rows.every((r) => !r.note)))).toBe(true);
+  });
+
+  it('are not written over a song that has notes, nor at another speed, and the answer says so', () => {
+    useTransportStore.setState({ speed: 3 });
+    expect(writeTingProject(ID, project).told).toEqual(['patterns and scenes not written: the song does not play at speed 6']);
+    useTransportStore.setState({ speed: 6 });
+    useTrackerStore.getState().setCell(0, 5, { note: PAD8, instrument: ID });
+    const { patterns, patternOrder } = useTrackerStore.getState();
+    expect(writeTingProject(ID, project)).toEqual({ starts: 0, told: ['patterns and scenes not written: the song has notes already'] });
+    expect(useTrackerStore.getState().patterns).toBe(patterns);
+    expect(useTrackerStore.getState().patternOrder).toBe(patternOrder);
   });
 });

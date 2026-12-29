@@ -127,7 +127,7 @@ A value in use = value + depth x handle + depth x shake + depth x LFO, limited t
 | zip with `config.json` that has `presets`, or that file alone | four effect presets; the samples stay |
 | zip with `config.json` that has `samples` | sounds with voice slot 0-3 and play mode; the effects stay |
 | zip with WAV files only, or one WAV | sounds without a slot: the user puts them on slots or pads |
-| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project the sound of each pad with its level, trim and release, the synth of a synth pad with its level, and the loops that start with it; pitch, pan, attack and choke of a pad, the two knobs of a synth pad, patterns and scenes are not read |
+| the user's own `.pak` | sounds with number, play mode, root, tempo, envelope and key zones; of a project the sound of each pad with its level, trim and release, the synth of a synth pad with its level, the loops that start with it, and its patterns, scenes, selected scene and song; pitch, pan, attack and choke of a pad, the two knobs of a synth pad, fader movements, tempo and scenes that are not in 4/4 are not read; patterns and scenes in another layout (version 2.6.1 of the box) are refused, the sounds of that project are not |
 
 Everything the reader does not know is a line in `notices`, which the user sees. Nothing of a pack is stored in the
 repository or on the site.

@@ -1791,7 +1791,7 @@ export class TrackerReplayer {
       }
 
       // EDx Note Delay: suppress tick-0 trigger — SynthEffectProcessor fires at tick N
-      if (hasEdNoteDelay(row)) continue;
+      if (hasEdNoteDelay(row)) { channel.keyPitch = tingRowPitch(row); continue; }
 
       // Fire the note — it sustains until the next note, note-off, or instrument switch.
       // No scheduled release. This matches tracker behavior: notes ring until explicitly stopped.
@@ -1948,7 +1948,7 @@ export class TrackerReplayer {
       ch.lastPlayedNoteName = noteName;
       ch.soundingInstrument = inst;
       const velocity = noteVolumeIsVelocity(inst.synthType) ? Math.min(1, volume / 64) : 1;
-      getToneEngine().triggerNote(inst.id, noteName, 0, time, velocity, inst, false, false, channelIndex);
+      getToneEngine().triggerNote(inst.id, noteName, 0, time, velocity, inst, false, false, channelIndex, undefined, undefined, 0, false, ch.keyPitch);
     } catch { /* ignored */ }
   }
 

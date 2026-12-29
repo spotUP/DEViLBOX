@@ -4,18 +4,23 @@
  * Plain functions and no hook, because the MIDI store records with them too.
  */
 import { TICKS_PER_QUARTER } from '@/lib/dub/musicalClock';
+import { MAX_CHANNELS } from '@/constants/trackerConstants';
+import { channelCountIsFixed, getActiveFormatLimits } from '@/lib/formatCompatibility';
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
 import { midiToNoteValue } from '@/lib/tracker/noteValue';
 import { cellAt, NOTE_OFF, placeOf, planNow, recordNote, recordsAtPlayhead, windowMayWrite, writeOff, type Place, type Written } from '@/lib/tracker/recordNote';
 import { getToneEngine } from '@engine/ToneEngine';
 import type { UpRoughTingSynth } from '@engine/upRoughTing/UpRoughTingSynth';
 import { TING_GROUP_PADS, TING_PLAY_LOOP, tingFilePad, tingNotePatch, tingPlayed, tingValue } from '@engine/upRoughTing/upRoughTingKit';
+import { TING_SONG_SPEED, tingProjectSong } from '@engine/upRoughTing/tingProjectSong';
+import type { TingPackProject } from '@engine/upRoughTing/upRoughTingPacks';
 import { UP_ROUGH_TING_FIRST_NOTE } from '@engine/upRoughTing/upRoughTingParams';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useMixerStore } from '@stores/useMixerStore';
 import { notify } from '@stores/useNotificationStore';
-import { useTrackerStore } from '@stores/useTrackerStore';
+import { createEmptyPattern, useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 
 /** Notes that wait for their note off: a held pad by what holds it, a loop by instrument and pad. */
@@ -145,4 +150,35 @@ export function writeTingStarts(instrumentId: number, starts: readonly number[])
     if (cellAt({ pattern: first, row: 0 }, channel)?.note === note) taken.add(channel); // the song format can refuse it
   }
   return taken.size;
+}
+
+/**
+ * The patterns, scenes and start loops of an opened project of a pack, after its sounds are on the pads. New patterns behind those of the
+ * song and a new order, one Undo step; only into a song without notes. `told`: what was written and what was not, for the panel.
+ */
+export function writeTingProject(instrumentId: number, project: TingPackProject): { starts: number; told: string[] } {
+  const { starts = [], patterns: read } = project;
+  const tracker = useTrackerStore.getState(), instrument = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+  if (!read?.length || !instrument) return { starts: writeTingStarts(instrumentId, starts), told: ['no patterns read'] };
+  const refusal = !songHasNoNotes() ? 'the song has notes already'
+    : !windowMayWrite() || getActiveFormatLimits() || channelCountIsFixed() ? 'the format of the open song cannot hold them'
+      : useTransportStore.getState().speed !== TING_SONG_SPEED ? `the song does not play at speed ${TING_SONG_SPEED}` : null;
+  if (refusal) return { starts: writeTingStarts(instrumentId, starts), told: [`patterns and scenes not written: ${refusal}`] };
+
+  const song = tingProjectSong(project, instrument.upRoughTing ?? {}, instrumentId, MAX_CHANNELS);
+  if (!song.patterns.length) return { starts: writeTingStarts(instrumentId, starts), told: song.told };
+  const first = tracker.patterns.length, channels = Math.max(song.channels, ...tracker.patterns.map((p) => p.channels.length));
+  tracker.multiPatternEdit(`Patterns of ${project.name}`, (state) => {
+    for (const p of state.patterns) if (p.channels.length < channels) p.channels.push(...createEmptyPattern(p.length, channels).channels.slice(p.channels.length));
+    for (const { name, length, cells } of song.patterns) {
+      const pattern = { ...createEmptyPattern(length, channels), name };
+      for (const { channel, row, cell } of cells) Object.assign(pattern.channels[channel].rows[row], cell);
+      state.patterns.push(pattern);
+    }
+    state.patternOrder = song.order.map((i) => first + i);
+    state.currentPositionIndex = 0;
+  });
+  useMixerStore.getState().fitStrips(channels);
+  useTrackerStore.getState().setCurrentPattern(first + song.order[0]);
+  return { starts: song.starts, told: song.told };
 }

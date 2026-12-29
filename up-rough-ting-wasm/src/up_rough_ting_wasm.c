@@ -96,6 +96,43 @@ static void presets(const ur_preset *list) {
   close("],");
 }
 
+/* The patterns, scenes and song of a project; what the file does not hold has no key. */
+static void song(const ur_project *j) {
+  int i, n;
+  if (j->patterns) {
+    put("\"patterns\":[");
+    for (i = 0; i < j->patterns; i++) {
+      const ur_pattern *t = j->pattern + i;
+      put("{"); number("group", t->group); number("number", t->number); number("bars", t->bars);
+      put("\"notes\":[");
+      for (n = 0; n < t->notes; n++) {
+        const ur_pattern_note *o = j->note + t->note + n;
+        put("{"); number("tick", o->tick); number("pad", o->pad); number("key", o->key); number("velocity", o->velocity); number("length", o->length);
+        close("},");
+      }
+      close("],");
+      close("},");
+    }
+    close("],");
+  }
+  if (!j->has_scenes) return;
+  put("\"scenes\":[");
+  for (i = 0; i < UR_SCENES; i++) {
+    const ur_u8 *s = j->scene[i];
+    if (!s[0] && !s[1] && !s[2] && !s[3]) continue;
+    put("{"); number("number", i + 1);
+    put("\"patterns\":["); for (n = 0; n < 4; n++) digits(s[n]);
+    close("],");
+    close("},");
+  }
+  close("],");
+  if (j->selected) number("scene", j->selected);
+  if (j->song_length) {
+    put("\"song\":["); for (i = 0; i < j->song_length; i++) digits(j->song[i]);
+    close("],");
+  }
+}
+
 /* Opens a pack; the file must stay where it is until the next call. The text says what is in it; 0 = no memory. */
 const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name) {
   static const char *const modes[] = {"oneshot", "hold", "startstop", "key", "legato", "loop"};
@@ -162,6 +199,7 @@ const char *ur_wasm_pack_open(const ur_u8 *file, ur_u32 length, const char *name
       for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].starts[n]) digits(n);
       close("],");
     }
+    song(g_pack->project + i);
     put("\"pads\":[");
     for (n = 0; n < UR_PROJECT_PADS; n++) if (g_pack->project[i].sound[n]) {
       const ur_project *j = g_pack->project + i;

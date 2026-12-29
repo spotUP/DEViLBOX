@@ -39,7 +39,7 @@ import { TING_FIRST_SYNTH_NUMBER, TING_SYNTH_NAMES } from '@engine/upRoughTing/u
 import { UpRoughTingVoiceEditor } from './UpRoughTingVoiceEditor';
 import { UpRoughTingKeysEditor } from './UpRoughTingKeysEditor';
 import { TING_GROUPS, TING_MODES, TING_PAD_LABELS, UpRoughTingHardware, type TingMode, type UpRoughTingVoiceFrontProps } from './UpRoughTingFront';
-import { songHasNoNotes, tingRecord, tingRecordTogether, writeTingStarts } from './tingRecord';
+import { songHasNoNotes, tingRecord, tingRecordTogether, writeTingProject } from './tingRecord';
 import { TING_CHOP_PARTS, TING_LIVE_SIZES, TING_LIVE_STATES, TingViewSwitch, UpRoughTingDesktop, tingPadName, useTingView, type TingLive } from './UpRoughTingDesktop';
 import { TING_REPEAT_DEFAULT, TING_REPEAT_NAMES, useTingRepeat, type TingPlayPad } from './useTingRepeat';
 import { useTrackerStore } from '@stores/useTrackerStore';
@@ -411,13 +411,14 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
     synthOf()?.triggerRelease();
     try { replaceKit(`Open project ${project.name}`, (now) => withTingProject(now, opened, project)); } catch (error) { notify.error(error instanceof Error ? error.message : String(error)); return; }
     const { synths = [], starts = [], other } = project;
-    const written = writeTingStarts(instrumentId, starts);
+    const { starts: written, told } = writeTingProject(instrumentId, project);
     setTold([
       `${project.name}: ${project.pads.length} pads read`,
       ...(synths.length ? [`${synths.length} synth pads with our own sounds`] : []),
       ...(other ? [`${other} pads without their sound`] : []),
       ...(starts.length ? [`${written} of ${starts.length} start loops written on row 0`] : []),
-    ].join(', ') + '. Patterns, scenes, pad pitch: not read');
+      ...told,
+    ].join(', ') + '. Pad pitch: not read');
     if (written < starts.length) notify.warning(`${starts.length - written} loops that start with ${project.name} are not in the pattern: ${written ? 'there is no free channel for them.' : 'the song has notes already, or its format cannot hold them.'}`);
     setListed(null);
   };
@@ -522,7 +523,7 @@ export const UpRoughTingPanel: React.FC<{ instrumentId?: number }> = ({ instrume
         {project && (
           <>
             <CustomSelect value={project.name} onChange={setProjectName} options={projects.map((p) => ({ value: p.name, label: p.name }))} prefix="Project"
-              title="Project of the pack. Its patterns and scenes are not read." />
+              title="Project of the pack. Its patterns and scenes go only into a song without notes." />
             <Button size="sm" title="All 48 pads get the sounds of the project" onClick={() => openProject(project)}>Open project</Button>
           </>
         )}
