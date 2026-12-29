@@ -74,6 +74,6 @@ it('is off for an instrument that was saved without the switch, and on for a new
   expect(DEFAULT_SAM.syllableMode).toBeUndefined();
   expect(NEW_SAM.syllableMode).toBe(true);
   const switches = Object.values(CHIP_SYNTH_DEFS).flatMap((def) => def.parameters.filter((p) => p.key === 'syllable_mode'));
-  expect(switches.length).toBe(4);
+  expect(switches.length, 'every speech chip').toBe(7);
   for (const p of switches) expect(p.default).toBe(0);
 });

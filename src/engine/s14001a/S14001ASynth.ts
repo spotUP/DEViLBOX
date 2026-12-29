@@ -1,6 +1,7 @@
 
 import { SpeechChipSynth } from '@engine/speech/SpeechChipSynth';
 import { textToPhonemes, parsePhonemeString } from '@engine/speech/Reciter';
+import { closeScale, type SungToken } from '@engine/speech/sungSyllables';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type SP0250Frame, phonemesToSP0250Frames, samToSP0250 } from '@engine/speech/sp0250PhonemeMap';
 import { loadS14001AROMs } from '@engine/mame/MAMEROMLoader';
@@ -172,6 +173,11 @@ export class S14001ASynth extends SpeechChipSynth {
   // MAMEBaseSynth Abstract Method Implementations
   // ===========================================================================
 
+  /** Recorded words have their own melody, and a vowel sequence its own rule. */
+  protected override sungText(): string | null {
+    return this._romSentToWasm || this._currentRomSpeech > 0 || this._presetSequence.length > 0 ? null : this._speechText;
+  }
+
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
@@ -185,6 +191,7 @@ export class S14001ASynth extends SpeechChipSynth {
     if (this._currentRomSpeech > 0) return;
 
     // TTS speech
+    if (this.singSyllable(note, velocity)) return;
     const running = this.speechKeyDown(note);
     if (this._singMode && this._presetSequence.length > 0) {
       this._speakSinglePreset(note, velocity);
@@ -251,14 +258,16 @@ export class S14001ASynth extends SpeechChipSynth {
   }
 
   private _startSpeechAtNote(text: string, note: number, velocity: number): void {
+    const phonemeStr = textToPhonemes(text);
+    this._speakTokens(phonemeStr ? parsePhonemeString(phonemeStr) : [], note, velocity);
+  }
+
+  /** `hold`: the last sound lasts until `closeSyllable`. */
+  private _speakTokens(tokens: SungToken[], note: number, velocity: number, hold = false): void {
     if (!this._isReady || !this.workletNode || this._disposed) return;
 
     this.stopSpeaking();
 
-    const phonemeStr = textToPhonemes(text);
-    if (!phonemeStr) return;
-
-    const tokens = parsePhonemeString(phonemeStr);
     const frames = phonemesToSP0250Frames(tokens);
     if (frames.length === 0) return;
 
@@ -290,7 +299,17 @@ export class S14001ASynth extends SpeechChipSynth {
         }
       }
     );
-    this._speechSequencer.speak(speechFrames);
+    this._speechSequencer.speak(speechFrames, false, hold);
+  }
+
+  protected override saySyllable(tokens: SungToken[], note: number, velocity: number): void {
+    this._speakTokens(tokens, note, velocity, true);
+  }
+
+  protected override closeSyllable(held: SungToken[], close: SungToken[]): void {
+    const after = phonemesToSP0250Frames([...held, ...close]).slice(phonemesToSP0250Frames(held).length);
+    const scale = closeScale(after.reduce((ms, f) => ms + f.durationMs, 0));
+    this._speechSequencer?.release(after.map((f) => ({ data: f, durationMs: f.durationMs * scale })));
   }
 
   stopSpeaking(): void {
@@ -380,6 +399,7 @@ export class S14001ASynth extends SpeechChipSynth {
     }
 
     if (param === 'sing_mode') this._singMode = value >= 1;
+    if (param === 'syllable_mode') this._syllableMode = value >= 1;
     if (param === 'vowelLoopSingle') this._vowelLoopSingle = value >= 1;
     if (param === 'romSpeech') {
       this._currentRomSpeech = Math.round(value);

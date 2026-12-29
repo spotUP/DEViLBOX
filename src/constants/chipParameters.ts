@@ -632,6 +632,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetParameters: CHIP_PROGRAM_PARAMETERS.MAMES14001A,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'syllable_mode', label: 'One Syllable a Note', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'INTRUDER ALERT', placeholder: 'Type text and press Speak' },
       { key: 'vowelSequence', label: 'Vowel Editor', group: 'Speech', type: 'vowelEditor', default: 0 },
       { key: 'romSpeech', label: 'ROM Speech', group: 'ROM Speech', type: 'select', min: 0, max: 34, default: 0, formatValue: 'int', options: [
@@ -685,6 +686,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEVLM5030,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'syllable_mode', label: 'One Syllable a Note', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'READY SET GO', placeholder: 'Type text and press Speak' },
       { key: 'vowelSequence', label: 'Vowel Editor', group: 'Speech', type: 'vowelEditor', default: 0 },
       { key: 'romSpeech', label: 'ROM Speech', group: 'ROM Speech', type: 'select', min: 0, max: 62, default: 0, formatValue: 'int', options: [
@@ -722,6 +724,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetParameters: CHIP_PROGRAM_PARAMETERS.MAMEHC55516,
     parameters: [
       { key: 'sing_mode', label: 'Sing Mode', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 1 },
+      { key: 'syllable_mode', label: 'One Syllable a Note', group: 'Speech', type: 'toggle', min: 0, max: 1, default: 0 },
       { key: 'speechText', label: 'Speech Text', group: 'Speech', type: 'text', default: 0, defaultText: 'I HUNGER', placeholder: 'Type text and press Speak' },
       { key: 'vowelSequence', label: 'Vowel Editor', group: 'Speech', type: 'vowelEditor', default: 0 },
       { key: 'romSpeech', label: 'ROM Speech', group: 'ROM Speech', type: 'select', min: 0, max: 15, default: 0, formatValue: 'int', options: [

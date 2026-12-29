@@ -4,6 +4,7 @@ import { isQuestion, textToTokens } from '@engine/speech/Reciter';
 import { SpeechSequencer, type SpeechFrame } from '@engine/speech/SpeechSequencer';
 import { type SP0250Frame, samToSP0250 } from '@engine/speech/sp0250PhonemeMap';
 import { phonemesToVLM5030Frames, samToVLM5030 } from '@engine/speech/vlm5030PhonemeMap';
+import { closeScale, type SungToken } from '@engine/speech/sungSyllables';
 import { loadVLM5030ROMs } from '@engine/mame/MAMEROMLoader';
 
 /**
@@ -37,6 +38,8 @@ const playableEnergy = (index: number) => (index === 15 ? 14 : index);
 
 /** Frames of a held vowel. shortcut: 24 seconds of 20 ms, make the chip loop its frames when a longer note is wanted. */
 const SUNG_FRAMES = 1200;
+/** What the chip needs for a frame: 160 samples at 8 kHz. */
+const FRAME_MS = 20;
 
 /**
  * Pitch index of a sung frame: period 61 at 8 kHz, C-3 within 5 cents (the nearest to middle C, 31, is 24 cents flat).
@@ -75,6 +78,8 @@ export class VLM5030Synth extends SpeechChipSynth {
 
   /** Counts utterances: one that was stopped while its phonemes were worked out never starts. */
   private _speechRun = 0;
+  /** When the frames that were sent last run out. */
+  private _runsUntil = 0;
   private _speechText = 'READY SET GO';
 
   private _vowelSequence: string[] = [];
@@ -153,6 +158,11 @@ export class VLM5030Synth extends SpeechChipSynth {
     this.post({ type: 'setSpeechNote', note: note + SUNG_OCTAVE });
   }
 
+  /** Recorded words have their own melody, and a vowel sequence its own rule. */
+  protected override sungText(): string | null {
+    return this._romSentToWasm || this._currentRomSpeech > 0 || this._vowelSequence.length > 0 ? null : this._speechText;
+  }
+
   protected writeKeyOn(note: number, velocity: number): void {
     if (!this.workletNode || this._disposed) return;
 
@@ -166,6 +176,7 @@ export class VLM5030Synth extends SpeechChipSynth {
     if (this._currentRomSpeech > 0) return;
 
     // TTS speech
+    if (this.singSyllable(note, velocity)) return;
     const running = this.speechKeyDown(note);
     if (this._singMode && this._vowelSequence.length > 0) {
       this._speakSingleVowel(note, velocity);
@@ -237,7 +248,6 @@ export class VLM5030Synth extends SpeechChipSynth {
 
     this.stopSpeaking();
     const run = this._speechRun;
-    const sungAt = this._sungKey === null ? undefined : SUNG_PITCH;
 
     const question = isQuestion(text);
 
@@ -250,6 +260,39 @@ export class VLM5030Synth extends SpeechChipSynth {
     // Use VLM5030-specific phoneme map with per-phoneme K coefficients
     const vlmFrames = phonemesToVLM5030Frames(tokens, question);
     if (vlmFrames.length === 0) return;
+
+    this._speakFrames(vlmFrames, note);
+  }
+
+  protected override saySyllable(tokens: SungToken[], note: number, _velocity: number, joined: boolean): void {
+    const frames = phonemesToVLM5030Frames(tokens);
+    if (frames.length === 0) return;
+    // A vowel gets quieter at its end: what is held is its loudest part
+    const vowel = samToVLM5030(tokens[tokens.length - 1].code);
+    const last = frames[frames.length - 1];
+    frames[frames.length - 1] = { ...last, energy: Math.max(last.energy, vowel?.energy ?? 0), durationMs: SUNG_FRAMES * 25 };
+    this._speakOn(frames, note, joined);
+  }
+
+  protected override closeSyllable(held: SungToken[], close: SungToken[]): void {
+    const vowel = phonemesToVLM5030Frames(held);
+    const after = phonemesToVLM5030Frames([...held, ...close]).slice(vowel.length);
+    const scale = closeScale(after.reduce((ms, f) => ms + f.durationMs, 0));
+    // Nothing follows an open vowel: it fades from where it is
+    this._speakOn(after.length > 0 ? after.map((f) => ({ ...f, durationMs: f.durationMs * scale })) : vowel.slice(-1).map((f) => ({ ...f, durationMs: 25 })), this._sungKey ?? 60, true);
+  }
+
+  /** While the voice still runs it takes the new frames without a stop, which would click. */
+  private _speakOn(frames: ReturnType<typeof phonemesToVLM5030Frames>, note: number, joined: boolean): void {
+    // The margin keeps clear of the end of the running frames: a voice that has stopped takes no new ones
+    const onward = joined && Date.now() < this._runsUntil - 50;
+    if (!onward) this.stopSpeaking();
+    this._speakFrames(frames, note, onward);
+  }
+
+  private _speakFrames(vlmFrames: ReturnType<typeof phonemesToVLM5030Frames>, note: number, onward = false): void {
+    if (!this.workletNode || vlmFrames.length === 0) return;
+    const sungAt = this._sungKey === null ? undefined : SUNG_PITCH;
 
     // Pack into 12-byte WASM frames: [energyIdx, pitchIdx, k0..k9]
     // Each frame is ~25ms at 8kHz LPC rate (40 samples / 4 interp steps)
@@ -278,9 +321,11 @@ export class VLM5030Synth extends SpeechChipSynth {
       { type: 'loadFrameBuffer', frameData: buffer, numFrames },
       [buffer]
     );
-    this.workletNode.port.postMessage({ type: 'speakFrameBuffer', note: sungAt === undefined ? note : note + SUNG_OCTAVE });
+    this.workletNode.port.postMessage({ type: onward ? 'setSpeechNote' : 'speakFrameBuffer', note: sungAt === undefined ? note : note + SUNG_OCTAVE });
 
+    if (this._phonemeSpeechTimer !== null) clearTimeout(this._phonemeSpeechTimer);
     this._phonemeSpeechActive = true;
+    this._runsUntil = Date.now() + numFrames * FRAME_MS;
     const totalMs = numFrames * 25 + 100;
     this._phonemeSpeechTimer = setTimeout(() => {
       this._phonemeSpeechTimer = null;
@@ -295,6 +340,7 @@ export class VLM5030Synth extends SpeechChipSynth {
       this._speechSequencer = null;
     }
     this._phonemeSpeechActive = false;
+    this._runsUntil = 0;
     if (this._phonemeSpeechTimer !== null) {
       clearTimeout(this._phonemeSpeechTimer);
       this._phonemeSpeechTimer = null;
@@ -362,6 +408,7 @@ export class VLM5030Synth extends SpeechChipSynth {
     }
 
     if (param === 'sing_mode') this._singMode = value >= 1;
+    if (param === 'syllable_mode') this._syllableMode = value >= 1;
     if (param === 'vowelLoopSingle') this._vowelLoopSingle = value >= 1;
     if (param === 'romSpeech') {
       this._currentRomSpeech = Math.round(value);

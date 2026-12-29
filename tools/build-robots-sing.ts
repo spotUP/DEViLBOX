@@ -32,6 +32,8 @@ export const MELODY: [number, number][] = [[55, 12], [52, 12], [48, 12], [43, 12
 export const VOWELS = ['AE', 'IY', 'AA', 'IH', 'AO', 'EH', 'IY', 'AA', 'AO', 'UH'];
 const THROAT_VOWELS = ['AE', 'EE', 'AH', 'EE', 'OH', 'ER', 'EE', 'AH', 'OH', 'OO'];
 const FORMANT_VOWELS = ['A', 'I', 'A', 'E', 'O', 'E', 'I', 'A', 'O', 'U'];
+/** Robot Talk as it was when the owner heard this song: the preset's own envelope has changed since, the song keeps its sound. */
+const ROBOT_TALK_ENVELOPE = { attack: 5, decay: 200, sustain: 50, release: 100 };
 export const TEXT = 'DAISY DAISY GIVE ME YOUR ANSWER DO';
 /** The pad's root for each bar of twelve rows, an octave under the voice. */
 const PAD_ROOTS = [36, 36, 36, 36, 29, 29, 36, 36];
@@ -77,7 +79,7 @@ export const SINGERS: Singer[] = [
   { name: 'Pink Trombone', transpose: 0, volume: -7.1, label: (n) => THROAT_VOWELS[n],
     vowels: (n) => ({ synthType: 'PinkTrombone', pinkTrombone: { ...THROAT.pinkTrombone, vibratoAmount: 0.1, ...MOUTHS[THROAT_VOWELS[n]], preset: THROAT_VOWELS[n] } }) },
   { name: 'FormantSynth', transpose: 0, volume: -17.6, label: (n) => FORMANT_VOWELS[n],
-    vowels: (n) => ({ ...partInstrument({ kind: 'melody', sound: 'FormantSynth/Robot Talk', volume: 0, settings: { formantSynth: { vowel: FORMANT_VOWELS[n], vowelMorph: { target: FORMANT_VOWELS[n], amount: 0, rate: 0, mode: 'manual' } } } as never }, 0) }) },
+    vowels: (n) => ({ ...partInstrument({ kind: 'melody', sound: 'FormantSynth/Robot Talk', volume: 0, settings: { formantSynth: { envelope: ROBOT_TALK_ENVELOPE, vowel: FORMANT_VOWELS[n], vowelMorph: { target: FORMANT_VOWELS[n], amount: 0, rate: 0, mode: 'manual' } } } as never }, 0) }) },
 ];
 /** Tracker cell of a MIDI note: C-3 is cell 37 and MIDI 48. */
 const cellOf = (midi: number): number => midi - 11;
