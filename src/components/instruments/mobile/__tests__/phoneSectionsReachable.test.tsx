@@ -231,9 +231,10 @@ describe('touch sizes and tablet columns', () => {
   const selectors = (declaration: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, selector, body]) => selector.includes('instrument-touch') && body.includes(declaration)).map((m) => m[1].trim());
   // happy-dom reads `:not(:is(a, b) *)` wrongly, so "not inside a or b" is asked with closest().
-  const outside = /:not\(:is\(([^)]*)\) \*\)/;
+  // The :not() may list more after it (`, .toggle-switch`): those stay, as a :not() of their own.
+  const outside = /:not\(:is\(([^)]*)\) \*(?:,([^)]*))?\)/;
   const hit = (el: Element, declaration: string) => selectors(declaration).some((selector) =>
-    el.matches(selector.replace(outside, '')) && !(outside.test(selector) && el.parentElement!.closest(outside.exec(selector)![1])));
+    el.matches(selector.replace(outside, (_m, _in, rest?: string) => (rest ? `:not(${rest.trim()})` : ''))) && !(outside.test(selector) && el.parentElement!.closest(outside.exec(selector)![1])));
   const page = (rootClass: string) => {
     const { container } = render(
       <div className={rootClass}>
@@ -241,6 +242,7 @@ describe('touch sizes and tablet columns', () => {
         <div data-testid="wide" className="synth-controls-flow synth-controls-flow--wide" />
         <div data-faceplate-frame><button>Drawn</button></div>
         <div className="db303-editor"><button>Drawn 303</button></div>
+        <button className="toggle-switch">Track</button>
       </div>,
     );
     return within(container);
@@ -264,6 +266,7 @@ describe('touch sizes and tablet columns', () => {
     expect(hit(p.getByText('Plain'), 'min(44px, 100%)')).toBe(false);
     expect(hit(p.getByText('Wave 1'), 'min(44px, 100%)')).toBe(true);
     for (const name of ['Drawn', 'Drawn 303']) for (const d of ['min-height: 44px', 'min-width: 44px']) expect(hit(p.getByText(name), d), name).toBe(false);
+    for (const d of ['min-height: 44px', 'min-width: 44px']) expect(hit(p.getByText('Track'), d), 'the Toggle track keeps its own size').toBe(false);
     expect(hit(p.getByTestId('card'), 'overflow-x: auto'), 'a dense row scrolls in its card').toBe(true);
   });
 });

@@ -291,8 +291,9 @@ describe('breakpoint single source of truth', () => {
   const PATTERNS = [
     /\b[\w$]*[Ww]idth\s*(?:<=?|>=?)\s*(\d{3,4})\b/g,
     /\b(\d{3,4})\s*(?:<=?|>=?)\s*[\w$.]*[Ww]idth\b/g,
-    // A width media query written in TS/TSX is a breakpoint definition too.
-    /\(\s*(?:min|max)-width\s*:/g,
+    // A width media query written in TS/TSX is a breakpoint definition too. A container query is not:
+    // it measures its own box (an editor column that side panels narrow), never the window.
+    /(?<!@container\s?)\(\s*(?:min|max)-width\s*:/g,
   ];
 
   const isPlausibleViewport = (raw: string | undefined): boolean => {
