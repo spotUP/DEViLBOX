@@ -1,0 +1,10 @@
+import fs from 'fs';
+import { textSyllables } from '/home/user/DEViLBOX/.claude/worktrees/agent-ac94548f78b1ed0ca/src/engine/speech/sungSyllables';
+import { textToPhonemes } from '/home/user/DEViLBOX/.claude/worktrees/agent-ac94548f78b1ed0ca/src/engine/speech/Reciter';
+const cmu=new Map<string,Set<number>>(),ph=new Map<string,string>();
+for(const l of fs.readFileSync('/tmp/claude-0/s/446122975109/scratchpad/speech/dict/x/cmudict/data/cmudict.dict','utf8').split('\n')){const [w,...p]=l.split('#')[0].trim().split(' ');const k=w.replace(/\(\d\)/,'').toUpperCase();if(!/^[A-Z]+$/.test(k))continue;(cmu.get(k)??cmu.set(k,new Set()).get(k)!).add(p.filter(x=>/\d/.test(x)).length);ph.has(k)||ph.set(k,p.join(' '))}
+const src=fs.readFileSync('src/engine/speech/Reciter.ts','utf8');const ex=[...src.slice(src.indexOf('PHONEME_EXCEPTIONS: '),src.indexOf('export function textToPhonemes')).matchAll(/'([A-Z]+)': '/g)].map(m=>m[1]);
+const show=(w:string)=>{const n=textSyllables(w).length;if(cmu.has(w)&&!cmu.get(w)!.has(n))console.log(w,n,'should be',[...cmu.get(w)!].join('/'),String(textToPhonemes(w)),'['+ph.get(w)+']')};
+console.log('EXCEPTIONS',ex.length);ex.forEach(show);
+let bad=0,all=0;for(const w of cmu.keys()){all++;if(!cmu.get(w)!.has(textSyllables(w).length))bad++}console.log('all',all,'wrong count',bad);
+const common=fs.readFileSync('/tmp/claude-0/s/446122975109/scratchpad/speech/common.txt','utf8').toUpperCase().split(/\s+/).filter(Boolean);console.log('COMMON',common.length);[...new Set(common)].forEach(show);
