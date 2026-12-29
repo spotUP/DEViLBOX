@@ -282,3 +282,23 @@ describe('no seek of a playing deck in the transition and juggle paths', () => {
     expect(decks.B.seeks[decks.B.seeks.length - 1]).toBeCloseTo(30 - 0.01 * BEAT, 9);
   });
 });
+
+describe('one Auto DJ lives through the whole file', () => {
+  afterEach(() => { vi.unstubAllGlobals(); teardownJuggleTransition(); });
+
+  it('a preload still running when a test ends never lands in the next one', async () => {
+    // A completed transition preloads the next track; its server check answers in real time, after the test is over.
+    let answer: (r: { ok: boolean }) => void = () => {};
+    const asked = vi.fn(() => new Promise<{ ok: boolean }>((resolve) => { answer = resolve; }));
+    vi.stubGlobal('fetch', asked);
+    const first = await setupJuggleTransition(holder, { mode: 'PERFORMER', scratchMode: 'OFF' });
+    const preload = (first.dj as unknown as { preloadNextTrack(): Promise<void> }).preloadNextTrack();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+    teardownJuggleTransition();
+
+    await setupJuggleTransition(holder, { mode: 'PERFORMER', scratchMode: 'OFF' });
+    answer({ ok: false });
+    await preload;
+    expect(useDJStore.getState().autoDJStatus, 'the old preload took the planned transition away').toBe('transition-pending');
+  });
+});
