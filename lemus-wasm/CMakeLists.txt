@@ -16,6 +16,7 @@ file(GLOB PROONE_CORE CONFIGURE_DEPENDS "${UP}/proone/core/*.cpp")
 file(GLOB BBE362_CORE CONFIGURE_DEPENDS "${UP}/bbe362/core/*.cpp")
 file(GLOB RAT_CORE CONFIGURE_DEPENDS "${UP}/rat/core/*.cpp")
 file(GLOB A3630_CORE CONFIGURE_DEPENDS "${UP}/a3630/core/*.cpp")
+file(GLOB MS20_CORE CONFIGURE_DEPENDS "${UP}/ms20/core/*.cpp")
 
 # The wasm computes exp, sin and the rest with musl, macOS with its own library: the last bit differs, and a circuit solver
 # carries that on. -DLEMUS_MUSL_DIR=<emscripten>/system/lib/libc/musl gives the native reference the same functions.
@@ -80,3 +81,29 @@ lemus_machine(proone ${PROONE_CORE})
 lemus_machine(bbe362 ${BBE362_CORE})
 lemus_machine(rat ${RAT_CORE})
 lemus_machine(a3630 ${A3630_CORE})
+
+# The MS-20's netlists become a header (upstream machine.cmake)
+file(GLOB MS20_NETLISTS CONFIGURE_DEPENDS "${UP}/ms20/core/netlists/*.cir")
+set(MS20_NAMES)
+foreach(f ${MS20_NETLISTS})
+  get_filename_component(name ${f} NAME_WE)
+  list(APPEND MS20_NAMES ${name})
+endforeach()
+string(REPLACE ";" "," MS20_NAMES "${MS20_NAMES}")
+set(MS20_HEADER "${CMAKE_BINARY_DIR}/generated/ms20/netlists.h")
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated/ms20")
+add_custom_command(OUTPUT ${MS20_HEADER}
+  COMMAND ${CMAKE_COMMAND} "-DDIR=${UP}/ms20/core/netlists" "-DOUT=${MS20_HEADER}" "-DNAMES=${MS20_NAMES}" -P "${UP}/ms20/tools/cmake/netlists.cmake"
+  DEPENDS ${MS20_NETLISTS} "${UP}/ms20/tools/cmake/netlists.cmake" VERBATIM)
+lemus_machine(ms20 ${MS20_CORE} ${MS20_HEADER})
+# As upstream: small copies must not become library calls
+set_source_files_properties("${UP}/ms20/core/circuit.cpp" PROPERTIES COMPILE_OPTIONS "-fno-builtin-memcpy;-fno-builtin-memmove")
+if(EMSCRIPTEN)
+  # Its solver has an SSE2 path, which Emscripten turns into wasm SIMD, and it throws on a bad netlist
+  set(MS20_TARGET ms20)
+  target_compile_options(ms20 PRIVATE -fwasm-exceptions -msimd128 -msse2)
+  target_link_options(ms20 PRIVATE -fwasm-exceptions)
+else()
+  set(MS20_TARGET ms20-reference)
+endif()
+target_include_directories(${MS20_TARGET} PRIVATE "${CMAKE_BINARY_DIR}/generated")

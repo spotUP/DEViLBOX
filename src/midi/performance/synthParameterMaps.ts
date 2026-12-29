@@ -1061,8 +1061,13 @@ export const MONK_NKS_PARAMETERS: NKSParameter[] = [
 const LEMUS_NKS_SECTIONS: Record<string, NKSSection> = {
   Mixer: NKSSection.MIXER, Filter: NKSSection.FILTER, 'Filter Envelope': NKSSection.ENVELOPE, 'Amplifier Envelope': NKSSection.ENVELOPE,
   LFO: NKSSection.LFO, Modulation: NKSSection.MODULATION, 'Sequencer and Arpeggiator': NKSSection.SEQUENCER, Output: NKSSection.OUTPUT,
+  'High Pass Filter': NKSSection.FILTER, 'Low Pass Filter': NKSSection.FILTER, 'Envelope 1': NKSSection.ENVELOPE, 'Envelope 2': NKSSection.ENVELOPE,
+  'Modulation Generator': NKSSection.LFO, 'Frequency Modulation': NKSSection.MODULATION, 'Patch Panel': NKSSection.MODULATION,
 };
-const LEMUS_CC: Record<string, number> = { mod_wheel: 1, resonance: 71, amp_r: 72, amp_a: 73, cutoff: 74 };
+const LEMUS_CC: Record<string, number> = {
+  mod_wheel: 1, resonance: 71, amp_r: 72, amp_a: 73, cutoff: 74,
+  wheel: 1, lpf_peak: 71, eg2_release: 72, eg2_attack: 73, lpf_cutoff: 74,
+};
 const lemusKnobPage = (machine: LemusMachine): NKSParameter[] => machine.params.map((p, i) => ({
   id: `lemus.${p.key}`,
   name: p.name,
@@ -1764,6 +1769,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Lace': LACE_NKS_PARAMETERS,
   'Monk': MONK_NKS_PARAMETERS,
   'LemusProOne': lemusKnobPage(LEMUS_MACHINES.LemusProOne),
+  'LemusMs20': lemusKnobPage(LEMUS_MACHINES.LemusMs20),
   'Chordism': CHORDISM_NKS_PARAMETERS,
   'Tulle': TULLE_NKS_PARAMETERS,
   'Bass303': BASS303_NKS_PARAMETERS,

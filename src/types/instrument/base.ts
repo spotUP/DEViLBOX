@@ -221,6 +221,7 @@ export type SynthType =
   | 'Dubplate'         // DUBPLATE dub techno engine - pad, bass, acid, pluck, arp, drum kit (KyleWerle/DUBPLATE port, WASM)
   | 'UpRoughTing'      // Up Rough Ting - sampler groovebox: 48 pads over the Amiga Hybrid's 68k core, WASM
   | 'LemusProOne'      // Pro-One circuit emulation by the lemus project (AGPL-3.0, WASM)
+  | 'LemusMs20'
   | 'Chordism'         // Chordism chord synth - four-voice chords, scales, arpeggiator (fm1-chordism port, WASM)
   | 'Monk'             // Monk Vocal Synth - FOF formant singer (MonkSynth by Jonathan Taylor, MIT, WASM)
   // Ported Zynthian Synths

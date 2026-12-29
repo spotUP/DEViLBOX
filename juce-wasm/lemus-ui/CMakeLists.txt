@@ -1,0 +1,71 @@
+# The lemus machines' own JUCE panels as WASM, drawn into a framebuffer. One target per machine: see lemus_ui() at the
+# end. Links libjuce-wasm.a (juce-wasm/juce-lib/build).
+#
+#   emcmake cmake -S juce-wasm/lemus-ui -B <build folder> -DCMAKE_BUILD_TYPE=Release && cmake --build <build folder>
+#
+# Output: public/lemus-ui/<machine>.js and .wasm
+
+cmake_minimum_required(VERSION 3.15)
+project(LemusUIWASM CXX)
+
+set(REPO "${CMAKE_SOURCE_DIR}/../..")
+set(UPSTREAM "${REPO}/lemus-wasm/upstream")
+set(JUCE_LIB_DIR "${REPO}/juce-wasm/juce-lib")
+set(JUCE_MODULES_DIR "${REPO}/third-party/surge-xt/libs/JUCE/modules")
+include("${JUCE_LIB_DIR}/RequireCurrentJuceLib.cmake")
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+# lemus_embed(<output variable> <namespace> <file>...): upstream's juce_add_binary_data
+function(lemus_embed OUT NAMESPACE)
+    set(DIR "${CMAKE_BINARY_DIR}/embedded/${NAMESPACE}")
+    add_custom_command(OUTPUT "${DIR}/${NAMESPACE}.h" "${DIR}/${NAMESPACE}.cpp"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/embed.py" ${NAMESPACE} "${DIR}" ${ARGN}
+        DEPENDS "${CMAKE_SOURCE_DIR}/embed.py" ${ARGN})
+    set(${OUT} "${DIR}/${NAMESPACE}.cpp" "${DIR}/${NAMESPACE}.h" PARENT_SCOPE)
+endfunction()
+
+# lemus_ui(<machine> <factory> <source>...)
+function(lemus_ui MACHINE FACTORY)
+    set(TARGET "lemus-ui-${MACHINE}")
+    add_executable(${TARGET} LemusUIBridge.cpp ${ARGN})
+    # Before upstream's folder: machines/<machine>/PluginProcessor.h stands in for the plugin's own.
+    target_include_directories(${TARGET} PRIVATE
+        "${CMAKE_SOURCE_DIR}/machines/${MACHINE}" "${CMAKE_SOURCE_DIR}"
+        "${UPSTREAM}/machines/${MACHINE}/plugin" "${UPSTREAM}" "${UPSTREAM}/machines"
+        "${JUCE_MODULES_DIR}" "${JUCE_LIB_DIR}")
+    foreach(SOURCE ${ARGN})
+        if(SOURCE MATCHES "/embedded/.*\\.h$")
+            get_filename_component(DIR "${SOURCE}" DIRECTORY)
+            target_include_directories(${TARGET} PRIVATE "${DIR}")
+        endif()
+    endforeach()
+    target_compile_definitions(${TARGET} PRIVATE NDEBUG=1 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+    target_compile_options(${TARGET} PRIVATE -O2 -std=c++20 -fexceptions
+        "SHELL:-include ${JUCE_LIB_DIR}/JuceWasmConfig.h" -Wno-deprecated-declarations)
+    target_link_libraries(${TARGET} PRIVATE "${JUCE_LIB_DIR}/build/libjuce-wasm.a")
+    target_link_options(${TARGET} PRIVATE -O2
+        "-Wl,--wrap=_ZThn32_N4juce14LookAndFeel_V232getParentComponentForMenuOptionsERKNS_9PopupMenu7OptionsE" # common/MenusInEditor.h
+        "SHELL:-s WASM=1" "SHELL:-s EXPORT_ES6=0" "SHELL:-s MODULARIZE=1" "SHELL:-s EXPORT_NAME='${FACTORY}'"
+        "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
+        "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s ENVIRONMENT='web'"
+        "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','HEAP32','HEAPU8','HEAPF32']"
+        "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free']" # the rest is EMSCRIPTEN_KEEPALIVE
+        "SHELL:-s NO_EXIT_RUNTIME=1" "SHELL:-s INITIAL_MEMORY=67108864" "SHELL:-s ALLOW_TABLE_GROWTH=1"
+        "SHELL:-s USE_FREETYPE=1" "SHELL:-s DISABLE_EXCEPTION_CATCHING=0")
+    set_target_properties(${TARGET} PROPERTIES OUTPUT_NAME "${MACHINE}" SUFFIX ".js"
+        RUNTIME_OUTPUT_DIRECTORY "${REPO}/public/lemus-ui")
+endfunction()
+
+# ── Machines ──
+
+lemus_embed(MS20_PANEL Ms20Panel "${UPSTREAM}/machines/ms20/docs/panel.json")
+lemus_embed(MS20_FONTS Ms20Fonts
+    "${UPSTREAM}/third_party/fonts/IBMPlexMono-Regular.ttf" "${UPSTREAM}/third_party/fonts/IBMPlexMono-Medium.ttf"
+    "${UPSTREAM}/third_party/fonts/IBMPlexMono-SemiBold.ttf" "${UPSTREAM}/machines/ms20/fonts/NimbusSansNarrow-Regular.ttf")
+# Its solver has an SSE2 path, which Emscripten turns into wasm SIMD, as in lemus-wasm/CMakeLists.txt
+set_source_files_properties("${UPSTREAM}/machines/ms20/core/circuit.cpp" PROPERTIES COMPILE_OPTIONS "-msimd128;-msse2")
+lemus_ui(ms20 createLemusMs20UI
+    "${CMAKE_SOURCE_DIR}/machines/ms20/Ms20Adapter.cpp"
+    "${UPSTREAM}/machines/ms20/plugin/HardwareView.cpp" "${UPSTREAM}/machines/ms20/plugin/Fonts.cpp"
+    "${UPSTREAM}/machines/ms20/core/board.cpp" "${UPSTREAM}/machines/ms20/core/circuit.cpp"
+    ${MS20_PANEL} ${MS20_FONTS})
