@@ -47,6 +47,7 @@ describe('effects that were plugins on another server', () => {
     ['WAMTS9', { '/TS9_OverdriveFaustGenerated/TubeScreamer/tone': 700 }, 'TS9Overdrive', { drive: 50, tone: 700, level: -16 }],
     ['WAMStonePhaser', { '/StonePhaserStereo/Color': 1, '/StonePhaserStereo/Lo-cut': 90, '/StonePhaserStereo/Stereo_phase': -45 }, 'StonePhaser', { color: 1, rate: 0.2, feedback: 75, lowCut: 90, blend: 50, stereoPhase: -45 }],
     ['WAMQuadraFuzz', { midHighGain: 0.9 }, 'QuadraFuzz', { low: 60, lowMid: 80, highMid: 90, high: 50 }],
+    ['WAMPitchShifter', { pitch_shift: -5, formant_shift: 7 }, 'PitchFormant', { pitch: -5, formant: 7, formantBase: 100, keepFormants: 0 }],
   ])('%s: the knobs keep their places on our own pedal', (type, stored, own, settings) => {
     const pedal = ownEffect(fx(type, stored, { wet: 55 }))!;
     expect(pedal).toMatchObject({ id: 'slot-7', type: own, category: 'wasm', wet: 55, enabled: true });

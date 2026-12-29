@@ -66,15 +66,6 @@ export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
     description: '1960s guitar amp simulator with cabinet',
   },
 
-  // ── EFFECTS: PITCH ───────────────────────────────────────────────────
-  {
-    name: 'Csound Pitch Shifter',
-    url: `${WAM_HOST}/csoundPitchShifter/dist/index.js`,
-    type: 'effect',
-    category: 'Pitch',
-    description: 'Pitch shifter powered by Csound',
-  },
-
 ];
 
 /**
@@ -84,7 +75,6 @@ export const WAM_SYNTH_PLUGINS: WAMPluginEntry[] = [
 export const WAM_EFFECT_URLS: Record<string, string> = {
   WAMDistoMachine: hostedAmpUrl('WAMDistoMachine'),
   WAMVoxAmp: hostedAmpUrl('WAMVoxAmp'),
-  WAMPitchShifter: `${WAM_HOST}/csoundPitchShifter/dist/index.js`,
 };
 
 /**

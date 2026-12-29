@@ -3505,10 +3505,6 @@ const EFFECT_CONFIGS: Record<string, EffectConfig> = {
     id: 'test-wam-voxamp', category: 'wam', type: 'WAMVoxAmp', enabled: true, wet: 50,
     parameters: {},
   },
-  'WAMPitchShifter': {
-    id: 'test-wam-pitchshift', category: 'wam', type: 'WAMPitchShifter', enabled: true, wet: 50,
-    parameters: {},
-  },
 };
 
 // ============================================
@@ -3683,7 +3679,6 @@ const EFFECT_BEHAVIORS: Record<string, EffectBehavior> = {
   // WAM effects
   'WAMDistoMachine': 'modify',
   'WAMVoxAmp': 'modify',
-  'WAMPitchShifter': 'modify',
 };
 
 async function testEffectSignalPath() {

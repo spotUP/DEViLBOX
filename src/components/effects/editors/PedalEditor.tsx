@@ -1,9 +1,10 @@
-/** The editor of the pedals in engine/effects/pedals.ts: every control of the pedal that is open, from that table. */
+/** The editor of the pedals in engine/effects/pedals.ts and of Pitch and Formant: every control of the open one, from its table. */
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { PEDALS, type Pedal, type PedalType } from '@engine/effects/pedals';
+import { PITCH_FORMANT } from '@engine/effects/pitchFormant';
 import { EffectOscilloscope } from '../EffectVisualizer';
 import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared';
 
@@ -19,7 +20,7 @@ const text = (unit: string, range: number) => (v: number): string => {
 };
 
 export const PedalEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
-  const pedal: Pedal = PEDALS[effect.type as PedalType];
+  const pedal: Omit<Pedal, 'kind'> = effect.type === 'PitchFormant' ? PITCH_FORMANT : PEDALS[effect.type as PedalType];
   return (
     <div className="space-y-4">
       <PedalScope effectId={effect.id} />

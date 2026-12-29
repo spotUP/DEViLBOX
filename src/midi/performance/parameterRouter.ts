@@ -66,6 +66,7 @@ import { CLOUDS_PARAMS, WARPS_PARAMS, fromNormalized, type MutableParam } from '
 import { BBE362_PARAMS, RAT_PARAMS } from '../../engine/lemus/lemusEffects';
 import { HOSTED_AMPS, HOSTED_AMP_TYPES } from '@/constants/hostedAmps';
 import { PEDALS, PEDAL_TYPES } from '@engine/effects/pedals';
+import { PITCH_FORMANT } from '@engine/effects/pitchFormant';
 import { A3630_PARAMS } from '../../engine/lemus/a3630';
 import { LATCHING_MOVES } from '../../engine/dub/latchingMoves';
 import { DUB_RETURN_GAIN_MAX } from '../../types/dub';
@@ -1193,6 +1194,7 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   ...mutableRoutes('a3630', 'LemusA3630', A3630_PARAMS),
 
   // ── FX (the pedals of engine/effects/pedals.ts) ──
+  ...mutableRoutes(PITCH_FORMANT.prefix, 'PitchFormant', PITCH_FORMANT.params),
   ...PEDAL_TYPES.map((type) => mutableRoutes(PEDALS[type].prefix, type, PEDALS[type].params)).reduce((all, one) => ({ ...all, ...one }), {}),
 
   // ── FX (the amps of constants/hostedAmps.ts) ──

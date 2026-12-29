@@ -5,15 +5,14 @@
  * that same container re-runs the fit. A GUI that fills its container (TS9,
  * height 100%) then measures the height the fit just wrote, and each pass grew
  * the container by the padding: it crept downwards forever. The fit therefore
- * reacts to width changes only, and measures the GUI's natural height once.
+ * reacts to width changes only.
  */
 export interface WamGuiFitState {
   lastWidth: number;
-  naturalH: number;
 }
 
 export function createWamGuiFitState(): WamGuiFitState {
-  return { lastWidth: -1, naturalH: 0 };
+  return { lastWidth: -1 };
 }
 
 /** True when the container width changed since the last fit; height changes are the fit's own writes. */
@@ -21,10 +20,4 @@ export function wamFitNeeded(state: WamGuiFitState, containerWidth: number): boo
   if (containerWidth === state.lastWidth) return false;
   state.lastWidth = containerWidth;
   return true;
-}
-
-/** Container height for a GUI shown at 1:1, from its natural height measured once. */
-export function wamNoScaleHeight(state: WamGuiFitState, measureGuiHeight: () => number, padding = 8): number | null {
-  if (!state.naturalH) state.naturalH = measureGuiHeight();
-  return state.naturalH ? state.naturalH + padding : null;
 }

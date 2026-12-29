@@ -118,6 +118,12 @@ const EFFECTS: Record<string, OwnEffect> = {
     name: 'QuadraFuzz', type: 'QuadraFuzz', off: (old) => old.enabled === 0,
     settings: (old) => ({ parameters: { low: (old.lowGain ?? 0.6) * 100, lowMid: (old.midLowGain ?? 0.8) * 100, highMid: (old.midHighGain ?? 0.5) * 100, high: (old.highGain ?? 0.5) * 100 } }),
   },
+  // Up is up in both and pitch takes the formants along in both. The plugin moved the formants unevenly, about what its
+  // knob said; ours moves them by exactly that. The plugin lost 2.5 dB, which its level correction gave back.
+  WAMPitchShifter: {
+    name: 'Csound Pitch Shifter', type: 'PitchFormant', differs: true,
+    settings: (old) => ({ parameters: { pitch: clamp(old.pitch_shift ?? 0, -12, 12), formant: clamp(old.formant_shift ?? 0, -12, 12), formantBase: 100, keepFormants: 0 } }),
+  },
   // Its content was never saved with a song, so an old song's board is empty and passes the sound through.
   WAMPedalboard: { name: 'Pedalboard', type: null },
 };

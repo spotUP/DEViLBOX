@@ -42,9 +42,9 @@ export const TONALITY_HZ = 20000;
 
 /** The AudioWorkletNode the official Signalsmith factory returns, with its remote methods. */
 export interface StretchNode extends AudioWorkletNode {
-  configure(config: typeof STRETCH_CONFIG): Promise<unknown>;
+  configure(config: { blockMs: number; intervalMs: number; splitComputation: boolean }): Promise<unknown>;
   latency(): Promise<number>;
-  schedule(change: { active?: boolean; rate?: number; semitones?: number; tonalityHz?: number }): Promise<unknown>;
+  schedule(change: { active?: boolean; rate?: number; semitones?: number; tonalityHz?: number; formantSemitones?: number; formantCompensation?: boolean; formantBaseHz?: number }): Promise<unknown>;
   /** Buffer-playback mode (node built with numberOfInputs: 0): one Float32Array per channel. */
   addBuffers(buffers: Float32Array[]): Promise<number>;
 }
@@ -54,7 +54,7 @@ export type CreateStretchNode = (ctx: BaseAudioContext, options: AudioWorkletNod
  * endWorklet() for the stretcher. Its processor reads every message as [id, method, ...arguments] and throws on the plain
  * dispose object, so this one is a call it knows that also carries the type the idle gate stops on.
  */
-function endStretchNode(node: StretchNode): void {
+export function endStretchNode(node: StretchNode): void {
   node.port.postMessage(Object.assign([-1, 'schedule', { active: false }], { type: 'dispose' }));
   node.port.onmessage = null;
   node.disconnect();

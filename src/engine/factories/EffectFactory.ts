@@ -778,8 +778,7 @@ export async function createEffect(
 
     // WAM 2.0 effects
     case 'WAMDistoMachine':
-    case 'WAMVoxAmp':
-    case 'WAMPitchShifter': {
+    case 'WAMVoxAmp': {
       const wamUrl = WAM_EFFECT_URLS[config.type];
       if (!wamUrl) {
         console.warn(`[InstrumentFactory] No WAM URL for effect: ${config.type}`);

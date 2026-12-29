@@ -69,10 +69,10 @@ export type AudioEffectType =
   | 'Limiter'         // Brick-wall limiter (WASM)
   // Pedals that were plugins on another server (engine/effects/pedals.ts, WASM)
   | 'BigMuff' | 'TS9Overdrive' | 'StonePhaser' | 'QuadraFuzz'
+  | 'PitchFormant'      // Pitch and formant shift on Signalsmith Stretch
   // WAM 2.0 effects (external Web Audio Module plugins)
   | 'WAMDistoMachine'   // Disto Machine distortion
   | 'WAMVoxAmp'         // Vox Amp 30
-  | 'WAMPitchShifter'   // Csound Pitch Shifter
   | 'Fil4EQ'          // fil4 8-band parametric EQ (HP+LoShelf+4xPara+HiShelf+LP)
   // Buzzmachine effects (WASM, reuse BuzzmachineSynth) — ids match BuzzmachineType values
   | 'ArguruDistortion'
