@@ -153,6 +153,12 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **License:** GPL-3.0
 - **Used for:** Wurlitzer electric piano emulation (TypeScript port)
 
+### webaudio-tinysynth
+- **Author:** g200kg
+- **Source:** https://github.com/g200kg/webaudio-tinysynth, npm `webaudio-tinysynth` 1.1.3 (published file and licence in `third-party/webaudio-tinysynth/`)
+- **License:** Apache-2.0 (`third-party/webaudio-tinysynth/LICENSE`)
+- **Used for:** TinySynth (`src/packages/tiny-synth/`): the sound tables and the engine for one channel, rewritten in TypeScript. What was changed stands at the top of `engine.ts` and `timbres.ts`.
+
 ### lemus (Pro-One, Korg MS-20, SH-101, TB-303, BBE 362, ProCo RAT, Alesis 3630)
 - **Author:** the lemus project
 - **Source:** https://github.com/lemus-dev/lemus (commit cbbfb921ad9ddb9883ae058cafe2933d0f905153, copied unchanged into `lemus-wasm/upstream/`)

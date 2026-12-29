@@ -222,8 +222,8 @@ for (const [path, mod] of Object.entries(queued)) {
   })(hear), fail: undefined });
 }
 
-/** Packaged synths, made as the registry makes them. */
-for (const { id, create } of SynthRegistry.packages()) {
+/** Packaged synths, made as the registry makes them. TinySynth has no worklet to listen to: src/packages/tiny-synth/__tests__/waitingKey.test.ts. */
+for (const { id, create } of SynthRegistry.packages().filter((p) => p.id !== 'TinySynth')) {
   RIGS[id] = (hear) => ({ ...ownNode(() => create({ id: 1, synthType: id } as InstrumentConfig))(hear), fail: undefined });
 }
 

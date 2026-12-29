@@ -15,7 +15,7 @@ const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'speech': ['DECtalk', 'MAMEHC55516', 'MAMEMEA8000', 'MAMES14001A', 'MAMESP0250', 'MAMETMS5220', 'MAMEVLM5030', 'MAMEVotrax', 'Narrator', 'PinkTrombone', 'Sam', 'V2Speech'],
   'pads': ['GranularSynth', 'HarmonicSynth', 'PolySynth', 'StringMachine', 'V2', 'Wavetable'],
   'dub': ['CrushBass', 'DubSiren', 'OscBass', 'RadioRiser', 'SonarPing', 'SpaceLaser', 'SubSwell', 'Synare', 'V2'],
-  'vintage': ['DX7', 'MAMEUPD931', 'OpenWurli', 'Organ'],
+  'vintage': ['DX7', 'MAMEUPD931', 'OpenWurli', 'Organ', 'TinySynth'],
   'samples': ['ChiptuneModule', 'MusicLineSynth', 'Player', 'Sampler', 'UpRoughTing'],
   'plugins': ['WAM', 'WAMFaustFlute', 'WAMSynth101', 'WAMTinySynth'],
   'fx': ['DubSiren'],

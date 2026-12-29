@@ -9,5 +9,6 @@
  */
 import type { SynthPackage } from '@engine/registry/SynthDescriptor';
 import { proOnePackage } from './lemus-proone';
+import { tinySynthPackage } from './tiny-synth';
 
-export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage];
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, tinySynthPackage];
