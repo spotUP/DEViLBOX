@@ -1,0 +1,266 @@
+diff --git a/src/components/instruments/controls/LemusControls.tsx b/src/components/instruments/controls/LemusControls.tsx
+index 704d8452b8b..31475caf090 100644
+--- a/src/components/instruments/controls/LemusControls.tsx
++++ b/src/components/instruments/controls/LemusControls.tsx
+@@ -11,7 +11,7 @@ import { Knob } from '@components/controls/Knob';
+ import { Toggle } from '@components/controls/Toggle';
+ import { CustomSelect } from '@components/common/CustomSelect';
+ import { resolveColor } from '@components/ui/controlColor';
+-import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusPresetValues, lemusValues, type LemusConfig, type LemusMachine, type LemusParam, type LemusSynthType } from '@engine/lemus/lemusMachines';
++import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusValues, type LemusConfig, type LemusMachine, type LemusParam, type LemusSynthType } from '@engine/lemus/lemusMachines';
+ import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@/packages/lemus-shared/source';
+ import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
+ import { CurveCanvas } from '../curves/CurveCanvas';
+@@ -62,12 +62,6 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config,
+     configRef.current = { ...configRef.current, params };
+     onChange(configRef.current);
+   };
+-  const loadPreset = (name: string) => {
+-    const preset = machine.presets.find((p) => p.name === name);
+-    if (!preset) return;
+-    configRef.current = { ...configRef.current, params: lemusPresetValues(machine, preset) };
+-    onChange(configRef.current);
+-  };
+ 
+   const plots = view.plots(
+     (key) => values[machine.params.findIndex((p) => p.key === key)] ?? 0,
+@@ -107,16 +101,6 @@ export const LemusControls: React.FC<LemusControlsProps> = ({ synthType, config,
+   return (
+     <div className="flex flex-col gap-3 p-3" data-lemus-editor={synthType}>
+       <div className="flex flex-wrap items-center gap-3">
+-        <label className="flex items-center gap-2">
+-          <span className={PARAM_LABEL}>Preset</span>
+-          <CustomSelect
+-            value=""
+-            onChange={loadPreset}
+-            options={machine.presets.map((p) => ({ value: p.name, label: p.name }))}
+-            placeholder="Choose a preset"
+-            className={SELECT_CLASS}
+-          />
+-        </label>
+         {view.lamps.map((lamp, bit) => {
+           const lit = ((lamps >> bit) & 1) === 1;
+           return (
+diff --git a/src/components/instruments/controls/LemusMachineControls.tsx b/src/components/instruments/controls/LemusMachineControls.tsx
+index 1030ce46433..ff28df32199 100644
+--- a/src/components/instruments/controls/LemusMachineControls.tsx
++++ b/src/components/instruments/controls/LemusMachineControls.tsx
+@@ -8,7 +8,7 @@ import { Knob } from '@components/controls/Knob';
+ import { Toggle } from '@components/controls/Toggle';
+ import { CustomSelect } from '@components/common/CustomSelect';
+ import { Button } from '@components/ui/Button';
+-import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusPresetValues, lemusValues, lemusWithValue, type LemusConfig, type LemusMachine, type LemusParam } from '@engine/lemus/lemusMachines';
++import { LEMUS_CONFIG_KEY, LEMUS_MACHINES, lemusValues, lemusWithValue, type LemusConfig, type LemusMachine, type LemusParam } from '@engine/lemus/lemusMachines';
+ import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '@/packages/lemus-shared/source';
+ import { showRomDialogForInstrument } from '@/stores/useRomDialogStore';
+ import { ParamSection, ParamKnobCell, PARAM_LABEL } from '../shared/ParamSection';
+@@ -42,13 +42,6 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
+     onChange(configRef.current);
+   };
+   const set = (index: number, value: number) => write(lemusWithValue(machine, configRef.current.params, index, value));
+-  const loadPreset = (name: string) => {
+-    const preset = machine.presets.find((p) => p.name === name);
+-    if (!preset) return;
+-    // A preset is a sound: the sequencer stays as it is
+-    const sound = lemusPresetValues(machine, preset);
+-    write(sound.map((value, i) => (machine.params[i].needsRom ? configRef.current.params[i] : value)));
+-  };
+ 
+   const control = (p: LemusParam, index: number) => {
+     const value = values[index];
+@@ -96,10 +89,6 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
+   return (
+     <div className="flex flex-col gap-3 p-3" data-lemus-editor={synthType}>
+       <div className="flex flex-wrap items-center gap-3">
+-        <label className="flex items-center gap-2">
+-          <span className={PARAM_LABEL}>Preset</span>
+-          <CustomSelect value="" onChange={loadPreset} options={machine.presets.map((p) => ({ value: p.name, label: p.name }))} placeholder="Choose a preset" className={SELECT_CLASS} />
+-        </label>
+         {machine.lamps?.map((name, bit) => (hasRom || machine.ownLamps?.includes(name)) && (
+           <span key={name} className="flex items-center gap-1 text-[10px] text-text-secondary" data-lemus-lamp={name} data-lit={((lamps >> bit) & 1) === 1}>
+             <span className={`inline-block w-2 h-2 rounded-full ${((lamps >> bit) & 1) === 1 ? 'bg-accent-error' : 'bg-dark-bgTertiary'}`} />
+diff --git a/src/constants/factoryPresets/index.ts b/src/constants/factoryPresets/index.ts
+index bc035c7cec5..93962fda481 100644
+--- a/src/constants/factoryPresets/index.ts
++++ b/src/constants/factoryPresets/index.ts
+@@ -46,6 +46,8 @@ import { D50_INIT_PATCH } from '@engine/d50/d50Patch';
+ import { D50_NAMES, d50NameOf } from '@engine/d50/d50Params';
+ import { RINGS_PRESETS } from '@engine/rings/ringsPresets';
+ import { getPresetsForSynthType } from '../synthPresets/allPresets';
++import { LEMUS_FACTORY_PRESETS } from '@engine/lemus/lemusMachines';
++import { SynthRegistry } from '@engine/registry/SynthRegistry';
+ import { synthPresetToInstrumentFields } from '@lib/presets/synthPresetFields';
+ 
+ // Re-export all per-category preset arrays
+@@ -218,7 +220,14 @@ const SOFT_SYNTH_FACTORY_PRESETS: InstrumentPreset['config'][] = SOFT_SYNTH_PRES
+ /** The MAME chip presets whose chip has an engine. */
+ export const PLAYABLE_MAME_CHIP_PRESETS = MAME_CHIP_PRESETS.filter((p) => !p.synthType || !NO_ENGINE_SYNTH_TYPES.has(p.synthType));
+ 
++// The lemus machines and the packaged synths bring their sounds themselves
++const LEMUS_PRESETS = LEMUS_FACTORY_PRESETS as unknown as InstrumentPreset['config'][];
++const PACKAGE_PRESETS: InstrumentPreset['config'][] = SynthRegistry.packages().flatMap((p) =>
++  (p.factoryPresets ?? []).map((preset) => ({ type: 'synth' as const, synthType: p.id, name: preset.name, [p.configKey]: preset.config }) as InstrumentPreset['config']));
++
+ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
++  ...LEMUS_PRESETS,
++  ...PACKAGE_PRESETS,
+   ...BASS_PRESETS,
+   ...LEAD_PRESETS,
+   ...PAD_PRESETS,
+diff --git a/src/engine/lemus/lemusMachines.ts b/src/engine/lemus/lemusMachines.ts
+index e25e5b2e595..339cfdbc48d 100644
+--- a/src/engine/lemus/lemusMachines.ts
++++ b/src/engine/lemus/lemusMachines.ts
+@@ -7,7 +7,7 @@
+ import type { SynthType } from '@typedefs/instrument/base';
+ import type { PackageParam, SynthPackage } from '@engine/registry/SynthDescriptor';
+ import { NKSSection } from '@/midi/performance/types';
+-import { LEMUS_KNOB_SECTIONS, lemusPresetValues, lemusValues, type LemusConfig, type LemusPreset, type LemusMachine as SharedMachine } from '@/packages/lemus-shared/machine';
++import { LEMUS_KNOB_SECTIONS, lemusPresetSound, lemusPresetValues, lemusValues, lemusWithSound, type LemusConfig, type LemusPreset, type LemusMachine as SharedMachine } from '@/packages/lemus-shared/machine';
+ import { SH101 } from './sh101';
+ import { TB303_MACHINE } from './tb303';
+ 
+@@ -185,3 +185,13 @@ export const lemusWithValue = (machine: LemusMachine, params: readonly number[],
+ 
+ /** The machines that are shown with their own panel through this table (LemusRomPanel.tsx) */
+ export const LEMUS_PANEL_TYPES = (Object.keys(LEMUS_MACHINES) as LemusSynthType[]).filter((type) => (LEMUS_MACHINES[type] as LemusMachine).panel !== undefined);
++
++/** The sounds of the machines here for the common preset menu (PresetDropdown), by synth type */
++export const LEMUS_FACTORY_PRESETS = (Object.keys(LEMUS_MACHINES) as LemusSynthType[]).flatMap((synthType) => {
++  const machine: LemusMachine = LEMUS_MACHINES[synthType];
++  return machine.presets.map((preset) => ({ type: 'synth' as const, synthType, name: preset.name, [LEMUS_CONFIG_KEY]: lemusPresetSound(machine, preset) }));
++});
++
++/** A write to the settings of one of these machines, as the instrument stores it (lemusWithSound) */
++export const lemusStored = (synthType: string | undefined, current: unknown, update: unknown): object | undefined =>
++  lemusMachineOf(synthType) && lemusWithSound(current as LemusConfig | undefined, update as LemusConfig);
+diff --git a/src/engine/registry/SynthDescriptor.ts b/src/engine/registry/SynthDescriptor.ts
+index 05b1d583aad..a0f8ba68004 100644
+--- a/src/engine/registry/SynthDescriptor.ts
++++ b/src/engine/registry/SynthDescriptor.ts
+@@ -144,4 +144,8 @@ export interface SynthPackage extends SynthDescriptor {
+   /** The editor and the drawn front panel, fetched when they are first shown */
+   loadControls: () => Promise<{ default: FunctionComponent<PackageControlsProps> }>;
+   loadPanel: () => Promise<{ default: FunctionComponent<PackagePanelProps> }>;
++  /** Its sounds for the common preset menu: a name and the settings stored under `configKey` */
++  factoryPresets?: ReadonlyArray<{ name: string; config: object }>;
++  /** What is stored when `update` (a preset, an editor write) goes over the settings `current`. Absent: `update` as it is. */
++  mergeConfig?: (current: unknown, update: unknown) => object;
+ }
+diff --git a/src/packages/lemus-proone/Controls.tsx b/src/packages/lemus-proone/Controls.tsx
+index 682768de82d..cc4a36f96c1 100644
+--- a/src/packages/lemus-proone/Controls.tsx
++++ b/src/packages/lemus-proone/Controls.tsx
+@@ -13,7 +13,7 @@ import { resolveColor } from '@components/ui/controlColor';
+ import { ParamSection, ParamKnobCell, PARAM_LABEL } from '@components/instruments/shared/ParamSection';
+ import { CurveCanvas } from '@components/instruments/curves/CurveCanvas';
+ import type { PackageControlsProps, PackageParam } from '@engine/registry/SynthDescriptor';
+-import { lemusPresetValues, lemusValues } from '../lemus-shared/machine';
++import { lemusValues } from '../lemus-shared/machine';
+ import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from '../lemus-shared/source';
+ import { useLemusLive } from '../lemus-shared/useLemusLive';
+ import { proOnePlots, type ProOnePlotSection } from './curves';
+@@ -39,12 +39,6 @@ export const ProOneControls: React.FC<PackageControlsProps> = ({ config, onChang
+     configRef.current = { ...configRef.current, params };
+     onChange(configRef.current);
+   };
+-  const loadPreset = (name: string) => {
+-    const preset = MACHINE.presets.find((p) => p.name === name);
+-    if (!preset) return;
+-    configRef.current = { ...configRef.current, params: lemusPresetValues(MACHINE, preset) };
+-    onChange(configRef.current);
+-  };
+ 
+   const plots = proOnePlots(
+     (key) => values[MACHINE.params.findIndex((p) => p.key === key)] ?? 0,
+@@ -86,16 +80,6 @@ export const ProOneControls: React.FC<PackageControlsProps> = ({ config, onChang
+   return (
+     <div className="flex flex-col gap-3 p-3" data-lemus-editor="LemusProOne">
+       <div className="flex flex-wrap items-center gap-3">
+-        <label className="flex items-center gap-2">
+-          <span className={PARAM_LABEL}>Preset</span>
+-          <CustomSelect
+-            value=""
+-            onChange={loadPreset}
+-            options={MACHINE.presets.map((p) => ({ value: p.name, label: p.name }))}
+-            placeholder="Choose a preset"
+-            className={SELECT_CLASS}
+-          />
+-        </label>
+         <span className="flex items-center gap-1 text-[10px] text-text-secondary" data-lemus-gate={(lamps & 1) === 1}>
+           <span className={`inline-block w-2 h-2 rounded-full ${(lamps & 1) === 1 ? 'bg-accent-error' : 'bg-dark-bgTertiary'}`} />
+           Gate
+diff --git a/src/packages/lemus-proone/index.ts b/src/packages/lemus-proone/index.ts
+index 2e65fcb3ee8..7c965f3581e 100644
+--- a/src/packages/lemus-proone/index.ts
++++ b/src/packages/lemus-proone/index.ts
+@@ -1,6 +1,6 @@
+ /** The Pro-One as a package: everything the app has to know about it. Its settings are `config.lemus`, as in every song so far. */
+ import type { SynthPackage } from '@engine/registry/SynthDescriptor';
+-import { LEMUS_KNOB_SECTIONS } from '../lemus-shared/machine';
++import { LEMUS_KNOB_SECTIONS, lemusPresetSound, lemusWithSound, type LemusConfig } from '../lemus-shared/machine';
+ import { LemusSynth } from '../lemus-shared/LemusSynth';
+ import { PRO_ONE } from './machine';
+ 
+@@ -25,6 +25,8 @@ export const proOnePackage: SynthPackage = {
+   nks: { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+   loadControls: () => import('./Controls').then((m) => ({ default: m.ProOneControls })),
+   loadPanel: () => import('./Panel').then((m) => ({ default: m.ProOnePanel })),
++  factoryPresets: PRO_ONE.presets.map((preset) => ({ name: preset.name, config: lemusPresetSound(PRO_ONE, preset) })),
++  mergeConfig: (current, update) => lemusWithSound(current as LemusConfig | undefined, update as LemusConfig),
+   catalog: {
+     categories: ['juce-synths'],
+     name: 'Pro-One (Analog Mono Synth)',
+diff --git a/src/packages/lemus-shared/machine.ts b/src/packages/lemus-shared/machine.ts
+index c39dfaec0e0..83cf6c5e4cc 100644
+--- a/src/packages/lemus-shared/machine.ts
++++ b/src/packages/lemus-shared/machine.ts
+@@ -47,3 +47,19 @@ export const lemusValues = (machine: LemusMachine, params: readonly (number | nu
+ 
+ export const lemusPresetValues = (machine: LemusMachine, preset: LemusPreset): number[] =>
+   machine.params.map((d) => preset.values[d.key] ?? d.def);
++
++/** A preset as the common preset menu stores it. `null`: this row is no part of the sound (only the CPU reads it) and stays as it is. */
++export interface LemusSound { params: (number | null)[] }
++
++export const lemusPresetSound = (machine: LemusMachine, preset: LemusPreset): LemusSound =>
++  ({ params: machine.params.map((d) => ((d as { needsRom?: boolean }).needsRom ? null : preset.values[d.key] ?? d.def)) });
++
++/**
++ * What an instrument stores when `update` is written over `current`. A sound without the machine's memory (a preset) keeps
++ * the recorded sequence, and the rows it leaves open keep their values.
++ */
++export function lemusWithSound(current: LemusConfig | undefined, update: { params?: readonly (number | null)[]; state?: number[] }): LemusConfig {
++  const params = (update.params ?? current?.params ?? []).map((v, i) => v ?? current?.params[i] ?? null) as number[];
++  const state = update.state ?? current?.state;
++  return { ...update, params, ...(state && { state }) };
++}
+diff --git a/src/stores/useInstrumentStore.ts b/src/stores/useInstrumentStore.ts
+index 910e5d87fce..78687950d3b 100644
+--- a/src/stores/useInstrumentStore.ts
++++ b/src/stores/useInstrumentStore.ts
+@@ -79,7 +79,7 @@ import { withoutBlobPrints } from '@/lib/song/bakedPrint';
+ import { xmNoteToToneJS } from '@/lib/xmConversions';
+ import { getNormalizedVolume } from '@engine/factories/volumeNormalization';
+ import { SynthRegistry } from '@engine/registry/SynthRegistry';
+-import { lemusTableOf } from '@engine/lemus/lemusMachines';
++import { LEMUS_CONFIG_KEY, lemusStored, lemusTableOf } from '@engine/lemus/lemusMachines';
+ 
+ /** The DX7 live-edit surface used by the store: every method is optional because older builds lack some. */
+ interface DX7LiveSynth {
+@@ -1163,6 +1163,15 @@ export const useInstrumentStore = create<InstrumentStore>()(
+       if (updates.name && updates.name !== retyped?.name) updates = { ...updates, name: capName(updates.name) };
+       if (updates.parameters && PATCH_KNOB_SYNTHS.has(updates.synthType ?? retyped?.synthType ?? '')) updates = { ...updates, parameters: replace ? withPatchReplaced(updates.parameters) : patchEditsToStore(retyped, updates.parameters) };
+       if (updates.effects) updates = { ...updates, effects: withUniqueEffectIds(updates.effects as EffectConfig[], effectIdsBeside(get().instruments, id)) };
++      // A machine with a memory of its own keeps it when a sound is written over its settings (a preset has none).
++      for (const p of SynthRegistry.packages()) {
++        if (updates[p.configKey] && p.mergeConfig && (updates.synthType ?? retyped?.synthType) === p.id) updates = { ...updates, [p.configKey]: p.mergeConfig(retyped?.synthType === p.id ? retyped[p.configKey] : undefined, updates[p.configKey]) };
++      }
++      if (updates[LEMUS_CONFIG_KEY]) {
++        const kind = updates.synthType ?? retyped?.synthType;
++        const stored = lemusStored(kind, retyped?.synthType === kind ? retyped?.[LEMUS_CONFIG_KEY] : undefined, updates[LEMUS_CONFIG_KEY]);
++        if (stored) updates = { ...updates, [LEMUS_CONFIG_KEY]: stored };
++      }
+       // A native setBfree preset is the instrument's setbfree config: the editor and later knob moves read it from there.
+       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
+       if (bfreePreset && !(replace && updates.setbfree)) {
