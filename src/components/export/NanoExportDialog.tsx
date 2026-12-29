@@ -66,7 +66,7 @@ export const NanoExportDialog: React.FC<NanoExportDialogProps> = ({ onClose }) =
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-dark-bg/80 backdrop-blur-sm p-4">
+    <div className="dialog-screen fixed inset-0 z-[100] flex items-center justify-center bg-dark-bg/80 backdrop-blur-sm p-4">
       <div className="w-full max-w-2xl bg-[var(--color-bg-secondary)] border-2 border-accent-warning/50 shadow-[0_0_30px_rgba(245,158,11,0.2)] rounded-xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-accent-warning/40 to-transparent border-b border-accent-warning/30 flex items-center justify-between">

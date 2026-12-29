@@ -345,11 +345,11 @@ describe('one effects view: the effect browser is always there on a desktop', ()
       render(<EffectsEditor isOpen onClose={() => {}} />);
       expect(screen.getByTestId('fx-editor-phone')).toBeTruthy();
       expect(screen.queryByPlaceholderText('Search effects...')).toBeNull();
-      // above the chain and outside its scroller: never off screen below a long chain
+      // at the thumb, below the chain and outside its scroller: never off screen below a long chain
       const add = screen.getByRole('button', { name: 'Add effect' });
       const scroller = screen.getByTestId('fx-chain-scroll');
       expect(scroller.contains(add)).toBe(false);
-      expect(add.compareDocumentPosition(scroller) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(scroller.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       fireEvent.click(add);
       fireEvent.click(screen.getAllByTitle('Add Compressor')[0]);
       expect(types(MASTER)).toEqual(['Compressor']);

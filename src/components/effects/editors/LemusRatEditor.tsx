@@ -19,7 +19,7 @@ export const LemusRatEditor: React.FC<VisualEffectEditorProps> = (props) => {
     <div className="flex flex-col items-center space-y-4 w-full">
       <LemusScope effectId={props.effect.id} />
       <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
-        <SectionHeader size="lg" color={MODULE_COLOR} title="ProCo RAT 1984" />
+        {!m.bare && <SectionHeader size="lg" color={MODULE_COLOR} title="ProCo RAT 1984" />}
         {m.plate ? <RatPanel key={props.effect.id} effect={props.effect} set={m.set} /> : (
           <div className="flex flex-wrap items-center justify-center gap-6">
             {(['distortion', 'filter', 'volume', 'input'] as const).map((key) => m.knob(key, key === 'input' ? lemusInputText : lemusKnobText))}

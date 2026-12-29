@@ -43,7 +43,7 @@ type Incident = 'suspended' | 'overload' | 'playback' | 'keyboard';
 
 const MESSAGES: Record<Exclude<Incident, 'playback'>, string> = {
   suspended: 'No sound: the browser has paused audio. Click anywhere in the page, then play again.',
-  overload: 'The sound may break up: the computer cannot calculate the audio in time. Stop some instruments or effects, or close other heavy programs and tabs.',
+  overload: 'The sound may break up: this device cannot keep up. Stop some instruments or effects, or close other tabs.',
   keyboard: 'No sound: you played a note, but nothing reached the output. Check the volume and effects of the instrument, or select another instrument.',
 };
 

@@ -47,7 +47,7 @@ const Lamps: React.FC<{ effectId: string; channel: A3630Channel }> = ({ effectId
 
 export const A3630Editor: React.FC<VisualEffectEditorProps> = (props) => {
   const { effect, onUpdateParameter } = props;
-  const m = useModule<A3630ParamKey>(props, 'a3630', A3630_PARAMS, []);
+  const m = useModule<A3630ParamKey>(props, 'a3630', A3630_PARAMS, [], true);
   const channelCount = useTrackerStore((s) => s.patterns[0]?.channels.length ?? 8);
   const channelNames = useTrackerStore(useShallow((s) => s.patterns[0]?.channels.map((ch, i) => ch.name || `CH ${i + 1}`) ?? []));
   const linked = m.get('link') > 0.5;
@@ -57,8 +57,8 @@ export const A3630Editor: React.FC<VisualEffectEditorProps> = (props) => {
   return (
     <div className="flex flex-col items-center space-y-4 w-full">
       <LemusScope effectId={effect.id} />
-      <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
-        <SectionHeader size="lg" color={MODULE_COLOR} title="Alesis 3630" />
+      <section ref={m.frame} className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
+        {!m.bare && <SectionHeader size="lg" color={MODULE_COLOR} title="Alesis 3630" />}
         {m.plate ? <A3630Panel key={effect.id} effect={effect} set={m.set} /> : (
           <>
             {A3630_CHANNELS.map((channel) => (

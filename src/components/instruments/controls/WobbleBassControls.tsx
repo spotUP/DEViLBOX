@@ -1,5 +1,6 @@
 import { WOBBLE_SYNC_STEPS } from '@/lib/automation/laneSteps';
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useContext, useRef, useEffect, useCallback } from 'react';
+import { PhoneEditorTabsContext } from '../mobile/phoneEditorTabs';
 import type { WobbleBassConfig } from '@typedefs/instrument';
 import { Knob } from '@components/controls/Knob';
 import { InstrumentOscilloscope } from '@components/visualization/InstrumentOscilloscope';
@@ -99,6 +100,8 @@ const KnobWrap: React.FC<{ label: string; path: string; value: number; min: numb
 /* ── main component ──────────────────────────────────────── */
 
 export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, instrumentId, onChange }) => {
+  // On a phone the scope is a tab of the editor, not a second one above the knobs.
+  const phone = useContext(PhoneEditorTabsContext) !== null;
   // CRITICAL: configRef pattern to avoid stale state in callbacks
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
@@ -137,7 +140,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
       </div>
 
       {/* ── OSCILLOSCOPE ──────────────────────────── */}
-      {instrumentId != null && (
+      {instrumentId != null && !phone && (
         <ParamSection className="break-inside-avoid mb-3">
           <InstrumentOscilloscope
             instrumentId={instrumentId}

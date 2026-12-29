@@ -165,16 +165,19 @@ const SourceCard: React.FC<SourceCardProps> = ({ instrumentId, source, routes, a
 
 export interface ModulationPanelProps {
   instrumentId: number;
+  /** Phone: the panel is a tab of its own, always unfolded and without its own heading (the tab has the name). */
+  fixedOpen?: boolean;
 }
 
-export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }) => {
+export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId, fixedOpen = false }) => {
   const instrument = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId));
   const { sources, routes } = useInstrumentModulators(instrumentId);
   const assigningId = useModulationAssign((s) => (s.assigning?.instrumentId === instrumentId ? s.assigning.sourceId : null));
   const shown = useModulationAssign((s) => s.shown);
   const stopAssigning = useModulationAssign((s) => s.stopAssigning);
   const assign = useModulationAssign((s) => s.assign);
-  const open = useUIStore((s) => s.modulationPanelOpen);
+  const storedOpen = useUIStore((s) => s.modulationPanelOpen);
+  const open = fixedOpen || storedOpen;
   const setOpen = useUIStore((s) => s.setModulationPanelOpen);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -206,23 +209,25 @@ export const ModulationPanel: React.FC<ModulationPanelProps> = ({ instrumentId }
   const isOnPage = (t: { parameter: string }): boolean => shownKey(instrumentId, t.parameter) in shown;
   const offScreen = assigning ? targets.filter((t) => !isOnPage(t)) : [];
   const marked = targets.some((t) => isOnPage(t) && !routes.some((r) => r.sourceId === assigningId && r.parameter === t.parameter));
-  const nextStep = marked ? (offScreen.length ? 'Now click a marked knob, or press Add in the list below.' : 'Now click a marked knob.')
+  // On a phone (fixedOpen) this panel is a tab: the marked knobs are on the editor's other tabs.
+  const nextStep = marked && fixedOpen ? `Now go to the sound tabs and tap a marked knob${offScreen.length ? ', or press Add in the list below' : ''}.`
+    : marked ? (offScreen.length ? 'Now click a marked knob, or press Add in the list below.' : 'Now click a marked knob.')
     : offScreen.length ? 'Now press Add in the list below.' : 'No other knob on this page can be connected.';
 
   return (
     <section ref={section} aria-label="Macros and modulators" className="p-2 flex flex-col gap-2 rounded border border-dark-border bg-dark-bg">
       <div className="sticky top-0 z-10 bg-dark-bg flex flex-wrap items-center gap-2">
-        <h3>
+        {!fixedOpen && <h3>
           <Button size="sm" variant="ghost" className="font-normal" aria-expanded={open} icon={open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             title={open ? 'Fold macros and modulators' : 'Unfold macros and modulators'}
             onClick={() => { if (open && assigningId !== null) stopAssigning(); setOpen(!open); }}>Macros and modulators</Button>
-        </h3>
+        </h3>}
         {/* Folded, a knob that moves by itself still has its reason on the page. */}
         {!open && routes.length > 0 && <span className="text-[11px] text-text-secondary">{`${routes.length} ${routes.length === 1 ? 'knob' : 'knobs'} connected`}</span>}
         {/* Wide enough to stand on a line of its own in a narrow editor, never squeezed beside the buttons. */}
         {open && !assigning && (
           <span className="flex-1 basis-72 min-w-0 text-[11px] leading-normal text-text-secondary" role="status">
-            {targets.length ? 'A macro or modulator turns knobs for you. Press Assign on one, then click the knob it should move.'
+            {targets.length ? `A macro or modulator turns knobs for you. Press Assign on one, then ${fixedOpen ? 'tap the knob on the sound tabs' : 'click the knob it should move'}.`
               : 'This instrument has no knob that a macro or modulator can move yet.'}
           </span>
         )}

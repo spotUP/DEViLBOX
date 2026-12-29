@@ -36,13 +36,13 @@ const Lamps: React.FC<{ effectId: string }> = ({ effectId }) => {
 };
 
 export const Bbe362Editor: React.FC<VisualEffectEditorProps> = (props) => {
-  const m = useModule<Bbe362ParamKey>(props, 'bbe362', BBE362_PARAMS, []);
+  const m = useModule<Bbe362ParamKey>(props, 'bbe362', BBE362_PARAMS, [], true);
   const processing = m.get('function') > 0.5;
   return (
     <div className="flex flex-col items-center space-y-4 w-full">
       <LemusScope effectId={props.effect.id} />
-      <section className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
-        <SectionHeader size="lg" color={MODULE_COLOR} title="BBE 362" />
+      <section ref={m.frame} className="flex flex-col gap-3 rounded-xl p-4 border border-dark-border bg-dark-bgSecondary shadow-inner-dark w-full min-w-0">
+        {!m.bare && <SectionHeader size="lg" color={MODULE_COLOR} title="BBE 362" />}
         {m.plate ? <Bbe362Panel key={props.effect.id} effect={props.effect} set={m.set} /> : (
           <>
             <div className="flex flex-wrap items-center justify-center gap-6">

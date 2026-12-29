@@ -1177,7 +1177,7 @@ function App() {
 
         {/* Effect Parameter Editor Modal */}
         {editingEffect && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in">
+          <div className="dialog-screen fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in">
             <div className="max-w-md w-full mx-4 animate-slide-in-up">
               <EffectParameterEditor
                 effect={editingEffect.effect}

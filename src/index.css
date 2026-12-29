@@ -3106,3 +3106,96 @@ svg [data-choosable] {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
+/* The phone's effect page (EffectPageBareContext): the editor's controls alone. A section is a heading and its controls,
+   not a box in the page; knobs stand in even columns over the full width; a section that held only the second mix knob
+   is gone with it; the Front panel / Knobs switch of a drawn unit comes first. */
+.effect-page-bare { display: flex; flex-direction: column; gap: 16px; padding: 12px; min-width: 0; }
+.effect-page-bare > * { width: 100%; min-width: 0; }
+.effect-page-bare section {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-width: 0;
+}
+.effect-page-bare section:not(:has(.knob-container, button, input, canvas, select, [role="switch"], [role="slider"], [role="group"])) { display: none; }
+.effect-page-bare :is(section, section > div):has(> .knob-container) > .knob-container,
+.effect-page-bare div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
+.effect-page-bare div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 12px 4px;
+  width: 100%;
+}
+.effect-page-bare div:has(> [data-fx-view-switch]) { order: -1; width: 100%; }
+.effect-page-bare button:not(:is([data-phone-front] *, .toggle-switch)) { min-height: 44px; }
+
+/* The instrument editor on a phone (mobile/phoneEditorTabs.ts): on the Modulators or Scope tab the editor's own
+   controls, which follow the header's end mark, are away. */
+[data-phone-sections-root][data-phone-extra] [data-phone-header-end] ~ * { display: none !important; }
+
+/* Phone with the bottom tab bar (html[data-bottom-bar], set by useBottomBarFlag in AppLayout).
+ *
+ * One rule for every dialog: its screen (`dialog-screen`, the fixed full-screen
+ * box that centres the dialog) ends above the bar, and the dialog is never
+ * larger than that screen. Before it, each dialog took `90vh` of the whole
+ * viewport, so the button that finishes it (Next, Accept, Load) lay under the
+ * bar. `Modal` carries the class, and so does every one-off `fixed inset-0`
+ * dialog; the guard test is src/components/ui/__tests__/phoneDialogRule.test.tsx.
+ * Without the attribute (desktop, tablet, phone held sideways) nothing changes.
+ * Unlayered and with the attribute in the selector, so it wins over `inset-0`,
+ * `p-4` and `max-h-[90vh]` whatever the order of the utilities.
+ */
+html[data-bottom-bar] .dialog-screen {
+  bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
+  padding: 8px;
+}
+
+html[data-bottom-bar] .dialog-screen > * {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+/* Finger size for what is in a dialog on such a phone: tabs, fields and close buttons were 20 to 27 px high.
+ * `:where` keeps it below every class, so a control with a min-height of its own keeps that one. Not in a drawn
+ * front panel (fixed places), and not the Toggle's track, which has its own finger size. */
+:where(html[data-bottom-bar] .dialog-screen)
+  :where(button, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, [role='tab'], [role='combobox']):where(:not(.toggle-switch, :is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
+  min-height: 44px;
+}
+
+:where(html[data-bottom-bar] .dialog-screen)
+  :where(button:has(> svg:only-child)):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
+  min-width: 44px;
+}
+
+/* Notices: at the top on such a phone, under the transport row, never over the
+ * bottom bar or the keys. Only the newest shows, so a pile cannot cover the view, but an
+ * error, or a notice with a button, stays: it could run out unseen under a newer one. */
+html[data-bottom-bar] .toast-stack {
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  bottom: auto;
+  left: 8px;
+  right: 8px;
+  max-width: none;
+}
+
+html[data-bottom-bar] .toast-stack > [data-ui='toast']:not(:last-child):not([data-notice-keep]) {
+  display: none;
+}
+
+html[data-bottom-bar] .toast-stack > [data-ui='toast'] {
+  gap: 4px;
+  align-items: center;
+  padding: 2px 2px 2px 12px;
+}
+
+html[data-bottom-bar] .toast-stack button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

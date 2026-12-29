@@ -5,8 +5,8 @@
  * writes (Paint, Ramp, Erase, one undo step per drag, right-click menu). The bars are read from the points and never written
  * back: a lane that is only opened keeps its points and its interpolation.
  *
- * Gone with the curve drawing, 2026-12-29: lasso and shift selection, group move, dragging one point and right-click on a
- * point. A bar has no handle: Erase takes points off rows, Ramp and Paint move them. Row snap is gone because a row is a bar.
+ * Select (owner 2026-12-29: selection, smooth curves and point drag back, on the bars) shows a round handle at the end of
+ * every bar that holds a point: useLanePoints.ts. Smooth stores a Bezier lane, the mode the engine plays and exports.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Button } from '@components/ui/Button';
@@ -18,7 +18,9 @@ import { BAR_SET, BAR_SLIDE, laneBarRect } from '@engine/renderer/laneRects';
 import { laneBarData } from '@/lib/automation/laneBars';
 import { laneColor } from '@/lib/automation/laneColors';
 import { laneLabel, laneValueText } from '@/lib/automation/laneNames';
+import { handlePositions, isSmoothed, smoothPoints, withoutHandles } from '@/lib/automation/lanePoints';
 import { useLaneEditing, type LaneTool } from '@components/tracker/useLaneEditing';
+import { useLanePoints } from './useLanePoints';
 
 interface AutomationBarEditorProps {
   curve: AutomationCurveType;
@@ -31,10 +33,13 @@ interface AutomationBarEditorProps {
 
 type PresetShape = 'rampUp' | 'rampDown' | 'triangle' | 'sine' | 'saw' | 'square' | 'random' | 'sine2x' | 'sine4x' | 'staircase4' | 'staircase8' | 'reverseSaw';
 
-const TOOLS: { id: LaneTool; label: string; title: string }[] = [
+type BarEditorTool = LaneTool | 'select';
+
+const TOOLS: { id: BarEditorTool; label: string; title: string }[] = [
   { id: 'paint', label: 'Paint', title: 'Drag to set the value of every row passed' },
   { id: 'ramp', label: 'Ramp', title: 'Drag a straight ramp from press to release (Shift with any tool)' },
   { id: 'erase', label: 'Erase', title: 'Drag to take the points off the rows passed (Alt with any tool)' },
+  { id: 'select', label: 'Select', title: 'Drag over rows to select their points, drag a point to move the selection, Shift to add, Delete to remove' },
 ];
 const SHAPES: { id: PresetShape; label: string }[] = [
   { id: 'rampUp', label: 'Ramp Up' }, { id: 'rampDown', label: 'Ramp Down' }, { id: 'triangle', label: 'Triangle' }, { id: 'sine', label: 'Sine' },
@@ -102,11 +107,13 @@ export function shapePoints(shape: PresetShape, patternLength: number): Automati
 // shortcut: one element per row and bar; the song lane of a long song has thousands, draw only the rows in view when that is slow.
 export const AutomationBarEditor: React.FC<AutomationBarEditorProps> = ({ curve, parameter, name, patternLength, onChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [tool, setTool] = useState<LaneTool>('paint');
+  const [tool, setTool] = useState<BarEditorTool>('paint');
   const [valueSteps, setValueSteps] = useState(0); // 0 = free
   const [hover, setHover] = useState<number | null>(null);
   const snapValue = useMemo(() => (valueSteps ? (v: number) => Math.round(v * valueSteps) / valueSteps : undefined), [valueSteps]);
   const { beginDraw, openMenu, menuElement } = useLaneEditing({ containerRef, rowHeight: ROW_H, patternLength, snapValue });
+  const picked = useLanePoints({ containerRef, points: curve.points, rowHeight: ROW_H, gutter: GUTTER, patternLength, snapValue });
+  const selecting = tool === 'select';
   const data = useMemo(() => laneBarData(curve.points, curve.mode, patternLength), [curve.points, curve.mode, patternLength]);
   const color = laneColor(parameter);
 
@@ -129,8 +136,27 @@ export const AutomationBarEditor: React.FC<AutomationBarEditorProps> = ({ curve,
     const width = containerRef.current?.clientWidth ?? 0;
     const lane = e.button === 0 && width > GUTTER ? stored() : undefined;
     // laneValueAt maps x in [GUTTER + 1, width - 1] to 0..1, the span the bars are drawn in.
-    if (lane) beginDraw(e, lane, GUTTER, 0, width - GUTTER, e.shiftKey ? 'ramp' : e.altKey ? 'erase' : tool);
+    if (lane && selecting) { picked.begin(e, lane); return; }
+    if (lane) beginDraw(e, lane, GUTTER, 0, width - GUTTER, e.shiftKey ? 'ramp' : e.altKey ? 'erase' : tool as LaneTool);
   };
+  const removePicked = () => act('Delete Automation Points', () => {
+    const left = curve.points.filter((p) => !picked.rows.has(p.row));
+    onChange({ ...curve, points: curve.mode === 'bezier' && isSmoothed(curve.points) ? smoothPoints(left) : left });
+  });
+  const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (picked.rows.size === 0 || !['Delete', 'Backspace', 'Escape'].includes(e.key)) return;
+    // The pattern listens too: there Delete empties a cell, and Escape closes what the editor stands in.
+    e.preventDefault();
+    e.stopPropagation();
+    e.nativeEvent.stopImmediatePropagation();
+    if (e.key === 'Escape') picked.clear(); else removePicked();
+  };
+  const smooth = curve.mode === 'bezier';
+  /** The one selected point of a smooth lane: it shows its handles. */
+  const bending = selecting && smooth && picked.rows.size === 1 ? curve.points.find((p) => picked.rows.has(p.row)) : undefined;
+  const handles = bending ? Object.entries(handlePositions(curve.points, bending.row)) : [];
+  /** Straight or exponential between the points; a smooth lane gives its handles back. */
+  const between = (kind: 'linear' | 'exponential') => onChange({ ...curve, interpolation: kind, ...(smooth ? { mode: 'curve' as const, points: withoutHandles(curve.points) } : {}) });
   const rowUnder = (e: React.PointerEvent<HTMLDivElement>) => {
     const row = Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) / ROW_H);
     setHover(row >= 0 && row < patternLength ? row : null);
@@ -141,14 +167,14 @@ export const AutomationBarEditor: React.FC<AutomationBarEditorProps> = ({ curve,
       <div className="mb-3 flex items-baseline gap-3">
         <span className="text-[11px] font-medium text-text-primary">{name ?? laneLabel(parameter)}</span>
         <span data-bar-editor-readout className="font-mono text-[10px] text-text-muted">
-          {hover === null ? `${curve.points.length} points` : `Row ${hover}: ${laneValueText(data.bars[hover], parameter)}${data.kinds[hover] === BAR_SET ? '' : data.kinds[hover] === BAR_SLIDE ? ' (moving)' : ' (held)'}`}
+          {hover === null ? (selecting && picked.rows.size ? `${picked.rows.size} of ${curve.points.length} points selected` : `${curve.points.length} points`) : `Row ${hover}: ${laneValueText(data.bars[hover], parameter)}${data.kinds[hover] === BAR_SET ? '' : data.kinds[hover] === BAR_SLIDE ? ' (moving)' : ' (held)'}`}
         </span>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex gap-1">
           {TOOLS.map((t) => (
-            <Button key={t.id} size="sm" variant={tool === t.id ? 'primary' : 'default'} title={t.title} aria-pressed={tool === t.id} onClick={() => setTool(t.id)}>{t.label}</Button>
+            <Button key={t.id} size="sm" variant={tool === t.id ? 'primary' : 'default'} title={t.title} aria-pressed={tool === t.id} onClick={() => { setTool(t.id); picked.clear(); }}>{t.label}</Button>
           ))}
         </div>
         <CustomSelect
@@ -160,15 +186,24 @@ export const AutomationBarEditor: React.FC<AutomationBarEditorProps> = ({ curve,
         />
         <div className="flex gap-1">
           <Button size="sm" title="Turn every value upside down" disabled={curve.points.length === 0} onClick={() => act('Invert Automation', () => useAutomationStore.getState().flipCurve(curve.id))}>Invert</Button>
+          {selecting && <Button size="sm" title="Delete the selected points (Delete)" disabled={picked.rows.size === 0} onClick={removePicked}>Delete Points</Button>}
+          {selecting && smooth && (
+            <Button size="sm" variant={bending?.corner ? 'primary' : 'default'} aria-pressed={!!bending?.corner} disabled={!bending}
+              title="The two handles of the selected point move apart, for a sharp corner"
+              onClick={() => bending && act('Corner Automation Point', () => useAutomationStore.getState().setPointHandles(curve.id, bending.row, { corner: !bending.corner }))}>Corner</Button>
+          )}
           <Button size="sm" variant="danger" onClick={() => act('Clear Automation', () => onChange({ ...curve, points: [] }))}>Clear</Button>
         </div>
         <div className="flex items-center gap-1">
           <span className="text-[10px] text-text-muted">Between points</span>
           {(['linear', 'exponential'] as const).map((kind) => (
-            <Button key={kind} size="sm" variant={curve.interpolation === kind ? 'primary' : 'default'} aria-pressed={curve.interpolation === kind} onClick={() => act(kind === 'linear' ? 'Linear Automation' : 'Exponential Automation', () => onChange({ ...curve, interpolation: kind }))}>
+            <Button key={kind} size="sm" variant={!smooth && curve.interpolation === kind ? 'primary' : 'default'} aria-pressed={!smooth && curve.interpolation === kind} onClick={() => act(kind === 'linear' ? 'Linear Automation' : 'Exponential Automation', () => between(kind))}>
               {kind === 'linear' ? 'Linear' : 'Exponential'}
             </Button>
           ))}
+          <Button size="sm" variant={smooth ? 'primary' : 'default'} aria-pressed={smooth} disabled={!!curve.fromCells || curve.mode === 'steps' || curve.points.length < 2}
+            title={curve.fromCells ? 'This lane is effect commands in the cells, which cannot hold a curve' : 'A smooth curve through the points. Press again after drawing to smooth the new points too'}
+            onClick={() => act('Smooth Automation', () => onChange({ ...curve, mode: 'bezier', points: smoothPoints(curve.points) }))}>Smooth</Button>
         </div>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-1">
@@ -182,8 +217,10 @@ export const AutomationBarEditor: React.FC<AutomationBarEditorProps> = ({ curve,
         ref={containerRef}
         data-automation-lane
         data-bar-editor={parameter}
-        className="relative max-w-[720px] select-none rounded border border-dark-border bg-dark-bgTertiary"
-        style={{ height: patternLength * ROW_H, cursor: 'crosshair', touchAction: 'none' }}
+        tabIndex={-1}
+        onKeyDown={keys}
+        className="relative max-w-[720px] select-none rounded border border-dark-border bg-dark-bgTertiary outline-none"
+        style={{ height: patternLength * ROW_H, cursor: selecting ? 'default' : 'crosshair', touchAction: 'none' }}
         onPointerDown={press}
         onPointerMove={rowUnder}
         onPointerLeave={() => setHover(null)}
@@ -199,6 +236,26 @@ export const AutomationBarEditor: React.FC<AutomationBarEditorProps> = ({ curve,
             </div>
           );
         })}
+        {selecting && picked.band && (
+          <div data-lane-band className="pointer-events-none absolute left-0 right-0 border border-accent-highlight bg-accent-highlight/10"
+            style={{ top: Math.min(...picked.band) * ROW_H, height: (Math.abs(picked.band[1] - picked.band[0]) + 1) * ROW_H }} />
+        )}
+        {selecting && curve.points.filter((p) => p.row >= 0 && p.row < patternLength).map((p) => (
+          <span key={p.row} data-lane-point={p.row} data-selected={picked.rows.has(p.row) || undefined}
+            className={`pointer-events-none absolute h-3 w-3 rounded-full border-2 ${picked.rows.has(p.row) ? 'border-dark-bg bg-accent-warning' : 'border-accent-highlight bg-dark-bg'}`}
+            style={{ left: `calc(${GUTTER + 1 - 6}px + (100% - ${GUTTER + 2}px) * ${p.value})`, top: (p.row + 0.5) * ROW_H - 6 }} />
+        ))}
+        {bending && (
+          <svg className="pointer-events-none absolute top-0 overflow-visible" style={{ left: GUTTER + 1, width: `calc(100% - ${GUTTER + 2}px)`, height: patternLength * ROW_H }}>
+            {handles.map(([side, h]) => (
+              <line key={side} className="stroke-accent-warning" strokeWidth={2} x1={`${bending.value * 100}%`} y1={(bending.row + 0.5) * ROW_H} x2={`${h.value * 100}%`} y2={(h.row + 0.5) * ROW_H} />
+            ))}
+          </svg>
+        )}
+        {handles.map(([side, h]) => (
+          <span key={side} data-lane-handle={side} className="pointer-events-none absolute h-2.5 w-2.5 border-2 border-accent-warning bg-dark-bg"
+            style={{ left: `calc(${GUTTER + 1 - 5}px + (100% - ${GUTTER + 2}px) * ${h.value})`, top: (h.row + 0.5) * ROW_H - 5 }} />
+        ))}
         {menuElement}
       </div>
     </div>

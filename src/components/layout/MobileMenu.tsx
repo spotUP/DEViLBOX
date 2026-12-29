@@ -15,6 +15,7 @@ import type { MenuItem, MenuItemType } from '@components/common/ContextMenu';
 import { useMainMenuItems } from './MainMenu';
 import { haptics } from '@/utils/haptics';
 import { MIDIToolbarDropdown } from '@components/midi/MIDIToolbarDropdown';
+import { MIDILearnModal } from '@components/midi/MIDILearnModal';
 import { AddToHomeScreenModal } from '@components/dialogs/AddToHomeScreenModal';
 import { PasskeysModal } from '@components/dialogs/PasskeysModal';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
@@ -195,6 +196,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   const [showPasskeys, setShowPasskeys] = useState(false);
   // The desktop opens Groove Settings from the editor bar, which a phone keeps in a closed sheet: the menu shows the dialog itself.
   const [showGroove, setShowGroove] = useState(false);
+  const [showMidiSetup, setShowMidiSetup] = useState(false);
   const showGrooveSettings = onShowGrooveSettings ?? (() => setShowGroove(true));
   const { user, logout, isServerAvailable } = useAuthStore();
 
@@ -402,7 +404,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               {/* MIDI Settings — at bottom, not needed for most sessions */}
               <Fold label="MIDI">
                 <div className="bg-dark-bgSecondary rounded-lg p-3">
-                  <MIDIToolbarDropdown inline={true} />
+                  <MIDIToolbarDropdown inline={true} onOpenSetup={() => handleMenuClick(() => setShowMidiSetup(true))} />
                 </div>
               </Fold>
 
@@ -473,6 +475,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         onClose={() => setShowInstallModal(false)}
       />
       <PasskeysModal isOpen={showPasskeys} onClose={() => setShowPasskeys(false)} />
+      <MIDILearnModal isOpen={showMidiSetup} onClose={() => setShowMidiSetup(false)} />
       {showGroove && <GrooveSettingsModal onClose={() => setShowGroove(false)} />}
     </>
   );

@@ -128,7 +128,7 @@ export const AcidPatternGeneratorDialog: React.FC<AcidPatternGeneratorDialogProp
   if (showOverwriteConfirm) {
     return (
       <div
-        className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+        className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
         onClick={() => setShowOverwriteConfirm(false)}
       >
         <div
@@ -164,7 +164,7 @@ export const AcidPatternGeneratorDialog: React.FC<AcidPatternGeneratorDialogProp
 
   return (
     <div
-      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
+      className="dialog-screen fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
       onClick={onClose}
     >
       <div

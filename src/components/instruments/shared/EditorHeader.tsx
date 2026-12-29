@@ -59,13 +59,15 @@ import { modulationTargets, useInstrumentModulators } from '@hooks/useInstrument
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
+import { BottomSheet } from '@components/ui/BottomSheet';
+import { PhoneEditorTabsContext, PHONE_MODULATORS_TAB, PHONE_SCOPE_TAB } from '../mobile/phoneEditorTabs';
 
 /**
  * The macro and modulator panel, with its bottom edge to drag. It is as high as its content and the editor around it
  * scrolls: no LFO, envelope or sequencer is ever cut off. A dragged height stays until something is added that it would
  * hide, or until an instrument with modulators opens: from then on it is only the least height, until the next drag.
  */
-const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrumentId }) => {
+const ResizableModulationPanel: React.FC<{ instrumentId: number; phone?: boolean }> = ({ instrumentId, phone = false }) => {
   const ref = useRef<HTMLDivElement>(null);
   const height = useUIStore((s) => s.modulationPanelHeight);
   const setHeight = useUIStore((s) => s.setModulationPanelHeight);
@@ -99,6 +101,8 @@ const ResizableModulationPanel: React.FC<{ instrumentId: number }> = ({ instrume
   }, [assigning]);
 
   if (!inSong) return null;
+  // Phone: a tab of its own, as high as its content; the tab's page scrolls, and there is no edge to drag.
+  if (phone) return <div ref={ref} className="p-2 bg-dark-bg"><ModulationPanel instrumentId={instrumentId} fixedOpen /></div>;
   return (
     <>
       <div
@@ -352,11 +356,148 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   const signOn = useContext(HeaderDrawsMacros);
   useLayoutEffect(() => signOn?.(), [signOn]);
   // Always visible, whatever draws the knobs. Editors without this header: EditorWithMacros.
+  // Phone: one view (mobile/phoneEditorTabs.ts). The panels below become tabs, the header a preset row.
+  const phoneTabs = useContext(PhoneEditorTabsContext);
+  const phone = phoneTabs !== null;
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const macrosPanel = hasMacros(instrument) && (
-    <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} />
+    <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} phone={phone} />
+  );
+  const phonePanels = phone && (
+    <>
+      <div data-phone-tab={PHONE_MODULATORS_TAB} hidden>{macrosPanel}</div>
+      {!hideVisualization && (
+        <div data-phone-tab={PHONE_SCOPE_TAB} hidden>
+          {/* Drawn only while its tab is on screen: a hidden scope would still cost frames */}
+          {phoneTabs.tab === PHONE_SCOPE_TAB
+            ? <VisualizationRow instrument={instrument} vizMode={vizMode} onVizModeChange={onVizModeChange} phone />
+            : <span />}
+        </div>
+      )}
+      <span data-phone-header-end hidden />
+    </>
   );
 
   // If custom header is provided, render it instead of the default
+  if (customHeader && phone) {
+    return (
+      <>
+        {customHeader}
+        <div className="flex items-center gap-2 px-4 empty:hidden bg-dark-bgSecondary">{notExportable}<FormatDocsHelp /></div>
+        {phonePanels}
+      </>
+    );
+  }
+
+  if (phone) {
+    const hasPresets = instrument.synthType !== 'SunVoxSynth' && instrument.synthType !== 'SunVoxModular';
+    const baking = (onBake || onUnbake || onBakePro) && !isSampleType(instrument.synthType);
+    const row = 'flex w-full items-center gap-3 min-h-[44px]';
+    const wide = 'w-full min-h-[44px] !justify-start gap-3 px-3 text-[13px] font-normal';
+    return (
+      <>
+        <div data-phone-preset-row="" className="shrink-0 flex items-center gap-1 p-1 border-b border-dark-border bg-dark-bgSecondary">
+          {hasPresets && (
+            <PresetDropdown
+              synthType={instrument.synthType}
+              machineType={instrument.buzzmachine?.machineType}
+              currentPresetName={instrument.name}
+              onChange={onChange}
+              bank={presetBank}
+              phone
+            />
+          )}
+          <Button variant="default" size="sm" aria-haspopup="dialog" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(true)}
+            title="Synth type, Monophonic, Live mode, Bake and this editor's own buttons"
+            className={`h-11 px-3 justify-center text-[11px] font-normal ${hasPresets ? 'shrink-0' : 'flex-1'}`}>
+            Options
+          </Button>
+        </div>
+        <BottomSheet isOpen={optionsOpen} onClose={() => setOptionsOpen(false)} title="Instrument options" snapPoints={[0.85]}>
+          <div data-phone-editor-options="" className="p-3 space-y-3">
+            <div className="flex items-center gap-3">
+              <SynthTypeTile synthType={instrument.synthType}>
+                <SynthIconDisplay iconName={synthInfo.icon} size={20} />
+              </SynthTypeTile>
+              <div className="flex-1 min-w-0">
+                <CustomSelect
+                  prefix="Synth"
+                  value={instrument.synthType}
+                  onChange={(v) => handleSynthTypeChange(instrument, v as SynthType, onChange)}
+                  className="w-full min-h-[44px] px-3 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[13px] text-left"
+                  title="Switch synth type"
+                  placeholder={synthInfo.name}
+                  zIndex={100000}
+                  options={SYNTH_CATEGORIES.map((category) => ({
+                    label: category.name,
+                    options: [...category.synths]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((synth) => ({
+                        value: synth.type,
+                        label: synth.type === instrument.synthType ? synthInfo.name : synth.name,
+                        disabled: !synthLock.isAllowed(synth.type),
+                      })),
+                  }))}
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-text-secondary">{synthInfo.description}</p>
+            {notExportable}
+            <div className={row}>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] text-text-primary">Monophonic</span>
+                <span className="block text-[11px] text-text-muted">One note at a time: a new note ends the one before.</span>
+              </span>
+              <Toggle label="Monophonic" hideLabel size="sm" value={!!instrument.monophonic} onChange={(monophonic) => onChange({ monophonic })} />
+            </div>
+            <div className={row}>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] text-text-primary">Live mode</span>
+                <span className="block text-[11px] text-text-muted">Plays at once, without the look-ahead buffer. For playing by hand.</span>
+              </span>
+              <Toggle label="Live mode" hideLabel size="sm" value={!!instrument.isLive} onChange={(isLive) => onChange({ isLive })} />
+            </div>
+            {customHeaderControls && (
+              <div data-phone-editor-own-controls="" className="flex flex-wrap items-center gap-2 pt-1 border-t border-dark-border [&_button:not(.toggle-switch)]:min-h-[44px]">{customHeaderControls}</div>
+            )}
+            <FormatDocsHelp />
+            {baking && (
+              <div className="space-y-1 pt-1 border-t border-dark-border">
+                {isBaked ? (
+                  <>
+                    {onUnbake && <Button variant="ghost" size="sm" className={wide} disabled={isBaking} onClick={onUnbake}><History size={16} className="text-accent-warning" /> Unbake: back to the live synth</Button>}
+                    {instrument.sample?.url && (
+                      <Button variant="ghost" size="sm" className={wide} onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = instrument.sample!.url;
+                        link.download = `${instrument.name || 'baked-sample'}.wav`;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                      }}><Download size={16} className="text-accent-primary" /> Download the baked sample as WAV</Button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {onBake && <Button variant="ghost" size="sm" className={wide} disabled={isBaking} onClick={onBake}>{isBaking ? <Loader2 size={16} className="animate-spin" /> : <Flame size={16} className="text-accent-primary" />} Bake to one sample (fast, small)</Button>}
+                    {onBakePro && <Button variant="ghost" size="sm" className={wide} disabled={isBaking} onClick={onBakePro}><Zap size={16} className="text-accent-warning" /> Bake every note the song uses (exact)</Button>}
+                  </>
+                )}
+              </div>
+            )}
+            {showHelpButton && synthHelp && (
+              <div className="pt-2 border-t border-dark-border text-[11px] text-text-secondary space-y-1">
+                <p>{synthHelp.overview}</p>
+                {synthHelp.tips.slice(0, 3).map((tip, i) => <p key={i} className="text-text-muted">{tip}</p>)}
+              </div>
+            )}
+          </div>
+        </BottomSheet>
+        {phonePanels}
+      </>
+    );
+  }
+
   if (customHeader) {
     return (
       <>
@@ -570,6 +711,8 @@ interface VisualizationRowProps {
   compact?: boolean;
   /** Custom height for the visualization */
   height?: number;
+  /** Phone tab: the four modes as one row of 44 px buttons, the picture below at full width. */
+  phone?: boolean;
 }
 
 export const VisualizationRow: React.FC<VisualizationRowProps> = ({
@@ -578,13 +721,14 @@ export const VisualizationRow: React.FC<VisualizationRowProps> = ({
   onVizModeChange,
   compact = false,
   height = 60,
+  phone = false,
 }) => {
-  const vizHeight = compact ? 48 : height;
+  const vizHeight = phone ? 220 : compact ? 48 : height;
 
   return (
-    <div className="synth-editor-viz-header">
+    <div className={phone ? 'flex flex-col gap-2 p-2' : 'synth-editor-viz-header'}>
       {/* Visualization Mode Toggle */}
-      <div className="flex bg-dark-bgSecondary rounded p-0.5">
+      <div className={phone ? 'flex bg-dark-bgSecondary rounded p-0.5 [&>button]:flex-1 [&>button]:h-11 [&>button]:justify-center' : 'flex bg-dark-bgSecondary rounded p-0.5'}>
         <Button variant="default" size="sm" data-ui="button"
           onClick={() => onVizModeChange('oscilloscope')}
           className={`px-2 py-1 text-xs font-medium rounded transition-all ${
@@ -636,7 +780,7 @@ export const VisualizationRow: React.FC<VisualizationRowProps> = ({
       </div>
 
       {/* Visualization Display */}
-      <VisualizerFrame variant="compact" className="flex-1" style={{ height: vizHeight }}>
+      <VisualizerFrame variant="compact" className={phone ? 'w-full' : 'flex-1'} style={{ height: vizHeight }}>
         {vizMode === 'oscilloscope' ? (
           <InstrumentOscilloscope
             instrumentId={instrument.id}

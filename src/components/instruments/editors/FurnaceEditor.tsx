@@ -8,7 +8,7 @@
  * Research reference: /Users/spot/Code/DEViLBOX/third-party/furnace-master/src/gui/insEdit.cpp
  */
 
-import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import React, { useContext, useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import type { FurnaceConfig, FurnaceOperatorConfig, FurnaceMacro, FurnaceAmigaConfig, FurnaceN163Config, FurnaceFDSConfig, FurnaceESFMConfig, FurnaceESFMOperatorConfig, FurnaceMultiPCMConfig, FurnaceSoundUnitConfig, FurnaceSID2Config, FurnaceES5506Config, FurnaceWaveSynthConfig } from '@typedefs/instrument';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
@@ -42,6 +42,7 @@ import {
   type FmOperatorParameter,
 } from '@lib/furnace/fmOperatorModel';
 import { Cpu, Activity, Zap, Waves, Volume2, Music, Settings, FileUp, Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
+import { PhoneEditorTabsContext } from '../mobile/phoneEditorTabs';
 import { InstrumentOscilloscope } from '@components/visualization';
 import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
 import { MacroListEditor } from './MacroEditor';
@@ -98,6 +99,9 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
   // chipType is ambiguous between imports and new instruments, so native-player chips gate on synthType.
   const isNes = synthType === 'FurnaceNES';
   const macroProfile = chipMacroProfile(synthType);
+  // Phone (owner's pick 2026-12-29: chip synths knobs first): no title card, the name and scope are in the page's
+  // header and its Scope tab; the voice knobs and operators come first, the algorithm pictures after them.
+  const phone = useContext(PhoneEditorTabsContext) !== null;
 
   // Keep configRef in sync
   useEffect(() => { configRef.current = config; }, [config]);
@@ -308,6 +312,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
     <ScrollLockContainer>
       <div className="space-y-4">
       {/* Chip Header */}
+      {!phone && (
       <div className="flex items-center gap-4 bg-dark-bgSecondary p-3 rounded-lg border border-dark-border">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-accent-primary/15 border border-accent-primary/40 rounded flex items-center justify-center">
@@ -335,6 +340,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
           </VisualizerFrame>
         </div>
       </div>
+      )}
 
       {/* Neo Geo voice kind */}
       {neoKind && (
@@ -384,10 +390,10 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
       {/* FM OPERATOR PANEL */}
       {showFmPanels && shownTab === 'fm' && (
-        <div className="space-y-3">
+        <div className={phone ? 'flex flex-col gap-3' : 'space-y-3'}>
           {/* Algorithm: current routing, all routings to pick from, voice controls. ESFM has none of them. */}
-          {!isEsfm && <div className={`grid grid-cols-1 gap-3 ${isOpll ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
-            <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2">
+          {!isEsfm && <div className={phone ? 'contents' : `grid grid-cols-1 gap-3 ${isOpll ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
+            <div className={`bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2 ${phone ? 'order-2' : ''}`}>
               <PanelTitle>Algorithm {algorithm}</PanelTitle>
               <FMAlgorithmDiagram
                 algorithm={algorithm}
@@ -404,7 +410,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
               </p>
             </div>
 
-            {!isOpll && <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2">
+            {!isOpll && <div className={`bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-2 ${phone ? 'order-3' : ''}`}>
               <PanelTitle>All Algorithms</PanelTitle>
               <div className={`grid gap-1.5 ${algorithmCount > 2 ? 'grid-cols-4' : 'grid-cols-2'}`}>
                 {Array.from({ length: algorithmCount }, (_, index) => {
@@ -437,7 +443,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
               </div>
             </div>}
 
-            <div className="bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-3">
+            <div data-chip-voice="" className={`bg-dark-bgSecondary p-3 rounded-lg border border-dark-border flex flex-col gap-3 ${phone ? '-order-1' : ''}`}>
               <div>
                 <PanelTitle>Voice</PanelTitle>
                 <div className="flex flex-wrap gap-4 mt-2">

@@ -328,7 +328,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
   const displayedCompanions = activeCompanions;
 
   return (
-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
+    <div {...typingTrap} className="dialog-screen fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
       {/* Hidden input for companion file (step 2 of two-part loader) */}
       <input
         ref={companionInputRef}

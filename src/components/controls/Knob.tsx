@@ -6,6 +6,7 @@
 import React, { useRef, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { KnobFaceContext, useKnobFace } from './knobFace';
 import { KnobChooserContext } from './knobChoice';
+import { HiddenKnobChangeContext } from './knobHidden';
 import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
@@ -127,6 +128,8 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
 
   // A panel asks for a knob (see knobChoice.ts): marked and clickable when it can be the answer, else as always.
   const chooser = useContext(KnobChooserContext);
+  // A page that shows this value itself (knobHidden.ts): this knob draws nothing. Null in normal use.
+  const hiddenChange = useContext(HiddenKnobChangeContext);
   const choiceKey = modulationLane ?? paramKey;
   const choice = chooser && choiceKey && !disabled ? chooser.find(choiceKey) : null;
   const choose = choice?.choose ?? null;
@@ -663,6 +666,8 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imperativeSubscribe, paramKey, radius, center, bipolar]);
 
+  if (hiddenChange !== null && hiddenChange === onChange) return null;
+
   return (
     <>
     <div
@@ -842,7 +847,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     {/* Mobile numeric input modal */}
     {showNumericInput && (
       <div
-        className="fixed inset-0 z-[99990] bg-dark-bg/50 flex items-center justify-center"
+        className="dialog-screen fixed inset-0 z-[99990] bg-dark-bg/50 flex items-center justify-center"
         onClick={() => setShowNumericInput(false)}
       >
         <div

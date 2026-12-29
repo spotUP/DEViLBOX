@@ -10,10 +10,12 @@ import React, { useState, useRef, useCallback } from 'react';
 import { X, Folder, FolderOpen, FileAudio, ArrowLeft, Trash2, File, Cloud, HardDrive, History, RotateCcw, Globe, ListFilter } from 'lucide-react';
 import '@cubone/react-file-manager/dist/style.css';
 import { hasElectronFS } from '@utils/electron';
+import { isFileSystemAccessSupported } from '@/lib/fileSystemAccess';
 import { useFileNavigation, isTrackerModule, type FileSource, getLastFileSource, setLastFileSource } from './useFileNavigation';
 import { OnlinePanel } from './FilePreviewPanel';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useDialogTypingTrap } from '@hooks/useDialogTypingTrap';
 import { Button } from '@components/ui/Button';
 import { SortHeaderCell } from '@components/common/SortHeaderCell';
@@ -38,6 +40,9 @@ interface FileBrowserProps {
 }
 
 const noopLoad = (): void => {};
+
+/** Finger height for the dialog's own buttons on a touch screen; a mouse keeps the compact row. */
+const TOUCH_ROW = '[@media(pointer:coarse)]:min-h-[44px]';
 
 export const FileBrowser: React.FC<FileBrowserProps> = ({
   isOpen,
@@ -65,6 +70,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   }, [onPickFile, onClose]);
   // A finger has no double-click (iOS turns double-tap into zoom): one tap loads a file.
   const coarsePointer = useIsCoarsePointer();
+  const { isPhone } = useResponsiveSafe();
   const navKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const typingTrap = useDialogTypingTrap((e) => navKeyRef.current(e));
 
@@ -87,19 +93,19 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div {...typingTrap} className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] focus:outline-none" onClick={onClose}>
+    <div {...typingTrap} className="dialog-screen fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] focus:outline-none" onClick={onClose}>
       <div
         className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[800px] h-[90vh] md:h-[600px] max-h-[80vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-dark-border">
+        <div className="flex-shrink-0 flex items-center justify-between px-4 py-1 sm:py-3 border-b border-dark-border">
           <h2 className="text-lg font-bold text-text-primary">
             {pickMode ? 'Load Patch' : mode === 'load' ? 'Load Module' : 'Save Module'}
           </h2>
           <Button variant="ghost" size="sm"
             onClick={onClose}
-            className="text-text-muted hover:text-text-primary"
+            className={`text-text-muted hover:text-text-primary ${TOUCH_ROW} [@media(pointer:coarse)]:min-w-[44px]`}
             aria-label="Close"
           >
             <X size={18} />
@@ -110,7 +116,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
         {fileSource === 'demo' && (
           <div
             data-testid="file-browser-path"
-            className="flex-shrink-0 flex items-start gap-1.5 px-4 py-2 bg-dark-bgTertiary border-b border-dark-border text-[10px] font-mono text-text-muted select-text break-all"
+            className="flex-shrink-0 flex items-center sm:items-start gap-1.5 px-4 sm:py-2 bg-dark-bgTertiary border-b border-dark-border text-[10px] font-mono text-text-muted select-text break-all"
           >
             <Button variant="ghost" size="sm"
               type="button"
@@ -142,14 +148,15 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
         )}
 
         {/* View Mode Tabs */}
-        <div className="flex-shrink-0 flex border-b border-dark-border bg-dark-bgTertiary">
+        {/* The row wraps on a phone: four entries are wider than the dialog, and "Open Folder..." was off the edge. */}
+        <div data-file-sources className="flex-shrink-0 flex flex-wrap border-b border-dark-border bg-dark-bgTertiary">
           {/* Demo Files Tab */}
           <Button variant="default" size="sm"
             onClick={() => {
               setFileSource('demo');
               nav.setSelectedFile(null);
             }}
-            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
+            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] transition-colors ${
               fileSource === 'demo'
                 ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgSecondary'
                 : 'text-text-muted hover:text-text-primary'
@@ -167,7 +174,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                 nav.setSelectedFile(null);
                 nav.setCurrentPath('');
               }}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] transition-colors ${
                 fileSource === 'cloud'
                   ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgSecondary'
                   : 'text-text-muted hover:text-text-primary'
@@ -185,7 +192,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                 setFileSource('online');
                 nav.setSelectedFile(null);
               }}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] transition-colors ${
                 fileSource === 'online'
                   ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgSecondary'
                   : 'text-text-muted hover:text-text-primary'
@@ -197,7 +204,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           )}
 
           {/* Spacer */}
-          <div className="flex-1" />
+          <div className="hidden sm:block flex-1" />
 
           {/* Browse Files button - opens native file picker */}
           {pickMode && (
@@ -216,17 +223,18 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           {!pickMode && mode === 'load' && (
             <Button variant="ghost" size="sm"
               onClick={nav.handleBrowseFiles}
-              className="px-4 py-2 text-sm font-medium text-text-muted hover:text-text-primary transition-colors"
+              className="px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] text-text-muted hover:text-text-primary transition-colors"
             >
               Browse Files...
             </Button>
           )}
           
           {/* Open Folder button (when Web FS API available) */}
-          {!pickMode && !hasElectronFS() && fileSource === 'demo' && (
+          {/* Only where the browser can open a folder: on iPhone Safari it cannot, and the button did nothing. */}
+          {!pickMode && !hasElectronFS() && isFileSystemAccessSupported() && fileSource === 'demo' && (
             <Button variant="ghost" size="sm"
               onClick={nav.handleRequestFilesystemAccess}
-              className="px-4 py-2 text-sm font-medium text-text-muted hover:text-text-primary transition-colors"
+              className="px-4 py-2 text-sm font-medium [@media(pointer:coarse)]:min-h-[44px] text-text-muted hover:text-text-primary transition-colors"
             >
               {nav.hasFilesystemAccess ? 'Filesystem' : 'Open Folder...'}
             </Button>
@@ -235,7 +243,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
 
         {/* Folder filter — shown for demo/cloud tabs */}
         {fileSource !== 'online' && (
-          <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-dark-border bg-dark-bgTertiary">
+          <div className="flex-shrink-0 flex items-center gap-2 px-4 sm:py-2 border-b border-dark-border bg-dark-bgTertiary">
             <ListFilter size={14} className="text-text-muted shrink-0" />
             <input
               type="text"
@@ -375,10 +383,10 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                   {/* Sortable column headers, aligned with the row cells below */}
                   <div className="flex items-center gap-3 px-3 py-1 border-x border-transparent">
                     <div className="w-[18px] flex-shrink-0" />
-                    <SortHeaderCell column="name" label="Name" sort={nav.sort} onSort={nav.setSort} className="flex-1" />
-                    <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className="w-16" align="right" />
-                    <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className="w-20" align="right" />
-                    <div className="w-16 flex-shrink-0" />
+                    <SortHeaderCell column="name" label="Name" sort={nav.sort} onSort={nav.setSort} className={`flex-1 ${TOUCH_ROW}`} />
+                    <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className={`sm:w-16 ${TOUCH_ROW}`} align="right" />
+                    <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className={`sm:w-20 ${TOUCH_ROW}`} align="right" />
+                    <div className="hidden sm:block w-16 flex-shrink-0" />
                   </div>
                   <div className="flex flex-col gap-2" style={nav.fileRowsPadding}>
                   {nav.fileRows.map(({ file, index }) => (
@@ -424,14 +432,23 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                             ? <FileAudio size={18} />
                             : <File size={18} />}
                       </div>
-                      <div className="flex-1 min-w-0 font-medium text-text-primary truncate">{file.name}</div>
-                      <div className="w-16 flex-shrink-0 text-right text-xs font-mono text-text-muted">
+                      {/* Narrow dialog (phone): the name has the row to itself and wraps, so it is whole also at 320 px;
+                          size and date stand small under it. From `sm` up they are the columns under the headers. */}
+                      <div className="flex-1 min-w-0">
+                        <div data-file-name className="font-medium text-text-primary break-words sm:truncate">{file.name}</div>
+                        {!file.isDirectory && (file.size !== undefined || file.modifiedAt) && (
+                          <div data-file-meta className="sm:hidden text-[10px] font-mono text-text-muted">
+                            {[file.size !== undefined ? formatFileSize(file.size) : '', file.modifiedAt?.toLocaleDateString()].filter(Boolean).join('  ')}
+                          </div>
+                        )}
+                      </div>
+                      <div className="hidden sm:block w-16 flex-shrink-0 text-right text-xs font-mono text-text-muted">
                         {file.isDirectory ? '' : formatFileSize(file.size)}
                       </div>
-                      <div className="w-20 flex-shrink-0 text-right text-xs font-mono text-text-muted">
+                      <div className="hidden sm:block w-20 flex-shrink-0 text-right text-xs font-mono text-text-muted">
                         {file.modifiedAt?.toLocaleDateString() ?? ''}
                       </div>
-                      <div className="w-16 flex-shrink-0 flex items-center justify-end gap-1">
+                      <div className="sm:w-16 flex-shrink-0 flex items-center justify-end gap-1">
                       {/* Version history button for cloud files */}
                       {file.source === 'cloud' && file.cloudId && (
                         <Button variant="ghost" size="sm"
@@ -467,8 +484,10 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           </>
         )}
 
-        {/* Footer */}
-        <div className="flex-shrink-0 flex items-center gap-4 px-4 py-3 border-t border-dark-border">
+        {/* Footer. On a phone one tap on a file loads it and the Close button is at the top, so a load
+            dialog has no use for Cancel and Load: the room they took goes to the file list. */}
+        {!(isPhone && coarsePointer && mode === 'load' && !pickMode) && (
+        <div data-file-footer className="flex-shrink-0 flex items-center gap-4 px-4 py-3 border-t border-dark-border">
           {mode === 'save' && fileSource !== 'online' && (
             <input
               type="text"
@@ -481,7 +500,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           <div className="flex-1" />
           <Button variant="ghost" size="sm"
             onClick={onClose}
-            className="px-4 py-2 text-text-muted hover:text-text-primary"
+            className={`px-4 py-2 text-text-muted hover:text-text-primary ${TOUCH_ROW}`}
           >
             {fileSource === 'online' ? 'Close' : 'Cancel'}
           </Button>
@@ -489,7 +508,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             <Button variant="default" size="sm"
               onClick={mode === 'load' ? () => nav.handleLoad() : nav.handleSave}
               disabled={mode === 'load' && (!nav.selectedFile || nav.selectedFile.isDirectory)}
-              className={`flex items-center gap-2 px-6 py-2 rounded font-medium ${
+              className={`flex items-center gap-2 px-6 py-2 rounded font-medium ${TOUCH_ROW} ${
                 (mode === 'load' && (!nav.selectedFile || nav.selectedFile.isDirectory))
                   ? 'bg-dark-bgTertiary text-text-muted cursor-not-allowed'
                   : 'bg-accent-primary text-text-inverse hover:bg-accent-primary/80'
@@ -500,11 +519,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             </Button>
           )}
         </div>
+        )}
       </div>
 
       {/* Version History Modal */}
       {nav.showRevisions && (
-        <div className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[60]">
+        <div className="dialog-screen fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[60]">
           <div className="bg-dark-bg border border-dark-border rounded-lg w-full max-w-[90vw] md:max-w-[400px] h-[500px] overflow-hidden max-h-[80vh] flex flex-col">
             {/* Header */}
             <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-dark-border">

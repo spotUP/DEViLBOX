@@ -182,7 +182,7 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
   const content = (
     // Backdrop
     <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
+      className="dialog-screen fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/60"
       onClick={handleBackdropClick}
     >
       {/* Modal panel */}

@@ -105,6 +105,12 @@ export const Modal: React.FC<ModalProps> = ({
 
     // Escape to close
     if (closeOnEscape && e.key === 'Escape') {
+      // A sheet opened over this dialog is the topmost thing: Escape is its to take (BottomSheet), and the dialog
+      // stays. The sheet is mounted later, so it follows the dialog in the document.
+      const dialog = modalRef.current;
+      const sheetOnTop = !!dialog && Array.from(document.querySelectorAll('[data-ui="bottom-sheet"]'))
+        .some((sheet) => (dialog.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+      if (sheetOnTop) return;
       e.preventDefault();
       e.stopPropagation();
       onClose();
@@ -205,7 +211,7 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   const backdropClasses = `
-    fixed inset-0 z-[99990] flex items-center justify-center p-4
+    dialog-screen fixed inset-0 z-[99990] flex items-center justify-center p-4
     ${backdropOpacityMap[backdropOpacity]}
   `;
 

@@ -30,8 +30,9 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
     between: 'justify-between',
   };
 
+  // The row wraps: on a phone four buttons are wider than the dialog, and the last one (Done) was cut off.
   return (
-    <div data-ui="modal-footer" className={`flex gap-2 ${theme === 'retro' ? 'px-4 py-3' : 'px-3 py-2'} ${borderClasses} ${themeClasses} ${alignmentMap[align]}`}>
+    <div data-ui="modal-footer" className={`flex flex-wrap shrink-0 gap-2 ${theme === 'retro' ? 'px-4 py-3' : 'px-3 py-2'} ${borderClasses} ${themeClasses} ${alignmentMap[align]}`}>
       {children}
     </div>
   );
