@@ -183,6 +183,7 @@ HardwareView::HardwareView(SH101Processor &p) : m_proc(p)
 		case PType::Dot:
 		case PType::Arrow:
 		case PType::Arc:
+			break; // DEViLBOX, 2026-12-29: added. These fell through to POWER, whose click then sat on the last of them.
 		case PType::Power:
 			m_power = i;
 			break;

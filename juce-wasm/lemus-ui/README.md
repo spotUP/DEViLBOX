@@ -1,6 +1,6 @@
 # lemus-ui: a lemus machine with its own panel
 
-Compiles the JUCE panel of a lemus machine, unchanged from `lemus-wasm/upstream/machines/<id>/plugin/HardwareView.cpp`, to
+Compiles the JUCE panel of a lemus machine from `lemus-wasm/upstream/machines/<id>/plugin/HardwareView.cpp` (changes to upstream: `lemus-wasm/upstream/COMMIT`), to
 `public/lemus-ui/<id>.js` and `.wasm`. The sound stays in the worklet engine (`lemus-wasm`). The panel is a view only: it
 speaks in the index and units of the machine's row in `LEMUS_MACHINES` (`src/engine/lemus/lemusMachines.ts`).
 

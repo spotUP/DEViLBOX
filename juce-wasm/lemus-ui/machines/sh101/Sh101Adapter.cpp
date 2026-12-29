@@ -230,21 +230,6 @@ struct Sh101 : LemusMachine
         return {-1, -1};
     }
 
-    // Where the view takes a click for POWER. Upstream's constructor (HardwareView.cpp lines 174-188, commit in
-    // lemus-wasm/upstream/COMMIT) lets the cases of the elements it has nothing to do for fall through to POWER's, so its
-    // POWER is the last of those in the panel data: the right arrow head under the bender, not the rocker it draws.
-    // Reported in the hand-over of 2026-12-29; the view stays as upstream has it. "power:drawn" is the rocker.
-    static juce::Point<float> powerPlace()
-    {
-        using T = data::PType;
-        juce::Point<float> at{-1, -1};
-        for (const auto& e : data::elements)
-            if (e.type == T::Case || e.type == T::Region || e.type == T::Groove || e.type == T::Line || e.type == T::Text || e.type == T::Scale
-                || e.type == T::Jack || e.type == T::Ring || e.type == T::Dot || e.type == T::Arrow || e.type == T::Arc || e.type == T::Power)
-                at = centre(e);
-        return at;
-    }
-
     // "value:<row of the table>", "key:<0-31>", "sync" (the bar's button); -1, -1 for what the top of the unit has not
     // (the HOLD pedal's jack takes a pedal).
     juce::Point<float> place(const juce::String& part) const override
@@ -264,12 +249,11 @@ struct Sh101 : LemusMachine
                     return juce::Point<float>((e.box[0] + e.box[2]) / 2, e.box[3] - 8.0f) * View::kPxPerMm; // below the black keys
             return {-1, -1};
         }
-        if (part == "power:drawn") return find(T::Power, nullptr, nullptr);
         if (!part.startsWith("value:")) return {-1, -1};
         const int index = part.substring(6).getIntValue();
         if (index < 0 || index >= SH101Processor::vCount || index == SH101Processor::vHoldPedal) return {-1, -1};
         if (index == SH101Processor::vBender || index == SH101Processor::vModPush) return find(T::Bender, nullptr, nullptr);
-        if (index == SH101Processor::vPower) return powerPlace();
+        if (index == SH101Processor::vPower) return find(T::Power, nullptr, nullptr);
         if (index == SH101Processor::vSync || index == SH101Processor::vSyncClock) return place("sync");
         if (index >= SH101Processor::vFirstButton) return find(T::Button, nullptr, kButtons[index - SH101Processor::vFirstButton]);
         const auto id = static_cast<juce::RangedAudioParameter*>(processor.getParameters()[index])->getParameterID();

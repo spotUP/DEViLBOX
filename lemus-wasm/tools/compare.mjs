@@ -135,7 +135,7 @@ const machines = {
     'longrun-resmax': [48000, { cutoff: 10, resonance: 10, env_mod: 6, decay: 4, accent: 8 }, line(acidLine, 125, 20)],
     'waveform-switch': [48000, {}, automated(line(acidLine, 125, 6), (t) => ({ waveform: Math.floor(t / 0.37) % 2 }))],
     'idle, then asleep': [48000, {}, ['render 38', 'on 36', 'render 75', 'off 36', 'render 2900']],
-    'the other units': [48000, {}, [1, 2, 3, 4].flatMap((u) => [`set unit ${u}`, ...line(acidLine, 125, 2)])],
+    'the other units': [48000, {}, [1, 2, 3, 4, 5, 6, 7].flatMap((u) => [`set unit ${u}`, ...line(acidLine, 125, 2)])],
     'hammer, tie, bend': [48000, { resonance: 8 }, ['step 36 90 0', 'render 60', 'step 48 90 2', 'render 60', 'step 48 127 1', 'render 60', 'off 48', 'render 60', 'bend -5', 'render 60', 'off 48', 'render 200']],
     'test program': [48000, {}, [`rom 0 ${programs.tb303}`, 'song 130 1', 'render 400', 'step 48 127 0', 'render 60', 'off 48', 'render 200', 'set sync 1', 'render 700', 'set volume 0', 'render 200', 'set volume 7', 'render 500']],
   },

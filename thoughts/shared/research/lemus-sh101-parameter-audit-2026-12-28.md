@@ -63,7 +63,7 @@ Sources read: machines/sh101/plugin/PluginProcessor.cpp and .h, core/machine.*, 
 Upstream's `plugin/HardwareView.cpp`, unchanged, compiled to `public/lemus-ui/sh101` (`juce-wasm/lemus-ui/machines/sh101`), shown by `src/components/instruments/hardware/lemus/LemusRomPanel.tsx`. `lemusSh101Panel.test.tsx` moves each row from its place on the panel.
 
 - 42 of the 43 parameters have their control on the panel; Hold Pedal has none (a jack for a pedal), it stays in the editor. Sync to Song and Sync Step are the SYNC button in the bar under the panel. Keys, the seven LEDs, the Modulator lamp: on the panel. Gate: the word GATE in the bar's status line.
-- POWER: upstream's view takes its click at the right arrow head under the bender, not at the rocker it draws (a fall-through in its constructor, lines 174-188). Shown as upstream has it; the Power toggle of the editor works.
+- POWER: upstream's view took its click at an arrow head under the bender, not at the rocker it draws (a fall-through in its constructor). Mended here with one `break` (2026-12-29, named in `lemus-wasm/upstream/COMMIT`); upstream's newest commit (7620196b, 2026-12-29) still has the fault.
 - Legends: upstream asks the computer for Helvetica Neue; the browser build gives it Nimbus Sans Bold (`juce-wasm/lemus-ui/fonts/README.md`).
 - Status line with the ROM: "KCV 0.000 V" does not move, the engine reports no key voltage; VCO and VCF readings are left out. Without the ROM the line reads "VOICE MODE (no CPU ROM)".
 - Without the ROM the keys play, the buttons are pressed without effect, and the sentence with "Load CPU ROM" stands above the panel.

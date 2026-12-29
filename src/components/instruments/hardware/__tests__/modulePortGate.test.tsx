@@ -30,6 +30,7 @@ afterEach(() => { cleanup(); setVibeView('editor'); });
 const OWN_GUI = {
   LemusProOne: { build: 'lemus-ui/proone', factory: 'createLemusProOneUI', params: PRO_ONE.params },
   LemusSH101: { build: 'lemus-ui/sh101', factory: 'createLemusSh101UI', params: LEMUS_MACHINES.LemusSH101.params },
+  LemusTB303: { build: 'lemus-ui/tb303', factory: 'createLemusTb303UI', params: LEMUS_MACHINES.LemusTB303.params },
   LemusMs20: { build: 'lemus-ui/ms20', factory: 'createLemusMs20UI', params: LEMUS_MACHINES.LemusMs20.params },
   LemusBbe362: { build: 'lemus-ui/bbe362', factory: 'createLemusBbe362UI', params: LEMUS_EFFECTS.LemusBbe362.machine },
   LemusRat: { build: 'lemus-ui/rat', factory: 'createLemusRatUI', params: LEMUS_EFFECTS.LemusRat.machine },
