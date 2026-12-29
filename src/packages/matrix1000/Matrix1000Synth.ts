@@ -9,7 +9,6 @@ import type { PackageConfig } from '@engine/registry/SynthDescriptor';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { addWorkletModuleOnce } from '@engine/audio/loadOnce';
-import { useTransportStore } from '@stores/useTransportStore';
 import { PARAMS, matrixValues } from './machine';
 
 const toMidi = (frequency: number | string): number =>
@@ -27,14 +26,14 @@ export class Matrix1000Synth implements DevilboxSynth {
   private isInitialized = false;
   private isDisposed = false;
   private pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number }> = [];
-  private readonly unsubscribe: () => void;
+  private unsubscribe: () => void = () => {};
+  /** The song's tempo, for LFO Tempo Sync */
+  private bpm = 125;
   private readonly initPromise: Promise<void>;
 
   constructor(config: Partial<PackageConfig> = {}) {
     this.output = getDevilboxAudioContext().createGain();
     this.params = matrixValues(config.params);
-    // LFO Tempo Sync follows the song
-    this.unsubscribe = useTransportStore.subscribe((now, before) => { if (now.bpm !== before.bpm) this.sendTempo(); });
     this.initPromise = this.initialize();
   }
 
@@ -47,6 +46,16 @@ export class Matrix1000Synth implements DevilboxSynth {
     const base = `${import.meta.env.BASE_URL || '/'}matrix1000/Matrix1000`;
     await addWorkletModuleOnce(context, `${base}.worklet.js`);
     if (this.isDisposed) return;
+
+    // On use: the registry loads this file at start, and the store would bring Tone.js with it
+    const { useTransportStore } = await import('@stores/useTransportStore');
+    if (this.isDisposed) return;
+    this.bpm = useTransportStore.getState().bpm;
+    this.unsubscribe = useTransportStore.subscribe(({ bpm }) => {
+      if (bpm === this.bpm) return;
+      this.bpm = bpm;
+      this.sendTempo();
+    });
 
     const [wasm, js] = await Promise.all([fetch(`${base}.wasm`), fetch(`${base}.js`)]);
     if (!wasm.ok) throw new Error(`Failed to load Matrix1000.wasm: ${wasm.status}`);
@@ -77,7 +86,7 @@ export class Matrix1000Synth implements DevilboxSynth {
   }
 
   private sendTempo(): void {
-    if (this.isInitialized) this.worklet?.port.postMessage({ type: 'tempo', bpm: useTransportStore.getState().bpm });
+    if (this.isInitialized) this.worklet?.port.postMessage({ type: 'tempo', bpm: this.bpm });
   }
 
   applyConfig(config: Partial<PackageConfig>): void {

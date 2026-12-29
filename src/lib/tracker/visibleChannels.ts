@@ -116,3 +116,22 @@ export function stepChannel(mask: readonly boolean[], from: number, dir: -1 | 1,
  */
 export const phoneChannelScroll = (channelLeft: number, contentWidth: number, viewWidth: number): number =>
   Math.max(0, Math.min(channelLeft, contentWidth - viewWidth));
+
+/** Channels in sight on a phone held sideways: with the keys open, and while the song plays without them. */
+export const SIDEWAYS_EDIT_CHANNELS = 4;
+export const SIDEWAYS_PLAY_CHANNELS = 8;
+
+/** Smallest and largest scale a phone held sideways draws the grid at: under it a finger and an eye lose the cell. */
+const SIGHT_SCALE = { min: 0.7, max: 1.15 };
+
+/** The scale at which the first `count` drawn channels fill the width beside the row numbers. */
+export function channelsInSightScale(widths: readonly number[], count: number, viewWidth: number, gutter: number): number {
+  const wanted = widths.filter((w) => w > 0).slice(0, count).reduce((sum, w) => sum + w, gutter);
+  return wanted > 0 && viewWidth > 0 ? Math.max(SIGHT_SCALE.min, Math.min(SIGHT_SCALE.max, viewWidth / wanted)) : 1;
+}
+
+/** The scroll that shows a channel whole, moved as little as possible. `left` counts from the end of the row numbers. */
+export function keepChannelInSight(scroll: number, left: number, width: number, viewWidth: number, contentWidth: number): number {
+  const wanted = left < scroll ? left : left + width > scroll + viewWidth ? Math.min(left, left + width - viewWidth) : scroll;
+  return Math.max(0, Math.min(wanted, contentWidth - viewWidth));
+}

@@ -12,7 +12,7 @@ import { getDJEngineIfActive } from '@/engine/dj/DJEngine';
 import { ContextMenu, useContextMenu } from '@components/common/ContextMenu';
 import { usePadContextMenu } from '@/hooks/drumpad/usePadContextMenu';
 import { useDrumPadStore } from '../../stores/useDrumPadStore';
-import { getAudioContext } from '../../audio/AudioContextSingleton';
+import { exportPadConfigs, importPadConfigs } from './padConfigFile';
 import { useOrientation } from '@hooks/useOrientation';
 import { onWindowLeft } from '@/lib/keyboard/onWindowLeft';
 import type { PadBank } from '../../types/drumpad';
@@ -24,6 +24,10 @@ interface PadGridProps {
   onLoadSample?: (padId: number) => void;
   selectedPadId: number | null;
   performanceMode?: boolean;
+  /** A phone held sideways: the pads alone, SidewaysPadsBar has the rest. */
+  sideways?: boolean;
+  /** A tap opens the menu of a pad in place of playing it. */
+  editing?: boolean;
 }
 
 export const PadGrid: React.FC<PadGridProps> = ({
@@ -31,6 +35,8 @@ export const PadGrid: React.FC<PadGridProps> = ({
   onLoadSample,
   selectedPadId,
   performanceMode = false,
+  sideways = false,
+  editing = false,
 }) => {
   // ── Shared full-featured pad engine (also handles MIDI routing) ──
   const { triggerPad: hookTriggerPad, releasePad: hookReleasePad, releaseAllHeld, engineRef } = useMIDIPadRouting();
@@ -359,9 +365,9 @@ export const PadGrid: React.FC<PadGridProps> = ({
   const totalLoadedCount = currentProgram.pads.filter(p => p.sample !== null || p.synthConfig || p.instrumentId != null).length;
 
   return (
-    <div className="flex flex-col gap-2 p-3 h-full overflow-hidden">
+    <div className={`flex flex-col h-full overflow-hidden ${sideways ? 'p-1.5' : 'gap-2 p-3'}`}>
       {/* Program info + export/import (hidden in performance mode) */}
-      {!performanceMode && (
+      {!performanceMode && !sideways && (
       <div className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <div className="text-sm font-bold text-text-primary">{currentProgram.name}</div>
@@ -377,37 +383,14 @@ export const PadGrid: React.FC<PadGridProps> = ({
             Stop All
           </button>
           <button
-            onClick={async () => {
-              const blob = await useDrumPadStore.getState().exportAllConfigs();
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `${currentProgram.name || 'drumpad'}.dvbpads`;
-              a.click();
-              URL.revokeObjectURL(url);
-            }}
+            onClick={() => void exportPadConfigs(currentProgram.name)}
             className="px-2 py-1 text-[10px] font-mono text-text-muted hover:text-text-primary bg-dark-bgSecondary border border-dark-border rounded transition-colors"
             title="Export all programs + samples"
           >
             Export
           </button>
           <button
-            onClick={() => {
-              const input = document.createElement('input');
-              input.type = 'file';
-              input.accept = '.dvbpads';
-              input.onchange = async () => {
-                const file = input.files?.[0];
-                if (!file) return;
-                try {
-                  const audioContext = getAudioContext();
-                  await useDrumPadStore.getState().importConfigs(file, audioContext);
-                } catch (err) {
-                  console.error('[PadGrid] Import failed:', err);
-                }
-              };
-              input.click();
-            }}
+            onClick={importPadConfigs}
             className="px-2 py-1 text-[10px] font-mono text-text-muted hover:text-text-primary bg-dark-bgSecondary border border-dark-border rounded transition-colors"
             title="Import programs + samples (.dvbpads)"
           >
@@ -421,7 +404,7 @@ export const PadGrid: React.FC<PadGridProps> = ({
       )}
 
       {/* Bank/Group selector */}
-      <div className="flex items-center gap-1 shrink-0">
+      {!sideways && <div className="flex items-center gap-1 shrink-0">
         <span className="text-[10px] font-mono text-text-muted mr-1">{controllerPadCount >= 16 ? 'GROUP' : 'BANK'}</span>
         {bankButtons.map(bank => (
           <button
@@ -436,7 +419,7 @@ export const PadGrid: React.FC<PadGridProps> = ({
             {bank}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Responsive Pad Grid — adapts rows to fit all visible pads */}
       <div
@@ -458,12 +441,14 @@ export const PadGrid: React.FC<PadGridProps> = ({
             onSelect={onPadSelect}
             onFocus={() => setFocusedPadId(pad.id)}
             onQuickAssign={handleQuickAssign}
+            compact={sideways}
+            editing={editing}
           />
         ))}
       </div>
 
       {/* Keyboard hint (hidden in performance mode) */}
-      {!performanceMode && (
+      {!performanceMode && !sideways && (
         <div className="text-[10px] text-text-muted text-center font-mono shrink-0">
           Click/Enter to trigger • Shift+Click to select • Arrow keys to navigate
         </div>

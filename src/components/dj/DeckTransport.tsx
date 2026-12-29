@@ -13,10 +13,13 @@ import * as DJActions from '@/engine/dj/DJActions';
 
 interface DeckTransportProps {
   deckId: 'A' | 'B' | 'C';
+  /** A phone held sideways: Play wide, Cue and Sync in words, 52 px high; `right` puts Play at the right edge. */
+  words?: 'left' | 'right';
 }
 
-export const DeckTransport: React.FC<DeckTransportProps> = ({ deckId }) => {
-  const btn = useDJLayoutContext().deck.transportButton;
+export const DeckTransport: React.FC<DeckTransportProps> = ({ deckId, words }) => {
+  const layoutBtn = useDJLayoutContext().deck.transportButton;
+  const btn = words ? 52 : layoutBtn;
   const buttonSize = { height: btn, minWidth: btn };
   const { isPlaying, cuePoint, keyLockEnabled, pendingAction, thisBPM } = useDJStore(
     useShallow((s) => ({
@@ -64,13 +67,13 @@ export const DeckTransport: React.FC<DeckTransportProps> = ({ deckId }) => {
   }, [deckId, otherDeckId]);
 
   return (
-    <div className="flex flex-1 items-center gap-2">
+    <div className={`flex flex-1 items-center ${words ? 'gap-1' : 'gap-2'} ${words === 'right' ? 'flex-row-reverse' : ''}`}>
       {/* Play / Pause */}
       <button
         onClick={handlePlayPause}
         disabled={isPending}
         className={`
-          flex flex-1 items-center justify-center rounded-lg
+          flex ${words ? 'flex-[2]' : 'flex-1'} items-center justify-center rounded-lg
           transition-all duration-100 border border-dark-border
           active:translate-y-[1px]
           ${
@@ -82,6 +85,7 @@ export const DeckTransport: React.FC<DeckTransportProps> = ({ deckId }) => {
           }
         `}
         title={isPending ? 'Waiting for beat...' : isPlaying ? 'Pause' : 'Play'}
+        aria-label={isPlaying ? 'Pause' : 'Play'}
         style={buttonSize}
       >
         {isPlaying ? <Pause size={18} /> : <Play size={18} />}
@@ -102,7 +106,7 @@ export const DeckTransport: React.FC<DeckTransportProps> = ({ deckId }) => {
         title={cuePending ? 'Waiting for beat...' : 'Cue'}
         style={buttonSize}
       >
-        <Disc3 size={18} />
+        {words ? <span className="text-xs">Cue</span> : <Disc3 size={18} />}
       </button>
 
       {/* Sync */}
@@ -122,11 +126,11 @@ export const DeckTransport: React.FC<DeckTransportProps> = ({ deckId }) => {
         title="Sync"
         style={buttonSize}
       >
-        <Link size={16} />
+        {words ? <span className="text-xs">Sync</span> : <Link size={16} />}
       </button>
 
       {/* Key Lock (master tempo) — pitch fader drives tempo only when ON */}
-      <button
+      {!words && <button
         onClick={handleKeyLock}
         className={`
           flex flex-1 items-center justify-center rounded-lg
@@ -143,7 +147,7 @@ export const DeckTransport: React.FC<DeckTransportProps> = ({ deckId }) => {
         style={buttonSize}
       >
         <Lock size={14} />
-      </button>
+      </button>}
     </div>
   );
 };

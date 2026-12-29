@@ -141,7 +141,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   }, [position]);
 
   // Close on outside click
-  useClickOutside(menuRef, onClose);
+  useClickOutside(menuRef, onClose, { enabled: position !== null });
 
   // Escape closes the focused menu before any modal or app shortcut sees it.
   // Window capture: app-level Escape handlers (useGlobalKeyboardHandler, Modal's

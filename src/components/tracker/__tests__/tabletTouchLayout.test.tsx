@@ -68,13 +68,13 @@ describe('which layout the tracker takes', () => {
 
   it('the phone keeps part 1 and the desktop gets nothing', () => {
     expect(trackerTouchLayout(phone(390, 844))).toEqual({ touch: true, dock: 'bottom', sidePanels: 'none' });
-    expect(trackerTouchLayout(phone(844, 390))).toEqual({ touch: true, dock: 'side', sidePanels: 'none' });
+    expect(trackerTouchLayout(phone(844, 390))).toEqual({ touch: true, dock: 'keys', sidePanels: 'none' });
     expect(trackerTouchLayout(DESKTOP)).toEqual({ touch: false, dock: 'none', sidePanels: 'none' });
   });
 
   it('TrackerView draws the transport bar, the dock and the side column from that one rule', () => {
     expect(SRC).toContain('const touchLayout = trackerTouchLayout(responsive);');
-    expect(SRC).toContain('{touchLayout.touch && (\n        <MobileTransportBar');
+    expect(SRC).toContain('{touchLayout.touch && !sideways && (\n        <MobileTransportBar');
     expect(SRC).toContain('const inputDockShown = touchLayout.touch && mobileInput.inputShown;');
     const open = SRC.indexOf('<aside data-tablet-side-panels');
     expect(open).toBeGreaterThan(-1);

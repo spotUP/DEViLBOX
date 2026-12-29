@@ -20,6 +20,10 @@ interface PadButtonProps {
   onFocus?: () => void;  // Focus callback
   onQuickAssign?: (padId: number, x: number, y: number) => void;
   className?: string;
+  /** Names in the sizes of a phone. */
+  compact?: boolean;
+  /** A press opens the menu of the pad in place of playing it. */
+  editing?: boolean;
 }
 
 export const PadButton: React.FC<PadButtonProps> = ({
@@ -33,6 +37,8 @@ export const PadButton: React.FC<PadButtonProps> = ({
   onFocus,
   onQuickAssign,
   className = '',
+  compact = false,
+  editing = false,
 }) => {
   const useHex = useUIStore(s => s.useHexNumbers);
   const activeFxPads = useDrumPadStore(s => s.activeFxPads);
@@ -162,7 +168,7 @@ export const PadButton: React.FC<PadButtonProps> = ({
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* no capture here */ }
     
     // Empty pads: open context menu on left click for easy setup
-    if (!isLoaded) {
+    if (!isLoaded || editing) {
       // If a context menu is already open, the preceding pointerdown has
       // just dismissed it via useClickOutside. Treat this click as the
       // dismissal — don't immediately re-open the menu on this pad.
@@ -178,7 +184,7 @@ export const PadButton: React.FC<PadButtonProps> = ({
     const vel = calculateVelocity(event.clientY, event.currentTarget);
     flashTrigger(vel);
     onTrigger(pad.id, vel);
-  }, [pad.id, isLoaded, onTrigger, onQuickAssign, calculateVelocity, flashTrigger]);
+  }, [pad.id, isLoaded, editing, onTrigger, onQuickAssign, calculateVelocity, flashTrigger]);
 
   const handlePointerUp = useCallback(() => {
     setIsPressed(false);
@@ -199,56 +205,15 @@ export const PadButton: React.FC<PadButtonProps> = ({
     }
   }, [pad.id, onQuickAssign]);
 
-  // Touch support — use ref-based listeners with { passive: false } to allow preventDefault
-  const touchHandlersRef = useRef({
-    onTrigger, onRelease, onSelect, pad, calculateVelocity, flashTrigger,
-  });
-  touchHandlersRef.current = { onTrigger, onRelease, onSelect, pad, calculateVelocity, flashTrigger };
-
+  // The pointer events above play the pad. A touch also sends touch events: they are only kept from scrolling, zooming and
+  // calling up the text menu. They used to play the pad a second time (2026-12-29).
   useEffect(() => {
     const el = buttonRef.current;
     if (!el) return;
-
-    const handleTouchStart = (event: TouchEvent) => {
-      event.preventDefault(); // safe: non-passive listener
-      const { pad, onTrigger, calculateVelocity, flashTrigger } = touchHandlersRef.current;
-
-      // Check if pad is empty (same check as line 90 hasActualData)
-      const isEmpty = !pad.sample && !pad.synthConfig && pad.instrumentId == null && !pad.djFxAction && !pad.scratchAction && !pad.pttAction && !pad.dubAction;
-      if (isEmpty) {
-        // Empty pads: do nothing on touch (use context menu to set up)
-        return;
-      }
-
-      setIsPressed(true);
-      // Use changedTouches to get the touch that started this event (correct for multi-touch)
-      const touch = event.changedTouches[0];
-      const vel = calculateVelocity(touch.clientY, el);
-      flashTrigger(vel);
-      onTrigger(pad.id, vel);
-    };
-
-    const handleTouchEnd = (event: TouchEvent) => {
-      event.preventDefault();
-      setIsPressed(false);
-      const { pad, onRelease, onSelect } = touchHandlersRef.current;
-      onRelease?.(pad.id);
-
-      if (event.changedTouches.length > 1) {
-        onSelect(pad.id);
-      }
-    };
-
-    el.addEventListener('touchstart', handleTouchStart, { passive: false });
-    el.addEventListener('touchend', handleTouchEnd, { passive: false });
-    el.addEventListener('touchcancel', handleTouchEnd, { passive: false });
-
-    return () => {
-      el.removeEventListener('touchstart', handleTouchStart);
-      el.removeEventListener('touchend', handleTouchEnd);
-      el.removeEventListener('touchcancel', handleTouchEnd);
-    };
-  }, []); // stable — handlers accessed through ref
+    const keep = (event: TouchEvent) => event.preventDefault();
+    el.addEventListener('touchstart', keep, { passive: false });
+    return () => el.removeEventListener('touchstart', keep);
+  }, []);
 
   // Determine pad style based on state
   const padStyle = useMemo(() => {
@@ -331,16 +296,16 @@ export const PadButton: React.FC<PadButtonProps> = ({
       {/* Pad name */}
       <div className="absolute inset-0 flex flex-col items-center justify-center px-2">
         <span 
-          className="text-[28px] font-bold text-center truncate leading-tight"
+          className={`${compact ? 'max-w-full text-sm font-medium' : 'text-[28px] font-bold'} text-center truncate leading-tight`}
           style={{ 
             color: padStyle.textColor ?? 'var(--color-text)',
           }}
         >
-          {/* Show actual pad name, or "Empty" if no data */}
-          {hasActualData ? pad.name : 'Empty'}
+          {/* An empty pad has the plus sign below */}
+          {hasActualData ? pad.name : ''}
         </span>
         {pad.presetName && (
-          <span className="text-[27px] font-mono text-text-secondary truncate max-w-full leading-none mt-0.5">
+          <span className={`${compact ? 'text-[11px]' : 'text-[27px] font-mono'} text-text-secondary truncate max-w-full leading-none mt-0.5`}>
             {pad.presetName}
           </span>
         )}

@@ -3,7 +3,8 @@
  *
  * The box is the DJ view's OWN root minus the measured top bar (ResizeObserver),
  * so browser chrome, the status bar and a wrapping top bar are accounted for
- * without assuming anything about the window. Waveforms are budgeted for every
+ * without assuming anything about the window. A top bar that opens over the view (a
+ * phone held sideways) takes no room. Waveforms are budgeted for every
  * active deck whether or not a track has loaded: loading a track must not make the
  * mixer fold its extras away mid-set.
  */
@@ -32,7 +33,7 @@ export function useDJLayout(rootRef: RefObject<HTMLElement | null>, topBarRef: R
     const bar = topBarRef.current;
     if (!root || !bar) return;
     const read = (): void => {
-      const next = { width: root.clientWidth, height: root.clientHeight, topBar: bar.offsetHeight };
+      const next = { width: root.clientWidth, height: root.clientHeight, topBar: getComputedStyle(bar).position === 'absolute' ? 0 : bar.offsetHeight };
       setBox((prev) => (prev.width === next.width && prev.height === next.height && prev.topBar === next.topBar ? prev : next));
     };
     const ro = new ResizeObserver(read);

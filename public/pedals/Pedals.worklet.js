@@ -56,11 +56,13 @@ class PedalsProcessor extends AudioWorkletProcessor {
     this.disposed = false;
     /** Byte offsets of input left, input right, output left, output right. */
     this.buffers = [];
-    this.port.onmessage = ({ data }) => {
-      if (data.type === 'init') void this.start(data);
-      else if (data.type === 'parameter' && this.handle >= 0) this.module._pedals_set(this.handle, data.index, data.value);
-      else if (data.type === 'dispose') this.cleanup();
-    };
+    this.port.onmessage = ({ data }) => void this.handleMessage(data);
+  }
+
+  async handleMessage(data) {
+    if (data.type === 'init') await this.start(data);
+    else if (data.type === 'parameter' && this.handle >= 0) this.module._pedals_set(this.handle, data.index, data.value);
+    else if (data.type === 'dispose') this.cleanup();
   }
 
   async start({ kind, wasmBinary, jsCode }) {

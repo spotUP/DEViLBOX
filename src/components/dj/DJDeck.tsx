@@ -18,6 +18,7 @@ import { isUADEFormat } from '@/lib/import/formats/UADEParser';
 import { loadUADEToDeck } from '@/engine/dj/DJUADEPrerender';
 import { getDJPipeline } from '@/engine/dj/DJPipeline';
 import { loadRenderToDeck } from '@/engine/dj/DJTrackLoader';
+import { SidewaysDeck } from './SidewaysDeck';
 import { DeckTransport } from './DeckTransport';
 import { DeckPitchSlider } from './DeckPitchSlider';
 import { DeckNudge } from './DeckNudge';
@@ -40,10 +41,13 @@ import { pickCompanionsFromDrop, pickMainFile } from '@/lib/import/companionDrop
 import { companionList } from '@/lib/song/acquireSource';
 
 interface DJDeckProps {
+  /** A phone held sideways: SidewaysDeck draws the deck, everything else of it stays as it is. */
+  sideways?: boolean;
+  onSwapDeck?: () => void;
   deckId: 'A' | 'B' | 'C';
 }
 
-export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
+export const DJDeck: React.FC<DJDeckProps> = ({ deckId, sideways = false, onSwapDeck }) => {
   const layout = useDJLayoutContext();
   const [isDragOver, setIsDragOver] = useState(false);
   const [isLoadingDrop, setIsLoadingDrop] = useState(false);
@@ -444,7 +448,9 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
         </div>
       )}
 
-      {scratchOnly ? (
+      {sideways ? (
+        <SidewaysDeck deckId={deckId} onSwapDeck={onSwapDeck} />
+      ) : scratchOnly ? (
         <DeckCScratchOnly deckNum={deckNum} deckColor={deckColor} />
       ) : (
         <>

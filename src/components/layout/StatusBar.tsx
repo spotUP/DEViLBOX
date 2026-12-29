@@ -3,7 +3,7 @@
  * Shows tracker info in tracker/arrangement views, DJ info in DJ view.
  */
 
-import React, { useCallback, useEffect, useRef, useState as useReactState } from 'react';
+import React, { useEffect, useRef, useState as useReactState } from 'react';
 import { useTrackerStore, useCursorStore, useTransportStore, useAudioStore, useMIDIStore, useUIStore } from '@stores';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -12,29 +12,20 @@ import { useCollaborationStore } from '@/stores/useCollaborationStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { LoudnessMeterPanel } from '@/components/audio/LoudnessMeterPanel';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { WifiOff } from 'lucide-react';
-import { BottomPanelClose } from '@components/ui/BottomPanel';
+import { KnobRow } from './KnobRow';
+import { useKnobBank } from './useKnobBank';
 import { HeightGlide } from '@components/ui/HeightGlide';
 import { useShallow } from 'zustand/react/shallow';
-import type { KnobAssignment } from '@/midi/knobBanks';
-import { getKnobBankForSynth, getKnobPageName } from '@/midi/knobBanks';
-import { DJ_KNOB_BANKS, DJ_KNOB_PAGE_NAMES } from '@/midi/djKnobBanks';
-import { Knob } from '@/components/controls/Knob';
-import { knobValue, routeParameterToEngine } from '@/midi/performance/parameterRouter';
-import { getChannelFilterManager } from '@/engine/ChannelFilterManager';
-import { effectDisplayName } from '@/constants/unifiedEffects';
-import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { useMixerStore } from '@/stores/useMixerStore';
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { trackerViewFits } from '@lib/formats/songCapabilities';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 
 interface StatusBarProps {}
-
-/** Master effects with no wet control: they always pass the whole signal. */
-const EFFECTS_WITHOUT_WET = new Set<string>(['Compressor', 'EQ3', 'Filter', 'StereoWidener', 'Fil4EQ']);
 
 // ─── DJ Status Bar Content ────────────────────────────────────────────────────
 
@@ -278,245 +269,46 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
   const collabRoomCode = useCollaborationStore((s) => s.roomCode);
 
   const showKnobBar = useUIStore((s) => s.bottomPanel === 'knobs');
-  // MIDI state
-  const {
-    djKnobPage, setDJKnobPage,
-    isInitialized, inputDevices, selectedInputId,
-    knobValues, setKnobValue,
-    nksKnobAssignments, nksKnobTotalPages, nksActiveSynthType,
-    nksKnobPage, nextKnobPage, prevKnobPage,
-  } = useMIDIStore();
-
+  const bank = useKnobBank();
+  const { contextKnobs, hasMK2 } = bank;
+  const { isInitialized, inputDevices, selectedInputId } = useMIDIStore(useShallow((m) => (
+    { isInitialized: m.isInitialized, inputDevices: m.inputDevices, selectedInputId: m.selectedInputId })));
   const hasMIDIDevice = isInitialized && inputDevices.length > 0;
   const selectedDevice = hasMIDIDevice ? (inputDevices.find(d => d.id === selectedInputId) || inputDevices[0]) : null;
   const deviceName = selectedDevice?.name || 'MIDI Controller';
-  // Hide knob bar when MK2 hardware controls the knobs (displays show params instead)
-  const hasMK2 = useDrumPadStore(s => s.controllerPadCount) >= 16;
 
-  const masterEffects = useAudioStore(s => s.masterEffects);
-
-  const isDJ = activeView === 'dj';
-
-  const masterVolume = useAudioStore(s => s.masterVolume);
-  const currentInstrument = useInstrumentStore(s => s.instruments.find(i => i.id === s.currentInstrumentId));
-  const cursorChannel = useCursorStore(s => s.cursor.channelIndex);
-  const cursorPan = useMixerStore(s => s.channels[cursorChannel]?.pan ?? 0);
-
-  /** What a knob stands at (0-1): the value the sound uses, not the last turn of the knob. */
-  const shownValue = (param: string): number => {
-    const turned = knobValues[param] ?? 0.5;
-    if (isDJ) return turned;
-    if (param === 'mixer.filterPosition') return getChannelFilterManager().songFilter().position;
-    if (param === 'mixer.filterResonance') return getChannelFilterManager().songFilter().resonance;
-    if (param === 'mixer.pan') return (cursorPan + 1) / 2;
-    if (param === 'masterFx.masterVolume') return (masterVolume + 60) / 60;
-    const slot = /^masterFx\.slot(\d+)\.wet$/.exec(param);
-    if (slot) return (masterEffects[Number(slot[1])]?.wet ?? 0) / 100;
-    if (!currentInstrument) return turned;
-    // A sample without fades of the user's own starts and stops at once.
-    if ((param === 'sampler.attack' || param === 'sampler.release') && !currentInstrument.metadata?.keyEnvelope) return 0;
-    return knobValue(param, currentInstrument) ?? turned;
-  };
-
-  /** The name playback announces this knob's value under. The Pan knob is the channel's, the wet knob the effect's. */
-  const liveKey = (param: string): string | undefined => {
-    if (isDJ || !param) return undefined;
-    if (param === 'mixer.pan') return `mixer.pan.ch${cursorChannel}`;
-    const slot = /^masterFx\.slot(\d+)\.wet$/.exec(param);
-    return slot ? masterEffects[Number(slot[1])] && `masterFx.${masterEffects[Number(slot[1])].id}.wet` : param;
-  };
-
-  // Build context-aware knob assignments:
-  // - Synth params from NKS2 (auto-mapped to current instrument)
-  // - Always include mixer controls (filter, volume)
-  // - Include master FX wet knobs for loaded effects
-  const contextKnobs = React.useMemo((): KnobAssignment[] => {
-    if (isDJ) return (DJ_KNOB_BANKS[djKnobPage] ?? []) as KnobAssignment[];
-
-    const hasSynth = nksKnobAssignments.length > 0;
-    const enabledFx = masterEffects.filter(fx => fx.enabled !== false);
-
-    // Nothing loaded — no synth, no FX → empty (hides bar)
-    if (!hasSynth && enabledFx.length === 0) return [];
-
-    // Curated legacy banks (303, Synare, etc.) are self-contained — use as-is.
-    // The page system handles additional knob pages.
-    const hasCuratedBank = nksActiveSynthType
-      ? getKnobBankForSynth(nksActiveSynthType as import('@/types/instrument').SynthType) !== null
-      : false;
-
-    if (hasSynth && hasCuratedBank) {
-      return nksKnobAssignments;
-    }
-
-    // NKS2-generated or no-bank synths: append mixer + FX + master
-    const all: KnobAssignment[] = [];
-
-    if (hasSynth) all.push(...nksKnobAssignments);
-
-    if (hasSynth) {
-      all.push(
-        { cc: 70, param: 'mixer.filterPosition', label: 'Filter' },
-        { cc: 71, param: 'mixer.filterResonance', label: 'Resonance' },
-        { cc: 72, param: 'mixer.volume', label: 'Volume' },
-        { cc: 73, param: 'mixer.pan', label: 'Pan' },
-      );
-    }
-
-    enabledFx.filter(fx => !EFFECTS_WITHOUT_WET.has(fx.type)).slice(0, 3).forEach((fx, i) => {
-      all.push({
-        cc: 74 + i,
-        // The router counts every master effect, switched off or not.
-        param: `masterFx.slot${masterEffects.indexOf(fx)}.wet` as KnobAssignment['param'],
-        label: `${effectDisplayName(fx)} Wet`,
-      });
-    });
-
-    all.push({ cc: 77, param: 'masterFx.masterVolume', label: 'Master' });
-
-    const seen = new Set<string>();
-    return all.filter(k => {
-      if (seen.has(k.param)) return false;
-      seen.add(k.param);
-      return true;
-    });
-  }, [isDJ, djKnobPage, nksKnobAssignments, nksActiveSynthType, masterEffects]);
-
-  // Curated banks use MIDI store pagination; NKS2/generic use local pagination
-  const hasCuratedBank = !!(nksActiveSynthType
-    && getKnobBankForSynth(nksActiveSynthType as import('@/types/instrument').SynthType));
-  const useStorePaging = hasCuratedBank && nksKnobTotalPages > 1;
-
-  // Local pagination for NKS2/generic banks that exceed 8 knobs
-  const [knobPage, setKnobPage] = useReactState(0);
   const [showLoudness, setShowLoudness] = useReactState(false);
+  // A phone held sideways has no height for this row: its two buttons are in the Panels box of the tracker bar.
+  const { isPhone, width, height } = useResponsiveSafe();
+  const sideways = isPhone && width > height;
+  useEffect(() => {
+    if (!sideways) return;
+    const { registerPanel, unregisterPanel } = useMobilePanelStore.getState();
+    registerPanel({ id: 'knob-bank', title: 'Knobs', order: 80, onPress: () => useUIStore.getState().toggleBottomPanel('knobs') });
+    registerPanel({ id: 'loudness', title: 'Loudness meter', order: 90, onPress: () => setShowLoudness((v) => !v) });
+    return () => { unregisterPanel('knob-bank'); unregisterPanel('loudness'); };
+  }, [sideways, setShowLoudness]);
   const online = useOnlineStatus();
-  const localTotalPages = Math.max(1, Math.ceil(contextKnobs.length / 8));
-
-  // Effective page state — curated banks use MIDI store, others use local
-  const effectivePage = useStorePaging ? nksKnobPage : knobPage;
-  const effectiveTotalPages = useStorePaging ? nksKnobTotalPages : localTotalPages;
-  const pageKnobs = useStorePaging ? contextKnobs : contextKnobs.slice(effectivePage * 8, effectivePage * 8 + 8);
-  const showPageNav = effectiveTotalPages > 1;
-
-  // Page label: curated banks show page name, others show synth type
-  const pageLabel = isDJ
-    ? DJ_KNOB_PAGE_NAMES[djKnobPage]
-    : useStorePaging
-      ? getKnobPageName(nksActiveSynthType as import('@/types/instrument').SynthType, nksKnobPage)
-      : nksActiveSynthType || 'Master FX';
-
-  const handlePrevPage = useCallback(() => {
-    if (isDJ) setDJKnobPage(Math.max(0, djKnobPage - 1));
-    else if (useStorePaging) prevKnobPage();
-    else setKnobPage(Math.max(0, knobPage - 1));
-  }, [isDJ, djKnobPage, setDJKnobPage, useStorePaging, prevKnobPage, knobPage]);
-
-  const handleNextPage = useCallback(() => {
-    if (isDJ) setDJKnobPage(Math.min(DJ_KNOB_PAGE_NAMES.length - 1, djKnobPage + 1));
-    else if (useStorePaging) nextKnobPage();
-    else setKnobPage(Math.min(localTotalPages - 1, knobPage + 1));
-  }, [isDJ, djKnobPage, setDJKnobPage, useStorePaging, nextKnobPage, knobPage, localTotalPages]);
-
-  // Another instrument or bank starts on its first page
-  useEffect(() => {
-    setKnobPage(0);
-  }, [nksActiveSynthType, nksKnobAssignments, currentInstrument?.id, masterEffects.length]);
-
-  // Auto-select DJ knob page when a deck starts playing
-  useEffect(() => {
-    if (!isDJ || !hasMIDIDevice) return;
-    const unsub = useDJStore.subscribe(
-      (s) => ({ a: s.decks.A.isPlaying, b: s.decks.B.isPlaying }),
-      ({ a, b }, prev) => {
-        // Any deck started → switch to EQ page (has both decks)
-        if ((a && !prev.a) || (b && !prev.b)) setDJKnobPage(0);
-        // Both playing → switch to Mixer page (crossfader/volumes)
-        if (a && b && (!prev.a || !prev.b)) setDJKnobPage(1);
-      },
-      { equalityFn: (a, b) => a.a === b.a && a.b === b.b },
-    );
-    return unsub;
-  }, [isDJ, hasMIDIDevice, setDJKnobPage]);
-
   return (
     <div className="flex flex-col">
       {/* MIDI Knob Controls - Expanded (hidden when nothing to control). One of the bottom panels
           (useUIStore.bottomPanel): it glides up like the Mixer and the Dub Deck and gives way to them. */}
       <HeightGlide className="shrink-0">
       {activeView !== 'vj' && activeView !== 'dj' && !hasMK2 && showKnobBar && contextKnobs.length > 0 && (
-        /* Phone (under 640 px): eight 40 px knobs do not fit one row, so four by two between two
-           44 px page buttons, the page name on a line above. From 640 px: the one row as before. */
-        <div data-knob-row className={`bg-dark-bgTertiary border-t border-dark-border px-1 py-1 grid ${showPageNav ? 'grid-cols-[44px_minmax(0,1fr)_44px]' : 'grid-cols-1'} gap-x-1 gap-y-0.5 sm:px-4 sm:py-2 sm:flex sm:items-center sm:gap-2`}>
-          {/* Page nav left */}
-          {showPageNav && (
-            <button
-              onClick={handlePrevPage}
-              className="row-span-2 min-w-[44px] min-h-[44px] flex items-center justify-center sm:min-w-0 sm:min-h-0 sm:block sm:p-1 text-text-muted hover:text-accent-primary transition-colors"
-              title="Previous page"
-            >
-              <ChevronLeft size={14} />
-            </button>
-          )}
-
-          {/* Context label — shows page name for curated banks */}
-          <div className={`${showPageNav ? 'col-start-2 ' : ''}row-start-1 text-[10px] text-center truncate sm:text-left sm:text-[9px] sm:font-bold text-text-muted sm:uppercase sm:tracking-widest sm:overflow-visible whitespace-nowrap sm:min-w-[60px]`}>
-            {pageLabel}
-            {showPageNav && <span className="sm:hidden font-mono"> {effectivePage + 1}/{effectiveTotalPages}</span>}
-          </div>
-
-          {/* Knobs */}
-          <div className={`${showPageNav ? 'col-start-2 ' : ''}row-start-2 grid grid-cols-4 gap-x-1 gap-y-1 sm:grid-cols-8 sm:gap-3 flex-1`}>
-            {pageKnobs.map((assignment, index: number) => {
-              const param = assignment.param || '';
-              const currentValue = shownValue(param);
-              const isBipolar = param === 'mixer.pan' || param === 'mixer.filterPosition' || param.endsWith('.crossfader');
-              return (
-                <Knob
-                  // Another instrument or channel is another knob: it must not start where a lane left this one.
-                  key={`${param}-${index}-${currentInstrument?.id}-${liveKey(param)}`}
-                  paramKey={liveKey(param)}
-                  value={currentValue}
-                  min={0}
-                  max={1}
-                  size="sm"
-                  label={assignment.label}
-                  bipolar={isBipolar}
-                  hideValue
-                  onChange={(v) => {
-                    setKnobValue(param, v);
-                    if (param) routeParameterToEngine(param, v);
-                  }}
-                />
-              );
-            })}
-          </div>
-
-          {/* Page nav right + page indicator */}
-          {showPageNav && (
-            <div className="col-start-3 row-start-1 row-span-2 flex items-stretch sm:items-center gap-1">
-              <span className="hidden sm:inline text-[9px] text-text-muted font-mono whitespace-nowrap">
-                {effectivePage + 1}/{effectiveTotalPages}
-              </span>
-              <button
-                onClick={handleNextPage}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center sm:min-w-0 sm:min-h-0 sm:block sm:p-1 text-text-muted hover:text-accent-primary transition-colors"
-                title="Next page"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          )}
-          {/* A phone closes it with the status bar button: the two-row grid has no cell for this. */}
-          <BottomPanelClose panel="knobs" title="the knob bank" className="max-sm:hidden" />
-        </div>
+        <KnobRow bank={bank} />
       )}
       </HeightGlide>
+
+      {showLoudness && (
+        <div className="fixed bottom-10 right-3 z-50">
+          <LoudnessMeterPanel />
+        </div>
+      )}
 
       {/* Main Status Bar */}
       {/* Under 640 px the two groups wrap: the row was wider than a phone, and the app column
           (overflow-y hidden, so overflow-x computes to auto) drew a scroll bar under it. */}
-      <div data-status-bar className="relative bg-dark-bgSecondary border-t border-dark-border flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 py-1 sm:flex-nowrap sm:px-4 sm:py-1.5 text-xs font-mono">
+      <div data-status-bar className={`${sideways ? 'hidden' : 'flex'} relative bg-dark-bgSecondary border-t border-dark-border flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 py-1 sm:flex-nowrap sm:px-4 sm:py-1.5 text-xs font-mono`}>
         {/* Left: View-specific content */}
         {activeView === 'dj' ? <DJStatusContent />
           : activeView === 'vj' ? (
@@ -568,11 +360,6 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
             <span className="font-bold uppercase">LUFS</span>
           </button>
           <div className="w-px h-3 bg-border opacity-50"></div>
-          {showLoudness && (
-            <div className="fixed bottom-10 right-3 z-50">
-              <LoudnessMeterPanel />
-            </div>
-          )}
 
           {/* Collab connected badge */}
           {collabStatus === 'connected' && collabRoomCode && (

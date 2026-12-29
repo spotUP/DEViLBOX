@@ -4,9 +4,9 @@
  * Uses `pointerdown` instead of `mousedown` so that touch and mouse input are
  * handled uniformly (Chrome 55+, including touch-only browsers like Tesla).
  *
- * No rAF guard is needed: the handler is registered in useEffect which runs
- * AFTER the triggering event has finished propagating, so the opening
- * interaction can never reach this listener.
+ * What a press opened must not close at that same press: React runs this effect
+ * before a `pointerdown` has reached the document, so an event older than the
+ * listener is left alone (a menu opened on `pointerdown`, 2026-12-29).
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
@@ -33,7 +33,9 @@ export function useClickOutside(
   useEffect(() => {
     if (!enabled) return;
 
+    const since = performance.now();
     const handler = (e: PointerEvent) => {
+      if (e.timeStamp < since) return;
       const target = e.target as Node | null;
       if (!target) return;
 

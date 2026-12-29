@@ -3136,6 +3136,25 @@ svg [data-choosable] {
    controls, which follow the header's end mark, are away. */
 [data-phone-sections-root][data-phone-extra] [data-phone-header-end] ~ * { display: none !important; }
 
+/* The same editor on a phone held sideways: knobs six to a row, and no second title under the tab that names the section. */
+[data-sideways-sections] [data-phone-section]:not([data-section-tab]) > div:first-child > [data-section-title] { display: none; }
+/* An editor's own title block: the top row has the name, so only its buttons stay. */
+[data-sideways-sections] .synth-editor-header { padding: 4px 8px; }
+[data-sideways-sections] .synth-editor-header :is([data-lamp-tile], h2, p) { display: none; }
+/* A drawn panel gets the height: its zoom buttons stand beside it. */
+[data-sideways-sections] [data-faceplate-touch] { flex-direction: row; }
+[data-sideways-sections] [data-faceplate-touch] > :first-child { flex-direction: column; align-items: stretch; gap: 4px; padding: 0 4px; }
+/* One section is on screen: it takes the whole width, not one of the columns the desktop flows its cards into. */
+[data-sideways-sections] :is(.synth-controls-flow, .synth-editor-content) { display: block !important; columns: auto !important; max-height: none !important; }
+[data-sideways-sections] .synth-editor-header:not(:has(button)) { display: none; }
+[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px 4px;
+  width: 100%;
+}
+[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
+
 /* Phone with the bottom tab bar (html[data-bottom-bar], set by useBottomBarFlag in AppLayout).
  *
  * One rule for every dialog: its screen (`dialog-screen`, the fixed full-screen
@@ -3144,16 +3163,24 @@ svg [data-choosable] {
  * viewport, so the button that finishes it (Next, Accept, Load) lay under the
  * bar. `Modal` carries the class, and so does every one-off `fixed inset-0`
  * dialog; the guard test is src/components/ui/__tests__/phoneDialogRule.test.tsx.
- * Without the attribute (desktop, tablet, phone held sideways) nothing changes.
+ * `data-phone` is any phone, `data-bottom-bar` one held upright. Without them (desktop, tablet) nothing changes.
  * Unlayered and with the attribute in the selector, so it wins over `inset-0`,
  * `p-4` and `max-h-[90vh]` whatever the order of the utilities.
  */
-html[data-bottom-bar] .dialog-screen {
-  bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
+html[data-phone] .dialog-screen {
   padding: 8px;
 }
 
-html[data-bottom-bar] .dialog-screen > * {
+html[data-bottom-bar] .dialog-screen {
+  bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
+}
+
+/* Held sideways there is no bar, but a notch at one side. */
+html[data-phone]:not([data-bottom-bar]) .dialog-screen {
+  padding: 4px max(8px, env(safe-area-inset-right, 0px)) 4px max(8px, env(safe-area-inset-left, 0px));
+}
+
+html[data-phone] .dialog-screen > * {
   max-height: 100%;
   max-width: 100%;
 }
@@ -3161,12 +3188,12 @@ html[data-bottom-bar] .dialog-screen > * {
 /* Finger size for what is in a dialog on such a phone: tabs, fields and close buttons were 20 to 27 px high.
  * `:where` keeps it below every class, so a control with a min-height of its own keeps that one. Not in a drawn
  * front panel (fixed places), and not the Toggle's track, which has its own finger size. */
-:where(html[data-bottom-bar] .dialog-screen)
+:where(html[data-phone] .dialog-screen)
   :where(button, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, [role='tab'], [role='combobox']):where(:not(.toggle-switch, :is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
   min-height: 44px;
 }
 
-:where(html[data-bottom-bar] .dialog-screen)
+:where(html[data-phone] .dialog-screen)
   :where(button:has(> svg:only-child)):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
   min-width: 44px;
 }
@@ -3174,7 +3201,7 @@ html[data-bottom-bar] .dialog-screen > * {
 /* Notices: at the top on such a phone, under the transport row, never over the
  * bottom bar or the keys. Only the newest shows, so a pile cannot cover the view, but an
  * error, or a notice with a button, stays: it could run out unseen under a newer one. */
-html[data-bottom-bar] .toast-stack {
+html[data-phone] .toast-stack {
   top: calc(env(safe-area-inset-top, 0px) + 52px);
   bottom: auto;
   left: 8px;
@@ -3182,17 +3209,24 @@ html[data-bottom-bar] .toast-stack {
   max-width: none;
 }
 
-html[data-bottom-bar] .toast-stack > [data-ui='toast']:not(:last-child):not([data-notice-keep]) {
+/* Sideways: under the row of tools, and only as wide as a line of text, so the names of the channels stay readable. */
+html[data-phone]:not([data-bottom-bar]) .toast-stack {
+  left: auto;
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  max-width: 480px;
+}
+
+html[data-phone] .toast-stack > [data-ui='toast']:not(:last-child):not([data-notice-keep]) {
   display: none;
 }
 
-html[data-bottom-bar] .toast-stack > [data-ui='toast'] {
+html[data-phone] .toast-stack > [data-ui='toast'] {
   gap: 4px;
   align-items: center;
   padding: 2px 2px 2px 12px;
 }
 
-html[data-bottom-bar] .toast-stack button {
+html[data-phone] .toast-stack button {
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;

@@ -27,7 +27,7 @@ export const matrix1000Package: SynthPackage = {
     Mixer: NKSSection.MIXER, Filter: NKSSection.FILTER, 'Envelope 1': NKSSection.ENVELOPE, 'Envelope 2': NKSSection.ENVELOPE, 'Envelope 3': NKSSection.ENVELOPE,
     'LFO 1': NKSSection.LFO, 'LFO 2': NKSSection.LFO, Vibrato: NKSSection.LFO, [MATRIX_SECTION]: NKSSection.MODULATION, Unit: NKSSection.OUTPUT,
   },
-  nks: { type: 'Synth Misc', subType: 'Classic', characters: ['Analog', 'Polyphonic'] },
+  nks: { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
   loadControls: () => import('./Controls').then((m) => ({ default: m.Matrix1000Controls })),
   loadPanel: () => import('./Panel').then((m) => ({ default: m.Matrix1000Panel })),
   factoryPresets: MATRIX_PRESETS,

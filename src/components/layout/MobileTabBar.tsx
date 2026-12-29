@@ -1,6 +1,7 @@
 /**
  * MobileTabBar - the touch navigation: Tracker, DJ, Pads, Browse and Menu, and on a phone Instruments.
- * A bottom bar on a phone in portrait, a 72 px side rail on a tablet and on a phone in landscape.
+ * A bottom bar on a phone in portrait, a 72 px side rail on a tablet, and on a phone in landscape a
+ * rail of 48 px with icons only, its entries over the whole height (owner 2026-12-29).
  * Tap to switch view. Long-press for contextual quick actions.
  */
 
@@ -25,6 +26,8 @@ interface MobileTabBarProps {
   instrumentListOpen?: boolean;
   /** `rail`: a column at the left edge, in the layout flow. Default: the fixed bottom bar. */
   orientation?: 'bar' | 'rail';
+  /** The rail of a phone: icons only, 48 px wide. */
+  narrow?: boolean;
 }
 
 interface TabConfig {
@@ -79,18 +82,23 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   onShowInstrumentList,
   instrumentListOpen = false,
   orientation = 'bar',
+  narrow = false,
 }) => {
   const activeView = useUIStore((s) => s.activeView);
   const [quickActions, setQuickActions] = useState<{ actions: QuickAction[]; tabId: MobileTab } | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rail = orientation === 'rail';
+  // Sideways the instrument editor leaves the rail on screen: the rail marks it, and any entry leaves it.
+  const editorOpen = useUIStore((s) => s.modalOpen === 'instruments') && narrow;
 
   const handleTabChange = useCallback((tab: MobileTab) => {
     haptics.selection();
+    const ui = useUIStore.getState();
+    if (ui.modalOpen === 'instruments') ui.closeModal();
     if (tab === 'browse') onBrowse?.();
     else if (tab === 'menu') onShowMenu?.();
     else if (tab === 'instruments') onShowInstrumentList?.();
-    else useUIStore.getState().setActiveView(tab);
+    else ui.setActiveView(tab);
   }, [onBrowse, onShowMenu, onShowInstrumentList]);
 
   const handlePointerDown = useCallback((tab: MobileTab) => {
@@ -122,13 +130,13 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
         aria-label="Views"
         data-orientation={orientation}
         className={rail
-          ? 'shrink-0 w-[72px] bg-dark-bgSecondary border-r border-dark-border overflow-y-auto safe-area-left'
+          ? `shrink-0 ${narrow ? 'box-content w-12' : 'w-[72px]'} bg-dark-bgSecondary border-r border-dark-border overflow-y-auto safe-area-left`
           : 'fixed bottom-0 left-0 right-0 z-[99990] bg-dark-bgSecondary border-t border-dark-border safe-area-bottom'}
       >
-        <div className={rail ? 'flex flex-col items-stretch' : 'flex items-stretch'}>
+        <div className={rail ? `flex flex-col items-stretch ${narrow ? 'min-h-full' : ''}` : 'flex items-stretch'}>
           {tabs.filter((tab) => tab.id !== 'instruments' || onShowInstrumentList).map((tab) => {
-            const opens = tab.id === 'menu' ? menuOpen : tab.id === 'instruments' ? instrumentListOpen : undefined;
-            const isActive = opens ?? activeView === tab.id;
+            const opens = tab.id === 'menu' ? menuOpen : tab.id === 'instruments' ? instrumentListOpen || editorOpen : undefined;
+            const isActive = opens ?? (activeView === tab.id && !editorOpen);
             return (
               <button
                 key={tab.id}
@@ -138,7 +146,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
                 onPointerLeave={handlePointerUp}
                 className={`
                   flex flex-col items-center justify-center gap-0.5
-                  py-1.5 min-h-[var(--mobile-tab-bar-height)] transition-all active:scale-95
+                  py-1.5 ${narrow ? 'min-h-[44px] flex-1' : 'min-h-[var(--mobile-tab-bar-height)]'} transition-all active:scale-95
                   ${rail ? 'w-full' : tab.id === 'instruments' ? 'flex-[1.3] min-w-0' : 'flex-1 min-w-0'}
                   ${isActive
                     ? 'text-accent-primary bg-accent-primary/10'
@@ -147,11 +155,12 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
                 `}
                 aria-current={isActive && opens === undefined ? 'page' : undefined}
                 aria-expanded={opens}
+                aria-label={narrow ? tab.label : undefined}
               >
                 <span className={`transition-transform ${isActive ? 'scale-110' : ''}`}>
                   {tab.icon}
                 </span>
-                <span className="text-[10px] font-normal whitespace-nowrap">{tab.label}</span>
+                {!narrow && <span className="text-[10px] font-normal whitespace-nowrap">{tab.label}</span>}
               </button>
             );
           })}

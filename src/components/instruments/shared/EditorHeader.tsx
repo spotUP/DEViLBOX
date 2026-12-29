@@ -11,6 +11,7 @@
 
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import React, { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as LucideIcons from 'lucide-react';
 import { Activity, BarChart2, HelpCircle, Layers, Radio, Flame, History, Loader2, Download, Zap } from 'lucide-react';
 import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
@@ -60,7 +61,7 @@ import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
 import { BottomSheet } from '@components/ui/BottomSheet';
-import { PhoneEditorTabsContext, PHONE_MODULATORS_TAB, PHONE_SCOPE_TAB } from '../mobile/phoneEditorTabs';
+import { PhoneEditorTabsContext, PHONE_MODULATORS_TAB, PHONE_SCOPE_TAB, SidewaysEditorContext } from '../mobile/phoneEditorTabs';
 
 /**
  * The macro and modulator panel, with its bottom edge to drag. It is as high as its content and the editor around it
@@ -360,6 +361,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   const hasPresets = instrument.synthType !== 'SunVoxSynth' && instrument.synthType !== 'SunVoxModular';
   const phoneTabs = useContext(PhoneEditorTabsContext);
   const phone = phoneTabs !== null;
+  // Held sideways the preset button and Options stand in the editor's one top row.
+  const presetSlot = useContext(SidewaysEditorContext)?.presetSlot;
   const [optionsOpen, setOptionsOpen] = useState(false);
   const macrosPanel = hasMacros(instrument) && (
     <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} phone={phone} />
@@ -394,9 +397,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
     const baking = (onBake || onUnbake || onBakePro) && !isSampleType(instrument.synthType);
     const row = 'flex w-full items-center gap-3 min-h-[44px]';
     const wide = 'w-full min-h-[44px] !justify-start gap-3 px-3 text-[13px] font-normal';
-    return (
-      <>
-        <div data-phone-preset-row="" className="shrink-0 flex items-center gap-1 p-1 border-b border-dark-border bg-dark-bgSecondary">
+    const presetRow = (
+        <div data-phone-preset-row="" className={`flex items-center gap-1 ${presetSlot ? 'min-w-0' : 'shrink-0 p-1 border-b border-dark-border bg-dark-bgSecondary'}`}>
           {hasPresets && (
             <PresetDropdown
               synthType={instrument.synthType}
@@ -413,6 +415,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             Options
           </Button>
         </div>
+    );
+    return (
+      <>
+        {presetSlot ? createPortal(presetRow, presetSlot) : presetRow}
         <BottomSheet isOpen={optionsOpen} onClose={() => setOptionsOpen(false)} title="Instrument options" snapPoints={[0.85]}>
           <div data-phone-editor-options="" className="p-3 space-y-3">
             <div className="flex items-center gap-3">

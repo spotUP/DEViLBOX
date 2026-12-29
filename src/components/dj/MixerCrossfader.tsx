@@ -21,7 +21,8 @@ const CURVES: { key: CrossfaderCurve; label: string }[] = [
   { key: 'smooth', label: 'Smooth' },
 ];
 
-export const MixerCrossfader: React.FC = () => {
+/** `touch`: the slider alone, with a cap for a thumb. The curves are in the full mixer. */
+export const MixerCrossfader: React.FC<{ touch?: boolean }> = ({ touch = false }) => {
   // Compact layout: the curve selector sits beside the slider instead of under it.
   const compact = useDJLayoutContext().mixer.compact;
   const position = useDJStore((s) => s.crossfaderPosition);
@@ -47,7 +48,7 @@ export const MixerCrossfader: React.FC = () => {
       title="Crossfader"
     >
       {/* A / B labels + slider */}
-      <div className="flex items-center gap-3 w-full">
+      <div className={`flex items-center w-full ${touch ? 'gap-1' : 'gap-3'}`}>
         <span className="text-text-secondary text-xs font-mono font-bold" title="Deck 1">1</span>
 
         <div className="flex-1 relative">
@@ -60,12 +61,14 @@ export const MixerCrossfader: React.FC = () => {
             onChange={handlePositionChange}
             onContextMenu={(e) => { e.preventDefault(); DJActions.setCrossfader(0.5); }}
             onDoubleClick={() => DJActions.setCrossfader(0.5)}
-            className="crossfader-slider w-full"
+            className={`crossfader-slider w-full ${touch ? 'crossfader-touch' : ''}`}
+            aria-label="Crossfader"
             title={`Crossfader — blend between Deck 1 and Deck 2. Right-click to center.`}
             style={{
               appearance: 'none',
               WebkitAppearance: 'none',
-              height: 24,
+              height: touch ? 52 : 24,
+              touchAction: 'none',
               background: 'transparent',
               cursor: 'pointer',
             }}
@@ -76,7 +79,7 @@ export const MixerCrossfader: React.FC = () => {
       </div>
 
       {/* Curve selector */}
-      <div className="flex gap-1 shrink-0">
+      {!touch && <div className="flex gap-1 shrink-0">
         {CURVES.map(({ key, label }) => {
           const curveDescriptions: Record<CrossfaderCurve, string> = {
             linear: 'Linear — equal crossfade, smooth blend',
@@ -101,7 +104,7 @@ export const MixerCrossfader: React.FC = () => {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {/* Slider styles */}
       <style>{`
@@ -125,6 +128,8 @@ export const MixerCrossfader: React.FC = () => {
           cursor: grabbing;
           background: var(--color-text-muted);
         }
+        input[type="range"].crossfader-touch::-webkit-slider-thumb { width: 34px; height: 44px; margin-top: -20px; border-radius: 4px; background: var(--color-border-light); border: 1px solid var(--color-text-muted); }
+        input[type="range"].crossfader-touch::-moz-range-thumb { width: 34px; height: 44px; border-radius: 4px; background: var(--color-border-light); border: 1px solid var(--color-text-muted); }
         .crossfader-slider::-moz-range-track {
           height: 6px;
           background: var(--color-bg-tertiary);

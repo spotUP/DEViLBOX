@@ -132,7 +132,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
 
   return (
     <KnobLanes.Provider value={{ instrumentId, laneAt }}>
-    <div className="flex flex-col gap-2 p-4 text-xs rounded-xl select-none" style={{ background: PANEL_BG, fontFamily: 'system-ui' }}>
+    <div data-editor-sections className="flex flex-col gap-2 p-4 text-xs rounded-xl select-none" style={{ background: PANEL_BG, fontFamily: 'system-ui' }}>
       {/* ── MODE SELECTOR ─────────────────────────── */}
       <div className="flex items-center gap-3">
         <span className="text-[11px] font-bold uppercase tracking-widest text-text-muted">Mode</span>
@@ -154,7 +154,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
       )}
 
       {/* ── ROW 1: OSCILLATORS ────────────────────── */}
-      <div className="flex flex-wrap gap-2">
+      <div data-section-tab="Oscillators" className="flex flex-wrap gap-2">
         <Section label="OSC 1" className="flex-1 min-w-[200px]" controls={<>
           <BtnGroup items={WAVE_TYPES} labels={WAVE_LABELS} value={config.osc1.type} onSelect={v => set(['osc1', 'type'], v)} />
           <BtnGroup items={['-2','-1','0','+1','+2']} value={String(config.osc1.octave > 0 ? `+${config.osc1.octave}` : config.osc1.octave)}
@@ -197,7 +197,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
       </div>
 
       {/* ── ROW 2: FILTER ─────────────────────────── */}
-      <div className="flex flex-wrap gap-2">
+      <div data-section-tab="Filter" className="flex flex-wrap gap-2">
         <Section label="FILTER" className="flex-1 min-w-[280px]" controls={<>
           <BtnGroup items={FILTER_TYPES} labels={FILTER_LABELS} value={config.filter.type} onSelect={v => set(['filter', 'type'], v)} />
           <BtnGroup items={ROLLOFFS.map(String)} value={String(config.filter.rolloff)} onSelect={v => set(['filter', 'rolloff'], parseInt(v))} />
@@ -218,7 +218,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
       </div>
 
       {/* ── ROW 3: MODULATION ─────────────────────── */}
-      <div className="flex flex-wrap gap-2">
+      <div data-section-tab="Wobble and envelope" className="flex flex-wrap gap-2">
         <Section label="WOBBLE LFO" className="flex-1 min-w-[340px]" controls={<>
           <Toggle on={config.wobbleLFO.enabled} onToggle={() => set(['wobbleLFO', 'enabled'], !configRef.current.wobbleLFO.enabled)} label="On" />
           <BtnGroup items={LFO_SHAPES} labels={LFO_SHAPE_LABELS} value={config.wobbleLFO.shape} onSelect={v => set(['wobbleLFO', 'shape'], v)} />
@@ -246,7 +246,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
       </div>
 
       {/* ── ROW 4: EFFECTS ────────────────────────── */}
-      <div className="flex flex-wrap gap-2">
+      <div data-section-tab="Distortion and formant" className="flex flex-wrap gap-2">
         <Section label="DISTORTION" className="flex-1 min-w-[200px]" controls={<>
           <Toggle on={config.distortion.enabled} onToggle={() => set(['distortion', 'enabled'], !configRef.current.distortion.enabled)} label="On" />
           <BtnGroup items={DIST_TYPES} value={config.distortion.type} onSelect={v => set(['distortion', 'type'], v)} />

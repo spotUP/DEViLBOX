@@ -55,7 +55,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const touchNav = isPhone || !!isCoarsePointer;
   const railShown = useSideRailShown();
   const bottomBar = isPhone && !railShown;
-  useBottomBarFlag(bottomBar);
+  useBottomBarFlag(bottomBar, isPhone);
   const [menuOpen, setMenuOpen] = useState(false);
   const instrumentListOpen = useMobilePanelStore((s) => s.openPanelId === PHONE_INSTRUMENT_SHEET);
   // A tablet has the list beside the pattern, a phone only here.
@@ -108,13 +108,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       <div className="flex-1 flex min-h-0 min-w-0">
         {/* Side rail: tablets and phones in landscape */}
         {railShown && (
-          <MobileTabBar orientation="rail" onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} {...instrumentEntry} />
+          <MobileTabBar orientation="rail" narrow={isPhone} onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} {...instrumentEntry} />
         )}
 
         {/* Main Content Area: bottom padding where the bottom tab bar covers it */}
         <main
           key={isPhone ? activeView : 'desktop'}
-          className={`flex-1 flex min-h-0 min-w-0 overflow-hidden ${bottomBar ? 'mobile-bottom-padding' : ''} ${isPhone ? 'animate-fade-in-fast' : ''}`}
+          className={`flex-1 flex min-h-0 min-w-0 overflow-hidden ${bottomBar ? 'mobile-bottom-padding' : isPhone ? 'safe-area-right' : ''} ${isPhone ? 'animate-fade-in-fast' : ''}`}
         >
           {children}
           <AIPanel />

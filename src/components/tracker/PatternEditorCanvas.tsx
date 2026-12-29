@@ -40,7 +40,7 @@ import { HYBRID_LANE } from '@/lib/automation/hybridKnobLane';
 import { openNamedEffectPicker } from './namedEffectPickerStore';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
-import { isChannelVisible, phoneChannelScroll } from '@/lib/tracker/visibleChannels';
+import { SIDEWAYS_EDIT_CHANNELS, channelsInSightScale, isChannelVisible, keepChannelInSight, phoneChannelScroll } from '@/lib/tracker/visibleChannels';
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { useSongCapabilities, activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatEffectColumns } from '@/lib/formats/songCapabilities';
@@ -238,6 +238,9 @@ interface PatternEditorCanvasProps {
   /** Called with the row the user pressed on in THIS canvas. Unlike onFormatCursorChange (the cursor is shared by every
    *  format canvas on screen) it never fires for a move made in another canvas. A position matrix uses it to seek. */
   onFormatRowClick?: (row: number, channel: number) => void;
+  /** A phone held sideways: a row of channel names over the columns in place of the one-channel header, and the grid
+   *  scaled so that this many channels are in sight. */
+  channelsInSight?: number;
   /** Hide VU meters (for sub-editors like perf list that aren't main song views) */
   hideVUMeters?: boolean;
   /** Size the grid to this many rows below its own header and scroll strip, at its own row height; the parent's
@@ -281,6 +284,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   onFormatKey,
   onFormatRowClick,
   hideVUMeters = false,
+  channelsInSight,
   fitRows,
   hideAutomationLanes: hideAutoLanesProp = false,
   formatChannelOffset = 0,
@@ -536,6 +540,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const moveCursorToChannelAndColumn = useCursorStore((s) => s.moveCursorToChannelAndColumn);
   // Subscribe to active channel index so headers re-render when cursor moves channels
   const mobileChannelIndex = cursorRef.current.channelIndex;
+  /** Sideways: the name, mute, solo and colour of the cursor's channel, over the top of the grid. */
+  const [channelTools, setChannelTools] = useState(false);
   const selectedInstrumentName = useInstrumentStore((s) => {
     const inst = s.instruments.find((i) => i.id === s.currentInstrumentId);
     return inst ? instrumentDisplayName(inst) : '';
@@ -631,12 +637,15 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Songs with many effect columns show all of them in the cursor's channel only (shownEffectColumns.ts).
   const [isDragging, setIsDragging] = useState(false);
   const effectColumnsAtCursorOnly = useSettingsStore(s => s.effectColumnsAtCursorOnly);
-  const foldEffects = !isFormatMode && effectColumnsAtCursorOnly && !!pattern
-    && foldsEffectColumns(pattern.channels.map(c => formatEffectColumns(gridEffectColumns(c.channelMeta), activeSongCapabilities().ui)));
+  const effectTotals = pattern?.channels.map(c => formatEffectColumns(gridEffectColumns(c.channelMeta), activeSongCapabilities().ui)) ?? [];
+  // The sideways phone while it plays: many channels in sight, so every channel shows its first effect column only.
+  const overview = !!channelsInSight && channelsInSight > SIDEWAYS_EDIT_CHANNELS;
+  const foldEffects = !isFormatMode && !!pattern
+    && (overview ? effectTotals.some((n) => n > 1) : effectColumnsAtCursorOnly && foldsEffectColumns(effectTotals));
   // The columns stay put while the pointer is down, so a press or a drag selects what is under it; they slide on release.
   const openChannelRef = useRef(activeChannelIndex);
   if (!isDragging) openChannelRef.current = activeChannelIndex;
-  const openChannel = foldEffects ? openChannelRef.current : -1;
+  const openChannel = foldEffects && !overview ? openChannelRef.current : -1;
   // Automation lanes: a stripe of bars per lane at the right edge of its channel (laneRects.ts). Format
   // editors have their own channel numbering and get none.
   const lanesOn = showAutomationLanes && !hideAutoLanesProp && !isFormatMode;
@@ -737,7 +746,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // A channel with several text columns (ChannelData.textLanes, rowHeights.ts) holds them side by side, each as
         // wide as the effect columns it draws; the padding is the channel's, once.
         return textLanesWidth(channel?.textLanes ?? 1, shownLaneEffectColumns(channel?.laneEffectCols, effectCols), effectCols, noteWidth + paramWidth, effectCellWidth(CW, channel?.channelMeta?.effectNotation))
-          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom
+          + (mobileCanvas ? 96 : overview ? MIN_FIT_CHANNEL_PAD : CHANNEL_PAD) + rowNumberRoom
           // Room for the channel's stripes of bars. An open lane takes none: it lies over what is to its right.
           + laneReserve(ch, CW);
       }
@@ -745,7 +754,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const totals = pattern.channels.map(c => formatEffectColumns(gridEffectColumns(c.channelMeta), activeSongCapabilities().ui));
     const drawn = foldEffects ? shownEffectColumns(totals, openChannel) : undefined;
     const minWidths = (drawn ?? totals).map((cols, ch) => widthOf(ch, cols));
-    const scaleWidths = foldEffects
+    const scaleWidths = foldEffects && !overview
       ? widestOpenWidths(shownEffectColumns(totals, -1).map((cols, ch) => widthOf(ch, cols)), totals.map((cols, ch) => widthOf(ch, cols)))
       : minWidths;
 
@@ -753,10 +762,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // read these widths); many channels keep their minimums and scroll. The
     // mobile canvas scrolls channel by channel, so it keeps minimums.
     // Fit first (shrink the whole pattern so every channel is on screen), then stretch.
+    // A phone held sideways: the first channels that should be in sight decide the scale.
+    const sightScale = channelsInSight
+      ? channelsInSightScale(minWidths, channelsInSight, dimensions.width, LNW + globalLaneOffset) : manualScale;
     const fitted = mobileCanvas
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
-      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, ZOOM_MAX_PERCENT / 100,
-          pattern.channels.map((c, i) => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[i] === '1')))),
+      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels && !channelsInSight, sightScale, ZOOM_MAX_PERCENT / 100,
+          channelsInSight ? [] : pattern.channels.map((c, i) => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[i] === '1')))),
           MIN_FIT_SCALE, CHANNEL_PAD - MIN_FIT_CHANNEL_PAD, scaleWidths);
     // Channel focus keeps the channel at its normal width and hides the others the way the visible mask does.
     const widths = focusCh === null ? fitted.widths : fitted.widths.map((w, i) => (i === focusCh ? w : 0));
@@ -772,7 +784,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       fitScale: fitted.scale,
       drawnEffectCols: drawn,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel, channelsWithFx, focusCh, stripesOf]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel, channelsWithFx, focusCh, stripesOf, channelsInSight, overview]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -1834,6 +1846,16 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const foldedScrollX = drawnEffectCols ? Math.max(0, (channelOffsets[mobileChannelIndex] ?? 0) - lnwCanvasPx) : null;
   // Center current channel on mobile
   useEffect(() => {
+    if (channelsInSight && pattern) {
+      // Several channels are in sight: the grid moves only when the cursor's channel is not.
+      const target = keepChannelInSight(scrollLeftRef.current, (channelOffsets[mobileChannelIndex] ?? lnwCanvasPx) - lnwCanvasPx,
+        channelWidths[mobileChannelIndex] ?? 0, dimensions.width - lnwCanvasPx, totalChannelsWidth);
+      scrollLeftRef.current = target;
+      layoutOut.scrollLeft = target; notifyChannelLayout();
+      bridgeRef.current?.post({ type: 'scroll', x: target });
+      setScrollLeft(target);
+      return;
+    }
     if (isMobile && pattern) {
       const noteWidth = CHAR_WIDTH * 3 + 4;
       const firstCell = pattern.channels[0]?.rows[0];
@@ -1854,7 +1876,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       bridgeRef.current?.post({ type: 'scroll', x: targetScroll });
       setScrollLeft(targetScroll);
     }
-  }, [isMobile, mobileChannelIndex, pattern, foldedScrollX, lnwCanvasPx, totalChannelsWidth, dimensions.width]);
+    // layoutOut is a module object or a ref's, the same for the life of the pane.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMobile, mobileChannelIndex, pattern, foldedScrollX, lnwCanvasPx, totalChannelsWidth, dimensions.width, channelsInSight, channelOffsets, channelWidths]);
 
   // Desktop: follow the cursor horizontally when Tab / arrows move it to a
   // channel that is currently off-screen. Without this the cursor can leave the
@@ -3637,9 +3661,30 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   return (
     <div className={`flex flex-col ${fitRows ? 'min-h-0' : 'h-full'}`} onContextMenuCapture={(e) => { e.preventDefault(); }}>
+      {/* A phone held sideways: one name per column. A tap goes to the channel, a tap on the cursor's channel opens its tools. */}
+      {isMobile && !!channelsInSight && !isFormatMode && (
+        <div data-channel-names className="relative h-8 flex-shrink-0 overflow-hidden border-b border-dark-border bg-dark-bgTertiary">
+          {(pattern?.channels ?? []).map((channel, i) => {
+            const left = (channelOffsets[i] ?? 0) - scrollLeft, width = channelWidths[i] ?? 0;
+            if (width <= 0 || left + width <= lnwCanvasPx || left >= dimensions.width) return null;
+            const color = channelColorOf(i, channel.color) ?? instrumentColors[channel.instrumentId ?? -1]?.[0];
+            const here = i === mobileChannelIndex;
+            return (
+              <button key={i} type="button" data-ui="button" aria-pressed={here} aria-label={`Channel ${i + 1}${here ? ', open its tools' : ''}`}
+                onClick={() => { if (here) setChannelTools((shown) => !shown); else { setChannelTools(false); moveCursorToChannelAndColumn(i, 'note'); } }}
+                className={`absolute bottom-0 top-0 truncate border-l-2 px-1.5 text-left text-[11px] ${here ? 'bg-dark-bgActive' : ''} ${channel.muted ? 'opacity-40' : ''}`}
+                style={{ left, width, borderColor: color ?? 'var(--color-border-light)', color: color ?? 'var(--color-text-secondary)' }}>
+                {channel.name || `Channel ${i + 1}`}
+              </button>
+            );
+          })}
+          {/* Over the names that scroll under the row numbers. */}
+          <div className="absolute bottom-0 left-0 top-0 bg-dark-bgTertiary" style={{ width: lnwCanvasPx }} />
+        </div>
+      )}
       {/* Mobile Channel Header */}
-      {isMobile && (
-        <div className="flex-shrink-0 bg-dark-bgTertiary border-b border-dark-border relative touch-none flex flex-wrap items-center justify-center" {...channelHeaderGestures}>
+      {isMobile && (!channelsInSight || isFormatMode || channelTools) && (
+        <div className={`${channelsInSight && !isFormatMode ? 'absolute left-0 right-0 top-8 z-30 shadow-xl' : 'relative'} flex-shrink-0 bg-dark-bgTertiary border-b border-dark-border touch-none flex flex-wrap items-center justify-center`} {...channelHeaderGestures}>
           {/* One row from 360 px wide (200 + three 44 px buttons): a second row cost the grid 52 px. No padding above
               and below: on a phone every 8 px is part of a pattern row. */}
           <div className="flex-1 min-w-[200px] flex items-center justify-between gap-1 px-1">

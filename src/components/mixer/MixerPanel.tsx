@@ -15,7 +15,7 @@
  *   at the right with the master. In a 1116px column that leaves five channels of 144px, in 1768px nine. In a
  *   column under 700px the two pinned blocks would take most of it, so everything scrolls together.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import * as Tone from 'tone';
@@ -33,22 +33,20 @@ import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useChannelIsolation, useFaderReachesSamples } from '@/hooks/useChannelIsolation';
 import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { effectDisplayName } from '@constants/unifiedEffects';
-import { getToneEngine } from '@engine/ToneEngine';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useUIStore } from '@stores/useUIStore';
 import { chainLatency } from '@/lib/mixer/effectLatency';
 import { computeAlignment, MAX_INSERT_EFFECTS, MAX_MIXER_GROUPS, type MixerChainTarget } from '@/lib/mixer/mixerRouting';
+import { percent, SELECT_CLASS, useMeterLoop, type MeterRegistry, type MeterSource } from './mixerMeters';
+import { Meter, SendList, type SendRows } from './mixerParts';
+import { SidewaysMixer } from './SidewaysMixer';
 import type { EffectConfig } from '@typedefs/instrument';
 
 type DelayUnit = 'ms' | 'samples';
-/** Which level a meter shows: a channel number, a group id or the master. */
-type MeterSource = { kind: 'channel'; index: number } | { kind: 'group'; id: number } | { kind: 'master' };
-type MeterRegistry = Map<HTMLDivElement, MeterSource>;
 
 const DELAY_UNITS = [{ id: 'ms', label: 'Milliseconds' }, { id: 'samples', label: 'Samples' }] as const;
-const SELECT_CLASS = 'w-full h-6 bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded hover:bg-dark-bgHover';
 /**
  * One width for channel, group, send and master strips. 144px holds a 12 letter name in the Output box in the
  * bitmap looks (8px a letter, plus 46px of box inset, arrow and strip edge). Strips grow into free room up to
@@ -60,7 +58,6 @@ export const STRIP_WIDTH = 'basis-[144px] grow shrink-0 min-w-0 max-w-[208px]';
  * heading 15, insert row 16, Output 41, fader block 136, volume 15, delay 16, seven gaps of 4, edge 6).
  */
 export const STRIP_MIN_HEIGHT = 'min-h-[297px]';
-const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 function delayText(chain: readonly EffectConfig[], sampleRate: number, unit: DelayUnit): string {
   const { seconds, unknown } = chainLatency(chain, sampleRate);
@@ -71,9 +68,6 @@ function delayText(chain: readonly EffectConfig[], sampleRate: number, unit: Del
 const Heading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <span className="px-1.5 text-[10px] text-text-secondary">{children}</span>
 );
-
-/** The send levels of a channel strip, drawn beside its fader. */
-interface SendRows { levels: readonly number[]; onChange: (send: number, level: number) => void }
 
 /**
  * The inserts of one strip: an insert is a numbered name on a raised row and opens the effect window (add,
@@ -121,41 +115,6 @@ const Inserts: React.FC<{ noun: 'insert' | 'effect'; owner: string; effects: rea
           </button>
         )}
       </div>
-    </div>
-  );
-};
-
-/** The six sends of a channel: a letter in the send colour, its level fader and the level in percent. */
-const SendList: React.FC<SendRows & { owner: string; disabled?: boolean }> = ({ owner, levels, onChange, disabled }) => (
-  <div data-testid="mixer-send-list" className="shrink-0 flex flex-col gap-px">
-    <span className="text-[10px] text-text-secondary">Sends</span>
-    {levels.map((level, i) => {
-      const letter = String.fromCharCode(65 + i);
-      return (
-        <div key={letter} className="flex items-center gap-1 text-[10px]">
-          <span className="w-2 shrink-0 text-accent-highlight" title={`Send ${letter}`}>{letter}</span>
-          <div className="flex-1 min-w-0">
-            <Fader orientation="horizontal" fillWidth size="sm" value={level} min={0} max={1} disabled={disabled} title={`${owner}, send ${letter}: ${percent(level)}`} onChange={(v) => onChange(i, v)} />
-          </div>
-          <span className="w-6 shrink-0 text-right font-mono text-text-primary">{Math.round(level * 100)}</span>
-        </div>
-      );
-    })}
-  </div>
-);
-
-/** color: the channel's own colour for a channel strip; without one the meter keeps the theme colour. */
-const Meter: React.FC<{ source: MeterSource; meters: MeterRegistry; color?: string; fill?: boolean }> = ({ source, meters, color, fill }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    meters.set(el, source);
-    return () => { meters.delete(el); };
-  }, [meters, source]);
-  return (
-    <div className={`relative w-1.5 rounded-sm bg-dark-bg overflow-hidden ${fill ? '' : 'h-[120px]'}`} aria-hidden="true">
-      <div ref={ref} data-testid="mixer-meter" className={`absolute inset-0 origin-bottom ${color ? '' : 'bg-accent-success'}`} style={{ transform: 'scaleY(0)', backgroundColor: color }} />
     </div>
   );
 };
@@ -352,27 +311,8 @@ const MasterStrip: React.FC<Pick<StripContext, 'meters'>> = ({ meters }) => {
   );
 };
 
-/** One frame loop for every meter; writes the DOM, never React state. */
-function useMeterLoop(meters: MeterRegistry, channelCount: number): void {
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      try {
-        const engine = getToneEngine();
-        const levels = engine.getChannelLevels(channelCount);
-        for (const [el, src] of meters) {
-          const level = src.kind === 'channel' ? levels[src.index] : src.kind === 'group' ? engine.mixerGroupLevel(src.id) : engine.getMasterLevel();
-          el.style.transform = `scaleY(${Math.min(1, Math.max(0, level || 0))})`;
-        }
-      } catch { /* the engine is not started yet */ }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [meters, channelCount]);
-}
-
-export const MixerPanel: React.FC = () => {
+/** sheet: in the sheet of a phone held sideways, which has the title and Close and gives the strips its whole height. */
+export const MixerPanel: React.FC<{ sheet?: boolean }> = ({ sheet = false }) => {
   const channelNames = useTrackerStore(useShallow((s) => (s.patterns[s.currentPatternIndex]?.channels ?? []).map((c, i) => c.name || `Channel ${i + 1}`)));
   const groupIds = useMixerStore(useShallow((s) => s.groups.map((g) => g.id)));
   const sendCount = useMixerStore((s) => s.sendBuses.length);
@@ -388,10 +328,10 @@ export const MixerPanel: React.FC = () => {
   const strip = { meters, sampleRate, unit, onOpenChain: setChain };
 
   return (
-    <div data-testid="mixer-panel" className={`flex flex-col bg-dark-bg border-t border-dark-border ${BOTTOM_PANEL_MAX_HEIGHT} max-sm:max-h-none`}>
+    <div data-testid="mixer-panel" className={`flex flex-col bg-dark-bg border-t border-dark-border ${sheet ? '' : `${BOTTOM_PANEL_MAX_HEIGHT} max-sm:max-h-none`}`}>
       <div className={BOTTOM_PANEL_BAR}>
         {/* The phone sheet has its own title row. */}
-        <span className="max-sm:hidden"><BottomPanelTitle>Mixer</BottomPanelTitle></span>
+        {!sheet && <span className="max-sm:hidden"><BottomPanelTitle>Mixer</BottomPanelTitle></span>}
         <Button size="sm" className="shrink-0 font-normal whitespace-nowrap" disabled={groupIds.length >= MAX_MIXER_GROUPS} onClick={() => useMixerStore.getState().addGroup()}>
           <Plus size={12} /> Add Group
         </Button>
@@ -403,7 +343,7 @@ export const MixerPanel: React.FC = () => {
           Total <span className="font-mono text-text-primary">{!compensation ? 'Off' : unit === 'ms' ? `${(total * 1000).toFixed(1)} ms` : Math.round(total * sampleRate)}</span>
         </span>
         <TabStrip tabs={DELAY_UNITS} active={unit} onChange={setUnit} ariaLabel="Delay unit" dense />
-        <BottomPanelClose panel="mixer" title="the mixer" className="shrink-0 max-sm:hidden" corner />
+        {!sheet && <BottomPanelClose panel="mixer" title="the mixer" className="shrink-0 max-sm:hidden" corner />}
       </div>
       {!isolation.usable && (
         <p role="note" className="shrink-0 px-2 py-1 text-[11px] text-accent-warning">
@@ -439,13 +379,14 @@ export const MixerPanel: React.FC = () => {
 };
 
 export const MixerDock: React.FC = () => {
-  const { isPhone } = useResponsiveSafe();
+  const { isPhone, width, height } = useResponsiveSafe();
   const open = useUIStore((s) => s.bottomPanel === 'mixer');
   const panel = (
     <ResponsivePanel id="mixer" title="Mixer" phone="sheet" order={80}>
       <MixerPanel />
     </ResponsivePanel>
   );
+  if (isPhone && width > height) return open ? <SidewaysMixer fullMixer={<MixerPanel sheet />} /> : null;
   if (isPhone) return panel;
   // The same glide as the Dub Deck: the panel slides up from the bottom edge.
   return <HeightGlide className="shrink-0">{open && panel}</HeightGlide>;
