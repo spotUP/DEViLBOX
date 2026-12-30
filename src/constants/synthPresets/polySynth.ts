@@ -5,7 +5,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'poly-warm',
     name: 'Warm Poly',
-    description: 'Saw pad behind a soft low pass filter',
+    description: 'Saw chord with a soft start that fades away',
     category: 'pad',
     volume: -10.5,
     config: {
@@ -244,7 +244,7 @@ export const POLYSYNTH_PRESETS: SynthPreset[] = [
   {
     id: 'poly-dark',
     name: 'Dark Poly',
-    description: 'Saws an octave down behind a low filter',
+    description: 'Saw an octave down with a slow start and a long release',
     category: 'pad',
     volume: -10.5,
     config: {
