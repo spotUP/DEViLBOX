@@ -217,3 +217,10 @@ lemus_ui(hr16 createLemusHr16UI
     "${CMAKE_SOURCE_DIR}/machines/hr16/Hr16Adapter.cpp"
     "${UPSTREAM}/machines/hr16/plugin/HardwareView.cpp" "${UPSTREAM}/machines/hr16/plugin/Fonts.cpp"
     ${HR16_PANEL} ${HR16_FONTS})
+
+lemus_embed(RY30_PANEL RY30Panel "${UPSTREAM}/machines/ry30/docs/panel.json")
+lemus_embed(RY30_FONTS RY30Fonts ${PLEX})
+lemus_ui(ry30 createLemusRy30UI
+    "${CMAKE_SOURCE_DIR}/machines/ry30/Ry30Adapter.cpp"
+    "${UPSTREAM}/machines/ry30/plugin/HardwareView.cpp" "${UPSTREAM}/machines/ry30/plugin/Fonts.cpp"
+    ${RY30_PANEL} ${RY30_FONTS})

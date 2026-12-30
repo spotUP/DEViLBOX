@@ -133,3 +133,5 @@ file(GLOB SP12_CORE CONFIGURE_DEPENDS "${UP}/sp12/core/*.cpp" "${UP}/sp12/core/z
 lemus_machine(sp12 ${SP12_CORE})
 file(GLOB HR16_CORE CONFIGURE_DEPENDS "${UP}/hr16/core/*.cpp")
 lemus_machine(hr16 ${HR16_CORE})
+file(GLOB RY30_CORE CONFIGURE_DEPENDS "${UP}/ry30/core/*.cpp")
+lemus_machine(ry30 ${RY30_CORE})
