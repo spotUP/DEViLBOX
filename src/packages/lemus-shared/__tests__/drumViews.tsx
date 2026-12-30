@@ -112,7 +112,7 @@ export function checkDrumViews(d: DrumViews): void {
       expect(container.querySelector('[data-lemus-rom="missing"]')?.textContent).toContain(d.romNote);
       const index = at(d.knobs[0]), before = lemusValues(machine, undefined)[index], knob = placeOf(m, `value:${index}`)!;
       send(canvas, 'pointerdown', knob, 0, 1); send(document, 'pointermove', knob, -20, 1); send(document, 'pointermove', knob, -40, 1); send(document, 'pointerup', knob, -40, 0);
-      await waitFor(() => expect(lemusOf()?.params[index]).not.toBe(before));
+      await waitFor(() => { expect(lemusOf()).toBeDefined(); expect(lemusOf()!.params[index]).not.toBe(before); });
       expect(lemusOf()?.params.length).toBe(machine.params.length);
       expect(lemusOf()?.params[index]).toBeCloseTo(m._lemus_ui_get_param(index), 4);
       const params = [...(lemusOf()?.params ?? [])];

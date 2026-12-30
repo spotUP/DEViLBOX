@@ -23,6 +23,8 @@ export interface LemusRoms {
     file: string; size: number; sha1: string; what: string;
     /** Other versions of it that work, by their SHA-1 */
     others?: readonly string[];
+    /** The machine is whole without it: its absence is not said */
+    extra?: true;
   }>;
   /** How many of the first files are the CPU's program; one when left out */
   program?: number;
