@@ -77,7 +77,7 @@ The March attempt wrote its own emitter outside this layer, covered about 43 % o
 | Core | Decision |
 |---|---|
 | Matrix-1000 | Ported: `src/packages/matrix1000`, 151 of 151 controls |
-| DX7 | Being ported as a second DX7 that needs no ROM, beside the present one: branch `fable/port-retromulator-dx7` |
+| DX7 | Ported as a second DX7 that needs no ROM, beside the present one: `src/packages/retrodx7`, 183 of 183 controls |
 | Akai S1000, SID, AY and YM2149, Hammond, OB-X, OPL3, Wurlitzer | Not ported: DEViLBOX has these already |
 | MiniD, Nord Lead 1 and 2 | Not possible: the source is not public |
 
@@ -180,4 +180,37 @@ Left out of every number above:
 
 The one missing measurement: with the owner's ROM, in the interpreter, (a) how many different program addresses execute per sample with all voices playing and how often each stretch repeats before the next, (b) how often program memory is written after boot and where, (c) how many instructions per sample the clock asks for. If the firmware behaves like the looping program, the numbers above say a Virus B runs at about twice real time in a worklet (240 to 290 against 108). If it walks 20,000 different instructions for every sample, it does not run in real time on this class of machine (70 against 108).
 
-The smallest tool for that: a page with a file field for the ROM (read in the browser, never uploaded), the existing interpreter build, a five second run of a held 16 voice chord after boot, and a table of those three counts. It needs the wasm interpreter build of section 1 plus one counting hook on instruction fetch and one on program memory writes. It is not built yet.
+The smallest tool for that: a page with a file field for the ROM (read in the browser, never uploaded), the existing interpreter build, a five second run of a held 16 voice chord after boot, and a table of those three counts. It is built: section 8.
+
+## 8. The measuring page, 2026-12-30
+
+Address: `/virus-check.html` (on the live site `https://devilbox.uprough.net/virus-check.html`, in development `http://localhost:5174/virus-check.html`). It is in no menu.
+
+What it does: the owner chooses his own ROM file. The page checks it and says which model it is or what is wrong with it. Then a worker boots the firmware in upstream's interpreter, waits one second, holds 16 keys and measures 5 seconds of sound (234,375 samples). The file is read in the browser and handed to the worker; nothing is uploaded or stored, and the result is numbers only. One button copies the result as text.
+
+Parts: `virus-check.html`, `src/virus-check/` (file check, verdict, page), `public/virus-check/worker.js`, `virus-check-wasm/` (the bridge; upstream is not copied in, see `virus-check-wasm/UPSTREAM`). Upstream's files are unchanged: the counts come from its debugger hooks (`onExec`, `onProgramMemWrite`), and its parts (ROMFile, DspSingle, Microcontroller) are driven from one loop in the order of `virusLib/device.cpp`, without its threads.
+
+The three counts:
+
+1. **Instructions per sample**, as run (upstream skips the wait for the next sample, and so does this), and what the audio clock counts. The first is the need.
+2. **Different program addresses** that ran within one sample, within 64 samples, and in the whole run.
+3. **Writes that changed program memory** while playing, to how many words, how many of those words also ran as code, and what share of all instructions ran from them.
+
+The verdict, from the table of section 7.3 (translated wasm, one function per block): the speed for the number of different addresses of one sample is the hopeful estimate, the speed for those of 64 samples the careful one. Instructions that ran from words the firmware changed are counted at the 25 MIPS of the interpreter. **Go** when the careful estimate is at least 1.5 times the need, **stop** when the hopeful one is under the need, **unsure** between the two or when no sound came out. The factor 1.5 stands for what section 7.6 lists as left out.
+
+Limits, all stated on the page or in its result where they matter:
+
+- Virus A, B and C only. TI and Snow firmware, MIDI update files and zip archives are recognised and turned away.
+- The sound that plays is the first sound of the ROM, in single mode, as upstream sets it up. How many voices 16 keys use depends on that sound; a Virus A has fewer than 16.
+- The estimate rests on the speed table of one test machine. A slower phone lowers every number; the need does not change.
+- Tested with a made-up program image only (section below). The first run with a real ROM is the owner's.
+
+Tested (no ROM is in the repository; the image is made up in the test, in the layout upstream reads, with a boot program that loads a 30 word firmware through the host port as a Virus does):
+
+- The counts of the made-up firmware are exactly what its code gives: 512 instructions per sample, 8 different addresses, one changed word per pass.
+- The model message for A, B and C; a wrong file, a zip, a MIDI file, TI firmware, a cut-off file and damaged program blocks each get their own message and start nothing.
+- A program that never writes a sample ends with the reason after 100 million instructions.
+- Stop in the middle ends the worker; a late result is ignored; a new run is complete.
+- In headless Chromium at 1280 and 390 px wide: the page, a real worker, the verdict, the copy button and stop work, with no error and no request other than loading the page.
+
+Not tested: Safari on an iPhone or a Mac (none here; the build uses nothing Safari 15.2 lacks), and any real ROM.
