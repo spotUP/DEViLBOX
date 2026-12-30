@@ -51,6 +51,20 @@ describe('SAM letter rules around HEART and THOLE hit no other word', () => {
   });
 });
 
+/** The last 27 words of the CMU dictionary with a T and an H that SAM said with TH. */
+describe('SAM letter rules for names and compounds with T before H', () => {
+  it.each((
+    'ALTHAUS ALTHOFF GITHUB GOTTHELF GROTHAUS HOLTHAUS KRAUTHAMMER LIGHTHALL LIGHTHIZER MATTHAU MATTHAUSEN NIGHTHORSE OLTHOFF OSTHOFF ' +
+    'POTTHOFF POTTHURST PUTHOFF SAATHOFF TUTHILL WALTHOSE WERTHEIM WERTHEIMER WESTHAMPTON WESTHEIMER WESTHOFF WORTHOG WURSTHAUS'
+  ).split(' '))('%s keeps its T and its H', (word) => {
+    expect(SamJs.convert(word)).toMatch(/T\/H/);
+  });
+  it.each(['NORTHAMPTON', 'SOUTHAMPTON', 'MATTHEW', 'WORTHIER', 'AUTHOR', 'THOSE'])('%s keeps its TH', (word) => {
+    expect(SamJs.convert(word)).toMatch(/TH|DH/);
+    expect(SamJs.convert(word)).not.toMatch(/T\/H/);
+  });
+});
+
 /** The vowel in front of -LESS is that of the word without it, and its silent E stays silent. */
 describe('SAM letter rules for -ELESS', () => {
   it.each([['NAMELESS', 'NEYMLEHS'], ['HOMELESS', '/HOW5MLEHS'], ['CARELESSLY', 'KEH4RLEHSLIY'], ['BLESS', 'BLEHS']])('%s is spoken as %s', (word, phonemes) => {
