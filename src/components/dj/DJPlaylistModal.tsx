@@ -92,6 +92,7 @@ import { ContextMenu, useContextMenu, DropdownButton, type MenuItemType } from '
 import { showConfirm } from '@/stores/useConfirmStore';
 import { notify } from '@/stores/useNotificationStore';
 import { autoDJPlayOrder } from '@/lib/dj/autoDJPlayOrder';
+import { bareLocalName, localTrackName } from '@/lib/dj/localTrackName';
 import { Modal } from '@/components/ui/Modal';
 import { ModalHeader } from '@/components/ui/ModalHeader';
 import { Button } from '@/components/ui/Button';
@@ -1804,7 +1805,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             } catch { /* duration stays 0 — Auto DJ will measure later */ }
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: file.name.replace(/\.[^.]+$/, ''),
               format: fileExt,
               bpm: 0,
@@ -1818,7 +1819,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             const duration = estimateSongDuration(song);
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: song.name || file.name,
               format: fileExt,
               bpm: bpmResult.bpm,
@@ -1986,7 +1987,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
       // the user added the file to the playlist. Pull the bytes out and load
       // them to the deck without prompting for a file picker.
       if (track.fileName.startsWith('local:')) {
-        const filename = track.fileName.slice('local:'.length);
+        const filename = bareLocalName(track.fileName);
         try {
           const { getCachedAudioByFilename } = await import('@/engine/dj/DJAudioCache');
           const cached = await getCachedAudioByFilename(filename);
@@ -2019,10 +2020,12 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
       // Old playlist entries (pre-`local:` prefix) may already have bytes
       // stored under the bare name from analysis or a previous Add-Files.
       {
-        const plainFilename = track.fileName;
+        // The cache is asked for the name as the row has it; the row and the deck get the file's
+        // own name with one prefix, also when the row's name already carried it.
+        const plainFilename = bareLocalName(track.fileName);
         try {
           const { getCachedAudioByFilename } = await import('@/engine/dj/DJAudioCache');
-          const cached = await getCachedAudioByFilename(plainFilename);
+          const cached = await getCachedAudioByFilename(track.fileName);
           const buffer = cached?.sourceData ?? cached?.audioData;
           if (buffer && buffer.byteLength > 0) {
             // Found it — upgrade the fileName to `local:` so future loads
@@ -2031,20 +2034,20 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
               const playlist = useDJPlaylistStore.getState().playlists.find((p) => p.id === activePlaylistId);
               const idx = playlist?.tracks.findIndex((t) => t.id === track.id);
               if (idx !== undefined && idx >= 0) {
-                updateTrackMeta(activePlaylistId, idx, { fileName: 'local:' + plainFilename });
+                updateTrackMeta(activePlaylistId, idx, { fileName: localTrackName(plainFilename) });
               }
             }
 
             if (isAudioFile(plainFilename)) {
-              await engine.loadAudioToDeck(deckId, buffer, 'local:' + plainFilename, track.trackName);
+              await engine.loadAudioToDeck(deckId, buffer, localTrackName(plainFilename), track.trackName);
               useDJStore.getState().setDeckViewMode('vinyl');
             } else if (isUADEFormat(plainFilename)) {
-              await loadUADEToDeck(engine, deckId, buffer, plainFilename, true, undefined, track.trackName, 'local:' + plainFilename);
+              await loadUADEToDeck(engine, deckId, buffer, plainFilename, true, undefined, track.trackName, localTrackName(plainFilename));
               useDJStore.getState().setDeckViewMode('visualizer');
             } else {
               const { song } = await openDeckTrack({ kind: 'bytes', name: plainFilename, bytes: buffer }, deckId);
-              cacheSong('local:' + plainFilename, song);
-              return await loadSongToDeck(song, 'local:' + plainFilename, deckId, buffer);
+              cacheSong(localTrackName(plainFilename), song);
+              return await loadSongToDeck(song, localTrackName(plainFilename), deckId, buffer);
             }
             return true;
           }
@@ -2072,7 +2075,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
               const playlist = useDJPlaylistStore.getState().playlists.find((p) => p.id === activePlaylistId);
               const idx = playlist?.tracks.findIndex((t) => t.id === track.id);
               if (idx !== undefined && idx >= 0) {
-                updateTrackMeta(activePlaylistId, idx, { fileName: 'local:' + file.name });
+                updateTrackMeta(activePlaylistId, idx, { fileName: localTrackName(file.name) });
               }
             }
           } catch (upgradeErr) {
@@ -2080,12 +2083,12 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
           }
 
           if (isAudioFile(file.name)) {
-            await engine.loadAudioToDeck(deckId, rawBuffer, 'local:' + file.name);
+            await engine.loadAudioToDeck(deckId, rawBuffer, localTrackName(file.name));
             useDJStore.getState().setDeckViewMode('vinyl');
           } else {
             const { song } = await openDeckTrack({ kind: 'file', file }, deckId);
-            cacheSong('local:' + file.name, song);
-            await loadSongToDeck(song, 'local:' + file.name, deckId, rawBuffer);
+            cacheSong(localTrackName(file.name), song);
+            await loadSongToDeck(song, localTrackName(file.name), deckId, rawBuffer);
           }
         } catch (err) {
           console.error(`[DJPlaylistModal] Failed to load track:`, err);
@@ -2349,7 +2352,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             } catch { /* ok */ }
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: file.name.replace(/\.[^.]+$/, ''),
               format: fileExt,
               bpm: 0,
@@ -2363,7 +2366,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             const duration = estimateSongDuration(song);
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: song.name || file.name,
               format: fileExt,
               bpm: bpmResult.bpm,
