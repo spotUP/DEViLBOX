@@ -136,8 +136,11 @@ async function startPlayer() {
 it('goes to a clicked position while their worker renders, and the sound goes on', async () => {
   const { engine, play, adapter, listen } = await startPlayer();
   /** The best place of these levels in the straight run: seconds, and how alike the loudness is there. */
-  const straight = (await listen(68)).levels;
-  const findIn = (heard: number[]) => {
+  // Loudness over one frame of the player (20 ms, 8 blocks): block by block it hangs on where in a frame the seek landed.
+  const perFrame = (v: number[]) => v.slice(7).map((_, i) => v.slice(i, i + 8).reduce((sum, x) => sum + x, 0) / 8);
+  const straight = perFrame((await listen(68)).levels);
+  const findIn = (levels: number[]) => {
+    const heard = perFrame(levels);
     const mean = (v: number[]) => v.reduce((sum, x) => sum + x, 0) / v.length;
     let best = { at: 0, alike: -1 };
     for (let at = 0; at + heard.length <= straight.length; at++) {
@@ -165,7 +168,7 @@ it('goes to a clicked position while their worker renders, and the sound goes on
     expect(heard.peak).toBeGreaterThan(0.03);
     expect(heard.sounding).toBeGreaterThan(0.8);
     const place = findIn(heard.levels);
-    expect.soft(place.alike).toBeGreaterThan(0.85);
+    expect.soft(place.alike).toBeGreaterThan(0.96); // measured 0.98 to 1 at the right place, 0.94 at most anywhere else
     expect.soft(Math.abs(place.at - target)).toBeLessThan(1.5);
   }
   engine.dispose();
