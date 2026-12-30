@@ -104,7 +104,7 @@ set(ODIN2_ALL_SOURCES
 
 set(ODIN2_INCLUDE_DIRS
     "${ODIN2_UI_DIR}/stubs"
-    "${ODIN2_ROOT}/JuceLibraryCode"
+    "${ODIN2_UI_DIR}/stubs/JuceLibraryCode"   # JuceHeader.h; the sources ask for "../JuceLibraryCode/JuceHeader.h"
     "${ODIN2_SRC}"
     "${ODIN2_SRC}/gui"
     "${ODIN2_SRC}/audio"

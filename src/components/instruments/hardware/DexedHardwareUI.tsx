@@ -14,6 +14,7 @@
 
 import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { heldCanvasCoords } from './heldCanvasCoords';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import type { DX7Synth } from '../../../engine/dx7/DX7Synth';
 import { mergeVced, vcedDelta, type VcedRecord } from '../../../engine/dx7/dx7VcedEdit';
@@ -129,18 +130,9 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
   const fbWidthRef = useRef(866);
   const fbHeightRef = useRef(674);
 
-  const canvasCoords = useCallback(
-    (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return [
-        Math.floor((e.clientX - rect.left) * scaleX),
-        Math.floor((e.clientY - rect.top) * scaleY),
-      ];
-    },
-    []
-  );
+  // The place of the canvas is kept from press to release: see heldCanvasCoords.ts.
+  const [pointer] = useState(heldCanvasCoords);
+  const canvasCoords = pointer.coords;
 
   const getModifiers = useCallback((e: MouseEvent | React.MouseEvent): number => {
     let mods = 0;
@@ -243,13 +235,15 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         // Mouse event handlers
         const onPointerDown = (e: PointerEvent) => {
           e.preventDefault();
-          canvas.focus();
+          canvas.focus({ preventScroll: true }); // a press must not scroll the editor away from under the finger
+          pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._dexed_ui_on_mouse_down(cx, cy, getModifiers(e));
         };
 
         const onPointerUp = (e: PointerEvent) => {
           const [cx, cy] = canvasCoords(canvas, e);
+          pointer.letGo();
           m._dexed_ui_on_mouse_up(cx, cy, getModifiers(e));
         };
 
@@ -360,7 +354,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId]);
+  }, [pointer, canvasCoords, getModifiers, instrumentId]);
 
   if (error) {
     return (

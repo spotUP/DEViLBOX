@@ -157,6 +157,14 @@ static void odin2_ui_init_common(float scale)
         g_editor->setVisible(true);
         juce_wasm_dispatch_messages();
 
+        // The editor adds its tooltip window as a visible child at 900,100 (100x100) and leaves
+        // hiding it to JUCE's hover timer, which this port has none of: a dark square with a light
+        // frame stayed over Osc 3. Hide it once; a tooltip still shows it again when it has a text.
+        for (auto* child : g_editor->getChildren())
+            if (auto* tip = dynamic_cast<juce::TooltipWindow*>(child))
+                tip->hideTip();
+        juce_wasm_dispatch_messages();
+
         g_fbWidth  = (int)(nativeW * g_scale);
         g_fbHeight = (int)(nativeH * g_scale);
     }

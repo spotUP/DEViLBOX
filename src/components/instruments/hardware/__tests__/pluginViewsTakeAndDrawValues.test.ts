@@ -221,6 +221,32 @@ describe('Odin2', () => {
     expect(reported).toContainEqual(['osc', 'osc1_analog_wave', expect.any(Number)]);
   }, 120000);
 
+  it('shows no empty tooltip window over oscillator 3', async () => {
+    // The editor adds its tooltip window as a visible child at 900,100 (100 x 100) and leaves hiding it to
+    // JUCE's hover timer, which the port does not have: a dark square in a light frame lay over "Osc 3".
+    const m = await load('odin2/Odin2UI', 'createOdin2UIModule');
+    m._odin2_ui_init();
+    const width = m._odin2_ui_get_width();
+    expect(width).toBeGreaterThanOrEqual(1000);
+    expect(m._odin2_ui_get_height()).toBeGreaterThanOrEqual(200);
+    const shown = picture(m, 'odin2');
+    const grey = (x: number, y: number) => {
+      const at = (y * width + x) * 4;
+      return shown[at] === shown[at + 1] && shown[at + 1] === shown[at + 2] ? shown[at] : -1;
+    };
+    // The frame was one light line (211) around a flat dark field (35).
+    let frame = 0;
+    let field = 0;
+    for (let y = 101; y < 199; y++) {
+      if (grey(900, y) > 180) frame++;
+      if (grey(999, y) > 180) frame++;
+      if (grey(950, y) === grey(950, 101)) field++;
+    }
+    expect(frame).toBeLessThan(20);
+    expect(field).toBeLessThan(98);
+    m._odin2_ui_shutdown();
+  }, 120000);
+
   // In a process of its own: the old build never came back from the click.
   it('opens the menu of a filter arrow without stopping the page, and puts in the filter that is picked', () => {
     const script = `

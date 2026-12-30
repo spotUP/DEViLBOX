@@ -10,6 +10,7 @@
 
 import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { heldCanvasCoords } from './heldCanvasCoords';
 import { saveAs } from 'file-saver';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
@@ -88,18 +89,9 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
     }
   }, [instrumentId]);
 
-  const canvasCoords = useCallback(
-    (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return [
-        Math.floor((e.clientX - rect.left) * scaleX),
-        Math.floor((e.clientY - rect.top) * scaleY),
-      ];
-    },
-    []
-  );
+  // The place of the canvas is kept from press to release: see heldCanvasCoords.ts.
+  const [pointer] = useState(heldCanvasCoords);
+  const canvasCoords = pointer.coords;
 
   const getModifiers = useCallback((e: MouseEvent | React.MouseEvent): number => {
     let mods = 0;
@@ -199,12 +191,14 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
 
         const onPointerDown = (e: PointerEvent) => {
           e.preventDefault();
-          canvas.focus();
+          canvas.focus({ preventScroll: true }); // a press must not scroll the editor away from under the finger
+          pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._helm_ui_on_mouse_down(cx, cy, getModifiers(e));
         };
         const onPointerUp = (e: PointerEvent) => {
           const [cx, cy] = canvasCoords(canvas, e);
+          pointer.letGo();
           m._helm_ui_on_mouse_up(cx, cy, getModifiers(e));
         };
         const onPointerMove = (e: PointerEvent) => {
@@ -310,7 +304,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId, applyHelmPreset, storeValues]);
+  }, [pointer, canvasCoords, getModifiers, instrumentId, applyHelmPreset, storeValues]);
 
   if (error) {
     return (

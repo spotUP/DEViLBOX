@@ -61,6 +61,7 @@ import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
 import { BottomSheet } from '@components/ui/BottomSheet';
+import { useAfterPointerRelease } from '@hooks/useAfterPointerRelease';
 import { PhoneEditorTabsContext, PHONE_MODULATORS_TAB, PHONE_SCOPE_TAB, SidewaysEditorContext } from '../mobile/phoneEditorTabs';
 
 /**
@@ -147,12 +148,13 @@ export const EditorWithMacros: React.FC<{ instrument: InstrumentConfig; children
       setHeaderDraws(headers.current > 0);
     };
   }, []);
+  const macrosShown = useAfterPointerRelease(hasMacros(instrument));
   // The headers inside have signed on by now: their effects run before this one, and both before the first paint.
   useLayoutEffect(() => setHeaderDraws(headers.current > 0), []);
   return (
     <HeaderDrawsMacros.Provider value={signOn}>
       <AssignableKnobs instrumentId={instrument.id}>
-        {!headerDraws && hasMacros(instrument) && <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} />}
+        {!headerDraws && macrosShown && <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} />}
         {children}
       </AssignableKnobs>
     </HeaderDrawsMacros.Provider>
@@ -168,6 +170,8 @@ export interface EditorHeaderProps {
   onVizModeChange: (mode: VizMode) => void;
   /** Hide visualization section (for sample-based if needed) */
   hideVisualization?: boolean;
+  /** On a phone the scope is a tab even when `hideVisualization` keeps its row off the desktop (a drawn editor). */
+  scopeTabOnPhone?: boolean;
   /** Show help button and expandable help panel */
   showHelpButton?: boolean;
   /** External help panel state */
@@ -347,6 +351,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   vizMode,
   onVizModeChange,
   hideVisualization = false,
+  scopeTabOnPhone = false,
   showHelpButton = true,
   showHelp: showHelpProp = false,
   onHelpToggle: onHelpToggleProp,
@@ -387,13 +392,15 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   // Held sideways the preset button and Options stand in the editor's one top row.
   const presetSlot = useContext(SidewaysEditorContext)?.presetSlot;
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const macrosPanel = hasMacros(instrument) && (
+  // Not under a held pointer: the first value a knob stores can be what gives the instrument its first target.
+  const macrosShown = useAfterPointerRelease(hasMacros(instrument));
+  const macrosPanel = macrosShown && (
     <ResizableModulationPanel key={instrument.id} instrumentId={instrument.id} phone={phone} />
   );
   const phonePanels = phone && (
     <>
       <div data-phone-tab={PHONE_MODULATORS_TAB} hidden>{macrosPanel}</div>
-      {!hideVisualization && (
+      {(!hideVisualization || scopeTabOnPhone) && (
         <div data-phone-tab={PHONE_SCOPE_TAB} hidden>
           {/* Drawn only while its tab is on screen: a hidden scope would still cost frames */}
           {phoneTabs.tab === PHONE_SCOPE_TAB
