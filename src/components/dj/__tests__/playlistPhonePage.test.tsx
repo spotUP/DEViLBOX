@@ -6,7 +6,10 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DJPlaylistModal } from '../DJPlaylistModal';
+import { DJModlandBrowser } from '../DJModlandBrowser';
 import { DJPlaylistPhonePage, PhoneMenuSheet, type DJPlaylistPhonePageProps } from '../DJPlaylistPhonePage';
 import { useDJPlaylistStore, type PlaylistTrack } from '@/stores/useDJPlaylistStore';
 
@@ -143,6 +146,32 @@ describe('Playlist Manager as a phone page: the dialog\'s functions', () => {
     render(<DJPlaylistModal isOpen page onClose={() => {}} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Online search' }));
     expect(document.querySelector('[data-playlist-online]')).toBeTruthy();
+  });
+});
+
+describe('Playlist phone page: its place and its words', () => {
+  const read = (name: string) => readFileSync(join(process.cwd(), 'src/components/dj', name), 'utf-8');
+
+  it('starts at the measured lower edge of the DJ bar, not at a fixed number', () => {
+    // With top: 53 under a 49 px bar a strip of the deck showed between the bar and the page.
+    const view = read('DJView.tsx');
+    const frame = view.slice(view.indexOf('const PlaylistPageFrame'), view.indexOf('export const DJView'));
+    expect(frame).toContain("querySelector<HTMLElement>('[data-upright-dj-bar]')");
+    expect(frame).toContain('bar.offsetTop + bar.offsetHeight');
+    expect(frame).not.toMatch(/top: (upright \? )?\d/);
+    expect(view).toMatch(/<PlaylistPageFrame>\s*<DJPlaylistModal isOpen page/);
+  });
+
+  it('the Online search heading is plain and "Separate all stems" carries no sign', () => {
+    render(<DJModlandBrowser variant="fullHeight" />);
+    const heading = document.querySelector('[data-online-heading]') as HTMLElement;
+    expect(heading.textContent?.trim()).toBe('Online');
+    expect(heading.className).not.toMatch(/uppercase|tracking-|font-bold|font-mono/);
+    cleanup();
+    const modal = read('DJPlaylistModal.tsx');
+    const item = modal.slice(modal.indexOf("id: 'separate-stems'"), modal.indexOf("id: 'separate-stems'") + 200);
+    expect(item).toContain("label: 'Separate all stems'");
+    expect(item).not.toContain('\u2702');
   });
 });
 

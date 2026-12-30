@@ -653,7 +653,7 @@ export const DJModlandBrowser: React.FC<DJModlandBrowserProps> = ({ onClose, var
       <div className="flex-shrink-0 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Globe size={14} className="text-text-secondary" />
-          <h3 className="text-text-primary text-sm font-mono font-bold tracking-wider uppercase">
+          <h3 data-online-heading="" className="text-text-primary text-[11px] font-medium">
             Online
           </h3>
           {status && status.status === 'ready' && (

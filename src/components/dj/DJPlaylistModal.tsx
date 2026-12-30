@@ -2986,7 +2986,6 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
     maintenanceItems.push({
       id: 'separate-stems',
       label: 'Separate all stems',
-      icon: <span className="text-[12px]">✂</span>,
       onClick: handleSeparateAllStems,
       disabled: !!stemSepProgress,
     });

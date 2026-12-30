@@ -7,7 +7,7 @@
 
 import { usePanelMoved } from '@stores/useDockLayoutStore';
 import { DockSlot } from '@components/layout/dock/DockHost';
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import { useDJStore } from '@/stores/useDJStore';
 import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
@@ -94,6 +94,26 @@ const REGION_TABS: ReadonlyArray<TabStripTab<DJRegionTab>> = [
 
 /** A phone: no More button of the calm layout in the bar, and nothing of the bar held back. */
 const PHONE_MORE = { button: null, wrap: (children: React.ReactNode) => children };
+
+/**
+ * The phone's playlist page: from the lower edge of the DJ bar down. The edge is measured, not a number: the bar
+ * is 49 px on a plain screen and higher under a notch, and with a fixed 53 a strip of the deck showed between.
+ * Held sideways there is no such bar and the page takes the whole view; its own X closes it.
+ */
+const PlaylistPageFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const bar = ref.current?.parentElement?.querySelector<HTMLElement>('[data-upright-dj-bar]');
+      setTop(bar ? bar.offsetTop + bar.offsetHeight : 0);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  return <div ref={ref} data-playlist-page-frame="" className="absolute inset-x-0 bottom-0 z-[99990]" style={{ top }}>{children}</div>;
+};
 
 export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads }) => {
   const djViewRef = useRef<HTMLDivElement>(null);
@@ -631,9 +651,9 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
         // On a phone the manager is a page of the DJ view, under its bar, like the crate: the bar and the
         // bottom navigation stay, and a second tap on Playlist closes it.
         showPlaylistModal && (
-          <div data-playlist-page-frame="" className="absolute inset-x-0 bottom-0 z-[99990]" style={{ top: upright ? 53 : topBarRef.current?.offsetHeight ?? 48 }}>
+          <PlaylistPageFrame>
             <DJPlaylistModal isOpen page onClose={() => setShowPlaylistModal(false)} />
-          </div>
+          </PlaylistPageFrame>
         )
       ) : (
         <DJPlaylistModal isOpen={showPlaylistModal} onClose={() => setShowPlaylistModal(false)} />
