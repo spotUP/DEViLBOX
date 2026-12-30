@@ -417,7 +417,7 @@ const OpenBar: React.FC = () => {
   const hint = `Hold ${padKey} and move the pointer. Escape ends it, Hold included. Limiter after slot 4.`;
 
   return (
-    <div data-testid="pad-bar" className="shrink-0 max-h-[60%] overflow-y-auto p-1.5 flex flex-col gap-1.5 bg-dark-bgSecondary border-t border-dark-border font-sans">
+    <div data-testid="pad-bar" className="phone-touch shrink-0 max-h-[60%] overflow-y-auto p-1.5 flex flex-col gap-1.5 bg-dark-bgSecondary border-t border-dark-border font-sans">
       <div className="flex flex-wrap items-center gap-1.5">
         <CustomSelect prefix="Target" value={target} onChange={setTarget} options={targets} title="What the pad acts on" className={select} />
         <CustomSelect prefix="Set" value={setName} onChange={(name) => { setSetName(name); loadSet(name); }} options={sets.map((s) => ({ value: s.name, label: s.name }))} placeholder="Choose" title="Saved sets of four" className={select} />

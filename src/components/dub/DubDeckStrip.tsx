@@ -1832,7 +1832,7 @@ export const DubDeckStrip: React.FC = () => {
       contentClassName={
 deckHidden
           ? 'hidden'
-          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] gap-1 px-2 py-1 ' + BOTTOM_PANEL_MAX_HEIGHT
+          : 'phone-touch flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] gap-1 px-2 py-1 [html[data-phone]_&]:!max-h-[max(10rem,calc(100cqh-9rem))] ' + BOTTOM_PANEL_MAX_HEIGHT
       }
     >
       {/* Move, pop out and hide sit in the deck's own bar, in the title's row: a group
