@@ -12,7 +12,7 @@ export const ExtraRoms: React.FC<{ roms?: LemusRoms; stored: readonly boolean[];
   return (
     <Button
       size="sm" data-lemus-rom="extras" title={`Not loaded yet: ${absent.map((f) => `${f.what} (${f.file})`).join(', ')}.`}
-      onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType); }}
+      onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType, 'asked'); }}
     >
       {roms.extras.label}
     </Button>
