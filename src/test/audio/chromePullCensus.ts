@@ -77,7 +77,7 @@ export function installChromePullCensus(): void {
     const make = ctxProto[name];
     ctxProto[name] = function (this: BaseAudioContext, ...args: unknown[]) {
       const node = make.apply(this, args);
-      if (node instanceof AudioNode) { nodes.add(node); madeBy.set(node, `${name.slice(6)} ${maker()}`); }
+      if (node instanceof AudioNode) { nodes.add(node); seen(node, name.slice(6)); }
       return node;
     };
   }
@@ -88,7 +88,7 @@ export function installChromePullCensus(): void {
       super(ctx, name, options);
       nodes.add(this);
       workletName.set(this, name);
-      madeBy.set(this, `Worklet:${name} ${maker()}`);
+      seen(this, `Worklet:${name}`);
     }
   }
   g.AudioWorkletNode = Seen;
@@ -97,10 +97,41 @@ export function installChromePullCensus(): void {
 
 const workletName = new WeakMap<object, string>();
 const madeBy = new WeakMap<object, string>();
+const ownedBy = new WeakMap<object, string>();
+
+/**
+ * What a node belongs to, from the call stack that made it. The first rule that matches wins, so an effect inside an
+ * instrument's chain counts for the chain and not for the effect factory.
+ */
+const OWNERS: ReadonlyArray<[RegExp, string]> = [
+  [/DeckKeyLock/, 'pitch shifter (DJ pitch)'],
+  [/ChannelFilterManager/, 'automation filter'],
+  [/ChannelEffectsManager/, 'mixer insert'],
+  [/SendBusManager/, 'send bus'],
+  [/MixerGroupBuses/, 'group bus'],
+  [/ChannelRoutedEffects|\/dub\//, 'dub bus'],
+  [/MasterEffectsChain|masterFxGraph/, 'master effects'],
+  [/at (Module\.)?(getChannelOutput|getChannelSynthLane|applyStripPan)\b/, 'channel strip'],
+  [/at (Module\.)?createVoice\b/, 'note voice'],
+  [/InstrumentEffectsChain/, 'instrument effect chain'],
+  [/InstrumentFactory|SynthFactory|Synth\.ts|createIO808|sleepingGraph|workletKeepalive|triggerNote|getInstrument\b/, 'instrument'],
+  [/ToneEngine/, 'engine and master'],
+];
+
+function seen(node: AudioNode, kind: string): void {
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 60;
+  const stack = new Error().stack ?? '';
+  Error.stackTraceLimit = limit;
+  madeBy.set(node, `${kind} ${maker(stack)}`);
+  // Test files are callers, never owners.
+  const own = stack.split('\n').filter((line) => !/\/test\/|__tests__|node_modules/.test(line)).join('\n');
+  ownedBy.set(node, OWNERS.find(([rule]) => rule.test(own))?.[1] ?? 'other');
+}
 
 /** The first project source file on the stack that is not a test helper. */
-function maker(): string {
-  const lines = (new Error().stack ?? '').split('\n');
+function maker(stack: string): string {
+  const lines = stack.split('\n');
   for (const line of lines) {
     const m = /\/src\/([^:?)]+)/.exec(line);
     if (m && !m[1].startsWith('test/') && !m[1].endsWith('workletProfiler.ts')) return m[1];
@@ -124,6 +155,8 @@ export interface PullCount {
   sinks: Array<{ sink: string; keepsRunning: number }>;
   /** The rendered nodes by kind and the source file that made them, largest first. */
   byMaker: Array<[string, number]>;
+  /** The rendered nodes by what they belong to and by kind, largest owner first. */
+  byOwner: Array<[owner: string, nodes: number, kinds: Record<string, number>]>;
 }
 
 /**
@@ -165,5 +198,15 @@ export function countChromePull(ctx: BaseAudioContext, ended: (node: AudioNode) 
   const tally = new Map<string, number>();
   for (const n of all) { const k = madeBy.get(n) ?? (n as AudioNode).constructor.name; tally.set(k, (tally.get(k) ?? 0) + 1); }
   const byMaker = [...tally.entries()].sort((a, b) => b[1] - a[1]);
-  return { byDestination: dest.size, bySinksOnly: all.size - dest.size, total: all.size, sinks, byMaker };
+  const owners = new Map<string, Record<string, number>>();
+  for (const n of all) {
+    const owner = ownedBy.get(n) ?? 'other';
+    const kinds = owners.get(owner) ?? {};
+    owners.set(owner, kinds);
+    const kind = (madeBy.get(n) ?? (n as AudioNode).constructor.name).split(' ')[0].replace(/^Worklet:.*/, 'Worklet');
+    kinds[kind] = (kinds[kind] ?? 0) + 1;
+  }
+  const byOwner = [...owners].map(([owner, kinds]): PullCount['byOwner'][number] => [owner, Object.values(kinds).reduce((a, b) => a + b, 0), kinds])
+    .sort((a, b) => b[1] - a[1]);
+  return { byDestination: dest.size, bySinksOnly: all.size - dest.size, total: all.size, sinks, byMaker, byOwner };
 }

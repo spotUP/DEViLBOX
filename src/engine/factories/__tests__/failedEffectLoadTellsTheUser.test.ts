@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
+import { loadsHaveEnded } from '@/test/audio/loadsHaveEnded';
 import type { EffectConfig } from '@typedefs/instrument';
 
 /** How many of the next worklet loads fail; Infinity also fails every fetch. */
@@ -16,10 +17,16 @@ let factory: typeof import('../EffectFactory');
 let notices: () => string[];
 let clearNotices: () => void;
 
+/** Loads that are still on their way to failing. */
+let falling = 0;
 const fail = async (what: string): Promise<never> => {
+  falling++;
   await realDelay(2);
+  falling--;
   throw new Error(`${what} did not load (test)`);
 };
+/** Every load has failed and whoever heard of it has spoken. */
+const allFailed = () => loadsHaveEnded(() => (falling ? `falling ${attempts} ${performance.now()}` : `${attempts} ${notices().length}`));
 
 function configOf(type: string): EffectConfig {
   return {
@@ -100,12 +107,14 @@ describe('an effect whose engine did not load tells the user', () => {
       attempts = 0;
       if (!wam) { // a WAM plugin has finished loading before the host gets it
         await factory.createEffect(configOf(type)).then((node) => (node as { dispose(): void }).dispose(), () => {});
-        await realDelay(25);
+        await allFailed();
         if (notices().length) wrong.push(`${type}: a notice although it was removed`);
       }
       for (let i = 0; i < 2; i++) await factory.createEffectChain([configOf(type)]).catch(() => {});
-      await realDelay(25);
+      await allFailed();
       const loads = wam || (attempts > 0 && !sameSound.has(type));
+      if (loads) await vi.waitFor(() => expect(notices().length).toBeGreaterThan(0), { timeout: 5000 }).catch(() => {});
+      await allFailed(); // one too many would come now
       if (loads) covered++;
       const own = notices().filter((m) => m.startsWith(`${descriptor?.name} did not load`));
       if (own.length !== (loads ? 1 : 0) || notices().length !== own.length) {
@@ -114,7 +123,7 @@ describe('an effect whose engine did not load tells the user', () => {
     }
     expect(wrong).toEqual([]);
     expect(covered).toBeGreaterThan(90);
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('a failed load is tried again', () => {

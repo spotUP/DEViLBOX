@@ -8,6 +8,9 @@
  *   0%   = mono
  *   100% = normal stereo (identity)
  *   200% = enhanced stereo width
+ *
+ * A wire carries the signal, and the matrix adds what it changes. At 100 % that is nothing, so it is not rendered. The
+ * wire is never cut: Chrome may render a block between two connect calls, and a rewired path would lose or double it.
  */
 
 import * as Tone from 'tone';
@@ -45,6 +48,8 @@ export class StereoSeparationNode {
   private readonly gainLR: GainNode;
   private readonly gainRL: GainNode;
   private readonly gainRR: GainNode;
+  /** The matrix is connected. */
+  private wired = false;
 
   constructor() {
     const ctx = Tone.getContext().rawContext;
@@ -62,9 +67,7 @@ export class StereoSeparationNode {
     this.gainRL   = ctx.createGain();
     this.gainRR   = ctx.createGain();
 
-    // Wire the graph:
-    // inputTone → splitter → [gain matrix] → merger → outputTone
-    this.inputTone.connect(this.splitter);
+    // Wire the matrix: splitter → [gain matrix] → merger. setSeparation puts it between inputTone and outputTone.
 
     // L channel (splitter output 0) → LL and LR gains
     this.splitter.connect(this.gainLL, 0);
@@ -80,10 +83,8 @@ export class StereoSeparationNode {
     this.gainLR.connect(this.merger, 0, 1);
     this.gainRR.connect(this.merger, 0, 1);
 
-    //merger → outputTone's underlying AudioNode
-    this.merger.connect(this.outputTone.input);
-
     // Default: identity (100% = normal stereo)
+    this.inputTone.connect(this.outputTone);
     this.setSeparation(100);
   }
 
@@ -97,10 +98,21 @@ export class StereoSeparationNode {
    */
   setSeparation(percent: number): void {
     const g = computeStereoGains(percent);
-    this.gainLL.gain.value = g.gainLL;
-    this.gainRR.gain.value = g.gainRR;
+    // Only what the matrix changes: the wire carries the rest, and is never cut.
+    this.gainLL.gain.value = g.gainLL - 1;
+    this.gainRR.gain.value = g.gainRR - 1;
     this.gainLR.gain.value = g.gainLR;
     this.gainRL.gain.value = g.gainRL;
+    const changes = g.gainLR !== 0;
+    if (changes === this.wired) return;
+    this.wired = changes;
+    if (changes) {
+      this.inputTone.connect(this.splitter);
+      this.merger.connect(this.outputTone.input);
+    } else {
+      this.merger.disconnect();
+      this.inputTone.disconnect(this.splitter);
+    }
   }
 
   dispose(): void {

@@ -3,8 +3,9 @@
  * load that failed there reached only the console. And an engine that loaded but did not start (its worklet posts
  * { type: 'error' }) told nobody anywhere. Each case starts from fresh modules: a notice is given once per page load.
  */
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
+import { loadsHaveEnded } from '@/test/audio/loadsHaveEnded';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { PadProgram } from '@/lib/xypad/padPrograms';
 import type { MasterEffectsContext } from '@engine/tone/MasterEffectsChain';
@@ -17,9 +18,19 @@ let failing = 0;
 let brokenWasm = false;
 const seen: string[] = [];
 
+/** Loads that are still on their way to failing. */
+let falling = 0;
 const fail = async (what: string): Promise<never> => {
+  falling++;
   await realDelay(2);
+  falling--;
   throw new Error(`${what} did not load (test)`);
+};
+/** Every load has ended and whoever heard of it has spoken. */
+const allEnded = async (expected = 0) => {
+  // A notice that is due is waited for; the turns after it catch one too many.
+  await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(expected), { timeout: 20000 }).catch(() => {});
+  await loadsHaveEnded(() => (falling ? `falling ${performance.now()}` : seen.length));
 };
 
 beforeAll(() => {
@@ -60,6 +71,9 @@ beforeEach(async () => {
     for (const n of state.notifications) if (!known.has(n.id)) { known.add(n.id); seen.push(n.message); }
   });
 }, 120_000);
+
+// A context that never rendered keeps its worklet threads running; after forty tests they filled every core.
+afterEach(async () => { await context.startRendering().catch(() => {}); });
 
 type Host = {
   build: () => Promise<() => void>;
@@ -128,36 +142,39 @@ describe.each(Object.entries(HOSTS))('%s', (_label, host) => {
     failing = Infinity;
     await host.build();
     await host.build();
-    await realDelay(100);
-    expect([...seen].sort()).toEqual([...host.parts, ...(host.outgoing ? [host.outgoing] : [])].map(notLoaded).sort());
-  }, 60_000);
+    const due = [...host.parts, ...(host.outgoing ? [host.outgoing] : [])].map(notLoaded).sort();
+    await allEnded(due.length);
+    expect([...seen].sort()).toEqual(due);
+  }, 180_000);
 
   it('a good load, also on the second try: no notice', async () => {
     failing = 1;
     await host.build();
-    await audioLoadsSettled();
+    await audioLoadsSettled(300, 60000);
+    await allEnded(host.notInNode ? host.parts.length : 0);
     expect(failing).toBe(0);
     expect(seen).toEqual(host.notInNode ? host.parts.map(notStarted) : []);
-  }, 60_000);
+  }, 180_000);
 
   it('removed while it loaded: no notice', async () => {
     failing = Infinity;
     (await host.build())();
-    await realDelay(100);
+    await allEnded(host.outgoing ? 1 : 0);
     // The outgoing plate is disposed at the end of its fade, not with the bus.
     expect(seen).toEqual(host.outgoing ? [notLoaded(host.outgoing)] : []);
-  }, 60_000);
+  }, 180_000);
 
   it('its engine arrives broken: one notice per part', async () => {
     brokenWasm = true;
     await host.build();
-    await audioLoadsSettled();
+    await audioLoadsSettled(300, 60000);
     await context.startRendering();
-    await realDelay(100);
+    const due = host.parts.filter((part) => !host.noWasm?.includes(part)).map(notStarted).sort();
+    await allEnded(due.length);
     // Whether the outgoing plate still tells depends on how far its fade is.
-    const told = seen.filter((m) => !host.outgoing || m !== notStarted(host.outgoing));
-    expect(told.sort()).toEqual(host.parts.filter((part) => !host.noWasm?.includes(part)).map(notStarted).sort());
-  }, 60_000);
+    const told = () => seen.filter((m) => !host.outgoing || m !== notStarted(host.outgoing)).sort();
+    await vi.waitFor(() => expect(told()).toEqual(due), { timeout: 20000 });
+  }, 180_000);
 });
 
 describe('a worklet that throws while it runs', () => {
@@ -190,6 +207,8 @@ describe('an effect the user added', () => {
     const told: string[] = [];
     const silent: string[] = [];
     const wrong: string[] = [];
+    /** Their DSP is JavaScript, or (PitchFormant) its engine lies inside its JavaScript file: a broken .wasm file cannot stop them. */
+    const javascriptOnly = ['AutoTune', 'PitchFormant', 'ReRebirthCompressor', 'ReRebirthDelay', 'ReRebirthDistortion', 'ReRebirthPatternFilter', 'TapeDelay', 'Tumult'];
     const buzz = new Set<string>(BUZZ_EFFECT_IDS);
     for (const type of EffectRegistry.getAllIds().filter((id) => !buzz.has(id))) {
       const descriptor = await EffectRegistry.ensure(type);
@@ -197,16 +216,16 @@ describe('an effect the user added', () => {
       seen.length = 0;
       const config = { id: `fx-${type}`, category: 'wasm', type, enabled: true, wet: 100, parameters: { ...descriptor.getDefaultParameters() } } as EffectConfig;
       for (let i = 0; i < 2; i++) await createEffectChain([config]).catch(() => {});
-      await audioLoadsSettled(60);
+      await audioLoadsSettled(60, 60000);
+      await allEnded(javascriptOnly.includes(type) ? 0 : 1);
       if (seen.length === 0) silent.push(type);
       else if (seen.length === 1 && seen[0] === notStarted(descriptor.name)) told.push(type);
       else wrong.push(`${type}: ${JSON.stringify(seen)}`);
     }
     expect(wrong).toEqual([]);
-    // Their DSP is JavaScript.
-    expect(silent.sort()).toEqual(['AutoTune', 'ReRebirthCompressor', 'ReRebirthDelay', 'ReRebirthDistortion', 'ReRebirthPatternFilter', 'TapeDelay', 'Tumult']);
+    expect(silent.sort()).toEqual(javascriptOnly);
     expect(told.length).toBeGreaterThan(80);
-  }, 120_000);
+  }, 400_000);
 });
 
 describe('the hosts that use createEffect pass on an effect that could not be made', () => {
@@ -227,7 +246,7 @@ describe('the hosts that use createEffect pass on an effect that could not be ma
       _notifyNoiseEffectsPlaying: () => {}, applyEffectParametersDiff: () => {}, updateBpmSyncedEffects: async () => {},
     } as MasterEffectsContext, [config]);
     expect(seen).toEqual([message]);
-  }, 60_000);
+  }, 180_000);
 
   it('channel', async () => {
     const { getChannelEffectsManager } = await import('@engine/ChannelEffectsManager');
