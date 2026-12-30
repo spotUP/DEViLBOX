@@ -77,7 +77,7 @@ export const HEX_ALLOWLIST: { file: string; line: RegExp; why: string }[] = [
     why: 'a QR code must be black on white to scan, whatever the theme',
   },
   {
-    file: 'src/components/dj/DeckCuePoints.tsx',
+    file: 'src/components/dj/useHotCues.ts',
     line: /^\s*'#[0-9A-F]{6}',\s*\/\/ \d: /,
     why: 'hot-cue palette: eight cue slots told apart by colour, as on every DJ controller',
   },
