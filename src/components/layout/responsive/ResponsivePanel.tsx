@@ -71,6 +71,38 @@ const InHomeSlot: React.FC<{ host: DockHostApi; slot: string; children: React.Re
   return home ? createPortal(children, home) : null;
 };
 
+/** Where the panel at the right may stand: under the row of tools, and over the buttons that take its place in play. */
+function measurePhoneSidePanelEdges(): { top: number; bottom: number } {
+  const bar = document.querySelector('[data-sideways-bar]');
+  const play = document.querySelector('[data-sideways-play]');
+  const top = bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+  // 8 px of air over Mute, Knobs, Keys and Stop, which sit at the bottom right while the song plays.
+  const bottom = play ? Math.max(0, Math.round(window.innerHeight - play.getBoundingClientRect().top) + 8) : 0;
+  return { top, bottom };
+}
+
+/**
+ * The panel's edges follow the row of tools. The row folds away when the song starts, and four buttons come up at
+ * the bottom right instead: the panel then reaches the top and ends over those buttons, so Stop stays in reach.
+ * Measured once at opening, it kept an empty band on top and lay over Stop.
+ */
+function usePhoneSidePanelEdges(): { top: number; bottom: number } {
+  const [edges, setEdges] = useState(measurePhoneSidePanelEdges);
+  useEffect(() => {
+    const measure = () => setEdges((old) => {
+      const now = measurePhoneSidePanelEdges();
+      return now.top === old.top && now.bottom === old.bottom ? old : now;
+    });
+    // The row and the buttons come and go as elements; their size follows the screen.
+    const seen = new MutationObserver(measure);
+    seen.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', measure);
+    measure();
+    return () => { seen.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
+  return edges;
+}
+
 /**
  * A sheet's content as a panel at the right of a phone held sideways. It starts under the row of tools, so the
  * button that opened it stays in reach and closes it again; it has no backdrop, so the pattern beside it scrolls,
@@ -78,16 +110,13 @@ const InHomeSlot: React.FC<{ host: DockHostApi; slot: string; children: React.Re
  * `.phone-side-panel` in index.css).
  */
 const PhoneSidePanel: React.FC<{ id: string; title: string; onClose: () => void; children: React.ReactNode }> = ({ id, title, onClose, children }) => {
-  const [top] = useState(() => {
-    const bar = document.querySelector('[data-sideways-bar]');
-    return bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
-  });
+  const edges = usePhoneSidePanelEdges();
   return createPortal(
     <aside
       data-phone-side-panel={id}
       aria-label={title}
-      className="phone-side-panel fixed bottom-0 right-0 z-[99990] flex flex-col border-l border-t border-dark-borderLight bg-dark-bgSecondary shadow-xl"
-      style={{ top }}
+      className="phone-side-panel fixed right-0 z-[99990] flex flex-col border-l border-t border-dark-borderLight bg-dark-bgSecondary shadow-xl"
+      style={edges}
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-dark-border pl-3">
         <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary">{title}</h2>

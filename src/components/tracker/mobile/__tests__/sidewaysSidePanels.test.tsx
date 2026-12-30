@@ -6,7 +6,8 @@
  * Before: a half-height bottom sheet over the pattern, holding the small desktop bar (Order: a 55 px column).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -31,7 +32,8 @@ import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { PatternOrderSidebar } from '@components/arrangement/PatternOrderSidebar';
 import { PatternBottomBar } from '../../PatternBottomBar';
 import { EditorControlsBar } from '../../EditorControlsBar';
-import { PanelsGrid } from '../SidewaysTrackerBar';
+import { PanelsGrid, SidewaysPlayButtons, SidewaysTrackerBar } from '../SidewaysTrackerBar';
+import { useTransportStore } from '@stores';
 
 const panel = (id = 'pattern-options') => document.querySelector<HTMLElement>(`[data-phone-side-panel="${id}"]`);
 const show = (side = true) => render(
@@ -54,7 +56,7 @@ describe('the panel at the right of a phone held sideways', () => {
     expect(within(aside).getByText('inside')).toBeTruthy();
     expect(aside.className).toMatch(/\bfixed\b/);
     expect(aside.className).toMatch(/\bright-0\b/);
-    expect(aside.className).toMatch(/\bbottom-0\b/);
+    expect(aside.style.bottom).toBe('0px');
     expect(aside.classList.contains('phone-side-panel')).toBe(true);
     const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf-8');
     const rule = css.slice(css.indexOf('\n.phone-side-panel {'), css.indexOf('}', css.indexOf('\n.phone-side-panel {')));
@@ -80,6 +82,38 @@ describe('the panel at the right of a phone held sideways', () => {
     show();
     expect(panel()!.style.top).toBe('49px');
     bar.remove();
+  });
+
+  it('follows the row of tools when the song starts while it is open: up to the top, and clear of Stop', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const box = this.hasAttribute('data-sideways-bar') ? { top: 0, bottom: 49 } : this.hasAttribute('data-sideways-play') ? { top: 338, bottom: 382 } : { top: 0, bottom: 0 };
+      return { x: 0, y: 0, left: 0, right: 0, width: 0, height: box.bottom - box.top, ...box, toJSON: () => ({}) } as DOMRect;
+    });
+    vi.stubGlobal('innerHeight', 390);
+    useTransportStore.setState({ isPlaying: false });
+    // As in TrackerView: the row of tools while the song stands, the four buttons at the bottom right while it plays.
+    const Tracker: React.FC = () => {
+      const playing = useTransportStore((s) => s.isPlaying);
+      return (
+        <>
+          {playing ? <SidewaysPlayButtons onShowKeys={() => {}} /> : <SidewaysTrackerBar onNoteOff={() => {}} onDelete={() => {}} onCopy={() => {}} onCut={() => {}} onPaste={() => {}} />}
+          <ResponsivePanel id="pattern-options" title="Options" phone="sheet" phoneSideways="side"><p>inside</p></ResponsivePanel>
+        </>
+      );
+    };
+    render(<Tracker />);
+    await waitFor(() => expect(panel()!.style.top).toBe('49px'));
+    expect(panel()!.style.bottom).toBe('0px');
+
+    act(() => useTransportStore.setState({ isPlaying: true }));
+    await waitFor(() => expect(panel()!.style.top).toBe('0px'));
+    // 390 - 338 = 52 px of buttons, and 8 px of air
+    expect(panel()!.style.bottom).toBe('60px');
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+
+    act(() => useTransportStore.setState({ isPlaying: false }));
+    await waitFor(() => expect(panel()!.style.top).toBe('49px'));
+    expect(panel()!.style.bottom).toBe('0px');
   });
 
   it('its close button closes it', () => {
