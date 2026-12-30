@@ -46,6 +46,15 @@ describe('the AI Assistant on a phone', () => {
     expect(fields()).toBeGreaterThanOrEqual(3);
   });
 
+  it('does not name a key of the keyboard a phone does not have', () => {
+    open({ openrouter: 'sk-or-test' });
+    expect(screen.queryByText(/Ctrl\+L/)).toBeNull();
+    cleanup();
+    size.isPhone = false;
+    open({ openrouter: 'sk-or-test' });
+    expect(screen.getByText(/Press Ctrl\+L/)).toBeTruthy();
+  });
+
   it('a desktop has no fold and always shows the fields', () => {
     size.isPhone = false;
     open({ openrouter: 'sk-or-test' });

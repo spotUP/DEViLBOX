@@ -272,7 +272,8 @@ export const AIPanel: React.FC = () => {
           <div className="text-center text-text-muted text-xs mt-8">
             <p>Ask the AI to edit patterns, mix,</p>
             <p>search music archives, and more.</p>
-            <p className="mt-2 text-text-muted/50">Press Ctrl+L to expand or collapse this panel</p>
+            {/* A phone has no Ctrl key. */}
+            {!isPhone && <p className="mt-2 text-text-muted/50">Press Ctrl+L to expand or collapse this panel</p>}
           </div>
         )}
         {messages.map((msg) => (

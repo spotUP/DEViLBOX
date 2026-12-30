@@ -24,6 +24,12 @@ it('every button of the editor is at least 44 px wide for a finger', () => {
 it('the header of the automation panel wraps, so Paste stays on a 390 px screen', () => {
   const panel = readFileSync(join(process.cwd(), 'src/components/automation/AutomationPanel.tsx'), 'utf-8');
   expect(/data-automation-header className="([^"]*)"/.exec(panel)?.[1].split(' ')).toContain('flex-wrap');
+  // The title has a row of its own below 640 px, and the buttons wrap among themselves.
+  expect(/data-automation-title className="([^"]*)"/.exec(panel)?.[1].split(' ')).toEqual(expect.arrayContaining(['basis-full', 'sm:basis-auto', 'flex-wrap']));
+  // The channel buttons stay inside the header and scroll in their own row.
+  expect(/data-automation-channels className="([^"]*)"/.exec(panel)?.[1].split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full']));
+  expect(panel).toMatch(/data-automation-channels[\s\S]{0,200}className="flex gap-1 min-w-0 overflow-x-auto"/);
+  expect(/data-automation-buttons className="([^"]*)"/.exec(panel)?.[1].split(' ')).toContain('flex-wrap');
 });
 
 it('the buttons that add a song lane are 44 px wide for a finger', () => {
