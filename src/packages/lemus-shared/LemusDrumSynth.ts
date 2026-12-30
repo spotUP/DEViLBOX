@@ -3,7 +3,6 @@
  * own sequencer, and, for the machines whose circuits are too slow for the audio thread, hits rendered ahead of time (hits/).
  */
 import { loadROM } from '@engine/mame/MAMEROMStore';
-import { useTransportStore } from '@stores/useTransportStore';
 import { hitKitOf, type HitKit, type KitMember } from './hits/HitKit';
 import type { HitPlan } from './hits/plan';
 import type { EngineFiles } from './hits/renderPool';
@@ -28,6 +27,8 @@ export class LemusDrumSynth extends LemusSynth implements KitMember {
   private kit: HitKit | null = null;
   private ready: Promise<void> = Promise.resolve();
   private unsubscribe?: () => void;
+  /** The song's clock; absent until its store is there */
+  private song?: { bpm: number; isPlaying: boolean };
   private readonly options: DrumOptions;
 
   constructor(machine: LemusMachine, config: Partial<LemusConfig> | undefined, options: DrumOptions) {
@@ -37,10 +38,21 @@ export class LemusDrumSynth extends LemusSynth implements KitMember {
     if (machine.roms) {
       // Nobody waits for it: a song plays what works without the ROM
       void loadROM(machine.roms.store).then((image) => { if (image) this.takeImage(image); }).catch(() => { /* no store, no ROM */ });
-      this.unsubscribe = useTransportStore.subscribe((now, before) => {
-        if (now.isPlaying !== before.isPlaying || now.bpm !== before.bpm) this.sendTransport();
-      });
+      void this.followSong();
     }
+  }
+
+  /** The store is loaded on use: the packages are read at start, and it would bring the whole audio library with them */
+  private async followSong(): Promise<void> {
+    const { useTransportStore } = await import('@stores/useTransportStore');
+    if (!live.has(this)) return;
+    const take = ({ bpm, isPlaying }: { bpm: number; isPlaying: boolean }) => {
+      if (bpm === this.song?.bpm && isPlaying === this.song.isPlaying) return;
+      this.song = { bpm, isPlaying };
+      this.sendTransport();
+    };
+    this.unsubscribe = useTransportStore.subscribe(take);
+    take(useTransportStore.getState());
   }
 
   private get kitId(): string {
@@ -92,8 +104,7 @@ export class LemusDrumSynth extends LemusSynth implements KitMember {
   }
 
   private sendTransport(): void {
-    const { bpm, isPlaying } = useTransportStore.getState();
-    if (this.isInitialized) this._worklet?.port.postMessage({ type: 'transport', bpm, playing: isPlaying });
+    if (this.isInitialized && this.song) this._worklet?.port.postMessage({ type: 'transport', bpm: this.song.bpm, playing: this.song.isPlaying });
   }
 
   /** `accent`: the song's accent flag. Absent, as from a key or a pad: the velocity decides. */
