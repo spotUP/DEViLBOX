@@ -2,7 +2,7 @@
 date: 2026-12-29
 topic: retromulator-retry
 tags: [retromulator, dsp56300, wasm, jit, matrix-1000, plan]
-status: proposed (the JIT needs the owner's decision)
+status: step 1 and 2 measured, not decided (a run with the owner's ROM is missing)
 ---
 
 # Retromulator, second try
@@ -13,6 +13,7 @@ Source: https://github.com/reales/retromulator @ 33dc671301be0eba6e564790c64da0f
 
 - **By interpreter, no DSP56300 machine plays in real time.** Measured: about 25 MIPS sustained in wasm. A Virus B needs 108.
 - **A JIT is the only way, and it is not certain to be enough.** The first step should be a small experiment that can end the project early.
+- **The experiment is done (section 7): not decided.** Translated code reaches 240 to 500 MIPS in a Chromium AudioWorklet on code that repeats, 70 on code that does not. One run with the owner's ROM tells which case the firmware is.
 - **First machine: Virus B.** One DSP, the lowest known need, and the only one with earlier work here.
 
 ## 1. What was measured
@@ -76,7 +77,107 @@ The March attempt wrote its own emitter outside this layer, covered about 43 % o
 | Core | Decision |
 |---|---|
 | Matrix-1000 | Ported: `src/packages/matrix1000`, 151 of 151 controls |
-| Akai S1000, SID, AY and YM2149, Hammond, OB-X, DX7, OPL3, Wurlitzer | Not ported: DEViLBOX has these already |
+| DX7 | Being ported as a second DX7 that needs no ROM, beside the present one: branch `fable/port-retromulator-dx7` |
+| Akai S1000, SID, AY and YM2149, Hammond, OB-X, OPL3, Wurlitzer | Not ported: DEViLBOX has these already |
 | MiniD, Nord Lead 1 and 2 | Not possible: the source is not public |
 
 **Recommendation:** approve step 1 only, and decide on the backend from its numbers. Separately, DEViLBOX's DX7 still asks for a 16 KB firmware ROM. Upstream now has a controller written without it (`source/dx7Lib/clean`); trying that is a much smaller job. It was read here, not run.
+
+## 7. Result of the ceiling test (step 1 and step 2), 2026-12-29
+
+**Verdict: not decided, and what is missing is one run with a ROM.** Translated code runs at 240 to 500 MIPS in a Chromium AudioWorklet when the program repeats stretches of code, as a synthesizer's voice loop does, also for a program of 60,000 instructions. It runs at 70 MIPS when 20,000 different instructions run once each per pass, because the code then does not fit the processor's cache; upstream's own native JIT is as slow there. A Virus B needs 108. Which case real firmware is can only be seen with a ROM (section 7.6). The stop rule of step 1 failed by its letter (68 instead of 110 on the long mix), but it measured the wrong thing; I do not recommend stopping on it. Step 3 (the backend) was not started.
+
+### 7.1 What was built
+
+A generator (scratch, not in the repository) that turns a DSP56300 program into one WebAssembly module: one function per region of basic blocks, registers in locals, the condition codes computed only where a later instruction reads them, the 56-bit accumulators in 64-bit integers, modulo addressing inline, DO loops as wasm loops, and a dispatcher that calls the region of the next address through a table. It covers the instructions of the three test programs only.
+
+Checked: after 18 to 6,114,456 instructions (ten checkpoints per program and layout) every register, the stack and all of X and Y memory equal upstream's interpreter bit for bit. This holds for the loop, the 1,000 and the 20,000 mix, with one function per block and with large functions.
+
+### 7.2 Speed
+
+Node 22 (V8), one core of the 2.1 GHz Xeon, under the shared machine lock, medians of 40 runs of 0.15 s after warm-up, three repeats. MIPS = million DSP instructions per second.
+
+| Program | wasm interpreter | native interpreter | upstream native JIT | translated to wasm, one function per block | translated, functions of up to 2,000 instructions |
+|---|---|---|---|---|---|
+| Mix, 1,000 instructions | 26 | 45 | 372 | 362 (338 to 373) | 480 (479 to 508) |
+| Mix, 20,000 instructions | 15 to 24 | 43 | 68 | 43 (41 to 46) | 68 (68 to 71) |
+| Loop | 29 | 55 | not measured again | 461 (446 to 476) | same program, one block |
+
+Stop rule of step 1: 200 on the short mix is passed. 110 on the long mix is **not** reached (68). Section 7.3 shows that the long mix measures the cache of the test machine and not the translation, so the rule as written does not answer the question it was meant for.
+
+Other numbers:
+
+- **Assuming the addressing mode.** The numbers above assume, per address register, that it is in modulo mode with the modulus it has, as upstream's JIT does (it compiles a block again when the mode changes). Without that assumption the short mix gives 177 to 196 MIPS.
+- **Dispatcher.** With one function per block the short mix changes function 128 times per 1,000 instructions and runs at 362 MIPS; as one function it runs at 480 to 508. That is about 0.6 ns per change of block. With blocks half as long (221 changes per 1,000) 310 MIPS, with blocks a quarter as long (350 per 1,000) 220 MIPS; with blocks twice as long 383.
+- **Compile and install.** The generator needs 1.3 ms per 1,000 DSP instructions (native build). V8 needs 2 to 7 ms per 1,000 for its fast compiler and 30 to 180 ms per 1,000 for the optimising one (wall time; 80 to 150 ms of processor time), more for large functions. A 55,000 word program is 2 to 10 seconds of optimising, once, and belongs in a worker. Instantiating a compiled module takes under 0.4 ms.
+- **Fast compiler only** (what runs before the optimiser has finished): 186 MIPS on the short mix, 225 as one function.
+- **Size.** 130 to 165 bytes of wasm and about 190 bytes of machine code per DSP instruction. Upstream's JIT makes 114 bytes of machine code per instruction.
+
+### 7.3 Why the native JIT is slow on the long program (step 2)
+
+Measured with counters added to upstream's JIT: on the 20,000 mix it compiles 2,674 blocks once and destroys none. Nothing is recompiled; after 0.4 s of compiling the speed is flat. The compiled code is 2.41 MB. The test machine has 2 MB of second-level cache per core, and the mix walks all of its code once per pass.
+
+Speed against program size, same mix:
+
+| Instructions | 500 | 1,000 | 2,000 | 4,000 | 8,000 | 12,000 | 16,000 | 20,000 | 30,000 |
+|---|---|---|---|---|---|---|---|---|---|
+| Native JIT, machine code | 60 KB | 121 KB | 239 KB | 483 KB | 967 KB | 1.45 MB | 1.93 MB | 2.41 MB | 3.62 MB |
+| Native JIT, MIPS | 537 | 372 | 362 | 345 | 330 | 247 | 108 | 68 | 48 |
+| wasm, one function per block, MIPS | 310 | 365 | 341 | 289 | 133 | 60 | 35 | 42 | not measured |
+
+The same 20,000 instructions, run as chunks of 1,000 that each repeat 16 times before the next:
+
+| Looping program | Native JIT | wasm, one function per block | wasm, functions of up to 2,000 instructions |
+|---|---|---|---|
+| 20,000 instructions (2.4 MB native code) | 266 (249 to 269) MIPS | 200 (198 to 215) | 257 (255 to 260) |
+| 60,000 instructions (7.3 MB native code) | 239 (238 to 244) | 182 (181 to 193) | 243 (181 to 252) |
+
+The wasm runs are bit-exact with the interpreter here too (ten checkpoints up to 6.1 million instructions). A program three times the size of the Virus firmware runs at 240 MIPS when each stretch of it repeats before the next.
+
+So the cause is how much different code runs between two visits of the same code, not the size of the program and not recompiling. The earlier 41 MIPS for the native JIT was this effect plus the compile time inside the measured window. wasm reaches the edge earlier (about 0.8 MB of code instead of 1.5 MB) because its code is larger.
+
+Would real firmware hit it? Not established. A synthesizer program runs a voice loop per sample and control code less often, which is the looping case; but the size of the code that runs per sample block is not known without a ROM.
+
+### 7.4 Chromium, inside an AudioWorklet
+
+Chromium 159 from Playwright (headless), page cross-origin isolated. The module is compiled outside the worklet and handed over; the translated code runs inside `process()` of an AudioWorkletProcessor while the context plays. The worklet has only a 1 ms clock, so each figure is the median over 50 calls of about 20 ms. Three runs each.
+
+| Program | Main thread | Inside the AudioWorklet |
+|---|---|---|
+| Mix 1,000, one function per block | 359 (357 to 379) MIPS | 380 (355 to 384) |
+| Mix 1,000, one function | 485 (477 to 513) | 510 (477 to 553) |
+| Loop | 440 (431 to 463) | 447 (430 to 450) |
+| Mix 20,000, functions of up to 2,000 | 73 (69 to 73) | 70 (69 to 72) |
+| Looping 20,000, one function per block | 196 (193 to 199) | 204 (201 to 213) |
+| Looping 20,000, functions of up to 2,000 | 280 (267 to 285) | 278 (273 to 291) |
+| Looping 60,000, functions of up to 2,000 | 251 (248 to 258) | 257 (253 to 257) |
+
+The worklet is as fast as the main thread and as Node. Compiling inside the worklet instead gave the same speed. The first million instructions on the main thread took 10 ms (mix 1,000) to 725 ms (looping 60,000) while the optimiser was still at work; in the worklet, with the module compiled before, 2 to 15 ms. Whether Chromium keeps optimising a module that was compiled on another thread quickly enough in every case was not looked at further.
+
+### 7.5 Ahead-of-time translation (step 3), from the source only
+
+Established from upstream's source:
+
+- The Virus firmware is not in program memory at reset. A small boot program is copied in, and the DSP itself loads the rest from the host port (`virusLib/dspSingle.cpp`, `romfile.cpp`). So translation starts from a snapshot of program memory after boot, not from the ROM file.
+- Upstream expects the firmware to write into its own program memory while it runs: `trackVolatilePMemory` in the JIT carries the comment that the Virus patches a few words of its own code again and again. Upstream ends a block at such a write and compiles the changed block again.
+- Upstream keeps one set of compiled blocks per addressing and status mode, and throws a block away when something jumps into its middle. Both happen on real firmware, or the code for them would not be there.
+- The Virus A, B, C and TI have no second processor to emulate: the microcontroller side is C++ (`virusLib/microcontroller.cpp`). microQ, Microwave XT and Nord Lead need a 68k emulator beside the DSP.
+
+Not established without a ROM: how many words are patched, how often, and whether they are inside the code that runs per sample; which code is reached through computed jumps (register jumps, return addresses changed on the stack, interrupt vectors); how many mode combinations the hot code runs in.
+
+A design that follows from this: boot in the interpreter, take the snapshot, translate it in a worker into a few large modules (keyed by a hash of the snapshot, kept in IndexedDB), hand the compiled modules to the worklet, and keep the interpreter for everything not translated. A write to program memory leaves the translated code for the interpreter at that address and marks the word; marked words stay with the interpreter. Computed jumps go through the address table. This removes compiling from the audio thread. It does not remove the cache limit of section 7.3.
+
+### 7.6 What is left out, and what is missing
+
+Left out of every number above:
+
+- **Peripherals and interrupts.** The translated code counts instructions and leaves a region when the budget is used up, which is where upstream polls the audio port. The poll itself and the interrupts (a few per sample) are not in the numbers. Estimate, not measured: under 5 %.
+- **The need.** For the Virus A, B and C upstream's audio clock counts instructions, not processor cycles (`esaiclock.cpp`, `ClockSource::Instructions`), and the count per sample comes from the clock register the firmware sets. The 108 of our March notes is therefore instructions per second as the emulator runs it, which includes the instructions of the idle loop that waits for the next sample. Its exact value was not re-measured here.
+- **The second processor** of microQ, XT and Nord Lead, and the second DSP of the TI.
+- **Resampling** from 46,875 Hz to the rate of the browser.
+- **Instructions not covered** by the generator. The mix covers the frequent ones; the rare ones would fall back to the interpreter at 25 MIPS.
+- **Other browsers and ARM.**
+
+The one missing measurement: with the owner's ROM, in the interpreter, (a) how many different program addresses execute per sample with all voices playing and how often each stretch repeats before the next, (b) how often program memory is written after boot and where, (c) how many instructions per sample the clock asks for. If the firmware behaves like the looping program, the numbers above say a Virus B runs at about twice real time in a worklet (240 to 290 against 108). If it walks 20,000 different instructions for every sample, it does not run in real time on this class of machine (70 against 108).
+
+The smallest tool for that: a page with a file field for the ROM (read in the browser, never uploaded), the existing interpreter build, a five second run of a held 16 voice chord after boot, and a table of those three counts. It needs the wasm interpreter build of section 1 plus one counting hook on instruction fetch and one on program memory writes. It is not built yet.
