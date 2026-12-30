@@ -41,7 +41,7 @@ const CASES: Case[] = [
 
 function seed(synthType: string): void {
   const inst = { id: INSTRUMENT_ID, name: 'x', type: 'synth', synthType, parameters: {} } as unknown as InstrumentConfig;
-  useInstrumentStore.setState({ instruments: [inst] });
+  useInstrumentStore.setState({ instruments: [inst], currentInstrumentId: inst.id });
 }
 
 function stubSpaFallbackFetch(): void {

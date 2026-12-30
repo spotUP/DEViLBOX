@@ -5,6 +5,7 @@
  */
 
 import { create } from 'zustand';
+import { getInstrumentStoreRefOrNull } from './storeAccess';
 import { CHIP_SYNTH_DEFS } from '../constants/chipParameters';
 import { LEMUS_ROM_DIALOGS } from '../engine/lemus/lemusRom';
 import { SynthRegistry } from '../engine/registry/SynthRegistry';
@@ -26,7 +27,8 @@ export interface RomRequest {
  * Why the dialog is asked for (owner 2026-12-30: it came up at startup over the Load Project dialog, and for the
  * DX7 while another synth was on screen).
  *  - 'loaded': a song or a synth found its ROM missing while loading. Opens nothing; the instrument is noted.
- *  - 'played': a note was played on the instrument.
+ *  - 'played': a note was played on the instrument. Opens when it is the current instrument or its editor is on
+ *              screen: the user plays that one; a running song plays all of them.
  *  - 'opened': the instrument's editor was opened.
  *  - 'asked':  the user pressed a "Load ROM" button. Opens always, also after Skip.
  */
@@ -127,6 +129,12 @@ export function showRomDialogForInstrument(instrumentId: number, synthType: stri
   if (reason !== 'asked' && state.skippedThisSession[synthType]) return true;
   // A held chord or a running pattern must not stack requests: one is already waiting for this instrument.
   if (state.pendingRomRequest?.instrumentId === instrumentId) return true;
+  // A song plays every instrument; the user plays the current one. A note on another instrument (a pattern
+  // running while a different synth is on screen) opens nothing.
+  if (reason === 'played' && state.openInstrumentId !== instrumentId) {
+    const current = (getInstrumentStoreRefOrNull()?.getState() as { currentInstrumentId?: number | null } | undefined)?.currentInstrumentId;
+    if (current !== instrumentId) return true;
+  }
   state.showRomDialog(request);
   return true;
 }
@@ -136,7 +144,10 @@ export function showRomDialogForInstrument(instrumentId: number, synthType: stri
  * it now, once: Skip is remembered for the session.
  */
 export function romEditorOpened(instrumentId: number | null): void {
-  useRomDialogStore.setState({ openInstrumentId: instrumentId });
+  const pending = useRomDialogStore.getState().pendingRomRequest;
+  // Another instrument's editor is on screen now: a dialog still waiting for the one before goes with it.
+  const stale = instrumentId !== null && pending !== null && pending.instrumentId !== instrumentId;
+  useRomDialogStore.setState({ openInstrumentId: instrumentId, ...(stale ? { pendingRomRequest: null } : {}) });
   if (instrumentId === null) return;
   const synthType = useRomDialogStore.getState().missingRoms[instrumentId];
   if (synthType !== undefined) showRomDialogForInstrument(instrumentId, synthType, 'opened');

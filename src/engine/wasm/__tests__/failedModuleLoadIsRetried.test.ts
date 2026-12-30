@@ -206,7 +206,7 @@ describe('a failed worklet module load', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('roms/')
       ? { ok: false, status: 404 }
       : { ok: true, arrayBuffer: async () => new ArrayBuffer(8), text: async () => '' })));
-    useInstrumentStore.setState({ instruments: [{ id: 7, name: 'Bass', type: 'synth', synthType: 'DX7', parameters: {} } as unknown as InstrumentConfig] });
+    useInstrumentStore.setState({ currentInstrumentId: 7, instruments: [{ id: 7, name: 'Bass', type: 'synth', synthType: 'DX7', parameters: {} } as unknown as InstrumentConfig] });
     useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
 
     const synth = new DX7Synth();

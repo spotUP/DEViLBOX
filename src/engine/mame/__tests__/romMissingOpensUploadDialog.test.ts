@@ -27,7 +27,7 @@ const INSTRUMENT_ID = 7;
 
 function seedTR707Instrument(): void {
   const inst = { id: INSTRUMENT_ID, name: 'TR-707', type: 'synth', synthType: 'MAMETR707', parameters: {} } as unknown as InstrumentConfig;
-  useInstrumentStore.setState({ instruments: [inst] });
+  useInstrumentStore.setState({ instruments: [inst], currentInstrumentId: inst.id });
 }
 
 const romsLoaded = () =>

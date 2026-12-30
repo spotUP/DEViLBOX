@@ -30,7 +30,7 @@ describe('wave ROM chips without their ROM', () => {
   it.each([
     ['MAMEKS0164', () => new KS0164Synth()], ['MAMEZSG2', () => new ZSG2Synth()], ['MAMESWP00', () => new SWP00Synth()],
   ] as [string, () => MAMEBaseSynth][])('%s is noted while loading, and a played note opens the ROM upload dialog', async (synthType, make) => {
-    useInstrumentStore.setState({ instruments: [{ id: 9, name: 'x', type: 'synth', synthType, parameters: {} } as unknown as InstrumentConfig] });
+    useInstrumentStore.setState({ currentInstrumentId: 9, instruments: [{ id: 9, name: 'x', type: 'synth', synthType, parameters: {} } as unknown as InstrumentConfig] });
     const synth = make();
     await synth.ensureInitialized();
     await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[9]).toBe(synthType));

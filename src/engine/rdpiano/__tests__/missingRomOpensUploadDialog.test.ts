@@ -14,7 +14,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 it('asks for the ROM files when they are missing and plays from the uploaded archive', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })));
-  useInstrumentStore.setState({ instruments: [{ id: 7, name: 'Piano', type: 'synth', synthType: 'MAMERSA' }] } as never);
+  useInstrumentStore.setState({ currentInstrumentId: 7, instruments: [{ id: 7, name: 'Piano', type: 'synth', synthType: 'MAMERSA' }] } as never);
   useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
   const posted: string[] = [];
   const synth: RdPianoSynth = Object.create(RdPianoSynth.prototype);

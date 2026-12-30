@@ -4,14 +4,23 @@
  * opened, or when the user asks with a "Load ROM" button. Skip is remembered until the page is left.
  * Every synth that asks for a ROM goes through this one function (the last test holds the callers to it).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
+import { useInstrumentStore } from '../useInstrumentStore';
 import { romEditorOpened, showRomDialogForInstrument, useRomDialogStore } from '../useRomDialogStore';
 
 const pending = () => useRomDialogStore.getState().pendingRomRequest;
-beforeEach(() => useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null }));
+beforeEach(() => {
+  useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
+  useInstrumentStore.setState({ currentInstrumentId: 3 });
+});
+/** A played note: the store looks up the current instrument before it opens anything. */
+const played = async (id: number, synthType: string) => {
+  showRomDialogForInstrument(id, synthType, 'played');
+  await new Promise((r) => setTimeout(r, 20));
+};
 
 /** Every chip that names a ROM, the DX7 and the DMX with it. */
 const ROM_SYNTHS = [...Object.values(CHIP_SYNTH_DEFS).filter((def) => def.romConfig).map((def) => def.synthType), 'DX7'];
@@ -28,10 +37,29 @@ describe.each(ROM_SYNTHS)('the ROM dialog of %s', (synthType) => {
     expect(useRomDialogStore.getState().missingRoms[3]).toBe(synthType);
   });
 
-  it('opens when the instrument is played', () => {
+  it('opens when the current instrument is played', async () => {
     showRomDialogForInstrument(3, synthType, 'loaded');
     showRomDialogForInstrument(3, synthType, 'played');
-    expect(pending()).toMatchObject({ instrumentId: 3, synthType });
+    await vi.waitFor(() => expect(pending()).toMatchObject({ instrumentId: 3, synthType }));
+  });
+
+  it('does not open for a note on another instrument: a song plays them all while a different synth is on screen', async () => {
+    useInstrumentStore.setState({ currentInstrumentId: 9 });
+    await played(3, synthType);
+    expect(pending()).toBeNull();
+    expect(useRomDialogStore.getState().missingRoms[3]).toBe(synthType);
+    // Its editor on screen counts as the user's instrument
+    romEditorOpened(3);
+    expect(pending()).toMatchObject({ instrumentId: 3 });
+  });
+
+  it('a dialog still waiting goes when the editor of another instrument comes on screen', async () => {
+    showRomDialogForInstrument(3, synthType, 'loaded');
+    romEditorOpened(3);
+    expect(pending()).toMatchObject({ instrumentId: 3 });
+    romEditorOpened(4);
+    expect(pending()).toBeNull();
+    expect(useRomDialogStore.getState().skippedThisSession[synthType], 'that is no Skip').toBeUndefined();
   });
 
   it('opens when the editor of that instrument is opened, and for no other instrument', () => {
@@ -51,10 +79,11 @@ describe.each(ROM_SYNTHS)('the ROM dialog of %s', (synthType) => {
     expect(pending()).toMatchObject({ instrumentId: 3 });
   });
 
-  it('Skip is remembered for the session: playing and opening do not ask again, the button still does', () => {
-    showRomDialogForInstrument(3, synthType, 'played');
+  it('Skip is remembered for the session: playing and opening do not ask again, the button still does', async () => {
+    await played(3, synthType);
+    expect(pending()).not.toBeNull();
     useRomDialogStore.getState().dismissRomDialog(true);
-    showRomDialogForInstrument(3, synthType, 'played');
+    await played(3, synthType);
     romEditorOpened(null);
     romEditorOpened(3);
     showRomDialogForInstrument(3, synthType, 'loaded');
@@ -64,8 +93,8 @@ describe.each(ROM_SYNTHS)('the ROM dialog of %s', (synthType) => {
     expect(pending()).toMatchObject({ instrumentId: 3, synthType });
   });
 
-  it('a ROM that arrived clears the note and the Skip', () => {
-    showRomDialogForInstrument(3, synthType, 'played');
+  it('a ROM that arrived clears the note and the Skip', async () => {
+    await played(3, synthType);
     useRomDialogStore.getState().dismissRomDialog(true);
     useRomDialogStore.getState().romArrived(3);
     expect(useRomDialogStore.getState().missingRoms[3]).toBeUndefined();

@@ -13,7 +13,7 @@ vi.mock('@engine/audio/endWorklet', () => ({ endWorklet: (node: unknown) => h.en
 vi.mock('@engine/mame/MAMEROMStore', () => ({ loadROM: async () => h.stored, saveROM: async () => undefined }));
 vi.mock('@/stores/storeAccess', async (orig) => ({
   ...(await orig<object>()),
-  getInstrumentStoreRefOrNull: () => ({ getState: () => ({ instruments: h.instruments, updateInstrumentRealtime: (id: number, u: unknown) => h.updates.push([id, u]) }) }),
+  getInstrumentStoreRefOrNull: () => ({ getState: () => ({ currentInstrumentId: 1, instruments: h.instruments, updateInstrumentRealtime: (id: number, u: unknown) => h.updates.push([id, u]) }) }),
 }));
 
 import { useRomDialogStore } from '@stores/useRomDialogStore';
