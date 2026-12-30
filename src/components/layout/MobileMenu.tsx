@@ -22,6 +22,7 @@ import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { passkeySupported } from '@lib/auth/passkey';
 import { useAuthStore } from '@stores/useAuthStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { MOBILE_MENU_VIEWS } from '@/constants/viewOptions';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
@@ -221,6 +222,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   }, [setIsOpen]);
 
   const activeView = useUIStore((s) => s.activeView);
+  const { isPhone } = useResponsiveSafe();
   const canUndo = useHistoryStore((s) => s.canUndo());
   const canRedo = useHistoryStore((s) => s.canRedo());
   // The rest of the shared Menu: up to its first divider the file, share and play entries, then everything else.
@@ -323,7 +325,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                   </button>
                 )}
                 {onShowDrumpads && (
-                  <button onClick={() => handleMenuClick(onShowDrumpads)} className={HALF_ROW}>
+                  // A phone has the Pads view built for it; the dialog is the desktop's and does not fit a phone.
+                  <button onClick={() => handleMenuClick(isPhone ? () => useUIStore.getState().setActiveView('drumpad') : onShowDrumpads)} className={HALF_ROW}>
                     <Grid3x3 size={18} className="shrink-0 text-accent-primary" />
                     <span className="text-text-primary truncate">Drum Pads</span>
                   </button>
