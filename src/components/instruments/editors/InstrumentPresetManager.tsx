@@ -136,7 +136,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
                 title="Switch to Speech Mode"
               >
                 <Mic size={14} />
-                <span className="text-[10px] font-bold uppercase">Speech</span>
+                <span className="text-[10px] font-normal">Speech</span>
               </Button>
 
               <Button variant="default" size="sm"
