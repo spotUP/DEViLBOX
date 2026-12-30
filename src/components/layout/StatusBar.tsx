@@ -120,7 +120,7 @@ const DJStatusContent: React.FC = () => {
 // ─── Tracker Status Bar Content ───────────────────────────────────────────────
 
 /** The views that have their own phone layout held upright, with no room for the status line. */
-const PHONE_VIEWS_WITHOUT_LINE: readonly string[] = ['tracker', 'drumpad', 'dj'];
+const PHONE_VIEWS_WITHOUT_LINE: readonly string[] = ['tracker', 'drumpad', 'dj', 'launcher'];
 
 export const TrackerStatusContent: React.FC = () => {
   const cursor = useCursorStore((s) => s.cursor);
