@@ -24,7 +24,7 @@
  *   />
  */
 
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 import {
   makeBiquad, magnitudeDb as magnitudeDB, normalisedFilterParams,
@@ -67,6 +67,9 @@ export interface FilterFrequencyResponseProps {
   color?: string;
   width?: number;
   height?: number;
+  /** `width` is the most: the plot takes the width of the box it sits in when that is narrower, so it never
+   *  runs out of a narrow card. */
+  fitWidth?: boolean;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -81,10 +84,24 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
   qMin = 0.5,
   qMax = 20,
   color = '#22d3ee',
-  width  = 280,
+  width: widest = 280,
   height = 72,
+  fitWidth = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!fitWidth || !box) return;
+    const measure = () => setRoom(Math.floor(box.getBoundingClientRect().width));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [fitWidth]);
+  // 2 px less: the canvas's border lies outside its drawn width
+  const width = fitWidth && room !== null && room > 2 ? Math.min(widest, room - 2) : widest;
   const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
 
   const draw = useCallback(() => {
@@ -207,10 +224,17 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
 
   useEffect(() => { draw(); }, [draw]);
 
-  return (
+  const canvas = (
     <canvas
       ref={canvasRef}
       style={{ display: 'block', borderRadius: 4, border: '1px solid var(--color-border)' }}
     />
+  );
+  if (!fitWidth) return canvas;
+  // The box takes the room the card gives; the canvas is drawn to that width
+  return (
+    <div ref={boxRef} data-fits-width="" className="w-full min-w-0 overflow-hidden" style={{ maxWidth: widest + 2 }}>
+      {canvas}
+    </div>
   );
 };

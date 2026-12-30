@@ -62,7 +62,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <h3 className={`font-medium ${'text-accent-success'}`}>Laser sweep</h3>
         </div>
         
-        <div className="grid grid-cols-3 gap-3">
+        <div className="flex flex-wrap gap-3">
           <Knob
             modulationLane="spacelaser.laser.startFreq"
             value={config.laser.startFreq}
@@ -124,7 +124,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <h3 className={`font-medium ${'text-accent-success'}`}>Noise grit</h3>
         </div>
         
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Knob
             modulationLane="spacelaser.noise.amount"
             value={config.noise.amount}
@@ -170,7 +170,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <h3 className={`font-medium ${'text-accent-success'}`}>FM modulation</h3>
         </div>
         
-        <div className="flex gap-3 items-center">
+        <div className="flex flex-wrap gap-3 items-center">
           <Knob
             modulationLane="spacelaser.fm.amount"
             value={config.fm.amount}
@@ -202,7 +202,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         </div>
 
         <div className="flex flex-col items-center gap-4">
-          <div className="flex gap-3 w-full">
+          <div className="flex flex-wrap gap-3 w-full">
             <Knob
               modulationLane="spacelaser.filter.cutoff"
               value={config.filter.cutoff}
@@ -228,10 +228,10 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             filterType={config.filter.type}
             cutoff={Math.log10(Math.max(config.filter.cutoff, 20) / 20) / 3}
             resonance={config.filter.resonance / 100}
-            poles={2} color={accentColor} width={300} height={56}
+            poles={2} color={accentColor} width={300} height={56} fitWidth
           />
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
             {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
               <Button variant="default" size="sm" aria-pressed={config.filter.type === type} data-ui="button"
                 key={type}
@@ -244,7 +244,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                   }
                 `}
               >
-                {type.charAt(0).toUpperCase() + type.slice(1, 4)}
+                {type.charAt(0).toUpperCase() + type.slice(1)}
               </Button>
             ))}
           </div>
@@ -262,7 +262,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <h3 className={`font-medium ${'text-accent-success'}`}>Space delay</h3>
         </div>
 
-        <div className={`flex gap-3 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+        <div className={`flex flex-wrap gap-3 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           <Knob
             modulationLane="spacelaser.delay.time"
             value={config.delay.time}
@@ -309,7 +309,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <h3 className={`font-medium ${'text-accent-success'}`}>Cosmic reverb</h3>
         </div>
 
-        <div className={`flex gap-3 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+        <div className={`flex flex-wrap gap-3 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           <Knob
             modulationLane="spacelaser.reverb.decay"
             value={config.reverb.decay}

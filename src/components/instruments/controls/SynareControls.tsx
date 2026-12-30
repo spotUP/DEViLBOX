@@ -169,7 +169,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
 
       {/* Noise Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
           <div className="flex items-center gap-2">
             <Wind size={16} className={'text-accent-warning'} />
             <h3 className={`font-medium ${'text-accent-warning'}`}>Noise</h3>
@@ -227,7 +227,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
 
       {/* Sweep Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
           <div className="flex items-center gap-2">
             <MoveDown size={16} className={'text-accent-warning'} />
             <h3 className={`font-medium ${'text-accent-warning'}`}>Pitch sweep</h3>
@@ -320,14 +320,14 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             filterType="lowpass"
             cutoff={Math.log10(Math.max(config.filter.cutoff, 20) / 20) / 3}
             resonance={config.filter.resonance / 100}
-            poles={2} color={knobColor} width={300} height={56}
+            poles={2} color={knobColor} width={300} height={56} fitWidth
           />
         </div>
       </div>
 
       {/* LFO Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
           <div className="flex items-center gap-2">
             <Waves size={16} className={'text-accent-warning'} />
             <h3 className={`font-medium ${'text-accent-warning'}`}>Modulation</h3>
