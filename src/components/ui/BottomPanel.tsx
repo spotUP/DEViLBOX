@@ -43,6 +43,14 @@ export const BottomPanelClose: React.FC<{ panel: BottomPanelId; title: string; c
 );
 
 /**
+ * On a phone the buttons of a panel are 44 px rows, and the shade with the sign lay over the row that was half in
+ * sight (Dub Deck: over "Reverse" and "Backward"). There the sign is a row of its own at the bottom edge, solid,
+ * and the buttons end above it.
+ */
+const PHONE_MORE_ROW = '[html[data-phone]_&]:h-6';
+const PHONE_MORE_FACE = '[html[data-phone]_&]:h-6 [html[data-phone]_&]:bg-none [html[data-phone]_&]:bg-dark-bgSecondary [html[data-phone]_&]:border-t [html[data-phone]_&]:border-dark-border';
+
+/**
  * The sign that a panel goes on below its bottom edge: a soft shade and an arrow, drawn only while there is more
  * to scroll to. Scrollbars are hidden until used on macOS, so a panel cut by its height cap looked finished.
  * Put it as the last child of the box that scrolls, or with `after` right behind that box in a column (a box
@@ -73,8 +81,8 @@ export const BottomPanelMoreBelow: React.FC<{ className?: string; after?: boolea
     };
   }, [after]);
   return (
-    <div ref={ref} data-testid="panel-more-below" data-more={more} aria-hidden className={`${after ? 'relative' : 'sticky bottom-0 left-0'} z-10 h-0 shrink-0 pointer-events-none ${className}`}>
-      <div className={`absolute inset-x-0 bottom-0 h-8 flex items-end justify-center pb-1 bg-gradient-to-t from-dark-bg to-transparent transition-opacity duration-150 ${more ? 'opacity-100' : 'opacity-0'}`}>
+    <div ref={ref} data-testid="panel-more-below" data-more={more} aria-hidden className={`${after ? 'relative' : 'sticky bottom-0 left-0'} z-10 h-0 shrink-0 pointer-events-none ${more ? PHONE_MORE_ROW : ''} ${className}`}>
+      <div className={`absolute inset-x-0 bottom-0 h-8 flex items-end justify-center pb-1 bg-gradient-to-t from-dark-bg to-transparent transition-opacity duration-150 ${PHONE_MORE_FACE} ${more ? 'opacity-100' : 'opacity-0'}`}>
         <span className="h-4 px-2 flex items-center gap-1 rounded-full bg-dark-bgActive border border-dark-borderLight text-[9px] text-text-primary">
           More <ChevronDown size={10} />
         </span>
