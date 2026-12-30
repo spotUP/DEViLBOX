@@ -147,7 +147,7 @@ export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChan
   const section = (title: string, children: React.ReactNode, extra?: React.ReactNode) => (
     <div key={title} className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
       <div className="flex items-center gap-2 mb-2">
-        <h3 className="font-bold uppercase tracking-tight text-sm" style={{ color: accentColor }}>{title}</h3>
+        <h3 className="font-medium text-sm" style={{ color: accentColor }}>{title}</h3>
         {extra}
       </div>
       <div className="flex gap-2 flex-wrap">{children}</div>

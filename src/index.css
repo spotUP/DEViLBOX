@@ -3050,6 +3050,28 @@ button[class*="rounded"] {
 [data-phone-section][hidden] {
   display: none !important;
 }
+/* The editor's own row of tabs on a phone: its tabs are the section tabs (PhoneSectionTabs), so the row is put away. */
+[data-phone-own-tabs][hidden] {
+  display: none !important;
+}
+/* An editor's own header inside the phone's Options: only its buttons and switches. The synth's name and picture are
+   in the row above, Live mode is the switch above (the header's own Live button carries the radio icon), and the
+   preset list is the preset row of the editor. A header with nothing else leaves no empty block (OwnHeaderInOptions). */
+[data-phone-own-header] :is([data-lamp-tile], [data-lamp-print], h2, p, [data-preset-dropdown], button:has(> .lucide-radio)) {
+  display: none !important;
+}
+[data-phone-own-header] .synth-editor-header {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+[data-phone-own-header] .synth-editor-header div {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-phone-own-header][hidden] {
+  display: none;
+}
 [data-phone-section],
 .instrument-touch .synth-controls-flow > *,
 .instrument-touch .synth-editor-content > *,
@@ -3152,13 +3174,15 @@ svg [data-choosable] {
 /* One section is on screen: it takes the whole width, not one of the columns the desktop flows its cards into. */
 [data-sideways-sections] :is(.synth-controls-flow, .synth-editor-content) { display: block !important; columns: auto !important; max-height: none !important; }
 [data-sideways-sections] .synth-editor-header:not(:has(button)) { display: none; }
-[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
+/* A row of knobs, two or more: a cell that holds one knob (Vital's grid) is no row. As a six-column grid of its own
+   the knob stood in the first, 8 px wide column and lay over the control at its left. */
+[data-sideways-sections] div:has(> .knob-container ~ .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
   display: grid !important;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px 4px;
   width: 100%;
 }
-[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
+[data-sideways-sections] div:has(> .knob-container ~ .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
 
 /* Phone with the bottom tab bar (html[data-bottom-bar], set by useBottomBarFlag in AppLayout).
  *
@@ -3197,9 +3221,10 @@ html[data-phone] .dialog-screen > * {
 }
 
 /* Finger size for what is in a dialog on such a phone: tabs, fields and close buttons were 20 to 27 px high.
+ * `phone-touch` is the same for a panel that is no dialog (AI Assistant, Pattern Library, Effect pad, Dub Deck).
  * `:where` keeps it below every class, so a control with a min-height of its own keeps that one. Not in a drawn
  * front panel (fixed places), and not the Toggle's track, which has its own finger size. */
-:where(html[data-phone] .dialog-screen)
+:where(html[data-phone] :is(.dialog-screen, .phone-touch))
   :where(button, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, [role='tab'], [role='combobox']):where(:not(.toggle-switch, :is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
   min-height: 44px;
 }
@@ -3212,9 +3237,15 @@ html[data-phone] .dialog-screen > * {
   overflow-y: auto;
 }
 
-:where(html[data-phone] .dialog-screen)
+:where(html[data-phone] :is(.dialog-screen, .phone-touch))
   :where(button:has(> svg:only-child)):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
   min-width: 44px;
+}
+
+/* A knob in such a panel (Effect pad: Depth, Level, Space at 32 px): the part that is turned is finger size. */
+:where(html[data-phone] .phone-touch) :where(.knob-body):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 /* Notices: at the top on such a phone, under the transport row, never over the

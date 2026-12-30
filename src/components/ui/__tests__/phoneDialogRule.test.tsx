@@ -61,7 +61,7 @@ describe('the stylesheet keeps dialogs and notices off the bar', () => {
   });
 
   it('gives buttons, fields and tabs in a dialog finger size, but not a drawn front panel', () => {
-    const at = css.indexOf(':where(html[data-phone] .dialog-screen)');
+    const at = css.indexOf(':where(html[data-phone] :is(.dialog-screen, .phone-touch))');
     expect(at).toBeGreaterThan(-1);
     const touch = css.slice(at, css.indexOf('}', at));
     expect(touch).toMatch(/min-height:\s*44px/);

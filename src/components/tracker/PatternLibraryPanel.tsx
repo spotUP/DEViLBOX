@@ -76,7 +76,7 @@ export const PatternLibraryPanel: React.FC = () => {
   };
 
   return (
-    <aside className={`${isPhone ? 'w-full' : 'w-[340px] flex-shrink-0 border-l border-dark-border'} flex flex-col min-h-0 bg-dark-bgSecondary`} aria-label="Pattern library">
+    <aside className={`${isPhone ? 'phone-touch w-full' : 'w-[340px] flex-shrink-0 border-l border-dark-border'} flex flex-col min-h-0 bg-dark-bgSecondary`} aria-label="Pattern library">
       {!isPhone && (
         <div className="h-7 px-2 flex items-center gap-2 bg-dark-bgTertiary border-b border-dark-border flex-shrink-0">
           <span className="text-[11px] font-medium text-text-primary">Pattern library</span>
@@ -112,7 +112,7 @@ export const PatternLibraryPanel: React.FC = () => {
               aria-selected={e.id === selectedId}
               onClick={() => { setSelectedId(e.id); setRenaming(null); }}
               onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSelectedId(e.id); setRenaming(null); } }}
-              className={`px-2 py-1 cursor-pointer border-b border-dark-border last:border-b-0 ${e.id === selectedId ? 'bg-dark-bgActive' : 'hover:bg-dark-bgHover'}`}
+              className={`px-2 py-1 ${isPhone ? 'min-h-[44px] flex flex-col justify-center ' : ''}cursor-pointer border-b border-dark-border last:border-b-0 ${e.id === selectedId ? 'bg-dark-bgActive' : 'hover:bg-dark-bgHover'}`}
             >
               <div className="flex gap-2 text-[11px] text-text-primary">
                 <span className="truncate">{e.name}</span>

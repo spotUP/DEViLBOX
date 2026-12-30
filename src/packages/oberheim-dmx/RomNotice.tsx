@@ -16,7 +16,7 @@ export const RomNotice: React.FC<{ status: DmxStatus; instrumentId?: number }> =
           ? `The notes of the tracker and the drum buttons play. The display, the keypad, the sequencer, the metronome and the trigger inputs also need the firmware of your unit: ${names(FIRMWARES[0])} (or ${names(FIRMWARES[1])}).`
           : `The DMX is silent until you load the sample ROMs of your own unit in one .zip: ${names(SAMPLE_FILES)}. Its display and sequencer also need the firmware: ${names(FIRMWARES[0])} (or ${names(FIRMWARES[1])}).`}
       </span>
-      <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, 'OberheimDMX'); }}>Load ROM Files</Button>
+      <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, 'OberheimDMX', 'asked'); }}>Load ROM Files</Button>
     </div>
   );
 };

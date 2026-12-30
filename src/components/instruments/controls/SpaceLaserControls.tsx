@@ -53,12 +53,12 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   };
 
   const renderLaserTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Laser Sweep Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Zap size={16} className={'text-accent-success'} />
-          <h3 className={`font-bold ${'text-accent-success'}`}>LASER SWEEP</h3>
+          <h3 className={`font-medium ${'text-accent-success'}`}>Laser sweep</h3>
         </div>
         
         <div className="grid grid-cols-3 gap-3">
@@ -95,21 +95,21 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         </div>
           
         <div className="flex flex-col items-center gap-2 mt-2">
-          <span className="text-[10px] font-bold text-text-muted uppercase">Curve</span>
+          <span className="text-[10px] font-medium text-text-muted ">Curve</span>
           <div className="flex gap-1">
             {['exponential', 'linear'].map((curve) => (
               <Button variant="default" size="sm" aria-pressed={config.laser.sweepCurve === curve} data-ui="button"
                 key={curve}
                 onClick={() => updateLaser({ sweepCurve: curve as 'exponential' | 'linear' })}
                 className={`
-                  px-2 py-1 text-[10px] rounded border uppercase
+                  px-2 py-1 text-[10px] rounded border
                   ${config.laser.sweepCurve === curve
                     ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                     : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
               >
-                {curve.slice(0, 3)}
+                {curve === 'exponential' ? 'Exp' : 'Lin'}
               </Button>
             ))}
           </div>
@@ -120,7 +120,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Wind size={16} className={'text-accent-success'} />
-          <h3 className={`font-bold ${'text-accent-success'}`}>NOISE GRIT</h3>
+          <h3 className={`font-medium ${'text-accent-success'}`}>Noise grit</h3>
         </div>
         
         <div className="flex gap-3">
@@ -137,21 +137,21 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         </div>
           
         <div className="flex flex-col items-center gap-2 mt-2">
-          <span className="text-[10px] font-bold text-text-muted uppercase">Type</span>
+          <span className="text-[10px] font-medium text-text-muted ">Type</span>
           <div className="flex gap-1">
             {['white', 'pink', 'brown'].map((type) => (
               <Button variant="default" size="sm" aria-pressed={config.noise.type === type} data-ui="button"
                 key={type}
                 onClick={() => updateNoise({ type: type as 'white' | 'pink' | 'brown' })}
                 className={`
-                  px-2 py-1 text-[10px] rounded border uppercase
+                  px-2 py-1 text-[10px] rounded border
                   ${config.noise.type === type
                     ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                     : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
               >
-                {type[0]}
+                {type.charAt(0).toUpperCase() + type.slice(1)}
               </Button>
             ))}
           </div>
@@ -161,12 +161,12 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   );
 
   const renderFMTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* FM Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Activity size={16} className={'text-accent-success'} />
-          <h3 className={`font-bold ${'text-accent-success'}`}>FM MODULATION</h3>
+          <h3 className={`font-medium ${'text-accent-success'}`}>FM modulation</h3>
         </div>
         
         <div className="flex gap-3 items-center">
@@ -197,7 +197,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Filter size={16} className={'text-accent-success'} />
-          <h3 className={`font-bold ${'text-accent-success'}`}>FILTER</h3>
+          <h3 className={`font-medium ${'text-accent-success'}`}>Filter</h3>
         </div>
 
         <div className="flex flex-col items-center gap-4">
@@ -236,14 +236,14 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                 key={type}
                 onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
                 className={`
-                  px-3 py-1 text-xs rounded border uppercase
+                  px-3 py-1 text-xs rounded border
                   ${config.filter.type === type
                     ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                     : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
               >
-                {type.slice(0, 4)}
+                {type.charAt(0).toUpperCase() + type.slice(1, 4)}
               </Button>
             ))}
           </div>
@@ -253,12 +253,12 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   );
 
   const renderFXTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Delay Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Repeat size={16} className={'text-accent-success'} />
-          <h3 className={`font-bold ${'text-accent-success'}`}>SPACE DELAY</h3>
+          <h3 className={`font-medium ${'text-accent-success'}`}>Space delay</h3>
         </div>
 
         <div className={`flex gap-3 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -305,7 +305,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Waves size={16} className={'text-accent-success'} />
-          <h3 className={`font-bold ${'text-accent-success'}`}>COSMIC REVERB</h3>
+          <h3 className={`font-medium ${'text-accent-success'}`}>Cosmic reverb</h3>
         </div>
 
         <div className={`flex gap-3 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -347,7 +347,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         <Button variant="default" size="sm" role="tab" aria-selected={activeTab === 'laser'}
           onClick={() => setActiveTab('laser')}
           className={`
-            flex-1 py-3 text-xs uppercase tracking-wider transition-colors
+            flex-1 py-3 text-xs transition-colors
             ${activeTab === 'laser' 
               ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
               : 'text-text-muted hover:text-text-secondary'
@@ -359,7 +359,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         <Button variant="default" size="sm" role="tab" aria-selected={activeTab === 'fm'}
           onClick={() => setActiveTab('fm')}
           className={`
-            flex-1 py-3 text-xs uppercase tracking-wider transition-colors
+            flex-1 py-3 text-xs transition-colors
             ${activeTab === 'fm' 
               ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
               : 'text-text-muted hover:text-text-secondary'
@@ -371,7 +371,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         <Button variant="default" size="sm" role="tab" aria-selected={activeTab === 'fx'}
           onClick={() => setActiveTab('fx')}
           className={`
-            flex-1 py-3 text-xs uppercase tracking-wider transition-colors
+            flex-1 py-3 text-xs transition-colors
             ${activeTab === 'fx' 
               ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
               : 'text-text-muted hover:text-text-secondary'

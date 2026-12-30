@@ -15,7 +15,7 @@ export const RomNote: React.FC<{ roms?: LemusRoms; stored: readonly boolean[]; s
         {roms.missing}
         {stored.some(Boolean) && ` Still missing: ${absent.map((f) => f.what).join(', ')}.`}
       </span>
-      <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType); }}>
+      <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType, 'asked'); }}>
         {roms.files.length === 1 ? 'Load CPU ROM' : 'Load ROMs'}
       </Button>
     </div>

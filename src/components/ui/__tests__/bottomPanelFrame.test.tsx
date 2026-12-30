@@ -39,6 +39,26 @@ describe('a bottom panel shows that it goes on below its edge', () => {
     expect(cue.dataset.more).toBe('false');
   });
 
+  it('on a phone the sign is a row of its own while there is more, solid, so it lies over no button; at the end it takes no room', () => {
+    const { getByTestId } = render(<div data-testid="box"><p>rows</p><BottomPanelMoreBelow /></div>);
+    const box = getByTestId('box');
+    const cue = getByTestId('panel-more-below');
+    const classes = () => cue.className.split(/\s+/);
+    expect(classes()).toContain('h-0');
+    expect(classes()).not.toContain('[html[data-phone]_&]:h-6');
+    sized(box, 400, 160);
+    act(() => { box.dispatchEvent(new Event('scroll')); });
+    expect(classes()).toContain('[html[data-phone]_&]:h-6');
+    const face = (cue.firstElementChild as HTMLElement).className.split(/\s+/);
+    // Not the shade over the rows: no gradient, the panel's own surface, an edge above
+    expect(face).toEqual(expect.arrayContaining(['[html[data-phone]_&]:h-6', '[html[data-phone]_&]:bg-none', '[html[data-phone]_&]:bg-dark-bgSecondary', '[html[data-phone]_&]:border-t']));
+    // A desktop keeps the shade
+    expect(face).toEqual(expect.arrayContaining(['h-8', 'bg-gradient-to-t']));
+    box.scrollTop = 240;
+    act(() => { box.dispatchEvent(new Event('scroll')); });
+    expect(classes()).not.toContain('[html[data-phone]_&]:h-6');
+  });
+
   it('watches the box before it when that box lays its children side by side', () => {
     const { getByTestId } = render(<div><div data-testid="row" /><BottomPanelMoreBelow after /></div>);
     const row = getByTestId('row');

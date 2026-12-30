@@ -39,7 +39,7 @@ const RomPanel: React.FC<{ panel: LemusPanel; synthType: LemusSynthType; instrum
         /* As wide as the panel and no wider: on a phone the frame scales the view to its widest line (FaceplateTouchFrame). */
         <div className="w-0 min-w-full flex flex-wrap items-center gap-3 p-2 rounded border border-dark-border bg-dark-bgSecondary" data-lemus-rom="missing">
           <span className="flex-1 basis-40 min-w-0 text-[11px] text-text-secondary">{machine.rom.missing}</span>
-          <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType); }}>Load CPU ROM</Button>
+          <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType, 'asked'); }}>Load CPU ROM</Button>
         </div>
       )}
       <LemusHardwareUI panel={panel} source={{ values, write, lamps, levels, rom: hasRom }} instrumentId={instrumentId} />

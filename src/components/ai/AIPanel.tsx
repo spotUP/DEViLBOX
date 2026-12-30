@@ -25,7 +25,7 @@ import { AIMessage } from './AIMessage';
 import { AIInput } from './AIInput';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
-import { ChevronRight, Copy } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { copyAIChatLog } from '@/utils/aiChatLog';
 import { notify } from '@stores/useNotificationStore';
 
@@ -50,6 +50,9 @@ export const AIPanel: React.FC = () => {
   const setModel = useAIStore((s) => s.setModel);
 
   const { isPhone } = useResponsiveSafe();
+  const anyKeySaved = useAIKeysStore((s) => Object.values(s.keys).some(Boolean));
+  /** The phone's fold of the key fields: as the visitor left it, else open only while no key is saved. */
+  const [keysOpen, setKeysOpen] = useState<boolean | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [authStatus, setAuthStatus] = useState<AIStatus | null>(null);
@@ -145,8 +148,10 @@ export const AIPanel: React.FC = () => {
     );
   }
 
+  const keysShown = !isPhone || (keysOpen ?? !anyKeySaved);
+
   const frame = isPhone
-    ? 'above-bottom-bar fixed right-0 top-0 bottom-0 w-[440px] max-w-full z-[45] shadow-xl'
+    ? 'above-bottom-bar phone-touch fixed right-0 top-0 bottom-0 w-[440px] max-w-full z-[45] shadow-xl'
     : 'w-[440px] shrink-0';
 
   return (
@@ -193,7 +198,7 @@ export const AIPanel: React.FC = () => {
       {/* While an agent is connected: who it is, with Disconnect. Above both parts. */}
       <AgentControlSign inPanel />
 
-      <TabStrip tabs={PANEL_TABS} active={panelTab} onChange={setPanelTab} ariaLabel="AI Assistant parts" className="m-2 shrink-0" />
+      <TabStrip tabs={PANEL_TABS} active={panelTab} onChange={setPanelTab} ariaLabel="AI Assistant parts" className="m-2 shrink-0" tabHeight={isPhone ? 44 : undefined} />
 
       {panelTab === 'agent' ? (
         <div className="flex-1 overflow-y-auto p-3">
@@ -234,8 +239,16 @@ export const AIPanel: React.FC = () => {
 
       {/* The keys panel has no padding of its own (Settings pads it); pad it here like the rows above */}
       {(provider === 'free' || provider === 'anthropic' || provider === 'openai') && (
-        <div data-testid="ai-keys-section" className="px-3 py-2 border-b border-dark-border shrink-0">
-          <AIKeysPanel />
+        <div data-testid="ai-keys-section" className={`px-3 py-2 border-b border-dark-border ${isPhone ? 'min-h-[60px] overflow-y-auto' : 'shrink-0'}`}>
+          {/* A phone: three key fields fill the screen before the chat. Once a key is saved they fold to one row. */}
+          {isPhone && (
+            <Button variant="ghost" size="sm" data-testid="ai-keys-fold" aria-expanded={keysShown} className="w-full justify-between font-normal"
+              onClick={() => setKeysOpen(!keysShown)}>
+              API keys
+              {keysShown ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </Button>
+          )}
+          {keysShown && <AIKeysPanel />}
         </div>
       )}
 
@@ -254,12 +267,13 @@ export const AIPanel: React.FC = () => {
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
+      <div className={`flex-1 ${isPhone ? 'min-h-[72px] ' : ''}overflow-y-auto px-3 py-2 space-y-1`}>
         {messages.length === 0 && (
           <div className="text-center text-text-muted text-xs mt-8">
             <p>Ask the AI to edit patterns, mix,</p>
             <p>search music archives, and more.</p>
-            <p className="mt-2 text-text-muted/50">Press Ctrl+L to expand or collapse this panel</p>
+            {/* A phone has no Ctrl key. */}
+            {!isPhone && <p className="mt-2 text-text-muted/50">Press Ctrl+L to expand or collapse this panel</p>}
           </div>
         )}
         {messages.map((msg) => (

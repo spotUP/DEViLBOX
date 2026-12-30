@@ -114,7 +114,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Activity size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">OSCILLATOR 1</h3>
+            <h3 className="font-medium text-accent-warning ">Oscillator 1</h3>
           </div>
           <CustomSelect
             value={String(config.osc1.mode)}
@@ -170,11 +170,11 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Activity size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">OSCILLATOR 2</h3>
+            <h3 className="font-medium text-accent-warning ">Oscillator 2</h3>
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1 cursor-pointer">
-              <span className="text-[10px] text-text-muted uppercase">Ring</span>
+              <span className="text-[10px] text-text-muted ">Ring</span>
               <Toggle label="Ring Modulation" value={config.osc2.ringMod} onChange={(v) => updateOsc2({ ringMod: v })} size="sm" hideLabel />
             </label>
             <CustomSelect
@@ -232,11 +232,11 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Activity size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">OSCILLATOR 3</h3>
+            <h3 className="font-medium text-accent-warning ">Oscillator 3</h3>
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1 cursor-pointer">
-              <span className="text-[10px] text-text-muted uppercase">Ring</span>
+              <span className="text-[10px] text-text-muted ">Ring</span>
               <Toggle label="Ring Modulation" value={config.osc3.ringMod} onChange={(v) => updateOsc3({ ringMod: v })} size="sm" hideLabel />
             </label>
             <CustomSelect
@@ -294,7 +294,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Filter size={16} className="text-accent-warning" />
-          <h3 className="font-bold text-accent-warning uppercase tracking-tight">VCF 1</h3>
+          <h3 className="font-medium text-accent-warning ">VCF 1</h3>
         </div>
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
@@ -343,7 +343,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Filter size={16} className="text-accent-warning" />
-          <h3 className="font-bold text-accent-warning uppercase tracking-tight">VCF 2</h3>
+          <h3 className="font-medium text-accent-warning ">VCF 2</h3>
         </div>
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
@@ -393,7 +393,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Zap size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">ROUTING</h3>
+            <h3 className="font-medium text-accent-warning ">Routing</h3>
           </div>
           <CustomSelect
             value={String(config.routing.mode)}
@@ -425,7 +425,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Zap size={16} className="text-accent-warning" />
-          <h3 className="font-bold text-accent-warning uppercase tracking-tight">AMP ENVELOPE (EG 1)</h3>
+          <h3 className="font-medium text-accent-warning ">AMP ENVELOPE (EG 1)</h3>
         </div>
 
         <div className="grid grid-cols-4 gap-3 items-center">
@@ -484,7 +484,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Zap size={16} className="text-accent-warning" />
-          <h3 className="font-bold text-accent-warning uppercase tracking-tight">MOD ENVELOPE (EG 2)</h3>
+          <h3 className="font-medium text-accent-warning ">MOD ENVELOPE (EG 2)</h3>
         </div>
 
         <div className="grid grid-cols-4 gap-3 items-center">
@@ -516,7 +516,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
             <Activity size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">LFO 1</h3>
+            <h3 className="font-medium text-accent-warning ">LFO 1</h3>
           </div>
 
           <div className="grid grid-cols-4 gap-3 items-center">
@@ -546,7 +546,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Activity size={16} className="text-accent-warning" />
-              <h3 className="font-bold text-accent-warning uppercase tracking-tight">LFO 2</h3>
+              <h3 className="font-medium text-accent-warning ">LFO 2</h3>
             </div>
             <div className="flex items-center gap-3">
               <CustomSelect
@@ -566,11 +566,11 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
 
           <div className="flex items-center gap-3 mb-2">
             <label className="flex items-center gap-1 cursor-pointer">
-              <span className="text-[10px] text-text-muted uppercase">KeySync</span>
+              <span className="text-[10px] text-text-muted ">KeySync</span>
               <Toggle label="Key Sync" value={lfo2.keySync} onChange={(v) => updateLFO2({ keySync: v })} size="sm" hideLabel />
             </label>
             <label className="flex items-center gap-1 cursor-pointer">
-              <span className="text-[10px] text-text-muted uppercase">Env</span>
+              <span className="text-[10px] text-text-muted ">Env</span>
               <Toggle label="Envelope Mode" value={lfo2.envMode} onChange={(v) => updateLFO2({ envMode: v })} size="sm" hideLabel />
             </label>
           </div>
@@ -618,7 +618,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Zap size={16} className="text-accent-warning" />
-              <h3 className="font-bold text-accent-warning uppercase tracking-tight">VOICE DISTORTION</h3>
+              <h3 className="font-medium text-accent-warning ">Voice distortion</h3>
             </div>
             <CustomSelect
               value={String(vDist.mode)}
@@ -660,7 +660,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Zap size={16} className="text-accent-warning" />
-              <h3 className="font-bold text-accent-warning uppercase tracking-tight">CHANNEL DISTORTION</h3>
+              <h3 className="font-medium text-accent-warning ">Channel distortion</h3>
             </div>
             <CustomSelect
               value={String(cDist.mode)}
@@ -701,7 +701,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
             <Activity size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">CHORUS / FLANGER</h3>
+            <h3 className="font-medium text-accent-warning ">Chorus / flanger</h3>
           </div>
           <div className="grid grid-cols-4 gap-3 items-center">
             <Knob
@@ -770,7 +770,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Zap size={16} className="text-accent-warning" />
-              <h3 className="font-bold text-accent-warning uppercase tracking-tight">COMPRESSOR</h3>
+              <h3 className="font-medium text-accent-warning ">Compressor</h3>
             </div>
             <CustomSelect
               value={String(comp.mode)}
@@ -781,11 +781,11 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           </div>
           <div className="flex items-center gap-3 mb-2">
             <label className="flex items-center gap-1 cursor-pointer">
-              <span className="text-[10px] text-text-muted uppercase">Stereo Link</span>
+              <span className="text-[10px] text-text-muted ">Stereo Link</span>
               <Toggle label="Stereo Link" value={comp.stereoLink} onChange={(v) => updateCompressor({ stereoLink: v })} size="sm" hideLabel />
             </label>
             <label className="flex items-center gap-1 cursor-pointer">
-              <span className="text-[10px] text-text-muted uppercase">AutoGain</span>
+              <span className="text-[10px] text-text-muted ">AutoGain</span>
               <Toggle label="Auto Gain" value={comp.autoGain} onChange={(v) => updateCompressor({ autoGain: v })} size="sm" hideLabel />
             </label>
           </div>
@@ -859,7 +859,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`
-              flex-1 py-3 text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2
+              flex-1 py-3 text-xs transition-colors flex items-center justify-center gap-2
               ${activeTab === tab.id 
                 ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
                 : 'text-text-muted hover:text-text-secondary'

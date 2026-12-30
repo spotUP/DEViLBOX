@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { Menu, X, Check, ChevronDown, ChevronRight, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
+import { Menu, X, Check, Gauge, ChevronDown, ChevronRight, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
 import { useXyPadStore } from '@stores/useXyPadStore';
 import { shareCurrentSong } from '@lib/share/shareService';
 import { useHistoryStore } from '@stores/useHistoryStore';
@@ -22,6 +22,8 @@ import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { passkeySupported } from '@lib/auth/passkey';
 import { useAuthStore } from '@stores/useAuthStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { MOBILE_MENU_VIEWS } from '@/constants/viewOptions';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
@@ -132,7 +134,7 @@ const Fold: React.FC<{ label: string; count?: number; children: React.ReactNode 
 const rowCount = (items: MenuItemType[]): number => items.filter((i) => i.type !== 'divider').length;
 
 /** Rows for entries of the shared Menu. A named group or a submenu is a heading with its rows, or a fold if it is a rare one. */
-const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void }> = ({ items, onPick }) => {
+const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void; half?: boolean }> = ({ items, onPick, half }) => {
   const out: React.ReactNode[] = [];
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -160,16 +162,19 @@ const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => 
           disabled={item.disabled}
           title={item.title}
           aria-pressed={item.checked}
-          className={ROW}
+          className={half ? HALF_ROW : ROW}
         >
-          <span className={`w-5 flex justify-center ${item.danger ? 'text-accent-error' : 'text-accent-primary'}`}>{item.checked ? <Check size={20} /> : item.icon}</span>
-          <span className={item.danger ? 'text-accent-error' : 'text-text-primary'}>{item.label}</span>
+          <span className={`w-5 shrink-0 flex justify-center ${item.danger ? 'text-accent-error' : 'text-accent-primary'}`}>{item.checked ? <Check size={20} /> : item.icon}</span>
+          <span className={`${item.danger ? 'text-accent-error' : 'text-text-primary'}${half ? ' truncate' : ''}`}>{item.label}</span>
         </button>,
       );
     }
   }
   return <>{out}</>;
 };
+
+/** The panels the status line registers when it is not drawn: the knob bank and the loudness meter. */
+const STATUS_LINE_PANELS = ['knob-bank', 'loudness'];
 
 export const MobileMenu: React.FC<MobileMenuProps> = ({
   onShowSettings,
@@ -221,6 +226,10 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   }, [setIsOpen]);
 
   const activeView = useUIStore((s) => s.activeView);
+  const { isPhone } = useResponsiveSafe();
+  // The status line is away in the phone's own views (StatusBar, PHONE_VIEWS_WITHOUT_LINE). Its two buttons are
+  // in the Panels box of the tracker's bar; the Launcher has no such box, so the menu has them in every view.
+  const statusLinePanels = useMobilePanelStore((s) => s.panels).filter((panel) => STATUS_LINE_PANELS.includes(panel.id) && panel.onPress);
   const canUndo = useHistoryStore((s) => s.canUndo());
   const canRedo = useHistoryStore((s) => s.canRedo());
   // The rest of the shared Menu: up to its first divider the file, share and play entries, then everything else.
@@ -311,7 +320,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                   </button>
                 )}
                 {onShowPatterns && (
-                  <button onClick={() => handleMenuClick(onShowPatterns)} className={HALF_ROW}>
+                  // On a phone the library is a sheet; the desktop's switch showed nothing there.
+                  <button onClick={() => handleMenuClick(isPhone ? () => useMobilePanelStore.getState().openPanel('pattern-library') : onShowPatterns)} className={HALF_ROW}>
                     <Zap size={18} className="shrink-0 text-accent-primary" />
                     <span className="text-text-primary truncate">Patterns</span>
                   </button>
@@ -322,8 +332,15 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                     <span className="text-text-primary truncate">Effect pad</span>
                   </button>
                 )}
+                {statusLinePanels.map((panel) => (
+                  <button key={panel.id} data-menu-status-panel={panel.id} onClick={() => handleMenuClick(() => panel.onPress?.())} className={HALF_ROW}>
+                    <Gauge size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">{panel.title}</span>
+                  </button>
+                ))}
                 {onShowDrumpads && (
-                  <button onClick={() => handleMenuClick(onShowDrumpads)} className={HALF_ROW}>
+                  // A phone has the Pads view built for it; the dialog is the desktop's and does not fit a phone.
+                  <button onClick={() => handleMenuClick(isPhone ? () => useUIStore.getState().setActiveView('drumpad') : onShowDrumpads)} className={HALF_ROW}>
                     <Grid3x3 size={18} className="shrink-0 text-accent-primary" />
                     <span className="text-text-primary truncate">Drum Pads</span>
                   </button>
@@ -343,33 +360,32 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               {/* File Operations */}
               <h3 className={HEADING}>File</h3>
 
-              {onLoad && (
-                <button onClick={() => handleMenuClick(onLoad)} className={ROW}>
-                  <FolderOpen size={20} className="text-accent-primary" />
-                  <span className="text-text-primary">Load</span>
+              {/* Two to a row, Save beside Load: as full rows Save was the fifth and under the fold of the first screen. */}
+              <div data-menu-file-rows className="grid grid-cols-2 gap-1.5">
+                {onLoad && (
+                  <button onClick={() => handleMenuClick(onLoad)} className={HALF_ROW}>
+                    <FolderOpen size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Load</span>
+                  </button>
+                )}
+                <SharedRows half items={shared.slice(0, firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
+                {/* The FT2 panel's Share: the phone has no panel row for it. */}
+                <button onClick={() => handleMenuClick(() => void shareCurrentSong())} className={HALF_ROW}>
+                  <Share2 size={18} className="shrink-0 text-accent-primary" />
+                  <span className="text-text-primary truncate">Share</span>
                 </button>
-              )}
-
-              {/* The FT2 panel's Share: the phone has no panel row for it. */}
-              <button onClick={() => handleMenuClick(() => void shareCurrentSong())} className={ROW}>
-                <Share2 size={20} className="text-accent-primary" />
-                <span className="text-text-primary">Share</span>
-              </button>
-
-              {/* The bar's Play plays the song; this loops the current pattern. */}
-              <button onClick={() => handleMenuClick(() => playPattern())} className={ROW}>
-                <Repeat size={20} className="text-accent-primary" />
-                <span className="text-text-primary">Play Pattern</span>
-              </button>
-
-              {onShowExport && (
-                <button onClick={() => handleMenuClick(onShowExport)} className={ROW}>
-                  <Download size={20} className="text-accent-primary" />
-                  <span className="text-text-primary">Export / Import</span>
+                {onShowExport && (
+                  <button onClick={() => handleMenuClick(onShowExport)} className={HALF_ROW}>
+                    <Download size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Export / Import</span>
+                  </button>
+                )}
+                {/* The bar's Play plays the song; this loops the current pattern. */}
+                <button onClick={() => handleMenuClick(() => playPattern())} className={HALF_ROW}>
+                  <Repeat size={18} className="shrink-0 text-accent-primary" />
+                  <span className="text-text-primary truncate">Play Pattern</span>
                 </button>
-              )}
-
-              <SharedRows items={shared.slice(0, firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
+              </div>
 
               {/* The shared Menu names its own groups from here on. */}
               <SharedRows items={shared.slice(firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />

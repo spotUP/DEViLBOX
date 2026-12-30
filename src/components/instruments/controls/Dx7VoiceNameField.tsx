@@ -22,7 +22,7 @@ export const Dx7VoiceNameField: React.FC<Dx7VoiceNameFieldProps> = ({ name, onCo
   };
   return (
     <label className="flex items-center gap-2 text-[10px] font-mono text-text-secondary">
-      <span className="uppercase tracking-wider">Voice Name</span>
+      <span className=" ">Voice Name</span>
       <input
         type="text"
         value={draft ?? name}

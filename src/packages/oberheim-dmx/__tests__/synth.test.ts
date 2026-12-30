@@ -13,7 +13,7 @@ vi.mock('@engine/audio/endWorklet', () => ({ endWorklet: (node: unknown) => h.en
 vi.mock('@engine/mame/MAMEROMStore', () => ({ loadROM: async () => h.stored, saveROM: async () => undefined }));
 vi.mock('@/stores/storeAccess', async (orig) => ({
   ...(await orig<object>()),
-  getInstrumentStoreRefOrNull: () => ({ getState: () => ({ instruments: h.instruments, updateInstrumentRealtime: (id: number, u: unknown) => h.updates.push([id, u]) }) }),
+  getInstrumentStoreRefOrNull: () => ({ getState: () => ({ currentInstrumentId: 1, instruments: h.instruments, updateInstrumentRealtime: (id: number, u: unknown) => h.updates.push([id, u]) }) }),
 }));
 
 import { useRomDialogStore } from '@stores/useRomDialogStore';
@@ -38,18 +38,21 @@ const make = async (config = {}, id = 1) => { const s = new OberheimDmxSynth(con
 
 beforeEach(() => {
   nodes = []; h.stored = sampleImage(); h.ended = []; h.updates = []; h.instruments = []; h.onFetch = () => {};
-  useRomDialogStore.setState({ pendingRomRequest: null });
+  useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
   vi.stubGlobal('AudioWorkletNode', FakeNode);
   vi.stubGlobal('fetch', async () => { h.onFetch(); return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(1), text: async () => '' }; });
 });
 afterEach(() => { open.splice(0).forEach((s) => s.dispose()); vi.unstubAllGlobals(); });
 
 describe('the ROM files', () => {
-  it('missing: no ROM goes to the engine, the upload dialog opens, and files loaded there reach every running DMX', async () => {
+  it('missing: no ROM goes to the engine, a played note opens the upload dialog, and files loaded there reach every running DMX', async () => {
     h.stored = null;
     const a = await make({}, 1), b = await make({}, 2);
     expect([a, b].map(({ node }) => node.posts.some((p) => p.type === 'rom'))).toEqual([false, false]);
     expect(a.s.status).toMatchObject({ samples: false, firmware: false });
+    await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[1]).toBe('OberheimDMX'));
+    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
+    a.s.triggerAttack('C2', undefined, 0.5);
     await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest?.synthType).toBe('OberheimDMX'));
     a.s.loadROM(0, fullImage());
     for (const { s, node } of [a, b]) {

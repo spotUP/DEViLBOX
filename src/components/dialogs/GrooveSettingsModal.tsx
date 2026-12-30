@@ -34,7 +34,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-ft2-header border-b-2 border-ft2-border">
           <div className="flex items-center gap-2">
-            <h2 className="text-ft2-highlight font-bold text-sm tracking-widest uppercase">Groove & Swing Settings</h2>
+            <h2 className="text-ft2-highlight font-medium text-xs">Groove and swing settings</h2>
           </div>
           <Button variant="ghost" size="sm"
             onClick={onClose}
@@ -49,7 +49,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
           {/* Left Column: Presets */}
           <div className="w-full md:w-72 flex flex-col bg-dark-bgSecondary border-r border-ft2-border min-h-0">
             <section className="flex flex-col flex-1 min-h-0 p-6">
-              <h3 className="flex-shrink-0 text-ft2-highlight text-xs font-bold mb-4 tracking-wider uppercase flex items-center gap-2">
+              <h3 className="flex-shrink-0 text-ft2-highlight text-xs font-medium mb-4 flex items-center gap-2">
                 Groove Templates
               </h3>
               
@@ -60,8 +60,8 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                   
                   return (
                     <div key={category} className="space-y-1">
-                      <div className="text-[10px] font-bold text-text-muted uppercase px-1 pb-1 border-b border-dark-border">
-                        {category}
+                      <div className="text-[10px] font-medium text-text-muted px-1 pb-1 border-b border-dark-border">
+                        {category.charAt(0).toUpperCase() + category.slice(1)}
                       </div>
                       <div className="grid grid-cols-1 gap-1 pt-1">
                         {grooves.map(groove => (
@@ -98,19 +98,19 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
             {/* Global Intensity */}
             <section className="bg-dark-bgSecondary p-4 border border-ft2-border rounded-lg space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-ft2-highlight text-xs font-bold tracking-wider uppercase">Global Intensity</h3>
+                <h3 className="text-ft2-highlight text-xs font-medium">Global Intensity</h3>
                 <div className="flex items-center gap-2">
                   <label className="flex items-center gap-1.5 cursor-pointer group bg-dark-bgTertiary px-2 py-1 rounded border border-ft2-border hover:border-accent-primary transition-colors" title="Use authentic MPC 50-75% scale">
-                    <Toggle label="MPC SCALE" hideLabel size="sm" value={useMpcScale} onChange={(v) => setUseMpcScale(v)} />
-                    <span className="text-[10px] text-text-muted group-hover:text-text-secondary font-bold uppercase">MPC SCALE</span>
+                    <Toggle label="MPC scale" hideLabel size="sm" value={useMpcScale} onChange={(v) => setUseMpcScale(v)} />
+                    <span className="text-[10px] text-text-muted group-hover:text-text-secondary font-medium">MPC scale</span>
                   </label>
                 </div>
               </div>
 
               <div className="space-y-2">
                 <div className="flex justify-between items-end">
-                  <span className="text-[10px] text-text-secondary font-mono uppercase">Groove Amount</span>
-                  <span className="text-xl font-mono text-accent-primary font-bold leading-none">
+                  <span className="text-[10px] text-text-secondary font-mono">Groove Amount</span>
+                  <span className="text-xl font-mono text-accent-primary font-medium leading-none">
                     {useMpcScale ? swing : `${swing}%`}
                   </span>
                 </div>
@@ -126,7 +126,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                   }}
                   className="w-full h-2 accent-accent-primary cursor-pointer bg-dark-bgTertiary rounded-lg appearance-none"
                 />
-                <div className="flex justify-between text-[9px] text-text-muted font-mono uppercase px-1">
+                <div className="flex justify-between text-[9px] text-text-muted font-mono px-1">
                   <span>{useMpcScale ? '50%' : 'Fixed'}</span>
                   <span>{useMpcScale ? '66%' : '100%'}</span>
                   <span>{useMpcScale ? '75%' : '200%'}</span>
@@ -141,7 +141,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
 
             {/* Resolution */}
             <section className="bg-dark-bgSecondary p-4 border border-ft2-border rounded-lg space-y-4">
-              <h3 className="text-ft2-highlight text-xs font-bold tracking-wider uppercase">Swing Resolution</h3>
+              <h3 className="text-ft2-highlight text-xs font-medium">Swing Resolution</h3>
               <div className="grid grid-cols-3 gap-2">
                 {GROOVE_RESOLUTIONS.map(({ steps, label }) => (
                   <Button variant="default" size="sm"
@@ -166,8 +166,8 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
             {/* Humanization */}
             <section className="bg-dark-bgSecondary p-4 border border-ft2-border rounded-lg space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-accent-highlight text-xs font-bold tracking-wider uppercase">Humanization (Jitter)</h3>
-                <span className="text-lg font-mono text-accent-highlight font-bold leading-none">{jitter}%</span>
+                <h3 className="text-accent-highlight text-xs font-medium">Humanization (Jitter)</h3>
+                <span className="text-lg font-mono text-accent-highlight font-medium leading-none">{jitter}%</span>
               </div>
               
               <div className="space-y-2">
@@ -183,7 +183,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                   }}
                   className="w-full h-2 accent-cyan-500 cursor-pointer bg-dark-bgTertiary rounded-lg appearance-none"
                 />
-                <div className="flex justify-between text-[9px] text-text-muted font-mono uppercase px-1">
+                <div className="flex justify-between text-[9px] text-text-muted font-mono px-1">
                   <span>Robotic</span>
                   <span>Loose</span>
                   <span>Drunken</span>
@@ -204,7 +204,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
           </div>
           <Button variant="primary" size="sm"
             onClick={onClose}
-            className="px-6 py-1.5 bg-accent-primary border border-accent-primary text-text-inverse text-xs hover:bg-accent-secondary hover:border-accent-secondary transition-all rounded shadow-glow-sm focus:outline-none uppercase tracking-widest"
+            className="px-6 py-1.5 bg-accent-primary border border-accent-primary text-text-inverse text-xs hover:bg-accent-secondary hover:border-accent-secondary transition-all rounded shadow-glow-sm focus:outline-none"
           >
             Accept
           </Button>

@@ -95,8 +95,9 @@ export const AutomationPanel: React.FC = () => {
     <div className="flex-1 flex flex-col overflow-hidden bg-dark-bg">
       {/* Header */}
       <div className="bg-dark-bgSecondary border-b border-dark-border px-4 py-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        {/* Wraps: in the phone's dialog the title took three lines beside the buttons and Paste lay off the edge. */}
+        <div data-automation-header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div data-automation-title className="flex flex-wrap items-center gap-x-3 min-w-0 basis-full sm:basis-auto">
             <span className="text-text-secondary text-sm">Automation</span>
             <span className="text-text-primary font-medium">
               Pattern {String(currentPatternIndex).padStart(2, '0')}: {pattern.name}
@@ -107,7 +108,7 @@ export const AutomationPanel: React.FC = () => {
           </div>
 
           {/* Controls: Record, Copy, Paste */}
-          <div className="flex items-center gap-2">
+          <div data-automation-buttons className="flex flex-wrap items-center gap-2">
             <button data-ui="button"
               onClick={() => setRecordMode(!recordMode)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-all ${
@@ -142,9 +143,10 @@ export const AutomationPanel: React.FC = () => {
           </div>
 
           {/* Channel Selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-text-muted text-xs">Channel:</span>
-            <div className="flex gap-1">
+          {/* One row that scrolls sideways: 16 channel buttons ran 265 px past the edge of a phone. */}
+          <div data-automation-channels className="flex items-center gap-2 min-w-0 max-w-full">
+            <span className="text-text-muted text-xs shrink-0">Channel:</span>
+            <div className="flex gap-1 min-w-0 overflow-x-auto">
               {Array.from({ length: numChannels }, (_, i) => {
                 const channel = pattern.channels[i];
                 return (
@@ -152,7 +154,7 @@ export const AutomationPanel: React.FC = () => {
                     key={i}
                     onClick={() => { setSelectedChannel(i); setListedLaneId(null); }}
                     className={`
-                      w-8 h-7 text-xs font-mono rounded border transition-all
+                      w-8 h-7 shrink-0 [@media(pointer:coarse)]:w-11 text-xs font-mono rounded border transition-all
                       ${channelIndex === i
                         ? 'text-text-inverse border-transparent'
                         : 'bg-dark-bgTertiary text-text-secondary border-dark-border hover:border-dark-borderLight'

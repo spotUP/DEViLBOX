@@ -27,7 +27,7 @@ const INSTRUMENT_ID = 7;
 
 function seedTR707Instrument(): void {
   const inst = { id: INSTRUMENT_ID, name: 'TR-707', type: 'synth', synthType: 'MAMETR707', parameters: {} } as unknown as InstrumentConfig;
-  useInstrumentStore.setState({ instruments: [inst] });
+  useInstrumentStore.setState({ instruments: [inst], currentInstrumentId: inst.id });
 }
 
 const romsLoaded = () =>
@@ -36,7 +36,7 @@ const romsLoaded = () =>
 
 describe('ROM-based MAME synth without its ROM', () => {
   beforeEach(() => {
-    useRomDialogStore.setState({ pendingRomRequest: null });
+    useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
     seedTR707Instrument();
     // The worklet is out of scope: only the ROM branch of TR707Synth.initialize is under test.
     vi.spyOn(MAMEBaseSynth.prototype as unknown as { initialize: () => Promise<void> }, 'initialize').mockResolvedValue(undefined);
@@ -50,11 +50,14 @@ describe('ROM-based MAME synth without its ROM', () => {
     loadTR707ROMs.mockReset();
   });
 
-  it('a TR-707 with no ROM opens the ROM upload dialog', async () => {
+  it('a TR-707 with no ROM is noted while it loads, without a dialog; a played note opens the ROM upload dialog', async () => {
     loadTR707ROMs.mockResolvedValue(null);
     const synth = new TR707Synth();
     await synth.ensureInitialized();
 
+    await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[INSTRUMENT_ID]).toBe('MAMETR707'));
+    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
+    synth.triggerAttack('C-4');
     await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest).not.toBeNull());
     const request = useRomDialogStore.getState().pendingRomRequest!;
     expect(request.instrumentId).toBe(INSTRUMENT_ID);
@@ -63,17 +66,24 @@ describe('ROM-based MAME synth without its ROM', () => {
     expect(synth.romLoaded).toBe(false);
   });
 
-  it('playing a TR-707 with no ROM opens the ROM upload dialog again after it was dismissed', async () => {
+  it('after Skip a played note does not ask again in this session; closing after a loaded ROM is no Skip', async () => {
     loadTR707ROMs.mockResolvedValue(null);
     const synth = new TR707Synth();
     await synth.ensureInitialized();
+    await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[INSTRUMENT_ID]).toBe('MAMETR707'));
+    synth.triggerAttack('C-4');
     await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest).not.toBeNull());
 
+    // Closed without Skip (the dialog closes itself this way after a ROM): the next note asks again
     useRomDialogStore.getState().dismissRomDialog();
-    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
-
     synth.triggerAttack('C-4');
     await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest?.instrumentId).toBe(INSTRUMENT_ID));
+
+    useRomDialogStore.getState().dismissRomDialog(true);
+    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
+    synth.triggerAttack('C-4');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
   });
 
   it('a TR-707 with its ROM does not open the ROM upload dialog', async () => {

@@ -135,9 +135,9 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
       </div>
 
       {/* Tab bar */}
-      <div className="flex gap-1 border-b border-dark-border pb-1">
+      <div role="tablist" aria-label="Future Player pages" className="flex gap-1 border-b border-dark-border pb-1">
         {tabs.map(t => (
-          <Button variant="ghost" size="sm"
+          <Button variant="ghost" size="sm" role="tab" aria-selected={activeTab === t.id}
             key={t.id}
             onClick={() => setActiveTab(t.id)}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${

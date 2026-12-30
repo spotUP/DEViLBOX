@@ -113,9 +113,10 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
         );
         if (inst) {
           const params = (inst as { parameters?: Record<string, unknown> }).parameters;
-          // A chip that could not find its ROM asks the user for it, same dialog as song preload.
-          // Opened even when _romsLoaded is already 0 (the default), which says nothing about the prompt.
-          if (!loaded) this._requestRomDialog(inst.id, inst.synthType ?? '');
+          // A chip that could not find its ROM is noted, same path as song preload; the dialog opens when it is
+          // played or its editor is opened. Noted even when _romsLoaded is already 0 (the default).
+          if (!loaded) this._requestRomDialog(inst.id, inst.synthType ?? '', 'loaded');
+          else void import('../../stores/useRomDialogStore').then((m) => m.useRomDialogStore.getState().romArrived(inst.id)).catch(() => {});
           if (params?._romsLoaded === (loaded ? 1 : 0)) return;
           store.updateInstrument(inst.id, {
             parameters: { ...params, _romsLoaded: loaded ? 1 : 0 },
@@ -133,9 +134,9 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   /** Set when the chip reported its ROM missing; every later note asks for the ROM again until one loads (romLoaded). */
   private _romMissing = false;
 
-  protected _requestRomDialog(instrumentId: number, synthType: string): void {
+  protected _requestRomDialog(instrumentId: number, synthType: string, reason: 'loaded' | 'played'): void {
     import('../../stores/useRomDialogStore')
-      .then(({ showRomDialogForInstrument }) => showRomDialogForInstrument(instrumentId, synthType))
+      .then(({ showRomDialogForInstrument }) => showRomDialogForInstrument(instrumentId, synthType, reason))
       .catch(() => {});
   }
 
@@ -145,7 +146,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
     import('../../stores/useInstrumentStore').then(({ useInstrumentStore }) => {
       const inst = useInstrumentStore.getState().instruments.find((i: { synthType?: string }) =>
         altTypes.includes(i.synthType ?? ''));
-      if (inst) this._requestRomDialog(inst.id, inst.synthType ?? '');
+      if (inst) this._requestRomDialog(inst.id, inst.synthType ?? '', 'played');
     }).catch(() => {});
   }
 

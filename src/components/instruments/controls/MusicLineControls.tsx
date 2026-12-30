@@ -292,7 +292,7 @@ function CycleSelect({ value, options, label, color, onChange }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 70 }}>
       <span style={{
-        fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', fontFamily: 'monospace',
+        fontSize: 9, letterSpacing: 1, textTransform: '', fontFamily: 'monospace',
         color: color + 'aa',
       }}>
         {label}
@@ -472,10 +472,10 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
             title={tip}
             disabled={!fields || (label === 'Swap' && !instCopyBuffer)}
             className={`bg-dark-bgSecondary border border-dark-border rounded-[3px] text-[10px] font-mono ${
-              (!fields || (label === 'Swap' && !instCopyBuffer))
-                ? 'text-text-muted cursor-default opacity-40'
-                : 'text-text-secondary cursor-pointer opacity-100'
-            }`}
+ (!fields || (label === 'Swap' && !instCopyBuffer))
+ ? 'text-text-muted cursor-default opacity-40'
+ : 'text-text-secondary cursor-pointer opacity-100'
+ }`}
             style={{ padding: '4px 10px', letterSpacing: 0.5 }}
           >
             {label}
@@ -524,13 +524,13 @@ function InfoSection({ waveformType, volume, loopDef, freq }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        <div className="text-[10px] text-text-muted uppercase" style={{ letterSpacing: 2, marginBottom: 10 }}>
+        <div className="text-[10px] text-text-muted " style={{ letterSpacing: 2, marginBottom: 10 }}>
           Waveform Loop
         </div>
         <div className="bg-dark-bgSecondary border border-dark-border rounded-md" style={{
           display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
         }}>
-          <div className="bg-dark-bgTertiary border border-accent-primary rounded text-accent-primary text-lg font-bold" style={{
+          <div className="bg-dark-bgTertiary border border-accent-primary rounded text-accent-primary text-lg font-medium" style={{
             padding: '6px 14px', letterSpacing: 1,
           }}>
             {loopDef.samples}
@@ -566,7 +566,7 @@ function InfoSection({ waveformType, volume, loopDef, freq }: {
 function InfoItem({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span className="text-[9px] uppercase text-text-muted" style={{ letterSpacing: 1.5 }}>{label}</span>
+      <span className="text-[9px] text-text-muted" style={{ letterSpacing: 1.5 }}>{label}</span>
       <span className="text-xs text-text-secondary font-mono">{value}</span>
     </div>
   );
@@ -686,7 +686,7 @@ function FxModuleHeader({ mod, enabled, expanded, onToggleEnabled, onToggleExpan
       )}
 
       {/* Module name */}
-      <span className={`text-[11px] font-mono uppercase font-bold ${enabled ? '' : 'text-text-muted'}`} style={{
+      <span className={`text-[11px] font-mono font-medium ${enabled ? '' : 'text-text-muted'}`} style={{
         letterSpacing: 1,
         ...(enabled ? { color: mod.color } : {}),
         flex: 1,
@@ -696,7 +696,7 @@ function FxModuleHeader({ mod, enabled, expanded, onToggleEnabled, onToggleExpan
 
       {/* Status indicator */}
       <span className={`text-[9px] font-mono ${enabled ? 'text-accent-success' : 'text-text-muted'}`}>
-        {enabled ? 'ON' : 'OFF'}
+        {enabled ? 'On' : 'Off'}
       </span>
     </div>
   );
@@ -749,7 +749,7 @@ function ADSRParams({ fields, writeField, color, style }: {
     <div className={FX_PANEL_CLASS} style={style}>
       {stages.map((stage) => (
         <div key={stage.prefix} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginRight: 12 }}>
-          <span style={{ fontSize: 9, color: color + 'aa', letterSpacing: 1, textTransform: 'uppercase', fontFamily: 'monospace' }}>
+          <span style={{ fontSize: 9, color: color + 'aa', letterSpacing: 1, textTransform: '', fontFamily: 'monospace' }}>
             {stage.label}
           </span>
           <div style={{ display: 'flex', gap: 6 }}>

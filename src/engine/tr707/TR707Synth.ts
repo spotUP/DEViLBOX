@@ -199,12 +199,15 @@ export class TR707Synth extends MAMEBaseSynth {
     if ('rom' in bank && bank.rom === rom) this._bankLoad = this.applySoundBank();
   }
 
-  /** Ask for the ROM files of a bank; the instrument that plays the bank gets the dialog. */
+  /**
+   * Note the missing ROM files of a bank for the instrument that plays it. The dialog opens when the bank is
+   * chosen in that instrument's editor, or when the editor is opened; not when a song loads.
+   */
   private askForBankROM(index: number, rom: string): void {
     import('../../stores/useInstrumentStore').then(({ useInstrumentStore }) => {
       const machines = useInstrumentStore.getState().instruments.filter((i) => i.synthType === 'MAMETR707');
       const owner = machines.find((i) => Number(i.parameters?.sound_bank) === index) ?? machines[0];
-      if (owner) this._requestRomDialog(owner.id, rom);
+      if (owner) this._requestRomDialog(owner.id, rom, 'loaded');
     }).catch(() => {});
   }
 

@@ -141,7 +141,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
     <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-3 flex flex-col gap-2 max-h-[400px]">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="text-text-primary text-sm font-mono font-bold tracking-wider uppercase">
+        <h3 className="text-text-primary text-[11px] font-medium">
           File Browser
         </h3>
         <div className="flex items-center gap-2">

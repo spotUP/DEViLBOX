@@ -69,7 +69,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
         {/* Text-to-Speech input */}
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Text to Speech
             </span>
           </div>
@@ -85,19 +85,19 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
             <Button variant="compact"
               onClick={handleSpeak}
               disabled={!config.text?.trim()}
-              className={`px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all ${
-                'text-text-inverse hover:brightness-110'
-              }`}
+              className={`px-4 py-2 rounded text-xs font-medium transition-all ${
+ 'text-text-inverse hover:brightness-110'
+ }`}
             >
               Speak
             </Button>
           </div>
           <div className="mt-2 flex items-center gap-3">
-            <span className="text-[10px] text-text-muted uppercase w-8">Speed</span>
+            <span className="text-[10px] text-text-muted w-8">Speed</span>
             <Knob value={config.speed ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, speed: v })} size="sm" hideValue />
           </div>
           <div className="mt-1 flex items-center gap-3">
-            <span className="text-[10px] text-text-muted uppercase w-8">Pitch</span>
+            <span className="text-[10px] text-text-muted w-8">Pitch</span>
             <Knob value={config.speechPitch ?? 0.3} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, speechPitch: v })} size="sm" hideValue />
           </div>
           <div className="mt-2 flex">
@@ -111,7 +111,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
         {/* Glottis controls */}
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Glottis (Voice Source)
             </span>
           </div>
@@ -140,7 +140,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
         {/* Tongue controls */}
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Tongue Shape
             </span>
           </div>
@@ -169,7 +169,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
         {/* Lip & Nasal controls */}
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Lip & Nasal
             </span>
           </div>
@@ -197,7 +197,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
         {/* Constriction controls */}
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Constriction
             </span>
           </div>

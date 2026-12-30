@@ -66,19 +66,19 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
     label: string
   ) => (
     <div className="flex flex-col gap-1.5">
-      <div className="text-[10px] font-bold text-text-muted uppercase tracking-wide text-center">{label}</div>
+      <div className="text-[10px] font-medium text-text-muted text-center">{label}</div>
       <div className="flex gap-1.5 justify-center">
         {['sine', 'square', 'sawtooth', 'triangle'].map((type) => (
           <Button variant="default" size="sm"
             key={type}
             onClick={() => onSelect(type as 'sine' | 'square' | 'sawtooth' | 'triangle')}
             className={`
-              w-9 h-9 rounded border transition-all flex items-center justify-center
-              ${currentType === type
-                ? 'bg-dark-bgSecondary border-accent-primary'
-                : 'bg-dark-bgTertiary border-dark-borderLight hover:border-dark-borderLight'
-              }
-            `}
+ w-9 h-9 rounded border transition-all flex items-center justify-center
+ ${currentType === type
+ ? 'bg-dark-bgSecondary border-accent-primary'
+ : 'bg-dark-bgTertiary border-dark-borderLight hover:border-dark-borderLight'
+ }
+ `}
             aria-pressed={currentType === type} data-ui="button"
             title={type}
           >
@@ -98,7 +98,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-3">
           <Speaker size={14} className={'text-accent-primary'} />
-          <h3 className={`text-sm font-bold text-accent-primary`}>OSCILLATOR</h3>
+          <h3 className={`text-sm font-medium text-accent-primary`}>Oscillator</h3>
         </div>
         <div className="flex items-center gap-6">
           {renderWaveSelector(config.oscillator.type, (t) => updateOsc({ type: t }), "Waveform")}
@@ -111,7 +111,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Activity size={14} className={'text-accent-primary'} />
-            <h3 className={`text-sm font-bold text-accent-primary`}>LFO</h3>
+            <h3 className={`text-sm font-medium text-accent-primary`}>LFO</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-[10px] text-text-muted">Enable</span>
@@ -130,7 +130,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Repeat size={14} className={'text-accent-primary'} />
-            <h3 className={`text-sm font-bold text-accent-primary`}>DELAY</h3>
+            <h3 className={`text-sm font-medium text-accent-primary`}>Delay</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-[10px] text-text-muted">Enable</span>
@@ -142,13 +142,13 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           <Knob paramKey="siren.delay.feedback" value={config.delay.feedback} min={0} max={0.95} onChange={(v) => updateDelay({ feedback: v })} label="Fdbk" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob paramKey="siren.delay.wet" value={config.delay.wet} min={0} max={1} onChange={(v) => updateDelay({ wet: v })} label="Mix" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
           <div className="flex flex-col items-center gap-1">
-            <span className="text-[10px] font-bold text-text-muted uppercase">Throw</span>
+            <span className="text-[10px] font-medium text-text-muted ">Throw</span>
             <Button variant="ghost" size="sm" data-ui="button"
               onMouseDown={() => handleThrow(true)} onMouseUp={() => handleThrow(false)} onMouseLeave={() => handleThrow(false)}
               onTouchStart={() => handleThrow(true)} onTouchEnd={() => handleThrow(false)}
               className={`w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-95
-                bg-accent-primary/20 border-2 border-accent-primary text-accent-primary
-                hover:shadow-glow-sm`}
+ bg-accent-primary/20 border-2 border-accent-primary text-accent-primary
+ hover:shadow-glow-sm`}
               title="Momentary Delay Throw (Dub Style)"
             >
               <Wind size={16} />
@@ -158,13 +158,13 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       </div>
 
       {/* Filter + Reverb side by side */}
-      <div className="grid grid-cols-2 gap-3">
+      <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Filter */}
         <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Filter size={14} className={'text-accent-primary'} />
-              <h3 className={`text-sm font-bold text-accent-primary`}>FILTER</h3>
+              <h3 className={`text-sm font-medium text-accent-primary`}>Filter</h3>
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <span className="text-[10px] text-text-muted">Enable</span>
@@ -175,8 +175,8 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             <div className="flex gap-1.5 flex-wrap">
               {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
                 <Button variant="default" size="sm" key={type} onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
-                  className={`px-2 py-0.5 text-[10px] rounded border uppercase ${config.filter.type === type ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
-                  aria-pressed={config.filter.type === type} data-ui="button">{type}</Button>
+                  className={`px-2 py-0.5 text-[10px] rounded border ${config.filter.type === type ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
+                  aria-pressed={config.filter.type === type} data-ui="button">{type.charAt(0).toUpperCase() + type.slice(1)}</Button>
               ))}
             </div>
             <div className="flex gap-1.5">
@@ -198,7 +198,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Waves size={14} className={'text-accent-primary'} />
-              <h3 className={`text-sm font-bold text-accent-primary`}>REVERB</h3>
+              <h3 className={`text-sm font-medium text-accent-primary`}>Reverb</h3>
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <span className="text-[10px] text-text-muted">Enable</span>

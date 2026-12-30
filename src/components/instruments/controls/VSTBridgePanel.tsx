@@ -112,7 +112,7 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
           <div className="flex items-center gap-2 mb-2">
             <Sliders size={16} style={{ color: accentColor }} />
             <h3
-              className="font-bold uppercase tracking-tight text-sm"
+              className="font-medium text-sm"
               style={{ color: accentColor }}
             >
               {group.name}

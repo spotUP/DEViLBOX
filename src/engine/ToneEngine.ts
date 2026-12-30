@@ -1434,8 +1434,8 @@ export class ToneEngine {
         }
 
         if (!loaded) {
-          // Show ROM upload dialog for the first failed chip
-          showRomDialogForInstrument(config.id, config.synthType || '');
+          // Note the first chip without its ROM: the dialog opens when it is played or its editor is opened
+          showRomDialogForInstrument(config.id, config.synthType || '', 'loaded');
           break; // Only show one dialog at a time
         }
       }

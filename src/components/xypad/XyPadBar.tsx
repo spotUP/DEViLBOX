@@ -17,6 +17,7 @@ import { useXyPadStore } from '@stores/useXyPadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { clearBank, pressBank, startPadSession } from '@/engine/xypad/padSession';
 import { BANKS_NOT_SAVED, PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, formatAxis, getPadProgram, padReadout, padReadings, type PadAxes, type PadBankState, type PadSlot } from '@/lib/xypad/padPrograms';
 import { PAD_SLOT_COLOURS, drawPadField, drawPadProgram, type FieldSlot } from './padDrawings';
@@ -414,10 +415,15 @@ const OpenBar: React.FC = () => {
   const problem = useChannelProblem(target);
   const status = !slots.some((s) => s.on) ? 'Nothing switched on' : !touch || problem ? 'Dry' : hold && !keyDown ? 'Held' : 'Playing';
   const select = `${SELECT_CLASS} w-40`;
-  const hint = `Hold ${padKey} and move the pointer. Escape ends it, Hold included. Limiter after slot 4.`;
+  // A touch screen has no key to hold and no Escape: the pad is the "Touch pad" layer there.
+  const { isPhone, isCoarsePointer } = useResponsiveSafe();
+  const touchScreen = isPhone || isCoarsePointer;
+  const hint = touchScreen
+    ? 'Tap Touch pad and move a finger on it. Hold keeps the effect on after you let go. Limiter after slot 4.'
+    : `Hold ${padKey} and move the pointer. Escape ends it, Hold included. Limiter after slot 4.`;
 
   return (
-    <div data-testid="pad-bar" className="shrink-0 max-h-[60%] overflow-y-auto p-1.5 flex flex-col gap-1.5 bg-dark-bgSecondary border-t border-dark-border font-sans">
+    <div data-testid="pad-bar" className="phone-touch shrink-0 max-h-[60%] overflow-y-auto p-1.5 flex flex-col gap-1.5 bg-dark-bgSecondary border-t border-dark-border font-sans">
       <div className="flex flex-wrap items-center gap-1.5">
         <CustomSelect prefix="Target" value={target} onChange={setTarget} options={targets} title="What the pad acts on" className={select} />
         <CustomSelect prefix="Set" value={setName} onChange={(name) => { setSetName(name); loadSet(name); }} options={sets.map((s) => ({ value: s.name, label: s.name }))} placeholder="Choose" title="Saved sets of four" className={select} />
@@ -428,7 +434,7 @@ const OpenBar: React.FC = () => {
         <Knob size="xs" label="Space" unit="%" step={1} min={0} max={100} value={Math.round(space * 100)} onChange={(v) => setSpace(v / 100)} title="Echo and reverb behind the effects. 0 is the bare effects." />
         <span data-testid="pad-status" className="text-[11px] text-text-primary">{status}</span>
         {problem && <span role="status" data-testid="pad-problem" className="text-[11px] text-accent-warning">{problem}</span>}
-        <span title={hint} className="flex-1 min-w-[120px] truncate text-[10px] text-text-secondary">{hint}</span>
+        <span data-testid="pad-hint" title={hint} className={`flex-1 min-w-[120px] text-[10px] text-text-secondary ${touchScreen ? 'basis-full' : 'truncate'}`}>{hint}</span>
         <Button variant="icon" size="icon" aria-label="Close effect pad" className="ml-auto" onClick={() => setOpen(false)}><X size={14} /></Button>
       </div>
       <div className="flex gap-1.5 overflow-x-auto [&>*]:w-[210px] [&>*]:shrink-0 md:grid md:grid-cols-2 md:overflow-visible md:[&>*]:w-auto lg:grid-cols-4">

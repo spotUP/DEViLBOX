@@ -33,7 +33,7 @@ function machine() {
 }
 
 beforeEach(() => {
-  useRomDialogStore.getState().dismissRomDialog();
+  useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
   useInstrumentStore.setState({ instruments: [
     { id: 4, synthType: 'MAMETR707', parameters: {} }, { id: 7, synthType: 'MAMETR707', parameters: { sound_bank: indexOf(DMX) } },
   ] as unknown as InstrumentConfig[] });
@@ -74,8 +74,18 @@ describe('files of a bank', () => {
 });
 
 describe('a bank in the synth', () => {
-  it('without the files the 707 plays and the dialog opens for the instrument on that bank', async () => {
+  it('a song that loads with such a bank opens no dialog: the missing files are noted for the instrument', async () => {
+    const { synth } = machine();
+    useRomDialogStore.setState({ openInstrumentId: null });
+    synth.setParam('sound_bank', indexOf(DMX));
+    await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[7]).toBe(DMX.rom));
+    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
+  });
+
+  it('without the files the 707 plays and the dialog opens for the instrument on that bank, whose editor is on screen', async () => {
     const { synth, roms } = machine();
+    // The bank is chosen in the editor of instrument 7
+    useRomDialogStore.setState({ openInstrumentId: 7 });
     synth.setParam('sound_bank', indexOf(DMX));
     await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest).toMatchObject({ instrumentId: 7, synthType: DMX.rom }));
     expect(useRomDialogStore.getState().pendingRomRequest!.requiredZip).toContain('21KICK.BIN');

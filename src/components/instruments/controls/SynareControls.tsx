@@ -69,32 +69,32 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   };
 
   const renderMainTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Pitch & Tone Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Speaker size={16} className={'text-accent-warning'} />
-          <h3 className={`font-bold ${'text-accent-warning'}`}>PITCH & TONE</h3>
+          <h3 className={`font-medium ${'text-accent-warning'}`}>Pitch & tone</h3>
         </div>
         
         <div className="flex flex-wrap gap-3 items-end">
           {/* Oscillator Type */}
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[10px] font-bold text-text-muted uppercase">Wave</span>
+            <span className="text-[10px] font-medium text-text-muted ">Wave</span>
             <div className="flex gap-1">
               {['square', 'pulse'].map((type) => (
                 <Button variant="default" size="sm" aria-pressed={config.oscillator.type === type} data-ui="button"
                   key={type}
                   onClick={() => updateOsc({ type: type as 'square' | 'pulse' })}
                   className={`
-                    px-2 py-1 text-[10px] rounded border uppercase
+                    px-2 py-1 text-[10px] rounded border
                     ${config.oscillator.type === type
                       ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                       : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                     }
                   `}
                 >
-                  {type}
+                  {type.charAt(0).toUpperCase() + type.slice(1)}
                 </Button>
               ))}
             </div>
@@ -171,7 +171,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Wind size={16} className={'text-accent-warning'} />
-            <h3 className={`font-bold ${'text-accent-warning'}`}>NOISE</h3>
+            <h3 className={`font-medium ${'text-accent-warning'}`}>Noise</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -182,21 +182,21 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
         <div className={`flex flex-wrap gap-3 items-end transition-opacity ${config.noise.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           {/* Noise Type */}
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[10px] font-bold text-text-muted uppercase">Type</span>
+            <span className="text-[10px] font-medium text-text-muted ">Type</span>
             <div className="flex gap-1">
               {['white', 'pink'].map((type) => (
                 <Button variant="default" size="sm" aria-pressed={config.noise.type === type} data-ui="button"
                   key={type}
                   onClick={() => updateNoise({ type: type as 'white' | 'pink' })}
                   className={`
-                    px-2 py-1 text-[10px] rounded border uppercase
+                    px-2 py-1 text-[10px] rounded border
                     ${config.noise.type === type
                       ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                       : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                     }
                   `}
                 >
-                  {type}
+                  {type.charAt(0).toUpperCase() + type.slice(1)}
                 </Button>
               ))}
             </div>
@@ -229,7 +229,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <MoveDown size={16} className={'text-accent-warning'} />
-            <h3 className={`font-bold ${'text-accent-warning'}`}>PITCH SWEEP</h3>
+            <h3 className={`font-medium ${'text-accent-warning'}`}>Pitch sweep</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -264,12 +264,12 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   );
 
   const renderModTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
           <Activity size={16} className={'text-accent-warning'} />
-          <h3 className={`font-bold ${'text-accent-warning'}`}>FILTER</h3>
+          <h3 className={`font-medium ${'text-accent-warning'}`}>Filter</h3>
         </div>
         
         <div className="flex flex-wrap gap-3 items-end">
@@ -329,7 +329,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Waves size={16} className={'text-accent-warning'} />
-            <h3 className={`font-bold ${'text-accent-warning'}`}>MODULATION</h3>
+            <h3 className={`font-medium ${'text-accent-warning'}`}>Modulation</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -358,7 +358,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
           />
           
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[10px] font-bold text-text-muted uppercase">Target</span>
+            <span className="text-[10px] font-medium text-text-muted ">Target</span>
             <CustomSelect
               value={config.lfo.target}
               onChange={(v) => onChange({ lfo: { ...config.lfo, target: v as 'pitch' | 'filter' | 'both' } })}
@@ -373,7 +373,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
 
           {/* Momentary Throw Button */}
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[10px] font-bold text-text-muted uppercase">Throw</span>
+            <span className="text-[10px] font-medium text-text-muted ">Throw</span>
             <Button variant="ghost" size="sm"
               onMouseDown={() => handleThrow(true)}
               onMouseUp={() => handleThrow(false)}
@@ -381,10 +381,10 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
               onTouchStart={() => handleThrow(true)}
               onTouchEnd={() => handleThrow(false)}
               className={`
-                w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-95
-                ${'bg-accent-warning/20 border-2 border-accent-warning text-accent-warning'}
-                hover:shadow-[0_0_15px_rgba(255,204,0,0.4)]
-              `}
+ w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-95
+ ${'bg-accent-warning/20 border-2 border-accent-warning text-accent-warning'}
+ hover:shadow-[0_0_15px_rgba(255,204,0,0.4)]
+ `}
               title="Momentary Reverb Throw"
             >
               <Wind size={20} />
@@ -404,8 +404,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             <Drum size={24} />
           </SynthTypeTile>
           <div>
-            <SynthTypeTitle synthType="Synare" className="text-xl font-black tracking-tight">SYNARE 3</SynthTypeTitle>
-            <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Electronic Percussion</p>
+            <SynthTypeTitle synthType="Synare" className="text-xl font-medium ">SYNARE 3</SynthTypeTitle>
+            <p className={`text-[10px] ${'text-text-secondary'}`}>Electronic Percussion</p>
           </div>
         </div>
       </div>
@@ -417,7 +417,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             key={tab}
             onClick={() => setActiveTab(tab as SynareTab)}
             className={`
-              flex-1 py-3 text-xs uppercase tracking-wider transition-colors
+              flex-1 py-3 text-xs transition-colors
               ${activeTab === tab 
                 ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
                 : 'text-text-muted hover:text-text-secondary'

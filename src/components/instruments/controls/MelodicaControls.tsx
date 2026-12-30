@@ -50,7 +50,7 @@ export const MelodicaControls: React.FC<MelodicaControlsProps> = ({
       {/* ═══ BREATH & DYNAMICS ═══ */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <h3
-          className="font-bold uppercase tracking-tight text-sm mb-3"
+          className="font-medium text-sm mb-3"
           style={{ color: accentColor }}
         >
           Breath & Dynamics
@@ -94,7 +94,7 @@ export const MelodicaControls: React.FC<MelodicaControlsProps> = ({
       {/* ═══ TONE ═══ */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <h3
-          className="font-bold uppercase tracking-tight text-sm mb-3"
+          className="font-medium text-sm mb-3"
           style={{ color: accentColor }}
         >
           Tone
@@ -139,7 +139,7 @@ export const MelodicaControls: React.FC<MelodicaControlsProps> = ({
       {/* ═══ VIBRATO ═══ */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <h3
-          className="font-bold uppercase tracking-tight text-sm mb-3"
+          className="font-medium text-sm mb-3"
           style={{ color: accentColor }}
         >
           Vibrato
@@ -172,7 +172,7 @@ export const MelodicaControls: React.FC<MelodicaControlsProps> = ({
       {/* ═══ PLAYING & OUTPUT ═══ */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <h3
-          className="font-bold uppercase tracking-tight text-sm mb-3"
+          className="font-medium text-sm mb-3"
           style={{ color: accentColor }}
         >
           Playing & Output

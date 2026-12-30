@@ -119,7 +119,13 @@ export class OberheimDmxSynth implements DevilboxSynth {
     this.pendingNotes = [];
     const id = this.instrumentId;
     // On use: the dialog store asks the registry, which is being made while this file loads
-    if (!this.status.samples && id !== undefined) void import('@stores/useRomDialogStore').then((m) => { m.showRomDialogForInstrument(id, 'OberheimDMX'); });
+    if (!this.status.samples && id !== undefined) void import('@stores/useRomDialogStore').then((m) => { m.showRomDialogForInstrument(id, 'OberheimDMX', 'loaded'); });
+  }
+
+  /** A played note asks for the missing sound ROMs (once: Skip is remembered for the session). */
+  private askForRomOnPlay(): void {
+    const id = this.instrumentId;
+    if (this.isInitialized && !this.status.samples && id !== undefined) void import('@stores/useRomDialogStore').then((m) => { m.showRomDialogForInstrument(id, 'OberheimDMX', 'played'); });
   }
 
   private post(message: object): void {
@@ -185,6 +191,7 @@ export class OberheimDmxSynth implements DevilboxSynth {
   triggerAttack(note: number | string, time?: number, velocity = 1): this {
     const hit = hitOf(toMidi(note), Math.min(1, Math.max(0, velocity)), this.params[VELOCITY] > 0.5);
     if (!hit) return this;
+    this.askForRomOnPlay();
     const message = { type: 'noteOn', ...hit };
     if (this.isInitialized) this.post({ ...message, time });
     else if (!this.isDisposed) this.pendingNotes.push(message);
