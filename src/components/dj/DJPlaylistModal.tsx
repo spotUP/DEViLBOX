@@ -56,6 +56,11 @@ import {
   Save,
   Menu,
   FastForward,
+  Scissors,
+  Settings,
+  Hourglass,
+  Sparkles,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   useDJPlaylistStore,
@@ -544,11 +549,30 @@ function useStemStatus(fileName: string): StemJobStatus | 'unknown' | null {
   );
 }
 
-const STEM_STATUS_BADGE: Record<string, { label: string; color: string; title: string }> = {
-  cached:     { label: '✂', color: 'text-accent-success',  title: 'Stems ready' },
-  separating: { label: '⚙', color: 'text-accent-primary animate-spin-slow', title: 'Separating stems…' },
-  queued:     { label: '⏳', color: 'text-text-muted',      title: 'Queued for separation' },
-  failed:     { label: '✗', color: 'text-accent-error',     title: 'Stem separation failed' },
+// Signs come from the icon set, never from sign characters: those are drawn by the system's emoji
+// font on a phone and break the no-emoji rule.
+const STEM_STATUS_BADGE: Record<string, { Icon: LucideIcon; color: string; title: string }> = {
+  cached:     { Icon: Scissors,  color: 'text-accent-success',  title: 'Stems ready' },
+  separating: { Icon: Settings,  color: 'text-accent-primary animate-spin-slow', title: 'Separating stems…' },
+  queued:     { Icon: Hourglass, color: 'text-text-muted',      title: 'Queued for separation' },
+  failed:     { Icon: X,         color: 'text-accent-error',     title: 'Stem separation failed' },
+};
+
+const StemStatusBadge: React.FC<{ status: string }> = ({ status }) => {
+  const badge = STEM_STATUS_BADGE[status];
+  if (!badge) return null;
+  const { Icon } = badge;
+  return (
+    <span
+      data-stem-status={status}
+      role="img"
+      aria-label={badge.title}
+      title={badge.title}
+      className={`inline-flex ${badge.color}`}
+    >
+      <Icon size={16} aria-hidden="true" />
+    </span>
+  );
 };
 
 // ── Sortable Track Row (enhanced for modal) ──────────────────────────────────
@@ -752,14 +776,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
 
       {/* Stem status badge */}
       <span className="shrink-0 w-8 text-center">
-        {stemStatus && stemStatus !== 'unknown' && STEM_STATUS_BADGE[stemStatus] ? (
-          <span
-            className={`text-[16px] ${STEM_STATUS_BADGE[stemStatus].color}`}
-            title={STEM_STATUS_BADGE[stemStatus].title}
-          >
-            {STEM_STATUS_BADGE[stemStatus].label}
-          </span>
-        ) : null}
+        {stemStatus && stemStatus !== 'unknown' ? <StemStatusBadge status={stemStatus} /> : null}
       </span>
 
       {/* Duration */}
@@ -3493,8 +3510,8 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
                     {showSortMenu && (
                       <div className="absolute top-full right-0 mt-1 z-50 bg-dark-bg border border-dark-border rounded-lg shadow-xl min-w-[160px] py-1">
                         <button onClick={() => handleSort('smart')}
-                          className="w-full text-left px-3 py-1.5 text-[11px] font-mono text-accent-primary hover:bg-dark-bgHover transition-colors">
-                          ✨ Smart Mix
+                          className="w-full flex items-center gap-1.5 text-left px-3 py-1.5 text-[11px] font-mono text-accent-primary hover:bg-dark-bgHover transition-colors">
+                          <Sparkles size={11} aria-hidden="true" /> Smart Mix
                         </button>
                         <div className="border-t border-dark-border/20 my-0.5" />
                         {(['bpm', 'bpm-desc', 'key', 'energy', 'name'] as const).map((mode) => (
@@ -3821,8 +3838,14 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
 
                   {/* Stem separation button */}
                   {!stemSepProgress && (
-                    <Button variant="ghost" size="sm" onClick={handleSeparateAllStems} title="Separate stems for all cached tracks">
-                      ✂ Stems
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Scissors size={12} aria-hidden="true" />}
+                      onClick={handleSeparateAllStems}
+                      title="Separate stems for all cached tracks"
+                    >
+                      Stems
                     </Button>
                   )}
                   {stemSepProgress && (

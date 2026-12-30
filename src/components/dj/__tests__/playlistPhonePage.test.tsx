@@ -173,6 +173,20 @@ describe('Playlist phone page: its place and its words', () => {
     expect(item).toContain("label: 'Separate all stems'");
     expect(item).not.toContain('\u2702');
   });
+
+  it('stem signs and Smart Mix come from the icon set, not from sign characters', () => {
+    // Scissors, gear, hourglass and sparkles as characters are drawn by the emoji font on a phone.
+    const modal = read('DJPlaylistModal.tsx');
+    for (const sign of ['\u2702', '\u2699', '\u23F3', '\u2728']) expect(modal).not.toContain(sign);
+    const table = modal.slice(modal.indexOf('const STEM_STATUS_BADGE'), modal.indexOf('const StemStatusBadge'));
+    for (const status of ['cached', 'separating', 'queued', 'failed']) {
+      expect(table).toMatch(new RegExp(`${status}:\\s*\\{ Icon: [A-Z]\\w*,`));
+    }
+    expect(table).not.toContain('label:');
+    const stems = modal.slice(modal.indexOf('{/* Stem separation button */}'), modal.indexOf('{/* Stem separation button */}') + 500);
+    expect(stems).toContain('icon={<Scissors');
+    expect(stems).toMatch(/>\s*Stems\s*<\/Button>/);
+  });
 });
 
 describe('Playlist phone page: track rows', () => {
