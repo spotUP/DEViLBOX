@@ -43,6 +43,9 @@ const noopLoad = (): void => {};
 
 /** Finger height for the dialog's own buttons on a touch screen; a mouse keeps the compact row. */
 const TOUCH_ROW = '[@media(pointer:coarse)]:min-h-[44px]';
+/** Finger width as well, for a header cell or icon button narrower than that: "Size" was 20 px wide, the top folder 30. */
+const TOUCH_WIDE = '[@media(pointer:coarse)]:min-w-[44px]';
+const TOUCH_SQUARE = `${TOUCH_ROW} ${TOUCH_WIDE}`;
 
 export const FileBrowser: React.FC<FileBrowserProps> = ({
   isOpen,
@@ -105,7 +108,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           </h2>
           <Button variant="ghost" size="sm"
             onClick={onClose}
-            className={`text-text-muted hover:text-text-primary ${TOUCH_ROW} [@media(pointer:coarse)]:min-w-[44px]`}
+            className={`text-text-muted hover:text-text-primary ${TOUCH_SQUARE}`}
             aria-label="Close"
           >
             <X size={18} />
@@ -121,7 +124,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               aria-label="Go to top folder"
-              className="shrink-0 mt-px hover:text-accent-primary"
+              className={`shrink-0 mt-px hover:text-accent-primary ${TOUCH_SQUARE}`}
               onClick={() => nav.setCurrentPath(nav.currentPath.startsWith('/') ? '/' : '')}
             >
               <FolderOpen size={12} />
@@ -384,8 +387,8 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                   <div className="flex items-center gap-3 px-3 py-1 border-x border-transparent">
                     <div className="w-[18px] flex-shrink-0" />
                     <SortHeaderCell column="name" label="Name" sort={nav.sort} onSort={nav.setSort} className={`flex-1 ${TOUCH_ROW}`} />
-                    <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className={`sm:w-16 ${TOUCH_ROW}`} align="right" />
-                    <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className={`sm:w-20 ${TOUCH_ROW}`} align="right" />
+                    <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className={`sm:w-16 ${TOUCH_ROW} ${TOUCH_WIDE}`} align="right" />
+                    <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className={`sm:w-20 ${TOUCH_ROW} ${TOUCH_WIDE}`} align="right" />
                     <div className="hidden sm:block w-16 flex-shrink-0" />
                   </div>
                   <div className="flex flex-col gap-2" style={nav.fileRowsPadding}>

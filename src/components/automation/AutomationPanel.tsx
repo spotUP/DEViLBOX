@@ -95,8 +95,9 @@ export const AutomationPanel: React.FC = () => {
     <div className="flex-1 flex flex-col overflow-hidden bg-dark-bg">
       {/* Header */}
       <div className="bg-dark-bgSecondary border-b border-dark-border px-4 py-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        {/* Wraps: in the phone's dialog the title took three lines beside the buttons and Paste lay off the edge. */}
+        <div data-automation-header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 min-w-0">
             <span className="text-text-secondary text-sm">Automation</span>
             <span className="text-text-primary font-medium">
               Pattern {String(currentPatternIndex).padStart(2, '0')}: {pattern.name}

@@ -163,7 +163,8 @@ export const AutomationBarEditor: React.FC<AutomationBarEditorProps> = ({ curve,
   };
 
   return (
-    <div className="bg-dark-bg p-4">
+    // A finger needs 44 px of width too: "Saw", "Sine" and "Clear" were 38 to 43 px wide in the phone's dialog.
+    <div data-bar-editor-frame className="bg-dark-bg p-4 [@media(pointer:coarse)]:[&_button]:min-w-[44px]">
       <div className="mb-3 flex items-baseline gap-3">
         <span className="text-[11px] font-medium text-text-primary">{name ?? laneLabel(parameter)}</span>
         <span data-bar-editor-readout className="font-mono text-[10px] text-text-muted">

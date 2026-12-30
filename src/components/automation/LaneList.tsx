@@ -171,11 +171,11 @@ export const LaneList: React.FC<LaneListProps> = ({ channelIndex, selectedCurveI
         </div>
         <GroupTitle>
           <span>Song lanes: run over the whole song</span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 [@media(pointer:coarse)]:[&_button]:min-w-[44px]">
             Channel {channelIndex + 1}
             <AutomationParameterPicker inline channelIndex={channelIndex} patternId={SONG_LANE_PATTERN_ID} buttonTitle={`Add a song lane for channel ${channelIndex + 1}`} />
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 [@media(pointer:coarse)]:[&_button]:min-w-[44px]">
             Global
             <AutomationParameterPicker inline channelIndex={-1} patternId={SONG_LANE_PATTERN_ID} buttonTitle="Add a global song lane" />
           </span>
