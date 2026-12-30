@@ -15,6 +15,11 @@ export const HELD_MS = 1000;
 export const LEAD_SEC = 0.02;
 /** The vowel in front of the closing sounds, and how early the change into them starts. */
 const CLOSE_VOWEL_MS = 160, CHANGE_MS = 20;
+/**
+ * DECtalk's `ow` starts near its `uh` and reaches the o after 0.3 s: a sixteenth of "your" was sung as "yuh". A short
+ * `ow` in front takes the mouth to the o at once (second formant after a y, 0.1 s in: 980 Hz, without it 1400 Hz).
+ */
+const OPEN_O_MS = 40;
 export const CLOSE_FROM_SEC = LEAD_SEC + (CLOSE_VOWEL_MS - CHANGE_MS) / 1000;
 
 /** Reciter sound to DECtalk sound. */
@@ -38,8 +43,15 @@ const msOf = (code: string): number => {
 };
 
 interface Sound { name: string; ms: number }
-const soundsOf = (tokens: readonly SungToken[], scale: number): Sound[] =>
-  tokens.flatMap(({ code }) => (SOUNDS[code] ? [{ name: SOUNDS[code], ms: msOf(code) * scale }] : []));
+/** `r` is only there in front of a vowel: at the end of "your" it is silent (30 dB down), DECtalk's `rx` is heard. */
+const nameOf = (code: string, next: SungToken | undefined): string | undefined =>
+  (code === 'R*' && !(next && isVowel(next.code)) ? SOUNDS.RX : SOUNDS[code]);
+/** `vowelScale`: how much longer the vowels are than the end of a sung one. */
+const soundsOf = (tokens: readonly SungToken[], scale: number, vowelScale = 1): Sound[] =>
+  tokens.flatMap(({ code }, i) => {
+    const name = nameOf(code, tokens[i + 1]);
+    return name ? [{ name, ms: msOf(code) * scale * (isVowel(code) ? vowelScale : 1) }] : [];
+  });
 const lengthOf = (sounds: readonly Sound[]): number => sounds.reduce((sum, { ms }) => sum + ms, 0);
 const write = (sounds: readonly Sound[], note: number): string =>
   `[:phoneme on][${sounds.map(({ name, ms }) => `${name}<${Math.max(1, Math.round(ms))},${note}>`).join('')}]`;
@@ -71,6 +83,11 @@ export function syllableText(tokens: readonly SungToken[], close: readonly SungT
   const held = sounds[sounds.length - 1];
   const heldFrom = LEAD_SEC + (lengthOf(sounds) - held.ms) / 1000;
   held.ms = HELD_MS;
+  if (held.name === 'ow') {
+    held.ms -= OPEN_O_MS;
+    sounds.push({ ...held });
+    held.ms = OPEN_O_MS;
+  }
   return { text: write(sounds, note), heldFrom };
 }
 
@@ -86,5 +103,5 @@ export function closeText(held: SungToken, close: readonly SungToken[], note: nu
 /** All the words on one note, for Sing without One Syllable a Note. */
 export function wordsText(tokens: readonly SungToken[], note: number, rate: number): string {
   // A spoken vowel is twice as long as the end of a sung one
-  return write(tokens.flatMap((token) => soundsOf([token], paceOf(rate) * (isVowel(token.code) ? 2 : 1))), note);
+  return write(soundsOf(tokens, paceOf(rate), 2), note);
 }
