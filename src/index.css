@@ -3283,3 +3283,12 @@ html[data-phone] .toast-stack button {
   align-items: center;
   justify-content: center;
 }
+
+/* The panel at the right of a phone held sideways (ResponsivePanel, phoneSideways="side"; owner 2026-12-30):
+   about as wide as the phone held upright, so the large-button sheets fit as they are, and never more than
+   60% of the screen, so the pattern keeps the rest. The notch side is added to the width and kept empty. */
+.phone-side-panel {
+  width: calc(min(370px, 60vw) + env(safe-area-inset-right, 0px));
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

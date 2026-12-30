@@ -39,7 +39,7 @@ import {
 import { type TrackerViewMode } from '@stores/useUIStore';
 import { FormatDocsHelp } from '@components/instruments/shared/FormatDocsHelp';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
-import { SheetAction, SheetBody, SheetSection, SheetSwitch, useUprightPhone } from './mobile/sheetParts';
+import { SheetAction, SheetBody, SheetSection, SheetSwitch, usePhonePanelBody } from './mobile/sheetParts';
 
 export interface EditorControlsBarProps {
   viewMode: TrackerViewMode;
@@ -112,7 +112,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const { fps } = c;
   const { quality, averageFps: avgFps } = fps;
 
-  const upright = useUprightPhone();
+  const upright = usePhonePanelBody();
   const views = [
     { value: 'tracker', label: 'Tracker' },
     { value: 'matrix', label: 'Matrix' },

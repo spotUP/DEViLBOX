@@ -26,7 +26,8 @@
  */
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
+import { Button } from '@components/ui/Button';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { isTouchTablet } from '@hooks/useBreakpoint';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
@@ -52,6 +53,11 @@ export interface ResponsivePanelProps {
   order?: number;
   /** `sheet` on a phone held upright: as high as its content (default), or `tall` for a list or an editor that fills what it is given. */
   phoneHeight?: 'content' | 'tall';
+  /**
+   * `sheet` on a phone held sideways: `side` opens it as a panel at the right, about as wide as the phone held
+   * upright, under the row of tools. Nothing dims: the pattern at the left stays in sight and in use.
+   */
+  phoneSideways?: 'sheet' | 'side';
   /** Docked panels: close handler for the Close button shown while the panel is away from home. */
   onClose?: () => void;
   /** Docked panels: a `DockSlot` key that is home instead of the mount point (see DockedPanel). */
@@ -65,6 +71,36 @@ const InHomeSlot: React.FC<{ host: DockHostApi; slot: string; children: React.Re
   return home ? createPortal(children, home) : null;
 };
 
+/**
+ * A sheet's content as a panel at the right of a phone held sideways. It starts under the row of tools, so the
+ * button that opened it stays in reach and closes it again; it has no backdrop, so the pattern beside it scrolls,
+ * takes the cursor and takes notes as before; and its right edge keeps clear of the notch (width and insets:
+ * `.phone-side-panel` in index.css).
+ */
+const PhoneSidePanel: React.FC<{ id: string; title: string; onClose: () => void; children: React.ReactNode }> = ({ id, title, onClose, children }) => {
+  const [top] = useState(() => {
+    const bar = document.querySelector('[data-sideways-bar]');
+    return bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+  });
+  return createPortal(
+    <aside
+      data-phone-side-panel={id}
+      aria-label={title}
+      className="phone-side-panel fixed bottom-0 right-0 z-[99990] flex flex-col border-l border-t border-dark-borderLight bg-dark-bgSecondary shadow-xl"
+      style={{ top }}
+    >
+      <div className="flex shrink-0 items-center gap-2 border-b border-dark-border pl-3">
+        <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary">{title}</h2>
+        <Button variant="ghost" size="sm" className="h-11 w-11 shrink-0 !p-0" aria-label={`Close ${title}`} onClick={onClose}>
+          <X size={18} />
+        </Button>
+      </div>
+      <div data-phone-side-panel-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+    </aside>,
+    document.body,
+  );
+};
+
 export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   id,
   title,
@@ -73,6 +109,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   defaultExpanded = false,
   order = 0,
   phoneHeight = 'content',
+  phoneSideways = 'sheet',
   onClose,
   homeSlot,
   children,
@@ -128,6 +165,10 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
         {expanded && <div className="max-h-[40vh] overflow-auto">{children}</div>}
       </div>
     );
+  }
+
+  if (responsive.isPhone && !upright && phoneSideways === 'side') {
+    return openPanelId === id ? <PhoneSidePanel id={id} title={title} onClose={closePanel}>{children}</PhoneSidePanel> : null;
   }
 
   // sheet
