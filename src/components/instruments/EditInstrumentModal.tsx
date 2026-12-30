@@ -37,7 +37,7 @@ import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { ChannelColorPicker } from '@components/tracker/ChannelColorPicker';
 import { PhoneEditorHeader } from './mobile/PhoneEditorHeader';
 import { SidewaysEditorContext } from './mobile/phoneEditorTabs';
-import { SidewaysInstrumentKeys } from './mobile/SidewaysInstrumentKeys';
+import { SidewaysInstrumentKeys, UprightInstrumentKeys } from './mobile/PhoneInstrumentKeys';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { measureInstrumentEditorFirstPaint } from '@/lib/perf/instrumentEditorOpenMarks';
@@ -76,6 +76,8 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // Held sideways: one top row, tabs at the left, keys below, and the view rail stays on screen.
   const sideways = isPhone && responsive.width > responsive.height;
   const [presetSlot, setPresetSlot] = useState<HTMLElement | null>(null);
+  /** The bar of the views is drawn over the editor: end above it, or it hides the keys and the last controls */
+  const aboveTabBar = isPhone && !sideways ? ' !bottom-[calc(var(--mobile-tab-bar-height)+env(safe-area-inset-bottom,0px))]' : '';
   const sidewaysEditor = useMemo(() => (sideways ? { presetSlot } : null), [sideways, presetSlot]);
   const touchRoot = touch.touch ? ' instrument-touch pb-[env(safe-area-inset-bottom)]' : '';
   const [showListSheet, setShowListSheet] = useState(false);
@@ -352,7 +354,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // CREATE MODE UI
   if (isCreating) {
     return (
-      <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
+      <div className={`fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90${aboveTabBar}`}>
         <div className={`w-full h-full bg-dark-bg flex flex-col overflow-hidden${touchRoot}`}>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
@@ -479,7 +481,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   ];
 
   return (
-    <div data-sideways-editor={sideways ? '' : undefined} className="fixed inset-0 z-[99990] bg-dark-bg/90" style={sideways ? { left: 'calc(48px + env(safe-area-inset-left))', paddingRight: 'env(safe-area-inset-right)' } : undefined}>
+    <div data-sideways-editor={sideways ? '' : undefined} className={`fixed inset-0 z-[99990] bg-dark-bg/90${aboveTabBar}`} style={sideways ? { left: 'calc(48px + env(safe-area-inset-left))', paddingRight: 'env(safe-area-inset-right)' } : undefined}>
       <div className={`bg-dark-bg w-full h-full flex flex-col overflow-hidden${sideways ? ' instrument-touch' : touchRoot}`}>
         <div className="flex h-full">
           {/* Left Sidebar: Instrument List (Collapsible) — hidden on mobile */}
@@ -743,7 +745,10 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
             {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && sideways && (
               <SidewaysInstrumentKeys key={currentInstrument.id} instrument={currentInstrument} />
             )}
-            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && !sideways && (
+            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && isPhone && !sideways && (
+              <UprightInstrumentKeys key={currentInstrument.id} instrument={currentInstrument} />
+            )}
+            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && !isPhone && (
               <div className="border-t border-dark-border">
                 <Button variant="default" size="sm"
                   onClick={() => setShowKeyboard(!showKeyboard)}

@@ -72,11 +72,29 @@ describe('the instrument editor on a phone held sideways', () => {
     expect(screen.queryByLabelText('C4')).toBeNull();
   });
 
-  it('held upright it keeps the preset row and the test keyboard of before', () => {
+  it('held upright it keeps the preset row, and has one octave of keys that sound from press to release', () => {
     Object.assign(size, { width: 390, height: 844 });
     render(<EditInstrumentModal isOpen onClose={() => {}} />);
     expect(document.querySelector('[data-sideways-editor]')).toBeNull();
     expect(document.querySelector('[data-phone-editor-header] [data-phone-preset-row]')).toBeNull();
-    expect(screen.getByText('Test Keyboard')).toBeTruthy();
+    expect(document.querySelectorAll('[data-piano] button')).toHaveLength(13);
+    const presses = attack().length;
+    fireEvent.pointerDown(screen.getByLabelText('G4'));
+    expect(attack().slice(presses).map((c) => c[1])).toEqual(['G4']);
+    fireEvent.pointerUp(screen.getByLabelText('G4'));
+    expect(release().at(-1)?.[1]).toBe('G4');
+    fireEvent.click(screen.getByLabelText('Octave up'));
+    expect(screen.getByLabelText('C6')).toBeTruthy();
+    fireEvent.click(screen.getByText('Keyboard'));
+    expect(document.querySelector('[data-piano]')).toBeNull();
+    fireEvent.click(screen.getByText('Keyboard'));
+    expect(document.querySelector('[data-piano]')).not.toBeNull();
+  });
+
+  it('held upright it ends above the bar of the views, which is drawn over it and hid its last row (2026-12-30)', () => {
+    Object.assign(size, { width: 390, height: 844 });
+    render(<EditInstrumentModal isOpen onClose={() => {}} />);
+    const editor = document.querySelector('[data-upright-instrument-keys]')!.closest('.fixed')!;
+    expect(editor.className).toContain('!bottom-[calc(var(--mobile-tab-bar-height)+env(safe-area-inset-bottom,0px))]');
   });
 });

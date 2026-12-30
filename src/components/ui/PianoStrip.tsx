@@ -1,5 +1,5 @@
 /**
- * Two octaves of piano keys over the whole width, for both thumbs, on a phone held sideways. `onKey` is a tap (entering
+ * Piano keys over the whole width of a phone: two octaves for both thumbs held sideways, `keys` for fewer. `onKey` is a tap (entering
  * notes); `onPress` and `onRelease` hold a note for as long as the finger is down (playing).
  */
 import React from 'react';
@@ -7,21 +7,25 @@ import { haptics } from '@/utils/haptics';
 import { Button } from './Button';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const SEMITONES = Array.from({ length: 24 }, (_, i) => i);
 const isBlack = (semitone: number) => NAMES[semitone % 12].length > 1;
-const WHITE = SEMITONES.filter((s) => !isBlack(s));
 const KEY = '!p-0 font-normal text-[11px] active:!bg-accent-primary select-none touch-none';
 
 interface PianoStripProps {
   /** The octave of the leftmost key. */
   octave: number;
+  /** How many keys, from a C: 24, or 13 for one octave and the next C. */
+  keys?: number;
+  /** Room for a thumb that comes from below, on an upright phone. */
+  tall?: boolean;
   /** A tap; the semitone counts from the leftmost key. */
   onKey?: (semitone: number) => void;
   onPress?: (note: string) => void;
   onRelease?: (note: string) => void;
 }
 
-export const PianoStrip: React.FC<PianoStripProps> = ({ octave, onKey, onPress, onRelease }) => {
+export const PianoStrip: React.FC<PianoStripProps> = ({ octave, keys = 24, tall = false, onKey, onPress, onRelease }) => {
+  const semitones = Array.from({ length: keys }, (_, i) => i);
+  const white = semitones.filter((s) => !isBlack(s));
   const key = (semitone: number, className: string, style?: React.CSSProperties) => {
     const note = `${NAMES[semitone % 12]}${octave + Math.floor(semitone / 12)}`;
     const release = () => onRelease?.(note);
@@ -37,13 +41,13 @@ export const PianoStrip: React.FC<PianoStripProps> = ({ octave, onKey, onPress, 
     );
   };
   return (
-    <div data-piano className="relative h-[76px] overflow-hidden">
+    <div data-piano className={`relative overflow-hidden ${tall ? 'h-24' : 'h-[76px]'}`}>
       <div className="absolute inset-0 flex gap-px">
-        {WHITE.map((s) => key(s, '!h-full min-w-0 flex-1 !items-end !justify-center !rounded-none !bg-text-primary !pb-1.5 !text-text-inverse'))}
+        {white.map((s) => key(s, '!h-full min-w-0 flex-1 !items-end !justify-center !rounded-none !bg-text-primary !pb-1.5 !text-text-inverse'))}
       </div>
-      {SEMITONES.filter(isBlack).map((s) => key(s, 'absolute top-0 !h-11 !min-w-0 !rounded-t-none border border-dark-borderLight !bg-dark-bg',
+      {semitones.filter(isBlack).map((s) => key(s, `absolute top-0 ${tall ? '!h-14' : '!h-11'} !min-w-0 !rounded-t-none border border-dark-borderLight !bg-dark-bg`,
         // Centred on the line between two white keys, 0.7 of a white key wide.
-        { left: `${((WHITE.filter((w) => w < s).length - 0.35) * 100) / WHITE.length}%`, width: `${70 / WHITE.length}%` }))}
+        { left: `${((white.filter((w) => w < s).length - 0.35) * 100) / white.length}%`, width: `${70 / white.length}%` }))}
     </div>
   );
 };
