@@ -25,6 +25,16 @@ struct LemusHitAt<HitAt>
     }
 };
 
+// For a view that has no hitAt, only a hover: its two private members say where the mouse is.
+//   std::pair<int, int> lemusHoverOf(const View&);
+//   template struct LemusHover<&View::m_hover, &View::m_hoverIndex>;
+template <auto Kind, auto Index> struct LemusHover;
+template <typename View, typename Hit, Hit View::*Kind, int View::*Index>
+struct LemusHover<Kind, Index>
+{
+    friend std::pair<int, int> lemusHoverOf(const View& view) { return {int(view.*Kind), view.*Index}; }
+};
+
 // Every {kind, index} the view answers now, with the middle of its points on their longest row
 using LemusPlaces = std::map<std::pair<int, int>, juce::Point<float>>;
 

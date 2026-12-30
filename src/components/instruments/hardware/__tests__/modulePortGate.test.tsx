@@ -10,6 +10,7 @@ import { MINIMOOG } from '@/packages/lemus-minimoog/machine';
 import { PRO_ONE } from '@/packages/lemus-proone/machine';
 import { TR808 } from '@/packages/lemus-tr808/machine';
 import { TR909 } from '@/packages/lemus-tr909/machine';
+import { TR606 } from '@/packages/lemus-tr606/machine';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
 import { preloadPackagePanels } from './preloadPackagePanels';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -35,6 +36,7 @@ const OWN_GUI = {
   LemusMinimoog: { build: 'lemus-ui/minimoog', factory: 'createLemusMinimoogUI', params: MINIMOOG.params },
   LemusTR808: { build: 'lemus-ui/tr808', factory: 'createLemusTr808UI', params: TR808.params },
   LemusTR909: { build: 'lemus-ui/tr909', factory: 'createLemusTr909UI', params: TR909.params },
+  LemusTR606: { build: 'lemus-ui/tr606', factory: 'createLemusTr606UI', params: TR606.params },
   LemusSH101: { build: 'lemus-ui/sh101', factory: 'createLemusSh101UI', params: LEMUS_MACHINES.LemusSH101.params },
   LemusTB303: { build: 'lemus-ui/tb303', factory: 'createLemusTb303UI', params: LEMUS_MACHINES.LemusTB303.params },
   LemusMs20: { build: 'lemus-ui/ms20', factory: 'createLemusMs20UI', params: LEMUS_MACHINES.LemusMs20.params },

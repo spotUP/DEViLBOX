@@ -74,6 +74,7 @@ const noiseRom = (seed) => {
   return Buffer.from(Array.from({ length: 32768 }, () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x & 0xff; })).toString('hex');
 };
 const tr909Samples = [1, 2, 3].map((i) => `rom ${i} ${noiseRom(i)}`), tr909Notes = [36, 38, 43, 47, 50, 37, 39, 42, 46, 49, 51];
+const tr606Notes = [36, 38, 41, 48, 49, 46, 42];
 const programs = JSON.parse(readFileSync(join(root, 'lemus-wasm/tools/test-programs.json'), 'utf8'));
 const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
 const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
@@ -174,6 +175,13 @@ const machines = {
     'first units, other knobs': [48000, { age: 0, bdpitch: 52, tm: 6, bd_decay: 9, sd_snappy: 9, lt_tune: 1, cr_tune: 8 }, [...tr909Samples, ...tr909Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
     'idle, falls asleep': [48000, {}, ['on 37', 'render 1500']],
     'test program': [48000, {}, [`rom 0 ${programs.tr909.padEnd(16384, '0')}`, 'render 100', 'set key_1 1', 'render 40', 'set key_1 0', 'render 200', 'on 38', 'render 200']],
+  },
+  tr606: {
+    'every voice': [48000, {}, [...tr606Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'every voice, 44.1 kHz': [44100, {}, [...tr606Notes.flatMap((n) => [`on ${n}`, 'render 172'])]],
+    'all at once': [48000, {}, [...Array.from({ length: 8 }, () => tr606Notes.map((n) => `on ${n}`).concat('render 47')).flat()]],
+    'other knobs': [48000, { tm3: 9, tempo: 8, ac_level: 9, volume: 4 }, [...tr606Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'idle, falls asleep': [48000, {}, ['on 38', 'render 1500']],
   },
   minimoog: {
     'new note at the instant of the key-up': [48000, { l_decay: 3, l_sustain: 0 }, ['on 48', 'render 1400', 'off 48', 'on 50', 'render 400', 'off 50', 'on 50', 'render 300']],
