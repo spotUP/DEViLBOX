@@ -489,8 +489,8 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       {/* ================================================================== */}
       {upright && (
         <div data-upright-dj-bar className="safe-area-top relative z-50 flex shrink-0 gap-1 border-b border-dark-border bg-dark-bgSecondary p-1">
-          {([['Crate', showCrate, () => { setShowMore(false); setShowCrate(!showCrate); }],
-            ['Playlist', false, () => { setShowMore(false); setShowPlaylistModal(true); }],
+          {([['Crate', showCrate, () => { setShowMore(false); setShowPlaylistModal(false); setShowCrate(!showCrate); }],
+            ['Playlist', showPlaylistModal, () => { setShowMore(false); setShowCrate(false); setShowPlaylistModal(!showPlaylistModal); }],
             [autoDJEnabled ? 'Auto DJ On' : 'Auto DJ', showAutoDJ || autoDJEnabled, () => { setShowMore(false); setShowAutoDJ(true); }]] as const).map(([label, on, run]) => (
             <Button key={label} variant={on ? 'primary' : 'default'} size="sm" className="h-11 min-w-0 flex-1 !px-1 text-[11px]" aria-pressed={on} onClick={run}>{label}</Button>
           ))}
@@ -627,7 +627,17 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       {/* ================================================================== */}
       {/* PLAYLIST MANAGER (modal — accessible from header)                 */}
       {/* ================================================================== */}
-      <DJPlaylistModal isOpen={showPlaylistModal} onClose={() => setShowPlaylistModal(false)} />
+      {isPhone ? (
+        // On a phone the manager is a page of the DJ view, under its bar, like the crate: the bar and the
+        // bottom navigation stay, and a second tap on Playlist closes it.
+        showPlaylistModal && (
+          <div data-playlist-page-frame="" className="absolute inset-x-0 bottom-0 z-[99990]" style={{ top: upright ? 53 : topBarRef.current?.offsetHeight ?? 48 }}>
+            <DJPlaylistModal isOpen page onClose={() => setShowPlaylistModal(false)} />
+          </div>
+        )
+      ) : (
+        <DJPlaylistModal isOpen={showPlaylistModal} onClose={() => setShowPlaylistModal(false)} />
+      )}
 
       {/* ================================================================== */}
       {/* AUTO DJ PANEL                                                     */}

@@ -93,6 +93,7 @@ import { Button } from '@/components/ui/Button';
 import { useCloudPublicPlaylists } from '@/hooks/useCloudPublicPlaylists';
 import { fetchHippoPlaylistSummaries, type HippoPlaylistSummary } from '@/lib/dj/hippoPlaylistApi';
 import { PlaylistVisibilitySwitch } from './PlaylistVisibilitySwitch';
+import { DJPlaylistPhonePage } from './DJPlaylistPhonePage';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
   savePlaylistToCloud,
@@ -231,6 +232,8 @@ function downloadFile(content: string, filename: string, mimeType: string): void
 }
 
 const TRACK_ROW_HEIGHT = 72;
+/** Row of the phone page: two lines of text and 44 px deck buttons. */
+const PHONE_TRACK_ROW_HEIGHT = 56;
 
 // ── Shared inline rename input ──────────────────────────────────────────────
 
@@ -1045,6 +1048,8 @@ PlaylistSidebarItem.displayName = 'PlaylistSidebarItem';
 interface DJPlaylistModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** On a phone: one page in the DJ view (playlist chosen at the top) in place of the two-column dialog. */
+  page?: boolean;
 }
 
 /**
@@ -1052,12 +1057,12 @@ interface DJPlaylistModalProps {
  * runs zero store subscriptions / memos / effects. The heavy content lives
  * in DJPlaylistModalContent and only mounts when `isOpen` becomes true.
  */
-export const DJPlaylistModal: React.FC<DJPlaylistModalProps> = ({ isOpen, onClose }) => {
+export const DJPlaylistModal: React.FC<DJPlaylistModalProps> = ({ isOpen, onClose, page = false }) => {
   if (!isOpen) return null;
-  return <DJPlaylistModalContent onClose={onClose} />;
+  return <DJPlaylistModalContent onClose={onClose} page={page} />;
 };
 
-const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> = ({ onClose, page }) => {
   const isOpen = true;
 
   // Register with useUIStore so the global keyboard handler knows a modal is
@@ -1240,8 +1245,10 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const [openingPublicId, setOpeningPublicId] = useState<string | null>(null);
   const communityPlaylists = cloudPublic.filter((cp) => !playlists.some((p) => p.cloudId === cp.id));
   const [sidebarSearch, setSidebarSearch] = useState('');
-  const [rightPaneTab, setRightPaneTab] = useState<'tracks' | 'online'>('tracks');
+  const [rightPaneTab, setRightPaneTab] = useState<'tracks' | 'online' | 'public'>('tracks');
   const clipboardRef = useRef<{ tracks: PlaylistTrack[]; isCut: boolean }>({ tracks: [], isCut: false });
+  /** How many tracks the clipboard holds: the phone page's Paste button shows it. */
+  const [clipboardCount, setClipboardCount] = useState(0);
   const previewPlayerRef = useRef<AudioBufferSourceNode | null>(null);
   const previewGainRef = useRef<GainNode | null>(null);
 
@@ -1368,7 +1375,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const virtualizer = useVirtualizer({
     count: filteredTracks.length,
     getScrollElement: () => scrollContainerRef.current,
-    estimateSize: () => TRACK_ROW_HEIGHT,
+    estimateSize: () => (page ? PHONE_TRACK_ROW_HEIGHT : TRACK_ROW_HEIGHT),
     overscan: 10,
   });
 
@@ -2635,6 +2642,61 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
     return readOnly ? items.filter((it) => 'id' in it && READ_ONLY_TRACK_MENU_IDS.has(it.id)) : items;
   }, [readOnly, activePlaylist, activePlaylistId, contextMenuTrackIndex, playlists, selectedTrackIndices, thirdDeckActive, loadTrackWithProgress, moveSelectedTracks, copySelectedTracks, removeSelectedTracks, removeTrack, reorderTrack, runAnalyze, analysisProgress]);
 
+  // ── Cut, copy, paste (keys on the desktop, buttons on the phone page) ─────
+
+  /** Selected tracks to the clipboard; a cut takes them out of the playlist too. */
+  const copySelection = useCallback((cut: boolean) => {
+    if (!activePlaylist || !activePlaylistId || selectedTrackIndices.length === 0) return;
+    const sorted = [...selectedTrackIndices].sort((a, b) => a - b);
+    clipboardRef.current = {
+      tracks: sorted.map(i => ({ ...activePlaylist.tracks[i] })),
+      isCut: cut,
+    };
+    setClipboardCount(sorted.length);
+    if (cut) removeSelectedTracks(activePlaylistId);
+    import('@/stores/useNotificationStore').then(({ notify }) => {
+      notify.success(`${cut ? 'Cut' : 'Copied'} ${sorted.length} track${sorted.length > 1 ? 's' : ''}`);
+    });
+  }, [activePlaylist, activePlaylistId, selectedTrackIndices, removeSelectedTracks]);
+
+  /** Clipboard tracks in after the focused row; after a cut the clipboard is empty again. */
+  const pasteClipboard = useCallback(() => {
+    if (!activePlaylist || !activePlaylistId || clipboardRef.current.tracks.length === 0) return;
+    const insertAt = Math.max(0, focusedTrackIndex + 1);
+    const newTracks = [...activePlaylist.tracks];
+    const pastedTracks = clipboardRef.current.tracks.map(t => ({
+      ...t,
+      id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    }));
+    newTracks.splice(insertAt, 0, ...pastedTracks);
+    sortTracksAction(activePlaylistId, newTracks);
+    clearSelection();
+    for (const idx of pastedTracks.map((_, i) => insertAt + i)) {
+      toggleTrackSelection(idx);
+    }
+    setFocusedTrack(insertAt);
+    import('@/stores/useNotificationStore').then(({ notify }) => {
+      notify.success(`Pasted ${pastedTracks.length} track${pastedTracks.length > 1 ? 's' : ''}`);
+    });
+    if (clipboardRef.current.isCut) {
+      clipboardRef.current = { tracks: [], isCut: false };
+      setClipboardCount(0);
+    }
+  }, [activePlaylist, activePlaylistId, focusedTrackIndex, sortTracksAction, clearSelection, toggleTrackSelection, setFocusedTrack]);
+
+  /** The selected tracks one place up (-1) or down (1). Not while the list is filtered or in Auto DJ order. */
+  const moveSelection = useCallback((dir: -1 | 1) => {
+    if (!activePlaylist || !activePlaylistId || isReordered || selectedTrackIndices.length === 0) return;
+    const sorted = [...selectedTrackIndices].sort((a, b) => (dir === 1 ? b - a : a - b));
+    if (dir === 1 ? sorted[0] >= activePlaylist.tracks.length - 1 : sorted[0] <= 0) return;
+    for (const idx of sorted) {
+      reorderTrack(activePlaylistId, idx, idx + dir);
+    }
+    const newFocus = Math.min(Math.max(focusedTrackIndex + dir, 0), filteredTracks.length - 1);
+    setFocusedTrack(newFocus);
+    virtualizer.scrollToIndex(newFocus, { align: 'auto' });
+  }, [activePlaylist, activePlaylistId, isReordered, selectedTrackIndices, reorderTrack, focusedTrackIndex, filteredTracks.length, setFocusedTrack, virtualizer]);
+
   // ── Keyboard navigation ─────────────────────────────────────────────────
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -2649,15 +2711,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
         e.preventDefault();
         if (isMeta && !isReordered && selectedTrackIndices.length > 0) {
           // Ctrl/Cmd+Down: move selected tracks down
-          const sorted = [...selectedTrackIndices].sort((a, b) => b - a);
-          if (sorted[0] < activePlaylist.tracks.length - 1) {
-            for (const idx of sorted) {
-              reorderTrack(activePlaylistId, idx, idx + 1);
-            }
-            const newFocus = Math.min(focusedTrackIndex + 1, trackCount - 1);
-            setFocusedTrack(newFocus);
-            virtualizer.scrollToIndex(newFocus, { align: 'auto' });
-          }
+          moveSelection(1);
         } else {
           const next = Math.min(focusedTrackIndex + 1, trackCount - 1);
           const realNext = getRealIndex(next);
@@ -2676,15 +2730,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
         e.preventDefault();
         if (isMeta && !isReordered && selectedTrackIndices.length > 0) {
           // Ctrl/Cmd+Up: move selected tracks up
-          const sorted = [...selectedTrackIndices].sort((a, b) => a - b);
-          if (sorted[0] > 0) {
-            for (const idx of sorted) {
-              reorderTrack(activePlaylistId, idx, idx - 1);
-            }
-            const newFocus = Math.max(focusedTrackIndex - 1, 0);
-            setFocusedTrack(newFocus);
-            virtualizer.scrollToIndex(newFocus, { align: 'auto' });
-          }
+          moveSelection(-1);
         } else {
           const prev = Math.max(focusedTrackIndex - 1, 0);
           const realPrev = getRealIndex(prev);
@@ -2743,60 +2789,21 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
       case 'x': {
         if (isMeta && selectedTrackIndices.length > 0) {
           e.preventDefault();
-          // Cut: copy selected tracks to clipboard, then remove
-          const sorted = [...selectedTrackIndices].sort((a, b) => a - b);
-          clipboardRef.current = {
-            tracks: sorted.map(i => ({ ...activePlaylist.tracks[i] })),
-            isCut: true,
-          };
-          removeSelectedTracks(activePlaylistId);
-          import('@/stores/useNotificationStore').then(({ notify }) => {
-            notify.success(`Cut ${sorted.length} track${sorted.length > 1 ? 's' : ''}`);
-          });
+          copySelection(true);
         }
         break;
       }
       case 'c': {
         if (isMeta && selectedTrackIndices.length > 0) {
           e.preventDefault();
-          // Copy: store selected tracks in clipboard
-          const sorted = [...selectedTrackIndices].sort((a, b) => a - b);
-          clipboardRef.current = {
-            tracks: sorted.map(i => ({ ...activePlaylist.tracks[i] })),
-            isCut: false,
-          };
-          import('@/stores/useNotificationStore').then(({ notify }) => {
-            notify.success(`Copied ${sorted.length} track${sorted.length > 1 ? 's' : ''}`);
-          });
+          copySelection(false);
         }
         break;
       }
       case 'v': {
         if (isMeta && clipboardRef.current.tracks.length > 0) {
           e.preventDefault();
-          // Paste: insert clipboard tracks after focused position
-          const insertAt = Math.max(0, focusedTrackIndex + 1);
-          const newTracks = [...activePlaylist.tracks];
-          const pastedTracks = clipboardRef.current.tracks.map(t => ({
-            ...t,
-            id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          }));
-          newTracks.splice(insertAt, 0, ...pastedTracks);
-          sortTracksAction(activePlaylistId, newTracks);
-          // Select the pasted tracks
-          const pastedIndices = pastedTracks.map((_, i) => insertAt + i);
-          clearSelection();
-          for (const idx of pastedIndices) {
-            toggleTrackSelection(idx);
-          }
-          setFocusedTrack(insertAt);
-          import('@/stores/useNotificationStore').then(({ notify }) => {
-            notify.success(`Pasted ${pastedTracks.length} track${pastedTracks.length > 1 ? 's' : ''}`);
-          });
-          // If it was a cut, clear clipboard after paste
-          if (clipboardRef.current.isCut) {
-            clipboardRef.current = { tracks: [], isCut: false };
-          }
+          pasteClipboard();
         }
         break;
       }
@@ -2836,7 +2843,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
         break;
       }
     }
-  }, [activePlaylist, activePlaylistId, filteredTracks, isReordered, focusedTrackIndex, selectedTrackIndices, getRealIndex, selectTrack, selectTrackRange, toggleTrackSelection, setFocusedTrack, selectAllTracks, clearSelection, removeSelectedTracks, reorderTrack, sortTracksAction, loadTrackWithProgress, pickFreeDeck, canUndo, canRedo, undo, redo, virtualizer]);
+  }, [activePlaylist, activePlaylistId, filteredTracks, isReordered, focusedTrackIndex, selectedTrackIndices, getRealIndex, selectTrack, selectTrackRange, toggleTrackSelection, setFocusedTrack, selectAllTracks, clearSelection, removeSelectedTracks, reorderTrack, sortTracksAction, loadTrackWithProgress, pickFreeDeck, canUndo, canRedo, undo, redo, virtualizer, copySelection, pasteClipboard, moveSelection]);
 
   // ── Computed stats ────────────────────────────────────────────────────────
 
@@ -3054,6 +3061,139 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
       <input ref={importInputRef} type="file" accept=".m3u,.m3u8,.json" onChange={handleImport} className="hidden" />
     </>
   );
+
+  // ── Phone: one page, the playlist chosen at the top ───────────────────────
+
+  if (page) {
+    const firstSelected = selectedTrackIndices.length > 0 ? Math.min(...selectedTrackIndices) : -1;
+    const markedTrack = firstSelected >= 0 ? activePlaylist?.tracks[firstSelected] : undefined;
+    const playlistMenu: MenuItemType[] = [
+      { id: 'new', label: 'New playlist', icon: <Plus size={12} />, onClick: () => { setIsCreating(true); setNewName(''); setNewVisibility('private'); } },
+      { id: 'import', label: 'Import playlist (M3U or JSON)', icon: <Upload size={12} />, onClick: () => importInputRef.current?.click() },
+      ...(headerMenuItems.length > 0 ? [{ type: 'divider' as const }, ...headerMenuItems] : []),
+      ...(activePlaylist && !readOnly ? [
+        { type: 'divider' as const },
+        { id: 'undo', label: 'Undo', disabled: !canUndo, onClick: undo },
+        { id: 'redo', label: 'Redo', disabled: !canRedo, onClick: redo },
+      ] : []),
+      ...(activePlaylist && activePlaylist.tracks.length > 0 ? [
+        { type: 'divider' as const },
+        { id: 'select-all', label: 'Mark all tracks', onClick: selectAllTracks },
+        { id: 'invert', label: 'Invert the marks', onClick: handleInvertSelection },
+      ] : []),
+    ];
+    // What the desktop row shows on hover (preview, Mix Now, FX preset, re-render), then its right-click menu.
+    const trackMenu: MenuItemType[] = markedTrack ? [
+      previewingIndex === firstSelected
+        ? { id: 'preview-stop', label: 'Stop preview', onClick: stopPreview }
+        : { id: 'preview', label: 'Preview', onClick: () => { void handlePreview(markedTrack, firstSelected); } },
+      { id: 'mix-now', label: 'Mix now', onClick: () => { void mixNow(markedTrack, firstSelected); } },
+      ...(readOnly ? [] : [
+        { id: 're-render', label: 'Render again (clears cache and metadata)', disabled: reRenderingTracks.has(markedTrack.id), onClick: () => {
+          const shown = filteredTracks.indexOf(markedTrack);
+          if (shown >= 0) void handleReRender(markedTrack, shown);
+        } },
+        { id: 'fx-preset', label: `Master FX preset: ${markedTrack.masterFxPreset || 'none'}`, submenu: [
+          { id: 'fx-none', label: 'None', checked: !markedTrack.masterFxPreset, onClick: () => handleSetFxPreset(firstSelected, undefined) },
+          ...MASTER_FX_GROUPS.map(({ category, presets }) => ({
+            id: `fx-${category}`, label: category,
+            submenu: presets.map((preset) => ({ id: `fx-${category}-${preset.name}`, label: preset.name, onClick: () => handleSetFxPreset(firstSelected, preset.name) })),
+          })),
+        ] },
+      ]),
+      { type: 'divider' as const },
+      ...contextMenuItems,
+    ] : [];
+    const summary = activePlaylist ? [
+      `${activePlaylist.tracks.length} track${activePlaylist.tracks.length === 1 ? '' : 's'}`,
+      totalDuration > 0 ? formatTotalDuration(totalDuration) : '',
+      bpmMin > 0 && bpmMax > 0 ? (bpmMin === bpmMax ? `${bpmMin} BPM` : `${bpmMin} to ${bpmMax} BPM`) : '',
+      playedCount > 0 ? `${playedCount} played` : '',
+      readOnly ? 'public, read only' : (activePlaylist.visibility || 'private'),
+      analysisProgress ? `analysing ${analysisProgress.current} of ${analysisProgress.total}` : '',
+    ].filter(Boolean).join(' · ') : '';
+    return (
+      <>
+        <DJPlaylistPhonePage
+          playlists={playlists.map((pl) => ({ id: pl.id, name: pl.name, trackCount: pl.tracks.length }))}
+          publicPlaylists={[
+            ...publicSummaries.map((hp) => ({
+              id: hp.id, name: hp.name, detail: `${hp.trackCount} tracks`, opening: openingPublicId === hp.id,
+              open: () => { void handleOpenPublicPlaylist(hp.id).then(() => setRightPaneTab('tracks')); },
+            })),
+            ...communityPlaylists.map((cp) => ({
+              id: `cloud:${cp.id}`, name: cp.name, detail: `${cp.trackCount} tracks, by ${cp.authorName}`, opening: openingPublicId === cp.id,
+              open: () => { void handleOpenCloudPlaylist(cp.id).then(() => setRightPaneTab('tracks')); },
+            })),
+          ]}
+          activePlaylistId={activePlaylist ? activePlaylistId : null}
+          activeName={activePlaylist?.name ?? null}
+          readOnly={readOnly}
+          onSelectPlaylist={(id) => { setActivePlaylist(id); setRightPaneTab('tracks'); }}
+          tab={rightPaneTab}
+          onTab={setRightPaneTab}
+          summary={summary}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          onSort={handleSort}
+          onAdd={() => fileInputRef.current?.click()}
+          addDisabled={!activePlaylist || readOnly || isLoadingFile}
+          playlistMenu={playlistMenu}
+          rename={editingPlaylistId && editingPlaylistId === activePlaylistId ? {
+            value: editName, onChange: setEditName,
+            onCommit: () => handleRename(editingPlaylistId), onCancel: () => setEditingPlaylistId(null),
+          } : null}
+          creating={isCreating ? {
+            name: newName, onName: setNewName, visibility: newVisibility, onVisibility: setNewVisibility,
+            onCreate: handleCreate, onCancel: () => setIsCreating(false),
+          } : null}
+          tracks={filteredTracks}
+          rows={virtualItems}
+          totalHeight={virtualizer.getTotalSize()}
+          scrollRef={scrollContainerRef}
+          realIndex={getRealIndex}
+          selected={selectedSet}
+          detailOf={(t) => [
+            t.author, formatShort(t.format), t.bpm > 0 ? `${t.bpm} BPM` : '',
+            t.musicalKey ? camelotDisplay(t.musicalKey) : '', t.duration > 0 ? formatDuration(t.duration) : '',
+            t.isBad ? 'bad' : '',
+          ].filter(Boolean).join(' · ')}
+          onTapTrack={(displayIndex) => {
+            const real = getRealIndex(displayIndex);
+            toggleTrackSelection(real);
+            setFocusedTrack(displayIndex);
+            lastClickedRef.current = real;
+          }}
+          onLoad={(t, deck, real) => { void loadTrackWithProgress(t, deck, real); }}
+          thirdDeck={thirdDeckActive}
+          loadingIndex={loadingTrackIndex}
+          emptyText={!activePlaylist ? 'No playlist yet. The three dots make a new one or import one.'
+            : isFiltered ? 'No tracks match the filter.' : readOnly ? 'This playlist is empty.' : 'No tracks yet. Add puts files in; Online search finds more.'}
+          canMove={!isReordered}
+          onMove={moveSelection}
+          onCut={() => copySelection(true)}
+          onCopy={() => copySelection(false)}
+          onPaste={pasteClipboard}
+          clipboardCount={clipboardCount}
+          onClearSelection={clearSelection}
+          trackMenu={trackMenu}
+          onOpenTrackMenu={() => setContextMenuTrackIndex(firstSelected)}
+          onlineSearch={<DJModlandBrowser variant="fullHeight" />}
+          onClose={onClose}
+        />
+        {hiddenInputs}
+        {editTrack && activePlaylistId && (
+          <DJTrackEditModal
+            isOpen={!!editTrack}
+            onClose={() => setEditTrack(null)}
+            playlistId={activePlaylistId}
+            trackIndex={editTrack.index}
+            track={editTrack.track}
+          />
+        )}
+      </>
+    );
+  }
 
   // ── Render ────────────────────────────────────────────────────────────────
 
