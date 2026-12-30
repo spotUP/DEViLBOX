@@ -1229,6 +1229,10 @@ int sym_render(SymSong* song, float* buffer, int frames) {
             int16_t smpL = render_voice_sample_i16(song, &song->voices[lCh]);
             int16_t smpR = render_voice_sample_i16(song, &song->voices[rCh]);
 
+            /* Both voices of a pair play the notes of the left channel (play_stereo_pat_line), so that
+             * channel's mute silences both. They are rendered first: a muted channel runs on in time. */
+            if (lCh < 32 && !((song->audibleMask >> lCh) & 1u)) continue;
+
             mixL += smpL;
             mixR += smpR;
         }
@@ -1282,6 +1286,7 @@ void sym_init(SymSong* song) {
     memset(song, 0, sizeof(SymSong));
     song->masterVolume = 100;
     song->balance = 50;
+    song->audibleMask = 0xFFFFFFFFu;
     song->outputRate = 44100.0f;
     song->speed = 6;
     song->speedCount = 1;

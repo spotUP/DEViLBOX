@@ -1314,6 +1314,8 @@ export async function startNativeEngines(
       }
 
       if (!muted) {
+        // An engine this start made has not heard the mixer's mutes and solos yet. A DJ deck has its own.
+        if (!isDJDeck) (await import('@stores/useMixerStore')).useMixerStore.getState().reapplyAllMutes();
         symphEngine.play();
         console.log('[NativeEngineRouting] SymphonieEngine playing');
       }

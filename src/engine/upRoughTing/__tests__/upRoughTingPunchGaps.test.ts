@@ -25,6 +25,9 @@ static int memory[UR_PUNCH_MEMORY / 4];
 static short in[2][MOST + BEAT], out[2][MOST + BEAT];
 static int now;
 
+/* the same noise on every machine: rand() of the C library is another one on each */
+static unsigned seed = 1;
+static int noise(void) { seed = seed * 1103515245u + 12345u; return (int)(seed >> 16 & 0x7fff); }
 static void say(const char *what, double is, double low, double high) { printf("%s|%.4f|%.4f|%.4f\n", what, is, low, high); }
 static void start(void) { ur_punch_init(&p, memory, R); memset(in, 0, sizeof in); now = 0; }
 static void play(int to) {
@@ -36,10 +39,11 @@ static void play(int to) {
     now += n;
   }
 }
-/* a drum: noise that is 60 dB down after .1 s */
+/* a drum: noise that is 60 dB down after .1 s, each time the same */
 static void hit(int at, double level) {
   int i;
-  for (i = 0; i < R / 10; i++) { const int v = (int)((rand() % 16384 - 8192) * level * exp(-6.9 * i / (R / 10))); in[0][at + i] = (short)v; in[1][at + i] = (short)(v / 2); }
+  seed = 1;
+  for (i = 0; i < R / 10; i++) { const int v = (int)((noise() % 16384 - 8192) * level * exp(-6.9 * i / (R / 10))); in[0][at + i] = (short)v; in[1][at + i] = (short)(v / 2); }
 }
 static double rms(const short *x, int from, int n) { double s = 0; int i; for (i = 0; i < n; i++) s += (double)x[from + i] * x[from + i]; return sqrt(s / n) + 1e-3; }
 /* the held sound, half a beat after the press and two beats long, against the loudest slice of the beat before the press */
@@ -48,8 +52,13 @@ static double held(int press, int slice) {
   for (at = press - BEAT; at + slice <= press; at += 50) if (rms(in[0], at, slice) > most) most = rms(in[0], at, slice);
   return 20 * log10(rms(out[0], press + BEAT / 2, 2 * BEAT) / most);
 }
-/* the place of the loudest sample in the beat from here on */
-static int late(int from) { int i, best = from; for (i = from; i < from + BEAT; i++) if (abs(out[0][i]) > abs(out[0][best])) best = i; return best; }
+/* How many samples the drum on the beat at 'at' comes early or late: where the sound is most like the drum put in. The first 100
+ * samples are left out, there the slice fades in. */
+static int late(int at) {
+  const short *drum = in[0] + 4 * BEAT; double most = 0; int i, lag, best = 9999;
+  for (lag = -150; lag <= 150; lag++) { double same = 0; for (i = 100; i < 250; i++) same += (double)out[0][at + i + lag] * drum[i]; if (same > most) { most = same; best = lag; } }
+  return best;
+}
 
 int main(void) {
   static const char *names[2] = {"stutter", "beat repeat"};
@@ -65,7 +74,7 @@ int main(void) {
     play(press); ur_punch_set(&p, punch[k], 32 + i * 64); play(press + 3 * BEAT);
     snprintf(what, sizeof what, "%s, drum %d ms off the beat, step %d, pressed at %d/8: dB", names[k], d * 10, i, j);
     say(what, held(press, slice), -12, 6);
-    if (!d) { snprintf(what, sizeof what, "%s, step %d, pressed at %d/8: in time", names[k], i, j); b = late(press + BEAT) % slice; say(what, b < slice / 2 ? b : slice - b, 0, 120); }
+    if (!d) { snprintf(what, sizeof what, "%s, step %d, pressed at %d/8: in time", names[k], i, j); say(what, late(7 * BEAT), -4, 4); } /* a slice is not a whole number of samples */
   }
   /* one drum only, in the slice that runs at the press: it goes on to its end and is then repeated */
   for (k = 0; k < 2; k++) {

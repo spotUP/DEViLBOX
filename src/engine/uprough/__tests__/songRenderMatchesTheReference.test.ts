@@ -1,9 +1,8 @@
 /**
  * renderSong against tools/hiphop.py render_track over song files whose locked layers (sample, chops, vocals, scratch)
  * are absent (plan 2026-10-19 O6j). The generator drives the real song_file.render_doc; the layers are absent through
- * song-file fields only (layers.sample = layers.vocal = 0, a blank scratch plan). Every case compares the host's float64
- * final output (int8 / 127.0) with renderSong's to 1e-9, the tolerance of the sibling song tests (float accumulation
- * order inside the shared primitives), after the sha256 of each decoded lane. A case with stored lanes also compares the
+ * song-file fields only (layers.sample = layers.vocal = 0, a blank scratch plan). Every case compares the host's
+ * final output (int8 / 127.0) with renderSong's step for step (roundingFlips), after the sha256 of each decoded lane. A case with stored lanes also compares the
  * drums, bass and melody lanes the host handed to balance_buses (copied before it scaled them in place) with the
  * arguments renderSong gives balanceBuses, and demands the sample and vocal lanes there are all zero.
  * The reachability test counts the host's own calls: balance_buses once per section, _apply_texture once per track,
@@ -53,6 +52,28 @@ const maxErr = (a: Float64Array, b: Float64Array): number => {
   let m = a.length === b.length ? 0 : Infinity;
   for (let i = 0; i < b.length; i++) m = Math.max(m, Math.abs(a[i]! - b[i]!));
   return m;
+};
+
+/**
+ * The roundings of the master's 8-bit noise shaper that fell the other way, or a throw when the outputs differ in any other
+ * way. The shaper feeds its error back twice (v = x + 2 e1 - e2), so one rounding that flips shows as the three samples
+ * a, -2a, a with a = +-1 step and then the output is the same again. That feedback also sums a last-bit difference twice
+ * over the whole song (n^2), so 1e-16 before the shaper meets a rounding edge a few times a song. The host has such
+ * last-bit differences of its own: its tape saturation is numpy's `y ** 3`, the system pow of the Mac that wrote the
+ * fixture, which rounds about one cube in 100000 the wrong way (golden_era-hook sample 1939 of bus_chains.json, where the
+ * exact cube is 0.0005 of a last bit from the edge). pcube rounds every one right on every machine.
+ */
+const roundingFlips = (got: Float64Array, want: Float64Array): number => {
+  const step = (i: number): number => Math.round((got[i]! - want[i]!) * 127);
+  let flips = 0;
+  for (let i = 0; i < want.length; i++) {
+    if (Math.abs(got[i]! - want[i]!) < TOL) continue;
+    const a = step(i);
+    if (Math.abs(a) !== 1 || step(i + 1) !== -2 * a || step(i + 2) !== a) throw new Error(`sample ${i} differs by ${a}, ${step(i + 1)}, ${step(i + 2)} steps`);
+    flips++;
+    i += 2;
+  }
+  return flips;
 };
 
 /** renderSongFile with the three host-counted calls observed: balanceBuses (lanes by reference; it copies), applyTexture, masterBus. */
@@ -106,7 +127,7 @@ describe('renderSong matches render_track with the locked layers absent', () => 
       });
       const want = laneOf(c.final);
       expect(r.out).toHaveLength(want.length);
-      expect(maxErr(r.out, want), `${c.name} final output`).toBeLessThan(TOL);
+      expect(roundingFlips(r.out, want), `${c.name} final output`).toBeLessThanOrEqual(want.length / 50_000);
     });
   }
   it('the corpus covers the Paula buckets, vintage off, use_scratch, a drums-off section and stored lanes', () => {

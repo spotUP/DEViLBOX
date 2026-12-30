@@ -10,7 +10,7 @@ import {
   clap, conga, cowbell, demoNoise, hat, kick808, kick909, metalHit, ride, rim, shaker, snare808, snare909, tamb,
   tapeSat, tom, type DrumMachine, type KickParams, type SnareParams,
 } from '@/engine/dj/scratch/demoDrums';
-import { pexp, psin } from '@/engine/dj/scratch/portableMath';
+import { pcos, pexp, psin } from '@/engine/dj/scratch/portableMath';
 import { bp, hp, lp, reverb } from '@/engine/dj/scratch/refDsp';
 import { linspace } from '@/engine/turntable/turntableSim';
 import type { Tap } from './r2Events';
@@ -225,7 +225,7 @@ export function addSnareGhost(bank: DrumBank, rate: number): DrumBank {
   const x = hp(bank.snare.subarray(0, n), GHOST_HP_HZ, rate, 1);
   const fade = Math.max(1, Math.trunc(n / 2));
   const ph = linspace(0.0, Math.PI, fade);
-  for (let i = 0; i < fade; i++) x[n - fade + i] = x[n - fade + i]! * (0.5 * (1.0 + Math.cos(ph[i]!)));
+  for (let i = 0; i < fade; i++) x[n - fade + i] = x[n - fade + i]! * (0.5 * (1.0 + pcos(ph[i]!)));
   const k = Math.max(1, Math.min(n, Math.trunc(GHOST_ATTACK_MS * 1e-3 * rate)));
   const ramp = linspace(0.0, 1.0, k);
   for (let i = 0; i < k; i++) x[i] = x[i]! * ramp[i]!;

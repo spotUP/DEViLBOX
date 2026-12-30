@@ -4,8 +4,8 @@
  * reference lane is the host's drums_buf as render_section hands it to trim_drums_to_peak, captured by wrapping that
  * function; a section the host never called it for (drums layer off) is all zeros. KNOWN LIMIT: hiphop_kit.add_snare_ghost fades with np.cos, which differs from Math.cos and from portable pcos in the last
  * bit at ~3% of points (machine dependent in the host). A ghost hit played without resample (|cents| <= 0.1) therefore
- * differs by 1 ulp; trap seed 5 hit it (7 of 59842 samples, max 5.5e-17), so the trap case uses seed 6. Fix belongs in the
- * host: use portable_math.cos there, then pcos in addSnareGhost.
+ * differs by 1 ulp; trap seed 5 hit it (7 of 59842 samples, max 5.5e-17), so the trap case uses seed 6. The rest of the fix is the
+ * host's: use portable_math.cos there; addSnareGhost uses pcos.
  * Cases cover the arrangement path
  * with a breakdown, a bar whose drop layer is "drums", the params.section fast path and a stem that silences the drums.
  * The last test is the reachability test: it drives the song entry (song file -> songFileToBarEvents -> songDrums) and
