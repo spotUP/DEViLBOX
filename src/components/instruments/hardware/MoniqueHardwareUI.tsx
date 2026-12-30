@@ -155,7 +155,7 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
           e.preventDefault();
           e.stopPropagation();
           isDragging = true;
-          canvas.focus();
+          canvas.focus({ preventScroll: true }); // a press must not scroll the editor away from under the finger
           pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._monique_ui_on_mouse_down(cx, cy, getModifiers(e));

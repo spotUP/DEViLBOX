@@ -384,7 +384,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         const onPointerDown = (e: PointerEvent) => {
           e.preventDefault();
           pressed = true;
-          canvas.focus();
+          canvas.focus({ preventScroll: true }); // a press must not scroll the editor away from under the finger
           flushMove();
           pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);

@@ -191,7 +191,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
 
         const onPointerDown = (e: PointerEvent) => {
           e.preventDefault();
-          canvas.focus();
+          canvas.focus({ preventScroll: true }); // a press must not scroll the editor away from under the finger
           pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._helm_ui_on_mouse_down(cx, cy, getModifiers(e));

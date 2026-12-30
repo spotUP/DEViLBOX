@@ -4423,6 +4423,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaked={isBaked}
           isBaking={isBaking}
           hideVisualization={uiMode === 'hardware'}
+          // The phone has the tab strip from the start, as Helm and OB-Xf: a strip that came with the first
+          // stored value moved the drawn editor under the finger.
+          scopeTabOnPhone
           customHeader={
             <div className={`synth-editor-header px-4 py-3 ${odinHeaderBg}`}>
               <div className="flex items-center justify-between">

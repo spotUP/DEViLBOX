@@ -60,6 +60,9 @@ describe('pointer place on a drawn editor', () => {
       expect(source, name).not.toMatch(/canvas\.getBoundingClientRect\(\);\s*\n\s*const scaleX/);
       const down = source.slice(source.indexOf('const onPointerDown = '), source.indexOf('const onPointerUp = '));
       expect(down, name).toMatch(/pointer\.hold\(canvas\);\s*const \[cx, cy\] = canvasCoords\(canvas, e\);/);
+      // Taking the keyboard focus scrolled a half-hidden editor 54 px at the press: the press then met another control.
+      expect(down, name).toContain('canvas.focus({ preventScroll: true });');
+      expect(source, name).not.toContain('canvas.focus();');
       const up = source.slice(source.indexOf('const onPointerUp = '), source.indexOf('const onPointerMove = '));
       expect(up, name).toMatch(/const \[cx, cy\] = canvasCoords\(canvas, e\);\s*pointer\.letGo\(\);/);
     }
@@ -91,7 +94,9 @@ describe('Odin2 editor: a drag while the page moves the canvas', () => {
     const pointer = (type: string, target: EventTarget, clientY: number, buttons: number) =>
       act(() => { target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 48, clientY, buttons })); });
 
+    const focus = vi.spyOn(canvas, 'focus');
     pointer('pointerdown', canvas, 283, 1);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     pointer('pointermove', document, 280, 1);
     top = 213; // the first stored value opened the Modulators panel above the editor
     pointer('pointermove', document, 277, 1);

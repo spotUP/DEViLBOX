@@ -235,7 +235,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         // Mouse event handlers
         const onPointerDown = (e: PointerEvent) => {
           e.preventDefault();
-          canvas.focus();
+          canvas.focus({ preventScroll: true }); // a press must not scroll the editor away from under the finger
           pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._dexed_ui_on_mouse_down(cx, cy, getModifiers(e));
