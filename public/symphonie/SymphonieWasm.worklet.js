@@ -17,6 +17,7 @@ class SymphonieWasmProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
     this.masterVolume = 0.8;
+    this.audibleMask = -1; // bit N set = channel N audible
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -51,6 +52,10 @@ class SymphonieWasmProcessor extends AudioWorkletProcessor {
         this.masterVolume = data.value;
         break;
 
+      case 'setMuteMask':
+        this.setAudibleMask(data.mask);
+        break;
+
       case 'setInterpMode':
         if (this.module && this.module._player_set_interp_mode) {
           this.module._player_set_interp_mode(data.mode);
@@ -81,6 +86,11 @@ class SymphonieWasmProcessor extends AudioWorkletProcessor {
         this.cleanup();
         break;
     }
+  }
+
+  setAudibleMask(mask) {
+    this.audibleMask = mask;
+    if (this.module && this.module._player_set_audible_mask) this.module._player_set_audible_mask(mask);
   }
 
   async initModule(sr, wasmBinary, jsCode) {
@@ -174,6 +184,7 @@ class SymphonieWasmProcessor extends AudioWorkletProcessor {
       }
 
       this.initialized = true;
+      this.setAudibleMask(this.audibleMask); // a mask that came before the module was ready
       this.port.postMessage({ type: 'wasmReady' });
     } catch (err) {
       this.port.postMessage({ type: 'error', message: 'WASM init failed: ' + err.message });
