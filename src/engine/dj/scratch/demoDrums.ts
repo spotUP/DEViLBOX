@@ -9,7 +9,7 @@ import type { Tap } from '@/engine/uprough/r2Events';
 import { NumpyRandomState, linspace } from '@/engine/turntable/turntableSim';
 import { roundHalfEven } from './scratchGrit';
 import { bp, hp, lfilter, reverb } from './refDsp';
-import { pexp, pexp2, psin, ptanh } from './portableMath';
+import { pcube, pexp, pexp2, psin, ptanh } from './portableMath';
 
 export const DEMO_DRUM_RATE = 22050;
 
@@ -93,7 +93,7 @@ export function softClip(x: ArrayLike<number>, drive: number): Float64Array {
 /** synth_dsp `tape_sat`: tanh(drive x) - 0.12 y^3. */
 export function tapeSat(x: ArrayLike<number>, drive = 1.5): Float64Array {
   const out = new Float64Array(x.length);
-  for (let i = 0; i < x.length; i++) { const y = ptanh(drive * x[i]!); out[i] = y - 0.12 * y ** 3; }
+  for (let i = 0; i < x.length; i++) { const y = ptanh(drive * x[i]!); out[i] = y - 0.12 * pcube(y); }
   return out;
 }
 

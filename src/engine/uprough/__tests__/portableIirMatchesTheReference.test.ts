@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { kernelCos, kernelSin, portableButter, portableTan } from '@/engine/dj/scratch/portableIir';
-import { pasin, pcos, pexp, pexpm1, psin, ptanh } from '@/engine/dj/scratch/portableMath';
+import { pasin, pcos, pcube, pexp, pexpm1, psin, ptanh } from '@/engine/dj/scratch/portableMath';
 import { besselI0, butter, firwinKaiser, resamplePoly } from '@/engine/dj/scratch/refDsp';
 import { loadFixture } from './loadFixture';
 const ref = loadFixture(import.meta.url, './fixtures/portable_iir.json');
@@ -34,6 +34,19 @@ describe('portable_iir mirror is bit-exact', () => {
       expect(pairs.length, name).toBeGreaterThan(300);
       expect(mismatches(pairs, f), name).toEqual([]);
     }
+  });
+  it('pcube is the cube rounded once, whatever the machine does with **', () => {
+    /** The exact cube, rounded to the nearest double: BigInt holds the integer, Number() rounds it half to even. */
+    const exact = (m: number, e: number): number => Number(BigInt(m) ** 3n) * 2 ** (3 * e);
+    let m = 4503599627370497, twice = 0;
+    for (let i = 0; i < 20_000; i++) {
+      m = 2 ** 52 + ((m * 1.6180339887) % 2 ** 52);
+      const x = Math.floor(m) * 2 ** -53, want = exact(Math.floor(m), -53);
+      if (pcube(x) !== want || pcube(-x) !== -want) throw new Error(`${x}: ${pcube(x)} != ${want}`);
+      if (x * x * x !== want) twice++;
+    }
+    expect(twice, 'x*x*x is not the same function').toBeGreaterThan(1000);
+    expect([pcube(0), pcube(1), pcube(1e-200)]).toEqual([0, 1, 0]);
   });
   it('the sin and cos kernels match', () => {
     expect(mismatches(fx.sin, kernelSin)).toEqual([]);

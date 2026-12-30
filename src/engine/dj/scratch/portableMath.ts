@@ -361,3 +361,16 @@ export function plog10(x: number): number {
   const z = y * LOG10_2LO + IVLN10 * plog(x);
   return z + y * LOG10_2HI;
 }
+
+/**
+ * x^3 rounded once, as numpy's `x ** 3` gives it. V8's `**` is one bit off for a tenth of the values on some machines and
+ * x*x*x rounds twice. Dekker products keep the rounding error of both multiplications; below 1e-90 they would underflow.
+ */
+export function pcube(x: number): number {
+  if (Math.abs(x) < 1e-90) return x * x * x;
+  const c = 134217729 * x, xh = c - (c - x), xl = x - xh;
+  const sq = x * x, sqErr = xl * xl - (sq - xh * xh - 2 * xh * xl);
+  const d = 134217729 * sq, sh = d - (d - sq), sl = sq - sh;
+  const cube = sq * x, cubeErr = sl * xl - (cube - sh * xh - sl * xh - sh * xl);
+  return cube + (cubeErr + sqErr * x);
+}
