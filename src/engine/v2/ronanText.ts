@@ -29,13 +29,13 @@ const join = (names: readonly string[]): string => names.reduce(
   (text, name, i) => text + (i > 0 && names[i - 1].length === 1 && TWO_LETTER.has(names[i - 1] + name[0]) ? '1' : '') + name, '');
 
 /** A syllable in the names of the synth. The held part, then what is spoken as the note ends. */
-function namesOf({ onset, open, glide, coda, consonantal }: Syllable): { start: string[]; held: string[]; tail: string[] } {
-  // The synth has a sound of its own for the closing l of "little"
-  const dark = consonantal && coda[0] === 'L*';
+function namesOf({ onset, open, glide, coda }: Syllable): { start: string[]; held: string[]; tail: string[] } {
+  // The synth has a sound of its own for the weak vowel and l of "little" and "animals"
+  const dark = open === 'AX' && coda[0] === 'L*';
   return {
     start: onset.map((code) => CONSONANTS[code]),
     held: open ? [dark ? 'el' : VOWELS[open]] : [],
-    tail: [...(glide ? [VOWELS[glide]] : []), ...(dark ? [] : coda.map((code) => CONSONANTS[code]))],
+    tail: [...(glide ? [VOWELS[glide]] : []), ...(dark ? coda.slice(1) : coda).map((code) => CONSONANTS[code])],
   };
 }
 

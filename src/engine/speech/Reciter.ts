@@ -95,7 +95,7 @@ const PHONEME_EXCEPTIONS: Record<string, string> = {
   'TOUCH': 'TAHCH',
   'YOUNG': 'YAHNG',
   'COUNTRY': 'KAHNTRIHY',
-  'NOTHING': 'NAHTHING',
+  'NOTHING': 'NAHTHIHNX',
   'ANOTHER': 'AHNAH/DHER',
   'EVERY': 'EHVRIY',
   'BEAUTIFUL': 'BYUWTIHFAHL',
@@ -249,6 +249,14 @@ export function parsePhonemeString(str: string): PhonemeToken[] {
     // Try to match a 2-char phoneme code
     if (i + 1 < str.length) {
       const twoChar = str[i] + str[i + 1];
+      const weak = WEAK_VOWEL_CODES[twoChar];
+      if (weak) {
+        tokens.push({ code: 'AX', stress: 0 }, { code: weak, stress: 0 });
+        i += 2;
+        // A stress digit belongs to the vowel, not to the consonant after it
+        if (str[i] >= '0' && str[i] <= '8') tokens[tokens.length - 2].stress = parseInt(str[i++]);
+        continue;
+      }
       // Check if this is a known SAM phoneme
       if (isKnownPhoneme(twoChar)) {
         tokens.push({ code: twoChar, stress: 0 });
@@ -289,6 +297,9 @@ export const KNOWN_PHONEMES = new Set<string>([
   'EY', 'AY', 'OY', 'AW', 'OW', 'UW',
   'B*', 'D*', 'G*', 'GX', 'P*', 'T*', 'K*', 'KX',
 ]);
+
+/** SAM's joined sounds: the weak vowel of "alone", "album" and "nation" with the consonant after it. */
+const WEAK_VOWEL_CODES: Record<string, string> = { UL: 'L*', UM: 'M*', UN: 'N*' };
 
 function isKnownPhoneme(code: string): boolean {
   return KNOWN_PHONEMES.has(code);
@@ -343,7 +354,8 @@ function isPhonemeRun(token: string): boolean {
   while (i < token.length) {
     // Stress digits and manual stars (users write DH*, the parser emits DH).
     if ((token[i] >= '0' && token[i] <= '8') || token[i] === '*') { i++; continue; }
-    if (i + 1 < token.length && isKnownPhoneme(token[i] + token[i + 1])) { i += 2; continue; }
+    const pair = token.slice(i, i + 2);
+    if (isKnownPhoneme(pair) || WEAK_VOWEL_CODES[pair]) { i += 2; continue; }
     if (isKnownPhoneme(token[i] + '*')) { i++; continue; }
     return false;
   }

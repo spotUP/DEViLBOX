@@ -35,15 +35,13 @@ export interface Syllable {
   open?: string;
   glide?: string;
   coda: string[];
-  /** The closing l, m or n of "little" and "button". */
-  consonantal?: boolean;
 }
 
 /** The syllables of one word, from its Reciter codes. */
 export function syllablesOf(codes: readonly string[]): Syllable[] {
   const out: Syllable[] = [];
   let run: string[] = [];
-  const startSyllable = (vowel: Pick<Syllable, 'open' | 'glide' | 'consonantal'>): void => {
+  const startSyllable = (vowel: Pick<Syllable, 'open' | 'glide'>): void => {
     const last = out[out.length - 1];
     let cut = 0;
     if (last) {
@@ -68,7 +66,8 @@ export function syllablesOf(codes: readonly string[]): Syllable[] {
   const end = plain(run[run.length - 1] ?? '');
   if (out.length > 0 && run.length > 1 && /^[LMN]\*$/.test(end) && !SONORANT.has(plain(run[run.length - 2]))) {
     run.pop();
-    startSyllable({ open: 'AX', consonantal: true });
+    // The closing l, m or n of a word written without its weak vowel
+    startSyllable({ open: 'AX' });
     run = [end];
   }
   if (out.length > 0) out[out.length - 1].coda = run;

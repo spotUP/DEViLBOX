@@ -1,6 +1,7 @@
 /** One syllable a note, for every speech synth from the same typed words. */
 import { describe, expect, it } from 'vitest';
 import { CLOSE_MS, SungLine, closeScale, startsWithStop, textSyllables } from '../sungSyllables';
+import { isPhonemeNotation, parsePhonemeString } from '../Reciter';
 import { textToRonan } from '@engine/v2/ronanText';
 import { DEFAULT_SAM, NEW_SAM } from '@typedefs/instrument';
 import { CHIP_SYNTH_DEFS } from '@/constants/chipParameters';
@@ -23,6 +24,25 @@ describe('the splitter', () => {
       const notes = textSyllables(text).reduce((sum, s) => sum + 1 + s.holds, 0);
       expect(textToRonan(text).match(/!/g)?.length, text).toBe(notes);
     }
+  });
+});
+
+/** SAM's joined sounds UL, UM and UN lost their vowel in the Reciter, so "alone" got one note. Counts: the CMU dictionary. */
+describe('every syllable of a word gets its note', () => {
+  it.each([
+    [2, 'ALONE ALIVE LION IRON NOTHING WANTED MAYBE MARRIAGE CARRIAGE LITTLE COMMON NATIONS HOMELESS NAMELESS MILLION REGION BUTLER DARLING ENDLESS KNOWLEDGE COSMIC DISMISS'],
+    [3, 'TOMORROW ANIMALS PERSONAL MARRIAGES NATIONAL OPINION BASICALLY'],
+    [4, 'NEVERTHELESS DANDELION ORIGINAL'],
+  ] as const)('%i syllables', (syllables, words) => {
+    expect(words.split(' ').filter((word) => count(word) !== syllables)).toEqual([]);
+  });
+  it('reads the joined sounds in phoneme notation as in a word, and the stress stays on the vowel', () => {
+    expect(parsePhonemeString('NEYSHUN4Z')).toEqual([['N*', 0], ['EY', 0], ['SH', 0], ['AX', 4], ['N*', 0], ['Z*', 0]].map(([code, stress]) => ({ code, stress })));
+    expect(isPhonemeNotation('L*IHTUL')).toBe(true);
+  });
+  it('gives V2 Speech its own sound for the l of "little", and keeps what follows it', () => {
+    expect(textToRonan('LITTLE')).toMatch(/el_$/);
+    expect(textToRonan('ANIMALS')).toMatch(/el_[a-z]+ $/);
   });
 });
 
