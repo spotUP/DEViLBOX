@@ -50,3 +50,10 @@ describe('SAM letter rules around HEART and THOLE hit no other word', () => {
     expect(SamJs.convert(word).trim()).toBe(phonemes);
   });
 });
+
+/** The vowel in front of -LESS is that of the word without it, and its silent E stays silent. */
+describe('SAM letter rules for -ELESS', () => {
+  it.each([['NAMELESS', 'NEYMLEHS'], ['HOMELESS', '/HOW5MLEHS'], ['CARELESSLY', 'KEH4RLEHSLIY'], ['BLESS', 'BLEHS']])('%s is spoken as %s', (word, phonemes) => {
+    expect(SamJs.convert(word).trim()).toBe(phonemes);
+  });
+});
