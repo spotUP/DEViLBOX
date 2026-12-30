@@ -133,7 +133,7 @@ const Fold: React.FC<{ label: string; count?: number; children: React.ReactNode 
 const rowCount = (items: MenuItemType[]): number => items.filter((i) => i.type !== 'divider').length;
 
 /** Rows for entries of the shared Menu. A named group or a submenu is a heading with its rows, or a fold if it is a rare one. */
-const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void }> = ({ items, onPick }) => {
+const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => void; half?: boolean }> = ({ items, onPick, half }) => {
   const out: React.ReactNode[] = [];
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -161,10 +161,10 @@ const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => 
           disabled={item.disabled}
           title={item.title}
           aria-pressed={item.checked}
-          className={ROW}
+          className={half ? HALF_ROW : ROW}
         >
-          <span className={`w-5 flex justify-center ${item.danger ? 'text-accent-error' : 'text-accent-primary'}`}>{item.checked ? <Check size={20} /> : item.icon}</span>
-          <span className={item.danger ? 'text-accent-error' : 'text-text-primary'}>{item.label}</span>
+          <span className={`w-5 shrink-0 flex justify-center ${item.danger ? 'text-accent-error' : 'text-accent-primary'}`}>{item.checked ? <Check size={20} /> : item.icon}</span>
+          <span className={`${item.danger ? 'text-accent-error' : 'text-text-primary'}${half ? ' truncate' : ''}`}>{item.label}</span>
         </button>,
       );
     }
@@ -346,33 +346,32 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               {/* File Operations */}
               <h3 className={HEADING}>File</h3>
 
-              {onLoad && (
-                <button onClick={() => handleMenuClick(onLoad)} className={ROW}>
-                  <FolderOpen size={20} className="text-accent-primary" />
-                  <span className="text-text-primary">Load</span>
+              {/* Two to a row, Save beside Load: as full rows Save was the fifth and under the fold of the first screen. */}
+              <div data-menu-file-rows className="grid grid-cols-2 gap-1.5">
+                {onLoad && (
+                  <button onClick={() => handleMenuClick(onLoad)} className={HALF_ROW}>
+                    <FolderOpen size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Load</span>
+                  </button>
+                )}
+                <SharedRows half items={shared.slice(0, firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
+                {/* The FT2 panel's Share: the phone has no panel row for it. */}
+                <button onClick={() => handleMenuClick(() => void shareCurrentSong())} className={HALF_ROW}>
+                  <Share2 size={18} className="shrink-0 text-accent-primary" />
+                  <span className="text-text-primary truncate">Share</span>
                 </button>
-              )}
-
-              {/* The FT2 panel's Share: the phone has no panel row for it. */}
-              <button onClick={() => handleMenuClick(() => void shareCurrentSong())} className={ROW}>
-                <Share2 size={20} className="text-accent-primary" />
-                <span className="text-text-primary">Share</span>
-              </button>
-
-              {/* The bar's Play plays the song; this loops the current pattern. */}
-              <button onClick={() => handleMenuClick(() => playPattern())} className={ROW}>
-                <Repeat size={20} className="text-accent-primary" />
-                <span className="text-text-primary">Play Pattern</span>
-              </button>
-
-              {onShowExport && (
-                <button onClick={() => handleMenuClick(onShowExport)} className={ROW}>
-                  <Download size={20} className="text-accent-primary" />
-                  <span className="text-text-primary">Export / Import</span>
+                {onShowExport && (
+                  <button onClick={() => handleMenuClick(onShowExport)} className={HALF_ROW}>
+                    <Download size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">Export / Import</span>
+                  </button>
+                )}
+                {/* The bar's Play plays the song; this loops the current pattern. */}
+                <button onClick={() => handleMenuClick(() => playPattern())} className={HALF_ROW}>
+                  <Repeat size={18} className="shrink-0 text-accent-primary" />
+                  <span className="text-text-primary truncate">Play Pattern</span>
                 </button>
-              )}
-
-              <SharedRows items={shared.slice(0, firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
+              </div>
 
               {/* The shared Menu names its own groups from here on. */}
               <SharedRows items={shared.slice(firstDivider)} onPick={(item) => handleMenuClick(item.onClick)} />
