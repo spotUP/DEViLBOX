@@ -63,6 +63,9 @@ export const DECtalkUI: React.FC<DECtalkUIProps> = ({ config, onChange }) => {
     });
   }, [dectalk, onChange]);
 
+  /** With Sing on the notes set the pitch, and the pitch slider only makes the voice larger or smaller. */
+  const sings = dectalk?.singMode ?? false;
+
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-[10px] font-mono font-bold uppercase text-text-primary border-b border-dark-borderLight pb-2">
@@ -109,7 +112,7 @@ export const DECtalkUI: React.FC<DECtalkUIProps> = ({ config, onChange }) => {
       {/* Pitch Slider */}
       <div className="flex flex-col gap-1">
         <div className="flex justify-between items-center">
-          <label className="text-[10px] font-mono text-text-muted">Pitch</label>
+          <label className="text-[10px] font-mono text-text-muted">{sings ? 'Voice Size' : 'Pitch'}</label>
           <span className="text-[10px] text-text-primary font-mono">{((dectalk?.pitch || 0.5) * 100).toFixed(0)}%</span>
         </div>
         <input
@@ -126,9 +129,9 @@ export const DECtalkUI: React.FC<DECtalkUIProps> = ({ config, onChange }) => {
                      [&::-moz-range-thumb]:bg-accent-primary [&::-moz-range-thumb]:border-0"
         />
         <div className="flex justify-between text-[10px] font-mono text-text-muted">
-          <span>Deep (0%)</span>
+          <span>{sings ? 'Large' : 'Deep'} (0%)</span>
           <span>Normal (50%)</span>
-          <span>High (100%)</span>
+          <span>{sings ? 'Small' : 'High'} (100%)</span>
         </div>
       </div>
 
