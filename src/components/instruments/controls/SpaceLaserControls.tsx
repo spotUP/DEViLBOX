@@ -7,6 +7,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { FilterFrequencyResponse } from '@components/instruments/shared';
 
 import { Button } from '../../ui/Button';
+import { panelCols } from '../shared/panelGrid';
 interface SpaceLaserControlsProps {
   config: SpaceLaserConfig;
   onChange: (updates: Partial<SpaceLaserConfig>) => void;
@@ -53,7 +54,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   };
 
   const renderLaserTab = () => (
-    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid gap-2 p-2" style={panelCols(4, 12, 0.5)}>
       {/* Laser Sweep Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
@@ -161,7 +162,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   );
 
   const renderFMTab = () => (
-    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid gap-2 p-2" style={panelCols(4, 12, 0.5)}>
       {/* FM Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
@@ -253,7 +254,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   );
 
   const renderFXTab = () => (
-    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid gap-2 p-2" style={panelCols(4, 12, 0.5)}>
       {/* Delay Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">

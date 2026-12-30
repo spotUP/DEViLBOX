@@ -122,8 +122,8 @@ describe('Sonix note names', () => {
     const snx = encodeSnxVoiceStream([cellOf(-11), cellOf(97), cellOf(-12), cellOf(25)], 0);
     expect(numbersIn(snx)).toEqual([1, 36]);
     expect(parseSnxVoiceStream(snx, 0, snx.length).map((c) => c.note)).toEqual([-11, 0, 0, 25]);
-    // Three warm-up words, number 1, rest 1, rest 1, number 36, end.
+    // Three warm-up words, the default instrument (a Tiny score names it before its first note), number 1, rest 1, rest 1, number 36, end.
     expect([...encodeTinyVoiceStream([cellOf(-11), cellOf(97), cellOf(-12), cellOf(25)], 0)])
-      .toEqual([0, 0, 0, 0, 0, 0, 1, 1, 0x80, 1, 0x80, 1, 36, 1, 0xff, 0xff]);
+      .toEqual([0, 0, 0, 0, 0, 0, 0x81, 0, 1, 1, 0x80, 1, 0x80, 1, 36, 1, 0xff, 0xff]);
   });
 });
