@@ -64,8 +64,6 @@ export class DeckKeyLock {
   readonly input: Tone.Gain;
   readonly output: Tone.Gain;
 
-  /** `input` wires here when bypassed; disconnected when active. */
-  private bypassGain: Tone.Gain;
   /**
    * Where the stretcher's output goes while it is bypassed: a gain that leads nowhere. Chrome renders a worklet
    * node none of whose outputs is connected by itself, every block, for as long as it lives (read in Chrome's
@@ -97,12 +95,9 @@ export class DeckKeyLock {
   constructor() {
     this.input = new Tone.Gain(1);
     this.output = new Tone.Gain(1);
-    this.bypassGain = new Tone.Gain(1);
 
-    // Default: direct wire. input -> bypassGain -> output. The stretcher stays
-    // out of the signal path until setActive(true) swaps it in.
-    this.input.connect(this.bypassGain);
-    this.bypassGain.connect(this.output);
+    // Default: direct wire. The stretcher stays out of the signal path until setActive(true) swaps it in.
+    this.input.connect(this.output);
 
     void this._initStretcher();
   }
@@ -155,7 +150,6 @@ export class DeckKeyLock {
     this.disposed = true;
     if (this.stretchNode) endStretchNode(this.stretchNode);
     this.stretchNode = null;
-    try { this.bypassGain.dispose(); } catch { /* */ }
     try { this.input.dispose(); } catch { /* */ }
     try { this.output.dispose(); } catch { /* */ }
   }
@@ -170,7 +164,6 @@ export class DeckKeyLock {
 
   private rewire(): void {
     try { this.input.disconnect(); } catch { /* */ }
-    try { this.bypassGain.disconnect(); } catch { /* */ }
     const rawInput = getNativeAudioNode(this.input);
     const rawOutput = getNativeAudioNode(this.output);
     const node = this.stretchNode;
@@ -191,8 +184,7 @@ export class DeckKeyLock {
         void node.schedule({ active: false });
         this.parkStretcher(node);
       }
-      this.input.connect(this.bypassGain);
-      this.bypassGain.connect(this.output);
+      this.input.connect(this.output);
     }
     this.onLatencyChange?.();
   }

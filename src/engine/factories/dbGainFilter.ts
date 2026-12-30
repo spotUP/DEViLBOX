@@ -29,9 +29,10 @@ const ROLLOFFS = [-12, -24, -48, -96];
  */
 export class FilterEffect extends Tone.ToneAudioNode {
   readonly name = 'Filter';
-  readonly input = new Tone.Gain(1);
+  /** The first stage. It stays for the life of the effect; the rolloff adds the others behind it. */
+  readonly input: Tone.BiquadFilter;
   readonly output = new Tone.Gain(1);
-  private stages: Tone.BiquadFilter[] = [];
+  private readonly stages: Tone.BiquadFilter[];
   private readonly values: { frequency: number; Q: number; gain: number };
   private filterType: BiquadFilterType;
 
@@ -39,7 +40,13 @@ export class FilterEffect extends Tone.ToneAudioNode {
     super();
     this.filterType = p.type;
     this.values = { frequency: p.frequency, Q: p.Q, gain: p.gain };
+    this.input = this.stage();
+    this.stages = [this.input];
     this.setRolloff(p.rolloff);
+  }
+
+  private stage(): Tone.BiquadFilter {
+    return new Tone.BiquadFilter({ type: this.filterType, ...this.values });
   }
 
   setType(type: BiquadFilterType): void {
@@ -51,9 +58,9 @@ export class FilterEffect extends Tone.ToneAudioNode {
     const count = ROLLOFFS.indexOf(Number(rolloff)) + 1;
     if (count === 0) throw new Error(`Filter rolloff can only be ${ROLLOFFS.join(', ')}`);
     this.input.disconnect();
-    for (const stage of this.stages) stage.dispose();
-    this.stages = Array.from({ length: count }, () => new Tone.BiquadFilter({ type: this.filterType, ...this.values }));
-    Tone.connectSeries(this.input, ...this.stages, this.output);
+    for (const stage of this.stages.splice(1)) stage.dispose();
+    while (this.stages.length < count) this.stages.push(this.stage());
+    Tone.connectSeries(...this.stages, this.output);
   }
 
   /** `gain` is in decibels and moves in a straight line, `frequency` in even musical steps. */
@@ -75,7 +82,7 @@ export class FilterEffect extends Tone.ToneAudioNode {
 
   dispose(): this {
     super.dispose();
-    for (const stage of this.stages) stage.dispose();
+    for (const stage of this.stages.splice(1)) stage.dispose();
     return this;
   }
 }

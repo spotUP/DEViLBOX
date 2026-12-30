@@ -6,6 +6,7 @@ import { getChannelEffectsManager } from '../ChannelEffectsManager';
 import { getChannelFilterManager } from '../ChannelFilterManager';
 import { getSendBusManager } from '../SendBusManager';
 import { AlignDelay } from './AlignDelay';
+import { RestingDelay } from './RestingDelay';
 import { SongSeparationStage } from '../songSeparation';
 import { connectAudio } from './connectAudio';
 import { getNativeAudioNode } from '@utils/audio-context';
@@ -46,9 +47,9 @@ export interface ChannelOutput {
   /**
    * Holds the voices back by the synth-bus pitch shifter's latency, so a
    * per-channel native synth lane (shifted, see ChannelSynthLanes) that joins
-   * at `join` stays in time with the samples on the same channel.
+   * at `join` stays in time with the samples on the same channel. A plain wire while the shifter rests.
    */
-  voiceDelay: Tone.Delay;
+  voiceDelay: RestingDelay;
   /** Post-delay join: delayed voices plus the channel's synth lane, into the effect chain. */
   join: Tone.Gain;
   channel: Tone.Channel;
@@ -410,8 +411,8 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
   if (!ctx.channelOutputs.has(channelIndex)) {
     // Create channel audio chain with metering
     const input = new Tone.Gain(1);
-    const voiceDelay = new Tone.Delay({ delayTime: ctx.sampleDelaySec(), maxDelay: MAX_VOICE_DELAY_SEC });
     const join = new Tone.Gain(1);
+    const voiceDelay = new RestingDelay(input, join, ctx.sampleDelaySec(), MAX_VOICE_DELAY_SEC);
     // channelCount: 2 keeps the strip stereo. Tone's default (1, explicit) downmixes to mono and the
     // equal-power centre pan then costs 3 dB, so a note on a channel played quieter than its key preview.
     const channel = new Tone.Channel({ volume: 0, pan: 0, channelCount: 2 });
@@ -430,8 +431,6 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
     // Connect: input → voiceDelay → join (+ synth lane) → [effect chain] → HPF → LPF
     //          → channel → scope + masterInput (+ the dub send, see setChannelStripDubTap)
     // (or the channel's routed effects, see setChannelStripDestination)
-    input.connect(voiceDelay);
-    voiceDelay.connect(join);
     join.connect(chainInput);
     connectAudio(chainOutput, filterInput);
     connectAudio(filterOutput, channel);
