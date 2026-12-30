@@ -30,7 +30,7 @@ describe('PolySynth presets', () => {
     for (const preset of factoryPolys) {
       const { envelope, oscillator, filter } = preset.polySynth!;
       expect(voiceOf(preset).envelope, preset.name).toMatchObject(seconds({ envelope }));
-      expect(preset, preset.name).toMatchObject({ oscillator, filter });
+      expect({ oscillator: preset.oscillator, filter: preset.filter }, preset.name).toEqual({ oscillator, filter }); // no filter in the patch: none on the instrument
     }
   });
 
