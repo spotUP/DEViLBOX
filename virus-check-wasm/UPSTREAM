@@ -1,0 +1,13 @@
+retromulator, GPL-3.0
+https://github.com/reales/retromulator
+commit 33dc671301be0eba6e564790c64da0fd032d9ed1
+
+Used unchanged: source/virusLib (ROM file, single DSP, microcontroller), source/dsp56300 (the DSP56300 emulator, as an
+interpreter), and headers of source/synthLib and source/baseLib.
+
+To build public/virus-check/VirusCheck.js and .wasm:
+  git clone https://github.com/reales/retromulator third-party/retromulator
+  git -C third-party/retromulator checkout 33dc671301be0eba6e564790c64da0fd032d9ed1
+  emcmake cmake -S virus-check-wasm -B <build dir> -DCMAKE_BUILD_TYPE=Release -G Ninja && ninja -C <build dir>
+
+No ROM, firmware or preset of any synthesizer is in this repository or in the build.
