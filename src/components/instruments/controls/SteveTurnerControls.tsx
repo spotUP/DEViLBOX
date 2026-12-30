@@ -75,9 +75,9 @@ export const SteveTurnerControls: React.FC<SteveTurnerControlsProps> = ({
   return (
     <div className="p-3 space-y-3">
       {/* Tab bar */}
-      <div className="flex gap-1 border-b border-dark-border pb-1">
+      <div role="tablist" aria-label="Steve Turner pages" className="flex gap-1 border-b border-dark-border pb-1">
         {tabs.map(t => (
-          <Button variant="default" size="sm" data-ui="button" aria-pressed={activeTab === t.key}
+          <Button variant="default" size="sm" data-ui="button" role="tab" aria-selected={activeTab === t.key}
             key={t.key}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${
               activeTab === t.key

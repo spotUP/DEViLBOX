@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useCallback, useRef } from 'react';
+import { getInstrumentSynthInfo } from '@constants/synthCategories/helpers';
 import { useColumnBalance } from '@/hooks/useColumnBalance';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { rebuildStoredEffects } from '../presets/rebuildStoredEffects';
@@ -364,7 +365,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
   return (
     <div ref={rootRef} className={touch.touch ? `contents ${touch.className}` : 'contents'}>
       <EditorWithMacros instrument={props.instrument}>
-        <PhoneSectionTabs enabled={touch.sections === 'tabs'}>
+        <PhoneSectionTabs enabled={touch.sections === 'tabs'} synthName={`${getInstrumentSynthInfo(props.instrument).name} ${props.instrument.synthType}`}>
           {/* The view (hardware or simple) belongs to one instrument: without the key it stayed on for the next one. */}
           <UnifiedInstrumentEditorBody key={`${props.instrument.id}:${props.instrument.synthType}`} {...props} />
         </PhoneSectionTabs>

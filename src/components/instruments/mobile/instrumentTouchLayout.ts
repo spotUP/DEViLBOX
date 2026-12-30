@@ -46,12 +46,63 @@ const titleOf = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>(TI
 const HEADER_PANEL = '[data-phone-tab]';
 
 /** Tabs of the editor itself (DX7, Surge, DOMSynthPanel). Tabs below a card's title belong to that card only. */
+function isOwnTab(tab: Element, cards: HTMLElement[]): boolean {
+  if (tab.closest(`[data-phone-section-strip], ${HEADER_PANEL}`)) return false;
+  const title = cards.filter((card) => card.contains(tab)).map(titleOf)[0];
+  return !title || !(title.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
 function hasOwnTabs(root: HTMLElement, cards: HTMLElement[]): boolean {
-  return [...root.querySelectorAll('[role="tab"]')].some((tab) => {
-    if (tab.closest(`[data-phone-section-strip], ${HEADER_PANEL}`)) return false;
-    const title = cards.filter((card) => card.contains(tab)).map(titleOf)[0];
-    return !title || !(title.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING);
-  });
+  return [...root.querySelectorAll('[role="tab"]')].some((tab) => isOwnTab(tab, cards));
+}
+
+const flowCards = (root: HTMLElement): HTMLElement[][] => {
+  const containers = [...root.querySelectorAll<HTMLElement>(SECTIONS_SELECTOR)].filter((c) => !c.querySelector(SECTIONS_SELECTOR) && !c.closest(HEADER_PANEL));
+  return containers.map((c) => flowItems(c).filter((el) => !el.matches('[role="status"], [role="alert"]')));
+};
+
+/** The tabs an editor draws itself: on a phone they are the section tabs, and the editor's own row is put away. */
+export interface OwnTabs {
+  /** What to hide: the tab list, or the tabs one by one where they share their row with other controls. */
+  hide: HTMLElement[];
+  tabs: HTMLElement[];
+  /** The tab the editor shows now. */
+  active: number;
+}
+
+const isSelected = (tab: HTMLElement) => tab.getAttribute('aria-selected') === 'true' || tab.getAttribute('aria-pressed') === 'true';
+
+/**
+ * The editor's own first row of tabs (owner 2026-12-30: "One row, the synth's tabs at the top"). Tabs further in,
+ * under one of those, stay where the editor draws them. `null` for an editor without tabs of its own.
+ */
+export function collectOwnTabs(root: HTMLElement): OwnTabs | null {
+  const cards = flowCards(root).flat();
+  const first = [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => isOwnTab(tab, cards));
+  if (!first) return null;
+  const list = first.closest<HTMLElement>('[role="tablist"]') ?? first.parentElement!;
+  const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')].filter((tab) => (tab.closest('[role="tablist"]') ?? tab.parentElement) === list);
+  if (tabs.length < 2) return null;
+  const onlyTabs = [...list.children].every((child) => child.matches('[role="tab"]') || child.querySelector('[role="tab"]'));
+  return { hide: onlyTabs ? [list] : tabs, tabs, active: Math.max(0, tabs.findIndex(isSelected)) };
+}
+
+/** Short words in capitals that are names and stay as written. */
+const KEEP_CAPITALS = new Set(['ADSR', 'MIDI', 'LFO', 'EQ', 'FM', 'PCM', 'VCF', 'VCA', 'VCO', 'DCO', 'EG', 'FX', 'AM', 'PWM', 'SID', 'OP', 'ROM', 'RAM', 'CV', 'BPM']);
+
+/**
+ * A tab's name on a phone: not in capitals, and without the synth's own name shouted before it ("SAM TEXT" is
+ * "Text", "OSCILLATOR" is "Oscillator"). A name written in plain case is left as the editor wrote it.
+ */
+export function plainTabName(title: string, synthName = ''): string {
+  let name = title.trim();
+  const shouted = (text: string) => text === text.toUpperCase() && /[A-Z]{4,}|[A-Z]{2,}\s+[A-Z]{2,}/.test(text);
+  if (!shouted(name)) return name;
+  const words = name.split(/\s+/);
+  const synthWords = synthName.toUpperCase().split(/\s+/);
+  if (words.length > 1 && synthWords.includes(words[0])) words.shift();
+  name = words.map((w) => (KEEP_CAPITALS.has(w) || /\d/.test(w) ? w : w.toLowerCase())).join(' ');
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /**
@@ -61,8 +112,7 @@ function hasOwnTabs(root: HTMLElement, cards: HTMLElement[]): boolean {
  * own tabs, or with fewer than two titled cards, has no sections and stays one page.
  */
 export function collectSections(root: HTMLElement): PhoneSection[] {
-  const containers = [...root.querySelectorAll<HTMLElement>(SECTIONS_SELECTOR)].filter((c) => !c.querySelector(SECTIONS_SELECTOR) && !c.closest(HEADER_PANEL));
-  const cards = containers.map((c) => flowItems(c).filter((el) => !el.matches('[role="status"], [role="alert"]')));
+  const cards = flowCards(root);
   if (hasOwnTabs(root, cards.flat())) return [];
   const sections: PhoneSection[] = [];
   let untitled: HTMLElement[] = [];

@@ -435,6 +435,8 @@ export const SonixControls: React.FC<SonixControlsProps> = ({ instrument }) => {
           ).map(({ id, label }) => (
             <Button
               key={id}
+              role="tab"
+              aria-selected={waveTab === id}
               variant={waveTab === id ? 'primary' : 'ghost'}
               onClick={() => setWaveTab(id)}
             >

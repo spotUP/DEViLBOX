@@ -30,7 +30,7 @@ import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { buildInstrumentConfig, useInstrumentStore } from '@stores/useInstrumentStore';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { PhoneSectionTabs } from '../PhoneSectionTabs';
-import { collectSections, faceplateZoom, instrumentTouchLayout } from '../instrumentTouchLayout';
+import { collectSections, faceplateZoom, instrumentTouchLayout, plainTabName } from '../instrumentTouchLayout';
 
 const DESKTOP: Size = { isPhone: false, isCoarsePointer: false, width: 1440, height: 900 };
 const phone = (width: number, height: number): Size => ({ isPhone: true, isCoarsePointer: true, width, height });
@@ -87,7 +87,8 @@ const headerTabs = (root: HTMLElement) =>
 const walkTabs = (root: HTMLElement): string[] => {
   const sections = collectSections(root);
   const all = within(screen.getByRole('tablist', { name: 'Section' })).getAllByRole('tab');
-  expect(all.map((t) => t.textContent)).toEqual([...sections.map((s) => s.title), ...headerTabs(root)]);
+  // A tab is named after its section, in plain case (plainTabName: "OSCILLATOR" is "Oscillator").
+  expect(all.map((t) => t.textContent)).toEqual([...sections.map((s) => plainTabName(s.title)), ...headerTabs(root)]);
   const tabs = all.slice(0, sections.length);
   tabs.forEach((tab, i) => {
     expect(tab.style.minHeight, 'a finger target').toBe('44px');
@@ -100,17 +101,29 @@ const walkTabs = (root: HTMLElement): string[] => {
 /** The tabs an editor draws itself, without the phone's own strip above them. */
 const ownTabs = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[role="tab"]')].filter((t) => !t.closest('[data-phone-section-strip]'));
 
-/** An editor with tabs of its own is the page "Sound": each of its tabs opens, the strip repeats none of them, nothing is hidden. */
+/**
+ * An editor with tabs of its own (owner 2026-12-30, "One row, the synth's tabs at the top"): the strip is those tabs,
+ * then the header's panels. Each opens the editor's own page, the editor's own row is put away, nothing else is hidden.
+ */
 const walkOwnTabs = (root: HTMLElement, names: string[]) => {
-  const tab = (name: string) => ownTabs(root).find((t) => t.textContent?.trim() === name)!;
-  for (const name of names) {
-    fireEvent.click(tab(name));
-    expect(tab(name).getAttribute('aria-selected'), name).toBe('true');
-    const strip = within(screen.getByRole('tablist', { name: 'Section' })).getAllByRole('tab').map((t) => t.textContent);
-    expect(strip, `${name}: the strip has no section of the editor`).toEqual(['Sound', ...headerTabs(root)]);
+  const strip = () => within(screen.getByRole('tablist', { name: 'Section' })).getAllByRole('tab');
+  const own = (name: string) => ownTabs(root).find((t) => t.textContent?.trim() === name)!;
+  expect(strip().map((t) => t.textContent)).toEqual([...names.map((n) => plainTabName(n)), ...headerTabs(root)]);
+  names.forEach((name, i) => {
+    fireEvent.click(strip()[i]);
+    expect(own(name).getAttribute('aria-selected'), name).toBe('true');
+    expect(strip()[i].getAttribute('aria-selected'), `${name}: chosen in the strip`).toBe('true');
+    expect(own(name).closest('[hidden]'), `${name}: the editor's own row is put away`).not.toBeNull();
     expect(root.querySelector('[data-phone-section]'), `${name}: nothing hidden`).toBeNull();
     expect(root.hasAttribute('data-phone-extra'), `${name}: the controls are shown`).toBe(false);
-  }
+  });
+  // The header's panels come last and put the editor's controls away while they show.
+  headerTabs(root).forEach((_, k) => {
+    fireEvent.click(strip()[names.length + k]);
+    expect(strip()[names.length + k].getAttribute('aria-selected')).toBe('true');
+    expect(root.hasAttribute('data-phone-extra')).toBe(true);
+  });
+  if (names.length) { fireEvent.click(strip()[0]); expect(root.hasAttribute('data-phone-extra')).toBe(false); }
 };
 
 const onPhone = (children: React.ReactNode) => render(<PhoneSectionTabs enabled>{children}</PhoneSectionTabs>).container;
@@ -204,32 +217,37 @@ describe('one section per tab on a phone', () => {
 
   it('DX7: every section of the editor is reachable on a phone', slow, async () => {
     const body = await open('DX7');
-    await screen.findByRole('tab', { name: 'Operators' }, wait);
+    await waitFor(() => expect(within(screen.getByRole('tablist', { name: 'Section' })).getByRole('tab', { name: 'Operators' })).toBeTruthy(), wait);
     walkOwnTabs(body, ['Voice', 'Operators', 'Modulation', 'Library']);
   });
 
   it('TB303: every section of the editor is reachable on a phone', slow, async () => {
     const body = await open('TB303');
-    await screen.findByRole('tab', { name: 'Devil Fish' }, wait);
+    await waitFor(() => expect(within(screen.getByRole('tablist', { name: 'Section' })).getByRole('tab', { name: 'Devil Fish' })).toBeTruthy(), wait);
     walkOwnTabs(body, ['Oscillator', 'Mojo', 'LFO', 'Devil Fish', 'Effects']);
     expect(body.querySelector('[data-section="classic"]'), 'the classic row stays').not.toBeNull();
   });
 
   it('Surge: every section of the editor is reachable on a phone', slow, async () => {
     const body = await open('Surge');
-    await screen.findByRole('tab', { name: 'Filters' }, wait);
+    await waitFor(() => expect(within(screen.getByRole('tablist', { name: 'Section' })).getByRole('tab', { name: 'Filters' })).toBeTruthy(), wait);
     walkOwnTabs(body, ownTabs(body).map((t) => t.textContent?.trim() ?? ''));
     expect(screen.getByRole('status')).toBeTruthy();
   });
 
   it('Sampler: every page of the sample editor opens, and shows its own controls', slow, async () => {
     const body = await open('Sampler');
-    const strip = await screen.findByRole('tablist', { name: 'Sample editor pages' }, wait);
-    const names = within(strip).getAllByRole('tab').map((t) => t.textContent ?? '');
+    // The editor's own row: put away on a phone, its tabs are the section tabs.
+    const strip = await waitFor(() => {
+      const row = body.querySelector<HTMLElement>('[role="tablist"][aria-label="Sample editor pages"]');
+      expect(row).not.toBeNull();
+      return row!;
+    }, wait);
+    const names = [...strip.querySelectorAll('[role="tab"]')].map((t) => t.textContent ?? '');
     expect(names).toEqual(['Sample', 'Edit', 'Effects', 'Generate', 'Envelopes', 'Map', 'Slices']);
     walkOwnTabs(body, names);
     for (const [page, text] of [['Sample', 'Base Note'], ['Envelopes', 'Volume Envelope'], ['Map', 'Sample Map']]) {
-      fireEvent.click(within(strip).getByRole('tab', { name: page }));
+      fireEvent.click(within(screen.getByRole('tablist', { name: 'Section' })).getByRole('tab', { name: page }));
       expect(within(body).getByText(text).closest('[hidden]'), `${text} is on ${page}`).toBeNull();
     }
     // The 44 px buttons of the Edit page do not fit in 390 px: their rows wrap.

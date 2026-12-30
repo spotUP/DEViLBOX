@@ -212,7 +212,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
       );
     }
     return (
-      <div className="flex items-center gap-2 h-6 px-3 rounded-lg bg-dark-bgSecondary border border-dark-border opacity-50 cursor-not-allowed text-[10px]" title="No presets available for this synth type">
+      <div data-preset-dropdown="" className="flex items-center gap-2 h-6 px-3 rounded-lg bg-dark-bgSecondary border border-dark-border opacity-50 cursor-not-allowed text-[10px]" title="No presets available for this synth type">
         <Music size={14} className="text-text-muted" />
         <span className="text-text-secondary">No Presets</span>
       </div>
@@ -254,7 +254,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   }
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div data-preset-dropdown="" className="relative" ref={dropdownRef}>
       <Button variant="default" size="sm" data-ui="button"
         onClick={toggleOpen}
         className="flex items-center gap-2 h-6 py-0 px-3 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-text-muted transition-colors text-[10px] max-w-[200px]"

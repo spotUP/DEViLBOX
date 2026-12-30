@@ -318,6 +318,29 @@ function handleSynthTypeChange(
   onChange(updates);
 }
 
+/** What of an own header is a control that Options does not have already: not its Live button, not its preset list. */
+const OWN_CONTROL = "button, select, input, [role='combobox'], [role='switch']";
+
+/**
+ * An editor's own header inside the phone's Options. The stylesheet takes its name, picture, Live button and preset
+ * list out (index.css, data-phone-own-header); a header that held nothing else leaves no empty block.
+ */
+const OwnHeaderInOptions: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const check = () => {
+      box.hidden = ![...box.querySelectorAll(OWN_CONTROL)].some((el) => !el.closest('[data-preset-dropdown]') && !el.querySelector(':scope > .lucide-radio'));
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(box, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref} data-phone-own-header="" className="pt-1 border-t border-dark-border [&_button:not(.toggle-switch)]:min-h-[44px]">{children}</div>;
+};
+
 export const EditorHeader: React.FC<EditorHeaderProps> = ({
   instrument,
   onChange,
@@ -383,16 +406,6 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   );
 
   // If custom header is provided, render it instead of the default
-  if (customHeader && phone) {
-    return (
-      <>
-        {customHeader}
-        <div className="flex items-center gap-2 px-4 empty:hidden bg-dark-bgSecondary">{notExportable}<FormatDocsHelp /></div>
-        {phonePanels}
-      </>
-    );
-  }
-
   if (phone) {
     const baking = (onBake || onUnbake || onBakePro) && !isSampleType(instrument.synthType);
     const row = 'flex w-full items-center gap-3 min-h-[44px]';
@@ -463,6 +476,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               </span>
               <Toggle label="Live mode" hideLabel size="sm" value={!!instrument.isLive} onChange={(isLive) => onChange({ isLive })} />
             </div>
+            {/* An editor with a header of its own (owner 2026-12-30: "Common preset row, name only once"): the header is
+                not drawn on a phone. Its buttons and switches are here; its name, picture, Live button and preset list
+                are not, since the rows above and the preset row are those (index.css, data-phone-own-header). */}
+            {customHeader && <OwnHeaderInOptions>{customHeader}</OwnHeaderInOptions>}
             {customHeaderControls && (
               <div data-phone-editor-own-controls="" className="flex flex-wrap items-center gap-2 pt-1 border-t border-dark-border [&_button:not(.toggle-switch)]:min-h-[44px]">{customHeaderControls}</div>
             )}

@@ -293,9 +293,9 @@ const CMIControls: React.FC<CMIControlsProps> = ({
 
         {/* Tab bar. The presets are in the preset dropdown of the header. */}
         <div className="flex items-center gap-2 mb-2">
-          <div className="flex flex-wrap gap-1.5 flex-1">
+          <div role="tablist" aria-label="Fairlight pages" className="flex flex-wrap gap-1.5 flex-1">
             {CMI_TAB_DEFS.map((tab) => (
-              <Button variant="compact" aria-pressed={cmi.activeTab === tab.id}
+              <Button variant="compact" role="tab" aria-selected={cmi.activeTab === tab.id}
                 key={tab.id}
                 onClick={() => cmi.setActiveTab(tab.id)}
                 className={`px-3 py-1 text-xs font-mono transition-all rounded-sm ${cmi.activeTab === tab.id ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}

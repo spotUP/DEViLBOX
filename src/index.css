@@ -3050,6 +3050,28 @@ button[class*="rounded"] {
 [data-phone-section][hidden] {
   display: none !important;
 }
+/* The editor's own row of tabs on a phone: its tabs are the section tabs (PhoneSectionTabs), so the row is put away. */
+[data-phone-own-tabs][hidden] {
+  display: none !important;
+}
+/* An editor's own header inside the phone's Options: only its buttons and switches. The synth's name and picture are
+   in the row above, Live mode is the switch above (the header's own Live button carries the radio icon), and the
+   preset list is the preset row of the editor. A header with nothing else leaves no empty block (OwnHeaderInOptions). */
+[data-phone-own-header] :is([data-lamp-tile], [data-lamp-print], h2, p, [data-preset-dropdown], button:has(> .lucide-radio)) {
+  display: none !important;
+}
+[data-phone-own-header] .synth-editor-header {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+[data-phone-own-header] .synth-editor-header div {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-phone-own-header][hidden] {
+  display: none;
+}
 [data-phone-section],
 .instrument-touch .synth-controls-flow > *,
 .instrument-touch .synth-editor-content > *,
