@@ -3,7 +3,7 @@
  * section per panel section, with the plot of that section above its controls where the package has one. The drawn panel
  * is the other view of the same config.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { Fragment, useEffect, useRef } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -15,7 +15,7 @@ import type { PackageControlsProps, PackageParam } from '@engine/registry/SynthD
 import { Button } from '@components/ui/Button';
 import { useLemusPanelKeys } from '@components/instruments/hardware/lemus/useLemusPanelKeys';
 import { lemusValues, lemusWithValue, type LemusMachine } from './machine';
-import { RomNote } from './RomNote';
+import { ExtraRoms, RomNote } from './RomNote';
 import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from './source';
 import { useLemusLive } from './useLemusLive';
 import { useStoredRoms } from './useStoredRoms';
@@ -149,7 +149,12 @@ export const LemusEditor: React.FC<LemusEditorProps> = ({ machine, synthType, la
                 </div>
               )}
               <div className="flex flex-wrap items-end gap-3">
-                {machine.params.map((p, index) => (p.section === section ? control(p, index) : null))}
+                {machine.params.map((p, index) => (p.section === section ? (
+                  <Fragment key={p.key}>
+                    {control(p, index)}
+                    {machine.roms?.extras?.beside === p.key && <ExtraRoms roms={machine.roms} stored={roms} synthType={synthType} instrumentId={instrumentId} />}
+                  </Fragment>
+                ) : null))}
               </div>
             </ParamSection>
           );

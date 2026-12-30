@@ -67,6 +67,7 @@ export const R100: LemusMachine = {
   roms: {
     store: 'lemus-r100',
     program: 2,
+    extras: { beside: 'kit', label: 'Load kits' },
     files: [
       { file: 'kawai_6p13c.u18', size: 32768, sha1: 'd47d6c866d19390d781287ae7a69962c4503ce8e', what: 'the program U18, revision C or B', others: ['25d5bcaf4b5146d13c9d75313d3110776dd4e237'] },
       { file: 'kawai_6p14c.u16', size: 32768, sha1: '24331ed8d5842d65ad1b2a472fb708e8c5a140c7', what: 'the program U16, of the same revision', others: ['30fb93afcc2e8738bcc6f991081f269953e49b15'] },

@@ -50,13 +50,9 @@ With ROMs loaded, for every machine: Sync to Song on, start a song, change its t
 - Processor load in a browser. All figures are from node on a shared cloud machine.
 - Audio devices at other rates than 44.1 and 48 kHz: the TR-808, TR-909 and TR-606 then render their first strikes, about 10 to 18 s on the cloud machine.
 
-## Known gap, needs the owner's word
+## Settled: the optional files of the R-100
 
-R-100: the note with the "Load ROMs" button goes away once the four required files are there. The electronic kit, the jazz/fusion kit and the factory patterns can therefore be loaded before that, but not later. Choices:
-
-1. Keep a small "Load kits" button beside the Kit control in the editor while a kit is missing (recommended).
-2. Keep the whole note until every optional file is there too.
-3. Leave it.
+The note with the "Load ROMs" button goes away once the four required files are there. A "Load kits" button beside the Kit control in the editor stays while the electronic kit, the jazz/fusion kit or the factory patterns are missing. No other machine has optional files.
 
 ## After a new build
 

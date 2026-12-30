@@ -4,6 +4,21 @@ import { Button } from '@components/ui/Button';
 import { showRomDialogForInstrument } from '@stores/useRomDialogStore';
 import type { LemusRoms } from './machine';
 
+/** The optional files, each loadable at any time: the note above goes once the machine has what it needs. */
+export const ExtraRoms: React.FC<{ roms?: LemusRoms; stored: readonly boolean[]; synthType: string; instrumentId?: number }> = ({ roms, stored, synthType, instrumentId }) => {
+  // Before the store has answered nothing is known to be missing
+  const absent = stored.length > 0 ? roms?.files.filter((f, i) => f.extra && !stored[i]) ?? [] : [];
+  if (!roms?.extras || absent.length === 0) return null;
+  return (
+    <Button
+      size="sm" data-lemus-rom="extras" title={`Not loaded yet: ${absent.map((f) => `${f.what} (${f.file})`).join(', ')}.`}
+      onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType); }}
+    >
+      {roms.extras.label}
+    </Button>
+  );
+};
+
 export const RomNote: React.FC<{ roms?: LemusRoms; stored: readonly boolean[]; synthType: string; instrumentId?: number }> = ({ roms, stored, synthType, instrumentId }) => {
   if (!roms) return null;
   const absent = roms.files.filter((f, i) => !f.extra && !stored[i]);
