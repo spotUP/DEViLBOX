@@ -53,7 +53,7 @@ describe.each(CASES)('$synthType ROM is required', ({ synthType, make, config, r
   beforeEach(async () => {
     await deleteROM(config.chipName);
     stubSpaFallbackFetch();
-    useRomDialogStore.setState({ pendingRomRequest: null });
+    useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
     seed(synthType);
     // The worklet is out of scope: only the ROM branch of initialize is under test.
     vi.spyOn(MAMEBaseSynth.prototype as unknown as { initialize: () => Promise<void> }, 'initialize').mockResolvedValue(undefined);
@@ -64,9 +64,12 @@ describe.each(CASES)('$synthType ROM is required', ({ synthType, make, config, r
     vi.unstubAllGlobals();
   });
 
-  it('with no ROM anywhere it opens the ROM upload dialog', async () => {
+  it('with no ROM anywhere it is noted while loading, and a played note opens the ROM upload dialog', async () => {
     const synth = make();
     await synth.ensureInitialized();
+    await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[INSTRUMENT_ID]).toBe(synthType));
+    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
+    synth.triggerAttack('C-4');
     await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest).not.toBeNull());
     const request = useRomDialogStore.getState().pendingRomRequest!;
     expect(request.instrumentId).toBe(INSTRUMENT_ID);

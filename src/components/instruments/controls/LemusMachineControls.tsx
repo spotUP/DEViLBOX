@@ -107,7 +107,7 @@ export const LemusMachineControls: React.FC<LemusMachineControlsProps> = ({ synt
       {machine.rom && !hasRom && (
         <div className="flex flex-wrap items-center gap-3 p-2 rounded border border-dark-border bg-dark-bgSecondary" data-lemus-rom="missing">
           <span className="flex-1 min-w-[16rem] text-[11px] text-text-secondary">{machine.rom.missing}</span>
-          <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType); }}>Load CPU ROM</Button>
+          <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType, 'asked'); }}>Load CPU ROM</Button>
         </div>
       )}
 

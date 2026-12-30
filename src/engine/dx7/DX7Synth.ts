@@ -289,17 +289,21 @@ export class DX7Synth implements DevilboxSynth {
     }
     if (this._disposed) return;
     this.start.fail(new Error('The DX7 firmware ROM is missing'));
-    await DX7Synth.requestRom();
+    this.romMissing = true;
+    await DX7Synth.requestRom('loaded');
   }
 
-  /** Open the app's "ROM Required" dialog for the song's DX7 instrument. */
-  private static async requestRom(): Promise<void> {
+  /** Set when no firmware ROM was found; a played note asks for it. */
+  private romMissing = false;
+
+  /** Ask for the ROM of the song's DX7 instrument: noted while loading, the app's "ROM Required" dialog on a played note. */
+  private static async requestRom(reason: 'loaded' | 'played'): Promise<void> {
     try {
       const [{ useInstrumentStore }, { showRomDialogForInstrument }] = await Promise.all([
         import('@/stores/useInstrumentStore'), import('@/stores/useRomDialogStore'),
       ]);
       const instrument = useInstrumentStore.getState().instruments.find((i) => i.synthType === 'DX7');
-      if (instrument) showRomDialogForInstrument(instrument.id, 'DX7');
+      if (instrument) showRomDialogForInstrument(instrument.id, 'DX7', reason);
     } catch (err) {
       console.warn('[DX7] The ROM dialog did not open:', err);
     }
@@ -309,6 +313,7 @@ export class DX7Synth implements DevilboxSynth {
   loadROM(_bank: number, data: Uint8Array): void {
     if (data.byteLength !== DX7_ROM_BYTES) throw new Error(`A DX7 firmware ROM has ${DX7_ROM_BYTES} bytes, this file has ${data.byteLength}`);
     DX7Synth.uploadedRom = data.slice().buffer;
+    this.romMissing = false;
     this.start.ready().catch(() => { /* logged by RetryableStart */ });
   }
 
@@ -444,6 +449,7 @@ export class DX7Synth implements DevilboxSynth {
   triggerAttack(note: string | number, time?: number, velocity = 1) {
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
     this._currentMidiNote = midi;
+    if (this.romMissing) void DX7Synth.requestRom('played');
     // One bend for every channel: a slide left behind must not detune this note
     if (this._slid) this.sendSlide(0);
     // velocity is 0..1; the bridge's velocity table has 128 entries, so a stray value above 1 must not reach it

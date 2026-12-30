@@ -15,7 +15,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 it('asks for the ROM files when they are missing and plays from the uploaded archive', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })));
   useInstrumentStore.setState({ instruments: [{ id: 7, name: 'Piano', type: 'synth', synthType: 'MAMERSA' }] } as never);
-  useRomDialogStore.setState({ pendingRomRequest: null });
+  useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
   const posted: string[] = [];
   const synth: RdPianoSynth = Object.create(RdPianoSynth.prototype);
   Object.assign(synth, {
@@ -23,13 +23,12 @@ it('asks for the ROM files when they are missing and plays from the uploaded arc
     _worklet: { port: { postMessage: (m: { type: string }) => { posted.push(m.type); } } },
   });
   await (synth as unknown as { loadROMs: () => Promise<void> }).loadROMs();
-  await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest).toMatchObject({ instrumentId: 7, synthType: 'MAMERSA' }));
+  // Loading notes the missing ROM and opens nothing; a pressed key opens the dialog
+  await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[7]).toBe('MAMERSA'));
+  expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
   expect(posted).toEqual([]);
-
-  // Closing the dialog and pressing a key asks again
-  useRomDialogStore.setState({ pendingRomRequest: null });
   synth.triggerAttack('C4');
-  await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest).not.toBeNull());
+  await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest).toMatchObject({ instrumentId: 7, synthType: 'MAMERSA' }));
 
   expect(usesCombinedRomUpload('MAMERSA')).toBe(true);
   const last = RDPIANO_ROM_CONFIG.files[RDPIANO_ROM_CONFIG.files.length - 1];

@@ -229,11 +229,11 @@ export class RdPianoSynth implements DevilboxSynth {
   }
 
   /** Tell the user why the synth is silent: the same upload dialog the other ROM chips open. */
-  private askForRom(): void {
+  private askForRom(reason: 'loaded' | 'played' = 'loaded'): void {
     void Promise.all([import('@stores/useInstrumentStore'), import('@stores/useRomDialogStore')])
       .then(([{ useInstrumentStore }, { showRomDialogForInstrument }]) => {
         const inst = useInstrumentStore.getState().instruments.find((i) => i.synthType === 'MAMERSA');
-        if (inst) showRomDialogForInstrument(inst.id, 'MAMERSA');
+        if (inst) showRomDialogForInstrument(inst.id, 'MAMERSA', reason);
       }).catch(() => {});
   }
 
@@ -495,7 +495,7 @@ export class RdPianoSynth implements DevilboxSynth {
     const vel = Math.round(Math.max(0, Math.min(1, velocity)) * 127);
 
     if (this.romLoadError) {
-      this.askForRom();
+      this.askForRom('played');
       return;
     }
 

@@ -200,17 +200,20 @@ describe('a failed worklet module load', () => {
     expect(await settled(wait())).toBe('failed');
   });
 
-  it('a DX7 without its firmware ROM says so, opens the ROM dialog, and plays once the ROM is given', async () => {
+  it('a DX7 without its firmware ROM says so, opens the ROM dialog on a played note, and plays once the ROM is given', async () => {
     registered = true;
     needsRom = true;
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('roms/')
       ? { ok: false, status: 404 }
       : { ok: true, arrayBuffer: async () => new ArrayBuffer(8), text: async () => '' })));
     useInstrumentStore.setState({ instruments: [{ id: 7, name: 'Bass', type: 'synth', synthType: 'DX7', parameters: {} } as unknown as InstrumentConfig] });
-    useRomDialogStore.setState({ pendingRomRequest: null });
+    useRomDialogStore.setState({ pendingRomRequest: null, missingRoms: {}, skippedThisSession: {}, openInstrumentId: null });
 
     const synth = new DX7Synth();
     expect(await settled(synth.ensureInitialized())).toBe('failed');
+    await vi.waitFor(() => expect(useRomDialogStore.getState().missingRoms[7]).toBe('DX7'));
+    expect(useRomDialogStore.getState().pendingRomRequest).toBeNull();
+    synth.triggerAttack('C3', 0);
     await vi.waitFor(() => expect(useRomDialogStore.getState().pendingRomRequest?.instrumentId).toBe(7));
 
     expect(() => synth.loadROM(0, new Uint8Array(100))).toThrow('16384');

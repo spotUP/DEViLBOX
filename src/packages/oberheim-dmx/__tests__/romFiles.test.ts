@@ -71,7 +71,7 @@ describe('the ROM files of the DMX', () => {
   it('go through the common upload dialog', async () => {
     expect(usesCombinedRomUpload('OberheimDMX')).toBe(true);
     expect(hasSamples(await resolveUploadedRom('OberheimDMX', 'dmx.zip', await zipOf(samples())))).toBe(true);
-    expect(showRomDialogForInstrument(3, 'OberheimDMX')).toBe(true);
+    expect(showRomDialogForInstrument(3, 'OberheimDMX', 'asked')).toBe(true);
     const request = useRomDialogStore.getState().pendingRomRequest!;
     for (const f of [...SAMPLE_FILES, ...FIRMWARES[0]]) expect(request.requiredZip).toContain(f.name);
     expect(request.note).toContain('silent until you load');

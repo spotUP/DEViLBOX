@@ -104,6 +104,7 @@ export const RomUploadDialog: React.FC = () => {
       }
 
       setSuccess(true);
+      useRomDialogStore.getState().romArrived(pendingRomRequest.instrumentId);
       setTimeout(() => {
         dismissRomDialog();
         setSuccess(false);
@@ -120,11 +121,12 @@ export const RomUploadDialog: React.FC = () => {
   }, [pendingRomRequest, instruments, updateInstrument, dismissRomDialog]);
 
   const handleDismiss = useCallback(() => {
-    dismissRomDialog();
+    // Closed without a ROM is Skip: playing or opening the instrument does not ask again this session
+    dismissRomDialog(!success);
     setSuccess(false);
     setError(null);
     setUploading(false);
-  }, [dismissRomDialog]);
+  }, [dismissRomDialog, success]);
 
   if (!pendingRomRequest) return null;
 

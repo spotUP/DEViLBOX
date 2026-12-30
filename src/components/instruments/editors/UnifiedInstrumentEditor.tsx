@@ -10,7 +10,9 @@
  * that imports specialized controls as needed.
  */
 
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { romEditorOpened } from '@stores/useRomDialogStore';
+import { RomMissingNotice } from '../shared/RomMissingNotice';
 import { getInstrumentSynthInfo } from '@constants/synthCategories/helpers';
 import { useColumnBalance } from '@/hooks/useColumnBalance';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
@@ -362,11 +364,18 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
   useColumnBalance(rootRef);
   // Phone: one section per tab. Tablet: two columns. Desktop: nothing added (instrumentTouchLayout.ts).
   const touch = instrumentTouchLayout(useResponsiveSafe());
+  // An instrument whose ROM is missing asks for it when its editor comes on screen, not when the song loads.
+  const instrumentId = props.instrument.id;
+  useEffect(() => {
+    romEditorOpened(instrumentId);
+    return () => romEditorOpened(null);
+  }, [instrumentId]);
   return (
     <div ref={rootRef} className={touch.touch ? `contents ${touch.className}` : 'contents'}>
       <EditorWithMacros instrument={props.instrument}>
         <PhoneSectionTabs enabled={touch.sections === 'tabs'} synthName={`${getInstrumentSynthInfo(props.instrument).name} ${props.instrument.synthType}`}>
           {/* The view (hardware or simple) belongs to one instrument: without the key it stayed on for the next one. */}
+          <RomMissingNotice instrumentId={instrumentId} />
           <UnifiedInstrumentEditorBody key={`${props.instrument.id}:${props.instrument.synthType}`} {...props} />
         </PhoneSectionTabs>
       </EditorWithMacros>
