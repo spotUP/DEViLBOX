@@ -29,6 +29,9 @@ async function gains(position: number): Promise<Record<number, number>> {
   const out = new Tone.Gain(1);
   out.connect(Tone.getDestination().input as never);
   const deck = new DeckEngine({ id: 'A', outputNode: out });
+  // The player is started here without deck.play(), so the deck counts as stopped: silent for 2.5 s, it would leave the mixer.
+  // On a loaded machine the loads below take longer than that and the render was silence.
+  (await import('@/engine/audio/signalPresence'))._setSoundingForTest(true);
   await audioLoadsSettled(400, 20000);
   // the bug lived in the scratch capture's wiring: it must be in the chain
   expect((deck as unknown as { scratchBufferReady: boolean }).scratchBufferReady).toBe(true);

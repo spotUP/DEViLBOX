@@ -46,6 +46,9 @@ async function throughDeck(input: Float32Array, viaMixer = false): Promise<Float
     out.connect(Tone.getDestination().input as never);
   }
   const deck = new DeckEngine({ id: 'A', outputNode: out });
+  // The player is started here without deck.play(), so the deck counts as stopped: silent for 2.5 s, it would leave the mixer.
+  // On a loaded machine the loads below take longer than that and the render was silence.
+  (await import('@/engine/audio/signalPresence'))._setSoundingForTest(true);
   deck.setFilterPosition(0);
   for (const band of ['low', 'mid', 'high'] as const) deck.setEQ(band, 0, 0);
   await audioLoadsSettled(400, 20000);
