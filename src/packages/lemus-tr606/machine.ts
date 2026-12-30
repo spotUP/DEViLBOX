@@ -90,6 +90,7 @@ const NOISE = ['tm3'];
 export const TR606_HITS: HitPlan = {
   voices: 7,
   accentBit: 1 << 7,
+  shipped: true,
   velocities: [90, 127],
   song: [90, 127],
   accentControls: ['ac_level'],
