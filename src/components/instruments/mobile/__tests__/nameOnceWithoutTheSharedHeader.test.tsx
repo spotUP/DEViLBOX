@@ -76,12 +76,12 @@ describe('editors that draw their header without the shared one, on a phone', ()
     expect(css).toMatch(/\[data-phone-sections-root\] \.synth-editor-header:not\(:has\(button, select, input, \[role='switch'\], \[role='combobox'\]\)\) \{\s*display: none !important;/);
     // The headers this is for hold a picture, a name and a line, nothing to press
     const synare = read('src/components/instruments/controls/SynareControls.tsx');
-    const header = /<div className=\{`synth-editor-header[\s\S]*?\n      <\/div>/.exec(synare)?.[0] ?? '';
+    const header = /<div className=\{`synth-editor-header[\s\S]*?\n {6}<\/div>/.exec(synare)?.[0] ?? '';
     expect(header).toContain('SYNARE 3');
     expect(header).not.toMatch(/<Button|<Toggle|<CustomSelect|<input|<select/);
     for (const file of ['FXEditors', 'OscillatorEditors', 'FMEditors', 'DrumEditors']) {
       const text = read(`src/components/instruments/editors/jeskola/${file}.tsx`);
-      const headers = text.match(/<div className="synth-editor-header[\s\S]*?\n      <\/div>/g) ?? [];
+      const headers = text.match(/<div className="synth-editor-header[\s\S]*?\n {6}<\/div>/g) ?? [];
       expect(headers.length).toBeGreaterThan(0);
       for (const own of headers) expect(own).not.toMatch(/<Button|<Toggle|<CustomSelect|<input|<select/);
     }
