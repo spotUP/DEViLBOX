@@ -25,12 +25,12 @@ describe('the workers of the drum hits', () => {
       terminate() { /* nothing runs */ }
     });
     const { HitKit } = await import('../hits/HitKit');
-    const posted: Array<{ hit: number; accent: boolean; samples: Float32Array }> = [];
+    const posted: Array<{ hit: number; layer: number; samples: Float32Array }> = [];
     const kit = new HitKit('pool:1', TR808, TR808_HITS, 48000);
     const files = { js: readFileSync(resolve(ROOT, 'public/lemus/tr808.js'), 'utf8'), wasm: new Uint8Array(readFileSync(resolve(ROOT, 'public/lemus/tr808.wasm'))).buffer };
     const member = { post: (m: object) => { posted.push(m as (typeof posted)[number]); } };
     await kit.join(member, files, TR808.params.map((p) => p.def));
-    expect(new Set(posted.map((p) => p.hit * 2 + (p.accent ? 1 : 0))).size, 'ready with every first strike').toBe(TR808_HITS.hits.length * 2);
+    expect(new Set(posted.map((p) => p.hit * 2 + p.layer)).size, 'ready with every first strike').toBe(TR808_HITS.hits.length * 2);
     const all = TR808_HITS.hits.reduce((n, h) => n + h.variants * 2, 0);
     await vi.waitFor(() => expect(posted.length).toBe(all), { timeout: 240_000, interval: 50 });
     for (const { hit, samples } of posted) expect(samples.reduce((top, v) => Math.max(top, Math.abs(v)), 0), `hit ${hit}`).toBeGreaterThan(1e-3);

@@ -3,7 +3,7 @@
  * note about the ROMs that are missing, the panel keys that play notes until the CPU's ROM is there, the song's tempo for the
  * status line, and the machine's lamps. Nothing here blocks playing.
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { LemusHardwareUI, type LemusPanel, type LemusPanelSource } from '@components/instruments/hardware/lemus/LemusHardwareUI';
@@ -17,14 +17,16 @@ interface Props { panel: LemusPanel; machine: LemusMachine; synthType: string; i
 
 export const LemusDrumPanel: React.FC<Props> = ({ panel, machine, synthType, instrumentId }) => {
   const stored = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.lemus);
-  const lamps = useLemusLive(machine, instrumentId);
+  const [live, setLive] = useState<readonly number[]>([]);
+  const lamps = useLemusLive(machine, instrumentId, setLive);
   const roms = useStoredRoms(machine.roms);
   const hasCpu = roms[0] === true;
   const keys = useLemusPanelKeys(instrumentId, hasCpu);
   const values = useMemo(() => lemusValues(machine, stored?.params), [machine, stored]);
   const sync = machine.params.findIndex((p) => p.key === 'sync');
   const bpm = useTransportStore((s) => (s.isPlaying && hasCpu && values[sync] > 0.5 ? s.bpm : 0));
-  const levels = useMemo(() => [bpm], [bpm]);
+  // What the adapters read (juce-wasm/lemus-ui/machines): the song's tempo, which ROM files are here, the unit's own readings
+  const levels = useMemo(() => [bpm, ...(machine.roms?.files ?? []).map((_, i) => Number(roms[i] === true)), ...live], [machine, bpm, roms, live]);
   // The store writes once per frame and keeps the last write only: each write carries the whole config.
   const write: LemusPanelSource['write'] = (index, value, params) => {
     if (keys.press(machine.params[index], value > 0.5)) return; // a note, not a setting

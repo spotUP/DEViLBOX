@@ -68,6 +68,12 @@ const automated = (events, at) => {
     [...Object.entries(at((block++ * BLOCK) / 48000)).map(([k, v]) => `set ${k} ${v}`), 'render 1']).flat() : [e]));
 };
 const wave = (t, rate, phase = 0) => 5 + 5 * Math.sin(t * rate + phase);
+/** Noise in the places of the TR-909's sample ROMs: nothing of the unit */
+const noiseRom = (seed) => {
+  let x = seed;
+  return Buffer.from(Array.from({ length: 32768 }, () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x & 0xff; })).toString('hex');
+};
+const tr909Samples = [1, 2, 3].map((i) => `rom ${i} ${noiseRom(i)}`), tr909Notes = [36, 38, 43, 47, 50, 37, 39, 42, 46, 49, 51];
 const programs = JSON.parse(readFileSync(join(root, 'lemus-wasm/tools/test-programs.json'), 'utf8'));
 const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
 const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
@@ -161,6 +167,14 @@ const machines = {
     'other sounds, early board': [48000, { revision: 0, tm_noise: 7.27767754, lc: 1, mc: 1, hc: 1, cl: 1, ma: 1, bd_decay: 9, cy_decay: 9 }, [36, 38, 41, 45, 48, 37, 39, 49].flatMap((n) => [`on ${n}`, 'render 190'])],
     'idle, falls asleep': [48000, {}, ['on 37', 'render 1500']],
   },
+  tr909: {
+    'every voice': [48000, {}, [...tr909Samples, ...tr909Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'every voice, 44.1 kHz': [44100, {}, [...tr909Samples, ...tr909Notes.flatMap((n) => [`on ${n}`, 'render 172'])]],
+    'all at once': [48000, {}, [...tr909Samples, ...Array.from({ length: 8 }, () => tr909Notes.map((n) => `on ${n}`).concat('render 47')).flat()]],
+    'first units, other knobs': [48000, { age: 0, bdpitch: 52, tm: 6, bd_decay: 9, sd_snappy: 9, lt_tune: 1, cr_tune: 8 }, [...tr909Samples, ...tr909Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'idle, falls asleep': [48000, {}, ['on 37', 'render 1500']],
+    'test program': [48000, {}, [`rom 0 ${programs.tr909.padEnd(16384, '0')}`, 'render 100', 'set key_1 1', 'render 40', 'set key_1 0', 'render 200', 'on 38', 'render 200']],
+  },
   minimoog: {
     'new note at the instant of the key-up': [48000, { l_decay: 3, l_sustain: 0 }, ['on 48', 'render 1400', 'off 48', 'on 50', 'render 400', 'off 50', 'on 50', 'render 300']],
     'idle, falls asleep': [48000, {}, ['render 1500']],
@@ -221,10 +235,10 @@ for (const [machine, workloads] of Object.entries(machines)) {
         else if (op === 'bend') m._lemus_bend(a);
         else if (op === 'song') m._lemus_transport(a, b);
         else if (op === 'rom') {
-          const bytes = new Uint8Array(2048), at = m._malloc(2048);
-          bytes.set(Buffer.from(line.split(' ')[2], 'hex'));
+          const data = Buffer.from(line.split(' ')[2], 'hex'), bytes = new Uint8Array(Math.max(2048, data.length)), at = m._malloc(bytes.length);
+          bytes.set(data);
           m.HEAPU8.set(bytes, at);
-          if (m._lemus_set_rom(a, at, 2048) !== 0) throw new Error('ROM refused');
+          if (m._lemus_set_rom(a, at, bytes.length) !== 0) throw new Error('ROM refused');
           m._free(at);
         }
         else for (let i = 0; i < a; i++, block++) {

@@ -37,22 +37,23 @@ interface Module {
 }
 
 /** A program of our own for the machine's CPU (lemus-wasm/tools/test-programs.json): it runs the ROM path without the unit's ROM */
-export function testProgram(id: 'sh101' | 'tb303'): Uint8Array {
-  const rom = new Uint8Array(2048);
+export function testProgram(id: 'sh101' | 'tb303' | 'tr909', size = 2048): Uint8Array {
+  const rom = new Uint8Array(size);
   rom.set(Buffer.from((JSON.parse(readFileSync(resolve(root, 'lemus-wasm/tools/test-programs.json'), 'utf8')) as Record<string, string>)[id], 'hex'));
   return rom;
 }
 
 export const RETRIGGER = 0, SLIDE = 1, HAMMER = 2;
 
-export function lemusRig(machine: LemusMachine) {
+/** `side`: which channel `render` gives, 0 left */
+export function lemusRig(machine: LemusMachine, side: 0 | 1 = 0) {
   const js = readFileSync(resolve(root, `public/lemus/${machine.id}.js`), 'utf8');
   const wasmBinary = readFileSync(resolve(root, `public/lemus/${machine.id}.wasm`));
   const factory = new Function(`${js}\nreturn createLemus;`)() as (o: object) => Promise<Module>;
   return async (values: Values = {}) => {
     const m = await factory({ wasmBinary });
     expect(m._lemus_create(RATE, 0)).toBe(0);
-    const l = m._malloc(BLOCK * 4), r = m._malloc(BLOCK * 4), bytes = m._malloc(4096);
+    const l = m._malloc(BLOCK * 4), r = m._malloc(BLOCK * 4), bytes = m._malloc(8192);
     const set = (v: Values) => Object.entries(v).forEach(([key, x]) => {
       const i = machine.params.findIndex((p) => p.key === key);
       if (i < 0) throw new Error(`no parameter ${key}`);
@@ -67,10 +68,10 @@ export function lemusRig(machine: LemusMachine) {
       gate: () => (m._lemus_lamps() & 1) === 1,
       render(seconds: number): Float32Array {
         const out = new Float32Array(Math.ceil((seconds * RATE) / BLOCK) * BLOCK);
-        for (let at = 0; at < out.length; at += BLOCK) { m._lemus_process(0, l, r, BLOCK); out.set(m.HEAPF32.subarray(l >> 2, (l >> 2) + BLOCK), at); }
+        for (let at = 0; at < out.length; at += BLOCK) { m._lemus_process(0, l, r, BLOCK); const from = (side ? r : l) >> 2; out.set(m.HEAPF32.subarray(from, from + BLOCK), at); }
         return out;
       },
-      save: () => Array.from(m.HEAPU8.subarray(bytes, bytes + m._lemus_save_state(bytes, 4096))),
+      save: () => Array.from(m.HEAPU8.subarray(bytes, bytes + m._lemus_save_state(bytes, 8192))),
       load(state: number[]) { m.HEAPU8.set(state, bytes); return m._lemus_load_state(bytes, state.length); },
     };
   };
@@ -101,8 +102,7 @@ export async function checkTable(machine: LemusMachine): Promise<void> {
 }
 
 /** What a control changes: every one that needs no ROM is heard, and none that is marked for the ROM does anything without it */
-export async function checkEveryControl(machine: LemusMachine, rich: Values, play: (u: Unit) => Float32Array, silent: Record<string, Values> = {}): Promise<void> {
-  const make = lemusRig(machine);
+export async function checkEveryControl(machine: LemusMachine, rich: Values, play: (u: Unit) => Float32Array, silent: Record<string, Values> = {}, make: (values: Values) => Promise<Unit> = lemusRig(machine)): Promise<void> {
   const render = async (values: Values) => play(await make(values));
   const plain = await render(rich);
   expect(same(plain, await render(rich)), 'the same patch renders the same').toBe(true);

@@ -6,14 +6,16 @@ import type { HitJob, RenderedHit } from './plan';
 import type { HitAnswer, HitRequest } from './hits.worker';
 
 export interface EngineFiles { js: string; wasm: ArrayBuffer }
+/** The ROMs the hits are made of, by their index; a new set is a new object */
+export type HitRoms = ReadonlyArray<readonly [number, Uint8Array]>;
 /** `wanted` is asked when the job's turn comes: false drops it (the control moved on, the instrument is gone) */
-export interface PoolJob { machine: string; files: EngineFiles; rate: number; job: HitJob; wanted: () => boolean; done: (hit: RenderedHit | null) => void }
+export interface PoolJob { machine: string; files: EngineFiles; rate: number; roms?: HitRoms; job: HitJob; wanted: () => boolean; done: (hit: RenderedHit | null) => void }
 export type RenderPool = (job: PoolJob, urgent: boolean) => void;
 
 const IDLE_MS = 30_000;
 const size = (): number => Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
 
-interface Hand { worker: Worker; machines: Set<string>; busy: PoolJob | null }
+interface Hand { worker: Worker; machines: Map<string, HitRoms | undefined>; busy: PoolJob | null }
 
 const hands: Hand[] = [];
 const first: PoolJob[] = [];
@@ -23,7 +25,7 @@ let idle: ReturnType<typeof setTimeout> | undefined;
 
 function hire(): Hand {
   const worker = new Worker(new URL('./hits.worker.ts', import.meta.url), { type: 'module' });
-  const hand: Hand = { worker, machines: new Set(), busy: null };
+  const hand: Hand = { worker, machines: new Map(), busy: null };
   const finish = (hit: RenderedHit | null) => {
     const job = hand.busy;
     hand.busy = null;
@@ -32,7 +34,7 @@ function hire(): Hand {
   };
   worker.onmessage = ({ data }: MessageEvent<HitAnswer>) => {
     if (data.error) console.error('[DrumHits] a hit did not render:', data.error);
-    finish(data.samples && data.gains ? { samples: data.samples, gains: data.gains } : null);
+    finish(data.samples && data.gains ? { samples: data.samples, gains: data.gains, loudness: data.loudness ?? 0 } : null);
   };
   worker.onerror = (event) => {
     console.error('[DrumHits] worker failed:', event.message);
@@ -55,9 +57,10 @@ function next(): void {
     if (!job.wanted()) { job.done(null); continue; }
     const engine = `${job.machine}@${job.rate}`;
     const files = hand.machines.has(engine) ? undefined : job.files;
-    hand.machines.add(engine);
+    const roms = job.roms === hand.machines.get(engine) ? undefined : job.roms;
+    hand.machines.set(engine, job.roms);
     hand.busy = job;
-    hand.worker.postMessage({ id: ids++, machine: engine, files, rate: job.rate, job: job.job } satisfies HitRequest);
+    hand.worker.postMessage({ id: ids++, machine: engine, files, rate: job.rate, roms, job: job.job } satisfies HitRequest);
   }
   if (hands.every((h) => !h.busy)) {
     idle = setTimeout(() => {

@@ -134,6 +134,7 @@ export const TR808_HITS: HitPlan = {
   voices: 11,
   accentBit: 1 << 11,
   velocities: [90, 127],
+  song: [90, 127],
   accentControls: ['ac_level'],
   hits: [
     { bits: 1 << 9 | 1 << 10, notes: [46, 42], controls: ['oh_level', 'oh_decay', 'ch_level', ...METAL], variants: 4, seconds: 2 },

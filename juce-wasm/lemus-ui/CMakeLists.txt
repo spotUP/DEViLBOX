@@ -160,3 +160,15 @@ lemus_ui(tr808 createLemusTr808UI
     "${UPSTREAM}/machines/tr808/plugin/Fonts.cpp" ${TR808_CORE}
     ${TR808_PANEL} ${TR808_BOARDS} ${TR808_FONTS} ${TR808_SYSTEM_FONTS})
 lemus_ui_netlists(tr808)
+
+lemus_embed(TR909_PANEL TR909Panel "${UPSTREAM}/machines/tr909/docs/panel.json")
+lemus_embed(TR909_BOARDS TR909Boards "${UPSTREAM}/machines/tr909/docs/boards.json")
+lemus_embed(TR909_FONTS TR909Fonts ${PLEX})
+lemus_embed(TR909_SYSTEM_FONTS Tr909SystemFonts ${NIMBUS_SANS_REGULAR} ${NIMBUS_SANS_BOLD} "${CMAKE_SOURCE_DIR}/fonts/NimbusRoman-Bold.ttf")
+file(GLOB TR909_CORE CONFIGURE_DEPENDS "${UPSTREAM}/machines/tr909/core/*.cpp" "${UPSTREAM}/machines/tr909/core/upd7810/*.cpp")
+lemus_ui(tr909 createLemusTr909UI
+    "${CMAKE_SOURCE_DIR}/machines/tr909/Tr909Adapter.cpp"
+    "${UPSTREAM}/machines/tr909/plugin/HardwareView.cpp" "${UPSTREAM}/machines/tr909/plugin/HardwareService.cpp"
+    "${UPSTREAM}/machines/tr909/plugin/Fonts.cpp" ${TR909_CORE}
+    ${TR909_PANEL} ${TR909_BOARDS} ${TR909_FONTS} ${TR909_SYSTEM_FONTS})
+lemus_ui_netlists(tr909)
