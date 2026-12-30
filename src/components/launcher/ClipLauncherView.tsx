@@ -68,7 +68,7 @@ export const ClipLauncherView: React.FC = () => {
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-dark-bg text-text-primary">
-      <div className="flex items-center gap-2 flex-wrap px-3 py-2 border-b border-dark-border">
+      <div data-launcher-bar="top" className="phone-touch flex items-center gap-2 flex-wrap px-3 py-2 border-b border-dark-border">
         <span className="text-[11px] text-text-secondary">Clips start</span>
         <CustomSelect value={quantise} onChange={(v) => act().setQuantise(v as LaunchQuantise)} options={QUANTISE_OPTIONS} className={`${SELECT_CLASS} w-52`} />
         <CustomSelect value={String(rollRows)} onChange={(v) => act().setRollRows(Number(v))} options={ROLL_OPTIONS} className={`${SELECT_CLASS} w-48`} />
@@ -163,7 +163,7 @@ export const ClipLauncherView: React.FC = () => {
       </div>
 
       {selScene && (
-        <div className="flex items-center gap-2 flex-wrap px-3 py-2 border-t border-dark-border text-[11px]">
+        <div data-launcher-bar="scene" className="phone-touch flex items-center gap-2 flex-wrap px-3 py-2 border-t border-dark-border text-[11px]">
           <span className="text-text-secondary">Scene</span>
           <input
             aria-label="Scene name" value={selScene.name} onChange={(e) => act().renameScene(selected.scene, e.target.value)}

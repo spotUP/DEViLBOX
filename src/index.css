@@ -3242,6 +3242,12 @@ html[data-phone] .dialog-screen > * {
   min-width: 44px;
 }
 
+/* A knob in such a panel (Effect pad: Depth, Level, Space at 32 px): the part that is turned is finger size. */
+:where(html[data-phone] .phone-touch) :where(.knob-body):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* Notices: at the top on such a phone, under the transport row, never over the
  * bottom bar or the keys. Only the newest shows, so a pile cannot cover the view, but an
  * error, or a notice with a button, stays: it could run out unseen under a newer one. */
