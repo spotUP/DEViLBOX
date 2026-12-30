@@ -3180,6 +3180,12 @@ html[data-bottom-bar] .dialog-screen {
   bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
 }
 
+/* A full-height panel that is no dialog (the AI Assistant) ends above the bar too: its message field and "Send" lay
+ * under it. */
+html[data-bottom-bar] .above-bottom-bar {
+  bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
+}
+
 /* Held sideways there is no bar, but a notch at one side. */
 html[data-phone]:not([data-bottom-bar]) .dialog-screen {
   padding: 4px max(8px, env(safe-area-inset-right, 0px)) 4px max(8px, env(safe-area-inset-left, 0px));

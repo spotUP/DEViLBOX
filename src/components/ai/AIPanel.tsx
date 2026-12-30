@@ -146,7 +146,7 @@ export const AIPanel: React.FC = () => {
   }
 
   const frame = isPhone
-    ? 'fixed right-0 top-0 bottom-0 w-[440px] max-w-full z-[45] shadow-xl'
+    ? 'above-bottom-bar fixed right-0 top-0 bottom-0 w-[440px] max-w-full z-[45] shadow-xl'
     : 'w-[440px] shrink-0';
 
   return (
