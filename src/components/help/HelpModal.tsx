@@ -139,8 +139,8 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
       >
         {/* Header */}
         <div className="bg-ft2-header border-b-2 border-ft2-border px-4 py-3 flex items-center justify-between">
-          <h2 className="font-mono text-2xl font-bold text-ft2-text">
-            HELP & DOCUMENTATION
+          <h2 className="text-sm font-medium text-ft2-text">
+            Help and documentation
           </h2>
           <button
             onClick={onClose}
@@ -160,7 +160,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             className={`
               flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'manual'
-                ? 'bg-ft2-cursor text-ft2-bg font-bold'
+                ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
               }
             `}
@@ -173,7 +173,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             className={`
               flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'shortcuts'
-                ? 'bg-ft2-cursor text-ft2-bg font-bold'
+                ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
               }
             `}
@@ -186,7 +186,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             className={`
               flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'effects'
-                ? 'bg-ft2-cursor text-ft2-bg font-bold'
+                ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
               }
             `}
@@ -199,7 +199,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             className={`
               flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'chip-effects'
-                ? 'bg-ft2-cursor text-ft2-bg font-bold'
+                ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
               }
             `}
@@ -212,7 +212,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             className={`
               flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors
               ${h.activeTab === 'tutorial'
-                ? 'bg-ft2-cursor text-ft2-bg font-bold'
+                ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
               }
             `}
@@ -246,8 +246,8 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
               </div>
               {shortcutGroups.map((group, idx) => (
                 <div key={idx} className="bg-ft2-panel border border-ft2-border p-4">
-                  <h3 className="text-base font-mono font-bold text-ft2-highlight mb-3">
-                    {group.title.toUpperCase()}
+                  <h3 className="text-sm font-medium text-ft2-highlight mb-3">
+                    {group.title}
                   </h3>
                   <div className="space-y-2">
                     {group.shortcuts.map((shortcut, sidx) => (
@@ -255,7 +255,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
                         key={sidx}
                         className="flex items-start gap-4 text-sm font-mono"
                       >
-                        <div className="flex-shrink-0 w-32 px-2 py-1 bg-ft2-bg border border-ft2-border text-ft2-highlight font-bold text-center">
+                        <div className="flex-shrink-0 w-32 px-2 py-1 bg-ft2-bg border border-ft2-border text-ft2-highlight font-medium text-center">
                           {shortcut.keys}
                         </div>
                         <div className="flex-1 text-ft2-text py-1">
@@ -286,11 +286,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
                     className="bg-ft2-panel border border-ft2-border p-3 hover:border-ft2-highlight transition-colors"
                   >
                     <div className="flex items-start gap-3 mb-2">
-                      <div className="flex-shrink-0 w-12 px-2 py-1 bg-ft2-bg border border-ft2-cursor text-ft2-highlight font-bold text-sm font-mono text-center">
+                      <div className="flex-shrink-0 w-12 px-2 py-1 bg-ft2-bg border border-ft2-cursor text-ft2-highlight font-medium text-sm font-mono text-center">
                         {effect.code}
                       </div>
                       <div className="flex-1">
-                        <div className="font-mono text-base font-bold text-ft2-text mb-1">
+                        <div className="font-mono text-base font-medium text-ft2-text mb-1">
                           {effect.name}
                         </div>
                         <div className="text-sm font-mono text-ft2-textDim mb-1">
@@ -316,8 +316,8 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           {h.activeTab === 'chip-effects' && (
             <div className="space-y-4">
               <div className="bg-ft2-panel border border-ft2-border p-4 mb-4">
-                <h3 className="text-base font-mono font-bold text-ft2-highlight mb-2">
-                  {h.currentChip !== null ? `CHIP EFFECTS: ${h.chipName}` : 'CHIP EFFECTS'}
+                <h3 className="text-sm font-medium text-ft2-highlight mb-2">
+                  {h.currentChip !== null ? `Chip effects: ${h.chipName}` : 'Chip effects'}
                 </h3>
                 <p className="text-base font-mono text-ft2-text leading-relaxed">
                   {h.currentChip !== null
@@ -335,11 +335,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
                       className="bg-ft2-panel border border-ft2-border p-3 hover:border-ft2-highlight transition-colors"
                     >
                       <div className="flex items-start gap-3 mb-2">
-                        <div className="flex-shrink-0 w-12 px-2 py-1 bg-ft2-bg border border-ft2-cursor text-ft2-highlight font-bold text-sm font-mono text-center">
+                        <div className="flex-shrink-0 w-12 px-2 py-1 bg-ft2-bg border border-ft2-cursor text-ft2-highlight font-medium text-sm font-mono text-center">
                           {effect.command}
                         </div>
                         <div className="flex-1">
-                          <div className="font-mono text-base font-bold text-ft2-text mb-1">
+                          <div className="font-mono text-base font-medium text-ft2-text mb-1">
                             {effect.name}
                           </div>
                           <div className="text-sm font-mono text-ft2-textDim">
@@ -367,15 +367,15 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
             <div className="space-y-4">
               <div className="bg-ft2-panel border-2 border-ft2-cursor p-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-mono font-bold text-ft2-highlight">
-                    STEP {TUTORIAL_STEPS[h.tutorialStep].step} OF {TUTORIAL_STEPS.length}
+                  <h3 className="text-sm font-medium text-ft2-highlight">
+                    Step {TUTORIAL_STEPS[h.tutorialStep].step} of {TUTORIAL_STEPS.length}
                   </h3>
                   <div className="text-sm font-mono text-ft2-textDim">
                     {h.tutorialProgress}% Complete
                   </div>
                 </div>
 
-                <h4 className="text-2xl font-mono font-bold text-ft2-text mb-4">
+                <h4 className="text-base font-medium text-ft2-text mb-4">
                   {TUTORIAL_STEPS[h.tutorialStep].title}
                 </h4>
 
@@ -412,7 +412,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
                       className={`
                         w-8 h-8 text-sm font-mono border transition-colors
                         ${idx === h.tutorialStep
-                          ? 'bg-ft2-cursor text-ft2-bg border-ft2-cursor font-bold'
+                          ? 'bg-ft2-cursor text-ft2-bg border-ft2-cursor font-medium'
                           : 'bg-ft2-bg text-ft2-text border-ft2-border hover:border-ft2-highlight'
                         }
                       `}
@@ -447,9 +447,9 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           </div>
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-ft2-cursor text-ft2-bg font-mono text-sm font-bold hover:bg-ft2-highlight transition-colors"
+            className="px-4 py-2 bg-ft2-cursor text-ft2-bg text-sm font-normal hover:bg-ft2-highlight transition-colors"
           >
-            CLOSE
+            Close
           </button>
         </div>
       </div>
