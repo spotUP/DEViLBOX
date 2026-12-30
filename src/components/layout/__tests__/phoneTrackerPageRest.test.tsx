@@ -93,7 +93,7 @@ describe('the panel buttons on a phone', () => {
   });
 
   it('hold the folded Editor and Dub Deck, so neither keeps a 45 px row of its own', () => {
-    expect(source('components/tracker/TrackerView.tsx')).toMatch(/<ResponsivePanel id="editor-controls" title="Editor" phone="sheet" tablet="collapse"/);
+    expect(source('components/tracker/TrackerView.tsx')).toMatch(/<ResponsivePanel id="editor-controls" title="Editor" phone="sheet" phoneSideways="side" tablet="collapse"/);
     const deck = source('components/dub/DubDeckStrip.tsx');
     expect(deck).toMatch(/registerPanel\(\{ id: 'dub-deck', title: 'Dub Deck'[^}]*onPress: \(\) => setStripCollapsed\(false\)/);
     // The closed deck draws nothing at any width (one bottom panel at a time), so the phone needs no rule of its own;
