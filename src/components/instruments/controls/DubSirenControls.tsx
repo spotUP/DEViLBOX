@@ -158,7 +158,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       </div>
 
       {/* Filter + Reverb side by side */}
-      <div className="grid grid-cols-2 gap-3">
+      <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Filter */}
         <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-3">
@@ -176,7 +176,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
               {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
                 <Button variant="default" size="sm" key={type} onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
                   className={`px-2 py-0.5 text-[10px] rounded border ${config.filter.type === type ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
-                  aria-pressed={config.filter.type === type} data-ui="button">{type}</Button>
+                  aria-pressed={config.filter.type === type} data-ui="button">{type.charAt(0).toUpperCase() + type.slice(1)}</Button>
               ))}
             </div>
             <div className="flex gap-1.5">

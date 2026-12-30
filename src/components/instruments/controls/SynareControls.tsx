@@ -69,7 +69,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   };
 
   const renderMainTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Pitch & Tone Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
@@ -94,7 +94,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
                     }
                   `}
                 >
-                  {type}
+                  {type.charAt(0).toUpperCase() + type.slice(1)}
                 </Button>
               ))}
             </div>
@@ -196,7 +196,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
                     }
                   `}
                 >
-                  {type}
+                  {type.charAt(0).toUpperCase() + type.slice(1)}
                 </Button>
               ))}
             </div>
@@ -264,7 +264,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   );
 
   const renderModTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">

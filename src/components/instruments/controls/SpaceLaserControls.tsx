@@ -53,7 +53,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   };
 
   const renderLaserTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Laser Sweep Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
@@ -109,7 +109,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                   }
                 `}
               >
-                {curve.slice(0, 3)}
+                {curve === 'exponential' ? 'Exp' : 'Lin'}
               </Button>
             ))}
           </div>
@@ -151,7 +151,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                   }
                 `}
               >
-                {type[0]}
+                {type.charAt(0).toUpperCase() + type.slice(1)}
               </Button>
             ))}
           </div>
@@ -161,7 +161,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   );
 
   const renderFMTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* FM Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
@@ -243,7 +243,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                   }
                 `}
               >
-                {type.slice(0, 4)}
+                {type.charAt(0).toUpperCase() + type.slice(1, 4)}
               </Button>
             ))}
           </div>
@@ -253,7 +253,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   );
 
   const renderFXTab = () => (
-    <div className="grid grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
       {/* Delay Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
