@@ -187,6 +187,25 @@ describe('Playlist phone page: its place and its words', () => {
     expect(stems).toContain('icon={<Scissors');
     expect(stems).toMatch(/>\s*Stems\s*<\/Button>/);
   });
+
+  it('the desktop dialog draws no sign as a character: played, bad, now playing, up next, Broken first, Preview, cached', () => {
+    const modal = read('DJPlaylistModal.tsx');
+    // Rendered text only: comments keep their ruled lines, shortcut hints keep their key signs.
+    const rendered = modal
+      .split('\n')
+      .filter((line) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(line))
+      .map((line) => line.replace(/\/\/.*$/, ''))
+      .join('\n');
+    for (const sign of ['\u2717', '\u2713', '\u25B6', '\u25B8']) expect(rendered).not.toContain(sign);
+    for (const status of ['bad', 'played', 'now-playing', 'up-next']) {
+      const at = modal.indexOf(`data-row-status="${status}"`);
+      expect(at).toBeGreaterThan(-1);
+      expect(modal.slice(at, at + 330)).toMatch(/<(X|Check|Play|ChevronRight) size=\{18\}/);
+    }
+    expect(modal).toMatch(/<X size=\{11\} aria-hidden="true" \/> Broken first/);
+    expect(modal).toMatch(/<Play size=\{10\} aria-hidden="true" \/> Preview:/);
+    expect(modal).toMatch(/uncachedCount === 0 && <Check size=\{11\}/);
+  });
 });
 
 describe('Playlist phone page: track rows', () => {

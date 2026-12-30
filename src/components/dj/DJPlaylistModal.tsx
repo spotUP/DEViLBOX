@@ -60,6 +60,7 @@ import {
   Settings,
   Hourglass,
   Sparkles,
+  ChevronRight,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -92,6 +93,7 @@ import { ContextMenu, useContextMenu, DropdownButton, type MenuItemType } from '
 import { showConfirm } from '@/stores/useConfirmStore';
 import { notify } from '@/stores/useNotificationStore';
 import { autoDJPlayOrder } from '@/lib/dj/autoDJPlayOrder';
+import { bareLocalName, localTrackName } from '@/lib/dj/localTrackName';
 import { Modal } from '@/components/ui/Modal';
 import { ModalHeader } from '@/components/ui/ModalHeader';
 import { Button } from '@/components/ui/Button';
@@ -704,7 +706,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
             {loadingDeckId}
           </span>
         ) : track.isBad ? (
-          <span className="text-accent-error text-[20px]" title={`Bad: ${track.badReason}`}>✗</span>
+          <span data-row-status="bad" role="img" aria-label={`Bad: ${track.badReason}`} className="inline-flex text-accent-error" title={`Bad: ${track.badReason}`}><X size={18} aria-hidden="true" /></span>
         ) : playingDeckId ? (
           <span
             className="text-[20px] font-bold"
@@ -714,11 +716,11 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
             {playingDeckId}
           </span>
         ) : track.played ? (
-          <span className="text-text-muted text-[20px]" title="Played">✓</span>
+          <span data-row-status="played" role="img" aria-label="Played" className="inline-flex text-text-muted" title="Played"><Check size={18} aria-hidden="true" /></span>
         ) : isAutoDJCurrent ? (
-          <span className="text-accent-primary text-[20px]" title="Now playing">▶</span>
+          <span data-row-status="now-playing" role="img" aria-label="Now playing" className="inline-flex text-accent-primary" title="Now playing"><Play size={18} aria-hidden="true" /></span>
         ) : isAutoDJNext ? (
-          <span className="text-accent-primary text-[20px]" title="Up next">▸</span>
+          <span data-row-status="up-next" role="img" aria-label="Up next" className="inline-flex text-accent-primary" title="Up next"><ChevronRight size={18} aria-hidden="true" /></span>
         ) : null}
       </span>
 
@@ -1804,7 +1806,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             } catch { /* duration stays 0 — Auto DJ will measure later */ }
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: file.name.replace(/\.[^.]+$/, ''),
               format: fileExt,
               bpm: 0,
@@ -1818,7 +1820,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             const duration = estimateSongDuration(song);
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: song.name || file.name,
               format: fileExt,
               bpm: bpmResult.bpm,
@@ -1986,7 +1988,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
       // the user added the file to the playlist. Pull the bytes out and load
       // them to the deck without prompting for a file picker.
       if (track.fileName.startsWith('local:')) {
-        const filename = track.fileName.slice('local:'.length);
+        const filename = bareLocalName(track.fileName);
         try {
           const { getCachedAudioByFilename } = await import('@/engine/dj/DJAudioCache');
           const cached = await getCachedAudioByFilename(filename);
@@ -2019,10 +2021,12 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
       // Old playlist entries (pre-`local:` prefix) may already have bytes
       // stored under the bare name from analysis or a previous Add-Files.
       {
-        const plainFilename = track.fileName;
+        // The cache is asked for the name as the row has it; the row and the deck get the file's
+        // own name with one prefix, also when the row's name already carried it.
+        const plainFilename = bareLocalName(track.fileName);
         try {
           const { getCachedAudioByFilename } = await import('@/engine/dj/DJAudioCache');
-          const cached = await getCachedAudioByFilename(plainFilename);
+          const cached = await getCachedAudioByFilename(track.fileName);
           const buffer = cached?.sourceData ?? cached?.audioData;
           if (buffer && buffer.byteLength > 0) {
             // Found it — upgrade the fileName to `local:` so future loads
@@ -2031,20 +2035,20 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
               const playlist = useDJPlaylistStore.getState().playlists.find((p) => p.id === activePlaylistId);
               const idx = playlist?.tracks.findIndex((t) => t.id === track.id);
               if (idx !== undefined && idx >= 0) {
-                updateTrackMeta(activePlaylistId, idx, { fileName: 'local:' + plainFilename });
+                updateTrackMeta(activePlaylistId, idx, { fileName: localTrackName(plainFilename) });
               }
             }
 
             if (isAudioFile(plainFilename)) {
-              await engine.loadAudioToDeck(deckId, buffer, 'local:' + plainFilename, track.trackName);
+              await engine.loadAudioToDeck(deckId, buffer, localTrackName(plainFilename), track.trackName);
               useDJStore.getState().setDeckViewMode('vinyl');
             } else if (isUADEFormat(plainFilename)) {
-              await loadUADEToDeck(engine, deckId, buffer, plainFilename, true, undefined, track.trackName, 'local:' + plainFilename);
+              await loadUADEToDeck(engine, deckId, buffer, plainFilename, true, undefined, track.trackName, localTrackName(plainFilename));
               useDJStore.getState().setDeckViewMode('visualizer');
             } else {
               const { song } = await openDeckTrack({ kind: 'bytes', name: plainFilename, bytes: buffer }, deckId);
-              cacheSong('local:' + plainFilename, song);
-              return await loadSongToDeck(song, 'local:' + plainFilename, deckId, buffer);
+              cacheSong(localTrackName(plainFilename), song);
+              return await loadSongToDeck(song, localTrackName(plainFilename), deckId, buffer);
             }
             return true;
           }
@@ -2072,7 +2076,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
               const playlist = useDJPlaylistStore.getState().playlists.find((p) => p.id === activePlaylistId);
               const idx = playlist?.tracks.findIndex((t) => t.id === track.id);
               if (idx !== undefined && idx >= 0) {
-                updateTrackMeta(activePlaylistId, idx, { fileName: 'local:' + file.name });
+                updateTrackMeta(activePlaylistId, idx, { fileName: localTrackName(file.name) });
               }
             }
           } catch (upgradeErr) {
@@ -2080,12 +2084,12 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
           }
 
           if (isAudioFile(file.name)) {
-            await engine.loadAudioToDeck(deckId, rawBuffer, 'local:' + file.name);
+            await engine.loadAudioToDeck(deckId, rawBuffer, localTrackName(file.name));
             useDJStore.getState().setDeckViewMode('vinyl');
           } else {
             const { song } = await openDeckTrack({ kind: 'file', file }, deckId);
-            cacheSong('local:' + file.name, song);
-            await loadSongToDeck(song, 'local:' + file.name, deckId, rawBuffer);
+            cacheSong(localTrackName(file.name), song);
+            await loadSongToDeck(song, localTrackName(file.name), deckId, rawBuffer);
           }
         } catch (err) {
           console.error(`[DJPlaylistModal] Failed to load track:`, err);
@@ -2349,7 +2353,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             } catch { /* ok */ }
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: file.name.replace(/\.[^.]+$/, ''),
               format: fileExt,
               bpm: 0,
@@ -2363,7 +2367,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
             const duration = estimateSongDuration(song);
 
             addTrack(activePlaylistId, {
-              fileName: 'local:' + file.name,
+              fileName: localTrackName(file.name),
               trackName: song.name || file.name,
               format: fileExt,
               bpm: bpmResult.bpm,
@@ -3523,10 +3527,10 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
                         <div className="border-t border-dark-border/20 my-0.5" />
                         <button
                           onClick={() => handleSort('broken')}
-                          className="w-full text-left px-3 py-1.5 text-[11px] font-mono text-accent-error hover:bg-dark-bgHover transition-colors"
+                          className="w-full flex items-center gap-1.5 text-left px-3 py-1.5 text-[11px] font-mono text-accent-error hover:bg-dark-bgHover transition-colors"
                           title="Show all bad (unplayable) tracks at the top of the list"
                         >
-                          ✗ Broken first
+                          <X size={11} aria-hidden="true" /> Broken first
                         </button>
                       </div>
                     )}
@@ -3769,7 +3773,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
                     <button onClick={stopPreview} className="p-1 text-accent-primary hover:text-accent-primary/80 transition-colors" title="Stop preview">
                       <Square size={12} />
                     </button>
-                    <span className="text-[11px] font-mono text-accent-primary">▶ Preview:</span>
+                    <span data-preview-label="" className="inline-flex items-center gap-1 text-[11px] font-mono text-accent-primary"><Play size={10} aria-hidden="true" /> Preview:</span>
                     <span className="text-[11px] font-mono text-text-primary truncate flex-1 min-w-0">
                       {activePlaylist.tracks[previewingIndex].trackName}
                     </span>
@@ -3874,9 +3878,9 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
 
                   {/* Online cache status */}
                   {onlineCount > 0 && !precacheProgress && (
-                    <span className="text-accent-success/50">
+                    <span data-cached-count="" className="inline-flex items-center gap-1 text-accent-success/50">
                       {cachedCount}/{onlineCount} cached
-                      {uncachedCount === 0 && ' ✓'}
+                      {uncachedCount === 0 && <Check size={11} role="img" aria-label="All cached" />}
                     </span>
                   )}
                 </div>
