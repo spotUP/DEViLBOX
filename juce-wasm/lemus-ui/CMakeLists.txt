@@ -172,3 +172,33 @@ lemus_ui(tr909 createLemusTr909UI
     "${UPSTREAM}/machines/tr909/plugin/Fonts.cpp" ${TR909_CORE}
     ${TR909_PANEL} ${TR909_BOARDS} ${TR909_FONTS} ${TR909_SYSTEM_FONTS})
 lemus_ui_netlists(tr909)
+
+lemus_embed(TR606_PANEL TR606Panel "${UPSTREAM}/machines/tr606/docs/panel.json" "${UPSTREAM}/machines/tr606/docs/boards.json")
+lemus_embed(TR606_FONTS TR606Fonts ${PLEX})
+lemus_embed(TR606_SYSTEM_FONTS Tr606SystemFonts ${NIMBUS_SANS_REGULAR} ${NIMBUS_SANS_BOLD} "${CMAKE_SOURCE_DIR}/fonts/NimbusRoman-Bold.ttf")
+file(GLOB TR606_CORE CONFIGURE_DEPENDS "${UPSTREAM}/machines/tr606/core/*.cpp")
+lemus_ui(tr606 createLemusTr606UI
+    "${CMAKE_SOURCE_DIR}/machines/tr606/Tr606Adapter.cpp"
+    "${UPSTREAM}/machines/tr606/plugin/HardwareView.cpp" "${UPSTREAM}/machines/tr606/plugin/HardwareService.cpp"
+    "${UPSTREAM}/machines/tr606/plugin/Fonts.cpp" ${TR606_CORE}
+    ${TR606_PANEL} ${TR606_FONTS} ${TR606_SYSTEM_FONTS})
+lemus_ui_netlists(tr606)
+
+lemus_embed(TR707_PANEL TR707Panel "${UPSTREAM}/machines/tr707/docs/panel.json" "${UPSTREAM}/machines/tr707/docs/boards.json")
+lemus_embed(TR707_FONTS TR707Fonts ${PLEX})
+lemus_embed(TR707_SYSTEM_FONTS Tr707SystemFonts ${NIMBUS_SANS_REGULAR} ${NIMBUS_SANS_BOLD} "${CMAKE_SOURCE_DIR}/fonts/NimbusRoman-Bold.ttf")
+file(GLOB TR707_CORE CONFIGURE_DEPENDS "${UPSTREAM}/machines/tr707/core/*.cpp")
+lemus_ui(tr707 createLemusTr707UI
+    "${CMAKE_SOURCE_DIR}/machines/tr707/Tr707Adapter.cpp"
+    "${UPSTREAM}/machines/tr707/plugin/HardwareView.cpp" "${UPSTREAM}/machines/tr707/plugin/HardwareService.cpp"
+    "${UPSTREAM}/machines/tr707/plugin/Fonts.cpp" ${TR707_CORE}
+    ${TR707_PANEL} ${TR707_FONTS} ${TR707_SYSTEM_FONTS})
+
+lemus_embed(DRUMULATOR_PANEL DrumulatorPanel "${UPSTREAM}/machines/drumulator/docs/panel.json" "${UPSTREAM}/machines/drumulator/docs/board.json")
+lemus_embed(DRUMULATOR_FONTS DrumulatorFonts ${PLEX} "${UPSTREAM}/machines/drumulator/fonts/LiberationSans-Bold.ttf")
+file(GLOB DRUMULATOR_CORE CONFIGURE_DEPENDS "${UPSTREAM}/machines/drumulator/core/*.cpp" "${UPSTREAM}/machines/drumulator/core/z80/*.cpp")
+lemus_ui(drumulator createLemusDrumulatorUI
+    "${CMAKE_SOURCE_DIR}/machines/drumulator/DrumulatorAdapter.cpp"
+    "${UPSTREAM}/machines/drumulator/plugin/HardwareView.cpp" "${UPSTREAM}/machines/drumulator/plugin/HardwareService.cpp"
+    "${UPSTREAM}/machines/drumulator/plugin/Fonts.cpp" ${DRUMULATOR_CORE}
+    ${DRUMULATOR_PANEL} ${DRUMULATOR_FONTS})
