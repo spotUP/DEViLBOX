@@ -101,7 +101,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           <Speaker size={14} className={'text-accent-primary'} />
           <h3 className={`text-sm font-medium text-accent-primary`}>Oscillator</h3>
         </div>
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {renderWaveSelector(config.oscillator.type, (t) => updateOsc({ type: t }), "Waveform")}
           <Knob paramKey="siren.osc.frequency" value={config.oscillator.frequency} min={60} max={1000} logarithmic onChange={(v) => updateOsc({ frequency: v })} label="Freq" color={knobColor} formatValue={(v) => `${Math.round(v)}Hz`} />
         </div>
@@ -109,7 +109,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
 
       {/* LFO */}
       <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3">
           <div className="flex items-center gap-2">
             <Activity size={14} className={'text-accent-primary'} />
             <h3 className={`text-sm font-medium text-accent-primary`}>LFO</h3>
@@ -119,7 +119,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             <Toggle label="Enable LFO" value={config.lfo.enabled} onChange={(v) => updateLFO({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
-        <div className={`flex items-center gap-6 transition-opacity ${config.lfo.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+        <div className={`flex flex-wrap items-center gap-x-6 gap-y-3 transition-opacity ${config.lfo.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           {renderWaveSelector(config.lfo.type, (t) => updateLFO({ type: t }), "Shape")}
           <Knob paramKey="siren.lfo.rate" value={config.lfo.rate} min={0.1} max={20} onChange={(v) => updateLFO({ rate: v })} label="Rate" color={knobColor} formatValue={(v) => `${v.toFixed(1)}Hz`} />
           <Knob paramKey="siren.lfo.depth" value={config.lfo.depth} min={0} max={500} onChange={(v) => updateLFO({ depth: v })} label="Depth" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
@@ -128,7 +128,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
 
       {/* Delay */}
       <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3">
           <div className="flex items-center gap-2">
             <Repeat size={14} className={'text-accent-primary'} />
             <h3 className={`text-sm font-medium text-accent-primary`}>Delay</h3>
@@ -138,7 +138,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             <Toggle label="Enable Delay" value={config.delay.enabled} onChange={(v) => updateDelay({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
-        <div className={`flex items-center gap-6 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+        <div className={`flex flex-wrap items-center gap-x-6 gap-y-3 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
           <Knob paramKey="siren.delay.time" value={config.delay.time} min={0.01} max={1.0} onChange={(v) => updateDelay({ time: v })} label="Time" color={knobColor} formatValue={(v) => `${(v * 1000).toFixed(0)}ms`} />
           <Knob paramKey="siren.delay.feedback" value={config.delay.feedback} min={0} max={0.95} onChange={(v) => updateDelay({ feedback: v })} label="Fdbk" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob paramKey="siren.delay.wet" value={config.delay.wet} min={0} max={1} onChange={(v) => updateDelay({ wet: v })} label="Mix" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
@@ -162,7 +162,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       <div data-card-grid="" className="grid gap-3" style={panelCols(2, 12, 0.75)}>
         {/* Filter */}
         <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3">
             <div className="flex items-center gap-2">
               <Filter size={14} className={'text-accent-primary'} />
               <h3 className={`text-sm font-medium text-accent-primary`}>Filter</h3>
@@ -180,23 +180,25 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
                   aria-pressed={config.filter.type === type} data-ui="button">{type.charAt(0).toUpperCase() + type.slice(1)}</Button>
               ))}
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex gap-1.5 flex-wrap">
               {([-12, -24, -48, -96] as const).map((roll) => (
                 <Button variant="default" size="sm" key={roll} onClick={() => updateFilter({ rolloff: roll })}
                   className={`px-2 py-0.5 text-[10px] rounded border ${config.filter.rolloff === roll ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
                   aria-pressed={config.filter.rolloff === roll} data-ui="button">{roll}dB</Button>
               ))}
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Knob paramKey="siren.filter.frequency" value={config.filter.frequency} min={20} max={10000} logarithmic onChange={(v) => updateFilter({ frequency: v })} label="Cutoff" color={knobColor} formatValue={(v) => `${Math.round(v)}Hz`} />
-              <FilterFrequencyResponse filterType={config.filter.type as FilterType} cutoff={Math.log10(Math.max(config.filter.frequency, 20) / 20) / 3} resonance={0} poles={2} color={knobColor} width={180} height={50} />
+              <div className="flex-1 min-w-[6rem]">
+                <FilterFrequencyResponse filterType={config.filter.type as FilterType} cutoff={Math.log10(Math.max(config.filter.frequency, 20) / 20) / 3} resonance={0} poles={2} color={knobColor} width={180} height={50} fitWidth />
+              </div>
             </div>
           </div>
         </div>
 
         {/* Reverb */}
         <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3">
             <div className="flex items-center gap-2">
               <Waves size={14} className={'text-accent-primary'} />
               <h3 className={`text-sm font-medium text-accent-primary`}>Reverb</h3>
@@ -206,7 +208,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
               <Toggle label="Enable Reverb" value={config.reverb.enabled} onChange={(v) => updateReverb({ enabled: v })} size="sm" hideLabel />
             </label>
           </div>
-          <div className={`flex items-center gap-6 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+          <div className={`flex flex-wrap items-center gap-x-6 gap-y-3 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
             <Knob modulationLane="dubsiren.reverb.decay" value={config.reverb.decay} min={0.1} max={10.0} onChange={(v) => updateReverb({ decay: v })} label="Decay" color={knobColor} formatValue={(v) => `${v.toFixed(1)}s`} />
             <Knob paramKey="siren.reverb.wet" value={config.reverb.wet} min={0} max={1} onChange={(v) => updateReverb({ wet: v })} label="Mix" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
           </div>

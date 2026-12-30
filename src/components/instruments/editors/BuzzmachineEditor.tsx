@@ -143,7 +143,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
           placeholder). */}
       {/* Parameters */}
       <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
-        <SectionHeader tone="secondary" title={`${machineInfo.name} Parameters`} />
+        <SectionHeader tone="secondary" title="Parameters" plainCase />
         
         {machineInfo.parameters.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
@@ -154,7 +154,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
               if (isSwitch) {
                 return (
                   <div key={param.index} className="flex flex-col items-center justify-center space-y-2 p-2 bg-dark-bgSecondary/50 rounded-lg border border-dark-border">
-                    <span className="text-[10px] font-bold text-text-secondary uppercase tracking-wider text-center h-8 flex items-center">
+                    <span className="text-[10px] font-medium text-text-secondary text-center h-8 flex items-center">
                       {param.name}
                     </span>
                     <Button variant="default" size="sm"
@@ -202,7 +202,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
       {/* Help Text */}
       <div className="bg-accent-primary/5 rounded-xl p-4 border border-accent-primary/20">
         <p className="text-xs text-accent-primary/80 leading-relaxed italic">
-          <span className="text-accent-primary font-bold not-italic">TIP:</span> {getHelpText()}
+          <span className="text-accent-primary font-medium not-italic">Tip:</span> {getHelpText()}
         </p>
       </div>
     </div>

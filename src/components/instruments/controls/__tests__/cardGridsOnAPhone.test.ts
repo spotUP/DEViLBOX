@@ -32,4 +32,33 @@ describe('card grids of the editors with fixed columns', () => {
     expect(read('SynareControls')).not.toMatch(/^\s*\{type\}\s*$/m);
     expect(read('DubSirenControls')).not.toMatch(/>\{type\}<\/Button>/);
   });
+
+  // Two columns start at 192 px a card. The filter plot was drawn 300 px (180 px) wide whatever the card, and
+  // rows of knobs and buttons did not wrap: at a 500 px panel the plot lay over the next card, the Mix knob of
+  // Space delay too, and the fourth filter button read "Notc". On a phone the Dub Siren's Depth knob was cut.
+  it('the filter plot takes its card\'s width', () => {
+    for (const name of ['SpaceLaserControls', 'SynareControls', 'DubSirenControls']) {
+      const plots = read(name).match(/<FilterFrequencyResponse[\s\S]*?\/>/g) ?? [];
+      expect(plots.length).toBeGreaterThan(0);
+      for (const plot of plots) expect(plot).toMatch(/\bfitWidth\b/);
+    }
+  });
+
+  it('rows of knobs and buttons wrap in a narrow card', () => {
+    const laser = read('SpaceLaserControls');
+    // three knobs in three fixed columns, and knob rows that could not wrap
+    expect(laser).not.toContain('grid grid-cols-3 gap-3');
+    expect(laser).not.toMatch(/className=\{?[`"]flex gap-3[ "]/);
+    expect(laser).toMatch(/flex flex-wrap justify-center gap-2">\s*\{\['lowpass'/);
+    const siren = read('DubSirenControls');
+    expect(siren).not.toMatch(/flex items-center gap-6(?! )/);
+    expect(siren).not.toMatch(/className="flex gap-1\.5">/);
+    expect(siren).not.toMatch(/"flex items-center gap-4">\s*<Knob paramKey="siren\.filter\.frequency"/);
+    // a card's title and its Enable switch part into two lines before they leave the card
+    for (const name of ['SynareControls', 'DubSirenControls']) expect(read(name)).not.toMatch(/"flex items-center justify-between mb-[23]"/);
+  });
+
+  it('the filter type buttons show the whole word', () => {
+    expect(read('SpaceLaserControls')).not.toContain('type.slice(1, 4)');
+  });
 });

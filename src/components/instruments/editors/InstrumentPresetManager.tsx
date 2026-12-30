@@ -24,6 +24,9 @@ export interface SynthHeaderProps {
   onBake: () => Promise<void>;
   onBakePro: () => Promise<void>;
   onUnbake: () => void;
+  /** Switches of the editor that are not in its header. On a phone they are in Options; on the desktop the
+   *  editor draws them itself, under the header. */
+  phoneOptionsControls?: React.ReactNode;
 }
 
 // ============================================================================
@@ -92,7 +95,7 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
 
 export const V2Header: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
-  isBaked, isBaking, onBake, onBakePro, onUnbake,
+  isBaked, isBaking, onBake, onBakePro, onUnbake, phoneOptionsControls,
 }) => {
   const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
@@ -102,6 +105,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
 
   return (
     <EditorHeader
+      customHeaderControls={phoneOptionsControls}
       instrument={instrument}
       onChange={handleChange}
       vizMode={vizMode}
@@ -132,7 +136,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
                 title="Switch to Speech Mode"
               >
                 <Mic size={14} />
-                <span className="text-[10px] font-bold uppercase">Speech</span>
+                <span className="text-[10px] font-normal">Speech</span>
               </Button>
 
               <Button variant="default" size="sm"
@@ -226,12 +230,13 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
 
 export const SynareHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
-  isBaked, isBaking, onBake, onBakePro, onUnbake,
+  isBaked, isBaking, onBake, onBakePro, onUnbake, phoneOptionsControls,
 }) => {
   const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   return (
     <EditorHeader
+      customHeaderControls={phoneOptionsControls}
       instrument={instrument}
       onChange={handleChange}
       vizMode={vizMode}
