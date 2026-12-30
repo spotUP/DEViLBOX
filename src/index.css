@@ -3174,13 +3174,15 @@ svg [data-choosable] {
 /* One section is on screen: it takes the whole width, not one of the columns the desktop flows its cards into. */
 [data-sideways-sections] :is(.synth-controls-flow, .synth-editor-content) { display: block !important; columns: auto !important; max-height: none !important; }
 [data-sideways-sections] .synth-editor-header:not(:has(button)) { display: none; }
-[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
+/* A row of knobs, two or more: a cell that holds one knob (Vital's grid) is no row. As a six-column grid of its own
+   the knob stood in the first, 8 px wide column and lay over the control at its left. */
+[data-sideways-sections] div:has(> .knob-container ~ .knob-container):not(:has(> :not(.knob-container, .toggle-container))) {
   display: grid !important;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px 4px;
   width: 100%;
 }
-[data-sideways-sections] div:has(> .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
+[data-sideways-sections] div:has(> .knob-container ~ .knob-container):not(:has(> :not(.knob-container, .toggle-container))) > * { justify-self: center; }
 
 /* Phone with the bottom tab bar (html[data-bottom-bar], set by useBottomBarFlag in AppLayout).
  *
