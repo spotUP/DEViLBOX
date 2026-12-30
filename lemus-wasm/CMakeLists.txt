@@ -125,3 +125,5 @@ file(GLOB TR909_CORE CONFIGURE_DEPENDS "${UP}/tr909/core/*.cpp" "${UP}/tr909/cor
 lemus_netlist_machine(tr909 ${TR909_CORE})
 file(GLOB TR606_CORE CONFIGURE_DEPENDS "${UP}/tr606/core/*.cpp")
 lemus_netlist_machine(tr606 ${TR606_CORE})
+file(GLOB TR707_CORE CONFIGURE_DEPENDS "${UP}/tr707/core/*.cpp")
+lemus_machine(tr707 ${TR707_CORE})

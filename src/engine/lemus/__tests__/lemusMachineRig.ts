@@ -6,6 +6,8 @@ import { getNormalizedVolume } from '@engine/factories/volumeNormalization';
 import { lemusPresetValues, type LemusMachine } from '../lemusMachines';
 
 export const RATE = 48000, BLOCK = 128;
+/** Room for the largest memory a machine saves (public/lemus/Lemus.worklet.js) */
+const STATE_BYTES = 12288;
 const root = resolve(__dirname, '../../../..');
 export type Values = Readonly<Record<string, number>>;
 
@@ -28,9 +30,11 @@ interface Module {
   _lemus_transport(bpm: number, playing: number): void;
   _lemus_process(input: number, l: number, r: number, n: number): void;
   _lemus_lamps(): number;
+  _lemus_levels(p: number, capacity: number): number;
   _lemus_save_state(p: number, capacity: number): number;
   _lemus_load_state(p: number, size: number): number;
   _malloc(n: number): number;
+  _free(p: number): void;
   UTF8ToString(p: number): string;
   HEAPF32: Float32Array;
   HEAPU8: Uint8Array;
@@ -53,7 +57,7 @@ export function lemusRig(machine: LemusMachine, side: 0 | 1 = 0) {
   return async (values: Values = {}) => {
     const m = await factory({ wasmBinary });
     expect(m._lemus_create(RATE, 0)).toBe(0);
-    const l = m._malloc(BLOCK * 4), r = m._malloc(BLOCK * 4), bytes = m._malloc(8192);
+    const l = m._malloc(BLOCK * 4), r = m._malloc(BLOCK * 4), bytes = m._malloc(STATE_BYTES);
     const set = (v: Values) => Object.entries(v).forEach(([key, x]) => {
       const i = machine.params.findIndex((p) => p.key === key);
       if (i < 0) throw new Error(`no parameter ${key}`);
@@ -71,7 +75,7 @@ export function lemusRig(machine: LemusMachine, side: 0 | 1 = 0) {
         for (let at = 0; at < out.length; at += BLOCK) { m._lemus_process(0, l, r, BLOCK); const from = (side ? r : l) >> 2; out.set(m.HEAPF32.subarray(from, from + BLOCK), at); }
         return out;
       },
-      save: () => Array.from(m.HEAPU8.subarray(bytes, bytes + m._lemus_save_state(bytes, 8192))),
+      save: () => Array.from(m.HEAPU8.subarray(bytes, bytes + m._lemus_save_state(bytes, STATE_BYTES))),
       load(state: number[]) { m.HEAPU8.set(state, bytes); return m._lemus_load_state(bytes, state.length); },
     };
   };

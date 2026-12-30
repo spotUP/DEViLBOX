@@ -10,7 +10,7 @@ import { TimedEventQueue } from '../shared/timedEventQueue.js';
 import { hitKitOf } from '../shared/hitKit.js';
 
 // The largest memory of a machine (the TR-909's battery RAM)
-const STATE_BYTES = 8192;
+const STATE_BYTES = 12288;
 // Room for the lamps of a machine that reports brightnesses (the 3630 has 52)
 const MAX_LEVELS = 128;
 // Compare the memory every 64 blocks, about 6 times a second
