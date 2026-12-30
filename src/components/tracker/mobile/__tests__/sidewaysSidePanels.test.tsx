@@ -146,7 +146,7 @@ describe('the bodies in the side panel are the large buttons of the upright shee
   });
 
   it('Editor', () => {
-    render(<EditorControlsBar />);
+    render(<EditorControlsBar viewMode="tracker" onViewModeChange={() => {}} gridChannelIndex={0} onGridChannelChange={() => {}} />);
     expect(screen.getByRole('button', { name: 'Piano Roll' })).toBeTruthy();
     fingerSize(body('editor'));
   });
