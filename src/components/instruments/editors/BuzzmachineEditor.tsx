@@ -143,7 +143,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
           placeholder). */}
       {/* Parameters */}
       <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
-        <SectionHeader tone="secondary" title="Parameters" plainCase />
+        <SectionHeader tone="secondary" title="Parameters" />
         
         {machineInfo.parameters.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">

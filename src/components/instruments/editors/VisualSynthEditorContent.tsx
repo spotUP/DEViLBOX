@@ -1037,7 +1037,7 @@ export function renderSpecialParameters(
 
       return (
         <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
-          <SectionHeader tone="error" title={`${drumType.toUpperCase()} Parameters`} />
+          <SectionHeader tone="error" title={`${drumType.charAt(0).toUpperCase()}${drumType.slice(1)} Parameters`} />
           {renderDrumParams()}
         </section>
       );
