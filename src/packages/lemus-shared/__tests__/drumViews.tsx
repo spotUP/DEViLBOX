@@ -97,6 +97,8 @@ export function checkDrumViews(d: DrumViews): void {
       const canvas = view.container.querySelector('canvas') as HTMLCanvasElement;
       expect(canvas.getAttribute('aria-label')).toBe(`${name} front panel`);
       await waitFor(() => expect(canvas.style.display).toBe('block'), { timeout: 30_000 });
+      // The panel takes its unit at its first picture: the HR-16:B replaces the HR-16's view there, which lets go of a held key.
+      for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn));
       canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: canvas.width, height: canvas.height }) as DOMRect;
       const scale = canvas.width / d.width;
       const send = (target: EventTarget, type: string, [x, y]: [number, number], dy: number, buttons: number) =>

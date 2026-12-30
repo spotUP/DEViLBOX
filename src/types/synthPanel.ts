@@ -107,6 +107,8 @@ export interface SynthPanelLayout {
   configKey: string;
   /** The drawn panel writes the instrument through the store itself, so it is offered without a configKey to bind (TR909). */
   hardwareEditsStore?: true;
+  /** Another panel for an instrument in a mode of its own, or undefined when this one fits. */
+  variantFor?: (config: Record<string, unknown> | undefined) => SynthPanelLayout | undefined;
   sections?: SectionDescriptor[];
   /** Tabs for multi-page panels */
   tabs?: { id: string; label: string; sections: SectionDescriptor[] }[];

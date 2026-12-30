@@ -56,7 +56,7 @@ import { FLUIDSYNTH_LAYOUT } from './fluidsynth';
 import { SFIZZ_LAYOUT } from './sfizz';
 import { ZYNADDSUBFX_LAYOUT } from './zynaddsubfx';
 import { PINK_TROMBONE_LAYOUT } from './pinkTrombone';
-import { DECTALK_LAYOUT, DECTALK_SING_LAYOUT } from './dectalk';
+import { DECTALK_LAYOUT } from './dectalk';
 import { SAM_LAYOUT } from './sam';
 import { TR707_LAYOUT } from './tr707';
 import { TR808_LAYOUT, tr808DrumLayout } from './tr808';
@@ -259,7 +259,7 @@ export function getSynthLayout(synthType: string): SynthPanelLayout | undefined 
  * shows its info panel instead.
  */
 export function getInstrumentLayout(
-  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'parameters' | 'v2Speech' | 'dectalk'>,
+  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'parameters' | 'v2Speech'>,
 ): SynthPanelLayout | undefined {
   // An 808 set to one drum shows only the knobs that drum has.
   if (instrument.synthType === 'TR808' && typeof instrument.parameters?.io808Type === 'string') {
@@ -268,10 +268,9 @@ export function getInstrumentLayout(
   }
   // A V2 Speech instrument on the V2 voice shows that voice's controls, not the SAM set.
   if (instrument.synthType === 'V2Speech' && instrument.v2Speech?.engine === 'ronan') return V2SPEECH_VOICE_LAYOUT;
-  // DECtalk with Sing on: the notes set the pitch, the Pitch knob makes the voice larger or smaller.
-  if (instrument.synthType === 'DECtalk' && instrument.dectalk?.singMode) return DECTALK_SING_LAYOUT;
   for (const key of Object.keys(SYNTH_INFO) as SynthType[]) {
     if (SYNTH_INFO[key].type !== key && catalogKeyMatches(key, instrument)) return SYNTH_LAYOUTS[key];
   }
-  return getSynthLayout(instrument.synthType);
+  const layout = getSynthLayout(instrument.synthType);
+  return layout?.variantFor?.((instrument as unknown as Record<string, Record<string, unknown> | undefined>)[layout.configKey]) ?? layout;
 }
