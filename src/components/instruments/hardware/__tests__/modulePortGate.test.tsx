@@ -54,7 +54,7 @@ describe('module-view port gate', () => {
 
   // These have a drawn panel too, without the module views
   for (const synthType of [...MODULE_VIEW_SYNTHS, 'MAMEPS1SPU' as const, 'MAMEFZPCM' as const, 'MAMERolandGP' as const,
-    'Aeolus' as const, 'MdaEPiano' as const, 'MdaJX10' as const, 'Matrix1000' as const, 'Melodica' as const, 'OpenWurli' as const, 'SetBfree' as const, 'TonewheelOrgan' as const, 'Synare' as const, 'MAMETMS5220' as const]) {
+    'Aeolus' as const, 'MdaEPiano' as const, 'MdaJX10' as const, 'Matrix1000' as const, 'RetroDX7' as const, 'Melodica' as const, 'OpenWurli' as const, 'SetBfree' as const, 'TonewheelOrgan' as const, 'Synare' as const, 'MAMETMS5220' as const]) {
     it(`${synthType}: the Faceplate view is a front panel (drawn <svg>, or the machine's own GUI)`, () => {
       setVibeView('full');
       useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType } as InstrumentConfig] });

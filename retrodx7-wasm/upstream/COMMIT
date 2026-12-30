@@ -1,0 +1,7 @@
+https://github.com/reales/retromulator
+33dc671301be0eba6e564790c64da0fd032d9ed1 (25 December 2026), GPL-3.0-only
+
+From source/dx7Lib: clean/ (the controller, written without the DX7 firmware), EGS.h and OPS.h (the two sound chips, from
+VDX7 by chiaccona, GPL-3.0) and filter.h. Unchanged.
+Not taken: device.cpp (its host glue is redone in ../src/retrodx7_bridge.cpp) and everything that runs the DX7 firmware
+(dx7.cpp, HD6303R, HD44780, romloader, Message.h, LFQ.h).
