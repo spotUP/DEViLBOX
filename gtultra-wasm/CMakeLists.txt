@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.13)
 project(GTUltraWASM C CXX)
 
+# Built directly, without a build type, the sources would be compiled at -O0.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 14)
 

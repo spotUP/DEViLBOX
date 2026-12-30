@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 project(FurnaceFileOps VERSION 1.0.0)
 
+# Built directly, without a build type, the sources would be compiled at -O0.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 11)
