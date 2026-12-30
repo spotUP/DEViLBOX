@@ -21,9 +21,9 @@ export class LemusSynth implements DevilboxSynth {
   readonly output: GainNode;
 
   protected _worklet: AudioWorkletNode | null = null;
-  private params: number[];
+  protected params: number[];
   protected isInitialized = false;
-  private isDisposed = false;
+  protected isDisposed = false;
   protected pendingNotes: Array<{ type: 'noteOn' | 'noteOff'; note: number; velocity?: number; mode?: number }> = [];
   protected readonly machine: LemusMachine;
   private state: number[] | undefined;
@@ -94,13 +94,20 @@ export class LemusSynth implements DevilboxSynth {
       }
     };
 
-    this._worklet.port.postMessage({ type: 'init', machine: id, wasmBinary, jsCode, sampleRate: rawContext.sampleRate });
+    this._worklet.port.postMessage({ type: 'init', machine: id, wasmBinary, jsCode, sampleRate: rawContext.sampleRate, ...this.initWith() });
+    this.engineLoaded({ js: jsCodeRaw, wasm: wasmBinary }, rawContext.sampleRate);
     this._worklet.connect(this.output);
 
     try {
       connectKeepalive(this._worklet, rawContext);
     } catch { /* keepalive failed */ }
   }
+
+  /** What a kind of machine adds to the worklet's `init` message */
+  protected initWith(): object { return {}; }
+
+  /** The files of the engine are here and the worklet has them */
+  protected engineLoaded(_files: { js: string; wasm: ArrayBuffer }, _rate: number): void { /* for a machine that uses them elsewhere too */ }
 
   /** The machine runs and has its settings; the notes that waited follow */
   protected started(): void { /* for a machine that needs more */ }

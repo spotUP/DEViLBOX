@@ -5,7 +5,7 @@
  * Each machine is its own wasm module, public/lemus/<id>.js + .wasm, built from lemus-wasm/ behind one C interface.
  */
 import { NKSSection } from '@/midi/performance/types';
-import type { PackageConfig, PackageParam, SynthPackage } from '@engine/registry/SynthDescriptor';
+import type { PackageConfig, PackageParam, PackageRom, SynthPackage } from '@engine/registry/SynthDescriptor';
 import { packageValues } from '@engine/registry/packageValues';
 
 export interface LemusPreset {
@@ -14,11 +14,24 @@ export interface LemusPreset {
   values: Readonly<Record<string, number>>;
 }
 
+/** Programs and sounds the user brings, from dumps of a unit. Never shipped and never fetched. */
+export interface LemusRoms {
+  /** Where the browser keeps them (MAMEROMStore). Never renamed. */
+  store: string;
+  /** Recognised by their SHA-1, whatever the files are called; the image has them one after the other */
+  files: ReadonlyArray<{ file: string; size: number; sha1: string; what: string }>;
+  /** What works without them and what does not */
+  missing: string;
+}
+
 export interface LemusMachine {
   /** File name of the module in public/lemus */
   id: string;
   params: readonly PackageParam[];
   presets: readonly LemusPreset[];
+  roms?: LemusRoms;
+  /** Settings that turn others with them: parameter key -> per value */
+  alongWith?: Readonly<Record<string, ReadonlyArray<Readonly<Record<string, number>>>>>;
 }
 
 /** `state` is the machine's battery-backed memory (the Pro-One's two recorded sequences) */
@@ -43,9 +56,18 @@ export const lemusValues = (machine: LemusMachine, params?: readonly (number | n
 export const lemusPresetValues = (machine: LemusMachine, preset: LemusPreset): number[] =>
   machine.params.map((d) => preset.values[d.key] ?? d.def);
 
+/** `params` with one control set, and the controls that turn with it */
+export const lemusWithValue = (machine: LemusMachine, params: readonly number[], index: number, value: number): number[] => {
+  const next = [...params];
+  next[index] = value;
+  const along = machine.alongWith?.[machine.params[index].key]?.[value];
+  if (along) machine.params.forEach((p, i) => { if (p.key in along) next[i] = along[p.key]; });
+  return next;
+};
+
 /** A preset for the common preset menu. `null`: this row is no part of the sound (only the CPU reads it). */
 const lemusPresetSound = (machine: LemusMachine, preset: LemusPreset): { params: (number | null)[] } =>
-  ({ params: lemusPresetValues(machine, preset).map((v, i) => ((machine.params[i] as { needsRom?: boolean }).needsRom ? null : v)) });
+  ({ params: lemusPresetValues(machine, preset).map((v, i) => (machine.params[i].needsRom || machine.params[i].button ? null : v)) });
 
 /**
  * What an instrument stores when `update` (a preset, an editor write) goes over `current`: a preset has no memory of the
@@ -61,4 +83,21 @@ export function lemusWithSound(machine: LemusMachine, current: Partial<LemusConf
 export const lemusSounds = (machine: LemusMachine): Required<Pick<SynthPackage, 'factoryPresets' | 'mergeConfig'>> => ({
   factoryPresets: machine.presets.map((preset) => ({ name: preset.name, config: lemusPresetSound(machine, preset) })),
   mergeConfig: (current, update) => lemusWithSound(machine, current as LemusConfig | undefined, update as LemusConfig),
+});
+
+/** The ROMs of a machine for the common upload dialog. With more than one file, each may come alone: it goes beside those stored. */
+export const lemusRom = ({ store, files, missing }: LemusRoms): PackageRom => ({
+  key: store,
+  files: `${files.map((f) => `${f.file} (${f.size} bytes, ${f.what})`).join(', ')}, as ${files.length === 1 ? 'it is' : 'they are'} or in a .zip`,
+  note: `${missing} The ${files.length === 1 ? 'file stays' : 'files stay'} in this browser and ${files.length === 1 ? 'is' : 'are'} not saved in the song.`,
+  optional: true,
+  read: async (fileName, bytes) => {
+    let offset = 0;
+    // Fetched when it is used: the loader knows every package, so a plain import would go round in a circle
+    const { romBySha1 } = await import('@engine/mame/MAMEROMLoader');
+    return romBySha1({
+      chipName: store, basePath: '', exact: true,
+      files: files.map(({ file, size, sha1 }) => ({ name: file, offset: (offset += size) - size, size, sha1, required: files.length === 1 })),
+    }, fileName, bytes);
+  },
 });

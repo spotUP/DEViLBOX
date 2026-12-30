@@ -129,3 +129,34 @@ lemus_ui(minimoog createLemusMinimoogUI
     "${CMAKE_SOURCE_DIR}/machines/minimoog/MinimoogAdapter.cpp"
     "${UPSTREAM}/machines/minimoog/plugin/HardwareView.cpp" "${UPSTREAM}/machines/minimoog/plugin/Fonts.cpp"
     ${MINIMOOG_PANEL} ${MINIMOOG_FONTS} ${MINIMOOG_SYSTEM_FONTS})
+
+lemus_embed(TR808_PANEL TR808Panel "${UPSTREAM}/machines/tr808/docs/panel.json")
+lemus_embed(TR808_BOARDS TR808Boards "${UPSTREAM}/machines/tr808/docs/boards.json")
+lemus_embed(TR808_FONTS TR808Fonts ${PLEX})
+lemus_embed(TR808_SYSTEM_FONTS Tr808SystemFonts ${NIMBUS_SANS_REGULAR} ${NIMBUS_SANS_BOLD})
+# SERVICE's scope runs the voicing board: its netlists, as in lemus-wasm/CMakeLists.txt
+function(lemus_ui_netlists MACHINE)
+    file(GLOB NETLISTS CONFIGURE_DEPENDS "${UPSTREAM}/machines/${MACHINE}/core/netlists/*.cir")
+    set(NAMES)
+    foreach(F ${NETLISTS})
+        get_filename_component(N ${F} NAME_WE)
+        list(APPEND NAMES ${N})
+    endforeach()
+    string(REPLACE ";" "," NAMES "${NAMES}")
+    set(HEADER "${CMAKE_BINARY_DIR}/generated/${MACHINE}/netlists.h")
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated/${MACHINE}")
+    add_custom_command(OUTPUT ${HEADER}
+        COMMAND ${CMAKE_COMMAND} "-DDIR=${UPSTREAM}/machines/${MACHINE}/core/netlists" "-DOUT=${HEADER}" "-DNAMES=${NAMES}"
+            -P "${UPSTREAM}/machines/${MACHINE}/tools/cmake/netlists.cmake"
+        DEPENDS ${NETLISTS} VERBATIM)
+    target_sources(lemus-ui-${MACHINE} PRIVATE ${HEADER})
+    target_include_directories(lemus-ui-${MACHINE} PRIVATE "${CMAKE_BINARY_DIR}/generated")
+    set_source_files_properties("${UPSTREAM}/machines/${MACHINE}/core/circuit.cpp" PROPERTIES COMPILE_OPTIONS "-msimd128;-msse2")
+endfunction()
+file(GLOB TR808_CORE CONFIGURE_DEPENDS "${UPSTREAM}/machines/tr808/core/*.cpp")
+lemus_ui(tr808 createLemusTr808UI
+    "${CMAKE_SOURCE_DIR}/machines/tr808/Tr808Adapter.cpp"
+    "${UPSTREAM}/machines/tr808/plugin/HardwareView.cpp" "${UPSTREAM}/machines/tr808/plugin/HardwareService.cpp"
+    "${UPSTREAM}/machines/tr808/plugin/Fonts.cpp" ${TR808_CORE}
+    ${TR808_PANEL} ${TR808_BOARDS} ${TR808_FONTS} ${TR808_SYSTEM_FONTS})
+lemus_ui_netlists(tr808)

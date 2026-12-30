@@ -11,6 +11,7 @@ import * as Tone from 'tone';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
 import { SynthRegistry } from '@engine/registry/SynthRegistry';
 import { getToneEngine } from '@engine/ToneEngine';
+import { renderOffline } from '@engine/tone/lateSynths';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { usePatternPlayback } from '@/hooks/audio/usePatternPlayback';
 import { getSynthInfo } from '@/constants/synthCategories';
@@ -37,6 +38,7 @@ export async function renderSong(
     asExport?: SongRenderAsExport;
   },
 ): Promise<{ left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer> }> {
+  renderOffline();
   const engine = getToneEngine();
   await engine.init();
   // Before the song, as in the app: its mixer levels land after the ones this hook derives from the patterns.
@@ -74,7 +76,7 @@ export async function renderSong(
   await transport.play({ countIn: false });
   const replayer = getTrackerReplayer();
   for (let waited = 0; !replayer.isPlaying(); waited += 20) {
-    if (waited > 30000) throw new Error('The song did not start');
+    if (waited > 200000) throw new Error('The song did not start');
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   if (refusal) throw new Error(refusal);

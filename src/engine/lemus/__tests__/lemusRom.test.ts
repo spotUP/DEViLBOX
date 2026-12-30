@@ -10,7 +10,9 @@ const audio = vi.hoisted(() => ({ sent: [] as Array<Record<string, unknown>>, no
 vi.mock('@/utils/audio-context', async (original) => ({
   ...(await original<object>()), getDevilboxAudioContext: () => ({ sampleRate: 48000, createGain: () => ({ gain: { value: 1 }, connect() {} }) }),
 }));
-vi.mock('@engine/audio/loadOnce', () => ({ addWorkletModuleOnce: async () => {}, fetchFile: async () => null, loadOnce: () => async () => null }));
+vi.mock('@engine/audio/loadOnce', async (original) => ({
+  ...(await original<object>()), addWorkletModuleOnce: async () => {}, fetchFile: async () => null, loadOnce: () => async () => null,
+}));
 vi.mock('@engine/audio/workletKeepalive', () => ({ connectKeepalive: () => {} }));
 vi.stubGlobal('AudioWorkletNode', class {
   port = { postMessage: (m: Record<string, unknown>) => { audio.sent.push(m); }, onmessage: undefined };

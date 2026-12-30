@@ -53,3 +53,14 @@ LEMUS_API int lemus_levels(float *out, int capacity);
 // The machine's battery-backed memory. save returns the byte count (nothing is written past capacity); load returns 0 when taken.
 LEMUS_API int lemus_save_state(uint8_t *data, int capacity);
 LEMUS_API int lemus_load_state(const uint8_t *data, int size);
+
+// Only in drum machines whose voices are rendered ahead of time (hit_player.h). play_hits(1), before the first lemus_process: the
+// circuits never run; lemus_process gives silence and moves the sequencer, and what would strike a voice is reported instead.
+LEMUS_API void lemus_play_hits(int on);
+// The strikes since the last call: sample offset in that lemus_process << 16 | the voices as bits (the machine's own list).
+LEMUS_API int lemus_strikes(uint32_t *out, int capacity);
+// A voice's loudness by its LEVEL knob now, 1 at the top, 0 while it has no way to the output. Its hits were rendered at some other
+// position, so the ratio carries them until they are rendered again.
+LEMUS_API float lemus_hit_gain(int voice);
+// What comes after the voices (MASTER VOLUME, POWER), over the summed hits, in place. The hits are rendered at the volume's default.
+LEMUS_API void lemus_stage(float *left, float *right, int frames);

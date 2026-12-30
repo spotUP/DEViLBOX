@@ -16,6 +16,12 @@ import { SynthRegistry } from '../registry/SynthRegistry';
  */
 export const SYNTH_START_LIMIT_MS = 10_000;
 
+/** An offline render has no listener to keep waiting: a synth that is left out would be missing from the file. */
+const OFFLINE_START_LIMIT_MS = 180_000;
+let startLimitMs = SYNTH_START_LIMIT_MS;
+export const synthStartLimitMs = (): number => startLimitMs;
+export function renderOffline(): void { startLimitMs = OFFLINE_START_LIMIT_MS; }
+
 export interface SynthStart {
   /** The instrument, as the person knows it. */
   name: string;

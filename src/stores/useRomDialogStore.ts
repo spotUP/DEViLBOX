@@ -59,7 +59,7 @@ const OTHER_ROM_SYNTHS: Record<string, { name: string; romConfig: { requiredZip:
 export function showRomDialogForInstrument(instrumentId: number, synthType: string): boolean {
   const synthPackage = SynthRegistry.packageOf(synthType);
   const other = synthPackage?.rom
-    ? { name: synthPackage.name, romConfig: { requiredZip: synthPackage.rom.files, bankCount: 1 }, note: synthPackage.rom.note, optional: false }
+    ? { name: synthPackage.name, romConfig: { requiredZip: synthPackage.rom.files, bankCount: 1 }, note: synthPackage.rom.note, optional: synthPackage.rom.optional ?? false }
     : OTHER_ROM_SYNTHS[synthType];
   const chipDef = CHIP_SYNTH_DEFS[synthType] ?? other;
   if (!chipDef?.romConfig) return false;

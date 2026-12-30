@@ -101,6 +101,14 @@ export interface PackageParam {
   choices?: readonly string[];
   /** The MIDI controller number a keyboard sends for it */
   cc?: number;
+  /** Only the CPU of the machine reads it: without the user's ROM it does nothing */
+  needsRom?: true;
+  /** A panel button: on while it is held down */
+  button?: true;
+  /** The MIDI note a panel key plays while the ROM is not there; with it the CPU reads the key */
+  note?: number;
+  /** A plain sentence for the editor */
+  hint?: string;
 }
 
 /** What an instrument stores for a packaged synth, under the package's `configKey` */
@@ -129,6 +137,8 @@ export interface PackageRom {
   files: string;
   /** What the synth does without them, and that they stay in this browser */
   note: string;
+  /** The synth plays without it: nothing asks for it until the user does */
+  optional?: boolean;
   /** The image `loadROM(0, image)` of the synth takes, from an uploaded .zip or ROM file; throws with the reason when it is not usable */
   read: (fileName: string, bytes: ArrayBuffer) => Promise<Uint8Array>;
 }

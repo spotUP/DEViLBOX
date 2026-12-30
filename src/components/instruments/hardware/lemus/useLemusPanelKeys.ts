@@ -4,7 +4,8 @@
  */
 import { useEffect, useState } from 'react';
 import { hasROM } from '@engine/mame/MAMEROMStore';
-import type { LemusMachine, LemusParam } from '@engine/lemus/lemusMachines';
+import type { PackageParam as LemusParam } from '@engine/registry/SynthDescriptor';
+import type { LemusMachine } from '@engine/lemus/lemusMachines';
 import { lemusRomKey } from '@engine/lemus/lemusRom';
 import { useRomDialogStore } from '@/stores/useRomDialogStore';
 import { usePanelKeys } from '../usePanelKeys';

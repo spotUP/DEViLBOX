@@ -7,6 +7,7 @@
  */
 
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
+import { hitKitOf } from '../shared/hitKit.js';
 
 // Larger than any memory of the machines so far (the Pro-One's is 44 bytes)
 const STATE_BYTES = 4096;
@@ -14,6 +15,8 @@ const STATE_BYTES = 4096;
 const MAX_LEVELS = 128;
 // Compare the memory every 64 blocks, about 6 times a second
 const STATE_BLOCKS = 64;
+// Strikes of one block of a machine with rendered hits
+const MAX_STRIKES = 64;
 
 class LemusProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -37,6 +40,13 @@ class LemusProcessor extends AudioWorkletProcessor {
     this.levels = [];
     this.blocks = 0;
 
+    // A drum machine whose hits are rendered ahead of time: the kit it shares with the other channels of its instrument
+    this.kit = null;
+    this.roms = new Map();
+    this.transport = null;
+    this.strikesPtr = 0;
+    this.gainOf = (voice) => this.module._lemus_hit_gain(voice);
+
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
@@ -45,6 +55,10 @@ class LemusProcessor extends AudioWorkletProcessor {
   async handleMessage(data) {
     switch (data.type) {
       case 'init':
+        if (data.kit && !this.kit) {
+          this.kit = hitKitOf(data.kit.id, data.kit.plan);
+          this.kit.join(this);
+        }
         await this.initEngine(data);
         break;
       case 'noteOn':
@@ -71,7 +85,11 @@ class LemusProcessor extends AudioWorkletProcessor {
         if (this.initialized) this.loadState(data.state);
         break;
       case 'rom':
-        if (this.initialized) this.loadRom(data.index, data.data);
+        this.roms.set(data.index, data.data);
+        if (this.initialized && this.leads()) this.loadRom(data.index, data.data);
+        break;
+      case 'hit':
+        this.kit?.store(data);
         break;
       case 'bend':
         if (this.initialized) this.module._lemus_bend(data.semitones);
@@ -80,9 +98,33 @@ class LemusProcessor extends AudioWorkletProcessor {
         if (this.initialized) this.module._lemus_transport(data.bpm, data.playing ? 1 : 0);
         break;
       case 'dispose':
+        this.leaveKit();
         this.cleanup();
         break;
     }
+  }
+
+  /** One of a kit's processors runs the machine's own sequencer, or its pattern would sound once per channel */
+  leads() {
+    return !this.kit || this.kit.leader === this;
+  }
+
+  leaveKit() {
+    if (this.kit?.leave(this)) {
+      const next = this.kit.leader;
+      if (next.initialized) next.takeLead(this.state);
+    }
+    this.kit = null;
+  }
+
+  takeLead(state) {
+    if (state?.length) this.loadState(state);
+    for (const [index, data] of this.roms) this.loadRom(index, data);
+  }
+
+  /** To the panel, whichever channel's synth it listens to */
+  tell(message) {
+    for (const member of this.kit?.members ?? [this]) member.port.postMessage(message);
   }
 
   async initEngine({ machine, sampleRate: sr, wasmBinary, jsCode, seed }) {
@@ -130,6 +172,10 @@ class LemusProcessor extends AudioWorkletProcessor {
         this.port.postMessage({ type: 'error', message: 'lemus_create failed' });
         return;
       }
+      if (this.kit) {
+        this.module._lemus_play_hits(1);
+        this.strikesPtr = this.module._malloc(MAX_STRIKES * 4);
+      }
 
       this.outputPtrL = this.module._malloc(this.bufferSize * 4);
       this.outputPtrR = this.module._malloc(this.bufferSize * 4);
@@ -141,6 +187,7 @@ class LemusProcessor extends AudioWorkletProcessor {
       if (this.module._lemus_levels) this.levelsPtr = this.module._malloc(MAX_LEVELS * 4);
       this.updateBufferViews();
       this.initialized = true;
+      if (this.leads()) this.takeLead();
       this.port.postMessage({ type: 'ready' });
     } catch (error) {
       console.error('[Lemus Worklet] Init error:', error);
@@ -167,12 +214,14 @@ class LemusProcessor extends AudioWorkletProcessor {
       if (this.inputPtr) this.module._free(this.inputPtr);
       if (this.statePtr) this.module._free(this.statePtr);
       if (this.levelsPtr) this.module._free(this.levelsPtr);
+      if (this.strikesPtr) this.module._free(this.strikesPtr);
     }
     this.outputPtrL = 0;
     this.outputPtrR = 0;
     this.inputPtr = 0;
     this.statePtr = 0;
     this.levelsPtr = 0;
+    this.strikesPtr = 0;
     this.outputBufferL = null;
     this.outputBufferR = null;
     this.initialized = false;
@@ -204,7 +253,7 @@ class LemusProcessor extends AudioWorkletProcessor {
     const lamps = this.module._lemus_lamps();
     if (lamps !== this.lamps) {
       this.lamps = lamps;
-      this.port.postMessage({ type: 'lamps', lamps });
+      this.tell({ type: 'lamps', lamps: this.kit ? this.kit.members.reduce((all, m) => all | m.lamps, 0) : lamps });
     }
     if (this.levelsPtr) {
       const count = Math.min(this.module._lemus_levels(this.levelsPtr, MAX_LEVELS), MAX_LEVELS);
@@ -214,11 +263,11 @@ class LemusProcessor extends AudioWorkletProcessor {
         this.port.postMessage({ type: 'levels', levels: this.levels });
       }
     }
-    if (this.blocks++ % STATE_BLOCKS !== 0) return;
+    if (this.blocks++ % STATE_BLOCKS !== 0 || !this.leads()) return;
     const state = this.readState();
     if (state.length !== this.state.length || state.some((v, i) => v !== this.state[i])) {
       this.state = state;
-      this.port.postMessage({ type: 'state', state });
+      this.tell({ type: 'state', state });
     }
   }
 
@@ -273,10 +322,19 @@ class LemusProcessor extends AudioWorkletProcessor {
       const off = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
       const len = off > 0 ? off : numSamples - done;
       this.module._lemus_process(plugged ? this.inputPtr + done * 4 : 0, this.outputPtrL + done * 4, this.outputPtrR + done * 4, len);
+      if (this.kit) {
+        const count = this.module._lemus_strikes(this.strikesPtr, MAX_STRIKES);
+        const strikes = new Uint32Array(this.module.HEAPF32.buffer, this.strikesPtr, count);
+        for (const strike of strikes) this.kit.strike(strike & 0xffff, done + (strike >>> 16), this, this.gainOf);
+      }
       done += len;
     }
     // process may grow memory; refresh the views before reading
     this.updateBufferViews();
+    if (this.kit) {
+      this.kit.mix(this, this.outputBufferL, numSamples, this.gainOf);
+      this.module._lemus_stage(this.outputPtrL, this.outputPtrR, numSamples);
+    }
 
     outputL.set(this.outputBufferL.subarray(0, numSamples));
     outputR.set(this.outputBufferR.subarray(0, numSamples));
