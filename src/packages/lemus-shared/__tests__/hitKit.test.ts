@@ -12,23 +12,23 @@ import type { LemusMachine } from '../machine';
 const row = (key: string) => ({ key, name: key, section: 'x', min: 0, max: 10, def: 5, continuous: true as const });
 const machine: LemusMachine = { id: 'test', params: ['kick', 'snare', 'accent', 'volume'].map(row), presets: [] };
 const plan: HitPlan = {
-  voices: 2, accentBit: 4, velocities: [90, 127], accentControls: ['accent'], fades: {},
+  voices: 2, accentBit: 4, velocities: [90, 127], song: [90, 127], accentControls: ['accent'], fades: {},
   hits: [{ bits: 1, notes: [36], controls: ['kick'], variants: 1, seconds: 1 }, { bits: 2, notes: [38], controls: ['snare'], variants: 3, seconds: 1 }],
 };
 const files = { js: '', wasm: new ArrayBuffer(0) };
 
 let jobs: PoolJob[] = [];
-let posted: Array<{ hit: number; accent: boolean; generation: number }> = [];
+let posted: Array<{ hit: number; layer: number; generation: number }> = [];
 const member = () => ({ post: (m: object) => { posted.push(m as (typeof posted)[number]); } });
 const make = (gone?: () => void) => new HitKit('test:1', machine, plan, 48000, (job) => { jobs.push(job); }, gone);
 /** Finishes the open jobs, and those that follow, as the pool does */
 const work = async (samples = 100) => {
   for (; jobs.length > 0; await Promise.resolve(), await Promise.resolve(), await Promise.resolve()) {
     const job = jobs.shift()!;
-    job.done(job.wanted() ? { samples: new Float32Array(samples), gains: [1] } : null);
+    job.done(job.wanted() ? { samples: new Float32Array(samples), gains: [1], loudness: 1 } : null);
   }
 };
-const heard = () => posted.map((p) => `${p.hit}${p.accent ? '!' : ''}`);
+const heard = () => posted.map((p) => `${p.hit}${p.layer ? '!' : ''}`);
 
 beforeEach(() => { jobs = []; posted = []; vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -39,7 +39,7 @@ describe('the hits of a drum instrument', () => {
     let ready = false;
     void kit.join(member(), files, [5, 5, 5, 5]).then(() => { ready = true; });
     expect(jobs.length).toBe(4);
-    for (const job of jobs.splice(0, 3)) job.done({ samples: new Float32Array(1), gains: [1] });
+    for (const job of jobs.splice(0, 3)) job.done({ samples: new Float32Array(1), gains: [1], loudness: 1 });
     await vi.advanceTimersByTimeAsync(0);
     expect(ready).toBe(false);
     await work();
@@ -90,13 +90,13 @@ describe('the hits of a drum instrument', () => {
     expect(done).toBe(false);
     const fresh = [...jobs];
     posted = [];
-    for (const job of jobs.splice(0)) job.done({ samples: new Float32Array(1), gains: [1] });
+    for (const job of jobs.splice(0)) job.done({ samples: new Float32Array(1), gains: [1], loudness: 1 });
     const newest = Math.max(...posted.map((p) => p.generation));
-    old.done({ samples: new Float32Array(1), gains: [1] });
+    old.done({ samples: new Float32Array(1), gains: [1], loudness: 1 });
     await vi.advanceTimersByTimeAsync(0);
     expect(fresh.length).toBe(2);
     expect(posted.every((p) => p.generation <= newest)).toBe(true);
-    expect(posted.filter((p) => !p.accent).length, 'the old kick came too late').toBe(1);
+    expect(posted.filter((p) => !p.layer).length, 'the old kick came too late').toBe(1);
   });
 
   it('shares one set between the channels, and lets all go with the last one, also in the middle of a render', async () => {
@@ -114,7 +114,7 @@ describe('the hits of a drum instrument', () => {
     expect(gone).toHaveBeenCalledOnce();
     expect(jobs.every((j) => !j.wanted())).toBe(true);
     posted = [];
-    for (const job of jobs.splice(0)) job.done({ samples: new Float32Array(1), gains: [1] });
+    for (const job of jobs.splice(0)) job.done({ samples: new Float32Array(1), gains: [1], loudness: 1 });
     expect(posted).toEqual([]);
     expect(kit.bytes).toBe(0);
   });

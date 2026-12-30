@@ -16,10 +16,9 @@ export interface DrumOptions {
   instrumentId: number;
   /** The hits to render ahead. Absent: the machine runs live. */
   plan?: HitPlan;
+  /** For a machine without a plan: the velocities of a song's plain and accented notes */
+  song?: readonly [number, number];
 }
-
-/** The machines know two loudnesses, plain and accented; upstream accents a note from velocity 100 up */
-const PLAIN = 90 / 127, ACCENTED = 1;
 
 export class LemusDrumSynth extends LemusSynth implements KitMember {
   readonly ownAccent = true;
@@ -91,11 +90,15 @@ export class LemusDrumSynth extends LemusSynth implements KitMember {
     this.image = image;
     if (!this.isInitialized) return;
     let at = 0;
+    const roms: Array<readonly [number, Uint8Array]> = [];
     this.machine.roms?.files.forEach(({ size }, index) => {
       const data = image.slice(at, at += size);
       // A file the user does not have is left empty in the image
-      if (data.length === size && data.some((byte) => byte !== 0)) this._worklet?.port.postMessage({ type: 'rom', index, data });
+      if (data.length !== size || !data.some((byte) => byte !== 0)) return;
+      this._worklet?.port.postMessage({ type: 'rom', index, data });
+      roms.push([index, data]);
     });
+    this.kit?.setRoms(roms);
   }
 
   /** The ROMs from the upload dialog: every voice of this machine takes them */
@@ -109,7 +112,8 @@ export class LemusDrumSynth extends LemusSynth implements KitMember {
 
   /** `accent`: the song's accent flag. Absent, as from a key or a pad: the velocity decides. */
   override triggerAttack(frequency: number | string, time?: number, velocity?: number, accent?: boolean): this {
-    return super.triggerAttack(frequency, time, accent === undefined ? velocity : accent ? ACCENTED : PLAIN);
+    const [plain, accented] = this.options.plan?.song ?? this.options.song ?? [90, 127];
+    return super.triggerAttack(frequency, time, accent === undefined ? velocity : (accent ? accented : plain) / 127);
   }
 
   override applyConfig(config: Partial<LemusConfig>): void {

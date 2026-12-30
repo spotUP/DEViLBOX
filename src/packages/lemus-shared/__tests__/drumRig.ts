@@ -6,23 +6,33 @@ import { BLOCK, RATE, lemusRig, type Values } from '@/engine/lemus/__tests__/lem
 import { renderHit, type HitModule, type HitPlan, type RenderedHit } from '../hits/plan';
 import type { LemusMachine } from '../machine';
 
-export interface Strike { at: number; note: number; accent?: boolean }
-type Wasm = HitModule & { _malloc(n: number): number; _lemus_create(rate: number, seed: number): number };
+export type Roms = ReadonlyArray<readonly [number, Uint8Array]>;
+/** `accent`: a song's accented note; `velocity`: a key's */
+export interface Strike { at: number; note: number; accent?: boolean; velocity?: number }
+type Wasm = HitModule & { HEAPU8: Uint8Array; _free(at: number): void; _lemus_set_rom(index: number, at: number, size: number): number; _malloc(n: number): number; _lemus_create(rate: number, seed: number): number };
 
-export function drumRig(machine: LemusMachine, plan: HitPlan) {
-  const live = lemusRig(machine);
+/** `roms`: made up samples by ROM index; nothing of a real unit is in the repository */
+export function drumRig(machine: LemusMachine, plan: HitPlan, roms: Roms = [], side: 0 | 1 = 0) {
+  const plain = lemusRig(machine, side);
+  const live = async (v: Values = {}) => {
+    const u = await plain(v);
+    setRoms(u.m as unknown as Wasm, roms);
+    return u;
+  };
+  const velocityOf = (s: Strike) => s.velocity ?? plan.song[s.accent ? 1 : 0];
   const values = (v: Values) => machine.params.map((p) => v[p.key] ?? p.def);
 
   const bench = async () => {
     const js = readFileSync(resolve(ROOT, `public/lemus/${machine.id}.js`), 'utf8');
     const m = await (new Function(`${js}\nreturn createLemus;`)() as (o: object) => Promise<Wasm>)({ wasmBinary: readFileSync(resolve(ROOT, `public/lemus/${machine.id}.wasm`)) });
     m._lemus_create(RATE, 0);
+    setRoms(m, roms);
     const l = m._malloc(512), r = m._malloc(512);
-    return (hit: number, accent: boolean, v: Values): RenderedHit => {
-      const spec = plan.hits[hit], heard = new Set([...spec.controls, ...(accent ? plan.accentControls : [])]);
+    return (hit: number, layer: number, v: Values): RenderedHit => {
+      const spec = plan.hits[hit], heard = new Set([...spec.controls, ...(layer > 0 ? plan.accentControls : [])]);
       return renderHit(m, {
         values: machine.params.map((p) => (heard.has(p.key) ? v[p.key] ?? p.def : p.def)),
-        notes: spec.notes, velocity: plan.velocities[accent ? 1 : 0], seconds: spec.seconds, bits: spec.bits,
+        notes: spec.notes, velocity: plan.velocities[layer], seconds: spec.seconds, bits: spec.bits, stereo: plan.stereo,
       }, RATE, l, r);
     };
   };
@@ -34,7 +44,7 @@ export function drumRig(machine: LemusMachine, plan: HitPlan) {
     let at = 0;
     const until = (t: number) => { if (t - at > 1e-6) { const x = u.render(t - at); parts.push(x); at += x.length / RATE; } };
     until(0.1);
-    for (const s of line) { until(s.at + 0.1); u.on(s.note, 0, plan.velocities[s.accent ? 1 : 0]); }
+    for (const s of line) { until(s.at + 0.1); u.on(s.note, 0, velocityOf(s)); }
     until(seconds + 0.1);
     return join(parts).slice(Math.round(0.1 * RATE));
   };
@@ -47,13 +57,14 @@ export function drumRig(machine: LemusMachine, plan: HitPlan) {
       wasmBinary: readFileSync(resolve(ROOT, `public/lemus/${machine.id}.wasm`)), jsCode: readFileSync(resolve(ROOT, `public/lemus/${machine.id}.js`), 'utf8'),
     });
     for (let i = 0; i < 200 && posted.filter((p) => p.type === 'ready').length < 2; i++) await new Promise((done) => setTimeout(done, 10));
+    for (const [index, data] of roms) await send({ type: 'rom', index, data });
     await send({ type: 'setParams', values: values(v) });
     const run = (seconds: number): Float32Array => {
       const blocks = Math.ceil((seconds * RATE) / BLOCK), out = new Float32Array(blocks * BLOCK);
       for (let b = 0; b < blocks; b++) {
         const pair = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
         proc.process([[]], [pair]);
-        out.set(pair[0], b * BLOCK);
+        out.set(pair[side], b * BLOCK);
       }
       return out;
     };
@@ -63,21 +74,32 @@ export function drumRig(machine: LemusMachine, plan: HitPlan) {
   const playKit = async (line: readonly Strike[], seconds: number, v: Values = {}): Promise<Float32Array> => {
     const w = await kitWorklet(v), render = await bench();
     let generation = 0;
-    for (const [hit, spec] of plan.hits.entries()) for (const accent of [false, true]) {
-      if (!spec.notes.some((n) => line.some((s) => s.note === n && !!s.accent === accent))) continue;
+    for (const [hit, spec] of plan.hits.entries()) for (const layer of plan.velocities.keys()) {
+      // The layers next to a strike's velocity
+      const near = (v: number) => (plan.velocities[layer] >= v ? !(plan.velocities[layer - 1] >= v) : !(plan.velocities[layer + 1] <= v));
+      if (!spec.notes.some((n) => line.some((s) => s.note === n && near(velocityOf(s))))) continue;
       generation++;
-      for (let k = 0; k < spec.variants; k++) await w.send({ type: 'hit', hit, accent, generation, ...render(hit, accent, v) });
+      for (let k = 0; k < spec.variants; k++) await w.send({ type: 'hit', hit, layer, generation, ...render(hit, layer, v) });
     }
     const parts: Float32Array[] = [];
     let at = 0;
     const until = (t: number) => { if (t - at > 1e-6) { const x = w.run(t - at); parts.push(x); at += x.length / RATE; } };
     until(0.1);
-    for (const s of line) { until(s.at + 0.1); await w.send({ type: 'noteOn', note: s.note, velocity: plan.velocities[s.accent ? 1 : 0] }); }
+    for (const s of line) { until(s.at + 0.1); await w.send({ type: 'noteOn', note: s.note, velocity: velocityOf(s) }); }
     until(seconds + 0.1);
     return join(parts).slice(Math.round(0.1 * RATE));
   };
 
   return { live, bench, playLive, playKit, kitWorklet, values };
+}
+
+function setRoms(m: Wasm, roms: Roms): void {
+  for (const [index, data] of roms) {
+    const at = m._malloc(data.length);
+    m.HEAPU8.set(data, at);
+    if (m._lemus_set_rom(index, at, data.length) !== 0) throw new Error(`ROM ${index}`);
+    m._free(at);
+  }
 }
 
 function join(parts: readonly Float32Array[]): Float32Array {

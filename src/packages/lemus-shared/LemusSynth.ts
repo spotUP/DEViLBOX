@@ -30,6 +30,8 @@ export class LemusSynth implements DevilboxSynth {
 
   /** The machine's lamps, a bit each (Pro-One: bit 0 is GATE); called when one changes */
   onLamps?: (lamps: number) => void;
+  /** Its readings that are more than on or off (lemus_levels) */
+  onLevels?: (levels: readonly number[]) => void;
   /** The machine's memory changed (a sequence was recorded): the panel stores it in `lemus.state` */
   onState?: (state: number[]) => void;
 
@@ -86,6 +88,8 @@ export class LemusSynth implements DevilboxSynth {
         this.pendingNotes = [];
       } else if (event.data.type === 'lamps') {
         this.onLamps?.(event.data.lamps);
+      } else if (event.data.type === 'levels') {
+        this.onLevels?.(event.data.levels);
       } else if (event.data.type === 'state') {
         this.state = event.data.state;
         this.onState?.(event.data.state);

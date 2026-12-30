@@ -1,10 +1,10 @@
 /** The checks every drum machine with rendered hits passes: the kit in the worklet sounds as the live engine does. */
 import { expect } from 'vitest';
-import { BLOCK, RATE, lemusRig, peak, rmsDb, type Values } from '@/engine/lemus/__tests__/lemusMachineRig';
+import { BLOCK, RATE, peak, rmsDb, type Values } from '@/engine/lemus/__tests__/lemusMachineRig';
 import { getNormalizedVolume } from '@engine/factories/volumeNormalization';
 import { lemusPresetValues, type LemusMachine } from '../machine';
 import type { HitPlan } from '../hits/plan';
-import { drumRig, envelopeDb, residualDb, type Strike } from './drumRig';
+import { drumRig, envelopeDb, residualDb, type Roms, type Strike } from './drumRig';
 
 const dB = (x: number) => 20 * Math.log10(x);
 
@@ -14,8 +14,8 @@ const STRIKES = 4;
  * Each hit alone against the live engine. `sure`: hits that strike the same every time are compared sample by sample. Noise and
  * free-running oscillators never strike twice alike, in the live engine either, so the loudness compared is the mean of a few strikes.
  */
-export async function checkHitsEqualLive(machine: LemusMachine, plan: HitPlan, sure: Readonly<Record<number, number>>, loose = 2.5): Promise<void> {
-  const rig = drumRig(machine, plan);
+export async function checkHitsEqualLive(machine: LemusMachine, plan: HitPlan, sure: Readonly<Record<number, number>>, loose = 2.5, roms: Roms = [], side: 0 | 1 = 0): Promise<void> {
+  const rig = drumRig(machine, plan, roms, side);
   for (const [i, { notes, seconds }] of plan.hits.entries()) {
     const length = Math.min(2, seconds), count = sure[i] === undefined ? STRIKES : 1;
     for (const accent of [false, true]) {
@@ -38,20 +38,20 @@ export async function checkHitsEqualLive(machine: LemusMachine, plan: HitPlan, s
 }
 
 /** A whole rhythm: the same loudness over time as the live engine */
-export async function checkRhythm(machine: LemusMachine, plan: HitPlan, line: readonly Strike[], seconds: number, within: number, values: Values = {}): Promise<void> {
-  const rig = drumRig(machine, plan);
+export async function checkRhythm(machine: LemusMachine, plan: HitPlan, line: readonly Strike[], seconds: number, within: number, values: Values = {}, roms: Roms = [], side: 0 | 1 = 0, level = 0.5): Promise<void> {
+  const rig = drumRig(machine, plan, roms, side);
   const a = await rig.playLive(line, seconds, values), b = await rig.playKit(line, seconds, values);
   const ea = envelopeDb(a), eb = envelopeDb(b), top = Math.max(...ea);
   const loud = ea.map((v, k) => [v, Math.abs(v - eb[k])]).filter(([v]) => v > top - 40).map(([, d]) => d).sort((x, y) => x - y);
   const middle = loud[loud.length >> 1], most = loud[Math.floor(loud.length * 0.95)];
   console.log(`[MEASURED] ${machine.id} rhythm: ${rmsDb(a).toFixed(2)} dBFS live, ${rmsDb(b).toFixed(2)} rendered; per 20 ms ${middle.toFixed(2)} dB apart in the middle, ${most.toFixed(2)} at 95 %; ${residualDb(a, b).toFixed(1)} dB left`);
-  expect(Math.abs(rmsDb(a) - rmsDb(b))).toBeLessThan(0.5);
+  expect(Math.abs(rmsDb(a) - rmsDb(b))).toBeLessThan(level);
   expect(most).toBeLessThan(within);
 }
 
 /** 10 to 16 presets, all as loud as Default in one rhythm, each its own sound, the kick at the house level of the drum machines */
-export async function checkDrumPresets(machine: LemusMachine, plan: HitPlan, synthType: string, line: readonly Strike[], seconds: number, kick = 36): Promise<void> {
-  const rig = drumRig(machine, plan);
+export async function checkDrumPresets(machine: LemusMachine, plan: HitPlan, synthType: string, line: readonly Strike[], seconds: number, kick = 36, roms: Roms = []): Promise<void> {
+  const rig = drumRig(machine, plan, roms);
   expect(machine.presets.length).toBeGreaterThanOrEqual(10);
   expect(machine.presets.length).toBeLessThanOrEqual(16);
   expect(new Set(machine.presets.map((p) => p.name)).size).toBe(machine.presets.length);
@@ -78,9 +78,12 @@ export async function checkDrumPresets(machine: LemusMachine, plan: HitPlan, syn
   sounds.forEach((a, i) => sounds.slice(i + 1).forEach((b) => expect(far(a.x, b.x), `${a.name} against ${b.name}`).toBeGreaterThan(-20)));
 }
 
-/** Every control a hit hears is in its list, and none beside: else a turned knob would render nothing, or render for nothing */
-export async function checkPlanControls(machine: LemusMachine, plan: HitPlan): Promise<void> {
-  const live = lemusRig(machine);
+/**
+ * Every control a hit hears is in its list, and none beside: else a turned knob would render nothing, or render for nothing.
+ * `faint`: what a hit hears of another voice's knob below this many dB is left out.
+ */
+export async function checkPlanControls(machine: LemusMachine, plan: HitPlan, roms: Roms = [], faint = -60): Promise<void> {
+  const { live } = drumRig(machine, plan, roms);
   const strike = async (hit: number, values: Values): Promise<Float32Array> => {
     const u = await live(values);
     u.render(0.02);
@@ -97,7 +100,7 @@ export async function checkPlanControls(machine: LemusMachine, plan: HitPlan): P
       const other = p.continuous ? p.def + (p.def > (p.min + p.max) / 2 ? -1 : 1) * 0.3 * (p.max - p.min) : p.def === p.max ? p.min : p.max;
       const x = await strike(hit, { [p.key]: other });
       const apart = rmsDb(x.map((v, i) => v - plain[i])) - rmsDb(plain);
-      if (apart > -60 && !heard.has(p.key)) missing.push(`${plan.hits[hit].notes.join('+')} hears ${p.key} (${apart.toFixed(0)} dB)`);
+      if (apart > faint && !heard.has(p.key)) missing.push(`${plan.hits[hit].notes.join('+')} hears ${p.key} (${apart.toFixed(0)} dB)`);
       if (apart < -90 && heard.has(p.key)) idle.push(`${plan.hits[hit].notes.join('+')} does not hear ${p.key}`);
     }
   }
@@ -108,7 +111,7 @@ export async function checkPlanControls(machine: LemusMachine, plan: HitPlan): P
 /** One second of the worklet with its hits, as a share of real time */
 export async function costOfKit(machine: LemusMachine, plan: HitPlan, notes: readonly number[]): Promise<number> {
   const rig = drumRig(machine, plan), w = await rig.kitWorklet();
-  for (const hit of plan.hits.keys()) await w.send({ type: 'hit', hit, accent: false, generation: 1 + hit, gains: [1, 1], samples: new Float32Array(2 * RATE).fill(0.01) });
+  for (const hit of plan.hits.keys()) await w.send({ type: 'hit', hit, layer: 0, generation: 1 + hit, gains: [1, 1], loudness: 1, samples: new Float32Array(2 * RATE).fill(0.01) });
   w.run(0.2);
   const start = performance.now();
   for (let step = 0; step < 32; step++) {

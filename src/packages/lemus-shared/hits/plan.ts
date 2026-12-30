@@ -12,15 +12,24 @@ export interface HitSpec {
   variants: number;
   /** The longest it may ring, seconds */
   seconds: number;
+  /** The machine's ROM (its lemus_set_rom index) that holds this sound: without it there is nothing to render */
+  rom?: number;
 }
 
 export interface HitPlan {
   /** Count of voices; their bits are 0 .. voices - 1 */
   voices: number;
-  accentBit: number;
-  /** Velocities of a plain and an accented strike */
-  velocities: readonly [number, number];
-  /** Controls that change accented strikes only */
+  /** Machines with two loudnesses: the bit of a strike that takes layer 1. Absent: strikes carry a velocity in their top byte. */
+  accentBit?: number;
+  /** The layers, softest first: the velocities at which every hit is rendered. A strike between two takes the nearer one, scaled. */
+  velocities: readonly number[];
+  /** Layers a song start waits for and a turned knob renders first. Absent: all. */
+  first?: readonly number[];
+  /** Velocities of a song's plain and accented notes */
+  song: readonly [number, number];
+  /** Two channels, one after the other in the samples */
+  stereo?: true;
+  /** Controls that change the layers above the first only */
   accentControls: readonly string[];
   /** Pairs first, then every voice */
   hits: readonly HitSpec[];
@@ -36,12 +45,15 @@ export interface HitJob {
   seconds: number;
   /** Bits of the voices, for their gains */
   bits: number;
+  stereo?: true;
 }
 
 export interface RenderedHit {
   samples: Float32Array<ArrayBuffer>;
   /** lemus_hit_gain of each voice as it was rendered */
   gains: number[];
+  /** The root of its energy, to scale it for a velocity between two layers */
+  loudness: number;
 }
 
 /** The engine module as the renderer uses it (lemus-wasm/src/lemus_abi.h) */
@@ -69,28 +81,37 @@ const peakOf = (x: Float32Array): number => {
  */
 export function renderHit(m: HitModule, job: HitJob, rate: number, left: number, right: number): RenderedHit {
   job.values.forEach((value, index) => m._lemus_set_param(index, value));
-  const block = (): Float32Array => {
+  const sides = job.stereo ? [left, right] : [left];
+  const block = (): Float32Array[] => {
     m._lemus_process(0, left, right, BLOCK);
-    return m.HEAPF32.subarray(left >> 2, (left >> 2) + BLOCK);
+    return sides.map((at) => m.HEAPF32.subarray(at >> 2, (at >> 2) + BLOCK));
   };
+  const loudest = (x: Float32Array[]): number => Math.max(...x.map(peakOf));
   // The strike before rings out and moved controls settle
-  for (let i = 0, quiet = 0; i < (4 * rate) / BLOCK && quiet < (0.03 * rate) / BLOCK; i++) quiet = peakOf(block()) < 1e-6 ? quiet + 1 : 0;
+  for (let i = 0, quiet = 0; i < (4 * rate) / BLOCK && quiet < (0.03 * rate) / BLOCK; i++) quiet = loudest(block()) < 1e-6 ? quiet + 1 : 0;
 
   for (const note of job.notes) m._lemus_note_on(note, job.velocity);
-  const out = new Float32Array(Math.ceil((job.seconds * rate) / BLOCK) * BLOCK);
+  const longest = Math.ceil((job.seconds * rate) / BLOCK) * BLOCK;
+  const out = sides.map(() => new Float32Array(longest));
   const hold = Math.ceil((0.06 * rate) / BLOCK);
   let at = 0, peak = 0, quiet = 0;
-  while (at < out.length && quiet < hold) {
+  while (at < longest && quiet < hold) {
     const x = block();
-    out.set(x, at);
+    x.forEach((side, i) => out[i].set(side, at));
     at += BLOCK;
-    const now = peakOf(x);
+    const now = loudest(x);
     peak = Math.max(peak, now);
     quiet = now <= Math.max(peak * FLOOR, 1e-7) ? quiet + 1 : 0;
   }
-  const samples = out.slice(0, Math.max(BLOCK, at - (quiet === hold ? (hold - 1) * BLOCK : 0)));
-  for (let i = 0; i < BLOCK; i++) samples[samples.length - 1 - i] *= i / BLOCK;
+  const length = Math.max(BLOCK, at - (quiet === hold ? (hold - 1) * BLOCK : 0));
+  const samples = new Float32Array(length * sides.length);
+  let energy = 0;
+  out.forEach((side, i) => {
+    for (let k = 0; k < BLOCK; k++) side[length - 1 - k] *= k / BLOCK;
+    samples.set(side.subarray(0, length), i * length);
+  });
+  for (const v of samples) energy += v * v;
   const gains: number[] = [];
   for (let voice = 0; voice < 16; voice++) if ((job.bits >> voice) & 1) gains.push(m._lemus_hit_gain(voice));
-  return { samples, gains };
+  return { samples, gains, loudness: Math.sqrt(energy) };
 }

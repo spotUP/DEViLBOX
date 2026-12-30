@@ -13,6 +13,7 @@ describe.each([
   ['lemus-ui/proone', 'createLemusProOneUI', 'lemus'],
   ['lemus-ui/minimoog', 'createLemusMinimoogUI', 'lemus'],
   ['lemus-ui/tr808', 'createLemusTr808UI', 'lemus'],
+  ['lemus-ui/tr909', 'createLemusTr909UI', 'lemus'],
   ['lemus-ui/sh101', 'createLemusSh101UI', 'lemus'],
   ['lemus-ui/tb303', 'createLemusTb303UI', 'lemus'],
   ['monique/MoniqueUI', 'createMoniqueUIModule', 'monique'],

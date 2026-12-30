@@ -9,8 +9,8 @@
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
 import { hitKitOf } from '../shared/hitKit.js';
 
-// Larger than any memory of the machines so far (the Pro-One's is 44 bytes)
-const STATE_BYTES = 4096;
+// The largest memory of a machine (the TR-909's battery RAM)
+const STATE_BYTES = 8192;
 // Room for the lamps of a machine that reports brightnesses (the 3630 has 52)
 const MAX_LEVELS = 128;
 // Compare the memory every 64 blocks, about 6 times a second
@@ -255,20 +255,24 @@ class LemusProcessor extends AudioWorkletProcessor {
       this.lamps = lamps;
       this.tell({ type: 'lamps', lamps: this.kit ? this.kit.members.reduce((all, m) => all | m.lamps, 0) : lamps });
     }
-    if (this.levelsPtr) {
+    // 47 times a second is enough for a panel's lamps, and each change redraws it
+    if (this.levelsPtr && (!this.kit || this.blocks % 8 === 0)) {
       const count = Math.min(this.module._lemus_levels(this.levelsPtr, MAX_LEVELS), MAX_LEVELS);
       const now = this.module.HEAPF32.subarray(this.levelsPtr >> 2, (this.levelsPtr >> 2) + count);
       if (count !== this.levels.length || now.some((v, i) => v !== this.levels[i])) {
         this.levels = Array.from(now);
-        this.port.postMessage({ type: 'levels', levels: this.levels });
+        if (this.leads()) this.tell({ type: 'levels', levels: this.levels });
       }
     }
     if (this.blocks++ % STATE_BLOCKS !== 0 || !this.leads()) return;
-    const state = this.readState();
-    if (state.length !== this.state.length || state.some((v, i) => v !== this.state[i])) {
-      this.state = state;
-      this.tell({ type: 'state', state });
-    }
+    // Compared where it is: the TR-909's is 8 KB, and a copy six times a second is garbage in the audio thread
+    const size = Math.min(this.module._lemus_save_state(this.statePtr, STATE_BYTES), STATE_BYTES);
+    const heap = this.module.HEAPU8;
+    let same = size === this.state.length;
+    for (let i = 0; same && i < size; i++) same = heap[this.statePtr + i] === this.state[i];
+    if (same) return;
+    this.state = this.readState();
+    this.tell({ type: 'state', state: this.state });
   }
 
   applyNoteEvent(ev) {
@@ -325,14 +329,14 @@ class LemusProcessor extends AudioWorkletProcessor {
       if (this.kit) {
         const count = this.module._lemus_strikes(this.strikesPtr, MAX_STRIKES);
         const strikes = new Uint32Array(this.module.HEAPF32.buffer, this.strikesPtr, count);
-        for (const strike of strikes) this.kit.strike(strike & 0xffff, done + (strike >>> 16), this, this.gainOf);
+        for (const strike of strikes) this.kit.strike(strike & 0xffff, done + ((strike >>> 16) & 0xff), this, this.gainOf, strike >>> 24);
       }
       done += len;
     }
     // process may grow memory; refresh the views before reading
     this.updateBufferViews();
     if (this.kit) {
-      this.kit.mix(this, this.outputBufferL, numSamples, this.gainOf);
+      this.kit.mix(this, [this.outputBufferL, this.outputBufferR], numSamples, this.gainOf);
       this.module._lemus_stage(this.outputPtrL, this.outputPtrR, numSamples);
     }
 

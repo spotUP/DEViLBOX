@@ -8,12 +8,12 @@
 import { trackRender } from '@engine/audio/pendingRenders';
 import type { LemusMachine } from '../machine';
 import type { HitPlan } from './plan';
-import { renderInPool, type EngineFiles, type RenderPool } from './renderPool';
+import { renderInPool, type EngineFiles, type HitRoms, type RenderPool } from './renderPool';
 
 /** A turning knob renders when it rests this long, or this often while it turns */
 const REST_MS = 30;
 /** Rendered sound one instrument may hold; beyond it hits get fewer variants */
-export const MAX_KIT_BYTES = 24 * 1024 * 1024;
+export const MAX_KIT_BYTES = 32 * 1024 * 1024;
 
 export interface KitMember { post(message: object, transfer: Transferable[]): void }
 // Counted over all kits: a new kit of an instrument may meet the samples of the one before in the worklet
@@ -29,6 +29,8 @@ export class HitKit {
   /** Time from the change to the new sound of each hit, ms; read by the tests and the measurements */
   readonly took = new Map<number, number>();
   private files: EngineFiles | null = null;
+  private roms: HitRoms = [];
+  private romSet = 0;
 
   readonly id: string;
   private readonly machine: LemusMachine;
@@ -76,9 +78,18 @@ export class HitKit {
     }, REST_MS);
   }
 
+  /** The user's ROMs: the hits made of them are rendered */
+  setRoms(roms: HitRoms): void {
+    // The CPU's program stays out: a worker strikes single voices
+    this.roms = roms.filter(([index]) => this.plan.hits.some((h) => h.rom === index));
+    if (this.roms.length === 0) return;
+    this.romSet++;
+    if (this.files) trackRender(this.renderNow());
+  }
+
   /** The controls as this hit hears them: the others at their defaults, so moving them renders nothing */
-  private settingsOf(hit: number, accent: boolean): number[] {
-    const heard = new Set([...this.plan.hits[hit].controls, ...(accent ? this.plan.accentControls : [])]);
+  private settingsOf(hit: number, layer: number): number[] {
+    const heard = new Set([...this.plan.hits[hit].controls, ...(layer > 0 ? this.plan.accentControls : [])]);
     return this.machine.params.map((p, i) => (heard.has(p.key) ? this.values[i] ?? p.def : p.def));
   }
 
@@ -86,41 +97,45 @@ export class HitKit {
 
   private async renderNow(): Promise<void> {
     const waits: Array<Promise<void>> = [];
-    this.plan.hits.forEach((_, hit) => {
-      for (const accent of [false, true]) {
-        const key = hit * 2 + (accent ? 1 : 0);
-        const values = this.settingsOf(hit, accent);
-        const settings = values.join();
+    const layers = this.plan.velocities.length;
+    this.plan.hits.forEach(({ rom }, hit) => {
+      if (rom !== undefined && !this.roms.some(([index]) => index === rom)) return;
+      for (let layer = 0; layer < layers; layer++) {
+        const key = hit * layers + layer;
+        const values = this.settingsOf(hit, layer);
+        const settings = `${rom === undefined ? '' : `rom ${this.romSet}:`}${values.join()}`;
+        const awaited = this.plan.first?.includes(layer) ?? true;
         const working = this.inWork.get(key);
         if (working) {
-          if (working.settings === settings) { waits.push(working.first); continue; }
+          if (working.settings === settings) { if (awaited) waits.push(working.first); continue; }
         } else if (this.kept.get(key)?.settings === settings) continue;
-        waits.push(this.renderOne(key, values, settings));
+        const first = this.renderOne(key, values, settings, awaited);
+        if (awaited) waits.push(first);
       }
     });
     await Promise.all(waits);
   }
 
-  private renderOne(key: number, values: readonly number[], settings: string): Promise<void> {
-    const spec = this.plan.hits[key >> 1], accent = (key & 1) === 1;
+  private renderOne(key: number, values: readonly number[], settings: string, awaited: boolean): Promise<void> {
+    const layers = this.plan.velocities.length, layer = key % layers, hit = (key - layer) / layers, spec = this.plan.hits[hit];
     const generation = ++generations, started = performance.now();
-    const job = { values, notes: spec.notes, bits: spec.bits, velocity: this.plan.velocities[accent ? 1 : 0], seconds: spec.seconds };
+    const job = { values, notes: spec.notes, bits: spec.bits, velocity: this.plan.velocities[layer], seconds: spec.seconds, stereo: this.plan.stereo };
     const wanted = () => this.members.length > 0 && this.inWork.get(key)?.settings === settings;
     const strike = (variant: number) => new Promise<void>((resolve) => {
       this.render({
-        machine: this.machine.id, files: this.files!, rate: this.rate, job,
+        machine: this.machine.id, files: this.files!, rate: this.rate, roms: this.roms, job,
         // A first strike that began is stored even if the knob has moved on: while it turns, the sound follows it
         wanted: () => wanted() && (variant === 0 || this.bytes < MAX_KIT_BYTES),
-        done: (hit) => {
-          if (hit && this.members.length > 0 && (this.kept.get(key)?.generation ?? 0) <= generation) {
+        done: (made) => {
+          if (made && this.members.length > 0 && (this.kept.get(key)?.generation ?? 0) <= generation) {
             const before = variant === 0 ? 0 : this.kept.get(key)!.bytes;
-            this.kept.set(key, { settings, generation, bytes: before + hit.samples.byteLength });
+            this.kept.set(key, { settings, generation, bytes: before + made.samples.byteLength });
             if (variant === 0) this.took.set(key, performance.now() - started);
-            this.members[0].post({ type: 'hit', hit: key >> 1, accent, generation, gains: hit.gains, samples: hit.samples }, [hit.samples.buffer]);
+            this.members[0].post({ type: 'hit', hit, layer, generation, gains: made.gains, loudness: made.loudness, samples: made.samples }, [made.samples.buffer]);
           }
           resolve();
         },
-      }, variant === 0);
+      }, variant === 0 && awaited);
     });
     // In work before the pool has it: with a free worker the pool asks `wanted` at once
     const work = { settings, first: Promise.resolve() };

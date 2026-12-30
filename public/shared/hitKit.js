@@ -9,7 +9,7 @@
 
 const kits = (globalThis.DevilboxHitKits ??= new Map());
 
-/** `plan`: { voices: count of voices, accentBit, hits: [{ bits }], fades: { '<old voice>><new voice>': seconds } } */
+/** `plan` as in src/packages/lemus-shared/hits/plan.ts */
 export function hitKitOf(id, plan) {
   let kit = kits.get(id);
   if (!kit) kits.set(id, (kit = new HitKit(id, plan)));
@@ -21,7 +21,7 @@ class HitKit {
     this.id = id;
     this.plan = plan;
     this.members = []; // the first one leads: it runs the machine's own sequencer
-    this.banks = new Map(); // hit * 2 + accent -> { generation, gains, samples, next }
+    this.banks = new Map(); // hit * layers + layer -> { generation, gains, loudness, samples, next }
     this.ringing = [];
   }
 
@@ -54,18 +54,41 @@ class HitKit {
   }
 
   /** A rendered hit. The first of a new generation takes the place of the old ones; what rings of them rings out. */
-  store({ hit, accent, generation, gains, samples }) {
+  store({ hit, layer, generation, gains, loudness, samples }) {
     if (this.members.length === 0) return;
-    const key = hit * 2 + (accent ? 1 : 0);
+    const key = hit * this.plan.velocities.length + layer;
     const bank = this.banks.get(key);
     if (bank && bank.generation === generation) bank.samples.push(samples);
-    else if (!bank || generation > bank.generation) this.banks.set(key, { generation, gains, samples: [samples], next: 0 });
+    else if (!bank || generation > bank.generation) this.banks.set(key, { generation, gains, loudness, samples: [samples], next: 0 });
   }
 
-  /** `bits`: the voices struck together, and the accent; `gainOf(voice)`: the voice's loudness by its knob now, 0 without a way out */
-  strike(bits, offset, owner, gainOf) {
+  /** The layer for a strike, and what brings it to that velocity: { bank, amp }, or null while nothing is rendered */
+  layerFor(hit, bits, velocity) {
+    const { velocities, accentBit } = this.plan;
+    const bankAt = (layer) => this.banks.get(hit * velocities.length + layer);
+    if (accentBit) {
+      const bank = bankAt(bits & accentBit ? 1 : 0);
+      return bank ? { bank, amp: 1 } : null;
+    }
+    let below = -1, above = -1;
+    for (let layer = 0; layer < velocities.length; layer++) {
+      if (!bankAt(layer)) continue;
+      if (velocities[layer] <= velocity) below = layer;
+      else if (above < 0) above = layer;
+    }
+    if (below < 0 && above < 0) return null;
+    if (above < 0) return { bank: bankAt(below), amp: 1 };
+    // Softer than every layer: down with the square of the velocity, about as the units do
+    if (below < 0) return { bank: bankAt(above), amp: (velocity / velocities[above]) ** 2 };
+    const share = (velocity - velocities[below]) / (velocities[above] - velocities[below]);
+    const low = bankAt(below), high = bankAt(above), bank = share < 0.5 ? low : high;
+    const wanted = low.loudness > 0 && high.loudness > 0 ? low.loudness * (high.loudness / low.loudness) ** share : bank.loudness;
+    return { bank, amp: bank.loudness > 0 ? wanted / bank.loudness : 1 };
+  }
+
+  /** `bits`: the voices struck together (and the accent bit of the plan), `velocity` for a plan without one; `gainOf(voice)`: the voice's loudness by its knob now, 0 without a way out */
+  strike(bits, offset, owner, gainOf, velocity = 0) {
     const { plan } = this;
-    const accent = (bits & plan.accentBit) !== 0;
     let left = bits & ((1 << plan.voices) - 1);
     for (const old of this.ringing) {
       for (let voice = 0; voice < plan.voices; voice++) {
@@ -85,34 +108,38 @@ class HitKit {
       for (let v = 0; v < plan.voices; v++) if ((want >> v) & 1) voices.push(v);
       if (voices.length > 1 && voices.some((v) => gainOf(v) === 0)) continue;
       left &= ~want;
-      const bank = this.banks.get(hit * 2 + (accent ? 1 : 0));
-      if (!bank) continue; // not rendered yet
+      const found = this.layerFor(hit, bits, velocity);
+      if (!found) continue; // not rendered yet
+      const { bank, amp } = found;
       const samples = bank.samples[bank.next % bank.samples.length];
       bank.next++;
-      this.ringing.push({ owner, voice: voices[0], samples, at: 0, start: offset, level: bank.gains[0], gain: -1, amp: 1, fade: 1, fadeSeconds: Infinity, fadeAt: 0 });
+      this.ringing.push({ owner, voice: voices[0], samples, at: 0, start: offset, level: bank.gains[0], gain: -1, amp, fade: 1, fadeSeconds: Infinity, fadeAt: 0 });
     }
   }
 
-  /** Adds what `owner` struck to `out` */
+  /** Adds what `owner` struck to `out`, [left, right]; a mono kit fills the first */
   mix(owner, out, frames, gainOf) {
+    const sides = this.plan.stereo ? 2 : 1;
     let over = false;
     for (const ring of this.ringing) {
       if (ring.owner !== owner) continue;
       const now = ring.level > 1e-6 ? gainOf(ring.voice) / ring.level : gainOf(ring.voice) > 0 ? 1 : 0;
       const from = ring.gain < 0 ? now : ring.gain;
       const first = ring.start;
-      const count = Math.min(frames - first, ring.samples.length - ring.at);
+      const length = ring.samples.length / sides;
+      const count = Math.min(frames - first, length - ring.at);
       let { amp } = ring;
       for (let i = 0; i < count; i++) {
         if (ring.fade !== 1 && first + i >= ring.fadeAt) amp *= ring.fade;
-        out[first + i] += ring.samples[ring.at + i] * amp * (from + ((now - from) * i) / count);
+        const gain = amp * (from + ((now - from) * i) / count);
+        for (let side = 0; side < sides; side++) out[side][first + i] += ring.samples[side * length + ring.at + i] * gain;
       }
       ring.amp = amp;
       ring.gain = now;
       ring.at += count;
       ring.start = 0;
       ring.fadeAt = 0;
-      if (ring.at >= ring.samples.length || amp < 1e-5) over = ring.at = Infinity;
+      if (ring.at >= length || amp < 1e-5) over = ring.at = Infinity;
     }
     if (over) this.ringing = this.ringing.filter((r) => r.at !== Infinity);
   }

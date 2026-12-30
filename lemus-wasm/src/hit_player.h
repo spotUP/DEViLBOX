@@ -9,10 +9,10 @@
 
 class Strikes {
 public:
-	void add(int offset, uint32_t voices)
+	void add(int offset, uint32_t voices, int velocity = 0)
 	{
 		if (voices != 0 && m_list.size() < 64)
-			m_list.push_back(uint32_t(offset) << 16 | voices);
+			m_list.push_back(uint32_t(velocity) << 24 | uint32_t(offset) << 16 | voices);
 	}
 	int take(uint32_t *out, int capacity)
 	{

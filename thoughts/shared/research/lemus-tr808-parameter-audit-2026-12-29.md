@@ -106,7 +106,7 @@ So up to three workers run the same wasm in its live mode, strike a voice and re
 
 - Each hit is rendered plain and accented; four different strikes of the voices with noise or free oscillators, two of the toms, one of BD and RS, which strike alike.
 - A moved control renders only the hits that hear it, 30 ms after it rests; the old sound plays until the new one is there. LEVEL knobs act at once by a measured curve until then. Master Volume, POWER and the cables render nothing.
-- All channels of an instrument share one set; it goes with the last of them, also in the middle of a render. At most 24 MB per instrument, after that fewer variants.
+- All channels of an instrument share one set; it goes with the last of them, also in the middle of a render. At most 32 MB per instrument, after that fewer variants.
 - A song start and an offline export wait for the first strike of every hit.
 
 ### Differences from the live circuits
@@ -128,6 +128,6 @@ All on the shared cloud machine (4 cores, other jobs running), 48 kHz, wasm in n
 - A rhythm of two beats with all voices: -33.0 dBFS live, -33.2 rendered; per 20 ms 0.2 dB apart in the middle, 2.1 dB at 95 %.
 - From a moved knob to the new sound, 30 ms rest included, one worker (the app uses up to three): BD 0.25 s, SD 0.26, toms 0.23 to 0.28, RS 0.08, CP 0.54, CB under 0.75, CH 0.26, OH 0.34, CY 0.95 to 1.2. Accented hits follow at up to the same time again. Accent Level and the noise and cowbell trimmers change many hits: 3 to 5.5 s for the last of them. LEVEL knobs are heard at once by their curve.
 - A new instrument: 5.7 s for the first strike of every hit with one worker, 23 s for all variants. The song start and the export wait for the first strikes only.
-- Memory: 12.7 MB of rendered sound at the defaults, 17.1 MB with every decay at its longest; the limit is 24 MB.
+- Memory: 12.7 MB of rendered sound at the defaults, 17.1 MB with every decay at its longest; the limit is 32 MB.
 - Default's kick peaks at -25.5 dBFS, accented at -16.7; the house trim is +23 dB. The ten presets are within 1 dB of Default in one rhythm.
 - Tests: `src/packages/lemus-tr808/__tests__/`, `src/packages/lemus-shared/__tests__/`. Not tested: the unit's own sequencer, which needs the user's ROM.

@@ -13,11 +13,12 @@ import { lemusValues, type LemusMachine } from './machine';
 
 interface LiveVoice {
   onLamps?: (lamps: number) => void;
+  onLevels?: (levels: readonly number[]) => void;
   onState?: (state: number[]) => void;
 }
 
-/** Returns the lamp bits of the voice (bit 0 = GATE). */
-export function useLemusLive(machine: LemusMachine, instrumentId: number | undefined): number {
+/** Returns the lamp bits of the voice (bit 0 = GATE). `onLevels` gets its other readings; it must stay the same function. */
+export function useLemusLive(machine: LemusMachine, instrumentId: number | undefined, onLevels?: (levels: readonly number[]) => void): number {
   const [lamps, setLamps] = useState(0);
   useEffect(() => {
     if (instrumentId === undefined) return undefined;
@@ -35,14 +36,15 @@ export function useLemusLive(machine: LemusMachine, instrumentId: number | undef
       if (!voice || voice === bound || !('onState' in voice || 'onLamps' in voice || 'applyConfig' in voice)) return;
       bound = voice;
       voice.onLamps = setLamps;
+      voice.onLevels = onLevels;
       voice.onState = store;
     };
     bind();
     const timer = window.setInterval(bind, 1000);
     return () => {
       window.clearInterval(timer);
-      if (bound) { bound.onLamps = undefined; bound.onState = undefined; }
+      if (bound) { bound.onLamps = undefined; bound.onLevels = undefined; bound.onState = undefined; }
     };
-  }, [machine, instrumentId]);
+  }, [machine, instrumentId, onLevels]);
   return lamps;
 }

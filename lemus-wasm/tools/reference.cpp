@@ -5,6 +5,7 @@
 //     only in machines that have them: step <note> <velocity> <mode> | bend <semitones> | song <bpm> <playing> | rom <index> <bytes in hex>
 #include "lemus_abi.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -12,7 +13,7 @@
 #include <string>
 #include <vector>
 
-constexpr int kTestRomBytes = 2048;
+constexpr int kTestRomBytes = 2048; // a shorter program is filled up to it
 
 // A machine without these calls gets the empty ones
 LEMUS_API __attribute__((weak)) void lemus_note_step(int, int, int) {}
@@ -53,7 +54,7 @@ int main(int argc, char **argv)
 		} else if (op == "rom") {
 			std::string hex;
 			script >> hex;
-			std::vector<uint8_t> bytes(kTestRomBytes);
+			std::vector<uint8_t> bytes(std::max(size_t(kTestRomBytes), hex.size() / 2));
 			for (size_t i = 0; 2 * i + 1 < hex.size(); ++i)
 				bytes[i] = uint8_t(std::stoi(hex.substr(2 * i, 2), nullptr, 16));
 			if (lemus_set_rom(int(a), bytes.data(), int(bytes.size())) != 0)

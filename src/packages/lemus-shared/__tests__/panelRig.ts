@@ -87,8 +87,9 @@ export function checkEveryPlaceMoves(machine: LemusMachine, panel: OpenPanel, vi
       expect(others, `${p.key} moves nothing else`).toEqual([]);
       for (const [i, value] of moved) {
         const q = machine.params[i];
-        expect(value, q.key).toBeGreaterThanOrEqual(q.min);
-        expect(value, q.key).toBeLessThanOrEqual(q.max);
+        // The panel's numbers are floats: the end of a range is the float next to the table's
+        expect(value, q.key).toBeGreaterThanOrEqual(Math.fround(q.min));
+        expect(value, q.key).toBeLessThanOrEqual(Math.fround(q.max));
       }
       m._lemus_ui_set_param(index, p.def);
       settle();
