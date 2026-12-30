@@ -193,3 +193,12 @@ lemus_ui(tr707 createLemusTr707UI
     "${UPSTREAM}/machines/tr707/plugin/HardwareView.cpp" "${UPSTREAM}/machines/tr707/plugin/HardwareService.cpp"
     "${UPSTREAM}/machines/tr707/plugin/Fonts.cpp" ${TR707_CORE}
     ${TR707_PANEL} ${TR707_FONTS} ${TR707_SYSTEM_FONTS})
+
+lemus_embed(DRUMULATOR_PANEL DrumulatorPanel "${UPSTREAM}/machines/drumulator/docs/panel.json" "${UPSTREAM}/machines/drumulator/docs/board.json")
+lemus_embed(DRUMULATOR_FONTS DrumulatorFonts ${PLEX} "${UPSTREAM}/machines/drumulator/fonts/LiberationSans-Bold.ttf")
+file(GLOB DRUMULATOR_CORE CONFIGURE_DEPENDS "${UPSTREAM}/machines/drumulator/core/*.cpp" "${UPSTREAM}/machines/drumulator/core/z80/*.cpp")
+lemus_ui(drumulator createLemusDrumulatorUI
+    "${CMAKE_SOURCE_DIR}/machines/drumulator/DrumulatorAdapter.cpp"
+    "${UPSTREAM}/machines/drumulator/plugin/HardwareView.cpp" "${UPSTREAM}/machines/drumulator/plugin/HardwareService.cpp"
+    "${UPSTREAM}/machines/drumulator/plugin/Fonts.cpp" ${DRUMULATOR_CORE}
+    ${DRUMULATOR_PANEL} ${DRUMULATOR_FONTS})

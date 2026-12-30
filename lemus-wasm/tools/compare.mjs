@@ -69,13 +69,14 @@ const automated = (events, at) => {
 };
 const wave = (t, rate, phase = 0) => 5 + 5 * Math.sin(t * rate + phase);
 /** Noise in the places of the TR-909's sample ROMs: nothing of the unit */
-const noiseRom = (seed) => {
+const noiseRom = (seed, length = 32768) => {
   let x = seed;
-  return Buffer.from(Array.from({ length: 32768 }, () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x & 0xff; })).toString('hex');
+  return Buffer.from(Array.from({ length }, () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return x & 0xff; })).toString('hex');
 };
 const tr909Samples = [1, 2, 3].map((i) => `rom ${i} ${noiseRom(i)}`), tr909Notes = [36, 38, 43, 47, 50, 37, 39, 42, 46, 49, 51];
 const tr606Notes = [36, 38, 41, 48, 49, 46, 42];
 const tr707Sounds = [1, 2, 3, 4].map((i) => `rom ${i} ${noiseRom(i)}`), tr707Notes = [35, 36, 38, 40, 41, 45, 48, 37, 56, 39, 54, 42, 46, 49, 51];
+const drumulatorSounds = [1, 2, 3, 4].map((i) => `rom ${i} ${noiseRom(i, 16384)}`), drumulatorNotes = [36, 38, 37, 39, 41, 45, 48, 42, 46, 49, 56, 59, 60];
 const programs = JSON.parse(readFileSync(join(root, 'lemus-wasm/tools/test-programs.json'), 'utf8'));
 const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
 const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
@@ -190,6 +191,13 @@ const machines = {
     'all at once': [48000, {}, [...tr707Sounds, ...Array.from({ length: 8 }, () => tr707Notes.map((n) => `on ${n}`).concat('render 47')).flat()]],
     'other knobs': [48000, { resonator: 8, bd_level: 4, volume: 4 }, [...tr707Sounds, ...tr707Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
     'idle, falls asleep': [48000, {}, [...tr707Sounds, 'on 37', 'render 1500']],
+  },
+  drumulator: {
+    'every voice': [48000, {}, [...drumulatorSounds, ...drumulatorNotes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'every voice, 44.1 kHz': [44100, {}, [...drumulatorSounds, ...drumulatorNotes.flatMap((n) => [`on ${n}`, 'render 172'])]],
+    'all at once': [48000, {}, [...drumulatorSounds, ...Array.from({ length: 8 }, () => drumulatorNotes.map((n) => `on ${n}`).concat('render 47')).flat()]],
+    'other knobs': [48000, { mix: 4, osc_lt: 1, rt3: 8 }, [...drumulatorSounds, ...drumulatorNotes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'idle, falls asleep': [48000, {}, [...drumulatorSounds, 'on 37', 'render 1500']],
   },
   minimoog: {
     'new note at the instant of the key-up': [48000, { l_decay: 3, l_sustain: 0 }, ['on 48', 'render 1400', 'off 48', 'on 50', 'render 400', 'off 50', 'on 50', 'render 300']],

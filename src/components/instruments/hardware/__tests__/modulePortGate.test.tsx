@@ -12,6 +12,7 @@ import { TR808 } from '@/packages/lemus-tr808/machine';
 import { TR909 } from '@/packages/lemus-tr909/machine';
 import { TR606 } from '@/packages/lemus-tr606/machine';
 import { TR707 } from '@/packages/lemus-tr707/machine';
+import { DRUMULATOR } from '@/packages/lemus-drumulator/machine';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
 import { preloadPackagePanels } from './preloadPackagePanels';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -39,6 +40,7 @@ const OWN_GUI = {
   LemusTR909: { build: 'lemus-ui/tr909', factory: 'createLemusTr909UI', params: TR909.params },
   LemusTR606: { build: 'lemus-ui/tr606', factory: 'createLemusTr606UI', params: TR606.params },
   LemusTR707: { build: 'lemus-ui/tr707', factory: 'createLemusTr707UI', params: TR707.params },
+  LemusDrumulator: { build: 'lemus-ui/drumulator', factory: 'createLemusDrumulatorUI', params: DRUMULATOR.params },
   LemusSH101: { build: 'lemus-ui/sh101', factory: 'createLemusSh101UI', params: LEMUS_MACHINES.LemusSH101.params },
   LemusTB303: { build: 'lemus-ui/tb303', factory: 'createLemusTb303UI', params: LEMUS_MACHINES.LemusTB303.params },
   LemusMs20: { build: 'lemus-ui/ms20', factory: 'createLemusMs20UI', params: LEMUS_MACHINES.LemusMs20.params },

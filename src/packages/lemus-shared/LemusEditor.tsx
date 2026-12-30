@@ -119,6 +119,7 @@ export const LemusEditor: React.FC<LemusEditorProps> = ({ machine, synthType, la
     <div className="flex flex-col gap-3 p-3" data-lemus-editor={synthType}>
       <div className="flex flex-wrap items-center gap-3">
         {lamps.map((name, bit) => {
+          if (!name) return null; // a line of the board with no lamp
           const on = ((lit >> bit) & 1) === 1;
           return (
             <span key={name} className="flex items-center gap-1 text-[10px] text-text-secondary" data-lemus-lamp={name} data-lit={on}>

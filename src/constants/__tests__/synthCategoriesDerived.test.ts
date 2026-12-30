@@ -11,7 +11,7 @@ import type { SynthType } from '../../types/instrument/base';
 const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'bass': ['MonoSynth', 'Sid303', 'TB303', 'WobbleBass'],
   'lead': ['ChipSynth', 'DuoSynth', 'FMSynth', 'FaustFlute', 'FormantSynth', 'ModularSynth', 'PWMSynth', 'PluckSynth', 'SuperSaw', 'Synth', 'ToneAM', 'V2'],
-  'drums': ['DrumKit', 'DrumMachine', 'Geonkick', 'LemusTR606', 'LemusTR707', 'LemusTR808', 'LemusTR909', 'MAMETR707', 'MembraneSynth', 'MetalSynth', 'NoiseSynth', 'OberheimDMX', 'Synare', 'TR808', 'TR909', 'UpRoughSoftsynth', 'UpRoughTing'],
+  'drums': ['DrumKit', 'DrumMachine', 'Geonkick', 'LemusDrumulator', 'LemusTR606', 'LemusTR707', 'LemusTR808', 'LemusTR909', 'MAMETR707', 'MembraneSynth', 'MetalSynth', 'NoiseSynth', 'OberheimDMX', 'Synare', 'TR808', 'TR909', 'UpRoughSoftsynth', 'UpRoughTing'],
   'speech': ['DECtalk', 'MAMEHC55516', 'MAMEMEA8000', 'MAMES14001A', 'MAMESP0250', 'MAMETMS5220', 'MAMEVLM5030', 'MAMEVotrax', 'Narrator', 'PinkTrombone', 'Sam', 'V2Speech'],
   'pads': ['GranularSynth', 'HarmonicSynth', 'PolySynth', 'StringMachine', 'V2', 'Wavetable'],
   'dub': ['CrushBass', 'DubSiren', 'OscBass', 'RadioRiser', 'SonarPing', 'SpaceLaser', 'SubSwell', 'Synare', 'V2'],
