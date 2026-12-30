@@ -60,6 +60,7 @@ import {
   Settings,
   Hourglass,
   Sparkles,
+  ChevronRight,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -705,7 +706,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
             {loadingDeckId}
           </span>
         ) : track.isBad ? (
-          <span className="text-accent-error text-[20px]" title={`Bad: ${track.badReason}`}>✗</span>
+          <span data-row-status="bad" role="img" aria-label={`Bad: ${track.badReason}`} className="inline-flex text-accent-error" title={`Bad: ${track.badReason}`}><X size={18} aria-hidden="true" /></span>
         ) : playingDeckId ? (
           <span
             className="text-[20px] font-bold"
@@ -715,11 +716,11 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
             {playingDeckId}
           </span>
         ) : track.played ? (
-          <span className="text-text-muted text-[20px]" title="Played">✓</span>
+          <span data-row-status="played" role="img" aria-label="Played" className="inline-flex text-text-muted" title="Played"><Check size={18} aria-hidden="true" /></span>
         ) : isAutoDJCurrent ? (
-          <span className="text-accent-primary text-[20px]" title="Now playing">▶</span>
+          <span data-row-status="now-playing" role="img" aria-label="Now playing" className="inline-flex text-accent-primary" title="Now playing"><Play size={18} aria-hidden="true" /></span>
         ) : isAutoDJNext ? (
-          <span className="text-accent-primary text-[20px]" title="Up next">▸</span>
+          <span data-row-status="up-next" role="img" aria-label="Up next" className="inline-flex text-accent-primary" title="Up next"><ChevronRight size={18} aria-hidden="true" /></span>
         ) : null}
       </span>
 
@@ -3526,10 +3527,10 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
                         <div className="border-t border-dark-border/20 my-0.5" />
                         <button
                           onClick={() => handleSort('broken')}
-                          className="w-full text-left px-3 py-1.5 text-[11px] font-mono text-accent-error hover:bg-dark-bgHover transition-colors"
+                          className="w-full flex items-center gap-1.5 text-left px-3 py-1.5 text-[11px] font-mono text-accent-error hover:bg-dark-bgHover transition-colors"
                           title="Show all bad (unplayable) tracks at the top of the list"
                         >
-                          ✗ Broken first
+                          <X size={11} aria-hidden="true" /> Broken first
                         </button>
                       </div>
                     )}
@@ -3772,7 +3773,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
                     <button onClick={stopPreview} className="p-1 text-accent-primary hover:text-accent-primary/80 transition-colors" title="Stop preview">
                       <Square size={12} />
                     </button>
-                    <span className="text-[11px] font-mono text-accent-primary">▶ Preview:</span>
+                    <span data-preview-label="" className="inline-flex items-center gap-1 text-[11px] font-mono text-accent-primary"><Play size={10} aria-hidden="true" /> Preview:</span>
                     <span className="text-[11px] font-mono text-text-primary truncate flex-1 min-w-0">
                       {activePlaylist.tracks[previewingIndex].trackName}
                     </span>
@@ -3877,9 +3878,9 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void; page: boolean }> =
 
                   {/* Online cache status */}
                   {onlineCount > 0 && !precacheProgress && (
-                    <span className="text-accent-success/50">
+                    <span data-cached-count="" className="inline-flex items-center gap-1 text-accent-success/50">
                       {cachedCount}/{onlineCount} cached
-                      {uncachedCount === 0 && ' ✓'}
+                      {uncachedCount === 0 && <Check size={11} role="img" aria-label="All cached" />}
                     </span>
                   )}
                 </div>
