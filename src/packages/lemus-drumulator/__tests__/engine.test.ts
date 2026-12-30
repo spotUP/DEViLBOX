@@ -23,7 +23,7 @@ describe('lemus Drumulator', () => {
     return Float32Array.from(parts);
   }, {}, live), 300_000);
 
-  it('has presets as loud as Default, each its own sound', () => checkLivePresets(DRUMULATOR, 'LemusDrumulator', live, [48, 41, 45, CLICK], BASS), 300_000);
+  it('has presets as loud as Default, each its own sound', () => checkLivePresets(DRUMULATOR, live, [48, 41, 45, CLICK]), 300_000);
 
   it('plays every drum, louder with the velocity, and none under velocity 8', async () => {
     for (const note of DRUMS) {

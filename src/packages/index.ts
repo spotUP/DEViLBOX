@@ -16,9 +16,11 @@ import { tr909Package } from './lemus-tr909';
 import { tr606Package } from './lemus-tr606';
 import { tr707Package } from './lemus-tr707';
 import { drumulatorPackage } from './lemus-drumulator';
+import { sp12Package } from './lemus-sp12';
+import { hr16Package, hr16bPackage } from './lemus-hr16';
 import { matrix1000Package } from './matrix1000';
 import { oberheimDmxPackage } from './oberheim-dmx';
 import { retroDx7Package } from './retrodx7';
 import { tinySynthPackage } from './tiny-synth';
 
-export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage, tr808Package, tr909Package, tr606Package, tr707Package, drumulatorPackage, matrix1000Package, retroDx7Package, oberheimDmxPackage, tinySynthPackage, faustFlutePackage];
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage, tr808Package, tr909Package, tr606Package, tr707Package, drumulatorPackage, sp12Package, hr16Package, hr16bPackage, matrix1000Package, retroDx7Package, oberheimDmxPackage, tinySynthPackage, faustFlutePackage];

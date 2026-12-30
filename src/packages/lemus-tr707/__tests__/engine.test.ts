@@ -23,7 +23,7 @@ describe('lemus TR-707', () => {
     return Float32Array.from(parts);
   }, {}, live), 300_000);
 
-  it('has presets as loud as Default, each its own sound', () => checkLivePresets(TR707, 'LemusTR707', live, NOTES, BD), 300_000);
+  it('has presets as loud as Default, each its own sound', () => checkLivePresets(TR707, live, NOTES), 300_000);
 
   it('plays every drum, louder with the velocity', async () => {
     for (const note of NOTES) {

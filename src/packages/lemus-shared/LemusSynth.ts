@@ -57,7 +57,7 @@ export class LemusSynth implements DevilboxSynth {
 
     if (this.isDisposed) return;
 
-    const { id } = this.machine;
+    const id = this.machine.module ?? this.machine.id;
     const [wasmResponse, jsResponse] = await Promise.all([
       fetch(`${baseUrl}lemus/${id}.wasm`),
       fetch(`${baseUrl}lemus/${id}.js`),

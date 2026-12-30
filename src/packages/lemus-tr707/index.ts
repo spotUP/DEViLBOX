@@ -19,8 +19,8 @@ export const tr707Package: SynthPackage = {
   loadMode: 'eager',
   configKey: 'lemus',
   create: (config) => new LemusDrumSynth(TR707, config.lemus, { instrumentId: config.id, song: [80, 120] }),
-  // Measured 2026-12-30 (tr707.wasm in node, 48 kHz): a full-scale recording in the kick's place peaks at -2.5 dBFS with it, as
-  // the other drum machines' kicks do (volumeNormalization.ts). The real ROMs were not here to measure.
+  // By upstream's figure with the real ROMs (its level standard): bass drum 2 at velocity 100 and the default levels peaks at -6
+  // dBFS. This puts it at +2.5, and a song's plain notes about 5 dB under that, beside the other drum machines (volumeNormalization.ts).
   volumeOffsetDb: 8.5,
   params: TR707.params,
   knobSections: { ...LEMUS_KNOB_SECTIONS, Sequencer: NKSSection.SEQUENCER, 'Panel Keys': NKSSection.SEQUENCER, 'Multi Out': NKSSection.OUTPUT },

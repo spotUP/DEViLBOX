@@ -78,6 +78,22 @@ const tr606Notes = [36, 38, 41, 48, 49, 46, 42];
 const tr707Sounds = [1, 2, 3, 4].map((i) => `rom ${i} ${noiseRom(i)}`), tr707Notes = [35, 36, 38, 40, 41, 45, 48, 37, 56, 39, 54, 42, 46, 49, 51];
 const drumulatorSounds = [1, 2, 3, 4].map((i) => `rom ${i} ${noiseRom(i, 16384)}`), drumulatorNotes = [36, 38, 37, 39, 41, 45, 48, 42, 46, 49, 56, 59, 60];
 const programs = JSON.parse(readFileSync(join(root, 'lemus-wasm/tools/test-programs.json'), 'utf8'));
+/** The SP-12's sound ROMs with noise in them: a bank is two ROMs, its list of 12 sounds at the end (upstream core/voicemode.cpp) */
+const sp12Bank = (first) => {
+  const all = Buffer.concat([Buffer.from(noiseRom(first + 1), 'hex'), Buffer.from(noiseRom(first + 2), 'hex')]), output = [2, 2, 3, 3, 3, 3, 3, 5, 0, 1, 0, 1, 0, 1, 0, 1, 6, 6, 6, 4, 4, 7, 7, 7];
+  let at = 32768 + 0x7feb;
+  for (let s = 0; s < 12; s++, at -= 19) {
+    const start = s * 4000;
+    [0xfffd, start + 3994, 65536 - 3994, start].forEach((v, i) => all.writeUInt16BE(v, at + 2 * i));
+    all.fill(0x20, at + 8, at + 18);
+    all[at + 8] = 0x80; all[at + 9] = output[first + s]; all[at + 18] = first + s;
+  }
+  all[at + 18] = 0xff;
+  return [all.subarray(0, 32768), all.subarray(32768)];
+};
+const sp12Levels = Buffer.from(Array.from({ length: 32 }, (_, i) => (i === 0 ? 0 : Math.round(255 * 10 ** ((1.5 * (i - 31)) / 20)))));
+const sp12Roms = [...sp12Bank(0), ...sp12Bank(12), Buffer.alloc(32768), Buffer.alloc(32768), sp12Levels].map((rom, i) => `rom ${i + 2} ${rom.toString('hex')}`), sp12Notes = [36, 38, 41, 45, 48, 39, 42, 46, 49, 51, 56];
+const hr16Roms = [`rom 0 ${programs.hr16.padEnd(65536, '0')}`, ...[1, 2].map((i) => `rom ${i} ${noiseRom(i, 524288)}`)], hr16Notes = [36, 38, 41, 45, 48, 39, 42, 46, 49, 51, 56];
 const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
 const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
 const minimoogBass = { range1: 1, on2: 1, vol2: 8, freq2: 0.42, cutoff: -2, emphasis: 5.5, amount: 7, f_decay: 3.5, f_sustain: 1, l_sustain: 6, kbd1: 1 };
@@ -199,6 +215,20 @@ const machines = {
     'other knobs': [48000, { mix: 4, osc_lt: 1, rt3: 8 }, [...drumulatorSounds, ...drumulatorNotes.flatMap((n) => [`on ${n}`, 'render 190'])]],
     'idle, falls asleep': [48000, {}, [...drumulatorSounds, 'on 37', 'render 1500']],
   },
+  sp12: {
+    'every voice': [48000, {}, [...sp12Roms, ...sp12Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'every voice, 44.1 kHz': [44100, {}, [...sp12Roms, ...sp12Notes.flatMap((n) => [`on ${n}`, 'render 172'])]],
+    'all at once': [48000, {}, [...sp12Roms, ...Array.from({ length: 8 }, () => sp12Notes.map((n) => `on ${n}`).concat('render 47')).flat()]],
+    'other knobs': [48000, { mix: 4 }, [...sp12Roms, ...sp12Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'idle': [48000, {}, [...sp12Roms, 'on 38', 'render 1500']],
+  },
+  hr16: {
+    'every voice': [48000, {}, [...hr16Roms, ...hr16Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'every voice, 44.1 kHz': [44100, {}, [...hr16Roms, ...hr16Notes.flatMap((n) => [`on ${n}`, 'render 172'])]],
+    'all at once': [48000, {}, [...hr16Roms, ...Array.from({ length: 8 }, () => hr16Notes.map((n) => `on ${n}`).concat('render 47')).flat()]],
+    'other knobs': [48000, { slider: 8, volume: 4 }, [...hr16Roms, ...hr16Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'idle': [48000, {}, [...hr16Roms, 'on 38', 'render 1500']],
+  },
   minimoog: {
     'new note at the instant of the key-up': [48000, { l_decay: 3, l_sustain: 0 }, ['on 48', 'render 1400', 'off 48', 'on 50', 'render 400', 'off 50', 'on 50', 'render 300']],
     'idle, falls asleep': [48000, {}, ['render 1500']],
@@ -259,7 +289,7 @@ for (const [machine, workloads] of Object.entries(machines)) {
         else if (op === 'bend') m._lemus_bend(a);
         else if (op === 'song') m._lemus_transport(a, b);
         else if (op === 'rom') {
-          const data = Buffer.from(line.split(' ')[2], 'hex'), bytes = new Uint8Array(Math.max(2048, data.length)), at = m._malloc(bytes.length);
+          const data = Buffer.from(line.split(' ')[2], 'hex'), bytes = new Uint8Array(a === 0 ? Math.max(2048, data.length) : data.length), at = m._malloc(bytes.length);
           bytes.set(data);
           m.HEAPU8.set(bytes, at);
           if (m._lemus_set_rom(a, at, bytes.length) !== 0) throw new Error('ROM refused');

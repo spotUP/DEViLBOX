@@ -18,10 +18,11 @@ export const drumulatorPackage: SynthPackage = {
   category: 'wasm',
   loadMode: 'eager',
   configKey: 'lemus',
-  create: (config) => new LemusDrumSynth(DRUMULATOR, config.lemus, { instrumentId: config.id, song: [80, 120] }),
-  // Measured 2026-12-30 (drumulator.wasm in node, 48 kHz): a full-scale recording in the bass drum's place peaks at -2.5 dBFS
-  // with it, as the other drum machines' kicks do (volumeNormalization.ts). The real ROMs were not here to measure.
-  volumeOffsetDb: 17.4,
+  create: (config) => new LemusDrumSynth(DRUMULATOR, config.lemus, { instrumentId: config.id, song: [110, 127] }),
+  // By upstream's figures with the real ROMs (0.1.4): at the default knobs the loudest sound peaks at -6.0 dBFS and a beat at
+  // -9.8. This puts the beat at +2, beside the other drum machines (volumeNormalization.ts). The unit's fifteen loudnesses are 2.3 dB apart:
+  // a song's plain notes play the thirteenth, accented ones the last.
+  volumeOffsetDb: 12,
   params: DRUMULATOR.params,
   knobSections: { ...LEMUS_KNOB_SECTIONS, Sequencer: NKSSection.SEQUENCER, 'Panel Keys': NKSSection.SEQUENCER },
   nks: { type: 'Drums', characters: ['Digital', 'Percussive'] },

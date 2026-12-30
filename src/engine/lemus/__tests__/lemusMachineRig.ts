@@ -7,7 +7,7 @@ import { lemusPresetValues, type LemusMachine } from '../lemusMachines';
 
 export const RATE = 48000, BLOCK = 128;
 /** Room for the largest memory a machine saves (public/lemus/Lemus.worklet.js) */
-const STATE_BYTES = 12288;
+const STATE_BYTES = 40960;
 const root = resolve(__dirname, '../../../..');
 export type Values = Readonly<Record<string, number>>;
 
@@ -41,9 +41,9 @@ interface Module {
 }
 
 /** A program of our own for the machine's CPU (lemus-wasm/tools/test-programs.json): it runs the ROM path without the unit's ROM */
-export function testProgram(id: 'sh101' | 'tb303' | 'tr909', size = 2048): Uint8Array {
+export function testProgram(id: 'sh101' | 'tb303' | 'tr909' | 'hr16' | 'ry30' | 'r100', size = 2048, at = 0): Uint8Array {
   const rom = new Uint8Array(size);
-  rom.set(Buffer.from((JSON.parse(readFileSync(resolve(root, 'lemus-wasm/tools/test-programs.json'), 'utf8')) as Record<string, string>)[id], 'hex'));
+  rom.set(Buffer.from((JSON.parse(readFileSync(resolve(root, 'lemus-wasm/tools/test-programs.json'), 'utf8')) as Record<string, string>)[id], 'hex'), at);
   return rom;
 }
 
@@ -51,8 +51,9 @@ export const RETRIGGER = 0, SLIDE = 1, HAMMER = 2;
 
 /** `side`: which channel `render` gives, 0 left */
 export function lemusRig(machine: LemusMachine, side: 0 | 1 = 0) {
-  const js = readFileSync(resolve(root, `public/lemus/${machine.id}.js`), 'utf8');
-  const wasmBinary = readFileSync(resolve(root, `public/lemus/${machine.id}.wasm`));
+  const name = 'module' in machine && machine.module ? machine.module : machine.id;
+  const js = readFileSync(resolve(root, `public/lemus/${name}.js`), 'utf8');
+  const wasmBinary = readFileSync(resolve(root, `public/lemus/${name}.wasm`));
   const factory = new Function(`${js}\nreturn createLemus;`)() as (o: object) => Promise<Module>;
   return async (values: Values = {}) => {
     const m = await factory({ wasmBinary });
