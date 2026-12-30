@@ -22,6 +22,7 @@ import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { passkeySupported } from '@lib/auth/passkey';
 import { useAuthStore } from '@stores/useAuthStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { MOBILE_MENU_VIEWS } from '@/constants/viewOptions';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
@@ -313,7 +314,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                   </button>
                 )}
                 {onShowPatterns && (
-                  <button onClick={() => handleMenuClick(onShowPatterns)} className={HALF_ROW}>
+                  // On a phone the library is a sheet; the desktop's switch showed nothing there.
+                  <button onClick={() => handleMenuClick(isPhone ? () => useMobilePanelStore.getState().openPanel('pattern-library') : onShowPatterns)} className={HALF_ROW}>
                     <Zap size={18} className="shrink-0 text-accent-primary" />
                     <span className="text-text-primary truncate">Patterns</span>
                   </button>
