@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { Menu, X, Check, ChevronDown, ChevronRight, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
+import { Menu, X, Check, Gauge, ChevronDown, ChevronRight, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
 import { useXyPadStore } from '@stores/useXyPadStore';
 import { shareCurrentSong } from '@lib/share/shareService';
 import { useHistoryStore } from '@stores/useHistoryStore';
@@ -173,6 +173,9 @@ const SharedRows: React.FC<{ items: MenuItemType[]; onPick: (item: MenuItem) => 
   return <>{out}</>;
 };
 
+/** The panels the status line registers when it is not drawn: the knob bank and the loudness meter. */
+const STATUS_LINE_PANELS = ['knob-bank', 'loudness'];
+
 export const MobileMenu: React.FC<MobileMenuProps> = ({
   onShowSettings,
   onShowExport,
@@ -224,6 +227,9 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
 
   const activeView = useUIStore((s) => s.activeView);
   const { isPhone } = useResponsiveSafe();
+  // The status line is away in the phone's own views (StatusBar, PHONE_VIEWS_WITHOUT_LINE). Its two buttons are
+  // in the Panels box of the tracker's bar; the Launcher has no such box, so the menu has them in every view.
+  const statusLinePanels = useMobilePanelStore((s) => s.panels).filter((panel) => STATUS_LINE_PANELS.includes(panel.id) && panel.onPress);
   const canUndo = useHistoryStore((s) => s.canUndo());
   const canRedo = useHistoryStore((s) => s.canRedo());
   // The rest of the shared Menu: up to its first divider the file, share and play entries, then everything else.
@@ -326,6 +332,12 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                     <span className="text-text-primary truncate">Effect pad</span>
                   </button>
                 )}
+                {statusLinePanels.map((panel) => (
+                  <button key={panel.id} data-menu-status-panel={panel.id} onClick={() => handleMenuClick(() => panel.onPress?.())} className={HALF_ROW}>
+                    <Gauge size={18} className="shrink-0 text-accent-primary" />
+                    <span className="text-text-primary truncate">{panel.title}</span>
+                  </button>
+                ))}
                 {onShowDrumpads && (
                   // A phone has the Pads view built for it; the dialog is the desktop's and does not fit a phone.
                   <button onClick={() => handleMenuClick(isPhone ? () => useUIStore.getState().setActiveView('drumpad') : onShowDrumpads)} className={HALF_ROW}>
