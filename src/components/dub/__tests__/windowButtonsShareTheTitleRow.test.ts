@@ -12,7 +12,7 @@ const DECK = readFileSync(join(process.cwd(), 'src/components/dub/DubDeckStrip.t
 
 describe('the dub deck window buttons share the row of the title', () => {
   it('draws no bar at all while the deck is closed: its button is beside Mixer (2026-12-27)', () => {
-    expect(DECK).toMatch(/deckHidden\s*\? 'hidden'\s*\n\s*: 'flex flex-col/);
+    expect(DECK).toMatch(/deckHidden\s*\? 'hidden'\s*\n\s*: '(?:phone-touch )?flex flex-col/);
     // Claimed, not just absent: an unclaimed panel at home gets a 27px button row from the dock (panelWindowButtons).
     expect(DECK).toContain('{deckHidden ? <ClaimPanelButtons /> : (<>');
   });

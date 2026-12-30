@@ -46,12 +46,14 @@ export function useDialogKeyboard({
       lastFocusedElementRef.current = document.activeElement as HTMLElement;
 
       // Focus the first focusable element in the dialog after a brief delay
-      setTimeout(() => {
+      const focusFirst = setTimeout(() => {
         const firstFocusable = document.querySelector<HTMLElement>(
           'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         firstFocusable?.focus();
       }, 100);
+      // Closed before then: the dialog takes no focus any more
+      return () => clearTimeout(focusFirst);
     } else {
       // Restore focus when dialog closes
       if (lastFocusedElementRef.current) {

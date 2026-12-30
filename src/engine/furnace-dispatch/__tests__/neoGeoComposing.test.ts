@@ -24,8 +24,9 @@ describe('Neo Geo composing guidance', () => {
     expect(read('server/src/ai/freeToolset.ts')).toContain('NEO_GEO_COMPOSING_DOC');
   });
   it('the replayer still applies Cxx as the only chip effect (re-measure if this fails)', () => {
-    const src = read('src/engine/TrackerReplayer.ts');
-    expect(src).toMatch(/effTyp === 0xC|effectType === 0xC|0xC/);
+    const src = read('src/engine/replayer/SynthEffectProcessor.ts');
+    expect(src).toContain('const FX_SET_VOLUME = 0xC;');
+    expect(src).toMatch(/case FX_SET_VOLUME:[^}]*this\.sendVolume\(/);
     expect(read('src/engine/ToneEngine.ts')).toContain('applyFurnaceEffect');
   });
 });

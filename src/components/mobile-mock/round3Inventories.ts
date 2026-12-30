@@ -300,7 +300,7 @@ export const HELP_CONTROLS: readonly ViewControl[] = [
   help('tutorial-previous', 'Previous', 'button', 'tutorial', 'h.prevTutorialStep'),
   help('tutorial-step', 'Tap a step number to go to that step', 'gesture', 'tutorial', 'h.setTutorialStep(idx)'),
   help('tutorial-next', 'Next', 'button', 'tutorial', 'h.nextTutorialStep'),
-  help('close', 'Close', 'button', 'pinned', 'CLOSE'),
+  help('close', 'Close', 'button', 'pinned', 'Close (Esc)'),
   help('close-corner', 'Close', 'button', 'pinned', 'title="Close (Esc)"', { notApplicable: 'The same action as Close at the bottom; drawn once' }),
 ];
 
