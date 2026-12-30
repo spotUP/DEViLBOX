@@ -8,6 +8,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
+import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -317,9 +318,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         const updateCanvasCSS = () => {
           const container = containerRef.current;
           if (!container || !canvas) return;
-          const cw = container.clientWidth;
-          const ch = container.clientHeight;
-          const s = Math.min(cw / w, ch / h);
+          const s = hardwareCanvasScale(container, w, h);
           canvas.style.width = `${Math.floor(w * s)}px`;
           canvas.style.height = `${Math.floor(h * s)}px`;
         };
