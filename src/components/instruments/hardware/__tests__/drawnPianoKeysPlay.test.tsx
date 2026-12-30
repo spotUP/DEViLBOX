@@ -39,6 +39,7 @@ const NO_PIANO: SynthType[] = [
   'MAMETR707', 'TR808', 'TR909', 'Synare', 'MAMETMS5220', 'MAMECMI', 'TB303', 'RaffoSynth', 'MAMERSA', 'MAMEVFX', 'MAMEDOC',
   'MAMEFZPCM', 'MAMEPS1SPU', 'MAMEZSG2', 'MAMEKS0164', 'MAMESWP00', 'MAMESWP20', 'MAMERolandGP',
   'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VL1', 'V2', 'TunefishSynth', 'WaveSabreSynth', 'OidosSynth',
+  'Matrix1000', 'OberheimDMX', 'RetroDX7',
 ];
 
 it('every hardware panel is listed by what it draws, once', () => {

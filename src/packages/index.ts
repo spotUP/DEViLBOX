@@ -13,6 +13,7 @@ import { minimoogPackage } from './lemus-minimoog';
 import { proOnePackage } from './lemus-proone';
 import { matrix1000Package } from './matrix1000';
 import { oberheimDmxPackage } from './oberheim-dmx';
+import { retroDx7Package } from './retrodx7';
 import { tinySynthPackage } from './tiny-synth';
 
-export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage, matrix1000Package, oberheimDmxPackage, tinySynthPackage, faustFlutePackage];
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage, matrix1000Package, retroDx7Package, oberheimDmxPackage, tinySynthPackage, faustFlutePackage];
