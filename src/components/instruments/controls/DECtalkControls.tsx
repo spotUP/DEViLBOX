@@ -80,8 +80,8 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
         {/* Text input + Speak */}
         <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
-              DECtalk Text-to-Speech
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
+              Text to speech
             </span>
           </div>
           <div className="flex gap-2">
@@ -93,10 +93,11 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
               placeholder="Type text and press Speak..."
               className="flex-1 px-3 py-2 rounded bg-dark-bg/30 border border-dark-borderLight/10 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-dark-borderLight/30 font-mono"
             />
-            <Button variant="compact"
+            {/* The primary button: its text was the inverse colour on the dark compact button, dark on dark. */}
+            <Button variant="primary" data-dectalk-speak=""
               onClick={handleSpeak}
               disabled={!config.text?.trim()}
-              className="px-4 py-2 rounded text-xs uppercase tracking-wider transition-all text-text-inverse hover:brightness-110"
+              className="shrink-0"
             >
               Speak
             </Button>
@@ -121,7 +122,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
         {/* Voice selector */}
         <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Voice
             </span>
           </div>
@@ -131,10 +132,10 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
                 key={name}
                 onClick={() => pushConfig({ ...configRef.current, voice: index })}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
-                  config.voice === index
-                    ? 'bg-accent-primary text-text-inverse shadow-md'
-                    : 'bg-dark-bg/50 text-text-secondary hover:text-text-primary hover:bg-dark-bg'
-                }`}
+ config.voice === index
+ ? 'bg-accent-primary text-text-inverse shadow-md'
+ : 'bg-dark-bg/50 text-text-secondary hover:text-text-primary hover:bg-dark-bg'
+ }`}
               >
                 {name}
               </Button>
@@ -145,23 +146,23 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
         {/* Rate + Pitch */}
         <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Parameters
             </span>
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <span className="text-[10px] text-text-muted uppercase w-12">Rate</span>
+              <span className="text-[10px] text-text-muted w-12">Rate</span>
               <Knob modulationLane="dectalk.rate" value={config.rate ?? 200} min={75} max={600} step={5} onChange={(v) => pushConfig({ ...configRef.current, rate: Math.round(v) })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{config.rate ?? 200}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[10px] text-text-muted uppercase w-12">Pitch</span>
+              <span className="text-[10px] text-text-muted w-12">Pitch</span>
               <Knob modulationLane="dectalk.pitch" value={config.pitch ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, pitch: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.pitch ?? 0.5).toFixed(2)}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[10px] text-text-muted uppercase w-12">Volume</span>
+              <span className="text-[10px] text-text-muted w-12">Volume</span>
               <Knob modulationLane="dectalk.volume" value={config.volume ?? 0.8} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, volume: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.volume ?? 0.8).toFixed(2)}</span>
             </div>
@@ -171,7 +172,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
         {/* Quick phrases */}
         <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
+            <span className="text-xs font-medium " style={{ color: accentColor }}>
               Quick Phrases
             </span>
           </div>

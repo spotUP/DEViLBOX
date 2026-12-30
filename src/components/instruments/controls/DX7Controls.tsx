@@ -99,7 +99,7 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
       <div className={PANEL}>
         <SectionLabel label="Current Voice" color="var(--color-accent)" />
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="text-accent-primary text-lg font-bold font-mono tracking-wide min-w-[10ch]">{voiceName || '...'}</div>
+          <div className="text-accent-primary text-lg font-medium font-mono min-w-[10ch]">{voiceName || '...'}</div>
           {onRename && <Dx7VoiceNameField name={voiceName} onCommit={onRename} />}
           {loading && <span className="text-text-muted animate-pulse text-[10px]">Loading...</span>}
         </div>

@@ -26,10 +26,10 @@ describe('bridge synth panels', () => {
     synth.getParameter.mockImplementation((id: number) => (id === 9 ? 2 : 0));
     const onChange = vi.fn();
     const { findByText, getByText } = render(<TonewheelOrganControls instrument={instrument('TonewheelOrgan', { percussion: 2, volume: 0.4 })} onChange={onChange} />);
-    expect((await findByText('3RD')).closest('button')!.getAttribute('aria-pressed'), 'the panel shows the stored percussion').toBe('true');
-    fireEvent.click(getByText('2ND'));
+    expect((await findByText('3rd')).closest('button')!.getAttribute('aria-pressed'), 'the panel shows the stored percussion').toBe('true');
+    fireEvent.click(getByText('2nd'));
     expect(onChange).toHaveBeenLastCalledWith({ parameters: { percussion: 1, volume: 0.4 } });
-    fireEvent.click(getByText('SOFT'));
+    fireEvent.click(getByText('Soft'));
     expect(onChange).toHaveBeenLastCalledWith({ parameters: { percussion: 1, percussionSoft: 1, volume: 0.4 } });
   });
 

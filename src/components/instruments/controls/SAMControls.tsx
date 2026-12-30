@@ -68,16 +68,16 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-y-1 mb-2">
           <div className="flex items-center gap-2">
             <MessageSquare size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight whitespace-nowrap">SAM TEXT</h3>
+            <h3 className="font-medium text-accent-warning whitespace-nowrap">Text</h3>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <label className="flex items-center gap-1.5 cursor-pointer">
               <Toggle label="Phonetic" value={config.phonetic} onChange={(v) => onChange({ phonetic: v })} size="sm" hideLabel />
-              <span className="text-[10px] text-text-muted uppercase font-bold">Phonetic</span>
+              <span className="text-[10px] text-text-muted font-medium">Phonetic</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer">
               <Toggle label="Sing" value={config.singmode} onChange={(v) => onChange({ singmode: v })} size="sm" hideLabel />
-              <span className="text-[10px] text-text-muted uppercase font-bold" title="Adjusts pitch based on MIDI notes">Sing</span>
+              <span className="text-[10px] text-text-muted font-medium" title="Adjusts pitch based on MIDI notes">Sing</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer">
               <Toggle label="One Syllable a Note" value={config.syllableMode ?? false} onChange={(v) => onChange({ syllableMode: v })} size="sm" hideLabel />
@@ -100,7 +100,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
             title="Convert plain text to SAM phonemes"
           >
             <Wand2 size={16} className="mb-1" />
-            <span className="text-[8px] font-black uppercase tracking-tighter">Convert</span>
+            <span className="text-[9px] font-medium ">Convert</span>
           </Button>
         </div>
       </div>
@@ -122,7 +122,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg} flex flex-col items-center break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2 w-full">
             <Activity size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">VOCAL CHARACTER</h3>
+            <h3 className="font-medium text-accent-warning ">Vocal character</h3>
           </div>
           
           <div
@@ -177,18 +177,18 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
             />
             
             {/* Labels */}
-            <div className="absolute bottom-1 left-2 text-[8px] text-text-muted uppercase font-bold">Mouth (X)</div>
-            <div className="absolute top-2 left-1 text-[8px] text-text-muted uppercase font-bold origin-left rotate-90">Throat (Y)</div>
+            <div className="absolute bottom-1 left-2 text-[9px] text-text-muted font-medium">Mouth (X)</div>
+            <div className="absolute top-2 left-1 text-[9px] text-text-muted font-medium origin-left rotate-90">Throat (Y)</div>
           </div>
           
           <div className="flex flex-wrap gap-4 mt-4">
             <div className="text-center">
-              <div className="text-[10px] text-text-muted uppercase font-bold">Mouth</div>
-              <div className="text-xs text-accent-warning font-mono font-bold">{config.mouth}</div>
+              <div className="text-[10px] text-text-muted font-medium">Mouth</div>
+              <div className="text-xs text-accent-warning font-mono font-medium">{config.mouth}</div>
             </div>
             <div className="text-center">
-              <div className="text-[10px] text-text-muted uppercase font-bold">Throat</div>
-              <div className="text-xs text-accent-warning font-mono font-bold">{config.throat}</div>
+              <div className="text-[10px] text-text-muted font-medium">Throat</div>
+              <div className="text-xs text-accent-warning font-mono font-medium">{config.throat}</div>
             </div>
           </div>
         </div>
@@ -197,7 +197,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
             <Zap size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">PERFORMANCE</h3>
+            <h3 className="font-medium text-accent-warning ">Performance</h3>
           </div>
           <div className="grid grid-cols-4 gap-3 items-center justify-center h-40">
             <Knob
@@ -230,7 +230,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         >
           <div className="flex items-center gap-2">
             <Book size={14} className="text-accent-warning" />
-            <span className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Phoneme Reference</span>
+            <span className="text-[10px] font-medium text-text-secondary ">Phoneme Reference</span>
           </div>
           {showPhonemes ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </Button>
@@ -239,8 +239,8 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
           <div className="p-4 grid gap-2 border-t border-dark-border bg-dark-bg/20" style={panelCols(4, 6, 0.5)}>
             {PHONEMES.map(p => (
               <div key={p.code} className="flex flex-col p-1.5 rounded bg-dark-bgSecondary/50 border">
-                <span className="text-[10px] font-bold text-accent-warning font-mono">{p.code}</span>
-                <span className="text-[8px] text-text-muted uppercase">{p.example}</span>
+                <span className="text-[10px] font-medium text-accent-warning font-mono">{p.code}</span>
+                <span className="text-[9px] text-text-muted ">{p.example}</span>
               </div>
             ))}
           </div>
@@ -250,7 +250,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
       <div className="bg-accent-warning/5 border border-accent-warning/10 rounded-lg p-3">
         <div className="flex items-start gap-2">
           <Zap size={14} className="text-accent-warning mt-0.5" />
-          <p className="text-[10px] text-accent-warning/70 leading-relaxed uppercase">
+          <p className="text-[10px] text-accent-warning/70 leading-relaxed ">
             SAM renders a new buffer on every change. Sing mode allows melodic playback via keyboard.
           </p>
         </div>
