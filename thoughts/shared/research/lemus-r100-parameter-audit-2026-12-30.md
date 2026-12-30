@@ -62,7 +62,7 @@ Synth type `LemusR100`, a package in `src/packages/lemus-r100/`. The panel is up
 | 52 | Drums | notes | velocity 1 to 127 | none | none: the tracker, pads and MIDI play them | the 8 pads | notes 35 to 59 by the factory's note table (`kNoteOf` in `r100.cpp`), the rest as they are |
 | 53 | Lamps: 16 on the front | lamps | on / off | `onLamps` | header row | lamps | - |
 | 54 | Display, 2 lines of 16 | dots | on / off | `onLevels` | none: it needs the unit's sequencer, whose keys are on the panel | display | - |
-| 55 | ROMs: two of the program (revision C or B), the sounds, the display's characters; extras: the electronic kit, the jazz/fusion kit, the factory memory (SysEx) | files | see machine.ts | browser store `lemus-r100` | the note and its button | the note above the panel | - |
+| 55 | ROMs: two of the program (revision C or B), the sounds, the display's characters; extras: the electronic kit, the jazz/fusion kit, the factory memory (SysEx) | files | see machine.ts | browser store `lemus-r100` | the note and its button; extras: Load kits beside Kit | the note above the panel | - |
 
 ## Not applicable (with the reason)
 
