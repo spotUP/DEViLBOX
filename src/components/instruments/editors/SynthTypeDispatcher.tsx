@@ -2407,8 +2407,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <V2Header {...headerProps} />
-        <div className="flex justify-end px-3 pt-2">
+        <V2Header {...headerProps} phoneOptionsControls={<HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />} />
+        {/* On a phone the switch is in Options (index.css, data-hardware-ui-row) */}
+        <div data-hardware-ui-row="" className="flex justify-end px-3 pt-2">
           <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
         </div>
         {uiMode === 'hardware' ? (
@@ -2693,8 +2694,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
     return (
       <div className="synth-editor-container bg-dark-bg">
-        <SynareHeader {...headerProps} />
-        <div className="flex justify-end px-2 pt-2">
+        <SynareHeader {...headerProps} phoneOptionsControls={<HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />} />
+        {/* On a phone the switch is in Options (index.css, data-hardware-ui-row) */}
+        <div data-hardware-ui-row="" className="flex justify-end px-2 pt-2">
           <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
         </div>
         {uiMode === 'hardware' ? (
@@ -3012,11 +3014,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
-          customHeaderControls={
-            hasHardware ? (
-              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
-            ) : undefined
-          }
+          // The Hardware UI switch is in this header; handed over a second time it stood twice in a phone's Options
           customHeader={
             <div className={`synth-editor-header px-4 py-3 ${dexedHeaderBg}`}>
               <div className="flex items-center justify-between">

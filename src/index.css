@@ -3072,6 +3072,16 @@ button[class*="rounded"] {
 [data-phone-own-header][hidden] {
   display: none;
 }
+/* Name only once on a phone, for the editors that draw a header of their own without the shared one (Synare's
+   knob view, the Jeskola machines): the instrument row above names the synth already. A header that holds a
+   control stays. */
+[data-phone-sections-root] .synth-editor-header:not(:has(button, select, input, [role='switch'], [role='combobox'])) {
+  display: none !important;
+}
+/* A Hardware UI switch in a row of its own under the header (Synare, V2): on a phone it is in Options. */
+[data-phone-sections-root] [data-hardware-ui-row] {
+  display: none !important;
+}
 [data-phone-section],
 .instrument-touch .synth-controls-flow > *,
 .instrument-touch .synth-editor-content > *,
