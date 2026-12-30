@@ -3073,6 +3073,11 @@ button[class*="rounded"] {
 .instrument-touch .grid > button:not(:is([data-faceplate-frame], .db303-editor) *) {
   min-width: min(44px, 100%);
 }
+/* A phone shows the cards of an editor one under the other at full width. Eight editors lay their cards in a
+   four-column grid for the narrow desktop panel; on a phone that made the text field of SAM a 90 px column. */
+.instrument-touch:not(.instrument-touch-columns) .synth-controls-flow.grid {
+  grid-template-columns: minmax(0, 1fr);
+}
 .instrument-touch-columns :is(.synth-controls-flow:not(.synth-controls-flow--wide), .synth-editor-content:not(.synth-editor-content--no-columns)) {
   display: block !important;
   columns: 2;
@@ -3175,6 +3180,12 @@ html[data-bottom-bar] .dialog-screen {
   bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
 }
 
+/* A full-height panel that is no dialog (the AI Assistant) ends above the bar too: its message field and "Send" lay
+ * under it. */
+html[data-bottom-bar] .above-bottom-bar {
+  bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
+}
+
 /* Held sideways there is no bar, but a notch at one side. */
 html[data-phone]:not([data-bottom-bar]) .dialog-screen {
   padding: 4px max(8px, env(safe-area-inset-right, 0px)) 4px max(8px, env(safe-area-inset-left, 0px));
@@ -3191,6 +3202,14 @@ html[data-phone] .dialog-screen > * {
 :where(html[data-phone] .dialog-screen)
   :where(button, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, [role='tab'], [role='combobox']):where(:not(.toggle-switch, :is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
   min-height: 44px;
+}
+
+/* A dialog taller than the phone keeps its header and footer in sight: what stands between them shrinks and scrolls.
+ * Held sideways (390 px high) the "Skip" of the ROM dialog lay under the edge, with no way to scroll to it.
+ * `:where`: a body with an overflow class of its own keeps that one. */
+:where(html[data-phone] [data-ui='modal']) > :where(:not([data-ui='modal-header'], [data-ui='modal-footer'])) {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 :where(html[data-phone] .dialog-screen)

@@ -68,7 +68,9 @@ const Tabs: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             onChange={(id) => setActive(Number(id))}
             ariaLabel="Section"
             tabHeight={TOUCH_TARGET_PX}
-            className="flex-nowrap w-max min-w-full"
+            /* Each tab as wide as its name: the 44 px minimum width of the touch rule replaces the automatic one,
+               so tabs of equal share shrank under their names and "Wobble and envelope" ran over its neighbour. */
+            className="flex-nowrap w-max min-w-full [&>[role=tab]]:flex-auto [&>[role=tab]]:shrink-0"
           />
         </div>
       )}

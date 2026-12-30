@@ -64,12 +64,13 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
       <div className="synth-controls-flow grid grid-cols-4 gap-2 p-2 h-full overflow-y-auto scrollbar-modern">
       {/* Speech Text Section */}
       <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-        <div className="flex items-center justify-between mb-2">
+        {/* Wraps: at 390 px the three switches did not fit beside the title and the last one was cut off. */}
+        <div className="flex flex-wrap items-center justify-between gap-y-1 mb-2">
           <div className="flex items-center gap-2">
             <MessageSquare size={16} className="text-accent-warning" />
-            <h3 className="font-bold text-accent-warning uppercase tracking-tight">SAM TEXT</h3>
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight whitespace-nowrap">SAM TEXT</h3>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <label className="flex items-center gap-1.5 cursor-pointer">
               <Toggle label="Phonetic" value={config.phonetic} onChange={(v) => onChange({ phonetic: v })} size="sm" hideLabel />
               <span className="text-[10px] text-text-muted uppercase font-bold">Phonetic</span>

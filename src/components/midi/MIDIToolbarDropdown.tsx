@@ -109,7 +109,8 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
     <div
       ref={dropdownRef}
       className={inline
-        ? "w-full"
+        /* In the phone menu: every button and device select at finger size (they were 20 to 38 px high). */
+        ? "w-full [&_button]:min-h-[44px]"
         : "fixed w-80 max-h-[85vh] bg-dark-bgTertiary border border-dark-border rounded-lg shadow-xl z-[99990] overflow-y-auto overflow-x-hidden"
       }
       style={!inline && dropdownPos ? { top: dropdownPos.top, right: dropdownPos.right } : undefined}

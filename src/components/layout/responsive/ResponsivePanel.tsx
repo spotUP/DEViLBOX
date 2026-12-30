@@ -25,13 +25,14 @@
  * placement in useDockLayoutStore it sits at home, where it always was.
  */
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { isTouchTablet } from '@hooks/useBreakpoint';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { BottomSheet } from '@components/ui/BottomSheet';
 import { DockedPanel } from '@components/layout/dock/DockHost';
-import { useDockHost } from '@components/layout/dock/dockHostContext';
+import { useDockHost, type DockHostApi } from '@components/layout/dock/dockHostContext';
 import { DOCK_PANELS, isDockPanelId } from '@/lib/layout/dockPanels';
 import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 
@@ -57,6 +58,12 @@ export interface ResponsivePanelProps {
   homeSlot?: string;
   children: React.ReactNode;
 }
+
+/** The panel inside its home slot. The host is a new object whenever a slot comes or goes, so this follows the slot. */
+const InHomeSlot: React.FC<{ host: DockHostApi; slot: string; children: React.ReactNode }> = ({ host, slot, children }) => {
+  const home = host.slotFor(slot);
+  return home ? createPortal(children, home) : null;
+};
 
 export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   id,
@@ -97,6 +104,10 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
     if (dockHidden) return null;
     return <DockedPanel id={id} host={dockHost} onClose={onClose} homeSlot={homeSlot}>{children}</DockedPanel>;
   }
+
+  // A phone does not dock, but a panel whose home is a dialog or popover body still belongs in that body. Drawn in
+  // place it stood under the view while its dialog was empty: the Automation Editor was a title and two buttons.
+  if (touch === 'keep' && homeSlot && dockHost) return <InHomeSlot host={dockHost} slot={homeSlot}>{children}</InHomeSlot>;
 
   if (touch === undefined || touch === 'keep') return <>{children}</>;
 

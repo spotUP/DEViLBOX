@@ -151,12 +151,14 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           </button>
         </div>
 
-        {/* Tab Navigation */}
+        {/* Tab Navigation. min-w-fit: on a phone the dialog rule gives a button whose only element is an icon a
+            minimum width of 44 px (index.css), and CSS cannot see the text beside the icon; without a minimum of
+            their own the five tabs shared one row and their names ran over each other. Now they wrap. */}
         <div className="bg-ft2-panel border-b border-ft2-border flex flex-wrap">
           <button
             onClick={() => h.setActiveTab('manual')}
             className={`
-              flex-1 px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'manual'
                 ? 'bg-ft2-cursor text-ft2-bg font-bold'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -169,7 +171,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           <button
             onClick={() => h.setActiveTab('shortcuts')}
             className={`
-              flex-1 px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'shortcuts'
                 ? 'bg-ft2-cursor text-ft2-bg font-bold'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -182,7 +184,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           <button
             onClick={() => h.setActiveTab('effects')}
             className={`
-              flex-1 px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'effects'
                 ? 'bg-ft2-cursor text-ft2-bg font-bold'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -195,7 +197,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           <button
             onClick={() => h.setActiveTab('chip-effects')}
             className={`
-              flex-1 px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'chip-effects'
                 ? 'bg-ft2-cursor text-ft2-bg font-bold'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -208,7 +210,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           <button
             onClick={() => h.setActiveTab('tutorial')}
             className={`
-              flex-1 px-4 py-3 font-mono text-base transition-colors
+              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors
               ${h.activeTab === 'tutorial'
                 ? 'bg-ft2-cursor text-ft2-bg font-bold'
                 : 'text-ft2-text hover:bg-ft2-bg'
