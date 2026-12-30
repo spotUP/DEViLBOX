@@ -224,3 +224,11 @@ lemus_ui(ry30 createLemusRy30UI
     "${CMAKE_SOURCE_DIR}/machines/ry30/Ry30Adapter.cpp"
     "${UPSTREAM}/machines/ry30/plugin/HardwareView.cpp" "${UPSTREAM}/machines/ry30/plugin/Fonts.cpp"
     ${RY30_PANEL} ${RY30_FONTS})
+
+lemus_embed(R100_PANEL R100Panel "${UPSTREAM}/machines/r100/docs/panel.json" "${UPSTREAM}/machines/r100/docs/board.json")
+lemus_embed(R100_FONTS R100Fonts ${PLEX})
+lemus_ui(r100 createLemusR100UI
+    "${CMAKE_SOURCE_DIR}/machines/r100/R100Adapter.cpp"
+    "${UPSTREAM}/machines/r100/plugin/HardwareView.cpp" "${UPSTREAM}/machines/r100/plugin/HardwareRear.cpp"
+    "${UPSTREAM}/machines/r100/plugin/HardwareService.cpp" "${UPSTREAM}/machines/r100/plugin/Fonts.cpp"
+    ${R100_PANEL} ${R100_FONTS})

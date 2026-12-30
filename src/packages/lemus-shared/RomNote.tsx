@@ -6,14 +6,14 @@ import type { LemusRoms } from './machine';
 
 export const RomNote: React.FC<{ roms?: LemusRoms; stored: readonly boolean[]; synthType: string; instrumentId?: number }> = ({ roms, stored, synthType, instrumentId }) => {
   if (!roms) return null;
-  const absent = roms.files.filter((_, i) => !stored[i]);
+  const absent = roms.files.filter((f, i) => !f.extra && !stored[i]);
   if (absent.length === 0) return null;
   return (
     /* As wide as the panel and no wider: on a phone the frame scales the view to its widest line (FaceplateTouchFrame). */
     <div className="w-0 min-w-full flex flex-wrap items-center gap-3 p-2 rounded border border-dark-border bg-dark-bgSecondary" data-lemus-rom="missing">
       <span className="flex-1 basis-40 min-w-0 text-[11px] text-text-secondary">
         {roms.missing}
-        {absent.length < roms.files.length && ` Still missing: ${absent.map((f) => f.what).join(', ')}.`}
+        {stored.some(Boolean) && ` Still missing: ${absent.map((f) => f.what).join(', ')}.`}
       </span>
       <Button size="sm" onClick={() => { if (instrumentId !== undefined) showRomDialogForInstrument(instrumentId, synthType); }}>
         {roms.files.length === 1 ? 'Load CPU ROM' : 'Load ROMs'}

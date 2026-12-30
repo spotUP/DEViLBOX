@@ -22,6 +22,7 @@ describe.each([
   ['lemus-ui/sp12', 'createLemusSp12UI', 'lemus'],
   ['lemus-ui/hr16', 'createLemusHr16UI', 'lemus'],
   ['lemus-ui/ry30', 'createLemusRy30UI', 'lemus'],
+  ['lemus-ui/r100', 'createLemusR100UI', 'lemus'],
   ['monique/MoniqueUI', 'createMoniqueUIModule', 'monique'],
   ['obxf/OBXfUI', 'createOBXfUIModule', 'obxf'],
   ['odin2/Odin2UI', 'createOdin2UIModule', 'odin2'],

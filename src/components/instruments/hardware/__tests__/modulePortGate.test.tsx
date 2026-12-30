@@ -16,6 +16,7 @@ import { DRUMULATOR } from '@/packages/lemus-drumulator/machine';
 import { SP12 } from '@/packages/lemus-sp12/machine';
 import { HR16, HR16B } from '@/packages/lemus-hr16/machine';
 import { RY30 } from '@/packages/lemus-ry30/machine';
+import { R100 } from '@/packages/lemus-r100/machine';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
 import { preloadPackagePanels } from './preloadPackagePanels';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -54,6 +55,7 @@ const OWN_GUI = {
   LemusHR16: { build: 'lemus-ui/hr16', factory: 'createLemusHr16UI', params: HR16.params },
   LemusHR16B: { build: 'lemus-ui/hr16', factory: 'createLemusHr16UI', params: HR16B.params },
   LemusRY30: { build: 'lemus-ui/ry30', factory: 'createLemusRy30UI', params: RY30.params },
+  LemusR100: { build: 'lemus-ui/r100', factory: 'createLemusR100UI', params: R100.params },
 } as const;
 const ownGui = (synthType: string) => (synthType in OWN_GUI ? OWN_GUI[synthType as keyof typeof OWN_GUI] : undefined);
 
