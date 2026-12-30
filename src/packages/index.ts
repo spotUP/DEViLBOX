@@ -11,8 +11,9 @@ import type { SynthPackage } from '@engine/registry/SynthDescriptor';
 import { faustFlutePackage } from './faust-flute';
 import { minimoogPackage } from './lemus-minimoog';
 import { proOnePackage } from './lemus-proone';
+import { tr808Package } from './lemus-tr808';
 import { matrix1000Package } from './matrix1000';
 import { oberheimDmxPackage } from './oberheim-dmx';
 import { tinySynthPackage } from './tiny-synth';
 
-export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage, matrix1000Package, oberheimDmxPackage, tinySynthPackage, faustFlutePackage];
+export const SYNTH_PACKAGES: readonly SynthPackage[] = [proOnePackage, minimoogPackage, tr808Package, matrix1000Package, oberheimDmxPackage, tinySynthPackage, faustFlutePackage];

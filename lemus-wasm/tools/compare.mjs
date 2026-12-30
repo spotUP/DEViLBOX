@@ -154,6 +154,13 @@ const machines = {
     'both filters at the top': [48000, { lpf_cutoff: 10, lpf_peak: 10, hpf_cutoff: 10, hpf_peak: 10 }, ['on 60', 'render 750']],
     'cables, signal processor': [48000, { in_esp: 20, esp_level: 8, in_trig: 17, in_sh: 7, in_sh_clock: 2, in_total_ext: 9, fm_mg: 3, in_vco_cv: 15 }, ['render 1125'], guitar(1)],
   },
+  tr808: {
+    'every voice': [48000, {}, [36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42].flatMap((n) => [`on ${n}`, 'render 190'])],
+    'every voice, 44.1 kHz': [44100, {}, [36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42].flatMap((n) => [`on ${n}`, 'render 172'])],
+    'all at once': [48000, {}, Array.from({ length: 8 }, () => [36, 38, 41, 45, 48, 37, 39, 56, 49, 46, 42].map((n) => `on ${n}`).concat('render 47')).flat()],
+    'other sounds, early board': [48000, { revision: 0, tm_noise: 7.27767754, lc: 1, mc: 1, hc: 1, cl: 1, ma: 1, bd_decay: 9, cy_decay: 9 }, [36, 38, 41, 45, 48, 37, 39, 49].flatMap((n) => [`on ${n}`, 'render 190'])],
+    'idle, falls asleep': [48000, {}, ['on 37', 'render 1500']],
+  },
   minimoog: {
     'new note at the instant of the key-up': [48000, { l_decay: 3, l_sustain: 0 }, ['on 48', 'render 1400', 'off 48', 'on 50', 'render 400', 'off 50', 'on 50', 'render 300']],
     'idle, falls asleep': [48000, {}, ['render 1500']],

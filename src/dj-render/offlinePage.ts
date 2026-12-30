@@ -6,6 +6,8 @@
  * Imported before any module that touches audio, timers or storage (main.ts).
  */
 
+import { rendersDone } from '@/engine/audio/pendingRenders';
+
 type Timer = { due: number; every: number | null; run: () => void };
 
 const nativeSetInterval = window.setInterval.bind(window);
@@ -143,6 +145,7 @@ export function installOfflinePage(seconds: number, sampleRate: number): Offline
         heardTo = now;
         runDueTimers();
         onStep(context.currentTime, ...heard);
+        await rendersDone(); // drum hits that a changed control asked for
         await macrotask(); // messages to the worklets leave before the audio moves on
         if (at + STEP_SECONDS < seconds) suspendAt(at + STEP_SECONDS).then(() => step(at + STEP_SECONDS)).catch(fail);
         if (at > 0) void resume();

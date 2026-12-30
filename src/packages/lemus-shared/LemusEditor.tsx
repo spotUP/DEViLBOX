@@ -12,9 +12,13 @@ import { ParamSection, ParamKnobCell, PARAM_LABEL } from '@components/instrument
 import { CurveCanvas, type ResolvedCurve } from '@components/instruments/curves/CurveCanvas';
 import type { CurveSeries } from '@/types/synthPanel';
 import type { PackageControlsProps, PackageParam } from '@engine/registry/SynthDescriptor';
-import { lemusValues, type LemusMachine } from './machine';
+import { Button } from '@components/ui/Button';
+import { useLemusPanelKeys } from '@components/instruments/hardware/lemus/useLemusPanelKeys';
+import { lemusValues, lemusWithValue, type LemusMachine } from './machine';
+import { RomNote } from './RomNote';
 import { DEVILBOX_SOURCE_URL, LEMUS_SOURCE_URL } from './source';
 import { useLemusLive } from './useLemusLive';
+import { useStoredRoms } from './useStoredRoms';
 
 export interface LemusSectionPlot {
   curve: ResolvedCurve;
@@ -48,11 +52,12 @@ export const LemusEditor: React.FC<LemusEditorProps> = ({ machine, synthType, la
   useEffect(() => { configRef.current = { ...config, params: lemusValues(machine, config.params) }; }, [config, machine]);
   // Keeps a recorded sequence: the live voice hands it over and the hook stores it in instrument.lemus.state.
   const lit = useLemusLive(machine, instrumentId);
+  const roms = useStoredRoms(machine.roms);
+  const hasCpu = roms[0] === true;
+  const keys = useLemusPanelKeys(instrumentId, hasCpu);
 
   const set = (index: number, value: number) => {
-    const params = [...configRef.current.params];
-    params[index] = value;
-    configRef.current = { ...configRef.current, params };
+    configRef.current = { ...configRef.current, params: lemusWithValue(machine, configRef.current.params, index, value) };
     onChange(configRef.current);
   };
 
@@ -63,25 +68,43 @@ export const LemusEditor: React.FC<LemusEditorProps> = ({ machine, synthType, la
 
   const control = (p: PackageParam, index: number) => {
     const value = values[index];
+    const waits = p.needsRom === true && !hasCpu && !keys.playsNote(p);
+    const label = waits ? `${p.name} (needs ROM)` : p.name;
+    const dim = waits ? 'opacity-50' : undefined;
+    if (p.button) {
+      const isDown = value > 0.5 || keys.isDown(p);
+      const press = (on: boolean) => { if (!keys.press(p, on) && (configRef.current.params[index] > 0.5) !== on) set(index, on ? 1 : 0); };
+      return (
+        <Button
+          key={p.key} size="sm" variant={isDown ? 'primary' : 'default'} disabled={waits} aria-pressed={isDown} aria-label={label} title={p.hint ?? label}
+          onPointerDown={(e) => { if (e.button === 0) press(true); }}
+          onPointerUp={(e) => { if (e.button === 0) press(false); }}
+          onPointerLeave={(e) => { if (e.buttons & 1) press(false); }}
+          onContextMenu={(e) => { e.preventDefault(); press(!isDown); }}
+        >
+          {p.name}
+        </Button>
+      );
+    }
     if (!p.choices) {
       const offset = dialOffset?.[p.key] ?? 0;
       return (
-        <ParamKnobCell key={p.key} label={p.name}>
+        <div key={p.key} className={dim} title={p.hint}><ParamKnobCell label={label}>
           <Knob
             value={value} min={p.min} max={p.max} defaultValue={p.def} size="sm" paramKey={`lemus.${p.key}`}
             bipolar={p.min < 0 || offset > 0}
             formatValue={(v) => (v - offset).toFixed(p.max - p.min > 2 ? 1 : 2)}
             onChange={(v) => set(index, v)}
           />
-        </ParamKnobCell>
+        </ParamKnobCell></div>
       );
     }
     if (isOnOff(p)) {
-      return <Toggle key={p.key} label={p.name} value={value > 0.5} onChange={(on) => set(index, on ? 1 : 0)} />;
+      return <div key={p.key} className={dim} title={p.hint}><Toggle label={label} value={value > 0.5} onChange={(on) => set(index, on ? 1 : 0)} /></div>;
     }
     return (
-      <label key={p.key} className="flex flex-col gap-1">
-        <span className={PARAM_LABEL}>{p.name}</span>
+      <label key={p.key} className={`flex flex-col gap-1 ${dim ?? ''}`} title={p.hint}>
+        <span className={PARAM_LABEL}>{label}</span>
         <CustomSelect
           value={String(value)}
           onChange={(v) => set(index, Number(v))}
@@ -112,6 +135,7 @@ export const LemusEditor: React.FC<LemusEditorProps> = ({ machine, synthType, la
           Not affiliated with {maker}.
         </span>
       </div>
+      <RomNote roms={machine.roms} stored={roms} synthType={synthType} instrumentId={instrumentId} />
 
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))' }}>
         {[...new Set(machine.params.map((p) => p.section))].map((section) => {

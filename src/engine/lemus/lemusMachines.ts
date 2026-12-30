@@ -7,23 +7,14 @@
 import type { SynthType } from '@typedefs/instrument/base';
 import type { PackageParam, SynthPackage } from '@engine/registry/SynthDescriptor';
 import { NKSSection } from '@/midi/performance/types';
-import { LEMUS_KNOB_SECTIONS, lemusPresetValues, lemusSounds, lemusValues, type LemusConfig, type LemusPreset, type LemusMachine as SharedMachine } from '@/packages/lemus-shared/machine';
+import { LEMUS_KNOB_SECTIONS, lemusPresetValues, lemusSounds, lemusValues, lemusWithValue, type LemusConfig, type LemusPreset, type LemusMachine as SharedMachine } from '@/packages/lemus-shared/machine';
 import { SH101 } from './sh101';
 import { TB303_MACHINE } from './tb303';
 
-export { lemusPresetValues, lemusValues };
+export { lemusPresetValues, lemusValues, lemusWithValue };
 export type { LemusConfig, LemusPreset };
 
-export interface LemusParam extends PackageParam {
-  /** Only the CPU of the machine reads it: without the ROM it does nothing */
-  needsRom?: true;
-  /** A panel button: on while it is held down */
-  button?: true;
-  /** The MIDI note a panel key plays while the ROM is not there; with it the CPU reads the key */
-  note?: number;
-  /** A plain sentence for the editor */
-  hint?: string;
-}
+export type LemusParam = PackageParam;
 
 /** A program the user has to bring; the machine plays without it */
 export interface LemusRom {
@@ -46,8 +37,6 @@ export interface LemusMachine extends SharedMachine {
   steps?: true;
   /** Accents notes from this velocity up */
   accentVelocity?: number;
-  /** Settings that turn others with them: parameter key -> per value */
-  alongWith?: Readonly<Record<string, ReadonlyArray<Readonly<Record<string, number>>>>>;
   /** Names of the lamp bits */
   lamps?: readonly string[];
   /** Lamps the CPU does not drive, lit without the ROM too */
@@ -172,15 +161,6 @@ export type LemusTable = Pick<SynthPackage, 'configKey' | 'params' | 'knobSectio
 const TABLES: Partial<Record<string, LemusTable>> = Object.fromEntries(LEMUS_TYPES.map((type) =>
   [type, { configKey: LEMUS_CONFIG_KEY, params: LEMUS_MACHINES[type].params, knobSections: KNOB_SECTIONS, ...lemusSounds(LEMUS_MACHINES[type]) }]));
 export const lemusTableOf = (synthType: string | undefined): LemusTable | undefined => TABLES[synthType ?? ''];
-
-/** `params` with one control set, and the controls that turn with it */
-export const lemusWithValue = (machine: LemusMachine, params: readonly number[], index: number, value: number): number[] => {
-  const next = [...params];
-  next[index] = value;
-  const along = machine.alongWith?.[machine.params[index].key]?.[value];
-  if (along) machine.params.forEach((p, i) => { if (p.key in along) next[i] = along[p.key]; });
-  return next;
-};
 
 /** The machines that are shown with their own panel through this table (LemusRomPanel.tsx) */
 export const LEMUS_PANEL_TYPES = (Object.keys(LEMUS_MACHINES) as LemusSynthType[]).filter((type) => (LEMUS_MACHINES[type] as LemusMachine).panel !== undefined);

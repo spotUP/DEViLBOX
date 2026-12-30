@@ -20,13 +20,14 @@ import { FACTORY_PRESETS, PRESET_CATEGORIES, getFirstPresetForSynthType } from '
 import { LEMUS_MACHINES } from '@engine/lemus/lemusMachines';
 import { MINIMOOG } from '@/packages/lemus-minimoog/machine';
 import { PRO_ONE } from '@/packages/lemus-proone/machine';
+import { TR808 } from '@/packages/lemus-tr808/machine';
 import { hasHardwareUI } from '../hardware/HardwareUIWrapper';
 import { setVibeView } from '../hardware/vibeView';
 import type { LemusMachine } from '@/packages/lemus-shared/machine';
 import { instrumentToSave } from '@/lib/song/snapshotSong';
 import { savedSongToApply } from '@/lib/song/savedSong';
 
-const MACHINES: Record<string, LemusMachine> = { LemusProOne: PRO_ONE, LemusMinimoog: MINIMOOG, ...LEMUS_MACHINES };
+const MACHINES: Record<string, LemusMachine> = { LemusProOne: PRO_ONE, LemusMinimoog: MINIMOOG, LemusTR808: TR808, ...LEMUS_MACHINES };
 const TYPES = Object.keys(MACHINES) as SynthType[];
 const needsRom = (machine: LemusMachine, i: number) => (machine.params[i] as { needsRom?: boolean }).needsRom === true;
 const now = () => useInstrumentStore.getState();

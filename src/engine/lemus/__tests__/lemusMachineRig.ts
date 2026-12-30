@@ -19,7 +19,9 @@ interface Module {
   _lemus_param_default(i: number): number;
   _lemus_param_continuous(i: number): number;
   _lemus_set_param(i: number, v: number): void;
-  _lemus_note_step(note: number, velocity: number, mode: number): void;
+  /** Only a machine that takes the tracker's 303 steps has it */
+  _lemus_note_step?(note: number, velocity: number, mode: number): void;
+  _lemus_note_on(note: number, velocity: number): void;
   _lemus_note_off(note: number): void;
   _lemus_all_notes_off(): void;
   _lemus_bend(semitones: number): void;
@@ -59,7 +61,7 @@ export function lemusRig(machine: LemusMachine) {
     set(values);
     return {
       m, set,
-      on: (note: number, mode = RETRIGGER, velocity = 90) => m._lemus_note_step(note, velocity, mode),
+      on: (note: number, mode = RETRIGGER, velocity = 90) => (m._lemus_note_step ? m._lemus_note_step(note, velocity, mode) : m._lemus_note_on(note, velocity)),
       off: (note: number) => m._lemus_note_off(note),
       rom: (data: Uint8Array) => { m.HEAPU8.set(data, bytes); return m._lemus_set_rom(0, bytes, data.length); },
       gate: () => (m._lemus_lamps() & 1) === 1,
@@ -93,8 +95,8 @@ export function cents(x: Float32Array, note: number): number {
 export async function checkTable(machine: LemusMachine): Promise<void> {
   const { m } = await lemusRig(machine)();
   const wasm = Array.from({ length: m._lemus_get_num_params() }, (_, i) =>
-    [m.UTF8ToString(m._lemus_param_name(i)), m._lemus_param_min(i), m._lemus_param_max(i), Math.fround(m._lemus_param_default(i)), m._lemus_param_continuous(i)]);
-  expect(wasm).toEqual(machine.params.map((p) => [p.name, p.min, p.max, Math.fround(p.def), p.continuous ? 1 : 0]));
+    [m.UTF8ToString(m._lemus_param_name(i)), Math.fround(m._lemus_param_min(i)), Math.fround(m._lemus_param_max(i)), Math.fround(m._lemus_param_default(i)), m._lemus_param_continuous(i)]);
+  expect(wasm).toEqual(machine.params.map((p) => [p.name, Math.fround(p.min), Math.fround(p.max), Math.fround(p.def), p.continuous ? 1 : 0]));
   for (const p of machine.params) if (p.choices) expect(p.choices.length, p.key).toBe(p.max - p.min + 1);
 }
 

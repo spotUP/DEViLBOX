@@ -116,3 +116,8 @@ function(lemus_netlist_machine id)
 endfunction()
 lemus_netlist_machine(ms20 ${MS20_CORE})
 lemus_netlist_machine(minimoog ${MINIMOOG_CORE})
+
+# The drum machines whose voices are circuits: too heavy to run in the audio thread, so the app renders their hits ahead
+# (src/hit_player.h; src/packages/lemus-shared/hits)
+file(GLOB TR808_CORE CONFIGURE_DEPENDS "${UP}/tr808/core/*.cpp")
+lemus_netlist_machine(tr808 ${TR808_CORE})

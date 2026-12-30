@@ -93,7 +93,7 @@ import { BlepManager } from './blep/BlepManager';
 import { preloadTR909Resources } from './tr909/TR909Synth';
 import { SynthRegistry } from './registry/SynthRegistry';
 import { addWorkletModule } from './audio/loadOnce';
-import { awaitSynthStarts, hasFailedToStart, isLateSynth, isStartingSynth, isSynthTypeMissing, joinWhenReady, synthTypeToken, SYNTH_START_LIMIT_MS, type SynthStart } from './tone/lateSynths';
+import { awaitSynthStarts, hasFailedToStart, isLateSynth, isStartingSynth, isSynthTypeMissing, joinWhenReady, synthTypeToken, synthStartLimitMs, type SynthStart } from './tone/lateSynths';
 import { VoiceAllocator } from './audio/VoiceAllocator';
 import { getSendBusManager } from './SendBusManager';
 import { MixerGroupBuses } from './MixerGroupBuses';
@@ -1265,7 +1265,7 @@ export class ToneEngine {
     const generation = ++this.preloadGeneration;
 
     // First, ensure lazy-loaded synths are registered
-    const deadline = Date.now() + SYNTH_START_LIMIT_MS;
+    const deadline = Date.now() + synthStartLimitMs();
     const allConfigs = configs;
     configs = await this.withLoadedSynthTypes(configs, deadline, usage);
     if (generation !== this.preloadGeneration) return; // Superseded
@@ -1449,7 +1449,7 @@ export class ToneEngine {
    */
   public async ensureWASMSynthsReady(configs: InstrumentConfig[], usage?: ReadonlyMap<number, ReadonlySet<number>>): Promise<void> {
     configs = configs.map(keyVoiceConfig);
-    const deadline = Date.now() + SYNTH_START_LIMIT_MS;
+    const deadline = Date.now() + synthStartLimitMs();
     this.dropFailedInstruments();
     // Any synth may have a ready promise, so no list of types here: a list missed MiniTone303, Braids, DX7 and more.
     // Samples are loaded by preloadInstruments.
@@ -3767,8 +3767,8 @@ export class ToneEngine {
           instrument.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           return;
         }
-        // The 808 has an ACCENT level knob: it gets the accent itself, not a velocity boost.
-        const ownAccent = config.synthType === 'TR808';
+        // A machine with an ACCENT level knob gets the accent itself, not a velocity boost.
+        const ownAccent = config.synthType === 'TR808' || (instrument as DevilboxSynth).ownAccent === true;
         // Standard synths - apply slide/accent for 303-style effects
         const targetFreq = cachedFrequency(note);
         const finalVelocity = this.applySlideAndAccent(
@@ -3776,7 +3776,8 @@ export class ToneEngine {
           accent && !ownAccent, slide, channelIndex, instrumentId
         );
         if (ownAccent) {
-          (instrument as any).triggerAttack(note, safeTime, finalVelocity, accent);
+          // A song's note has full velocity and says itself whether it is accented; a key has only its velocity
+          (instrument as any).triggerAttack(note, safeTime, finalVelocity, accent || (channelIndex !== undefined ? false : undefined));
           return;
         }
         // a channel means the note comes from the song, not from a key

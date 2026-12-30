@@ -15,6 +15,8 @@ export interface DevilboxSynth {
   dispose(): void;
   /** Trigger a note attack */
   triggerAttack?(note: string | number, time?: number, velocity?: number): void;
+  /** A machine with an accent of its own: `triggerAttack` gets the accent flag as a fourth argument, and the velocity is not raised for it. */
+  readonly ownAccent?: boolean;
   /** A note of the song, where the synth plays it otherwise than a key of the hand (Up Rough Ting: loop pads). Else `triggerAttack`. */
   /** `keyPitch`: the key a pattern row gives the note beside the note itself (Up Rough Ting effect K), a MIDI number. `channel`: the tracker channel, which its release names again. */
   songAttack?(note: string | number, time?: number, velocity?: number, keyPitch?: number, channel?: number): void;

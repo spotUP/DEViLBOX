@@ -9,6 +9,8 @@
     "@engine/audio/endWorklet",
     "@engine/audio/loadOnce",
     "@engine/audio/workletKeepalive",
+    "@engine/audio/pendingRenders",
+    "@engine/mame/MAMEROMLoader",
     "@stores/useTransportStore",
     "@engine/mame/MAMEROMStore",
     "@/stores/storeAccess"
@@ -34,6 +36,9 @@
     "@components/instruments/hardware/eurorack/usePanelDrag",
     "@components/instruments/hardware/keyboardPanelParts",
     "@components/instruments/hardware/realParts",
-    "@components/instruments/hardware/lemus/LemusHardwareUI"
+    "@components/instruments/hardware/lemus/LemusHardwareUI",
+    "@components/ui/Button",
+    "@components/instruments/hardware/lemus/useLemusPanelKeys",
+    "@stores/useRomDialogStore"
   ]
 }

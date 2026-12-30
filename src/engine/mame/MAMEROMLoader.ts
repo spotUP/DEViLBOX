@@ -842,7 +842,7 @@ export function usesCombinedRomUpload(synthType: string): boolean {
 }
 
 /** The files a config knows by SHA-1, from a .zip or a loose file, each at its offset. */
-async function romBySha1(config: ChipROMConfig, fileName: string, bytes: ArrayBuffer): Promise<Uint8Array> {
+export async function romBySha1(config: ChipROMConfig, fileName: string, bytes: ArrayBuffer): Promise<Uint8Array> {
   let given: Uint8Array[] = [new Uint8Array(bytes)];
   if (fileName.toLowerCase().endsWith('.zip')) {
     const JSZip = (await import('jszip')).default;
@@ -852,8 +852,18 @@ async function romBySha1(config: ChipROMConfig, fileName: string, bytes: ArrayBu
   const digests = await Promise.all(given.map(async (data) =>
     Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', data as BufferSource)), (b) => b.toString(16).padStart(2, '0')).join('')));
   const image = new Uint8Array(Math.max(...config.files.map((f) => f.offset + (f.size ?? 0))));
+  // Files that may come one at a time go beside those that are stored already
+  const optional = config.files.some((f) => !f.required);
+  if (optional) {
+    const stored = await loadROMFromIDB(config.chipName).catch(() => null);
+    if (stored?.length === image.length) image.set(stored);
+    if (!config.files.some((f) => digests.includes(f.sha1!))) {
+      throw new Error(`${fileName} has none of the ROMs this synth can use: ${config.files.map((f) => `${f.name}, ${f.size} bytes, SHA-1 ${f.sha1}`).join('; ')}`);
+    }
+  }
   for (const file of config.files) {
     const found = given[digests.indexOf(file.sha1!)];
+    if (!found && !file.required) continue;
     if (!found) throw new Error(`${fileName} is not the ROM that is needed: ${file.name}, ${file.size} bytes, SHA-1 ${file.sha1}`);
     image.set(found, file.offset);
   }
