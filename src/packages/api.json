@@ -13,7 +13,8 @@
     "@engine/mame/MAMEROMLoader",
     "@stores/useTransportStore",
     "@engine/mame/MAMEROMStore",
-    "@/stores/storeAccess"
+    "@/stores/storeAccess",
+    "@engine/dx7/dx7presets"
   ],
   "views": [
     "react",
@@ -37,6 +38,12 @@
     "@components/instruments/hardware/keyboardPanelParts",
     "@components/instruments/hardware/realParts",
     "@components/instruments/hardware/lemus/LemusHardwareUI",
+    "@engine/dx7/dx7sysex",
+    "@engine/dx7/dx7Library",
+    "@components/instruments/curves/dx7CurveModels",
+    "@components/instruments/shared/Dx7AlgorithmDiagram",
+    "@components/instruments/controls/Dx7LibraryBrowser",
+    "@components/instruments/controls/Dx7VoiceNameField",
     "@components/ui/Button",
     "@components/instruments/hardware/lemus/useLemusPanelKeys",
     "@stores/useRomDialogStore"

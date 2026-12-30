@@ -33,12 +33,13 @@ const FM1_KEYBEDS: SynthType[] = ['Chordism', 'Fm1Amb', 'Monk', 'Tulle', 'Bass30
 /** A drawn piano that makes no sound yet, each with the reason it is still open. Adding to this list needs the owner's word. */
 const DEAD_PIANOS: Partial<Record<SynthType, string>> = {};
 /** Views drawn by the plugin itself (WASM): pluginPianosPlay.test.tsx plays those that draw a keyboard. */
-const PLUGIN_VIEWS: SynthType[] = ['DX7', 'OBXf', 'Odin2', 'Helm', 'Surge', 'Monique', 'Amsynth', 'LemusMinimoog', 'LemusMs20', 'LemusProOne', 'LemusSH101', 'LemusTB303'];
+const PLUGIN_VIEWS: SynthType[] = ['DX7', 'OBXf', 'Odin2', 'Helm', 'Surge', 'Monique', 'Amsynth', 'LemusMinimoog', 'LemusMs20', 'LemusProOne', 'LemusSH101', 'LemusTB303', 'LemusTR808', 'LemusTR909'];
 /** Panels that draw no piano: drum machines, rack modules, pads, step keys, letter keys, screens. */
 const NO_PIANO: SynthType[] = [
   'MAMETR707', 'TR808', 'TR909', 'Synare', 'MAMETMS5220', 'MAMECMI', 'TB303', 'RaffoSynth', 'MAMERSA', 'MAMEVFX', 'MAMEDOC',
   'MAMEFZPCM', 'MAMEPS1SPU', 'MAMEZSG2', 'MAMEKS0164', 'MAMESWP00', 'MAMESWP20', 'MAMERolandGP',
   'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VL1', 'V2', 'TunefishSynth', 'WaveSabreSynth', 'OidosSynth',
+  'Matrix1000', 'OberheimDMX', 'RetroDX7',
 ];
 
 it('every hardware panel is listed by what it draws, once', () => {

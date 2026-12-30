@@ -172,6 +172,12 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **Used for:** Matrix-1000 emulation (compiled to WASM). The controller is upstream's own code; no firmware and no factory sound of the unit is included. Not affiliated with Oberheim.
 - **Contains:** in `halfband2x.h` a decimator after hiir by Laurent de Soras (WTFPL).
 
+### DX7 without ROM
+- **Author:** the retromulator project (discoDSP and contributors) for the controller; chiaccona for the sound chip models (VDX7)
+- **Source:** https://github.com/reales/retromulator, `source/dx7Lib` (commit 33dc671301be0eba6e564790c64da0fd032d9ed1, copied unchanged into `retrodx7-wasm/upstream/`, see `retrodx7-wasm/upstream/COMMIT`); the chip models come from https://github.com/chiaccona/VDX7
+- **License:** GPL-3.0 (`retrodx7-wasm/upstream/LICENSE.txt`)
+- **Used for:** DX7 emulation that needs no ROM file (compiled to WASM). The controller is upstream's own code, written from measurements of a unit; no firmware and no factory voice of the unit is included. The voices offered with it are the library in `public/data/sysex/dx7/` (credits in `public/data/sysex/ATTRIBUTION.md`) and the presets of `src/engine/dx7/dx7presets.ts`. Not affiliated with Yamaha.
+
 ### MAME (DMX drum machine)
 - **Authors:** m1macrophage (`oberheim/dmx.cpp`, `va_eg.cpp`), Dirk Best (`dac76.cpp`), K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo, Jonathan Gevaryahu (`flt_biquad.cpp`), Derrick Renaud, Couriersud (`flt_rc.cpp`), Juergen Buchmueller, Derrick Renaud, Curt Coder (`rescap.h`), Dirk Best, Vas Crabb (`dl1416.cpp`)
 - **Source:** https://github.com/mamedev/mame, `src/mame/oberheim/dmx.cpp` and the devices above (commit b0e3e305f499d9ca02b3cedfd8f7c02eba966089), rewritten in `dmx-wasm/src/voice_card.h` and `dmx-wasm/src/dmx_machine.h`

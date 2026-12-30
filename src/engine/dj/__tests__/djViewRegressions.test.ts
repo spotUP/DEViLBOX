@@ -627,14 +627,19 @@ describe('Scratch-buffer priming vs play() race fix', () => {
 // ── Fader range fix ─────────────────────────────────────────────────────────
 
 describe('Fader range — thumb height accounting', () => {
-  it('MixerChannelStrip getVolumeFromY accounts for THUMB_HEIGHT', () => {
+  it('MixerChannelStrip getVolumeFromY accounts for the height of the cap it draws', () => {
     const src = fs.readFileSync(
       path.resolve(__dirname, '../../../components/dj/MixerChannelStrip.tsx'), 'utf-8',
     );
     const fnMatch = src.match(/getVolumeFromY[\s\S]*?return 1 - Math/);
     expect(fnMatch).not.toBeNull();
     const fnBody = fnMatch![0];
-    expect(fnBody).toContain('THUMB_HEIGHT');
+    // The cap has two sizes (mouse and finger), so the drag must use the same
+    // height the cap is drawn with, both for the offset and for the travel.
+    expect(fnBody).toContain('- thumbHeight / 2');
+    expect(fnBody).toContain('rect.height - thumbHeight');
+    expect(src).toMatch(/const \{ height: thumbHeight, width: thumbWidth \} = touch \? TOUCH_THUMB : THUMB;/);
+    expect(src).toMatch(/height: thumbHeight,/);
   });
 });
 
