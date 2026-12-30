@@ -3073,6 +3073,11 @@ button[class*="rounded"] {
 .instrument-touch .grid > button:not(:is([data-faceplate-frame], .db303-editor) *) {
   min-width: min(44px, 100%);
 }
+/* A phone shows the cards of an editor one under the other at full width. Eight editors lay their cards in a
+   four-column grid for the narrow desktop panel; on a phone that made the text field of SAM a 90 px column. */
+.instrument-touch:not(.instrument-touch-columns) .synth-controls-flow.grid {
+  grid-template-columns: minmax(0, 1fr);
+}
 .instrument-touch-columns :is(.synth-controls-flow:not(.synth-controls-flow--wide), .synth-editor-content:not(.synth-editor-content--no-columns)) {
   display: block !important;
   columns: 2;
