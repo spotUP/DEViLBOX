@@ -30,6 +30,7 @@ import type { DeckId } from './DeckEngine';
 import { applyEffectParametersDiff, setEffectWet } from '../tone/EffectParameterEngine';
 import { changedEffectParameters, followTempo } from '../tone/liveEffectParameters';
 import { getActiveBpm, onActiveBpmChange } from '../dub/DubActions';
+import { songBeatBpm } from '../songClock';
 import { assembleMasterFxGraph, type MasterFxGraph } from '../tone/masterFxGraph';
 import { noteMixMoveLands } from './stopPlayerNow';
 import { createSafetyLimiter, type SafetyLimiter } from './djLimiter';
@@ -531,8 +532,8 @@ export class DJMixerEngine {
     this.chainGain = newChainGain;
     this.masterEffectsNodes = graph ? [...nodes, ...graph.owned] : nodes;
     this.masterEffectsConfigs = created;
-    // The factory has just synced them to the transport: sending the same tempo again would start a tape glide.
-    if (Math.abs(getActiveBpm() - Tone.getTransport().bpm.value) > 0.01) this.followHeardTempo();
+    // The factory has just synced them to the beats of the transport: sending the same tempo again would start a tape glide.
+    if (Math.abs(getActiveBpm() - songBeatBpm(Tone.getTransport().bpm.value)) > 0.01) this.followHeardTempo();
     // Settings changed while the effects loaded or waited for the beat.
     audioStore.getState().masterEffects.forEach((fx) => this.updateEffectParams(fx));
 

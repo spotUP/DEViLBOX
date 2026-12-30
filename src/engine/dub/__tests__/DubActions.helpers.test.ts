@@ -12,7 +12,9 @@
  * pinning.
  */
 import { describe, it, expect } from 'vitest';
-import { bpmSyncedEchoRate } from '../DubActions';
+import { bpmSyncedEchoRate, getActiveBpm, onActiveBpmChange } from '../DubActions';
+import { useTransportStore } from '@/stores/useTransportStore';
+import { TICKS_PER_QUARTER } from '@/lib/dub/musicalClock';
 
 describe('bpmSyncedEchoRate', () => {
   it("returns the fallback unchanged when division is 'off'", () => {
@@ -58,5 +60,19 @@ describe('bpmSyncedEchoRate', () => {
   it('falls back to 120 BPM when BPM is 0 or missing', () => {
     // bpm || 120 → 120 → 1/4 → 500
     expect(bpmSyncedEchoRate(0, '1/4', 0)).toBe(500);
+  });
+});
+
+describe('getActiveBpm without a playing deck', () => {
+  it('is the tempo of the beats of the song, and tells when their length changes', () => {
+    useTransportStore.setState({ bpm: 125, beatTicks: TICKS_PER_QUARTER });
+    expect(getActiveBpm()).toBe(125);
+    let told = 0;
+    const off = onActiveBpmChange(() => { told++; });
+    useTransportStore.setState({ beatTicks: 30 }); // 9 and 6 ticks a row in turn
+    expect(getActiveBpm()).toBe(100);
+    expect(told).toBe(1);
+    off();
+    useTransportStore.setState({ beatTicks: TICKS_PER_QUARTER });
   });
 });

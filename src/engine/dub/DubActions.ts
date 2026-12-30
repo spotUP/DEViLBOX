@@ -25,6 +25,7 @@ import { useDJStore } from '@/stores/useDJStore';
 import { onNextDownbeat, getPhaseInfo } from '../dj/DJPhase';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { DEFAULT_MUSICAL_CLOCK_SETTINGS } from '@/lib/dub/musicalClock';
+import { songBeatBpm } from '@/engine/songClock';
 
 /**
  * Pending-quantized-throw cancel functions. Registered here so
@@ -120,7 +121,8 @@ export function bpmSyncedEchoRate(
  * terrible. Priority:
  *   1. The loudest audible deck's analysis BPM (beatGrid.bpm)
  *   2. That deck's detectedBPM fallback
- *   3. The transport BPM (tracker view / no decks playing)
+ *   3. The tempo of the song's beats (tracker view / no decks playing): the transport BPM, but a song that alternates
+ *      its speed has shorter beats than that says (songBeatBpm), and the tracker's own synced effects follow the beats
  *   4. Default 120
  */
 /**
@@ -159,7 +161,7 @@ export function getActiveBpm(): number {
     }
   } catch { /* DJ store not available */ }
   try {
-    return useTransportStore.getState().bpm || 120;
+    return songBeatBpm(useTransportStore.getState().bpm || 120);
   } catch { return 120; }
 }
 
