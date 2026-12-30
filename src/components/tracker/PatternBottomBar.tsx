@@ -21,7 +21,7 @@ import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteV
 import { Button } from '../ui/Button';
 import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { clampZoomPercent, ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT } from '@/lib/tracker/patternZoom';
-import { SheetBody, SheetSection, SheetStepper, SheetSwitch, useUprightPhone } from './mobile/sheetParts';
+import { SheetBody, SheetSection, SheetStepper, SheetSwitch, usePhonePanelBody } from './mobile/sheetParts';
 
 /** `name`: the whole word, for the sheet of a phone held upright. */
 const COLUMN_TOGGLES: { key: keyof ColumnVisibility; label: string; name: string; title: string }[] = [
@@ -82,7 +82,7 @@ export const PatternBottomBar: React.FC = () => {
   const setTrackerZoom = useUIStore(s => s.setTrackerZoom);
   const fit = useSettingsStore(s => s.fitAllChannelsTracker);
   const setFit = useSettingsStore(s => s.setFitAllChannelsTracker);
-  const upright = useUprightPhone();
+  const upright = usePhonePanelBody();
 
   const toggleColumn = (key: keyof ColumnVisibility) => {
     const refusal = isMixColumn(key) ? mixColumnsRefusal(useFormatStore.getState().editorMode) : null;

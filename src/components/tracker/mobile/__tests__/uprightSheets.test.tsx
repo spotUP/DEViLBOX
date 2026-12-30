@@ -91,10 +91,18 @@ describe('the Options sheet', () => {
     allTargetsAreForAFinger(sheet('options')!);
   });
 
-  it('is the desktop bar when the phone is held sideways', () => {
+  // Owner 2026-12-30, choice B: held sideways the same large buttons stand in a panel at the right. It was the
+  // small desktop bar in a half sheet. (sidewaysSidePanels.test.tsx has the panel.)
+  it('is the same large-button body when the phone is held sideways, and the desktop bar off a phone', () => {
     Object.assign(screenSize, { width: 844, height: 390 });
-    const { container } = render(<PatternBottomBar />);
-    expect(container.querySelector('[data-pattern-footer]')).not.toBeNull();
+    const sideways = render(<PatternBottomBar />);
+    expect(sideways.container.querySelector('[data-pattern-footer]')).toBeNull();
+    allTargetsAreForAFinger(sheet('options')!);
+    sideways.unmount();
+
+    Object.assign(screenSize, { isPhone: false, width: 1440, height: 900 });
+    const desktop = render(<PatternBottomBar />);
+    expect(desktop.container.querySelector('[data-pattern-footer]')).not.toBeNull();
     expect(sheet('options')).toBeNull();
   });
 });

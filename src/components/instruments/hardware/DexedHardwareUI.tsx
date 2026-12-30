@@ -12,6 +12,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
+import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import type { DX7Synth } from '../../../engine/dx7/DX7Synth';
@@ -225,9 +226,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         const updateCanvasCSS = () => {
           const container = containerRef.current;
           if (!container) return;
-          const cw = container.clientWidth;
-          const ch = container.clientHeight;
-          const s = Math.min(cw / nativeW, ch / nativeH);
+          const s = hardwareCanvasScale(container, nativeW, nativeH);
           canvas.style.width = `${Math.floor(nativeW * s)}px`;
           canvas.style.height = `${Math.floor(nativeH * s)}px`;
         };

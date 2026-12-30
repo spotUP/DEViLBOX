@@ -534,7 +534,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
       {/* Editor Controls Toolbar (hidden in fullscreen) */}
       {!editorFullscreen && (
-      <ResponsivePanel id="editor-controls" title="Editor" phone="sheet" tablet="collapse" order={15}>
+      <ResponsivePanel id="editor-controls" title="Editor" phone="sheet" phoneSideways="side" tablet="collapse" order={15}>
         <EditorControlsBar
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -560,7 +560,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
         {/* Pattern Order Sidebar - Renoise-style (tracker view only, hidden in fullscreen) */}
         {!editorFullscreen && viewMode === 'tracker' && !sidePanels && (
-          <ResponsivePanel id="pattern-order" title="Order" phone="sheet" order={30}>
+          <ResponsivePanel id="pattern-order" title="Order" phone="sheet" phoneSideways="side" order={30}>
             <PatternOrderSidebar />
           </ResponsivePanel>
         )}
@@ -710,7 +710,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
           {/* Pattern Bottom Bar — edit step, octave, column toggles (tracker view only) */}
           {!editorFullscreen && viewMode === 'tracker' && (
-            <ResponsivePanel id="pattern-options" title="Options" phone="sheet" tablet="sheet" order={40}>
+            <ResponsivePanel id="pattern-options" title="Options" phone="sheet" phoneSideways="side" tablet="sheet" order={40}>
               <PatternBottomBar />
             </ResponsivePanel>
           )}
@@ -741,8 +741,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
         {/* DJ Pitch Slider - Flex item 3 (hidden in fullscreen) */}
         {!editorFullscreen && (
-          <ResponsivePanel id="pitch" title="Pitch" phone="sheet" tablet="sheet" order={60}>
-            {upright ? <PhonePitchSheet /> : (
+          <ResponsivePanel id="pitch" title="Pitch" phone="sheet" phoneSideways="side" tablet="sheet" order={60}>
+            {responsive.isPhone ? <PhonePitchSheet /> : (
             <div className="flex-shrink-0 self-stretch border-l border-ft2-border bg-ft2-header">
               <DJPitchSlider className="h-full" />
             </div>

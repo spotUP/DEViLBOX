@@ -20,7 +20,7 @@ import { downloadTrack, placeXT, readXT } from '@lib/export/TrackExport';
 import { pickFileBytes } from '@utils/pickFileBytes';
 import { notify } from '@stores/useNotificationStore';
 import { Button } from '@components/ui/Button';
-import { SheetAction, SheetBody, useUprightPhone } from '@components/tracker/mobile/sheetParts';
+import { SheetAction, SheetBody, usePhonePanelBody } from '@components/tracker/mobile/sheetParts';
 
 /** The list scrollTop that brings an item [itemTop, itemTop + itemHeight) into view with the least movement (block 'nearest'). */
 export function nearestScrollTop(scrollTop: number, viewHeight: number, itemTop: number, itemHeight: number): number {
@@ -222,7 +222,7 @@ export const PatternOrderSidebar: React.FC = () => {
   const multiSelected = effectiveSelection.size > 1;
 
   const caps = useSongCapabilities();
-  const upright = useUprightPhone();
+  const upright = usePhonePanelBody();
 
   // Pattern-scope ops act on the current pattern: select the clicked position first.
   const runOnPosition = (posIdx: number, run: () => void) => {

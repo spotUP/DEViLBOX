@@ -8,6 +8,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
+import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { saveAs } from 'file-saver';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -182,9 +183,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         const updateCanvasCSS = () => {
           const container = containerRef.current;
           if (!container || !canvas) return;
-          const cw = container.clientWidth;
-          const ch = container.clientHeight;
-          const s = Math.min(cw / w, ch / h);
+          const s = hardwareCanvasScale(container, w, h);
           canvas.style.width = `${Math.floor(w * s)}px`;
           canvas.style.height = `${Math.floor(h * s)}px`;
         };

@@ -84,12 +84,15 @@ export const StepperRow: React.FC<{ name: StepName; stepping: Stepping; wide?: b
 /** One button per panel a phone keeps in a sheet, and what the status line held (Knobs, Loudness meter). */
 export const PanelsGrid: React.FC<{ onPick: () => void; sort?: (panels: MobilePanelEntry[]) => MobilePanelEntry[] }> = ({ onPick, sort }) => {
   const registered = useMobilePanelStore((s) => s.panels);
+  // A second tap on the button of the panel that is open closes it.
+  const openPanelId = useMobilePanelStore((s) => s.openPanelId);
   const panels = sort ? sort(registered) : registered;
   return (
     <div className="grid grid-cols-3 gap-1">
       {panels.map((panel) => (
-        <Button variant="default" size="sm" key={panel.id} className="h-11 !px-3 text-[11px]"
-          onClick={() => { onPick(); if (panel.onPress) panel.onPress(); else useMobilePanelStore.getState().openPanel(panel.id); }}>{panel.title}</Button>
+        <Button variant={openPanelId === panel.id ? 'primary' : 'default'} size="sm" key={panel.id} className="h-11 !px-3 text-[11px]"
+          aria-pressed={openPanelId === panel.id}
+          onClick={() => { onPick(); if (panel.onPress) panel.onPress(); else useMobilePanelStore.getState().togglePanel(panel.id); }}>{panel.title}</Button>
       ))}
     </div>
   );

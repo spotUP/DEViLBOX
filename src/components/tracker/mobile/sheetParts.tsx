@@ -8,10 +8,13 @@ import { Button } from '@components/ui/Button';
 import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 
-/** A phone held upright. */
-export function useUprightPhone(): boolean {
-  const { isPhone, width, height } = useResponsiveSafe();
-  return isPhone && width <= height;
+/**
+ * A phone in either hold: where the large-button body of a panel is drawn. Upright it is in a bottom sheet;
+ * sideways in the panel at the right (ResponsivePanel, `phoneSideways="side"`), which is about as wide as the
+ * phone held upright, so the same body fits (owner 2026-12-30, choice B).
+ */
+export function usePhonePanelBody(): boolean {
+  return useResponsiveSafe().isPhone;
 }
 
 export const SheetBody: React.FC<{ name: string; children: React.ReactNode }> = ({ name, children }) => (

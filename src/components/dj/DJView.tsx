@@ -7,7 +7,7 @@
 
 import { usePanelMoved } from '@stores/useDockLayoutStore';
 import { DockSlot } from '@components/layout/dock/DockHost';
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import { useDJStore } from '@/stores/useDJStore';
 import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
@@ -94,6 +94,26 @@ const REGION_TABS: ReadonlyArray<TabStripTab<DJRegionTab>> = [
 
 /** A phone: no More button of the calm layout in the bar, and nothing of the bar held back. */
 const PHONE_MORE = { button: null, wrap: (children: React.ReactNode) => children };
+
+/**
+ * The phone's playlist page: from the lower edge of the DJ bar down. The edge is measured, not a number: the bar
+ * is 49 px on a plain screen and higher under a notch, and with a fixed 53 a strip of the deck showed between.
+ * Held sideways there is no such bar and the page takes the whole view; its own X closes it.
+ */
+const PlaylistPageFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const bar = ref.current?.parentElement?.querySelector<HTMLElement>('[data-upright-dj-bar]');
+      setTop(bar ? bar.offsetTop + bar.offsetHeight : 0);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  return <div ref={ref} data-playlist-page-frame="" className="absolute inset-x-0 bottom-0 z-[99990]" style={{ top }}>{children}</div>;
+};
 
 export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads }) => {
   const djViewRef = useRef<HTMLDivElement>(null);
@@ -489,8 +509,8 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       {/* ================================================================== */}
       {upright && (
         <div data-upright-dj-bar className="safe-area-top relative z-50 flex shrink-0 gap-1 border-b border-dark-border bg-dark-bgSecondary p-1">
-          {([['Crate', showCrate, () => { setShowMore(false); setShowCrate(!showCrate); }],
-            ['Playlist', false, () => { setShowMore(false); setShowPlaylistModal(true); }],
+          {([['Crate', showCrate, () => { setShowMore(false); setShowPlaylistModal(false); setShowCrate(!showCrate); }],
+            ['Playlist', showPlaylistModal, () => { setShowMore(false); setShowCrate(false); setShowPlaylistModal(!showPlaylistModal); }],
             [autoDJEnabled ? 'Auto DJ On' : 'Auto DJ', showAutoDJ || autoDJEnabled, () => { setShowMore(false); setShowAutoDJ(true); }]] as const).map(([label, on, run]) => (
             <Button key={label} variant={on ? 'primary' : 'default'} size="sm" className="h-11 min-w-0 flex-1 !px-1 text-[11px]" aria-pressed={on} onClick={run}>{label}</Button>
           ))}
@@ -627,7 +647,17 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       {/* ================================================================== */}
       {/* PLAYLIST MANAGER (modal — accessible from header)                 */}
       {/* ================================================================== */}
-      <DJPlaylistModal isOpen={showPlaylistModal} onClose={() => setShowPlaylistModal(false)} />
+      {isPhone ? (
+        // On a phone the manager is a page of the DJ view, under its bar, like the crate: the bar and the
+        // bottom navigation stay, and a second tap on Playlist closes it.
+        showPlaylistModal && (
+          <PlaylistPageFrame>
+            <DJPlaylistModal isOpen page onClose={() => setShowPlaylistModal(false)} />
+          </PlaylistPageFrame>
+        )
+      ) : (
+        <DJPlaylistModal isOpen={showPlaylistModal} onClose={() => setShowPlaylistModal(false)} />
+      )}
 
       {/* ================================================================== */}
       {/* AUTO DJ PANEL                                                     */}
