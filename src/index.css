@@ -3198,6 +3198,14 @@ html[data-phone] .dialog-screen > * {
   min-height: 44px;
 }
 
+/* A dialog taller than the phone keeps its header and footer in sight: what stands between them shrinks and scrolls.
+ * Held sideways (390 px high) the "Skip" of the ROM dialog lay under the edge, with no way to scroll to it.
+ * `:where`: a body with an overflow class of its own keeps that one. */
+:where(html[data-phone] [data-ui='modal']) > :where(:not([data-ui='modal-header'], [data-ui='modal-footer'])) {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 :where(html[data-phone] .dialog-screen)
   :where(button:has(> svg:only-child)):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
   min-width: 44px;
