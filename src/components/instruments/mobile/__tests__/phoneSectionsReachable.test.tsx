@@ -45,7 +45,14 @@ const make = (synthType: SynthType): InstrumentConfig => {
   return useInstrumentStore.getState().instruments.find((i) => i.id === id)!;
 };
 
-beforeAll(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); });
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  // The editors fetch presets, samples and wavetables. With nothing stubbed each fetch opened a real connection to
+  // localhost:3000 that nobody answers; one still open when the file ended was ended by the window, and that
+  // error was counted against the run now and then ("2 unhandled errors", Surge case, under load). Every file
+  // is "not there", at once: no connection is ever open.
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404, statusText: 'Not Found' })));
+});
 afterEach(() => { cleanup(); be(DESKTOP); });
 
 describe('which layout the instrument editor takes', () => {

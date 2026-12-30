@@ -143,6 +143,9 @@ describe('a plain tab name', () => {
     ['FILTER EG', '', 'Filter EG'],
     ['Devil Fish', 'TB-303 TB303', 'Devil Fish'],
     ['SAM', 'Commodore SAM Sam', 'SAM'],
+    ['Speech Text', 'V2 Speech V2Speech', 'Text'],
+    ['Voice', 'V2 Speech V2Speech', 'Voice'],
+    ['Speech', 'V2 Speech V2Speech', 'Speech'],
   ])('%s of %s is %s', (title, synth, plain) => expect(plainTabName(title, synth)).toBe(plain));
 });
 

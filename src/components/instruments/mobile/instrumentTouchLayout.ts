@@ -92,15 +92,18 @@ const KEEP_CAPITALS = new Set(['ADSR', 'MIDI', 'LFO', 'EQ', 'FM', 'PCM', 'VCF', 
 
 /**
  * A tab's name on a phone: not in capitals, and without the synth's own name shouted before it ("SAM TEXT" is
- * "Text", "OSCILLATOR" is "Oscillator"). A name written in plain case is left as the editor wrote it.
+ * "Text", "Speech Text" of V2 Speech is "Text", "OSCILLATOR" is "Oscillator"). Else a name in plain case is left
+ * as the editor wrote it.
  */
 export function plainTabName(title: string, synthName = ''): string {
   let name = title.trim();
   const shouted = (text: string) => text === text.toUpperCase() && /[A-Z]{4,}|[A-Z]{2,}\s+[A-Z]{2,}/.test(text);
-  if (!shouted(name)) return name;
   const words = name.split(/\s+/);
   const synthWords = synthName.toUpperCase().split(/\s+/);
-  if (words.length > 1 && synthWords.includes(words[0])) words.shift();
+  // "Speech Text" of V2 Speech is "Text"; "Wobble and envelope" keeps its first word, the rest is no name alone.
+  const named = words.length > 1 && synthWords.includes(words[0].toUpperCase()) && /^[A-Z]/.test(words[1]);
+  if (named) words.shift();
+  if (!shouted(name)) return words.join(' ');
   name = words.map((w) => (KEEP_CAPITALS.has(w) || /\d/.test(w) ? w : w.toLowerCase())).join(' ');
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
