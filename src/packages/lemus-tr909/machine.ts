@@ -140,6 +140,7 @@ export const TR909_HITS: HitPlan = {
   voices: 11,
   stereo: true,
   // The firmware plays a plain step like a note at velocity 50 and an accented one like 80 (upstream voiceModeNote)
+  shipped: true,
   velocities: [20, 50, 80, 104, 127],
   song: [50, 80],
   first: [1, 2],

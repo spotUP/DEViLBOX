@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # upstream/: lemus (AGPL-3.0), copied unchanged, see upstream/COMMIT. One module per machine: public/lemus/<id>.js + .wasm.
+# After a build of tr808, tr909 or tr606 run `npx tsx tools/render-lemus-hits.ts`: public/lemus/hits belongs to that very wasm.
 # -ffp-contract=off in both builds, so the native reference and the wasm run the same arithmetic.
 add_compile_options(-O3 -ffp-contract=off)
 # decimator.cpp uses std::fill without <algorithm>; Emscripten's library does not bring it in by the way

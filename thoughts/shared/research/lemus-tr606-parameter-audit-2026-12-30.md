@@ -79,6 +79,7 @@ Measured cost of the live board on the cloud machine (native g++, 48 kHz), share
 ### Measured (node, 48 kHz, one render thread, cloud machine shared with other jobs)
 
 - First strikes after opening: 11.1 s. The whole kit: 35.9 s, 10.42 MB; at the slowest Tempo 12.60 MB.
+- The first strikes at the default settings are shipped as 16-bit FLAC, one file for 44.1 and one for 48 kHz (public/lemus/hits, made by tools/render-lemus-hits.ts): 528 and 562 KB. A new instrument loads the file of its rate and is ready after 1.7 s in headless Chrome on the same loaded machine, 17.6 s without the file. Each strike is tied to the wasm, its settings and the rate; a moved control, a rebuilt engine, another rate or a file that does not load renders the hit as before.
 - From a turned knob to the new sound: BD Level 0.1 s; SD Level 0.2 to 0.3; L/H Tom Level 0.3 to 1.1; CY Level 1.2 to 2.6; O/C Hi-Hat Level 0.5 to 5.6; Accent Level 0.4 to 4.6; Tempo 0.6 to 2.1; TM3 0.3 to 1.7; TM2 0.4 to 2.4. LEVEL knobs are heard at once by the curve.
 - Seven voices on every sixteenth: 2.7 % of real time in the worklet. The live board in wasm: 47 % for the voices one after another, 172 % for all at once (worst block 440 %).
 - The wasm equals the native build bit for bit in the five test pieces.

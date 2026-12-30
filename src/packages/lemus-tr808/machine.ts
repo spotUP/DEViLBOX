@@ -133,6 +133,7 @@ export const TR808_VOICES = ['BD', 'SD', 'LT/LC', 'MT/MC', 'HT/HC', 'RS/CL', 'CP
 export const TR808_HITS: HitPlan = {
   voices: 11,
   accentBit: 1 << 11,
+  shipped: true,
   velocities: [90, 127],
   song: [90, 127],
   accentControls: ['ac_level'],
