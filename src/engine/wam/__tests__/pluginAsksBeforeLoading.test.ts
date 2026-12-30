@@ -187,7 +187,7 @@ describe('the permission', () => {
 it('no other file imports code from an address it is handed', () => {
   // Reviewed: these addresses are fixed in our source, never taken from a song.
   const FIXED = ['engine/wam/importModule.ts', 'engine/shrinkler/shrinklerWorker.ts', 'engine/replayer/NativeEngineRouting.ts',
-    'engine/audio/loadOnce.ts', 'engine/dj/DeckKeyLock.ts', 'engine/deepsid/engines/USPlayerEngine.ts'];
+    'engine/audio/loadOnce.ts', 'engine/deepsid/engines/USPlayerEngine.ts'];
   const src = resolve('src');
   const found = (readdirSync(src, { recursive: true }) as string[])
     .map((f) => f.replaceAll('\\', '/'))
