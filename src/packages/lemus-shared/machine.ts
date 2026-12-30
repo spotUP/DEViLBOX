@@ -20,6 +20,8 @@ export interface LemusRoms {
   store: string;
   /** Recognised by their SHA-1, whatever the files are called; the image has them one after the other */
   files: ReadonlyArray<{ file: string; size: number; sha1: string; what: string }>;
+  /** How many of the first files are the CPU's program; one when left out */
+  program?: number;
   /** What works without them and what does not */
   missing: string;
 }

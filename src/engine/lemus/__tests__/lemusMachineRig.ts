@@ -7,7 +7,7 @@ import { lemusPresetValues, type LemusMachine } from '../lemusMachines';
 
 export const RATE = 48000, BLOCK = 128;
 /** Room for the largest memory a machine saves (public/lemus/Lemus.worklet.js) */
-const STATE_BYTES = 12288;
+const STATE_BYTES = 40960;
 const root = resolve(__dirname, '../../../..');
 export type Values = Readonly<Record<string, number>>;
 

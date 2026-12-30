@@ -20,7 +20,7 @@ export const LemusDrumPanel: React.FC<Props> = ({ panel, machine, synthType, ins
   const [live, setLive] = useState<readonly number[]>([]);
   const lamps = useLemusLive(machine, instrumentId, setLive);
   const roms = useStoredRoms(machine.roms);
-  const hasCpu = roms[0] === true;
+  const hasCpu = Array.from({ length: machine.roms?.program ?? 1 }).every((_, i) => roms[i] === true);
   const keys = useLemusPanelKeys(instrumentId, hasCpu);
   const values = useMemo(() => lemusValues(machine, stored?.params), [machine, stored]);
   const sync = machine.params.findIndex((p) => p.key === 'sync');

@@ -54,7 +54,7 @@ int main(int argc, char **argv)
 		} else if (op == "rom") {
 			std::string hex;
 			script >> hex;
-			std::vector<uint8_t> bytes(std::max(size_t(kTestRomBytes), hex.size() / 2));
+			std::vector<uint8_t> bytes(a == 0 ? std::max(size_t(kTestRomBytes), hex.size() / 2) : hex.size() / 2);
 			for (size_t i = 0; 2 * i + 1 < hex.size(); ++i)
 				bytes[i] = uint8_t(std::stoi(hex.substr(2 * i, 2), nullptr, 16));
 			if (lemus_set_rom(int(a), bytes.data(), int(bytes.size())) != 0)

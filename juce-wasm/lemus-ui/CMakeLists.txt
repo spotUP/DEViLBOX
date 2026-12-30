@@ -202,3 +202,11 @@ lemus_ui(drumulator createLemusDrumulatorUI
     "${UPSTREAM}/machines/drumulator/plugin/HardwareView.cpp" "${UPSTREAM}/machines/drumulator/plugin/HardwareService.cpp"
     "${UPSTREAM}/machines/drumulator/plugin/Fonts.cpp" ${DRUMULATOR_CORE}
     ${DRUMULATOR_PANEL} ${DRUMULATOR_FONTS})
+
+lemus_embed(SP12_PANEL SP12Panel "${UPSTREAM}/machines/sp12/docs/panel.json")
+lemus_embed(SP12_FONTS SP12Fonts ${PLEX} "${UPSTREAM}/machines/sp12/fonts/NimbusSans-Regular.ttf" "${UPSTREAM}/machines/sp12/fonts/NimbusSans-Bold.ttf" "${UPSTREAM}/machines/sp12/fonts/P052-Roman.ttf")
+file(GLOB SP12_CORE CONFIGURE_DEPENDS "${UPSTREAM}/machines/sp12/core/*.cpp" "${UPSTREAM}/machines/sp12/core/z80/*.cpp")
+lemus_ui(sp12 createLemusSp12UI
+    "${CMAKE_SOURCE_DIR}/machines/sp12/Sp12Adapter.cpp"
+    "${UPSTREAM}/machines/sp12/plugin/HardwareView.cpp" "${UPSTREAM}/machines/sp12/plugin/Fonts.cpp" ${SP12_CORE}
+    ${SP12_PANEL} ${SP12_FONTS})

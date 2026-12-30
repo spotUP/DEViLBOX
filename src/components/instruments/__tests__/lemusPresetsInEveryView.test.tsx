@@ -28,10 +28,11 @@ import { DRUMULATOR } from '@/packages/lemus-drumulator/machine';
 import { hasHardwareUI } from '../hardware/HardwareUIWrapper';
 import { setVibeView } from '../hardware/vibeView';
 import type { LemusMachine } from '@/packages/lemus-shared/machine';
+import { SP12 } from '@/packages/lemus-sp12/machine';
 import { instrumentToSave } from '@/lib/song/snapshotSong';
 import { savedSongToApply } from '@/lib/song/savedSong';
 
-const MACHINES: Record<string, LemusMachine> = { LemusProOne: PRO_ONE, LemusMinimoog: MINIMOOG, LemusTR808: TR808, LemusTR909: TR909, LemusTR606: TR606, LemusTR707: TR707, LemusDrumulator: DRUMULATOR, ...LEMUS_MACHINES };
+const MACHINES: Record<string, LemusMachine> = { LemusProOne: PRO_ONE, LemusMinimoog: MINIMOOG, LemusTR808: TR808, LemusTR909: TR909, LemusTR606: TR606, LemusTR707: TR707, LemusDrumulator: DRUMULATOR, LemusSP12: SP12, ...LEMUS_MACHINES };
 const TYPES = Object.keys(MACHINES) as SynthType[];
 const needsRom = (machine: LemusMachine, i: number) => (machine.params[i] as { needsRom?: boolean }).needsRom === true;
 const now = () => useInstrumentStore.getState();
