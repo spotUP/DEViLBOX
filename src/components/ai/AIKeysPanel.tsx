@@ -51,7 +51,7 @@ function KeyField({ vendor }: { vendor: AIKeyVendor }) {
           href={keyUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[10px] text-accent-primary"
+          className="text-[10px] text-accent-primary [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:min-h-[44px]"
         >
           Get a key
         </a>
