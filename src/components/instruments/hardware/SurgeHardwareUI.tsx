@@ -10,6 +10,7 @@
 
 import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { heldCanvasCoords } from './heldCanvasCoords';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { notify } from '@stores/useNotificationStore';
@@ -228,18 +229,9 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
     if (unreported !== undefined) storeTurns({ [unreported]: now[unreported] });
   }, [instrumentId, readValues, storeTurns]);
 
-  const canvasCoords = useCallback(
-    (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return [
-        Math.floor((e.clientX - rect.left) * scaleX),
-        Math.floor((e.clientY - rect.top) * scaleY),
-      ];
-    },
-    []
-  );
+  // The place of the canvas is kept from press to release: see heldCanvasCoords.ts.
+  const [pointer] = useState(heldCanvasCoords);
+  const canvasCoords = pointer.coords;
 
   const getModifiers = useCallback((e: MouseEvent | KeyboardEvent): number => {
     const buttons = 'buttons' in e ? e.buttons : 0;
@@ -394,6 +386,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
           pressed = true;
           canvas.focus();
           flushMove();
+          pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._surge_ui_on_mouse_down(cx, cy, getModifiers(e));
           flushTurns();
@@ -401,6 +394,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         const onPointerUp = (e: PointerEvent) => {
           flushMove();
           const [cx, cy] = canvasCoords(canvas, e);
+          pointer.letGo();
           m._surge_ui_on_mouse_up(cx, cy, getModifiers(e));
           flushTurns();
           if (pressed) settleSoon();
@@ -487,7 +481,7 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, fillPatchBrowser, getModifiers, instrumentId, readValues, showLook, showWanted, storeRest, storeTurns]);
+  }, [pointer, canvasCoords, fillPatchBrowser, getModifiers, instrumentId, readValues, showLook, showWanted, storeRest, storeTurns]);
 
   if (error) {
     return (

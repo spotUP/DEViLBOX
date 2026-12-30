@@ -9,6 +9,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { heldCanvasCoords } from './heldCanvasCoords';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { usePanelRoomWidth } from './usePanelRoom';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -71,18 +72,9 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
     }
   }, [loaded, moniqueConfig]);
 
-  const canvasCoords = useCallback(
-    (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return [
-        Math.floor((e.clientX - rect.left) * scaleX),
-        Math.floor((e.clientY - rect.top) * scaleY),
-      ];
-    },
-    []
-  );
+  // The place of the canvas is kept from press to release: see heldCanvasCoords.ts.
+  const [pointer] = useState(heldCanvasCoords);
+  const canvasCoords = pointer.coords;
 
   const getModifiers = useCallback((e: MouseEvent | React.MouseEvent): number => {
     let mods = 0;
@@ -164,6 +156,7 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
           e.stopPropagation();
           isDragging = true;
           canvas.focus();
+          pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._monique_ui_on_mouse_down(cx, cy, getModifiers(e));
         };
@@ -171,6 +164,7 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
         const onPointerUp = (e: PointerEvent) => {
           isDragging = false;
           const [cx, cy] = canvasCoords(canvas, e);
+          pointer.letGo();
           m._monique_ui_on_mouse_up(cx, cy, getModifiers(e));
         };
 
@@ -300,7 +294,7 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers]);
+  }, [pointer, canvasCoords, getModifiers]);
 
   if (error) {
     return (

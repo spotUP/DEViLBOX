@@ -12,6 +12,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { heldCanvasCoords } from './heldCanvasCoords';
 import { usePanelRoomWidth } from './usePanelRoom';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
@@ -74,20 +75,9 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
   }, [loaded, amsynthConfig, instrumentId]);
 
 
-  const canvasCoords = useCallback(
-    (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
-      const rect = canvas.getBoundingClientRect();
-      // Map CSS pixels → canvas backing pixels (DPR-scaled framebuffer coords)
-      // WASM mouse handlers divide by g_scale internally to get component coords
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return [
-        Math.floor((e.clientX - rect.left) * scaleX),
-        Math.floor((e.clientY - rect.top) * scaleY),
-      ];
-    },
-    []
-  );
+  // The place of the canvas is kept from press to release: see heldCanvasCoords.ts.
+  const [pointer] = useState(heldCanvasCoords);
+  const canvasCoords = pointer.coords;
 
   const getModifiers = useCallback((e: MouseEvent | React.MouseEvent): number => {
     let mods = 0;
@@ -173,6 +163,7 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
           e.stopPropagation();
           isDragging = true;
           canvas.focus();
+          pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._amsynth_ui_on_mouse_down(cx, cy, getModifiers(e));
         };
@@ -180,6 +171,7 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
         const onPointerUp = (e: PointerEvent) => {
           isDragging = false;
           const [cx, cy] = canvasCoords(canvas, e);
+          pointer.letGo();
           m._amsynth_ui_on_mouse_up(cx, cy, getModifiers(e));
         };
 
@@ -261,7 +253,7 @@ export const AmsynthHardwareUI: React.FC<AmsynthHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId]);
+  }, [pointer, canvasCoords, getModifiers, instrumentId]);
 
   if (error) {
     return (

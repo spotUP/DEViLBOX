@@ -14,6 +14,7 @@
 
 import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { heldCanvasCoords } from './heldCanvasCoords';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { OBXD_NATIVE_PRESETS } from '../../../constants/oberheimPresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -78,18 +79,9 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
   const fbWidthRef = useRef(1440);
   const fbHeightRef = useRef(450);
 
-  const canvasCoords = useCallback(
-    (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return [
-        Math.floor((e.clientX - rect.left) * scaleX),
-        Math.floor((e.clientY - rect.top) * scaleY),
-      ];
-    },
-    []
-  );
+  // The place of the canvas is kept from press to release: see heldCanvasCoords.ts.
+  const [pointer] = useState(heldCanvasCoords);
+  const canvasCoords = pointer.coords;
 
   const getModifiers = useCallback((e: MouseEvent | React.MouseEvent): number => {
     let mods = 0;
@@ -196,12 +188,14 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
         const onPointerDown = (e: PointerEvent) => {
           e.preventDefault();
           canvas.focus();
+          pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
           m._obxf_ui_on_mouse_down(cx, cy, getModifiers(e));
         };
 
         const onPointerUp = (e: PointerEvent) => {
           const [cx, cy] = canvasCoords(canvas, e);
+          pointer.letGo();
           m._obxf_ui_on_mouse_up(cx, cy, getModifiers(e));
         };
 
@@ -337,7 +331,7 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
         moduleRef.current = null;
       }
     };
-  }, [canvasCoords, getModifiers, instrumentId]);
+  }, [pointer, canvasCoords, getModifiers, instrumentId]);
 
   if (error) {
     return (
