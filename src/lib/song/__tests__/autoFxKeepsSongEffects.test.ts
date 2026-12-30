@@ -39,16 +39,15 @@ const chain = () => useAudioStore.getState().masterEffects;
 const isAuto = (e: EffectConfig) => e.id.startsWith('auto-fx-');
 const own = () => chain().filter((e) => !isAuto(e)).map((e) => e.id);
 const gain = () => useAudioStore.getState().presetGainCompensationDb;
-const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe('Auto effects and a song with master effects of its own', () => {
   beforeEach(async () => {
     useAutoFxStore.getState().setEnabled(false);
     useAudioStore.getState().setMasterEffects([fx('before-auto', 'Chorus')], 2.5);
     useAutoFxStore.getState().setEnabled(true);
-    await flush();
+    // Turning Auto on replaces the chain that is there, once the analysis is done
+    await vi.waitFor(() => expect(own()).toEqual([]));
     expect(chain().length).toBeGreaterThan(0);
-    expect(own()).toEqual([]); // turning Auto on replaces the chain that is there
   });
   afterEach(() => useAutoFxStore.getState().setEnabled(false));
 
