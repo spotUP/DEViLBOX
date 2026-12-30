@@ -24,7 +24,7 @@ export function placeOf(m: View, part: string): [number, number] | null {
 }
 
 export async function openPanel(machine: LemusMachine, factory: string) {
-  const m = await loadPanel(machine.id, factory);
+  const m = await loadPanel(machine.module ?? machine.id, factory);
   const moved: Array<[number, number]> = [];
   const notes: Array<[string, number]> = [];
   page._lemusUIParamCallback = (index: number, value: number) => moved.push([index, value]);

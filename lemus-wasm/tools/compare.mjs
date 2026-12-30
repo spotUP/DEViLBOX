@@ -93,6 +93,7 @@ const sp12Bank = (first) => {
 };
 const sp12Levels = Buffer.from(Array.from({ length: 32 }, (_, i) => (i === 0 ? 0 : Math.round(255 * 10 ** ((1.5 * (i - 31)) / 20)))));
 const sp12Roms = [...sp12Bank(0), ...sp12Bank(12), Buffer.alloc(32768), Buffer.alloc(32768), sp12Levels].map((rom, i) => `rom ${i + 2} ${rom.toString('hex')}`), sp12Notes = [36, 38, 41, 45, 48, 39, 42, 46, 49, 51, 56];
+const hr16Roms = [`rom 0 ${programs.hr16.padEnd(65536, '0')}`, ...[1, 2].map((i) => `rom ${i} ${noiseRom(i, 524288)}`)], hr16Notes = [36, 38, 41, 45, 48, 39, 42, 46, 49, 51, 56];
 const ms20Bass = { vco1_scale: 1, lpf_cutoff: 4, lpf_peak: 7, lpf_eg2: 7, eg2_decay: 3, eg2_sustain: 2 };
 const ms20Scream = { vco2_level: 8, vco2_wave: 1, hpf_cutoff: 4, hpf_peak: 8, lpf_cutoff: 6, lpf_peak: 9, lpf_mg: 4, mg_freq: 3 };
 const minimoogBass = { range1: 1, on2: 1, vol2: 8, freq2: 0.42, cutoff: -2, emphasis: 5.5, amount: 7, f_decay: 3.5, f_sustain: 1, l_sustain: 6, kbd1: 1 };
@@ -220,6 +221,13 @@ const machines = {
     'all at once': [48000, {}, [...sp12Roms, ...Array.from({ length: 8 }, () => sp12Notes.map((n) => `on ${n}`).concat('render 47')).flat()]],
     'other knobs': [48000, { mix: 4 }, [...sp12Roms, ...sp12Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
     'idle': [48000, {}, [...sp12Roms, 'on 38', 'render 1500']],
+  },
+  hr16: {
+    'every voice': [48000, {}, [...hr16Roms, ...hr16Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'every voice, 44.1 kHz': [44100, {}, [...hr16Roms, ...hr16Notes.flatMap((n) => [`on ${n}`, 'render 172'])]],
+    'all at once': [48000, {}, [...hr16Roms, ...Array.from({ length: 8 }, () => hr16Notes.map((n) => `on ${n}`).concat('render 47')).flat()]],
+    'other knobs': [48000, { slider: 8, volume: 4 }, [...hr16Roms, ...hr16Notes.flatMap((n) => [`on ${n}`, 'render 190'])]],
+    'idle': [48000, {}, [...hr16Roms, 'on 38', 'render 1500']],
   },
   minimoog: {
     'new note at the instant of the key-up': [48000, { l_decay: 3, l_sustain: 0 }, ['on 48', 'render 1400', 'off 48', 'on 50', 'render 400', 'off 50', 'on 50', 'render 300']],

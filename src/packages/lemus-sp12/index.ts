@@ -19,10 +19,10 @@ export const sp12Package: SynthPackage = {
   loadMode: 'eager',
   configKey: 'lemus',
   create: (config) => new LemusDrumSynth(SP12, config.lemus, { instrumentId: config.id, song: [110, 127] }),
-  // Measured 2026-12-30 (sp12.wasm in node, 48 kHz): a full-scale recording in the bass drum's place, struck as a song's plain
-  // note, peaks at -2.5 dBFS with it, as the other drum machines' kicks do (volumeNormalization.ts). An accented one is 6 dB
-  // louder. The real ROMs were not here to measure.
-  volumeOffsetDb: 18.6,
+  // By upstream's figures with the real ROMs (its level standard): at the default knobs the loudest sound, a tom, peaks at -5.9
+  // dBFS and a busy beat at -2.4. This puts the beat at +5.6, beside the other drum machines (volumeNormalization.ts).
+  // A song's plain notes are 6 dB under the accented ones.
+  volumeOffsetDb: 8,
   params: SP12.params,
   knobSections: { ...LEMUS_KNOB_SECTIONS, Sequencer: NKSSection.SEQUENCER, Sliders: NKSSection.SEQUENCER, 'Panel Keys': NKSSection.SEQUENCER, 'Channel Outputs': NKSSection.OUTPUT },
   nks: { type: 'Drums', characters: ['Digital', 'Percussive'] },

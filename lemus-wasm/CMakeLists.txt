@@ -131,3 +131,5 @@ file(GLOB DRUMULATOR_CORE CONFIGURE_DEPENDS "${UP}/drumulator/core/*.cpp" "${UP}
 lemus_machine(drumulator ${DRUMULATOR_CORE})
 file(GLOB SP12_CORE CONFIGURE_DEPENDS "${UP}/sp12/core/*.cpp" "${UP}/sp12/core/z80/*.cpp")
 lemus_machine(sp12 ${SP12_CORE})
+file(GLOB HR16_CORE CONFIGURE_DEPENDS "${UP}/hr16/core/*.cpp")
+lemus_machine(hr16 ${HR16_CORE})

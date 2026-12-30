@@ -90,7 +90,7 @@ export function checkDrumViews(d: DrumViews): void {
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
         createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: () => {},
       } as unknown as null);
-      page[factory] = async () => (m = await loadPanel(machine.id, factory));
+      page[factory] = async () => (m = await loadPanel(machine.module ?? machine.id, factory));
       setVibeView('full');
       useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType: d.synthType } as InstrumentConfig] });
       const view = render(<HardwareUIWrapper synthType={d.synthType} parameters={{}} onParamChange={() => undefined} instrumentId={1} />);

@@ -14,6 +14,7 @@ import { TR606 } from '@/packages/lemus-tr606/machine';
 import { TR707 } from '@/packages/lemus-tr707/machine';
 import { DRUMULATOR } from '@/packages/lemus-drumulator/machine';
 import { SP12 } from '@/packages/lemus-sp12/machine';
+import { HR16, HR16B } from '@/packages/lemus-hr16/machine';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
 import { preloadPackagePanels } from './preloadPackagePanels';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -49,6 +50,8 @@ const OWN_GUI = {
   LemusRat: { build: 'lemus-ui/rat', factory: 'createLemusRatUI', params: LEMUS_EFFECTS.LemusRat.machine },
   LemusA3630: { build: 'lemus-ui/a3630', factory: 'createLemusA3630UI', params: LEMUS_EFFECTS.LemusA3630.machine },
   LemusSP12: { build: 'lemus-ui/sp12', factory: 'createLemusSp12UI', params: SP12.params },
+  LemusHR16: { build: 'lemus-ui/hr16', factory: 'createLemusHr16UI', params: HR16.params },
+  LemusHR16B: { build: 'lemus-ui/hr16', factory: 'createLemusHr16UI', params: HR16B.params },
 } as const;
 const ownGui = (synthType: string) => (synthType in OWN_GUI ? OWN_GUI[synthType as keyof typeof OWN_GUI] : undefined);
 

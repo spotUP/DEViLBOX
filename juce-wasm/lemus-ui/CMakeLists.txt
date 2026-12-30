@@ -210,3 +210,10 @@ lemus_ui(sp12 createLemusSp12UI
     "${CMAKE_SOURCE_DIR}/machines/sp12/Sp12Adapter.cpp"
     "${UPSTREAM}/machines/sp12/plugin/HardwareView.cpp" "${UPSTREAM}/machines/sp12/plugin/Fonts.cpp" ${SP12_CORE}
     ${SP12_PANEL} ${SP12_FONTS})
+
+lemus_embed(HR16_PANEL HR16Panel "${UPSTREAM}/machines/hr16/docs/panel.json")
+lemus_embed(HR16_FONTS HR16Fonts ${PLEX})
+lemus_ui(hr16 createLemusHr16UI
+    "${CMAKE_SOURCE_DIR}/machines/hr16/Hr16Adapter.cpp"
+    "${UPSTREAM}/machines/hr16/plugin/HardwareView.cpp" "${UPSTREAM}/machines/hr16/plugin/Fonts.cpp"
+    ${HR16_PANEL} ${HR16_FONTS})

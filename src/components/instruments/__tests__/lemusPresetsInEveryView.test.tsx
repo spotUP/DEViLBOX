@@ -29,10 +29,11 @@ import { hasHardwareUI } from '../hardware/HardwareUIWrapper';
 import { setVibeView } from '../hardware/vibeView';
 import type { LemusMachine } from '@/packages/lemus-shared/machine';
 import { SP12 } from '@/packages/lemus-sp12/machine';
+import { HR16, HR16B } from '@/packages/lemus-hr16/machine';
 import { instrumentToSave } from '@/lib/song/snapshotSong';
 import { savedSongToApply } from '@/lib/song/savedSong';
 
-const MACHINES: Record<string, LemusMachine> = { LemusProOne: PRO_ONE, LemusMinimoog: MINIMOOG, LemusTR808: TR808, LemusTR909: TR909, LemusTR606: TR606, LemusTR707: TR707, LemusDrumulator: DRUMULATOR, LemusSP12: SP12, ...LEMUS_MACHINES };
+const MACHINES: Record<string, LemusMachine> = { LemusProOne: PRO_ONE, LemusMinimoog: MINIMOOG, LemusTR808: TR808, LemusTR909: TR909, LemusTR606: TR606, LemusTR707: TR707, LemusDrumulator: DRUMULATOR, LemusSP12: SP12, LemusHR16: HR16, LemusHR16B: HR16B, ...LEMUS_MACHINES };
 const TYPES = Object.keys(MACHINES) as SynthType[];
 const needsRom = (machine: LemusMachine, i: number) => (machine.params[i] as { needsRom?: boolean }).needsRom === true;
 const now = () => useInstrumentStore.getState();
@@ -60,7 +61,8 @@ afterEach(cleanup);
 
 describe.each(TYPES)('%s', (type) => {
   const machine = MACHINES[type];
-  const preset = machine.presets[1];
+  /** A unit whose sounds are all in its own memory has Default alone */
+  const preset = machine.presets[1] ?? machine.presets[0];
   /** What the instrument holds after the preset: its sound, and the CPU's rows as they were */
   const wanted = (before: readonly number[]) => machine.params.map((p, i) => (needsRom(machine, i) ? before[i] : preset.values[p.key] ?? p.def));
 

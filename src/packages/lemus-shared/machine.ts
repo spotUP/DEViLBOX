@@ -19,7 +19,11 @@ export interface LemusRoms {
   /** Where the browser keeps them (MAMEROMStore). Never renamed. */
   store: string;
   /** Recognised by their SHA-1, whatever the files are called; the image has them one after the other */
-  files: ReadonlyArray<{ file: string; size: number; sha1: string; what: string }>;
+  files: ReadonlyArray<{
+    file: string; size: number; sha1: string; what: string;
+    /** Other versions of it that work, by their SHA-1 */
+    others?: readonly string[];
+  }>;
   /** How many of the first files are the CPU's program; one when left out */
   program?: number;
   /** What works without them and what does not */
@@ -27,8 +31,10 @@ export interface LemusRoms {
 }
 
 export interface LemusMachine {
-  /** File name of the module in public/lemus */
+  /** Its name in public/lemus, unless `module` says another */
   id: string;
+  /** The module of a machine that shares one */
+  module?: string;
   params: readonly PackageParam[];
   presets: readonly LemusPreset[];
   roms?: LemusRoms;
@@ -99,7 +105,10 @@ export const lemusRom = ({ store, files, missing }: LemusRoms): PackageRom => ({
     const { romBySha1 } = await import('@engine/mame/MAMEROMLoader');
     return romBySha1({
       chipName: store, basePath: '', exact: true,
-      files: files.map(({ file, size, sha1 }) => ({ name: file, offset: (offset += size) - size, size, sha1, required: files.length === 1 })),
+      files: files.flatMap(({ file, size, sha1, others = [] }) => {
+        offset += size;
+        return [sha1, ...others].map((digest) => ({ name: file, offset: offset - size, size, sha1: digest, required: files.length === 1 }));
+      }),
     }, fileName, bytes);
   },
 });

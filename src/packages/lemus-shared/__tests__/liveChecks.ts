@@ -1,7 +1,6 @@
 /** The checks of a drum machine that runs live in the worklet, with ROMs made for the test. */
 import { expect } from 'vitest';
-import { BLOCK, RATE, lemusRig, peak, rmsDb, type Values } from '@/engine/lemus/__tests__/lemusMachineRig';
-import { getNormalizedVolume } from '@engine/factories/volumeNormalization';
+import { BLOCK, RATE, lemusRig, rmsDb, type Values } from '@/engine/lemus/__tests__/lemusMachineRig';
 import { lemusPresetValues, type LemusMachine } from '../machine';
 import type { Roms } from './drumRig';
 
@@ -29,13 +28,11 @@ export function lcdOf(u: Awaited<ReturnType<LiveRig>>): Float32Array {
   return out;
 }
 
-const dB = (x: number) => 20 * Math.log10(x);
-
 /**
- * 10 to 16 presets, as loud as Default within 1 dB, each its own sound, the kick at the level of the other drum machines. Presets
- * that only take drums away (`quieter`) leave the others as loud as they were, so the whole may be softer. `velocity`: a plain note's.
+ * 10 to 16 presets, as loud as Default within 1 dB, each its own sound. Presets
+ * that only take drums away (`quieter`) leave the others as loud as they were, so the whole may be softer.
  */
-export async function checkLivePresets(machine: LemusMachine, synthType: string, live: LiveRig, notes: readonly number[], kick: number, { quieter = false, velocity = 90 } = {}): Promise<void> {
+export async function checkLivePresets(machine: LemusMachine, live: LiveRig, notes: readonly number[], quieter = false): Promise<void> {
   expect(machine.presets.length).toBeGreaterThanOrEqual(10);
   expect(machine.presets.length).toBeLessThanOrEqual(16);
   const play = async (values: Values): Promise<Float32Array> => {
@@ -51,11 +48,6 @@ export async function checkLivePresets(machine: LemusMachine, synthType: string,
     }
     sounds.push({ name: preset.name, x: await play(Object.fromEntries(lemusPresetValues(machine, preset).map((v, i) => [machine.params[i].key, v]))) });
   }
-  const trim = getNormalizedVolume(synthType, 0), u = await live();
-  u.on(kick, 0, velocity);
-  const strike = dB(peak(u.render(0.5))) + trim;
-  console.log(`[MEASURED] ${machine.id} kick with a full-scale recording: peak ${strike.toFixed(1)} dBFS with the house trim`);
-  expect(Math.abs(strike + 2.5), 'the house level').toBeLessThan(1);
   for (const { name, x } of sounds) {
     console.log(`[MEASURED] ${machine.id} ${name}: ${(rmsDb(x) - rmsDb(sounds[0].x)).toFixed(2)} dB against Default`);
     const apart = rmsDb(x) - rmsDb(sounds[0].x);

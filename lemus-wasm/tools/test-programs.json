@@ -1,6 +1,7 @@
 {
-  "about": "Programs of our own for the CPUs, a few bytes each (the rest of the ROM is zero), to run the ROM path without Roland's ROMs. sh101 (MCS-48): the pressed keys' matrix bits go to the pitch, GATE follows the clock input. tb303 (uCOM-43): plays C2 while the tempo clock is high. tr909 (uPD7810): strikes the bass drum once with accent code 21 when STEP 1 goes down.",
+  "about": "Programs of our own for the CPUs, a few bytes each (the rest of the ROM is zero), to run the ROM path without the units' ROMs. sh101 (MCS-48): the pressed keys' matrix bits go to the pitch, GATE follows the clock input. tb303 (uCOM-43): plays C2 while the tempo clock is high. tr909 (uPD7810): strikes the bass drum once with accent code 21 when STEP 1 goes down. hr16 (8031): a sound for every note, key and pad, tuned by the slider, a letter on the display and a lamp.",
   "sh101": "23fe0209533f0223670223b0561023303a0400",
   "tb303": "9f870e1e7091850e8857c9960e940e57d2cf900ec9",
-  "tr909": "69004dd269014dc0706900400701480cc7690070790940f0692a7079014069027079094069ff51fe69ff51fe690070790940706900400701480cf7540800"
+  "tr909": "69004dd269014dc0706900400701480cc7690070790940f0692a7079014069027079094069ff51fe69ff51fe690070790940706900400701480cf7540800",
+  "hr16": "020015414c455349532048522d3136fefdfbf7efdf758160758920758dff758bffd28e759850783076ff08b836fa90000474fff09000067438f0740cf07406f07480f09000077454f078307d007b007e00309829c298e599b4f8097c6474641200be8019b490047b01801220e70fbb0105fa7b028007fc7b01ea1200be90000fed93900008f0900000e0f9f456a60160227f001340030f80faed2323232f908001f0c0e090000474fdf0d0e044807c641200be080dbd06997d0078308093f5407407f59030b406240850f774ffc423541ff541900000f0900002e540f0e4f0e541f0747fc39c5470440ff00eee540f4470f022"
 }

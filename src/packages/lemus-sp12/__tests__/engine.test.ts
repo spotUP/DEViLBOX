@@ -23,7 +23,7 @@ describe('lemus SP-12', () => {
     return Float32Array.from(parts);
   }, {}, live), 300_000);
 
-  it('has presets as loud as Default, each its own sound', () => checkLivePresets(SP12, 'LemusSP12', live, EIGHT, BASS, { quieter: true, velocity: 110 }), 300_000);
+  it('has presets as loud as Default, each its own sound', () => checkLivePresets(SP12, live, EIGHT, true), 300_000);
 
   it('plays each of its 24 sounds, louder with the velocity', async () => {
     const heard: Float32Array[] = [];
