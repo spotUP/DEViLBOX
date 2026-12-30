@@ -9,53 +9,17 @@
  * sound thread: that can only be read in Chrome.
  */
 import { beforeAll, describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { warmEngineModules, WARM_ENGINE_TIMEOUT_MS } from '@engine/__tests__/offlineEngineRender';
-import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
-import { installChromePullCensus, countChromePull, isFed } from '@/test/audio/chromePullCensus';
-import type { InstrumentConfig } from '@typedefs/instrument';
+import { countChromePull, isFed } from '@/test/audio/chromePullCensus';
+import { soundEveryInstrumentOf } from '@/test/audio/soundingSong';
 
 beforeAll(warmEngineModules, WARM_ENGINE_TIMEOUT_MS);
 
 describe('Duty Cycle, loaded and silent for a minute', () => {
   it('renders no strip, chain or synth behind the master cut, and has them all back on the next intent', async () => {
-    vi.resetModules();
-    installRealWebAudio(); resolveWorkletsFromPublic(); servePublicToFetch();
-    installChromePullCensus();
-    const { decompressProject } = await import('@/lib/projectCompression');
-    const song = JSON.parse(decompressProject(new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/devilbox/Duty Cycle.dbx'))).buffer)) as {
-      instruments: InstrumentConfig[]; mixer: never; patterns: { channels: { rows: { instrument?: number }[] }[] }[];
-    };
-    const { useInstrumentStore } = await import('@stores/useInstrumentStore');
-    const { useMixerStore } = await import('@stores/useMixerStore');
-    const { getToneEngine } = await import('@engine/ToneEngine');
+    const { ctx, scopes } = await soundEveryInstrumentOf('public/data/songs/devilbox/Duty Cycle.dbx');
     const idle = await import('@engine/audio/masterIdle');
     const presence = await import('@engine/audio/signalPresence');
-    const engine = getToneEngine();
-    vi.spyOn(engine as unknown as { isContextActuallyRunning(): boolean }, 'isContextActuallyRunning').mockReturnValue(true);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined); // DECtalk and eSpeak need a Worker: not in Node
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
-
-    // The song as applySong hands it over: instruments, mixer (group, sends, inserts), one note of every
-    // instrument on the channel the patterns play it on, so every strip and chain exists.
-    useInstrumentStore.setState({ instruments: song.instruments });
-    useMixerStore.getState().loadMixerState(song.mixer);
-    await engine.preloadInstruments(song.instruments).catch(() => undefined);
-    await audioLoadsSettled().catch(() => undefined);
-    const channelOf = new Map<number, number>();
-    for (const p of song.patterns) p.channels.forEach((c, ci) => c.rows.forEach((r) => { if (r.instrument) channelOf.set(r.instrument, ci); }));
-    for (const cfg of song.instruments) {
-      try { engine.triggerNote(cfg.id, 'C3', 1, 0, 1, cfg, false, false, channelOf.get(cfg.id) ?? 0); } catch { /* a speech synth without its Worker */ }
-    }
-    await realDelay(500);
-    await audioLoadsSettled().catch(() => undefined);
-    engine.releaseAll();
-
-    const inside = engine as unknown as { _nativeContext: BaseAudioContext; channelOutputs: Map<number, { scope: { input: { input: AudioNode } } }> };
-    const ctx = inside._nativeContext;
-    const scopes = [...inside.channelOutputs.values()].map((o) => o.scope.input.input);
     expect(scopes.length, 'one strip per channel of the song').toBe(16);
 
     const playing = countChromePull(ctx);

@@ -13,6 +13,7 @@ import type { DevilboxSynth } from '@typedefs/synth';
 import { createEq3Bands } from './eq3Bands';
 import { TapeSaturation } from '../effects/TapeSaturation';
 import { NeuralEffectWrapper } from '../effects/NeuralEffectWrapper';
+import { withPlainCrossFade } from '../effects/plainCrossFade';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { SpaceyDelayerEffect } from '../effects/SpaceyDelayerEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
@@ -185,6 +186,7 @@ export async function createEffect(
   function applyGainCompensation(effectNode: Tone.ToneAudioNode | DevilboxSynth): Tone.ToneAudioNode | DevilboxSynth {
     watchEffectLoad(effectNode, config.type);
     applyWetPathGain(effectNode, config.type);
+    withPlainCrossFade(effectNode);
     const effectType = config.category === 'neural' ? 'Neural' : config.type;
     const compensationDb = GAIN_COMPENSATION_DB[effectType];
     if (!compensationDb) return effectNode;
