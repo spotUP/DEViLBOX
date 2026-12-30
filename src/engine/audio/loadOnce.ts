@@ -25,8 +25,8 @@ export function singleLoad<T>(): (load: () => Promise<T>) => Promise<T> {
 }
 
 /** fetch() resolves on a 404 or 500 too; for an engine file that is a failed load, not a file. */
-export async function fetchFile(url: string): Promise<Response> {
-  const response = await fetch(url);
+export async function fetchFile(url: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(url, init);
   if (!response.ok) throw new Error(`${url} did not load (HTTP ${response.status})`);
   return response;
 }

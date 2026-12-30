@@ -7,7 +7,8 @@
  */
 import { trackRender } from '@engine/audio/pendingRenders';
 import type { LemusMachine } from '../machine';
-import type { HitPlan } from './plan';
+import type { HitPlan, RenderedHit } from './plan';
+import { shippedHit, type Shipped } from './shipped';
 import { renderInPool, type EngineFiles, type HitRoms, type RenderPool } from './renderPool';
 
 /** A turning knob renders when it rests this long, or this often while it turns */
@@ -38,14 +39,16 @@ export class HitKit {
   private readonly rate: number;
   private readonly render: RenderPool;
   private readonly gone: () => void;
+  private readonly shipped: Shipped;
 
-  constructor(id: string, machine: LemusMachine, plan: HitPlan, rate: number, render: RenderPool = renderInPool, gone: () => void = () => { /* nobody keeps it */ }) {
+  constructor(id: string, machine: LemusMachine, plan: HitPlan, rate: number, render: RenderPool = renderInPool, gone: () => void = () => { /* nobody keeps it */ }, shipped: Shipped = shippedHit) {
     this.id = id;
     this.machine = machine;
     this.plan = plan;
     this.rate = rate;
     this.render = render;
     this.gone = gone;
+    this.shipped = shipped;
   }
 
   /** Resolves when every hit of these settings has its first strike */
@@ -121,26 +124,30 @@ export class HitKit {
     const generation = ++generations, started = performance.now();
     const job = { values, notes: spec.notes, bits: spec.bits, velocity: this.plan.velocities[layer], seconds: spec.seconds, stereo: this.plan.stereo };
     const wanted = () => this.members.length > 0 && this.inWork.get(key)?.settings === settings;
+    const take = (made: RenderedHit | null, variant: number) => {
+      if (!made || this.members.length === 0 || (this.kept.get(key)?.generation ?? 0) > generation) return;
+      const before = variant === 0 ? 0 : this.kept.get(key)!.bytes;
+      this.kept.set(key, { settings, generation, bytes: before + made.samples.byteLength });
+      if (variant === 0) this.took.set(key, performance.now() - started);
+      this.members[0].post({ type: 'hit', hit, layer, generation, gains: made.gains, loudness: made.loudness, samples: made.samples }, [made.samples.buffer]);
+    };
     const strike = (variant: number) => new Promise<void>((resolve) => {
       this.render({
         machine: this.machine.id, files: this.files!, rate: this.rate, roms: this.roms, job,
         // A first strike that began is stored even if the knob has moved on: while it turns, the sound follows it
         wanted: () => wanted() && (variant === 0 || this.bytes < MAX_KIT_BYTES),
-        done: (made) => {
-          if (made && this.members.length > 0 && (this.kept.get(key)?.generation ?? 0) <= generation) {
-            const before = variant === 0 ? 0 : this.kept.get(key)!.bytes;
-            this.kept.set(key, { settings, generation, bytes: before + made.samples.byteLength });
-            if (variant === 0) this.took.set(key, performance.now() - started);
-            this.members[0].post({ type: 'hit', hit, layer, generation, gains: made.gains, loudness: made.loudness, samples: made.samples }, [made.samples.buffer]);
-          }
-          resolve();
-        },
+        done: (made) => { take(made, variant); resolve(); },
       }, variant === 0 && awaited);
     });
+    // Only strikes a song waits for are shipped, and never one of a user's ROM
+    const opening = async () => {
+      const made = await this.shipped(this.machine.id, this.files!.wasm, this.rate, job);
+      if (made) take(made, 0); else await strike(0);
+    };
     // In work before the pool has it: with a free worker the pool asks `wanted` at once
     const work = { settings, first: Promise.resolve() };
     this.inWork.set(key, work);
-    const first = work.first = strike(0);
+    const first = work.first = this.plan.shipped && awaited && spec.rom === undefined ? opening() : strike(0);
     void first.then(async () => {
       // Without a first strike (it failed) there is nothing to vary; the next change tries again
       for (let variant = 1; variant < spec.variants && wanted() && this.kept.get(key)?.generation === generation; variant++) await strike(variant);

@@ -97,6 +97,8 @@ export function checkDrumViews(d: DrumViews): void {
       const canvas = view.container.querySelector('canvas') as HTMLCanvasElement;
       expect(canvas.getAttribute('aria-label')).toBe(`${name} front panel`);
       await waitFor(() => expect(canvas.style.display).toBe('block'), { timeout: 30_000 });
+      // The panel takes its unit at its first picture: the HR-16:B replaces the HR-16's view there, which lets go of a held key.
+      for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn));
       canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: canvas.width, height: canvas.height }) as DOMRect;
       const scale = canvas.width / d.width;
       const send = (target: EventTarget, type: string, [x, y]: [number, number], dy: number, buttons: number) =>
@@ -110,7 +112,7 @@ export function checkDrumViews(d: DrumViews): void {
       expect(container.querySelector('[data-lemus-rom="missing"]')?.textContent).toContain(d.romNote);
       const index = at(d.knobs[0]), before = lemusValues(machine, undefined)[index], knob = placeOf(m, `value:${index}`)!;
       send(canvas, 'pointerdown', knob, 0, 1); send(document, 'pointermove', knob, -20, 1); send(document, 'pointermove', knob, -40, 1); send(document, 'pointerup', knob, -40, 0);
-      await waitFor(() => expect(lemusOf()?.params[index]).not.toBe(before));
+      await waitFor(() => { expect(lemusOf()).toBeDefined(); expect(lemusOf()!.params[index]).not.toBe(before); });
       expect(lemusOf()?.params.length).toBe(machine.params.length);
       expect(lemusOf()?.params[index]).toBeCloseTo(m._lemus_ui_get_param(index), 4);
       const params = [...(lemusOf()?.params ?? [])];

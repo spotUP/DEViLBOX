@@ -112,6 +112,10 @@ export async function freshContext(preset: Preset) {
   const { installNativeContextWorklets } = await import('../nativeContextWorklets');
   installNativeContextWorklets();
   Tone.setContext(ctx as never);
+  // So does this: a new context starts at Tone's 120 BPM, the app sets the transport to the store's tempo. Without it
+  // the tracker chain synced its echoes to 120 and the DJ mixer, which asks the store, to 125.
+  const { useTransportStore } = await import('@/stores/useTransportStore');
+  Tone.getTransport().bpm.value = useTransportStore.getState().bpm;
   const { useAudioStore } = await import('@/stores/useAudioStore');
   useAudioStore.setState({ presetGainCompensationDb: preset.gainCompensationDb ?? 0 });
   const src = ctx.createBufferSource();

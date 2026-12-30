@@ -25,6 +25,10 @@ static ur_fx fx;
 static void *memory;
 static short in[MOST], out[2][MOST];
 
+/* the same noise on every machine: rand() of the C library is another one on each */
+static unsigned seed = 1;
+static int noise(void) { seed = seed * 1103515245u + 12345u; return (int)(seed >> 16 & 0x7fff); }
+
 static void say(const char *what, double is, double low, double high) { printf("%s at %d|%.4f|%.4f|%.4f\n", what, rate, is, low, high); }
 static void start(int effect, int x, int y) {
   static const int first[8] = {0, UR_MASTER_DELAY_TIME, UR_MASTER_REVERB_SIZE, UR_MASTER_DISTORTION_DRIVE, UR_MASTER_CHORUS_RATE,
@@ -100,7 +104,6 @@ int main(int argc, char **argv) {
   if (argc < 2) return 2;
   rate = atoi(argv[1]);
   memory = malloc(UR_FX_MEMORY(rate));
-  srand(1);
 
   /* A pulse of drums, noise and chords, controls in the middle and moved by a quarter: what comes out is another sound, and each
    * control changes it, in both halves. How far two sounds are apart: mean over bands and time of the difference in dB, the same
@@ -136,7 +139,7 @@ int main(int argc, char **argv) {
   for (effect = 3; effect < 8; effect++) for (k = 0; k < 4; k++) {
     int top = 0, late = 0, ended = -1;
     start(effect, k & 1 ? 255 : 0, k & 2 ? 255 : 0);
-    for (n = 0; n < rate; n++) in[n] = (short)(n < rate / 2 ? (n / 40 & 1 ? 8191 : -8192) : rand() % 16384 - 8192);
+    for (n = 0; n < rate; n++) in[n] = (short)(n < rate / 2 ? (n / 40 & 1 ? 8191 : -8192) : noise() % 16384 - 8192);
     play(rate);
     for (n = 0; n < rate; n++) for (i = 0; i < 2; i++) if (abs(out[i][n]) > top) top = abs(out[i][n]);
     snprintf(what, sizeof what, "%s %d top", names[effect], k); say(what, top / 8192., .1, 2);
@@ -151,19 +154,21 @@ int main(int argc, char **argv) {
   /* All controls and effects thrown about while it plays, in blocks of any size. The checks of the compiler listen. */
   start(1, 128, 128);
   for (n = 0; n < 3000; n++) {
-    const int frames = 1 + rand() % BLOCK, loud = rand() % 2;
-    for (i = 0; i < 2; i++) { const int id = UR_MASTER_DELAY_TIME + rand() % (UR_MASTER_PHASER_FEEDBACK - UR_MASTER_DELAY_TIME + 1); master[id] = rand() % 3 ? rand() % 256 : rand() % 2 * 255; }
-    if (rand() % 20 == 0) master[UR_MASTER_EFFECTS] = rand() % 128;
+    const int frames = 1 + noise() % BLOCK, loud = noise() % 2;
+    for (i = 0; i < 2; i++) { const int id = UR_MASTER_DELAY_TIME + noise() % (UR_MASTER_PHASER_FEEDBACK - UR_MASTER_DELAY_TIME + 1); master[id] = noise() % 3 ? noise() % 256 : noise() % 2 * 255; }
+    if (noise() % 20 == 0) master[UR_MASTER_EFFECTS] = noise() % 128;
     ur_fx_set(&fx, master);
-    for (i = 0; i < frames; i++) { out[0][i] = (short)(loud ? rand() % 16384 - 8192 : 8191); out[1][i] = (short)(loud ? -8192 : rand() % 64); }
-    ur_fx_render(&fx, out[0], out[1], frames, rand() % 8 > 0);
+    for (i = 0; i < frames; i++) { out[0][i] = (short)(loud ? noise() % 16384 - 8192 : 8191); out[1][i] = (short)(loud ? -8192 : noise() % 64); }
+    ur_fx_render(&fx, out[0], out[1], frames, noise() % 8 > 0);
   }
   say("thrown about", 1, 1, 1);
 
   /* From one effect to the next, and to Off, without a jump while a tone sounds: no step from sample to sample is bigger than
-   * the two sounds make by themselves. */
+   * the two sounds make by themselves. The controls stand in the middle: what was thrown about above would leave the next effect
+   * at any setting, and a compressor at full drive starts louder than it goes on, which is its sound and no jump. */
   for (effect = 3; effect < 8; effect++) {
     double own = 0, jump = 0;
+    for (i = UR_MASTER_DELAY_TIME; i <= UR_MASTER_PHASER_FEEDBACK; i++) master[i] = 128;
     start(effect, 128, 0); tone(60, .25, rate); play(rate);
     for (i = rate / 2; i < rate - 1; i++) own = fmax(own, abs(out[0][i + 1] - out[0][i]));
     a = out[0][rate - 1];
@@ -222,7 +227,7 @@ int main(int argc, char **argv) {
     snprintf(what, sizeof what, "%s, the side that came in, dB", names[effect]); say(what, db(rms(out[0], rate / 2, rate / 4), rms(in, rate / 2, rate / 4)), -1, .5);
     snprintf(what, sizeof what, "%s, the side that came in, left and right together", names[effect]); say(what, b, 0, 4);
     /* feedback 0 and 255 on noise: about as loud. Noise without the highs that half the rate takes away. */
-    for (a = b = 0, i = 0; i < rate; i++) { a += (rand() % 16384 - 8192 - a) * 6000 / (rate + 6000); b += (a - b) * 6000 / (rate + 6000); in[i] = (short)b; }
+    for (a = b = 0, i = 0; i < rate; i++) { a += (noise() % 16384 - 8192 - a) * 6000 / (rate + 6000); b += (a - b) * 6000 / (rate + 6000); in[i] = (short)b; }
     a = rms(in, 0, rate);
     start(effect, 128, 0); play(rate); snprintf(what, sizeof what, "%s, no feedback, noise, dB", names[effect]); say(what, db(rms(out[0], rate / 2, rate / 2), a), -2, 3.5);
     start(effect, 128, 255); play(rate); snprintf(what, sizeof what, "%s, full feedback, noise, dB", names[effect]); say(what, db(rms(out[0], rate / 2, rate / 2), a), -2, 4);

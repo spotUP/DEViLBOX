@@ -26,7 +26,7 @@ describe('the workers of the drum hits', () => {
     });
     const { HitKit } = await import('../hits/HitKit');
     const posted: Array<{ hit: number; layer: number; samples: Float32Array }> = [];
-    const kit = new HitKit('pool:1', TR808, TR808_HITS, 48000);
+    const kit = new HitKit('pool:1', TR808, { ...TR808_HITS, shipped: undefined }, 48000);
     const files = { js: readFileSync(resolve(ROOT, 'public/lemus/tr808.js'), 'utf8'), wasm: new Uint8Array(readFileSync(resolve(ROOT, 'public/lemus/tr808.wasm'))).buffer };
     const member = { post: (m: object) => { posted.push(m as (typeof posted)[number]); } };
     await kit.join(member, files, TR808.params.map((p) => p.def));

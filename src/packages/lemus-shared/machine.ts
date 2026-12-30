@@ -23,7 +23,11 @@ export interface LemusRoms {
     file: string; size: number; sha1: string; what: string;
     /** Other versions of it that work, by their SHA-1 */
     others?: readonly string[];
+    /** The machine is whole without it: the note does not ask for it, `extras` does */
+    extra?: true;
   }>;
+  /** With optional files: the button that loads them, and the control it stands beside while one is missing */
+  extras?: { beside: string; label: string };
   /** How many of the first files are the CPU's program; one when left out */
   program?: number;
   /** What works without them and what does not */

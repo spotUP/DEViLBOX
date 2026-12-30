@@ -271,5 +271,6 @@ export function getInstrumentLayout(
   for (const key of Object.keys(SYNTH_INFO) as SynthType[]) {
     if (SYNTH_INFO[key].type !== key && catalogKeyMatches(key, instrument)) return SYNTH_LAYOUTS[key];
   }
-  return getSynthLayout(instrument.synthType);
+  const layout = getSynthLayout(instrument.synthType);
+  return layout?.variantFor?.((instrument as unknown as Record<string, Record<string, unknown> | undefined>)[layout.configKey]) ?? layout;
 }

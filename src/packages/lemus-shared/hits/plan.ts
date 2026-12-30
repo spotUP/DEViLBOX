@@ -29,6 +29,8 @@ export interface HitPlan {
   song: readonly [number, number];
   /** Two channels, one after the other in the samples */
   stereo?: true;
+  /** Its first strikes at the defaults are in public/lemus/hits (tools/render-lemus-hits.ts) */
+  shipped?: true;
   /** Controls that change the layers above the first only */
   accentControls: readonly string[];
   /** Pairs first, then every voice */

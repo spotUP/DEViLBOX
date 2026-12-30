@@ -10,6 +10,7 @@ import { FilterFrequencyResponse } from '@components/instruments/shared';
 import type { FilterType } from '@components/instruments/shared';
 
 import { Button } from '../../ui/Button';
+import { panelCols } from '../shared/panelGrid';
 interface DubSirenControlsProps {
   config: DubSirenConfig;
   instrumentId: number;
@@ -158,7 +159,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       </div>
 
       {/* Filter + Reverb side by side */}
-      <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div data-card-grid="" className="grid gap-3" style={panelCols(2, 12, 0.75)}>
         {/* Filter */}
         <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-3">

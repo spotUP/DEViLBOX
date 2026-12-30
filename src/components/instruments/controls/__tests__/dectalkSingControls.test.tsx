@@ -48,6 +48,18 @@ it('the vowel editor is there with Sing on only', () => {
   expect(editor.getByText('Vowel Sequence')).toBeTruthy();
 });
 
+it.each([[false, 'Pitch', 'Voice Size'], [true, 'Voice Size', 'Pitch']])('Sing %s: the pitch knob is labelled %s everywhere', (singMode, shown, hidden) => {
+  const editor = render(<DECtalkControls config={{ ...saved, singMode }} onChange={() => {}} />);
+  expect(editor.getByText(shown)).toBeTruthy();
+  expect(editor.queryByText(hidden)).toBeNull();
+  editor.unmount();
+  const pad = render(<DECtalkUI config={instrument({ ...saved, singMode })} onChange={() => {}} />);
+  expect(pad.getByText(shown)).toBeTruthy();
+  expect(pad.queryByText(hidden)).toBeNull();
+  const knob = getInstrumentLayout(instrument({ ...saved, singMode }))!.sections!.flatMap((s) => s.controls).find((c) => c.key === 'pitch');
+  expect(knob?.label).toBe(shown.toUpperCase());
+});
+
 it('the drum pad editor has both switches', () => {
   const onChange = vi.fn();
   const pad = render(<DECtalkUI config={instrument(saved)} onChange={onChange} />);

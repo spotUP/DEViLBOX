@@ -115,6 +115,28 @@ it('without One Syllable a Note the words run on in tune with the key, and end w
   expect(rms(sound, 2.2, 3)).toBeLessThan(1e-4);
 });
 
+it('a short "your" has its o and its r: not "yuh" (owner, Robots Sing)', async () => {
+  const { synth, settled, render } = await start({ ...SING, text: 'YOUR' }, 1);
+  synth.triggerAttack('C3', 0, 1);
+  synth.triggerRelease(0.167);
+  await settled();
+  const sound = await render();
+  // The r after the key up was 35 dB under the vowel
+  expect(rms(sound, 0.18, 0.22) / rms(sound, 0.1, 0.16)).toBeGreaterThan(0.2);
+  // The o: little sound between 1100 and 1500 Hz, where the second formant of "uh" is
+  const power = (from: number, to: number): number => {
+    const cut = sound.subarray(0.09 * RATE, 0.15 * RATE);
+    let sum = 0;
+    for (let hz = from; hz < to; hz += 10) {
+      let re = 0, im = 0;
+      cut.forEach((v, i) => { const w = v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / cut.length)), a = 2 * Math.PI * hz * i / RATE; re += w * Math.cos(a); im += w * Math.sin(a); });
+      sum += re * re + im * im;
+    }
+    return sum;
+  };
+  expect(10 * Math.log10(power(800, 1100) / power(1100, 1500))).toBeGreaterThan(3);
+});
+
 it('Stop silences a key that waits for its render, and the next key sings the first syllable', async () => {
   const { synth, settled, render } = await start(SING, 2);
   synth.triggerAttack('D3', 0, 1); // not rendered yet

@@ -11,6 +11,11 @@
 cmake_minimum_required(VERSION 3.15)
 project(Odin2WASM VERSION 2.4.1 LANGUAGES CXX)
 
+# Built directly, without a build type, the sources would be compiled at -O0.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(ODIN2_UI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../odin2-ui")
 include("${ODIN2_UI_DIR}/Odin2Sources.cmake")
 

@@ -390,11 +390,8 @@ function meanPitch(sound: Float32Array, wanted: number, rate = RATE): number {
   return rate / at;
 }
 
-/**
- * DECtalk's own names of the ten vowels of DAI-SY DAI-SY GIVE ME YOUR AN-SWER DO, the open part where one moves.
- * YOUR is a sixteenth: the mouth is still on its way from Y to the O (ow) and measures as uh.
- */
-const SUNG_VOWELS = ['eh', 'iy', 'eh', 'iy', 'ih', 'iy', 'uh', 'ae', 'rr', 'uw'];
+/** DECtalk's own names of the ten vowels of DAI-SY DAI-SY GIVE ME YOUR AN-SWER DO, the open part where one moves. */
+const SUNG_VOWELS = ['eh', 'iy', 'eh', 'iy', 'ih', 'iy', 'ow', 'ae', 'rr', 'uw'];
 const EVERY_VOWEL = ['iy', 'ih', 'eh', 'ae', 'aa', 'ah', 'ao', 'ow', 'uh', 'uw', 'rr'];
 it('DECtalk sings the words: every note its own syllable, in tune, to the key up and no further', async () => {
   const part = PARTS.find((p) => p.name === 'DECtalk words')!;

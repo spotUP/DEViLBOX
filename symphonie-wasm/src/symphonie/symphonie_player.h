@@ -308,6 +308,7 @@ typedef struct {
     int16_t  balance;          /* 0-100, 50 = center */
 
     /* Mixing */
+    uint32_t audibleMask;      /* bit N set = pattern channel N audible (the mixer's mute mask) */
     int      interpMode;       /* 0=none (original), 1=linear, 2=cubic */
     float    outputRate;       /* output sample rate (e.g. 44100) */
     float    tickRate;         /* ticks per second */

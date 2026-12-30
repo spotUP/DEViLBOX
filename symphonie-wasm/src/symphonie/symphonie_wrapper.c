@@ -58,6 +58,12 @@ void player_set_master_volume(int vol) {
 }
 
 EMSCRIPTEN_KEEPALIVE
+void player_set_audible_mask(uint32_t mask) {
+    /* Bit N set = channel N audible, the polarity of the mixer's mask. */
+    s_song.audibleMask = mask;
+}
+
+EMSCRIPTEN_KEEPALIVE
 void player_set_interp_mode(int mode) {
     /* 0=none (original), 1=linear, 2=cubic */
     s_song.interpMode = (mode < 0) ? 0 : (mode > 2) ? 2 : mode;

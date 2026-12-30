@@ -156,12 +156,13 @@ describe('step grid: Sound Factory through parseModuleToSong', () => {
         });
       });
     }
-    // measured 2026-11-05: one pass of the song, the walk ends at the Goto loop point (2df42a272; was 4444 =
-    // loop body repeated up to the 16384-row cap), no two onsets share a row
-    expect(notes, 'notes shown').toBe(2078);
+    // The replayer plays 2138 notes before its state repeats: 2078 stored notes, 60 of them heard a second time because the
+    // voices go round loops of their own (soundFactoryWalk.test.ts). soundFactoryTickExactNuade.test.ts holds this grid
+    // against the replayer tick by tick. No two onsets share a row.
+    expect(notes, 'notes shown').toBe(2138);
     expect(delayed, 'one pass sits on the 6-tick step; the 2363 delays came from loop repeats off the step').toBe(0);
     expect(note2, 'same-row clashes').toBe(0);
-    expect(song.patterns.length, 'one pass: 1345 rows in 64-row positions').toBe(22);
+    expect(song.patterns.length, '1411 rows in 64-row positions: 67 rows the song never comes back to, then its 1344-row loop').toBe(23);
   });
 });
 

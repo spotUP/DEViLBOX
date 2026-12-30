@@ -10,6 +10,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 
 import { SynthTypeTile, SynthTypeTitle } from '../shared/SynthTypeTile';
 import { Button } from '../../ui/Button';
+import { panelCols } from '../shared/panelGrid';
 interface SynareControlsProps {
   config: SynareConfig;
   instrumentId: number;
@@ -69,7 +70,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   };
 
   const renderMainTab = () => (
-    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid gap-2 p-2" style={panelCols(4, 12, 0.5)}>
       {/* Pitch & Tone Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
@@ -264,7 +265,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   );
 
   const renderModTab = () => (
-    <div data-card-grid="" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 p-2">
+    <div data-card-grid="" className="grid gap-2 p-2" style={panelCols(4, 12, 0.5)}>
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">

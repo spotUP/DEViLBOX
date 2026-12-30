@@ -9,6 +9,8 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { VowelEditor } from './VowelEditor';
 
+const VOICE_SIZE_HELP = 'With Sing on the notes set the pitch, and this makes the voice larger (left) or smaller (right)';
+
 interface DECtalkControlsProps {
   config: DECtalkConfig;
   onChange: (updates: Partial<DECtalkConfig>) => void;
@@ -152,17 +154,17 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <span className="text-[10px] text-text-muted w-12">Rate</span>
+              <span className="text-[10px] text-text-muted w-16">Rate</span>
               <Knob modulationLane="dectalk.rate" value={config.rate ?? 200} min={75} max={600} step={5} onChange={(v) => pushConfig({ ...configRef.current, rate: Math.round(v) })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{config.rate ?? 200}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[10px] text-text-muted w-12">Pitch</span>
+              <span className="text-[10px] text-text-muted w-16" title={config.singMode ? VOICE_SIZE_HELP : undefined}>{config.singMode ? 'Voice Size' : 'Pitch'}</span>
               <Knob modulationLane="dectalk.pitch" value={config.pitch ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, pitch: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.pitch ?? 0.5).toFixed(2)}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[10px] text-text-muted w-12">Volume</span>
+              <span className="text-[10px] text-text-muted w-16">Volume</span>
               <Knob modulationLane="dectalk.volume" value={config.volume ?? 0.8} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, volume: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.volume ?? 0.8).toFixed(2)}</span>
             </div>

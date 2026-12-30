@@ -21,6 +21,8 @@ describe.each([
   ['lemus-ui/tb303', 'createLemusTb303UI', 'lemus'],
   ['lemus-ui/sp12', 'createLemusSp12UI', 'lemus'],
   ['lemus-ui/hr16', 'createLemusHr16UI', 'lemus'],
+  ['lemus-ui/ry30', 'createLemusRy30UI', 'lemus'],
+  ['lemus-ui/r100', 'createLemusR100UI', 'lemus'],
   ['monique/MoniqueUI', 'createMoniqueUIModule', 'monique'],
   ['obxf/OBXfUI', 'createOBXfUIModule', 'obxf'],
   ['odin2/Odin2UI', 'createOdin2UIModule', 'odin2'],
@@ -44,7 +46,11 @@ describe.each([
     expect(drawn, 'frames drawn at rest').toBe(0);
     const set = m[`_${prefix}_ui_set_param`], get = m[`_${prefix}_ui_get_param`];
     let redrawn = false;
-    for (let id = 0; id < 12 && !redrawn; id++) { set(id, get(id) > 0.5 ? 0.1 : 0.9); for (let i = 0; i < 10; i++) redrawn = tick() > 0 || redrawn; }
+    // A tick a frame, as a page does: some views look at their values on a timer of 30 ms, which a loop without a wait can outrun.
+    for (let id = 0; id < 12 && !redrawn; id++) {
+      set(id, get(id) > 0.5 ? 0.1 : 0.9);
+      for (let i = 0; i < 10 && !redrawn; i++) { redrawn = tick() > 0; await new Promise((done) => setTimeout(done, 16)); }
+    }
     expect(redrawn, 'a value that is set is drawn').toBe(true);
   }, 60000);
 });

@@ -5,6 +5,7 @@ const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
 export const DECTALK_LAYOUT: SynthPanelLayout = {
   name: 'DECtalk',
   configKey: 'dectalk',
+  variantFor: (config) => (config?.singMode ? DECTALK_SING_LAYOUT : undefined),
   sections: [
     {
       label: 'VOICE',
@@ -30,4 +31,13 @@ export const DECTALK_LAYOUT: SynthPanelLayout = {
       ],
     },
   ],
+};
+
+/** The same panel with Sing on: the notes set the pitch, and the Pitch knob is labelled for what it then does (owner 2026-12-30). */
+const DECTALK_SING_LAYOUT: SynthPanelLayout = {
+  ...DECTALK_LAYOUT,
+  sections: DECTALK_LAYOUT.sections!.map((section) => ({
+    ...section,
+    controls: section.controls.map((c) => (c.key === 'pitch' ? { ...c, label: 'VOICE SIZE' } : c)),
+  })),
 };
