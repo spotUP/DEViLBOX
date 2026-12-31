@@ -12,7 +12,7 @@
  *     +-- SynthEngine -- polyphonic OB-X engine (voices, LFOs, filters)
  *
  * Parameters use "Group:Name" naming for VSTBridgePanel auto-grouping.
- * 83 params across 12 groups.
+ * A new parameter goes to the end: src/engine/vstbridge/obxfParams.ts names them in this order.
  */
 
 #include "../common/WASMSynthBase.h"
@@ -85,6 +85,10 @@ enum OBXfParam {
     kVibratoRate, kVibratoWave,
     // Voice Variation (4)
     kPortamentoSlop, kFilterSlop, kEnvelopeSlop, kLevelSlop,
+    // Pan of voices 1-8 (every eighth voice shares one)
+    kPanVoice1, kPanVoice2, kPanVoice3, kPanVoice4, kPanVoice5, kPanVoice6, kPanVoice7, kPanVoice8,
+    // Of a later OB-Xf (later-switches.patch)
+    kVoiceReassign, kOsc2Keytrack,
     PARAM_COUNT
 };
 
@@ -132,6 +136,10 @@ static const char* PARAM_NAMES[] = {
     "Control:Vib Rate", "Control:Vib Wave",
     // Voice Variation
     "Slop:Portamento", "Slop:Filter", "Slop:Envelope", "Slop:Level",
+    // Voice pan
+    "Pan:Voice 1", "Pan:Voice 2", "Pan:Voice 3", "Pan:Voice 4",
+    "Pan:Voice 5", "Pan:Voice 6", "Pan:Voice 7", "Pan:Voice 8",
+    "Global:Voice Reassign", "Osc:Osc2 Key Track",
 };
 
 // All parameters are 0-1 normalized
@@ -162,6 +170,10 @@ static const float PARAM_DEFAULTS[] = {
     0.042f, 0.042f, 0.0f, 0.3f, 0.0f,
     // Slop
     0.25f, 0.25f, 0.25f, 0.25f,
+    // Voice pan: 0 left, 1 right
+    0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f,
+    // Voice Reassign, Osc 2 Key Track
+    0.0f, 1.0f,
 };
 
 // ============================================================================
@@ -227,6 +239,12 @@ public:
             return;
         }
 
+        // OB-Xf without a host tempo runs its synced LFOs at 120 bpm (PluginProcessor::processBlock); never told a tempo,
+        // they stand still. shortcut: not the song's tempo, until the bridge sends it to its synths.
+        const double beats = beats_;
+        beats_ += numSamples * TEMPO / (60.0 * sampleRate_);
+        engine_.setPlayHead((float)TEMPO, (float)beats, beats == 0.0);
+
         for (int i = 0; i < numSamples; ++i) {
             float left = 0.0f, right = 0.0f;
             engine_.processSample(&left, &right);
@@ -271,7 +289,9 @@ public:
 #endif
 
 private:
+    static constexpr double TEMPO = 120.0;
     SynthEngine engine_;
+    double beats_ = 0.0;
     float cachedParams_[PARAM_COUNT] = {};
 
     void applyParam(int id, float v) {
@@ -382,6 +402,11 @@ private:
             case kFilterSlop:          engine_.processFilterSlop(v); break;
             case kEnvelopeSlop:        engine_.processEnvelopeSlop(v); break;
             case kLevelSlop:           engine_.processLevelSlop(v); break;
+            case kPanVoice1: case kPanVoice2: case kPanVoice3: case kPanVoice4:
+            case kPanVoice5: case kPanVoice6: case kPanVoice7: case kPanVoice8:
+                                       engine_.processPan(v, id - kPanVoice1 + 1); break;
+            case kVoiceReassign:       engine_.processVoiceReassign(v); break;
+            case kOsc2Keytrack:        engine_.processOsc2Keytrack(v); break;
             default: break;
         }
     }

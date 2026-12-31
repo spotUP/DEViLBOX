@@ -16,7 +16,8 @@ export const OBXF_PARAMETER_ORDER = [
   'LFO1ToOsc2PW', 'LFO1ToVolume', 'LFO2Rate', 'LFO2TempoSync', 'LFO2ModAmount1', 'LFO2ModAmount2', 'LFO2Wave1',
   'LFO2Wave2', 'LFO2Wave3', 'LFO2PW', 'LFO2ToOsc1Pitch', 'LFO2ToOsc2Pitch', 'LFO2ToFilterCutoff', 'LFO2ToOsc1PW',
   'LFO2ToOsc2PW', 'LFO2ToVolume', 'PitchBendUp', 'PitchBendDown', 'BendOsc2Only', 'VibratoRate', 'VibratoWave',
-  'PortamentoSlop', 'FilterSlop', 'EnvelopeSlop', 'LevelSlop',
+  'PortamentoSlop', 'FilterSlop', 'EnvelopeSlop', 'LevelSlop', 'PanVoice1', 'PanVoice2', 'PanVoice3', 'PanVoice4',
+  'PanVoice5', 'PanVoice6', 'PanVoice7', 'PanVoice8', 'VoiceReassign', 'Osc2Keytrack',
 ] as const;
 
 /** Preset/config name to WASM param id. */

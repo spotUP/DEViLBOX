@@ -1,0 +1,91 @@
+Two switches of a later OB-Xf (commit 598d37298, GPL3) that 133 of its own patches store: VoiceReassign and Osc2Keytrack.
+Applied by CMakeLists.txt to a copy of src/engine (commit 50384ede5) in the build folder. Leave this file out after
+the submodule moves to a commit that has both.
+
+diff --git a/engine/Motherboard.h b/engine/Motherboard.h
+index f2cdfcc..14ebcf1 100644
+--- a/engine/Motherboard.h
++++ b/engine/Motherboard.h
+@@ -70,6 +70,7 @@ class Motherboard
+     float vibratoAmount{0.f};
+     float volume{0.f};
+     float pannings[MAX_PANNINGS];
++    bool reallocate{false};
+     bool unison{false};
+     bool oversample{false};
+ 
+@@ -447,6 +448,20 @@ class Motherboard
+             }
+         }
+ 
++        // reallocate voices played by same keys, as opposed to always round-robin
++        if (reallocate && voicesNeeded > 0)
++        {
++            for (int i = 0; i < totalVoiceCount; i++)
++            {
++                if (voices[i].midiNote == note && voicesNeeded > 0)
++                {
++                    voices[i].NoteOn(note, velocity);
++                    voiceQueue.setIdx(i);
++                    voicesNeeded--;
++                }
++            }
++        }
++
+         // Go do some stealing!
+         while (should && voicesNeeded > vAvail)
+         {
+diff --git a/engine/OscillatorBlock.h b/engine/OscillatorBlock.h
+index 756f989..fed48fe 100644
+--- a/engine/OscillatorBlock.h
++++ b/engine/OscillatorBlock.h
+@@ -96,6 +96,7 @@ class OscillatorBlock
+             float crossmod{0.f};
+             bool sync{false};
+ 
++            bool keytrack2{true};
+         } osc;
+ 
+         struct Mod
+@@ -220,7 +221,10 @@ class OscillatorBlock
+         // pitch control needs additional delay buffer to compensate
+         // this will give us less aliasing on crossmod
+         osc2.pitch = getPitch(delay.pitch.feedReturn(
+-            par.mod.oscPitchNoise * gen.noise.getWhite() + par.pitch.notePlaying + par.osc.detune +
++            par.mod.oscPitchNoise * gen.noise.getWhite() +
++            (par.pitch.notePlaying * par.osc.keytrack2) +
++            (-33.f * (1.f - par.osc.keytrack2)) + // why -33? same reason why it's -93 in Voice.h!
++            par.osc.detune +
+             par.osc.pitch2 + par.mod.osc2PitchMod + osc1out * par.osc.crossmod + par.pitch.tune +
+             par.pitch.transpose + par.pitch.unisonDetune * osc2.tuningSlop));
+ 
+diff --git a/engine/SynthEngine.h b/engine/SynthEngine.h
+index 5ad7126..ee6e277 100644
+--- a/engine/SynthEngine.h
++++ b/engine/SynthEngine.h
+@@ -214,6 +214,12 @@ class SynthEngine
+         const auto v = val >= 0.5f;
+         ForEachVoice(par.extmod.pbOsc2Only = v);
+     }
++    void processVoiceReassign(float val) { synth.reallocate = val >= 0.5f; }
++    void processOsc2Keytrack(float val)
++    {
++        const auto v = val >= 0.5f;
++        ForEachVoice(oscs.par.osc.keytrack2 = v);
++    }
+     void processPan(float val, int idx) { synth.pannings[(idx - 1) % MAX_PANNINGS] = val; }
+     void processTune(float val)
+     {
+diff --git a/engine/VoiceQueue.h b/engine/VoiceQueue.h
+index e55cfa1..373f9ed 100644
+--- a/engine/VoiceQueue.h
++++ b/engine/VoiceQueue.h
+@@ -44,6 +44,8 @@ class VoiceQueue
+         total = voiceCount;
+     }
+ 
++    inline void setIdx(int i) { idx = i % total; }
++
+     inline Voice *getNext()
+     {
+         idx++;

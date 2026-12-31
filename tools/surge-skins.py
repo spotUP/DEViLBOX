@@ -14,21 +14,15 @@ import json
 import re
 import sys
 import zipfile
-import zlib
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER = ".surge-skin"
 KINDS = {".xml", ".svg", ".png", ".ttf"}
+sys.path.insert(0, str(ROOT / "tools"))  # -I leaves the script's own folder out
+from patch_library import pack_library, write_zip  # noqa: E402
+
 MAX_BYTES = 200 * 1024 * 1024  # one archive unpacked; the largest known one is 52 MB
-
-
-def write_zip(target: Path, files: dict[str, bytes]) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as out:
-        for name in sorted(files):
-            # A fixed date: the same skin gives the same file
-            out.writestr(zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0)), files[name], zipfile.ZIP_DEFLATED)
 
 
 def skins_of(archive: Path) -> dict[str, dict[str, bytes]]:
@@ -97,11 +91,6 @@ def pack_dark() -> None:
 
 
 PATCH_ROOT = "patches_factory"
-MAX_ARCHIVE = 450 * 1024  # a pick on a phone fetches one archive
-
-
-def packed_size(data: bytes) -> int:
-    return len(zlib.compress(data, 6)) + 120  # with the entry's headers
 
 
 def factory_patches() -> dict[str, bytes]:
@@ -118,41 +107,11 @@ def factory_patches() -> dict[str, bytes]:
     return files
 
 
-def pack_patches() -> None:
-    """One archive per folder, in parts of at most MAX_ARCHIVE, and index.json: the names without a download."""
-    target = ROOT / "public/surge/patches"
-    files = factory_patches()
-    folders: dict[str, list[str]] = {}
-    for path in sorted(files, key=str.lower):
-        folders.setdefault(path.split("/")[0], []).append(path)
-    archives: list[dict] = []
-    for folder, paths in folders.items():
-        parts: list[list[str]] = [[]]
-        size = 0
-        for path in paths:
-            own = packed_size(files[path])
-            if parts[-1] and size + own > MAX_ARCHIVE:
-                parts.append([])
-                size = 0
-            parts[-1].append(path)
-            size += own
-        for n, part in enumerate(parts):
-            name = f"{folder}.zip" if n == 0 else f"{folder}-{n + 1}.zip"
-            archives.append({"file": name, "patches": [path.removesuffix(".fxp") for path in part]})
-    for old in target.glob("*.zip"):
-        old.unlink()
-    for archive in archives:
-        write_zip(target / archive["file"], {f"{PATCH_ROOT}/{path}.fxp": files[f"{path}.fxp"] for path in archive["patches"]})
-    (target / "index.json").write_text(json.dumps({"root": PATCH_ROOT, "archives": archives}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf8")
-    largest = max((target / a["file"]).stat().st_size for a in archives)
-    print(f"{len(files)} patches in {len(archives)} archives, the largest {largest // 1024} KB")
-
-
 if __name__ == "__main__":
     if sys.argv[1:] == ["dark"]:
         pack_dark()
     elif sys.argv[1:] == ["patches"]:
-        pack_patches()
+        pack_library(factory_patches(), ROOT / "public/surge/patches", PATCH_ROOT)
     elif len(sys.argv) == 3 and sys.argv[1] == "user":
         pack_user(Path(sys.argv[2]))
     else:

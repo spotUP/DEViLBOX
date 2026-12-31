@@ -1,0 +1,650 @@
+Factory patches of OB-Xf
+
+Source: https://github.com/surge-synthesizer/OB-Xf, commit 598d372983d97c372123e60842346015eb87af8e, folder "assets/installer/Surge Synth Team/OB-Xf/Patches".
+The files are unchanged; they are packed in one archive per folder. Author and licence are those each file names.
+
+Aleksey Zhehanov (260): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/Acoustic Bass
+  Basses/Electric Bass 2
+  Basses/Electric Bass 3 Muted
+  Basses/Electric Bass 3
+  Basses/Fretless Bass
+  Basses/Picked Bass
+  Basses/Slap Bass
+  Brass/Bright Trombone
+  Brass/Euphonium Ensemble
+  Brass/Euphonium
+  Brass/French Horn Ensemble
+  Brass/French Horn
+  Brass/Trombone Ensemble
+  Brass/Trombone
+  Brass/Trumpet Ensemble
+  Brass/Trumpet Muted
+  Brass/Trumpet Soft
+  Brass/Trumpet
+  Brass/Tuba
+  Drums/Brush Snare 1
+  Drums/Brush Snare 2
+  Drums/Brush Snare 3
+  Drums/Crash Cymbal
+  Drums/Gran Cassa
+  Drums/Hand Cymbal
+  Drums/Hi-Hat Closed
+  Drums/Hi-Hat Open
+  Drums/Kick 1
+  Drums/Kick 2
+  Drums/Kick 3
+  Drums/Kick 4
+  Drums/Kick 5
+  Drums/Marching Snare
+  Drums/Ride Cymbal Bell
+  Drums/Ride Cymbal
+  Drums/Snare 1
+  Drums/Snare 2
+  Drums/Snare 3
+  Drums/Snare 4
+  Drums/Snare 5
+  Drums/Snare Roll
+  Drums/Timpani
+  Drums/Tom 1
+  Drums/Tom 2
+  Drums/Tom 3
+  General MIDI/001 Acoustic Grand Piano
+  General MIDI/002 Bright Acoustic Piano
+  General MIDI/003 Electric Grand Piano
+  General MIDI/004 Honky Tonk
+  General MIDI/005 Electric Piano 1
+  General MIDI/006 Electric Piano 2
+  General MIDI/007 Harpsichord
+  General MIDI/008 Clavinet
+  General MIDI/009 Celesta
+  General MIDI/010 Glockenspiel
+  General MIDI/011 Music Box
+  General MIDI/012 Vibraphone
+  General MIDI/013 Marimba
+  General MIDI/014 Xylophone
+  General MIDI/015 Tubular Bells
+  General MIDI/016 Dulcimer
+  General MIDI/017 Drawbar Organ
+  General MIDI/018 Percussive Organ
+  General MIDI/019 Rock Organ
+  General MIDI/020 Church Organ
+  General MIDI/021 Reed Organ
+  General MIDI/022 Accordion
+  General MIDI/023 Harmonica
+  General MIDI/024 Tango Accordion
+  General MIDI/025 Acoustic Guitar (Nylon)
+  General MIDI/026 Acoustic Guitar (Steel)
+  General MIDI/027 Electric Guitar (Jazz)
+  General MIDI/028 Electric Guitar (Clean)
+  General MIDI/029 Electric Guitar (Muted)
+  General MIDI/030 Overdriven Guitar
+  General MIDI/031 Distortion Guitar
+  General MIDI/032 Guitar Harmonics
+  General MIDI/033 Acoustic Bass
+  General MIDI/034 Electric Bass (Finger)
+  General MIDI/035 Electric Bass (Pick)
+  General MIDI/036 Fretless Bass
+  General MIDI/037 Slap Bass 1
+  General MIDI/038 Slap Bass 2
+  General MIDI/039 Synth Bass 1
+  General MIDI/040 Synth Bass 2
+  General MIDI/041 Violin
+  General MIDI/042 Viola
+  General MIDI/043 Cello
+  General MIDI/044 Contrabass
+  General MIDI/045 Tremolo Strings
+  General MIDI/046 Pizzicato Strings
+  General MIDI/047 Orchestral Harp
+  General MIDI/048 Timpani
+  General MIDI/049 String Ensemble 1
+  General MIDI/050 String Ensemble 2
+  General MIDI/051 Synth Strings 1
+  General MIDI/052 Synth Strings 2
+  General MIDI/053 Choir Aahs
+  General MIDI/054 Choir Oohs
+  General MIDI/055 Synth Voice
+  General MIDI/056 Orchestra Hit
+  General MIDI/057 Trumpet
+  General MIDI/058 Trombone
+  General MIDI/059 Tuba
+  General MIDI/060 Muted Trumpet
+  General MIDI/061 French Horn
+  General MIDI/062 Brass Section
+  General MIDI/063 Synth Brass 1
+  General MIDI/064 Synth Brass 2
+  General MIDI/065 Soprano Sax
+  General MIDI/066 Alto Sax
+  General MIDI/067 Tenor Sax
+  General MIDI/068 Baritone Sax
+  General MIDI/069 Oboe
+  General MIDI/070 English Horh
+  General MIDI/071 Bassoon
+  General MIDI/072 Clarinet
+  General MIDI/073 Piccolo
+  General MIDI/074 Flute
+  General MIDI/075 Recorder
+  General MIDI/076 Pan Flute
+  General MIDI/077 Bottle Blow
+  General MIDI/078 Shakuhachi
+  General MIDI/079 Whistle
+  General MIDI/080 Ocarina
+  General MIDI/081 Lead 1 (Square)
+  General MIDI/082 Lead 2 (Sawtooth)
+  General MIDI/083 Lead 3 (Calliope)
+  General MIDI/084 Lead 4 (Chiff)
+  General MIDI/085 Lead 5 (Charang)
+  General MIDI/086 Lead 6 (Voice)
+  General MIDI/087 Lead 7 (Fifths)
+  General MIDI/088 Lead 8 (Bass & Lead)
+  General MIDI/089 Pad 1 (New Age)
+  General MIDI/090 Pad 2 (Warm)
+  General MIDI/091 Pad 3 (Polysynth)
+  General MIDI/092 Pad 4 (Choir)
+  General MIDI/093 Pad 5 (Bowed)
+  General MIDI/094 Pad 6 (Metallic)
+  General MIDI/095 Pad 7 (Halo)
+  General MIDI/096 Pad 8 (Sweep)
+  General MIDI/097 FX 1 (Rain)
+  General MIDI/098 FX 2 (Soundtrack)
+  General MIDI/099 FX 3 (Crystal)
+  General MIDI/100 FX 4 (Atmosphere)
+  General MIDI/101 FX 5 (Brightness)
+  General MIDI/102 FX 6 (Goblins)
+  General MIDI/103 FX 7 (Echoes)
+  General MIDI/104 FX 8 (Sci-Fi)
+  General MIDI/105 Sitar
+  General MIDI/106 Banjo
+  General MIDI/107 Shamisen
+  General MIDI/108 Koto
+  General MIDI/109 Kalimba
+  General MIDI/110 Bagpipe
+  General MIDI/111 Fiddle
+  General MIDI/112 Shanai
+  General MIDI/113 Tinkle Bell
+  General MIDI/114 Agogo
+  General MIDI/115 Steel Drums
+  General MIDI/116 Woodblock
+  General MIDI/117 Taiko Drum
+  General MIDI/118 Melodic Tom
+  General MIDI/119 Synth Drum
+  General MIDI/120 Reverse Cymbal
+  General MIDI/121 Guitar Fret Noise
+  General MIDI/122 Breath Noise
+  General MIDI/123 Seashore
+  General MIDI/124 Bird Tweet
+  General MIDI/125 Telephone Ring
+  General MIDI/126 Helicopter
+  General MIDI/127 Applause
+  General MIDI/128 Gunshot
+  Guitars/Banjo
+  Guitars/Clean Guitar Chorus
+  Guitars/Clean Guitar Muted
+  Guitars/Clean Guitar
+  Guitars/Distorted Guitar 1
+  Guitars/Distorted Guitar 2
+  Guitars/Distorted Guitar Muted
+  Guitars/Flageolet
+  Guitars/Fret Noise
+  Guitars/Funk Guitar
+  Guitars/Jazz Guitar
+  Guitars/Nylon String Guitar
+  Guitars/Overdrive Guitar
+  Guitars/Power Chord 1
+  Guitars/Power Chord 2
+  Guitars/Power Chord Muted 1
+  Guitars/Power Chord Muted 2
+  Guitars/Steel String Guitar 1
+  Guitars/Steel String Guitar 2
+  Guitars/Steel String Guitar DT
+  Keys/Accordion 2
+  Keys/Accordion 3
+  Keys/Accordion 4
+  Keys/Accordion 5
+  Keys/Accordion 6
+  Keys/Acoustic Piano 1
+  Keys/Acoustic Piano 2
+  Keys/Acoustic Piano 3
+  Keys/CP Seventy
+  Keys/Celesta
+  Keys/Clavinet
+  Keys/E. Piano 3
+  Keys/E. Piano 4 Chorus
+  Keys/E. Piano 4 Tremolo
+  Keys/E. Piano 4
+  Keys/E. Piano 5
+  Keys/Harmonica
+  Keys/Honky Tonk
+  Mallets/Glockenspiel
+  Mallets/Marimba
+  Mallets/Steel Drums
+  Mallets/Tubular Bells
+  Mallets/Vibraphone
+  Mallets/Xylophone
+  Organs/Church Organ
+  Organs/Continental
+  Organs/Laurens Organ
+  Organs/Percussive Organ 1
+  Organs/Percussive Organ 2
+  Organs/Rotary Organ 2
+  Organs/Rotary Organ 3
+  Percussion/Bongo
+  Percussion/Conga Muted
+  Percussion/Conga
+  Percussion/Cowbell
+  Percussion/Shaker
+  Percussion/Taiko
+  Percussion/Tambourine
+  Strings/Cello
+  Strings/Double Bass
+  Strings/Harp
+  Strings/Marcato Strings
+  Strings/Pizzicato Strings
+  Strings/String Section Large
+  Strings/String Section Small
+  Strings/Tremolo Strings
+  Strings/Unison Strings
+  Strings/Viola
+  Strings/Violin
+  Voices/Choir Aah 1
+  Voices/Choir Aah 2
+  Voices/Choir Ooh 1
+  Voices/Choir Ooh 2
+  Winds/Alto Sax Ensemble
+  Winds/Alto Sax Growl
+  Winds/Alto Sax
+  Winds/Baritone Sax
+  Winds/Bassoon
+  Winds/Clarinet Ensemble
+  Winds/Clarinet
+  Winds/English Horn
+  Winds/Oboe
+  Winds/Piccolo
+  Winds/Soprano Sax
+  Winds/Tenor Sax Ensemble
+  Winds/Tenor Sax Soft
+  Winds/Tenor Sax
+
+Saif Sameer (129): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Atmospheres/S&H Drone
+  Atmospheres/Vibrores
+  Basses/Blastine
+  Basses/Diver
+  Basses/Electric Bass 1
+  Basses/Ignitor
+  Basses/Meltomedia
+  Basses/Muffler
+  Basses/OBX Bass 1
+  Basses/OBX Bass 2
+  Basses/Rapider
+  Basses/Retrowaver
+  Basses/Slim Jim
+  Basses/Veberly Hills
+  Basses/Velux
+  Basses/Xmod Stack
+  Basses/Xmodec
+  Bells/Bells
+  Brass/Accented
+  Brass/Bright Mono Brass
+  Brass/Horn Section
+  Brass/J106 Brass
+  Brass/J60 Brass
+  Brass/J60 Sub PWM
+  Brass/Obright Original
+  Brass/Obright Stereo
+  Brass/ProphOBe
+  Brass/Prophet
+  Brass/Pursuit Bright
+  Brass/Pursuit Mono
+  Brass/Reed Horns
+  Brass/Silky Polybrass
+  Brass/Triumpher
+  Brass/Truimpher
+  Drums/Deep Kick
+  Drums/Electric Tom
+  Drums/Sim Kick
+  Drums/Sim Snare
+  Drums/Sim Tom
+  FX/BP Stacker
+  FX/Downer Regular
+  FX/Downer Resonant
+  FX/Downer Swoosh
+  FX/Electrons
+  FX/Magnetic Storm
+  FX/Moaning Wind
+  FX/OBX Jet
+  FX/Sharp Blast
+  FX/Uplift Regular
+  FX/Uplift Resonant
+  FX/Uplift Swoosh
+  Keys/Almondo
+  Keys/Brokeneon
+  Keys/Elarisin
+  Keys/Elegant EP
+  Keys/Galactikey
+  Keys/Harpkies
+  Keys/It's an OB-X!
+  Keys/J60 Neon Main
+  Keys/J60 Neon PW 1
+  Keys/J60 Neon PW 2
+  Keys/JX E. Piano 1
+  Keys/JX E. Piano 2
+  Keys/JX E. Piano 3
+  Keys/Kawari
+  Keys/Leakeys
+  Keys/MelloWow
+  Keys/Noireon
+  Keys/OB Piano
+  Keys/OBX Clavinet
+  Keys/Obiekies
+  Keys/Pulled PWM
+  Keys/Return Youngman
+  Keys/SEM Piano
+  Keys/Separate Journey
+  Keys/Smoothful
+  Keys/Space Bells
+  Keys/Spacekies
+  Keys/Subtle
+  Keys/Subtler
+  Keys/Twindlin'
+  Leads/Dimmerton
+  Leads/Freak Mod
+  Leads/Halogenic
+  Leads/Heverly Bills
+  Leads/Miwara
+  Leads/Plasticon
+  Leads/Pulsapart
+  Leads/Pulsrage
+  Leads/Recorders
+  Leads/Resweeper
+  Leads/Rock Unison
+  Leads/Saucer
+  Leads/Shadow Sync
+  Leads/Skreecher
+  Leads/Street Hawk
+  Leads/Thruster
+  Leads/Tungsten Sync
+  Leads/Unison Fear
+  Leads/Xcentor
+  Organs/Carborgen
+  Organs/Klassika
+  Organs/Oberphisa
+  Organs/Rocker
+  Organs/Rotary Organ 1
+  Organs/Rotary Organ
+  Organs/Transistorg
+  Pads/Cythrata
+  Pads/Emoshi
+  Pads/Glitchorin
+  Pads/Ripley
+  Pads/Vintage Swell
+  Pads/Warmth
+  Pads/Waveling
+  Plucks/J60 PWM Pluck
+  Plucks/J60 Saw Pluck
+  Plucks/Pacer
+  Plucks/Pizzi
+  Plucks/Riff Structure
+  Plucks/Simple Saw Pluck
+  Plucks/Voyet Sqrx
+  Soundscapes/Saucer
+  Strings/Attack Strings
+  Strings/Fast Strings
+  Strings/High Strings
+  Strings/Low Strings
+  Strings/Soft Strings
+  Voices/Choirah
+  Winds/Reeder
+
+Black Sided Sun (64): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/Below
+  Basses/Nadir
+  FX/Flight Control
+  FX/Grey Colony
+  FX/Laser Gun
+  FX/Use Delay
+  FX/Void Blizzard
+  Keys/Blown Bottle
+  Keys/Interstellar Dark
+  Keys/Moon Piano 1
+  Keys/Moon Piano 2
+  Keys/Moon Piano 3
+  Keys/Old Timer Piano
+  Keys/Polee Quaire
+  Keys/Thin Plinky
+  Leads/2077 Lead
+  Leads/Abyss Lead
+  Leads/Five Double
+  Leads/Five Eight Toy
+  Leads/Gasp Lead
+  Leads/Mean Lead
+  Leads/SIDicious
+  Leads/Scanners
+  Leads/Smother Lead
+  Leads/Strained Filtah
+  Leads/Unison SIDicious
+  Mallets/Mallet Release
+  Mallets/Mallet Synth
+  Mallets/Simple Mallet
+  Organs/Old Timer
+  Organs/Organ Flutes
+  Pads/Carbonized
+  Pads/Childhood
+  Pads/Dark Future
+  Pads/Dhyana
+  Pads/Eternal Departure
+  Pads/In Sweep
+  Pads/Just A Pad
+  Pads/OB One
+  Pads/Remembrance
+  Pads/Sweeprise
+  Pads/Tremolo
+  Pads/Unfolding
+  Pads/Wasteland One
+  Pads/Wasteland Two
+  Percussion/Heart Kick
+  Percussion/Pan Drum
+  Soundscapes/Dark Wave
+  Soundscapes/Green Fury
+  Soundscapes/In The Sky
+  Soundscapes/Incenses
+  Soundscapes/It Is Alive
+  Soundscapes/Noiser
+  Soundscapes/Oleinized
+  Soundscapes/Overvolt
+  Soundscapes/Radio Sizzle
+  Strings/String Machine
+  Strings/Swept Tremolo Strings
+  Voices/Fuath
+  Voices/Heli
+  Voices/Missa Pro
+  Voices/Whoa, Easier!
+  Voices/Woe Woe
+  Voices/Woo-Aah
+
+Ocean Swift (32): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/Didger Saw
+  Basses/Dubber Bass
+  Basses/Faxi Slap
+  Basses/Ninja Turtle
+  Basses/Uni Frog
+  Bells/Inharm Bella
+  FX/Bathtub Ducks
+  FX/FMer Runner
+  FX/Metal Cross
+  FX/Nine Ten Done
+  FX/Psy Pow 1
+  FX/Psy Pow 2
+  FX/Robo Whisp
+  FX/Wide Winds
+  Keys/An Ocean Song
+  Keys/An Ocean Swift
+  Keys/Anastasia
+  Keys/Mouth Keys
+  Leads/Fire Dragon
+  Leads/Mono Monsta
+  Leads/Monoplane Glide
+  Organs/Wrong Organ
+  Pads/Cry In The Sky
+  Pads/Dramady More
+  Pads/My Maya
+  Pads/Ocean Pits
+  Pads/Super Drama
+  Percussion/Robo Percer
+  Plucks/On Bent Key
+  Soundscapes/Hold One Back
+  Soundscapes/Into Cinemas
+  Soundscapes/Taj Syncer
+
+Jacky Ligon (32): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/Expanded
+  Basses/Notchsense
+  Basses/Outer Bass
+  Basses/Possible Funk
+  Keys/Arpsichord
+  Keys/Formant Reeds
+  Keys/PleasanTri
+  Keys/Porta-Keys
+  Keys/Reed Organ
+  Leads/Formant Lead
+  Leads/FunKey
+  Leads/Funk Lead
+  Leads/Tri-Things
+  Pads/Astheas
+  Pads/Aziteta
+  Pads/Dreaming Anew
+  Pads/Ephur
+  Pads/Fissures
+  Pads/Flowcasionally
+  Pads/Minthus
+  Pads/Nanotube
+  Pads/OBelisk
+  Pads/Optyd
+  Pads/Other Dream
+  Pads/Othirs
+  Pads/Ounor
+  Pads/Quozosm
+  Pads/Seocang
+  Pads/Soriniscape
+  Pads/Usthavur
+  Pads/Violord
+  Pads/Xatal
+
+0.5° (29): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Atmospheres/Aboard The Arp Train
+  Atmospheres/Gated Unstable Plucks
+  Bells/Stabbed Hand Pan
+  Brass/Brass Section Chords
+  FX/Borked Radio
+  FX/Bubbler
+  FX/Fast Forward
+  FX/Glitch Heart
+  FX/Lab Clock
+  FX/Race Condition
+  FX/Thunder Malfunction
+  Keys/Gritty
+  Keys/Harpsichord
+  Keys/Lo-Fi Piano
+  Leads/Drunk Glider
+  Leads/Funky Cat
+  Organs/Haunted Reeds
+  Pads/Canada
+  Pads/Discovery
+  Pads/Tremolo Choir
+  Plucks/Acidisillification
+  Plucks/Firefly Embers
+  Soundscapes/Sand For Breakfast
+  Soundscapes/Scratch Beat
+  Soundscapes/VHS Gallop
+  Strings/Gentle Synthy Ensemble
+  Strings/Harmonic Sweep Strings
+  Strings/Uneasy Strings
+  Winds/Vuvuzela Jam
+
+Artur Rembe (16): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/Back To The Future
+  Basses/Definitely Below
+  Drums/Broken Shakers
+  Drums/Kick Harder
+  Drums/Kick Pitcher
+  Drums/Kick Softer
+  FX/Strong Gusts Of Wind
+  Keys/No Fate
+  Keys/No Longer Do I Tread The Sand Barefoot
+  Keys/Siner
+  Keys/The Cold Seventh
+  Leads/Muuger
+  Pads/5 AM Pad
+  Pads/Die Alone
+  Pads/Mission To Mars
+  Pads/Morning Glow
+
+Fedir Tkachov (16): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Keys/Early Piano
+  Keys/Good Ending
+  Keys/Guitary
+  Keys/Lighthearted
+  Keys/Rondo
+  Keys/Santori Time
+  Keys/Zen Garden
+  Pads/Breathe
+  Pads/Give It Time
+  Pads/It's Complicated
+  Pads/New Day
+  Plucks/Bright Side
+  Plucks/Small Steps
+  Soundscapes/Clicky
+  Soundscapes/Serious Intentions
+  Strings/Sombre Dance
+
+Vincent Zauhar (14): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Atmospheres/Bouncing Phaser
+  Basses/'32 Rez Bass
+  Basses/Hit It
+  Basses/Sawdust
+  Basses/Watery Filter
+  Bells/Clicky Nostalgia
+  Brass/Brass Stabs
+  Keys/Everything
+  Keys/Sweet Spot
+  Leads/Super-Saw
+  Organs/Tonewheels
+  Pads/Settling
+  Soundscapes/Rain On The Roof
+  Strings/Stringesque
+
+Pebblestream (12): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/Running Bass
+  Basses/Stealth Bass
+  Basses/Thick Unison
+  Basses/Whoa Bace
+  FX/I Broke It
+  FX/Mosquito
+  FX/Pulsing Alarm
+  Keys/Evolution Arp
+  Keys/Icy Kalimba
+  Leads/Funky Munky
+  Pads/Minor 6
+  Pads/Sun Ray
+
+John Valentine (9): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/Rolling Bass
+  FX/Filter Tone Drone
+  Keys/Accordion 1
+  Keys/E. Piano 1
+  Keys/E. Piano 2
+  Keys/Harpsi
+  Pads/Fizzy
+  Pads/Walking On Shells
+  Winds/Flute
+
+Den Rize (4): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  FX/Frozen Radiation
+  Pads/Fading Memory
+  Pads/Rich
+  Pads/Sadness Radio
+
+EvilDragon (3): CC0 / public domain, https://creativecommons.org/publicdomain/zero/1.0/
+  Basses/A Modern Day Warrior
+  Brass/Might As Well...
+  Leads/8VM Lead

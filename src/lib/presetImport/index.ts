@@ -71,12 +71,12 @@ const takes = (f: PresetFormat, synthType: SynthType) => f.accepts?.(synthType) 
 export const patchLibraryFormat = (synthType: SynthType): PresetFormat | undefined =>
   PRESET_FORMATS.find((f) => f.library !== undefined && takes(f, synthType));
 
-/** Reads the file of a shipped patch with its format. Throws what the format says is wrong with it. */
+/** Reads the file of a shipped patch with its format, under the name it has in the list. Throws what the format says is wrong with it. */
 export async function parseLibraryPatch(format: PresetFormat, bytes: Uint8Array, name: string): Promise<ParsedPreset> {
   const parsed = await format.parse(bytes, `${name}${format.extensions[0]}`);
   const preset = parsed.presets[0];
   if (!preset) throw new Error(parsed.errors[0] ?? `${name}: no patch data`);
-  return preset;
+  return { ...preset, name, ...(preset.config ? { config: { ...preset.config, name } } : {}) };
 }
 
 /**

@@ -5,7 +5,7 @@
  * No worklet to write, no TypeScript class, no factory changes.
  */
 
-import { HELM_PARAMETER_ORDER } from '@lib/helmPresetLoader';
+import { HELM_PARAM_ID } from '@lib/helmPresetLoader';
 import { OBXF_PARAM_ID } from './obxfParams';
 import { MELODICA_PARAMETER_ORDER, TONEWHEEL_PARAMETER_ORDER } from './reedAndOrganParams';
 
@@ -236,7 +236,7 @@ registerVSTBridge({
 // ---------------------------------------------------------------------------
 // Helm — Polyphonic Synthesizer by Matt Tytel (GPL3)
 // 2 oscillators, sub osc, 2 filters, 2 LFOs, 2 step sequencers, effects
-// 108 parameters across 19 groups
+// 139 parameters across 21 groups, and the modulations of a patch
 // ---------------------------------------------------------------------------
 registerVSTBridge({
   id: 'Helm',
@@ -246,9 +246,9 @@ registerVSTBridge({
   synthClassName: 'HelmSynth',
   moduleFactoryName: 'createHelmModule',
   volumeOffsetDb: 12,
-  // config.parameters {helm name: value} (parsers/helm.ts) is re-applied on load; ids follow HELM_PARAMETER_ORDER
+  // config.parameters {helm name: value} (parsers/helm.ts) is re-applied on load; ids follow HELM_PARAM_ID
   configKey: 'parameters',
-  paramMapping: Object.fromEntries(HELM_PARAMETER_ORDER.map((name, id) => [name, id])),
+  paramMapping: HELM_PARAM_ID,
   bend: { rangeParams: [4, 4] }, // PB Range
   midiControllers: [1],
 });

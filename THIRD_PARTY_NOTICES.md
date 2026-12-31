@@ -36,6 +36,9 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **Source:** https://github.com/mtytel/helm
 - **License:** GPL-3.0
 - **Used for:** Polyphonic synthesizer (compiled to WASM)
+- **Factory patches:** 274 patches in `public/helm/patches/`, unchanged, from commit `abdedd527`. 269 under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by Cris Owl Alvarez, SF, Matt Tytel, Mikolis and
+  Ones & Zeros; 5 by Cris Owl Alvarez under GPL-3.0-or-later. Author and licence of each: `public/helm/patches/CREDITS.txt`
 
 ### Monique Monosynth
 - **Author:** Thomas Arndt
@@ -50,10 +53,13 @@ All third-party components are compatible with GPL-3.0-or-later. Components unde
 - **Used for:** Hybrid synthesizer (compiled to WASM)
 
 ### OB-Xf
-- **Author:** reales (fork of OB-Xd by discoDSP)
-- **Source:** https://github.com/reales/OB-Xf
+- **Author:** Surge Synth Team, continuing OB-Xd by Vadim Filatov
+- **Source:** https://github.com/surge-synthesizer/OB-Xf
 - **License:** GPL-3.0
 - **Used for:** Oberheim OB-X emulation (compiled to WASM)
+- **Factory patches:** 620 patches in `public/obxf/patches/`, unchanged, from commit `598d37298`, dedicated to the public
+  domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)) by their 13 authors. Author of each:
+  `public/obxf/patches/CREDITS.txt`
 
 ### AMSynth
 - **Author:** Nick Dowell

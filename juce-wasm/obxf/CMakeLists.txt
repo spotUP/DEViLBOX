@@ -11,6 +11,17 @@ project(OBXfWASM VERSION 1.0.0)
 
 set(OBXF_ROOT "${CMAKE_SOURCE_DIR}/../../third-party/OB-Xf-main")
 
+# The engine with the switches its later factory patches use: a patched copy, the submodule stays as it is
+find_package(Git REQUIRED)
+set(OBXF_ENGINE "${CMAKE_BINARY_DIR}/engine")
+file(REMOVE_RECURSE "${OBXF_ENGINE}")
+file(COPY "${OBXF_ROOT}/src/engine" DESTINATION "${CMAKE_BINARY_DIR}")
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env GIT_DIR=/dev/null "${GIT_EXECUTABLE}" apply "${CMAKE_SOURCE_DIR}/later-switches.patch"
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" RESULT_VARIABLE OBXF_PATCHED)
+if(NOT OBXF_PATCHED EQUAL 0)
+    message(FATAL_ERROR "later-switches.patch does not fit this OB-Xf commit")
+endif()
+
 add_executable(OBXfWASMBuild
     "${CMAKE_SOURCE_DIR}/OBXfWASM.cpp"
 )
@@ -20,7 +31,7 @@ add_executable(OBXfWASMBuild
 target_include_directories(OBXfWASMBuild PRIVATE
     "${CMAKE_SOURCE_DIR}/stubs"             # Stub Program.h, MidiMap.h (override real ones)
     "${CMAKE_SOURCE_DIR}/shims"             # JUCE shims (juce_core/, juce_dsp/, libMTSClient.h)
-    "${OBXF_ROOT}/src/engine"               # SynthEngine.h, Voice.h, Filter.h, etc.
+    "${OBXF_ENGINE}"                        # SynthEngine.h, Voice.h, Filter.h, etc.
     "${OBXF_ROOT}/src/core"                 # Constants.h
     "${OBXF_ROOT}/src"                      # configuration.h
     "${CMAKE_SOURCE_DIR}/../common"         # WASMSynthBase.h, WASMExports.h
