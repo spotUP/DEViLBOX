@@ -68,6 +68,19 @@ describe('the stylesheet keeps dialogs and notices off the bar', () => {
     for (const part of ['button', 'input', 'select', "[role='tab']", '.toggle-switch', '[data-phone-front]']) expect(touch).toContain(part);
   });
 
+  it('makes a button that is one icon finger wide too, the small buttons of the design system included', () => {
+    // .btn-sm has a least width of 20 px of its own: under a rule kept below every class, the close button of
+    // Groove Settings stayed 28 px wide (measured at 390 x 660).
+    const small = css.match(/\.btn-sm\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(small).toMatch(/min-width:\s*20px/);
+    const at = css.indexOf('html[data-phone] :is(.dialog-screen, .phone-touch)\n  :is(.btn-sm, .btn-compact):has(> svg:only-child)');
+    expect(at).toBeGreaterThan(-1);
+    const wide = css.slice(at, css.indexOf('}', at));
+    expect(wide).toMatch(/min-width:\s*44px/);
+    for (const part of ['[data-phone-front]', '[data-faceplate-frame]', '.db303-editor']) expect(wide, 'not in a drawn front panel').toContain(part);
+    expect(wide.slice(0, wide.indexOf('{')), 'counts as classes, so it stands above .btn-sm').not.toMatch(/^:where/);
+  });
+
   it('puts notices at the top, and shows only the newest and what must not be missed', () => {
     const stack = rule('html[data-phone] .toast-stack');
     expect(stack).toMatch(/bottom:\s*auto/);
