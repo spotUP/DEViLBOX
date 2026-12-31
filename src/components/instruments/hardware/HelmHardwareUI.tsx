@@ -302,6 +302,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
       if (moduleRef.current) {
         moduleRef.current._helm_ui_shutdown();
         moduleRef.current = null;
+        setLoaded(false); // the next editor takes the values of its instrument once it is there
       }
     };
   }, [pointer, canvasCoords, getModifiers, instrumentId, applyHelmPreset, storeValues]);

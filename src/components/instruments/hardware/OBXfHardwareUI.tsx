@@ -18,7 +18,7 @@ import { heldCanvasCoords } from './heldCanvasCoords';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { OBXD_NATIVE_PRESETS } from '../../../constants/oberheimPresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { OBXF_PARAM_ID } from '@engine/vstbridge/obxfParams';
+import { OBXF_ENGINE_START, OBXF_PARAM_ID } from '@engine/vstbridge/obxfParams';
 import { blitDirtyBox } from './blitDirtyBox';
 
 
@@ -65,14 +65,18 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
 
   // The instrument's OB-Xf values (imported preset, saved song): mirrored into the JUCE knobs, the Monique pattern.
   // setValue in obxf_ui_set_param does not notify listeners, so the mirror does not echo back to the engine.
+  // A control the instrument holds no value for shows where the engine starts: after an Init, or undo to a new sound.
   const obxfParams = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
+  const startValues = useRef<number[] | null>(null);
   useEffect(() => {
     const m = moduleRef.current;
     const ids = (window as unknown as { _obxfParamIds?: string[] })._obxfParamIds;
-    if (!loaded || !m || !ids || !obxfParams) return;
+    if (!loaded || !m || !ids) return;
+    startValues.current ??= ids.map((id, index) => OBXF_ENGINE_START[id] ?? m._obxf_ui_get_param(index));
+    const start = startValues.current;
     ids.forEach((id, index) => {
-      const value = obxfParams[id];
-      if (typeof value === 'number') m._obxf_ui_set_param(index, value);
+      const value = obxfParams?.[id];
+      m._obxf_ui_set_param(index, typeof value === 'number' ? value : start[index]);
     });
   }, [loaded, obxfParams]);
 
@@ -236,7 +240,7 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
           if (!paramIds || paramIndex < 0 || paramIndex >= paramIds.length) return;
           const obxfId = paramIds[paramIndex];
           const paramId = OBXF_PARAM_ID[obxfId];
-          if (paramId === undefined) return; // not in the OB-Xf engine (PanVoice etc.)
+          if (paramId === undefined) return; // no parameter of the OB-Xf engine
           try {
             for (const synth of getToneEngine().instancesOf(instrumentId)) {
               if (synth && 'setParameter' in synth) (synth as unknown as { setParameter: (id: number, v: number) => void }).setParameter(paramId, normalizedValue);
@@ -329,6 +333,7 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
       if (moduleRef.current) {
         moduleRef.current._obxf_ui_shutdown();
         moduleRef.current = null;
+        setLoaded(false); // the next editor takes the values of its instrument once it is there
       }
     };
   }, [pointer, canvasCoords, getModifiers, instrumentId]);

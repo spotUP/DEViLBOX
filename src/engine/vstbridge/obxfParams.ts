@@ -22,3 +22,9 @@ export const OBXF_PARAMETER_ORDER = [
 
 /** Preset/config name to WASM param id. */
 export const OBXF_PARAM_ID: Record<string, number> = Object.fromEntries(OBXF_PARAMETER_ORDER.map((name, id) => [name, id]));
+
+/** Where the engine of this app starts from another value than the drawn editor of OB-Xf (its Init patch). */
+export const OBXF_ENGINE_START: Record<string, number> = {
+  Polyphony: 0.25, UnisonVoices: 0.25, OscPW: 0.5,
+  LFO1Wave2: 0, LFO1Wave3: 0, LFO1PW: 0.5, LFO2Wave2: 0, LFO2Wave3: 0, LFO2PW: 0.5,
+};
