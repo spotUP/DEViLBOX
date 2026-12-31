@@ -57,6 +57,8 @@ export interface PresetFormat {
   sniff: (bytes: Uint8Array) => boolean;
   /** Async when the parser is WASM. drop: the file and the rest of its drop or folder pick (an .sfz needs its samples). */
   parse: (bytes: Uint8Array, fileName: string, drop?: { file: File; others: File[] }) => ParseResult | Promise<ParseResult>;
+  /** The synth's own patches shipped with the page: the URL of their index.json (lib/presets/patchLibrary). */
+  library?: string;
   /** Makes the preset the instrument's sound; returns an error message, or null when it loaded. */
   apply: (preset: ParsedPreset, target: ApplyTarget) => Promise<string | null>;
 }
@@ -64,6 +66,31 @@ export interface PresetFormat {
 export const PRESET_FORMATS: PresetFormat[] = [dx7PresetFormat, cz101PresetFormat, d50PresetFormat, surgePresetFormat, furnacePresetFormat, soundFontPresetFormat, sfzPresetFormat, geonkickPresetFormat, helmPresetFormat, vitalPresetFormat, amsynthPresetFormat, synthv1PresetFormat, calfMonoPresetFormat, setBfreePresetFormat, tunefishPresetFormat, zynAddSubFXPresetFormat, moniquePresetFormat, obxfPresetFormat];
 
 const takes = (f: PresetFormat, synthType: SynthType) => f.accepts?.(synthType) ?? f.synthType === synthType;
+
+/** The format whose shipped patch library the preset lists of a synth show, if it has one. */
+export const patchLibraryFormat = (synthType: SynthType): PresetFormat | undefined =>
+  PRESET_FORMATS.find((f) => f.library !== undefined && takes(f, synthType));
+
+/** Reads the file of a shipped patch with its format. Throws what the format says is wrong with it. */
+export async function parseLibraryPatch(format: PresetFormat, bytes: Uint8Array, name: string): Promise<ParsedPreset> {
+  const parsed = await format.parse(bytes, `${name}${format.extensions[0]}`);
+  const preset = parsed.presets[0];
+  if (!preset) throw new Error(parsed.errors[0] ?? `${name}: no patch data`);
+  return preset;
+}
+
+/**
+ * Makes a shipped patch the instrument's sound, the way an imported file becomes it (format.apply), and names the
+ * instrument after it in the same update. Throws when the synth did not take it; nothing is changed then.
+ */
+export async function applyLibraryPatch(format: PresetFormat, preset: ParsedPreset, target: ApplyTarget): Promise<void> {
+  const [{ useInstrumentStore }, { getToneEngine }] = await Promise.all([import('@stores/useInstrumentStore'), import('@engine/ToneEngine')]);
+  // An instrument not played yet has no synth to load the patch into
+  const instrument = useInstrumentStore.getState().instruments.find((i) => i.id === target.instrumentId);
+  if (instrument) await getToneEngine().ensureInstrumentReady(instrument);
+  const error = await format.apply(preset, { instrumentId: target.instrumentId, update: (updates) => target.update({ ...updates, name: preset.name }) });
+  if (error) throw new Error(error);
+}
 
 const extensionOf = (name: string) => name.slice(name.lastIndexOf('.')).toLowerCase();
 

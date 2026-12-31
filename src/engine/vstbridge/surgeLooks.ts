@@ -3,6 +3,8 @@
  * The user-made ones carry no licence and are shown with their maker (public/surge/user-skins/CREDITS.txt). The largest two
  * are not in git, so a look is offered only where its file is.
  */
+import { patchLibraryArchives } from '@lib/presets/patchLibrary';
+import { SURGE_PATCH_LIBRARY } from './surgePreset';
 
 export interface SurgeLook { id: string; name: string; author: string }
 /** The part of the module's file system a look is written with. */
@@ -54,5 +56,27 @@ async function unpackOnce(files: SurgeFiles, url: string, folder: string): Promi
 
 export const unpackSurgeLook = (files: SurgeFiles, id: string) => unpackOnce(files, fileOf(id), `/looks/${id}`);
 
-/** The factory patches of Surge XT, for its own patch browser. Packed by tools/surge-skins.py. */
-export const unpackSurgePatches = (files: SurgeFiles) => unpackOnce(files, '/surge/patches/factory.zip', '/patches');
+/**
+ * The factory patches of Surge XT, for its own patch browser: every archive the index names, written into one folder.
+ * Packed by tools/surge-skins.py; the preset lists read the same index and one archive per pick.
+ */
+export async function unpackSurgePatches(files: SurgeFiles): Promise<string> {
+  const folder = '/patches';
+  if (files.analyzePath(folder).exists) return folder;
+  const archives = await patchLibraryArchives(SURGE_PATCH_LIBRARY);
+  if (archives.length === 0) throw new Error(`${SURGE_PATCH_LIBRARY}: no archives`);
+  // Into a folder of their own first: a failed archive leaves no half-filled patch folder behind
+  const parts = await Promise.all(archives.map(async (url) => {
+    const response = await fetch(url);
+    if (!isThere(response)) throw new Error(`${url}: not found`);
+    const { default: JSZip } = await import('jszip');
+    const zip = await JSZip.loadAsync(await response.arrayBuffer());
+    return Promise.all(Object.values(zip.files).filter((f) => !f.dir).map(async (f) => [f.name, await f.async('uint8array')] as const));
+  }));
+  for (const [name, data] of parts.flat()) {
+    const path = `${folder}/${name}`;
+    files.mkdirTree(path.slice(0, path.lastIndexOf('/')));
+    files.writeFile(path, data);
+  }
+  return folder;
+}

@@ -3,7 +3,8 @@
 
   python3 -I tools/surge-skins.py dark                 the dark skin of Surge itself -> public/surge/skins/ (in git)
   python3 -I tools/surge-skins.py user <zip folder>    downloaded skin archives -> public/surge/user-skins/, with CREDITS.txt
-  python3 -I tools/surge-skins.py patches              the factory patches of Surge itself -> public/surge/patches/ (in git)
+  python3 -I tools/surge-skins.py patches              the factory patches of Surge itself -> public/surge/patches/ (in git):
+                                                       one archive per folder and index.json with the names
 
 The archives are those of release "skin-library" of surge-synthesizer/surge-extra-content. They carry no licence, so
 every skin is shown with its maker. The two Royal Surge skins (97 MB, large pictures) stay out of git.
@@ -13,6 +14,7 @@ import json
 import re
 import sys
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,11 +96,56 @@ def pack_dark() -> None:
     write_zip(ROOT / "public/surge/skins/dark-mode.zip", files)
 
 
+PATCH_ROOT = "patches_factory"
+MAX_ARCHIVE = 450 * 1024  # a pick on a phone fetches one archive
+
+
+def packed_size(data: bytes) -> int:
+    return len(zlib.compress(data, 6)) + 120  # with the entry's headers
+
+
+def factory_patches() -> dict[str, bytes]:
+    """Every factory patch by its path under PATCH_ROOT, from Surge's source, else from the archives already packed."""
+    source = ROOT / "third-party/surge-xt/resources/data" / PATCH_ROOT
+    if source.is_dir():
+        return {p.relative_to(source).as_posix(): p.read_bytes() for p in source.rglob("*.fxp")}
+    files: dict[str, bytes] = {}
+    for archive in sorted((ROOT / "public/surge/patches").glob("*.zip")):
+        with zipfile.ZipFile(archive) as z:
+            for info in z.infolist():
+                if info.filename.endswith(".fxp"):
+                    files[info.filename.removeprefix(PATCH_ROOT + "/")] = z.read(info)
+    return files
+
+
 def pack_patches() -> None:
-    source = ROOT / "third-party/surge-xt/resources/data/patches_factory"
-    files = {f"{source.name}/{p.relative_to(source).as_posix()}": p.read_bytes() for p in source.rglob("*.fxp")}
-    write_zip(ROOT / "public/surge/patches/factory.zip", files)
-    print(f"{len(files)} patches")
+    """One archive per folder, in parts of at most MAX_ARCHIVE, and index.json: the names without a download."""
+    target = ROOT / "public/surge/patches"
+    files = factory_patches()
+    folders: dict[str, list[str]] = {}
+    for path in sorted(files, key=str.lower):
+        folders.setdefault(path.split("/")[0], []).append(path)
+    archives: list[dict] = []
+    for folder, paths in folders.items():
+        parts: list[list[str]] = [[]]
+        size = 0
+        for path in paths:
+            own = packed_size(files[path])
+            if parts[-1] and size + own > MAX_ARCHIVE:
+                parts.append([])
+                size = 0
+            parts[-1].append(path)
+            size += own
+        for n, part in enumerate(parts):
+            name = f"{folder}.zip" if n == 0 else f"{folder}-{n + 1}.zip"
+            archives.append({"file": name, "patches": [path.removesuffix(".fxp") for path in part]})
+    for old in target.glob("*.zip"):
+        old.unlink()
+    for archive in archives:
+        write_zip(target / archive["file"], {f"{PATCH_ROOT}/{path}.fxp": files[f"{path}.fxp"] for path in archive["patches"]})
+    (target / "index.json").write_text(json.dumps({"root": PATCH_ROOT, "archives": archives}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf8")
+    largest = max((target / a["file"]).stat().st_size for a in archives)
+    print(f"{len(files)} patches in {len(archives)} archives, the largest {largest // 1024} KB")
 
 
 if __name__ == "__main__":

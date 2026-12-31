@@ -3,14 +3,17 @@
  * the engine a tempo, so every free-running LFO started at "not a number".
  * A Spring Reverb took 276 MB, which the audio thread had to fetch and clear.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import JSZip from 'jszip';
 import { describe, it, expect } from 'vitest';
 
 const dir = process.env.SURGE_DIR ?? resolve(process.cwd(), 'public/surge');
-const patches = await JSZip.loadAsync(readFileSync(resolve(process.cwd(), 'public/surge/patches/factory.zip')));
+// The factory patches are packed one archive per folder (tools/surge-skins.py patches)
+const PATCHES = resolve(process.cwd(), 'public/surge/patches');
+const archives = await Promise.all(readdirSync(PATCHES).filter((name) => name.endsWith('.zip')).map((name) => JSZip.loadAsync(readFileSync(resolve(PATCHES, name)))));
+const patches = { files: Object.assign({}, ...archives.map((archive) => archive.files)) as JSZip['files'] };
 
 // A thread of its own: a hanging engine never gives the time limit of a test its turn
 const PLAY = `

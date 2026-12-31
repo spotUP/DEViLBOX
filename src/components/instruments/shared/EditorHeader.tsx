@@ -422,7 +422,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
           {hasPresets && (
             <PresetDropdown
               synthType={instrument.synthType}
-              machineType={instrument.buzzmachine?.machineType}
+              machineType={instrument.buzzmachine?.machineType} instrumentId={instrument.id}
               currentPresetName={instrument.name}
               onChange={onChange}
               bank={presetBank}
@@ -676,7 +676,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             {hasPresets && (
               <PresetDropdown
                 synthType={instrument.synthType}
-                machineType={instrument.buzzmachine?.machineType}
+                machineType={instrument.buzzmachine?.machineType} instrumentId={instrument.id}
                 currentPresetName={instrument.name}
                 onChange={onChange}
                 bank={presetBank}

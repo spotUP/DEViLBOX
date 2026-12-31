@@ -83,6 +83,7 @@ export const HardwareUIPopout: React.FC = () => {
           <PresetDropdown
             key={currentInstrument.id}
             synthType={currentInstrument.synthType}
+            instrumentId={currentInstrument.id}
             currentPresetName={currentInstrument.name}
             onChange={(updates) => {
               updateInstrument(currentInstrument.id, updates);

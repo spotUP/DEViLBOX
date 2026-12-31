@@ -225,7 +225,7 @@ describe('dragging a slider of the Surge editor', () => {
   }, 60000);
 
   it('draws nothing while nothing changes, and then only the part that changed', async () => {
-    missing = ['/surge/patches/factory.zip']; // filling the patch browser is a change
+    missing = ['/surge/patches/Basses.zip']; // filling the patch browser is a change
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const canvas = await open();
     await wait(400);
@@ -276,7 +276,8 @@ describe('typing in the Surge editor', () => {
 });
 
 describe('the patch browser of the Surge editor', () => {
-  const ARCHIVE = '/surge/patches/factory.zip';
+  // One archive per folder; the editor's browser needs them all, so one missing leaves it empty
+  const ARCHIVE = '/surge/patches/Basses.zip';
   const NAME = at(350, 26), PATCH_BACK = at(254, 48), PATCH_ON = at(270, 48), SEARCH = at(166, 21);
   /** Colours in the box of the patch name: one when nothing is drawn there. */
   const coloursOfName = (canvas: HTMLCanvasElement) => {

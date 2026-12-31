@@ -402,7 +402,10 @@ describe('Surge', () => {
   }, 60000);
 
   it('shows a patch with a Spring Reverb, and the patch after it', async () => {
-    const patches = await JSZip.loadAsync(readFileSync(resolve('public/surge/patches/factory.zip')));
+    // The factory patches are packed one archive per folder (tools/surge-skins.py patches)
+    const folder = resolve('public/surge/patches');
+    const archives = await Promise.all(readdirSync(folder).filter((name) => name.endsWith('.zip')).map((name) => JSZip.loadAsync(readFileSync(resolve(folder, name)))));
+    const patches = { files: Object.assign({}, ...archives.map((archive) => archive.files)) as JSZip['files'] };
     const m = await load('surge/SurgeUI', 'createSurgeUI');
     m._surge_ui_init();
     let shown = picture(m, 'surge');

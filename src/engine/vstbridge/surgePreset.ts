@@ -8,6 +8,9 @@ import { dx7SysexFromBase64 as base64ToBytes } from '@engine/dx7/dx7sysex';
 /** Key in InstrumentConfig.parameters that holds the .fxp file (base64). */
 export const SURGE_PATCH_PARAM_KEY = 'surgePatch';
 
+/** The index of the factory patches shipped with the page (tools/surge-skins.py patches). */
+export const SURGE_PATCH_LIBRARY = '/surge/patches/index.json';
+
 /**
  * "Filter 2 Offset Mode" of scene A and B, by engine id: the engine rescales these values (Filter 2 cutoff, envelope
  * amount, keytrack) when the switch changes.

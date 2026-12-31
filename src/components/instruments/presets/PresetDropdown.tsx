@@ -4,15 +4,18 @@
  */
 
 import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronDown, ChevronRight, Music, Tag } from 'lucide-react';
+import { ChevronDown, ChevronRight, Music, Search, Tag, X } from 'lucide-react';
 import { FACTORY_PRESETS, getFactoryPresetGroupKey } from '@constants/factoryPresets';
-import { groupPresets, countPresets, presetGroupPath, type PresetBank, type PresetGroup } from '@lib/presets/presetGroups';
+import { byName, groupPresets, countPresets, presetGroupPath, type PresetBank, type PresetGroup } from '@lib/presets/presetGroups';
 import type { FurnaceConfig, SynthType, InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { getSynthInfo } from '@constants/synthCategories';
 import { fromPresetConfig } from '@lib/presets/presetConfig';
 import { presetFurnace } from '@lib/furnace/presetFurnace';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { usePresetStore } from '@stores/usePresetStore';
+import { applyLibraryPatch, parseLibraryPatch, patchLibraryFormat } from '@lib/presetImport';
+import { lastPickWins, libraryPatchBytes, listPatchLibrary, type LibraryPatch } from '@lib/presets/patchLibrary';
+import { notify } from '@stores/useNotificationStore';
 
 import { AnchoredPopover } from '../../ui/AnchoredPopover';
 import { Button } from '../../ui/Button';
@@ -25,6 +28,8 @@ interface PresetDropdownProps {
    * would swap the machine.
    */
   machineType?: string;
+  /** The instrument the list is for. With it the synth's own shipped patches are listed too: loading one needs its running synth. */
+  instrumentId?: number;
   currentPresetName?: string;
   onChange: (updates: Partial<InstrumentConfig>) => void;
   /** Replaces the factory and song presets, and `onChange`. */
@@ -35,9 +40,13 @@ interface PresetDropdownProps {
   phone?: boolean;
 }
 
+/** A list longer than this gets a search field on a phone. */
+const SEARCH_FROM = 100;
+
 export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   synthType,
   machineType,
+  instrumentId,
   currentPresetName: instrumentName,
   onChange,
   bank,
@@ -59,6 +68,27 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   // Presets auto-harvested from loaded songs (synth voices only), merged with
   // hand-written factory presets below.
   const rippedPresets = usePresetStore(s => s.rippedPresets);
+
+  // The synth's own patch files shipped with the page (lib/presets/patchLibrary): listed from their index, each
+  // fetched when picked. Asked here, so every preset list of the synth has them.
+  const libraryFormat = useMemo(() => (bank || instrumentId === undefined ? undefined : patchLibraryFormat(synthType)), [bank, instrumentId, synthType]);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
+  const [library, setLibrary] = useState<readonly LibraryPatch[]>([]);
+  useEffect(() => {
+    setLibrary([]);
+    if (!libraryFormat?.library) return;
+    let alive = true;
+    listPatchLibrary(libraryFormat.library).then((list) => { if (alive) setLibrary(list); }, (err) => {
+      console.error('[PresetDropdown] patch library failed:', err);
+    });
+    return () => { alive = false; };
+  }, [libraryFormat]);
+  /** The library patch behind a row of the list. */
+  const libraryRows = useMemo(() => new Map(library.map((patch) =>
+    [{ type: 'synth', synthType, name: patch.name, effects: [], volume: 0, pan: 0 } as InstrumentPreset['config'], patch] as const)), [library, synthType]);
+  const pick = useRef(lastPickWins()).current;
+  const [query, setQuery] = useState('');
 
   // Filter factory + ripped presets by the current synth type. Ripped presets
   // store their playable data under `config` in the same flattened shape the
@@ -89,12 +119,15 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     }
     const ripped = [...newestByName.values()]
       .map(p => p.config as InstrumentPreset['config']);
-    return [...factory, ...ripped];
-  }, [synthType, machineType, rippedPresets, bank]);
+    return [...factory, ...ripped, ...libraryRows.keys()];
+  }, [synthType, machineType, rippedPresets, bank, libraryRows]);
 
   const tree = useMemo(() => groupPresets(presets, bank
     ? (p) => ({ category: bank.presets.find(b => b.name === p.name)?.group })
-    : getFactoryPresetGroupKey), [presets, bank]);
+    : (p) => {
+      const patch = libraryRows.get(p);
+      return patch ? { category: patch.group, subcategory: patch.subgroup } : getFactoryPresetGroupKey(p);
+    }), [presets, bank, libraryRows]);
 
   const close = useCallback(() => setIsOpen(false), []);
   // Close dropdown when clicking outside (the floating list closes itself)
@@ -108,6 +141,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
       const path = presetGroupPath(tree, p => p.name === selectedName) ?? [];
       setOpenGroups(new Set(path.map((_, i) => path.slice(0, i + 1).join('/'))));
     }
+    setQuery('');
     setIsOpen(!isOpen);
   };
 
@@ -130,6 +164,22 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     if (bank) {
       if (bank.onSelect(preset.name ?? '')) setSelectedName(preset.name);
       setIsOpen(false);
+      return;
+    }
+    const patch = libraryRows.get(preset);
+    if (patch && libraryFormat && instrumentId !== undefined) {
+      setIsOpen(false);
+      // The file goes the way of an imported one: read by the synth's format, loaded into the running synth, stored
+      // in the instrument in place of the patch before and its knob turns.
+      pick(
+        async () => parseLibraryPatch(libraryFormat, await libraryPatchBytes(patch, libraryFormat.extensions[0]), patch.name),
+        async (parsed) => {
+          await applyLibraryPatch(libraryFormat, parsed, { instrumentId, update: onChangeRef.current });
+          setSelectedName(patch.name);
+        },
+      ).catch((err: unknown) => {
+        notify.error(`${patch.name} could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
+      });
       return;
     }
     const { type: _type, synthType: _synthType, ...config } = fromPresetConfig(preset);
@@ -168,6 +218,8 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
           {!phone && <span className="text-text-muted uppercase font-mono">
             {preset.synthType}
           </span>}
+          {/* A search result stands outside its group: it says which one it is from */}
+          {phone && found !== null && libraryRows.get(preset) && <span className="text-text-muted">{libraryRows.get(preset)!.group}</span>}
           {preset.effects && preset.effects.length > 0 && (
             <span className="text-accent-success/70">+{preset.effects.length} FX</span>
           )}
@@ -219,6 +271,11 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     );
   }
 
+  // Phone search: the presets with the words in their name, in one list
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length === 0 ? null
+    : presets.filter((p) => words.every((word) => (p.name ?? '').toLowerCase().includes(word))).sort(byName);
+
   const displayName = selectedName || `Presets (${presets.length})`;
 
   const list = (
@@ -247,7 +304,25 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
           <ChevronDown size={14} className="shrink-0 text-text-muted" />
         </Button>
         <BottomSheet isOpen={isOpen} onClose={close} title={`${getSynthInfo(synthType).name} presets (${presets.length})`} snapPoints={[0.85]}>
-          <div ref={listRef} data-phone-preset-list="" className="[&_button]:min-h-[44px]">{renderGroup(tree, '', 0)}</div>
+          {presets.length > SEARCH_FROM && (
+            <div className="sticky top-0 z-10 p-1 border-b border-dark-border bg-dark-bgSecondary" data-phone-preset-search="">
+              <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
+              {/* No focus on opening: the keyboard of the phone would cover the list */}
+              <input type="text" placeholder="Search presets" aria-label="Search presets" value={query} onChange={(e) => setQuery(e.target.value)}
+                className="w-full h-11 pl-9 pr-11 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[13px] placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary"
+              />
+              {query && (
+                <Button variant="ghost" size="sm" onClick={() => setQuery('')} aria-label="Clear the search" className="absolute right-1 top-1 h-11 w-11 !p-0 justify-center">
+                  <X size={14} />
+                </Button>
+              )}
+            </div>
+          )}
+          <div ref={listRef} data-phone-preset-list="" className="[&_button]:min-h-[44px]">
+            {found === null ? renderGroup(tree, '', 0)
+              : found.length === 0 ? <p className="p-4 text-[11px] text-text-muted">No preset has "{query.trim()}" in its name.</p>
+              : found.map((preset, idx) => renderPreset(preset, idx, 0))}
+          </div>
         </BottomSheet>
       </div>
     );

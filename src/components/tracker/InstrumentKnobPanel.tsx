@@ -555,7 +555,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           <div className={`${stacked ? '' : 'flex-[2]'} min-w-0 flex flex-col`}>
             <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<>
               {targetInstrument && (isMAMEChipType(targetInstrument.synthType) || PRESET_HEADER_TYPES.includes(targetInstrument.synthType) || (SynthRegistry.packageOf(targetInstrument.synthType) ?? lemusTableOf(targetInstrument.synthType))?.factoryPresets) && (
-                <PresetDropdown key={targetInstrument.id} synthType={targetInstrument.synthType} currentPresetName={targetInstrument.name} onChange={handlePreset} floating />
+                <PresetDropdown key={targetInstrument.id} synthType={targetInstrument.synthType} instrumentId={targetInstrument.id} currentPresetName={targetInstrument.name} onChange={handlePreset} floating />
               )}
               <FormatDocsHelp />
             </>} />

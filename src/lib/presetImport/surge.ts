@@ -1,11 +1,12 @@
 /** Surge XT .fxp patch: the file bytes go to the Surge WASM unparsed (SurgeWASM.cpp 'loadPatch' strips the VST2 header). */
 import { dx7SysexToBase64 as bytesToBase64 } from '@engine/dx7/dx7sysex';
-import { loadSurgePatch, SURGE_PATCH_PARAM_KEY } from '@engine/vstbridge/surgePreset';
+import { loadSurgePatch, SURGE_PATCH_LIBRARY, SURGE_PATCH_PARAM_KEY } from '@engine/vstbridge/surgePreset';
 import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { PresetFormat } from './index';
 
 // shortcut: the patch lives as base64 in localStorage (instrument + user preset); move large blobs to IndexedDB when needed
-const MAX_FXP_BYTES = 512 * 1024;
+// 640 KB: the largest factory patch (Polysynths/Korg Triton) is 537 KB
+const MAX_FXP_BYTES = 640 * 1024;
 
 const tagAt = (bytes: Uint8Array, offset: number, tag: string) =>
   bytes.length >= offset + 4 && String.fromCharCode(...bytes.subarray(offset, offset + 4)) === tag;
@@ -15,6 +16,8 @@ export const surgePresetFormat: PresetFormat = {
   label: 'Surge XT patch',
   synthType: 'Surge',
   extensions: ['.fxp'],
+  // The 639 factory patches, packed by tools/surge-skins.py
+  library: SURGE_PATCH_LIBRARY,
   // VST2 opaque-chunk program with Surge's plugin id; other .fxp (OB-Xf, Dexed) carry another id
   sniff: (bytes) => tagAt(bytes, 0, 'CcnK') && tagAt(bytes, 8, 'FPCh') && tagAt(bytes, 16, 'cjs3'),
   parse: (bytes, fileName) => {
