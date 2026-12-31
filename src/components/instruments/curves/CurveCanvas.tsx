@@ -35,9 +35,11 @@ interface CurveCanvasProps {
   fill?: boolean;
   /** Drawn on a fixed dark hardware screen: keep the dark wash and light ink in every theme. */
   darkScreen?: boolean;
+  /** The label as typed, 9 px, instead of small capitals. */
+  plainLabel?: boolean;
 }
 
-export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent, readout, get, instrumentId, fill, darkScreen }) => {
+export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent, readout, get, instrumentId, fill, darkScreen, plainLabel }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const hostRef = useRef<HTMLDivElement>(null);
@@ -126,7 +128,7 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
   return (
     <div ref={hostRef} className={fill ? 'w-full h-full min-h-0 flex flex-col' : 'w-full'}>
       {/* on a fixed dark screen the label is screen ink too: muted theme text is dark in a light theme */}
-      <div className={`text-[8px] uppercase tracking-wider mb-1 ${darkScreen ? 'opacity-75' : 'text-text-muted'}`} style={darkScreen ? { color: SCREEN_INK } : undefined}>{curve.label}</div>
+      <div className={`${plainLabel ? 'text-[9px]' : 'text-[8px] uppercase tracking-wider'} mb-1 ${darkScreen ? 'opacity-75' : 'text-text-muted'}`} style={darkScreen ? { color: SCREEN_INK } : undefined}>{curve.label}</div>
       {fill ? (
         <div ref={boxRef} className="flex-1 min-h-0">
           <canvas ref={canvasRef} style={{ width: '100%', height }} className="block rounded" />

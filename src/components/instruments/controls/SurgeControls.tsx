@@ -164,12 +164,16 @@ interface PlotProps {
   handles?: PlotHandle[];
   /** Called while the pointer is down on the plot, with fractions of the plot (y upward). */
   onPaint?: (x: number, y: number) => void;
+  /** Height of the plot in px; PLOT_HEIGHT when left out. */
+  height?: number;
 }
 
 const PLOT_HEIGHT = 96;
+/** The oscillator waveform on a phone: lower, so that knobs are seen on opening. */
+const PHONE_WAVE_HEIGHT = 48;
 const PLOT_PAD = 4; // CurveCanvas keeps 4 px free on every side of the plot
 
-const Plot: React.FC<PlotProps> = ({ label, points, xDomain, yDomain, xScale, fill, readout, accent, handles, onPaint }) => {
+const Plot: React.FC<PlotProps> = ({ label, points, xDomain, yDomain, xScale, fill, readout, accent, handles, onPaint, height = PLOT_HEIGHT }) => {
   const paint = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (!onPaint || box.width <= 0 || box.height <= 0) return;
@@ -181,17 +185,18 @@ const Plot: React.FC<PlotProps> = ({ label, points, xDomain, yDomain, xScale, fi
   return (
     <div className="relative mb-2" data-surge-plot={label}>
       <CurveCanvas
-        curve={{ label, height: PLOT_HEIGHT, xScale, xDomain, yDomain, series: () => [] }}
+        curve={{ label, height, xScale, xDomain, yDomain, series: () => [] }}
         series={[{ points, fill }]}
         accent={accent}
         readout={readout}
         get={noMarker}
+        plainLabel
       />
       {/* The canvas is the bottom PLOT_HEIGHT px of CurveCanvas (its label stands above); this box is its plot area. */}
       <div
         ref={boxRef}
         className={`absolute ${onPaint ? 'cursor-crosshair touch-none' : ''}`}
-        style={{ left: PLOT_PAD, right: PLOT_PAD, bottom: PLOT_PAD, height: PLOT_HEIGHT - 2 * PLOT_PAD }}
+        style={{ left: PLOT_PAD, right: PLOT_PAD, bottom: PLOT_PAD, height: height - 2 * PLOT_PAD }}
         onPointerDown={onPaint && ((e) => { e.currentTarget.setPointerCapture?.(e.pointerId); paint(e); })}
         onPointerMove={onPaint && ((e) => { if (e.buttons & 1) paint(e); })}
       >
@@ -265,7 +270,8 @@ const SurgeOscillatorPicture: React.FC<{ kit: Kit; oscillator: number; watch: st
   if (wave.length === 0) return <p className={NOTE}>No waveform picture: Surge draws none for this oscillator type.</p>;
   return (
     <Plot
-      label="Waveform (rendered by the engine, as Surge draws it)"
+      label="Waveform"
+      height={kit.phone ? PHONE_WAVE_HEIGHT : undefined}
       points={picturePoints(wave)}
       xDomain={[0, 1]}
       yDomain={[-1, 1]}
@@ -436,7 +442,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
   return (
     <div className="flex flex-col gap-0 overflow-y-auto">
       {/* Scene selector + Tab bar: full width on top, never a column of its own */}
-      <div className={`flex items-center gap-3 px-4 py-2 ${tabBarBg} border-b border-dark-border`}>
+      <div data-surge-bar className={`flex items-center gap-3 ${phone ? 'px-2 pt-1' : 'px-4 py-2 border-b border-dark-border'} ${tabBarBg}`}>
         {/* Scene buttons */}
         <div className="flex gap-1">
           {(['A', 'B'] as Scene[]).map(scene => (
@@ -454,7 +460,8 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
           ))}
         </div>
 
-        <div className="w-px h-6 bg-dark-bgHover" />
+        {/* On a phone the tabs are the section strip above: nothing stands right of the scenes */}
+        {!phone && <div className="w-px h-6 bg-dark-bgHover" />}
 
         {/* Tab buttons */}
         <div className="flex gap-1 flex-wrap">
@@ -475,11 +482,14 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
       </div>
 
       {/* Tab content */}
-      <div className="p-4 grid gap-3" style={SECTIONS} data-surge-sections>
-        {/* Always there, so the cards do not jump when the values arrive */}
-        <p role="status" className="col-span-full min-h-4 text-xs text-text-secondary">
-          {!patchValuesKnown && 'The values of this patch are not read yet. The knobs show the start patch.'}
-        </p>
+      <div className={`${phone ? 'p-2' : 'p-4'} grid gap-3`} style={SECTIONS} data-surge-sections>
+        {/* Always there on a desk, so the cards do not jump when the values arrive. On a phone it is an empty row
+            above the first card, so it stands only while it has something to say. */}
+        {(!phone || !patchValuesKnown) && (
+          <p role="status" className="col-span-full min-h-4 text-xs text-text-secondary">
+            {!patchValuesKnown && 'The values of this patch are not read yet. The knobs show the start patch.'}
+          </p>
+        )}
         {activeTab === 'osc' && (
           <>
             {[1, 2, 3].map(n => {
@@ -488,7 +498,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
               const type = SURGE_OSCILLATOR_TYPES[surgeInt(value(`${activeScene} Osc ${n} Type`) ?? 0, SURGE_OSCILLATOR_TYPES.length - 1)];
               return kit.section(String(n), `${activeScene} - Oscillator ${n}: ${type}`, (
                 <>
-                  <div data-surge-picture className={PICTURE}>
+                  <div data-surge-picture className={phone ? 'h-[68px] overflow-hidden' : PICTURE}>
                     <SurgeOscillatorPicture kit={kit} oscillator={n} watch={kit.watch(oscParams)} />
                   </div>
                   {kit.grid(4, (
@@ -864,6 +874,7 @@ const SurgeFxTab: React.FC<{ kit: Kit }> = ({ kit }) => {
 // ============================================================================
 
 const SurgeOtherTab: React.FC<{ kit: Kit }> = ({ kit }) => {
+  const [chosen, setChosen] = useState<string | null>(null);
   const uncategorized = kit.allParams.filter(p => !isSurgeParamCategorized(p.name));
 
   if (uncategorized.length === 0) {
@@ -879,12 +890,25 @@ const SurgeOtherTab: React.FC<{ kit: Kit }> = ({ kit }) => {
     groups.get(prefix)!.push(p);
   }
 
+  const names = [...groups.keys()];
+  const shownGroup = chosen !== null && groups.has(chosen) ? chosen : names[0];
+  // On a phone one group is shown at a time, chosen in a list (there are 23 of them): all of them were one list of about 4200 px.
+  const shown = kit.phone ? names.filter((name) => name === shownGroup) : names;
+
   return (
     <>
-      <p className="col-span-full text-xs text-text-muted">
-        {uncategorized.length} more parameters, not shown in the other tabs
-      </p>
-      {Array.from(groups.entries()).map(([prefix, params]) => kit.section(prefix, prefix, kit.grid(1, kit.knobs(params, prefix))))}
+      {kit.phone ? (
+        <div data-surge-other-chooser className="col-span-full flex items-center gap-2">
+          <span className="text-[10px] text-text-secondary">Group</span>
+          <CustomSelect value={shownGroup ?? ''} onChange={setChosen} title="Parameter group"
+            options={names.map((name) => ({ value: name, label: name }))} className="flex-1 min-w-0" />
+        </div>
+      ) : (
+        <p className="col-span-full text-xs text-text-muted">
+          {uncategorized.length} more parameters, not shown in the other tabs
+        </p>
+      )}
+      {shown.map((prefix) => kit.section(prefix, prefix, kit.grid(1, kit.knobs(groups.get(prefix)!, prefix))))}
     </>
   );
 };
