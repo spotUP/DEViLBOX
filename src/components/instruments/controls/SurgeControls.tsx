@@ -9,7 +9,8 @@
  * Edits are stored on the instrument, see usePatchKnobs.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { PhoneEditorTabsContext } from '../mobile/phoneEditorTabs';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect, type SelectOption, type SelectOptions } from '@components/common/CustomSelect';
@@ -108,6 +109,8 @@ const NOTE = 'text-[10px] text-text-muted mb-2';
 const SECTIONS: React.CSSProperties = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))' };
 /** Every card lays its controls on four columns of rows this high. */
 const ROW_HEIGHT = 88;
+/** On a phone a knob with its name and value is 96 px tall: in 88 px rows the value lay on the name of the knob below. */
+const PHONE_ROW_HEIGHT = 104;
 /** The place of a picture: as high as a Plot (label, canvas, margin), also while it holds a note instead. */
 const PICTURE = 'h-[136px] overflow-hidden';
 const FIELD = 'min-w-0 flex flex-col justify-center gap-1';
@@ -299,6 +302,8 @@ interface Kit {
   /** The controls of a card: four columns, at least `rows` rows of fixed height; free places stay empty. */
   grid: (rows: number, body: React.ReactNode) => React.ReactNode;
   section: (key: string, title: string, body: React.ReactNode, wide?: boolean) => React.ReactNode;
+  /** The editor is shown on a phone. */
+  phone: boolean;
 }
 
 interface SurgeControlsProps {
@@ -311,6 +316,8 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
   onChange,
 }) => {
   const [activeTab, setActiveTab] = useState<SurgeTab>('osc');
+  const phone = useContext(PhoneEditorTabsContext) !== null;
+  const rowHeight = phone ? PHONE_ROW_HEIGHT : ROW_HEIGHT;
   const [activeScene, setActiveScene] = useState<Scene>('A');
   const { synthReady, load, allParams, paramByName, paramValues, setParam, patchValuesKnown, picture, storedValue } = usePatchKnobs(instrument, onChange);
 
@@ -394,6 +401,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
     accent: accentColor,
     value,
     set: (name, v) => { const p = paramByName.get(name); if (p) setParam(p.id, clamp01(v)); },
+    phone,
     picture,
     storedValue,
     setId: (id, v) => setParam(id, clamp01(v)),
@@ -409,7 +417,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
     }),
     grid: (rows, body) => (
       <div data-surge-controls className="grid grid-cols-4 grid-flow-row-dense gap-x-2 items-center"
-        style={{ gridTemplateRows: `repeat(${rows}, ${ROW_HEIGHT}px)`, gridAutoRows: ROW_HEIGHT }}
+        style={{ gridTemplateRows: `repeat(${rows}, ${rowHeight}px)`, gridAutoRows: rowHeight }}
       >
         {body}
       </div>
@@ -812,6 +820,11 @@ const SurgeFxTab: React.FC<{ kit: Kit }> = ({ kit }) => {
   const typeName = (slot: string) => SURGE_EFFECT_TYPES[surgeInt(kit.value(`FX ${slot} FX Type`) ?? 0, SURGE_EFFECT_TYPES.length - 1)];
   const groups = EFFECT_GROUPS.map(([title, slots]) => ({ title, slots: slots.filter((slot) => slotParams(slot).length > 0) }))
     .filter((group) => group.slots.length > 0);
+  // On a phone one effect is shown at a time, chosen in the chain: all sixteen were one list of 192 knobs.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const allSlots = groups.flatMap((group) => group.slots);
+  const shownSlot = chosen !== null && allSlots.includes(chosen) ? chosen : allSlots[0];
+  const shown = kit.phone ? allSlots.filter((slot) => slot === shownSlot) : allSlots;
 
   if (groups.length === 0) return <>{kit.section('none', 'Effects', <p className={NOTE}>No effect parameters available.</p>)}</>;
 
@@ -822,6 +835,16 @@ const SurgeFxTab: React.FC<{ kit: Kit }> = ({ kit }) => {
           <span className="text-[10px] text-text-secondary w-14">{group.title}</span>
           {group.slots.map((slot) => {
             const name = typeName(slot);
+            if (kit.phone) {
+              return (
+                <Button key={slot} variant="default" size="sm" aria-pressed={slot === shownSlot} data-surge-effect-slot={slot}
+                  title={`${slot} ${name}`} onClick={() => setChosen(slot)}
+                  className={`min-w-0 px-1 text-[10px] font-normal ${slot === shownSlot ? 'bg-accent-primary text-text-inverse' : name === 'Off' ? 'text-text-muted' : 'text-text-primary'}`}
+                >
+                  <span className="truncate">{slot} {name}</span>
+                </Button>
+              );
+            }
             return (
               <span key={slot} title={`${slot} ${name}`} className={`truncate px-2 py-1 rounded border border-dark-borderLight bg-dark-bgTertiary text-[10px] ${name === 'Off' ? 'text-text-muted' : 'text-text-primary'}`}>
                 {slot} {name}
@@ -830,7 +853,7 @@ const SurgeFxTab: React.FC<{ kit: Kit }> = ({ kit }) => {
           })}
         </div>
       )), true)}
-      {groups.flatMap((group) => group.slots).map((slot) => kit.section(slot, `Effect ${slot}: ${typeName(slot)}`,
+      {shown.map((slot) => kit.section(slot, `Effect ${slot}: ${typeName(slot)}`,
         kit.grid(4, kit.knobs(slotParams(slot), `FX ${slot}`))))}
     </>
   );

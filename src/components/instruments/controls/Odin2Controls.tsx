@@ -7,7 +7,7 @@
  * (bundled picker and file import share one path, see engine/vstbridge/odin2Preset.ts).
  */
 
-import React from 'react';
+import React, { useContext } from 'react';
 import { panelCols } from '../shared/panelGrid';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
@@ -20,63 +20,17 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { groupPresets, presetGroupToSelectOptions } from '@lib/presets/presetGroups';
 import { odin2PresetGroupKey } from '@constants/factoryPresets';
 import { ODIN2_PRESETS } from '@constants/odin2PresetIndex';
-import { ODIN2_PATCH_PARAM_KEY, ODIN2_PRESET_PARAM_KEY, findOdin2Preset, type Odin2SelectorTree } from '@engine/vstbridge/odin2Preset';
+import { ODIN2_PATCH_PARAM_KEY, ODIN2_PRESET_PARAM_KEY, findOdin2Preset } from '@engine/vstbridge/odin2Preset';
 import { dx7SysexToBase64 as bytesToBase64 } from '@engine/dx7/dx7sysex';
 import { usePatchKnobs } from './usePatchKnobs';
+import { ODIN2_TABS, type Odin2Card, type Odin2KnobSpec, type Odin2SelectorSpec, type Odin2ToggleSpec } from './odin2Sections';
+import { PhoneEditorTabsContext } from '../mobile/phoneEditorTabs';
 
 /** Pack, then category: Factory > Bass, Lukas Lundh, PSY-LION. */
 const PRESET_GROUPS = presetGroupToSelectOptions(
   groupPresets(ODIN2_PRESETS, odin2PresetGroupKey),
   p => ({ value: p.id, label: p.name }),
 );
-
-/** Selector values are the engine's enum numbers (GlobalIncludes.h), not list positions. */
-const OSC_TYPES = [
-  { value: '2', label: 'Analog' }, { value: '3', label: 'Wavetable' }, { value: '4', label: 'Multi' },
-  { value: '5', label: 'Vector' }, { value: '6', label: 'Chiptune' }, { value: '7', label: 'FM' },
-  { value: '8', label: 'Phase Modulation' }, { value: '15', label: 'Noise' }, { value: '20', label: 'Wave Draw' },
-  { value: '21', label: 'Chip Draw' }, { value: '22', label: 'Spectral Draw' },
-];
-const FILTER_TYPES = [
-  { value: '1', label: 'Off' }, { value: '2', label: 'Low Pass 24' }, { value: '3', label: 'Low Pass 12' },
-  { value: '4', label: 'Band Pass 24' }, { value: '5', label: 'Band Pass 12' }, { value: '6', label: 'High Pass 24' },
-  { value: '7', label: 'High Pass 12' }, { value: '15', label: 'SEM 12' }, { value: '19', label: 'Diode' },
-  { value: '24', label: 'Korg Low Pass' }, { value: '25', label: 'Korg High Pass' }, { value: '30', label: 'Comb' },
-  { value: '35', label: 'Formant' }, { value: '40', label: 'Ring Modulator' },
-];
-
-interface KnobSpec { name: string; label: string; min?: number; max?: number; bipolar?: boolean; logarithmic?: boolean; unit?: string; step?: number }
-interface ToggleSpec { name: string; label: string }
-
-const k = (name: string, label: string, extra: Partial<KnobSpec> = {}): KnobSpec => ({ name, label, ...extra });
-
-const oscKnobs = (n: number): KnobSpec[] => [
-  k(`osc${n}_vol`, 'Volume', { unit: 'dB' }), k(`osc${n}_oct`, 'Octave', { step: 1 }), k(`osc${n}_semi`, 'Semitone', { bipolar: true, step: 1 }),
-  k(`osc${n}_fine`, 'Fine', { bipolar: true, unit: 'ct' }), k(`osc${n}_position`, 'Position'), k(`osc${n}_pulsewidth`, 'Pulse Width'),
-  k(`osc${n}_detune`, 'Detune'), k(`osc${n}_spread`, 'Spread'), k(`osc${n}_fm`, 'FM Amount'), k(`osc${n}_drift`, 'Drift'),
-];
-const filKnobs = (n: number): KnobSpec[] => [
-  k(`fil${n}_freq`, 'Frequency', { logarithmic: true, unit: 'Hz' }), k(`fil${n}_res`, 'Resonance'), k(`fil${n}_gain`, 'Gain', { unit: 'dB' }),
-  k(`fil${n}_env`, 'Envelope', { bipolar: true }), k(`fil${n}_kbd`, 'Key Track'), k(`fil${n}_vel`, 'Velocity'), k(`fil${n}_saturation`, 'Saturation'),
-];
-const envKnobs = (n: number): KnobSpec[] => [
-  k(`env${n}_attack`, 'Attack', { logarithmic: true, unit: 's' }), k(`env${n}_decay`, 'Decay', { logarithmic: true, unit: 's' }),
-  k(`env${n}_sustain`, 'Sustain'), k(`env${n}_release`, 'Release', { logarithmic: true, unit: 's' }),
-];
-
-const MASTER_KNOBS: KnobSpec[] = [
-  k('master', 'Master', { unit: 'dB' }), k('amp_gain', 'Amp Gain', { unit: 'dB' }), k('amp_pan', 'Amp Pan', { bipolar: true }),
-  k('amp_velocity', 'Amp Velocity'), k('glide', 'Glide'), k('unison_detune', 'Unison Detune'), k('unison_width', 'Unison Width'),
-  k('dist_boost', 'Distortion Boost'), k('dist_drywet', 'Distortion Mix'),
-];
-const LFO_KNOBS: KnobSpec[] = [1, 2, 3, 4].map((n) => k(`lfo${n}_freq`, `LFO ${n} Rate`, { logarithmic: true, unit: 'Hz' }));
-const FX_GROUPS: { title: string; on: string; knobs: KnobSpec[] }[] = [
-  { title: 'Delay', on: 'delay_on', knobs: [k('delay_time', 'Time', { unit: 's' }), k('delay_feedback', 'Feedback'), k('delay_hp', 'High Pass'), k('delay_ducking', 'Ducking'), k('delay_dry', 'Dry'), k('delay_wet', 'Wet')] },
-  { title: 'Reverb', on: 'reverb_on', knobs: [k('rev_delay', 'Pre Delay'), k('rev_mid_hall', 'Hall'), k('rev_hf_damp', 'Damping'), k('rev_eqgain', 'EQ Gain'), k('rev_eqfreq', 'EQ Frequency'), k('rev_drywet', 'Mix')] },
-  { title: 'Phaser', on: 'phaser_on', knobs: [k('phaser_freq', 'Frequency'), k('phaser_feedback', 'Feedback'), k('phaser_rate', 'Rate'), k('phaser_mod', 'Depth'), k('phaser_drywet', 'Mix')] },
-  { title: 'Flanger', on: 'flanger_on', knobs: [k('flanger_rate', 'Rate'), k('flanger_feedback', 'Feedback'), k('flanger_amount', 'Amount'), k('flanger_drywet', 'Mix')] },
-  { title: 'Chorus', on: 'chorus_on', knobs: [k('chorus_rate', 'Rate'), k('chorus_amount', 'Amount'), k('chorus_feedback', 'Feedback'), k('chorus_drywet', 'Mix')] },
-];
 
 interface ControlsContext {
   paramByName: Map<string, VSTBridgeParam>;
@@ -85,7 +39,7 @@ interface ControlsContext {
   knobColor: string;
 }
 
-const NamedKnobs: React.FC<{ specs: KnobSpec[]; ctx: ControlsContext }> = ({ specs, ctx }) => (
+const NamedKnobs: React.FC<{ specs: Odin2KnobSpec[]; ctx: ControlsContext }> = ({ specs, ctx }) => (
   <>
     {specs.map((s) => {
       const p = ctx.paramByName.get(s.name);
@@ -111,7 +65,7 @@ const NamedKnobs: React.FC<{ specs: KnobSpec[]; ctx: ControlsContext }> = ({ spe
   </>
 );
 
-const NamedToggle: React.FC<{ spec: ToggleSpec; ctx: ControlsContext }> = ({ spec, ctx }) => {
+const NamedToggle: React.FC<{ spec: Odin2ToggleSpec; ctx: ControlsContext }> = ({ spec, ctx }) => {
   const p = ctx.paramByName.get(spec.name);
   if (!p) return null;
   return (
@@ -141,19 +95,12 @@ export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChan
   const handleImportFile = (bytes: Uint8Array, fileName: string) =>
     loadPatch(fileName, { [ODIN2_PATCH_PARAM_KEY]: bytesToBase64(bytes) }, 0);
 
+  const phone = useContext(PhoneEditorTabsContext) !== null;
+
   if (!synthReady) return <BridgeLoadStatus name="Odin2" load={load} />;
 
   const ctx: ControlsContext = { paramByName, values, setParam, knobColor };
-  const section = (title: string, children: React.ReactNode, extra?: React.ReactNode) => (
-    <div key={title} className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
-      <div className="flex items-center gap-2 mb-2">
-        <h3 className="font-medium text-sm" style={{ color: accentColor }}>{title}</h3>
-        {extra}
-      </div>
-      <div className="flex gap-2 flex-wrap">{children}</div>
-    </div>
-  );
-  const selector = (tree: Odin2SelectorTree, property: string, options: { value: string; label: string }[]) => (
+  const selector = ({ tree, property, options }: Odin2SelectorSpec) => (
     <CustomSelect
       value={String(selectors[`${tree}.${property}`] ?? '')}
       onChange={(v) => setSelector(`${tree}.${property}`, Number(v))}
@@ -162,46 +109,54 @@ export const Odin2Controls: React.FC<Odin2ControlsProps> = ({ instrument, onChan
       className="w-40"
     />
   );
+  const card = (c: Odin2Card) => (
+    <div key={c.title} className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <h3 className="font-medium text-sm" style={{ color: accentColor }}>{c.title}</h3>
+        {c.selector && selector(c.selector)}
+        {c.headToggle && <NamedToggle spec={c.headToggle} ctx={ctx} />}
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <NamedKnobs specs={c.knobs} ctx={ctx} />
+        {c.toggles?.map((t) => <NamedToggle key={t.name} spec={t} ctx={ctx} />)}
+      </div>
+    </div>
+  );
+  const importButton = (
+    <PatchLoadButton synthType="Odin2" label="Import Preset File" busy={patchBusy} onLoad={(buffer, name) => handleImportFile(new Uint8Array(buffer), name)} />
+  );
 
   return (
     <div className="flex flex-col gap-0 overflow-y-auto">
-      <div className="flex items-center gap-2 px-4 py-2 border-b border-dark-border">
-        <CustomSelect
-          value={presetId}
-          onChange={handlePickPreset}
-          options={PRESET_GROUPS}
-          placeholder="Select Preset"
-          disabled={patchBusy}
-          className="w-72"
-        />
-        <PatchLoadButton synthType="Odin2" label="Import Preset File" busy={patchBusy} onLoad={(buffer, name) => handleImportFile(new Uint8Array(buffer), name)} />
-      </div>
-      <div className="p-4 grid gap-3" style={panelCols(2, 20, 0.75)}>
-        {section('Master', <NamedKnobs specs={MASTER_KNOBS} ctx={ctx} />)}
-        {[1, 2, 3].map((n) => section(
-          `Oscillator ${n}`,
-          <>
-            <NamedKnobs specs={oscKnobs(n)} ctx={ctx} />
-            <NamedToggle spec={{ name: `osc${n}_reset`, label: 'Reset' }} ctx={ctx} />
-            {n > 1 && <NamedToggle spec={{ name: `osc${n}_sync`, label: 'Sync' }} ctx={ctx} />}
-          </>,
-          selector('osc', `osc${n}_type`, OSC_TYPES),
+      {/* A phone has the common preset row above the editor, with the same bundled presets: no second list here.
+          The file import is a card of the first tab there. */}
+      {!phone && (
+        <div className="flex items-center gap-2 px-4 py-2 border-b border-dark-border">
+          <CustomSelect
+            value={presetId}
+            onChange={handlePickPreset}
+            options={PRESET_GROUPS}
+            placeholder="Select Preset"
+            disabled={patchBusy}
+            className="w-72"
+          />
+          {importButton}
+        </div>
+      )}
+      {/* On a phone each group is one tab (data-section-tab, PhoneSectionTabs); elsewhere the groups are not
+          boxes at all, so the cards lie in one grid as before. */}
+      <div data-editor-sections="" className="p-4 grid gap-3" style={panelCols(2, 20, 0.75)}>
+        {ODIN2_TABS.map((t, i) => (
+          <div key={t.tab} data-section-tab={t.tab} data-odin2-tab={t.tab} className={phone ? 'grid gap-3' : 'contents'}>
+            {t.cards.map(card)}
+            {phone && i === 0 && (
+              <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle} data-odin2-preset-file="">
+                <div className="mb-2 font-medium text-sm" style={{ color: accentColor }}>Preset file</div>
+                {importButton}
+              </div>
+            )}
+          </div>
         ))}
-        {[1, 2].map((n) => section(
-          `Filter ${n}`,
-          <NamedKnobs specs={filKnobs(n)} ctx={ctx} />,
-          selector('misc', `fil${n}_type`, FILTER_TYPES),
-        ))}
-        {[1, 2, 3, 4].map((n) => section(`Envelope ${n}`, <>
-          <NamedKnobs specs={envKnobs(n)} ctx={ctx} />
-          <NamedToggle spec={{ name: `env${n}_loop`, label: 'Loop' }} ctx={ctx} />
-        </>))}
-        {section('LFOs', <NamedKnobs specs={LFO_KNOBS} ctx={ctx} />)}
-        {section('Arpeggiator', <>
-          <NamedToggle spec={{ name: 'arp_on', label: 'Arpeggiator' }} ctx={ctx} />
-          <NamedToggle spec={{ name: 'arp_one_shot', label: 'One Shot' }} ctx={ctx} />
-        </>)}
-        {FX_GROUPS.map((fx) => section(fx.title, <NamedKnobs specs={fx.knobs} ctx={ctx} />, <NamedToggle spec={{ name: fx.on, label: 'On' }} ctx={ctx} />))}
       </div>
     </div>
   );

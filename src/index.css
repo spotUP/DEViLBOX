@@ -3137,6 +3137,24 @@ button[class*="rounded"] {
   }
 }
 
+/* Knobs in equal columns on a finger screen (VSTBridgePanel: Helm, OB-Xf): a name longer than its column goes on
+   two lines. On one line "Feedback Amt", "Feedback Transpose" and "Feedback Tune" ran into each other sideways.
+   The knobs of a row stay level: the cells stand on their lower edge. */
+.instrument-touch [data-knob-grid] {
+  align-items: end;
+}
+.instrument-touch [data-knob-grid] .knob-container {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.instrument-touch [data-knob-grid] .knob-label {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.15;
+}
+
 /* A drawn knob that can be chosen while a macro or modulator is assigned (usePanelDrag): marked as the shared Knob is. */
 svg [data-choosable] {
   cursor: pointer !important;

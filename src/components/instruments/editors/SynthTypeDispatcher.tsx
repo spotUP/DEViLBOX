@@ -4162,7 +4162,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
                   >
                     {vstUiMode === 'custom' ? <Music size={14} /> : <SlidersHorizontal size={14} />}
-                    <span className="text-[10px] font-bold uppercase">
+                    <span className="text-[10px] font-normal">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
@@ -4260,7 +4260,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
                   >
                     {vstUiMode === 'custom' ? <Music size={14} /> : <SlidersHorizontal size={14} />}
-                    <span className="text-[10px] font-bold uppercase">
+                    <span className="text-[10px] font-normal">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
@@ -4356,7 +4356,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
                   >
                     {vstUiMode === 'custom' ? <Music size={14} /> : <SlidersHorizontal size={14} />}
-                    <span className="text-[10px] font-bold uppercase">
+                    <span className="text-[10px] font-normal">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
@@ -4451,7 +4451,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
                   >
                     {vstUiMode === 'custom' ? <Music size={14} /> : <SlidersHorizontal size={14} />}
-                    <span className="text-[10px] font-bold uppercase">
+                    <span className="text-[10px] font-normal">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>
@@ -4562,7 +4562,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
                   >
                     {vstUiMode === 'custom' ? <Music size={14} /> : <SlidersHorizontal size={14} />}
-                    <span className="text-[10px] font-bold uppercase">
+                    <span className="text-[10px] font-normal">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
                   </Button>

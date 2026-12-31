@@ -17,6 +17,8 @@ const Tabs: React.FC<{ synthName?: string; children: React.ReactNode }> = ({ syn
   const rootRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const ownTabsRef = useRef<HTMLElement[]>([]);
+  // The chosen tab as last shown: its place and its name
+  const heldRef = useRef<{ index: number; title: string } | null>(null);
   const [titles, setTitles] = useState<string[]>([]);
   const [active, setActive] = useState(0);
   // An editor with tabs of its own: how many, and which one it shows. The strip then is those tabs and the extras.
@@ -46,6 +48,20 @@ const Tabs: React.FC<{ synthName?: string; children: React.ReactNode }> = ({ syn
       const sound = ownTabs ? ownTabs.tabs.map((tab) => name(tabText(tab)))
         : sections.length ? sections.map((s) => name(s.title)) : extras.length ? [PHONE_SOUND_TAB] : [];
       const next = [...sound, ...extras.map((el) => el.dataset.phoneTab ?? '')];
+      // The tabs changed under the chosen one (the editor went from its knobs to its drawn panel, another
+      // instrument came, a tab was put in before it): the chosen tab is followed by its name, and when it is gone
+      // the first tab shows. By position alone "Filters" of the knob view became "Scope" of the drawn panel.
+      if (!ownTabs) {
+        const at = Math.min(active, Math.max(0, next.length - 1));
+        const held = heldRef.current;
+        if (held && held.index === active && held.title !== next[at] && next.length > 0) {
+          const moved = next.indexOf(held.title);
+          const to = moved >= 0 ? moved : 0;
+          heldRef.current = { index: to, title: next[to] };
+          if (to !== active) { setActive(to); return; }
+        }
+        heldRef.current = next.length > 0 ? { index: at, title: next[at] } : null;
+      }
       const extraShown = ownTabs && onExtra !== null && onExtra < extras.length;
       const show = ownTabs ? (extraShown ? sound.length + onExtra : ownTabs.active) : Math.min(active, Math.max(0, next.length - 1));
       setOwn((prev) => {

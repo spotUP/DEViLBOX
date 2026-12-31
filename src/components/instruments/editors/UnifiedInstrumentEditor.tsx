@@ -10,7 +10,7 @@
  * that imports specialized controls as needed.
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useContext, useEffect, useRef } from 'react';
 import { romEditorOpened } from '@stores/useRomDialogStore';
 import { RomMissingNotice } from '../shared/RomMissingNotice';
 import { getInstrumentSynthInfo } from '@constants/synthCategories/helpers';
@@ -41,6 +41,8 @@ import { HardwareUIToggle } from './HardwareUIToggle';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { instrumentTouchLayout } from '../mobile/instrumentTouchLayout';
 import { PhoneSectionTabs } from '../mobile/PhoneSectionTabs';
+import { PhoneEditorTabsContext } from '../mobile/phoneEditorTabs';
+import { openingUIMode } from '../mobile/knobsFirstOnAPhone';
 // ============================================================================
 // SYNTH TYPE CATEGORIZATION HELPERS
 // ============================================================================
@@ -391,12 +393,15 @@ const UnifiedInstrumentEditorBody: React.FC<UnifiedInstrumentEditorProps> = ({
   const [showHelp, setShowHelp] = useState(false);
   const [isBaking, setIsBaking] = useState(false);
   // Default to hardware UI if available, otherwise simple UI
-  const [uiMode, setUIMode] = useState<'simple' | 'hardware'>(() =>
+  // On a phone the plugin-window synths open with their knobs (knobsFirstOnAPhone.ts)
+  const phone = useContext(PhoneEditorTabsContext) !== null;
+  const [uiMode, setUIMode] = useState<'simple' | 'hardware'>(() => openingUIMode(
+    instrument.synthType,
     hardwareUIIsDefault(instrument.synthType)
       // The shared drawn panel stands only in the chip editor and the layout editor
-      || (hasGenericPanel(instrument.synthType) && ['mamechip', 'layout'].includes(getEditorMode(instrument)))
-      ? 'hardware' : 'simple'
-  );
+      || (hasGenericPanel(instrument.synthType) && ['mamechip', 'layout'].includes(getEditorMode(instrument))),
+    phone,
+  ));
   // Custom (purpose-built) vs Generic (auto-generated VSTBridge) UI for WASM synths with custom editors
   const [vstUiMode, setVstUiMode] = useState<'custom' | 'generic'>('custom');
 
