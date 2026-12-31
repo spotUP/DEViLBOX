@@ -1,0 +1,37 @@
+/**
+ * The window of a desktop plugin shown on a phone (FaceplateTouchFrame): what is remembered of it for the session,
+ * and whether the keys under the editor give their room to it.
+ */
+import { useSyncExternalStore } from 'react';
+
+/** Scale of the plugin's own pixels the picture opens at: its text can be read and a knob is about a finger wide. */
+export const PICTURE_OPEN_SCALE = 1.25;
+
+export interface PictureView { zoom: number; left: number; top: number; move: boolean }
+const views = new Map<string, PictureView>();
+export const rememberedPicture = (key: string): PictureView | undefined => views.get(key);
+export const rememberPicture = (key: string, view: PictureView): void => { views.set(key, view); };
+
+/** The zoom of the frame (1 = the whole panel fits the width) at which the plugin's pixels have `scale`. */
+export function pictureOpenZoom(nativeWidth: number, frameWidth: number, scale = PICTURE_OPEN_SCALE): number {
+  if (!(nativeWidth > 0) || !(frameWidth > 0)) return 1;
+  return Math.max(1, (scale * nativeWidth) / frameWidth);
+}
+
+let shown = 0;
+let keysWanted = false;
+const listeners = new Set<() => void>();
+const tell = () => listeners.forEach((listener) => listener());
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+
+/** A picture came on screen; the returned function takes it off again. The keys start closed with each picture. */
+export function showPluginPicture(): () => void {
+  shown += 1;
+  keysWanted = false;
+  tell();
+  return () => { shown -= 1; tell(); };
+}
+export const setPictureKeys = (wanted: boolean): void => { keysWanted = wanted; tell(); };
+/** True while a plugin picture is on screen and its Keys button is off: the keys under the editor stay away. */
+export const usePictureHidesKeys = (): boolean => useSyncExternalStore(subscribe, () => shown > 0 && !keysWanted, () => false);
+export const usePictureKeys = (): boolean => useSyncExternalStore(subscribe, () => keysWanted, () => false);

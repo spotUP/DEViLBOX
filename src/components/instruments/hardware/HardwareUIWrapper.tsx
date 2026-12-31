@@ -283,9 +283,9 @@ const HardwareUIFaces: React.FC<HardwareUIWrapperProps> = ({
   );
 };
 
-/** The faceplate, scaled to the width with zoom and pan on a phone or tablet (FaceplateTouchFrame). */
+/** The faceplate, scaled to the width with zoom and pan on a phone or tablet; a plugin window opens enlarged there (FaceplateTouchFrame). */
 export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = (props) => (
-  <FaceplateTouchFrame><HardwareUIFaces {...props} /></FaceplateTouchFrame>
+  <FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined}><HardwareUIFaces {...props} /></FaceplateTouchFrame>
 );
 
 interface ConfigHardwareUIProps {

@@ -11,6 +11,7 @@ import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteV
 import { Button } from '@components/ui/Button';
 import { PianoStrip } from '@components/ui/PianoStrip';
 import { useTestNotes } from '../shared/useTestNotes';
+import { usePictureHidesKeys } from './pluginPicture';
 
 const KEYS = 'shrink-0 border-t border-dark-border bg-dark-bgSecondary';
 const BAR_BUTTON = '!min-h-[44px] !min-w-[44px] !p-0 font-normal';
@@ -18,6 +19,8 @@ const BAR_BUTTON = '!min-h-[44px] !min-w-[44px] !p-0 font-normal';
 export const SidewaysInstrumentKeys: React.FC<{ instrument: InstrumentConfig }> = ({ instrument }) => {
   const octave = useEditorStore((s) => s.currentOctave);
   const { attackNote, releaseNote } = useTestNotes(instrument);
+  // The window of a plugin has the room until its Keys button is pressed (FaceplateTouchFrame)
+  if (usePictureHidesKeys()) return null;
   return (
     <div data-sideways-instrument-keys className={`${KEYS} safe-area-bottom`}>
       <PianoStrip octave={octave} onPress={attackNote} onRelease={releaseNote} />
@@ -29,11 +32,13 @@ export const SidewaysInstrumentKeys: React.FC<{ instrument: InstrumentConfig }> 
 let folded = false;
 
 export const UprightInstrumentKeys: React.FC<{ instrument: InstrumentConfig }> = ({ instrument }) => {
+  const hiddenByPicture = usePictureHidesKeys();
   const octave = useEditorStore((s) => s.currentOctave);
   const setOctave = useEditorStore((s) => s.setCurrentOctave);
   const { attackNote, releaseNote } = useTestNotes(instrument);
   const [open, setOpen] = useState(!folded);
   const fold = () => { folded = open; setOpen(!open); };
+  if (hiddenByPicture) return null;
   return (
     <div data-upright-instrument-keys className={KEYS}>
       <div className="flex items-center gap-1 px-1 py-1">
