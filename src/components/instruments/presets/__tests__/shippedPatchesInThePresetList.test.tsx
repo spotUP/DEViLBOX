@@ -91,6 +91,38 @@ describe('the factory patches of Surge in the preset list', () => {
     expect(synth.sendCommand).toHaveBeenCalledTimes(1);
   }, 30000);
 
+  it('the editor goes to another instrument during the download: the patch goes to the one it was picked for', async () => {
+    const first = vi.fn(), second = vi.fn();
+    const list = (id: number, name: string, onChange: (u: Partial<InstrumentConfig>) => void) =>
+      <PresetDropdown synthType="Surge" instrumentId={id} currentPresetName={name} onChange={onChange} />;
+    const { rerender } = render(list(7, 'Surge', first));
+    fireEvent.click(screen.getByRole('button', { name: /Surge|Preset/ }));
+    await waitFor(() => expect(group('Leads')).toBeTruthy());
+    fireEvent.click(group('Chords'));
+    const row = group('Chords');
+    delays = { '/surge/patches/Chords.zip': 80 };
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('[data-selected]')].find((b) => row.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)!);
+    rerender(list(8, 'Other', second));
+    await waitFor(() => expect(first).toHaveBeenCalledTimes(1), { timeout: 20000 });
+    expect(second).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Other/ })).toBeTruthy();
+  }, 30000);
+
+  it('an ordinary preset picked during a download stays: the late patch is dropped', async () => {
+    const onChange = vi.fn();
+    await open(onChange);
+    delays = { '/surge/patches/Splits.zip': 80 };
+    fireEvent.click(group('Splits'));
+    const row = group('Splits');
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('[data-selected]')].find((b) => row.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)!);
+    fireEvent.click(screen.getByRole('button', { name: /Surge|Preset/ }));
+    fireEvent.click(screen.getByText('Surge Init'));
+    await act(async () => { await new Promise((done) => { setTimeout(done, 400); }); });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0]).not.toHaveProperty(`parameters.${SURGE_PATCH_PARAM_KEY}`);
+    expect(synth.sendCommand).not.toHaveBeenCalled();
+  }, 30000);
+
   it('a failed download says so and changes nothing', async () => {
     const onChange = vi.fn();
     await open(onChange);

@@ -73,7 +73,8 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   // fetched when picked. Asked here, so every preset list of the synth has them.
   const libraryFormat = useMemo(() => (bank || instrumentId === undefined ? undefined : patchLibraryFormat(synthType)), [bank, instrumentId, synthType]);
   const onChangeRef = useRef(onChange);
-  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
+  const shownIdRef = useRef(instrumentId);
+  useEffect(() => { onChangeRef.current = onChange; shownIdRef.current = instrumentId; }, [onChange, instrumentId]);
   const [library, setLibrary] = useState<readonly LibraryPatch[]>([]);
   useEffect(() => {
     setLibrary([]);
@@ -174,14 +175,18 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
       pick(
         async () => parseLibraryPatch(libraryFormat, await libraryPatchBytes(patch, libraryFormat.extensions[0]), patch.name),
         async (parsed) => {
-          await applyLibraryPatch(libraryFormat, parsed, { instrumentId, update: onChangeRef.current });
-          setSelectedName(patch.name);
+          // The editor may show another instrument by now: the patch stays with the one it was picked for
+          const shown = () => shownIdRef.current === instrumentId;
+          await applyLibraryPatch(libraryFormat, parsed, { instrumentId, update: (updates) => (shown() ? onChangeRef.current : onChange)(updates) });
+          if (shown()) setSelectedName(patch.name);
         },
       ).catch((err: unknown) => {
         notify.error(`${patch.name} could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
       });
       return;
     }
+    // A shipped patch still on its way must not come after this one
+    void pick(async () => undefined, () => undefined);
     const { type: _type, synthType: _synthType, ...config } = fromPresetConfig(preset);
     void _type; void _synthType;
     setSelectedName(preset.name);
