@@ -15,6 +15,7 @@ import { useClickOutside } from '@hooks/useClickOutside';
 import { usePresetStore } from '@stores/usePresetStore';
 import { applyLibraryPatch, parseLibraryPatch, patchLibraryFormat } from '@lib/presetImport';
 import { lastPickWins, libraryPatchBytes, listPatchLibrary, type LibraryPatch } from '@lib/presets/patchLibrary';
+import { asPresetStep, wholePatchParameters } from '@lib/presets/replacePreset';
 import { notify } from '@stores/useNotificationStore';
 
 import { AnchoredPopover } from '../../ui/AnchoredPopover';
@@ -177,7 +178,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
         async (parsed) => {
           // The editor may show another instrument by now: the patch stays with the one it was picked for
           const shown = () => shownIdRef.current === instrumentId;
-          await applyLibraryPatch(libraryFormat, parsed, { instrumentId, update: (updates) => (shown() ? onChangeRef.current : onChange)(updates) });
+          await applyLibraryPatch(libraryFormat, parsed, { instrumentId, update: (updates) => asPresetStep(instrumentId, () => (shown() ? onChangeRef.current : onChange)(updates)) });
           if (shown()) setSelectedName(patch.name);
         },
       ).catch((err: unknown) => {
@@ -192,7 +193,9 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     setSelectedName(preset.name);
     // A Furnace preset is a whole patch: nothing of the patch before it may stay.
     if (config.furnace) config.furnace = presetFurnace(synthType, config.furnace as Partial<FurnaceConfig>);
-    onChange(config as Partial<InstrumentConfig>);
+    // A synth with shipped patches keeps the loaded one in its parameters: "Init" must not leave it there.
+    if (libraryFormat && instrumentId !== undefined) config.parameters = wholePatchParameters(instrumentId, config.parameters) as typeof config.parameters;
+    asPresetStep(instrumentId, () => onChange(config as Partial<InstrumentConfig>));
     setIsOpen(false);
   };
 
