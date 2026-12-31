@@ -8,7 +8,11 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 
-const stored = (instrumentId: number) => useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+/** The instrument with every edit in it, also one that waits for its frame. */
+const stored = (instrumentId: number) => {
+  useInstrumentStore.getState().flushRealtimeEdits();
+  return useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+};
 
 /** The parameters of a whole patch, with every other one the instrument holds cleared. */
 export function wholePatchParameters(instrumentId: number, parameters: Record<string, unknown> = {}): Record<string, unknown> {
