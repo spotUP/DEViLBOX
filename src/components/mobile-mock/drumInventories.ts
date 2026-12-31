@@ -1,7 +1,7 @@
 /**
  * Control lists of the drum machine faceplates redrawn for a phone and a tablet: TR-808 and TR-707.
  * Written from the real faceplates (src/components/instruments/hardware/TR808Hardware.tsx, TR707Hardware.tsx):
- * every knob, switch, fader and button of the real panel is one row, with the parameter it writes.
+ * every knob, switch, fader, chooser and button of the real panel is one row, with the parameter it writes.
  * __tests__/drumFaceplates.test.tsx renders the real panel, works every control and compares both ways.
  * Mock data only.
  *
@@ -12,8 +12,9 @@
  */
 
 import { TR707_KEYS, TR707_SLIDERS } from '@components/instruments/hardware/TR707Hardware';
+import { TR707_SOUND_BANKS } from '@engine/tr707/soundBanks';
 
-export type DrumKind = 'knob' | 'switch' | 'step' | 'fader' | 'button';
+export type DrumKind = 'knob' | 'switch' | 'step' | 'fader' | 'button' | 'chooser';
 
 export interface DrumControl {
   /** The parameter the real control writes, or a name of its own for a control that writes none. */
@@ -22,6 +23,8 @@ export interface DrumControl {
   kind: DrumKind;
   /** A selector switch: [upper, lower] position, as printed on the panel. */
   positions?: readonly [string, string];
+  /** A chooser: one line per choice, as printed on the panel; pressing a line chooses it. */
+  choices?: readonly string[];
   /** What the real panel prints at the control, where the label here is written out. */
   print?: string;
 }
@@ -107,7 +110,10 @@ export const TR707_VOICE_KEYS: readonly DrumControl[] = TR707_KEYS.map(([voice],
 export const TR707_START: DrumControl = { id: 'start-stop', label: 'Start / Stop', kind: 'button', print: 'Start / Stop' };
 export const TR707_EDIT_KEYS: readonly DrumControl[] = ['Edit', 'Voice', 'Back', 'Forward'].map((name) => ({ id: name.toLowerCase(), label: name, kind: 'button', print: name }));
 
-export const TR707_CONTROLS: readonly DrumControl[] = [...TR707_FADERS, TR707_DECAY, ...TR707_EDIT_KEYS, TR707_START, ...TR707_VOICE_KEYS];
+/** The lamp list under the cartridge bay: one line per bank of the voice memory, from the engine's own list. */
+export const TR707_BANK: DrumControl = { id: 'sound_bank', label: 'Sound Bank', kind: 'chooser', print: 'Sound Bank', choices: TR707_SOUND_BANKS.map((bank) => bank.label) };
+
+export const TR707_CONTROLS: readonly DrumControl[] = [...TR707_FADERS, TR707_DECAY, TR707_BANK, ...TR707_EDIT_KEYS, TR707_START, ...TR707_VOICE_KEYS];
 
 export const TR707_NOTES: readonly string[] = [
   'The pattern keys A to H, the menu keys, the scale chart and the memory cartridge are print on the real panel: nothing answers a press, so the mock leaves them out',
