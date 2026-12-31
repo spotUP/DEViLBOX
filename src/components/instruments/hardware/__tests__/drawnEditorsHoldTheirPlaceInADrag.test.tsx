@@ -80,7 +80,7 @@ describe('Odin2 editor: a drag while the page moves the canvas', () => {
       HEAPU8: new Uint8Array(64),
       _odin2_ui_get_width: () => 1200,
       _odin2_ui_get_height: () => 924,
-      _odin2_ui_init: () => { win._odin2ParamIds = ['fil1_res']; win._odin2UISelectors = {}; },
+      _odin2_ui_init_scaled: () => { win._odin2ParamIds = ['fil1_res']; win._odin2UISelectors = {}; },
       _odin2_ui_on_mouse_down: (x: number, y: number) => seen.push(['down', x, y]),
       _odin2_ui_on_mouse_move: (x: number, y: number) => seen.push(['move', x, y]),
       _odin2_ui_on_mouse_up: (x: number, y: number) => seen.push(['up', x, y]),

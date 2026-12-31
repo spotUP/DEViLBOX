@@ -144,7 +144,7 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
   const wasDrag = useRef(false);
   const carryEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    if (carried.current?.id !== e.pointerId) return;
+    if (!carried.current || carried.current.id !== e.pointerId) return;
     wasDrag.current = carried.current.far;
     carried.current = null;
   };

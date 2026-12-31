@@ -8,7 +8,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
-import { hardwareCanvasScale } from './hardwareCanvasScale';
+import { hardwareCanvasScale, pictureDensity } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
 import { saveAs } from 'file-saver';
@@ -155,7 +155,9 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         }
 
         moduleRef.current = m;
-        m._helm_ui_init();
+        // Drawn finer where the picture is shown enlarged (pictureDensity)
+        const density = pictureDensity(containerRef.current);
+        m._helm_ui_init_scaled(density);
 
         // Check for pending preset data from Library browser
         const pendingData = consumePendingPresetData('helm');
@@ -175,9 +177,10 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         const updateCanvasCSS = () => {
           const container = containerRef.current;
           if (!container || !canvas) return;
-          const s = hardwareCanvasScale(container, w, h);
-          canvas.style.width = `${Math.floor(w * s)}px`;
-          canvas.style.height = `${Math.floor(h * s)}px`;
+          const nativeW = w / density, nativeH = h / density;
+          const s = hardwareCanvasScale(container, nativeW, nativeH);
+          canvas.style.width = `${Math.floor(nativeW * s)}px`;
+          canvas.style.height = `${Math.floor(nativeH * s)}px`;
         };
         updateCanvasCSS();
 

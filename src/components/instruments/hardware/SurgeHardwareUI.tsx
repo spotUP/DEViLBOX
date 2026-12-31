@@ -8,7 +8,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
-import { hardwareCanvasScale } from './hardwareCanvasScale';
+import { hardwareCanvasScale, pictureDensity } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -291,7 +291,9 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
 
         moduleRef.current = m;
         shownLook.current = '';
-        m._surge_ui_init();
+        // Drawn finer where the picture is shown enlarged (pictureDensity)
+        const density = pictureDensity(containerRef.current);
+        m._surge_ui_init_scaled(density);
         paramIds.current = (window as unknown as { _surgeParamIds?: number[] })._surgeParamIds ?? [];
         heldPatch.current = undefined;
         readValues(m);
@@ -310,9 +312,10 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         const updateCanvasCSS = () => {
           const container = containerRef.current;
           if (!container || !canvas) return;
-          const s = hardwareCanvasScale(container, w, h);
-          canvas.style.width = `${Math.floor(w * s)}px`;
-          canvas.style.height = `${Math.floor(h * s)}px`;
+          const nativeW = w / density, nativeH = h / density;
+          const s = hardwareCanvasScale(container, nativeW, nativeH);
+          canvas.style.width = `${Math.floor(nativeW * s)}px`;
+          canvas.style.height = `${Math.floor(nativeH * s)}px`;
         };
         updateCanvasCSS();
 
