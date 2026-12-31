@@ -226,6 +226,20 @@ export function hasHardwareUI(synthType: SynthType): boolean {
   return synthType in DEDICATED_UI_MAP;
 }
 
+/**
+ * Panels that are the window of a desktop plugin, 1200 px wide and more: on a phone the editor opens with the knobs
+ * instead (mobile/knobsFirstOnAPhone.ts).
+ */
+const PLUGIN_WINDOWS: ReadonlySet<unknown> = new Set([
+  DexedHardwareUI, OBXfHardwareUI, Odin2HardwareUI, HelmHardwareUI, SurgeHardwareUI,
+]);
+
+/** True when the synth's own panel is the window of a desktop plugin */
+// eslint-disable-next-line react-refresh/only-export-components
+export function panelIsPluginWindow(synthType: SynthType): boolean {
+  return PLUGIN_WINDOWS.has(DEDICATED_UI_MAP[synthType]);
+}
+
 /** Check if a synth's hardware UI has a built-in keyboard/step-sequencer */
 // eslint-disable-next-line react-refresh/only-export-components
 export function hasBuiltInInput(synthType: SynthType): boolean {

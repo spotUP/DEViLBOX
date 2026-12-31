@@ -30,7 +30,7 @@ import { isMAMEChipType } from '@constants/chipParameters';
 import { renderAllSections } from './VisualSynthEditorContent';
 
 // Import hardware UI components (lightweight, always needed for detection)
-import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../hardware/HardwareUIWrapper';
+import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault, panelIsPluginWindow } from '../hardware/HardwareUIWrapper';
 import { hasGenericPanel } from '../hardware/GenericHardware';
 
 // Extracted sub-modules
@@ -396,10 +396,10 @@ const UnifiedInstrumentEditorBody: React.FC<UnifiedInstrumentEditorProps> = ({
   // On a phone the plugin-window synths open with their knobs (knobsFirstOnAPhone.ts)
   const phone = useContext(PhoneEditorTabsContext) !== null;
   const [uiMode, setUIMode] = useState<'simple' | 'hardware'>(() => openingUIMode(
-    instrument.synthType,
     hardwareUIIsDefault(instrument.synthType)
       // The shared drawn panel stands only in the chip editor and the layout editor
       || (hasGenericPanel(instrument.synthType) && ['mamechip', 'layout'].includes(getEditorMode(instrument))),
+    panelIsPluginWindow(instrument.synthType),
     phone,
   ));
   // Custom (purpose-built) vs Generic (auto-generated VSTBridge) UI for WASM synths with custom editors

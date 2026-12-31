@@ -8,12 +8,6 @@
  *
  * Everywhere else (desktop, tablet) the editor opens as before.
  */
-import type { SynthType } from '@typedefs/instrument';
-
-/** The synths whose drawn editor is a desktop plugin's window. */
-export const KNOBS_FIRST_ON_A_PHONE: ReadonlySet<SynthType> = new Set<SynthType>(['Odin2', 'DX7', 'Helm', 'OBXf', 'Surge']);
-
-export function openingUIMode(synthType: SynthType, hardwareIsDefault: boolean, phone: boolean): 'simple' | 'hardware' {
-  if (phone && KNOBS_FIRST_ON_A_PHONE.has(synthType)) return 'simple';
-  return hardwareIsDefault ? 'hardware' : 'simple';
+export function openingUIMode(hardwareIsDefault: boolean, pluginWindow: boolean, phone: boolean): 'simple' | 'hardware' {
+  return hardwareIsDefault && !(phone && pluginWindow) ? 'hardware' : 'simple';
 }

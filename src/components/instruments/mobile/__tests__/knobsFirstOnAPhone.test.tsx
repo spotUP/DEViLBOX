@@ -8,22 +8,26 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ParamSection } from '@/components/instruments/shared/ParamSection';
 import { PhoneSectionTabs } from '../PhoneSectionTabs';
-import { KNOBS_FIRST_ON_A_PHONE, openingUIMode } from '../knobsFirstOnAPhone';
+import { DEDICATED_UI_MAP, hardwareUIIsDefault, panelIsPluginWindow } from '../../hardware/HardwareUIWrapper';
+import type { SynthType } from '@typedefs/instrument';
+import { openingUIMode } from '../knobsFirstOnAPhone';
 
 afterEach(cleanup);
 const src = (p: string) => readFileSync(resolve(__dirname, '../../../..', p), 'utf8');
 
 describe('what the editor of a synth with a drawn panel opens with', () => {
-  it('on a phone the five open with their knobs', () => {
-    expect([...KNOBS_FIRST_ON_A_PHONE].sort()).toEqual(['DX7', 'Helm', 'OBXf', 'Odin2', 'Surge']);
-    for (const type of KNOBS_FIRST_ON_A_PHONE) expect(openingUIMode(type, true, true), type).toBe('simple');
+  const types = Object.keys(DEDICATED_UI_MAP) as SynthType[];
+  const opens = (type: SynthType, phone: boolean) => openingUIMode(hardwareUIIsDefault(type), panelIsPluginWindow(type), phone);
+
+  it('on a phone the five open with their knobs, on a desk as before', () => {
+    const five = types.filter(panelIsPluginWindow);
+    expect([...five].sort()).toEqual(['DX7', 'Helm', 'OBXf', 'Odin2', 'Surge']);
+    for (const type of five) expect([opens(type, true), opens(type, false)], type).toEqual(['simple', 'hardware']);
   });
 
-  it('on a desk they open as before, and other synths are untouched on a phone', () => {
-    for (const type of KNOBS_FIRST_ON_A_PHONE) expect(openingUIMode(type, true, false), type).toBe('hardware');
-    expect(openingUIMode('TB303', true, true)).toBe('hardware');
-    expect(openingUIMode('TB303', false, true)).toBe('simple');
-    expect(openingUIMode('Odin2', false, false)).toBe('simple');
+  it('every other synth opens on a phone as on a desk', () => {
+    for (const type of types.filter((t) => !panelIsPluginWindow(t))) expect(opens(type, true), type).toBe(opens(type, false));
+    expect(opens('TB303', true)).toBe('hardware');
   });
 
   it('the editor asks this one rule, and draws the panel only in hardware mode', () => {
