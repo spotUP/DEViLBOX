@@ -10,6 +10,9 @@ export function hardwareCanvasScale(container: HTMLElement, nativeWidth: number,
   if (nativeWidth <= 0 || nativeHeight <= 0) return 1;
   const frame = container.closest<HTMLElement>('[data-faceplate-frame]');
   // The frame's own width, not the box's: under the frame's zoom the box is narrower by that zoom.
+  // The frame opens a plugin's window at a scale of the picture's own pixels: it reads their number here, the
+  // canvas itself may be drawn finer.
+  if (frame) frame.dataset.nativeWidth = String(nativeWidth);
   if (frame && frame.clientWidth > 0) return frame.clientWidth / nativeWidth;
   return Math.min(container.clientWidth / nativeWidth, container.clientHeight / nativeHeight);
 }

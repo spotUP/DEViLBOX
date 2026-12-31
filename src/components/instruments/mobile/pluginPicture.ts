@@ -4,18 +4,28 @@
  */
 import { useSyncExternalStore } from 'react';
 
-/** Scale of the plugin's own pixels the picture opens at: its text can be read and a knob is about a finger wide. */
-export const PICTURE_OPEN_SCALE = 1.25;
-
 export interface PictureView { zoom: number; left: number; top: number; move: boolean }
 const views = new Map<string, PictureView>();
 export const rememberedPicture = (key: string): PictureView | undefined => views.get(key);
 export const rememberPicture = (key: string, view: PictureView): void => { views.set(key, view); };
 
-/** The zoom of the frame (1 = the whole panel fits the width) at which the plugin's pixels have `scale`. */
-export function pictureOpenZoom(nativeWidth: number, frameWidth: number, scale = PICTURE_OPEN_SCALE): number {
-  if (!(nativeWidth > 0) || !(frameWidth > 0)) return 1;
+/**
+ * The zoom of the frame (1 = the whole panel fits the width) at which the plugin's pixels have `scale`. Each plugin
+ * window declares its own scale (PLUGIN_WINDOWS, HardwareUIWrapper); `nativeWidth` is the width of its picture in
+ * its own pixels, not of a canvas drawn finer for a dense screen (pictureNativeWidth).
+ */
+export function pictureOpenZoom(nativeWidth: number, frameWidth: number, scale: number): number {
+  if (!(nativeWidth > 0) || !(frameWidth > 0) || !(scale > 0)) return 1;
   return Math.max(1, (scale * nativeWidth) / frameWidth);
+}
+
+/**
+ * Width of the plugin's picture in its own pixels. hardwareCanvasScale notes it on the frame; a canvas drawn at the
+ * density of the screen is that many times wider (DX7 on an iPhone: 2598 for a picture of 866).
+ */
+export function pictureNativeWidth(frame: HTMLElement, panel: HTMLElement): number {
+  const noted = Number(frame.dataset.nativeWidth);
+  return noted > 0 ? noted : panel.querySelector('canvas')?.width ?? 0;
 }
 
 let shown = 0;

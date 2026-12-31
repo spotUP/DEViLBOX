@@ -129,9 +129,13 @@ export function collectSections(root: HTMLElement): PhoneSection[] {
   return sections.length >= 2 ? sections : [];
 }
 
-/** Faceplate zoom: 1 = the whole panel fits the width; never smaller than that, at most 4 times the drawn size. */
-export function faceplateZoom(naturalWidth: number, frameWidth: number, userZoom: number): number {
+/**
+ * Faceplate zoom: 1 = the whole panel fits the width; never smaller than that, at most `most` times the drawn size.
+ * The window of a plugin is drawn at the frame's width already, a third of its own size on a phone: its `most` is
+ * counted in its own pixels (FaceplateTouchFrame).
+ */
+export function faceplateZoom(naturalWidth: number, frameWidth: number, userZoom: number, most = 4): number {
   if (!(naturalWidth > 0) || !(frameWidth > 0)) return 1;
   const fit = Math.min(1, frameWidth / naturalWidth);
-  return Math.min(4, Math.max(fit, fit * userZoom));
+  return Math.min(most, Math.max(fit, fit * userZoom));
 }

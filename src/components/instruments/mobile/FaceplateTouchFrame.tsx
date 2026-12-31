@@ -4,7 +4,7 @@
  * screen it renders the children and nothing else.
  *
  * The window of a desktop plugin (`pluginWindow`, HardwareUIWrapper) is 900 px wide and more: fitted to 390 px
- * nothing on it can be read or hit. It opens enlarged at its top left, with a Move button: on, a finger moves the
+ * nothing on it can be read or hit. It opens enlarged (each window at its own scale) at its top left, with a Move button: on, a finger moves the
  * picture and turns nothing; off, a finger turns the knobs and the picture stays. The keys under the editor give
  * their room to it until Keys is pressed. Scale, place and Move are kept per synth for the session.
  */
@@ -12,13 +12,20 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@components/ui/Button';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { faceplateZoom, instrumentTouchLayout } from './instrumentTouchLayout';
-import { pictureOpenZoom, rememberPicture, rememberedPicture, setPictureKeys, showPluginPicture, usePictureKeys } from './pluginPicture';
+import { pictureNativeWidth, pictureOpenZoom, rememberPicture, rememberedPicture, setPictureKeys, showPluginPicture, usePictureKeys } from './pluginPicture';
+
+interface FrameProps {
+  children: React.ReactNode;
+  /** The key the view of a desktop plugin's window is remembered under; left out for every other panel. */
+  pluginWindow?: string;
+  /** Scale of the plugin's own pixels its window opens at (HardwareUIWrapper declares one per window). */
+  openScale?: number;
+}
 
 const BUTTON = 'min-h-[44px] shrink-0 font-normal';
-const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const ON = 'bg-accent-primary text-text-inverse';
 
-const Frame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({ children, pluginWindow }) => {
+const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState(0);
@@ -48,7 +55,7 @@ const Frame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({
       frameEl.scrollLeft = left;
       frameEl.scrollTop = top;
       setFrame(frameEl.clientWidth);
-      setNative(panelEl.querySelector('canvas')?.width ?? 0);
+      setNative(pictureNativeWidth(frameEl, panelEl));
       // The frame of a plugin window ends where the editor's own scrolling box ends: the picture moves inside the
       // frame, both ways, and the buttons above it stay on screen.
       if (pluginWindow) {
@@ -69,9 +76,11 @@ const Frame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({
 
   useEffect(() => (pluginWindow ? showPluginPicture() : undefined), [pluginWindow]);
 
-  const openZoom = pluginWindow ? pictureOpenZoom(native, frame) : 1;
+  const openZoom = pluginWindow ? pictureOpenZoom(native, frame, openScale) : 1;
   const userZoom = chosenZoom ?? openZoom;
-  const zoom = faceplateZoom(natural, frame, userZoom);
+  // Four times the drawn size at most; for a plugin's window four times its own pixels (Surge at 1.6 is 4.7 frames wide)
+  const most = pluginWindow && native > 0 && frame > 0 ? Math.max(4, (4 * native) / frame) : 4;
+  const zoom = faceplateZoom(natural, frame, userZoom, most);
 
   // The place under the middle of the frame stays there when the scale changes
   const middle = useRef<{ x: number; y: number } | null>(null);
@@ -110,9 +119,41 @@ const Frame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({
     return () => el?.removeEventListener('pointerdown', forget, true);
   }, []);
 
+  // Move is on: the finger carries the picture, both ways at once. Left to the browser's own scrolling, a drag went
+  // along one axis only (150 px left and 90 px up moved the picture 137 px left and not up at all).
+  const carried = useRef<{ id: number; x: number; y: number; left: number; top: number; far: boolean } | null>(null);
+  const carryStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const el = frameRef.current;
+    if (!el) return;
+    wasDrag.current = false;
+    carried.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, far: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const carry = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const el = frameRef.current;
+    const from = carried.current;
+    if (!el || !from || from.id !== e.pointerId) return;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) from.far = true;
+    el.scrollLeft = from.left - dx;
+    el.scrollTop = from.top - dy;
+  };
+  /** The release ended a drag: the click that follows it is no tap. */
+  const wasDrag = useRef(false);
+  const carryEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (carried.current?.id !== e.pointerId) return;
+    wasDrag.current = carried.current.far;
+    carried.current = null;
+  };
+
   /** Move is on and the whole picture is shown: a tap enlarges the place tapped. */
   const tapToEnlarge = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (userZoom > 1 || openZoom <= 1) return;
+    const dragged = wasDrag.current;
+    wasDrag.current = false;
+    if (dragged || userZoom > 1 || openZoom <= 1) return;
     const box = e.currentTarget.getBoundingClientRect();
     if (box.width > 0 && box.height > 0) setZoom(openZoom, { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height });
   };
@@ -121,7 +162,7 @@ const Frame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({
     <div data-faceplate-touch className="min-w-0 min-h-0 max-h-full flex flex-col">
       <div data-faceplate-buttons className="shrink-0 flex items-center gap-1 px-1 py-1 overflow-x-auto">
         <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(Math.max(1, userZoom / 1.5))} disabled={userZoom <= 1}>Zoom out</Button>
-        <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(Math.min(8, userZoom * 1.5))}>Zoom in</Button>
+        <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(Math.min(Math.max(8, most), userZoom * 1.5))}>Zoom in</Button>
         <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(1)} disabled={userZoom === 1}>Fit width</Button>
         {pluginWindow && <>
           <Button variant="default" size="sm" aria-pressed={move} className={`${BUTTON} ${move ? ON : ''}`} onClick={() => setMove(!move)}
@@ -141,11 +182,11 @@ const Frame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({
       >
         <div ref={panelRef} className="relative w-max min-w-full" style={{ zoom }}>
           {children}
-          {/* Over the picture while Move is on: the finger scrolls the frame and the plugin gets nothing */}
+          {/* Over the picture while Move is on: the finger carries the picture and the plugin gets nothing */}
           {pluginWindow && move && (
-            <div data-faceplate-move className="absolute inset-0 z-10" style={{ touchAction: 'pan-x pan-y' }} onClick={tapToEnlarge}
+            <div data-faceplate-move className="absolute inset-0 z-10" style={{ touchAction: 'none' }} onClick={tapToEnlarge}
               // The plugins follow the pointer on the document (a move with a finger down is a drag to them)
-              onPointerDown={stop} onPointerMove={stop} onPointerUp={stop} onPointerCancel={stop}
+              onPointerDown={carryStart} onPointerMove={carry} onPointerUp={carryEnd} onPointerCancel={carryEnd}
             />
           )}
         </div>
@@ -154,6 +195,5 @@ const Frame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({
   );
 };
 
-/** `pluginWindow`: the key the view of a desktop plugin's window is remembered under; left out for every other panel. */
-export const FaceplateTouchFrame: React.FC<{ children: React.ReactNode; pluginWindow?: string }> = ({ children, pluginWindow }) =>
-  instrumentTouchLayout(useResponsiveSafe()).touch ? <Frame pluginWindow={pluginWindow}>{children}</Frame> : <>{children}</>;
+export const FaceplateTouchFrame: React.FC<FrameProps> = ({ children, pluginWindow, openScale }) =>
+  instrumentTouchLayout(useResponsiveSafe()).touch ? <Frame pluginWindow={pluginWindow} openScale={openScale}>{children}</Frame> : <>{children}</>;
