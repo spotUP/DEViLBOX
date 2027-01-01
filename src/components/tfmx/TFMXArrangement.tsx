@@ -106,6 +106,8 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
             key={`${b.track}-${b.tick}-${i}`}
             className={`absolute flex items-start rounded-sm ring-1 ring-inset pt-px pl-1 overflow-hidden ${b.pattern === selectedPattern ? 'bg-accent-primary ring-accent-primary text-text-inverse' : 'bg-dark-bgActive ring-dark-borderLight text-text-primary'}`}
             style={{ top: y(b.tick), height: Math.max(2, b.ticks * perTick - 1), left: RULER + b.track * lane, width: lane - 2 }}
+            // A block is as long as its pattern plays: the pixel looks give every button one fixed height (card-look.css).
+            data-ft-free-height
             title={`Pattern ${hex2(b.pattern)}, transpose ${b.transpose}, ${b.ticks} ticks, over ${b.visits} trackstep ${b.visits === 1 ? 'line' : 'lines'}`}
             onClick={() => {
               onSelectPattern(b.pattern);
