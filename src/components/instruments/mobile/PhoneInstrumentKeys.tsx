@@ -11,7 +11,7 @@ import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteV
 import { Button } from '@components/ui/Button';
 import { PianoStrip } from '@components/ui/PianoStrip';
 import { useTestNotes } from '../shared/useTestNotes';
-import { usePictureHidesKeys } from './pluginPicture';
+import { usePictureHidesKeys, usePictureShown } from './pluginPicture';
 
 const KEYS = 'shrink-0 border-t border-dark-border bg-dark-bgSecondary';
 const BAR_BUTTON = '!min-h-[44px] !min-w-[44px] !p-0 font-normal';
@@ -19,11 +19,12 @@ const BAR_BUTTON = '!min-h-[44px] !min-w-[44px] !p-0 font-normal';
 export const SidewaysInstrumentKeys: React.FC<{ instrument: InstrumentConfig }> = ({ instrument }) => {
   const octave = useEditorStore((s) => s.currentOctave);
   const { attackNote, releaseNote } = useTestNotes(instrument);
-  // The window of a plugin has the room until its Keys button is pressed (FaceplateTouchFrame)
+  // Under the window of a plugin the keys are the low ones, and its Keys button hides them (FaceplateTouchFrame)
+  const underPicture = usePictureShown();
   if (usePictureHidesKeys()) return null;
   return (
     <div data-sideways-instrument-keys className={`${KEYS} safe-area-bottom`}>
-      <PianoStrip octave={octave} onPress={attackNote} onRelease={releaseNote} />
+      <PianoStrip octave={octave} low={underPicture} onPress={attackNote} onRelease={releaseNote} />
     </div>
   );
 };

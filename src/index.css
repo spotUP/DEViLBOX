@@ -3198,7 +3198,19 @@ svg [data-choosable] {
 [data-sideways-sections] .synth-editor-header :is([data-lamp-tile], h2, p) { display: none; }
 /* A drawn panel gets the height: its zoom buttons stand beside it. */
 [data-sideways-sections] [data-faceplate-touch] { flex-direction: row; }
-[data-sideways-sections] [data-faceplate-touch] > :first-child { flex-direction: column; align-items: stretch; gap: 4px; padding: 0 4px; }
+[data-sideways-sections] [data-faceplate-rows] { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+[data-sideways-sections] [data-faceplate-buttons] { flex-direction: column; align-items: stretch; gap: 4px; padding: 0 4px; }
+/* The window of a plugin has its panel buttons there as well: two columns of a fixed width (the picture must not
+   change its width with the length of a panel's name), previous and next above the name, Keys below. */
+[data-sideways-sections] [data-faceplate-rows]:has([data-faceplate-panels]) { display: grid; grid-template-columns: repeat(2, 4.25rem); gap: 4px; padding: 0 4px; align-content: start; }
+[data-sideways-sections] [data-faceplate-rows]:has([data-faceplate-panels]) > * { display: contents; }
+[data-sideways-sections] [data-faceplate-panels] > :nth-child(1) { grid-area: 1 / 1; }
+[data-sideways-sections] [data-faceplate-panels] > :nth-child(3) { grid-area: 1 / 2; }
+[data-sideways-sections] [data-faceplate-panels] > :nth-child(2) { grid-area: 2 / 1 / auto / span 2; min-width: 0; }
+/* No room for the word before the name there */
+[data-sideways-sections] [data-faceplate-panels] > :nth-child(2) .text-text-muted { display: none; }
+[data-sideways-sections] [data-faceplate-rows]:has([data-faceplate-panels]) [data-faceplate-buttons] > * { min-width: 0; padding-left: 2px; padding-right: 2px; }
+[data-sideways-sections] [data-faceplate-rows]:has([data-faceplate-panels]) [data-faceplate-buttons] > :last-child:nth-child(odd) { grid-column: span 2; }
 /* One section is on screen: it takes the whole width, not one of the columns the desktop flows its cards into. */
 [data-sideways-sections] :is(.synth-controls-flow, .synth-editor-content) { display: block !important; columns: auto !important; max-height: none !important; }
 [data-sideways-sections] .synth-editor-header:not(:has(button)) { display: none; }

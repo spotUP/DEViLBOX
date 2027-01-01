@@ -14,10 +14,10 @@ vi.mock('../../shared/useTestNotes', () => ({ useTestNotes: () => ({ attackNote:
 
 import { FaceplateTouchFrame } from '../FaceplateTouchFrame';
 import { SidewaysInstrumentKeys, UprightInstrumentKeys } from '../PhoneInstrumentKeys';
-import { pictureNativeWidth, pictureOpenZoom, rememberPicture, rememberedPicture } from '../pluginPicture';
+import { pictureNativeWidth, pictureOpenZoom, rememberPicture, rememberedPicture, setPictureKeys } from '../pluginPicture';
 import { hardwareCanvasScale } from '../../hardware/hardwareCanvasScale';
 import { panelIsPluginWindow, pluginWindowOpenScale } from '../../hardware/HardwareUIWrapper';
-import { faceplateZoom } from '../instrumentTouchLayout';
+import { editorKeys, faceplateZoom } from '../instrumentTouchLayout';
 
 afterEach(cleanup);
 const button = (name: string) => screen.queryByRole('button', { name });
@@ -115,34 +115,55 @@ describe('the window of a desktop plugin on a phone', () => {
     for (const b of row.querySelectorAll('button')) expect(b.className).toContain('min-h-[44px]');
   });
 
-  it('takes the room of the keys until Keys is pressed, upright and sideways', () => {
+  // Owner 2027-01-01, on an iPhone: "Some hw ui's have no keyboard, surge for example, so i can't play it".
+  it('opens with the keys under it, upright and sideways; Keys hides them for more room', () => {
+    setPictureKeys(true);
     render(<>
       <FaceplateTouchFrame pluginWindow="test-c"><canvas width={1141} height={711} /></FaceplateTouchFrame>
       <UprightInstrumentKeys instrument={instrument} />
       <SidewaysInstrumentKeys instrument={instrument} />
     </>);
     const keys = () => [document.querySelector('[data-upright-instrument-keys]'), document.querySelector('[data-sideways-instrument-keys]')].map(Boolean);
-    expect(keys()).toEqual([false, false]);
-    fireEvent.click(button('Keys')!);
-    expect(button('Keys')!.getAttribute('aria-pressed')).toBe('true');
     expect(keys()).toEqual([true, true]);
+    expect(button('Keys')!.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(button('Keys')!);
+    expect(button('Keys')!.getAttribute('aria-pressed')).toBe('false');
     expect(keys()).toEqual([false, false]);
+    fireEvent.click(button('Keys')!);
+    expect(keys()).toEqual([true, true]);
   });
 
-  it('gives the keys back when the picture goes, and the next picture starts with them closed', () => {
+  it('keeps the choice for the session: the next picture opens as the last one was left, and another panel has its keys', () => {
+    setPictureKeys(true);
     const { rerender } = render(<>
       <FaceplateTouchFrame pluginWindow="test-d"><canvas width={1141} height={711} /></FaceplateTouchFrame>
       <UprightInstrumentKeys instrument={instrument} />
     </>);
     fireEvent.click(button('Keys')!);
+    expect(document.querySelector('[data-upright-instrument-keys]')).toBeNull();
+    // the picture goes: an editor without one always has its keys
     rerender(<><UprightInstrumentKeys instrument={instrument} /></>);
     expect(document.querySelector('[data-upright-instrument-keys]')).not.toBeNull();
+    // another synth's picture: hidden as chosen
     rerender(<>
-      <FaceplateTouchFrame pluginWindow="test-d"><canvas width={1141} height={711} /></FaceplateTouchFrame>
+      <FaceplateTouchFrame pluginWindow="test-d2"><canvas width={992} height={734} /></FaceplateTouchFrame>
       <UprightInstrumentKeys instrument={instrument} />
     </>);
     expect(document.querySelector('[data-upright-instrument-keys]')).toBeNull();
+    fireEvent.click(button('Keys')!);
+    expect(document.querySelector('[data-upright-instrument-keys]')).not.toBeNull();
+  });
+
+  it('has lower keys under a picture when the phone is held sideways: the picture needs the height', () => {
+    setPictureKeys(true);
+    const { rerender } = render(<><SidewaysInstrumentKeys instrument={instrument} /><UprightInstrumentKeys instrument={instrument} /></>);
+    const heights = () => [...document.querySelectorAll('[data-piano]')].map((el) => el.className.match(/h-(\[76px\]|16|24)/)?.[1]);
+    expect(heights()).toEqual(['[76px]', '24']);
+    rerender(<>
+      <FaceplateTouchFrame pluginWindow="test-d3"><canvas width={1141} height={711} /></FaceplateTouchFrame>
+      <SidewaysInstrumentKeys instrument={instrument} /><UprightInstrumentKeys instrument={instrument} />
+    </>);
+    expect(heights()).toEqual(['16', '24']);
   });
 
   it('remembers Move and the scale per synth for the session', () => {
@@ -154,6 +175,21 @@ describe('the window of a desktop plugin on a phone', () => {
     render(<FaceplateTouchFrame pluginWindow="test-f"><canvas width={1141} height={711} /></FaceplateTouchFrame>);
     expect(button('Move')!.getAttribute('aria-pressed')).toBe('false');
     expect(rememberedPicture('test-e')?.move).toBe(true);
+  });
+
+  // Found 2027-01-01 at 390 x 660: DrumMachine, TR-707, TR-808 and TB-303 opened on knobs with no way to play a
+  // note, and the eleven VIBE panels showed a drawn keyboard of about 8 px a key.
+  it('an upright phone editor always has keys, whatever input the panel has of its own', () => {
+    expect(editorKeys({ isPhone: true, sideways: false, ownInput: true })).toBe('upright');
+    expect(editorKeys({ isPhone: true, sideways: false, ownInput: false })).toBe('upright');
+    // held sideways and on a desktop as before
+    expect(editorKeys({ isPhone: true, sideways: true, ownInput: false })).toBe('sideways');
+    expect(editorKeys({ isPhone: true, sideways: true, ownInput: true })).toBeNull();
+    expect(editorKeys({ isPhone: false, sideways: false, ownInput: false })).toBe('desktop');
+    expect(editorKeys({ isPhone: false, sideways: false, ownInput: true })).toBeNull();
+    const editor = readFileSync(resolve(__dirname, '../../EditInstrumentModal.tsx'), 'utf8');
+    expect(editor).toContain("keysUnder === 'upright' && (\n              <UprightInstrumentKeys");
+    expect(editor).not.toMatch(/hasBuiltInInput\(currentInstrument\.synthType as SynthType\) && !vibePanelShown && isPhone/);
   });
 
   it('is told apart by the shared wrapper, for the five plugin windows only', () => {

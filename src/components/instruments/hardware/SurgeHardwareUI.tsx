@@ -8,6 +8,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
+import { wirePicturePointers } from './picturePointers';
 import { hardwareCanvasScale, pictureDensity } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
@@ -418,17 +419,12 @@ export const SurgeHardwareUI: React.FC<SurgeHardwareUIProps> = ({
         const noBrowserMenu = (e: Event) => e.preventDefault();
         canvas.addEventListener('contextmenu', noBrowserMenu);
         eventCleanups.push(() => canvas.removeEventListener('contextmenu', noBrowserMenu));
-        canvas.addEventListener('pointerdown', onPointerDown);
-        document.addEventListener('pointerup', onPointerUp);
-        document.addEventListener('pointercancel', onPointerUp);
-        document.addEventListener('pointermove', onPointerMove);
+        // One finger for the plugin, two for the frame around it (picturePointers)
+        const unwirePointers = wirePicturePointers(canvas, { down: onPointerDown, move: onPointerMove, up: onPointerUp });
         canvas.addEventListener('wheel', onWheel, { passive: false });
 
         eventCleanups.push(
-          () => canvas.removeEventListener('pointerdown', onPointerDown),
-          () => document.removeEventListener('pointerup', onPointerUp),
-          () => document.removeEventListener('pointercancel', onPointerUp),
-          () => document.removeEventListener('pointermove', onPointerMove),
+          unwirePointers,
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
