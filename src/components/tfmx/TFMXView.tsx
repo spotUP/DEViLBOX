@@ -18,6 +18,7 @@ import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useFormatStore, useUIStore } from '@stores';
 import { useTrackerStore } from '@stores';
+import { useCursorStore } from '@stores/useCursorStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
@@ -104,6 +105,12 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
     setSelectedPattern(patIdx);
   }, [setSelectedPattern]);
 
+  /** A block of the arrangement was pressed: the cursor goes to where it starts; a playing song follows the cursor. */
+  const handleSeek = useCallback((position: number, row: number) => {
+    useTrackerStore.getState().setCurrentPosition(position);
+    useCursorStore.getState().moveCursorToRow(row);
+  }, []);
+
   const handleStepChange = useCallback((idx: number) => {
     setActiveStepIdx(idx);
   }, []);
@@ -189,6 +196,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
           playing={wasmActive}
           selectedPattern={selectedPattern}
           onSelectPattern={handleSelectPattern}
+          onSeek={handleSeek}
         />
         ) : (
         <TFMXTrackstepMatrix

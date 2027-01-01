@@ -8,7 +8,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TFMXNativeData } from '@/types/tfmxNative';
 import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
-import { tfmxFollowVisit, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
+import { tfmxFollowVisit, tfmxGridPlaceOfTick, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
 const RULER = 72, LANE = 44, HEADER = 16, ROW_PIXELS = 2;
 
@@ -41,9 +41,11 @@ export interface TFMXArrangementProps {
   playing?: boolean;
   selectedPattern: number;
   onSelectPattern: (pattern: number) => void;
+  /** A block was pressed: the grid position and row where it starts (the cursor goes there, and a playing song with it). */
+  onSeek?: (position: number, row: number) => void;
 }
 
-export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height, native, fileData, position, row, playing = false, selectedPattern, onSelectPattern }) => {
+export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height, native, fileData, position, row, playing = false, selectedPattern, onSelectPattern, onSeek }) => {
   // The walk reads the whole song: only again when the song data changes (an edit replaces native).
   const walk = useMemo(() => walkTfmxSong(new Uint8Array(fileData), native), [fileData, native]);
   const unit = native.gridTicksPerRow ?? tfmxRulerUnit(walk);
@@ -105,7 +107,11 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
             className={`absolute flex items-start rounded-sm ring-1 ring-inset pt-px pl-1 overflow-hidden ${b.pattern === selectedPattern ? 'bg-accent-primary ring-accent-primary text-text-inverse' : 'bg-dark-bgActive ring-dark-borderLight text-text-primary'}`}
             style={{ top: y(b.tick), height: Math.max(2, b.ticks * perTick - 1), left: RULER + b.track * lane, width: lane - 2 }}
             title={`Pattern ${hex2(b.pattern)}, transpose ${b.transpose}, ${b.ticks} ticks, over ${b.visits} trackstep ${b.visits === 1 ? 'line' : 'lines'}`}
-            onClick={() => onSelectPattern(b.pattern)}
+            onClick={() => {
+              onSelectPattern(b.pattern);
+              const place = onSeek && tfmxGridPlaceOfTick(walk, native, b.tick);
+              if (place) onSeek(place.position, place.row);
+            }}
           >
             {b.ticks * perTick - 1 >= LABEL + 1 ? hex2(b.pattern) : ''}
           </button>
