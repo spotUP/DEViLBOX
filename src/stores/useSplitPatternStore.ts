@@ -107,7 +107,9 @@ export function subscribePaneView(onChange: () => void): () => void {
 
 /** One value of a pane's view, re-rendering only when it changes. `select` returns a primitive or a stored reference. */
 export function usePaneView<T>(pane: PaneIndex | undefined, select: (view: PaneView) => T): T {
-  return useSyncExternalStore(subscribePaneView, () => select(paneView(pane)));
+  const get = () => select(paneView(pane));
+  // The same getter for a render without a browser (renderToStaticMarkup): React refuses the hook without one.
+  return useSyncExternalStore(subscribePaneView, get, get);
 }
 
 /** Give `pane` the keyboard, cursor and selection. Playback is not touched. */
