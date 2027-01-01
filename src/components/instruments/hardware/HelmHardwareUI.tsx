@@ -14,10 +14,15 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
 import { saveAs } from 'file-saver';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import type { InstrumentConfig } from '@typedefs/instrument';
 import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
 import { helmPatchParameters } from '@/lib/presetImport/parsers/helm';
 import { helmModulationAmounts, helmModulationLines } from '@/lib/helmPresetLoader';
-import { instrumentStep, wholePatchParameters } from '@/lib/presets/replacePreset';
+import { asPresetStep, instrumentStep, wholePatchParameters } from '@/lib/presets/replacePreset';
+import { applyLibraryPatch, parseLibraryPatch, patchLibraryFormat } from '@/lib/presetImport';
+import { lastPickWins } from '@/lib/presets/patchLibrary';
+import { notify } from '@stores/useNotificationStore';
+import { FACTORY_PRESETS } from '@constants/factoryPresets';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 import { blitDirtyBox } from './blitDirtyBox';
 import { usePluginKeys } from './usePanelKeys';
@@ -276,6 +281,31 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
           endStep?.();
         };
         eventCleanups.push(() => { delete mods._helmUIModulationCallback; });
+
+        // A patch picked in Helm's own browser (the arrows, the list behind BROWSE, "Load Init Patch") becomes the
+        // sound of the instrument the way a pick in the preset list does: read by the Helm format, loaded into the
+        // running synth, stored in place of the sound before, one step of undo. `text` is the .helm file; none: Init.
+        const patches = window as Window & { _helmUIPatchCallback?: (name: string, text: string) => void };
+        const pick = lastPickWins();
+        const initName = FACTORY_PRESETS.find((preset) => preset.synthType === 'Helm' && !preset.parameters)?.name;
+        patches._helmUIPatchCallback = (name, text) => {
+          const format = patchLibraryFormat('Helm');
+          if (instrumentId === undefined || !format) return;
+          const update = (updates: Partial<InstrumentConfig>) =>
+            asPresetStep(instrumentId, () => useInstrumentStore.getState().updateInstrument(instrumentId, updates));
+          pick(
+            async () => text ? parseLibraryPatch(format, new TextEncoder().encode(text), name) : undefined,
+            async (parsed) => {
+              if (cancelled) return;
+              if (parsed) await applyLibraryPatch(format, parsed, { instrumentId, update });
+              // Helm's init patch is where the engine starts: the app's own Init preset of Helm, by its name there
+              else update({ ...(initName ? { name: initName } : {}), parameters: wholePatchParameters(instrumentId, {}) });
+            },
+          ).catch((err: unknown) => {
+            notify.error(`${name || 'The patch'} could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
+          });
+        };
+        eventCleanups.push(() => { delete patches._helmUIPatchCallback; });
 
         // Export and Import buttons: a download, and the file picker of the page.
         const files = window as Window & {

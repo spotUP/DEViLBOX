@@ -3,7 +3,7 @@
  * with the amount on a knob and Remove. Before, a patch's modulations were heard and nowhere to be seen.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 vi.mock('@engine/ToneEngine', () => {
@@ -79,5 +79,54 @@ describe('the list in the knob view', () => {
     again();
     expect((now().parameters as Record<string, number>)['mod:fil_envelope>cutoff']).toBe(24);
     expect(screen.getByText('Filter envelope')).toBeTruthy();
+  });
+
+  // Reported 1 January 2027: a turn of an amount knob in the list made no step of undo; only Remove did.
+  it('a turn of an amount knob is one step of undo a gesture, whatever the number of values on its way', async () => {
+    const { sent, now, again, page } = open(STORED);
+    const amount = () => (now().parameters as Record<string, number>)['mod:fil_envelope>cutoff'];
+    const knob = () => page.container.querySelector('.knob-body') as HTMLElement;
+    const pointer = (y: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: 0, clientY: y });
+    const rest = () => act(() => new Promise<void>((done) => setTimeout(done, 30)));
+    const drag = async (from: number, to: number) => {
+      fireEvent.pointerDown(knob(), pointer(from));
+      for (let i = 1; i <= 5; i++) { fireEvent.pointerMove(knob(), pointer(from + (to - from) * i / 5)); await rest(); }
+      fireEvent.pointerUp(knob(), pointer(to));
+      await rest();
+      again();
+    };
+
+    await drag(200, 150);
+    const first = amount();
+    expect(first).toBeGreaterThan(24);
+    expect(sent.length, 'several values on the way').toBeGreaterThan(1);
+    expect(useHistoryStore.getState().getUndoCount()).toBe(1);
+
+    await drag(200, 230);
+    expect(amount()).toBeLessThan(first);
+    expect(useHistoryStore.getState().getUndoCount()).toBe(2);
+
+    // A double click sets the amount to 0, which is no modulation: a step too, and the row goes
+    fireEvent.doubleClick(knob());
+    await rest();
+    again();
+    expect(amount()).toBe(0);
+    expect(useHistoryStore.getState().getUndoCount()).toBe(3);
+    expect(screen.queryByText('Filter envelope')).toBeNull();
+
+    useTrackerStore.getState().undoEdit();
+    useTrackerStore.getState().undoEdit();
+    again();
+    expect(amount()).toBe(first);
+    useTrackerStore.getState().undoEdit();
+    expect(amount()).toBe(24);
+
+    again();
+    // A press without a turn is no step
+    useHistoryStore.getState().clearHistory();
+    fireEvent.pointerDown(knob(), pointer(200));
+    fireEvent.pointerUp(knob(), pointer(200));
+    await rest();
+    expect(useHistoryStore.getState().getUndoCount()).toBe(0);
   });
 });

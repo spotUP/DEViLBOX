@@ -207,4 +207,7 @@ target_link_options(HelmUI PRIVATE
     # What the user sets of a modulation in the editor goes to the page; HelmUIBridge.cpp reports it ("Modulations")
     "-Wl,--wrap=_ZN9SynthBase22changeModulationAmountERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_d"
     "-Wl,--wrap=_ZN9SynthBase20disconnectModulationEPN4mopo20ModulationConnectionE"
+    # A patch picked in Helm's own browser
+    "-Wl,--wrap=_ZN9SynthBase12loadFromFileEN4juce4FileE"
+    "-Wl,--wrap=_ZN9SynthBase13loadInitPatchEv"
 )
