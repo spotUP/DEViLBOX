@@ -11,7 +11,7 @@
  * Usage:
  *   npx tsx tools/tms5220-audit/renderWord.ts <byteAddr> [seconds] [out.wav]
  */
-import { readFileSync, writeFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -159,10 +159,13 @@ export async function renderFrameBuffer(
   const synth = new Module.TMS5220Synth();
   synth.initialize(sampleRate);
 
-  const rom = loadVsmRom();
-  const romPtr = Module._malloc(rom.length);
-  Module.heapU8().set(rom, romPtr);
-  synth.loadROM(romPtr, rom.length);
+  // A frame buffer does not read the word ROM: it is loaded when present (as the app does), not required.
+  const rom = vsmRomPresent() ? loadVsmRom() : Buffer.alloc(0);
+  if (rom.length) {
+    const romPtr = Module._malloc(rom.length);
+    Module.heapU8().set(rom, romPtr);
+    synth.loadROM(romPtr, rom.length);
+  }
 
   const bufPtr = Module._malloc(packed.data.length);
   Module.heapU8().set(packed.data, bufPtr);
@@ -179,6 +182,12 @@ export async function renderFrameBuffer(
     seconds,
     ...stats,
   };
+}
+
+const VSM_FILES = ['tmc0351n2l.vsm', 'tmc0352n2l.vsm'].map(f => join(ROOT, 'public/roms/snspell', f));
+/** The Speak & Spell word ROMs are not in the repository (copyright); a clone may lack them. */
+export function vsmRomPresent(): boolean {
+  return VSM_FILES.every(f => existsSync(f));
 }
 
 function loadVsmRom(): Buffer {

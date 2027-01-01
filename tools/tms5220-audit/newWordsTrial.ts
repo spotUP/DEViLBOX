@@ -29,27 +29,27 @@ import {
 } from './lpcEncoder';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const KOKORO_VOICE = 'am_michael'; // a male voice: the chip's pitch table stops at 195 Hz
-const KOKORO_RATE = 24000;
+export const KOKORO_VOICE = 'am_michael'; // a male voice: the chip's pitch table stops at 195 Hz
+export const KOKORO_RATE = 24000;
 
 /** ROM words the settings are fitted on, and other ROM words they are checked on. */
-const FIT_WORDS = ['COLOR', 'VIEW', 'WARM', 'LEARN', 'IMPROVE', 'ALMOST', 'MOVIE', 'YOURSELF', 'GASOLINE', 'EVERYONE'];
+export const FIT_WORDS = ['COLOR', 'VIEW', 'WARM', 'LEARN', 'IMPROVE', 'ALMOST', 'MOVIE', 'YOURSELF', 'GASOLINE', 'EVERYONE'];
 const CHECK_WORDS = ['ISLE', 'ECHO', 'LOSE', 'WORD', 'EARTH', 'SWAP', 'GUESS', 'OVEN', 'HONOR', 'CHILD',
   'BLOOD', 'ONION', 'DANGER', 'ERROR', 'UNION', 'HEROES', 'MEASURE', 'WELCOME', 'MOTHER', 'QUESTION'];
 /** The trial: ten words the ROM has, ten it does not (MACHINE was asked for as a new word, but the ROM has it). */
-const TRIAL_ROM = ['MACHINE', 'WORLD', 'ANGEL', 'ANSWER', 'OCEAN', 'EARLY', 'TOMORROW', 'ANYTHING', 'COURAGE', 'SERIOUS'];
-const TRIAL_NEW = ['SAD', 'HEART', 'SOUL', 'DREAM', 'ALONE', 'REMEMBER', 'HUMAN', 'METAL', 'LOVE', 'ROBOT'];
+export const TRIAL_ROM = ['MACHINE', 'WORLD', 'ANGEL', 'ANSWER', 'OCEAN', 'EARLY', 'TOMORROW', 'ANYTHING', 'COURAGE', 'SERIOUS'];
+export const TRIAL_NEW = ['SAD', 'HEART', 'SOUL', 'DREAM', 'ALONE', 'REMEMBER', 'HUMAN', 'METAL', 'LOVE', 'ROBOT'];
 
-const tables = loadChipTables();
-const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / Math.max(1, v.length);
-const median = (v: number[]) => v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : NaN;
+export const tables = loadChipTables();
+export const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / Math.max(1, v.length);
+export const median = (v: number[]) => v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : NaN;
 
-async function chip(frames: TMS5220Frame[], sampleRate = 44100): Promise<{ samples: Float32Array; sampleRate: number }> {
+export async function chip(frames: TMS5220Frame[], sampleRate = 44100): Promise<{ samples: Float32Array; sampleRate: number }> {
   const packed = packFrameBuffer(frames);
   return renderFrameBuffer(packed, (packed.numFrames * 25 + 150) / 1000, sampleRate);
 }
 /** The chip's own 8 kHz samples: what the frame checks read, so no rate conversion stands between. */
-const chip8k = async (frames: TMS5220Frame[]) => (await chip(frames, CHIP_RATE)).samples;
+export const chip8k = async (frames: TMS5220Frame[]) => (await chip(frames, CHIP_RATE)).samples;
 const romFrames = (w: VSMWord) => lpcToTMS5220Frames(resolveRepeatFrames(w.frames), true);
 
 /**
@@ -57,18 +57,18 @@ const romFrames = (w: VSMWord) => lpcToTMS5220Frames(resolveRepeatFrames(w.frame
  * eighth, so a word at normal speed can not give its frames back exactly. Held words repeat
  * every frame HOLD times; the last repeat is the settled one.
  */
-const HOLD = 3;
+export const HOLD = 3;
 /**
  * Measured with --probe: a voiced frame at energy 14 leaves the chip clipped (flat tops at 0.85 of
  * full scale, 0.93 correlation with a plain lattice run on the same values). Clipped sound can not
  * give its coefficients back, so the fit and the "quiet" check figures use frames up to this energy.
  */
-const QUIET_ENERGY = 11;
-const held = (frames: TMS5220Frame[]) => frames.flatMap(f => Array.from({ length: HOLD }, () => f));
-const settled = <T>(frames: T[], hold: number) => frames.filter((_, i) => i % hold === hold - 1);
+export const QUIET_ENERGY = 11;
+export const held = (frames: TMS5220Frame[]) => frames.flatMap(f => Array.from({ length: HOLD }, () => f));
+export const settled = <T>(frames: T[], hold: number) => frames.filter((_, i) => i % hold === hold - 1);
 
 /** Mean K index error, each K as a share of its range: ten K of voiced frames, four of unvoiced ones. */
-function kError(rom: TMS5220Frame[], rawAll: RawFrame[], hold = 1, maxEnergy = 15): number {
+export function kError(rom: TMS5220Frame[], rawAll: RawFrame[], hold = 1, maxEnergy = 15): number {
   const raw = settled(rawAll, hold);
   let sum = 0, n = 0;
   for (let i = 0; i < rom.length && i < raw.length; i++) {
@@ -85,12 +85,12 @@ function kError(rom: TMS5220Frame[], rawAll: RawFrame[], hold = 1, maxEnergy = 1
   return sum / Math.max(1, n);
 }
 
-type Pair = { rom: TMS5220Frame[]; audio: Float32Array; heldAudio: Float32Array };
+export type Pair = { rom: TMS5220Frame[]; audio: Float32Array; heldAudio: Float32Array };
 /**
  * Fit what the voiced analysis removes, the window and the level constants on held words;
  * then the window position on the same words at normal speed.
  */
-function fit(pairs: Pair[]): { heldSettings: EncoderSettings; settings: EncoderSettings; table: string[] } {
+export function fit(pairs: Pair[]): { heldSettings: EncoderSettings; settings: EncoderSettings; table: string[] } {
   let best: EncoderSettings | null = null, bestErr = Infinity;
   const table: string[] = [];
   const shapes = [0, 0.5, 0.9, 0.9373].map(preEmphasis => ({ preEmphasis, chirpOrder: 0 }))
@@ -149,7 +149,7 @@ function agreement(rom: TMS5220Frame[], enc: TMS5220Frame[]): Agreement {
 }
 
 /** Mean-removed cepstra of the sounding 10 ms frames of a signal at 8 kHz. */
-function cepstra(x: Float32Array): number[][] {
+export function cepstra(x: Float32Array): number[][] {
   const len = 240, hop = 80, order = 12;
   const rows: Array<{ c: number[]; e: number }> = [];
   for (let start = 0; start + len <= x.length; start += hop) {
@@ -172,7 +172,7 @@ function cepstra(x: Float32Array): number[][] {
   return kept.map(c => c.map((v, j) => v - avg[j]));
 }
 /** Cepstral distance in dB between two signals, time-warped. */
-function cepstralDistance(a: Float32Array, b: Float32Array): number {
+export function cepstralDistance(a: Float32Array, b: Float32Array): number {
   const A = cepstra(a), B = cepstra(b);
   if (!A.length || !B.length) return NaN;
   let prev = new Array<number>(B.length + 1).fill(Infinity);
@@ -218,7 +218,7 @@ function selfTest(romWords: VSMWord[]): void {
   }
 }
 
-async function espeakTokens(): Promise<(word: string) => ReturnType<typeof parseEspeakIPA>> {
+export async function espeakTokens(): Promise<(word: string) => ReturnType<typeof parseEspeakIPA>> {
   // eSpeak from node_modules, as textPathAudit.ts loads it.
   const { default: EspeakModule } = await import(join(ROOT, 'node_modules/@echogarden/espeak-ng-emscripten/espeak-ng.js'));
   const mod = await EspeakModule();
@@ -407,4 +407,4 @@ async function main(): Promise<void> {
   if (jsonPath) writeFileSync(jsonPath, JSON.stringify(out, null, 1));
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch(e => { console.error(e); process.exit(1); });
