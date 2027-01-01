@@ -127,8 +127,9 @@ export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOf
       <Button variant="primary" size="sm" className={`${TARGET} w-11`} aria-label={isPlaying ? 'Stop' : 'Play Song'} onClick={playSong}>
         {isPlaying ? <Square size={16} /> : <Play size={16} />}
       </Button>
-      {opener('BPM', <Value label="BPM" value={steps.BPM.value} />, 'w-14')}
-      {opener('Pattern', <Value label="Pattern" value={steps.Pattern.value} />, 'w-14')}
+      {/* At least their old width, and as wide as the name: in the bitmap fonts "Pattern" and "Octave" were wider than a fixed box. */}
+      {opener('BPM', <Value label="BPM" value={steps.BPM.value} />, '!min-w-14')}
+      {opener('Pattern', <Value label="Pattern" value={steps.Pattern.value} />, '!min-w-14')}
       <Button variant="default" size="sm" className="h-11 min-w-0 flex-1 !px-2 text-[11px]" aria-label="Instruments" title="Open the instrument list"
         onClick={() => { haptics.selection(); useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET); }}>
         <span className="truncate">
@@ -136,7 +137,7 @@ export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOf
           {instrument ? instrumentDisplayName(instrument) : 'No instrument'}
         </span>
       </Button>
-      {opener('Octave', <Value label="Octave" value={steps.Octave.value} />, 'w-12')}
+      {opener('Octave', <Value label="Octave" value={steps.Octave.value} />, '!min-w-12')}
       {hasNoteOff && onNote && (
         <Button variant="default" size="sm" className={`${TARGET} !px-2`} onClick={() => { haptics.medium(); onNoteOff(); }}>Note off</Button>
       )}

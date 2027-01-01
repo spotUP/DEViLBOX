@@ -51,6 +51,11 @@ const PASTE_MASK = [
   ['E2', 'Effect 2', MASK_EFFECT2],
 ] as const;
 
+/** One row of sheet buttons, each as wide as its own word plus an equal share of what is left (equal columns cut the
+ *  long words in the bitmap fonts); where the row is too tight every button gives a little of its padding. Under 360 px
+ *  the row wraps. */
+const WORD_ROW = 'flex gap-1 max-[359px]:flex-wrap [&>*]:flex-auto';
+
 /** One step of the zoom buttons of the phone sheet, in percent. */
 const ZOOM_STEP = 10;
 
@@ -109,12 +114,13 @@ export const PatternBottomBar: React.FC = () => {
             <SheetSwitch key={key} on={columnVisibility[key] === true} onClick={() => toggleColumn(key)} title={title}>{name}</SheetSwitch>
           )))}
         </SheetSection>
-        <SheetSection title="Paste" className="grid grid-cols-4 gap-1 max-[359px]:grid-cols-2">
+        {/* In the bitmap fonts "Instrument" was 80 px in a 70 px fifth of the row. */}
+        <SheetSection title="Paste" className={WORD_ROW}>
           {PASTE_MODES.map(({ id, label }) => (
             <SheetSwitch key={id} on={pasteMode === id} onClick={() => setPasteMode(id)}>{label}</SheetSwitch>
           ))}
         </SheetSection>
-        <SheetSection title="Paste into" className="grid grid-cols-5 gap-1 max-[359px]:grid-cols-3">
+        <SheetSection title="Paste into" className={WORD_ROW}>
           {PASTE_MASK.map(([, name, bit]) => (
             <SheetSwitch key={name} on={(pasteMask & bit) !== 0} onClick={() => toggleMaskBit('paste', bit)}>{name}</SheetSwitch>
           ))}
