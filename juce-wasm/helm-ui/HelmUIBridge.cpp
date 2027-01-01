@@ -123,12 +123,51 @@ bool __wrap__ZN4juce11FileChooser19browseForFileToOpenEPNS_20FilePreviewComponen
 
 } // extern "C"
 
+// ── A patch picked in Helm's own browser ──
+// The arrows beside the patch name, the list behind BROWSE and "Load Init Patch" load a whole patch into the editor.
+// The page gets the file as it is and makes it the sound of the instrument, the way a pick in its own preset list
+// does; the values of the patch are not reported one by one as if they were turned.
+static bool g_loadingPatch = false;
+static bool g_patchToReport = false;
+static std::string g_patchName;
+static std::string g_patchText; // empty: Helm's init patch
+
+extern "C" {
+bool __real__ZN9SynthBase12loadFromFileEN4juce4FileE(SynthBase* synth, juce::File patch);
+bool __wrap__ZN9SynthBase12loadFromFileEN4juce4FileE(SynthBase* synth, juce::File patch)
+{
+    g_loadingPatch = true;
+    const bool loaded = __real__ZN9SynthBase12loadFromFileEN4juce4FileE(synth, patch);
+    g_loadingPatch = false;
+    if (loaded)
+    {
+        g_patchName = patch.getFileNameWithoutExtension().toStdString();
+        g_patchText = patch.loadFileAsString().toStdString();
+        g_patchToReport = !g_patchText.empty();
+    }
+    return loaded;
+}
+
+void __real__ZN9SynthBase13loadInitPatchEv(SynthBase* synth);
+void __wrap__ZN9SynthBase13loadInitPatchEv(SynthBase* synth)
+{
+    g_loadingPatch = true;
+    __real__ZN9SynthBase13loadInitPatchEv(synth);
+    g_loadingPatch = false;
+    g_patchName.clear();
+    g_patchText.clear();
+    g_patchToReport = true;
+}
+} // extern "C"
+
 // ParamForwarder: catches JUCE param changes and sends to JS
 class ParamForwarder : public juce::AudioProcessorParameter::Listener
 {
 public:
     void parameterValueChanged(int parameterIndex, float newValue) override
     {
+        // Helm sets its switches once more after the load: those are values of the patch too
+        if (g_loadingPatch || g_patchToReport) return;
         EM_ASM({
             if (typeof window !== 'undefined' && window._helmUIParamCallback)
                 window._helmUIParamCallback($0, $1);
@@ -193,6 +232,16 @@ void __wrap__ZN9SynthBase20disconnectModulationEPN4mopo20ModulationConnectionE(S
 
 static void reportModulations()
 {
+    if (g_patchToReport)
+    {
+        // The patch brings its own modulations: none of them is an edit
+        g_patchToReport = false;
+        g_modsToReport.clear();
+        EM_ASM({
+            if (typeof window !== 'undefined' && window._helmUIPatchCallback)
+                window._helmUIPatchCallback(UTF8ToString($0), UTF8ToString($1));
+        }, g_patchName.c_str(), g_patchText.c_str());
+    }
     if (g_modsToReport.empty()) return;
     std::string lines;
     for (const auto& [name, amount] : g_modsToReport)
@@ -260,6 +309,7 @@ static void helm_ui_init_common(float scale)
         g_fbHeight = (int)(nativeH * g_scale);
     }
 
+    g_patchToReport = false; // what Helm loads while it starts is no pick of the user
     g_framebuffer = new juce::Image(juce::Image::ARGB, g_fbWidth, g_fbHeight, true);
     EM_ASM({ console.log("[HelmUI WASM] Init: " + $0 + "x" + $1 + " scale=" + $2); },
            g_fbWidth, g_fbHeight, (double)g_scale);
