@@ -5,10 +5,10 @@
  * trackstep line is a marker on the ruler. The data is the song walk (lib/tfmx/tfmxSongWalk), proven against
  * the decoder tick for tick. The raw trackstep table stays the editable second view (TFMXTrackstepMatrix).
  */
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TFMXNativeData } from '@/types/tfmxNative';
-import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
-import { tfmxFollowVisit, tfmxGridPlaceOfTick, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
+import { tfmxSecondsPerTick, walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
+import { tfmxFollowVisit, tfmxGlideTick, tfmxGridPlaceOfTick, tfmxRulerUnit, tfmxTickOfGridRow } from '@/lib/tfmx/tfmxTimeAxis';
 
 const RULER = 72, LANE = 44, HEADER = 16, ROW_PIXELS = 2;
 
@@ -58,7 +58,12 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
     native.gridPasses && ((i) => native.gridPasses?.[i]?.pattern === position), restarted);
   if (found >= 0) visitRef.current = found;
   const visit = walk.visits[found];
-  const tick = visit ? visit.tick + Math.min(native.gridRowTicks[position]?.[row] ?? 0, Math.max(0, visit.ticks - 1)) : 0;
+  const rowTicks = native.gridRowTicks[position];
+  const tick = visit ? tfmxTickOfGridRow(visit, rowTicks, row) : 0;
+  // Where the following row starts: while the song plays the view runs on to there at the song's tempo, so it moves
+  // tick by tick and not a row at a time. The blocks are placed for `tick`; only their layer is shifted, outside React.
+  const nextTick = visit ? (row + 1 < (rowTicks?.length ?? 0) ? tfmxTickOfGridRow(visit, rowTicks, row + 1) : visit.tick + visit.ticks) : 0;
+  const glideRef = useRef<HTMLDivElement>(null);
 
   const headerRef = useRef<HTMLDivElement>(null);
   const cellRef = useRef<HTMLDivElement>(null);
@@ -80,10 +85,23 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
   }, []);
 
   const perTick = ROW_PIXELS / unit;
+  useEffect(() => {
+    const layer = glideRef.current;
+    if (!layer) return;
+    layer.style.transform = '';
+    if (!playing || nextTick <= tick) return;
+    const perSecond = tfmxSecondsPerTick(walk, tick), since = performance.now();
+    let frame = requestAnimationFrame(function run(now) {
+      layer.style.transform = `translateY(${-(tfmxGlideTick(tick, nextTick, (now - since) / 1000, perSecond) - tick) * perTick}px)`;
+      frame = requestAnimationFrame(run);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing, tick, nextTick, walk, perTick]);
   const body = Math.max(0, height - header);
   const playhead = Math.round(body / 3);
   const y = (t: number) => (t - tick) * perTick + playhead;
-  const from = tick - playhead / perTick, to = tick + (body - playhead) / perTick;
+  // `to` reaches as far as the view runs on before the next row is reported.
+  const from = tick - playhead / perTick, to = Math.max(tick, nextTick) + (body - playhead) / perTick;
 
   return (
     <div className="flex flex-col bg-dark-bg overflow-x-auto overflow-y-hidden" style={{ width, height }}>
@@ -94,6 +112,7 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
         ))}
       </div>
       <div className="relative shrink-0 overflow-hidden font-mono text-[10px] leading-3" style={{ height: body, width: RULER + 8 * lane }}>
+        <div ref={glideRef} className="absolute inset-0" data-tfmx-glide>
         {walk.visits.filter((v) => v.tick + v.ticks > from && v.tick < to).map((v) => (
           <div key={v.tick} className="absolute left-0 right-0 border-t border-dark-borderLight text-text-secondary pl-1" style={{ top: y(v.tick) }}>
             {v.ticks * perTick >= LABEL ? hex2(v.step) : ''}
@@ -118,6 +137,7 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
             {b.ticks * perTick - 1 >= LABEL + 1 ? hex2(b.pattern) : ''}
           </button>
         ))}
+        </div>
         <div className="absolute left-0 right-0 h-px bg-accent-highlight pointer-events-none" style={{ top: playhead }} />
       </div>
     </div>

@@ -91,3 +91,15 @@ export function tfmxGridPlaceOfTick(walk: Pick<TfmxWalk, 'visits'>, native: Grid
   for (let r = 0; r < rows.length && rows[r] <= at.tick; r++) row = r;
   return { position, row };
 }
+
+/** The song tick the arrangement shows for a grid row: the tick the row starts at, never past its line's last tick. */
+export function tfmxTickOfGridRow(visit: Pick<TfmxWalkVisit, 'tick' | 'ticks'>, rowTicks: readonly number[] | undefined, row: number): number {
+  return visit.tick + Math.min(rowTicks?.[row] ?? 0, Math.max(0, visit.ticks - 1));
+}
+
+/** The tick shown `seconds` after the player reported a row that starts at `from`: it runs on at the song's tempo and
+ *  waits just before `next`, the start of the following row, until the player reports that one. */
+export function tfmxGlideTick(from: number, next: number, seconds: number, secondsPerTick: number): number {
+  if (!(next > from) || !(secondsPerTick > 0) || !(seconds > 0)) return from;
+  return Math.min(from + seconds / secondsPerTick, next);
+}
