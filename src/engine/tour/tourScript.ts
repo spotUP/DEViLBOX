@@ -150,6 +150,8 @@ async function openInstrumentEditor(instrumentId?: number): Promise<void> {
 async function closeModals(): Promise<void> {
   const { useUIStore: UI } = await import('@/stores/useUIStore');
   UI.getState().closeModal();
+  // On a phone the instrument editor is a page, not a modal
+  UI.getState().leaveInstrumentsPage();
 }
 
 /** Get the best sample-type instrument from the loaded song (largest sample = most interesting) */

@@ -6,13 +6,14 @@
  * src/index.css. One flag, set where the bar is decided (AppLayout).
  */
 import { useEffect } from 'react';
+import { PHONE_LAYOUT_ATTRIBUTE } from '@stores/uiViews';
 
 export function useBottomBarFlag(shown: boolean, phone: boolean = shown): void {
   useEffect(() => {
     if (!phone) return;
     const root = document.documentElement;
-    root.setAttribute('data-phone', '');
-    return () => root.removeAttribute('data-phone');
+    root.setAttribute(PHONE_LAYOUT_ATTRIBUTE, '');
+    return () => root.removeAttribute(PHONE_LAYOUT_ATTRIBUTE);
   }, [phone]);
   useEffect(() => {
     if (!shown) return;

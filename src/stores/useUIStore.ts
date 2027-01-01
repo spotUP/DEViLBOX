@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist } from 'zustand/middleware';
 import type { PanelType } from '@typedefs/project';
-import { MAIN_VIEWS, type MainView } from './uiViews';
+import { MAIN_VIEWS, phoneLayoutShown, type InstrumentsPagePart, type MainView } from './uiViews';
 import { useSettingsStore } from './useSettingsStore';
 import { useDockLayoutStore, type ViewLayout } from './useDockLayoutStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
@@ -192,6 +192,8 @@ interface UIStore {
   platterMass: number; // Turntable platter mass 0-1 (0=CDJ light, 0.5=Technics 1200, 1=heavy)
 
   activeView: MainView;
+  /** Phone only: the Instruments page is the view on screen, and which part of it. `activeView` keeps the view under it, so Tracker, DJ and Pads are found as they were left. Transient. */
+  instrumentsPage: InstrumentsPagePart | null;
 
   // Tracker sub-view state (shared between DOM and GL renderers)
   trackerViewMode: TrackerViewMode;
@@ -251,6 +253,10 @@ interface UIStore {
   decreaseTrackZoom: () => void;
   openModal: (modalId: ModalId, data?: Record<string, unknown>) => void;
   closeModal: () => void;
+  /** Phone: goes to the Instruments page, to the sound of the current instrument or to the list. */
+  showInstrumentsPage: (part?: InstrumentsPagePart) => void;
+  /** Phone: back from the Instruments page to the view under it. */
+  leaveInstrumentsPage: () => void;
   /** Called by components/ui/Modal on open / close; pairs must match. */
   modalMounted: () => void;
   modalUnmounted: () => void;
@@ -438,6 +444,7 @@ export const useUIStore = create<UIStore>()(
 
       // View switching
       activeView: 'tracker' as const,
+      instrumentsPage: null,
 
       // Tracker sub-view state
       trackerViewMode: 'tracker' as TrackerViewMode,
@@ -526,6 +533,12 @@ export const useUIStore = create<UIStore>()(
 
       openModal: (modalId, data) =>
         set((state) => {
+          // A phone has the instrument editor as a page of its own: every way into the editor leads there.
+          if (modalId === 'instruments' && phoneLayoutShown()) {
+            if (state.instrumentsPage === null) markInstrumentEditorOpenStart();
+            state.instrumentsPage = 'sound';
+            return;
+          }
           if (modalId === 'instruments' && state.modalOpen !== 'instruments') markInstrumentEditorOpenStart();
           // shortcut: one level deep; a third stacked modal returns to the second only.
           if (state.modalOpen && state.modalOpen !== modalId) {
@@ -544,6 +557,15 @@ export const useUIStore = create<UIStore>()(
           state.modalData = back?.data ?? null;
           state.modalReturn = null;
         }),
+
+      showInstrumentsPage: (part = 'sound') =>
+        set((state) => {
+          if (state.instrumentsPage === null) markInstrumentEditorOpenStart();
+          state.instrumentsPage = part;
+        }),
+
+      leaveInstrumentsPage: () =>
+        set((state) => { state.instrumentsPage = null; }),
 
       modalMounted: () =>
         set((state) => { state.openModalCount += 1; }),
@@ -819,6 +841,7 @@ export const useUIStore = create<UIStore>()(
         set((state) => {
           const prev = state.activeView;
           state.activeView = view;
+          state.instrumentsPage = null;
 
           // Mutual exclusion: stop tracker when entering DJ, stop DJ when leaving DJ
           if (view === 'dj' && prev !== 'dj') {
@@ -879,6 +902,7 @@ export const useUIStore = create<UIStore>()(
       toggleActiveView: () =>
         set((state) => {
           state.activeView = state.activeView === 'tracker' ? 'dj' : 'tracker';
+          state.instrumentsPage = null;
         }),
 
       // Tracker sub-view actions
