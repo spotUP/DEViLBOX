@@ -71,7 +71,17 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
     const observer = new ResizeObserver(measure);
     observer.observe(frameEl);
     observer.observe(panelEl);
-    return () => observer.disconnect();
+    if (!pluginWindow) return () => observer.disconnect();
+    // The room of a plugin window is counted from where the frame starts. A line above it that comes or goes (the
+    // editor's ROM line) moves the frame and changes the size of neither: the boxes around it are watched too.
+    let box: HTMLElement | null = null;
+    for (let el = frameEl.parentElement; el; el = el.parentElement) {
+      observer.observe(el);
+      if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.clientHeight > 0) box = el;
+    }
+    const comings = new MutationObserver(measure);
+    if (box) comings.observe(box, { childList: true, subtree: true });
+    return () => { observer.disconnect(); comings.disconnect(); };
   }, [pluginWindow, keys]);
 
   useEffect(() => (pluginWindow ? showPluginPicture() : undefined), [pluginWindow]);
@@ -159,7 +169,8 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
   };
 
   return (
-    <div data-faceplate-touch className="min-w-0 min-h-0 max-h-full flex flex-col">
+    // A plugin window takes the whole width of an editor laid out in columns (a tablet, or a phone held sideways)
+    <div data-faceplate-touch className={`min-w-0 min-h-0 max-h-full flex flex-col${pluginWindow ? ' [column-span:all]' : ''}`}>
       <div data-faceplate-buttons className="shrink-0 flex items-center gap-1 px-1 py-1 overflow-x-auto">
         <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(Math.max(1, userZoom / 1.5))} disabled={userZoom <= 1}>Zoom out</Button>
         <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(Math.min(Math.max(8, most), userZoom * 1.5))}>Zoom in</Button>

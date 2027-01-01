@@ -21,7 +21,7 @@ export const PictureKeepsNothingNotice: React.FC<{ instrumentId?: number }> = ({
   }, [waiting]);
   if (!waiting || !late || romMissing) return null;
   return (
-    <div data-picture-keeps-nothing="" role="status" className="flex items-center gap-2 px-3 py-2 bg-accent-warning/10 border-b border-accent-warning/50 text-[11px] text-text-primary">
+    <div data-picture-keeps-nothing="" role="status" className="[column-span:all] flex items-center gap-2 px-3 py-2 bg-accent-warning/10 border-b border-accent-warning/50 text-[11px] text-text-primary">
       <Hourglass size={14} className="shrink-0 text-accent-warning" />
       <span className="flex-1">The instrument has not started: this picture takes no changes until it has.</span>
     </div>
