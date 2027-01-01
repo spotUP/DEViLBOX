@@ -59,11 +59,14 @@ namespace vt
 		l.memX = addr(mem.getMemAreaPtr(MemArea_X));	l.memY = addr(mem.getMemAreaPtr(MemArea_Y));	l.memP = addr(mem.getMemAreaPtr(MemArea_P));
 		l.sizeP = mem.sizeP();
 		l.limXY = mem.hasMmuSupport() ? 0 : std::min(mem.getBridgedMemoryAddress(), mem.sizeXY());
+		// with a bridged address the X and Y areas end there (Memory::calcXYMemSize) and P memory goes on
+		l.limBridged = (l.limXY && mem.getBridgedMemoryAddress() == l.limXY && l.limXY < mem.sizeP()) ? mem.sizeP() : 0;
 
 		auto& s = m_engine.m_shared;
 		l.insEnd = addr(&s.insEnd);		l.leave = addr(&s.leave);	l.needPost = addr(&s.needPost);
 		l.frameTopSc = addr(&s.frameTopSc);	l.frameTopDoPc = addr(&s.frameTopDoPc);
 		l.pcmap = addr(m_engine.m_pcmap.data());
+		l.codeWords = addr(m_engine.m_covered.data());
 	}
 
 	TranslateResult Translator::translate(const std::vector<TWord>& _seeds, const TranslateOptions& _options)
@@ -166,12 +169,33 @@ namespace vt
 				if(isAbsoluteEa(a, op))		to(Kind::Call, in.ext);
 				else						special();
 				break;
+			case Jscc_xxx:	to(Kind::CondCall, getFieldValue(a, Field_aaaaaaaaaaaa, op));	break;
+			case Jscc_ea:
+				if(isAbsoluteEa(a, op))		to(Kind::CondCall, in.ext);
+				else						special();
+				break;
 			case Bra_xxx:	to(Kind::Jump, pc + getRelativeAddressOffset<Bra_xxx>(op));		break;
 			case Bcc_xxx:	to(Kind::CondJump, pc + getRelativeAddressOffset<Bcc_xxx>(op));	break;
 			case Bsr_xxx:	to(Kind::Call, pc + getRelativeAddressOffset<Bsr_xxx>(op));		break;
 			case Bra_xxxx:	to(Kind::Jump, rel24);		break;
 			case Bcc_xxxx:	to(Kind::CondJump, rel24);	break;
 			case Bsr_xxxx:	to(Kind::Call, rel24);		break;
+			case Jclr_ea: case Jclr_aa: case Jclr_pp: case Jclr_qq: case Jclr_S:
+			case Jset_ea: case Jset_aa: case Jset_pp: case Jset_qq: case Jset_S:
+			case Jsclr_ea: case Jsclr_aa: case Jsclr_pp: case Jsclr_qq: case Jsclr_S:
+			case Jsset_ea: case Jsset_aa: case Jsset_pp: case Jsset_qq: case Jsset_S:
+			case Brclr_ea: case Brclr_aa: case Brclr_pp: case Brclr_qq: case Brclr_S:
+			case Brset_ea: case Brset_aa: case Brset_pp: case Brset_qq: case Brset_S:
+			case Bsclr_ea: case Bsclr_aa: case Bsclr_pp: case Bsclr_qq: case Bsclr_S:
+			case Bsset_ea: case Bsset_aa: case Bsset_pp: case Bsset_qq: case Bsset_S:
+				{
+					const auto j = Gen::bitJump(a);
+					if(!gen.bitJumpOk(in))
+						special();
+					else
+						to(j.call ? Kind::CondCall : Kind::CondJump, j.relative ? rel24 : in.ext);
+				}
+				break;
 			case Rts:
 				in.kind = Kind::Rts;
 				in.inl = true;
@@ -280,6 +304,7 @@ namespace vt
 				work.push_back(in.target);
 				break;
 			case Kind::CondJump:
+			case Kind::CondCall:
 			case Kind::Call:
 				work.push_back(in.target);
 				work.push_back(in.next);
@@ -330,8 +355,13 @@ namespace vt
 			}
 		}
 
-		for(const auto s : _seeds)
-			leaders.insert(s);
+		if(_options.entryEverywhere)
+		{
+			for(const auto s : _seeds)
+				leaders.insert(s);
+		}
+		for(const auto a : _options.leaders)
+			leaders.insert(a);
 		for(const auto& l : gen.loopStart)
 		{
 			leaders.insert(l.second);
@@ -348,7 +378,7 @@ namespace vt
 				expected = in.next;
 				if(in.kind != Kind::Plain || !in.inl || in.loopEnd)
 					leaders.insert(in.next);
-				if(in.kind == Kind::Jump || in.kind == Kind::CondJump || in.kind == Kind::Call)
+				if(in.kind == Kind::Jump || in.kind == Kind::CondJump || in.kind == Kind::CondCall || in.kind == Kind::Call)
 					leaders.insert(in.target);
 				if(in.kind == Kind::Do)
 					leaders.insert(in.target + 1);
@@ -361,13 +391,19 @@ namespace vt
 		{
 			int fn = -1;
 			int block = 0;
-			uint32_t inFunction = 0;
+			uint32_t inFunction = 0, inBlock = 0;
 			const auto size = std::max<uint32_t>(1, _options.functionSize);
+			const auto blockSize = std::max<uint32_t>(1, _options.blockSize);
 
 			for(auto& it : ins)
 			{
 				auto& in = it.second;
-				in.leader = leaders.count(in.pc) != 0;
+				// a block is not longer than blockSize: what comes back from the dispatcher into the middle of a block
+				// is interpreted up to the next start of one
+				in.leader = leaders.count(in.pc) != 0 || inBlock >= blockSize;
+				if(in.leader)
+					inBlock = 0;
+				++inBlock;
 				if(fn < 0 || (in.leader && inFunction >= size))
 				{
 					++fn;
@@ -408,6 +444,47 @@ namespace vt
 		}
 
 		// ___________________________________________
+		// second translations, one instruction per block, for where the dispatcher comes back inside a block (after an
+		// interrupt most of all). Each runs up to the next start of a block of the first translation and leaves there
+
+		std::map<TWord, Ins> stepIns;
+		const auto firstStepFunction = result.functions;
+		if(_options.stepAll || _options.stepFor)
+		{
+			int fn = -1;
+			int block = 0;
+			uint32_t inFunction = 0;
+			const auto size = std::max<uint32_t>(1, _options.functionSize);
+
+			for(const auto& it : ins)
+			{
+				auto in = it.second;
+				if(in.leader)
+					continue;
+				if(!_options.stepAll && !(*_options.stepFor)[in.pc])
+					continue;
+				if(fn < 0 || inFunction >= size)
+				{
+					fn = static_cast<int>(gen.blocksOfFunction.size());
+					inFunction = 0;
+					gen.blocksOfFunction.emplace_back();
+				}
+				block = static_cast<int>(gen.blocksOfFunction[fn].size());
+				gen.blocksOfFunction[fn].push_back(in.pc);
+				result.entries.emplace_back(in.pc, static_cast<uint32_t>(fn + 1) << 16 | static_cast<uint32_t>(block));
+				in.leader = true;
+				in.fn = fn;
+				in.block = block;
+				++inFunction;
+				for(TWord w = in.pc; w < in.next; ++w)
+					result.coveredAgain.emplace_back(w, fn);
+				stepIns[in.pc] = in;
+				++info.again;
+			}
+			result.functions = static_cast<uint32_t>(gen.blocksOfFunction.size());
+		}
+
+		// ___________________________________________
 		// the module
 
 		Bytes m;
@@ -435,8 +512,8 @@ namespace vt
 			Bytes s;
 			s.u(1 + ImportCount);
 			s.str("env");	s.str("memory");	s.u8(2);	s.u8(0);	s.u(1);
-			const char* names[ImportCount] = {"rd", "rdp", "wr", "wrp", "interp", "idlepre", "idle", "pushf", "popf", "fetched", "agu", "setm"};
-			const int types[ImportCount] = {0, 1, 2, 2, 0, 3, 4, 5, 6, 6, 7, 5};
+			const char* names[ImportCount] = {"rd", "rdp", "wr", "wrp", "interp", "idlepre", "idle", "pushf", "popf", "fetched", "agu", "setm", "port"};
+			const int types[ImportCount] = {0, 1, 2, 2, 0, 3, 4, 5, 6, 6, 7, 5, 0};
 			for(int i = 0; i < ImportCount; ++i)
 			{
 				s.str("env");
@@ -470,6 +547,9 @@ namespace vt
 			s.u(result.functions);
 			for(uint32_t i = 0; i < result.functions; ++i)
 			{
+				// the second translations see only each other: every way out of them leads to the dispatcher
+				if(i == firstStepFunction)
+					std::swap(gen.ins, stepIns);
 				const auto body = gen.function(static_cast<int>(i));
 				s.u(body.b.size());
 				s.add(body);
@@ -696,6 +776,24 @@ namespace vt
 		jumpTo(_target);
 	}
 
+	// DSP::execInterpreter calls the interrupt function before every instruction. Here it is called when the
+	// instruction count has reached the one the dispatcher or the last call gave (Engine::port): the peripherals are
+	// due, or the host. Most of the time the peripherals have run after that and nothing else changed, and the
+	// translated code goes on with a new count. Else it goes back to the dispatcher, before the instruction
+	void Gen::portCheck(const Ins& _in)
+	{
+		If(les(g(LRem), V32(m_pendIns)));
+			const auto t = t32();
+			set(t, callV(FPort, {g(LRem) - V32(m_pendIns), wrap(g64(LCyc)) + V32(m_pendCyc)}));
+			// the helper has added the cycles up to here
+			set(LCyc, c64(-static_cast<int64_t>(m_pendCyc)));
+			If(eqz(g(t)));
+				exitTo(_in.pc);
+			End();
+			set(LRem, g(t) + V32(m_pendIns));
+		End();
+	}
+
 	void Gen::leaveCheck(const Ins& _in)
 	{
 		if(!m_lvUsed)
@@ -889,6 +987,72 @@ namespace vt
 		return true;
 	}
 
+	Gen::BitJump Gen::bitJump(const Instruction _inst)
+	{
+		BitJump j;
+		auto is = [&](const Instruction _ea, const bool _set, const bool _call, const bool _relative)
+		{
+			// the five forms of one instruction follow each other in upstream's list: ea, aa, pp, qq, S
+			const int form = static_cast<int>(_inst) - static_cast<int>(_ea);
+			if(form < 0 || form > 4)
+				return;
+			j.form = form;	j.set = _set;	j.call = _call;	j.relative = _relative;
+		};
+		static_assert(Jclr_S == Jclr_ea + 4 && Jset_S == Jset_ea + 4 && Jsclr_S == Jsclr_ea + 4 && Jsset_S == Jsset_ea + 4);
+		static_assert(Brclr_S == Brclr_ea + 4 && Brset_S == Brset_ea + 4 && Bsclr_S == Bsclr_ea + 4 && Bsset_S == Bsset_ea + 4);
+		static_assert(Jclr_aa == Jclr_ea + 1 && Jclr_pp == Jclr_ea + 2 && Jclr_qq == Jclr_ea + 3 && Bsset_aa == Bsset_ea + 1 && Bsset_pp == Bsset_ea + 2 && Bsset_qq == Bsset_ea + 3);
+		is(Jclr_ea, false, false, false);	is(Jset_ea, true, false, false);
+		is(Jsclr_ea, false, true, false);	is(Jsset_ea, true, true, false);
+		is(Brclr_ea, false, false, true);	is(Brset_ea, true, false, true);
+		is(Bsclr_ea, false, true, true);	is(Bsset_ea, true, true, true);
+		return j;
+	}
+
+	bool Gen::bitJumpOk(const Ins& _in) const
+	{
+		const auto j = bitJump(_in.a);
+		if(j.form < 0 || getFieldValue(_in.a, Field_bbbbb, _in.op) > 23)
+			return false;
+		switch(j.form)
+		{
+		case 0:		return getFieldValue(_in.a, Field_MMM, _in.op) != 6;	// the extension word is the address to jump to
+		case 4:		return canD6(getFieldValue(_in.a, Field_DDDDDD, _in.op), false);
+		default:	return true;
+		}
+	}
+
+	V32 Gen::jumpCond(const Ins& _in)
+	{
+		const auto a = _in.a;
+		const auto op = _in.op;
+		const auto j = bitJump(a);
+
+		if(j.form < 0)
+		{
+			resolve();
+			return cond(getFieldValue(a, Field_CCCC, op));
+		}
+
+		V32 v;
+		if(j.form == 4)
+		{
+			readD6(getFieldValue(a, Field_DDDDDD, op), v);
+		}
+		else
+		{
+			const auto area = getFieldValue(a, Field_S, op) ? MemArea_Y : MemArea_X;
+			switch(j.form)
+			{
+			case 0:		v = memRead(area, ea(getFieldValue(a, Field_MMM, op), getFieldValue(a, Field_RRR, op)), true, a);	break;
+			case 1:		v = memReadAt(area, getFieldValue(a, Field_aaaaaa, op), false, a);									break;
+			case 2:		v = memRead(area, V32(0xffffc0 + getFieldValue(a, Field_pppppp, op)), true, a);					break;
+			default:	v = memRead(area, V32(0xffff80 + getFieldValue(a, Field_qqqqqq, op)), true, a);					break;
+			}
+		}
+		const auto bit = shru(v, static_cast<int>(getFieldValue(a, Field_bbbbb, op))) & 1;
+		return j.set ? bit : eqz(bit);
+	}
+
 	void Gen::instruction(const Ins& _in)
 	{
 		m_t32 = m_t64 = 0;
@@ -925,11 +1089,34 @@ namespace vt
 			transfer(_in.pc, _in.target);
 			return;
 		case Kind::CondJump:
+		case Kind::CondCall:
 			{
-				resolve();
-				const auto t = keep(cond(getFieldValue(_in.a, Field_CCCC, _in.op)));
+				const bool isCall = _in.kind == Kind::CondCall;
+				const auto t = keep(jumpCond(_in));
 				count(_in);
+				auto push = [&]
+				{
+					resolve();
+					stackPush(c64(static_cast<int64_t>(_in.next) << 24) | extu(SR()));
+				};
+				if(m_lvUsed)
+				{
+					// what was read asked for the dispatcher: the jump is taken there
+					m_lvUsed = false;
+					If(g(LLv));
+						set(LLv, V32(0));
+						if(isCall)
+						{
+							If(t);
+								push();
+							End();
+						}
+						exitPost(_in.pc, _in.len, select(V32(_in.target), V32(_in.next), t));
+					End();
+				}
 				If(t);
+					if(isCall)
+						push();
 					transfer(_in.pc, _in.target);
 				End();
 			}
@@ -983,18 +1170,10 @@ namespace vt
 		const auto first = _starts[_index];
 		auto it = ins.find(first);
 
-		// how many instructions start in this block: a peripheral must not be due before any of them
-		int units = 0;
-		for(auto i = it; i != ins.end() && i->second.fn == m_fn && i->second.block == _index; ++i)
-			++units;
-
-		If(lts(g(LRem), V32(units)));
-			exitTo(first);
-		End();
-
 		const Ins* last = nullptr;
 		for(; it != ins.end() && it->second.fn == m_fn && it->second.block == _index; ++it)
 		{
+			portCheck(it->second);
 			instruction(it->second);
 			last = &it->second;
 		}

@@ -92,15 +92,21 @@ namespace vt
 	// ____________________________________________________________________________________________________________
 	// memory and addresses
 
+	// AGU::updateAddressRegister for linear and modulo addressing, which its modulo branch covers both: with the mask
+	// $ffffff and the modulo 0 of linear addressing it leaves the sum as it is. The two other kinds, bit reverse
+	// (mask 0) and multiple wrap-around (modulo -1), never get here: Engine::oddAddressing keeps translated code from
+	// running while one of the eight registers is set to them
 	V32 Gen::agu(const V32& _r, const V32& _n, const int _index, const bool _add)
 	{
+		const auto r = keep(_r);
+		const auto n = keep(shrs(_n << 8, 8));
+		const auto lower = keep(r & (MM(_index) ^ V32(-1)));
+		const auto modulo = keep(select(MD(_index), V32(0), n & MM(_index)));
 		const auto t = t32();
-		If(eq(MM(_index), V32(0xffffff)) & eqz(MD(_index)));
-			set(t, (_add ? _r + _n : _r - _n) & 0xffffff);
-		Else();
-			set(t, callV(FAgu, {_r, _n, V32(_index), V32(_add ? 1 : 0)}));
-		End();
-		return g(t);
+		set(t, _add ? r + n : r - n);
+		set(t, g(t) + select(modulo, V32(0), lts(g(t), lower)));
+		set(t, g(t) - select(modulo, V32(0), gts(g(t), lower + M(_index))));
+		return keep(g(t) & 0xffffff);
 	}
 
 	V32 Gen::ea(const TWord _mmm, const TWord _rrr)
@@ -156,6 +162,16 @@ namespace vt
 			slow();
 			return g(v);
 		}
+		if(_area != MemArea_P && L.limBridged)
+		{
+			// Memory::memTranslateAddress: X and Y from the bridged address on are P memory
+			If(ltu(_addr, V32(L.limBridged)));
+				set(v, load32(select(V32(base), V32(L.memP), ltu(_addr, V32(limit))) + (_addr << 2)));
+			Else();
+				slow();
+			End();
+			return g(v);
+		}
 		If(ltu(_addr, V32(limit)));
 			set(v, load32(V32(base) + (_addr << 2)));
 		Else();
@@ -181,10 +197,31 @@ namespace vt
 			slow();
 			return;
 		}
+		if((g_tune[1] & 2) && !_periph)
+		{
+			st32(V32(base) + (_addr << 2), _value & 0xffffff);
+			return;
+		}
 		If(ltu(_addr, V32(L.limXY)));
 			st32(V32(base) + (_addr << 2), _value & 0xffffff);
 		Else();
-			slow();
+			if(L.limBridged)
+			{
+				// P memory by way of X or Y. A word that is or was code goes to the helper, which drops translated code
+				If(ltu(_addr, V32(L.limBridged)));
+					If(load8(V32(L.codeWords) + _addr));
+						slow();
+					Else();
+						st32(V32(L.memP) + (_addr << 2), _value & 0xffffff);
+					End();
+				Else();
+					slow();
+				End();
+			}
+			else
+			{
+				slow();
+			}
 		End();
 	}
 
@@ -194,6 +231,8 @@ namespace vt
 		const auto limit = _area == MemArea_P ? L.sizeP : L.limXY;
 		if(_addr < limit)
 			return abs32(base + _addr * 4);
+		if(_area != MemArea_P && _addr < L.limBridged)
+			return abs32(L.memP + _addr * 4);
 		return memRead(_area, V32(_addr), _periph, _inst);
 	}
 
@@ -212,6 +251,8 @@ namespace vt
 	V32 Gen::limited(const bool _b)
 	{
 		// DSP::limit_transfer
+		if(g_tune[1] & 4)
+			return keep(wrap(shru(acc(_b), c64(32))) & 0xffffff);
 		const auto a = keep(acc(_b));
 		const auto ok = keep(ltu(a + c64(1ll << 55), c64(1ll << 56)));
 		setSR(SR() | (eqz(ok) << 6));
@@ -328,7 +369,11 @@ namespace vt
 			// DSP::set_m, the three values it sets come back from the DSP object
 			const int i = static_cast<int>(d & 7);
 			use(RM + i);
+			flushCounters();
 			call(FSetM, {V32(i), _v});
+			// the new value can be one of the kinds of addressing that translated code leaves to the interpreter
+			set(LLv, g(LLv) | abs32(L.leave));
+			m_lvUsed = true;
 			set(LM + i, abs32(L.m + i * 4));
 			set(LMM + i, abs32(L.mMask + i * 4));
 			set(LMD + i, abs32(L.mModulo + i * 4));
@@ -1143,6 +1188,174 @@ namespace vt
 				const auto res = bitOp(memReadAt(area, a, false, _inst), bit, what);
 				if(what != 3)
 					memWriteAt(area, a, keep(res), false);
+			}
+			return true;
+		case Btst_pp: case Bclr_pp: case Bset_pp: case Bchg_pp:
+		case Btst_qq: case Bclr_qq: case Bset_qq: case Bchg_qq:
+			{
+				const auto area = static_cast<EMemArea>(field(_inst, Field_S, _op) + MemArea_X);
+				const auto bit = field(_inst, Field_bbbbb, _op);
+				const auto what = bitWhat();
+				TWord a;
+				switch(_inst)
+				{
+				case Btst_pp: case Bclr_pp: case Bset_pp: case Bchg_pp:	a = 0xffffc0 + field(_inst, Field_pppppp, _op);	break;
+				default:												a = 0xffff80 + field(_inst, Field_qqqqqq, _op);	break;
+				}
+				if(bit > 23)
+					return false;
+				const auto res = bitOp(memRead(area, V32(a), true, _inst), bit, what);
+				if(what != 3)
+					memWrite(area, V32(a), keep(res), true);
+			}
+			return true;
+		case Movep_Spp:
+		case Movep_SXqq:
+		case Movep_SYqq:
+			{
+				const auto d = field(_inst, Field_dddddd, _op);
+				const bool write = field(_inst, Field_W, _op);
+				EMemArea area;
+				TWord a;
+				if(_inst == Movep_Spp)
+				{
+					area = field(_inst, Field_s, _op) ? MemArea_Y : MemArea_X;
+					a = 0xffffc0 + field(_inst, Field_pppppp, _op);
+				}
+				else
+				{
+					area = _inst == Movep_SYqq ? MemArea_Y : MemArea_X;
+					a = 0xffff80 + field(Movep_SXqq, Field_q, Field_qqqqq, _op);
+				}
+				if(!canD6(d, !write))
+					return false;
+				if(write)
+				{
+					V32 v;
+					readD6(d, v);
+					memWrite(area, V32(a), keep(v), true);
+					return true;
+				}
+				return writeD6(d, memRead(area, V32(a), true, _inst));
+			}
+		case Movep_ppea:
+		case Movep_Xqqea:
+		case Movep_Yqqea:
+			{
+				const auto mmm = field(_inst, Field_MMM, _op), rrr = field(_inst, Field_RRR, _op);
+				const bool write = field(_inst, Field_W, _op);
+				const auto other = static_cast<EMemArea>(field(_inst, Field_S, _op) + MemArea_X);
+				EMemArea area;
+				TWord a;
+				if(_inst == Movep_ppea)
+				{
+					area = field(_inst, Field_s, _op) ? MemArea_Y : MemArea_X;
+					a = 0xffffc0 + field(_inst, Field_pppppp, _op);
+				}
+				else
+				{
+					area = _inst == Movep_Yqqea ? MemArea_Y : MemArea_X;
+					a = 0xffff80 + field(_inst, Field_qqqqqq, _op);
+				}
+				const bool immediate = mmm == 6 && rrr == 4;
+				const bool absolute = mmm == 6 && rrr != 4;
+				if(write)
+				{
+					// to the peripheral
+					V32 v;
+					if(immediate)		v = V32(m_ext);
+					else if(absolute)	v = keep(memReadAt(other, m_ext, true, _inst));
+					else				v = keep(memRead(other, ea(mmm, rrr), true, _inst));
+					memWrite(area, V32(a), v, true);
+					return true;
+				}
+				if(immediate)
+					return false;
+				{
+					// DSP::writeMem works the address out before the peripheral is read only in Movep_ppea
+					if(_inst == Movep_ppea)
+					{
+						const auto to = absolute ? V32(m_ext) : keep(ea(mmm, rrr));
+						const auto v = keep(memRead(area, V32(a), true, _inst));
+						memWrite(other, to, v, true);
+					}
+					else
+					{
+						const auto v = keep(memRead(area, V32(a), true, _inst));
+						if(absolute)	memWriteAt(other, m_ext, v, true);
+						else			memWrite(other, ea(mmm, rrr), v, true);
+					}
+				}
+			}
+			return true;
+		case Movex_Rnxxxx:
+		case Movey_Rnxxxx:
+		case Movex_Rnxxx:
+		case Movey_Rnxxx:
+			{
+				const bool isLong = _inst == Movex_Rnxxxx || _inst == Movey_Rnxxxx;
+				const auto area = (_inst == Movex_Rnxxxx || _inst == Movex_Rnxxx) ? MemArea_X : MemArea_Y;
+				const int i = static_cast<int>(field(_inst, Field_RRR, _op));
+				const bool write = field(_inst, Field_W, _op);
+				const int displacement = isLong ? signextend<int, 24>(static_cast<int>(m_ext)) : signextend<int, 7>(static_cast<int>(field(_inst, Field_aaaaaa, Field_a, _op)));
+				const auto d = isLong ? field(_inst, Field_DDDDDD, _op) : field(_inst, Field_DDDD, _op);
+				if(isLong && !canD6(d, write))
+					return false;
+				if(!isLong && d < 4)
+					return false;
+				// DSP::decode_RRR_read
+				const auto a = displacement > 0 ? agu(R(i), V32(displacement), i, true) : agu(R(i), V32(-displacement), i, false);
+				if(write)
+				{
+					const auto v = keep(memRead(area, a, false, _inst));
+					return isLong ? writeD6(d, v) : writeD5(d, v);
+				}
+				V32 v;
+				if(isLong)	readD6(d, v);
+				else		readD5(d, v);
+				memWrite(area, a, keep(v), false);
+			}
+			return true;
+		case Movec_ea:
+		case Movec_aa:
+			{
+				// the control registers have the numbers of decode_dddddd with 0x20 added, but for the ones below
+				const auto control = field(_inst, Field_DDDDD, _op);
+				const auto d6 = 0x20 + control;
+				const bool write = field(_inst, Field_W, _op);
+				const auto area = static_cast<EMemArea>(field(_inst, Field_S, _op) + MemArea_X);
+				if(control == 0x0a || control == 0x10 || control == 0x18 || control == 0x1c || control == 0x1d)
+					return false;
+				if(!canD6(d6, write))
+					return false;
+				if(_inst == Movec_aa)
+				{
+					const auto a = field(_inst, Field_aaaaaa, _op);
+					if(write)
+						return writeD6(d6, keep(memReadAt(area, a, false, _inst)));
+					V32 v;
+					readD6(d6, v);
+					memWriteAt(area, a, keep(v), false);
+					return true;
+				}
+				const auto mmm = field(_inst, Field_MMM, _op), rrr = field(_inst, Field_RRR, _op);
+				const bool immediate = mmm == 6 && rrr == 4;
+				const bool absolute = mmm == 6 && rrr != 4;
+				if(write)
+				{
+					if(immediate)	return writeD6(d6, V32(m_ext));
+					if(absolute)	return writeD6(d6, keep(memReadAt(area, m_ext, true, _inst)));
+					return writeD6(d6, keep(memRead(area, ea(mmm, rrr), true, _inst)));
+				}
+				if(immediate)
+					return false;
+				{
+					// the address first, then the register
+					const auto a = absolute ? V32(m_ext) : keep(ea(mmm, rrr));
+					V32 v;
+					readD6(d6, v);
+					memWrite(area, a, keep(v), false);
+				}
 			}
 			return true;
 		case Movec_xx:

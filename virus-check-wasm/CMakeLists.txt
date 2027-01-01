@@ -41,7 +41,10 @@ target_compile_options(VirusCheck PRIVATE -O3 -w -flto -fwasm-exceptions -fconst
 # dspSingle.cpp would pull in upstream's debugger window with the hooks on
 set_source_files_properties(${UP}/virusLib/dspSingle.cpp PROPERTIES COMPILE_OPTIONS "-UDSP56300_DEBUGGER;-DDSP56300_DEBUGGER=0")
 set_source_files_properties(${DSP}/dsp56kBase/threadtools.cpp PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/shim/shim.h")
-set_target_properties(VirusCheck PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/virus-check" SUFFIX ".js")
+# For profiling: -DVC_OUT=<folder outside the repository> -DVC_LINK_EXTRA=--profiling-funcs keeps the function names
+set(VC_OUT "${CMAKE_SOURCE_DIR}/../public/virus-check" CACHE PATH "where VirusCheck.js and .wasm go")
+set(VC_LINK_EXTRA "" CACHE STRING "one more link option")
+set_target_properties(VirusCheck PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${VC_OUT}" SUFFIX ".js")
 target_link_options(VirusCheck PRIVATE
   -O3 -flto -fwasm-exceptions
   "SHELL:-s MODULARIZE=1"
@@ -54,4 +57,5 @@ target_link_options(VirusCheck PRIVATE
   "SHELL:-s STACK_SIZE=4194304"
   "SHELL:-s ENVIRONMENT=web,worker"
   "SHELL:-s FILESYSTEM=0"
+  ${VC_LINK_EXTRA}
   --no-entry)

@@ -22,6 +22,7 @@ namespace vt
 		Jump,		// to a fixed address
 		CondJump,
 		Call,		// JSR and BSR to a fixed address
+		CondCall,	// JScc, JSCLR, JSSET, BSCLR, BSSET to a fixed address
 		Rts,
 		DynJump,	// JMP (Rn)
 		Do,
@@ -65,7 +66,7 @@ namespace vt
 
 	enum Import : int
 	{
-		FRd, FRdp, FWr, FWrp, FInterp, FIdlePre, FIdle, FPushFrame, FPopFrame, FFetched, FAgu, FSetM, ImportCount
+		FRd, FRdp, FWr, FWrp, FInterp, FIdlePre, FIdle, FPushFrame, FPopFrame, FFetched, FAgu, FSetM, FPort, ImportCount
 	};
 
 	constexpr uint32_t g_dirtyBits = CCR_S | CCR_E | CCR_U | CCR_N;
@@ -85,6 +86,10 @@ namespace vt
 		Bytes function(int _fn);
 		// true if the instruction has a translation. Nothing is kept of what it writes
 		bool canInline(const Ins& _in);
+		// a jump or call on one bit of a register or memory word: what it tests and whether that has a translation
+		struct BitJump { int form = -1; bool set = false, call = false, relative = false; };	// form: 0 ea, 1 aa, 2 pp, 3 qq, 4 register
+		static BitJump bitJump(Instruction _inst);
+		bool bitJumpOk(const Ins& _in) const;
 
 	private:
 		DSP& m_dsp;
@@ -209,6 +214,7 @@ namespace vt
 		void idleStatic(TWord _pcCurrent, TWord _target);
 		void idleCall(const V32& _target);
 		void count(const Ins& _in) { ++m_pendIns; m_pendCyc += _in.cyc; }
+		void portCheck(const Ins& _in);
 		void leaveCheck(const Ins& _in);
 		void loopEndCheck(const Ins& _in, TWord _pcCurrent, TWord _len);
 
@@ -225,7 +231,7 @@ namespace vt
 		bool emitSingle(Instruction _inst, TWord _op);
 		bool emitAlu(Instruction _inst, TWord _op);
 		bool emitMove(Instruction _inst, TWord _op);
-		bool emitCondJump(const Ins& _in, V32& _cond);
+		V32 jumpCond(const Ins& _in);					// the condition of a CondJump or CondCall, 0 or not 0
 
 		V32 limited(bool _b);							// DSP::getA<TReg24> / getB
 		void setAcc24(bool _b, const V32& _v);			// DSP::setA(TReg24)

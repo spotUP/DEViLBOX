@@ -247,7 +247,7 @@ namespace
 			options.inlineOps = m_inline;
 			vt::TranslateInfo info;
 			dsp.setPC(_pc);
-			const bool modes = (dsp.reg.sr.var & (SR_S0 | SR_S1 | SR_SC | SR_SA | SR_SM)) != 0;
+			const bool modes = (dsp.reg.sr.var & (SR_S0 | SR_S1 | SR_SC | SR_SA | SR_SM)) != 0 || m_engine.oddAddressing();
 			const bool translated = !modes && m_engine.translate({_pc}, options, &info);
 			if(modes && g_trace)
 				fprintf(stderr, "  mode sr %06x\n", dsp.reg.sr.var);
@@ -466,6 +466,9 @@ namespace
 		}
 	};
 
+	// cases of the random run that the dispatcher leaves to the interpreter for the kind of addressing
+	uint64_t g_oddAddressing = 0;
+
 	void randomState(Machine& _m, Random& _r, const bool _small)
 	{
 		auto& d = _m.dsp;
@@ -482,19 +485,16 @@ namespace
 		{
 			reg.r[i].var = _small ? _r.below(48) + 0x40 : _r.address();
 			reg.n[i].var = _small ? _r.below(8) : (_r.one(2) ? _r.below(16) : _r.word());
+			// mostly linear and modulo addressing: with one register in one of the two other kinds the dispatcher
+			// leaves the instruction to the interpreter, and then there is nothing to compare
 			TWord m = 0xffffff;
-			if(_r.one(4))
-			{
-				switch(_r.below(4))
-				{
-				case 0:		m = 0;									break;		// bit reverse
-				case 1:		m = _r.below(64);						break;		// modulo
-				case 2:		m = 0x8000 | ((1u << _r.below(12)) - 1);	break;	// multiple wrap
-				default:	m = _r.word();							break;
-				}
-			}
+			const auto kind = _r.below(128);
+			if(kind == 0)			m = 0;											// bit reverse
+			else if(kind == 1)		m = 0x8000 | ((1u << _r.below(12)) - 1);		// multiple wrap-around
+			else if(kind < 24)		m = 1 + _r.below(63);							// modulo
+			else if(kind < 40)		m = 1 + (_r.word() & 0xff7ffe);					// modulo, any size
 			// a loop count can come from any register, and the loops of the test are to be short
-			d.set_m(i, _small ? _r.below(48) : m);
+			d.set_m(i, _small ? 1 + _r.below(47) : m);
 		}
 
 		TWord sr = static_cast<TWord>(_r()) & 0xff;
@@ -716,7 +716,10 @@ namespace
 				options.inlineOps = _inline;
 				vt::TranslateInfo info;
 				++row.c.cases;
-				if(!m.engine.translate({pc}, options, &info))
+				// bit reverse and multiple wrap-around addressing: the dispatcher leaves these to the interpreter
+				if(m.engine.oddAddressing())
+					++g_oddAddressing;
+				if(m.engine.oddAddressing() || !m.engine.translate({pc}, options, &info))
 				{
 					++row.c.notCompared;
 					continue;
@@ -795,6 +798,7 @@ namespace
 		printf("random (%s, seed %llu): %llu cases, inline %llu, through the interpreter function %llu, no code %llu, DIFFERENT %llu\n",
 			_inline ? "inline" : "fallback only", (unsigned long long)_seed,
 			(unsigned long long)total.cases, (unsigned long long)total.inlined, (unsigned long long)total.fallback, (unsigned long long)total.notCompared, (unsigned long long)total.different);
+		printf("random: %llu of the cases without code have an address register in bit reverse or multiple wrap-around addressing\n", (unsigned long long)g_oddAddressing);
 		printf("random: instruction forms in upstream's table %d: always inline %u, inline for some encodings %u, never inline %u, left out of the run %u, not reachable %u; forms with a difference %u\n",
 			static_cast<int>(g_opcodeCount), always, sometimes, never, leftOut, notMade, withDifference);
 		return total.different ? 1 : 0;

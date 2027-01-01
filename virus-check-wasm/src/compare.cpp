@@ -432,7 +432,7 @@ namespace
 		uint32_t generations = 0, regens = 0, refused = 0;
 		double genMs[2] = {0, 0}, regenMs = 0;
 		vt::TranslateInfo info;
-		uint64_t invalidationsSeen = 0, noCodeSeen = 0, lastGenFrame = 0;
+		uint64_t invalidationsSeen = 0, noCodeSeen = 0, insideSeen = 0, lastGenFrame = 0;
 		bool timing = false, blockDirty = false;
 		double blockStart = 0, timedStart = 0, timedMs = 0, pausedMs = 0;
 		std::vector<float> blocks;
@@ -575,7 +575,9 @@ namespace
 			// a few times
 			const bool thrownOut = engine->stats.invalidations > invalidationsSeen;
 			const bool newCode = engine->stats.interpreted[vt::ReasonNoCode] > noCodeSeen + 512;
-			if((thrownOut || newCode) && f - lastGenFrame >= 2048 && regens < 8)
+			// or the dispatcher had to interpret inside blocks that have no second translation yet
+			const bool newInside = engine->stats.interpreted[vt::ReasonInside] > insideSeen + 4096;
+			if((thrownOut || newCode || newInside) && f - lastGenFrame >= 2048 && regens < 8)
 				want = 3;
 		}
 
@@ -598,7 +600,20 @@ namespace
 
 			vt::TranslateOptions options;
 			options.maxNops = 16;
+			if(vt::g_tune[0])
+				options.functionSize = static_cast<uint32_t>(vt::g_tune[0]);
 			options.only = &ran;
+			// where the last translation came back to the dispatcher inside a block again and again, a block starts
+			options.leaders = engine->insideAddresses(32);
+			// and where it came back to anywhere inside a block, that block gets a second translation to enter
+			if(!(vt::g_tune[2] & 4))
+				options.stepFor = &engine->stepWanted(4);
+			if(vt::g_tune[2] & 8)
+				options.stepAll = true;
+			if(vt::g_tune[2] & 1)
+				options.entryEverywhere = true;
+			if(vt::g_tune[3])
+				options.blockSize = static_cast<uint32_t>(vt::g_tune[3]);
 			if(!engine->translate(seeds, options, &info))
 				++refused;
 
@@ -606,6 +621,7 @@ namespace
 			lastGenFrame = host->mFrames;
 			invalidationsSeen = engine->stats.invalidations;
 			noCodeSeen = engine->stats.interpreted[vt::ReasonNoCode];
+			insideSeen = engine->stats.interpreted[vt::ReasonInside];
 
 			if(which == 1)
 			{
@@ -620,6 +636,7 @@ namespace
 				engine->resetCounts();
 				invalidationsSeen = 0;
 				noCodeSeen = 0;
+				insideSeen = 0;
 				insAtWarm = host->dsp.getDSP().getInstructionCounter();
 				timing = true;
 				timedStart = blockStart = emscripten_get_now();
@@ -831,6 +848,8 @@ namespace
 				lateAfterFirstSecond,															// 51 late blocks after the first second of the timed stretch
 				quarter[0], quarter[1], quarter[2], quarter[3],									// 52 to 55 median block time in each quarter of the timed stretch: a browser that compiles late gets faster
 				static_cast<double>(refused),													// 56 translations the browser did not take (or that had nothing to translate)
+				static_cast<double>(stats.interpreted[vt::ReasonInside]),						// 57 interpreted up to the next start of a block
+				static_cast<double>(stats.ports),												// 58 calls of the peripherals from translated code
 			};
 
 			report.clear();
@@ -921,6 +940,19 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE int vc2_run()
 	{
 		return g_duel ? g_duel->run() : Failed;
+	}
+
+	// for measuring scripts, before vc2_create
+	EMSCRIPTEN_KEEPALIVE void vc2_tune(const int _which, const int _value)
+	{
+		if(_which >= 0 && _which < 8)
+			vt::g_tune[_which] = _value;
+	}
+
+	// 1 from the moment the translated run is timed
+	EMSCRIPTEN_KEEPALIVE int vc2_timing()
+	{
+		return g_duel && g_duel->timing ? 1 : 0;
 	}
 
 	EMSCRIPTEN_KEEPALIVE int vc2_stats()

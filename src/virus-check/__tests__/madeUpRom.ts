@@ -113,6 +113,16 @@ export interface LongFirmware {
   interrupts?: boolean;
   /** the sound is a ramp in a, which the rest of the program also uses */
   plainSound?: boolean;
+  /** what goes into the clock register: 256 instructions per sample for each count above 0. 1 is 512; a Virus B runs with 2,304, which is 8 */
+  clock?: number;
+  /** for measuring what one kind of instruction costs: only arithmetic without a move, with a move between registers, or with a move through memory */
+  only?: 'arithmetic' | 'registers' | 'memory';
+  /** r3 runs through its 256 words by linear addressing with a wrap of its own, not by modulo addressing */
+  linear?: boolean;
+  /** no loops, subroutines or branches */
+  straight?: boolean;
+  /** the 256 words of r3 lie at $020100, in the external memory that X, Y and P share in a Virus */
+  external?: boolean;
 }
 
 /**
@@ -123,7 +133,7 @@ export interface LongFirmware {
  *
  * The words are put together from the bit patterns in dsp56kEmu/opcodeinfo.h.
  */
-export function longFirmware({ seed = 1, pieces = 600, interrupts = false, plainSound = false }: LongFirmware = {}): number[] {
+export function longFirmware({ seed = 1, pieces = 600, interrupts = false, plainSound = false, clock = 1, only, linear = false, straight = false, external = false }: LongFirmware = {}): number[] {
   let state = seed >>> 0 || 1;
   const random = (below: number): number => {
     // xorshift32
@@ -145,7 +155,8 @@ export function longFirmware({ seed = 1, pieces = 600, interrupts = false, plain
 
   const one = (): number => {
     const arithmetic = pick(ARITHMETIC);
-    switch (random(4)) {
+    const kind = only === 'arithmetic' ? 0 : only === 'registers' ? 1 : only === 'memory' ? 2 + random(2) : random(4);
+    switch (kind) {
       case 0: return 0x200000 | arithmetic;
       case 1: return 0x200000 | (pick(REGISTERS) << 13) | (pick(REGISTERS) << 8) | arithmetic;
       case 2: return (pick(MEMORY_REGISTERS) << 16) | ((0xc0 | pick(MODES)) << 8) | arithmetic; // from X memory
@@ -169,10 +180,10 @@ export function longFirmware({ seed = 1, pieces = 600, interrupts = false, plain
   const fixups: Array<{ at: number; sub: number }> = [];
 
   // as the short firmware: clock, all slots, two slots in a frame
-  words.push(0x44f400, 0x000001, 0x08c43d, 0x44f400, 0x00ffff, 0x04c4d9, 0x04c4da, 0x44f400, 0x000200, 0x04c4d6);
-  words.push(0x63f400, 0x001000); //  move #>$1000,r3
+  words.push(0x44f400, clock, 0x08c43d, 0x44f400, 0x00ffff, 0x04c4d9, 0x04c4da, 0x44f400, 0x000200, 0x04c4d6);
+  words.push(0x63f400, external ? 0x020100 : 0x001000); //  move #>$1000,r3
   words.push(0x73f400, 0x000003); //  move #>3,n3
-  words.push(0x05f423, 0x0000ff); //  move #>$ff,m3       r3 stays in $1000 to $10ff
+  if (!linear) words.push(0x05f423, 0x0000ff); // move #>$ff,m3   r3 stays in $1000 to $10ff
   words.push(0x45f400, 0x001000); //  move #>$1000,x1
   words.push(0x46f400, 0x20000b, 0x467000, 0x002000); // move #>$20000b,y0; move y0,x:$2000   "tst b"
   words.push(0x46f400, 0x000000, 0x467000, 0x002001); // move #>$000000,y0; move y0,x:$2001   "nop"
@@ -194,8 +205,10 @@ export function longFirmware({ seed = 1, pieces = 600, interrupts = false, plain
   const SUBS = 8;
   const top = here();
   for (let piece = 0; piece < pieces; piece++) {
-    const kind = random(10);
+    const kind = straight ? 9 : random(10);
     const body = Array.from({ length: 2 + random(6) }, one);
+    // without modulo addressing r3 is put back to its start now and then
+    if (linear && piece % 8 === 0) words.push(0x63f400, external ? 0x020180 : 0x001080);
     if (kind < 2) {
       // do #n,(behind the body)
       words.push(0x060080 | ((1 + random(12)) << 8), here() + 1 + body.length, ...body);

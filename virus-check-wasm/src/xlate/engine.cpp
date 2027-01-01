@@ -29,13 +29,16 @@ namespace vt
 	EM_JS(int, vt_install, (const uint8_t* _bytes, int _size, int _functions, int _reuseBase), {
 		try
 		{
-			const module = new WebAssembly.Module(HEAPU8.slice(_bytes, _bytes + _size));
+			const bytes = HEAPU8.slice(_bytes, _bytes + _size);
+			if(Module["vtModule"])
+				Module["vtModule"](bytes);
+			const module = new WebAssembly.Module(bytes);
 			const instance = new WebAssembly.Instance(module, { env: {
 				memory: wasmMemory,
 				rd: Module["_vt_rd"], rdp: Module["_vt_rdp"], wr: Module["_vt_wr"], wrp: Module["_vt_wrp"],
 				interp: Module["_vt_interp"], idlepre: Module["_vt_idle_pre"], idle: Module["_vt_idle"],
 				pushf: Module["_vt_push_frame"], popf: Module["_vt_pop_frame"], fetched: Module["_vt_fetched"],
-				agu: Module["_vt_agu"], setm: Module["_vt_set_m"] } });
+				agu: Module["_vt_agu"], setm: Module["_vt_set_m"], port: Module["_vt_port"] } });
 			let base = _reuseBase;
 			if(!base)
 			{
@@ -53,6 +56,8 @@ namespace vt
 		}
 	});
 
+	int g_tune[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+
 	Engine::Engine(DSP& _dsp) : DebuggerInterface(_dsp), m_d(_dsp), m_sizeP(_dsp.memory().sizeP())
 	{
 		m_shared = {};
@@ -62,6 +67,10 @@ namespace vt
 		m_owner.assign(m_sizeP, 0);
 		m_volatile.assign(m_sizeP, 0);
 		m_miss.assign(m_sizeP, 0);
+		m_inside.assign(m_sizeP, 0);
+		m_insideAll.assign(m_sizeP, 0);
+		m_stepWanted.assign(m_sizeP, 0);
+		m_ownerAgain.assign(m_sizeP, 0);
 		m_fallbackAt.assign(m_sizeP, 0);
 		m_interpretedAt.assign(m_sizeP, 0);
 		m_executed.assign(m_sizeP, 0);
@@ -210,8 +219,15 @@ namespace vt
 
 		if(m_recordExecuted && pc < m_sizeP)
 			m_executed[pc] = 1;
+		// a word that ran as an instruction, and the word after it, which can be its second
+		if(pc + 1 < m_sizeP)
+		{
+			m_covered[pc] |= 2;
+			m_covered[pc + 1] |= 2;
+		}
 
 		const auto op = d.fetchPC();
+		m_afterRti = op == 0x000004;
 
 		if(isDo(pc, op))
 		{
@@ -272,6 +288,17 @@ namespace vt
 		std::fill(m_miss.begin(), m_miss.end(), 0);
 	}
 
+	// Bit reverse addressing (DSP::set_m gives it the mask 0) or multiple wrap-around (modulo -1) in one of the
+	// address registers: Gen::agu has no code for these
+	bool Engine::oddAddressing() const
+	{
+		const auto& r = m_d.reg;
+		uint32_t odd = 0;
+		for(size_t i = 0; i < 8; ++i)
+			odd |= static_cast<uint32_t>(r.mMask[i] == 0) | static_cast<uint32_t>(r.mModulo[i] == 0xffffffffu);
+		return odd != 0;
+	}
+
 	bool Engine::mustLeave()
 	{
 		auto& d = m_d;
@@ -280,6 +307,7 @@ namespace vt
 			|| d.m_interruptFunc != m_entryFunc
 			|| d.perif[0]->getTargetClock() != m_entryTarget
 			|| (d.reg.sr.var & g_modeMask)
+			|| oddAddressing()
 			|| (s.nFrames && (s.frames[s.nFrames - 1].fetchedLA || (static_cast<TWord>(d.reg.la.var) < m_sizeP && m_endsNoCheck[d.reg.la.var]))))
 		{
 			m_shared.leave = 1;
@@ -294,89 +322,182 @@ namespace vt
 			round(1u << 28);
 	}
 
+	// The instruction at the PC in the interpreter, after the interrupt function has had its call for it
+	void Engine::interpretBody(const Reason _reason)
+	{
+		auto& d = m_d;
+		m_fromCode = false;
+		const auto ins = d.m_instructions;
+		const auto skipped = stats.idleSkipped;
+		if(d.m_instructions >= hostAt)
+			hostHook(hostArg);
+		stepBody();
+		if(d.pcCurrentInstruction < m_sizeP)
+			++m_interpretedAt[d.pcCurrentInstruction];
+		stats.interpreted[_reason] += (d.m_instructions - ins) - (stats.idleSkipped - skipped);
+	}
+
+	// What translated code asks when the instruction count it was given is reached (Gen::portCheck): the call of the
+	// interrupt function that DSP::execInterpreter makes before the next instruction. Returns how many instructions
+	// may run before the next call, or 0: back to the dispatcher. The registers of the DSP are in the locals of the
+	// translated code meanwhile, so nothing here may look at them: the peripherals do not
+	uint32_t Engine::port()
+	{
+		auto& d = m_d;
+		auto& s = m_shared;
+
+		auto f = d.m_interruptFunc;
+		if(f == d.m_execPeripheralsFunc)
+		{
+			if(d.perif[0]->getTargetClock() <= d.m_instructions)
+			{
+				f(&d);
+				f = d.m_interruptFunc;
+				if(f != d.m_execPeripheralsFunc || d.perif[0]->getTargetClock() <= d.m_instructions)
+				{
+					// an interrupt is pending or the peripherals want to run again: the dispatcher has one
+					// instruction interpreted first, as round() does it
+					m_portDone = true;
+					return 0;
+				}
+				m_entryTarget = d.perif[0]->getTargetClock();
+			}
+		}
+		else if(f != &dspExecNop)
+		{
+			return 0;
+		}
+
+		if(m_invalidated || d.m_instructions >= hostAt || d.m_instructions >= m_capEnd)
+			return 0;
+
+		uint64_t budget = f == &dspExecNop ? (1 << 20) : d.perif[0]->getTargetClock() - d.m_instructions;
+		budget = std::min(budget, hostAt - d.m_instructions);
+		budget = std::min(budget, m_capEnd - d.m_instructions);
+		s.insEnd = d.m_instructions + budget;
+		return static_cast<uint32_t>(budget);
+	}
+
+	uint32_t Engine::portFromCode(const int32_t _remaining, const int32_t _cycles)
+	{
+		auto& d = m_d;
+		d.m_instructions = m_shared.insEnd - static_cast<int64_t>(_remaining);
+		d.m_cycles += static_cast<int64_t>(_cycles);
+		++stats.ports;
+		return port();
+	}
+
 	void Engine::round(const uint64_t _cap)
 	{
 		auto& d = m_d;
 		auto& s = m_shared;
 
+		if(m_portDone)
 		{
-			const auto f = d.m_interruptFunc;
-			uint64_t budget;
-			uint64_t target = d.perif[0]->getTargetClock();
+			// port() has called the interrupt function for the instruction at the PC
+			m_portDone = false;
+			interpretBody(ReasonPeripheral);
+			return;
+		}
 
-			if(f == d.m_execPeripheralsFunc)
+		// DSP::execInterpreter calls the interrupt function before every instruction. In translated code nobody
+		// calls it, which is right as long as it would do nothing: the function of the peripherals before their
+		// clock is due, and the empty one of a long interrupt. Here it is called when it has something to do, and
+		// then one instruction has to run before it may be called again
+		auto f = d.m_interruptFunc;
+
+		if(f == d.m_execPeripheralsFunc)
+		{
+			if(d.perif[0]->getTargetClock() <= d.m_instructions)
 			{
-				if(target <= d.m_instructions)
+				f(&d);
+				f = d.m_interruptFunc;
+				if(f != d.m_execPeripheralsFunc || d.perif[0]->getTargetClock() <= d.m_instructions)
 				{
-					interpret(ReasonPeripheral);
+					interpretBody(ReasonPeripheral);
 					return;
 				}
-				budget = target - d.m_instructions;
 			}
-			else if(f == &dspExecNop)
+		}
+		else if(f == &dspExecDefaultPreventInterrupt)
+		{
+			f(&d);
+			f = d.m_interruptFunc;
+			if(f != d.m_execPeripheralsFunc || d.perif[0]->getTargetClock() <= d.m_instructions)
 			{
-				budget = 1 << 20;
+				interpretBody(ReasonInterrupt);
+				return;
+			}
+		}
+		else if(f != &dspExecNop)
+		{
+			interpret(ReasonInterrupt);
+			return;
+		}
+
+		// from here on the interrupt function has nothing to do before the next instruction
+		uint64_t budget = f == &dspExecNop ? (1 << 20) : d.perif[0]->getTargetClock() - d.m_instructions;
+
+		const TWord pc = d.reg.pc.toWord();
+		uint32_t entry = 0;
+
+		if(!m_active || pc >= m_sizeP || !(entry = m_pcmap[pc]))
+		{
+			if(pc >= m_sizeP)
+			{
+				interpretBody(ReasonNoCode);
+			}
+			else if(m_volatile[pc])
+			{
+				++m_miss[pc];
+				interpretBody(ReasonVolatile);
+			}
+			else if(m_active && (m_covered[pc] & 1) && !m_entriesOfFunction[m_owner[pc] - 1].empty())
+			{
+				// translated, but no block starts here. Where an interrupt came back to is chance
+				if(m_fromCode && !m_afterRti)
+					++m_inside[pc];
+				++m_insideAll[pc];
+				interpretBody(ReasonInside);
 			}
 			else
 			{
-				interpret(ReasonInterrupt);
-				return;
+				++m_miss[pc];
+				interpretBody(ReasonNoCode);
 			}
-
-			const TWord pc = d.reg.pc.toWord();
-			uint32_t entry = 0;
-
-			if(!m_active || pc >= m_sizeP || !(entry = m_pcmap[pc]))
-			{
-				if(pc < m_sizeP)
-				{
-					++m_miss[pc];
-					interpret(m_volatile[pc] ? ReasonVolatile : ReasonNoCode);
-				}
-				else
-				{
-					interpret(ReasonNoCode);
-				}
-				return;
-			}
-
-			if(d.reg.sr.var & g_modeMask)
-			{
-				interpret(ReasonMode);
-				return;
-			}
-
-			if(s.nFrames && (s.frames[s.nFrames - 1].fetchedLA || (static_cast<TWord>(d.reg.la.var) < m_sizeP && m_endsNoCheck[d.reg.la.var])))
-			{
-				interpret(ReasonLoop);
-				return;
-			}
-
-			if(budget > _cap)
-				budget = _cap;
-
-			if(d.m_instructions >= hostAt)
-			{
-				// upstream's interpreter has called the interrupt function, which had nothing to do, then the hook, and
-				// runs the instruction whatever the hook did
-				const auto ins = d.m_instructions;
-				const auto skipped = stats.idleSkipped;
-				hostHook(hostArg);
-				stepBody();
-				if(d.pcCurrentInstruction < m_sizeP)
-					++m_interpretedAt[d.pcCurrentInstruction];
-				stats.interpreted[ReasonHost] += (d.m_instructions - ins) - (stats.idleSkipped - skipped);
-				return;
-			}
-			if(budget > hostAt - d.m_instructions)
-				budget = hostAt - d.m_instructions;
-
-			if(!enter(entry, budget))
-				interpret(ReasonBudget);
+			return;
 		}
+
+		if((d.reg.sr.var & g_modeMask) || oddAddressing())
+		{
+			interpretBody(ReasonMode);
+			return;
+		}
+
+		if(s.nFrames && (s.frames[s.nFrames - 1].fetchedLA || (static_cast<TWord>(d.reg.la.var) < m_sizeP && m_endsNoCheck[d.reg.la.var])))
+		{
+			interpretBody(ReasonLoop);
+			return;
+		}
+
+		if(budget > _cap)
+			budget = _cap;
+
+		if(d.m_instructions >= hostAt)
+		{
+			// upstream's interpreter calls the hook after the interrupt function and runs the instruction whatever the
+			// hook did
+			interpretBody(ReasonHost);
+			return;
+		}
+		if(budget > hostAt - d.m_instructions)
+			budget = hostAt - d.m_instructions;
+
+		if(!enter(entry, budget, _cap) && !m_portDone)
+			interpretBody(ReasonBudget);
 	}
 
-	bool Engine::enter(const uint32_t _entry, const uint64_t _budget)
+	bool Engine::enter(const uint32_t _entry, const uint64_t _budget, const uint64_t _cap)
 	{
 		auto& d = m_d;
 		auto& s = m_shared;
@@ -384,6 +505,7 @@ namespace vt
 		const TWord pc = d.reg.pc.toWord();
 		const auto before = d.m_instructions;
 
+		m_capEnd = before + _cap;
 		s.insEnd = before + _budget;
 		s.leave = 0;
 		m_invalidated = false;
@@ -392,6 +514,8 @@ namespace vt
 		++stats.entries;
 
 		reinterpret_cast<RegionFunc>(m_tableBase + (_entry >> 16) - 1)(static_cast<int>(_entry & 0xffff), static_cast<int>(_budget));
+
+		m_fromCode = true;
 
 		if(s.needPost)
 		{
@@ -408,7 +532,7 @@ namespace vt
 		const TWord pc = m_d.reg.pc.toWord();
 		if(!hasCode(pc))
 			return false;
-		return enter(m_pcmap[pc], 1);
+		return enter(m_pcmap[pc], 1, 1);
 	}
 
 	void Engine::invalidate(const TWord _addr)
@@ -416,9 +540,14 @@ namespace vt
 		const auto owner = m_owner[_addr];
 		if(!owner)
 			return;
-		for(const auto pc : m_entriesOfFunction[owner - 1])
-			m_pcmap[pc] = 0;
-		m_entriesOfFunction[owner - 1].clear();
+		for(const auto o : {owner, m_ownerAgain[_addr]})
+		{
+			if(!o)
+				continue;
+			for(const auto pc : m_entriesOfFunction[o - 1])
+				m_pcmap[pc] = 0;
+			m_entriesOfFunction[o - 1].clear();
+		}
 		m_invalidated = true;
 		m_shared.leave = 1;
 		++stats.invalidations;
@@ -440,7 +569,7 @@ namespace vt
 			m_kindOp[_addr] = 0xffffffff;
 			if(m_trackVolatile)
 				m_volatile[_addr] = 1;
-			if(m_covered[_addr])
+			if(m_covered[_addr] & 1)
 				invalidate(_addr);
 		}
 	}
@@ -466,7 +595,7 @@ namespace vt
 			m_kindOp[_addr] = 0xffffffff;
 			if(m_trackVolatile)
 				m_volatile[_addr] = 1;
-			if(m_covered[_addr])
+			if(m_covered[_addr] & 1)
 				invalidate(_addr);
 		}
 	}
@@ -476,7 +605,10 @@ namespace vt
 		for(const auto a : m_coveredWords)
 		{
 			m_pcmap[a] = 0;
-			m_covered[a] = 0;
+			m_covered[a] &= 2;
+			m_inside[a] = 0;
+			m_insideAll[a] = 0;
+			m_ownerAgain[a] = 0;
 			m_endsNoCheck[a] = 0;
 			m_owner[a] = 0;
 		}
@@ -513,14 +645,37 @@ namespace vt
 		}
 		for(const auto& c : result.covered)
 		{
-			m_covered[c.first] = 1;
+			m_covered[c.first] |= 1;
 			m_coveredWords.push_back(c.first);
 			m_owner[c.first] = static_cast<uint16_t>(c.second + 1);
 		}
+		for(const auto& c : result.coveredAgain)
+			m_ownerAgain[c.first] = static_cast<uint16_t>(c.second + 1);
 		for(const auto a : result.endsNoCheck)
 			m_endsNoCheck[a] = 1;
 		m_active = true;
 		return true;
+	}
+
+	const std::vector<uint8_t>& Engine::stepWanted(const uint32_t _min)
+	{
+		for(TWord i = 0; i < m_sizeP; ++i)
+		{
+			if(m_insideAll[i] >= _min)
+				m_stepWanted[i] = 1;
+		}
+		return m_stepWanted;
+	}
+
+	std::vector<TWord> Engine::insideAddresses(const uint32_t _min) const
+	{
+		std::vector<TWord> res;
+		for(TWord i = 0; i < m_sizeP; ++i)
+		{
+			if(m_inside[i] >= _min)
+				res.push_back(i);
+		}
+		return res;
 	}
 
 	std::vector<TWord> Engine::missedAddresses() const
@@ -700,8 +855,14 @@ extern "C"
 		return r;
 	}
 
+	EMSCRIPTEN_KEEPALIVE uint32_t vt_port(const int32_t _remaining, const int32_t _cycles)
+	{
+		return g_engine->portFromCode(_remaining, _cycles);
+	}
+
 	EMSCRIPTEN_KEEPALIVE void vt_set_m(const uint32_t _index, const uint32_t _value)
 	{
 		g_engine->dsp().set_m(static_cast<int>(_index), _value);
+		g_engine->mustLeave();
 	}
 }

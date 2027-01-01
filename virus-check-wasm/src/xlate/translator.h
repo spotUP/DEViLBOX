@@ -20,6 +20,8 @@ namespace vt
 		uint32_t instructions, cycles, pcCurrent, opLen;
 		uint32_t memX, memY, memP;
 		uint32_t limXY;		// X and Y addresses below this are plain memory of their own
+		uint32_t limBridged;	// 0, or X and Y addresses from limXY to below this are P memory
+		uint32_t codeWords;		// a byte per P word, not 0: the word is or was code, a write to it is for Engine::onMemoryWrite
 		uint32_t sizeP;
 		uint32_t insEnd, leave, needPost, frameTopSc, frameTopDoPc;
 		uint32_t pcmap;
@@ -31,6 +33,7 @@ namespace vt
 		uint32_t functions = 0;
 		std::vector<std::pair<uint32_t, uint32_t>> entries;		// address, pcmap value
 		std::vector<std::pair<uint32_t, uint32_t>> covered;		// address of a translated word, function
+		std::vector<std::pair<uint32_t, uint32_t>> coveredAgain;	// the same for the second translations
 		std::vector<uint32_t> endsNoCheck;						// last words of instructions without a loop end check
 		TranslateInfo info;
 	};

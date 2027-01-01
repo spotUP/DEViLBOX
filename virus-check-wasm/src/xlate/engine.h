@@ -19,6 +19,9 @@ namespace vt
 {
 	using dsp56k::TWord;
 
+	// switches for measuring scripts, all 0 in normal use
+	extern int g_tune[8];
+
 	// An open DO loop. Upstream runs a loop inside DSP::do_start and keeps these in that call's stack frame
 	struct Frame
 	{
@@ -51,6 +54,7 @@ namespace vt
 		ReasonMode,				// scaling, sixteen bit or saturation mode
 		ReasonLoop,				// a loop the translated code has no end check for
 		ReasonHost,				// the host had something to do before this instruction
+		ReasonInside,			// inside a translated block, where the dispatcher cannot enter it
 		ReasonCount
 	};
 
@@ -64,6 +68,7 @@ namespace vt
 		uint64_t slowReads = 0;
 		uint64_t slowWrites = 0;
 		uint64_t invalidations = 0;
+		uint64_t ports = 0;						// calls of the interrupt function from translated code
 		uint64_t oddEvents = 0;					// what the engine does not mirror (a DO in an interrupt vector)
 	};
 
@@ -75,12 +80,20 @@ namespace vt
 		uint32_t functionSize = 300;	// instructions per WebAssembly function
 		bool inlineOps = true;			// false: every instruction is handed to the interpreter
 		bool singleStep = false;		// every instruction is a block of its own (tests)
+		bool entryEverywhere = false;	// every seed starts a block, so the dispatcher can enter at each of them
+		uint32_t blockSize = 12;		// instructions in a block at most
+		std::vector<TWord> leaders;		// addresses that start a block whatever the code looks like
+		// A second translation with one instruction per block, entered where the dispatcher comes back inside a block:
+		// for every instruction that does not start a block, or for those with a nonzero entry in stepFor
+		bool stepAll = false;
+		const std::vector<uint8_t>* stepFor = nullptr;
 	};
 
 	struct TranslateInfo
 	{
 		uint32_t instructions = 0;
 		uint32_t inlined = 0;
+		uint32_t again = 0;				// instructions with a second translation
 		uint32_t functions = 0;
 		uint32_t bytes = 0;
 		std::vector<uint32_t> fallbackByInstruction;	// index: dsp56k::Instruction
@@ -130,7 +143,7 @@ namespace vt
 		const std::vector<uint32_t>& interpretedAt() const { return m_interpretedAt; }
 		void countFallback(TWord _pc) { if(_pc < m_sizeP) ++m_fallbackAt[_pc]; }
 		void resetCounts();
-		bool isCovered(TWord _pc) const { return _pc < m_sizeP && m_covered[_pc] != 0; }
+		bool isCovered(TWord _pc) const { return _pc < m_sizeP && (m_covered[_pc] & 1) != 0; }
 
 		Stats stats;
 		const Shared& shared() const { return m_shared; }
@@ -145,6 +158,12 @@ namespace vt
 		void stepBody();
 		void post();
 		bool mustLeave();
+		uint32_t portFromCode(int32_t _remaining, int32_t _cycles);
+		// where translated code came back to the dispatcher inside a block at least _min times: for TranslateOptions::leaders
+		std::vector<TWord> insideAddresses(uint32_t _min) const;
+		// per P word, not 0: worth a second translation (TranslateOptions::stepFor). Grows with what the dispatcher saw
+		const std::vector<uint8_t>& stepWanted(uint32_t _min);
+		bool oddAddressing() const;
 		void pushFrame(uint32_t _stackCount, uint32_t _doPc);
 		void popFrame();
 		dsp56k::DSP& dsp() { return m_d; }
@@ -152,7 +171,9 @@ namespace vt
 
 	private:
 		void interpret(Reason _reason);
-		bool enter(uint32_t _entry, uint64_t _budget);
+		void interpretBody(Reason _reason);
+		uint32_t port();
+		bool enter(uint32_t _entry, uint64_t _budget, uint64_t _cap);
 		void invalidate(TWord _addr);
 		bool isDo(TWord _pc, TWord _op);
 
@@ -160,9 +181,11 @@ namespace vt
 		uint32_t m_sizeP;
 
 		std::vector<uint32_t> m_pcmap;		// per P word: 0, or function + 1 in the high and block in the low 16 bits
-		std::vector<uint8_t> m_covered;		// per P word: part of a translated instruction
+		std::vector<uint8_t> m_covered;		// per P word: 1 part of a translated instruction, 2 ran in the interpreter or follows a word that did
 		std::vector<uint8_t> m_endsNoCheck;	// per P word: a translated instruction ends here without a loop end check
 		std::vector<uint16_t> m_owner;		// per P word: function + 1
+		std::vector<uint16_t> m_ownerAgain;	// per P word: function + 1 of the second translation, 0 without one
+		std::vector<uint8_t> m_stepWanted;	// per P word: the dispatcher came back to this word inside a block often enough
 		std::vector<std::vector<TWord>> m_entriesOfFunction;
 		std::vector<TWord> m_coveredWords;
 		std::vector<uint8_t> m_volatile;
@@ -173,6 +196,12 @@ namespace vt
 		std::vector<uint8_t> m_kind;
 		bool m_recordExecuted = false;
 		bool m_trackVolatile = false;
+		bool m_portDone = false;		// port() ran the peripherals and left the instruction after them to the dispatcher
+		bool m_fromCode = false;		// the last thing that ran was translated code
+		uint64_t m_capEnd = 0;			// instruction count at which round() has to return
+		std::vector<uint32_t> m_inside;	// per P word: how often translated code came back to the dispatcher at this word inside a block
+		std::vector<uint32_t> m_insideAll;	// per P word: how often the dispatcher interpreted this word inside a block
+		bool m_afterRti = false;		// the last interpreted instruction was an RTI
 
 		int m_tableBase = 0;
 		uint32_t m_functions = 0;

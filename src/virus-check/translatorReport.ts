@@ -20,6 +20,8 @@ export interface TranslatorCounts {
   interpreted: {
     all: number; noCode: number; changedWords: number; peripheralDue: number; blockTooLong: number;
     interrupts: number; modes: number; loops: number; hostTurn: number;
+    /** from where translated code came back inside a block, up to the start of the next block */
+    insideBlock: number;
   };
   /** instructions that translated code handed to the interpreter because they have no inline translation */
   handedOver: number;
@@ -57,7 +59,7 @@ export const translatorCountsOf = (s: readonly number[]): TranslatorCounts => ({
   timed: { samples: s[4], ms: s[5], instructions: s[6], clockInstructions: s[7] },
   interpreted: {
     all: s[8], noCode: s[10], changedWords: s[11], peripheralDue: s[12], blockTooLong: s[13],
-    interrupts: s[14], modes: s[15], loops: s[16], hostTurn: s[17],
+    interrupts: s[14], modes: s[15], loops: s[16], hostTurn: s[17], insideBlock: s[57] ?? 0,
   },
   handedOver: s[9],
   entries: s[18],
@@ -144,7 +146,7 @@ export function translatorText(c: TranslatorCounts, r: TranslatorResult, detail:
       : `1. DIFFERENT output: first difference at sample ${n(c.firstDifferentSample)} of ${n(c.samplesCompared)} (${n(c.firstDifferentSample - (c.samplesCompared - measured))} samples after the keys went down): ${difference}.`,
     `2. Speed of the translated run: ${sound.toFixed(1)} s of sound (${c.notes} keys held) in ${(c.timed.ms / 1000).toFixed(2)} s, ${r.timesRealTime.toFixed(2)} times real time; ${round(r.mips)} million instructions per second, the firmware needed ${round(all / sound / 1e6)} million per second of sound (the clock counts ${round(c.timed.clockInstructions / sound / 1e6)}). Interpreter in this browser on the same notes: ${interpreterTimes.toFixed(2)} times real time.`,
     `3. Blocks of 128 samples (${c.blocks.allowedMs.toFixed(2)} ms of sound each): worst ${c.blocks.worst.toFixed(2)} ms, 99 % under ${c.blocks.high.toFixed(2)} ms, median ${c.blocks.median.toFixed(2)} ms; ${n(c.blocks.over)} of ${n(c.blocks.count)} took longer than they last, ${n(c.blocks.overAfterFirstSecond)} of those after the first second; the worst was block ${n(c.blocks.worstAt + 1)}. Median by quarter of the run: ${c.blocks.medianByQuarter.map((q) => (q ?? 0).toFixed(2)).join(', ')} ms. Smallest step of this browser's clock: ${c.blocks.clockStepMs.toFixed(3)} ms. Blocks left out because code was translated in them: ${n(c.blocks.leftOut)}.`,
-    `4. Still interpreted: ${(r.interpretedShare * 100).toFixed(2)} % of ${n(all)} instructions. Handed over by translated code (no inline translation): ${pct(c.handedOver, all)} %. Run by the dispatcher: ${pct(i.all, all)} % (changed program words ${pct(i.changedWords, all)}, no code ${pct(i.noCode, all)}, a port was due ${pct(i.peripheralDue, all)}, block longer than the time to the next port event ${pct(i.blockTooLong, all)}, interrupts ${pct(i.interrupts, all)}, scaling or 16 bit modes ${pct(i.modes, all)}, loop ends ${pct(i.loops, all)}, host turns ${pct(i.hostTurn, all)}). Entries into translated code: ${n(c.entries)}, ${c.entries ? n(all / c.entries) : 0} instructions each.`,
+    `4. Still interpreted: ${(r.interpretedShare * 100).toFixed(2)} % of ${n(all)} instructions. Handed over by translated code (no inline translation): ${pct(c.handedOver, all)} %. Run by the dispatcher: ${pct(i.all, all)} % (changed program words ${pct(i.changedWords, all)}, no code ${pct(i.noCode, all)}, a port was due ${pct(i.peripheralDue, all)}, inside a block after coming back from the dispatcher ${pct(i.insideBlock, all)}, interrupts ${pct(i.interrupts, all)}, scaling, 16 bit modes or bit reverse addressing ${pct(i.modes, all)}, loop ends ${pct(i.loops, all)}, host turns ${pct(i.hostTurn, all)}). Entries into translated code: ${n(c.entries)}, ${c.entries ? n(all / c.entries) : 0} instructions each.`,
     `5. Translation: ${n(c.translation.instructions)} instructions in ${n(c.translation.functions)} functions, ${n(c.translation.bytes)} bytes of WebAssembly, ${pct(c.translation.inline, c.translation.instructions)} % with an inline translation. First translation ${n(c.translation.firstMs)} ms, second ${n(c.translation.secondMs)} ms, ${n(c.translation.again)} more while timing (${n(c.translation.againMs)} ms, not in the speed). Warm-up before timing: ${n(c.warmSamples)} samples. Program words changed while playing: ${n(c.changedWords)}; translated code thrown out for it in the timed stretch: ${n(c.thrownOut)} times.${c.oddEvents ? ` Events the runtime does not mirror: ${n(c.oddEvents)}.` : ''}${c.refused ? ` TRANSLATIONS THAT GAVE NO CODE: ${n(c.refused)} (the browser did not take the module).` : ''}`,
     detail.trimEnd(),
     `Whole test ${(info.totalMs / 1000).toFixed(1)} s.`,
