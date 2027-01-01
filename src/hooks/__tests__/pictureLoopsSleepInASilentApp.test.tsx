@@ -94,7 +94,9 @@ describe('the gate is wired', () => {
   });
 
   it('the DJ view kept mounted behind another view is marked off screen', () => {
-    expect(src('src/App.tsx')).toContain("<ViewActiveContext.Provider value={activeView === 'dj'}>");
+    // `view`, not `activeView`: a phone's Instruments page covers the DJ view too
+    expect(src('src/App.tsx')).toContain("const view = instrumentsPage ? 'instruments' : activeView;");
+    expect(src('src/App.tsx')).toContain("<ViewActiveContext.Provider value={view === 'dj'}>");
   });
 
   it.each([
