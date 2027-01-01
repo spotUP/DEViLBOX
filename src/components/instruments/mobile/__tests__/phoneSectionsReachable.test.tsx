@@ -16,7 +16,7 @@ vi.mock('@/hooks/useBreakpoint', async (original) => ({ ...(await original<objec
 vi.mock('@/components/instruments/controls/usePatchKnobs', () => {
   const names = ['A Osc 1 Pitch', 'A Osc 1 Param 1', 'A Osc 2 Pitch', 'A Filter 1 Cutoff', 'A Filter 1 Resonance', 'A Amp EG Attack', 'A Amp EG Decay', 'Foo Bar One', 'Baz Qux One'];
   const allParams = names.map((name, id) => ({ id, name, min: 0, max: 1, defaultValue: 0.5 }));
-  return { usePatchKnobs: () => ({ synthReady: true, load: {}, allParams, paramByName: new Map(allParams.map((q) => [q.name, q])), paramValues: new Map(), setParam: () => {}, storedValue: () => 0.5, patchValuesKnown: false }) };
+  return { usePatchKnobs: () => ({ synthReady: true, load: {}, allParams, paramByName: new Map(allParams.map((q) => [q.name, q])), paramValues: new Map(), setParam: () => {}, storedValue: () => 0.5, patchValuesKnown: false, picture: async () => null }) };
 });
 vi.mock('@/components/tracker/PatternEditorCanvas', () => ({ PatternEditorCanvas: () => null }));
 vi.mock('@/engine/ToneEngine', () => {

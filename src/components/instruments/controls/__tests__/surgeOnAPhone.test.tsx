@@ -25,7 +25,7 @@ vi.mock('@components/common/CustomSelect', () => ({
 vi.mock('../usePatchKnobs', () => ({
   usePatchKnobs: () => ({
     synthReady: true, load: {}, allParams: params, paramByName: new Map(params.map((p) => [p.name, p])),
-    paramValues: new Map(), setParam: () => undefined, patchValuesKnown: true,
+    paramValues: new Map(), setParam: () => undefined, patchValuesKnown: true, picture: async () => null, storedValue: () => undefined,
   }),
 }));
 

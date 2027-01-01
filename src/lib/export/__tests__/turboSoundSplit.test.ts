@@ -34,7 +34,7 @@ const exportsOf = (w: RegisterWrite[]): Record<string, string> => ({
   psgRescaled: sha(exportToPSG(w, { ayClock: 2000000 })),
   taym: sha(exportToTAYM(w, { ayClock: 2000000, title: 't' })),
   ym: sha(exportToYM(w, { title: 't', composer: 'c' })),
-  sndh: sha(exportToSNDH(w, { title: 't', composer: 'c', ayClock: 2000000 })),
+  sndh: sha(exportToSNDH(w, { title: 't', composer: 'c', year: '2026', ayClock: 2000000 })), // the YEAR tag holds this year otherwise
   vgm: sha(exportToVGM(w, { ayClock: 1773400, releaseDate: '2026-12-13' })), // the tag holds today's date otherwise
   s98: sha(exportToS98(w)),
   zx: sha(Uint8Array.from(encodeFrames(captureToFrames(w, RATE)).flatMap((f) => [...f]))),

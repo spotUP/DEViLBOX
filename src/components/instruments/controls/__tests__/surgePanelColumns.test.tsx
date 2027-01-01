@@ -21,7 +21,7 @@ const setParam = vi.fn((id: number, value: number) => { values.set(id, value); }
 vi.mock('../usePatchKnobs', () => ({
   usePatchKnobs: () => ({
     synthReady: true, load: {}, allParams: params, paramByName: new Map(params.map((p) => [p.name, p])),
-    paramValues: new Map(values), setParam, patchValuesKnown: true,
+    paramValues: new Map(values), setParam, patchValuesKnown: true, picture: async () => null, storedValue: () => undefined,
   }),
 }));
 
