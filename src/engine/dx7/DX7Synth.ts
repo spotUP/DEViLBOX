@@ -299,28 +299,26 @@ export class DX7Synth implements DevilboxSynth {
   /** Ask for the ROM of the song's DX7 instrument: noted while loading, the app's "ROM Required" dialog on a played note. */
   private static async requestRom(reason: 'loaded' | 'played'): Promise<void> {
     try {
-      const [{ useInstrumentStore }, { showRomDialogForInstrument }] = await Promise.all([
-        import('@/stores/useInstrumentStore'), import('@/stores/useRomDialogStore'),
-      ]);
+      const { showRomDialogForInstrument } = await import('@/stores/useRomDialogStore');
       // One firmware image serves every DX7 of the session, so every DX7 of the song misses it: noted on the first
       // one only, the editor of a second DX7 said nothing of a ROM.
-      for (const instrument of useInstrumentStore.getState().instruments) {
-        if (instrument.synthType === 'DX7') showRomDialogForInstrument(instrument.id, instrument.synthType, reason);
-      }
+      for (const { id, synthType } of await DX7Synth.inTheSong()) showRomDialogForInstrument(id, synthType, reason);
     } catch (err) {
       console.warn('[DX7] The ROM dialog did not open:', err);
     }
   }
 
+  /** The instruments of the song that play through this synth. */
+  private static async inTheSong() {
+    const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
+    return useInstrumentStore.getState().instruments.filter((i) => i.synthType === 'DX7');
+  }
+
   /** The image is there for every DX7: none of them is noted as missing its ROM any more. */
   private static async romArrived(): Promise<void> {
     try {
-      const [{ useInstrumentStore }, { useRomDialogStore }] = await Promise.all([
-        import('@/stores/useInstrumentStore'), import('@/stores/useRomDialogStore'),
-      ]);
-      for (const instrument of useInstrumentStore.getState().instruments) {
-        if (instrument.synthType === 'DX7') useRomDialogStore.getState().romArrived(instrument.id);
-      }
+      const { useRomDialogStore } = await import('@/stores/useRomDialogStore');
+      for (const { id } of await DX7Synth.inTheSong()) useRomDialogStore.getState().romArrived(id);
     } catch { /* the notes stay until the page is left */ }
   }
 
