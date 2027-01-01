@@ -147,7 +147,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
                 className={`
                   flex flex-col items-center justify-center gap-0.5
                   py-1.5 ${narrow ? 'min-h-[44px] flex-1' : 'min-h-[var(--mobile-tab-bar-height)]'} transition-all active:scale-95
-                  ${rail ? 'w-full' : tab.id === 'instruments' ? 'flex-[1.3] min-w-0' : 'flex-1 min-w-0'}
+                  ${rail ? 'w-full' : 'flex-auto min-w-[44px]' /* as wide as its own label plus an equal share of what is left, never under a finger's width: a fixed share cut "Instruments" in the bitmap fonts */}
                   ${isActive
                     ? 'text-accent-primary bg-accent-primary/10'
                     : 'text-text-muted active:bg-dark-bgTertiary'
