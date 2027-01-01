@@ -3270,10 +3270,24 @@ html[data-phone] .dialog-screen > * {
   min-width: 44px;
 }
 
+/* A tick box or a choice is pressed on its line: the line is finger high, the 16 px box stays as drawn.
+ * "Include automation data" of Save As was a line of 20 px, a row of Song Cleanup 29 px. */
+:where(html[data-phone] :is(.dialog-screen, .phone-touch))
+  :where(label:has(> input:is([type='checkbox'], [type='radio']))):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
+  min-height: 44px;
+}
+
 /* The small buttons of the design system set a least width of their own (.btn-sm 20 px, .btn-compact 18 px), and
- * the rule above, kept below every class, cannot lift it: the close button of Groove Settings was 28 px wide. */
+ * a rule kept below every class cannot lift it: the close button of Groove Settings was 28 px wide, and a short
+ * word was no wider than itself ("Bus" 36 px and "Kill" 32 px in the Dub Deck, the "SID" tab of Settings 36 px). */
 html[data-phone] :is(.dialog-screen, .phone-touch)
-  :is(.btn-sm, .btn-compact):has(> svg:only-child):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
+  :is(.btn-sm, .btn-compact):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
+  min-width: 44px;
+}
+
+/* A tab with a short name: "EQ" of the Dub Deck was 31 px wide. */
+:where(html[data-phone] :is(.dialog-screen, .phone-touch))
+  :where([role='tab']):where(:not(:is([data-phone-front], [data-faceplate-frame], .db303-editor) *)) {
   min-width: 44px;
 }
 

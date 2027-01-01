@@ -68,17 +68,34 @@ describe('the stylesheet keeps dialogs and notices off the bar', () => {
     for (const part of ['button', 'input', 'select', "[role='tab']", '.toggle-switch', '[data-phone-front]']) expect(touch).toContain(part);
   });
 
-  it('makes a button that is one icon finger wide too, the small buttons of the design system included', () => {
+  it('makes a small button of the design system finger wide too: one icon, or a short word', () => {
     // .btn-sm has a least width of 20 px of its own: under a rule kept below every class, the close button of
-    // Groove Settings stayed 28 px wide (measured at 390 x 660).
+    // Groove Settings stayed 28 px wide, "Bus" and "Kill" of the Dub Deck 36 and 32 px (measured at 390 x 660).
     const small = css.match(/\.btn-sm\s*\{[^}]*\}/)?.[0] ?? '';
     expect(small).toMatch(/min-width:\s*20px/);
-    const at = css.indexOf('html[data-phone] :is(.dialog-screen, .phone-touch)\n  :is(.btn-sm, .btn-compact):has(> svg:only-child)');
+    const at = css.indexOf('html[data-phone] :is(.dialog-screen, .phone-touch)\n  :is(.btn-sm, .btn-compact):where(');
     expect(at).toBeGreaterThan(-1);
     const wide = css.slice(at, css.indexOf('}', at));
     expect(wide).toMatch(/min-width:\s*44px/);
     for (const part of ['[data-phone-front]', '[data-faceplate-frame]', '.db303-editor']) expect(wide, 'not in a drawn front panel').toContain(part);
     expect(wide.slice(0, wide.indexOf('{')), 'counts as classes, so it stands above .btn-sm').not.toMatch(/^:where/);
+  });
+
+  it('makes a tab with a short name finger wide', () => {
+    // "EQ" of the Dub Deck: 31 px
+    const at = css.indexOf("  :where([role='tab']):where(:not(");
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(at, css.indexOf('}', at))).toMatch(/min-width:\s*44px/);
+  });
+
+  it('makes the line of a tick box or a choice finger high', () => {
+    // The finger rule leaves the 16 px box out; its line was 20 px in Save As and 29 px in Song Cleanup (measured).
+    const at = css.indexOf("  :where(label:has(> input:is([type='checkbox'], [type='radio'])))");
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(css.lastIndexOf('\n', at - 2), at)).toContain(':where(html[data-phone] :is(.dialog-screen, .phone-touch))');
+    const line = css.slice(at, css.indexOf('}', at));
+    expect(line).toMatch(/min-height:\s*44px/);
+    for (const part of ['[data-phone-front]', '[data-faceplate-frame]', '.db303-editor']) expect(line, 'not in a drawn front panel').toContain(part);
   });
 
   it('puts notices at the top, and shows only the newest and what must not be missed', () => {
