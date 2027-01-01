@@ -124,11 +124,15 @@ it('the list opens with the chosen instrument in the middle', () => {
   scrolled.mockRestore();
 });
 
+// Each slot is as wide as its word needs, and the rest of the bar is shared out (phoneLabelsFitTheirButtons):
+// a fixed share of 1.3 left "Instruments" 12 px short at 390.
 it('the longest word of the bar has the widest slot, and no label wraps', () => {
   page();
   const slot = (name: string) => screen.getByText(name).closest('button')!.className;
-  expect(slot('Instruments')).toMatch(/flex-\[1\.3\]/);
-  expect(slot('Browse')).toMatch(/flex-1/);
+  for (const name of ['Instruments', 'Browse']) {
+    expect(slot(name)).toMatch(/flex-auto/);
+    expect(slot(name)).toMatch(/min-w-\[44px\]/);
+  }
   expect(screen.getByText('Instruments').className).toMatch(/whitespace-nowrap/);
 });
 
