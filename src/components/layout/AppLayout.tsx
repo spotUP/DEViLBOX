@@ -2,12 +2,13 @@
  * AppLayout - Main application layout container
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavBar } from './NavBar';
 import { AgentControlSign } from './AgentControlSign';
 import { MobileMenu } from './MobileMenu';
 import { MobileTabBar } from './MobileTabBar';
 import { useBottomBarFlag } from './responsive/useBottomBarFlag';
+import { installTouchArea } from '@/lib/touch/touchArea';
 import { PhoneInstrumentSheet } from '@components/instruments/mobile/PhoneInstrumentSheet';
 import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
@@ -56,6 +57,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const railShown = useSideRailShown();
   const bottomBar = isPhone && !railShown;
   useBottomBarFlag(bottomBar, isPhone);
+  // The 24 px controls of the pixel looks take a finger on 44 px; it decides per tap whether it applies.
+  useEffect(() => installTouchArea(), []);
   const [menuOpen, setMenuOpen] = useState(false);
   const instrumentListOpen = useMobilePanelStore((s) => s.openPanelId === PHONE_INSTRUMENT_SHEET);
   // A tablet has the list beside the pattern, a phone only here.
