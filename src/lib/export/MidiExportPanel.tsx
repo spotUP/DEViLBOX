@@ -59,7 +59,7 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
 
   return (
     <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-      <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+      <h3 className="text-[11px] font-medium text-accent-primary mb-3">
         MIDI Export (.mid)
       </h3>
       <div className="space-y-3">
@@ -68,7 +68,7 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
           <button
             onClick={() => setMidiExportFullSong(false)}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${!midiExportFullSong
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -80,7 +80,7 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
           <button
             onClick={() => setMidiExportFullSong(true)}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${midiExportFullSong
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -94,7 +94,7 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
         {/* Pattern selector (only shown for single pattern mode) */}
         {!midiExportFullSong && (
           <div>
-            <label className="block text-xs font-mono text-text-muted mb-1">
+            <label className="block text-[10px] text-text-muted mb-1">
               Pattern to Export
             </label>
             <CustomSelect
@@ -108,14 +108,14 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
 
         {/* MIDI Type */}
         <div>
-          <label className="block text-xs font-mono text-text-muted mb-1">
+          <label className="block text-[10px] text-text-muted mb-1">
             MIDI Format
           </label>
           <div className="flex gap-2">
             <button
               onClick={() => setMidiType(0)}
               className={`
-                flex-1 px-3 py-2 rounded-lg text-xs font-mono transition-all
+                flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
                 ${midiType === 0
                   ? 'bg-accent-secondary text-text-inverse'
                   : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -127,7 +127,7 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
             <button
               onClick={() => setMidiType(1)}
               className={`
-                flex-1 px-3 py-2 rounded-lg text-xs font-mono transition-all
+                flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
                 ${midiType === 1
                   ? 'bg-accent-secondary text-text-inverse'
                   : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -140,7 +140,7 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
         </div>
 
         {/* Include automation */}
-        <label className="flex items-center gap-3 text-sm font-mono text-text-primary cursor-pointer hover:text-accent-primary transition-colors">
+        <label className="flex items-center gap-3 text-[11px] text-text-primary cursor-pointer hover:text-accent-primary transition-colors">
           <input
             type="checkbox"
             checked={midiIncludeAutomation}
@@ -150,7 +150,7 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
           Include automation as CC messages
         </label>
 
-        <div className="text-sm font-mono text-text-secondary space-y-1">
+        <div className="text-[11px] text-text-secondary space-y-1">
           <div>Format: <span className="text-accent-primary">Standard MIDI File (SMF)</span></div>
           <div>Resolution: <span className="text-accent-primary">480 PPQ</span></div>
           <div>BPM: <span className="text-accent-primary">{bpm}</span></div>

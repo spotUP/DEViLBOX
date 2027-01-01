@@ -162,7 +162,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
 
   return (
     <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-      <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+      <h3 className="text-[11px] font-medium text-accent-primary mb-3">
         Audio Export ({format.toUpperCase()})
       </h3>
       <div className="space-y-3">
@@ -172,7 +172,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             onClick={() => setAudioExportScope('pattern')}
             disabled={isRendering}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${audioExportScope === 'pattern'
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -185,7 +185,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             onClick={() => setAudioExportScope('song')}
             disabled={isRendering}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${audioExportScope === 'song'
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -202,7 +202,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             onClick={() => setFormat('wav')}
             disabled={isRendering}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${format === 'wav'
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -215,7 +215,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             onClick={() => setFormat('mp3')}
             disabled={isRendering}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${format === 'mp3'
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -228,7 +228,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             onClick={() => setFormat('flac')}
             disabled={isRendering}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${format === 'flac'
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -241,7 +241,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             onClick={() => setFormat('ogg')}
             disabled={isRendering}
             className={`
-              flex-1 px-3 py-2 rounded-lg text-sm font-mono transition-all
+              flex-1 px-3 py-2 rounded-lg text-[11px] transition-all
               ${format === 'ogg'
                 ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bg text-text-secondary hover:bg-dark-bgHover border border-dark-border'
@@ -255,7 +255,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
         {/* Pattern selector (only shown for single pattern mode) */}
         {audioExportScope === 'pattern' && (
           <div>
-            <label className="block text-xs font-mono text-text-muted mb-1">
+            <label className="block text-[10px] text-text-muted mb-1">
               Pattern to Render
             </label>
             <CustomSelect
@@ -270,7 +270,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
 
         {/* Options */}
         <div className="space-y-2">
-          <label className="flex items-center gap-2 text-xs font-mono text-text-secondary cursor-pointer">
+          <label className="flex items-center gap-2 text-[11px] text-text-secondary cursor-pointer">
             <input
               type="checkbox"
               checked={unmuteAll}
@@ -279,7 +279,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             />
             <span>Unmute all channels for the render (ignores current mute/solo)</span>
           </label>
-          <label className="flex items-center gap-2 text-xs font-mono text-text-secondary cursor-pointer">
+          <label className="flex items-center gap-2 text-[11px] text-text-secondary cursor-pointer">
             <input
               type="checkbox"
               checked={rawRender}
@@ -288,10 +288,10 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             />
             <span>Raw module render (no Master FX, no mixer)</span>
           </label>
-          {rawMethod === null && <div className="text-xs text-text-muted">{NO_RAW_RENDER}</div>}
+          {rawMethod === null && <div className="text-[11px] text-text-muted">{NO_RAW_RENDER}</div>}
         </div>
 
-        <div className="text-sm font-mono text-text-secondary space-y-1">
+        <div className="text-[11px] text-text-secondary space-y-1">
           <div>Format: <span className="text-accent-primary">
             {format === 'mp3' ? 'MP3 (192 kbps, 44.1 kHz)' : format === 'flac' ? 'FLAC (16-bit lossless, 44.1 kHz)' : format === 'ogg' ? 'OGG Vorbis (q5 ≈ 160 kbps, 44.1 kHz)' : 'WAV (16-bit, 44.1 kHz)'}
           </span></div>
@@ -310,7 +310,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
         </div>
         {isRendering && (
           <div className="mt-3">
-            <div className="text-xs font-mono text-text-muted mb-1">
+            <div className="text-[11px] text-text-muted mb-1">
               Rendering{audioExportScope !== 'pattern' ? ` ${audioExportScope}` : ''}... {renderProgress}%
             </div>
             <div className="w-full bg-dark-border rounded-full h-2">
@@ -324,7 +324,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
 
         {/* Stem export — one file per channel, one solo pass each */}
         <div className="pt-3 mt-3 border-t border-dark-border">
-          <div className="text-xs font-mono text-text-secondary mb-2">
+          <div className="text-[11px] text-text-secondary mb-2">
             Per-channel stems — one {format.toUpperCase()} per channel, one pass each.
             {' '}Up to ~{Math.ceil((estSongSeconds * numChannels) / 60)} min for {numChannels} channels.
           </div>
@@ -332,7 +332,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             onClick={runStemExport}
             disabled={isRendering || stemProgress?.active || numChannels === 0}
             className={`
-              w-full px-3 py-2 rounded-lg text-sm font-mono transition-all
+              w-full px-3 py-2 rounded-lg text-[11px] transition-all
               ${stemProgress?.active
                 ? 'bg-dark-bg text-text-muted border border-dark-border cursor-wait'
                 : 'bg-dark-bg text-text-primary hover:bg-dark-bgHover border border-dark-border'

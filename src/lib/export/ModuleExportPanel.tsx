@@ -149,16 +149,16 @@ export const ModuleExportPanel: React.FC<ModuleExportPanelProps> = ({
 
   return (
     <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-      <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+      <h3 className="text-[11px] font-medium text-accent-primary mb-3">
         {isCinterMod ? 'Cinter / ProTracker MOD' : FORMAT_LABELS[exportMode]} Export (.{exportMode})
       </h3>
 
       {isCinterMod && (
         <div className="bg-accent-highlight/10 border border-accent-highlight/40 rounded-lg p-3 mb-3 space-y-2">
-          <p className="text-xs font-mono text-accent-highlight">
+          <p className="text-[11px] text-accent-highlight">
             Cinter song detected ({cinterCount} synth voice{cinterCount === 1 ? '' : 's'}).
           </p>
-          <label className="flex items-center gap-2 text-xs font-mono text-text-primary cursor-pointer">
+          <label className="flex items-center gap-2 text-[11px] text-text-primary cursor-pointer">
             <input
               type="checkbox"
               checked={crunched}
@@ -178,7 +178,7 @@ export const ModuleExportPanel: React.FC<ModuleExportPanelProps> = ({
 
       {!hasNotes && !isCinterMod ? (
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
-          <p className="text-xs font-mono text-red-300">
+          <p className="text-[11px] text-red-300">
             No playable note data found. This format stores audio externally and cannot be exported to a tracker module.
           </p>
         </div>
@@ -186,8 +186,8 @@ export const ModuleExportPanel: React.FC<ModuleExportPanelProps> = ({
         <div className="space-y-3">
           {hasReplacedInstruments && (
             <div className="bg-accent-warning/10 border border-accent-warning/30 rounded-lg p-3">
-              <p className="text-xs font-mono text-text-muted">
-                <span className="text-accent-warning font-bold">WARNING:</span> Instruments{' '}
+              <p className="text-[11px] text-text-muted">
+                <span className="text-accent-warning font-medium">WARNING:</span> Instruments{' '}
                 {replacedIds.join(', ')} are synth-replaced. They will export as silence in{' '}
                 {exportMode.toUpperCase()} format. Save as .dbx to preserve synth assignments.
               </p>
@@ -195,7 +195,7 @@ export const ModuleExportPanel: React.FC<ModuleExportPanelProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-mono text-text-muted mb-1">
+            <label className="block text-[10px] text-text-muted mb-1">
               Channel Count (max {maxChannels})
             </label>
             <input
@@ -208,7 +208,7 @@ export const ModuleExportPanel: React.FC<ModuleExportPanelProps> = ({
             />
           </div>
 
-          <div className="text-sm font-mono text-text-secondary space-y-1">
+          <div className="text-[11px] text-text-secondary space-y-1">
             <div>Format: <span className="text-accent-primary">{FORMAT_LABELS[exportMode]}</span></div>
             <div>Engine: <span className="text-accent-primary">OpenMPT CSoundFile (WASM)</span></div>
             <div>Patterns: <span className="text-accent-primary">{patterns.length}</span></div>
@@ -219,10 +219,10 @@ export const ModuleExportPanel: React.FC<ModuleExportPanelProps> = ({
 
           {exportWarnings.length > 0 && (
             <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-3">
-              <h4 className="text-xs font-mono font-bold text-orange-400 mb-2">
+              <h4 className="text-[11px] font-medium text-orange-400 mb-2">
                 Export Warnings ({exportWarnings.length})
               </h4>
-              <ul className="text-xs font-mono text-orange-300 space-y-1 max-h-32 overflow-y-auto">
+              <ul className="text-[11px] text-orange-300 space-y-1 max-h-32 overflow-y-auto">
                 {exportWarnings.map((warning, idx) => (
                   <li key={idx} className="flex items-start gap-2">
                     <span className="text-orange-400">•</span>

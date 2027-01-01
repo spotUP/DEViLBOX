@@ -4,7 +4,7 @@
  */
 
 import { useEffectiveKeyScheme } from '@hooks/useEffectiveKeyScheme';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, Keyboard, Zap, BookOpen, Cpu, Book } from 'lucide-react';
 import { EFFECT_COMMANDS, TUTORIAL_STEPS, type HelpTab } from '@/data/helpContent';
 import { useHelpDialog } from '@hooks/dialogs/useHelpDialog';
@@ -89,6 +89,13 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
   const [schemeData, setSchemeData] = useState<Record<string, string> | null>(null);
   const activeScheme = useEffectiveKeyScheme();
 
+  // The chosen tab is in sight in its scrolling row, when the dialog opens and when the tab changes
+  const tabRow = useRef<HTMLDivElement>(null);
+  const chosenTab = h.activeTab;
+  useEffect(() => {
+    tabRow.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [chosenTab, isOpen]);
+
   // Load the active keyboard scheme JSON for the shortcuts tab
   useEffect(() => {
     if (!isOpen) return;
@@ -151,14 +158,17 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           </button>
         </div>
 
-        {/* Tab Navigation. min-w-fit: on a phone the dialog rule gives a button whose only element is an icon a
-            minimum width of 44 px (index.css), and CSS cannot see the text beside the icon; without a minimum of
-            their own the five tabs shared one row and their names ran over each other. Now they wrap. */}
-        <div className="bg-ft2-panel border-b border-ft2-border flex flex-wrap">
+        {/* Tab Navigation: one row that scrolls sideways where the five names do not fit (a phone; owner 2027-01-01),
+            and the chosen tab is brought into view. Wrapped, the row took three lines of an upright phone.
+            min-w-fit and shrink-0: on a phone the dialog rule gives a button whose only element is an icon a minimum
+            width of 44 px (index.css), and CSS cannot see the text beside the icon; without a minimum of their own
+            the five tabs shared the row and their names ran over each other. */}
+        <div ref={tabRow} data-help-tabs className="bg-ft2-panel border-b border-ft2-border flex flex-shrink-0 overflow-x-auto">
           <button
             onClick={() => h.setActiveTab('manual')}
+            aria-pressed={h.activeTab === 'manual'}
             className={`
-              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 shrink-0 min-w-fit whitespace-nowrap px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'manual'
                 ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -170,8 +180,9 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           </button>
           <button
             onClick={() => h.setActiveTab('shortcuts')}
+            aria-pressed={h.activeTab === 'shortcuts'}
             className={`
-              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 shrink-0 min-w-fit whitespace-nowrap px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'shortcuts'
                 ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -183,8 +194,9 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           </button>
           <button
             onClick={() => h.setActiveTab('effects')}
+            aria-pressed={h.activeTab === 'effects'}
             className={`
-              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 shrink-0 min-w-fit whitespace-nowrap px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'effects'
                 ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -196,8 +208,9 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           </button>
           <button
             onClick={() => h.setActiveTab('chip-effects')}
+            aria-pressed={h.activeTab === 'chip-effects'}
             className={`
-              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
+              flex-1 shrink-0 min-w-fit whitespace-nowrap px-4 py-3 font-mono text-base transition-colors border-r border-ft2-border
               ${h.activeTab === 'chip-effects'
                 ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'
@@ -209,8 +222,9 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
           </button>
           <button
             onClick={() => h.setActiveTab('tutorial')}
+            aria-pressed={h.activeTab === 'tutorial'}
             className={`
-              flex-1 min-w-fit px-4 py-3 font-mono text-base transition-colors
+              flex-1 shrink-0 min-w-fit whitespace-nowrap px-4 py-3 font-mono text-base transition-colors
               ${h.activeTab === 'tutorial'
                 ? 'bg-ft2-cursor text-ft2-bg font-medium'
                 : 'text-ft2-text hover:bg-ft2-bg'

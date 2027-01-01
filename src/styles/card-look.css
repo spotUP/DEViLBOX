@@ -165,11 +165,23 @@
  * arrows split the inside (rule below). The toggle switch holds its thumb div but is a control: kept in.
  */
 [data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"])):not(:has(div, p, img, canvas, table):not(.toggle-switch), [data-ft-free-height], [class~="flex-col"], :has(> [class~="flex-col"]), .ft2-numeric-arrows .ft2-arrow) {
-  height: 24px !important;
+  height: var(--ft-control-height, 24px) !important;
   min-height: 0 !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
   box-sizing: border-box !important;
+}
+/*
+ * On a phone that one height is 44 px, the size a finger needs (owner 2027-01-01, option B of the question
+ * picture; the order of 2026-12-13 made them 24 px everywhere). A desktop keeps 24 px. Left at 24 px on a phone:
+ * what stands on a drawn front panel (fixed places; it zooms instead), and the switch, whose 44 px come from the
+ * box around it (.toggle-touch).
+ */
+html[data-phone][data-format-treatments~="pixelGrid"] body {
+  --ft-control-height: 44px;
+}
+html[data-phone][data-format-treatments~="pixelGrid"] body :is([data-phone-front], [data-faceplate-frame], .db303-editor, .toggle-switch) {
+  --ft-control-height: 24px;
 }
 /* The switch at that height: wide enough for the thumb to travel its own width, 2 px (one bitmap stroke) clear of the slot. */
 [data-format-treatments~="pixelGrid"] body .toggle-switch {

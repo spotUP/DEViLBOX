@@ -233,15 +233,15 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
 
   return (
     <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-      <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+      <h3 className="text-[11px] font-medium text-accent-primary mb-3">
         Chip Music Export
       </h3>
       <div className="space-y-4">
         {/* Recording controls */}
         <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-mono text-text-muted">RECORDING</span>
-            <span className="text-lg font-mono text-accent-primary font-bold">
+            <span className="text-[11px] text-text-muted">Recording</span>
+            <span className="text-sm font-mono text-accent-primary font-medium">
               {formatTime(chipRecordingTime)}
             </span>
           </div>
@@ -258,7 +258,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
               </Button>
             )}
           </div>
-          <p className="text-xs font-mono text-text-muted mt-2">
+          <p className="text-[11px] text-text-muted mt-2">
             {isChipRecording
               ? 'Recording... the song is playing; press Stop when it has finished'
               : chipWrites.length > 0
@@ -270,17 +270,17 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         {/* Chip statistics */}
         {chipWrites.length > 0 && (
           <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
-            <h4 className="text-xs font-mono text-text-muted mb-2">CAPTURED DATA</h4>
+            <h4 className="text-[11px] text-text-muted mb-2">Captured data</h4>
             {(() => {
               const stats = getLogStatistics(chipWrites);
               return (
-                <div className="space-y-1 text-sm font-mono">
+                <div className="space-y-1 text-[11px] ">
                   <div>Duration: <span className="text-accent-primary">{stats.duration.toFixed(1)}s</span></div>
                   <div>Writes: <span className="text-accent-primary">{stats.totalWrites.toLocaleString()}</span></div>
                   <div className="pt-1 border-t border-dark-border mt-2">
                     <span className="text-text-muted">Chips used:</span>
                     {stats.usedChips.map((chip) => (
-                      <div key={chip.type} className="ml-2 text-xs">
+                      <div key={chip.type} className="ml-2 text-[11px]">
                         {chip.name}: <span className="text-accent-secondary">{chip.writes.toLocaleString()}</span>
                       </div>
                     ))}
@@ -294,7 +294,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         {/* Quick presets */}
         {chipWrites.length > 0 && (
           <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
-            <div className="text-xs font-mono text-text-muted mb-2">QUICK PRESETS</div>
+            <div className="text-[11px] text-text-muted mb-2">Quick presets</div>
             <div className="grid grid-cols-2 gap-2">
               {QUICK_PRESETS.filter(({ fmt }) => availableChipFormats.includes(fmt)).map(({ fmt, label }) => (
                 <Button
@@ -302,7 +302,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                   variant="ghost"
                   size="sm"
                   onClick={() => setChipFormat(fmt)}
-                  className="justify-start font-mono text-xs border border-dark-border hover:border-accent-primary"
+                  className="justify-start text-[11px] border border-dark-border hover:border-accent-primary"
                 >
                   {label}
                 </Button>
@@ -313,13 +313,13 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
 
         {/* Format selection */}
         <div>
-          <label className="block text-xs font-mono text-text-muted mb-2">
-            EXPORT FORMAT
+          <label className="block text-[10px] text-text-muted mb-2">
+            Export format
           </label>
           {shownFormats === null ? (
-            <p className="text-xs font-mono text-text-muted">Record the song to see which chip formats fit its chips.</p>
+            <p className="text-[11px] text-text-muted">Record the song to see which chip formats fit its chips.</p>
           ) : shownFormats.length === 0 ? (
-            <p className="text-xs font-mono text-accent-warning">
+            <p className="text-[11px] text-accent-warning">
               This song uses {usedChipNames.join(', ') || 'no recorded chip'}; no chip format covers them.
             </p>
           ) : (
@@ -351,7 +351,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                   onClick={() => setChipFormat(fmt)}
                   className="h-auto flex-col items-stretch gap-0 p-3 text-left"
                 >
-                  <span className="flex items-center justify-between font-mono text-sm">
+                  <span className="flex items-center justify-between text-[11px]">
                     {info.name}
                     {loopSupport.type === 'custom' && (
                       <span title="Custom loop point supported"><Repeat1 size={12} className="opacity-70" /></span>
@@ -360,7 +360,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                       <span title="Loops entire song automatically"><Repeat size={12} className="opacity-70" /></span>
                     )}
                   </span>
-                  <span className="text-xs opacity-70">.{info.extension}</span>
+                  <span className="text-[11px] opacity-70">.{info.extension}</span>
                 </Button>
               );
             })}
@@ -369,7 +369,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
 
           {/* Loop point warning/info */}
           {chipLoopPoint > 0 && (
-            <div className="mt-2 text-xs">
+            <div className="mt-2 text-[11px]">
               {(() => {
                 const loopType = {
                   vgm: 'custom',
@@ -413,7 +413,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
           {/* TurboSound: single-AY formats hold the first chip only; TAYM, VGM and S98 carry both */}
           {(chipFormat === 'psg' || chipFormat === 'ym' || chipFormat === 'sndh')
             && chipWrites.some((w) => w.chipType === FurnaceChipType.AY && w.port >> 9) && (
-            <div className="mt-2 flex items-center gap-1 text-xs text-accent-warning">
+            <div className="mt-2 flex items-center gap-1 text-[11px] text-accent-warning">
               <AlertTriangle size={12} /> {chipFormat.toUpperCase()} holds one AY chip: only the first of the two TurboSound chips is exported (TAYM, VGM and S98 keep both)
             </div>
           )}
@@ -422,7 +422,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         {/* Metadata */}
         <div className="space-y-2">
           <div>
-            <label className="block text-xs font-mono text-text-muted mb-1">
+            <label className="block text-[10px] text-text-muted mb-1">
               Title
             </label>
             <input
@@ -434,7 +434,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-mono text-text-muted mb-1">
+            <label className="block text-[10px] text-text-muted mb-1">
               Author
             </label>
             <input
@@ -449,7 +449,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
 
         {/* Loop Point */}
         <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
-          <label className="block text-xs font-mono text-text-muted mb-2">
+          <label className="block text-[10px] text-text-muted mb-2">
             LOOP POINT (Row)
           </label>
           <div className="flex gap-2">
@@ -468,13 +468,13 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                 setChipLoopPoint(currentRow);
                 setLoopStartRow(currentRow);
               }}
-              className="font-mono text-xs"
+              className="text-[11px]"
               title="Set loop point to current row"
             >
               From Cursor
             </Button>
           </div>
-          <p className="text-xs font-mono text-text-muted mt-2">
+          <p className="text-[11px] text-text-muted mt-2">
             {chipLoopPoint > 0
               ? `Music will loop back to row ${chipLoopPoint}`
               : 'Set to 0 for no loop (one-shot playback)'}
@@ -485,10 +485,10 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         {isRendering && (
           <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-mono text-text-muted">
+              <span className="text-[11px] text-text-muted">
                 Exporting {FORMAT_INFO[chipFormat].name}...
               </span>
-              <span className="text-xs font-mono text-accent-primary">
+              <span className="text-[11px] text-accent-primary">
                 {renderProgress}%
               </span>
             </div>
@@ -502,7 +502,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         )}
 
         {/* Format description */}
-        <div className="text-xs font-mono text-text-muted bg-dark-bg border border-dark-border rounded-lg p-3">
+        <div className="text-[11px] text-text-muted bg-dark-bg border border-dark-border rounded-lg p-3">
           {FORMAT_INFO[chipFormat].description}
         </div>
       </div>

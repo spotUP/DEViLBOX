@@ -3598,7 +3598,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             const color = channelColorOf(i, channel.color) ?? instrumentColors[channel.instrumentId ?? -1]?.[0];
             const here = i === mobileChannelIndex;
             return (
-              <button key={i} type="button" data-ui="button" aria-pressed={here} aria-label={`Channel ${i + 1}${here ? ', open its tools' : ''}`}
+              // data-ft-free-height: the name fills its 31 px row in the pixel looks too, whose one control height
+              // (24 px, 44 px on a phone) would leave it short of the row or hang it out of it
+              <button key={i} type="button" data-ui="button" data-ft-free-height="" aria-pressed={here} aria-label={`Channel ${i + 1}${here ? ', open its tools' : ''}`}
                 onClick={() => { if (here) setChannelTools((shown) => !shown); else { setChannelTools(false); moveCursorToChannelAndColumn(i, 'note'); } }}
                 className={`absolute bottom-0 top-0 truncate border-l-2 px-1.5 text-left text-[11px] ${here ? 'bg-dark-bgActive' : ''} ${channel.muted ? 'opacity-40' : ''}`}
                 style={{ left, width, borderColor: color ?? 'var(--color-border-light)', color: color ?? 'var(--color-text-secondary)' }}>

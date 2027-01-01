@@ -1,5 +1,5 @@
 /**
- * The pixel looks give every button one height of 24 px (card-look.css, owner 2026-12-13). A button that stacks
+ * The pixel looks give every button one height (card-look.css, owner 2026-12-13: 24 px, on a phone 44 px). A button that stacks
  * two rows cannot stand in it: measured 2027-01-01 at 390 x 660 and 660 x 390 in the TFMX, FT2 and AHX looks, the
  * phone's view bar (icon over label) was 24 px high with its labels 5 to 6 px outside the button and half out of
  * the window, the view tiles of the menu hung 14 px out, and the sideways transport's BPM, Pattern and Octave
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const look = readFileSync('src/styles/card-look.css', 'utf8');
-const rule = look.split('}').find((r) => /height:\s*24px\s*!important/.test(r) && /pixelGrid/.test(r) && /:is\(button/.test(r)) ?? '';
+const rule = look.split('}').find((r) => /height:\s*var\(--ft-control-height, 24px\)\s*!important/.test(r) && /pixelGrid/.test(r) && /:is\(button/.test(r)) ?? '';
 const keptOut = rule.slice(rule.indexOf('):not(:has('));
 
 describe('pixel looks: the one button height and buttons that stack two rows', () => {
