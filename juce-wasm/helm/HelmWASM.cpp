@@ -10,7 +10,10 @@
  *     +-- control_map  -- cached parameter Value* pointers from engine
  *
  * Parameters use "Group:Name" naming for VSTBridgePanel auto-grouping.
- * 108 sound-relevant params across 19 groups (step seq steps via handleCommand).
+ * A new parameter goes to the end: src/lib/helmPresetLoader.ts names them in this order.
+ *
+ * Modulations of a patch (load_save.cpp loadModulations) are parameters too, outside the list:
+ * id = MOD_ID_BASE * (1 + index in MOD_SOURCES) + id of the modulated parameter, value = amount, 0 = not connected.
  */
 
 #include "../common/WASMSynthBase.h"
@@ -24,6 +27,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <memory>
 
 namespace devilbox {
 
@@ -179,7 +183,54 @@ static const ParamDef PARAM_DEFS[] = {
     { "Arp:Pattern",            "arp_pattern" },
     { "Arp:Sync",               "arp_sync" },
     { "Arp:Tempo",              "arp_tempo" },
+
+    // --- Tempo of the patch, in beats per second as Helm stores it ---
+    { "Tempo:Beats/Second",     "beats_per_minute" },
+
+    // --- Steps of the step sequencer (32) ---
+    { "Steps:1",               "step_seq_00" },
+    { "Steps:2",               "step_seq_01" },
+    { "Steps:3",               "step_seq_02" },
+    { "Steps:4",               "step_seq_03" },
+    { "Steps:5",               "step_seq_04" },
+    { "Steps:6",               "step_seq_05" },
+    { "Steps:7",               "step_seq_06" },
+    { "Steps:8",               "step_seq_07" },
+    { "Steps:9",               "step_seq_08" },
+    { "Steps:10",              "step_seq_09" },
+    { "Steps:11",              "step_seq_10" },
+    { "Steps:12",              "step_seq_11" },
+    { "Steps:13",              "step_seq_12" },
+    { "Steps:14",              "step_seq_13" },
+    { "Steps:15",              "step_seq_14" },
+    { "Steps:16",              "step_seq_15" },
+    { "Steps:17",              "step_seq_16" },
+    { "Steps:18",              "step_seq_17" },
+    { "Steps:19",              "step_seq_18" },
+    { "Steps:20",              "step_seq_19" },
+    { "Steps:21",              "step_seq_20" },
+    { "Steps:22",              "step_seq_21" },
+    { "Steps:23",              "step_seq_22" },
+    { "Steps:24",              "step_seq_23" },
+    { "Steps:25",              "step_seq_24" },
+    { "Steps:26",              "step_seq_25" },
+    { "Steps:27",              "step_seq_26" },
+    { "Steps:28",              "step_seq_27" },
+    { "Steps:29",              "step_seq_28" },
+    { "Steps:30",              "step_seq_29" },
+    { "Steps:31",              "step_seq_30" },
+    { "Steps:32",              "step_seq_31" },
 };
+
+static constexpr int MOD_ID_BASE = 1000;
+
+// The sources a Helm patch can name (mod_sources_ in src/synthesis); a new one goes to the end
+static const char* MOD_SOURCES[] = {
+    "mono_lfo_1", "mono_lfo_2", "poly_lfo", "step_sequencer",
+    "amp_envelope", "fil_envelope", "mod_envelope",
+    "velocity", "note", "random", "aftertouch", "mod_wheel", "pitch_wheel",
+};
+static constexpr int MOD_SOURCE_COUNT = sizeof(MOD_SOURCES) / sizeof(MOD_SOURCES[0]);
 
 static constexpr int PARAM_COUNT = sizeof(PARAM_DEFS) / sizeof(ParamDef);
 
@@ -234,7 +285,10 @@ public:
 
         // Cache beats_per_minute control
         auto bpmIt = controls.find("beats_per_minute");
+        arpOn_ = controls["arp_on"];
         bpmControl_ = (bpmIt != controls.end()) ? bpmIt->second : nullptr;
+
+        for (const auto& [id, amount] : modAmounts_) applyModulation(id, amount);
 
         // Apply defaults
         for (int i = 0; i < PARAM_COUNT; ++i) {
@@ -246,6 +300,12 @@ public:
 
     void noteOn(int midiNote, int velocity) override {
         if (!isInitialized_ || !engine_) return;
+        // Helm drops every held note in the block after the arpeggiator is switched. A patch and its first note come
+        // together when the note starts the synth, so that block runs before the note.
+        if (arpOn_ && (arpOn_->value() != 0.0) != arpWasOn_) {
+            arpWasOn_ = !arpWasOn_;
+            engine_->process();
+        }
         engine_->noteOn((mopo::mopo_float)midiNote,
                         (mopo::mopo_float)velocity / 127.0, 0, 0);
     }
@@ -276,6 +336,7 @@ public:
 
             engine_->setBufferSize(blockSize);
             engine_->process();
+            arpWasOn_ = arpOn_ && arpOn_->value() != 0.0;
 
             // HelmEngine output(0) = left, output(1) = right
             const mopo::mopo_float* srcL = engine_->output(0)->buffer;
@@ -293,6 +354,11 @@ public:
     }
 
     void setParameter(int paramId, float value) override {
+        if (isModulation(paramId)) {
+            modAmounts_[paramId] = value;
+            if (isInitialized_) applyModulation(paramId, value);
+            return;
+        }
         if (paramId < 0 || paramId >= PARAM_COUNT) return;
         cachedParams_[paramId] = value;
         if (isInitialized_ && controlPtrs_[paramId]) {
@@ -301,6 +367,10 @@ public:
     }
 
     float getParameter(int paramId) const override {
+        if (isModulation(paramId)) {
+            auto it = modAmounts_.find(paramId);
+            return it == modAmounts_.end() ? 0.0f : it->second;
+        }
         if (paramId < 0 || paramId >= PARAM_COUNT) return 0.0f;
         return cachedParams_[paramId];
     }
@@ -327,6 +397,12 @@ public:
 
     const char* getParameterName(int paramId) const override {
         if (paramId >= 0 && paramId < PARAM_COUNT) return PARAM_DEFS[paramId].groupedName;
+        // No name: Helm has no such connection
+        if (isModulation(paramId) && engine_ && engine_->getMonoModulations().count(modDestination(paramId))) {
+            static std::string name;
+            name = std::string(modSource(paramId)) + ">" + modDestination(paramId);
+            return name.c_str();
+        }
         return "";
     }
 
@@ -393,10 +469,40 @@ public:
 #endif
 
 private:
+    static bool isModulation(int id) {
+        return id >= MOD_ID_BASE && id / MOD_ID_BASE <= MOD_SOURCE_COUNT && id % MOD_ID_BASE < PARAM_COUNT;
+    }
+    static const char* modSource(int id) { return MOD_SOURCES[id / MOD_ID_BASE - 1]; }
+    static const char* modDestination(int id) { return PARAM_DEFS[id % MOD_ID_BASE].helmName; }
+
+    // HelmPlugin / SynthBase::processModulationChanges: 0 disconnects, the first amount connects
+    void applyModulation(int id, float amount) {
+        auto& connection = connections_[id];
+        if (!connection) {
+            if (amount == 0.0f || !engine_->getMonoModulations().count(modDestination(id))) return;
+            connection = std::make_unique<mopo::ModulationConnection>(modSource(id), modDestination(id));
+        }
+        const bool active = engine_->isModulationActive(connection.get());
+        if (amount == 0.0f) {
+            if (active) {
+                engine_->disconnectModulation(connection.get());
+                connection->resetConnection(modSource(id), modDestination(id)); // as ModulationConnectionBank::recycle
+            }
+            return;
+        }
+        connection->amount.set(amount);
+        if (!active) engine_->connectModulation(connection.get());
+    }
+
+    // They outlive the engine, which the destructor deletes first and which disconnects what is left
+    std::map<int, std::unique_ptr<mopo::ModulationConnection>> connections_;
+    std::map<int, float> modAmounts_;
     mopo::HelmEngine* engine_ = nullptr;
     mopo::Value* controlPtrs_[PARAM_COUNT] = {};
     mopo::Value* stepSeqPtrs_[32] = {};
     mopo::Value* bpmControl_ = nullptr;
+    mopo::Value* arpOn_ = nullptr;
+    bool arpWasOn_ = false; // when the last block ran
     float cachedParams_[PARAM_COUNT] = {};
 };
 

@@ -23,6 +23,7 @@ constexpr int FB_WIDTH  = 1440;
 constexpr int FB_HEIGHT = 450;
 
 static float g_scale = 1.0f;
+static bool g_valuesSet = false; // by the page since the last frame
 static ObxfAudioProcessor* g_processor = nullptr;
 static juce::AudioProcessorEditor* g_editor = nullptr;
 static juce::Image* g_framebuffer = nullptr;
@@ -159,6 +160,13 @@ const int* obxf_ui_tick()
 
     juce_wasm_dispatch_messages();
 
+    // setValue tells no listener, so that a value of the page is not reported back to it; the controls take theirs here
+    if (g_valuesSet)
+    {
+        g_valuesSet = false;
+        if (auto* editor = dynamic_cast<ObxfAudioProcessorEditor*>(g_editor)) editor->updateFromHost();
+    }
+
     return paintDirty(*g_editor, *g_framebuffer, g_scale);
 }
 
@@ -238,8 +246,9 @@ void obxf_ui_set_param(int index, float value)
     inputCame();
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
-    if (index >= 0 && index < params.size())
-        params[index]->setValue(value);
+    if (index < 0 || index >= params.size() || params[index]->getValue() == value) return;
+    params[index]->setValue(value);
+    g_valuesSet = true;
 }
 
 EMSCRIPTEN_KEEPALIVE

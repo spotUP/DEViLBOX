@@ -1,5 +1,6 @@
 /** Helm .helm patch (JSON) through the existing parser parsers/helm.ts; applied the way HelmHardwareUI applies a preset. */
 import { buildHelmParameterUpdates } from '@lib/helmPresetLoader';
+import { wholePatchParameters } from '@lib/presets/replacePreset';
 import { ParseError } from './types';
 import * as helm from './parsers/helm';
 import type { PresetFormat } from './index';
@@ -9,6 +10,7 @@ export const helmPresetFormat: PresetFormat = {
   label: 'Helm patch',
   synthType: 'Helm',
   extensions: ['.helm'],
+  library: '/helm/patches/index.json',
   sniff: (bytes) => helm.sniff(bytes, '.helm'),
   parse: (bytes, fileName) => {
     try {
@@ -40,7 +42,8 @@ export const helmPresetFormat: PresetFormat = {
     const synths = getToneEngine().instancesOf(target.instrumentId)
       .filter((v) => v && 'setParameter' in v) as unknown as { setParameter: (id: number, value: number) => void }[];
     for (const synth of synths) for (const { paramId, value } of updates) synth.setParameter(paramId, value);
-    target.update({ parameters });
+    // The modulations of the patch before go away with it
+    target.update({ parameters: wholePatchParameters(target.instrumentId, parameters) });
     return null;
   },
 };

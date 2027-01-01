@@ -263,6 +263,8 @@ interface InstrumentStore {
    *  to the audio engine immediately and batches the Zustand store write to avoid
    *  React re-render cascades that starve the audio worklet. */
   updateInstrumentRealtime: (id: number, updates: DeepPartial<InstrumentConfig>) => void;
+  /** Writes the updateInstrumentRealtime edits that still wait for their frame, for a reader that needs them now. */
+  flushRealtimeEdits: () => void;
   createInstrument: (config?: DeepPartial<InstrumentConfig>) => number;
   /** Adds the instrument; returns the id it took, or undefined when it was refused (synth not allowed, no free sample slot). */
   addInstrument: (config: InstrumentConfig) => number | undefined;
@@ -1501,6 +1503,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
       }
     },
 
+    flushRealtimeEdits: () => batch.flush(),
+
     updateInstrumentRealtime: (id, updates) => {
       // Fast path for continuous controls (knob/fader drags).
       // 1. Merge updates onto current instrument in JS (no Immer)
@@ -1513,7 +1517,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
       updates = withOpenSettingsKept(current, updates);
       // A sample edit, a native preset or an XML preset is no knob drag: only updateInstrument does
       // its work (sample-edit propagation, preset preprocessing, rebuild).
-      if (REALTIME_FORWARD_KEYS.some((k) => k in updates)) {
+      // Nor is a parameter that goes away (a patch in place of another): the running synth has to be rebuilt without it.
+      const cleared = Object.values(updates.parameters ?? {}).some((value) => value === undefined);
+      if (cleared || REALTIME_FORWARD_KEYS.some((k) => k in updates)) {
         batch.flush();
         get().updateInstrument(id, updates);
         return;

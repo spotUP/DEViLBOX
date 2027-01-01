@@ -1,0 +1,294 @@
+Factory patches of Helm
+
+Source: https://github.com/mtytel/helm, commit abdedd527e6e1cf86636f0f1e8a3e75b06ed166a, folder "patches/Factory Presets".
+The files are unchanged; they are packed in one archive per folder. Author and licence are those each file names.
+
+Cris Owl Alvarez (125): Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  Arp/COA Running Toy
+  Bass/COA Hard Bass 1
+  Bass/COA Hard Bass 11
+  Bass/COA Hard Bass 2
+  Bass/COA Hard Bass 3
+  Bass/COA Hard Bass 4
+  Bass/COA Hard Bass 5
+  Bass/COA Hard Bass 6
+  Bass/COA Hard Bass 7
+  Bass/COA Hard Bass 8
+  Bass/COA Hard Bass 9
+  Bass/COA Killer Chipsound Pluck 1
+  Bass/COA Killer Chipsound Pluck 2
+  Bass/COA Scary Rotten DNB
+  Bass/COA Stab Bass Vocal Sound
+  Bass/COA Stab Bass
+  Bass/COA Sub-Layer for Trap Kick 1
+  Bass/COA Sub-Layer for Trap Kick 2
+  Bass/COA Sub-Layer for Trap Kick 3
+  Bass/COA Sub-Layer for Trap Kick 4
+  Bass/COA Terror Bass 1
+  Bass/COA Terror Bass 2
+  Bass/COA Terror Bass 3
+  Bass/COA Terror Bass 4
+  Bass/COA Timpani Digital Bass
+  Bass/COA Trap Bass 1
+  Bass/COA Trap Bass 2
+  Bass/COA Trap Bass 3
+  Bass/COA Trap Bass 4
+  Bass/COA Trap Bass 5
+  Bass/COA Trap Bass 6
+  Chip/COA Insane Gamer
+  Chip/COA Random Chip Bass
+  Keys/COA 90 Videogame Pluck
+  Keys/COA Alien Ocarina 1
+  Keys/COA Alien Ocarina 2
+  Keys/COA Broken Digital Organ
+  Keys/COA Pluck Digital String 1
+  Keys/COA Pluck Digital String 2
+  Keys/COA Pluck Digital String 3
+  Keys/COA Plucked Digital String
+  Keys/COA Post Funk Keys 1
+  Keys/COA Post Funk Keys 2
+  Keys/COA Steampunk Phantom of the Opera
+  Lead/COA Acid Distorted Lead
+  Lead/COA Alien Lead Guitar
+  Lead/COA Arabian Android Flute
+  Lead/COA Convolution
+  Lead/COA Digital Reflected Glass 1
+  Lead/COA Digital Reflected Glass 2
+  Lead/COA Digital Reflected Glass 3
+  Lead/COA Electro Bell
+  Lead/COA Hard Lead 1
+  Lead/COA Hard Lead 2
+  Lead/COA Hard Lead 3
+  Lead/COA Hard Terror Lead
+  Lead/COA Leadgun
+  Lead/COA Tension 1
+  Lead/COA Tension 2
+  Lead/COA Tension 3
+  Lead/COA Tension 4
+  Lead/COA Trumpet
+  Lead/COA Witchy Lead 1
+  Lead/COA Witchy Lead 2
+  Lead/COA Witchy Lead 3
+  Lead/COA Zap Hard
+  Pad/COA Ambient Metallic
+  Pad/COA Broken Old Analog
+  Pad/COA Crispy Pad Organ
+  Pad/COA Digital Enigma
+  Pad/COA Digital Wind Ensemble 1
+  Pad/COA Digital Wind Ensemble 2
+  Pad/COA Hard Brass Synth Ensemble
+  Pad/COA Lofi Soft Pad 1
+  Pad/COA Lofi Soft Pad 2
+  Pad/COA Lofi Soft Pad 3
+  Pad/COA Pulsating Pad
+  Pad/COA Resonant Pad
+  Pad/COA Sad Scifi Strings 1
+  Pad/COA Sad Scifi Strings 2
+  Pad/COA Sad Scifi Strings 3
+  Pad/COA Scifi Interference
+  Pad/COA Soft Neo Church Organ
+  Pad/COA Soft Scifi Pad 1
+  Pad/COA Soft Scifi Pad 2
+  Pad/COA Soft Scifi Pad 3
+  Pad/COA Soft Scifi Pad 4
+  Pad/COA Soft Scifi Pad 5
+  Pad/COA Soft Scifi Pad 6
+  Percussion/COA Broken Digital Snare
+  Percussion/COA Cinematic Hit
+  Percussion/COA Closed Hat
+  Percussion/COA Dark Perc 1
+  Percussion/COA Dark Perc 2
+  Percussion/COA Electro Clsd HH
+  Percussion/COA Electro Crash Ride
+  Percussion/COA Electro Kick 1
+  Percussion/COA Electro Kick 2
+  Percussion/COA Electro Kick 3
+  Percussion/COA Electro Kick 4
+  Percussion/COA Electro Metal Perc 1
+  Percussion/COA Electro Metal Perc 2
+  Percussion/COA Electro Open HH
+  Percussion/COA Electro Semiopen HH
+  Percussion/COA Electro Tom 1
+  Percussion/COA Electro Tom 2
+  Percussion/COA Fat HH Clsd
+  Percussion/COA Kung Fu Crash
+  Percussion/COA Kung Fu Fight Crash
+  Percussion/COA Pluck Tom
+  Percussion/COA Toy Snare 1
+  Percussion/COA Toy Snare 2
+  SFX/COA Alien Creature Crying
+  SFX/COA Alien Radio Interferences
+  SFX/COA Another Angry Robot
+  SFX/COA Chiptune Automatic Gun 1
+  SFX/COA Chiptune Automatic Gun 2
+  SFX/COA Digital Cello Arp
+  SFX/COA Digital Waterdrops
+  SFX/COA Lasersword
+  SFX/COA Satan in Your Headphones 1
+  SFX/COA Satan in Your Headphones 2
+  SFX/COA Scifi Gunshot
+  SFX/COA Sinister Ambient 1
+  SFX/COA Sinister Ambient 2
+
+SF (54): Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  Arp/SF Arp 1
+  Arp/SF Arp 2
+  Bass/SF Bass Formant
+  Bass/SF Bass Picked
+  Bass/SF Bass
+  Bass/SF Contrabass
+  Bass/SF Double Bass
+  Keys/SF Brass CC2 A
+  Keys/SF Brass CC2
+  Keys/SF Brass Soft Stutter
+  Keys/SF Brass Soft
+  Keys/SF Celesta
+  Keys/SF Formant 1
+  Keys/SF Formant 2
+  Keys/SF Piano 1
+  Keys/SF Piano 2
+  Keys/SF Piano 3
+  Keys/SF Piano 4
+  Keys/SF Piano Tremolo 1
+  Keys/SF Piano Tremolo 2
+  Lead/SF Brass_Portamento
+  Lead/SF Nasty
+  Lead/SF Pizz
+  Pad/SF Mandolin
+  Pad/SF OSC 2
+  Pad/SF Soft Pulse 1
+  Pad/SF Soft Pulse 2
+  Percussion/SF AD2 4 Toms
+  Percussion/SF Cowbell 1
+  Percussion/SF Cowbell 2
+  Percussion/SF HH High
+  Percussion/SF HH Low Eco 1
+  Percussion/SF HH Low Eco 2
+  Percussion/SF HH Low
+  Percussion/SF HH Silver
+  Percussion/SF Horse 1
+  Percussion/SF Horse 2
+  Percussion/SF Kick 1
+  Percussion/SF Kick 3
+  Percussion/SF Nocky
+  Percussion/SF Snare 1
+  Percussion/SF Snare 2
+  Percussion/SF Snare 3
+  Percussion/SF Snare 4
+  Percussion/SF Tom 1
+  Percussion/SF Tom 2
+  Percussion/SF Tom 3
+  Percussion/SF Toms Nock 1
+  Percussion/SF Toms Nock 2
+  SFX/SF Stutter Teeth
+  SFX/SF Whistle 1
+  SFX/SF Whistle 2
+  SFX/SF Whistle 3
+  SFX/SF Wind
+
+Matt Tytel (39): Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  Arp/MT On the Run
+  Bass/MT Cracklette
+  Bass/MT Filtered Bass 1
+  Bass/MT Filtered Bass 2
+  Bass/MT Spectrum
+  Bass/MT Stinky Bass 1
+  Bass/MT Stinky Bass 2
+  Bass/MT Stinky Bass 3
+  Chip/MT Bounce
+  Chip/MT Chip Waltz
+  Chip/MT Easy Vibrato
+  Chip/MT Octaves
+  Chip/MT Punch
+  Chip/MT Wind Up
+  Keys/MT Duper Saw
+  Keys/MT Eighties Science Movie
+  Keys/MT Organ 1
+  Keys/MT Organ 2
+  Keys/MT Striking Discovery
+  Keys/MT Stuttering Organ
+  Keys/MT Toy Piano
+  Lead/MT Formantish
+  Pad/MT Chamber Chatter
+  Pad/MT Electrobike Cruise
+  Pad/MT Fluffy Landscape
+  Pad/MT Hypnotizing Pulse
+  Pad/MT Pulsing Daisies
+  Pad/MT Stuck in the Basement
+  Pad/MT Talk Radio
+  Pad/MT Waiting for Takeoff
+  Pad/MT Wandering Lost
+  Pad/MT Watching the Clock
+  SFX/MT Elven Door Stop
+  SFX/MT Game Show Clock
+  SFX/MT Glitch Power
+  SFX/MT Powering On 1
+  SFX/MT Powering On 2
+  SFX/MT Pulse Alarm
+  SFX/MT Rotary Slingshot
+
+Mikolis (24): Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  Arp/CM Kleer Arp
+  Arp/CM Tremolo
+  Bass/CM Diddly
+  Bass/CM Electro Bass
+  Bass/CM Grit Bass
+  Bass/CM Subsine
+  Harsh/CM Hard (Style)
+  Harsh/CM Skreech Bass
+  Harsh/CM Ugly Mess
+  Keys/CM Bells
+  Keys/CM Pluck Time
+  Keys/CM Xylo
+  Lead/CM Hoboe
+  Lead/CM Monstah Lead
+  Lead/CM Super(er) Saw
+  Lead/CM Supersaw Gate
+  Lead/CM Supersaw
+  Pad/CM Epic
+  Pad/CM Soothing
+  Pad/CM Stars
+  Percussion/CM House Pluck
+  Percussion/CM Lo-Fi Pluck
+  SFX/CM Downfall
+  SFX/CM Riser
+
+Ones & Zeros (24): Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  Arp/OZ Prarie Arp
+  Keys/OZ Drifter 1
+  Keys/OZ Drifter 2
+  Keys/OZ Drifter 3
+  Keys/OZ Homebase
+  Keys/OZ Natures Best
+  Keys/OZ Portamento One
+  Keys/OZ Prarie
+  Keys/OZ Skewd with Noise
+  Keys/OZ Skewd
+  Lead/OZ Freedom
+  Lead/OZ Gold
+  Lead/OZ Platinum Poly
+  Lead/OZ Platinum
+  Lead/OZ Silverrr
+  Percussion/OZ Bass 1
+  Percussion/OZ Hat 1
+  Percussion/OZ Hat 2
+  Percussion/OZ Kick 1
+  Percussion/OZ Kick 2
+  Percussion/OZ Snare 1
+  Percussion/OZ Some Kind of Percussion
+  Percussion/OZ Some Kinda Dubby Cycle
+  Percussion/OZ Some Kinda Stab
+
+Sf (2): Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  Lead/SF Clarinet
+  Percussion/SF Snare Brush
+
+(no author in the file) (1): Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  Percussion/SF Kick 2
+
+Cris Owl Alvarez (5): GNU General Public License, version 3 or later, https://www.gnu.org/licenses/gpl-3.0.txt
+  Bass/COA Hard Bass 10
+  Bass/COA Sub-Layer for Trap Kick 5
+  Bass/COA Trap Bass 7
+  Bass/COA Trap Bass 8
+  Bass/COA Trap Bass 9

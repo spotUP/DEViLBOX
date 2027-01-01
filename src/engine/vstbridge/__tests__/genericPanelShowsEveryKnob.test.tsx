@@ -85,7 +85,7 @@ async function noteLevel(config: InstrumentConfig): Promise<number> {
 }
 
 describe('generic plug-in page', () => {
-  it.each([['OBXf', 94], ['Helm', 106], ['Sorcer', 21], ['Melodica', 10], ['TonewheelOrgan', 17]])(
+  it.each([['OBXf', 104], ['Helm', 139], ['Sorcer', 21], ['Melodica', 10], ['TonewheelOrgan', 17]])(
     '%s shows its %i knobs, and a turned knob is stored and heard after a reload', async (synthType, count) => {
       const synth = await load(instrument(synthType));
       const params = synth.getParams();
@@ -110,6 +110,11 @@ describe('generic plug-in page', () => {
       // Its knob page offers the lanes; one by engine name would send 0-1 to a parameter of another range
       expect(synth.getAutomatableParams()).toEqual([]);
     }, 60000);
+
+  it('a stored Helm modulation reaches the engine of a loaded song', async () => {
+    const song = (amount: number) => JSON.parse(JSON.stringify(instrument('Helm', { 'mod:velocity>volume': amount }))) as InstrumentConfig;
+    expect(await noteLevel(song(-1))).toBeLessThan(await noteLevel(song(0)) / 2);
+  }, 60000);
 
   it('the binding macros take no member pointer that can belong to the base class', () => {
     const header = readFileSync(resolve(ROOT, 'juce-wasm/common/WASMExports.h'), 'utf8').replace(/\/\/.*/g, '');

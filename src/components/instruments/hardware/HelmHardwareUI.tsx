@@ -14,7 +14,8 @@ import { heldCanvasCoords } from './heldCanvasCoords';
 import { saveAs } from 'file-saver';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
-import { buildHelmParameterUpdates, HELM_PARAMETER_ORDER, type HelmPresetFile } from '../../../lib/helmPresetLoader';
+import { helmPatchParameters } from '@/lib/presetImport/parsers/helm';
+import { wholePatchParameters } from '@/lib/presets/replacePreset';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 import { blitDirtyBox } from './blitDirtyBox';
 import { usePluginKeys } from './usePanelKeys';
@@ -104,11 +105,10 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
   }, []);
 
 
-  const applyHelmPreset = useCallback((preset: HelmPresetFile) => {
-    storeValues(Object.fromEntries(
-      buildHelmParameterUpdates(preset).map(({ paramId, value }) => [HELM_PARAMETER_ORDER[paramId], value]),
-    ));
-  }, [storeValues]);
+  const applyHelmPreset = useCallback((preset: Record<string, unknown>) => {
+    const { parameters: patch } = helmPatchParameters(preset);
+    storeValues((instrumentId === undefined ? patch : wholePatchParameters(instrumentId, patch)) as Record<string, number>);
+  }, [storeValues, instrumentId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,7 +162,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         // Check for pending preset data from Library browser
         const pendingData = consumePendingPresetData('helm');
         if (pendingData) {
-          applyHelmPreset(pendingData as HelmPresetFile);
+          applyHelmPreset(pendingData as Record<string, unknown>);
         }
 
         const w = m._helm_ui_get_width();
@@ -305,6 +305,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
       if (moduleRef.current) {
         moduleRef.current._helm_ui_shutdown();
         moduleRef.current = null;
+        setLoaded(false); // the next editor takes the values of its instrument once it is there
       }
     };
   }, [pointer, canvasCoords, getModifiers, instrumentId, applyHelmPreset, storeValues]);
