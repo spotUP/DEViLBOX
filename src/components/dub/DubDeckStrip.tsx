@@ -2030,9 +2030,9 @@ deckHidden
         {/* ── CLICK — one-shot triggers ── */}
         <div className="flex items-start gap-1.5 text-xs">
           <span
-            className="text-text-muted w-16 shrink-0 pt-0.5 font-bold tracking-wide"
+            className="text-text-muted w-16 shrink-0 pt-0.5 text-[11px] font-medium"
             title="Click to fire once — no hold needed"
-          >CLICK ▸</span>
+          >Click ▸</span>
           <div className={MOVE_ROW_GRID}>
             {GLOBAL_MOVES.filter(m => m.group === 'click').map((m) => {
               const active = isMoveFiring(m.moveId);
@@ -2062,9 +2062,9 @@ deckHidden
         {/* ── RATE — echo rate radio group: click to set, click again to restore ── */}
         <div className="flex items-start gap-1.5 text-xs">
           <span
-            className="text-text-muted w-16 shrink-0 pt-0.5 font-bold tracking-wide"
+            className="text-text-muted w-16 shrink-0 pt-0.5 text-[11px] font-medium"
             title="Echo rate presets — click to activate, click again to restore previous rate. Only one active at a time."
-          >RATE ▸</span>
+          >Rate ▸</span>
           <div className={MOVE_ROW_GRID}>
             {GLOBAL_MOVES.filter(m => m.group === 'rate').map((m) => {
               const isActive = activeRatePreset === m.moveId;
@@ -2090,9 +2090,9 @@ deckHidden
         {/* ── HOLD — press and hold for exact duration ── */}
         <div className="flex items-start gap-1.5 text-xs">
           <span
-            className="text-text-muted w-16 shrink-0 pt-0.5 font-bold tracking-wide"
+            className="text-text-muted w-16 shrink-0 pt-0.5 text-[11px] font-medium"
             title="Press and hold — releases when you let go"
-          >HOLD ▸</span>
+          >Hold ▸</span>
           <div className={MOVE_ROW_GRID}>
             {GLOBAL_MOVES.filter(m => m.group === 'hold').map((m) => {
               const key = `${m.moveId}:g`;
@@ -2129,9 +2129,9 @@ deckHidden
         {/* ── TOGGLE — click once on, click again off (hands-free) ── */}
         <div className="flex items-start gap-1.5 text-xs">
           <span
-            className="text-text-muted w-16 shrink-0 pt-0.5 font-bold tracking-wide"
+            className="text-text-muted w-16 shrink-0 pt-0.5 text-[11px] font-medium"
             title="Click to activate, click again to deactivate — stays on hands-free"
-          >TOGGLE ▸</span>
+          >Toggle ▸</span>
           <div className={MOVE_ROW_GRID}>
             {GLOBAL_MOVES.filter(m => m.group === 'toggle').map((m) => {
               const key = `${m.moveId}:g`;
