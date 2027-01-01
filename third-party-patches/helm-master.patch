@@ -1,3 +1,27 @@
+diff --git a/src/common/helm_common.h b/src/common/helm_common.h
+index a907bab..4b084cc 100644
+--- a/src/common/helm_common.h
++++ b/src/common/helm_common.h
+@@ -295,6 +295,19 @@ namespace mopo {
+ 
+       static ValueDetailsLookup lookup_;
+   };
++
++  // The name of a modulation source as a person reads it, for the menus that list connections.
++  inline std::string modulationSourceName(const std::string& source) {
++    static const std::map<std::string, std::string> names = {
++      { "mono_lfo_1", "Mono LFO 1" }, { "mono_lfo_2", "Mono LFO 2" }, { "poly_lfo", "Poly LFO" },
++      { "step_sequencer", "Step sequencer" }, { "amp_envelope", "Amplitude envelope" },
++      { "fil_envelope", "Filter envelope" }, { "mod_envelope", "Mod envelope" }, { "velocity", "Velocity" },
++      { "note", "Note" }, { "random", "Random" }, { "aftertouch", "Aftertouch" }, { "mod_wheel", "Mod wheel" },
++      { "pitch_wheel", "Pitch wheel" }
++    };
++    std::map<std::string, std::string>::const_iterator found = names.find(source);
++    return found == names.end() ? source : found->second;
++  }
+ } // namespace mopo
+ 
+ #endif // HELM_COMMON_H
 diff --git a/src/common/load_save.cpp b/src/common/load_save.cpp
 index ab32f7b..16d7e82 100644
 --- a/src/common/load_save.cpp
@@ -157,6 +181,37 @@ index e839ece..fe60977 100644
    float scale = display.scale;
    Graphics g(background_);
    g.addTransform(AffineTransform::scale(scale, scale));
+diff --git a/src/editor_components/modulation_button.cpp b/src/editor_components/modulation_button.cpp
+index b5fd692..deb2e33 100644
+--- a/src/editor_components/modulation_button.cpp
++++ b/src/editor_components/modulation_button.cpp
+@@ -17,9 +17,17 @@
+ #include "modulation_button.h"
+ 
+ #include "default_look_and_feel.h"
++#include "helm_common.h"
+ #include "synth_gui_interface.h"
+ 
+ namespace {
++  // A control by the name its readout shows, not by its id
++  String destinationName(const std::string& destination) {
++    if (mopo::Parameters::isParameter(destination))
++      return mopo::Parameters::getDetails(destination).display_name;
++    return destination;
++  }
++
+   enum MenuIds {
+     kCancel = 0,
+     kDisconnect,
+@@ -51,7 +59,7 @@ void ModulationButton::mouseDown(const MouseEvent& e) {
+ 
+     String disconnect("Disconnect from ");
+     for (int i = 0; i < connections.size(); ++i)
+-      m.addItem(kModulationList + i, disconnect + connections[i]->destination);
++      m.addItem(kModulationList + i, disconnect + destinationName(connections[i]->destination));
+ 
+     if (connections.size() > 1)
+       m.addItem(kDisconnect, "Disconnect all");
 diff --git a/src/editor_components/open_gl_envelope.cpp b/src/editor_components/open_gl_envelope.cpp
 index c7a8888..2945759 100644
 --- a/src/editor_components/open_gl_envelope.cpp
@@ -477,6 +532,19 @@ index 4e7bccf..6f17ba8 100644
    float scale = display.scale;
    background_ = Image(Image::RGB, scale * getWidth(), scale * getHeight(), true);
    Graphics g(background_);
+diff --git a/src/editor_components/synth_slider.cpp b/src/editor_components/synth_slider.cpp
+index 8198b2c..894ba3c 100644
+--- a/src/editor_components/synth_slider.cpp
++++ b/src/editor_components/synth_slider.cpp
+@@ -97,7 +97,7 @@ void SynthSlider::mouseDown(const MouseEvent& e) {
+ 
+     String disconnect("Disconnect from ");
+     for (int i = 0; i < connections.size(); ++i)
+-      m.addItem(kModulationList + i, disconnect + connections[i]->source);
++      m.addItem(kModulationList + i, disconnect + mopo::modulationSourceName(connections[i]->source));
+ 
+     if (connections.size() > 1)
+       m.addItem(kClearModulations, "Disconnect all modulations");
 diff --git a/src/editor_components/wave_viewer.cpp b/src/editor_components/wave_viewer.cpp
 index 780f559..bd3d8cd 100644
 --- a/src/editor_components/wave_viewer.cpp

@@ -7,17 +7,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Sliders } from 'lucide-react';
 import { Knob } from '@components/controls/Knob';
 import { Button } from '@components/ui/Button';
-import { HELM_PARAM_ID, helmModulations } from '@lib/helmPresetLoader';
+import { HELM_PARAM_ID, HELM_SOURCE_NAMES, helmModulations } from '@lib/helmPresetLoader';
 import { HELM_PARAM_RANGES } from '@lib/presetImport/tables/helmParams';
 import { instrumentStep } from '@lib/presets/replacePreset';
 import type { InstrumentConfig } from '@typedefs/instrument';
-
-const SOURCE_NAMES: Record<string, string> = {
-  mono_lfo_1: 'Mono LFO 1', mono_lfo_2: 'Mono LFO 2', poly_lfo: 'Poly LFO', step_sequencer: 'Step sequencer',
-  amp_envelope: 'Amplitude envelope', fil_envelope: 'Filter envelope', mod_envelope: 'Mod envelope',
-  velocity: 'Velocity', note: 'Note', random: 'Random', aftertouch: 'Aftertouch', mod_wheel: 'Mod wheel',
-  pitch_wheel: 'Pitch wheel',
-};
 
 /** After the last turn of the wheel, this long until the turning counts as done. */
 const WHEEL_REST_MS = 400;
@@ -121,7 +114,7 @@ export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrume
         return (
           <div key={key} className="flex items-center gap-2 p-1 rounded border border-dark-borderLight bg-dark-bgTertiary">
             <div className="flex-1 min-w-0 text-[11px] text-text-primary">
-              <div className="truncate">{SOURCE_NAMES[source] ?? source}</div>
+              <div className="truncate">{HELM_SOURCE_NAMES[source] ?? source}</div>
               <div className="truncate text-text-secondary">to {controlName(destination)}</div>
             </div>
             <div {...around(key)}>
@@ -136,7 +129,7 @@ export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrume
               color={knobColor}
             />
             </div>
-            <Button variant="ghost" size="sm" aria-label={`Remove ${SOURCE_NAMES[source] ?? source} to ${controlName(destination)}`} onClick={() => remove(key)}>
+            <Button variant="ghost" size="sm" aria-label={`Remove ${HELM_SOURCE_NAMES[source] ?? source} to ${controlName(destination)}`} onClick={() => remove(key)}>
               Remove
             </Button>
           </div>
