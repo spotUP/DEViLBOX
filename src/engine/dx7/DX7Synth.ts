@@ -302,11 +302,26 @@ export class DX7Synth implements DevilboxSynth {
       const [{ useInstrumentStore }, { showRomDialogForInstrument }] = await Promise.all([
         import('@/stores/useInstrumentStore'), import('@/stores/useRomDialogStore'),
       ]);
-      const instrument = useInstrumentStore.getState().instruments.find((i) => i.synthType === 'DX7');
-      if (instrument) showRomDialogForInstrument(instrument.id, 'DX7', reason);
+      // One firmware image serves every DX7 of the session, so every DX7 of the song misses it: noted on the first
+      // one only, the editor of a second DX7 said nothing of a ROM.
+      for (const instrument of useInstrumentStore.getState().instruments) {
+        if (instrument.synthType === 'DX7') showRomDialogForInstrument(instrument.id, 'DX7', reason);
+      }
     } catch (err) {
       console.warn('[DX7] The ROM dialog did not open:', err);
     }
+  }
+
+  /** The image is there for every DX7: none of them is noted as missing its ROM any more. */
+  private static async romArrived(): Promise<void> {
+    try {
+      const [{ useInstrumentStore }, { useRomDialogStore }] = await Promise.all([
+        import('@/stores/useInstrumentStore'), import('@/stores/useRomDialogStore'),
+      ]);
+      for (const instrument of useInstrumentStore.getState().instruments) {
+        if (instrument.synthType === 'DX7') useRomDialogStore.getState().romArrived(instrument.id);
+      }
+    } catch { /* the notes stay until the page is left */ }
   }
 
   /** The ROM dialog's upload (ToneEngine.loadSynthROM): keep the image and start again. */
@@ -314,6 +329,7 @@ export class DX7Synth implements DevilboxSynth {
     if (data.byteLength !== DX7_ROM_BYTES) throw new Error(`A DX7 firmware ROM has ${DX7_ROM_BYTES} bytes, this file has ${data.byteLength}`);
     DX7Synth.uploadedRom = data.slice().buffer;
     this.romMissing = false;
+    void DX7Synth.romArrived();
     this.start.ready().catch(() => { /* logged by RetryableStart */ });
   }
 

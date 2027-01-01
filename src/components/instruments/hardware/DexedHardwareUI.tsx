@@ -12,6 +12,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
+import { pictureKeepsNothing } from './pictureEdits';
 import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
@@ -54,6 +55,7 @@ interface DexedUIModule {
 }
 
 const VCED_LENGTH = 155;
+const swallow = (e: React.SyntheticEvent) => e.stopPropagation();
 
 function vcedRecord(bytes: ArrayLike<number>): VcedRecord {
   return Object.fromEntries(Array.from({ length: VCED_LENGTH }, (_, i) => [String(i), bytes[i]]));
@@ -94,6 +96,13 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
   const openPickerRef = useRef<() => void>(() => {});
   /** The voice the UI showed last. Null until the instrument's own voice is in the UI: before that nothing is an edit. */
   const shownVoiceRef = useRef<VcedRecord | null>(null);
+  /**
+   * True once that voice is in the UI. Until then the picture takes no press: a knob turned and nothing was kept,
+   * and without a firmware ROM the voice never comes (owner's phone, 31 December 2026).
+   */
+  const [voiceShown, setVoiceShown] = useState(false);
+  const keepsNothing = loaded && !voiceShown;
+  useEffect(() => (keepsNothing && instrumentId !== undefined ? pictureKeepsNothing(instrumentId) : undefined), [keepsNothing, instrumentId]);
 
   /** Load a .syx file: the shared importer sets the instrument (saved in config.dx7.sysex), then the UI WASM shows the first voice. */
   const loadSysexFile = useCallback(async (file: File) => {
@@ -108,6 +117,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
     const m = moduleRef.current;
     if (m && first) {
       shownVoiceRef.current = showUIVoice(m, first);
+      setVoiceShown(shownVoiceRef.current !== null);
     }
     setPatchInfo(`Loaded ${file.name} (${loaded.notes.join(', ')})`);
   }, [instrumentId]);
@@ -187,6 +197,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
 
         moduleRef.current = m;
         shownVoiceRef.current = null;
+        setVoiceShown(false);
 
         // Check for pending preset data from Library browser
         const pendingData = consumePendingPresetData('dexed');
@@ -298,6 +309,7 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
             const edits = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.dx7?.vced;
             const voice = mergeVced(vcedRecord(sounding), edits);
             shownVoiceRef.current = showUIVoice(m, Array.from({ length: VCED_LENGTH }, (_, i) => voice[String(i)]));
+            setVoiceShown(shownVoiceRef.current !== null);
           } catch { /* engine not ready: asked again at the next sync */ } finally {
             readingVoice = false;
           }
@@ -344,8 +356,8 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         try {
           const engine = getToneEngine();
           const key = (instrumentId << 16) | 0xFFFF;
-          const synth = engine.instruments.get(key) as any;
-          if (synth?.triggerRelease) synth.triggerRelease();
+          const synth = engine.instruments.get(key) as { triggerRelease?: () => void } | undefined;
+          synth?.triggerRelease?.();
         } catch { /* engine not ready */ }
       }
 
@@ -386,14 +398,23 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
           Loading Dexed DX7 hardware UI...
         </div>
       )}
-      <canvas
-        ref={canvasRef}
-        tabIndex={0}
-        style={{
-          display: loaded ? 'block' : 'none',
-          cursor: 'default',
-        }}
-      />
+      <div className="relative">
+        <canvas
+          ref={canvasRef}
+          tabIndex={0}
+          style={{
+            display: loaded ? 'block' : 'none',
+            cursor: 'default',
+          }}
+        />
+        {/* Over the picture until the instrument's voice is in it: nothing turned here would be kept. The plugin
+            follows the pointer on the document, so the layer lets nothing through. */}
+        {keepsNothing && (
+          <div data-picture-no-edits="" className="absolute inset-0 bg-dark-bg/50" title="This picture takes no changes until the instrument has started"
+            onPointerDown={swallow} onPointerMove={swallow} onPointerUp={swallow} onPointerCancel={swallow} onWheel={swallow} onClick={swallow}
+          />
+        )}
+      </div>
       {loaded && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
           <Button size="sm" onClick={openPicker}>Load .SYX</Button>

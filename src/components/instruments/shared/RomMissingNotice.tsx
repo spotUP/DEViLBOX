@@ -8,9 +8,12 @@ import React from 'react';
 import { HardDrive } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { romRequestOf, showRomDialogForInstrument, useRomDialogStore } from '@stores/useRomDialogStore';
+import { usePictureKeepsNothing } from '../hardware/pictureEdits';
 
 export const RomMissingNotice: React.FC<{ instrumentId: number }> = ({ instrumentId }) => {
   const synthType = useRomDialogStore((s) => s.missingRoms[instrumentId]);
+  // A drawn editor that needs the running instrument to keep an edit (DX7): its knobs turned and nothing was kept
+  const pictureWaits = usePictureKeepsNothing(instrumentId);
   if (synthType === undefined) return null;
   const request = romRequestOf(instrumentId, synthType);
   if (!request) return null;
@@ -18,7 +21,7 @@ export const RomMissingNotice: React.FC<{ instrumentId: number }> = ({ instrumen
     <div data-rom-missing="" role="status" className="flex flex-wrap items-center gap-2 px-3 py-2 bg-accent-warning/10 border-b border-accent-warning/50 text-[11px] text-text-primary">
       <HardDrive size={14} className="shrink-0 text-accent-warning" />
       <span className="flex-1 min-w-[10rem]">
-        {request.chipName}: the ROM is missing.
+        {request.chipName}: the ROM is missing.{pictureWaits && ' Its picture takes no changes until the ROM is loaded.'}
       </span>
       <Button size="sm" className="[@media(pointer:coarse)]:min-h-[44px]" onClick={() => showRomDialogForInstrument(instrumentId, synthType, 'asked')}>Load ROM</Button>
     </div>

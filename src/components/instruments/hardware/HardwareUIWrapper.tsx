@@ -73,6 +73,7 @@ import { Bass303HardwareUI } from './Bass303HardwareUI';
 import { DfdAcidHardwareUI } from './DfdAcidHardwareUI';
 import { MiniTone303HardwareUI } from './MiniTone303HardwareUI';
 import { Atek303HardwareUI } from './Atek303HardwareUI';
+import { PictureKeepsNothingNotice } from './PictureKeepsNothingNotice';
 
 // WaveSabre variant router — picks Falcon vs Slaughter based on instrument config
 const WaveSabreHardwareRouter: React.FC<HWComponentProps> = ({ parameters, onParamChange }) => {
@@ -300,7 +301,11 @@ const HardwareUIFaces: React.FC<HardwareUIWrapperProps> = ({
 
 /** The faceplate, scaled to the width with zoom and pan on a phone or tablet; a plugin window opens enlarged there (FaceplateTouchFrame). */
 export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = (props) => (
-  <FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)}><HardwareUIFaces {...props} /></FaceplateTouchFrame>
+  <>
+    {/* Outside the frame: inside it the line would be zoomed and moved with the picture */}
+    <PictureKeepsNothingNotice instrumentId={props.instrumentId} />
+    <FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)}><HardwareUIFaces {...props} /></FaceplateTouchFrame>
+  </>
 );
 
 interface ConfigHardwareUIProps {
