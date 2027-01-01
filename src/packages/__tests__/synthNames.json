@@ -184,7 +184,7 @@
  "engine/digmug/DigMugSynth.ts": 2,
  "engine/dj/DeckEngine.ts": 3,
  "engine/dub/AutoEQ.ts": 24,
- "engine/dx7/DX7Synth.ts": 4,
+ "engine/dx7/DX7Synth.ts": 3,
  "engine/es5503/es5503Presets.ts": 1,
  "engine/factories/CommunitySynthFactory.ts": 86,
  "engine/factories/FurnaceChipSynthFactory.ts": 1,
