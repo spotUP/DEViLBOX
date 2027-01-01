@@ -214,3 +214,80 @@ Tested (no ROM is in the repository; the image is made up in the test, in the la
 - In headless Chromium at 1280 and 390 px wide: the page, a real worker, the verdict, the copy button and stop work, with no error and no request other than loading the page.
 
 Not tested: Safari on an iPhone or a Mac (none here; the build uses nothing Safari 15.2 lacks), and any real ROM.
+
+## 9. The first run with a real ROM, 2026-12-31
+
+The owner ran the page of section 8 on his iPhone (Safari 27.2) with his own Virus B ROM. Verdict of the page: **Go**.
+
+| | |
+|---|---|
+| Model, firmware | Virus B, VB_490T |
+| Measured | 5.0 s of sound, 16 keys, 46,875 samples per second, start notice seen, output peak -4.6 dB |
+| Start-up | 456,843 instructions |
+| Instructions per sample, as run | median 147, 95 % under 2,302, most 2,331 |
+| Need | 48.7 million instructions per second |
+| Clock | 108.0 MHz, 2,304 instructions per sample; the difference to the need is waiting, which upstream skips |
+| Different addresses per sample | median 23, 95 % under 797, most 1,011 |
+| Different addresses per 64 samples | median 1,996, most 3,189 |
+| Different addresses, whole run | 4,015 of 44,811 program words |
+| Program memory changed while playing | 187,687 writes to 17 words, in 73,223 of 234,375 samples |
+| Changed words that ran as code | 9, with 3.85 % of all instructions |
+| Writes before playing, after loading | 2,572 |
+| Estimated translated speed | 229 to 240 million instructions per second |
+| Interpreter with the counting hooks, in that Safari | 15.5 million per second, 32 % of real time |
+
+What this settles, against section 7.6: the firmware behaves like the looping program, not like the mix. One sample walks under 1,100 different addresses and 64 samples under 3,200, far below the 20,000 at which the cache limit of section 7.3 bites. The self-modified code is small (17 words) but not negligible: about 4 % of the instructions run from it, so it cannot simply stay in the interpreter at 15 to 25 million per second without costing a sixth of the budget.
+
+What it does not prove:
+
+- **One sound only.** It is the first sound of the ROM with 16 keys held. The median sample runs 147 instructions and only some samples run the full 2,300, so this sound left most of the clock unused. A heavier sound can need up to the clock: 108 million per second, not 48.7.
+- **The speed is an estimate, not a measurement.** 229 to 240 comes from the table of a Xeon in section 7.3, looked up with the phone's address counts. Nothing translated has run on the phone.
+- **The work comes in bursts.** Most samples are cheap and some cost sixteen times the median. Real time is decided by the worst 128-frame block, not by the average, and the page did not measure block times.
+- **The translator did not exist.** The estimate assumes every instruction is translated. What is interpreted (interrupt entry, the changed words, rare instructions) runs at a tenth of the speed.
+
+The next measurement therefore runs the translator itself on the phone: section 10.
+
+## 10. The translator, and the second test of the page, 2027-01-01
+
+Branch `fable/virus-translator`. Upstream stays unchanged; everything new is in `virus-check-wasm/src/xlate/` (the translator and its runtime), `virus-check-wasm/src/compare.cpp` (the test) and `virus-check-wasm/test/` (the proof of single instructions).
+
+### 10.1 What was built
+
+- **Translator** (`translator.cpp`, `ops.cpp`, `gen.h`, `wasm.h`): DSP56300 program words to one WebAssembly module, written byte by byte, no compiler in the page. Translated code is an exact copy of what upstream's interpreter does to its own state, including the flags it keeps for later (`ccrCache`), the instruction counter and the cycle counter. An instruction without an inline translation calls upstream's interpreter function for that one instruction from inside the translated code, so every instruction of the table runs either way.
+- **Runtime** (`engine.cpp`): a dispatcher that enters translated code when the processor is in its plain state and runs one instruction in upstream's interpreter otherwise (interrupt entry, scaling and 16 bit modes, a port that is due, an address without code, a program word the firmware changes). Translated code stops before the next port event, so ports, interrupts and the host see the same instruction counts as in the interpreter. Program words that change are noticed through upstream's debugger hook: code that covers them is thrown out, the word is marked, and the next translation leaves it to the interpreter.
+- **Only what ran is translated.** The seeds are the addresses that ran; an address that runs later for the first time is interpreted and taken in by the next translation. Section 7.3 says why: speed falls with the size of the code, and the firmware is eleven times larger than what one sound uses.
+
+### 10.2 Proof so far
+
+| What | How | Result |
+|---|---|---|
+| Single instructions, upstream's own cases | the 187 tests of upstream's `jitunittests`/`interpreterunittests` list run through the translator; registers, flags, stack and every memory write compared after each instruction with upstream's interpreter | 6,871 instructions: 1,704 inline, 325 through the interpreter function, 4,842 left to the dispatcher because the test fixture has a scaling mode set, 5 not repeatable in the interpreter itself (they read a port), **0 different**. 187 of 187 tests end as in the interpreter (185 pass; 2 timer tests fail in upstream's interpreter too in this build) |
+| Single instructions, random | every form of upstream's table with random encodings and random state, 300 per form | 68,580 cases, 28,543 inline, 40,037 through the interpreter function, **0 different**. Of 238 forms: 43 always inline, 66 inline for some encodings, 120 never inline (they work, through the interpreter function), 7 left out of the run (WAIT, STOP, RESET, DEBUG, DEBUGcc, DO FOREVER, DOR FOREVER), 2 not reachable |
+| Whole programs | made-up firmware in the layout of a ROM (`madeUpRom.ts`): the short one that changes its own code on every pass, the same in an endless DO loop, and four long ones (1,200 to 2,800 words: arithmetic with moves through memory, DO, REP, subroutines, branches on all conditions, one changed word, sound from the main loop or from the transmit interrupt). Both runs from reset through the boot loader and the host's start-up to 2 s of sound | every sample and the instruction count at which it was written the same, registers, counters and all three memories the same after the last sample, in all 7 programs. 1.0 to 2.5 % of the instructions interpreted in the long ones |
+| The test itself | one bit of an address register flipped in the translated run | reported as different, at the sample where it was flipped |
+| A real browser | the worker with a long made-up program in headless Chrome | same output, 3.4 times real time at 24 million per second needed, 81 million instructions per second |
+
+`npx vitest run src/virus-check` (54 tests with the core-name gate) and `npm run type-check` pass. The single-instruction proofs are run by hand: `virus-check-wasm/test/CMakeLists.txt` says how.
+
+Found on the way, in upstream, not changed: `virusLib::DspSingle` aligns the start of its memory without asking for the room, so the last 32 words of program memory can lie in memory it does not own. The comparison leaves those words out.
+
+### 10.3 The second test on /virus-check.html
+
+Under the first test there is a card "Second test: the translated program" with one button. With the chosen ROM it runs the firmware twice in a worker, on the same 16 keys for 5 s: in upstream's interpreter, then in the runtime. The host's part (reading the host port, start-up commands, the keys) is driven at fixed instruction counts in both, so the two runs must agree in every bit. The translated run translates once when the keys go down, again after half a second (now knowing which words change), and up to eight more times when new code runs or code is thrown out. Translation time is not in the speed; it is reported.
+
+The text to copy has: the first different sample if any, and whether registers and memories agree at the end; the translated speed (times real time, million instructions per second) and the interpreter's in the same browser; block times of 128 samples (worst, 99 %, median, how many late, how many late after the first second, median by quarter of the run, the step of the browser's clock); the share still interpreted, by reason; the instruction forms and addresses that went through the interpreter most; the changed program words with address and whether each is the first or second word of an instruction; size and time of the translation. It names instruction forms and addresses only, never a program word.
+
+### 10.4 What is not proven
+
+- **Nothing has run on Safari.** The module is made with synchronous `WebAssembly.Module` in a worker and its functions are put into the table of the main module; Chrome takes that. Whether Safari does, and how fast its tiers make functions of 300 instructions each (about 250 bytes of WebAssembly per instruction) fast, is what the owner's run shows. If Safari refuses, the text says "TRANSLATIONS THAT GAVE NO CODE".
+- **No real firmware has run through the translator.** The made-up programs use a small part of the instruction table inline; real firmware will lean on forms that are still handed to the interpreter function (bit tests with jumps, MOVEP, MOVEC, RTI, indexed moves). They are correct but slow. The report lists them with counts: that list decides the next batch of inline translations.
+- **The first blocks after a new module are late.** In Chrome the first block after a translation took 7 to 40 ms against 2.73 allowed, and up to 36 of 549 blocks in the first second were late, none or few after it: the browser compiles a function when it is first called and makes it fast later. The runtime cannot prevent that from the outside. The real synth has to switch to a new module only after it has been run once elsewhere or accept the interpreter speed for those blocks; this needs its own measurement.
+- **The 4 % on changed words** stays interpreted. Whether a cheaper way exists (reading the changed word from memory inside translated code) depends on whether the changed words are opcodes or second words; the report says which.
+- **One sound**, as in section 9.
+
+### 10.5 For the steps after this
+
+- The module holds absolute addresses of the main module's memory; a cache of translated modules must be keyed by the layout as well as by the firmware and the changed words.
+- In the synth the translation runs in a worker and the module is handed to the worklet; whether Safari can pass a `WebAssembly.Module` to an AudioWorklet is untested.
+- `compare.cpp` holds its host side in a class `Host` that a synth bridge can take over; the translator and runtime carry no synth name.
+- The runtime is one object per processor; it keeps arrays per program word (about 3 MB for the Virus).

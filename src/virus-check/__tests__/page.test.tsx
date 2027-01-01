@@ -7,9 +7,9 @@ import JSZip from 'jszip';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QUIET_MS, VirusCheckPage } from '../VirusCheckPage';
-import { runCheck, type Outcome, type Progress, type Run } from '../runCheck';
+import { runCheck, runTranslatorCheck, type Outcome, type Progress, type Run, type TranslatorOutcome, type TranslatorProgress } from '../runCheck';
 import { inProcessWorker } from './inProcessWorker';
-import { madeUpRom } from './madeUpRom';
+import { longFirmware, madeUpRom } from './madeUpRom';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -158,5 +158,78 @@ describe('the Virus ROM check page', () => {
     await waitFor(() => expect(runs).toHaveLength(1));
     runs[0].fail(new Error('The program in the file runs but writes no sound: 100 million instructions passed without one sample.'));
     expect((await screen.findByRole('alert')).textContent).toMatch(/writes no sound/);
+  });
+});
+
+describe('the translator test on the Virus ROM check page', () => {
+  it('runs both runs of the made-up image through the real test program and shows that they agree', async () => {
+    const { runs, start } = held();
+    const writeText = vi.fn(async (_: string) => undefined);
+    vi.stubGlobal('navigator', { ...navigator, userAgent: 'TestBrowser/1', clipboard: { writeText } });
+    render(<VirusCheckPage start={start}
+      startTranslator={(rom, model, onProgress) => runTranslatorCheck(rom, model, onProgress, () => inProcessWorker() as unknown as Worker, 1)} />);
+    choose(madeUpRom({ firmware: longFirmware({ seed: 5, pieces: 120, interrupts: true }) }), 'made-up.bin');
+    await waitFor(() => expect(runs).toHaveLength(1));
+    // not while the first test runs: two at once would spoil the times of both
+    const button = screen.getByRole('button', { name: 'Run the translator test' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText('The first test is still running.')).toBeTruthy();
+    runs[0].finish({ stats: goStats(), measureMs: 20000, totalMs: 30000 });
+    await waitFor(() => expect(button.disabled).toBe(false));
+
+    fireEvent.click(button);
+    const verdict = await screen.findByTestId('translator-verdict', {}, { timeout: 60_000 });
+    expect(verdict.textContent).toMatch(/^Same output, /);
+    expect(screen.getByText('First different sample').parentElement!.textContent).toContain('none');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the translator result as text' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    const text = writeText.mock.calls[0][0];
+    expect(text).toContain('Virus translator check (DEViLBOX)');
+    expect(text).toContain('ROM: Virus B, version vb_test1');
+    expect(text).toMatch(/1\. Same output: all [\d,]+ samples/);
+    expect(text).toMatch(/Registers, flags, counters and memories after the last sample: the same/);
+    expect(text).toContain('Browser: TestBrowser/1');
+    // addresses and the names of instruction forms, but no word of the program: every number with six hex digits
+    // in the text is an address
+    expect(text).not.toMatch(/ACCESS/);
+    for (const hex of text.match(/\$[0-9a-f]{6}/g) ?? []) expect(parseInt(hex.slice(1), 16)).toBeLessThan(0x1000);
+  }, 120_000);
+
+  it('shows the two runs, stops on Stop, and forgets the result when another file is chosen', async () => {
+    const first = held();
+    const starts: Array<{ progress: (p: TranslatorProgress) => void; finish: (o: TranslatorOutcome) => void; stopped: boolean }> = [];
+    const startTranslator = ((_rom: Uint8Array, _model: number, onProgress: (p: TranslatorProgress) => void) => {
+      const entry = { progress: onProgress, finish: (_: TranslatorOutcome) => {}, stopped: false };
+      const done = new Promise<TranslatorOutcome>((resolve) => { entry.finish = resolve; });
+      starts.push(entry);
+      return { done, stop: () => { entry.stopped = true; } };
+    }) as typeof runTranslatorCheck;
+    render(<VirusCheckPage start={first.start} startTranslator={startTranslator} />);
+    choose(madeUpRom(), 'b.bin');
+    await waitFor(() => expect(first.runs).toHaveLength(1));
+    first.runs[0].fail(new Error('stopped for the test'));
+    const button = await screen.findByRole('button', { name: 'Run the translator test' }) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+
+    fireEvent.click(button);
+    expect(starts).toHaveLength(1);
+    await act(async () => { starts[0].progress({ stage: 1, phase: 'measuring', sound: 2.5, instructions: 400e6 }); });
+    expect(screen.getByRole('status').textContent).toMatch(/Run 2 of 2, translated: playing.*2\.5 of 5 s of sound/);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop the translator test' }));
+    expect(starts[0].stopped).toBe(true);
+    expect(screen.getByRole('status').textContent).toMatch(/Stopped\. Nothing was measured/);
+
+    // a run that ends with a difference
+    fireEvent.click(screen.getByRole('button', { name: 'Run the translator test' }));
+    const stats = new Array(52).fill(0);
+    stats[0] = 300000; stats[1] = 123456; stats[2] = 1; stats[4] = 200000; stats[5] = 2000; stats[6] = 2e8; stats[24] = 2.73; stats[39] = 46875; stats[46] = 5;
+    await act(async () => { starts[1].finish({ stats, report: '', totalMs: 1000 }); });
+    const verdict = await screen.findByTestId('translator-verdict');
+    expect(verdict.getAttribute('data-verdict')).toBe('stop');
+    expect(verdict.textContent).toMatch(/^Different: .*first difference at sample 123,456/);
+
+    choose(madeUpRom({ version: 'vb_test2' }), 'other.bin');
+    await waitFor(() => expect(screen.queryByTestId('translator-verdict')).toBeNull());
   });
 });

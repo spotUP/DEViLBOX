@@ -30,8 +30,9 @@ set(VIRUS
   ${UP}/virusLib/romfile.cpp
   ${UP}/virusLib/unpacker.cpp)
 
-add_executable(VirusCheck src/bridge.cpp ${VIRUS} ${EMU} ${BASE} ${ASMJIT})
-target_include_directories(VirusCheck PRIVATE ${UP} ${DSP} ${DSP}/asmjit/src shim)
+add_executable(VirusCheck src/bridge.cpp src/compare.cpp src/xlate/engine.cpp src/xlate/translator.cpp src/xlate/ops.cpp
+  ${VIRUS} ${EMU} ${BASE} ${ASMJIT})
+target_include_directories(VirusCheck PRIVATE ${UP} ${DSP} ${DSP}/asmjit/src shim src/xlate)
 # DSP56300_DEBUGGER switches on the two hooks the counts come from (onExec, onProgramMemWrite); the interpreter is
 # forced because a browser cannot run the x64 or ARM code of the JIT.
 target_compile_definitions(VirusCheck PRIVATE ASMJIT_STATIC DSP56K_FORCE_INTERPRETER=1 DSP56300_DEBUGGER=1)
@@ -48,6 +49,7 @@ target_link_options(VirusCheck PRIVATE
   "SHELL:-s EXPORTED_FUNCTIONS=[_malloc,_free]"
   "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,UTF8ToString]"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1"
+  "SHELL:-s ALLOW_TABLE_GROWTH=1"
   "SHELL:-s INITIAL_MEMORY=67108864"
   "SHELL:-s STACK_SIZE=4194304"
   "SHELL:-s ENVIRONMENT=web,worker"
