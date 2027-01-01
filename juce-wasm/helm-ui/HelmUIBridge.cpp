@@ -16,6 +16,10 @@
 
 #include "helm_plugin.h"
 #include "helm_editor.h"
+#include "synth_gui_interface.h"
+
+#include <map>
+#include <string>
 
 // Helm queues every value until the next audio block. This module runs no audio, so the bridge empties the queues.
 class UiHelmPlugin : public HelmPlugin
@@ -40,6 +44,8 @@ extern "C" void juce_wasm_dispatch_messages();
 #include "../common/DirtyPaint.h"
 
 #include "../common/WaitingCalls.h"
+// Helm opens its menus (tempo, "Clear Modulation", "Disconnect from ...") without a parent: they are shown in the editor
+#include "../common/MenusInEditor.h"
 
 // ── Files ──
 // Export and Import open a file window that waits for the user (see WaitingCalls.h). The page has no disk to browse:
@@ -155,6 +161,57 @@ public:
 
 static MidiForwarder g_midiForwarder;
 
+// ── Modulations ──
+// A connection is "source>destination" with an amount; 0 is no connection. What the user sets in the editor (a source
+// button, then a knob; the menus "Clear Modulation" and "Disconnect") goes to the page; the page hands the editor the
+// whole set the instrument holds. A patch picked in Helm's own browser is not the user's setting and is not reported.
+static std::map<std::string, double> g_modsToReport;
+static bool g_modsToShow = false;
+
+extern "C" {
+void __real__ZN9SynthBase22changeModulationAmountERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_d(
+    SynthBase*, const std::string&, const std::string&, mopo::mopo_float);
+void __real__ZN9SynthBase20disconnectModulationEPN4mopo20ModulationConnectionE(SynthBase*, mopo::ModulationConnection*);
+
+// OpenGLModulationManager::setModulationAmount: a knob turned while a source is picked
+void __wrap__ZN9SynthBase22changeModulationAmountERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_d(
+    SynthBase* synth, const std::string& source, const std::string& destination, mopo::mopo_float amount)
+{
+    g_modsToReport[source + ">" + destination] = amount;
+    __real__ZN9SynthBase22changeModulationAmountERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_d(
+        synth, source, destination, amount);
+}
+
+// ModulationButton::disconnectModulation: "Disconnect from ..." in the menu of a source button
+void __wrap__ZN9SynthBase20disconnectModulationEPN4mopo20ModulationConnectionE(SynthBase* synth,
+                                                                              mopo::ModulationConnection* connection)
+{
+    g_modsToReport[connection->source + ">" + connection->destination] = 0.0;
+    __real__ZN9SynthBase20disconnectModulationEPN4mopo20ModulationConnectionE(synth, connection);
+}
+} // extern "C"
+
+static void reportModulations()
+{
+    if (g_modsToReport.empty()) return;
+    std::string lines;
+    for (const auto& [name, amount] : g_modsToReport)
+        lines += name + "=" + juce::String(amount, 9).toStdString() + "\n";
+    g_modsToReport.clear();
+    EM_ASM({
+        if (typeof window !== 'undefined' && window._helmUIModulationCallback)
+            window._helmUIModulationCallback(UTF8ToString($0));
+    }, lines.c_str());
+}
+
+// The source buttons light up, the meters of the modulated knobs appear and the amounts of the picked source are drawn.
+static void showModulations()
+{
+    g_modsToShow = false;
+    if (auto* gui = dynamic_cast<SynthGuiInterface*>(g_editor)) gui->updateFullGui();
+    if (g_editor) g_editor->repaint();
+}
+
 extern "C" {
 
 static void helm_ui_init_common(float scale)
@@ -184,6 +241,7 @@ static void helm_ui_init_common(float scale)
 
     // Helm finds its editor through getActiveEditor(), which a bare createEditor() leaves empty.
     g_editor = g_processor->createEditorIfNeeded();
+    g_menuEditor = g_editor;
     juce_wasm_dispatch_messages();
 
     if (g_editor)
@@ -218,6 +276,8 @@ const int* helm_ui_tick()
     if (g_sendAgain) sendClickAgain();
     if (g_exported != juce::File()) handOverExport();
     g_processor->applyQueuedChanges();
+    reportModulations();
+    if (g_modsToShow) showModulations();
     return paintDirty(*g_editor, *g_framebuffer, g_scale);
 }
 
@@ -232,6 +292,14 @@ EMSCRIPTEN_KEEPALIVE int helm_ui_get_width()  { return g_fbWidth; }
 EMSCRIPTEN_KEEPALIVE int helm_ui_get_height() { return g_fbHeight; }
 
 // Mouse events
+// A pixel of the picture as a place in the editor. Helm opens its menus at the pointer of the desktop.
+static juce::Point<float> placeOf(int x, int y)
+{
+    const juce::Point<float> pos((float)x / g_scale, (float)y / g_scale);
+    if (g_editor) juce::Desktop::setMousePosition(g_editor->localPointToGlobal(pos).roundToInt());
+    return pos;
+}
+
 static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 {
     int flags = 0;
@@ -239,26 +307,30 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
     if (mods & 2) flags |= juce::ModifierKeys::ctrlModifier;
     if (mods & 4) flags |= juce::ModifierKeys::altModifier;
     if (mods & 8) flags |= juce::ModifierKeys::commandModifier;
-    if (isDown)   flags |= juce::ModifierKeys::leftButtonModifier;
+    // 32: the right button, which opens "Clear Modulation" on a knob and "Disconnect" on a source button
+    if (isDown)   flags |= (mods & 32) ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier;
     return juce::ModifierKeys(flags);
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_down(int x, int y, int mods)
 {
     inputCame();
-    sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, true) });
+    sendButton({ placeOf(x, y), modsFromJS(mods, true) });
+    reportModulations();
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_up(int x, int y, int mods)
 {
     inputCame();
-    sendButton({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, false) });
+    sendButton({ placeOf(x, y), modsFromJS(mods, false) });
+    reportModulations();
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_move(int x, int y, int mods)
 {
     inputCame();
-    sendMouse({ { (float)x / g_scale, (float)y / g_scale }, modsFromJS(mods, (mods & 16) != 0) });
+    sendMouse({ placeOf(x, y), modsFromJS(mods, (mods & 16) != 0) });
+    reportModulations();
 }
 
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_wheel(int x, int y, float dx, float dy)
@@ -300,6 +372,61 @@ EMSCRIPTEN_KEEPALIVE int helm_ui_get_param_count()
 {
     if (!g_processor) return 0;
     return g_processor->getParameters().size();
+}
+
+// The whole set of modulations the instrument holds: "source>destination=amount" lines. Every other connection of the
+// editor goes away. Names Helm does not have are passed over.
+EMSCRIPTEN_KEEPALIVE void helm_ui_set_modulations(const char* text)
+{
+    inputCame();
+    if (!g_processor) return;
+    const auto sources = g_processor->getEngine()->getModulationSources();
+    const auto destinations = g_processor->getEngine()->getMonoModulations();
+    std::map<std::pair<std::string, std::string>, double> wanted;
+    for (const auto& line : juce::StringArray::fromLines(text))
+    {
+        const auto source = line.upToFirstOccurrenceOf(">", false, false).toStdString();
+        const auto destination = line.fromFirstOccurrenceOf(">", false, false).upToFirstOccurrenceOf("=", false, false).toStdString();
+        const double amount = line.fromFirstOccurrenceOf("=", false, false).getDoubleValue();
+        if (amount != 0.0 && sources.count(source) && destinations.count(destination)) wanted[{ source, destination }] = amount;
+    }
+
+    bool changed = false;
+    for (auto* connection : g_processor->getModulationConnections()) // a copy: disconnecting takes it out of the set
+    {
+        const auto held = wanted.find({ connection->source, connection->destination });
+        if (held == wanted.end())
+            __real__ZN9SynthBase20disconnectModulationEPN4mopo20ModulationConnectionE(g_processor, connection);
+        else if (connection->amount.value() != held->second)
+            __real__ZN9SynthBase22changeModulationAmountERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_d(
+                g_processor, held->first.first, held->first.second, held->second);
+        else { wanted.erase(held); continue; }
+        if (held != wanted.end()) wanted.erase(held);
+        changed = true;
+    }
+    for (const auto& [names, amount] : wanted)
+    {
+        __real__ZN9SynthBase22changeModulationAmountERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_d(
+            g_processor, names.first, names.second, amount);
+        changed = true;
+    }
+    if (!changed) return;
+    g_processor->applyQueuedChanges();
+    g_modsToShow = true;
+}
+
+// The modulations the editor holds, in the lines helm_ui_set_modulations takes, sorted
+EMSCRIPTEN_KEEPALIVE const char* helm_ui_get_modulations()
+{
+    static std::string lines;
+    lines.clear();
+    if (!g_processor) return lines.c_str();
+    std::map<std::string, double> held;
+    for (auto* connection : g_processor->getModulationConnections())
+        held[connection->source + ">" + connection->destination] = connection->amount.value();
+    for (const auto& [name, amount] : held)
+        lines += name + "=" + juce::String(amount, 9).toStdString() + "\n";
+    return lines.c_str();
 }
 
 // Programs

@@ -63,6 +63,35 @@ export const HELM_PARAM_ID: Readonly<Record<string, number>> = Object.fromEntrie
     HELM_MOD_DESTINATIONS.has(name) ? [[helmModulationKey(source, name), 1000 * (s + 1) + id] as const] : [])),
 ]);
 
+const MOD_KEY = 'mod:';
+
+export interface HelmModulation { key: string; source: string; destination: string; amount: number }
+
+/** The modulations among an instrument's parameters: the ones with an amount, in the order they are stored. */
+export function helmModulations(parameters: Record<string, unknown> | undefined): HelmModulation[] {
+  return Object.entries(parameters ?? {}).flatMap(([key, amount]) => {
+    if (!key.startsWith(MOD_KEY) || !(key in HELM_PARAM_ID) || typeof amount !== 'number' || !Number.isFinite(amount) || amount === 0) return [];
+    const [source, destination] = key.slice(MOD_KEY.length).split('>');
+    return [{ key, source, destination, amount }];
+  });
+}
+
+/** The modulations as the drawn editor takes and reports them: one "source>destination=amount" a line. */
+export const helmModulationLines = (parameters: Record<string, unknown> | undefined): string =>
+  helmModulations(parameters).map((m) => `${m.source}>${m.destination}=${m.amount}`).join('\n');
+
+/** What the drawn editor reports, as parameters of the instrument; amount 0: the connection is gone. */
+export function helmModulationAmounts(lines: string): Record<string, number> {
+  const amounts: Record<string, number> = {};
+  for (const line of lines.split('\n')) {
+    const at = line.lastIndexOf('=');
+    const key = MOD_KEY + line.slice(0, at);
+    const amount = Number(line.slice(at + 1));
+    if (at > 0 && key in HELM_PARAM_ID && Number.isFinite(amount)) amounts[key] = amount;
+  }
+  return amounts;
+}
+
 export interface HelmParameterUpdate {
   paramId: number;
   value: number;

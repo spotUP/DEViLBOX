@@ -11,6 +11,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseLibraryPatch, patchLibraryFormat } from '@lib/presetImport';
 import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
+import { helmModulationLines } from '@/lib/helmPresetLoader';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { OBXF_PARAMETER_ORDER } from '@engine/vstbridge/obxfParams';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
@@ -54,9 +55,16 @@ describe('a shipped patch in the drawn editor', () => {
       expect(m._helm_ui_get_param(i), name).toBeCloseTo((stored[name] - min) / (max - min), 4);
     });
     expect(changed(before, picture(m, 'helm'))).toBeGreaterThan(2000);
-    // shortcut: the editor has no way in for modulations, so it does not mark them; they play and are stored
     const notShown = Object.keys(stored).filter((name) => !(HELM_UI_PARAM_NAMES as readonly string[]).includes(name));
     expect(notShown.filter((name) => !name.startsWith('mod:'))).toEqual([]);
+    // Its modulations are marked too (gestures: helmModulationsInTheDrawnEditor.test.tsx)
+    expect(notShown.length).toBeGreaterThan(0);
+    const marked = picture(m, 'helm');
+    (m as unknown as { ccall(name: string, returns: null, types: string[], args: unknown[]): void })
+      .ccall('helm_ui_set_modulations', null, ['string'], [helmModulationLines(stored)]);
+    const held = (m as unknown as { UTF8ToString(at: number): string }).UTF8ToString(m._helm_ui_get_modulations()).split('\n').filter(Boolean);
+    expect(held.map((line) => `mod:${line.slice(0, line.lastIndexOf('='))}`).sort()).toEqual(notShown.sort());
+    expect(changed(marked, picture(m, 'helm'))).toBeGreaterThan(50);
   }, 60000);
 
   it('of OB-Xf', async () => {

@@ -15,6 +15,8 @@ import { SYNTH_REGISTRY, type VSTBridgeParam } from '@engine/vstbridge/synth-reg
 import { PATCH_KNOB_SYNTHS } from '@engine/vstbridge/patchKnobs';
 import { BridgeLoadStatus } from './BridgeLoadStatus';
 import { useBridgeSynth } from './useBridgeSynth';
+import { HelmModulationList } from './HelmModulationList';
+import { HELM_PARAM_ID } from '@lib/helmPresetLoader';
 
 interface VSTBridgePanelProps {
   instrument: InstrumentConfig;
@@ -104,6 +106,11 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
   }
 
   const groups = groupParams(params);
+  // Helm keeps its modulations among the parameters; they have no knob of their own in the groups
+  const controlName = (destination: string) => {
+    const param = params.find((p) => p.id === HELM_PARAM_ID[destination]);
+    return param ? param.name.replace(':', ' ') : destination;
+  };
 
   return (
     <div className="synth-controls-flow grid grid-cols-4 gap-2 p-2 overflow-y-auto">
@@ -135,6 +142,20 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
           </div>
         </div>
       ))}
+      {instrument.synthType === 'Helm' && (
+        <HelmModulationList
+          instrument={instrument}
+          controlName={controlName}
+          knobColor={knobColor}
+          accentColor={accentColor}
+          className={`p-2 rounded-lg border ${panelBg}`}
+          style={panelStyle}
+          onAmount={(key, id, amount) => {
+            synth?.setParameter(id, amount);
+            onChange({ parameters: { ...instrumentRef.current.parameters, [key]: amount } });
+          }}
+        />
+      )}
     </div>
   );
 };

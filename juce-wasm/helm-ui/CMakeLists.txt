@@ -163,6 +163,8 @@ set(EXPORTED_FUNCS
     "_helm_ui_set_param"
     "_helm_ui_get_param"
     "_helm_ui_get_param_count"
+    "_helm_ui_set_modulations"
+    "_helm_ui_get_modulations"
     "_helm_ui_get_program"
     "_helm_ui_set_program"
     "_helm_ui_get_program_count"
@@ -201,4 +203,8 @@ target_link_options(HelmUI PRIVATE
     "-Wl,--wrap=_ZN4juce11FileChooser19browseForFileToSaveEb"
     "-Wl,--wrap=_ZN4juce11FileChooser19browseForFileToOpenEPNS_20FilePreviewComponentE"
     "-Wl,--wrap=_ZN8LoadSave10exportBankEN4juce6StringE"
+    "-Wl,--wrap=_ZThn32_N4juce14LookAndFeel_V232getParentComponentForMenuOptionsERKNS_9PopupMenu7OptionsE" # common/MenusInEditor.h
+    # What the user sets of a modulation in the editor goes to the page; HelmUIBridge.cpp reports it ("Modulations")
+    "-Wl,--wrap=_ZN9SynthBase22changeModulationAmountERKNSt3__212basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_d"
+    "-Wl,--wrap=_ZN9SynthBase20disconnectModulationEPN4mopo20ModulationConnectionE"
 )
