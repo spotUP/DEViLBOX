@@ -3,7 +3,7 @@
  * a knob for the amount and Remove. New ones are made in the drawn editor (pick a source, turn a knob), as in Helm.
  * The amount runs over the whole range of the modulated control, both ways (Helm's ModulationSlider).
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Sliders } from 'lucide-react';
 import { Knob } from '@components/controls/Knob';
 import { Button } from '@components/ui/Button';
@@ -18,6 +18,54 @@ const SOURCE_NAMES: Record<string, string> = {
   velocity: 'Velocity', note: 'Note', random: 'Random', aftertouch: 'Aftertouch', mod_wheel: 'Mod wheel',
   pitch_wheel: 'Pitch wheel',
 };
+
+/** After the last turn of the wheel, this long until the turning counts as done. */
+const WHEEL_REST_MS = 400;
+
+/**
+ * Makes what one gesture on the amount knobs does to the instrument one step of undo, as a gesture in the drawn
+ * editor is: a drag from press to release, a double click, a turn of the wheel, a typed value. The handlers go on
+ * an element around the knobs and see each event before the knob does.
+ */
+function useGestureSteps(instrumentId: number) {
+  const step = useRef<(() => void) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef<(() => void) | null>(null);
+
+  const close = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    step.current?.();
+    step.current = null;
+  }, []);
+  /** The step is open from now until `ms` after the last call: the knob writes its value in its own handler first. */
+  const open = useCallback((ms?: number) => {
+    if (!step.current) step.current = instrumentStep(instrumentId, (name) => `Modulation ${name}`);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = ms === undefined ? null : setTimeout(close, ms);
+  }, [instrumentId, close]);
+
+  const onPointerDownCapture = useCallback(() => {
+    if (held.current) return;
+    open();
+    const release = () => {
+      held.current?.();
+      open(0);
+    };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    held.current = () => {
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+      held.current = null;
+    };
+  }, [open]);
+  const onBrief = useCallback(() => { if (!held.current) open(0); }, [open]);
+  const onWheelCapture = useCallback(() => { if (!held.current) open(WHEEL_REST_MS); }, [open]);
+
+  useEffect(() => () => { held.current?.(); close(); }, [close]);
+  return { onPointerDownCapture, onWheelCapture, onDoubleClickCapture: onBrief, onContextMenuCapture: onBrief, onKeyDownCapture: onBrief, onBlurCapture: onBrief };
+}
 
 interface HelmModulationListProps {
   instrument: InstrumentConfig;
@@ -45,6 +93,8 @@ export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrume
     });
   }, [parameters]);
 
+  const gestureSteps = useGestureSteps(instrument.id);
+
   if (!rows.length) return null;
 
   const remove = (key: string) => {
@@ -71,6 +121,7 @@ export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrume
               <div className="truncate">{SOURCE_NAMES[source] ?? source}</div>
               <div className="truncate text-text-secondary">to {controlName(destination)}</div>
             </div>
+            <div {...gestureSteps}>
             <Knob
               label="Amount"
               value={amount}
@@ -81,6 +132,7 @@ export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrume
               onChange={(value) => onAmount(key, HELM_PARAM_ID[key], value)}
               color={knobColor}
             />
+            </div>
             <Button variant="ghost" size="sm" aria-label={`Remove ${SOURCE_NAMES[source] ?? source} to ${controlName(destination)}`} onClick={() => remove(key)}>
               Remove
             </Button>
