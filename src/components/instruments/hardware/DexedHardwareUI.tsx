@@ -13,6 +13,7 @@
  */
 
 import { pictureKeepsNothing } from './pictureEdits';
+import { wirePicturePointers } from './picturePointers';
 import { hardwareCanvasScale } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
@@ -270,17 +271,12 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
         };
 
         canvas.style.touchAction = 'none';
-        canvas.addEventListener('pointerdown', onPointerDown);
-        document.addEventListener('pointerup', onPointerUp);
-        document.addEventListener('pointercancel', onPointerUp);
-        document.addEventListener('pointermove', onPointerMove);
+        // One finger for the plugin, two for the frame around it (picturePointers)
+        const unwirePointers = wirePicturePointers(canvas, { down: onPointerDown, move: onPointerMove, up: onPointerUp });
         canvas.addEventListener('wheel', onWheel, { passive: false });
 
         eventCleanups.push(
-          () => canvas.removeEventListener('pointerdown', onPointerDown),
-          () => document.removeEventListener('pointerup', onPointerUp),
-          () => document.removeEventListener('pointercancel', onPointerUp),
-          () => document.removeEventListener('pointermove', onPointerMove),
+          unwirePointers,
           () => canvas.removeEventListener('wheel', onWheel)
         );
 

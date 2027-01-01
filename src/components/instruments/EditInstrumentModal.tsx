@@ -29,7 +29,7 @@ import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { focusPopout } from '@components/ui/PopOutWindow';
 import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
 import { BottomSheet } from '@components/ui/BottomSheet';
-import { instrumentTouchLayout } from './mobile/instrumentTouchLayout';
+import { editorKeys, instrumentTouchLayout } from './mobile/instrumentTouchLayout';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { ToneEngine } from '@engine/ToneEngine';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
@@ -101,6 +101,11 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   const [instrumentName, setInstrumentName] = useState('Sampler');
   const [tempInstrument, setTempInstrument] = useState<InstrumentConfig | null>(null);
   const vibePanelShown = useVibePanelShown((isCreating ? tempInstrument : currentInstrument)?.synthType);
+  // An upright phone always has its keys; elsewhere a panel with its own note input does without (editorKeys)
+  const keysUnder = editorKeys({
+    isPhone, sideways,
+    ownInput: vibePanelShown || (!!currentInstrument && hasBuiltInInput(currentInstrument.synthType as SynthType)),
+  });
 
   // Edit mode state
   const [activeTab, setActiveTab] = useState<EditorTab>('sound');
@@ -742,13 +747,13 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
             )}
 
             {/* Test Keyboard (Collapsible) — hidden when hardware UI has its own input */}
-            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && sideways && (
+            {currentInstrument && keysUnder === 'sideways' && (
               <SidewaysInstrumentKeys key={currentInstrument.id} instrument={currentInstrument} />
             )}
-            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && isPhone && !sideways && (
+            {currentInstrument && keysUnder === 'upright' && (
               <UprightInstrumentKeys key={currentInstrument.id} instrument={currentInstrument} />
             )}
-            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && !isPhone && (
+            {currentInstrument && keysUnder === 'desktop' && (
               <div className="border-t border-dark-border">
                 <Button variant="default" size="sm"
                   onClick={() => setShowKeyboard(!showKeyboard)}
