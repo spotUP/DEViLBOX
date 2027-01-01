@@ -50,6 +50,7 @@ import { OBXfHardwareUI } from './OBXfHardwareUI';
 import { Odin2HardwareUI } from './Odin2HardwareUI';
 import { HelmHardwareUI } from './HelmHardwareUI';
 import { SurgeHardwareUI } from './SurgeHardwareUI';
+import { DX7_PICTURE, HELM_PICTURE, OBXF_PICTURE, ODIN2_PICTURE, SURGE_PICTURE, type PicturePanels } from '../mobile/pluginPanels';
 import VL1Hardware from './VL1Hardware';
 import { V2Hardware } from './V2Hardware';
 import { TunefishHardware } from './TunefishHardware';
@@ -239,9 +240,15 @@ export function hasHardwareUI(synthType: SynthType): boolean {
  *   Surge  sliders, one row each 27 px         -> 1.6 (a row is 43 px)
  *   Odin2  knobs of 24, 32 and 46 px           -> 1.1: a module is 355 px wide and fills the width of a phone;
  *          at 44 px for the smallest knob (1.8) a phone shows a third of a module
+ * and `picture` the panels a phone steps through (mobile/pluginPanels.ts)
  */
-const PLUGIN_WINDOWS: ReadonlyMap<unknown, number> = new Map<unknown, number>([
-  [DexedHardwareUI, 1.7], [OBXfHardwareUI, 1.05], [Odin2HardwareUI, 1.1], [HelmHardwareUI, 1.3], [SurgeHardwareUI, 1.6],
+interface PluginWindow { openScale: number; picture: PicturePanels }
+const PLUGIN_WINDOWS: ReadonlyMap<unknown, PluginWindow> = new Map<unknown, PluginWindow>([
+  [DexedHardwareUI, { openScale: 1.7, picture: DX7_PICTURE }],
+  [OBXfHardwareUI, { openScale: 1.05, picture: OBXF_PICTURE }],
+  [Odin2HardwareUI, { openScale: 1.1, picture: ODIN2_PICTURE }],
+  [HelmHardwareUI, { openScale: 1.3, picture: HELM_PICTURE }],
+  [SurgeHardwareUI, { openScale: 1.6, picture: SURGE_PICTURE }],
 ]);
 
 /** True when the synth's own panel is the window of a desktop plugin */
@@ -253,7 +260,13 @@ export function panelIsPluginWindow(synthType: SynthType): boolean {
 /** The scale of its own pixels a plugin's window opens at on a phone; undefined for every other panel */
 // eslint-disable-next-line react-refresh/only-export-components
 export function pluginWindowOpenScale(synthType: SynthType): number | undefined {
-  return PLUGIN_WINDOWS.get(DEDICATED_UI_MAP[synthType]);
+  return PLUGIN_WINDOWS.get(DEDICATED_UI_MAP[synthType])?.openScale;
+}
+
+/** The panels of a plugin's window; undefined for every other panel */
+// eslint-disable-next-line react-refresh/only-export-components
+export function pluginWindowPicture(synthType: SynthType): PicturePanels | undefined {
+  return PLUGIN_WINDOWS.get(DEDICATED_UI_MAP[synthType])?.picture;
 }
 
 /** Check if a synth's hardware UI has a built-in keyboard/step-sequencer */
@@ -304,7 +317,7 @@ export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = (props) => (
   <>
     {/* Outside the frame: inside it the line would be zoomed and moved with the picture */}
     <PictureKeepsNothingNotice instrumentId={props.instrumentId} />
-    <FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)}><HardwareUIFaces {...props} /></FaceplateTouchFrame>
+    <FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)} picture={pluginWindowPicture(props.synthType)}><HardwareUIFaces {...props} /></FaceplateTouchFrame>
   </>
 );
 

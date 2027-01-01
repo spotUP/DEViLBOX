@@ -142,7 +142,7 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
           </div>
         </div>
       ))}
-      {instrument.synthType === 'Helm' && (
+      {descriptor?.modulationList && (
         <HelmModulationList
           instrument={instrument}
           controlName={controlName}

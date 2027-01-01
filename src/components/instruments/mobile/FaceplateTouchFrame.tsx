@@ -27,7 +27,7 @@ import {
   panelInView, panelView, pictureNativeWidth, pictureOpenZoom, pinchedPicture, rememberPicture, rememberedPicture, setPictureKeys, showPluginPicture,
   usePictureKeys, type PictureAt, type PictureFrame, type TwoFingers,
 } from './pluginPicture';
-import { panelsOfPicture } from './pluginPanels';
+import { panelsOfPicture, type PicturePanels } from './pluginPanels';
 
 interface FrameProps {
   children: React.ReactNode;
@@ -35,12 +35,14 @@ interface FrameProps {
   pluginWindow?: string;
   /** Scale of the plugin's own pixels its window opens at (HardwareUIWrapper declares one per window). */
   openScale?: number;
+  /** The panels of the window, for stepping through them */
+  picture?: PicturePanels;
 }
 
 const BUTTON = 'min-h-[44px] shrink-0 font-normal';
 const ON = 'bg-accent-primary text-text-inverse';
 
-const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) => {
+const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1, picture }) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState(0);
@@ -154,7 +156,7 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
   /** The release ended a drag: the click that follows it is no tap. */
   const wasDrag = useRef(false);
   // ── Panels of the picture, and two fingers ────────────────────────────────────────────────────────────────────
-  const panels = useMemo(() => panelsOfPicture(pluginWindow, native, nativeHeight), [pluginWindow, native, nativeHeight]);
+  const panels = useMemo(() => panelsOfPicture(picture, native, nativeHeight), [picture, native, nativeHeight]);
   const [panelIndex, setPanelIndex] = useState(0);
   /** The panel last stepped to: its name stays until the picture is moved by hand. */
   const stepped = useRef<number | null>(null);
@@ -358,5 +360,5 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
   );
 };
 
-export const FaceplateTouchFrame: React.FC<FrameProps> = ({ children, pluginWindow, openScale }) =>
-  instrumentTouchLayout(useResponsiveSafe()).touch ? <Frame pluginWindow={pluginWindow} openScale={openScale}>{children}</Frame> : <>{children}</>;
+export const FaceplateTouchFrame: React.FC<FrameProps> = ({ children, pluginWindow, openScale, picture }) =>
+  instrumentTouchLayout(useResponsiveSafe()).touch ? <Frame pluginWindow={pluginWindow} openScale={openScale} picture={picture}>{children}</Frame> : <>{children}</>;

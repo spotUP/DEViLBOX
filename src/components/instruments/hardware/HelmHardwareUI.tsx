@@ -287,9 +287,10 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         // running synth, stored in place of the sound before, one step of undo. `text` is the .helm file; none: Init.
         const patches = window as Window & { _helmUIPatchCallback?: (name: string, text: string) => void };
         const pick = lastPickWins();
-        const initName = FACTORY_PRESETS.find((preset) => preset.synthType === 'Helm' && !preset.parameters)?.name;
+        const synthType = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId)?.synthType;
+        const initName = FACTORY_PRESETS.find((preset) => preset.synthType === synthType && !preset.parameters)?.name;
         patches._helmUIPatchCallback = (name, text) => {
-          const format = patchLibraryFormat('Helm');
+          const format = synthType && patchLibraryFormat(synthType);
           if (instrumentId === undefined || !format) return;
           const update = (updates: Partial<InstrumentConfig>) =>
             asPresetStep(instrumentId, () => useInstrumentStore.getState().updateInstrument(instrumentId, updates));

@@ -51,6 +51,8 @@ export interface VSTBridgeDescriptor {
   bend?: VSTBridgeBend;
   /** MIDI controllers the engine plays by itself (1 = mod wheel, 64 = sustain pedal), passed on from MIDI input. */
   midiControllers?: readonly number[];
+  /** The patch keeps its modulations among the parameters: the knob view lists them (HelmModulationList). */
+  modulationList?: true;
 }
 
 /** Measured on the shipped modules in __tests__/slidesReachTheirPitch.test.ts. */
@@ -251,6 +253,7 @@ registerVSTBridge({
   paramMapping: HELM_PARAM_ID,
   bend: { rangeParams: [4, 4] }, // PB Range
   midiControllers: [1],
+  modulationList: true,
 });
 
 // ---------------------------------------------------------------------------

@@ -194,7 +194,7 @@ describe('the window of a desktop plugin on a phone', () => {
 
   it('is told apart by the shared wrapper, for the five plugin windows only', () => {
     const wrapper = readFileSync(resolve(__dirname, '../../hardware/HardwareUIWrapper.tsx'), 'utf8');
-    expect(wrapper).toContain('<FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)}>');
+    expect(wrapper).toContain('<FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)} picture={pluginWindowPicture(props.synthType)}>');
   });
 });
 

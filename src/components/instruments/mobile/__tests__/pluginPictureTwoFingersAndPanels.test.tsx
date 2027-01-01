@@ -9,7 +9,9 @@ vi.mock('@/contexts/ResponsiveContext', () => ({ useResponsiveSafe: () => ({ isP
 
 import { FaceplateTouchFrame } from '../FaceplateTouchFrame';
 import { panelInView, panelView, pinchedPicture } from '../pluginPicture';
-import { PLUGIN_PANELS, panelsOfPicture } from '../pluginPanels';
+import { DX7_PICTURE, HELM_PICTURE, panelsOfPicture } from '../pluginPanels';
+import { DEDICATED_UI_MAP, panelIsPluginWindow, pluginWindowPicture } from '../../hardware/HardwareUIWrapper';
+import type { SynthType } from '@typedefs/instrument';
 import { HOLD_MS, wirePicturePointers } from '../../hardware/picturePointers';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -37,7 +39,7 @@ describe('two fingers on the picture', () => {
 });
 
 describe('the panels of a picture', () => {
-  const helm = PLUGIN_PANELS.Helm.panels;
+  const helm = HELM_PICTURE.panels;
   // Helm on a phone: 992 px of picture in a frame of 390 x 218, opened at 1.3 of its pixels
   const at = { nativeWidth: 992, frameWidth: 390, frameHeight: 218 };
   const open = (1.3 * 992) / 390;
@@ -45,8 +47,11 @@ describe('the panels of a picture', () => {
   const px = (zoom: number) => (390 / 992) * zoom;
 
   it('are measured for the five windows, inside the picture and named once', () => {
-    expect(Object.keys(PLUGIN_PANELS).sort()).toEqual(['DX7', 'Helm', 'OBXf', 'Odin2', 'Surge']);
-    for (const [key, { size, panels }] of Object.entries(PLUGIN_PANELS)) {
+    const windows = (Object.keys(DEDICATED_UI_MAP) as SynthType[]).filter(panelIsPluginWindow).sort();
+    expect(windows).toEqual(['DX7', 'Helm', 'OBXf', 'Odin2', 'Surge']);
+    expect(new Set(windows.map(pluginWindowPicture)).size).toBe(5);
+    for (const key of windows) {
+      const { size, panels } = pluginWindowPicture(key)!;
       expect(panels.length, key).toBeGreaterThan(9);
       expect(new Set(panels.map((p) => p.name)).size, key).toBe(panels.length);
       for (const p of panels) {
@@ -56,9 +61,8 @@ describe('the panels of a picture', () => {
     }
   });
   it('are left out when the picture has another size than the one measured', () => {
-    expect(panelsOfPicture('Helm', 992, 734)).toBe(helm);
-    expect(panelsOfPicture('Helm', 1200, 734)).toEqual([]);
-    expect(panelsOfPicture('Somebody', 992, 734)).toEqual([]);
+    expect(panelsOfPicture(HELM_PICTURE, 992, 734)).toBe(helm);
+    expect(panelsOfPicture(HELM_PICTURE, 1200, 734)).toEqual([]);
     expect(panelsOfPicture(undefined, 992, 734)).toEqual([]);
   });
   it('a panel that is smaller than the frame is enlarged until it fits, and stands in the middle', () => {
@@ -81,7 +85,7 @@ describe('the panels of a picture', () => {
     expect(view.top).toBeCloseTo(lfos.y * 1.3 - (218 - lfos.h * 1.3) / 2);
   });
   it('counts from where the canvas starts inside the frame (a line above it, DX7)', () => {
-    const op4 = PLUGIN_PANELS.DX7.panels[3];
+    const op4 = DX7_PICTURE.panels[3];
     const dx = { nativeWidth: 866, frameWidth: 374, frameHeight: 300, offsetX: 0, offsetY: 20 };
     const view = panelView(op4, dx, (1.7 * 866) / 374, 8);
     expect(view.top).toBeCloseTo(20 * view.zoom + op4.y * 1.7);
@@ -102,7 +106,7 @@ describe('the panel row of a plugin window', () => {
     const isFrame = (el: HTMLElement) => el.hasAttribute('data-faceplate-frame');
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return isFrame(this) ? 390 : 0; });
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return isFrame(this) ? 218 : 0; });
-    const { container } = render(<FaceplateTouchFrame pluginWindow="Helm" openScale={1.3}><canvas width={992} height={734} /></FaceplateTouchFrame>);
+    const { container } = render(<FaceplateTouchFrame pluginWindow="Helm" openScale={1.3} picture={HELM_PICTURE}><canvas width={992} height={734} /></FaceplateTouchFrame>);
     const frame = container.querySelector<HTMLElement>('[data-faceplate-frame]')!;
     const canvas = container.querySelector('canvas')!;
     const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
@@ -127,7 +131,7 @@ describe('the panel row of a plugin window', () => {
   });
   it('steps to the next panel and back, and goes round at both ends', () => {
     const { container, frame } = mount();
-    const panels = PLUGIN_PANELS.Helm.panels;
+    const panels = HELM_PICTURE.panels;
     fireEvent.click(screen.getByRole('button', { name: 'Next panel' }));
     expect(name(container)).toContain(panels[1].name);
     // the Arpeggiator, 336 px wide at 1.3: larger than the frame, so at its left edge
@@ -142,7 +146,7 @@ describe('the panel row of a plugin window', () => {
     const { container } = render(<FaceplateTouchFrame><canvas width={992} height={734} /></FaceplateTouchFrame>);
     expect(container.querySelector('[data-faceplate-panels]')).toBeNull();
     cleanup();
-    const other = render(<FaceplateTouchFrame pluginWindow="Helm" openScale={1.3}><canvas width={500} height={300} /></FaceplateTouchFrame>);
+    const other = render(<FaceplateTouchFrame pluginWindow="Helm" openScale={1.3} picture={HELM_PICTURE}><canvas width={500} height={300} /></FaceplateTouchFrame>);
     expect(other.container.querySelector('[data-faceplate-panels]')).toBeNull();
   });
 });
