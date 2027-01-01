@@ -13,11 +13,12 @@ import { flushSync } from 'react-dom';
 import { describe, expect, it } from 'vitest';
 import { ResponsiveProvider } from '@/contexts/ResponsiveContext';
 import { TR707Hardware } from '@components/instruments/hardware/TR707Hardware';
+import { TR707_SOUND_BANKS } from '@engine/tr707/soundBanks';
 import { TR808Hardware } from '@components/instruments/hardware/TR808Hardware';
 import { Tr707Mock, Tr808Mock } from '../DrumMachineMocks';
 import { FrameSize } from '../mockParts';
 import {
-  TR707_CONTROLS, TR707_PRINT, TR808_COLUMNS, TR808_CONTROLS, TR808_PRINT, type DrumControl, type DrumKind,
+  TR707_BANK, TR707_CONTROLS, TR707_PRINT, TR808_COLUMNS, TR808_CONTROLS, TR808_PRINT, type DrumControl, type DrumKind,
 } from '../drumInventories';
 
 const sorted = (list: Iterable<string>): string[] => [...list].sort();
@@ -122,11 +123,16 @@ describe('phone faceplate: TR-808', () => {
 describe('phone faceplate: TR-707', () => {
   const real = work(TR707Hardware);
 
-  it('has the faders, the knob and the keys of the real faceplate', () => {
-    expect(ids(TR707_CONTROLS, 'fader', 'knob')).toEqual(sorted(new Set([...real.pressed, ...real.turned])));
+  it('has the faders, the knob, the Sound Bank list and the keys of the real faceplate', () => {
+    expect(ids(TR707_CONTROLS, 'fader', 'knob', 'chooser')).toEqual(sorted(new Set([...real.pressed, ...real.turned])));
+    // The Sound Bank list (the real panel got it after the mock was drawn): the same lines, written at a press
+    expect(ids(TR707_CONTROLS, 'chooser')).toEqual(['sound_bank']);
+    expect(real.pressed.has('sound_bank')).toBe(true);
+    for (const line of TR707_BANK.choices ?? []) expect(real.text, line).toContain(line);
+    expect(TR707_BANK.choices).toEqual(TR707_SOUND_BANKS.map((bank) => bank.label));
     expect(sorted(TR707_CONTROLS.filter((c) => c.kind === 'button').map((c) => c.label))).toEqual(sorted(real.keys));
     expect(sorted(real.clicked)).toEqual([]);
-    expect(TR707_CONTROLS).toHaveLength(34);
+    expect(TR707_CONTROLS).toHaveLength(35);
   });
 
   it('prints the names the real panel prints', () => {
@@ -142,5 +148,7 @@ describe('phone faceplate: TR-707', () => {
     const { ids: found, markup } = drawn(Tr707Mock, frame);
     expect(sorted(found)).toEqual(sorted(TR707_CONTROLS.map((c) => c.id)));
     for (const c of TR707_CONTROLS) expect(markup, c.label).toContain(c.label);
+    for (const line of TR707_BANK.choices ?? []) expect(markup, line).toContain(`>${line}</button>`);
+    expect(markup.match(/role="radio"/g)).toHaveLength(TR707_BANK.choices?.length ?? 0);
   });
 });

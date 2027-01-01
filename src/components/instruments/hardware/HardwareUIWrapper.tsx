@@ -227,17 +227,32 @@ export function hasHardwareUI(synthType: SynthType): boolean {
 }
 
 /**
- * Panels that are the window of a desktop plugin, 1200 px wide and more: on a phone the editor opens with the knobs
- * instead (mobile/knobsFirstOnAPhone.ts).
+ * Panels that are the window of a desktop plugin, 860 px wide and more: on a phone the editor opens with the knobs
+ * instead (mobile/knobsFirstOnAPhone.ts), and the picture, asked for, opens enlarged (mobile/FaceplateTouchFrame).
+ *
+ * The number is the scale of the plugin's own pixels the picture opens at on a phone: the one at which the knob the
+ * panel has most of is about a finger (44 px) wide. Measured on each picture, 2026-12-31:
+ *   DX7    knobs of 26 px                      -> 1.7
+ *   OB-Xf  knobs of 42 px                      -> 1.05
+ *   Helm   knobs of 34 px (26 px the smallest) -> 1.3
+ *   Surge  sliders, one row each 27 px         -> 1.6 (a row is 43 px)
+ *   Odin2  knobs of 24, 32 and 46 px           -> 1.1: a module is 355 px wide and fills the width of a phone;
+ *          at 44 px for the smallest knob (1.8) a phone shows a third of a module
  */
-const PLUGIN_WINDOWS: ReadonlySet<unknown> = new Set([
-  DexedHardwareUI, OBXfHardwareUI, Odin2HardwareUI, HelmHardwareUI, SurgeHardwareUI,
+const PLUGIN_WINDOWS: ReadonlyMap<unknown, number> = new Map<unknown, number>([
+  [DexedHardwareUI, 1.7], [OBXfHardwareUI, 1.05], [Odin2HardwareUI, 1.1], [HelmHardwareUI, 1.3], [SurgeHardwareUI, 1.6],
 ]);
 
 /** True when the synth's own panel is the window of a desktop plugin */
 // eslint-disable-next-line react-refresh/only-export-components
 export function panelIsPluginWindow(synthType: SynthType): boolean {
   return PLUGIN_WINDOWS.has(DEDICATED_UI_MAP[synthType]);
+}
+
+/** The scale of its own pixels a plugin's window opens at on a phone; undefined for every other panel */
+// eslint-disable-next-line react-refresh/only-export-components
+export function pluginWindowOpenScale(synthType: SynthType): number | undefined {
+  return PLUGIN_WINDOWS.get(DEDICATED_UI_MAP[synthType]);
 }
 
 /** Check if a synth's hardware UI has a built-in keyboard/step-sequencer */
@@ -285,7 +300,7 @@ const HardwareUIFaces: React.FC<HardwareUIWrapperProps> = ({
 
 /** The faceplate, scaled to the width with zoom and pan on a phone or tablet; a plugin window opens enlarged there (FaceplateTouchFrame). */
 export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = (props) => (
-  <FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined}><HardwareUIFaces {...props} /></FaceplateTouchFrame>
+  <FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)}><HardwareUIFaces {...props} /></FaceplateTouchFrame>
 );
 
 interface ConfigHardwareUIProps {

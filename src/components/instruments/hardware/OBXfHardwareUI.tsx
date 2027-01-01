@@ -12,7 +12,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
-import { hardwareCanvasScale } from './hardwareCanvasScale';
+import { hardwareCanvasScale, pictureDensity } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
 import { getToneEngine } from '../../../engine/ToneEngine';
@@ -151,7 +151,9 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
           return;
         }
 
-        m._obxf_ui_init();
+        // Drawn finer where the picture is shown enlarged (pictureDensity)
+        const density = pictureDensity(containerRef.current);
+        m._obxf_ui_init_scaled(density);
 
         // Populate patch browser with OBXd native presets
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -160,8 +162,8 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
 
         const w = m._obxf_ui_get_width();
         const h = m._obxf_ui_get_height();
-        fbWidthRef.current = w;
-        fbHeightRef.current = h;
+        fbWidthRef.current = Math.round(w / density);
+        fbHeightRef.current = Math.round(h / density);
 
         const canvas = canvasRef.current;
         if (!canvas) return;

@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 import { DemoFader, DemoKnob, noise } from '@components/drafts/draftParts';
 import { TopBar, useForm } from './mockParts';
 import {
-  TR707_DECAY, TR707_EDIT_KEYS, TR707_FADERS, TR707_PRINT, TR707_START, TR707_VOICE_KEYS,
+  TR707_BANK, TR707_DECAY, TR707_EDIT_KEYS, TR707_FADERS, TR707_PRINT, TR707_START, TR707_VOICE_KEYS,
   TR808_COLUMNS, TR808_MASTER, TR808_PAGE_KEYS, TR808_PRINT, TR808_STEPS,
   tr808Knob, tr808Level, tr808Select, tr808Selector, type DrumControl, type Tr808Column,
 } from './drumInventories';
@@ -165,6 +165,22 @@ const Tr707Key: React.FC<{ control: DrumControl; lit?: boolean; print?: string; 
   </button>
 );
 
+/** The Sound Bank list of the panel: a lamp beside each bank, a line is pressed to choose it. */
+const Tr707Bank: React.FC<{ bank: number; onChoose: (bank: number) => void; portrait: boolean }> = ({ bank, onChoose, portrait }) => (
+  <div data-control={TR707_BANK.id} role="radiogroup" aria-label={TR707_BANK.label} className="flex flex-col gap-1">
+    <span className="text-[10px]">{TR707_BANK.print}</span>
+    <div className={`grid gap-1 ${portrait ? 'grid-cols-2' : 'grid-cols-4'}`}>
+      {(TR707_BANK.choices ?? []).map((name, i) => (
+        <button key={name} type="button" role="radio" aria-checked={i === bank} onClick={() => onChoose(i)}
+          className="min-h-[44px] px-2 flex items-center gap-2 text-[11px] text-left border rounded" style={{ color: Q.ink, borderColor: Q.rule }}>
+          <span aria-hidden="true" className="w-3 h-1.5 shrink-0 rounded-sm" style={{ backgroundColor: Q.lamp, opacity: i === bank ? 1 : 0.22 }} />
+          {name}
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
 /** TR-707: all of TR707_CONTROLS on one page. The sixteen keys play their voices; with Edit on they are the steps of one voice. */
 export const Tr707Mock: React.FC = () => {
   const form = useForm();
@@ -174,6 +190,8 @@ export const Tr707Mock: React.FC = () => {
   const [picking, setPicking] = useState(false);
   const [voice, setVoice] = useState(0);
   const [page, setPage] = useState(0);
+  const [bank, setBank] = useState(0);
+  const bankName = TR707_BANK.choices?.[bank] ?? '';
   const [steps, setSteps] = useState<ReadonlySet<string>>(new Set(['0:0', '0:4', '0:8', '0:12']));
   const writing = edit && !picking;
   const stepOf = (i: number): string => `${voice}:${page * 16 + i}`;
@@ -194,8 +212,9 @@ export const Tr707Mock: React.FC = () => {
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-3">
         <div className={`flex gap-3 ${portrait ? 'flex-col' : ''}`}>
-          <div role="img" aria-label={`Display: tempo 125 BPM, ${voiceName}`} className={`rounded p-2 font-mono text-[11px] ${portrait ? '' : 'w-[160px] shrink-0'}`} style={{ backgroundColor: Q.lcd }}>
+          <div role="img" aria-label={`Display: tempo 125 BPM, sound bank ${bankName}, ${voiceName}`} className={`rounded p-2 font-mono text-[11px] ${portrait ? '' : 'w-[160px] shrink-0'}`} style={{ backgroundColor: Q.lcd }}>
             <div>Tempo 125</div>
+            <div>Bank {bankName}</div>
             <div>{voiceName}</div>
             <div>{edit ? `Page ${page + 1} / 4` : 'Play'}</div>
           </div>
@@ -210,6 +229,7 @@ export const Tr707Mock: React.FC = () => {
             <DemoKnob initial={0.5} min={0} max={1} label={TR707_DECAY.label} size="md" hideValue />
           </div>
         </div>
+        <Tr707Bank bank={bank} onChoose={setBank} portrait={portrait} />
       </div>
       <div className={`shrink-0 grid gap-0.5 p-1 border-t-2 ${portrait ? 'grid-cols-8' : 'grid-cols-[repeat(16,minmax(0,1fr))]'}`} style={{ borderColor: Q.orange }}>
         {TR707_VOICE_KEYS.map((key, i) => (

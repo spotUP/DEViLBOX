@@ -111,7 +111,7 @@ async function openOdin2() {
     _odin2_ui_get_width: () => 2,
     _odin2_ui_get_height: () => 2,
     _odin2_ui_set_param: setParam,
-    _odin2_ui_init: init,
+    _odin2_ui_init_scaled: init,
     ccall: (_name: string, _returns: string, _types: string[], [tree, property, value]: [string, string, number]) => {
       const key = `${tree}.${property}`;
       if (!(key in selectors)) return 0;

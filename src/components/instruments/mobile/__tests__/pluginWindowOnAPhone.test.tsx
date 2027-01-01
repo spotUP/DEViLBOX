@@ -7,14 +7,16 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { InstrumentConfig } from '@typedefs/instrument';
+import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 vi.mock('@/contexts/ResponsiveContext', () => ({ useResponsiveSafe: () => ({ isPhone: true, isCoarsePointer: true, width: 390, height: 660 }) }));
 vi.mock('../../shared/useTestNotes', () => ({ useTestNotes: () => ({ attackNote: () => undefined, releaseNote: () => undefined }) }));
 
 import { FaceplateTouchFrame } from '../FaceplateTouchFrame';
 import { SidewaysInstrumentKeys, UprightInstrumentKeys } from '../PhoneInstrumentKeys';
-import { PICTURE_OPEN_SCALE, pictureOpenZoom, rememberPicture, rememberedPicture } from '../pluginPicture';
+import { pictureNativeWidth, pictureOpenZoom, rememberPicture, rememberedPicture } from '../pluginPicture';
+import { hardwareCanvasScale } from '../../hardware/hardwareCanvasScale';
+import { panelIsPluginWindow, pluginWindowOpenScale } from '../../hardware/HardwareUIWrapper';
 import { faceplateZoom } from '../instrumentTouchLayout';
 
 afterEach(cleanup);
@@ -22,12 +24,45 @@ const button = (name: string) => screen.queryByRole('button', { name });
 const instrument = { id: 1, name: 'x', synthType: 'Surge' } as InstrumentConfig;
 
 describe('the window of a desktop plugin on a phone', () => {
-  it('opens at a scale where its own pixels are a quarter larger, not fitted to the width', () => {
+  it('opens at a scale of its own pixels, not fitted to the width', () => {
     // Surge: 1141 px on a 390 px frame. Fitted, a pixel of it was 0.34 px.
-    const zoom = pictureOpenZoom(1141, 390);
-    expect((390 / 1141) * faceplateZoom(390, 390, zoom)).toBeCloseTo(PICTURE_OPEN_SCALE, 5);
-    expect(pictureOpenZoom(300, 390), 'a picture that fits is not shrunk').toBe(1);
-    expect(pictureOpenZoom(0, 390), 'not drawn yet').toBe(1);
+    const zoom = pictureOpenZoom(1141, 390, 1.6);
+    // The frame's own limit of 4 times the drawn size stopped Surge at 1.37: a plugin's limit is in its own pixels
+    expect((390 / 1141) * faceplateZoom(390, 390, zoom, (4 * 1141) / 390)).toBeCloseTo(1.6, 5);
+    expect(faceplateZoom(390, 390, zoom)).toBe(4);
+    expect(pictureOpenZoom(300, 390, 1.25), 'a picture that fits is not shrunk').toBe(1);
+    expect(pictureOpenZoom(0, 390, 1.25), 'not drawn yet').toBe(1);
+  });
+
+  it('has a scale of its own for each window: the knob it has most of is about 44 px', () => {
+    // One scale of 1.25 for all (71fb1276e) left the knobs of DX7 at 32 px and made OB-Xf's 52 px.
+    // Diameters measured on the pictures, in the plugin's pixels; for Surge the height of a slider's row.
+    const knob: Record<string, number> = { DX7: 26, OBXf: 42, Helm: 34, Surge: 27 };
+    for (const [synthType, size] of Object.entries(knob)) {
+      const scale = pluginWindowOpenScale(synthType as SynthType)!;
+      expect(size * scale, synthType).toBeGreaterThanOrEqual(42);
+      expect(size * scale, synthType).toBeLessThanOrEqual(46);
+    }
+    // Odin2: one module (355 px) is as wide as the phone, its knobs 26 to 51 px
+    expect(355 * pluginWindowOpenScale('Odin2')!).toBeLessThanOrEqual(391);
+    expect(pluginWindowOpenScale('Odin2')!).toBeLessThan(1.25);
+    expect(pluginWindowOpenScale('TB303' as SynthType), 'no other panel').toBeUndefined();
+    expect(panelIsPluginWindow('Odin2')).toBe(true);
+  });
+
+  it('takes the scale from the picture, not from a canvas drawn finer for a dense screen', () => {
+    // DX7 draws at the density of the screen: its canvas is 2598 px wide on an iPhone for a picture of 866 px,
+    // and the window opened three times as large as meant.
+    const { container } = render(
+      <FaceplateTouchFrame pluginWindow="test-dense" openScale={1.7}><div data-box><canvas width={2598} height={2022} /></div></FaceplateTouchFrame>,
+    );
+    const frame = container.querySelector<HTMLElement>('[data-faceplate-frame]')!;
+    const box = container.querySelector<HTMLElement>('[data-box]')!;
+    hardwareCanvasScale(box, 866, 674);
+    expect(frame.dataset.nativeWidth).toBe('866');
+    expect(pictureNativeWidth(frame, box)).toBe(866);
+    delete frame.dataset.nativeWidth;
+    expect(pictureNativeWidth(frame, box), 'nothing noted: the canvas').toBe(2598);
   });
 
   it('has a Move button: on, a layer over the picture takes the finger and the plugin gets nothing of it', () => {
@@ -43,7 +78,7 @@ describe('the window of a desktop plugin on a phone', () => {
     expect(move.getAttribute('aria-pressed')).toBe('true');
     expect(move.className).toContain('bg-accent-primary');
     const layer = container.querySelector<HTMLElement>('[data-faceplate-move]')!;
-    expect(layer.style.touchAction).toBe('pan-x pan-y'); // the frame scrolls under the finger
+    expect(layer.style.touchAction).toBe('none'); // the frame carries the picture itself, both ways at once
     expect(layer.parentElement).toBe(container.querySelector('canvas')!.parentElement);
     onDocument.mockClear();
     // The plugins follow the pointer on the document: a move with a finger down is a drag to them
@@ -53,6 +88,23 @@ describe('the window of a desktop plugin on a phone', () => {
     fireEvent.click(move);
     expect(container.querySelector('[data-faceplate-move]')).toBeNull();
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) document.removeEventListener(type, onDocument);
+  });
+
+  it('moves both ways at once under a finger that goes aslant', () => {
+    // Left to the browser, a drag of 150 px left and 90 px up moved the picture 137 px left and 0 px up.
+    const { container } = render(<FaceplateTouchFrame pluginWindow="test-aslant"><canvas width={1141} height={711} /></FaceplateTouchFrame>);
+    fireEvent.click(button('Move')!);
+    const frame = container.querySelector<HTMLElement>('[data-faceplate-frame]')!;
+    const layer = container.querySelector<HTMLElement>('[data-faceplate-move]')!;
+    const at = (type: string, clientX: number, clientY: number) => fireEvent(layer, new MouseEvent(type, { bubbles: true, clientX, clientY }));
+    at('pointerdown', 300, 400);
+    at('pointermove', 150, 310);
+    expect([frame.scrollLeft, frame.scrollTop]).toEqual([150, 90]);
+    at('pointermove', 280, 380);
+    expect([frame.scrollLeft, frame.scrollTop]).toEqual([20, 20]);
+    at('pointerup', 280, 380);
+    at('pointermove', 100, 100);
+    expect(frame.scrollLeft, 'no finger down: nothing moves').toBe(20);
   });
 
   it('keeps its buttons in one row of 44 px', () => {
@@ -106,7 +158,7 @@ describe('the window of a desktop plugin on a phone', () => {
 
   it('is told apart by the shared wrapper, for the five plugin windows only', () => {
     const wrapper = readFileSync(resolve(__dirname, '../../hardware/HardwareUIWrapper.tsx'), 'utf8');
-    expect(wrapper).toContain('<FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined}>');
+    expect(wrapper).toContain('<FaceplateTouchFrame pluginWindow={panelIsPluginWindow(props.synthType) ? props.synthType : undefined} openScale={pluginWindowOpenScale(props.synthType)}>');
   });
 });
 

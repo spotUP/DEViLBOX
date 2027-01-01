@@ -13,7 +13,7 @@
  * Pixel format: JUCE ARGB little-endian [B,G,R,A] → Canvas [R,G,B,A]
  */
 
-import { hardwareCanvasScale } from './hardwareCanvasScale';
+import { hardwareCanvasScale, pictureDensity } from './hardwareCanvasScale';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { heldCanvasCoords } from './heldCanvasCoords';
 import { getToneEngine } from '../../../engine/ToneEngine';
@@ -198,7 +198,9 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
           return;
         }
 
-        m._odin2_ui_init();
+        // Drawn finer where the picture is shown enlarged (pictureDensity)
+        const density = pictureDensity(containerRef.current);
+        m._odin2_ui_init_scaled(density);
         const published = window as unknown as { _odin2ParamIds?: string[]; _odin2UISelectors?: Record<string, number> };
         paramNames.current = published._odin2ParamIds ?? [];
         startSelectors.current = published._odin2UISelectors ?? {};
@@ -208,16 +210,16 @@ export const Odin2HardwareUI: React.FC<Odin2HardwareUIProps> = ({
 
         const w = m._odin2_ui_get_width();
         const h = m._odin2_ui_get_height();
-        fbWidthRef.current = w;
-        fbHeightRef.current = h;
+        fbWidthRef.current = Math.round(w / density);
+        fbHeightRef.current = Math.round(h / density);
 
         const canvas = canvasRef.current;
         if (!canvas) return;
 
         canvas.width = w;
         canvas.height = h;
-        const nativeW = w;
-        const nativeH = h;
+        const nativeW = fbWidthRef.current;
+        const nativeH = fbHeightRef.current;
 
         const updateCanvasCSS = () => {
           const container = containerRef.current;
