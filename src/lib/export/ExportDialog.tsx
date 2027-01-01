@@ -197,7 +197,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
       <div className="bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col animate-fade-in">
         {/* Header */}
         <div className="bg-dark-bgTertiary border-b border-dark-border px-5 py-4 flex items-center justify-between">
-          <h2 className="font-mono text-lg font-bold text-text-primary">
+          <h2 className="text-xs font-medium text-text-primary">
             {isSaveAs ? 'Save As' : 'Export / Import'}
           </h2>
           <button
@@ -213,9 +213,9 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
           <button
             onClick={() => ex.setDialogMode('export')}
             className={`
-              flex-1 px-4 py-3 font-mono text-sm transition-all border-r border-dark-border flex items-center justify-center gap-2
+              flex-1 px-4 py-3 text-[11px] transition-all border-r border-dark-border flex items-center justify-center gap-2
               ${ex.dialogMode === 'export'
-                ? 'bg-accent-primary text-text-inverse font-bold'
+                ? 'bg-accent-primary text-text-inverse font-medium'
                 : 'text-text-secondary hover:bg-dark-bgHover'
               }
             `}
@@ -226,9 +226,9 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
           <button
             onClick={() => ex.setDialogMode('import')}
             className={`
-              flex-1 px-4 py-3 font-mono text-sm transition-all flex items-center justify-center gap-2
+              flex-1 px-4 py-3 text-[11px] transition-all flex items-center justify-center gap-2
               ${ex.dialogMode === 'import'
-                ? 'bg-accent-primary text-text-inverse font-bold'
+                ? 'bg-accent-primary text-text-inverse font-medium'
                 : 'text-text-secondary hover:bg-dark-bgHover'
               }
             `}
@@ -244,8 +244,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
             <>
               {/* Export Mode Selection */}
               <div className="mb-5">
-                <label className="block text-xs font-mono text-text-muted mb-3">
-                  EXPORT MODE
+                <label className="block text-[10px] text-text-muted mb-3">
+                  Export mode
                 </label>
                 <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
                   {ex.validModes.has('song') && (
@@ -260,7 +260,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <FileMusic size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">Song</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">Song</div>
                   </button>
                   )}
                   {ex.validModes.has('sfx') && (
@@ -275,7 +275,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Zap size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">SFX</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">SFX</div>
                   </button>
                   )}
                   {ex.validModes.has('instrument') && (
@@ -290,7 +290,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Settings size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">Instrument</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">Instrument</div>
                   </button>
                   )}
                   {ex.validModes.has('patternBundle') && (
@@ -305,7 +305,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Library size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">Pattern Library</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">Pattern Library</div>
                   </button>
                   )}
                   {ex.validModes.has('audio') && (
@@ -320,7 +320,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Volume2 size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">Audio</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">Audio</div>
                   </button>
                   )}
                   {ex.validModes.has('midi') && (
@@ -335,7 +335,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Music2 size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">MIDI</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">MIDI</div>
                   </button>
                   )}
                   {ex.validModes.has('xm') && (
@@ -350,7 +350,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <FileMusic size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">XM</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">XM</div>
                   </button>
                   )}
                   {ex.validModes.has('mod') && (
@@ -365,7 +365,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <FileMusic size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">MOD</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">MOD</div>
                   </button>
                   )}
                   {ex.validModes.has('it') && (
@@ -380,7 +380,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <FileMusic size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">IT</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">IT</div>
                   </button>
                   )}
                   {ex.validModes.has('s3m') && (
@@ -395,7 +395,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <FileMusic size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">S3M</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">S3M</div>
                   </button>
                   )}
                   {ex.validModes.has('hyb') && (
@@ -410,7 +410,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Cpu size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">Amiga Hybrid</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">Amiga Hybrid</div>
                   </button>
                   )}
                   {ex.validModes.has('chip') && (
@@ -425,7 +425,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Cpu size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">Chip</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">Chip</div>
                   </button>
                   )}
                   {ex.validModes.has('nano') && (
@@ -440,7 +440,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     `}
                   >
                     <Zap size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">Nano</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">Nano</div>
                   </button>
                   )}
                   {ex.validModes.has('fur') && (
@@ -455,7 +455,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Export Furnace Module</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Export Furnace Module</div>
                     </button>
                   )}
                   {ex.validModes.has('furText') && (
@@ -470,7 +470,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Export Furnace Text</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Export Furnace Text</div>
                     </button>
                   )}
                   {ex.validModes.has('dmf') && (
@@ -485,7 +485,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Export DefleMask Module</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Export DefleMask Module</div>
                     </button>
                   )}
                   {(Object.keys(AY_SCRAMBLE_TARGETS) as AyScrambleTarget[]).filter((k) => ex.furnaceAyAvailable[k]).map((k) => (
@@ -501,7 +501,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">{AY_SCRAMBLE_TARGETS[k].label}</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">{AY_SCRAMBLE_TARGETS[k].label}</div>
                     </button>
                   ))}
                   {ex.validModes.has('zxTap') && (
@@ -516,7 +516,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">ZX Spectrum 128 (.tap)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">ZX Spectrum 128 (.tap)</div>
                     </button>
                   )}
                   {ex.validModes.has('vectrexCart') && (
@@ -531,7 +531,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Vectrex Cartridge (AY-3-8910)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Vectrex Cartridge (AY-3-8910)</div>
                     </button>
                   )}
                   {ex.validModes.has('gbRom') && (
@@ -546,7 +546,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Game Boy Cartridge (.gb)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Game Boy Cartridge (.gb)</div>
                     </button>
                   )}
                   {ex.validModes.has('mdRom') && (
@@ -561,7 +561,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Mega Drive Cartridge (.bin)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Mega Drive Cartridge (.bin)</div>
                     </button>
                   )}
                   {ex.validModes.has('dosCom') && (
@@ -576,7 +576,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">MS-DOS AdLib Program ({ex.dosComExt})</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">MS-DOS AdLib Program ({ex.dosComExt})</div>
                     </button>
                   )}
                   {ex.validModes.has('msxRom') && (
@@ -591,7 +591,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">MSX2 Moonsound Cartridge (.rom)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">MSX2 Moonsound Cartridge (.rom)</div>
                     </button>
                   )}
                   {ex.validModes.has('pceRom') && (
@@ -606,7 +606,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">PC Engine HuCard (.pce)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">PC Engine HuCard (.pce)</div>
                     </button>
                   )}
                   {ex.validModes.has('c64Prg') && (
@@ -621,7 +621,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Commodore 64 Program (.prg)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Commodore 64 Program (.prg)</div>
                     </button>
                   )}
                   {ex.validModes.has('gtPlayer') && (
@@ -636,7 +636,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">GoatTracker Player (.sid / .prg / .bin)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">GoatTracker Player (.sid / .prg / .bin)</div>
                     </button>
                   )}
                   {ex.validModes.has('atariStPrg') && (
@@ -651,7 +651,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Atari ST Program (.prg)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Atari ST Program (.prg)</div>
                     </button>
                   )}
                   {ex.validModes.has('smsRom') && (
@@ -666,7 +666,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Master System Cartridge (.sms)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Master System Cartridge (.sms)</div>
                     </button>
                   )}
                   {ex.validModes.has('ggRom') && (
@@ -681,7 +681,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Game Gear Cartridge (.gg)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Game Gear Cartridge (.gg)</div>
                     </button>
                   )}
                   {ex.validModes.has('nesRom') && (
@@ -696,7 +696,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">NES Cartridge (.nes)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">NES Cartridge (.nes)</div>
                     </button>
                   )}
                   {ex.validModes.has('nsfCart') && (
@@ -711,7 +711,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">NES Cartridge, Original Driver (.nes)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">NES Cartridge, Original Driver (.nes)</div>
                     </button>
                   )}
                   {ex.validModes.has('nsfe') && (
@@ -726,7 +726,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">NES NSF Extended (.nsfe)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">NES NSF Extended (.nsfe)</div>
                     </button>
                   )}
                   {ex.validModes.has('zxBeeperTap') && (
@@ -741,7 +741,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">ZX Spectrum Beeper (.tap)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">ZX Spectrum Beeper (.tap)</div>
                     </button>
                   )}
                   {ex.validModes.has('zxQuadToneTap') && (
@@ -756,7 +756,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">ZX Spectrum QuadTone (.tap)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">ZX Spectrum QuadTone (.tap)</div>
                     </button>
                   )}
                   {ex.validModes.has('snesRom') && (
@@ -771,7 +771,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">SNES Cartridge (.sfc)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">SNES Cartridge (.sfc)</div>
                     </button>
                   )}
                   {ex.validModes.has('tad') && (
@@ -786,7 +786,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">SNES (Terrific Audio Driver)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">SNES (Terrific Audio Driver)</div>
                     </button>
                   )}
                   {ex.validModes.has('native') && (
@@ -801,7 +801,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Native</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Native</div>
                     </button>
                   )}
                   {ex.validModes.has('adf') && (
@@ -816,7 +816,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">Amiga Disk (.adf)</div>
+                      <div className="text-[11px] font-medium break-words leading-tight">Amiga Disk (.adf)</div>
                     </button>
                   )}
                   <button
@@ -827,7 +827,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     className="p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight"
                   >
                     <Cable size={24} className="mx-auto mb-2" />
-                    <div className="font-mono text-sm font-semibold break-words leading-tight">TD-3</div>
+                    <div className="text-[11px] font-medium break-words leading-tight">TD-3</div>
                   </button>
                 </div>
               </div>
@@ -835,10 +835,10 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
               {/* Export Options based on mode */}
               {ex.exportMode === 'song' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Song Export
                   </h3>
-                  <div className="space-y-2 text-sm font-mono text-text-primary">
+                  <div className="space-y-2 text-[11px] text-text-primary">
                     <div>Project: <span className="text-accent-primary">{ex.metadata.name}</span></div>
                     <div>Patterns: <span className="text-accent-primary">{ex.patterns.length}</span></div>
                     <div>Instruments: <span className="text-accent-primary">{ex.instruments.length}</span></div>
@@ -849,12 +849,12 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'sfx' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     SFX Export
                   </h3>
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-mono text-text-muted mb-1">
+                      <label className="block text-[10px] text-text-muted mb-1">
                         SFX Name
                       </label>
                       <input
@@ -865,7 +865,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-mono text-text-muted mb-1">
+                      <label className="block text-[10px] text-text-muted mb-1">
                         Pattern
                       </label>
                       <CustomSelect
@@ -876,7 +876,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-mono text-text-muted mb-1">
+                      <label className="block text-[10px] text-text-muted mb-1">
                         Instrument
                       </label>
                       <CustomSelect
@@ -892,11 +892,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'instrument' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Instrument Export
                   </h3>
                   <div>
-                    <label className="block text-xs font-mono text-text-muted mb-1">
+                    <label className="block text-[10px] text-text-muted mb-1">
                       Select Instrument
                     </label>
                     <CustomSelect
@@ -954,11 +954,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'fur' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Furnace Export (.fur)
                   </h3>
                   <div className="space-y-3">
-                    <div className="text-sm font-mono text-text-secondary space-y-1">
+                    <div className="text-[11px] text-text-secondary space-y-1">
                       <div>Format: <span className="text-accent-primary">Furnace Tracker Module</span></div>
                       <div>Engine: <span className="text-accent-primary">{ex.furnaceModuleAvailable ? 'Neo Geo module writer' : 'FurnaceFileOps WASM'}</span></div>
                       <div>Patterns: <span className="text-accent-primary">{ex.patterns.length}</span></div>
@@ -970,10 +970,10 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'furText' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Furnace Text Export (.txt)
                   </h3>
-                  <div className="text-sm font-mono text-text-secondary space-y-1">
+                  <div className="text-[11px] text-text-secondary space-y-1">
                     <div>Format: <span className="text-accent-primary">Furnace readable song text</span></div>
                     <div>Engine: <span className="text-accent-primary">FurnaceFileOps WASM</span></div>
                   </div>
@@ -982,10 +982,10 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'dmf' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     DefleMask Export (.dmf)
                   </h3>
-                  <div className="text-sm font-mono text-text-secondary space-y-1">
+                  <div className="text-[11px] text-text-secondary space-y-1">
                     <div>Format: <span className="text-accent-primary">DefleMask 1.1.3 module, one system</span></div>
                     <div>Engine: <span className="text-accent-primary">FurnaceFileOps WASM</span></div>
                   </div>
@@ -994,19 +994,19 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'furAy' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     {AY_SCRAMBLE_TARGETS[ex.ayTarget].heading}
                   </h3>
                   <div className="space-y-3">
-                    <div className="text-sm font-mono text-text-secondary space-y-1">
+                    <div className="text-[11px] text-text-secondary space-y-1">
                       <div>Chip: <span className="text-accent-primary">{AY_SCRAMBLE_TARGETS[ex.ayTarget].chip}</span></div>
                       <div>Patterns: <span className="text-accent-primary">{ex.patterns.length}</span></div>
                       <div>Instruments: <span className="text-accent-primary">{ex.instruments.length}</span></div>
                     </div>
                     {ex.furnaceAyTempoWarning && (
-                      <div className="text-xs font-mono text-accent-warning">{ex.furnaceAyTempoWarning}</div>
+                      <div className="text-[11px] text-accent-warning">{ex.furnaceAyTempoWarning}</div>
                     )}
-                    <div className="text-xs font-mono text-text-muted">
+                    <div className="text-[11px] text-text-muted">
                       Effects, macros and instruments outside the player contract are left out; each one is listed in a warning after export.
                     </div>
                   </div>
@@ -1015,45 +1015,45 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'vectrexCart' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Vectrex cartridge (.bin)
                   </h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>Converts the song to ProTracker 3 song data. The cartridge holds that data with its own player. It runs on a Vectrex or an emulator and shows the title on screen. It holds at most 32 KB (no bank switching), so a very long song is refused.</div>
-                    {ex.vectrexCartBusy && <div className="text-xs font-mono text-accent-primary">Converting the song. Wait for it to finish.</div>}
+                    {ex.vectrexCartBusy && <div className="text-[11px] text-accent-primary">Converting the song. Wait for it to finish.</div>}
                   </div>
                 </div>
               )}
 
               {ex.exportMode === 'nsfCart' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">NES cartridge, original driver (.nes)</h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">NES cartridge, original driver (.nes)</h3>
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>The loaded NSF file with its own sound driver and all its songs, with the title and author on screen. Left and Right change the song. Edits made in the pattern grid are not included. Files that switch memory banks while they play, or use an expansion chip other than MMC5, are refused.</div>
-                    {ex.nsfCartBusy && <div className="text-xs font-mono text-accent-primary">Building the cartridge.</div>}
+                    {ex.nsfCartBusy && <div className="text-[11px] text-accent-primary">Building the cartridge.</div>}
                   </div>
                 </div>
               )}
 
               {(ex.exportMode === 'nesRom' || ex.exportMode === 'nsfe') && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     {ex.exportMode === 'nsfe' ? 'NES NSF Extended (.nsfe)' : 'NES cartridge (.nes)'}
                   </h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     {ex.exportMode === 'nsfe' && <div>The current subsong as FamiStudio music data inside the FamiStudio sound engine, for NSF players and emulators. It plays at the console frame rate, and FDS songs are not supported.</div>}
                     {ex.exportMode === 'nesRom' && <div>The song as FamiStudio music data inside the FamiStudio sound engine, with the title and author on screen. Only the 2A03 channels are carried; the sound plays at the console frame rate on an emulator or a flash cart.</div>}
-                    {ex.nesRomBusy && <div className="text-xs font-mono text-accent-primary">{ex.exportMode === 'nsfe' ? 'Building the NSFe.' : 'Building the cartridge.'}</div>}
+                    {ex.nesRomBusy && <div className="text-[11px] text-accent-primary">{ex.exportMode === 'nsfe' ? 'Building the NSFe.' : 'Building the cartridge.'}</div>}
                   </div>
                 </div>
               )}
 
               {ex.exportMode === 'gtPlayer' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">GoatTracker player</h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">GoatTracker player</h3>
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>The GoatTracker player and the song, relocated to the load address and zero page below.</div>
-                    <div className="text-xs font-mono text-text-muted">File format (.sid, .prg or .bin)</div>
+                    <div className="text-[11px] text-text-muted">File format (.sid, .prg or .bin)</div>
                     <CustomSelect
                       value={ex.gtPlayerFormat}
                       onChange={(v) => ex.setGtPlayerFormat(v as GtExportFormat)}
@@ -1063,58 +1063,58 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                         { value: 'bin', label: 'Raw binary (.bin), the program without the load address header' },
                       ]}
                     />
-                    <label className="block text-xs font-mono text-text-muted" htmlFor="export-gt-load-address">
+                    <label className="block text-[10px] text-text-muted" htmlFor="export-gt-load-address">
                       Load address (hex, page aligned, at least 0400, not overlapping D000-DFFF)
                     </label>
                     <input id="export-gt-load-address" type="text" maxLength={4} value={ex.gtLoadAddressText} onChange={(e) => ex.setGtLoadAddressText(e.target.value)} className="input w-full" />
-                    <label className="block text-xs font-mono text-text-muted" htmlFor="export-gt-zero-page">
+                    <label className="block text-[10px] text-text-muted" htmlFor="export-gt-zero-page">
                       Zero page (hex, 02 to FE)
                     </label>
                     <input id="export-gt-zero-page" type="text" maxLength={2} value={ex.gtZeroPageText} onChange={(e) => ex.setGtZeroPageText(e.target.value)} className="input w-full" />
-                    {ex.gtPlayerBusy && <div className="text-xs font-mono text-accent-primary">Building the player.</div>}
+                    {ex.gtPlayerBusy && <div className="text-[11px] text-accent-primary">Building the player.</div>}
                   </div>
                 </div>
               )}
 
               {ex.exportMode === 'atariStPrg' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Atari ST program (.prg)
                   </h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>Wraps the original SNDH file, with its own 68000 driver, in a TOS program that plays the current subtune at the rate in its timer tag. SNDH songs are read-only here, so no edits are written. A Quartet ST song runs on the original Atari Quartet player with its sample bank and the grid's note edits; press Space to stop it. A Quartet PSG song runs on its own original 68000 driver (the .sqt file) at 50 Hz with the grid's note edits. A Special FX ST song (.doda) runs on the replay ripped with it at 50 Hz with the grid's note edits; only the builds that run at any address export (Pushover, Wild Wheels title and jingles), the others are refused. Run it on an Atari ST or in Hatari; press a key to stop.</div>
-                    <div className="text-xs text-text-muted">Quartet replay (c) 1989-90 Rob Povey / Kevin Cowtan, via sc68. Quartet PSG driver: Rob Povey / Kevin Cowtan, as shipped in the song file. Special FX ST replay: Special FX Software, as shipped in the song file.</div>
-                    {ex.atariStPrgBusy && <div className="text-xs font-mono text-accent-primary">Building the program.</div>}
+                    <div className="text-[11px] text-text-muted">Quartet replay (c) 1989-90 Rob Povey / Kevin Cowtan, via sc68. Quartet PSG driver: Rob Povey / Kevin Cowtan, as shipped in the song file. Special FX ST replay: Special FX Software, as shipped in the song file.</div>
+                    {ex.atariStPrgBusy && <div className="text-[11px] text-accent-primary">Building the program.</div>}
                   </div>
                 </div>
               )}
               {ex.exportMode === 'zxTap' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     ZX Spectrum 128 tape (.tap)
                   </h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>{ex.zxPt3Available
                       ? 'Writes the ProTracker 3 module, edits included, with the Vortex Tracker II PT3 player. The tape loads and plays on a ZX Spectrum 128 or an emulator.'
                       : 'Writes the current subsong, with its instruments, macros and effects, for the DEViLBOX Furnace player. A song with non-linear pitch uses the ProTracker 3 player. The tape loads and plays on a ZX Spectrum 128 or an emulator.'}</div>
-                    {ex.zxTapBusy && <div className="text-xs font-mono text-accent-primary">Building the tape.</div>}
+                    {ex.zxTapBusy && <div className="text-[11px] text-accent-primary">Building the tape.</div>}
                   </div>
                 </div>
               )}
 
               {ex.exportMode === 'zxBeeperTap' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     ZX Spectrum Beeper tape (.tap)
                   </h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>Writes the pattern data of the first four channels for a 4 channel pulse width beeper player. The tape loads and plays on a ZX Spectrum 48K or an emulator. Any key stops it.</div>
-                    <div className="text-xs font-mono text-text-muted">Instrument macros, volume and the sample channel are not played. A repeated note of the same pitch holds instead of restarting.</div>
+                    <div className="text-[11px] text-text-muted">Instrument macros, volume and the sample channel are not played. A repeated note of the same pitch holds instead of restarting.</div>
                     {ex.zxBeeperReport && ex.zxBeeperReport.seconds > 0 && (
-                      <div className="text-xs font-mono text-text-secondary">Length {Math.round(ex.zxBeeperReport.seconds)} s.</div>
+                      <div className="text-[11px] text-text-secondary">Length {Math.round(ex.zxBeeperReport.seconds)} s.</div>
                     )}
                     {ex.zxBeeperReport?.warnings.map((w) => (
-                      <div key={w} className="text-xs font-mono text-accent-warning">{w}</div>
+                      <div key={w} className="text-[11px] text-accent-warning">{w}</div>
                     ))}
                   </div>
                 </div>
@@ -1122,38 +1122,38 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'zxQuadToneTap' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     ZX Spectrum QuadTone tape (.tap)
                   </h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>Records the song once from the Furnace QuadTone engine (four tone channels and the drum sample channel) and writes a tape for a ZX Spectrum 128K or an emulator.</div>
-                    <div className="text-xs font-mono text-text-muted">The export plays the song in real time, so it takes as long as the song. Drum hits are stored as 1-bit data.</div>
+                    <div className="text-[11px] text-text-muted">The export plays the song in real time, so it takes as long as the song. Drum hits are stored as 1-bit data.</div>
                     {ex.zxQuadToneReport?.warnings.map((w) => (
-                      <div key={w} className="text-xs font-mono text-accent-warning">{w}</div>
+                      <div key={w} className="text-[11px] text-accent-warning">{w}</div>
                     ))}
-                    {ex.zxQuadToneBusy && <div className="text-xs font-mono text-accent-primary">Recording the song. Wait for it to finish.</div>}
+                    {ex.zxQuadToneBusy && <div className="text-[11px] text-accent-primary">Recording the song. Wait for it to finish.</div>}
                   </div>
                 </div>
               )}
 
               {ex.exportMode === 'tad' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     SNES Export for the Terrific Audio Driver (.zip)
                   </h3>
-                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                  <div className="space-y-3 text-[11px] text-text-secondary">
                     <div>Each subsong becomes a song; subsongs named <span className="text-accent-primary">sfx:name</span> become sound effects.</div>
-                    <div className="text-xs text-text-muted">
+                    <div className="text-[11px] text-text-muted">
                       The zip holds the editable project, assembler files (ca65, 64tass, asar, pvsneslib; lorom and hirom), a .spc preview per song and a README.
                     </div>
                     {ex.tadReport && (
                       <div className="space-y-1">
-                        <div className="text-xs">Audio RAM: <span className="text-accent-primary">{ex.tadReport.ram}</span></div>
+                        <div className="text-[11px]">Audio RAM: <span className="text-accent-primary">{ex.tadReport.ram}</span></div>
                         {ex.tadReport.rows.map((r) => (
-                          <div key={r.id} className="text-xs">{r.label}: <span className="text-text-primary">{r.bytes} bytes</span></div>
+                          <div key={r.id} className="text-[11px]">{r.label}: <span className="text-text-primary">{r.bytes} bytes</span></div>
                         ))}
                         {ex.tadReport.warnings.map((w, i) => (
-                          <div key={i} className="text-xs text-accent-warning">{w}</div>
+                          <div key={i} className="text-[11px] text-accent-warning">{w}</div>
                         ))}
                       </div>
                     )}
@@ -1163,17 +1163,17 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'native' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     {ex.nativeLabel ? `Native ${ex.nativeLabel} Export` : 'Native Amiga Format Export'}
                   </h3>
                   <div className="space-y-3">
-                    <div className="text-sm font-mono text-text-secondary space-y-1">
+                    <div className="text-[11px] text-text-secondary space-y-1">
                       {!ex.nativeLabel && <div>Preset: <span className="text-accent-primary">{useUIStore.getState().activeSystemPreset || 'auto-detect'}</span></div>}
                       <div>Patterns: <span className="text-accent-primary">{ex.patterns.length}</span></div>
                       <div>Instruments: <span className="text-accent-primary">{ex.instruments.length}</span></div>
                     </div>
                     <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
-                      <p className="text-xs font-mono text-text-primary leading-relaxed">
+                      <p className="text-[11px] text-text-primary leading-relaxed">
                         {ex.nativeLabel
                           ? `Exports the song as a ${ex.nativeLabel} file with all edits preserved.`
                           : `Exports as the original tracker format with all edits preserved.
@@ -1190,14 +1190,14 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
               {(ex.exportMode === 'hyb' || (ex.exportMode === 'native' && !ex.nativeLabel && ex.instruments.some((i) => i.synthType === 'AmigaHybridSynth'))) && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4 space-y-2">
                   <div className="flex"><Toggle label="Double Sample Rate" value={ex.doubleSampleRate} onChange={ex.setDoubleSampleRate} size="sm" /></div>
-                  <p className="text-xs text-text-secondary">Cleaner samples, up to twice the file size.</p>
+                  <p className="text-[11px] text-text-secondary">Cleaner samples, up to twice the file size.</p>
                 </div>
               )}
 
               {ex.exportMode === 'adf' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">Amiga Disk (.adf)</h3>
-                  <div className="text-sm font-mono text-text-secondary">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">Amiga Disk (.adf)</h3>
+                  <div className="text-[11px] text-text-secondary">
                     A bootable disk image that plays the song on an Amiga 500 or Amiga 1200, or in an emulator. The native module is written onto a disk that holds its player. Formats without a disk player, and modules too large for the disk, are refused with a message.
                   </div>
                 </div>
@@ -1205,7 +1205,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {SCROLLER_MODES.has(ex.exportMode) && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <label className="block text-xs font-mono text-text-muted mb-1" htmlFor="export-scroll-text">
+                  <label className="block text-[10px] text-text-muted mb-1" htmlFor="export-scroll-text">
                     Scroll text (optional, added to the player's scroller)
                   </label>
                   <input
@@ -1220,18 +1220,18 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
               {ex.exportMode === 'nano' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Nano Binary Export (.dbn)
                   </h3>
                   <div className="space-y-3">
                     <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
-                      <p className="text-xs font-mono text-text-primary leading-relaxed">
+                      <p className="text-[11px] text-text-primary leading-relaxed">
                         Extreme binary compression for demoscene 4k intros.
                         Exports a strictly optimized <span className="text-accent-secondary">Uint8Array</span> containing only used instruments and bit-masked pattern data.
                       </p>
                     </div>
 
-                    <div className="text-sm font-mono text-text-secondary space-y-1">
+                    <div className="text-[11px] text-text-secondary space-y-1">
                       <div>Target Size: <span className="text-accent-primary">&lt; 4KB</span></div>
                       <div>Format: <span className="text-accent-primary">DBXN Binary</span></div>
                       <div>Used Instruments: <span className="text-accent-primary">
@@ -1255,11 +1255,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
               {/* Export Options — only shown when there are relevant options for the current mode */}
               {ex.exportMode === 'song' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4">
-                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                  <h3 className="text-[11px] font-medium text-accent-primary mb-3">
                     Options
                   </h3>
                   <div className="space-y-2">
-                    <label className="flex items-center gap-3 text-sm font-mono text-text-primary cursor-pointer hover:text-accent-primary transition-colors">
+                    <label className="flex items-center gap-3 text-[11px] text-text-primary cursor-pointer hover:text-accent-primary transition-colors">
                       <input
                         type="checkbox"
                         checked={ex.options.includeAutomation}
@@ -1279,10 +1279,10 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                 <div className="w-20 h-20 mx-auto mb-5 rounded-full bg-dark-bgSecondary border border-dark-border flex items-center justify-center">
                   <Upload size={32} className="text-accent-primary" />
                 </div>
-                <h3 className="text-xl font-mono font-bold text-text-primary mb-2">
+                <h3 className="text-[11px] font-medium text-text-primary mb-2">
                   Import File
                 </h3>
-                <p className="text-sm font-mono text-text-muted mb-6">
+                <p className="text-[11px] text-text-muted mb-6">
                   Select a .dbx, .sfx.json, or .dbi file
                 </p>
                 <button
@@ -1301,10 +1301,10 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
               </div>
 
               <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mt-4">
-                <h4 className="text-xs font-mono font-bold text-accent-primary mb-3">
+                <h4 className="text-[11px] font-medium text-accent-primary mb-3">
                   Supported Formats
                 </h4>
-                <ul className="text-sm font-mono text-text-secondary space-y-2">
+                <ul className="text-[11px] text-text-secondary space-y-2">
                   <li className="flex items-start gap-2">
                     <span className="text-accent-primary">•</span>
                     <span><strong>.song.json</strong> - Full song with all patterns and instruments</span>
@@ -1330,8 +1330,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
               >
                 <Cable size={20} className="text-accent-secondary shrink-0" />
                 <div>
-                  <p className="text-sm font-mono font-bold text-text-primary">TD-3 Pattern Transfer</p>
-                  <p className="text-[11px] font-mono text-text-muted">Send or receive patterns via MIDI SysEx</p>
+                  <p className="text-[11px] font-medium text-text-primary">TD-3 Pattern Transfer</p>
+                  <p className="text-[11px] text-text-muted">Send or receive patterns via MIDI SysEx</p>
                 </div>
               </button>
             </>
@@ -1340,7 +1340,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
         {/* Footer */}
         <div className="bg-dark-bgSecondary border-t border-dark-border px-5 py-4 flex items-center justify-between">
-          <div className="text-xs font-mono text-text-muted">
+          <div className="text-[11px] text-text-muted">
             {ex.dialogMode === 'export'
               ? `Format: ${
                   ex.exportMode === 'audio' ? '.wav'
