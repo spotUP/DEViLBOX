@@ -475,7 +475,9 @@ export class AutomationPlayer {
 
   /** Every synth that is not a Tone.js one takes a parameter by its short name. */
   private sendByName(instrument: LiveInstrument, parameter: string, turn: number, config?: InstrumentConfig): void {
-    const setting = config && ENGINE_UNIT_SYNTHS.has(config.synthType) ? engineSettingOfLane(parameter, config, turn) : null;
+    // A synth can say so itself (storedUnitLanes), so that a new one needs no name here
+    const storedUnits = config && (ENGINE_UNIT_SYNTHS.has(config.synthType) || (isDevilboxSynth(instrument) && instrument.storedUnitLanes === true));
+    const setting = config && storedUnits ? engineSettingOfLane(parameter, config, turn) : null;
     const [setter, fullTurn = 1] = SETTER_OF_303_LANE[parameter] ?? [];
     const shortName = setting?.key ?? setter ?? parameter.split('.').pop()!;
     const value = setting?.value ?? turn * fullTurn;

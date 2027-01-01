@@ -48,6 +48,8 @@ export interface DevilboxSynth {
   warmUp?(notes?: readonly string[]): void;
   /** Set a named parameter */
   set?(param: string, value: number): void;
+  /** True when set() takes the stored setting in the synth's own units (0-255, Hz, ...) and not the 0-1 value of a lane. */
+  readonly storedUnitLanes?: boolean;
   /** Get a named parameter value */
   get?(param: string): number | undefined;
   /** Get all automatable parameters (for synths with dynamic/runtime params like VST plugins) */
