@@ -32,4 +32,22 @@ describe('phone labels in the bitmap fonts', () => {
     // the height of a finger stays
     expect(bar).toMatch(/TARGET = 'h-11 min-w-\[44px\]/);
   });
+
+  it('the octave readout between the arrows of the keys row grows with its word', () => {
+    // measured 2027-01-01 at 390 x 660 in the FT2 look: "Octave" 48 px in a 44 px box, under both arrows
+    const keys = src('tracker/mobile/MobilePatternInput.tsx');
+    const at = keys.indexOf('Octave <span');
+    const box = keys.slice(keys.lastIndexOf('<span', at - 1), at);
+    expect(box).toContain('min-w-11');
+    expect(box).not.toMatch(/[" ]w-11[" ]/);
+  });
+
+  it('the paste rows of the Options sheet give every button the room of its word', () => {
+    // measured 2027-01-01 in the FT2, AHX and TFMX looks: "Instrument" 5 px wider than its fifth of the row at
+    // 390 x 660 and 7 px at 660 x 390, "Insert rows" 3 px at 660 x 390
+    const bar = src('tracker/PatternBottomBar.tsx');
+    expect(bar).toMatch(/const WORD_ROW = 'flex gap-1 [^']*\[&>\*\]:flex-auto'/);
+    for (const title of ['Paste', 'Paste into']) expect(bar, title).toContain(`<SheetSection title="${title}" className={WORD_ROW}>`);
+    expect(bar).not.toMatch(/title="Paste( into)?" className="grid grid-cols-/);
+  });
 });
