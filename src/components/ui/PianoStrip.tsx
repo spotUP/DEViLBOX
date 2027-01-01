@@ -17,13 +17,15 @@ interface PianoStripProps {
   keys?: number;
   /** Room for a thumb that comes from below, on an upright phone. */
   tall?: boolean;
+  /** The lowest strip that can still be played, under a picture that needs the height of a phone held sideways. */
+  low?: boolean;
   /** A tap; the semitone counts from the leftmost key. */
   onKey?: (semitone: number) => void;
   onPress?: (note: string) => void;
   onRelease?: (note: string) => void;
 }
 
-export const PianoStrip: React.FC<PianoStripProps> = ({ octave, keys = 24, tall = false, onKey, onPress, onRelease }) => {
+export const PianoStrip: React.FC<PianoStripProps> = ({ octave, keys = 24, tall = false, low = false, onKey, onPress, onRelease }) => {
   const semitones = Array.from({ length: keys }, (_, i) => i);
   const white = semitones.filter((s) => !isBlack(s));
   const key = (semitone: number, className: string, style?: React.CSSProperties) => {
@@ -41,11 +43,11 @@ export const PianoStrip: React.FC<PianoStripProps> = ({ octave, keys = 24, tall 
     );
   };
   return (
-    <div data-piano className={`relative overflow-hidden ${tall ? 'h-24' : 'h-[76px]'}`}>
+    <div data-piano className={`relative overflow-hidden ${tall ? 'h-24' : low ? 'h-16' : 'h-[76px]'}`}>
       <div className="absolute inset-0 flex gap-px">
         {white.map((s) => key(s, '!h-full min-w-0 flex-1 !items-end !justify-center !rounded-none !bg-text-primary !pb-1.5 !text-text-inverse'))}
       </div>
-      {semitones.filter(isBlack).map((s) => key(s, `absolute top-0 ${tall ? '!h-14' : '!h-11'} !min-w-0 !rounded-t-none border border-dark-borderLight !bg-dark-bg`,
+      {semitones.filter(isBlack).map((s) => key(s, `absolute top-0 ${tall ? '!h-14' : low ? '!h-9' : '!h-11'} !min-w-0 !rounded-t-none border border-dark-borderLight !bg-dark-bg`,
         // Centred on the line between two white keys, 0.7 of a white key wide.
         { left: `${((white.filter((w) => w < s).length - 0.35) * 100) / white.length}%`, width: `${70 / white.length}%` }))}
     </div>

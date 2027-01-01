@@ -5,14 +5,29 @@
  *
  * The window of a desktop plugin (`pluginWindow`, HardwareUIWrapper) is 900 px wide and more: fitted to 390 px
  * nothing on it can be read or hit. It opens enlarged (each window at its own scale) at its top left, with a Move button: on, a finger moves the
- * picture and turns nothing; off, a finger turns the knobs and the picture stays. The keys under the editor give
- * their room to it until Keys is pressed. Scale, place and Move are kept per synth for the session.
+ * picture and turns nothing; off, a finger turns the knobs and the picture stays. Scale, place and Move are kept
+ * per synth for the session.
+ *
+ * Two fingers on a plugin window always zoom and move it, whatever Move says: apart or together about the point
+ * between them, and both fingers moved carry the picture (pinchedPicture). The plugin lets go of a knob when the
+ * second finger lands (hardware/picturePointers). Before the zoom buttons a row steps through the panels of the
+ * picture (pluginPanels): previous, the panel's name, which opens the list of all of them, and next. A step shows
+ * the whole panel in the room the frame has, never under the scale the window opens at.
+ *
+ * The keys under the editor are there when a picture opens (without them it cannot be played); the Keys button
+ * hides them for more room, and that choice holds for the session.
  */
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@components/ui/Button';
+import { CustomSelect } from '@components/common/CustomSelect';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { faceplateZoom, instrumentTouchLayout } from './instrumentTouchLayout';
-import { pictureNativeWidth, pictureOpenZoom, rememberPicture, rememberedPicture, setPictureKeys, showPluginPicture, usePictureKeys } from './pluginPicture';
+import {
+  panelInView, panelView, pictureNativeWidth, pictureOpenZoom, pinchedPicture, rememberPicture, rememberedPicture, setPictureKeys, showPluginPicture,
+  usePictureKeys, type PictureAt, type PictureFrame, type TwoFingers,
+} from './pluginPicture';
+import { panelsOfPicture } from './pluginPanels';
 
 interface FrameProps {
   children: React.ReactNode;
@@ -32,6 +47,8 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
   const [frame, setFrame] = useState(0);
   /** Width of the plugin's own picture in its pixels; 0 until it is drawn. */
   const [native, setNative] = useState(0);
+  /** Its height in the same pixels. */
+  const [nativeHeight, setNativeHeight] = useState(0);
   const remembered = pluginWindow ? rememberedPicture(pluginWindow) : undefined;
   // null: a plugin window not opened before, enlarged as soon as its size is known
   const [chosenZoom, setChosenZoom] = useState<number | null>(pluginWindow ? remembered?.zoom ?? null : 1);
@@ -55,7 +72,10 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
       frameEl.scrollLeft = left;
       frameEl.scrollTop = top;
       setFrame(frameEl.clientWidth);
-      setNative(pictureNativeWidth(frameEl, panelEl));
+      const nativeWidth = pictureNativeWidth(frameEl, panelEl);
+      setNative(nativeWidth);
+      const canvas = panelEl.querySelector('canvas');
+      setNativeHeight(canvas && canvas.width > 0 && nativeWidth > 0 ? Math.round((canvas.height * nativeWidth) / canvas.width) : 0);
       // The frame of a plugin window ends where the editor's own scrolling box ends: the picture moves inside the
       // frame, both ways, and the buttons above it stay on screen.
       if (pluginWindow) {
@@ -99,7 +119,7 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
     if (!el || el.scrollWidth <= 0 || el.scrollHeight <= 0) return;
     middle.current = at ?? { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight };
   };
-  const setZoom = (next: number, at?: { x: number; y: number }) => { wanted.current = null; keepMiddle(at); setChosenZoom(next); };
+  const setZoom = (next: number, at?: { x: number; y: number }) => { wanted.current = null; stepped.current = null; keepMiddle(at); setChosenZoom(next); };
   useLayoutEffect(() => {
     const el = frameRef.current;
     if (!el || !middle.current) return;
@@ -124,19 +144,140 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
   useEffect(remember);
   useEffect(() => {
     const el = frameRef.current;
-    const forget = () => { wanted.current = null; };
+    const forget = () => { wanted.current = null; stepped.current = null; };
     el?.addEventListener('pointerdown', forget, true);
     return () => el?.removeEventListener('pointerdown', forget, true);
   }, []);
 
+  /** The finger that carries the picture while Move is on. */
+  const carried = useRef<{ id: number; x: number; y: number; left: number; top: number; far: boolean } | null>(null);
+  /** The release ended a drag: the click that follows it is no tap. */
+  const wasDrag = useRef(false);
+  // ── Panels of the picture, and two fingers ────────────────────────────────────────────────────────────────────
+  const panels = useMemo(() => panelsOfPicture(pluginWindow, native, nativeHeight), [pluginWindow, native, nativeHeight]);
+  const [panelIndex, setPanelIndex] = useState(0);
+  /** The panel last stepped to: its name stays until the picture is moved by hand. */
+  const stepped = useRef<number | null>(null);
+  const limits = useRef({ userZoom, openZoom, most, natural, frame, native });
+  useLayoutEffect(() => { limits.current = { userZoom, openZoom, most, natural, frame, native }; });
+
+  /** The picture as it stands in the frame now, read from the screen. */
+  const framed = useCallback((): PictureFrame | null => {
+    const el = frameRef.current;
+    const canvas = panelRef.current?.querySelector('canvas');
+    const { native: nativeWidth } = limits.current;
+    if (!el || !canvas || !(nativeWidth > 0) || el.clientWidth <= 0) return null;
+    const box = el.getBoundingClientRect(), pic = canvas.getBoundingClientRect();
+    const shown = Number(panelRef.current?.style.zoom) || 1;
+    return {
+      nativeWidth, frameWidth: el.clientWidth, frameHeight: el.clientHeight,
+      offsetX: (pic.left - box.left - el.clientLeft + el.scrollLeft) / shown, offsetY: (pic.top - box.top - el.clientTop + el.scrollTop) / shown,
+    };
+  }, []);
+  /** Scale and place at once, in one pass: the scale on the panel, then the place, then React is told. */
+  const show = useCallback((view: PictureAt) => {
+    const el = frameRef.current, panelEl = panelRef.current;
+    if (!el || !panelEl) return;
+    const { natural: drawn, frame: width, most: limit } = limits.current;
+    wanted.current = null;
+    middle.current = null;
+    panelEl.style.zoom = String(faceplateZoom(drawn, width, view.zoom, limit));
+    el.scrollLeft = view.left;
+    el.scrollTop = view.top;
+    setChosenZoom(view.zoom);
+  }, []);
+  const goToPanel = (index: number) => {
+    const at = framed();
+    if (!at || panels.length === 0) return;
+    const to = ((index % panels.length) + panels.length) % panels.length;
+    opened.current = true;
+    stepped.current = to;
+    setPanelIndex(to);
+    show(panelView(panels[to], at, openZoom, Math.max(openZoom, most)));
+  };
+  // A window opens on its first panel, unless the session remembers where it was left
+  const opened = useRef(!!remembered);
+  const firstPanel = useRef(() => goToPanel(0));
+  useLayoutEffect(() => { firstPanel.current = () => goToPanel(0); });
+  useEffect(() => {
+    if (opened.current || panels.length === 0 || !(frame > 0)) return;
+    let tries = 0;
+    let waiting = 0;
+    const go = () => {
+      if (opened.current) return;
+      // the plugin has drawn and the canvas has its place
+      const canvas = panelRef.current?.querySelector('canvas');
+      if (canvas && canvas.getBoundingClientRect().width > 0 && framed()) firstPanel.current();
+      else if (tries++ < 120) waiting = requestAnimationFrame(go);
+    };
+    waiting = requestAnimationFrame(go);
+    return () => cancelAnimationFrame(waiting);
+  }, [panels, frame, room, framed]);
+
+  /** After a move by hand the name is that of the panel nearest the middle. */
+  const nameThePanel = () => {
+    const el = frameRef.current;
+    const at = framed();
+    if (!el || !at || panels.length === 0 || stepped.current !== null) return;
+    const near = panelInView(panels, at, { zoom: limits.current.userZoom, left: el.scrollLeft, top: el.scrollTop });
+    if (near >= 0) setPanelIndex((was) => (was === near ? was : near));
+  };
+
+  // Two fingers: the frame hears every finger on it, before the Move layer and the plugin
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el || !pluginWindow) return;
+    const down = new Map<number, { x: number; y: number }>();
+    let began: { fingers: TwoFingers; from: PictureAt } | null = null;
+    const fingers = (): TwoFingers => {
+      const [a, b] = [...down.values()];
+      const box = el.getBoundingClientRect();
+      return { x: (a.x + b.x) / 2 - box.left - el.clientLeft, y: (a.y + b.y) / 2 - box.top - el.clientTop, apart: Math.hypot(a.x - b.x, a.y - b.y) };
+    };
+    const start = () => { began = down.size === 2 ? { fingers: fingers(), from: { zoom: limits.current.userZoom, left: el.scrollLeft, top: el.scrollTop } } : null; };
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (down.size === 2) { stepped.current = null; carried.current = null; wasDrag.current = true; }
+      start();
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down.has(e.pointerId)) return;
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!began || down.size !== 2) return;
+      e.preventDefault();
+      // the limits of the picture's own scale: fitted to the width at least, `most` at most
+      show(pinchedPicture(began.from, began.fingers, fingers(), 1, limits.current.most));
+    };
+    const onUp = (e: PointerEvent) => { if (down.delete(e.pointerId)) start(); };
+    // Safari's own pinch of the page must not take the two fingers
+    const own = (e: Event) => e.preventDefault();
+    const twoTouches = (e: TouchEvent) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); };
+    el.addEventListener('pointerdown', onDown, true);
+    el.addEventListener('pointermove', onMove, true);
+    // a finger may be lifted outside the frame
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) el.addEventListener(type, own, { passive: false });
+    el.addEventListener('touchmove', twoTouches, { passive: false });
+    return () => {
+      el.removeEventListener('pointerdown', onDown, true);
+      el.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      for (const type of ['gesturestart', 'gesturechange', 'gestureend']) el.removeEventListener(type, own);
+      el.removeEventListener('touchmove', twoTouches);
+    };
+  }, [pluginWindow, show]);
+
   // Move is on: the finger carries the picture, both ways at once. Left to the browser's own scrolling, a drag went
   // along one axis only (150 px left and 90 px up moved the picture 137 px left and not up at all).
-  const carried = useRef<{ id: number; x: number; y: number; left: number; top: number; far: boolean } | null>(null);
   const carryStart = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     const el = frameRef.current;
     if (!el) return;
     wasDrag.current = false;
+    stepped.current = null;
     carried.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, far: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
@@ -144,14 +285,13 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
     e.stopPropagation();
     const el = frameRef.current;
     const from = carried.current;
+    // two fingers down: they move the picture together (above), this one alone does not
     if (!el || !from || from.id !== e.pointerId) return;
     const dx = e.clientX - from.x, dy = e.clientY - from.y;
     if (Math.abs(dx) > 8 || Math.abs(dy) > 8) from.far = true;
     el.scrollLeft = from.left - dx;
     el.scrollTop = from.top - dy;
   };
-  /** The release ended a drag: the click that follows it is no tap. */
-  const wasDrag = useRef(false);
   const carryEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (!carried.current || carried.current.id !== e.pointerId) return;
@@ -171,7 +311,17 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
   return (
     // A plugin window takes the whole width of an editor laid out in columns (a tablet, or a phone held sideways)
     <div data-faceplate-touch className={`min-w-0 min-h-0 max-h-full flex flex-col${pluginWindow ? ' [column-span:all]' : ''}`}>
-      <div data-faceplate-buttons className="shrink-0 flex items-center gap-1 px-1 py-1 overflow-x-auto">
+      {/* One row where the screen is wide enough for both (a phone held sideways), two on an upright phone */}
+      <div data-faceplate-rows className="shrink-0 flex flex-wrap items-center">
+      {panels.length > 0 && (
+        <div data-faceplate-panels className="flex-1 min-w-[15rem] flex items-center gap-1 pl-1 pr-1 pt-1 pb-0 min-[560px]:pb-1 min-[560px]:pr-0">
+          <Button variant="default" size="sm" className={`${BUTTON} min-w-[44px] !px-0`} aria-label="Previous panel" onClick={() => goToPanel(panelIndex - 1)}><ChevronLeft size={18} /></Button>
+          <CustomSelect className="min-h-[44px] min-w-0 flex-1 justify-between bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-normal" title="Panels of this picture" prefix="Panel"
+            value={String(panelIndex)} onChange={(value) => goToPanel(Number(value))} options={panels.map((one, i) => ({ value: String(i), label: one.name }))} />
+          <Button variant="default" size="sm" className={`${BUTTON} min-w-[44px] !px-0`} aria-label="Next panel" onClick={() => goToPanel(panelIndex + 1)}><ChevronRight size={18} /></Button>
+        </div>
+      )}
+      <div data-faceplate-buttons className="shrink-0 max-w-full flex items-center gap-1 px-1 py-1 overflow-x-auto">
         <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(Math.max(1, userZoom / 1.5))} disabled={userZoom <= 1}>Zoom out</Button>
         <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(Math.min(Math.max(8, most), userZoom * 1.5))}>Zoom in</Button>
         <Button variant="default" size="sm" className={BUTTON} onClick={() => setZoom(1)} disabled={userZoom === 1}>Fit width</Button>
@@ -182,14 +332,16 @@ const Frame: React.FC<FrameProps> = ({ children, pluginWindow, openScale = 1 }) 
             Move
           </Button>
           <Button variant="default" size="sm" aria-pressed={keys} className={`${BUTTON} ${keys ? ON : ''}`} onClick={() => setPictureKeys(!keys)}
-            title="Shows the keys under the picture"
+            title={keys ? 'The keys under the picture play it. Press to hide them for more room.' : 'Shows the keys under the picture'}
           >
             Keys
           </Button>
         </>}
       </div>
-      <div ref={frameRef} data-faceplate-frame onScroll={remember} className="flex-1 min-h-0 max-w-full overflow-auto overscroll-contain"
-        style={room > 0 ? { maxHeight: room } : undefined}
+      </div>
+      <div ref={frameRef} data-faceplate-frame onScroll={() => { remember(); nameThePanel(); }} className="flex-1 min-h-0 max-w-full overflow-auto overscroll-contain"
+        // No pinch of the whole page from the strip beside the picture: two fingers there move the picture too
+        style={{ ...(room > 0 ? { maxHeight: room } : null), ...(pluginWindow ? { touchAction: 'pan-x pan-y' } : null) }}
       >
         <div ref={panelRef} className="relative w-max min-w-full" style={{ zoom }}>
           {children}

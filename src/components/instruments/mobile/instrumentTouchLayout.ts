@@ -139,3 +139,18 @@ export function faceplateZoom(naturalWidth: number, frameWidth: number, userZoom
   const fit = Math.min(1, frameWidth / naturalWidth);
   return Math.min(most, Math.max(fit, fit * userZoom));
 }
+
+/**
+ * Which keys stand under an instrument editor.
+ *
+ * On a desktop a panel with its own note input (the drum machines' steps, the 303's notes, the drawn keyboard of
+ * the VIBE panels) makes the keys redundant. On an upright phone it does not: the drum machines and the 303 open on
+ * knobs there with no input at all, and the drawn keyboards are a few pixels per key until zoomed (owner
+ * 2027-01-01: "Some hw ui's have no keyboard ... so i can't play it"). There the keys are always present; they
+ * fold away under their own title row. Held sideways the height is short and those panels keep it.
+ */
+export function editorKeys(at: { isPhone: boolean; sideways: boolean; ownInput: boolean }): 'upright' | 'sideways' | 'desktop' | null {
+  if (at.isPhone && !at.sideways) return 'upright';
+  if (at.ownInput) return null;
+  return at.sideways ? 'sideways' : 'desktop';
+}
