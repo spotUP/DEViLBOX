@@ -37,18 +37,23 @@ export interface TFMXArrangementProps {
   position: number;
   /** Row of that grid pattern. */
   row: number;
+  /** The player is reporting `position` and `row`: a row that goes back inside one line means the line began again. */
+  playing?: boolean;
   selectedPattern: number;
   onSelectPattern: (pattern: number) => void;
 }
 
-export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height, native, fileData, position, row, selectedPattern, onSelectPattern }) => {
+export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height, native, fileData, position, row, playing = false, selectedPattern, onSelectPattern }) => {
   // The walk reads the whole song: only again when the song data changes (an edit replaces native).
   const walk = useMemo(() => walkTfmxSong(new Uint8Array(fileData), native), [fileData, native]);
   const unit = native.gridTicksPerRow ?? tfmxRulerUnit(walk);
   const visitRef = useRef(0);
+  const heardRef = useRef({ position, row });
+  const restarted = playing && heardRef.current.position === position && row < heardRef.current.row;
+  heardRef.current = { position, row };
   const found = tfmxFollowVisit(walk, native.gridSteps[position] ?? -1, visitRef.current,
     // A step with a grid pattern per pass: only the passes this pattern shows.
-    native.gridPasses && ((i) => native.gridPasses?.[i]?.pattern === position));
+    native.gridPasses && ((i) => native.gridPasses?.[i]?.pattern === position), restarted);
   if (found >= 0) visitRef.current = found;
   const visit = walk.visits[found];
   const tick = visit ? visit.tick + Math.min(native.gridRowTicks[position]?.[row] ?? 0, Math.max(0, visit.ticks - 1)) : 0;

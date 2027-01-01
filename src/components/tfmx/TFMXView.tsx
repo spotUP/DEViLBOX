@@ -186,6 +186,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
           fileData={fileData}
           position={effectivePosition}
           row={wasmActive ? wasmRow : 0}
+          playing={wasmActive}
           selectedPattern={selectedPattern}
           onSelectPattern={handleSelectPattern}
         />
