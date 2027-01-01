@@ -8,7 +8,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TFMXNativeData } from '@/types/tfmxNative';
 import { tfmxSecondsPerTick, walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
-import { tfmxFollowVisit, tfmxGlideTick, tfmxGridPlaceOfTick, tfmxRulerUnit, tfmxTickOfGridRow } from '@/lib/tfmx/tfmxTimeAxis';
+import { tfmxFollowVisit, tfmxGlideTick, tfmxGridPlaceOfTick, tfmxLabelDrop, tfmxRulerUnit, tfmxTickOfGridRow } from '@/lib/tfmx/tfmxTimeAxis';
 
 const RULER = 72, LANE = 44, HEADER = 16, ROW_PIXELS = 2;
 
@@ -115,7 +115,8 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
         <div ref={glideRef} className="absolute inset-0" data-tfmx-glide>
         {walk.visits.filter((v) => v.tick + v.ticks > from && v.tick < to).map((v) => (
           <div key={v.tick} className="absolute left-0 right-0 border-t border-dark-borderLight text-text-secondary pl-1" style={{ top: y(v.tick) }}>
-            {v.ticks * perTick >= LABEL ? hex2(v.step) : ''}
+            {/* The number stays at the top of the part of its line that is in view. */}
+            {v.ticks * perTick >= LABEL ? <span className="relative" data-tfmx-label style={{ top: tfmxLabelDrop(y(v.tick), v.ticks * perTick, LABEL) }}>{hex2(v.step)}</span> : ''}
           </div>
         ))}
         {/* Edge as a ring, text offset as padding: the silver look removes button borders, which moved the text off its line number. */}
@@ -134,7 +135,7 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
               if (place) onSeek(place.position, place.row);
             }}
           >
-            {b.ticks * perTick - 1 >= LABEL + 1 ? hex2(b.pattern) : ''}
+            {b.ticks * perTick - 1 >= LABEL + 1 ? <span className="relative" data-tfmx-label style={{ top: tfmxLabelDrop(y(b.tick), b.ticks * perTick - 1, LABEL + 1) }}>{hex2(b.pattern)}</span> : ''}
           </button>
         ))}
         </div>

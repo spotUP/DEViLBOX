@@ -103,3 +103,10 @@ export function tfmxGlideTick(from: number, next: number, seconds: number, secon
   if (!(next > from) || !(secondsPerTick > 0) || !(seconds > 0)) return from;
   return Math.min(from + seconds / secondsPerTick, next);
 }
+
+/** How far below its own top edge the label of a block (or of a trackstep line) is drawn, in pixels: 0 while the
+ *  top edge is in view; once it has left at the top of the view, as far as keeps the label at the top of the
+ *  visible part, and never past the block's own end (`room`: the label's height). */
+export function tfmxLabelDrop(top: number, height: number, room: number): number {
+  return Math.max(0, Math.min(-top, height - room));
+}

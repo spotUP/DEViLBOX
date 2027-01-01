@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
 import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
-import { tfmxGlideTick, tfmxRulerUnit, tfmxTickOfGridRow } from '@/lib/tfmx/tfmxTimeAxis';
+import { tfmxGlideTick, tfmxLabelDrop, tfmxRulerUnit, tfmxTickOfGridRow } from '@/lib/tfmx/tfmxTimeAxis';
 import { act } from 'react';
 import { TFMXArrangement } from '../TFMXArrangement';
 import { TFMXView } from '../TFMXView';
@@ -58,6 +58,25 @@ describe('TFMX arrangement', () => {
     act(() => useCursorStore.setState({ cursor: { ...useCursorStore.getState().cursor, rowIndex: 40 } }));
     const perTick = 2 / (native.gridTicksPerRow ?? tfmxRulerUnit(walk));
     expect(atLineStart - top()).toBeCloseTo(native.gridRowTicks[position][40] * perTick, 3);
+  });
+
+  it('keeps the number of a block and of a line in view while the block is, and inside the block', () => {
+    // with the cursor deep in a long line the top edges are above the view: the first pictures showed blank columns
+    const { container } = render(<TFMXArrangement width={600} height={300} native={native} fileData={bytes} position={position} row={200} selectedPattern={-1} onSelectPattern={() => {}} />);
+    const labels = [...container.querySelectorAll<HTMLElement>('[data-tfmx-label]')];
+    const long = labels.filter((l) => parseFloat(l.parentElement!.style.top) < 0);
+    expect(long.length).toBeGreaterThanOrEqual(4); // the line's number and three blocks at least
+    for (const l of long) {
+      const box = l.parentElement!, top = parseFloat(box.style.top), drop = parseFloat(l.style.top);
+      expect(top + drop, l.textContent!).toBeGreaterThanOrEqual(0);
+      expect(top + drop, l.textContent!).toBeLessThan(2);
+      if (box.style.height) expect(drop + 13).toBeLessThanOrEqual(parseFloat(box.style.height));
+    }
+    // top edge in view: at the edge; a block that ends in view: the label stops at the block's end
+    expect(tfmxLabelDrop(40, 300, 13)).toBe(0);
+    expect(tfmxLabelDrop(-100, 300, 13)).toBe(100);
+    expect(tfmxLabelDrop(-295, 300, 13)).toBe(287);
+    expect(tfmxLabelDrop(-500, 300, 13)).toBe(287);
   });
 
   it('reads the tick of a row from the grid, and stays inside the line', () => {
