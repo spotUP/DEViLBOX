@@ -85,13 +85,13 @@ describe('the list in the knob view', () => {
   it('a turn of an amount knob is one step of undo a gesture, whatever the number of values on its way', async () => {
     const { sent, now, again, page } = open(STORED);
     const amount = () => (now().parameters as Record<string, number>)['mod:fil_envelope>cutoff'];
-    const knob = page.container.querySelector('.knob-body') as HTMLElement;
+    const knob = () => page.container.querySelector('.knob-body') as HTMLElement;
     const pointer = (y: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: 0, clientY: y });
     const rest = () => act(() => new Promise<void>((done) => setTimeout(done, 30)));
     const drag = async (from: number, to: number) => {
-      fireEvent.pointerDown(knob, pointer(from));
-      for (let i = 1; i <= 5; i++) { fireEvent.pointerMove(knob, pointer(from + (to - from) * i / 5)); await rest(); }
-      fireEvent.pointerUp(knob, pointer(to));
+      fireEvent.pointerDown(knob(), pointer(from));
+      for (let i = 1; i <= 5; i++) { fireEvent.pointerMove(knob(), pointer(from + (to - from) * i / 5)); await rest(); }
+      fireEvent.pointerUp(knob(), pointer(to));
       await rest();
       again();
     };
@@ -106,24 +106,26 @@ describe('the list in the knob view', () => {
     expect(amount()).toBeLessThan(first);
     expect(useHistoryStore.getState().getUndoCount()).toBe(2);
 
-    // A double click sets the amount to 0: a step too, and the row stays
-    fireEvent.doubleClick(knob);
+    // A double click sets the amount to 0, which is no modulation: a step too, and the row goes
+    fireEvent.doubleClick(knob());
     await rest();
     again();
     expect(amount()).toBe(0);
     expect(useHistoryStore.getState().getUndoCount()).toBe(3);
-    expect(screen.getByText('Filter envelope')).toBeTruthy();
+    expect(screen.queryByText('Filter envelope')).toBeNull();
 
     useTrackerStore.getState().undoEdit();
     useTrackerStore.getState().undoEdit();
+    again();
     expect(amount()).toBe(first);
     useTrackerStore.getState().undoEdit();
     expect(amount()).toBe(24);
 
+    again();
     // A press without a turn is no step
     useHistoryStore.getState().clearHistory();
-    fireEvent.pointerDown(knob, pointer(200));
-    fireEvent.pointerUp(knob, pointer(200));
+    fireEvent.pointerDown(knob(), pointer(200));
+    fireEvent.pointerUp(knob(), pointer(200));
     await rest();
     expect(useHistoryStore.getState().getUndoCount()).toBe(0);
   });

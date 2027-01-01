@@ -28,6 +28,8 @@ const WHEEL_REST_MS = 400;
  * an element around the knobs and see each event before the knob does.
  */
 function useGestureSteps(instrumentId: number) {
+  /** The modulation whose knob is in the hand: its row stays while the amount passes 0. */
+  const [inHand, setInHand] = useState<string | null>(null);
   const step = useRef<(() => void) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef<(() => void) | null>(null);
@@ -37,20 +39,22 @@ function useGestureSteps(instrumentId: number) {
     timer.current = null;
     step.current?.();
     step.current = null;
+    setInHand(null);
   }, []);
   /** The step is open from now until `ms` after the last call: the knob writes its value in its own handler first. */
-  const open = useCallback((ms?: number) => {
+  const open = useCallback((key: string, ms?: number) => {
     if (!step.current) step.current = instrumentStep(instrumentId, (name) => `Modulation ${name}`);
+    setInHand(key);
     if (timer.current) clearTimeout(timer.current);
     timer.current = ms === undefined ? null : setTimeout(close, ms);
   }, [instrumentId, close]);
 
-  const onPointerDownCapture = useCallback(() => {
+  const press = useCallback((key: string) => {
     if (held.current) return;
-    open();
+    open(key);
     const release = () => {
       held.current?.();
-      open(0);
+      open(key, 0);
     };
     window.addEventListener('pointerup', release, true);
     window.addEventListener('pointercancel', release, true);
@@ -60,11 +64,19 @@ function useGestureSteps(instrumentId: number) {
       held.current = null;
     };
   }, [open]);
-  const onBrief = useCallback(() => { if (!held.current) open(0); }, [open]);
-  const onWheelCapture = useCallback(() => { if (!held.current) open(WHEEL_REST_MS); }, [open]);
 
   useEffect(() => () => { held.current?.(); close(); }, [close]);
-  return { onPointerDownCapture, onWheelCapture, onDoubleClickCapture: onBrief, onContextMenuCapture: onBrief, onKeyDownCapture: onBrief, onBlurCapture: onBrief };
+
+  /** For the element around the knob of one modulation. */
+  const around = (key: string) => {
+    const brief = () => { if (!held.current) open(key, 0); };
+    return {
+      onPointerDownCapture: () => press(key),
+      onWheelCapture: () => { if (!held.current) open(key, WHEEL_REST_MS); },
+      onDoubleClickCapture: brief, onContextMenuCapture: brief, onKeyDownCapture: brief, onBlurCapture: brief,
+    };
+  };
+  return { inHand, around };
 }
 
 interface HelmModulationListProps {
@@ -82,18 +94,10 @@ interface HelmModulationListProps {
 
 export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrument, controlName, onAmount, knobColor, accentColor, className, style }) => {
   const parameters = instrument.parameters as Record<string, unknown> | undefined;
-  // A row stays while its knob passes 0; Remove takes it away
-  const [rows, setRows] = useState<string[]>([]);
-  useEffect(() => {
-    const held = helmModulations(parameters).map((m) => m.key);
-    setRows((shown) => {
-      const kept = shown.filter((key) => parameters && key in parameters);
-      const added = held.filter((key) => !kept.includes(key));
-      return added.length || kept.length !== shown.length ? [...kept, ...added] : shown;
-    });
-  }, [parameters]);
-
-  const gestureSteps = useGestureSteps(instrument.id);
+  const { inHand, around } = useGestureSteps(instrument.id);
+  // Amount 0 is no modulation. The row of a knob in the hand stays while it passes 0.
+  const held = helmModulations(parameters).map((m) => m.key);
+  const rows = inHand && !held.includes(inHand) && typeof parameters?.[inHand] === 'number' ? [...held, inHand] : held;
 
   if (!rows.length) return null;
 
@@ -101,7 +105,6 @@ export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrume
     const endStep = instrumentStep(instrument.id, (name) => `Modulation ${name}`);
     onAmount(key, HELM_PARAM_ID[key], 0);
     endStep();
-    setRows((shown) => shown.filter((row) => row !== key));
   };
 
   return (
@@ -121,7 +124,7 @@ export const HelmModulationList: React.FC<HelmModulationListProps> = ({ instrume
               <div className="truncate">{SOURCE_NAMES[source] ?? source}</div>
               <div className="truncate text-text-secondary">to {controlName(destination)}</div>
             </div>
-            <div {...gestureSteps}>
+            <div {...around(key)}>
             <Knob
               label="Amount"
               value={amount}
