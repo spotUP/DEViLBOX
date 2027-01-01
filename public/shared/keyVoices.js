@@ -17,7 +17,7 @@ export class KeyVoices {
     this.voices = [];     // oldest key first: { key, handle, bytes, held }
     this.bytes = null;    // the module the next key plays
     this.song = undefined;     // of a one-instrument module: the song it was made in (load)
-    this.periods = new Map();  // key -> the period its last copy ended on, where the replayer gives one
+    this.pitches = new Map();  // key -> what its last copy left to glide from, where the replayer gives one (glide)
     this.params = new Map();   // edits of that module, for the copies still to be made
   }
 
@@ -28,18 +28,23 @@ export class KeyVoices {
   load(buffer, song) {
     if (!buffer || buffer === this.bytes) return;
     this.bytes = buffer;
-    if (song === undefined || song !== this.song) this.periods.clear();
+    if (song === undefined || song !== this.song) this.pitches.clear();
     this.song = song;
     this.params.clear();
     this.drop((v) => !v.held);
+  }
+
+  /** 'get' / 'set' of what the next key glides from, in the replayer's own unit: a period or a note, 0 for none. */
+  glide(access) {
+    return this.fn(`preview_${access}_period`) ?? this.fn(`preview_${access}_note`);
   }
 
   drop(which) {
     this.voices = this.voices.filter((v) => {
       if (!which(v)) return true;
       if (v.song !== undefined && v.song === this.song) {
-        const period = this.fn('preview_get_period')?.(v.handle);
-        if (period !== undefined) this.periods.set(v.key, period);
+        const pitch = this.glide('get')?.(v.handle);
+        if (pitch !== undefined) this.pitches.set(v.key, pitch);
       }
       this.fn('destroy')(v.handle);
       return false;
@@ -52,10 +57,13 @@ export class KeyVoices {
     let v = this.voices.find((o) => o.key === key);
     if (!v && this.voices.length >= KEY_VOICES) v = this.voices.find((o) => !o.held) ?? this.voices[0];
     if (v && v.bytes !== this.bytes) { this.drop((o) => o === v); v = undefined; }
-    if (v) this.voices.splice(this.voices.indexOf(v), 1);
-    else {
+    if (v) {
+      this.voices.splice(this.voices.indexOf(v), 1);
+      // A copy taken from another instrument's key: that key is not the one before this.
+      if (v.key !== key) this.glide('set')?.(v.handle, 0);
+    } else {
       v = this.copy();
-      if (v && this.periods.has(key)) this.fn('preview_set_period')(v.handle, this.periods.get(key));
+      if (v && this.pitches.has(key)) this.glide('set')(v.handle, this.pitches.get(key));
     }
     if (!v) return;
     v.key = key;

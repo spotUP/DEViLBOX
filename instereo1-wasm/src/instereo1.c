@@ -1525,7 +1525,11 @@ bool is1_preview_note(Is1Module* m, int instrument, int note) {
     // rows past the padding read as empty lines: a held key is not cut at the end of a short pattern
     song->rows_per_track = 250;
 
+    // As from note to note in a song, a portamento glides from the voice's last note, whatever instrument played it. The
+    // first key has none: in a song that is note 0, whose period is 0, and the note falls in from there; the key starts on its pitch.
+    const uint8_t last_note = m->voices[0].transposed_note;
     initialize_sound(m, 0);
+    m->voices[0].transposed_note = last_note != 0 ? last_note : (uint8_t)note;
     // An envelope-generator (EGC) instrument sets its sample on the channel without starting it: on the
     // hardware the channel's DMA is already on, here only a played sample sets it. The key's channel is on.
     m->mix_channels[0].active = true;
@@ -1539,4 +1543,13 @@ void is1_preview_stop(Is1Module* m) {
     if (!m) return;
     m->preview_done = true;
     for (int i = 0; i < 4; i++) mix_mute(&m->mix_channels[i]);
+}
+
+/** The note the last key left (0: none), for the copy made after an instrument edit: the player keeps a voice's note then. */
+int is1_preview_get_note(const Is1Module* m) {
+    return m ? m->voices[0].transposed_note : 0;
+}
+
+void is1_preview_set_note(Is1Module* m, int note) {
+    if (m) m->voices[0].transposed_note = (uint8_t)note;
 }
