@@ -45,4 +45,40 @@ describe('themeAtScale', () => {
     expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 1]);
     vi.unstubAllGlobals();
   });
+  /**
+   * Measured 2027-01-01, AHX look, four loads of one song in headless Chromium: three came up in the fallback
+   * face and one in Topaz. A bare worker gave the cause: text drawn with a family name before that face is added
+   * to the worker's fonts stays in the fallback for good. So the name is kept from the canvas until the face is there.
+   */
+  it('keeps a face that is still loading out of the family the grid draws with, and names it once it is there', async () => {
+    let arrive: Array<() => void> = [];
+    vi.stubGlobal('FontFace', class { load() { return new Promise((r) => { arrive.push(() => r(this)); }); } });
+    const target = typeof document === 'undefined' ? self : document;
+    Object.defineProperty(target, 'fonts', { value: { add: vi.fn(), check: () => false, [Symbol.iterator]: function* () {} }, configurable: true });
+    const topaz = { family: "'TopazZz', monospace", sizePx: 10, cellPx: 16, url: '/fonts/topaz-zz.ttf', big: { family: "'BigZz', 'TopazZz', monospace", url: '/fonts/big-zz.ttf' } };
+    const look = { font: topaz } as ThemeSnapshot;
+    const loaded = vi.fn();
+    loadThemeFonts(look, loaded);
+
+    // glyph scale 1: the base face; glyph scale 2 (cell 16, size 10, device scale 3.2): the big one
+    const waiting = themeAtScale(look, 1.7);
+    expect(waiting.font?.family).toBe('monospace');
+    expect(themeAtScale(look, 1.7)).toBe(waiting);
+    // the big face's family names the base face behind it: neither is there, neither is named
+    expect(themeAtScale(look, 3.2).font?.family).toBe('monospace');
+
+    arrive[0]();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loaded).toHaveBeenCalledTimes(1);
+    // the base face is there: the theme itself, another object than the waiting one, so the glyphs are drawn again
+    expect(themeAtScale(look, 1.7)).toBe(look);
+    // the big face is not: it still stays unnamed, the base face behind it may be named now
+    expect(themeAtScale(look, 3.2).font?.family).toBe("'TopazZz', monospace");
+
+    arrive[1]();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(themeAtScale(look, 3.2).font?.family).toBe(topaz.big.family);
+    arrive = [];
+    vi.unstubAllGlobals();
+  });
 });
