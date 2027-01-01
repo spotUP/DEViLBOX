@@ -10,7 +10,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
-import { useTransportStore } from '@/stores/useTransportStore';
+import { followSongTempo } from '@engine/songClock';
 import { DEFAULT_KWASUB, type KWasubConfig } from './kwasubParams';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { wakeMaster } from '@engine/audio/masterIdle';
@@ -34,6 +34,7 @@ export class KWasubSynth implements DevilboxSynth {
   /** A tracker effect left the pitch away from its note. */
   private _slid = false;
   private unsubBpm: (() => void) | null = null;
+  private songBpm = 0;
 
 
   private _initPromise: Promise<void>;
@@ -41,10 +42,9 @@ export class KWasubSynth implements DevilboxSynth {
   constructor(config: Partial<KWasubConfig> = {}) {
     this.output = getDevilboxAudioContext().createGain();
     this.config = { ...DEFAULT_KWASUB, ...config, params: [...(config.params ?? [])] };
-    // Host tempo drives the firmware's synced LFOs and delay: follow live changes, as DubBus/PatternScheduler do
-    this.unsubBpm = useTransportStore.subscribe((state, prev) => {
-      if (state.bpm !== prev.bpm) this.sendBpm(state.bpm);
-    });
+    // Host tempo drives the firmware's synced LFOs and delay: the song's tempo now (nothing goes out before the
+    // engine is ready) and at every change
+    this.unsubBpm = followSongTempo((bpm) => { this.songBpm = bpm; this.sendBpm(bpm); });
     this._initPromise = this.initialize();
   }
 
@@ -84,7 +84,7 @@ export class KWasubSynth implements DevilboxSynth {
         this.isInitialized = true;
         const port = this._worklet?.port;
         port?.postMessage({ type: 'loadPreset', preset: this.config.preset });
-        this.sendBpm(useTransportStore.getState().bpm);
+        this.sendBpm(this.songBpm);
         if (this.config.params.length) port?.postMessage({ type: 'setParams', values: this.config.params });
         for (const message of this.pendingNotes) port?.postMessage(message);
         this.pendingNotes = [];

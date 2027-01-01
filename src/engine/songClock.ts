@@ -29,6 +29,19 @@ function measureBeat(time: number, bpm: number): void {
 /** The tempo the beats of the song really have, for effects that follow it. */
 export const songBeatBpm = (bpm: number, beatTicks = useTransportStore.getState().beatTicks): number => (bpm * TICKS_PER_QUARTER) / beatTicks;
 
+/**
+ * Tells the tempo of the song's beats now and at every change of it (the BPM, or the ticks a beat takes). The one way
+ * a synth with tempo-synced parts of its own (LFO, arpeggiator, step sequencer, delay) learns the tempo; effects get
+ * the same number through ToneEngine.updateBpmSyncedEffects. The returned function ends it.
+ */
+export function followSongTempo(tell: (bpm: number) => void): () => void {
+  const { bpm, beatTicks } = useTransportStore.getState();
+  tell(songBeatBpm(bpm, beatTicks));
+  return useTransportStore.subscribe((state, prev) => {
+    if (state.bpm !== prev.bpm || state.beatTicks !== prev.beatTicks) tell(songBeatBpm(state.bpm, state.beatTicks));
+  });
+}
+
 export function onSongRow(listener: (row: SongRow) => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

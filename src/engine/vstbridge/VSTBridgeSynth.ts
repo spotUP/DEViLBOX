@@ -22,6 +22,7 @@ import { ensureVSTBridgeLoaded, createVSTBridgeNode } from './vstbridge-loader';
 import type { VSTBridgeDescriptor, VSTBridgeParam } from './synth-registry';
 import { afterVoiceSetup } from '@engine/wasm/afterVoiceSetup';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { followSongTempo } from '@engine/songClock';
 
 /**
  * Resolve a config key to a WASM parameter id: explicit descriptor mapping first, a key of digits is the id itself,
@@ -62,6 +63,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
   /** Every parameter by id as the last 'loadPatch' command left it, read from the engine before any later knob. */
   patchValues: number[] | undefined;
   private readonly _paramListeners = new Set<() => void>();
+  private _unfollowTempo: (() => void) | null = null;
   private _pictureRequests = 0;
 
   constructor(descriptor: VSTBridgeDescriptor, config?: InstrumentConfig) {
@@ -96,6 +98,8 @@ export class VSTBridgeSynth implements DevilboxSynth {
     if (!this.loadError || this._disposed) return this._initPromise;
     endWorklet(this._worklet);
     this._worklet = null;
+    this._unfollowTempo?.();
+    this._unfollowTempo = null;
     this._isReady = false;
     this.loadError = null;
     this._initialConfig = config;
@@ -190,6 +194,14 @@ export class VSTBridgeSynth implements DevilboxSynth {
       if (this._disposed) return;
       this._isReady = true;
       console.log(`[VSTBridgeSynth] ${this._descriptor.id}: WASM ready, querying params...`);
+
+      // The song's tempo, now and whenever it changes: the engine's synced LFOs, arpeggiator, step sequencer and
+      // delay run on it. Before the patch, so that no note starts on another tempo. An engine without synced parts
+      // answers "not handled".
+      this._unfollowTempo?.();
+      this._unfollowTempo = followSongTempo((bpm) => {
+        this._worklet?.port.postMessage({ type: 'command', commandType: 'setBPM', data: Array.from(new Uint8Array(new Float32Array([bpm]).buffer)) });
+      });
 
       // Query parameter metadata from WASM, then wait for the response
       this.loadError = 'It started, but did not send its parameter list.'; // cleared by the reply
@@ -482,6 +494,8 @@ export class VSTBridgeSynth implements DevilboxSynth {
 
   dispose(): void {
     this._disposed = true;
+    this._unfollowTempo?.();
+    this._unfollowTempo = null;
     this._endLoad();
     this._worklet?.port.postMessage({ type: 'allNotesOff' });
     endWorklet(this._worklet);
