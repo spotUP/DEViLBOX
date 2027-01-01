@@ -3,6 +3,7 @@
  * One test goes through the real measuring program with a made-up program image; the others drive the page with a
  * worker of the test's own, so that a run can be held in the middle.
  */
+import JSZip from 'jszip';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QUIET_MS, VirusCheckPage } from '../VirusCheckPage';
@@ -67,6 +68,20 @@ describe('the Virus ROM check page', () => {
     expect(screen.queryByTestId('verdict')).toBeNull();
   });
 
+  it('finds the ROM inside a zip, and says what is wrong when there is none', async () => {
+    const { runs, start } = held();
+    render(<VirusCheckPage start={start} />);
+    const zipOf = async (files: Record<string, Uint8Array | string>) => { const zip = new JSZip(); for (const [name, data] of Object.entries(files)) zip.file(name, data); return zip.generateAsync({ type: 'uint8array' }); };
+    choose(await zipOf({ 'readme.txt': 'hello', 'other.bin': new Uint8Array(524288).fill(0x55) }), 'wrong.zip');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/No Virus A, B or C ROM in this zip \(2 files\)\. other\.bin: .*does not carry the Access mark/);
+    expect(runs).toHaveLength(0);
+    choose(await zipOf({ '__MACOSX/._virus.bin': 'x', 'readme.txt': 'hello', 'roms/virus.bin': madeUpRom() }), 'virus.zip');
+    await waitFor(() => expect(screen.getByTestId('rom-kind').textContent).toBe('Virus B ROM, version vb_test1.'));
+    expect(screen.getByText('virus.zip: virus.bin')).toBeTruthy();
+    expect(runs).toHaveLength(1);
+    expect(runs[0].rom).toEqual(madeUpRom());
+  });
+
   it('shows the run, stops in the middle on Stop, and ignores what a stopped run still says', async () => {
     const { runs, start } = held();
     render(<VirusCheckPage start={start} />);
@@ -125,9 +140,12 @@ describe('the Virus ROM check page', () => {
       await waitFor(() => expect(runs).toHaveLength(1));
       expect(screen.queryByRole('alert')).toBeNull();
       await act(async () => { vi.advanceTimersByTime(QUIET_MS + 100); });
-      expect(screen.getByRole('alert').textContent).toMatch(/has not reported for 20 seconds/);
+      expect(screen.getByRole('alert').textContent).toMatch(/has not reported for 20 seconds.*no report at all/);
       await act(async () => { runs[0].progress({ phase: 'measuring', sound: 1, instructions: 100e6 }); });
       expect(screen.queryByRole('alert')).toBeNull();
+      // silent again: the warning says how far it came
+      await act(async () => { vi.advanceTimersByTime(QUIET_MS + 100); });
+      expect(screen.getByRole('alert').textContent).toMatch(/stopped in "measuring" after 100,000,000 instructions, 1\.000 s of sound/);
     } finally {
       vi.useRealTimers();
     }

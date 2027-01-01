@@ -9,9 +9,15 @@
 // One thread: upstream runs the DSP on a thread of its own (Device, DSPThread) and blocks between the two. Here the
 // same parts (ROMFile, DspSingle, Microcontroller) are driven from one loop, in the order virusLib/device.cpp uses.
 // The counts come from upstream's debugger hooks, so no upstream file is changed.
+//
+// The loop that drives all this is the hook of every instruction (Probe::onExec), not the caller of DSP::exec: the
+// interpreter runs a whole DO loop inside one exec() (DSP::do_start), and real firmware spends its life inside one,
+// so that exec() never comes back. Waiting for it, the page heard nothing for 20 seconds with every ROM
+// (owner, 2027-01-01).
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -27,6 +33,11 @@
 #include "virusLib/dspSingle.h"
 #include "virusLib/microcontroller.h"
 #include "virusLib/romfile.h"
+
+// The page hears of the run here, also while an exec() lasts for ever
+EM_JS(void, vc_tell, (int phase, double samples, double instructions), {
+	if(Module['tell']) Module['tell'](phase, samples, instructions);
+});
 
 // ROMFile asks for this only when it reads a Virus TI installer, which this tool turns away before it gets here.
 // Upstream's own version would bring the whole TI demo player with it.
@@ -84,6 +95,8 @@ namespace
 		uint64_t execsAtBoot = 0;
 		uint64_t polledAt = 0;
 		uint64_t stuck = 0, stuckAt = 0;	// the last sample count seen, and when
+		size_t streamSeen = 0;			// the last count of firmware words taken, for the same question while loading
+		uint64_t steppedAt = 0, steppedFrames = 0, toldAt = 0;
 
 		// the measured stretch
 		bool counting = false;
@@ -152,10 +165,14 @@ namespace
 			dsp.getDSP().setPC(boot.offset);
 		}
 
-		void fail(const char* _why)
+		void fail(const std::string& _why)
 		{
 			phase = Failed;
-			error = _why;
+			char where[160];
+			snprintf(where, sizeof(where), " (firmware words read: %u of %u, samples: %llu, instructions: %llu, program address: $%06x)",
+				static_cast<uint32_t>(streamAt), static_cast<uint32_t>(stream.size()), static_cast<unsigned long long>(frames),
+				static_cast<unsigned long long>(execs), probe ? dsp.getDSP().getPC().toWord() : 0);
+			error = probe ? _why + where : _why;
 		}
 
 		void enter(const Phase _phase)
@@ -212,7 +229,7 @@ namespace
 		// for room that never comes.
 		void pollSometimes()
 		{
-			if(frames - polledAt < 64)
+			if(frames - polledAt < 64 || phase == Loading)
 				return;
 			polledAt = frames;
 			poll();
@@ -302,33 +319,49 @@ namespace
 			}
 		}
 
+		// Called for every instruction. Everything the host does happens here, every 256 instructions or at a new sample
+		void tick()
+		{
+			if(phase < Loading || phase >= Done)
+				return;
+			if(execs - steppedAt < 256 && frames == steppedFrames)
+				return;
+			steppedAt = execs;
+			steppedFrames = frames;
+
+			step();
+
+			// a program that never writes a sample, or never takes the firmware, would run for ever
+			if(frames != stuck || streamAt != streamSeen)
+			{
+				stuck = frames;
+				streamSeen = streamAt;
+				stuckAt = execs;
+			}
+			else if(phase >= Loading && phase < Done && execs - stuckAt > 100'000'000)
+			{
+				fail(phase == Loading ? "The boot program in the file stopped reading the firmware."
+					: "The program in the file runs but writes no sound: 100 million instructions passed without one sample.");
+			}
+
+			if(execs - toldAt >= 1'000'000)
+			{
+				toldAt = execs;
+				vc_tell(phase, static_cast<double>(mFrames), static_cast<double>(execs));
+			}
+
+			// leaves the DO loops the firmware is in, however deep: the exec() they run in returns
+			if(phase < Loading || phase >= Done)
+				dsp.getDSP().terminate();
+		}
+
+		// Runs at least _budget instructions; to the end of the check if the firmware stays in a loop
 		int run(const uint32_t _budget)
 		{
 			auto& d = dsp.getDSP();
 			const auto end = execs + _budget;
-
 			while(execs < end && phase >= Loading && phase < Done)
-			{
-				const auto f = frames;
-				for(uint32_t i = 0; i < 256 && frames == f; ++i)
-					d.exec();
-				step();
-
-				// a program that never writes a sample would run for ever
-				if(frames != stuck)
-				{
-					stuck = frames;
-					stuckAt = execs;
-				}
-				else if(phase != Loading && execs - stuckAt > 100'000'000)
-				{
-					fail("The program in the file runs but writes no sound: 100 million instructions passed without one sample.");
-				}
-				else if(phase == Loading && execs > 2'000'000'000)
-				{
-					fail("The boot program in the file never finished reading the firmware.");
-				}
-			}
+				d.exec();
 			return phase;
 		}
 
@@ -404,6 +437,7 @@ namespace
 	{
 		auto& c = check;
 		++c.execs;
+		c.tick();
 		if(!c.counting)
 			return;
 		++c.mExecs;
@@ -452,7 +486,7 @@ extern "C"
 		return g_check->phase;
 	}
 
-	// Runs about _budget instructions and returns the phase: 0 loading the firmware, 1 starting, 2 settling,
+	// Runs _budget instructions or more (a loop of the firmware is not left) and returns the phase: 0 loading the firmware, 1 starting, 2 settling,
 	// 3 measuring, 4 done, -1 failed (vc_error says why)
 	EMSCRIPTEN_KEEPALIVE int vc_run(const uint32_t _budget)
 	{

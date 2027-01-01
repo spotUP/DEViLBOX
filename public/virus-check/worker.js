@@ -6,7 +6,11 @@
 // out: { type: 'progress', phase, sound, instructions } | { type: 'done', stats: number[], measureMs, totalMs }
 //      | { type: 'failed', message }
 // To stop, the page ends the worker.
-importScripts('VirusCheck.js');
+//
+// The page asks for worker.js?v=N (runCheck.ts); the same N goes on the program's two files, so that a browser that
+// kept the files of an earlier version does not run a mix.
+const version = self.location?.search ?? '';
+importScripts(`VirusCheck.js${version}`);
 
 const STATS = 28;
 
@@ -14,24 +18,30 @@ self.onmessage = async (e) => {
   const { rom, model, seconds } = e.data;
   try {
     // upstream logs every register write of the start-up; the page shows numbers, not a log
-    const m = await createVirusCheck({ print: () => {}, printErr: () => {} });
+    const m = await createVirusCheck({
+      print: () => {},
+      printErr: () => {},
+      locateFile: (file, dir) => `${dir}${file}${version}`,
+    });
     const at = m._malloc(rom.length);
     m.HEAPU8.set(rom, at);
     let phase = m._vc_create(at, rom.length, model, seconds);
     m._free(at);
 
+    // The firmware may stay in one loop for the whole run: _vc_run then returns only at the end, and the program
+    // calls `tell` meanwhile.
     const started = Date.now();
     let measureStart = 0;
     let told = 0;
-    while (phase >= 0 && phase < 4) {
-      phase = m._vc_run(2000000);
+    const rate = m._vc_stat(24);
+    m.tell = (at, samples, instructions) => {
       const now = Date.now();
-      if (phase === 3 && !measureStart) measureStart = now;
-      if (now - told >= 200) {
-        told = now;
-        self.postMessage({ type: 'progress', phase, sound: m._vc_stat(2) / m._vc_stat(24), instructions: m._vc_stat(0) });
-      }
-    }
+      if (at === 3 && !measureStart) measureStart = now;
+      if (now - told < 200) return;
+      told = now;
+      self.postMessage({ type: 'progress', phase: at, sound: samples / rate, instructions });
+    };
+    while (phase >= 0 && phase < 4) phase = m._vc_run(2000000);
     if (phase < 0) {
       self.postMessage({ type: 'failed', message: m.UTF8ToString(m._vc_error()) });
       return;
