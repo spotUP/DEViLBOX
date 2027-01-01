@@ -157,11 +157,14 @@
  * the same borders in the retro themes"): 24 px = a 16 px icon or text row (the largest bitmap cell), 2 px
  * padding and the 2 px border, top and bottom. Every Tailwind h-* / py-* a call site picked gives way to it.
  * Kept out: a button that holds a layout (card, tile, list row: it contains a div, p, img, canvas or table),
- * a textarea, an edge strip that stretches along a panel (data-ft-free-height), and the FT2 spinner arrows:
+ * a textarea, an edge strip that stretches along a panel (data-ft-free-height), a button that stacks its content
+ * (class flex-col on it or on its one child: an icon over a label as in the phone's view bar and the menu's view
+ * tiles, a name over a value as in the sideways transport; two rows cannot stand in 24 px, the second one hung out
+ * of the button and, in the view bar, out of the window), and the FT2 spinner arrows:
  * owner 2026-12-13 "All to 24px": the pair is one 24 px control, its box carries the border and the two
  * arrows split the inside (rule below). The toggle switch holds its thumb div but is a control: kept in.
  */
-[data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"])):not(:has(div, p, img, canvas, table):not(.toggle-switch), [data-ft-free-height], .ft2-numeric-arrows .ft2-arrow) {
+[data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"])):not(:has(div, p, img, canvas, table):not(.toggle-switch), [data-ft-free-height], [class~="flex-col"], :has(> [class~="flex-col"]), .ft2-numeric-arrows .ft2-arrow) {
   height: 24px !important;
   min-height: 0 !important;
   padding-top: 0 !important;
