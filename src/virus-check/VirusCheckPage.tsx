@@ -8,7 +8,8 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@components/ui/Button';
-import { MODEL_NUMBER, checkRom, type RomReport } from './romCheck';
+import { MODEL_NUMBER, type RomReport } from './romCheck';
+import { romFromFile } from './romFromFile';
 import { SECONDS, runCheck, type Outcome, type Progress, type Run } from './runCheck';
 import { countsOf, judge, reportText, type Counts, type Result } from './verdict';
 
@@ -58,15 +59,14 @@ export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck
     run.current?.stop();
     run.current = null;
     setCopied('no');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const rom = checkRom(bytes, file.name);
+    const { name, bytes, rom } = await romFromFile(file.name, new Uint8Array(await file.arrayBuffer()));
     if (!rom.ok) {
-      setState({ step: 'refused', fileName: file.name, message: rom.message });
+      setState({ step: 'refused', fileName: name, message: rom.message });
       return;
     }
-    setState({ step: 'running', fileName: file.name, rom, progress: null });
+    setState({ step: 'running', fileName: name, rom, progress: null });
     const mine = start(bytes, MODEL_NUMBER[rom.model], (progress) => {
-      if (run.current === mine) setState({ step: 'running', fileName: file.name, rom, progress });
+      if (run.current === mine) setState({ step: 'running', fileName: name, rom, progress });
     });
     run.current = mine;
     mine.done.then(
@@ -78,12 +78,12 @@ export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck
         const text = reportText(counts, result, {
           model: rom.model, version: rom.version, measureMs: outcome.measureMs, totalMs: outcome.totalMs, browser: navigator.userAgent,
         });
-        setState({ step: 'done', fileName: file.name, rom, counts, result, text });
+        setState({ step: 'done', fileName: name, rom, counts, result, text });
       },
       (error: Error) => {
         if (run.current !== mine) return;
         run.current = null;
-        setState({ step: 'failed', fileName: file.name, rom, message: error.message });
+        setState({ step: 'failed', fileName: name, rom, message: error.message });
       },
     );
   }, [start]);
@@ -128,7 +128,7 @@ export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck
           counts what the firmware does. It plays no sound. It takes about half a minute.
         </p>
         <p className="text-[11px] text-text-secondary">
-          The file stays in this browser. It is not uploaded, not stored and not sent anywhere; the result is numbers
+          Choose the ROM as a .bin file or as a zip with the .bin inside. The file stays in this browser. It is not uploaded, not stored and not sent anywhere; the result is numbers
           only.
         </p>
 
