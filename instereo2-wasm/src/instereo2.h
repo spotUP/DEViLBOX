@@ -54,6 +54,9 @@ size_t is2_export(const Is2Module* module, uint8_t* out, size_t max_size);
 // Keyboard preview: one note of one instrument through the replayer's own note-on
 bool is2_preview_note(Is2Module* module, int instrument, int note);
 void is2_preview_stop(Is2Module* module);
+// The note the last key left (0: none), which a portamento glides from: read from a copy that goes, set on the one that follows it
+int is2_preview_get_note(const Is2Module* module);
+void is2_preview_set_note(Is2Module* module, int note);
 
 
 #ifdef __cplusplus

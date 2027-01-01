@@ -51,7 +51,7 @@ class InStereo2Processor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'previewLoad': this.keyVoices?.load(data.buffer); break;
+      case 'previewLoad': this.keyVoices?.load(data.buffer, data.song); break;
       case 'noteOn': this.keyVoices?.noteOn(data.key ?? data.instrument, data.instrument, data.note); break;
       case 'noteOff': this.keyVoices?.noteOff(data.key); break;
       case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._is2_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); this.lastPosPattern = -1; this.lastPosRow = -1; break;

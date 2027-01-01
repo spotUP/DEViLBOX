@@ -1772,7 +1772,11 @@ bool is2_preview_note(Is2Module* m, int instrument, int note) {
     // rows past the appended lines read as empty ones: a held key is not cut at the end of a 64 row pattern
     song->rows_per_track = 250;
 
+    // As from note to note in a song, a portamento glides from the voice's last note, whatever instrument played it. The
+    // first key has none: in a song that is note 0, whose period is 0, and the note falls in from there; the key starts on its pitch.
+    const uint8_t last_note = m->voices[0].transposed_note;
     is2_initialize_sound(m, 0);
+    m->voices[0].transposed_note = last_note != 0 ? last_note : (uint8_t)note;
     m->preview_done = false;
     m->preview_visits = 0;
     return true;
@@ -1782,4 +1786,13 @@ void is2_preview_stop(Is2Module* m) {
     if (!m) return;
     m->preview_done = true;
     for (int i = 0; i < 4; i++) is2_ch_mute(&m->channels[i]);
+}
+
+/** The note the last key left (0: none), for the copy made after an instrument edit: the player keeps a voice's note then. */
+int is2_preview_get_note(const Is2Module* m) {
+    return m ? m->voices[0].transposed_note : 0;
+}
+
+void is2_preview_set_note(Is2Module* m, int note) {
+    if (m) m->voices[0].transposed_note = (uint8_t)note;
 }

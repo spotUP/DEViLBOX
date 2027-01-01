@@ -134,10 +134,10 @@ export class InStereo2Engine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setChannelMask', mask });
   }
 
-  /** Hand the worklet the song's bytes for its keyboard copy of the module. */
-  previewLoad(buffer: ArrayBuffer): void {
+  /** Hand the worklet the song's bytes for its keyboard copy of the module, or a one-instrument module and the `song` it is in. */
+  previewLoad(buffer: ArrayBuffer, song?: number): void {
     this.previewParams.clear();
-    this.postKey({ type: 'previewLoad', buffer });
+    this.postKey({ type: 'previewLoad', buffer, song });
   }
   /** Each `key` (the instrument's id in the song) has its own voice (public/shared/keyVoices.js). */
   readonly keyVoicePerInstrument = true;

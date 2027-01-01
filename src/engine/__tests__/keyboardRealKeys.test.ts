@@ -70,6 +70,8 @@ interface Format {
   pick: (insts: Inst[]) => Inst | undefined;
   /** False when the corpus has no instrument of the format that sustains (they run through their own envelope and end); the hold test needs one. */
   sustains?: boolean;
+  /** Ticks `pick`'s portamento takes from the key before: the pitch of a key is read after them. */
+  glideTicks?: number;
   /** An instrument that sustains while a key is down, when `pick`'s is percussive or modulated. */
   holdPick?: (insts: Inst[]) => Inst | undefined;
   make: (inst: Inst, send: (m: unknown) => void) => Promise<Keyed>;
@@ -150,7 +152,7 @@ const FORMATS: Format[] = [
     },
   },
   {
-    name: 'InStereo! 2.0 stereo_feeling.is20', sustains: false, song: 'stereo_feeling.is20', synthType: 'InStereo2Synth', worklet: ['instereo2', 'InStereo2'],
+    name: 'InStereo! 2.0 stereo_feeling.is20', sustains: false, glideTicks: 16, song: 'stereo_feeling.is20', synthType: 'InStereo2Synth', worklet: ['instereo2', 'InStereo2'],
     pick: (i) => i.find((x) => x.synthType === 'InStereo2Synth' && x.id === 6),
     make: async (inst, send) => {
       const { InStereo2Engine } = await import('@/engine/instereo2/InStereo2Engine');
@@ -250,7 +252,8 @@ describe.each(FORMATS)('$name: the keyboard, through the real import and key pat
       const out = renderTicks(proc, 8, 0);
       const level = rmsPerTick(out, 8);
       expect(Math.max(...level), `${f.name} key ${key} sounds`).toBeGreaterThan(0.005);
-      hz.push(fundamentalHz(out.subarray(2 * FPT, 8 * FPT), 30, 4000));
+      const settledOut = f.glideTicks ? renderTicks(proc, f.glideTicks, 0).subarray((f.glideTicks - 6) * FPT) : out.subarray(2 * FPT, 8 * FPT);
+      hz.push(fundamentalHz(settledOut, 30, 4000));
       synth.triggerRelease();
       await settled();
       renderTicks(proc, 4, 0);
