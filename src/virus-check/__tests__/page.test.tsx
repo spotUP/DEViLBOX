@@ -140,9 +140,12 @@ describe('the Virus ROM check page', () => {
       await waitFor(() => expect(runs).toHaveLength(1));
       expect(screen.queryByRole('alert')).toBeNull();
       await act(async () => { vi.advanceTimersByTime(QUIET_MS + 100); });
-      expect(screen.getByRole('alert').textContent).toMatch(/has not reported for 20 seconds/);
+      expect(screen.getByRole('alert').textContent).toMatch(/has not reported for 20 seconds.*no report at all/);
       await act(async () => { runs[0].progress({ phase: 'measuring', sound: 1, instructions: 100e6 }); });
       expect(screen.queryByRole('alert')).toBeNull();
+      // silent again: the warning says how far it came
+      await act(async () => { vi.advanceTimersByTime(QUIET_MS + 100); });
+      expect(screen.getByRole('alert').textContent).toMatch(/stopped in "measuring" after 100,000,000 instructions, 1\.000 s of sound/);
     } finally {
       vi.useRealTimers();
     }

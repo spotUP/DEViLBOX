@@ -25,11 +25,14 @@ export interface Run {
 
 export const SECONDS = 5;
 
+/** Raise it with every change of the files in public/virus-check: they have no hash in their names */
+const PROGRAM_VERSION = 2;
+
 export function runCheck(
   rom: Uint8Array,
   model: number,
   onProgress: (p: Progress) => void,
-  makeWorker: () => Worker = () => new Worker(`${import.meta.env.BASE_URL}virus-check/worker.js`),
+  makeWorker: () => Worker = () => new Worker(`${import.meta.env.BASE_URL}virus-check/worker.js?v=${PROGRAM_VERSION}`),
   seconds = SECONDS,
 ): Run {
   const worker = makeWorker();

@@ -181,7 +181,12 @@ export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck
         {busy && quiet && (
           <div role="alert" className="rounded border border-accent-warning bg-accent-warning/10 p-3 text-[11px] text-accent-warning">
             The measuring program has not reported for 20 seconds. It is probably stuck in this firmware. Press Stop,
-            and tell us the model and version shown above.
+            and tell us the model and version shown above and this line:{' '}
+            <span className="select-text">
+              {state.progress
+                ? `stopped in "${state.progress.phase}" after ${n(state.progress.instructions)} instructions, ${state.progress.sound.toFixed(3)} s of sound.`
+                : 'no report at all.'}
+            </span>
           </div>
         )}
 

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { runCheck, type Progress } from '../runCheck';
 import { countsOf, judge, reportText } from '../verdict';
 import { inProcessWorker, type WorkerLike } from './inProcessWorker';
-import { INSTRUCTIONS_PER_SAMPLE, LOOP_LENGTH, SILENT_FIRMWARE, madeUpRom } from './madeUpRom';
+import { ENDLESS_LOOP_FIRMWARE, INSTRUCTIONS_PER_SAMPLE, LOOP_LENGTH, SILENT_ENDLESS_LOOP, SILENT_FIRMWARE, madeUpRom } from './madeUpRom';
 
 const run = (rom: Uint8Array, seconds: number, seen: Progress[] = []) => {
   let worker!: WorkerLike;
@@ -63,8 +63,24 @@ describe('the Virus ROM measuring program', () => {
   }, 60_000);
 
   it('gives up with the reason on a program that never writes a sample', async () => {
-    await expect(run(madeUpRom({ firmware: SILENT_FIRMWARE }), 1).done).rejects.toThrow(/runs but writes no sound/);
+    await expect(run(madeUpRom({ firmware: SILENT_FIRMWARE }), 1).done).rejects.toThrow(/runs but writes no sound.*firmware words read: 2 of 2, samples: 0/);
   }, 240_000);
+
+  // Owner, 2027-01-01: "it fails after 20 seconds for all roms". The interpreter runs a whole loop inside one step, so
+  // firmware that lives in one loop never gave the control back: no report, no end.
+  it('reports, measures and ends while the firmware stays in one endless loop', async () => {
+    const seen: Progress[] = [];
+    const { stats } = await run(madeUpRom({ firmware: ENDLESS_LOOP_FIRMWARE }), 2, seen).done;
+    const c = countsOf(stats);
+    expect(c.samples).toBe(2 * 46875);
+    expect(c.perSample).toEqual({ median: INSTRUCTIONS_PER_SAMPLE, high: INSTRUCTIONS_PER_SAMPLE, most: INSTRUCTIONS_PER_SAMPLE });
+    expect(c.distinctInAll).toBe(LOOP_LENGTH);
+    expect(seen.filter((p) => p.phase === 'measuring').length).toBeGreaterThan(1);
+  }, 120_000);
+
+  it('gives up with the reason in an endless loop that never writes a sample', async () => {
+    await expect(run(madeUpRom({ firmware: SILENT_ENDLESS_LOOP }), 1).done).rejects.toThrow(/runs but writes no sound.*samples: 0/);
+  }, 120_000);
 
   it('can be stopped in the middle and started again', async () => {
     const seen: Progress[] = [];

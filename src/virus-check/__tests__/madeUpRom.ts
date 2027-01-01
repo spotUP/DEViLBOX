@@ -86,3 +86,19 @@ export function madeUpRom({ version = 'vb_test1', size = ROM_SIZE, firstBlock = 
 
 /** A firmware that never switches the audio port on */
 export const SILENT_FIRMWARE = [0x0c0400]; // jmp $400
+
+/**
+ * The firmware above inside a DO FOREVER it never leaves, as firmware of a real synthesizer runs. The interpreter
+ * runs a whole loop inside one step, so that step never returns.
+ */
+export const ENDLESS_LOOP_FIRMWARE: readonly number[] = (() => {
+  const words = [...FIRMWARE];
+  const pass = 0x416 - 0x400;
+  words[words.indexOf(0x000418)] = 0x00041a; // the changed word moves two places on
+  words.splice(words.length - 1, 1, 0x000000); // the loop takes the place of the jump
+  words.splice(pass, 0, 0x000203, 0x000400 + words.length + 1); // do forever, to the last word
+  return words;
+})();
+
+/** do forever around two nops, with the audio port off */
+export const SILENT_ENDLESS_LOOP = [0x000203, 0x000403, 0x000000, 0x000000];
