@@ -8,9 +8,6 @@ import { AgentControlSign } from './AgentControlSign';
 import { MobileMenu } from './MobileMenu';
 import { MobileTabBar } from './MobileTabBar';
 import { useBottomBarFlag } from './responsive/useBottomBarFlag';
-import { PhoneInstrumentSheet } from '@components/instruments/mobile/PhoneInstrumentSheet';
-import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
-import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { useAgentLink } from '@hooks/useAgentLink';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useSideRailShown, useTopBarHidden } from './useTopBarHidden';
@@ -57,11 +54,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const bottomBar = isPhone && !railShown;
   useBottomBarFlag(bottomBar, isPhone);
   const [menuOpen, setMenuOpen] = useState(false);
-  const instrumentListOpen = useMobilePanelStore((s) => s.openPanelId === PHONE_INSTRUMENT_SHEET);
-  // A tablet has the list beside the pattern, a phone only here.
-  const instrumentEntry = isPhone
-    ? { onShowInstrumentList: () => useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET), instrumentListOpen }
-    : {};
+  // A phone has a view more: Instruments. While it shows, `activeView` keeps the view under it.
+  const instrumentsPage = useUIStore((s) => s.instrumentsPage !== null);
   useAgentLink();
   const activeView = useUIStore((s) => s.activeView);
   // The hamburger replaces the NavBar on a phone and in a narrow desktop window, in every view:
@@ -108,12 +102,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       <div className="flex-1 flex min-h-0 min-w-0">
         {/* Side rail: tablets and phones in landscape */}
         {railShown && (
-          <MobileTabBar orientation="rail" narrow={isPhone} onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} {...instrumentEntry} />
+          <MobileTabBar orientation="rail" narrow={isPhone} onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} instruments={isPhone} />
         )}
 
         {/* Main Content Area: bottom padding where the bottom tab bar covers it */}
         <main
-          key={isPhone ? activeView : 'desktop'}
+          key={isPhone ? (instrumentsPage ? 'instruments' : activeView) : 'desktop'}
           className={`flex-1 flex min-h-0 min-w-0 overflow-hidden ${bottomBar ? 'mobile-bottom-padding' : isPhone ? 'safe-area-right' : ''} ${isPhone ? 'animate-fade-in-fast' : ''}`}
         >
           {children}
@@ -121,11 +115,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         </main>
       </div>
 
-      {isPhone && <PhoneInstrumentSheet onShowInstruments={onShowInstruments} />}
-
       {/* Bottom tab bar: phones in portrait */}
       {bottomBar && (
-        <MobileTabBar onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} {...instrumentEntry} />
+        <MobileTabBar onBrowse={onLoad} onShowMenu={() => setMenuOpen(true)} menuOpen={menuOpen} instruments={isPhone} />
       )}
     </div>
   );

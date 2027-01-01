@@ -2,6 +2,11 @@
  * EditInstrumentModal - Unified modal for creating and editing instruments
  * Supports both "create" mode (with synth selection) and "edit" mode (direct editing)
  *
+ * On a phone it is no modal but the Instruments page (owner 2027-01-01: "The instrument dialog needs to be it's own
+ * page on mobile", and of what it shows first: "The sound"): a view in the page's own flow, drawn by App while
+ * useUIStore.instrumentsPage is set. The editor of the current instrument, its name at the top leading to the
+ * instrument list, which is a part of the same page (PhoneInstrumentListPage). No Close: the bar of the views leaves it.
+ *
  * Routes to specialized VST-style editors based on synth type:
  * - TB303 → VisualTB303Editor
  * - Furnace/FurnaceXXX → FurnaceEditor
@@ -28,7 +33,6 @@ import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { focusPopout } from '@components/ui/PopOutWindow';
 import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
-import { BottomSheet } from '@components/ui/BottomSheet';
 import { instrumentTouchLayout } from './mobile/instrumentTouchLayout';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { ToneEngine } from '@engine/ToneEngine';
@@ -36,6 +40,8 @@ import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { ChannelColorPicker } from '@components/tracker/ChannelColorPicker';
 import { PhoneEditorHeader } from './mobile/PhoneEditorHeader';
+import { PhoneSubPage } from './mobile/PhoneSubPage';
+import { PhoneInstrumentListPage } from './mobile/PhoneInstrumentListPage';
 import { SidewaysEditorContext } from './mobile/phoneEditorTabs';
 import { SidewaysInstrumentKeys, UprightInstrumentKeys } from './mobile/PhoneInstrumentKeys';
 import { useEditorStore } from '@stores/useEditorStore';
@@ -71,16 +77,16 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // D1 phone-layout signal (coarse pointer + small screen), not raw width.
   const responsive = useResponsiveSafe();
   const { isPhone } = responsive;
-  // Phone: the list is a sheet. Phone and tablet: 44 px targets (class instrument-touch). Desktop: unchanged.
+  // Phone: a page in the flow, the list a part of it. Phone and tablet: 44 px targets (class instrument-touch). Desktop: unchanged.
   const touch = instrumentTouchLayout(responsive);
-  // Held sideways: one top row, tabs at the left, keys below, and the view rail stays on screen.
+  // Held sideways: one top row, tabs at the left, keys below, beside the rail of the views.
   const sideways = isPhone && responsive.width > responsive.height;
   const [presetSlot, setPresetSlot] = useState<HTMLElement | null>(null);
-  /** The bar of the views is drawn over the editor: end above it, or it hides the keys and the last controls */
-  const aboveTabBar = isPhone && !sideways ? ' !bottom-[calc(var(--mobile-tab-bar-height)+env(safe-area-inset-bottom,0px))]' : '';
   const sidewaysEditor = useMemo(() => (sideways ? { presetSlot } : null), [sideways, presetSlot]);
   const touchRoot = touch.touch ? ' instrument-touch pb-[env(safe-area-inset-bottom)]' : '';
-  const [showListSheet, setShowListSheet] = useState(false);
+  // Phone: the instrument list takes the page, and gives it back.
+  const listShown = useUIStore((s) => s.instrumentsPage === 'list') && isPhone;
+  const showList = useCallback((shown: boolean) => useUIStore.getState().showInstrumentsPage(shown ? 'list' : 'sound'), []);
   const { nameLength } = useSongCapabilities();
   const instruments = useInstrumentStore((state) => state.instruments);
   const currentInstrumentId = useInstrumentStore((state) => state.currentInstrumentId);
@@ -111,22 +117,21 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // Local, so the FX dialog stacks over this editor instead of replacing it in the global modal slot.
   const [showFx, setShowFx] = useState(false);
   const [showSynthBrowser, setShowSynthBrowser] = useState(false);
-  useEffect(() => setShowListSheet(false), [currentInstrumentId]);
-  // Add Instrument is drawn by an instrument list, and on a phone no list is on screen while the editor is open: the
-  // header's entry opened nothing, and the dialog came up later, with the next list. So the entry brings the editor's
-  // list sheet with it, and the sheet leaves again with the dialog.
+  // Add Instrument is drawn by an instrument list, and on a phone no list is on screen beside the sound: the
+  // header's entry opened nothing, and the dialog came up later, with the next list. So the entry brings the page's
+  // list with it, and the list leaves again with the dialog.
   const addDialogShown = useUIStore((s) => s.showNewInstrumentBrowser);
-  const sheetCameWithAdd = useRef(false);
+  const listCameWithAdd = useRef(false);
   const addFromPhoneHeader = useCallback(() => {
-    sheetCameWithAdd.current = true;
-    setShowListSheet(true);
+    listCameWithAdd.current = true;
+    showList(true);
     useUIStore.getState().setShowNewInstrumentBrowser(true);
-  }, []);
+  }, [showList]);
   useEffect(() => {
-    if (addDialogShown || !sheetCameWithAdd.current) return;
-    sheetCameWithAdd.current = false;
-    setShowListSheet(false);
-  }, [addDialogShown]);
+    if (addDialogShown || !listCameWithAdd.current) return;
+    listCameWithAdd.current = false;
+    showList(false);
+  }, [addDialogShown, showList]);
 
   // Left panel collapsed state (persisted)
   const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(() => {
@@ -171,17 +176,18 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
     return () => cancelAnimationFrame(frame);
   }, [isOpen, createMode, handleStartCreate]);
 
-  // Edit mode always has an instrument: the first when the chosen one is gone, a new one when there is none
+  // Edit mode always has an instrument: the first when the chosen one is gone, a new one when there is none.
+  // A phone's page says that the song has none and offers Add instead of starting one unasked.
   const firstInstrumentId = instruments[0]?.id;
   const needsInstrument = isOpen && !createMode && !isCreating && !currentInstrument;
   useEffect(() => {
     if (!needsInstrument) return;
     const frame = requestAnimationFrame(() => {
-      if (firstInstrumentId === undefined) handleStartCreate();
-      else setCurrentInstrument(firstInstrumentId);
+      if (firstInstrumentId !== undefined) setCurrentInstrument(firstInstrumentId);
+      else if (!isPhone) handleStartCreate();
     });
     return () => cancelAnimationFrame(frame);
-  }, [needsInstrument, firstInstrumentId, handleStartCreate, setCurrentInstrument]);
+  }, [needsInstrument, firstInstrumentId, handleStartCreate, setCurrentInstrument, isPhone]);
 
   // Set preview instrument for MIDI keyboard in create mode
   useEffect(() => {
@@ -206,19 +212,23 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // there). Without it the editor's own listener below was the only one: Escape closed browser and editor together.
   useModalClose({ isOpen: isOpen && showSynthBrowser, onClose: () => setShowSynthBrowser(false), enableEnter: false });
 
-  // Handle Escape key to close modal
+  // Handle Escape key to close modal. A phone's page has nothing to close but its list.
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (isPhone) {
+          if (useUIStore.getState().instrumentsPage === 'list') { e.preventDefault(); showList(false); }
+          return;
+        }
         e.preventDefault();
         handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleClose]);
+  }, [isOpen, handleClose, isPhone, showList]);
 
   // getIcon removed - using SynthIconDisplay sub-component at module scope instead
 
@@ -354,7 +364,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // CREATE MODE UI
   if (isCreating) {
     return (
-      <div className={`fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90${aboveTabBar}`}>
+      <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
         <div className={`w-full h-full bg-dark-bg flex flex-col overflow-hidden${touchRoot}`}>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
@@ -480,10 +490,11 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
     { id: 'effects' as const, label: 'Effects', icon: Sparkles },
   ];
 
-  return (
-    <div data-sideways-editor={sideways ? '' : undefined} className={`fixed inset-0 z-[99990] bg-dark-bg/90${aboveTabBar}`} style={sideways ? { left: 'calc(48px + env(safe-area-inset-left))', paddingRight: 'env(safe-area-inset-right)' } : undefined}>
-      <div className={`bg-dark-bg w-full h-full flex flex-col overflow-hidden${sideways ? ' instrument-touch' : touchRoot}`}>
-        <div className="flex h-full">
+  // Phone: a part of the page (the list, the synth browser) lies over the sound, which stays mounted under it.
+  const covered = isPhone && (listShown || showSynthBrowser);
+  const content = (
+      <>
+        <div className={isPhone ? `flex flex-1 min-h-0${covered ? ' invisible' : ''}` : 'flex h-full'} inert={covered}>
           {/* Left Sidebar: Instrument List (Collapsible) — hidden on mobile */}
           {!isPhone && <div className={`border-r border-dark-border flex-shrink-0 bg-dark-bgSecondary transition-all duration-200 ${leftPanelCollapsed ? (touch.touch ? 'w-11' : 'w-8') : 'w-fit min-w-52 max-w-[26rem]'}`}>
             {leftPanelCollapsed ? (
@@ -536,9 +547,8 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                     single={sortedInstruments.length < 2}
                     onPrev={handlePrevInstrument}
                     onNext={handleNextInstrument}
-                    onOpenList={() => setShowListSheet(true)}
+                    onOpenList={() => showList(true)}
                     onEffects={() => setShowFx(true)}
-                    onClose={handleClose}
                     onRename={(name) => updateInstrument(currentInstrument.id, { name })}
                     onBrowseSynths={() => setShowSynthBrowser(true)}
                     onAddInstrument={addFromPhoneHeader}
@@ -670,7 +680,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                 )}
 
                 {/* Tab Content */}
-                <div className={`flex-1 overflow-y-auto scrollbar-modern${sideways ? ' min-h-0' : ''}`}>
+                <div data-editor-scroll="" className={`flex-1 overflow-y-auto scrollbar-modern${sideways ? ' min-h-0' : ''}`}>
                   {activeTab === 'sound' && (
                     <SidewaysEditorContext.Provider value={sidewaysEditor}>
                       <InstrumentEditor
@@ -682,8 +692,8 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 
                 </div>
 
-                {/* Synth Browser Modal */}
-                {showSynthBrowser && (
+                {/* Synth Browser Modal (phone: a part of the page, below) */}
+                {showSynthBrowser && !isPhone && (
                   <div className="absolute inset-0 z-[99990] bg-dark-bg/80 flex items-center justify-center">
                     <div data-synth-browser-ground className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[90%] max-w-4xl max-h-[85vh] flex flex-col">
                       <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
@@ -710,6 +720,23 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                   </div>
                 )}
               </>
+            ) : isPhone ? (
+              /* Phone: a song without instruments says so. With instruments the first one is on its way (needsInstrument). */
+              instruments.length === 0 && (
+                <div data-instruments-empty="" className="flex-1 flex flex-col">
+                  <div className="shrink-0 flex items-center min-h-[52px] px-3 border-b border-dark-border bg-dark-bgSecondary">
+                    <h2 className="text-xs font-medium text-text-primary">Instruments</h2>
+                  </div>
+                  <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
+                    <Music2 size={40} className="text-text-muted opacity-50" />
+                    <p className="text-xs text-text-primary">This song has no instruments</p>
+                    <p className="text-[11px] text-text-muted">Add a synth, a preset or a sample to play and to write notes with.</p>
+                    <Button variant="primary" size="sm" onClick={addFromPhoneHeader} icon={<Plus size={16} />} className="min-h-[44px] px-4 gap-1.5">
+                      Add Instrument
+                    </Button>
+                  </div>
+                </div>
+              )
             ) : (
               /* No instrument selected - show prompt */
               <div className="flex-1 flex flex-col">
@@ -779,12 +806,35 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
           />
         )}
         <InstrumentEffectsModal isOpen={showFx} onClose={() => setShowFx(false)} />
-        {/* Phone: the same instrument list the desktop has at the left, as a sheet */}
-        {touch.list === 'sheet' && (
-          <BottomSheet isOpen={showListSheet} onClose={() => setShowListSheet(false)} title="Instruments" snapPoints={[0.9]}>
-            <InstrumentList maxHeight="100%" showActions={true} onCreateNew={() => { setShowListSheet(false); handleStartCreate(); }} />
-          </BottomSheet>
+        {/* Phone: the instrument list and the synth browser are parts of the page, with a back arrow */}
+        {listShown && <PhoneInstrumentListPage onBack={() => showList(false)} />}
+        {isPhone && showSynthBrowser && !listShown && (
+          <PhoneSubPage title="Browse Synths" onBack={() => setShowSynthBrowser(false)}>
+            <div data-synth-browser-ground className="h-full overflow-y-auto overscroll-contain p-2">
+              <CategorizedSynthSelector
+                onSelect={(type) => {
+                  handleSynthTypeChange(type);
+                  setShowSynthBrowser(false);
+                }}
+              />
+            </div>
+          </PhoneSubPage>
         )}
+      </>
+  );
+
+  return isPhone ? (
+    <div
+      data-instruments-page=""
+      data-sideways-editor={sideways ? '' : undefined}
+      className={`relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-dark-bg instrument-touch${sideways ? '' : ' safe-area-top'}`}
+    >
+      {content}
+    </div>
+  ) : (
+    <div className="fixed inset-0 z-[99990] bg-dark-bg/90">
+      <div className={`bg-dark-bg w-full h-full flex flex-col overflow-hidden${touchRoot}`}>
+        {content}
       </div>
     </div>
   );

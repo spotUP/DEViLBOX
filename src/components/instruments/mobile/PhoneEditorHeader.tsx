@@ -1,7 +1,8 @@
 /**
- * The instrument editor's header on a phone: one row of 44 px targets. Previous, the name (opens the instrument
- * list), next, Effects, a "…" menu and Close. The desktop header's nine buttons wrapped into four ragged rows at
- * 390 px and took almost half the screen before any sound control (owner 2026-12-28: "Cool proceed").
+ * The top row of the phone's Instruments page: one row of 44 px targets. Previous, the name (opens the instrument
+ * list), next, Effects and a "…" menu. The desktop header's nine buttons wrapped into four ragged rows at
+ * 390 px and took almost half the screen before any sound control (owner 2026-12-28: "Cool proceed"). There is no
+ * Close: the page is a view, and the bar of the views leaves it (owner 2027-01-01).
  *
  * What the row has no room for is in the menu: Rename, Browse Synths, Add Instrument, Save as Preset,
  * Instrument Colour and Pop Out. The menu is a menu for a keyboard too: it takes the focus, the arrow keys move in
@@ -30,7 +31,6 @@ export interface PhoneEditorHeaderProps {
   onNext: () => void;
   onOpenList: () => void;
   onEffects: () => void;
-  onClose: () => void;
   onRename: (name: string) => void;
   onBrowseSynths: () => void;
   onAddInstrument: () => void;
@@ -130,9 +130,6 @@ export const PhoneEditorHeader: React.FC<PhoneEditorHeaderProps> = (p) => {
       <Button ref={more} variant="ghost" size="sm" title="More" aria-label="More" aria-haspopup="menu" aria-expanded={menu !== 'closed'}
         onClick={() => setMenu(menu === 'closed' ? 'actions' : 'closed')} className={ICON_BUTTON}>
         <MoreHorizontal size={20} />
-      </Button>
-      <Button variant="ghost" size="sm" onClick={p.onClose} title="Close (Escape)" aria-label="Close" className={ICON_BUTTON}>
-        <X size={20} />
       </Button>
 
       {menu !== 'closed' && (

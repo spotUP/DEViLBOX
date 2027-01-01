@@ -15,8 +15,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
-import { useMobilePanelStore } from '@stores/useMobilePanelStore';
-import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
+import { useUIStore } from '@stores/useUIStore';
 import { Button } from '../../ui/Button';
 
 interface MobileTransportBarProps {
@@ -147,7 +146,7 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({ formatLa
       {/* Instrument: on a phone the name opens the full list, on a tablet (list at the side) it is a short menu */}
       {isPhone ? (
         <Button variant="default" size="sm"
-          onClick={() => { haptics.selection(); useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET); }}
+          onClick={() => { haptics.selection(); useUIStore.getState().showInstrumentsPage('list'); }}
           aria-label="Instruments"
           title="Open the instrument list"
           className="h-11 px-2 flex-1 min-w-[56px] !justify-between text-[11px]"

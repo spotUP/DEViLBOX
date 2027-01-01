@@ -237,7 +237,10 @@ function App() {
     showSamplePackModal, setShowSamplePackModal, applyAutoCompact,
     activeView, toggleActiveView,
     showFileBrowser, setShowFileBrowser,
+    instrumentsPage, leaveInstrumentsPage,
   } = useUIStore();
+  // A phone's Instruments page is a view beside the five of activeView, which keeps the view under it.
+  const view = instrumentsPage ? 'instruments' : activeView;
   const instrumentEditorPoppedOut = usePanelPoppedOut('instrument-editor');
   const hardwareUiPoppedOut = usePanelPoppedOut('hardware-ui');
   const masterEffectsPoppedOut = usePanelPoppedOut('master-effects');
@@ -1043,7 +1046,7 @@ function App() {
         <div className="flex flex-1 min-h-0 min-w-0 overflow-y-hidden">
           {/* Left side - Pattern Editor or Arrangement View */}
           <div className="flex flex-col min-h-0 min-w-0 flex-1">
-            {activeView === 'tracker' && (
+            {view === 'tracker' && (
               <div className="flex-1 min-h-0 min-w-0 flex flex-row">
                 {/* The jukebox sits BESIDE the pattern editor, never over it.
                     The faults it hunts are all about the grid — empty, frozen,
@@ -1068,13 +1071,13 @@ function App() {
               </div>
             )}
 
-            {(activeView === 'dj' || djModeActive) && (
+            {(view === 'dj' || djModeActive) && (
               <DJErrorBoundary viewName="DJ">
                 <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted">Loading DJ mode...</div>}>
-                  <div style={{ display: activeView === 'dj' ? 'contents' : 'none' }}>
+                  <div style={{ display: view === 'dj' ? 'contents' : 'none' }}>
                     {/* Kept mounted while DJ mode plays behind another view; its
                         picture loops stop while it is off screen (useFrameGate). */}
-                    <ViewActiveContext.Provider value={activeView === 'dj'}>
+                    <ViewActiveContext.Provider value={view === 'dj'}>
                       <DockHost view="dj"><DJView /></DockHost>
                     </ViewActiveContext.Provider>
                   </div>
@@ -1082,7 +1085,7 @@ function App() {
               </DJErrorBoundary>
             )}
 
-            {activeView === 'vj' && (
+            {view === 'vj' && (
               <DJErrorBoundary viewName="VJ">
                 <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted bg-black">Loading VJ...</div>}>
                   <DockHost view="vj"><VJView /></DockHost>
@@ -1090,7 +1093,7 @@ function App() {
               </DJErrorBoundary>
             )}
 
-            {activeView === 'launcher' && (
+            {view === 'launcher' && (
               <DJErrorBoundary viewName="Clip Launcher">
                 <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted">Loading clip launcher...</div>}>
                   <ClipLauncherView />
@@ -1098,7 +1101,7 @@ function App() {
               </DJErrorBoundary>
             )}
 
-            {activeView === 'drumpad' && (
+            {view === 'drumpad' && (
               <DJErrorBoundary viewName="DrumPad">
                 <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted">Loading drum pads...</div>}>
                   <DockHost view="drumpad"><DrumPadManager /></DockHost>
@@ -1106,15 +1109,22 @@ function App() {
               </DJErrorBoundary>
             )}
 
+            {/* Phone: the Instruments page, a view of its own in the page's flow */}
+            {view === 'instruments' && (
+              <Suspense fallback={null}>
+                <EditInstrumentModal isOpen={true} onClose={leaveInstrumentsPage} />
+              </Suspense>
+            )}
+
             {/* X/Y effect pad: one bar under the view; it shows nothing until opened from the navigation */}
-            {(activeView === 'tracker' || activeView === 'launcher' || activeView === 'dj') && <XyPadBar />}
+            {(view === 'tracker' || view === 'launcher' || view === 'dj') && <XyPadBar />}
 
           </div>
 
         </div>
 
         {/* Global Status Bar (includes MIDI Knob Bar) — hidden in VJ view */}
-        {activeView !== 'vj' && (
+        {view !== 'vj' && view !== 'instruments' && (
           <StatusBar />
         )}
       </div>

@@ -13,7 +13,6 @@ import { useCursorStore, useEditorStore, useInstrumentStore, useTrackerStore, us
 import { useUIStore } from '@stores/useUIStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useMobilePanelStore, type MobilePanelEntry } from '@stores/useMobilePanelStore';
-import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
 import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { useSongCapabilities } from '@/hooks/useSongCapabilities';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
@@ -131,7 +130,7 @@ export const SidewaysTrackerBar: React.FC<SidewaysTrackerBarProps> = ({ onNoteOf
       {opener('BPM', <Value label="BPM" value={steps.BPM.value} />, '!min-w-14')}
       {opener('Pattern', <Value label="Pattern" value={steps.Pattern.value} />, '!min-w-14')}
       <Button variant="default" size="sm" className="h-11 min-w-0 flex-1 !px-2 text-[11px]" aria-label="Instruments" title="Open the instrument list"
-        onClick={() => { haptics.selection(); useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET); }}>
+        onClick={() => { haptics.selection(); useUIStore.getState().showInstrumentsPage('list'); }}>
         <span className="truncate">
           {instrument && <span className="mr-1.5 font-mono text-text-muted">{String(instrument.id).padStart(2, '0')}</span>}
           {instrument ? instrumentDisplayName(instrument) : 'No instrument'}

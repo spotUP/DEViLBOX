@@ -1,4 +1,7 @@
-/** Row MOBILE-TABLET-ALL-VIEWS: on a phone the instrument list was not drawn at all. The header opens it: since 2026-12-28 through the instrument's name, the middle of the one-row phone header. */
+/**
+ * Row MOBILE-TABLET-ALL-VIEWS: on a phone the instrument list was not drawn at all. The header opens it: since 2026-12-28 through the
+ * instrument's name, the middle of the one-row phone header. Since 2027-01-01 the list is a part of the Instruments page, not a sheet.
+ */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -15,13 +18,14 @@ vi.mock('@engine/ToneEngine', async (original) => ({ ...(await original<object>(
 import { EditInstrumentModal } from '@components/instruments/EditInstrumentModal';
 import { ToneEngine } from '@engine/ToneEngine';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useUIStore } from '@stores/useUIStore';
 
 const synth = (id: number, name: string) => ({ id, name, type: 'synth', synthType: 'Synth', volume: -12, pan: 0, effects: [], parameters: {} }) as unknown as InstrumentConfig;
 beforeEach(() => {
   vi.spyOn(ToneEngine, 'getInstance').mockReturnValue(engine as unknown as ToneEngine);
   useInstrumentStore.setState({ instruments: [synth(1, 'Bass line'), synth(2, 'Lead line')], currentInstrumentId: 1 });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); useUIStore.setState({ instrumentsPage: null }); });
 
 const button = () => screen.queryByTitle('Choose, add, rename or delete an instrument');
 
