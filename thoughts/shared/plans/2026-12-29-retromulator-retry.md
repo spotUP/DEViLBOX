@@ -214,3 +214,35 @@ Tested (no ROM is in the repository; the image is made up in the test, in the la
 - In headless Chromium at 1280 and 390 px wide: the page, a real worker, the verdict, the copy button and stop work, with no error and no request other than loading the page.
 
 Not tested: Safari on an iPhone or a Mac (none here; the build uses nothing Safari 15.2 lacks), and any real ROM.
+
+## 9. The first run with a real ROM, 2026-12-31
+
+The owner ran the page of section 8 on his iPhone (Safari 27.2) with his own Virus B ROM. Verdict of the page: **Go**.
+
+| | |
+|---|---|
+| Model, firmware | Virus B, VB_490T |
+| Measured | 5.0 s of sound, 16 keys, 46,875 samples per second, start notice seen, output peak -4.6 dB |
+| Start-up | 456,843 instructions |
+| Instructions per sample, as run | median 147, 95 % under 2,302, most 2,331 |
+| Need | 48.7 million instructions per second |
+| Clock | 108.0 MHz, 2,304 instructions per sample; the difference to the need is waiting, which upstream skips |
+| Different addresses per sample | median 23, 95 % under 797, most 1,011 |
+| Different addresses per 64 samples | median 1,996, most 3,189 |
+| Different addresses, whole run | 4,015 of 44,811 program words |
+| Program memory changed while playing | 187,687 writes to 17 words, in 73,223 of 234,375 samples |
+| Changed words that ran as code | 9, with 3.85 % of all instructions |
+| Writes before playing, after loading | 2,572 |
+| Estimated translated speed | 229 to 240 million instructions per second |
+| Interpreter with the counting hooks, in that Safari | 15.5 million per second, 32 % of real time |
+
+What this settles, against section 7.6: the firmware behaves like the looping program, not like the mix. One sample walks under 1,100 different addresses and 64 samples under 3,200, far below the 20,000 at which the cache limit of section 7.3 bites. The self-modified code is small (17 words) but not negligible: about 4 % of the instructions run from it, so it cannot simply stay in the interpreter at 15 to 25 million per second without costing a sixth of the budget.
+
+What it does not prove:
+
+- **One sound only.** It is the first sound of the ROM with 16 keys held. The median sample runs 147 instructions and only some samples run the full 2,300, so this sound left most of the clock unused. A heavier sound can need up to the clock: 108 million per second, not 48.7.
+- **The speed is an estimate, not a measurement.** 229 to 240 comes from the table of a Xeon in section 7.3, looked up with the phone's address counts. Nothing translated has run on the phone.
+- **The work comes in bursts.** Most samples are cheap and some cost sixteen times the median. Real time is decided by the worst 128-frame block, not by the average, and the page did not measure block times.
+- **The translator did not exist.** The estimate assumes every instruction is translated. What is interpreted (interrupt entry, the changed words, rare instructions) runs at a tenth of the speed.
+
+The next measurement therefore runs the translator itself on the phone: section 10.
