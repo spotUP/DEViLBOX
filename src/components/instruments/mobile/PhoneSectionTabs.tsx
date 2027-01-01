@@ -8,13 +8,23 @@ import { Button } from '@components/ui/Button';
 import { TabStrip } from '@components/ui/TabStrip';
 import { collectOwnTabs, collectSections, plainTabName, TOUCH_TARGET_PX } from './instrumentTouchLayout';
 import { PhoneEditorTabsContext, PHONE_SOUND_TAB, SidewaysEditorContext } from './phoneEditorTabs';
+import { keepPhoneEditorPlace, readPhoneEditorPlace, type PhoneEditorPlace } from './phoneEditorPlace';
 
 /** What a tab says: its parts with a space between them (a page number beside the name), else its title. */
 const tabText = (tab: HTMLElement) =>
   [...tab.childNodes].map((n) => n.textContent?.trim()).filter(Boolean).join(' ') || tab.title || tab.getAttribute('aria-label') || '';
 
-const Tabs: React.FC<{ synthName?: string; children: React.ReactNode }> = ({ synthName, children }) => {
+/** The scroller of the editor held upright (EditInstrumentModal); held sideways it is this component's own. */
+const EDITOR_SCROLL = '[data-editor-scroll]';
+/** How long a place left earlier is waited for: an editor mounts its panels lazily, and after this the finger has the say. */
+const PLACE_WAIT_MS = 3000;
+
+const Tabs: React.FC<{ synthName?: string; placeKey?: string; children: React.ReactNode }> = ({ synthName, placeKey, children }) => {
   const rootRef = useRef<HTMLDivElement>(null);
+  const ownScrollRef = useRef<HTMLDivElement>(null);
+  // The place this instrument was left at when the page was last on screen: taken up once, after the mount.
+  const [leftAt] = useState<PhoneEditorPlace | null>(() => (placeKey ? readPhoneEditorPlace(placeKey) : null));
+  const backToRef = useRef<{ place: PhoneEditorPlace; tries: number } | null>(leftAt ? { place: leftAt, tries: 0 } : null);
   const stripRef = useRef<HTMLDivElement>(null);
   const ownTabsRef = useRef<HTMLElement[]>([]);
   // The chosen tab as last shown: its place and its name
@@ -109,12 +119,66 @@ const Tabs: React.FC<{ synthName?: string; children: React.ReactNode }> = ({ syn
   const shownTitle = titles[shown] ?? '';
   const context = useMemo(() => ({ tab: shownTitle }), [shownTitle]);
 
+  const scroller = () => (sideways ? ownScrollRef.current : rootRef.current?.closest<HTMLElement>(EDITOR_SCROLL)) ?? null;
+
+  // Back on the page: first the tab it was left on, then how far it was scrolled.
+  useEffect(() => {
+    const back = backToRef.current;
+    if (!back) return;
+    // An editor of one page has no tab to find.
+    const at = back.place.tab ? titles.indexOf(back.place.tab) : shown;
+    if (at < 0) return; // not there yet: it comes with a later list of titles, or the wait below ends
+    if (at !== shown) {
+      // An editor that does not take the tab is asked a few times, not for ever.
+      if (++back.tries > 3) backToRef.current = null;
+      else choose(at);
+      return;
+    }
+    backToRef.current = null;
+    const want = back.place.scroll;
+    if (want <= 0) return;
+    // The controls of the tab come in over some frames: scroll once there is that much to scroll.
+    let frame = 0;
+    const started = performance.now();
+    const place = () => {
+      const el = scroller();
+      if (el && el.scrollHeight - el.clientHeight >= want - 1) { el.scrollTop = want; return; }
+      if (performance.now() - started < PLACE_WAIT_MS) frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- choose and scroller read refs and the state named here
+  }, [titles, shown]);
+  // It is the place of one instrument: another one, or a long wait, and it is dropped.
+  const placeOfRef = useRef(placeKey);
+  useEffect(() => {
+    if (placeOfRef.current !== placeKey) { placeOfRef.current = placeKey; backToRef.current = null; }
+    const timer = window.setTimeout(() => { backToRef.current = null; }, PLACE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [placeKey]);
+
+  // The place is kept as it changes. While the place left earlier is still being taken up, nothing is written over it.
+  useEffect(() => {
+    if (!placeKey || !shownTitle || backToRef.current) return;
+    keepPhoneEditorPlace(placeKey, { tab: shownTitle });
+  }, [placeKey, shownTitle]);
+  useEffect(() => {
+    const el = sideways ? ownScrollRef.current : rootRef.current?.closest<HTMLElement>(EDITOR_SCROLL);
+    if (!placeKey || !el) return;
+    const onScroll = () => { if (!backToRef.current) keepPhoneEditorPlace(placeKey, { scroll: el.scrollTop }); };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [placeKey, sideways]);
+
+  /** A tab chosen by the finger: the place left earlier has no say any more. */
+  const pick = (i: number) => { backToRef.current = null; choose(i); };
+
   return (
     <div ref={rootRef} data-phone-sections-root data-sideways-sections={sideways ? '' : undefined} className={sideways ? 'flex h-full min-w-0' : 'min-w-0'}>
       {titles.length >= 2 && sideways && (
         <div ref={stripRef} data-phone-section-strip role="tablist" aria-orientation="vertical" aria-label="Section" className="flex w-[88px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-dark-border bg-dark-bgSecondary p-1">
           {titles.map((label, i) => (
-            <Button key={i} variant={i === shown ? 'primary' : 'default'} size="sm" role="tab" aria-selected={i === shown} onClick={() => choose(i)}
+            <Button key={i} variant={i === shown ? 'primary' : 'default'} size="sm" role="tab" aria-selected={i === shown} onClick={() => pick(i)}
               className="min-h-[44px] max-h-14 w-full flex-1 shrink-0 justify-center !whitespace-normal !px-1 text-center text-[11px] font-normal leading-tight">
               {label}
             </Button>
@@ -126,7 +190,7 @@ const Tabs: React.FC<{ synthName?: string; children: React.ReactNode }> = ({ syn
           <TabStrip
             tabs={titles.map((label, i) => ({ id: String(i), label }))}
             active={String(shown)}
-            onChange={(id) => choose(Number(id))}
+            onChange={(id) => pick(Number(id))}
             ariaLabel="Section"
             tabHeight={TOUCH_TARGET_PX}
             /* Each tab as wide as its name: the 44 px minimum width of the touch rule replaces the automatic one,
@@ -137,11 +201,12 @@ const Tabs: React.FC<{ synthName?: string; children: React.ReactNode }> = ({ syn
       )}
       <PhoneEditorTabsContext.Provider value={context}>
         {/* One wrapper in both positions: turning the phone keeps the editor as it stands. */}
-        <div className={sideways ? 'min-w-0 flex-1 overflow-y-auto' : 'contents'}>{children}</div>
+        <div ref={ownScrollRef} className={sideways ? 'min-w-0 flex-1 overflow-y-auto' : 'contents'}>{children}</div>
       </PhoneEditorTabsContext.Provider>
     </div>
   );
 };
 
-export const PhoneSectionTabs: React.FC<{ enabled: boolean; synthName?: string; children: React.ReactNode }> = ({ enabled, synthName, children }) =>
-  enabled ? <Tabs synthName={synthName}>{children}</Tabs> : <>{children}</>;
+/** `placeKey` names the instrument shown: with it the tab and the scroll place are found again after the page was left (phoneEditorPlace.ts). */
+export const PhoneSectionTabs: React.FC<{ enabled: boolean; synthName?: string; placeKey?: string; children: React.ReactNode }> = ({ enabled, synthName, placeKey, children }) =>
+  enabled ? <Tabs synthName={synthName} placeKey={placeKey}>{children}</Tabs> : <>{children}</>;

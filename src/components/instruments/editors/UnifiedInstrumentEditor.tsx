@@ -375,7 +375,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
   return (
     <div ref={rootRef} className={touch.touch ? `contents ${touch.className}` : 'contents'}>
       <EditorWithMacros instrument={props.instrument}>
-        <PhoneSectionTabs enabled={touch.sections === 'tabs'} synthName={`${getInstrumentSynthInfo(props.instrument).name} ${props.instrument.synthType}`}>
+        <PhoneSectionTabs enabled={touch.sections === 'tabs'} placeKey={`${props.instrument.id}:${props.instrument.synthType}`} synthName={`${getInstrumentSynthInfo(props.instrument).name} ${props.instrument.synthType}`}>
           {/* The view (hardware or simple) belongs to one instrument: without the key it stayed on for the next one. */}
           <RomMissingNotice instrumentId={instrumentId} />
           <UnifiedInstrumentEditorBody key={`${props.instrument.id}:${props.instrument.synthType}`} {...props} />

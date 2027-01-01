@@ -922,6 +922,12 @@ export class TrackerReplayer {
 
   // Per-deck pitch isolation (DJ mode only)
   private isDJDeck = false;           // True when created with outputNode
+  /**
+   * A DJ deck has started playing since its last stop, so the shared song engines may be its own. The song engines
+   * (libopenmpt, the native engines, their position subscriptions) are one set for the tracker and every deck; a deck
+   * that never started owns none of them, and its stop must leave them to the programme that is playing.
+   */
+  private _deckStartedEngines = false;
   /** Engine-reported rows fire the channel meters (driveMetersFromEngineRows); scheduler rows do not. */
   private _engineRowMeters = false;
   private _lastEngineMeterRow = -1;
@@ -3053,6 +3059,8 @@ export class TrackerReplayer {
 
     // Bump generation so any in-flight async play() from a previous call aborts
     const gen = ++this._playGeneration;
+    // From here this deck may start the shared song engines: its stop ends them again.
+    if (this.isDJDeck) this._deckStartedEngines = true;
 
     // Reset note suppression — startNativeEngines will re-enable if needed for this song
     this._suppressNotes = false;
@@ -3844,8 +3852,13 @@ export class TrackerReplayer {
     }
     this.sidSeek = null;
 
-    // Stop routed native engines (UADE/Hively/SID/MusicLine/JamCracker)
-    if (!skipNativeStop) {
+    // Stop routed native engines (UADE/Hively/SID/MusicLine/JamCracker).
+    // Not from a deck that never started: the engines are shared, and the stop of an idle deck (the DJ engine is
+    // disposed when its view is left) ended the tracker song that was playing: the sound stopped and the playing
+    // row stood still while the transport still said playing (2027-01-01).
+    const enginesAreOwn = !this.isDJDeck || this._deckStartedEngines;
+    this._deckStartedEngines = false;
+    if (!skipNativeStop && enginesAreOwn) {
       this.c64SidEngine = stopNativeEngines(this.song, this.routedNativeEngines, this.c64SidEngine);
       if (this.sf2Engine) {
         this.sf2Engine.dispose();

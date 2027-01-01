@@ -91,10 +91,19 @@ describe('the instrument editor on a phone held sideways', () => {
     expect(document.querySelector('[data-piano]')).not.toBeNull();
   });
 
-  it('held upright it ends above the bar of the views, which is drawn over it and hid its last row (2026-12-30)', () => {
-    Object.assign(size, { width: 390, height: 844 });
-    render(<EditInstrumentModal isOpen onClose={() => {}} />);
-    const editor = document.querySelector('[data-upright-instrument-keys]')!.closest('.fixed')!;
-    expect(editor.className).toContain('!bottom-[calc(var(--mobile-tab-bar-height)+env(safe-area-inset-bottom,0px))]');
+  // 2026-12-30: the editor was a fixed layer, and the bar of the views, drawn over it, hid its last row. Since
+  // 2027-01-01 it is a page in the flow of the layout, which ends above the bar by itself.
+  it('is a page in the flow, upright and sideways: no fixed layer over the view, nothing to move clear of the bar or the rail', () => {
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      Object.assign(size, { width, height });
+      render(<EditInstrumentModal isOpen onClose={() => {}} />);
+      const page = document.querySelector<HTMLElement>('[data-instruments-page]')!;
+      expect(page.closest('.fixed'), `${width}x${height}`).toBeNull();
+      expect(page.className).not.toMatch(/\bfixed\b|z-\[/);
+      expect(page.className).toMatch(/\bflex-1\b/);
+      expect(page.getAttribute('style')).toBeNull();
+      expect(page.contains(document.querySelector('[data-phone-editor-header]'))).toBe(true);
+      cleanup();
+    }
   });
 });

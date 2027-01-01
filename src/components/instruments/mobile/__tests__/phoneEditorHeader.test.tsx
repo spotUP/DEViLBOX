@@ -38,16 +38,18 @@ beforeEach(() => {
   useUIStore.setState({ showNewInstrumentBrowser: false });
   useInstrumentStore.setState({ instruments: [synth(1, 'Bass line'), synth(2, 'Lead line'), synth(3, 'A name that is much too long for any phone header to hold')], currentInstrumentId: 1 });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); onClose.mockClear(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); onClose.mockClear(); useUIStore.setState({ instrumentsPage: null }); });
 
-it('the phone header is one row of six 44 px targets, and none of the nine old buttons is beside it', () => {
+// Owner 2027-01-01: the editor is a page of its own on a phone. A view has no Close: the bar of the views leaves it.
+it('the phone header is one row of five 44 px targets, none of the nine old buttons is beside it, and it has no Close', () => {
   editor();
   const row = header()!;
   expect(row.className).not.toMatch(/flex-wrap/);
   const targets = [...row.querySelectorAll(':scope > button')];
   expect(targets.map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title'))).toEqual([
-    'Previous instrument', 'Choose, add, rename or delete an instrument', 'Next instrument', 'Effects of this instrument', 'More', 'Close',
+    'Previous instrument', 'Choose, add, rename or delete an instrument', 'Next instrument', 'Effects of this instrument', 'More',
   ]);
+  expect(screen.queryByLabelText('Close')).toBeNull();
   for (const b of targets) expect(b.className, b.getAttribute('title') ?? '').toMatch(/\bh-11\b/);
   for (const gone of ['Browse Synths', 'Add Instrument', 'Save', 'Pop Out', 'Sound']) expect(screen.queryByText(gone), gone).toBeNull();
 });
@@ -61,7 +63,7 @@ it('a long name is cut inside its button and pushes nothing out of the row', () 
   expect(name.closest('button')!.className).toMatch(/min-w-0/);
 });
 
-it('previous, next, Effects and Close do what the desktop buttons do', () => {
+it('previous, next and Effects do what the desktop buttons do', () => {
   editor();
   fireEvent.click(screen.getByLabelText('Next instrument'));
   expect(current().id).toBe(2);
@@ -70,8 +72,7 @@ it('previous, next, Effects and Close do what the desktop buttons do', () => {
   expect(current().id, 'wraps to the last').toBe(3);
   fireEvent.click(screen.getByText('Effects'));
   expect(screen.getByTestId('effects')).toBeTruthy();
-  fireEvent.click(screen.getByLabelText('Close'));
-  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 it('with one instrument only, previous and next are off', () => {
@@ -111,7 +112,7 @@ it('the menu holds the six entries the row has no room for, and each one works',
 
   openMenu();
   fireEvent.click(screen.getByText('Pop Out'));
-  expect(onClose, 'popping out closes the editor here').toHaveBeenCalled();
+  expect(onClose, 'popping out leaves the page here').toHaveBeenCalled();
 });
 
 it('Rename turns the name into a field; Enter ends it', () => {

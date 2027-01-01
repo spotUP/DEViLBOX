@@ -41,3 +41,19 @@ export function resolveViewTarget(name: unknown): ResolvedView | null {
   }
   return null;
 }
+
+/**
+ * A phone has one view more than MAIN_VIEWS: Instruments (owner 2027-01-01: "The instrument dialog needs to be it's
+ * own page on mobile"). It is held beside `activeView`, not in it: the desktop and the tablet have no such view, and
+ * a name stored there would leave them with nothing mounted. 'sound' is the editor of the current instrument, 'list'
+ * the instrument list of the same page.
+ */
+export type InstrumentsPagePart = 'sound' | 'list';
+
+/** Set on <html> while the phone layout is on screen (AppLayout, useBottomBarFlag). */
+export const PHONE_LAYOUT_ATTRIBUTE = 'data-phone';
+
+/** True while the phone layout is on screen: there the instrument editor is a page, not a dialog. */
+export function phoneLayoutShown(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.hasAttribute(PHONE_LAYOUT_ATTRIBUTE);
+}

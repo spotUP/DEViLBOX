@@ -11,8 +11,7 @@ import { Circle, Play, Square } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useCursorStore, useEditorStore, useInstrumentStore, useTrackerStore, useTransportStore } from '@stores';
 import { useMixerStore } from '@stores/useMixerStore';
-import { useMobilePanelStore } from '@stores/useMobilePanelStore';
-import { PHONE_INSTRUMENT_SHEET } from '@components/instruments/mobile/phoneInstrumentSheetId';
+import { useUIStore } from '@stores/useUIStore';
 import { TrackerStatusContent, AudioStateBadge } from '@components/layout/StatusBar';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { haptics } from '@/utils/haptics';
@@ -100,7 +99,7 @@ export const UprightTrackerBar: React.FC<{ formatLabel?: string }> = ({ formatLa
       </div>
       <div className="flex items-center gap-1">
         <Button variant="default" size="sm" className="h-11 min-w-0 flex-1 !justify-start !px-2 text-[11px]" aria-label="Instruments" title="Open the instrument list"
-          onClick={() => { haptics.selection(); useMobilePanelStore.getState().openPanel(PHONE_INSTRUMENT_SHEET); }}>
+          onClick={() => { haptics.selection(); useUIStore.getState().showInstrumentsPage('list'); }}>
           <span className="truncate">
             {instrument && <span className="mr-1.5 font-mono text-text-muted">{String(instrument.id).padStart(2, '0')}</span>}
             {instrument ? instrumentDisplayName(instrument) : 'No instrument'}
