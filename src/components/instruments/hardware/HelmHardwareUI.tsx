@@ -77,6 +77,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
   const storedParameters = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
   const shownParameters = (storedParameters ?? parameters) as Record<string, unknown> | undefined;
 
+  const shownName = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.name);
   const shownRef = useRef(shownParameters);
   useEffect(() => { shownRef.current = shownParameters; }, [shownParameters]);
   /** From press to release the editor is ahead of the instrument: it is told the modulations again at the release. */
@@ -98,6 +99,11 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
     });
     if (!pressRef.current) showModulations();
   }, [loaded, shownParameters, showModulations]);
+
+  // The box of the patch name shows the name of the instrument's sound, after the values above are in
+  useEffect(() => {
+    if (loaded && shownName !== undefined) moduleRef.current?.ccall('helm_ui_set_patch_name', null, ['string'], [shownName]);
+  }, [loaded, shownName]);
 
   /** Values in Helm's own units, by parameter name. The store saves them and hands them to the running synths. */
   const storeValues = useCallback((values: Record<string, number>) => {

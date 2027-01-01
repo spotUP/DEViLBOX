@@ -63,6 +63,14 @@ export const HELM_PARAM_ID: Readonly<Record<string, number>> = Object.fromEntrie
     HELM_MOD_DESTINATIONS.has(name) ? [[helmModulationKey(source, name), 1000 * (s + 1) + id] as const] : [])),
 ]);
 
+/** A modulation source by the name a person reads: in the list of the knob view and in the menus of the drawn editor. */
+export const HELM_SOURCE_NAMES: Readonly<Record<string, string>> = {
+  mono_lfo_1: 'Mono LFO 1', mono_lfo_2: 'Mono LFO 2', poly_lfo: 'Poly LFO', step_sequencer: 'Step sequencer',
+  amp_envelope: 'Amplitude envelope', fil_envelope: 'Filter envelope', mod_envelope: 'Mod envelope',
+  velocity: 'Velocity', note: 'Note', random: 'Random', aftertouch: 'Aftertouch', mod_wheel: 'Mod wheel',
+  pitch_wheel: 'Pitch wheel',
+};
+
 const MOD_KEY = 'mod:';
 
 export interface HelmModulation { key: string; source: string; destination: string; amount: number }

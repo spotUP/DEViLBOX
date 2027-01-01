@@ -165,6 +165,9 @@ set(EXPORTED_FUNCS
     "_helm_ui_get_param_count"
     "_helm_ui_set_modulations"
     "_helm_ui_get_modulations"
+    "_helm_ui_set_patch_name"
+    "_helm_ui_source_name"
+    "_helm_ui_get_name_box"
     "_helm_ui_get_program"
     "_helm_ui_set_program"
     "_helm_ui_get_program_count"
@@ -210,4 +213,7 @@ target_link_options(HelmUI PRIVATE
     # A patch picked in Helm's own browser
     "-Wl,--wrap=_ZN9SynthBase12loadFromFileEN4juce4FileE"
     "-Wl,--wrap=_ZN9SynthBase13loadInitPatchEv"
+    # What the page writes shows no readout in the box of the patch name and does not mark the patch as changed
+    "-Wl,--wrap=_ZN13FullInterface14setToolTipTextEN4juce6StringES1_"
+    "-Wl,--wrap=_ZN13PatchSelector11setModifiedEb"
 )

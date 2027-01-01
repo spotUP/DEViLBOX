@@ -17,6 +17,7 @@
 #include "helm_plugin.h"
 #include "helm_editor.h"
 #include "synth_gui_interface.h"
+#include "global_tool_tip.h"
 
 #include <map>
 #include <string>
@@ -157,6 +158,38 @@ void __wrap__ZN9SynthBase13loadInitPatchEv(SynthBase* synth)
     g_patchName.clear();
     g_patchText.clear();
     g_patchToReport = true;
+}
+} // extern "C"
+
+// ── What the page writes is not the user's turn ──
+// Helm shows the name and value of a control in the box of the patch name while it is turned, and marks the patch
+// as changed. The page writes the values of the instrument into the editor: the box keeps the patch name then.
+// 2: the page wrote and the editor has not had its turn since; 1: it has; 0: the user's hand is on the editor.
+static int g_pageWrote = 0;
+static void pageWrites() { g_pageWrote = 2; }
+static void userActs() { if (g_pageWrote == 1) g_pageWrote = 0; }
+// When the readout of a turn was last written, 0 without one. Helm takes it away two seconds later with a timer,
+// which does not run in this build: the turn of the editor does it.
+static juce::int64 g_readoutAt = 0;
+static const juce::int64 READOUT_STAYS_MS = 2000;
+static void endReadout();
+
+extern "C" {
+void __real__ZN13FullInterface14setToolTipTextEN4juce6StringES1_(void* gui, juce::String parameter, juce::String value);
+void __wrap__ZN13FullInterface14setToolTipTextEN4juce6StringES1_(void* gui, juce::String parameter, juce::String value)
+{
+    if (g_pageWrote != 0) return;
+    g_readoutAt = juce::Time::currentTimeMillis();
+    __real__ZN13FullInterface14setToolTipTextEN4juce6StringES1_(gui, parameter, value);
+}
+
+void __real__ZN13PatchSelector11setModifiedEb(void* selector, bool modified);
+static bool g_markedChanged = false;
+void __wrap__ZN13PatchSelector11setModifiedEb(void* selector, bool modified)
+{
+    if (modified && g_pageWrote != 0) return;
+    g_markedChanged = modified;
+    __real__ZN13PatchSelector11setModifiedEb(selector, modified);
 }
 } // extern "C"
 
@@ -310,6 +343,9 @@ static void helm_ui_init_common(float scale)
     }
 
     g_patchToReport = false; // what Helm loads while it starts is no pick of the user
+    g_pageWrote = 0;
+    g_readoutAt = 0;
+    g_markedChanged = false;
     g_framebuffer = new juce::Image(juce::Image::ARGB, g_fbWidth, g_fbHeight, true);
     EM_ASM({ console.log("[HelmUI WASM] Init: " + $0 + "x" + $1 + " scale=" + $2); },
            g_fbWidth, g_fbHeight, (double)g_scale);
@@ -323,6 +359,8 @@ const int* helm_ui_tick()
 {
     if (!g_editor || !g_framebuffer) return nullptr;
     juce_wasm_dispatch_messages();
+    if (g_pageWrote == 2) g_pageWrote = 1;
+    endReadout();
     if (g_sendAgain) sendClickAgain();
     if (g_exported != juce::File()) handOverExport();
     g_processor->applyQueuedChanges();
@@ -365,6 +403,7 @@ static juce::ModifierKeys modsFromJS(int mods, bool isDown = false)
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_down(int x, int y, int mods)
 {
     inputCame();
+    userActs();
     sendButton({ placeOf(x, y), modsFromJS(mods, true) });
     reportModulations();
 }
@@ -372,6 +411,7 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_down(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_up(int x, int y, int mods)
 {
     inputCame();
+    userActs();
     sendButton({ placeOf(x, y), modsFromJS(mods, false) });
     reportModulations();
 }
@@ -379,6 +419,7 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_up(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_move(int x, int y, int mods)
 {
     inputCame();
+    userActs();
     sendMouse({ placeOf(x, y), modsFromJS(mods, (mods & 16) != 0) });
     reportModulations();
 }
@@ -386,6 +427,7 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_move(int x, int y, int mods)
 EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_wheel(int x, int y, float dx, float dy)
 {
     inputCame();
+    userActs();
     if (!g_editor) return;
     auto* peer = g_editor->getPeer();
     if (!peer) return;
@@ -400,6 +442,7 @@ EMSCRIPTEN_KEEPALIVE void helm_ui_on_mouse_wheel(int x, int y, float dx, float d
 EMSCRIPTEN_KEEPALIVE void helm_ui_set_param(int idx, float val)
 {
     inputCame();
+    pageWrites();
     if (!g_processor) return;
     auto& params = g_processor->getParameters();
     if (idx >= 0 && idx < params.size())
@@ -424,11 +467,72 @@ EMSCRIPTEN_KEEPALIVE int helm_ui_get_param_count()
     return g_processor->getParameters().size();
 }
 
+// The name of the instrument's sound, for the box of the patch name. A patch picked in Helm's own browser has that
+// name already and keeps its folder; a sound from the page's own preset list has no folder of Helm's.
+EMSCRIPTEN_KEEPALIVE void helm_ui_set_patch_name(const char* name)
+{
+    inputCame();
+    pageWrites();
+    if (!g_processor) return;
+    const juce::String wanted = juce::String::fromUTF8(name);
+    if (g_processor->getPatchName() != wanted)
+    {
+        g_processor->setPatchName(wanted);
+        g_processor->setFolderName("");
+    }
+    // The name shows, unmarked: what the page wrote before is the sound of that name
+    if (auto* gui = dynamic_cast<SynthGuiInterface*>(g_editor)) gui->notifyFresh();
+    if (g_editor) g_editor->repaint();
+}
+
+static GlobalToolTip* readout(juce::Component* within)
+{
+    for (auto* child : within->getChildren())
+    {
+        if (auto* found = dynamic_cast<GlobalToolTip*>(child)) return found;
+        if (auto* found = readout(child)) return found;
+    }
+    return nullptr;
+}
+static bool readoutShown(juce::Component* within)
+{
+    auto* box = readout(within);
+    return box && box->isVisible();
+}
+static void endReadout()
+{
+    if (g_readoutAt == 0 || juce::Time::currentTimeMillis() - g_readoutAt <= READOUT_STAYS_MS) return;
+    g_readoutAt = 0;
+    if (auto* box = g_editor ? readout(g_editor) : nullptr) box->setVisible(false);
+}
+
+// What the box of the patch name shows, for the page's tests: "readout" while the name and value of a control
+// cover it, else the folder and the name as Helm draws them, "*" before the name of a changed patch.
+EMSCRIPTEN_KEEPALIVE const char* helm_ui_get_name_box()
+{
+    static std::string box;
+    box.clear();
+    if (!g_processor || !g_editor) return box.c_str();
+    if (readoutShown(g_editor)) return (box = "readout").c_str();
+    const juce::String name = g_processor->getPatchName();
+    box = (g_processor->getFolderName() + "/" + (g_markedChanged ? "*" : "") + (name.isEmpty() ? juce::String("init") : name)).toStdString();
+    return box.c_str();
+}
+
+// The name a modulation source has in Helm's menus ("Disconnect from Mono LFO 1") and in the page's list
+EMSCRIPTEN_KEEPALIVE const char* helm_ui_source_name(const char* source)
+{
+    static std::string name;
+    name = mopo::modulationSourceName(source);
+    return name.c_str();
+}
+
 // The whole set of modulations the instrument holds: "source>destination=amount" lines. Every other connection of the
 // editor goes away. Names Helm does not have are passed over.
 EMSCRIPTEN_KEEPALIVE void helm_ui_set_modulations(const char* text)
 {
     inputCame();
+    pageWrites();
     if (!g_processor) return;
     const auto sources = g_processor->getEngine()->getModulationSources();
     const auto destinations = g_processor->getEngine()->getMonoModulations();
