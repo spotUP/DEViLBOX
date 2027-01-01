@@ -10,6 +10,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, SynthType } from '@/types/instrument';
 import type { Pattern } from '@/types/tracker';
 import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
+import { useSongLoadStore } from '@/stores/useSongLoadStore';
 import { releaseAfterAttack } from '@engine/wasm/afterVoiceSetup';
 import { followEdits } from './heldKeyEdits';
 import { applyPresetToPreview, livePresetParams, type PreviewParamTarget } from './presetBankParams';
@@ -25,7 +26,10 @@ interface KeyEngine {
 
 export interface KeyboardCopy {
   /** The engine whose keyboard copy this is (one copy per engine, shared by its synths). */
-  engine: KeyEngine & PreviewParamTarget & { previewLoad(buffer: ArrayBuffer): void };
+  engine: KeyEngine & PreviewParamTarget & {
+    /** `song`: with a copy made from the config, the song load it belongs to; a replayer that keeps a glide takes it over within it. */
+    previewLoad(buffer: ArrayBuffer, song?: number): void;
+  };
   /** The loaded song's module of this format, when one is loaded. */
   songData: () => ArrayBuffer | null | undefined;
   /** The instrument's index in that module, from 0; negative: not in it. */
@@ -165,7 +169,7 @@ export function playOnKeyboardCopy(k: KeyboardCopy, play: (index: number, inst: 
     key.attack = null;
     if (!buffer) return;
     if (held.get(k.engine) !== inst) {
-      k.engine.previewLoad(buffer.slice(0));
+      k.engine.previewLoad(buffer.slice(0), useSongLoadStore.getState().generation);
       held.set(k.engine, inst);
     }
     if (keys.get(voice) === key) start();

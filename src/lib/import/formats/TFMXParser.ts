@@ -933,7 +933,7 @@ export function parseTFMXFile(
       length: channelRows[0].length,
       channels: channelRows.map((rows, ch) => ({
         id:           `channel-${ch}`,
-        name:         `Track ${ch + 1}`, // the editor heads its track step columns TRACK1-TRACK8
+        name:         `Voice ${ch + 1}`, // a column is a Paula voice; "Track N" is a track of the arrangement (trackstep)
         muted:        false,
         solo:         false,
         collapsed:    false,

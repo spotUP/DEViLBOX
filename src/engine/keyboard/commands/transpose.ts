@@ -5,6 +5,7 @@
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useCursorStore } from '@/stores/useCursorStore';
 import { useUIStore } from '@stores/useUIStore';
+import { shownColumnLabel } from './selection';
 
 /**
  * Transpose selection up one semitone
@@ -102,7 +103,7 @@ export function transposeTrackUp(): boolean {
   const { transposeSelection } = useTrackerStore.getState();
   selectChannel(cursor.channelIndex);
   transposeSelection(1);
-  useUIStore.getState().setStatusMessage(`Track ${cursor.channelIndex + 1} transposed +1`, false, 1000);
+  useUIStore.getState().setStatusMessage(`${shownColumnLabel(cursor.channelIndex)} transposed +1`, false, 1000);
   return true;
 }
 
@@ -114,6 +115,6 @@ export function transposeTrackDown(): boolean {
   const { transposeSelection } = useTrackerStore.getState();
   selectChannel(cursor.channelIndex);
   transposeSelection(-1);
-  useUIStore.getState().setStatusMessage(`Track ${cursor.channelIndex + 1} transposed -1`, false, 1000);
+  useUIStore.getState().setStatusMessage(`${shownColumnLabel(cursor.channelIndex)} transposed -1`, false, 1000);
   return true;
 }
