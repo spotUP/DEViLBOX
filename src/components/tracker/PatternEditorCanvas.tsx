@@ -6,7 +6,7 @@
  */
 
 import { SONG_LANE_PATTERN_ID } from '@/types/automation';
-import { mixBlockWidth, mixColumnWidth, shownMixColumns, type MixColumn } from '@/lib/tracker/mixColumns';
+import { mixBlockWidth, shownMixColumns } from '@/lib/tracker/mixColumns';
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { patternEdgeFadeStyle } from './patternEdgeFade';
@@ -119,7 +119,7 @@ import { TrackerVisualBackground } from './TrackerVisualBackground';
 import { DUB_ROLE_OPTIONS, channelRoleLabel } from '@components/dub/channelRoleLabels';
 import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
 import { setChannelRole } from '@/lib/dub/channelRole';
-import { hasTd3FlagColumns, td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
+import { hasTd3FlagColumns, td3FlagBlockWidth } from '@engine/td3Step';
 import { expectRevealPart, reportRevealPart } from '@lib/startup/revealGate';
 
 /** Header of a collapsed channel: number plus mute, solo and expand. One copy for the pattern and format headers. */
