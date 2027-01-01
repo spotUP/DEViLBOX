@@ -9,6 +9,7 @@
  *
  * Kept apart from the views, so another display model can be built beside it.
  */
+import type { TFMXNativeData } from '@/types/tfmxNative';
 import type { TfmxWalk, TfmxWalkEvent, TfmxWalkVisit } from './tfmxSongWalk';
 
 /** Ticks the track stays on a command: its wait plus the tick it runs on; 0 for a command that takes no time. */
@@ -66,11 +67,46 @@ export function tfmxLanes(walk: Pick<TfmxWalk, 'events'>): Map<number, TfmxWalkE
 
 /** The visit a player that was in visit `from` is in when it reports trackstep line `step`: the same visit while
  *  the line has not changed, else the next visit of that line, else (the song started again) the first one.
- *  -1 when the song never plays that line. */
-export function tfmxFollowVisit(walk: TfmxWalk, step: number, from: number, shown?: (visit: number) => boolean): number {
+ *  -1 when the song never plays that line. `restarted`: the player's row in the line went back, so a line the
+ *  song plays twice in a row has begun again; the next visit is taken when it is that same line. */
+export function tfmxFollowVisit(walk: TfmxWalk, step: number, from: number, shown?: (visit: number) => boolean, restarted = false): number {
   const { visits } = walk;
   const fits = (i: number) => visits[i]?.step === step && (!shown || shown(i));
-  if (fits(from)) return from;
+  if (fits(from) && !(restarted && fits(from + 1))) return from;
   for (let i = Math.max(0, from + 1); i < visits.length; i++) if (fits(i)) return i;
   return visits.findIndex((_, i) => fits(i));
+}
+
+type GridPlaces = Pick<TFMXNativeData, 'gridSteps' | 'gridPasses' | 'gridRowTicks'>;
+
+/** The grid position and row that show song tick `tick`: the pattern of the played line the tick is in (of its own
+ *  pass, where a line has one grid pattern per pass) and the last row that starts at or before the tick. */
+export function tfmxGridPlaceOfTick(walk: Pick<TfmxWalk, 'visits'>, native: GridPlaces, tick: number): { position: number; row: number } | undefined {
+  const at = tfmxVisitAtTick(walk, tick);
+  if (!at) return undefined;
+  const position = native.gridPasses?.[at.visit]?.pattern ?? native.gridSteps.indexOf(walk.visits[at.visit].step);
+  const rows = native.gridRowTicks[position];
+  if (position < 0 || !rows) return undefined;
+  let row = 0;
+  for (let r = 0; r < rows.length && rows[r] <= at.tick; r++) row = r;
+  return { position, row };
+}
+
+/** The song tick the arrangement shows for a grid row: the tick the row starts at, never past its line's last tick. */
+export function tfmxTickOfGridRow(visit: Pick<TfmxWalkVisit, 'tick' | 'ticks'>, rowTicks: readonly number[] | undefined, row: number): number {
+  return visit.tick + Math.min(rowTicks?.[row] ?? 0, Math.max(0, visit.ticks - 1));
+}
+
+/** The tick shown `seconds` after the player reported a row that starts at `from`: it runs on at the song's tempo and
+ *  waits just before `next`, the start of the following row, until the player reports that one. */
+export function tfmxGlideTick(from: number, next: number, seconds: number, secondsPerTick: number): number {
+  if (!(next > from) || !(secondsPerTick > 0) || !(seconds > 0)) return from;
+  return Math.min(from + seconds / secondsPerTick, next);
+}
+
+/** How far below its own top edge the label of a block (or of a trackstep line) is drawn, in pixels: 0 while the
+ *  top edge is in view; once it has left at the top of the view, as far as keeps the label at the top of the
+ *  visible part, and never past the block's own end (`room`: the label's height). */
+export function tfmxLabelDrop(top: number, height: number, room: number): number {
+  return Math.max(0, Math.min(-top, height - room));
 }

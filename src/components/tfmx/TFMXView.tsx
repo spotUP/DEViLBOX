@@ -18,6 +18,7 @@ import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useFormatStore, useUIStore } from '@stores';
 import { useTrackerStore } from '@stores';
+import { useCursorStore } from '@stores/useCursorStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
@@ -47,6 +48,8 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   const wasmActive = useWasmPositionStore(s => s.active);
   const wasmSongPos = useWasmPositionStore(s => s.songPos);
   const wasmRow = useWasmPositionStore(s => s.row);
+  // Stopped, the arrangement stands at the cursor's row, not at the start of its trackstep line.
+  const cursorRow = useCursorStore(s => s.cursor.rowIndex);
   const fileData = useFormatStore(s => s.tfmxFileData);
   const [songView, setSongView] = useState<SongView>('time');
 
@@ -103,6 +106,12 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   const handleSelectPattern = useCallback((patIdx: number) => {
     setSelectedPattern(patIdx);
   }, [setSelectedPattern]);
+
+  /** A block of the arrangement was pressed: the cursor goes to where it starts; a playing song follows the cursor. */
+  const handleSeek = useCallback((position: number, row: number) => {
+    useTrackerStore.getState().setCurrentPosition(position);
+    useCursorStore.getState().moveCursorToRow(row);
+  }, []);
 
   const handleStepChange = useCallback((idx: number) => {
     setActiveStepIdx(idx);
@@ -185,9 +194,11 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
           native={native}
           fileData={fileData}
           position={effectivePosition}
-          row={wasmActive ? wasmRow : 0}
+          row={wasmActive ? wasmRow : cursorRow}
+          playing={wasmActive}
           selectedPattern={selectedPattern}
           onSelectPattern={handleSelectPattern}
+          onSeek={handleSeek}
         />
         ) : (
         <TFMXTrackstepMatrix
