@@ -305,7 +305,7 @@ export class DX7Synth implements DevilboxSynth {
       // One firmware image serves every DX7 of the session, so every DX7 of the song misses it: noted on the first
       // one only, the editor of a second DX7 said nothing of a ROM.
       for (const instrument of useInstrumentStore.getState().instruments) {
-        if (instrument.synthType === 'DX7') showRomDialogForInstrument(instrument.id, 'DX7', reason);
+        if (instrument.synthType === 'DX7') showRomDialogForInstrument(instrument.id, instrument.synthType, reason);
       }
     } catch (err) {
       console.warn('[DX7] The ROM dialog did not open:', err);
