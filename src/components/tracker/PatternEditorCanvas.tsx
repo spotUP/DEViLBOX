@@ -69,6 +69,7 @@ import { CellContextMenu, useCellContextMenu } from './CellContextMenu';
 import { ParameterEditor } from './ParameterEditor';
 import { GENERATORS, type GeneratorType } from '@utils/patternGenerators';
 import { Plus, Volume2, VolumeX, Headphones, ChevronLeft, ChevronRight } from 'lucide-react';
+import { FLICK_ROWS, rowAfterDrag, takeWholeRows } from './dragRows';
 import { useMobilePatternGestures } from '@/hooks/useMobilePatternGestures';
 import { useResponsiveSafe } from '@contexts/ResponsiveContext';
 import { haptics } from '@/utils/haptics';
@@ -877,20 +878,21 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [totalChannelsWidth, addChannelPx, numChannels, dimensions.width, pattern, lnwCanvasPx]);
 
   // Mobile gesture handlers
-  // Vertical swipes move the cursor up/down
+  // A vertical flick goes on a few rows the way the drag went: finger up is forward
   const handleSwipeUp = useCallback(() => {
     if (!pattern || !isMobile) return;
     const cursor = cursorRef.current;
-    const newRow = Math.max(0, cursor.rowIndex - 4); // Move up 4 rows
-    useCursorStore.getState().moveCursorToRow(newRow);
+    useCursorStore.getState().moveCursorToRow(rowAfterDrag(cursor.rowIndex, FLICK_ROWS, pattern.length));
   }, [pattern, isMobile]);
 
   const handleSwipeDown = useCallback(() => {
     if (!pattern || !isMobile) return;
     const cursor = cursorRef.current;
-    const newRow = Math.min(pattern.length - 1, cursor.rowIndex + 4); // Move down 4 rows
-    useCursorStore.getState().moveCursorToRow(newRow);
+    useCursorStore.getState().moveCursorToRow(rowAfterDrag(cursor.rowIndex, -FLICK_ROWS, pattern.length));
   }, [pattern, isMobile]);
+
+  // Pixels of a vertical drag that did not fill a row yet
+  const verticalRestRef = useRef(0);
 
   // Continuous scroll handler for drag scrolling
   const handleScroll = useCallback((deltaY: number) => {
@@ -911,12 +913,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
 
     // Convert pixels to rows
-    const rowDelta = Math.round(deltaY / rowHeightRef.current);
-
-    if (Math.abs(rowDelta) > 0) {
-      const cursor = cursorRef.current;
-      const newRow = Math.max(0, Math.min(pattern.length + 31, cursor.rowIndex + rowDelta));
-      useCursorStore.getState().moveCursorToRow(newRow);
+    const { rows, rest } = takeWholeRows(verticalRestRef.current + deltaY, rowHeightRef.current);
+    verticalRestRef.current = rest;
+    if (rows !== 0) {
+      useCursorStore.getState().moveCursorToRow(rowAfterDrag(cursorRef.current.rowIndex, rows, pattern.length));
     }
   }, [pattern, isMobile]);
 
@@ -1650,6 +1650,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     onHorizontalScroll: handleHorizontalScroll,
     onTouchStart: () => {
       horizontalAccumulatorRef.current = 0;
+      verticalRestRef.current = 0;
     },
     swipeThreshold: 30, // Lower threshold for better mobile responsiveness
     enabled: isMobile,

@@ -41,6 +41,8 @@ interface TouchState {
   initialDistance: number;
   longPressTimer: ReturnType<typeof setTimeout> | null;
   hasMoved: boolean;
+  /** The way a one-finger drag goes, set when it leaves the place of a tap and kept until the finger is lifted. */
+  axis: 'x' | 'y' | null;
 }
 
 const MOVEMENT_THRESHOLD = 10; // px - movement allowed before canceling tap/long-press
@@ -111,6 +113,7 @@ export function useMobilePatternGestures({
         initialDistance: numTouches === 2 ? getTouchDistance(e.touches[0], e.touches[1]) : 0,
         longPressTimer: null,
         hasMoved: false,
+        axis: null,
       };
 
       // Start long-press timer for single touch
@@ -178,13 +181,18 @@ export function useMobilePatternGestures({
           e.preventDefault();
         }
 
+        // A slow drag up that drifts a little sideways stays a drag up: judged anew at every move, the drift stopped it
+        // and then moved the cursor to another column.
+        touchState.current.axis ??= absY >= absX ? 'y' : 'x';
+        const { axis } = touchState.current;
+
         // Vertical scroll
-        if (onScroll && absY > absX * 1.5 && Math.abs(deltaY) > 1) {
+        if (onScroll && axis === 'y' && absY > 1) {
           onScroll(deltaY);
           touchState.current.lastY = touch.clientY;
         } 
         // Horizontal scroll
-        else if (onHorizontalScroll && absX > absY * 1.5 && Math.abs(deltaX) > 1) {
+        else if (onHorizontalScroll && axis === 'x' && absX > 1) {
           onHorizontalScroll(deltaX);
           touchState.current.lastX = touch.clientX;
         }
