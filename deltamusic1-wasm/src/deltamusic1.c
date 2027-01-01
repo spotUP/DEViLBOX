@@ -1388,3 +1388,15 @@ void dm1_preview_release(Dm1Module* m) {
     if (!m) return;
     for (int i = 0; i < 4; i++) m->channels[i].hold = false;
 }
+
+/**
+ * In the player an edit of an instrument leaves the voice's period alone, so the next note glides from the note before.
+ * With no song loaded an edited instrument comes as a new module: the period goes from the old copy to the new one.
+ */
+int dm1_preview_get_period(const Dm1Module* m) {
+    return m ? m->channels[0].period : 0;
+}
+
+void dm1_preview_set_period(Dm1Module* m, int period) {
+    if (m) m->channels[0].period = (uint16_t)period;
+}

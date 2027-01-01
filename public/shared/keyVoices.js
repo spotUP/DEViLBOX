@@ -16,18 +16,34 @@ export class KeyVoices {
     this.tail = tail;
     this.voices = [];     // oldest key first: { key, handle, bytes, held }
     this.bytes = null;    // the module the next key plays
+    this.song = undefined;     // of a one-instrument module: the song it was made in (load)
+    this.periods = new Map();  // key -> the period its last copy ended on, where the replayer gives one
     this.params = new Map();   // edits of that module, for the copies still to be made
   }
 
-  load(buffer) {
+  /**
+   * `song`: given for a module made from one instrument, the song that instrument is in. While it stays the same, the module
+   * is a later state of the same instruments, and a key glides from where the copy before it ended.
+   */
+  load(buffer, song) {
     if (!buffer || buffer === this.bytes) return;
     this.bytes = buffer;
+    if (song === undefined || song !== this.song) this.periods.clear();
+    this.song = song;
     this.params.clear();
     this.drop((v) => !v.held);
   }
 
   drop(which) {
-    this.voices = this.voices.filter((v) => { if (which(v)) this.fn('destroy')(v.handle); return !which(v); });
+    this.voices = this.voices.filter((v) => {
+      if (!which(v)) return true;
+      if (v.song !== undefined && v.song === this.song) {
+        const period = this.fn('preview_get_period')?.(v.handle);
+        if (period !== undefined) this.periods.set(v.key, period);
+      }
+      this.fn('destroy')(v.handle);
+      return false;
+    });
   }
 
   /** `key`: whose voice it is (the instrument's id in the song); `instrument`: its number in the module. */
@@ -37,7 +53,10 @@ export class KeyVoices {
     if (!v && this.voices.length >= KEY_VOICES) v = this.voices.find((o) => !o.held) ?? this.voices[0];
     if (v && v.bytes !== this.bytes) { this.drop((o) => o === v); v = undefined; }
     if (v) this.voices.splice(this.voices.indexOf(v), 1);
-    else v = this.copy();
+    else {
+      v = this.copy();
+      if (v && this.periods.has(key)) this.fn('preview_set_period')(v.handle, this.periods.get(key));
+    }
     if (!v) return;
     v.key = key;
     v.held = true;
@@ -64,7 +83,7 @@ export class KeyVoices {
     if (!handle) return null;
     this.fn('preview_stop')(handle);
     for (const { instrument, param, value } of this.params.values()) this.setOn(handle, instrument, param, value);
-    return { key: undefined, handle, bytes: this.bytes, held: false };
+    return { key: undefined, handle, bytes: this.bytes, song: this.song, held: false };
   }
 
   /** With `key`: that key's own copy only, whatever module it was made from. */

@@ -45,6 +45,9 @@ size_t dm1_export(const Dm1Module* module, uint8_t* out, size_t max_size);
 bool dm1_preview_note(Dm1Module* module, int instrument, int note);
 void dm1_preview_stop(Dm1Module* module);
 void dm1_preview_release(Dm1Module* module);
+// The period the last key left (0: none), which a portamento glides from: read from a copy that goes, set on the one that follows it
+int dm1_preview_get_period(const Dm1Module* module);
+void dm1_preview_set_period(Dm1Module* module, int period);
 
 
 #ifdef __cplusplus
