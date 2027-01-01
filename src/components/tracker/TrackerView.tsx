@@ -52,6 +52,7 @@ import { MobilePatternInput } from './mobile/MobilePatternInput';
 import { MobileTransportBar } from './mobile/MobileTransportBar';
 import { SIDEWAYS_EDIT_CHANNELS, SIDEWAYS_PLAY_CHANNELS } from '@/lib/tracker/visibleChannels';
 import { SidewaysKeys } from './mobile/SidewaysKeys';
+import { sidewaysPianoShown } from './mobile/sidewaysPianoShown';
 import { SidewaysPlayButtons, SidewaysTrackerBar } from './mobile/SidewaysTrackerBar';
 import { UprightTrackerBar } from './mobile/UprightTrackerBar';
 import { trackerTouchLayout } from './mobile/trackerTouchLayout';
@@ -190,6 +191,10 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   // The knob bank takes the place of the keys there, with its own way back.
   const knobsOpen = useUIStore((s) => s.bottomPanel === 'knobs');
   const sidewaysKeys = sideways && (mobileInput.inputShown || keysInPlay);
+  // Held sideways the Dub Deck takes the place of the piano keys while it is open: both together left the deck one
+  // row of its moves (owner 2027-01-01). They are back when it closes; the row of edit tools stays.
+  const dubOpen = useUIStore((s) => s.bottomPanel === 'dub');
+  const sidewaysPiano = sidewaysPianoShown({ sidewaysKeys, dubOpen });
 
   // MPK Mini pad LED feedback + OLED display sync
   useMIDIFeedback();
@@ -796,7 +801,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
       {/* Phone and tablet: the input dock (Notes, Values, Edit). It leaves during playback unless record mode is
           on. A desktop has a keyboard, so this is additive, not a fork. */}
-      {sidewaysKeys && <SidewaysKeys onNoteInput={mobileInput.handleNoteInput} onHexInput={mobileInput.handleHexInput} />}
+      {sidewaysPiano && <SidewaysKeys onNoteInput={mobileInput.handleNoteInput} onHexInput={mobileInput.handleHexInput} />}
       {inputDockShown && !sideways && !(upright && knobsOpen) && (
         <MobilePatternInput
           onNoteInput={mobileInput.handleNoteInput}
