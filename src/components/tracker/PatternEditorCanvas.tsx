@@ -943,7 +943,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
   }, [pattern, isMobile]);
 
-  // Handle tap on pattern canvas - move cursor to tapped cell
   /** What a channel draws and how wide, at pattern scale 1: shared by the hit test and the place of the knob column. */
   const channelContent = useCallback((channelIndex: number) => {
     // Match the GL renderer's centering: content is centered within channel width
@@ -1036,10 +1035,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // The pointer's text column draws its own effect columns (ChannelData.laneEffectCols).
     const effectCols = textLanes > 1 ? laneEffectCols?.[lane] ?? channelEffectCols : channelEffectCols;
     const chContentWidth = fullContentWidth - (channelEffectCols - effectCols) * effCellW;
-    // The renderer draws at fitScale, so cell geometry is measured in scale-1 px.
-    const chW = (laneLeft(lane + 1) - laneLeft(lane)) / fitScale;
+    // The renderer draws at fitScale (the 2D phone canvas at its own text scale), so cell geometry is measured in scale-1 px.
+    const textScale = mobileCanvas ? M_CHAR_WIDTH / CHAR_WIDTH : fitScale;
+    const chW = (laneLeft(lane + 1) - laneLeft(lane)) / textScale;
     const centeringOffset = Math.floor((chW - chContentWidth) / 2);
-    let localX = Math.max(0, (channelX - laneLeft(lane)) / fitScale - centeringOffset);
+    let localX = Math.max(0, (channelX - laneLeft(lane)) / textScale - centeringOffset);
     // The knob column as bar columns: every bar column is the knob column, and what lies right of them is that far right.
     const knobBars = knobBarsOf(channelIndex);
     const knobStart = totalNoteCols * NOTE_COL_GROUP_W;
@@ -1074,7 +1074,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       effectColumnIndex: hit.effectColumnIndex,
       knobBar,
     };
-  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, channelContent, laneReserve, knobBarsOf]);
+  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, mobileCanvas, channelContent, laneReserve, knobBarsOf]);
 
   const isScratchDragRef = useRef(false);
   /** The cell a dragged instrument is over: read by the main-thread renderer, posted to the worker. */
@@ -1134,6 +1134,47 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
   }, [getCellFromCoords]);
 
+  /** A format's own grid: the cursor goes to the cell under the pointer. One hit test for the mouse and the finger. */
+  const moveFormatCursorTo = useCallback((clientX: number, clientY: number) => {
+    if (!formatChannels || !formatColumns) return;
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const relX = clientX - rect.left;
+    const relY = clientY - rect.top;
+
+    // Find channel
+    let chIdx = -1;
+    for (let ch = 0; ch < channelOffsets.length; ch++) {
+      const absX = channelOffsets[ch];
+      if (relX >= absX && relX < absX + (channelWidths[ch] ?? 0)) {
+        chIdx = ch;
+        break;
+      }
+    }
+    if (chIdx < 0) return;
+
+    // Find row (center-scroll logic matching the renderer)
+    const numRows = formatChannels[chIdx]?.patternLength ?? 0;
+    const containerHeight = container.clientHeight;
+    const ROW_H = rowHeightRef.current;
+    const currentDisplayRow = resolveScrollRow(formatIsPlayingRef.current, useEditorStore.getState().followPlayback, formatCurrentRowRef.current, formatCursor.rowIndex);
+    const centerLineTop = editRowTop(containerHeight, ROW_H, referenceHeightRef.current);
+    const rowOffset = Math.floor((relY - centerLineTop) / ROW_H);
+    const rowIdx = Math.max(0, Math.min(numRows - 1, currentDisplayRow + rowOffset));
+
+    // Find column
+    const chCols = formatChannels[chIdx]?.columns ?? formatColumns;
+    const localX = (relX - channelOffsets[chIdx]) / fitScale; // scale-1 px, as the renderer lays columns out
+    const lefts = formatColumnLefts(chCols, channelWidths[chIdx] / fitScale, CHAR_WIDTH);
+    // Last column whose left edge (less half the gap) is at or before the click.
+    let colIdx = 0;
+    for (let ci = 1; ci < chCols.length; ci++) if (localX >= lefts[ci] - 2) colIdx = ci;
+
+    setFormatCursor({ channelIndex: chIdx, rowIndex: rowIdx, columnIndex: colIdx });
+    onFormatRowClickRef.current?.(rowIdx, chIdx);
+  }, [formatChannels, formatColumns, formatCursor.rowIndex, channelOffsets, channelWidths, fitScale]);
+
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return; // Only left click / primary pointer
 
@@ -1145,44 +1186,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const target = e.target as Element | null;
     if (target?.closest?.('[data-context-menu], [data-automation-lane]')) return;
 
-    // FORMAT MODE: own hit-test (pattern may be undefined)
+    // FORMAT MODE: own hit-test (pattern may be undefined). A finger's tap goes the same way (handlePatternTap).
     if (!isMobile && isFormatMode && formatChannels && formatColumns) {
-      const container = containerRef.current;
-      if (!container) return;
-      const rect = container.getBoundingClientRect();
-      const relX = e.clientX - rect.left;
-      const relY = e.clientY - rect.top;
-
-      // Find channel
-      let chIdx = -1;
-      for (let ch = 0; ch < channelOffsets.length; ch++) {
-        const absX = channelOffsets[ch];
-        if (relX >= absX && relX < absX + (channelWidths[ch] ?? 0)) {
-          chIdx = ch;
-          break;
-        }
-      }
-      if (chIdx < 0) return;
-
-      // Find row (center-scroll logic matching the renderer)
-      const numRows = formatChannels[chIdx]?.patternLength ?? 0;
-      const containerHeight = container.clientHeight;
-      const ROW_H = rowHeightRef.current;
-      const currentDisplayRow = resolveScrollRow(formatIsPlayingRef.current, useEditorStore.getState().followPlayback, formatCurrentRowRef.current, formatCursor.rowIndex);
-      const centerLineTop = editRowTop(containerHeight, ROW_H, referenceHeightRef.current);
-      const rowOffset = Math.floor((relY - centerLineTop) / ROW_H);
-      const rowIdx = Math.max(0, Math.min(numRows - 1, currentDisplayRow + rowOffset));
-
-      // Find column
-      const chCols = formatChannels[chIdx]?.columns ?? formatColumns;
-      const localX = (relX - channelOffsets[chIdx]) / fitScale; // scale-1 px, as the renderer lays columns out
-      const lefts = formatColumnLefts(chCols, channelWidths[chIdx] / fitScale, CHAR_WIDTH);
-      // Last column whose left edge (less half the gap) is at or before the click.
-      let colIdx = 0;
-      for (let ci = 1; ci < chCols.length; ci++) if (localX >= lefts[ci] - 2) colIdx = ci;
-
-      setFormatCursor({ channelIndex: chIdx, rowIndex: rowIdx, columnIndex: colIdx });
-      onFormatRowClickRef.current?.(rowIdx, chIdx);
+      moveFormatCursorTo(e.clientX, e.clientY);
       containerRef.current?.focus({ preventScroll: true });
       return;
     }
@@ -1218,7 +1224,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
 
     setIsDragging(true);
-  }, [isMobile, getCellFromCoords, fitScale]);
+  }, [isMobile, getCellFromCoords, isFormatMode, formatChannels, formatColumns, moveFormatCursorTo]);
 
   // A knob bar has its own tag (LaneHoverTag): one box at the pointer, not two.
   const cellForEffectHelp = useCallback((x: number, y: number) => { const hit = getCellFromCoords(x, y); return hit?.knobBar === undefined ? hit : null; }, [getCellFromCoords]);
@@ -1530,107 +1536,25 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       (formatKeyOwnedBy(containerRef.current, separateEditorRef.current) ? formatHostRef.current : null));
   }, [isFormatMode]);
 
-  // Handle tap on pattern canvas - move cursor to tapped cell
+  // A tap moves the cursor to the cell under the finger, by the hit test of the mouse. It had a layout of its own
+  // (first channel at the left edge, row 0 at the top, scale 1, one width for all), so it missed in any grid that
+  // was scrolled or zoomed (owner on the iPhone, 2027-01-01).
   const handlePatternTap = useCallback((tapX: number, tapY: number) => {
-    if (!pattern || !isMobile || !containerRef.current || !canvasRef.current) return;
+    if (!isMobile) return;
+    if (isFormatMode) { moveFormatCursorTo(tapX, tapY); return; }
+    const cell = getCellFromCoords(tapX, tapY);
+    if (!cell) return;
 
-    // Get container bounds
-    const rect = containerRef.current.getBoundingClientRect();
-    const relativeX = tapX - rect.left; // No horizontal scroll on mobile
-    const relativeY = tapY - rect.top + containerRef.current.scrollTop;
-
-    // On mobile, there's no channel header, so no offset needed
-    const rowIndex = Math.floor(relativeY / rowHeightRef.current);
-
-    // Calculate channel width - must match render() layout
-    const cw = mobileCanvas ? M_CHAR_WIDTH : CHAR_WIDTH;
-    const lnw = mobileCanvas ? M_LINE_NUMBER_WIDTH : lnwPx;
-    const noteWidth = cw * 3 + 4;
-    const firstCell = pattern.channels[0]?.rows[0];
-    const moreDigits = (pattern.channels[0]?.channelMeta?.instrumentDigits ?? 2) - 2; // SunVox module numbers above 99
-    const hasAcid = hasTd3FlagColumns(firstCell);
-    const hasProb = firstCell?.probability !== undefined;
-    const mixVis = effectiveColumnVisibility();
-    const paramWidth = cw * (10 + moreDigits) + 16
-      + (hasAcid ? td3FlagBlockWidth(cw) : 0)
-      + (hasProb ? cw * 2 + 4 : 0)
-      + mixBlockWidth(cw, mixVis)
-      + cw * 2 + 4; // Automation column
-    const channelWidth = noteWidth + paramWidth + 20 + 20; // +20 for automation lane visual space
-
-    let channelIndex = 0;
-    let localX = relativeX - lnw;
-    if (relativeX > lnw) {
-      channelIndex = Math.floor(localX / channelWidth);
-      channelIndex = Math.max(0, Math.min(channelIndex, pattern.channels.length - 1));
-      localX = localX % channelWidth;
-    } else {
-      // Tap on line numbers - just select note of channel 0
-      channelIndex = 0;
-      localX = -1; // Force note column
-    }
-
-    // Determine column type within the channel
-    let columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effVal' | 'effTyp2' | 'effVal2' | 'flag1' | 'flag2' | 'flag3' | 'flag4' | 'probability' | MixColumn = 'note';
-    
-    // Column layout (offsets matching getParamCanvas):
-    // note (noteWidth) -> 8px gap -> inst(2) -> 4gap -> vol(2) -> 4gap -> eff(1+2) -> 4gap -> eff2(1+2) -> 4gap
-    if (localX < noteWidth + 4) {
-      columnType = 'note';
-    } else {
-      const xAfterNote = localX - (noteWidth + 8);
-      // The layout below counts a two-digit instrument; a tap past its second digit steps back over the further ones.
-      const xInParams = xAfterNote < CHAR_WIDTH * 2 ? xAfterNote : Math.max(CHAR_WIDTH * 2, xAfterNote - cw * moreDigits);
-      const mixCols = shownMixColumns(mixVis);
-      const xInMix = xInParams - (CHAR_WIDTH * 10 + 16 + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0));
-
-      if (mixCols.length > 0 && xInMix >= 0) {
-        columnType = mixCols[Math.min(mixCols.length - 1, Math.floor(xInMix / mixColumnWidth(CHAR_WIDTH)))];
-      }
-      // inst(2) +4gap -> 0 to CW*2+4
-      else if (xInParams < CHAR_WIDTH * 2 + 4) {
-        columnType = 'instrument';
-      } 
-      // vol(2) +4gap -> CW*2+4 to CW*4+8
-      else if (xInParams < CHAR_WIDTH * 4 + 8) {
-        columnType = 'volume';
-      }
-      // eff(1+2) +4gap -> CW*4+8 to CW*7+12
-      else if (xInParams < CHAR_WIDTH * 7 + 12) {
-        columnType = 'effTyp'; // Snap to type first
-      }
-      // eff2(1+2) +4gap -> CW*7+12 to CW*10+16
-      else if (xInParams < CHAR_WIDTH * 10 + 16) {
-        columnType = 'effTyp2';
-      }
-      // acid columns (if present)
-      else if (hasAcid && xInParams < CHAR_WIDTH * 10 + 16 + td3FlagBlockWidth(CHAR_WIDTH)) {
-        columnType = td3FlagColumnAt(xInParams - (CHAR_WIDTH * 10 + 16), CHAR_WIDTH);
-      }
-      // probability (if present)
-      else if (hasProb) {
-        columnType = 'probability';
-      }
-    }
-
-    // Clamp row to valid range
-    const validRow = Math.max(0, Math.min(rowIndex, pattern.length - 1));
-
-    // Move cursor to tapped position
     const cursorStore = useCursorStore.getState();
-    const currentSelection = cursorStore.selection;
-
-    if (currentSelection) {
+    if (cursorStore.selection) {
       // If we already have a selection, tapping a new cell extends it
-      cursorStore.updateSelection(channelIndex, validRow);
-      haptics.soft();
+      cursorStore.updateSelection(cell.channelIndex, cell.rowIndex);
       useUIStore.getState().setStatusMessage('BLOCK UPDATED');
     } else {
-      // Normal move behavior
-      cursorStore.moveCursorToRow(validRow);
-      cursorStore.moveCursorToChannelAndColumn(channelIndex, columnType as any);
+      cursorStore.moveCursorToRow(cell.rowIndex);
+      cursorStore.moveCursorToChannelAndColumn(cell.channelIndex, cell.columnType as any, cell.noteColumnIndex, cell.digitIndex);
     }
-  }, [pattern, isMobile, moveCursorToChannelAndColumn]);
+  }, [isMobile, isFormatMode, moveFormatCursorTo, getCellFromCoords]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     if (!containerRef.current) return;

@@ -165,8 +165,9 @@ export function useMobilePatternGestures({
         e.preventDefault();
       }
 
-      // Handle continuous scroll for single-touch movement
-      if (numTouches === 1 && (onScroll || onHorizontalScroll)) {
+      // Handle continuous scroll for single-touch movement. Not before the finger has left the place of a tap: a
+      // tap that trembled by a few pixels scrolled the grid away from under itself and landed on another row.
+      if (numTouches === 1 && touchState.current.hasMoved && (onScroll || onHorizontalScroll)) {
         const deltaX = touchState.current.lastX - touch.clientX;
         const deltaY = touchState.current.lastY - touch.clientY;
         const absX = Math.abs(deltaX);
@@ -205,11 +206,12 @@ export function useMobilePatternGestures({
       const elapsed = Date.now() - touchState.current.startTime;
       const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
 
-      // Tap detection (quick touch with minimal movement)
+      // Tap detection (minimal movement). Every touch too short for the long press is a tap: between 300 and 500 ms
+      // it was neither, and nothing happened.
       if (
         !touchState.current.hasMoved &&
         distance < MOVEMENT_THRESHOLD &&
-        elapsed < 300 &&
+        elapsed < longPressDelay &&
         touchState.current.touches === 1 &&
         onTap
       ) {
@@ -254,6 +256,7 @@ export function useMobilePatternGestures({
     [
       enabled,
       swipeThreshold,
+      longPressDelay,
       onSwipeUp,
       onSwipeDown,
       onSwipeLeft,
