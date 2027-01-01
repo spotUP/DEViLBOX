@@ -62,6 +62,8 @@ namespace vt
 		m_owner.assign(m_sizeP, 0);
 		m_volatile.assign(m_sizeP, 0);
 		m_miss.assign(m_sizeP, 0);
+		m_fallbackAt.assign(m_sizeP, 0);
+		m_interpretedAt.assign(m_sizeP, 0);
 		m_executed.assign(m_sizeP, 0);
 		m_kindOp.assign(m_sizeP, 0xffffffff);
 		m_kind.assign(m_sizeP, 0);
@@ -245,6 +247,8 @@ namespace vt
 		d.m_interruptFunc(&d);
 		if(m_shared.nFrames != frames)
 			++stats.oddEvents;
+		if(d.m_instructions >= hostAt)
+			hostHook(hostArg);
 		stepBody();
 	}
 
@@ -253,7 +257,19 @@ namespace vt
 		const auto ins = m_d.m_instructions;
 		const auto skipped = stats.idleSkipped;
 		step();
+		// the address is the one the instruction ran at: an interrupt may have moved the PC first
+		const auto pc = m_d.pcCurrentInstruction;
+		if(pc < m_sizeP)
+			++m_interpretedAt[pc];
 		stats.interpreted[_reason] += (m_d.m_instructions - ins) - (stats.idleSkipped - skipped);
+	}
+
+	void Engine::resetCounts()
+	{
+		stats = Stats();
+		std::fill(m_fallbackAt.begin(), m_fallbackAt.end(), 0);
+		std::fill(m_interpretedAt.begin(), m_interpretedAt.end(), 0);
+		std::fill(m_miss.begin(), m_miss.end(), 0);
 	}
 
 	bool Engine::mustLeave()
@@ -339,6 +355,22 @@ namespace vt
 			if(budget > _cap)
 				budget = _cap;
 
+			if(d.m_instructions >= hostAt)
+			{
+				// upstream's interpreter has called the interrupt function, which had nothing to do, then the hook, and
+				// runs the instruction whatever the hook did
+				const auto ins = d.m_instructions;
+				const auto skipped = stats.idleSkipped;
+				hostHook(hostArg);
+				stepBody();
+				if(d.pcCurrentInstruction < m_sizeP)
+					++m_interpretedAt[d.pcCurrentInstruction];
+				stats.interpreted[ReasonHost] += (d.m_instructions - ins) - (stats.idleSkipped - skipped);
+				return;
+			}
+			if(budget > hostAt - d.m_instructions)
+				budget = hostAt - d.m_instructions;
+
 			if(!enter(entry, budget))
 				interpret(ReasonBudget);
 		}
@@ -390,6 +422,14 @@ namespace vt
 		m_invalidated = true;
 		m_shared.leave = 1;
 		++stats.invalidations;
+	}
+
+	// Upstream calls this before the instruction at an interrupt vector (DSP::execInterrupt), as it calls the debugger
+	// before every other instruction in DSP::execInterpreter: the host gets its turn there too
+	void Engine::onExec(TWord)
+	{
+		if(m_d.m_instructions >= hostAt && hostHook)
+			hostHook(hostArg);
 	}
 
 	void Engine::onProgramMemWrite(const TWord _addr)
@@ -561,6 +601,7 @@ extern "C"
 		auto& e = *g_engine;
 		auto& d = e.dsp();
 		d.reg.pc.var = static_cast<int32_t>(_pc);
+		e.countFallback(_pc);
 		const auto ins = d.m_instructions;
 		const auto skipped = e.stats.idleSkipped;
 		e.stepBody();

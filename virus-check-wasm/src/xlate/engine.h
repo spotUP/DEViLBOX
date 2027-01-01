@@ -50,6 +50,7 @@ namespace vt
 		ReasonInterrupt,		// interrupt entry and exit
 		ReasonMode,				// scaling, sixteen bit or saturation mode
 		ReasonLoop,				// a loop the translated code has no end check for
+		ReasonHost,				// the host had something to do before this instruction
 		ReasonCount
 	};
 
@@ -69,6 +70,8 @@ namespace vt
 	struct TranslateOptions
 	{
 		uint32_t maxInstructions = 0;	// 0: follow the code as far as it goes
+		uint32_t maxNops = 0;			// 0: no limit. Else the code is not followed through more NOPs in a row than this: empty memory
+		const std::vector<uint8_t>* only = nullptr;	// if set: only instructions at addresses with a nonzero entry are translated
 		uint32_t functionSize = 300;	// instructions per WebAssembly function
 		bool inlineOps = true;			// false: every instruction is handed to the interpreter
 		bool singleStep = false;		// every instruction is a block of its own (tests)
@@ -115,11 +118,26 @@ namespace vt
 		struct Write { dsp56k::EMemArea area; TWord addr; TWord before; };
 		std::vector<Write>* journal = nullptr;
 
+		// The host's turn: called before the first instruction that starts at or after this instruction count, at the
+		// place where DSP::execInterpreter calls the debugger's onExec. The hook sets the next count.
+		uint64_t hostAt = ~0ull;
+		void (*hostHook)(void*) = nullptr;
+		void* hostArg = nullptr;
+
+		// how often the instruction at an address went through the interpreter: handed over by translated code, and
+		// run by the dispatcher
+		const std::vector<uint32_t>& fallbackAt() const { return m_fallbackAt; }
+		const std::vector<uint32_t>& interpretedAt() const { return m_interpretedAt; }
+		void countFallback(TWord _pc) { if(_pc < m_sizeP) ++m_fallbackAt[_pc]; }
+		void resetCounts();
+		bool isCovered(TWord _pc) const { return _pc < m_sizeP && m_covered[_pc] != 0; }
+
 		Stats stats;
 		const Shared& shared() const { return m_shared; }
 		uint32_t missCount(TWord _pc) const { return _pc < m_miss.size() ? m_miss[_pc] : 0; }
 
 		// DebuggerInterface
+		void onExec(TWord _addr) override;
 		void onProgramMemWrite(TWord _addr) override;
 		void onMemoryWrite(dsp56k::EMemArea _area, TWord _addr, TWord _value) override;
 
@@ -149,6 +167,7 @@ namespace vt
 		std::vector<TWord> m_coveredWords;
 		std::vector<uint8_t> m_volatile;
 		std::vector<uint32_t> m_miss;
+		std::vector<uint32_t> m_fallbackAt, m_interpretedAt;
 		std::vector<uint8_t> m_executed;
 		std::vector<uint32_t> m_kindOp;		// the word isDo() looked at
 		std::vector<uint8_t> m_kind;

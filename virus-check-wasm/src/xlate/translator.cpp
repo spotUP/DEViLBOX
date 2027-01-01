@@ -234,6 +234,7 @@ namespace vt
 
 		std::vector<TWord> work(_seeds.rbegin(), _seeds.rend());
 		std::set<TWord> leaders;
+		std::unordered_map<TWord, uint32_t> nopRun;
 
 		while(!work.empty())
 		{
@@ -241,6 +242,8 @@ namespace vt
 			work.pop_back();
 
 			if(pc >= sizeP || wordUse.count(pc))
+				continue;
+			if(_options.only && !(*_options.only)[pc])
 				continue;
 			if(_options.maxInstructions && ins.size() >= _options.maxInstructions)
 				break;
@@ -285,6 +288,14 @@ namespace vt
 			case Kind::DynJump:
 				break;
 			default:
+				if(_options.maxNops && in.a == Nop && in.b == Invalid)
+				{
+					const auto before = nopRun.find(pc - 1);
+					const auto run = (before == nopRun.end() ? 0 : before->second) + 1;
+					nopRun[pc] = run;
+					if(run >= _options.maxNops)
+						break;
+				}
 				work.push_back(in.next);
 				break;
 			}

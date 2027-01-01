@@ -3,6 +3,8 @@
  * seconds of sound and shows the three counts that decide whether a translated Virus can play in real time
  * (thoughts/shared/plans/2026-12-29-retromulator-retry.md, section 7.6).
  *
+ * A second test on the same file runs the translator itself (TranslatorCheckCard, section 10 of the plan).
+ *
  * The file is read in this browser and handed to a worker in this browser. Nothing is uploaded or stored.
  * The page is in no menu: it is reached by its address only.
  */
@@ -10,7 +12,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@components/ui/Button';
 import { MODEL_NUMBER, type RomReport } from './romCheck';
 import { romFromFile } from './romFromFile';
-import { SECONDS, runCheck, type Outcome, type Progress, type Run } from './runCheck';
+import { SECONDS, runCheck, runTranslatorCheck, type Outcome, type Progress, type Run } from './runCheck';
+import { TranslatorCheckCard } from './TranslatorCheckCard';
 import { countsOf, judge, reportText, type Counts, type Result } from './verdict';
 
 type State =
@@ -42,10 +45,14 @@ export const QUIET_MS = 20_000;
 export interface VirusCheckPageProps {
   /** Tests hand in a worker of their own */
   start?: typeof runCheck;
+  startTranslator?: typeof runTranslatorCheck;
 }
 
-export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck }) => {
+export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck, startTranslator = runTranslatorCheck }) => {
   const [state, setState] = useState<State>({ step: 'idle' });
+  // the bytes of the file in use, for the second test
+  const [chosen, setChosen] = useState<{ bytes: Uint8Array; nth: number } | null>(null);
+  const files = useRef(0);
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const run = useRef<Run | null>(null);
   // not display:none: an old iPhone Safari does not open the file dialog for an input that is not laid out
@@ -61,9 +68,11 @@ export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck
     setCopied('no');
     const { name, bytes, rom } = await romFromFile(file.name, new Uint8Array(await file.arrayBuffer()));
     if (!rom.ok) {
+      setChosen(null);
       setState({ step: 'refused', fileName: name, message: rom.message });
       return;
     }
+    setChosen({ bytes, nth: ++files.current });
     setState({ step: 'running', fileName: name, rom, progress: null });
     const mine = start(bytes, MODEL_NUMBER[rom.model], (progress) => {
       if (run.current === mine) setState({ step: 'running', fileName: name, rom, progress });
@@ -236,6 +245,11 @@ export const VirusCheckPage: React.FC<VirusCheckPageProps> = ({ start = runCheck
               className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-[11px] p-2 select-text"
             />
           </>
+        )}
+
+        {'rom' in state && chosen && (
+          <TranslatorCheckCard key={chosen.nth} rom={chosen.bytes} model={MODEL_NUMBER[state.rom.model]} modelName={state.rom.model} version={state.rom.version}
+            blocked={busy} start={startTranslator} />
         )}
       </div>
     </div>
