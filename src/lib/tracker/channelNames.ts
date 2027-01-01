@@ -48,3 +48,10 @@ export function resolveChannelNames(
 ): string[] {
   return mixerNames.map((m, i) => resolveChannelName(m, trackerNames[i], i));
 }
+
+/** The name a message gives a grid column: the channel's own, or "Track N" where it has none or only a number (OctaMED). */
+export function columnLabel(name: string | null | undefined, channelIndex: number): string {
+  const own = name?.trim();
+  if (!own) return `Track ${channelIndex + 1}`;
+  return /^\d+$/.test(own) ? `Track ${own}` : own;
+}

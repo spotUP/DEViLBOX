@@ -15,6 +15,7 @@
 import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 import { ownInstrument } from './ownPlugins';
+import { migrateTFMXVoiceNames } from './tfmxVoiceNames';
 import { hashCell } from '@/lib/song/gridBaseline';
 import { interpolateAutomationValue, type AutomationCurve, type AutomationHandle, type AutomationPoint } from '@/types/automation';
 import type { InstrumentModulators } from '@/types/instrument/modulators';
@@ -37,7 +38,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 41;
+export const CURRENT_SCHEMA = 42;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -197,6 +198,13 @@ export function migrateSavedProject(
     if (Array.isArray(p.instruments)) p.instruments = p.instruments.map(migrateVl1Tune);
     if (p.automation) p.automation = migrateVl1TuneLanes(p.automation);
     if (p.automationCurves) p.automationCurves = migrateVl1TuneLanes(p.automationCurves);
+  }
+
+  // 41 -> 42: the columns of a TFMX song are named "Voice N"; the importer's "Track N" becomes it, typed names stay
+  //          (migrateTFMXVoiceNames). savedSongToApply does the same for song files.
+  if (fromVersion < 42) {
+    const p = project as { patterns?: Pattern[] };
+    if (Array.isArray(p.patterns)) migrateTFMXVoiceNames(p.patterns);
   }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and

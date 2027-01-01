@@ -15,6 +15,7 @@ import {
   hybridColumnBytes, hybridGridSlot, hybridPlacedCommand, hybridIsKnob, hybridCommandChoices, hybridCommandWords, hybridFieldValue, hybridTypedValue, withHybridFieldValue,
   type HybridCommandChoice,
 } from '@/engine/amigahybrid/amigaHybridCommands';
+import { columnLabel } from '@/lib/tracker/channelNames';
 import { namedTrackPatch } from '@/lib/tracker/namedEffectColumn';
 import { closeNamedEffectPicker, useNamedEffectPicker } from './namedEffectPickerStore';
 
@@ -154,9 +155,10 @@ const PickerBody: React.FC<{ channelIndex: number; rowIndex: number; column: num
 
 export const NamedEffectPicker: React.FC = () => {
   const { open, typed, channelIndex, rowIndex, column, opened } = useNamedEffectPicker();
+  const name = useTrackerStore((s) => s.patterns[s.currentPatternIndex]?.channels[channelIndex]?.name);
   return (
     <Modal isOpen={open} onClose={closeNamedEffectPicker} size="sm" closeOnEnter={false}>
-      <ModalHeader title="Command" subtitle={`Track ${channelIndex + 1}, row ${rowIndex}${column ? `, effect column ${column + 1}` : ''}`} onClose={closeNamedEffectPicker} />
+      <ModalHeader title="Command" subtitle={`${columnLabel(name, channelIndex)}, row ${rowIndex}${column ? `, effect column ${column + 1}` : ''}`} onClose={closeNamedEffectPicker} />
       {open && <PickerBody key={opened} channelIndex={channelIndex} rowIndex={rowIndex} column={column} typed={typed} />}
     </Modal>
   );

@@ -6,6 +6,13 @@ import { useTrackerStore } from '@stores/useTrackerStore';
 import { useCursorStore } from '@/stores/useCursorStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useEditorStore } from '@stores/useEditorStore';
+import { columnLabel } from '@/lib/tracker/channelNames';
+
+/** What the grid heads a column of the shown pattern with. */
+export function shownColumnLabel(channelIndex: number): string {
+  const { patterns, currentPatternIndex } = useTrackerStore.getState();
+  return columnLabel(patterns[currentPatternIndex]?.channels[channelIndex]?.name, channelIndex);
+}
 
 /**
  * Copy current selection to clipboard
@@ -150,7 +157,7 @@ export function copyTrack(): boolean {
   const { cursor } = useCursorStore.getState();
   const { copyTrack: copy } = useTrackerStore.getState();
   copy(cursor.channelIndex);
-  useUIStore.getState().setStatusMessage(`Track ${cursor.channelIndex + 1} copied`, false, 1000);
+  useUIStore.getState().setStatusMessage(`${shownColumnLabel(cursor.channelIndex)} copied`, false, 1000);
   return true;
 }
 
@@ -161,7 +168,7 @@ export function cutTrack(): boolean {
   const { cursor } = useCursorStore.getState();
   const { cutTrack: cut } = useTrackerStore.getState();
   cut(cursor.channelIndex);
-  useUIStore.getState().setStatusMessage(`Track ${cursor.channelIndex + 1} cut`, false, 1000);
+  useUIStore.getState().setStatusMessage(`${shownColumnLabel(cursor.channelIndex)} cut`, false, 1000);
   return true;
 }
 
@@ -176,7 +183,7 @@ export function pasteTrack(): boolean {
     return true;
   }
   paste(cursor.channelIndex);
-  useUIStore.getState().setStatusMessage(`Pasted to track ${cursor.channelIndex + 1}`, false, 1000);
+  useUIStore.getState().setStatusMessage(`Pasted to ${shownColumnLabel(cursor.channelIndex)}`, false, 1000);
   return true;
 }
 
