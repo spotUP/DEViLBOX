@@ -15,7 +15,8 @@ import { saveAs } from 'file-saver';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { HELM_PARAM_RANGES, HELM_UI_PARAM_NAMES } from '@/lib/presetImport/tables/helmParams';
 import { helmPatchParameters } from '@/lib/presetImport/parsers/helm';
-import { wholePatchParameters } from '@/lib/presets/replacePreset';
+import { helmModulationAmounts, helmModulationLines } from '@/lib/helmPresetLoader';
+import { instrumentStep, wholePatchParameters } from '@/lib/presets/replacePreset';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 import { blitDirtyBox } from './blitDirtyBox';
 import { usePluginKeys } from './usePanelKeys';
@@ -43,6 +44,7 @@ interface HelmUIModule {
   _helm_ui_shutdown: () => void;
   _malloc: (size: number) => number;
   _free: (ptr: number) => void;
+  ccall: (name: string, returns: null, types: string[], args: unknown[]) => void;
   HEAPU8: Uint8Array;
   UTF8ToString: (ptr: number) => string;
 }
@@ -69,6 +71,16 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
   const storedParameters = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
   const shownParameters = (storedParameters ?? parameters) as Record<string, unknown> | undefined;
 
+  const shownRef = useRef(shownParameters);
+  useEffect(() => { shownRef.current = shownParameters; }, [shownParameters]);
+  /** From press to release the editor is ahead of the instrument: it is told the modulations again at the release. */
+  const pressRef = useRef<{ endStep: () => void; modulated: boolean } | null>(null);
+
+  /** The editor marks the modulations the instrument holds, and no other. */
+  const showModulations = useCallback(() => {
+    moduleRef.current?.ccall('helm_ui_set_modulations', null, ['string'], [helmModulationLines(shownRef.current)]);
+  }, []);
+
   // The UI shows what the instrument holds. It takes 0..1; the instrument and the engine hold Helm's own units.
   useEffect(() => {
     const m = moduleRef.current;
@@ -78,7 +90,8 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
       const value = shownParameters?.[name];
       m._helm_ui_set_param(index, ((typeof value === 'number' ? value : def) - min) / (max - min));
     });
-  }, [loaded, shownParameters]);
+    if (!pressRef.current) showModulations();
+  }, [loaded, shownParameters, showModulations]);
 
   /** Values in Helm's own units, by parameter name. The store saves them and hands them to the running synths. */
   const storeValues = useCallback((values: Record<string, number>) => {
@@ -101,6 +114,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
     if (e.altKey) mods |= 4;
     if (e.metaKey) mods |= 8;
     if (e.buttons & 1) mods |= 16;
+    if (e.buttons & 2) mods |= 32; // right button: "Clear Modulation" on a knob, "Disconnect" on a source button
     return mods;
   }, []);
 
@@ -197,12 +211,19 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
           canvas.focus({ preventScroll: true }); // a press must not scroll the editor away from under the finger
           pointer.hold(canvas);
           const [cx, cy] = canvasCoords(canvas, e);
+          // A modulation set from this press to its release is one step of undo
+          pressRef.current = { endStep: instrumentStep(instrumentId, (name) => `Modulation ${name}`), modulated: false };
           m._helm_ui_on_mouse_down(cx, cy, getModifiers(e));
         };
         const onPointerUp = (e: PointerEvent) => {
           const [cx, cy] = canvasCoords(canvas, e);
           pointer.letGo();
           m._helm_ui_on_mouse_up(cx, cy, getModifiers(e));
+          const press = pressRef.current;
+          pressRef.current = null;
+          if (!press) return;
+          if (press.modulated) press.endStep();
+          showModulations();
         };
         const onPointerMove = (e: PointerEvent) => {
           const [cx, cy] = canvasCoords(canvas, e);
@@ -215,6 +236,10 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         };
 
         canvas.style.touchAction = 'none';
+        // The right button belongs to Helm's own menus, not to the browser's.
+        const noBrowserMenu = (e: Event) => e.preventDefault();
+        canvas.addEventListener('contextmenu', noBrowserMenu);
+        eventCleanups.push(() => canvas.removeEventListener('contextmenu', noBrowserMenu));
         canvas.addEventListener('pointerdown', onPointerDown);
         document.addEventListener('pointerup', onPointerUp);
         document.addEventListener('pointercancel', onPointerUp);
@@ -242,6 +267,19 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (window as any)._helmUIParamCallback;
         });
+
+        // Modulations set in the editor -> the instrument. A pick in a menu arrives after its click: a step of its own.
+        const mods = window as Window & { _helmUIModulationCallback?: (lines: string) => void };
+        mods._helmUIModulationCallback = (lines) => {
+          const amounts = helmModulationAmounts(lines);
+          if (!Object.keys(amounts).length) return;
+          const press = pressRef.current;
+          const endStep = press ? undefined : instrumentStep(instrumentId, (name) => `Modulation ${name}`);
+          if (press) press.modulated = true;
+          storeValues(amounts);
+          endStep?.();
+        };
+        eventCleanups.push(() => { delete mods._helmUIModulationCallback; });
 
         // Export and Import buttons: a download, and the file picker of the page.
         const files = window as Window & {
@@ -308,7 +346,7 @@ export const HelmHardwareUI: React.FC<HelmHardwareUIProps> = ({
         setLoaded(false); // the next editor takes the values of its instrument once it is there
       }
     };
-  }, [pointer, canvasCoords, getModifiers, instrumentId, applyHelmPreset, storeValues]);
+  }, [pointer, canvasCoords, getModifiers, instrumentId, applyHelmPreset, storeValues, showModulations]);
 
   if (error) {
     return (

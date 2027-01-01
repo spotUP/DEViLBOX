@@ -296,6 +296,7 @@ public:
                 controlPtrs_[i]->set((mopo::mopo_float)cachedParams_[i]);
             }
         }
+        if (songBpm_ > 0.0f) engine_->setBpm(songBpm_);
     }
 
     void noteOn(int midiNote, int velocity) override {
@@ -361,6 +362,8 @@ public:
         }
         if (paramId < 0 || paramId >= PARAM_COUNT) return;
         cachedParams_[paramId] = value;
+        // The tempo of the patch is kept and read back, but the song's tempo plays once it is known ("setBPM")
+        if (songBpm_ > 0.0f && controlPtrs_[paramId] == bpmControl_) return;
         if (isInitialized_ && controlPtrs_[paramId]) {
             controlPtrs_[paramId]->set((mopo::mopo_float)value);
         }
@@ -434,17 +437,20 @@ public:
     }
 
     bool handleCommand(const char* commandType, const uint8_t* data, int length) override {
-        if (!isInitialized_) return false;
-
-        // Set BPM: 4 bytes float
+        // The tempo of the song, 4 bytes float (VSTBridgeSynth sends it to every synth, and again when it changes).
+        // As HelmPlugin::processBlock does with the host's tempo: synced LFOs, step sequencer, arpeggiator, delay and
+        // stutter run on it, and the tempo stored in the patch no longer plays.
         if (std::strcmp(commandType, "setBPM") == 0 && length >= 4) {
             float bpm;
             std::memcpy(&bpm, data, sizeof(float));
             if (bpm > 0.0f && bpm < 999.0f) {
-                engine_->setBpm((mopo::mopo_float)bpm);
+                songBpm_ = bpm;
+                if (isInitialized_) engine_->setBpm((mopo::mopo_float)bpm);
             }
             return true;
         }
+
+        if (!isInitialized_) return false;
 
         // Set step sequencer values: 32 floats (128 bytes)
         if (std::strcmp(commandType, "setStepSeq") == 0 && length >= 128) {
@@ -503,6 +509,7 @@ private:
     mopo::Value* bpmControl_ = nullptr;
     mopo::Value* arpOn_ = nullptr;
     bool arpWasOn_ = false; // when the last block ran
+    float songBpm_ = 0.0f;  // 0: never told, the tempo of the patch plays
     float cachedParams_[PARAM_COUNT] = {};
 };
 

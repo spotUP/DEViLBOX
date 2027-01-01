@@ -75,6 +75,9 @@ public:
         float* chans[2] = {outL, outR};
         juce::AudioBuffer<float> buffer(chans, 2, numSamples);
         buffer.clear();
+        // Odin2 reads the host's tempo into m_BPM at every block and, without a host, plays the tempo stored in the
+        // patch. The song's tempo ("setBPM") goes the host's way; the stored one stays in the patch.
+        if (songBpm_ > 0.0f) proc_->m_BPM = songBpm_;
         proc_->processBlock(buffer, pending_);
         pending_.clear();
     }
@@ -111,6 +114,13 @@ public:
         const std::string type(commandType);
         if (type == "loadPreset") return loadOdinPatch(data, length);
         if (type == "setValueTreeProperty") return setValueTreeProperty(data, length);
+        // The tempo of the song, 4 bytes float (VSTBridgeSynth sends it to every synth, and again when it changes)
+        if (type == "setBPM" && length >= 4) {
+            float bpm;
+            std::memcpy(&bpm, data, sizeof(float));
+            if (bpm > 0.0f && bpm < 999.0f) songBpm_ = bpm;
+            return true;
+        }
         return false;
     }
 
@@ -122,6 +132,8 @@ public:
     }
 
 private:
+    float songBpm_ = 0.0f; // 0: never told, the tempo of the patch plays
+
     juce::RangedAudioParameter* param(int id) const {
         return (id >= 0 && id < (int)params_.size()) ? params_[(size_t)id] : nullptr;
     }

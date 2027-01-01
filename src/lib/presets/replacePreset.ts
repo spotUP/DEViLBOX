@@ -20,11 +20,22 @@ export function wholePatchParameters(instrumentId: number, parameters: Record<st
   return { ...Object.fromEntries(cleared.map((key) => [key, undefined])), ...parameters };
 }
 
+/**
+ * Opens one step of undo for an instrument. The returned function closes it: what the instrument holds then, against
+ * what it held at the opening, is the step. Nothing changed, or a draft the store does not hold yet: no step.
+ */
+export function instrumentStep(instrumentId: number | undefined, describe: (name: string) => string): () => void {
+  const before = instrumentId === undefined ? undefined : stored(instrumentId);
+  return () => {
+    const after = instrumentId === undefined ? undefined : stored(instrumentId);
+    if (!before || !after || before === after) return;
+    useHistoryStore.getState().pushKitAction(describe(after.name), { id: after.id, before: before as InstrumentConfig, after: after as InstrumentConfig });
+  };
+}
+
 /** Runs `change` and makes what it did to the instrument one step of undo. A draft the store does not hold yet makes none. */
 export function asPresetStep(instrumentId: number | undefined, change: () => void): void {
-  const before = instrumentId === undefined ? undefined : stored(instrumentId);
+  const close = instrumentStep(instrumentId, (name) => `Preset ${name}`);
   change();
-  const after = instrumentId === undefined ? undefined : stored(instrumentId);
-  if (!before || !after || before === after) return;
-  useHistoryStore.getState().pushKitAction(`Preset ${after.name}`, { id: after.id, before: before as InstrumentConfig, after: after as InstrumentConfig });
+  close();
 }

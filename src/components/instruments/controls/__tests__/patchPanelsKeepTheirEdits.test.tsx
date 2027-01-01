@@ -110,7 +110,8 @@ async function startSynth() {
   const synth = new VSTBridgeSynth({ id: stored().synthType } as VSTBridgeDescriptor, structuredClone(stored()));
   engine.instruments.set(1, synth);
   await synth.ensureInitialized();
-  return engine.port.filter((m) => m.type === 'command' || m.type === 'parameter');
+  // What is sent of the sound: the tempo of the song, which every bridge synth is told first, is not part of it
+  return engine.port.filter((m) => (m.type === 'command' && m.commandType !== 'setBPM') || m.type === 'parameter');
 }
 function Page({ write }: { write: 'updateInstrument' | 'updateInstrumentRealtime' }) {
   const instrument = useInstrumentStore((s) => s.instruments[0]);

@@ -239,11 +239,12 @@ public:
             return;
         }
 
-        // OB-Xf without a host tempo runs its synced LFOs at 120 bpm (PluginProcessor::processBlock); never told a tempo,
-        // they stand still. shortcut: not the song's tempo, until the bridge sends it to its synths.
+        // The host's tempo and song position, as PluginProcessor::processBlock hands them over: the synced LFOs run on
+        // them, and never told a tempo they stand still. The tempo is the song's ("setBPM"); 120 until it is known, as
+        // OB-Xf takes without a host.
         const double beats = beats_;
-        beats_ += numSamples * TEMPO / (60.0 * sampleRate_);
-        engine_.setPlayHead((float)TEMPO, (float)beats, beats == 0.0);
+        beats_ += numSamples * tempo_ / (60.0 * sampleRate_);
+        engine_.setPlayHead((float)tempo_, (float)beats, beats == 0.0);
 
         for (int i = 0; i < numSamples; ++i) {
             float left = 0.0f, right = 0.0f;
@@ -281,6 +282,17 @@ public:
         return 0.0f;
     }
 
+    // The tempo of the song, 4 bytes float (VSTBridgeSynth sends it to every synth, and again when it changes)
+    bool handleCommand(const char* commandType, const uint8_t* data, int length) override {
+        if (std::strcmp(commandType, "setBPM") == 0 && length >= 4) {
+            float bpm;
+            std::memcpy(&bpm, data, sizeof(float));
+            if (bpm > 0.0f && bpm < 999.0f) tempo_ = bpm;
+            return true;
+        }
+        return false;
+    }
+
 #ifdef __EMSCRIPTEN__
     void processJS(uintptr_t outputLPtr, uintptr_t outputRPtr, int numSamples) {
         process(reinterpret_cast<float*>(outputLPtr),
@@ -289,7 +301,7 @@ public:
 #endif
 
 private:
-    static constexpr double TEMPO = 120.0;
+    double tempo_ = 120.0;
     SynthEngine engine_;
     double beats_ = 0.0;
     float cachedParams_[PARAM_COUNT] = {};

@@ -382,10 +382,21 @@ public:
             }
             synth_->loadRaw(data, length, true);
             fillEmptyWavetables();
-            // The tempo the patch was saved with, as Surge does without a host; -1 when the patch has none
+            // The song's tempo once it is known; until then the tempo the patch was saved with, as Surge does without
+            // a host; -1 when the patch has none
             const float tempo = synth_->storage.unstreamedTempo;
-            setTempo(tempo > 0.f ? tempo : 120.0);
+            setTempo(songTempo_ > 0.0 ? songTempo_ : tempo > 0.f ? tempo : 120.0);
             namesGeneration_++;
+            return true;
+        }
+        // The tempo of the song, 4 bytes float (VSTBridgeSynth sends it to every synth, and again when it changes)
+        if (std::strcmp(commandType, "setBPM") == 0 && length >= 4) {
+            float bpm;
+            std::memcpy(&bpm, data, sizeof(float));
+            if (bpm > 0.0f && bpm < 999.0f && bpm != songTempo_) {
+                songTempo_ = bpm;
+                setTempo(bpm);
+            }
             return true;
         }
         return false;
@@ -403,10 +414,12 @@ public:
     static constexpr int STEP_PARAM_BASE = 100000;
 
 private:
+    double songTempo_ = 0.0; // 0: never told
+
     /**
      * Surge leaves the tempo to its host. Never set, it is 0: synced times stand still, and a free-running LFO starts at
      * 0 * 1/0, which is not a number. That value then hung the oscillators or blew up the filters it modulated.
-     * shortcut: the patch's own tempo, not the song's, until the bridge sends the song tempo to its synths.
+     * The song's tempo ("setBPM") takes the place of the patch's own as soon as the bridge has sent it.
      */
     void setTempo(double tempo) {
         synth_->time_data.tempo = tempo;

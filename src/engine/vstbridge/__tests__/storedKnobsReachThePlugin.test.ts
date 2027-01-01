@@ -247,7 +247,10 @@ describe('stored plug-in knobs', () => {
     calls.port.length = 0;
     const config = { ...createDefaultInstrument(1), synthType: 'Odin2' as SynthType, parameters: { [ODIN2_PRESET_PARAM_KEY]: 'any', knobs: { fil1_res: 0.6 } } } as InstrumentConfig;
     await new VSTBridgeSynth({ id: 'Odin2' } as VSTBridgeDescriptor, config).ensureInitialized();
-    expect(calls.port.filter((m) => m.type !== 'getParams')).toEqual([{ type: 'patch' }, { type: 'parameter', paramId: 7, value: 0.6 }]);
+    // The tempo of the song comes first: a patch may hold one of its own, which does not take its place
+    expect(calls.port.filter((m) => m.type !== 'getParams')).toEqual([
+      { type: 'command', commandType: 'setBPM', data: expect.anything() }, { type: 'patch' }, { type: 'parameter', paramId: 7, value: 0.6 },
+    ]);
   });
 
   it('Odin2 knobs turned by MIDI are stored in the units of the engine, over their whole range', () => {
