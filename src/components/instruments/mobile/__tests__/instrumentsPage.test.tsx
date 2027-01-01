@@ -2,7 +2,8 @@
  * Owner 2027-01-01 (iPhone, Safari): "The instrument dialog needs to be it's own page on mobile", and asked what the
  * page shows first: "The sound". Instruments in the phone's bar lands straight in the editor of the current
  * instrument; its name at the top opens the list, a part of the same page with a back arrow. No dialog or sheet lies
- * over another view, and every way into the editor leads to the page.
+ * over another view, and every way into the editor leads to the page. In the list a tap only selects (owner
+ * 2026-12-29); the back arrow and the Edit buttons go to the sound.
  *
  * Before: the bar opened a sheet with the list over the tracker (2026-12-28), and Edit a fixed layer with a Close
  * button over that.
@@ -128,12 +129,23 @@ it('the name at the top opens the list as a part of the page, with a back arrow;
   expect(editorMounts.count, 'the editor was not mounted again').toBe(1);
 });
 
-it('choosing an instrument in the list returns to its sound', () => {
+// Owner 2026-12-29: "When i tap an instrument in the list it opens it should only select it".
+it('a tap on a row selects that instrument and nothing else: the list stays; the back arrow then goes to its sound', () => {
   app();
   fireEvent.click(entry('Instruments'));
   fireEvent.click(nameAtTheTop());
   fireEvent.click(row(/Lead line/));
   expect(useInstrumentStore.getState().currentInstrumentId).toBe(2);
+  expect(ui().instrumentsPage, 'the list stays open').toBe('list');
+  expect(listPage()).not.toBeNull();
+  // The selected row is plain to see, and the next tap selects again.
+  expect(row(/Lead line/).className).toMatch(/bg-ft2-cursor/);
+  fireEvent.click(row(/Bass line/));
+  expect(useInstrumentStore.getState().currentInstrumentId).toBe(1);
+  expect(row(/Lead line/).className).not.toMatch(/bg-ft2-cursor/);
+  expect(ui().instrumentsPage).toBe('list');
+  fireEvent.click(row(/Lead line/));
+  fireEvent.click(within(listPage()!).getByLabelText('Back'));
   expect(ui().instrumentsPage).toBe('sound');
   expect(listPage()).toBeNull();
   expect(screen.getByTestId('sound').textContent).toBe('Lead line');

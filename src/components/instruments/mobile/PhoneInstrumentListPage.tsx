@@ -1,7 +1,8 @@
 /**
  * The song's instrument list as a part of the phone's Instruments page: the name at the top of the page and the
- * instrument name in the tracker's bar lead here. A tap on an instrument chooses it and goes back to its sound; Add,
- * Edit and each row's Edit button and menu are in the list itself.
+ * instrument name in the tracker's bar lead here. A tap on a row selects that instrument and nothing else: the list
+ * stays (owner 2026-12-29: "When i tap an instrument in the list it opens it should only select it"). The back arrow,
+ * Edit and each row's Edit button go to the sound; Add and each row's menu are in the list itself.
  */
 import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -40,7 +41,8 @@ export const PhoneInstrumentListPage: React.FC<{ onBack: () => void }> = ({ onBa
           variant="ft2"
           showEditButton
           narrow
-          onInstrumentChange={() => { haptics.selection(); onBack(); }}
+          // A tap selects and the list stays: the next tap may be another instrument, Edit or the back arrow.
+          onInstrumentChange={() => haptics.selection()}
           onEditInstrument={(id) => { useInstrumentStore.getState().setCurrentInstrument(id); onBack(); }}
         />
       </div>

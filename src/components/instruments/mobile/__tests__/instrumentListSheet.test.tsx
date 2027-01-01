@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); useUIStore.setState({ instrum
 
 const button = () => screen.queryByTitle('Choose, add, rename or delete an instrument');
 
-it('a phone opens the list from the name in the header, and choosing an instrument selects it and closes the list', async () => {
+it('a phone opens the list from the name in the header; a tap on an instrument selects it and the list stays, the back arrow closes it', async () => {
   Object.assign(size, { isPhone: true, isCoarsePointer: true, width: 390, height: 844 });
   render(<EditInstrumentModal isOpen onClose={() => {}} />);
   expect(screen.queryByText(/Lead line/), 'the list is not open yet').toBeNull();
@@ -37,7 +37,10 @@ it('a phone opens the list from the name in the header, and choosing an instrume
   fireEvent.click(button()!);
   fireEvent.click(await screen.findByText(/Lead line/));
   await waitFor(() => expect(useInstrumentStore.getState().currentInstrumentId).toBe(2));
-  await waitFor(() => expect(screen.queryByText(/Bass line/), 'the list is closed').toBeNull());
+  expect(document.querySelector('[data-phone-sub-page="Instruments"]'), 'the list stays open').not.toBeNull();
+  fireEvent.click(screen.getByLabelText('Back'));
+  await waitFor(() => expect(document.querySelector('[data-phone-sub-page]'), 'the list is closed').toBeNull());
+  expect(button()!.querySelector('[data-instrument-name]')!.textContent).toBe('Lead line');
 });
 
 it('a tablet has the list at the side and no such button', () => {
