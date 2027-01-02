@@ -291,3 +291,22 @@ The text to copy has: the first different sample if any, and whether registers a
 - In the synth the translation runs in a worker and the module is handed to the worklet; whether Safari can pass a `WebAssembly.Module` to an AudioWorklet is untested.
 - `compare.cpp` holds its host side in a class `Host` that a synth bridge can take over; the translator and runtime carry no synth name.
 - The runtime is one object per processor; it keeps arrays per program word (about 3 MB for the Virus).
+
+## 11. The translator test on real firmware, iPhone, 2027-01-02
+
+ROM Virus B VB_490T, Safari 27.2 (iPhone), the program of commit a2015caa2. Verdict of the page: same output, too slow.
+
+- **Exact:** all 281,497 samples from reset on are the same in both runs, with the instruction count of each; registers, flags, counters and memories at the end too. Peak -4.6 dB.
+- **Speed:** 0.41 times real time, 19.9 million instructions per second where 48.8 were needed (clock 108). The interpreter in the same browser: 0.30 times.
+- **Blocks of 128 samples (2.73 ms):** median 6, 99 % under 14, worst 34 ms; every block was late. Median by quarter 7, 6, 6, 6 ms: no gain over time.
+- **Interpreted: 34.32 % of 219,480,679 instructions.** Handed over by translated code 7.56 %. Dispatcher 26.76 %: scaling or 16 bit modes 14.57, loop ends 6.97, changed words 3.80, interrupts 0.93, no code 0.36, port due 0.13.
+- **Entries into translated code:** 11,357,265, one per 19 instructions.
+- **Translation:** 7,330 instructions, 25 functions, 2.0 MB of WebAssembly; 140 and 183 ms; 8 more while timing (1,383 ms).
+
+Handed over, in thousands: ADD with IFcc 6,681; NEG with IFcc 4,244; MOVE X:(Rn+xxx) 1,483; MOVE Y:(Rn+xxx) 1,420; MOVEM P: 790; MOVE X:(Rn+xxxx) 335; MAC S,#n 316; JScc xxx 276; MOVE Y:(Rn+xxxx) 138; JScc ea 122; JSR ea 118; ASL S1,S2,D 118; JSET 118; CLR with IFcc 79.
+
+By the dispatcher, in thousands: MAC with X Y 11,827; X Y moves 5,132; MAC with X 5,052; MPY with X Y 4,192; NOP 3,326; MACR with X Y 2,547; MACR with X 2,526; X moves 1,726; MAC with Y 1,679; MAC with L 1,562; MAC with X and register 1,457; Tcc 1,410; JScc xxx 1,345; Y moves 1,253. The scaled or 16 bit stretch is around $02b29e to $02b2a9.
+
+Changed words that run as code are all first words, in one routine: $000a7f, $000a8f, $000a9f, $000aaa, $000ab0, $000ab1; three more are second words: $000d9c, $000e21, $000e3d (JMP ea, 917,837 runs).
+
+**What follows.** Estimate, not measured: at the interpreter's speed the 34 % take about 5 of the 11 seconds, more than the 4.5 s of sound on their own. The other 66 % take about 6 seconds, only some 24 million instructions per second; on the Xeon in Chrome translated code ran many times faster. So removing the interpreted share alone is not enough: the cause of the slow translated part in Safari (cost of each entry, a compiler tier that never changes, size of the functions) has to be found first. Whether an iPhone reaches real time is open. A run on a Mac is missing.
